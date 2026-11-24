@@ -16,40 +16,28 @@ use std::time::Duration;
 use blyg_core::*;
 use chrono::{Duration as ChronoDuration, Utc};
 
-#[path = "fake_reading.rs"]
 pub mod reading_seed;
 // --- profiles ---
-#[path = "fake_profiles.rs"]
 pub mod profile_seed;
 // --- access-ai ---
-#[path = "fake_access_ai.rs"]
 pub mod access_ai_seed;
 // --- studio 0.69 --- the Agentic feed's edition, the dictionary, Catch up's summary
-#[path = "fake_studio069.rs"]
-pub mod studio069;
+pub mod studio069_seed;
 // --- studio 0.71 --- generate on the blyg, its checkpoint
-#[path = "fake_studio071.rs"]
-pub mod studio071;
+pub mod studio071_seed;
 // --- contacts ---
-#[path = "fake_contacts.rs"]
 pub mod contacts_seed;
 // --- upkeep --- stale quotes, signals and activity log
-#[path = "fake_upkeep.rs"]
 pub mod upkeep_seed;
 // --- discover --- the sample blygger.com directory
-#[path = "fake_discover.rs"]
 pub mod discover_seed;
 // --- tangle --- `![[+ …]]` answered as studio 0.63 does
-#[path = "fake_tangle.rs"]
 pub mod tangle_seed;
 // --- background --- (studio 0.64's rules and "+N parts")
-#[path = "fake_background.rs"]
 pub mod background_seed;
 // --- maths ---
-#[path = "fake_maths.rs"]
 pub mod maths_seed;
 // --- render --- studio 0.64.1 provenance, lazy quotes, comments
-#[path = "fake_render.rs"]
 pub mod render_seed;
 
 type Sink = Arc<dyn Fn(CoreEvent) + Send + Sync>;
@@ -197,7 +185,7 @@ struct State {
     prov_unavailable: bool,
     /// The Agentic feed has no edition yet (the feed is offered).
     no_edition: bool,
-    /// Reading, subscriptions, mentions, site settings (see `fake_reading.rs`).
+    /// Reading, subscriptions, mentions, site settings (see `fake/reading_seed.rs`).
     rd: reading_seed::Seed,
     /// The server has the owner-API read extensions (test hook).
     read_ext: bool,
@@ -256,12 +244,12 @@ struct State {
     dictionary: blyg_core::dictionary::Dictionary,
     dictionary_taught: Vec<String>,
     // --- agentic writer --- the Agentic feed's edition as written here.
-    agentic: studio069::AgenticState,
+    agentic: studio069_seed::AgenticState,
     // --- site --- the public site's settings (`blyg_core::site`).
     site: blyg_core::site::SiteConfig,
     // --- contacts --- the address book and what the blyg sent.
     book: contacts_seed::Book,
-    // --- upkeep --- stale quotes refreshed, asked yet (`fake_upkeep.rs`).
+    // --- upkeep --- stale quotes refreshed, asked yet (`fake/upkeep_seed.rs`).
     upkeep: upkeep_seed::FakeUpkeep,
 }
 
@@ -463,7 +451,7 @@ impl FakeBackend {
                 trails: Vec::new(), // --- trails ---
                 trail_seq: 0,
                 access_ai: access_ai_seed::Seed::default(), // --- access-ai ---
-                dictionary: studio069::dictionary(),        // --- dictionary ---
+                dictionary: studio069_seed::dictionary(),        // --- dictionary ---
                 dictionary_taught: Vec::new(),              // --- dictionary ---
                 agentic: Default::default(),                // --- agentic writer ---
                 site: fake_site(),                          // --- site ---
@@ -1563,7 +1551,7 @@ impl Backend for FakeBackend {
         !self.lock().prov_unavailable
     }
 
-    // --- studio 0.71 --- generate on the fake blyg (`studio071::generate`).
+    // --- studio 0.71 --- generate on the fake blyg (`studio071_seed::generate`).
     fn generate_on_blyg(
         &self,
         id: &LocalId,
@@ -1583,7 +1571,7 @@ impl Backend for FakeBackend {
             }
             let now = Utc::now().to_rfc3339();
             let old = it.content_md.clone();
-            let filled = studio071::generate(&old, scope as usize, proceed, 0, &now)?;
+            let filled = studio071_seed::generate(&old, scope as usize, proceed, 0, &now)?;
             let Some((md, p)) = filled.spliced else {
                 return Ok(filled.outcome);
             };
@@ -3516,7 +3504,7 @@ impl Backend for FakeBackend {
     ) -> Result<Option<blyg_core::helpers::CatchUpSummary>> {
         simulate_latency(self.timing.publish);
         self.remote_guard()?;
-        Ok(Some(studio069::catch_up_summary()))
+        Ok(Some(studio069_seed::catch_up_summary()))
     }
 
     fn server_ai_settings(&self) -> Result<blyg_core::access_ai::ServerAiSettings> {
@@ -3643,7 +3631,7 @@ impl Backend for FakeBackend {
         Ok(out)
     }
     // --- end access-ai ---
-    // --- upkeep --- the sample's stale quotes and signals (`fake_upkeep.rs`).
+    // --- upkeep --- the sample's stale quotes and signals (`fake/upkeep_seed.rs`).
     fn cached_stale_quotes(&self) -> Vec<blyg_core::upkeep::ThreadFreshness> {
         upkeep_seed::cached(&self.lock())
     }

@@ -1,7 +1,7 @@
 //! Sample HTML is what a blyg would serve. A blyg bakes its directives
 //! (`[[id]]`, `![[id]]`, `[[+ …]]`) into links and quotes before it
 //! publishes, so served `content_html` never shows one outside code. Sample
-//! rows that did (a burst thread's raw `![[…]]` in `fake_background.rs`,
+//! rows that did (a burst thread's raw `![[…]]` in `fake/background_seed.rs`,
 //! fixed in 6d7ad13) made the Reader show what no studio ever sends.
 
 use super::*;
