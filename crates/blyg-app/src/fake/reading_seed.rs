@@ -219,7 +219,10 @@ impl blyg_render::Resolver for Held {
                     page: None,
                 })
             });
-            return cited.map_or(blyg_render::Resolution::NotFound, blyg_render::Resolution::Found);
+            return cited.map_or(
+                blyg_render::Resolution::NotFound,
+                blyg_render::Resolution::Found,
+            );
         };
         blyg_render::Resolution::Found(blyg_render::Found {
             origin: Some(r.origin.clone()),
