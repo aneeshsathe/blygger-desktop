@@ -1,6 +1,5 @@
-//! Writes the two `Backend` impls in src/connection.rs from the `Backend`
-//! trait, read from blyg-core's backend.rs on every build. There is no list
-//! to keep.
+//! Writes three `Backend` impls from the `Backend` trait, read from
+//! blyg-core's backend.rs on every build. There is no list to keep.
 //!
 //! - `SwitchBackend` is the backend the real app runs on; it hands every
 //!   call to the active blyg's backend: `fn m(&self, a..) -> R {
@@ -12,6 +11,13 @@
 //!   `not_connected()`, an `Option` is `None`, a `bool` is `false`, a
 //!   number or collection is empty. A defaulted method keeps the trait's
 //!   default. A return type with no rule fails the build, naming the fix.
+//! - `FakeBackend` (src/fake/, `BLYGGER_FAKE=1` and the tests) answers
+//!   every method from an inherent `impl FakeBackend` method of the same
+//!   name in its feature's file (`src/fake/<feature>.rs`): `fn m(&self,
+//!   a..) -> R { FakeBackend::m(self, a..) }`. A defaulted method with no
+//!   inherent one keeps the trait's default. A required method with no
+//!   inherent one fails the build, naming each: without it, `FakeBackend::m`
+//!   would be the trait method itself, calling itself forever.
 //!
 //! A method a type must answer differently is written in its inherent
 //! `impl SwitchBackend` / `impl Disconnected` under the trait method's
@@ -68,6 +74,64 @@ pub fn generate(manifest: &Path, out: &Path) {
     );
     std::fs::write(out.join("disconnected.rs"), disconnected.to_string())
         .expect("write disconnected.rs");
+
+    // fake.rs too: a method written there is as inherent as one in fake/.
+    let fake_rs = manifest.join("src/fake.rs");
+    let fake_dir = manifest.join("src/fake");
+    // (A directory reruns on a change to any file under it.)
+    println!("cargo:rerun-if-changed={}", fake_rs.display());
+    println!("cargo:rerun-if-changed={}", fake_dir.display());
+    let mut fake_files = vec![fake_rs];
+    rust_files(&fake_dir, &mut fake_files);
+    let own: Vec<String> = fake_files
+        .iter()
+        .flat_map(|f| hand_written(&parse(f), "FakeBackend"))
+        .collect();
+    let missing = required_missing(backend_trait, &own);
+    assert!(
+        missing.is_empty(),
+        "\n\nbuild_forwarding.rs: `FakeBackend` has no inherent method for the required \
+         `Backend` method(s): {}.\n\
+         Write each in an `impl FakeBackend` block in its feature's file, \
+         crates/blyg-app/src/fake/<feature>.rs:\n\
+         \n    pub(super) fn {}(&self, ..) -> .. {{ .. }}\n\n\
+         (the generated `impl Backend for FakeBackend` calls `FakeBackend::m`; with no \
+         inherent `m` that call is the trait method itself, and recurses forever).\n",
+        missing.join(", "),
+        missing.first().map_or("", String::as_str),
+    );
+    let fake = trait_impl(backend_trait, "FakeBackend", &own, |_, _| None);
+    std::fs::write(out.join("fake_forwarding.rs"), fake.to_string())
+        .expect("write fake_forwarding.rs");
+}
+
+/// The required trait methods `own` doesn't write.
+fn required_missing(backend_trait: &syn::ItemTrait, own: &[String]) -> Vec<String> {
+    backend_trait
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            syn::TraitItem::Fn(f) if f.default.is_none() => Some(f.sig.ident.to_string()),
+            _ => None,
+        })
+        .filter(|name| !own.contains(name))
+        .collect()
+}
+
+/// Every `.rs` file under `dir`, recursively, in a stable order.
+fn rust_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+    let mut entries: Vec<_> = std::fs::read_dir(dir)
+        .unwrap_or_else(|e| panic!("{dir:?}: {e}"))
+        .map(|e| e.expect("read_dir entry").path())
+        .collect();
+    entries.sort();
+    for p in entries {
+        if p.is_dir() {
+            rust_files(&p, out);
+        } else if p.extension().is_some_and(|x| x == "rs") {
+            out.push(p);
+        }
+    }
 }
 
 /// A generated method body; `uses_args: false` names its arguments `_`.
@@ -168,13 +232,18 @@ fn parse(path: &Path) -> syn::File {
     syn::parse_file(&text).unwrap_or_else(|e| panic!("{path:?}: {e}"))
 }
 
-/// The methods `ty`'s inherent impls write themselves.
+/// The methods `ty`'s inherent impls write themselves. One behind a `cfg`
+/// (a test hook) doesn't count: in a build without it, the generated call
+/// would be the trait method itself.
 fn hand_written(file: &syn::File, ty: &str) -> Vec<String> {
+    let has_cfg = |attrs: &[syn::Attribute]| attrs.iter().any(|a| a.path().is_ident("cfg"));
     file.items
         .iter()
         .filter_map(|item| match item {
             syn::Item::Impl(i)
-                if i.trait_.is_none() && i.self_ty.to_token_stream().to_string() == ty =>
+                if i.trait_.is_none()
+                    && !has_cfg(&i.attrs)
+                    && i.self_ty.to_token_stream().to_string() == ty =>
             {
                 Some(i)
             }
@@ -182,7 +251,7 @@ fn hand_written(file: &syn::File, ty: &str) -> Vec<String> {
         })
         .flat_map(|i| &i.items)
         .filter_map(|i| match i {
-            syn::ImplItem::Fn(f) => Some(f.sig.ident.to_string()),
+            syn::ImplItem::Fn(f) if !has_cfg(&f.attrs) => Some(f.sig.ident.to_string()),
             _ => None,
         })
         .collect()

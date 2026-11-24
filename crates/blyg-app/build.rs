@@ -14,9 +14,9 @@
 //!
 //! On Windows it also embeds the exe's icon (`windows_icon`).
 //!
-//! It also writes the `Backend` impls of `SwitchBackend` (forwarding) and
-//! `Disconnected` (not-connected answers) from the trait
-//! (`build_forwarding.rs`).
+//! It also writes the `Backend` impls of `SwitchBackend` (forwarding),
+//! `Disconnected` (not-connected answers) and `FakeBackend` (its inherent
+//! answers in src/fake/) from the trait (`build_forwarding.rs`).
 
 #![expect(
     clippy::disallowed_methods,
