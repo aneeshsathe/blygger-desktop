@@ -3844,6 +3844,9 @@ fn fake_withdrawn(st: &State, s: &blyg_core::TrailStop) -> bool {
 }
 
 #[cfg(test)]
+mod sample_html_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::mpsc;
