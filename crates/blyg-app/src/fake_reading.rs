@@ -179,10 +179,11 @@ fn post(
 /// the posts they name (a blyg never serves `![[id]]` as text; the Reader
 /// shows the HTML as served).
 fn bake_quotes(reading: &mut [ReadingItem], id: &str) {
-    let held = Held(reading.to_vec());
-    let Some(r) = reading.iter_mut().find(|r| r.remote_id == id) else {
+    let Some(at) = reading.iter().position(|r| r.remote_id == id) else {
         return;
     };
+    let held = Held(reading.to_vec(), reading[at].transclusions.clone());
+    let r = &mut reading[at];
     let mount = r.origin.trim_end_matches('/').to_string();
     let opts = blyg_render::RenderOpts {
         data_line: false,
@@ -198,13 +199,27 @@ fn bake_quotes(reading: &mut [ReadingItem], id: &str) {
 }
 
 /// The sample reading as a quote resolver (`bake_quotes`): sample HTML is
-/// ours, so it goes in as written.
-struct Held(Vec<ReadingItem>);
+/// ours, so it goes in as written. A post not held here resolves to the
+/// citation the quoting post froze (its `transclusions`), as the quoting
+/// blyg baked it.
+struct Held(Vec<ReadingItem>, Vec<TransclusionRef>);
 
 impl blyg_render::Resolver for Held {
     fn resolve(&self, id: &str) -> blyg_render::Resolution {
         let Some(r) = self.0.iter().find(|r| r.remote_id == id) else {
-            return blyg_render::Resolution::NotFound;
+            let cited = self.1.iter().find(|t| t.id == id).and_then(|t| {
+                let c = t.cited.as_ref()?;
+                Some(blyg_render::Found {
+                    origin: t.origin.clone(),
+                    id: id.to_string(),
+                    version: t.version.unwrap_or(1),
+                    kind: blyg_render::ItemKind::Fragment,
+                    content_html: blyg_render::render_markdown(c.excerpt.as_deref()?),
+                    author: c.source.clone(),
+                    page: None,
+                })
+            });
+            return cited.map_or(blyg_render::Resolution::NotFound, blyg_render::Resolution::Found);
         };
         blyg_render::Resolution::Found(blyg_render::Found {
             origin: Some(r.origin.clone()),
@@ -397,6 +412,7 @@ pub fn seed(now: DateTime<Utc>) -> Seed {
         selector: None,
     }];
     reading.push(reread);
+    bake_quotes(&mut reading, LIN_REREAD);
     let mut fork = post(
         &lin,
         LIN_FORK,
@@ -869,6 +885,10 @@ pub fn seed(now: DateTime<Utc>) -> Seed {
         (HOPPER_GARDENS.into(), lin.id.clone(), LIN_GARDENS.into()),
     ];
     bake_quotes(&mut reading, ADA_REPLY);
+    // The sample conversation, each post after the one it quotes.
+    for id in [TALK_B, TALK_SIDE, TALK_C, TALK_D] {
+        bake_quotes(&mut reading, id);
+    }
     Seed {
         hoppers,
         hopper_items,
