@@ -42,7 +42,7 @@ won't work.
 | Themes (all ten built-ins, with inheritance and derived colours) | `blyg_core::config::theme` | dependency |
 | Reading view-model: order, visibility, titles, hosts, badges, dates, reading search, reply stubs, partial quotes, quote labels | `crates/blyg-app/src/reading/vm.rs` | compiled unchanged (`#[path]`), with small shims in `src/reading/mod.rs` |
 | Sample posts | `crates/blyg-app/src/fake.rs` | ported to `src/seed.rs` |
-| Sample reading (subscriptions, posts, hoppers) | `crates/blyg-app/src/fake_reading.rs` | compiled unchanged (`#[path]`) |
+| Sample reading (subscriptions, posts, hoppers) | `crates/blyg-app/src/fake/reading_seed.rs` | compiled unchanged (`#[path]`) |
 | Shelf (📚, 50 at most, shelved first), read state, hoppers, reply stubs | the `shelf` branch's behaviour | `src/store.rs`, `src/read_api.rs` |
 | Store (search, create, save, kind, scratch notes, publish, delete, discard) | `fake.rs`'s behaviour | `src/store.rs` |
 | Live mode: owner-API requests, answers, paging, error mapping; the outbox and conflicts | `blyg_core::api` (wire types, `contract`, `imported_row`) | `src/api.rs`, `src/live.rs` (the page's `live.js` only fetches) |

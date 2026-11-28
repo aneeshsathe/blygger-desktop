@@ -77,3 +77,4 @@ goes once its mistake is a compile error):
 | tests hold cmd for a click through `Modifiers::secondary_key()` or a per-platform `match`, never the platform key bare (a deliberate use says `the platform key itself` in a comment) | `crates/blyg-app/src/key_handlers_tests.rs` (`tests_dont_hold_the_platform_key_bare`) |
 | a test's extension processes end when the test does (a window's host is made through `extensions::new_host`, which stops it at the test's end) | `crates/blyg-app/src/extensions/children_tests.rs` (`a_tests_extension_children_end_with_it`) |
 | shell that CI or a release runs has no bash pattern substitution (`${var//…}`), and the release-notes script finishes on a large changelog under `/bin/bash` 3.2 | `blyg-core/tests/it/shell_scripts.rs` |
+| sample data's HTML is what a blyg serves: no raw `[[`, `![[` or `[[+` outside code | `crates/blyg-app/src/fake/sample_html_tests.rs` (`sample_html_has_no_raw_brackets`) |

@@ -82,7 +82,7 @@ Journeys (0.28.0):
 
 ## Gotchas
 
-- Sample reading is `fake_reading.rs` / `fake::reading_seed` (Ada, Lin, Omar
+- Sample reading is `fake/reading_seed.rs` / `fake::reading_seed` (Ada, Lin, Omar
   on `*.blyg.example.com`). Unread counts in the title bar come from it.
 - No sample post has its current version pinned (forking it, 0.28.0): the
   test `a_pinned_current_version_forks_from_the_current_view` pins one with

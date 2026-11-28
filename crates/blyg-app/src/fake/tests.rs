@@ -1,0 +1,150 @@
+use super::*;
+use std::sync::mpsc;
+
+fn fake() -> (FakeBackend, mpsc::Receiver<CoreEvent>) {
+    let mut b = FakeBackend::with_timing(Timing::instant());
+    b.media_dir = None; // don't write into the data dir from tests
+    let (tx, rx) = mpsc::channel();
+    let tx = Mutex::new(tx);
+    b.set_event_sink(Box::new(move |e| {
+        let _ = tx.lock().unwrap().send(e);
+    }));
+    (b, rx)
+}
+
+fn wait_for(rx: &mpsc::Receiver<CoreEvent>, want: CoreEvent) -> bool {
+    let deadline = std::time::Instant::now() + Duration::from_secs(2);
+    while let Some(left) = deadline.checked_duration_since(std::time::Instant::now()) {
+        match rx.recv_timeout(left) {
+            Ok(e) if e == want => return true,
+            Ok(_) => continue,
+            Err(_) => return false,
+        }
+    }
+    false
+}
+
+/// --- syndication --- Copies elsewhere belong to one fake blyg: fakes
+/// in parallel tests never see each other's, even under the same local
+/// id (`local-<n>-<ms>` repeats across tests started in the same
+/// millisecond). A shared list once made the auto cross-post test skip
+/// a site another test had recorded a copy on.
+#[test]
+fn copies_elsewhere_belong_to_one_fake() {
+    let (a, _) = fake();
+    let (b, _) = fake();
+    let id = a.create_draft(Kind::Fragment, "Low water.").unwrap();
+    a.publish(&id, None).unwrap();
+    let copy = blyg_core::syndication::SyndicationEntry::new(
+        "https://substack.com/@tidepools/note/c-7",
+        1,
+    );
+    a.set_syndication(&id, &[copy]).unwrap();
+    assert_eq!(a.syndication(&id).len(), 1);
+    assert!(
+        b.syndication(&id).is_empty(),
+        "another fake's copies leaked"
+    );
+}
+
+#[test]
+fn seeded_newest_first_and_search() {
+    let (b, _) = fake();
+    let items = b.items();
+    assert_eq!(items.len(), 6);
+    assert!(items[0].title().starts_with("A lighthouse"));
+    assert_eq!(b.search("HARB").len(), 1);
+    assert_eq!(b.search("").len(), 6);
+    assert!(b.search("zzz").is_empty());
+}
+
+#[test]
+fn save_cycles_saving_then_synced() {
+    let (b, rx) = fake();
+    let id = b.items()[0].local_id.clone();
+    b.save(&id, "changed").unwrap();
+    assert_eq!(
+        rx.recv_timeout(Duration::from_secs(1)).unwrap(),
+        CoreEvent::SyncStatus(SyncStatus::Saving)
+    );
+    assert!(wait_for(&rx, CoreEvent::SyncStatus(SyncStatus::Synced)));
+    let it = b.item(&id).unwrap();
+    assert_eq!(it.content_md, "changed");
+    assert!(!it.pending_sync);
+    assert_eq!(b.items()[0].local_id, id, "most recently updated first");
+}
+
+#[test]
+fn editing_public_marks_dirty_and_publish_bumps_version() {
+    let (b, _) = fake();
+    let id = LocalId("01J9M2A".into());
+    b.save(&id, "On friction, revised.").unwrap();
+    assert!(b.item(&id).unwrap().dirty);
+    let out = b.publish(&id, Some("typo")).unwrap();
+    assert_eq!(out.version, 4);
+    assert!(out.permalink.contains("/f/"));
+    let it = b.item(&id).unwrap();
+    assert!(!it.dirty);
+    assert_eq!(
+        b.versions(&id).unwrap().last().unwrap().note.as_deref(),
+        Some("typo")
+    );
+}
+
+#[test]
+fn offline_queues_and_blocks_remote() {
+    let (b, rx) = fake();
+    b.set_offline(true);
+    let id = b.items()[0].local_id.clone();
+    b.save(&id, "on a plane").unwrap();
+    assert!(wait_for(
+        &rx,
+        CoreEvent::SyncStatus(SyncStatus::Offline { pending: 1 })
+    ));
+    assert!(matches!(b.publish(&id, None), Err(CoreError::Offline)));
+    b.set_offline(false);
+    assert!(wait_for(&rx, CoreEvent::SyncStatus(SyncStatus::Synced)));
+}
+
+#[test]
+fn over_limit_fragment_rejected() {
+    let (b, _) = fake();
+    let id = b.create_draft(Kind::Fragment, &"x".repeat(1001)).unwrap();
+    assert!(matches!(
+        b.publish(&id, None),
+        Err(CoreError::Rejected { status: 400, .. })
+    ));
+    b.set_kind(&id, Kind::Thread).unwrap();
+    assert!(b.publish(&id, None).unwrap().permalink.contains("/t/"));
+}
+
+#[test]
+fn conflict_resolution() {
+    let (b, rx) = fake();
+    let id = LocalId("01J9K7T".into());
+    b.trigger_conflict(&id);
+    let mut theirs = None;
+    while let Ok(e) = rx.recv_timeout(Duration::from_secs(1)) {
+        if let CoreEvent::Conflict { theirs: t, .. } = e {
+            theirs = Some(t);
+            break;
+        }
+    }
+    let theirs = theirs.expect("conflict event");
+    assert!(theirs.starts_with("Notes on Field Guide to Small Gardens, part 1"));
+    assert!(b.item(&id).unwrap().conflict);
+    let before = b.items().len();
+    b.resolve_conflict(&id, Resolution::KeepBoth).unwrap();
+    assert_eq!(b.items().len(), before + 1);
+    assert_eq!(b.item(&id).unwrap().content_md, theirs);
+    assert!(!b.item(&id).unwrap().conflict);
+}
+
+#[test]
+fn upload_returns_relative_media_url() {
+    let (b, _) = fake();
+    let m = b
+        .upload_media(vec![1, 2, 3], "image/png", None, None)
+        .unwrap();
+    assert!(m.url.starts_with("media/") && m.url.ends_with(".png"));
+}

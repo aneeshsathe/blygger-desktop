@@ -1,7 +1,7 @@
 //! --- upkeep --- Stale quotes, signals, version diffs, alt text and Copy
 //! Link in a headless window, against a zero-latency FakeBackend (whose
 //! sample thread "Notes on The Field Guide to Small Gardens" has a stale
-//! quote, `fake_upkeep.rs`).
+//! quote, `fake/upkeep_seed.rs`).
 
 use std::sync::Arc;
 
@@ -16,7 +16,7 @@ use crate::prefs::Prefs;
 const CONNECTED: &str = "# test config\nblyg-url = https://blyg.example.com\n";
 /// The sample's published thread with a stale quote (v2).
 const STALE: &str = crate::fake::upkeep_seed::STALE_THREAD;
-/// The sample's fragment with three versions of text (`fake_reading.rs`).
+/// The sample's fragment with three versions of text (`fake/reading_seed.rs`).
 const FRICTION: &str = "01J9M2A";
 
 fn setup(cx: &mut TestAppContext) -> (Entity<MainView>, Arc<FakeBackend>, &mut VisualTestContext) {

@@ -144,7 +144,7 @@ pub fn items(now: DateTime<Utc>) -> Vec<Item> {
 /// The native fake's reading data (subscriptions, the reading list with
 /// stubs, forks and quotes between posts, hoppers), compiled unchanged.
 /// It names the sample blyg as `super::ORIGIN`.
-#[path = "../../blyg-app/src/fake_reading.rs"]
+#[path = "../../blyg-app/src/fake/reading_seed.rs"]
 pub mod reading_seed;
 
 /// Everything the Read tab shows: the fake's reading seed plus the
