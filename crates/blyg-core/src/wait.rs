@@ -163,3 +163,7 @@ impl Budget {
 fn sleep(d: Duration) {
     std::thread::sleep(d);
 }
+
+#[cfg(test)]
+#[path = "wait_tests.rs"]
+mod tests;
