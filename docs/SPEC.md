@@ -3,14 +3,16 @@
 Burrow is a blygger client (called Blygger Desktop up to 0.6.0; only the
 displayed name changed, see "Naming" below). A native macOS client for a Blygger blog ("blyg") running the Blygger reference
 Worker (blygger-studio) 0.49.12 or later, stock and fully supported: Burrow speaks
-the studio's private API contracts 5.x and 6.x (`blyg_core::api::CONTRACT_MAJOR` to
+the studio's private API contracts 5.x, 6.x and 7.x (`blyg_core::api::CONTRACT_MAJOR` to
 `CONTRACT_MAJOR_NEWEST`). On an older blyg (or a Worker fork) nothing syncs: local
 changes wait until the studio is updated, and Burrow says so once, with a status-bar
 notice. On a newer contract sync goes on but removes nothing held here ("Contract
 guard" below). `docs/SERVER.md` has the
-details. **Synced to** blygger-studio v0.71.0 (contract 6.3.0; Burrow 0.28.0), whose
-rendering Burrow's matches (`docs/RENDER.md`), and blygger-spec protocol 0.4 r23 (f5817bd,
-`docs/CONFORMANCE.md`). The floor stays `MIN_STUDIO` (0.49.12): every newer
+details. **Contract vendored**: blygger-studio v0.75.0 (contract 7.3.0; Burrow 0.29.2),
+so a 7.x blyg syncs and prunes as one Burrow knows. **Features synced to** v0.71.0
+(contract 6.3.0; Burrow 0.28.0), whose rendering Burrow's matches (`docs/RENDER.md`);
+studio 0.72-0.75's private items, Notebook mode and Agentic driver are Burrow 0.30.0.
+Protocol: blygger-spec 0.4 r23 (f5817bd, `docs/CONFORMANCE.md`). The floor stays `MIN_STUDIO` (0.49.12): every newer
 feature is asked for only when the blyg's capabilities or answers offer it. Goal: **zero
 friction between a thought and a published post.** The feel target is
 Notational Velocity: one window, type to search, ⏎ to create, nothing ever
@@ -431,8 +433,8 @@ Error bodies are `{code, message, details?}` (`details.issues: [{path, message}]
 validation failures); a wrong method is `405`.
 
 **Contract guard.** Before any list is read, once a session, sync reads `GET
-{blyg-url}/api/capabilities` (`Api::contract_version`, authenticated) and checks its
-`contractVersion` (`api::contract`): majors 5 and 6 are spoken (`CONTRACT_MAJOR`,
+{blyg-url}/api/capabilities` (`Api::capabilities_read`, authenticated) and checks its
+`contractVersion` (`api::contract`): majors 5 to 7 are spoken (`CONTRACT_MAJOR`,
 `CONTRACT_MAJOR_NEWEST`); anything older, or a 404 (a studio before 0.49.7, a Worker
 fork), is `ServerOutdated` ("Burrow needs blygger-studio 0.49.12 or later",
 `api::MIN_STUDIO`) and nothing is pushed or pulled. The connect check refuses it too
@@ -440,7 +442,7 @@ fork), is `ServerOutdated` ("Burrow needs blygger-studio 0.49.12 or later",
 
 A newer major, or a `contractVersion` that isn't a number ("next"), is
 `Contract::Newer` (Burrow 0.28.0; before, each new major was an outage until a release
-added it, as contract 6 was in 0.27.3). Sync goes on, each feature gated on the
+added it, as contract 6 was in 0.27.3 and contract 7 in 0.29.2). Sync goes on, each feature gated on the
 operations the capabilities list, as on any studio, and your writes (publish, edits,
 read marks, hoppers) go through. But a page in a shape Burrow doesn't know
 would read as an empty or ended list, so **nothing held here is removed on that
@@ -471,10 +473,51 @@ it once a session (`CoreEvent::ServerNewer`, a toast: "Your blyg
 runs a newer studio", `server_notice::newer_toast_sub`). The connect check lets such a
 blyg connect.
 
+**A contract Burrow knows can still hide posts from it** (studio 0.73, contract 7.0.0;
+`api::hides_items`, `api::narrow_prune`, `crates/blyg-core/tests/it/private_scope.rs`).
+Private items moved behind a permission of their own, `owner:private`, which
+`owner:read` does not imply, so a sign-in made before studio 0.73 keeps working and
+quietly stops seeing them. The studio's rule is that such an item answers *exactly* as
+an id no item has: 404 on every `/api/items/{id}` route and its media, and left out of
+item lists, `/api/items/summary`'s counts, `/api/search`, the reader's `own` and
+`private` sources, hopper memberships and hopper counts. No 403 says so, by design.
+
+So on contract 7 an absence stops meaning a deletion, and `Prune::Allowed` is no longer
+the contract's to give alone. `GET /api/capabilities` carries `scopes`, the permissions
+*this access* holds (contract 7.0.0, added for this), and Burrow narrows the contract's
+decision with it: while `scopes` is served and lacks `owner:private`, lists remove
+nothing held here, exactly as on a newer contract. A studio with no `scopes` key has no
+private items either, so its lists prune as they always did. The scopes are read in the
+same call as the contract (`Api::capabilities_read`), and again wherever the contract is
+(`Engine::recheck_contract`), so a grant re-made with the permission starts pruning
+again without a restart, and one that loses it stops.
+
+The gate asks the permissions and never the contract number, and never `operations`:
+that list is filtered by the *statically* required scopes, so `publishItem` is offered
+to any publish-scoped token even though a private publish from it is refused. Burrow
+asks for `owner:private` at sign-in (`oauth::OWNER_SCOPES`, filtered to what the blyg
+lists), and `scopes_supported` on the auth metadata — readable unauthenticated, unlike
+`scopes` — is what tells Burrow a blyg offers the permission at all.
+
+**Generation provenance is the studio's on contract 7.** `provenance` was dropped from
+item create and edit, and those bodies are strict, so sending it is a 400 naming the
+key. Burrow tells that refusal apart from one about the field's *contents* (a cited post
+that no longer resolves, which its retry ladder strips and sends again:
+`api::refuses_key` against `Engine::push_provenance`), remembers it
+(`sync::PROVENANCE_UNAVAILABLE`), and never asks again — it used to cost six requests
+where one would do, on every save of a post with generated text. Text generated in
+Burrow then publishes with no model and no sources, which is a decision-#37 failure, so
+it is said once while the author is still writing rather than at publish time
+(`CoreEvent::ProvenanceUnavailable`, `server_notice::NO_DISCLOSURE_TOAST`); the
+publish-time warning (`ai::generate::publish_needs_warning`) stays as the backstop.
+Marking such text in the text instead (`[TK]impyrt=…[/TK]`) discloses no sources at all
+(`sources: []` by grammar) and takes the instruction's place, so it is not a silent
+substitute; carrying the instruction in a comment to self beside it is Burrow 0.30.0.
+
 The authoritative contract is upstream blygger-studio's OpenAPI document
 (`openapi.json`, contract 5.0.0 from studio v0.49.12, vendored as
 `crates/blyg-core/tests/fixtures/openapi.json`, and the test mock checks all traffic
-against it). The newest studio's contract (6.3.0, studio v0.71.0) is vendored as
+against it). The newest studio's contract (7.3.0, studio v0.75.0) is vendored as
 `openapi-current.json` beside it, and the e2e checks a real studio's answers against that. Its route guide is `docs/api.md` in https://github.com/blygger/blygger-studio.
 The key points:
 
@@ -564,7 +607,7 @@ The key points:
 - Read state is advertised on `GET /api/reading` (`readState`, `readStateClear`), read
   once a session from `GET /api/reading?limit=1`.
 
-**Change counters, and conditional reads** (`sync/mod.rs`, `api/conditional.rs`, `api/read_batch.rs`). Each pull first reads `GET /api/changes` (one small answer: an `epoch` and a counter per domain) and re-reads only the lists whose counters moved (`ITEMS_DEPS`, `READING_DEPS`, …); a new epoch forgets every stored counter. **Studio 0.65 (contract 5.14.0, studio#152) deprecates `/api/changes`; 0.66 keeps it; 0.67 removes it with contract 6.** Studio 0.65 also answers every private `GET` but `/changes` with an `ETag` (and `Cache-Control: private, no-cache`), and a bodyless `304` when the request's `If-None-Match` matches. There is no capability for it: a blyg offers it when its answers carry an `ETag`. Burrow keeps each URL's last `200` body beside its ETag (in memory, per credential and blyg; whole URL, cursor and query included, as the key; `KEEP_BYTES` 32 MB, least recently used first; no body over 8 MB), asks with `If-None-Match` only where it holds one, and hands a `304` the kept body byte for byte: **a 304 is never read as an empty answer**, so nothing is pruned on a 304 that a 200 wouldn't prune, and a 304 with no body kept is asked again without a validator. `POST /api/read-batch` children take `ifNoneMatch` the same way (sent only with a kept ETag, since an older studio's strict child schema refuses the key) and a `{status: 304, body: null}` child gets the kept body. While counters exist they stay the idle check, and conditional reads only make the re-reads they call for cheaper. When `/changes` answers 404 it isn't asked again for `CHANGES_RECHECK` (3 h), and sync goes by conditional reads (`Engine::validating`): every list is asked each pull (every 60 s), an unchanged one comes back 304 as held, the reading list's head page says whether it moved, and the safety net paces only the reading list's whole walks. A new launch asks its first pull unconditionally. Contract 6 is spoken since 0.27.3 (`CONTRACT_MAJOR_NEWEST`); a later major syncs without removing anything ("Contract guard").
+**Change counters, and conditional reads** (`sync/mod.rs`, `api/conditional.rs`, `api/read_batch.rs`). Each pull first reads `GET /api/changes` (one small answer: an `epoch` and a counter per domain) and re-reads only the lists whose counters moved (`ITEMS_DEPS`, `READING_DEPS`, …); a new epoch forgets every stored counter. **Studio 0.65 (contract 5.14.0, studio#152) deprecates `/api/changes`; 0.66 keeps it; 0.67 removes it with contract 6.** Studio 0.65 also answers every private `GET` but `/changes` with an `ETag` (and `Cache-Control: private, no-cache`), and a bodyless `304` when the request's `If-None-Match` matches. There is no capability for it: a blyg offers it when its answers carry an `ETag`. Burrow keeps each URL's last `200` body beside its ETag (in memory, per credential and blyg; whole URL, cursor and query included, as the key; `KEEP_BYTES` 32 MB, least recently used first; no body over 8 MB), asks with `If-None-Match` only where it holds one, and hands a `304` the kept body byte for byte: **a 304 is never read as an empty answer**, so nothing is pruned on a 304 that a 200 wouldn't prune, and a 304 with no body kept is asked again without a validator. `POST /api/read-batch` children take `ifNoneMatch` the same way (sent only with a kept ETag, since an older studio's strict child schema refuses the key) and a `{status: 304, body: null}` child gets the kept body. While counters exist they stay the idle check, and conditional reads only make the re-reads they call for cheaper. When `/changes` answers 404 it isn't asked again for `CHANGES_RECHECK` (3 h), and sync goes by conditional reads (`Engine::validating`): every list is asked each pull (every 60 s), an unchanged one comes back 304 as held, the reading list's head page says whether it moved, and the safety net paces only the reading list's whole walks. A new launch asks its first pull unconditionally. Contract 6 is spoken since 0.27.3 and contract 7 since 0.29.2 (`CONTRACT_MAJOR_NEWEST`); a later major syncs without removing anything ("Contract guard").
 
 **Read-state sync** (see `docs/SERVER.md`): each row's `readVersion`; `PUT
 /api/reading/:sub/:remoteId/read {version, readAt?}`, `POST /api/reading/read {items:

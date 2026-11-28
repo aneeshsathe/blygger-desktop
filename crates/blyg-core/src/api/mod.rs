@@ -79,8 +79,49 @@ pub const CONTRACT_MAJOR: u64 = 5;
 
 /// The newest private API contract major this Burrow speaks. Contract 6
 /// (studio 0.67) only drops `GET /api/changes`, which sync already does
-/// without (`api::conditional`).
-pub const CONTRACT_MAJOR_NEWEST: u64 = 6;
+/// without (`api::conditional`). Contract 7 (studio 0.73) moves private
+/// items behind `owner:private` and stops taking a client's `provenance`;
+/// what a list's omission means now depends on the scopes this access
+/// holds, which is why pruning asks [`hides_items`] as well as the
+/// contract.
+pub const CONTRACT_MAJOR_NEWEST: u64 = 7;
+
+/// The scope a studio grants before it will show this access its private
+/// items (contract 7.0.0, studio 0.73). `owner:read` does not imply it.
+pub const PRIVATE_SCOPE: &str = "owner:private";
+
+/// Whether this access may be reading lists with things left out of them:
+/// the studio says which scopes the access holds (`scopes` in `GET
+/// /api/capabilities`, contract 7.0.0) and this one lacks
+/// [`PRIVATE_SCOPE`]. A private item is then absent from item lists, the
+/// summary's counts, search, the reader's own sources and hopper
+/// memberships, and answers 404 like an id no item has — with no 403 to
+/// react to. So absence stops meaning deletion, and lists may not prune
+/// ([`Prune::Withheld`]); the studio's `docs/client-access.md` requires
+/// exactly this of a syncing client.
+///
+/// `None` is a studio that doesn't say (every studio before contract 7),
+/// which has no private items to hide: its lists prune as they always did.
+///
+/// This asks the scopes and never the contract number, and never
+/// `operations`: that list is filtered by the *statically* required scopes,
+/// so `publishItem` is offered to any publish-scoped token even though a
+/// private publish from it is refused.
+pub fn hides_items(scopes: Option<&[String]>) -> bool {
+    scopes.is_some_and(|held| !held.iter().any(|s| s == PRIVATE_SCOPE))
+}
+
+/// The contract's prune decision, narrowed by what this access can see: a
+/// contract Burrow knows still removes nothing while the blyg's lists may
+/// be leaving private items out ([`hides_items`]). Withheld stays
+/// withheld — nothing widens a prune.
+pub fn narrow_prune(prune: Prune, scopes: Option<&[String]>) -> Prune {
+    if hides_items(scopes) {
+        Prune::Withheld
+    } else {
+        prune
+    }
+}
 
 /// The oldest blygger-studio Burrow syncs with, as a literal, so UI text
 /// can `concat!` it into `&'static str` consts (`blyg_core::min_studio!()`).
@@ -137,6 +178,31 @@ pub fn names_whole_blyg(e: &CoreError) -> bool {
         } => std::iter::once(message)
             .chain(details)
             .any(|m| m.contains("wholeBlyg")),
+        _ => false,
+    }
+}
+
+/// Whether `e` is a 400 refusing `key` as a key the request body may not
+/// hold at all, rather than complaining about its contents. The studio's
+/// bodies are strict, and an unknown key reads
+/// `request: Unrecognized key: "provenance"`, in the message and again in
+/// `details.issues`.
+///
+/// The difference matters where a field has both failure modes.
+/// `provenance` is refused by contract 7 outright (the server owns
+/// generation provenance now), and it was refused before that when a
+/// source no longer resolved — the first is permanent and worth
+/// remembering, the second is worth retrying with less
+/// (`Engine::push_provenance`).
+pub fn refuses_key(e: &CoreError, key: &str) -> bool {
+    match e {
+        CoreError::Rejected {
+            status: 400,
+            message,
+            details,
+        } => std::iter::once(message)
+            .chain(details)
+            .any(|m| m.contains("Unrecognized key") && m.contains(key)),
         _ => false,
     }
 }
@@ -691,11 +757,30 @@ impl Api {
     }
 
     pub fn contract_version(&self) -> Result<Option<String>> {
+        Ok(self.capabilities_read()?.0)
+    }
+
+    /// The contract version and the scopes this access holds, from the one
+    /// `GET /api/capabilities` that answers both (`scopes` is contract
+    /// 7.0.0's; `None` from a studio before it). Read together because the
+    /// prune decision needs both: a contract Burrow knows still withholds
+    /// prunes while this access may not see everything the lists hold
+    /// ([`hides_items`]).
+    pub fn capabilities_read(&self) -> Result<(Option<String>, Option<Vec<String>>)> {
         match self.call("GET", "/api/capabilities", None) {
-            Ok(v) => Ok(v
-                .get("contractVersion")
-                .and_then(Value::as_str)
-                .map(str::to_string)),
+            Ok(v) => {
+                let version = v
+                    .get("contractVersion")
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
+                let scopes = v.get("scopes").and_then(Value::as_array).map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_string)
+                        .collect()
+                });
+                Ok((version, scopes))
+            }
             Err(e @ CoreError::Unauthorized) => Err(e),
             Err(
                 e @ CoreError::Rejected {
@@ -705,7 +790,7 @@ impl Api {
             Err(e) if is_transient(&e) => Err(e),
             // 404 (no capabilities under this mount), or anything that
             // isn't a capabilities answer at this address.
-            Err(_) => Ok(None),
+            Err(_) => Ok((None, None)),
         }
     }
 

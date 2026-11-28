@@ -1462,6 +1462,14 @@ pub enum CoreEvent {
     /// here until Burrow is updated (`api::Contract::Newer`). Sent once per
     /// session, when first noticed.
     ServerNewer(String),
+    /// --- private items --- This blyg records the provenance of generated
+    /// text itself and will not take Burrow's (contract 7.0.0 dropped
+    /// `provenance` from item create and edit). Text generated in the app
+    /// publishes here with no model and no sources, so the author is told
+    /// while they are still writing rather than at publish time. Sent once
+    /// per local database, when first noticed; cleared if a later push with
+    /// provenance lands. See `Backend::provenance_available`.
+    ProvenanceUnavailable,
     /// The server turned out to be a stock blygger-studio, without the
     /// extensions in docs/SERVER.md (sent once per local database). See
     /// `Backend::server_extensions`.

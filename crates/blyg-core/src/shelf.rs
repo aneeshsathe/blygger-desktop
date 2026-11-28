@@ -34,8 +34,12 @@ pub const OWN: &str = crate::model::OWN_SUBSCRIPTION;
 
 /// The most entries the studio's shelf holds (`SHELF_MAX` in its
 /// `src/shelf.ts`); a `PUT` of more is refused outright, so a client never
-/// sends more.
-pub const SHELF_MAX: usize = 50;
+/// sends more. Contract 7.0.0 (studio 0.73) raised it from 50 to 1,000, as
+/// a technical ceiling rather than a product cap: a replace drops repeats
+/// first, keeping each entry's first position, and for an access that
+/// cannot see every entry the hidden ones keep their places while
+/// everything past the ceiling comes off the end of that access's own list.
+pub const SHELF_MAX: usize = 1000;
 
 /// The capabilities' operation names of the synced shelf: reading it
 /// (owner:read) and writing it (owner:manage). The studio lists only what

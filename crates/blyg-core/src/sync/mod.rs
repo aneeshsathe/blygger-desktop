@@ -72,6 +72,24 @@ pub const FULL_PULL_EVERY: Duration = Duration::from_secs(10 * 60);
 /// The longest the safety net backs off to (`SyncOptions::full_pull_max`).
 pub const FULL_PULL_MAX: Duration = Duration::from_secs(2 * 60 * 60);
 
+/// How often background pulls re-read the head of the reading list
+/// (`SyncOptions::reading_gap`).
+///
+/// Five minutes, which is what the Studio itself does. `/api/reading` and
+/// `/api/reading/summary` are the two reads the studio deliberately leaves
+/// out of its conditional short-circuit (`revisionReads` in its
+/// `src/conditional-operation.ts`), because both can depend on an import
+/// backfill that advances no change counter: they render in full and are
+/// hashed before the `ETag` check, so a 304 saves the body but not the
+/// database reads behind it. On a small node one run is about 16,000 rows,
+/// and studio 0.72.2 cut the Studio's own polling from 15 seconds to this
+/// after a free D1 tier was spent in two hours (studio#180, fredcy).
+///
+/// Everything else Burrow polls *is* in that set, so a 304 there costs the
+/// blyg nothing: the gap belongs on this one read, not on the whole
+/// schedule.
+pub const READING_GAP: Duration = Duration::from_secs(5 * 60);
+
 /// The safety net's next interval after a pass that read everything whole
 /// because it was due: back to `opts.full_pull_every` when it found what
 /// the counters missed (`surprise`), else twice `last`, up to
@@ -107,7 +125,9 @@ pub const READ_CLEAR: &str = "read_clear";
 /// How hard Burrow polls the blyg (`sync-cadence` in the config file).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SyncCadence {
-    /// Change checks every 15 s, like Studio.
+    /// Change checks every minute, and the reading list's head every five
+    /// ([`READING_GAP`], which is the Studio's own interval for it since
+    /// studio 0.72.2).
     #[default]
     Normal,
     /// For a blyg on a metered or free database plan (Cloudflare D1's free
@@ -198,7 +218,7 @@ impl Default for SyncOptions {
             lineage_fetches: 20,
             full_pull_every: FULL_PULL_EVERY,
             full_pull_max: FULL_PULL_MAX,
-            reading_gap: Duration::from_secs(60),
+            reading_gap: READING_GAP,
             server_backoff_initial: Duration::from_secs(30),
             server_backoff_max: Duration::from_secs(30 * 60),
             conditional_reads: true,
@@ -821,11 +841,16 @@ impl Engine {
         if self.state().compatible {
             return Ok(());
         }
-        let contract = crate::api::contract(self.api.contract_version()?.as_deref());
+        let (version, scopes) = self.api.capabilities_read()?;
+        let contract = crate::api::contract(version.as_deref());
         let Some(prune) = contract.prune() else {
             self.mark_outdated();
             return Err(CoreError::ServerOutdated);
         };
+        // --- private items --- A contract Burrow knows still removes
+        // nothing while this access may be reading lists with private items
+        // left out of them (contract 7.0.0).
+        let prune = crate::api::narrow_prune(prune, scopes.as_deref());
         self.store.set_lists_prune(prune);
         self.note_syndication_served(); // --- syndication ---
         self.note_background_served(); // --- background ---
@@ -1228,10 +1253,27 @@ impl Engine {
         content: &str,
         scopes: &[Option<ScopeProvenance>],
     ) -> Result<crate::api::wire::WireItem> {
+        // --- private items --- A studio on contract 7 owns generation
+        // provenance and its item bodies are strict, so the field is
+        // refused as a key, not as contents: there is nothing to retry
+        // with less of. Once that's known, the text goes on its own and
+        // the ladder is never walked again — it used to cost six requests
+        // where one would do, on every save of a generated item.
+        if self.store.meta(PROVENANCE_UNAVAILABLE).is_some() {
+            let w = self.api.save_item(sid, rev, content)?;
+            self.store.prov_pushed(id, content, &vec![None; scopes.len()])?;
+            return Ok(w);
+        }
         let message = match self.api.save_item_provenance(sid, rev, content, scopes) {
             Ok(w) => {
                 self.provenance_landed()?;
                 self.store.prov_pushed(id, content, scopes)?;
+                return Ok(w);
+            }
+            Err(e) if crate::api::refuses_key(&e, "provenance") => {
+                self.provenance_unavailable()?;
+                let w = self.api.save_item(sid, rev, content)?;
+                self.store.prov_pushed(id, content, &vec![None; scopes.len()])?;
                 return Ok(w);
             }
             Err(CoreError::Rejected {
@@ -1283,6 +1325,20 @@ impl Engine {
     fn provenance_landed(&self) -> Result<()> {
         if self.store.meta(PROVENANCE_UNAVAILABLE).is_some() {
             self.store.delete_meta(PROVENANCE_UNAVAILABLE)?;
+        }
+        Ok(())
+    }
+
+    /// This blyg records generation provenance itself and will not take
+    /// Burrow's (contract 7.0.0). Remembered, so the next save doesn't ask
+    /// again, and said once: text generated in the app will publish here
+    /// with no model and no sources, which the author needs to know while
+    /// they are still writing rather than at publish time
+    /// (`Backend::provenance_available`, `ai::generate::publish_needs_warning`).
+    fn provenance_unavailable(&self) -> Result<()> {
+        if self.store.meta(PROVENANCE_UNAVAILABLE).is_none() {
+            self.store.set_meta(PROVENANCE_UNAVAILABLE, "1")?;
+            self.emit(CoreEvent::ProvenanceUnavailable);
         }
         Ok(())
     }

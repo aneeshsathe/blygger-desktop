@@ -758,6 +758,9 @@ impl MainView {
             CoreEvent::Error(msg) => self.show_toast(msg, None, cx),
             CoreEvent::ServerOutdated => self.server_outdated(cx),
             CoreEvent::ServerNewer(contract) => self.server_newer(&contract, cx),
+            // --- private items --- This blyg won't take Burrow's AI
+            // disclosure (`server_notice::provenance_unavailable`).
+            CoreEvent::ProvenanceUnavailable => self.provenance_unavailable(cx),
             // The "older than 0.40" sheet is gone: below the 0.47 floor the
             // outdated notice already says it all (`server_notice`).
             CoreEvent::ServerLimited => {}
