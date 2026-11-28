@@ -169,6 +169,17 @@ pub struct State {
     /// (`listContacts`…): Burrow gates each feature on these, not on the
     /// version.
     pub operations: Vec<String>,
+    // --- private items --- (studio 0.73, contract 7.0.0)
+    /// The scopes `GET /api/capabilities` says this access holds, in its
+    /// `scopes` key (contract 7.0.0, added so a client can tell an item it
+    /// may not see from one that is gone). `None`: a studio before 7, which
+    /// has no such key.
+    pub scopes: Option<Vec<String>>,
+    /// Item ids this access may not see: a token without `owner:private`
+    /// reading a private item. The studio's rule is that such an item
+    /// answers *exactly* as an id no item has, so these are left out of
+    /// every list and answer 404 on every item route.
+    pub hidden_items: BTreeSet<String>,
     /// `GET /api/contacts` (`None`: not served, 404).
     pub contacts: Option<Vec<Value>>,
     /// Handles a publish reports as `unresolvedHandles`.
@@ -1072,26 +1083,35 @@ fn dispatch(req: &Req, s: &mut State, segs: &[&str]) -> Reply {
                 .filter(|id| !id.starts_with("ext"))
                 .chain(s.operations.iter().cloned())
                 .collect();
-            (
-                200,
-                json!({
-                    "contractVersion": s.contract_version.as_deref().unwrap_or(CONTRACT_VERSION),
-                    "endpoints": { "publicBase": format!("{o}/"), "studio": format!("{o}/studio"),
-                        "api": format!("{o}/api"), "issuer": o, "mcp": format!("{o}/mcp"),
-                        "media": format!("{o}/media") },
-                    "operations": ops,
-                    "extensions": [],
-                }),
-            )
+            let mut caps = json!({
+                "contractVersion": s.contract_version.as_deref().unwrap_or(CONTRACT_VERSION),
+                "endpoints": { "publicBase": format!("{o}/"), "studio": format!("{o}/studio"),
+                    "api": format!("{o}/api"), "issuer": o, "mcp": format!("{o}/mcp"),
+                    "media": format!("{o}/media") },
+                "operations": ops,
+                "extensions": [],
+            });
+            // --- private items --- The scopes this access holds (contract
+            // 7.0.0, studio 0.73). A studio before it has no such key, so
+            // `None` leaves it out rather than serving an empty list.
+            if let Some(sc) = &s.scopes {
+                caps["scopes"] = json!(sc);
+            }
+            (200, caps)
         }
         ("GET", ["api", "changes"]) => (200, changes(s)),
         // ---- items
         ("GET", ["api", "items", "summary"]) => {
-            let n = |f: &dyn Fn(&SItem) -> bool| s.items.values().filter(|i| f(i)).count();
+            // A hidden item is left out of the counts too, silently: the
+            // studio gives no 403 to react to (contract 7.0.0).
+            let seen = |i: &SItem| !s.hidden_items.contains(&i.id);
+            let n = |f: &dyn Fn(&SItem) -> bool| {
+                s.items.values().filter(|i| seen(i) && f(i)).count()
+            };
             (
                 200,
                 json!({
-                    "all": s.items.len(),
+                    "all": s.items.values().filter(|i| seen(i)).count(),
                     "drafts": n(&|i| i.status == "draft"),
                     "changes": n(&|i| i.status == "public" && i.dirty),
                     "public": n(&|i| i.status == "public"),
@@ -1105,6 +1125,7 @@ fn dispatch(req: &Req, s: &mut State, segs: &[&str]) -> Reply {
             let mut v: Vec<&SItem> = s
                 .items
                 .values()
+                .filter(|i| !s.hidden_items.contains(&i.id))
                 .filter(|i| status.as_ref().is_none_or(|st| &i.status == st))
                 .filter(|i| dirty.as_ref().is_none_or(|d| i.dirty.to_string() == *d))
                 .collect();
@@ -1159,8 +1180,9 @@ fn dispatch(req: &Req, s: &mut State, segs: &[&str]) -> Reply {
             (200, page(req, s, &key, all, 100, 100, None, usize::MAX)?)
         }
         ("GET", ["api", "items", id]) => match s.items.get(*id) {
-            None => not_found(),
-            Some(it) => (200, item_detail(it, s)),
+            // A hidden item answers exactly as an id no item has.
+            Some(it) if !s.hidden_items.contains(&it.id) => (200, item_detail(it, s)),
+            _ => not_found(),
         },
         ("PATCH", ["api", "items", id]) => {
             let Some(it) = s.items.get(*id).cloned() else {

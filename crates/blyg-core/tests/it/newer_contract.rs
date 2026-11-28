@@ -83,7 +83,7 @@ fn drop_everything(env: &Env) {
 
 #[test]
 fn a_newer_contract_syncs_and_removes_nothing_held_here() {
-    let env = env_at("7.0.0");
+    let env = env_at("8.0.0");
     let b = open(&env);
     b.sync_now().expect("a newer contract still syncs");
     b.refresh_contacts().unwrap();
@@ -116,7 +116,7 @@ fn a_version_that_isnt_a_number_is_a_newer_contract() {
 
 #[test]
 fn a_newer_contract_still_takes_your_writes() {
-    let env = env_at("7.0.0");
+    let env = env_at("8.0.0");
     let b = open(&env);
     let id = b.create_draft(Kind::Fragment, "written here").unwrap();
     b.publish(&id, None).expect("publish goes through");
@@ -128,7 +128,7 @@ fn a_newer_contract_still_takes_your_writes() {
 
 #[test]
 fn a_newer_contract_is_told_once() {
-    let env = env_at("7.0.0");
+    let env = env_at("8.0.0");
     let b = open(&env);
     b.sync_now().unwrap();
     b.sync_now().unwrap();
@@ -137,12 +137,12 @@ fn a_newer_contract_is_told_once() {
         .into_iter()
         .filter(|e| matches!(e, CoreEvent::ServerNewer(_)))
         .collect();
-    assert_eq!(told, [CoreEvent::ServerNewer("7.0.0".into())]);
+    assert_eq!(told, [CoreEvent::ServerNewer("8.0.0".into())]);
 }
 
 #[test]
 fn a_known_contract_still_removes_what_the_blyg_dropped() {
-    for contract in ["5.7.0", "6.0.0"] {
+    for contract in ["5.7.0", "6.0.0", "7.3.0"] {
         let env = env_at(contract);
         let b = open(&env);
         b.sync_now().unwrap();
@@ -168,7 +168,7 @@ fn a_known_contract_still_removes_what_the_blyg_dropped() {
 
 #[test]
 fn connecting_to_a_newer_contract_works() {
-    let env = env_at("7.0.0");
+    let env = env_at("8.0.0");
     assert_eq!(api::verify_connection(&env.mock.url, TOKEN), Ok(1));
 }
 
@@ -195,7 +195,7 @@ fn sub_ids(b: &LiveBackend) -> Vec<String> {
 /// subscribe, as well as a pull) keeps what a newer studio's list lacks.
 #[test]
 fn a_newer_contracts_subscription_list_removes_nothing_on_any_path() {
-    let env = env_at("7.0.0");
+    let env = env_at("8.0.0");
     add_s2(&env);
     // `wholeBlyg` is sent (and refused by the mock's 5.0.0 schema).
     env.mock.state().unchecked.push("/api/subscriptions".into());
@@ -221,7 +221,7 @@ fn a_newer_contracts_subscription_list_removes_nothing_on_any_path() {
 /// The same refresh on a known contract takes the blyg's word.
 #[test]
 fn a_known_contracts_refresh_removes_a_dropped_subscription() {
-    let env = env_at("6.0.0");
+    let env = env_at("7.3.0");
     add_s2(&env);
     let b = open(&env);
     b.sync_now().unwrap();
@@ -234,12 +234,12 @@ fn a_known_contracts_refresh_removes_a_dropped_subscription() {
 /// before anything is removed on its lists' word.
 #[test]
 fn a_studio_upgraded_mid_session_removes_nothing() {
-    let env = env_at("6.0.0");
+    let env = env_at("7.3.0");
     let b = open(&env);
     b.sync_now().unwrap();
     b.refresh_contacts().unwrap();
     assert_eq!(held(&b), (1, 1, 2, 1, 1));
-    env.mock.state().contract_version = Some("7.0.0".into());
+    env.mock.state().contract_version = Some("8.0.0".into());
     drop_everything(&env);
     b.sync_now().unwrap();
     let (items, subs, reading, hoppers, _) = held(&b);
@@ -254,7 +254,7 @@ fn a_studio_upgraded_mid_session_removes_nothing() {
     // Between safety nets (the change counters say what moved): each list
     // that would drop something reads the contract first, your items,
     // hoppers and thumbs too.
-    let env = env_at("6.0.0");
+    let env = env_at("7.3.0");
     env.mock
         .state()
         .signals
@@ -271,7 +271,7 @@ fn a_studio_upgraded_mid_session_removes_nothing() {
             .and_then(|r| r.thumb)
     };
     assert_eq!(thumb(&b), Some(1));
-    env.mock.state().contract_version = Some("7.0.0".into());
+    env.mock.state().contract_version = Some("8.0.0".into());
     drop_everything(&env);
     env.mock.state().signals.clear();
     b.sync_now().unwrap();
@@ -288,7 +288,7 @@ fn a_studio_upgraded_mid_session_removes_nothing() {
 /// the contract (on a newer one, no list would take them).
 #[test]
 fn unsubscribing_on_a_newer_contract_takes_its_rows_here() {
-    let env = env_at("7.0.0");
+    let env = env_at("8.0.0");
     let b = open(&env);
     b.sync_now().unwrap();
     assert_eq!(b.reading().len(), 2);
