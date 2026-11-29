@@ -6,6 +6,9 @@
 //! provenance), so every write that changes the scopes goes through
 //! `Backend::save_with_provenance` with one entry per scope.
 
+#[cfg(test)]
+mod generate_tests;
+
 use blyg_ai::AiError;
 use blyg_ai::hydrate::Hydration;
 use blyg_ai::prompts::{self, Prompt};
