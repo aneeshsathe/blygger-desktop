@@ -6,11 +6,26 @@
 //! subscribe failed with 409 "already subscribed" (twelve knock-on failures
 //! from one in the studio 0.68 run).
 //!
-//! This test needs no studio: it reads the e2e sources (subdirectories too)
-//! and runs in the normal `cargo test`. Comments and string literals are
-//! blanked before scanning, so a `.subscribe(` mentioned in either is not a
-//! call. Every `.subscribe(` in these files is a blyg subscription (none is
-//! an event or observer subscribe), so there is no allow-list.
+//! These tests need no studio: they read the e2e sources and run in the
+//! normal `cargo test`. Comments and string literals are blanked before
+//! scanning, so a `.subscribe(` mentioned in either is not a call. Every
+//! `.subscribe(` in these files is a blyg subscription (none is an event or
+//! observer subscribe), so there is no allow-list.
+//!
+//! Two sources, one scan: this directory (subdirectories too), and
+//! `crates/blyg-web/tests/e2e.rs`, which drives a `LiveBackend` against the
+//! same blyg `a` and so leaves the same subscription behind. It sat outside
+//! the scan until the studio 0.75.0 run showed what that costs: its Shelf
+//! test panicked before its own `unsubscribe`, and the only other test in
+//! the file failed with 409 "already subscribed". Each source has its own
+//! test, because the guards a file may use live in its own test binary and
+//! the two binaries are in different crates.
+//!
+//! The one e2e subscribe this scan deliberately does not read is
+//! `crates/blyg-app/src/switcher_e2e.rs`'s: it is made only when the blyg
+//! isn't already followed, and kept when it was, so it has no guard to
+//! name. `crates/blyg-core/tests/it/e2e/sign_in_path.rs` reaches that file
+//! for what it does check.
 
 use std::path::{Path, PathBuf};
 
@@ -195,19 +210,14 @@ fn rust_files(dir: &Path, into: &mut Vec<PathBuf>) {
     }
 }
 
-#[test]
-fn every_e2e_subscription_is_dropped_by_a_guard() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/it/e2e");
-    let mut files = Vec::new();
-    rust_files(&dir, &mut files);
-    files.sort();
-    assert!(!files.is_empty(), "no e2e sources found in {dir:?}");
-    let mut bad = Vec::new();
-    for path in &files {
-        let text = std::fs::read_to_string(path).expect("read an e2e source");
-        let name = path.strip_prefix(&dir).unwrap_or(path).to_string_lossy();
-        bad.extend(unguarded_subscribes(&name, &text));
-    }
+/// The workspace root, so a source outside blyg-core can be named.
+fn workspace() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// Fail when `bad` isn't empty, saying where the guards this source may use
+/// are defined (`guards`).
+fn no_unguarded(bad: &[String], guards: &str) {
     assert!(
         bad.is_empty(),
         "an e2e test subscribes without a drop guard that names the subscription:\n{}\n\n\
@@ -219,9 +229,52 @@ fn every_e2e_subscription_is_dropped_by_a_guard() {
          the end of that statement, write a guard that names it:\n  \
          let _unsub = Unsub(&backend, sub.id.clone());   // subscribed through a LiveBackend\n  \
          let _unsub = ApiUnsub(&api, sub.clone());       // subscribed through `Api`\n\
-         Both are defined in `e2e/mod.rs`; each drops the subscription even when the test \
-         panics. A subscribe whose result isn't bound with `let` can't be guarded: bind it.",
+         {guards} Each drops the subscription even when the test panics. A subscribe whose \
+         result isn't bound with `let` can't be guarded: bind it.",
         bad.join("\n")
+    );
+}
+
+/// Every unguarded subscribe in `files`, each named by `name`.
+fn scan(files: &[PathBuf], name: impl Fn(&Path) -> String) -> Vec<String> {
+    let mut bad = Vec::new();
+    for path in files {
+        let text = std::fs::read_to_string(path).expect("read an e2e source");
+        bad.extend(unguarded_subscribes(&name(path), &text));
+    }
+    bad
+}
+
+#[test]
+fn every_e2e_subscription_is_dropped_by_a_guard() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/it/e2e");
+    let mut files = Vec::new();
+    rust_files(&dir, &mut files);
+    files.sort();
+    assert!(!files.is_empty(), "no e2e sources found in {dir:?}");
+    let bad = scan(&files, |p| {
+        p.strip_prefix(&dir)
+            .unwrap_or(p)
+            .to_string_lossy()
+            .into_owned()
+    });
+    no_unguarded(&bad, "Both are defined in `e2e/mod.rs`.");
+}
+
+/// --- the scan's reach --- Burrow in a browser has an e2e of its own, and
+/// it subscribes to the same blyg `b` from the same blyg `a`: a
+/// subscription it leaves behind is the same 409 for whatever runs next,
+/// in its own file first. It is a separate test binary in another crate, so
+/// it cannot use `e2e/mod.rs`'s guards and defines its own.
+#[test]
+fn every_web_e2e_subscription_is_dropped_by_a_guard() {
+    let file = workspace().join("crates/blyg-web/tests/e2e.rs");
+    assert!(file.is_file(), "no web e2e source at {file:?}");
+    let bad = scan(&[file], |_| "crates/blyg-web/tests/e2e.rs".to_string());
+    no_unguarded(
+        &bad,
+        "This file is its own test binary in another crate, so it defines its own `Unsub` \
+         beside its other helpers.",
     );
 }
 
