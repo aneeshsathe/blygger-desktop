@@ -142,16 +142,30 @@ fn a_map_rewrites_both_sides_and_keeps_which_change_it_is() {
     assert_eq!(lengths.state_rows(), 0);
 }
 
+/// Mapping a post to its word count, when an edit did not change the
+/// count: a rewrite that is not injective flattens the update, and the map
+/// drops it rather than hand anyone a change of nothing.
+///
+/// [`Batch::canonical`] would drop it too, and that is not enough. A
+/// step's output goes to the operator *downstream* verbatim, and an
+/// ordered index handed a no-op update files the value again and reports
+/// the rank dirty, so a list repaints a row that did not change. The
+/// oracle's law (e) is the general statement — no duplicate keys and no
+/// no-op delta — and this is its one real case by hand.
 #[test]
-fn a_rewrite_that_flattens_an_update_is_dropped_by_canonical_not_by_the_map() {
-    // Mapping a post to its word count, when an edit did not change the
-    // count: the map emits the update, and canonical form is where it stops
-    // being a change.
+fn a_rewrite_that_flattens_an_update_is_dropped_by_the_map() {
     let mut lengths = MapValue::new(|value: &&'static str| value.len());
     let mut batch = Batch::new();
     batch.update("a", "spot", "stop");
-    assert_eq!(lengths.step(&batch).len(), 1);
-    assert!(means(lengths.step(&batch)).is_empty());
+    assert!(
+        lengths.step(&batch).is_empty(),
+        "four letters either way, so nothing changed"
+    );
+
+    // An update the rewrite does not flatten is still one change.
+    let mut batch = Batch::new();
+    batch.update("a", "spot", "stopped");
+    assert_eq!(means(lengths.step(&batch)), vec![("a", Some(4), Some(7))]);
 }
 
 // ---- FlatMapKeys --------------------------------------------------------

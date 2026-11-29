@@ -78,6 +78,9 @@ pub mod work;
 mod delta_tests;
 #[cfg(test)]
 mod ops_tests;
+#[cfg(test)]
+#[path = "tests/oracle/mod.rs"]
+mod oracle;
 
 /// Input an operator cannot read as a change to the state it holds.
 ///
