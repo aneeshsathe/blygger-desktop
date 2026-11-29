@@ -535,7 +535,14 @@ the permission — and they allow different things:
   (`Engine::shelf_state`). That line shows in both places Saved lives: over your own
   saved posts in the ⌘B sheet, and under the Saved header in the Reader, where the
   posts you save from other blygs are — one decision read by both
-  (`reading::shelf_lens::source_note`; user testing, 0.29.2).
+  (`reading::shelf_lens::source_note`; user testing, 0.29.2). It takes the state as a
+  **closure**, and nothing reads the store for a source with no line to show: the ⌘B
+  sheet renders only while it is open, but the Reader's header is rebuilt on every
+  reading render, for every source, and `shelf_state` is up to four `meta` reads, two
+  queries, the shelf table read whole and two parses of lists as long as `SHELF_MAX`
+  (1,000 since contract 7). `sources_tests` counts the calls the backend is *asked*
+  for — a renderer that reports its own reads can say it didn't while reading by
+  another route.
 
 The gate asks the permissions and never the contract number, and never `operations`:
 that list is filtered by the *statically* required scopes, so `publishItem` is offered

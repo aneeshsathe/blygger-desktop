@@ -53,9 +53,23 @@ impl FakeBackend {
         Ok(())
     }
 
-    /// The fake shelf lives on this computer only.
+    /// The fake shelf lives on this computer only. It records being asked:
+    /// a real backend answers this out of the store (`sync::shelf`, up to
+    /// four `meta` reads, two queries, the shelf table read whole and two
+    /// parses of lists as long as `SHELF_MAX`), so what a caller costs is
+    /// how often it asks.
     pub(super) fn shelf_state(&self) -> blyg_core::shelf::SyncState {
+        self.shelf_state_calls.fetch_add(1, Ordering::SeqCst);
         blyg_core::shelf::SyncState::Local
+    }
+
+    /// --- shelf sync --- How many times anything has asked this backend
+    /// for `shelf_state`, counted where it is answered rather than where
+    /// it is called: a caller that reports its own reads can say it didn't
+    /// while reading by another route.
+    #[cfg(test)]
+    pub(crate) fn shelf_state_calls(&self) -> u64 {
+        self.shelf_state_calls.load(Ordering::SeqCst)
     }
 
     // --- shelf sync --- yours (by server id), then others'.

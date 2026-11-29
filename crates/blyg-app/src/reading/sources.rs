@@ -1361,7 +1361,11 @@ impl MainView {
             ),
         };
         // --- shelf sync --- Saved says here whether it reached the blyg.
-        let sync = super::shelf_lens::source_note(&self.reading.source, self.backend.shelf_state());
+        // The state is read lazily: this header is rebuilt on every
+        // reading render, and `shelf_state` reads the store
+        // (`shelf_lens::source_note`).
+        let sync =
+            super::shelf_lens::source_note(&self.reading.source, || self.backend.shelf_state());
         div()
             .id("list-source")
             .flex_none()

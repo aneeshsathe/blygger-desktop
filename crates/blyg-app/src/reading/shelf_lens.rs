@@ -40,9 +40,26 @@ pub fn toggled_toast(on: bool) -> &'static str {
 /// Saved — said nothing at all, so 0.29.2's own fix ("Saved never says it
 /// synced something it kept here") was invisible to the person who would
 /// care (user testing, 0.29.2). One decision, read by both.
-pub fn source_note(source: &super::sources_vm::Source, s: SyncState) -> Option<&'static str> {
+///
+/// `state` is a closure, and the signature is the point: the header is
+/// rebuilt on every reading render — every keystroke in the search field,
+/// every selection — for every source, while `Backend::shelf_state` is
+/// answered out of the store. Counted off `sync::shelf` rather than
+/// measured, on a blyg that keeps Saved one call is four `store.meta`
+/// reads, `lists_held`, `shelf_waiting`, the shelf table read whole
+/// (`shelf_wire`), two `serde_json` parses of lists up to
+/// `shelf::SHELF_MAX` — 1,000 entries since contract 7, where it was 50 —
+/// and a comparison of two of them. (On a blyg that doesn't keep Saved,
+/// `shelf_served` is false and it is one `meta` read.) Taking a
+/// `SyncState` by value put that on the keystroke path of Feed, folders,
+/// hoppers and Mentions, none of which has a line to show. Nothing reads
+/// the store for a source that carries no line.
+pub fn source_note(
+    source: &super::sources_vm::Source,
+    state: impl FnOnce() -> SyncState,
+) -> Option<&'static str> {
     use super::sources_vm::{Smart, Source};
-    matches!(source, Source::Smart(Smart::Shelf)).then(|| state_note(s))
+    matches!(source, Source::Smart(Smart::Shelf)).then(|| state_note(state()))
 }
 
 /// What the Shelf lens says about where the shelf lives.
