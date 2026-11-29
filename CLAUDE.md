@@ -43,7 +43,8 @@ goes once its mistake is a compile error):
 | UI verification never touches real data | `scripts/verify/burrow-verify.sh` refusals, `tests/verify_script.rs` |
 | no verification shot is taken while the screen is locked, and a blank (one-colour) shot fails | `scripts/verify/burrow-verify.sh` (`check_unlocked`, `scripts/verify/shotcheck.swift`), `tests/verify_script.rs` |
 | UI text with ⌘ ⌥ ⇧ ⌃ is respelled on Windows (`keymap::hint` or `platform_text::Text`) | `platform_text.rs` scan of blyg-app's string literals; `steps.rs` Windows-wording test |
-| UI text tests hold on both platforms' spelling | `scripts/check.sh wording` (CI's macOS step "Test (Windows wording)"); `platform_text::spelled_as` for one test |
+| UI text tests hold on both platforms' spelling | the `windows` job, which runs every test that runs on both in Windows' spelling natively; `scripts/check.sh wording` (CI's macOS step "Test (Windows wording)") for the blyg-app tests Windows never runs, which it names on its command line; `platform_text::spelled_as` for one test |
+| the wording pass names every blyg-app test Windows never runs (one it misses has no Windows spelling checked anywhere) | `blyg-core/tests/it/wording_scan.rs` (walks blyg-app's module tree for `#[cfg]`s macOS keeps and Windows drops, against the filters in `scripts/check.sh`) |
 | tests move the caret and edit with keys both platforms read alike (no ⌘+arrow, ⌥+←/→, no literal redo: `platform_text::redo_keys()`) | `platform_text.rs` `tests_dont_send_macos_only_caret_keys` (scan of blyg-app's sources) |
 | Windows keys: no AltGr characters, no clashes, overrides name real keys | `keymap.rs` tests `no_windows_key_is_an_altgr_character`, `windows_overrides_are_real_and_clash_with_nothing` (run on every platform) |
 | tour steps quote real keys (bound to what the step waits for), menu items and “labels” | `onboarding/caption_tests.rs` (both platforms' wording) |
