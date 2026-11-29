@@ -44,10 +44,20 @@ use blyg_ivm::ops::{CountBy, Filter, Ordered};
 /// Nothing listens here: every path this test drives is local.
 const NOWHERE: &str = "http://127.0.0.1:9";
 
-/// The query: notes and drafts (never a withdrawn post), newest first.
-/// `Ordered` sorts ascending by `(sort_key, key)`, so "newest first" is a
-/// `Reverse`, and the key inside it makes ties impossible.
-type SortKey = Reverse<(String, LocalId)>;
+/// The query: notes and drafts (never a withdrawn post), ordered by status
+/// and then by content. `Ordered` sorts ascending by `(sort_key, key)`, and
+/// the key inside the tuple makes ties impossible.
+///
+/// **The clock is deliberately not in this key.** It used to be
+/// `Reverse((updated, local_id))`, and `Store::create_draft` stamps `updated`
+/// from `now_iso()`, so how many of the seeded posts shared a timestamp
+/// depended on how fast the seeding loop ran. That changed where a mutated
+/// row landed, and so changed how many rows `Ordered` touched: the work
+/// counts below came out equal on this machine and 22 against 20 on a loaded
+/// CI runner, which failed `main`. Status and content are fixed by the test,
+/// so the counts are now reproducible and the assertion can stay an equality
+/// rather than being widened into a bound that would catch less.
+type SortKey = Reverse<(&'static str, String, LocalId)>;
 
 fn keep(it: &Item) -> bool {
     it.status != Status::Withdrawn
@@ -65,7 +75,9 @@ fn status_name(it: &Item) -> &'static str {
 }
 
 fn sort_key(it: &Item) -> SortKey {
-    Reverse((it.updated.clone(), it.local_id.clone()))
+    // Status first so `promote` moves a row, content next so every row's
+    // place is decided by what the test wrote, `local_id` last for ties.
+    Reverse((status_name(it), it.content_md.clone(), it.local_id.clone()))
 }
 
 /// The pipeline, and the from-scratch answer to compare it with.
