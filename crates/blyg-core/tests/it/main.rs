@@ -35,6 +35,7 @@ mod publish;
 mod read_sync;
 mod reader_order;
 mod reading;
+mod reading_cadence; // --- reading cadence ---
 mod save_if_base;
 mod scratch;
 mod shell_scripts;

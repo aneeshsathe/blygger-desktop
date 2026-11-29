@@ -76,6 +76,9 @@ fn cadence_parses_and_low_polls_less() {
         (l.full_pull_every, n.full_pull_every),
         (l.full_pull_max, n.full_pull_max),
         (l.reading_gap, n.reading_gap),
+        // --- reading cadence --- the lens's floor, the one read a studio
+        // doesn't short-circuit on a 304.
+        (l.background_gap, n.background_gap),
         (l.server_backoff_initial, n.server_backoff_initial),
     ] {
         assert!(low > normal, "{low:?} vs {normal:?}");

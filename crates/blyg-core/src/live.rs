@@ -255,6 +255,17 @@ impl LiveBackend {
         self.engine.pull()
     }
 
+    /// --- reading cadence --- A pull as the background worker makes one:
+    /// the reading list's head waits out `reading_gap` and the studio's
+    /// Background lens waits for both its signal and `background_gap`.
+    /// `sync_now` and `pull_now` are pulls the user asked for and wait for
+    /// neither. Tests only (the `test-support` feature), so the cadence can
+    /// be driven without a worker thread and without sleeping.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn pull_as_worker(&self) -> Result<()> {
+        self.engine.pull_background()
+    }
+
     /// Whether the server has `GET /api/reading/imported` (false until the first pull proves otherwise).
     pub fn reading_available(&self) -> bool {
         !self.engine.reading_unavailable()
@@ -2296,7 +2307,11 @@ impl Backend for LiveBackend {
                 self.e().background_served(),
             )));
         }
-        self.e().track(self.e().api.put_background_rule(rule, on))
+        let rules = self.e().track(self.e().api.put_background_rule(rule, on))?;
+        // --- reading cadence --- a rule is one of the three things the
+        // lens is worked out from: the next pull reads it again.
+        self.e().lens_moved();
+        Ok(rules)
     }
     // --- end background ---
 
