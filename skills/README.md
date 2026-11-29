@@ -42,6 +42,7 @@ what earlier ones learned.
 | `conformance-run` | rendering, parsing, order or wire-format changes |
 | `upstream-sync` | a new studio release or spec revision |
 | `user-testing-pass` | an update's features are merged: agents act as users and report pain points before the release |
+| `work-counting` | a test guards a cost: work per step, store reads on a keystroke, a cache consulted once |
 
 ## Writing one
 

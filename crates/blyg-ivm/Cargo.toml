@@ -1,0 +1,13 @@
+[package]
+name = "blyg-ivm"
+publish = false
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "Incremental view maintenance: a live query costs the change, not the collection"
+
+[dev-dependencies]
+proptest = "1.11"
+
+[lints]
+workspace = true

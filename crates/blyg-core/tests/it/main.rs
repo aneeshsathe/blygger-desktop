@@ -47,5 +47,6 @@ mod test_first_script;
 mod timing_scan;
 mod typing;
 mod versions;
+mod wording_scan;
 
 mod version_gates;

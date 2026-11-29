@@ -36,7 +36,15 @@ passed on macOS and failed only on Windows CI ("On your shelf · Ctrl+B").
   bindings (`keymap::keys`, `keyless_here`, the table) as this machine's.
 - Whole suite: `BLYGGER_TEST_SPELLING=windows cargo test -p blyg-app` starts
   every test thread in Windows' wording. Run it before pushing a wording
-  change; CI's macOS job runs it.
+  change.
+- CI runs it for the tests Windows never runs, and those only
+  (`scripts/check.sh wording`, CI's macOS step "Test (Windows wording)"): a
+  test that runs on both platforms gets Windows' wording from the `windows`
+  job, which runs the same `cargo test` natively. So a macOS-only test is the
+  one whose text no other job ever reads in Windows' spelling, and the pass
+  names it on its command line — put it in a module a filter already names
+  (`keymap::mac_only`, `update::tests`), or add the filter.
+  `blyg-core/tests/it/wording_scan.rs` fails when one isn't named.
 - Wording read through `Platform::spelling()` (`hint`, `hint_owned`,
   `Text::get`) follows the override; a bare `cfg!(target_os = "windows")`
   branch doesn't, which is one more reason to write `ui_text_per_platform`.

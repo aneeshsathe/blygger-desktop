@@ -2411,20 +2411,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_os = "windows"))]
-    fn planned_keys_are_reserved() {
-        assert!(table().iter().any(|k| k.key == "cmd-l"));
-        // ⌘Y graduated from planned to the version browser.
-        assert!(
-            table()
-                .iter()
-                .any(|k| k.key == "cmd-y" && k.action == "ShowVersions")
-        );
-        // ⌘. was pressed by a tester expecting something; it stays unbound.
-        assert!(!table().iter().any(|k| k.key == "cmd-."));
-    }
-
-    #[test]
     fn discard_changes_has_no_key_on_windows() {
         // Every platform checks the Windows table's one exception.
         let mac = mac_table();
@@ -2553,33 +2539,6 @@ mod tests {
         assert!(list().contains("Publish"));
     }
 
-    #[test]
-    #[cfg(not(target_os = "windows"))]
-    fn glyphs_and_listing() {
-        // The macOS spelling (in Windows' wording `glyphs` gives the Windows
-        // label: `a_menus_key_column_follows_the_spelling`).
-        crate::platform_text::spelled_as(
-            crate::platform_text::Platform::Mac,
-            mac_glyphs_and_listing,
-        );
-    }
-
-    #[cfg(not(target_os = "windows"))]
-    fn mac_glyphs_and_listing() {
-        assert_eq!(glyphs("cmd-shift-,"), "⇧⌘,");
-        assert_eq!(glyphs("cmd-enter"), "⌘⏎");
-        assert_eq!(glyphs("ctrl-alt-cmd-o"), "⌃⌥⌘O");
-        assert_eq!(glyphs("cmd--"), "⌘-");
-        assert_eq!(glyphs("cmd-shift-backspace"), "⇧⌘⌫");
-        let l = list();
-        assert!(l.contains("⌘⏎") && l.contains("Publish"), "{l}");
-        assert_eq!(
-            normalize("ctrl+alt+B"),
-            (vec!["alt", "ctrl"], "b".to_string())
-        );
-        assert_eq!(normalize("cmd--"), (vec!["cmd"], "-".to_string()));
-    }
-
     // --- buttons ---
 
     /// Buttons come from the table: every toolbar / capture-row action is a
@@ -2673,43 +2632,11 @@ mod tests {
             }
         );
     }
-
-    /// The native menu shows the first binding of an action whose context
-    /// isn't its default one (gpui-pre-macos `create_menu_item`), and turns
-    /// its key into a key equivalent verbatim: "enter" became the letter e
-    /// (⌘E on Publish). The first Publish binding must be the ⌘↩ shim.
-    #[test]
-    #[cfg(not(target_os = "windows"))]
-    fn the_publish_menu_shows_cmd_return() {
-        let cx = gpui_kit::TestAppContext::single();
-        cx.update(|cx| {
-            gpui_kit::init(cx);
-            bind_keys(cx);
-            let km = cx.key_bindings();
-            let km = km.borrow();
-            let first = km.bindings_for_action(&Publish).next().expect("bound");
-            let ks = first.keystrokes();
-            assert_eq!(ks.len(), 1);
-            assert_eq!(ks[0].key(), "↩");
-            assert!(ks[0].modifiers().platform);
-            // And no binding of any action puts a multi-letter key first
-            // where the menu would read only its first letter.
-            for k in table()
-                .iter()
-                .filter(|k| k.menu.is_some() && !k.key.is_empty())
-            {
-                let key = k.menu_key.unwrap_or(k.key);
-                let last = normalize(key).1;
-                assert!(
-                    last.chars().count() == 1
-                        || k.menu_key.is_some()
-                        || NATIVE_MENU_KEYS.contains(&last.as_str()),
-                    "{} ({}) would show as ⌘{} in the menu; give it a menu_key",
-                    k.key,
-                    k.action,
-                    last.chars().next().unwrap_or(' ').to_uppercase()
-                );
-            }
-        });
-    }
 }
+
+// The keymap tests Windows doesn't compile, in one place: the wording pass
+// names this module (`crates/blyg-core/tests/it/wording_scan.rs`), so a new
+// macOS-only keymap test goes there rather than in `tests` above.
+#[cfg(all(test, not(target_os = "windows")))]
+#[path = "keymap_mac_only_tests.rs"]
+mod mac_only;
