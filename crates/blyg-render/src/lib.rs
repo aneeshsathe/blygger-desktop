@@ -52,7 +52,10 @@ pub use shell::{
     Attachment, Citation, ShellOpts, article_html, csp, fork_lineage_html, media_html, page_shell,
     page_shell_with, preview_media, shell_lang, stub_citation_html, studio_css,
 };
-pub use tk::{TkError, TkScope, parse_scopes, unrequested_output_directives};
+pub use tk::{
+    NESTED_SCOPE_REASON, TkError, TkScope, mark_imported, mark_imported_around, parse_scopes,
+    scopes_within, unrequested_output_directives,
+};
 pub use transclusion::{
     Found, NestedSource, NoResolver, Quote, Resolution, Resolver, SELECTOR_CONTEXT,
     TextQuoteSelector, Unresolved, UnresolvedReason, locate_selection, partial_bake_body,
