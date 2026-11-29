@@ -38,15 +38,23 @@
 //! opened with by design, and `read_mark_tests.rs` covers it), per-row
 //! drawing, the stream's cards, hoppers, and timing.
 //!
-//! `cargo test -p blyg-app agreement` runs 128 histories; the ignored
+//! `cargo test -p blyg-app agreement` runs 128 drawn histories; the ignored
 //! `agreement_long_histories` runs many more, longer ones:
 //! `cargo test -p blyg-app agreement_long -- --ignored`.
+//!
+//! Beside them, one history is written out rather than drawn:
+//! [`a_mark_in_all_unread_stops_listing_the_row_it_read`]. The drawn
+//! histories are a fresh search every run, so whichever fault you have in
+//! mind they may or may not reach it; the written one is certain. Both go
+//! through the same [`both_runs`], so a hand-written case is the same
+//! oracle on a fixed input, never a bespoke assertion. A fault that a run
+//! of the search caught, and another run of it missed, earns a case here.
 //!
 //! What a case may and may not share, because 256 of them run in one GPUI
 //! app: a case owns its temporary directory, its store, its backend and its
 //! window, and closes the window when it ends ([`Rig::close`]). The app's
 //! own globals — the key bindings, the config — are set once in
-//! [`agreement`], as the app sets them once. Setting them per case cost the
+//! [`app_once`], as the app sets them once. Setting them per case cost the
 //! whole run: `bind_keys` appends to the keymap and marks every live window
 //! dirty, and a window that is never closed is live for the rest of the
 //! test, so a case paid for every case before it twice over (every window
@@ -478,15 +486,23 @@ fn check(h: &History, inc: &[Snap], rec: &[Snap]) -> Result<(), String> {
     Ok(())
 }
 
-fn agreement(cx: &mut TestAppContext, cases: u32, max_events: usize) {
-    // Once for the whole test, not once per case. These are the app's own
-    // globals, and the app sets them once: `bind_keys` *appends* to the
-    // keymap, so a case used to add the whole table again (every window's
-    // draw then resolves keys through a keymap N times too long), and it
-    // marks every live window dirty, which in a test context draws them
-    // all. `settings::init` replaces a global, which notifies its
-    // observers. None of it is per-case state: a case's isolation is its
-    // own temporary directory, store, backend and window, below.
+/// Set up the app once for a whole test, not once per case.
+///
+/// These are the app's own globals, and the app sets them once:
+/// `bind_keys` *appends* to the keymap, so a case used to add the whole
+/// table again (every window's draw then resolves keys through a keymap N
+/// times too long), and it marks every live window dirty, which in a test
+/// context draws them all. `settings::init` replaces a global, which
+/// notifies its observers. None of it is per-case state: a case's
+/// isolation is its own temporary directory, store, backend and window.
+///
+/// The empty window outlives every case. [`Rig::close`] removes a case's
+/// window, and GPUI quits the app when the last window closes on a
+/// platform whose windows are the app (`QuitMode::Default` is
+/// `cfg!(not(target_os = "macos"))`) — which would free the leaked
+/// `VisualTestContext`s the next case is about to use. This window is
+/// never the last one.
+fn app_once(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         crate::app::bind_keys(cx);
@@ -497,13 +513,19 @@ fn agreement(cx: &mut TestAppContext, cases: u32, max_events: usize) {
             cx,
         );
     });
-    // One window that outlives every case. `Rig::close` removes a case's
-    // window, and GPUI quits the app when the last window closes on a
-    // platform whose windows are the app (`QuitMode::Default` is
-    // `cfg!(not(target_os = "macos"))`) — which would free the leaked
-    // `VisualTestContext`s the next case is about to use. This window is
-    // never the last one.
     cx.add_empty_window();
+}
+
+/// One history both ways, and the properties over the two screens. Every
+/// case goes through here, drawn or written by hand.
+fn both_runs(cx: &mut TestAppContext, h: &History) -> Result<(), String> {
+    let inc = run(cx, h, true);
+    let rec = run(cx, h, false);
+    check(h, &inc, &rec)
+}
+
+fn agreement(cx: &mut TestAppContext, cases: u32, max_events: usize) {
+    app_once(cx);
     let cx = RefCell::new(cx);
     let mut runner = TestRunner::new(Config {
         cases,
@@ -512,10 +534,7 @@ fn agreement(cx: &mut TestAppContext, cases: u32, max_events: usize) {
         ..Config::default()
     });
     let r = runner.run(&history(max_events), |h| {
-        let mut cx = cx.borrow_mut();
-        let inc = run(&mut cx, &h, true);
-        let rec = run(&mut cx, &h, false);
-        check(&h, &inc, &rec).map_err(TestCaseError::fail)
+        both_runs(&mut cx.borrow_mut(), &h).map_err(TestCaseError::fail)
     });
     if let Err(e) = r {
         panic!("{e}");
@@ -531,4 +550,50 @@ fn agreement_in_place_marks_and_a_re_read_leave_the_same_screen(cx: &mut TestApp
 #[ignore = "slow: the long run (see the module docs)"]
 fn agreement_long_histories(cx: &mut TestAppContext) {
     agreement(cx, 5000, 40);
+}
+
+/// A mark that reads a row stops All unread listing it — the one fault
+/// this file was calibrated on, as a case that runs every time.
+///
+/// The fault is `r.refilter()` gone from [`MainView::read_marked`]
+/// (`read_mark.rs`): the row's read version changes in place, but `shown`
+/// still holds it, so All unread (Reader) goes on listing a post it has
+/// just marked read. Re-reading the list drops it, so the two screens
+/// disagree and property (a) catches it.
+///
+/// Why it is written out rather than left to the proptest beside it:
+/// `agreement_in_place_marks_and_a_re_read_leave_the_same_screen` draws
+/// fresh histories on every run (`TestRunner::new` is seeded from
+/// entropy, and `failure_persistence` is off, so nothing is remembered),
+/// and reaching this state needs All unread to be picked *and* a later
+/// mark to raise a row that was listed. That is a draw, not a given: with
+/// the fault seeded, four runs of the proptest caught it three times and
+/// passed once. This history is the minimal one it shrank to — one held
+/// row, two events — and it is certain. The proptest keeps searching for
+/// the faults nobody has thought of; this case holds the one that is
+/// known.
+///
+/// It is the same oracle, not a bespoke assertion: the same `run` both
+/// ways and the same [`check`], so all six properties are asked of it.
+#[gpui_kit::test]
+fn a_mark_in_all_unread_stops_listing_the_row_it_read(cx: &mut TestAppContext) {
+    app_once(cx);
+    let mut cells = vec![None; (SUBS * IDS) as usize];
+    // The first cell: subscription 0, post 0, held at version 1, unread.
+    cells[0] = Some((1, None));
+    let h = History {
+        cells,
+        events: vec![
+            Ev::Source(true),
+            Ev::Mark {
+                cells: vec![(0, 0)],
+                noise: vec![],
+                twice: false,
+                with_refresh: false,
+            },
+        ],
+    };
+    if let Err(e) = both_runs(cx, &h) {
+        panic!("{e}");
+    }
 }
