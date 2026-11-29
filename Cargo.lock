@@ -932,6 +932,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "blyg-ivm"
+version = "0.29.1"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "blyg-render"
 version = "0.29.1"
 dependencies = [
