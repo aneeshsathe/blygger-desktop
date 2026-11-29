@@ -157,8 +157,7 @@ fn timing_reading_list_at_scale() {
     //
     // Every step but the mark is a read, or a merge that changes nothing,
     // so it is the same work every time: `fastest` runs each three times
-    // and reads the quickest, and the runner-speed factor takes the
-    // machine off the figure. Those ranges are from runs in which the
+    // and reads the quickest. Those ranges are from runs in which the
     // reports timed each other, so the worst of each is still the budget
     // until the job has printed figures taken one report at a time.
     let (all, _) = time("reading() cold", || store.reading());
@@ -221,8 +220,8 @@ fn timing_pace_layered_feed_at_scale() {
             .map(|r| blyg_core::pace::RowFacts::of(r, false))
             .collect::<Vec<_>>()
     });
-    // The replay takes the facts, so it runs once; it is pure processor
-    // work, which is what the runner-speed factor models best.
+    // The replay takes the facts by value, so it runs once: handing it a
+    // fresh copy each time would put the copy inside the timed region.
     let pos = budget.time("pace::positions, off it (4k rows)", 60.0, || {
         blyg_core::pace::positions(facts, &logs)
     });

@@ -3,9 +3,9 @@
 //! guards an algorithm counts work (queries, VM steps, renders, calls), and
 //! the wall-clock budgets that remain are reports: each is
 //! `#[ignore = "timing: run by the CI timing job"]`, goes through
-//! `blyg_core::wait::Budget` (one scaling: the debug, Windows and
-//! runner-speed factors), and runs in CI's `timing` job, which never blocks
-//! a merge (`scripts/check.sh timing`), one report at a time.
+//! `blyg_core::wait::Budget` (one scaling: the debug and Windows factors),
+//! and runs in CI's `timing` job, which never blocks a merge
+//! (`scripts/check.sh timing`), one report at a time.
 //!
 //! This scan reads every Rust file of the workspace's crates, outside those
 //! timing tests and the wait helpers themselves (`blyg-core/src/wait.rs`,
