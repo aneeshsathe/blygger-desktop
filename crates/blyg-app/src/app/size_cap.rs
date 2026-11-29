@@ -5,7 +5,7 @@
 /// The most lines `app.rs` may have. A new feature goes in its own file
 /// under `app/`, not here. This number only ever goes down: when a move
 /// shrinks `app.rs`, lower it to the new size in the same change.
-const APP_RS_MAX_LINES: usize = 1167;
+const APP_RS_MAX_LINES: usize = 909;
 
 #[test]
 fn app_rs_stays_small() {
