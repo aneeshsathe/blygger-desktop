@@ -274,9 +274,23 @@ jobs:
   # After a push to main: keeps only the newest cache of each name and drops
   # closed pull requests' caches, so the total stays under GitHub's 10 GB and
   # the release workflow's caches (read once per release) aren't evicted.
+  #
+  # It reads nothing the other jobs produce; `needs` is only "wait until this
+  # generation is saved, so the one before it can go". It can't delete a
+  # generation that isn't saved yet — the script keeps the newest cache of
+  # each name, and an unsaved one isn't in `gh cache list` — so a job left out
+  # of `needs` costs one superseded generation lingering until the next push,
+  # not a current cache. The `web` job has always been left out on those
+  # terms, and `timing` is now too: it saves ~868 MB and runs seven minutes
+  # after the jobs that gate a merge, and that window is where the total peaks
+  # (a lockfile change starts a second generation of every cache: measured
+  # 4,087 MB per generation plus 1,744 MB of release caches, which is 9,918 MB
+  # of the 10,000 limit with both alive). Pruning at ~12 minutes instead of
+  # ~19 takes the peak off, and eviction is LRU, which would take the release
+  # caches first — the thing ci-cache-prune.sh exists to prevent.
   cache-prune:
     name: prune superseded caches
-    needs: [check, windows, timing, windows-package]
+    needs: [check, windows, windows-package]
     if: always() && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
