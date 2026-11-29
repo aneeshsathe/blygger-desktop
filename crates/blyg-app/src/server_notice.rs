@@ -94,11 +94,14 @@ pub const NO_DISCLOSURE_TOAST: &str = "This blyg records AI disclosure itself";
 /// [`NO_DISCLOSURE_TOAST`]'s line. Said while the author is still writing,
 /// not at publish time: a mark that only surfaces on publish lets someone
 /// write a whole post believing it is disclosed. It says what is lost (the
-/// model and the sources, so no source mention reaches a blyg a scope drew
-/// on) and what to do instead (generate on the blyg, where the studio
-/// records it). No contract number: the author can't act on one.
-pub const NO_DISCLOSURE_TOAST_SUB: &str = "Text generated here will publish with no model and no sources, so a blyg a scope drew \
-     on is never told. Generate on the blyg instead, where its studio records the \
+/// model and the sources, so the post credits none of the blygs the text
+/// read and no `source` mention reaches them) and what to do instead
+/// (generate on the blyg, where the studio records it). No contract
+/// number: the author can't act on one. And no word from the TK grammar:
+/// it said "a blyg a scope drew on", which asked a writer mid-draft to
+/// know that a gap's instruction is called a scope (user testing, 0.29.2).
+pub const NO_DISCLOSURE_TOAST_SUB: &str = "Text generated here will publish with no model and no sources, so the blygs it read get \
+     no credit and no mention. Generate on the blyg instead, where its studio records the \
      disclosure.";
 
 /// --- private items --- The toast when this sign-in can't see the blyg's
@@ -113,11 +116,17 @@ pub const PRIVATE_HIDDEN_TOAST: &str = "This sign-in can't see your private post
 /// token. Deliberately not "until Burrow is updated", which is what the
 /// newer-studio notice says and what Saved used to say here by mistake: a
 /// newer Burrow changes nothing about a permission this blyg never gave.
-/// No scope names and no contract numbers, as with the notices above.
-pub const PRIVATE_HIDDEN_TOAST_SUB: &str = "Your blyg keeps private posts behind a permission this sign-in wasn't given, so Burrow \
+/// No scope names and no contract numbers, as with the notices above: the
+/// permission is named with `blyg_core::private_permission!()`, the one
+/// word the refusal and the Client access page also use.
+pub const PRIVATE_HIDDEN_TOAST_SUB: &str = concat!(
+    "Your blyg keeps private posts behind a permission this sign-in wasn't given, so Burrow \
      leaves your lists alone rather than read a hidden post as a deleted one. To give it: \
      Connect… in the Burrow menu, allowing every permission — or, for a token, a new one in \
-     Blyg › Client Access… with the private permission.";
+     Blyg › Client Access… with the ",
+    blyg_core::private_permission!(),
+    " permission."
+);
 
 impl MainView {
     /// Sync found a blyg on a newer studio: said once a session, and kept

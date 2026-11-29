@@ -116,6 +116,7 @@ use crate::app::browser::{
 // --- browser macros ---
 use crate::app::browser::automation::{MacroCancel, MacroContinue, MacroPost};
 // --- flow ---
+use crate::app::chrome::DismissToast; // --- private items --- (sticky notices)
 use crate::app::command_palette::ShowPalette;
 use crate::app::focus::ToggleFocus;
 use crate::app::quiet::ToggleQuietWriting; // --- quiet ---
@@ -282,6 +283,27 @@ pub fn table() -> Vec<Keybind> {
 /// shortcut reference shows (`keymap_docs`).
 pub fn mac_table() -> Vec<Keybind> {
     vec![
+        // --- private items --- esc clears a notice that stays until it's
+        // dismissed, which until 0.29.2 only a click could clear. First in
+        // the table on purpose: every other esc is a key-down handler or
+        // gpui-base's `Escape`, which both run after the bindings, and a
+        // sheet's own row at the same depth (`MacroSheetInput`) out-ranks
+        // this one by coming later. `MainView::dismiss_toast` hands the key
+        // straight back when no notice is up, so nothing else changes.
+        kb!(
+            "escape",
+            Main,
+            DismissToast,
+            "Dismiss the notice that's waiting for you",
+            None
+        ),
+        kb!(
+            "escape",
+            MainInput,
+            DismissToast,
+            "Dismiss the notice (while typing)",
+            None
+        ),
         kb!(
             "cmd-l",
             Main,
@@ -2070,10 +2092,13 @@ pub const KEYLESS_BUTTONS: &[&str] = &["Withdraw"];
 pub const NATIVE_MENU_KEYS: &[&str] = &["backspace"];
 
 /// Keys we bind on purpose over one of gpui-base's own `Input` bindings.
+/// `escape` is gpui-base's `Escape`, which every sheet listens for: the
+/// sticky-notice row runs first and then hands the key back
+/// (`MainView::dismiss_toast` calls `cx.propagate`), so the sheets keep it.
 #[cfg(all(test, not(target_os = "windows")))]
-pub const OUTRANKS_INPUT: &[&str] = &["cmd-enter"];
+pub const OUTRANKS_INPUT: &[&str] = &["cmd-enter", "escape"];
 #[cfg(all(test, target_os = "windows"))]
-pub const OUTRANKS_INPUT: &[&str] = &["ctrl-enter"];
+pub const OUTRANKS_INPUT: &[&str] = &["ctrl-enter", "escape"];
 
 /// `blygger +list-keybinds`.
 pub fn list() -> String {

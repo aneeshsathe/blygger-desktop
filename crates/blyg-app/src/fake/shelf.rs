@@ -2,6 +2,18 @@
 
 use super::*;
 
+/// --- shelf sync --- The sample blyg's refusal when Saved is full, which
+/// quotes the real ceiling rather than a number of its own: it still said
+/// 50 long after contract 7 raised it to `SHELF_MAX` (user testing
+/// follow-up, 0.29.2). Unreachable with the sample data, which is exactly
+/// why nothing caught it.
+pub(super) fn over_capacity() -> String {
+    format!(
+        "Saved holds at most {} posts. Remove one first.",
+        blyg_core::shelf::SHELF_MAX
+    )
+}
+
 impl FakeBackend {
     // --- shelf --- the same rules as the store (pinned.rs).
     pub(super) fn shelf(&self) -> Vec<LocalId> {
@@ -25,10 +37,10 @@ impl FakeBackend {
         }
         let at = st.shelf.iter().position(|p| p == id);
         match (on, at) {
-            (true, None) if st.shelf.len() >= 50 => {
+            (true, None) if st.shelf.len() >= blyg_core::shelf::SHELF_MAX => {
                 return Err(CoreError::Rejected {
                     status: 400,
-                    message: "Saved holds at most 50 posts. Remove one first.".into(),
+                    message: over_capacity(),
                     details: vec![],
                 });
             }

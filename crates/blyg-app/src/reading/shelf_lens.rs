@@ -30,6 +30,21 @@ pub fn toggled_toast(on: bool) -> &'static str {
     }
 }
 
+/// --- shelf sync --- The line under the Reader's source header: Saved's
+/// own sync state, and nothing for any other source (one there would read
+/// as that list's state, which it isn't).
+///
+/// [`state_note`]'s four lines used to render in exactly one place, the ⌘B
+/// sheet, which lists your own saved posts. Reading › Saved — where the
+/// posts you save from other blygs are, and where someone goes to look at
+/// Saved — said nothing at all, so 0.29.2's own fix ("Saved never says it
+/// synced something it kept here") was invisible to the person who would
+/// care (user testing, 0.29.2). One decision, read by both.
+pub fn source_note(source: &super::sources_vm::Source, s: SyncState) -> Option<&'static str> {
+    use super::sources_vm::{Smart, Source};
+    matches!(source, Source::Smart(Smart::Shelf)).then(|| state_note(s))
+}
+
 /// What the Shelf lens says about where the shelf lives.
 pub fn state_note(s: SyncState) -> &'static str {
     match s {

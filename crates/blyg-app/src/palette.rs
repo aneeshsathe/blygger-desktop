@@ -147,6 +147,10 @@ fn skipped(action: &str, fake: bool) -> bool {
     matches!(
         action,
         "ShowPalette"
+            // --- private items --- esc on a notice that's up; there is
+            // nothing to run from here, since opening the palette replaces
+            // the notice it would have dismissed.
+            | "DismissToast"
             // marks.rs adds its own, richer row (the source by name).
             | "MarkAllRead"
             | "TutorialNext"

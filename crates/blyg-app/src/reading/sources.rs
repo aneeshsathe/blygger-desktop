@@ -1334,7 +1334,9 @@ impl MainView {
             .into_any_element()
     }
 
-    /// The header line above the list: the selected source's name.
+    /// The header line above the list: the selected source's name, and for
+    /// Saved the line saying whether it reached the blyg (the same one its
+    /// ⌘B sheet shows: `shelf_lens::source_note`).
     pub(super) fn render_source_title(&self) -> AnyElement {
         let p = self.palette.on_page();
         let label = match &self.reading.source {
@@ -1358,18 +1360,34 @@ impl MainView {
                 &self.reading.hoppers,
             ),
         };
+        // --- shelf sync --- Saved says here whether it reached the blyg.
+        let sync = super::shelf_lens::source_note(&self.reading.source, self.backend.shelf_state());
         div()
             .id("list-source")
             .flex_none()
             .px(px(14.))
             .pt(px(8.))
             .pb(px(2.))
+            .flex()
+            .flex_col()
             .font_family(self.chrome())
-            .text_size(px(12.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(p.ink)
-            .truncate()
-            .child(label)
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(p.ink)
+                    .truncate()
+                    .child(label),
+            )
+            .children(sync.map(|note| {
+                div()
+                    .id("list-source-sync")
+                    .debug_selector(|| "list-source-sync".into())
+                    .text_size(px(11.))
+                    .text_color(p.muted)
+                    .line_height(relative(1.35))
+                    .child(note)
+            }))
             .into_any_element()
     }
 

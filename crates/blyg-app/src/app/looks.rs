@@ -291,6 +291,13 @@ impl MainView {
         cx.notify();
     }
 
+    /// The three font-size actions, on the main window's root (`app.rs`).
+    pub(super) fn font_actions(&self, d: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        d.on_action(cx.listener(Self::font_bigger))
+            .on_action(cx.listener(Self::font_smaller))
+            .on_action(cx.listener(Self::font_reset))
+    }
+
     pub(super) fn font_bigger(
         &mut self,
         _: &FontBigger,

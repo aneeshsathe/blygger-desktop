@@ -848,8 +848,11 @@ fn a_notice_takes_esc_first_and_the_sheet_keeps_the_next(cx: &mut TestAppContext
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     view.read_with(cx, |v, _| {
-        assert!(v.toast.is_none(), "the notice went");
-        assert!(v.sheet.is_open(), "and took the sheet with it");
+        assert!(v.toast.is_none(), "the notice stayed up");
+        assert!(
+            v.sheet.is_open(),
+            "esc took the sheet along with the notice"
+        );
     });
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();

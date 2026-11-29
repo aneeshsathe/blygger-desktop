@@ -16,6 +16,7 @@
 
 | Key | What it does | Menu |
 |---|---|---|
+| esc | Dismiss the notice that's waiting for you |  |
 | ⌘L | Search / the omnibar | Post › Find… |
 | ⌘N | New post | Post › New Post |
 | ⌘⏎ | Publish… (focus outside a text field) |  |
@@ -82,6 +83,7 @@
 
 | Key | What it does | Menu |
 |---|---|---|
+| esc | Dismiss the notice (while typing) |  |
 | ⌘⏎ | Publish… | Post › Publish… |
 | ⌃⌘B | Bold: **the selection** (again: plain) | Edit › Format › Bold |
 | ⌃⌘I | Italic: *the selection* (again: plain) | Edit › Format › Italic |

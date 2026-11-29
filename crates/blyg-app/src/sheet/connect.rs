@@ -92,7 +92,7 @@ impl SheetView for ConnectSheet {
                     .text_color(p.muted)
                     .child(s)
             };
-            let note = |s: &'static str| {
+            let note = |s: String| {
                 div()
                     .mt(px(8.))
                     .text_size(px(12.))
@@ -100,21 +100,26 @@ impl SheetView for ConnectSheet {
                     .line_height(relative(1.45))
                     .child(s)
             };
-            let explain = match way {
+            let explain: String = match way {
                 ConnectWay::Browser => {
                     "Burrow opens your blyg's studio in your browser. Sign in there and \
                          allow Burrow; it gets renewable access with every permission, \
                          kept in your macOS Keychain."
+                        .into()
                 }
-                ConnectWay::Token => {
+                // --- private items --- The permissions to tick are
+                // `oauth::MANUAL_TOKEN_PERMISSIONS`, the same list the
+                // blyg's own refusal sends you back to, rather than a
+                // second copy that didn't learn about `private`.
+                ConnectWay::Token => format!(
                     "Make a token in your blyg's Studio → More → Client access: choose REST \
-                         API and every permission (read, draft, publish, manage, and reading:state \
-                         where offered). It lasts \
-                         30 days. It is kept in your macOS Keychain."
-                }
+                     API and {}. It lasts 30 days. It is kept in your macOS Keychain.",
+                    blyg_core::api::oauth::MANUAL_TOKEN_PERMISSIONS
+                ),
                 ConnectWay::Password => {
                     "The password you sign in to the studio with. It is kept in your \
                          macOS Keychain."
+                        .into()
                 }
             };
             (
@@ -153,7 +158,7 @@ impl SheetView for ConnectSheet {
                                 ConnectWay::Password,
                             )),
                     )
-                    .child(note(crate::keymap::hint(explain)))
+                    .child(note(crate::keymap::hint_owned(explain)))
                     .when(way != ConnectWay::Browser, |d| {
                         d.child(label(if way == ConnectWay::Password {
                             "STUDIO PASSWORD"
