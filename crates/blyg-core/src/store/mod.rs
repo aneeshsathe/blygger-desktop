@@ -1908,3 +1908,6 @@ mod fts_tests; // text-index upkeep
 
 #[cfg(test)]
 mod newer_tests;
+
+#[cfg(test)]
+mod private_tests;
