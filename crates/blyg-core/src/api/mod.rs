@@ -90,6 +90,21 @@ pub const CONTRACT_MAJOR_NEWEST: u64 = 7;
 /// items (contract 7.0.0, studio 0.73). `owner:read` does not imply it.
 pub const PRIVATE_SCOPE: &str = "owner:private";
 
+/// --- private items --- What a person is told to tick for
+/// [`PRIVATE_SCOPE`]: the word the studio's consent and Client access
+/// pages print, as a literal, so UI text can `concat!` it into
+/// `&'static str` consts (`blyg_core::private_permission!()`). It is
+/// [`oauth::permission_name`]'s answer for that scope, which the tests
+/// hold. Every line that asks for the permission is built from this: the
+/// 0.29.2 user-testing pass met it as `owner:private`, "the private
+/// permission" and "private where offered" in one sign-in.
+#[macro_export]
+macro_rules! private_permission {
+    () => {
+        "private"
+    };
+}
+
 /// Whether this access may be reading lists with things left out of them:
 /// the studio says which scopes the access holds (`scopes` in `GET
 /// /api/capabilities`, contract 7.0.0) and this one lacks

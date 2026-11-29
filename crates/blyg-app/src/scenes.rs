@@ -335,6 +335,13 @@ scenes! {
     /// rules (the fake's `background_placing` is off for the scene)
     Main {
         Newer = "newer",
+        // --- private items --- contract 7's two new notices, which until
+        // now no scene showed: this sign-in can't see your private posts;
+        // the blyg records AI disclosure itself. Both are sticky, so a
+        // shot catches them. And Saved's sheet, where its sync line is.
+        PrivateHidden = "private-hidden",
+        NoDisclosure = "no-disclosure",
+        SavedSheet = "saved-sheet",
         SettingsBackgroundLocked = "settings-background-locked",
         // --- studio 0.71 --- READ MARKS' "Count an entry as read".
         SettingsCountRead = "settings-count-read",

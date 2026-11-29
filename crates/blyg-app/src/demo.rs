@@ -211,6 +211,16 @@ impl MainView {
             // --- ux 0.28 --- sync met a blyg on a newer contract.
             (Scene::Newer, 0) => self.demo_open("01J9QK3", window, cx),
             (Scene::Newer, 2) => self.server_newer("7.0.0", cx),
+            // --- private items --- the sign-in that can't see private
+            // posts, and the blyg that records AI disclosure itself: the
+            // two notices contract 7 brought (`server_notice.rs`).
+            (Scene::PrivateHidden, 0) => self.demo_open("01J9QK3", window, cx),
+            (Scene::PrivateHidden, 2) => self.private_items_hidden(cx),
+            (Scene::NoDisclosure, 0) => self.demo_open("01J9QK3", window, cx),
+            (Scene::NoDisclosure, 2) => self.provenance_unavailable(cx),
+            // --- shelf sync --- Saved's own sheet (⌘B), where the line
+            // saying whether Saved reached the blyg is.
+            (Scene::SavedSheet, 0) => self.toggle_shelf_sheet(window, cx),
             (Scene::SettingsPreview, n) => self.settings_preview_demo(n, window, cx), // --- preview ---
             // --- themes --- chrome surfaces, for the theme audit's captures.
             // A toast with a second line (shown late, so it's up at capture).

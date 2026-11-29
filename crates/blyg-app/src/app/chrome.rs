@@ -3,8 +3,20 @@
 
 use super::*;
 
+gpui_kit::actions!(blygger, [DismissToast]);
+
 /// The room between a toast and the bar under it.
 const TOAST_GAP: f32 = 8.;
+
+/// --- private items --- Every sticky toast's last line: the two ways out
+/// of one. The notices in `server_notice.rs` use the toast's second line
+/// for their own body, so they never reached
+/// [`MainView::show_toast_until_dismissed`]'s version of this, and the
+/// card said nothing about how to get rid of it — nor was there a key that
+/// could, so a keyboard-only user couldn't (user testing, 0.29.2). The
+/// toast draws it itself now, so no caller has to spend `sub` on it.
+/// Spelled the same on both platforms, so it needs no `platform_text`.
+pub(crate) const STICKY_DISMISS: &str = "Click or press esc to dismiss";
 
 impl MainView {
     pub(super) fn show_toast(
@@ -51,14 +63,36 @@ impl MainView {
         .detach();
     }
 
-    /// A toast that stays until it's clicked (or another replaces it).
+    /// A toast that stays until it's dismissed (or another replaces it).
+    /// Its own line is free for the caller: the toast draws
+    /// [`STICKY_DISMISS`] under whatever it holds.
     pub(super) fn show_toast_until_dismissed(
         &mut self,
         text: impl Into<SharedString>,
         cx: &mut Context<Self>,
     ) {
-        self.show_toast(text, Some("Click to dismiss".into()), cx);
+        self.show_toast(text, None, cx);
         self.studio.guards.sticky_toast = Some(self.toast_seq);
+    }
+
+    /// --- private items --- The actions a sticky notice answers to, on the
+    /// main window's root (`app.rs`).
+    pub(super) fn toast_actions(&self, d: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        d.on_action(cx.listener(Self::dismiss_toast))
+    }
+
+    /// esc on a notice that's waiting for you. With none up, esc means
+    /// exactly what it always meant: the action hands the key back, and
+    /// every other esc — a sheet's `Escape`, a search, leaving a screen —
+    /// is a listener that runs after the bindings, so it still gets it.
+    fn dismiss_toast(&mut self, _: &DismissToast, _: &mut Window, cx: &mut Context<Self>) {
+        if self.studio.guards.sticky_toast.is_none() {
+            cx.propagate();
+            return;
+        }
+        self.studio.guards.sticky_toast = None;
+        self.toast = None;
+        cx.notify();
     }
 
     pub(super) fn render_titlebar(
@@ -433,6 +467,17 @@ impl MainView {
             .child(t.text.clone())
             .when_some(t.sub.clone(), |d, sub| {
                 d.child(div().opacity(0.7).child(sub))
+            })
+            // --- private items --- A notice that waits says how to end it.
+            .when(sticky, |d| {
+                d.child(
+                    div()
+                        .id("toast-dismiss")
+                        .debug_selector(|| "toast-dismiss".into())
+                        .mt(px(3.))
+                        .opacity(0.55)
+                        .child(STICKY_DISMISS),
+                )
             });
         // --- ux 0.29 --- The toast sits in a box from the window's top
         // down to the highest bar it must stay above (or the status bar),

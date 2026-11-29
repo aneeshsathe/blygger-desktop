@@ -473,6 +473,19 @@ it once a session (`CoreEvent::ServerNewer`, a toast: "Your blyg
 runs a newer studio", `server_notice::newer_toast_sub`). The connect check lets such a
 blyg connect.
 
+**A notice that waits has two ways out, and says both.** This one and the two below
+stay up until they're dismissed (`guards.sticky_toast`), and they spend the toast's
+second line on their own body, so they never carried
+`show_toast_until_dismissed`'s "Click to dismiss". The toast draws
+`app::chrome::STICKY_DISMISS` ("Click or press esc to dismiss") under whatever a
+sticky toast holds, and `escape` is bound to `DismissToast` in the main window and in
+its text fields (`keymap::OUTRANKS_INPUT`): `MainView::dismiss_toast` clears the card,
+or calls `cx.propagate` when none is up, so every other esc — a sheet's `Escape`, a
+search, leaving a screen, all of them listeners that run after the bindings — is
+untouched. A sheet with an esc row of its own at the same depth (`MacroSheetInput`)
+out-ranks it by coming later in the table. Before this, a click was the only way to
+clear any of the three (user testing, 0.29.2).
+
 **A contract Burrow knows can still hide posts from it** (studio 0.73, contract 7.0.0;
 `api::hides_items`, `api::narrow_prune`, `crates/blyg-core/tests/it/private_scope.rs`).
 Private items moved behind a permission of their own, `owner:private`, which
@@ -502,6 +515,16 @@ the permission — and they allow different things:
   `server_notice::PRIVATE_HIDDEN_TOAST_SUB`), naming both ways to grant it, and only
   where `scopes_supported` advertises the permission (`oauth::advertises`, matched by
   value: a 7.3.0 node lists `owner:private` second, and a position is not a promise).
+  **One name per permission, wherever a person reads one**: the word the studio's
+  Client access page prints, which is the scope without its `owner:` prefix
+  (`oauth::permission_name`, and `blyg_core::private_permission!()` for text with no
+  scope to hand). The wire id stays on the wire. One sign-in used to show the private
+  one three ways — `owner:private` in the blyg's refusal, "the private permission" in
+  this notice, "private where offered" in the line listing what a token needs — and
+  that line ran two `and`s together; the Connect sheet kept a fourth copy of the list
+  that had never heard of `private`, and now asks for
+  `oauth::MANUAL_TOKEN_PERMISSIONS`, the same list the refusal sends you to
+  (user testing, 0.29.2).
 - **Saved is still written.** `PUT /api/shelf` keeps the entries a token without
   `owner:private` cannot see in their places — the contract says so in `putShelf`'s own
   description — so a replace from such a sign-in cannot drop another device's private
@@ -509,7 +532,17 @@ the permission — and they allow different things:
   Withholding it instead left every sign-in made before studio 0.73 unable to sync
   Saved, told to update Burrow, and then told it had synced. Saved also never reads
   "Synced with your blyg." while the list here isn't the one the blyg agreed
-  (`Engine::shelf_state`).
+  (`Engine::shelf_state`). That line shows in both places Saved lives: over your own
+  saved posts in the ⌘B sheet, and under the Saved header in the Reader, where the
+  posts you save from other blygs are — one decision read by both
+  (`reading::shelf_lens::source_note`; user testing, 0.29.2). It takes the state as a
+  **closure**, and nothing reads the store for a source with no line to show: the ⌘B
+  sheet renders only while it is open, but the Reader's header is rebuilt on every
+  reading render, for every source, and `shelf_state` is up to four `meta` reads, two
+  queries, the shelf table read whole and two parses of lists as long as `SHELF_MAX`
+  (1,000 since contract 7). `sources_tests` counts the calls the backend is *asked*
+  for — a renderer that reports its own reads can say it didn't while reading by
+  another route.
 
 The gate asks the permissions and never the contract number, and never `operations`:
 that list is filtered by the *statically* required scopes, so `publishItem` is offered

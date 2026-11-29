@@ -2,6 +2,18 @@
 
 use super::*;
 
+/// --- shelf sync --- The sample blyg's refusal when Saved is full, which
+/// quotes the real ceiling rather than a number of its own: it still said
+/// 50 long after contract 7 raised it to `SHELF_MAX` (user testing
+/// follow-up, 0.29.2). Unreachable with the sample data, which is exactly
+/// why nothing caught it.
+pub(super) fn over_capacity() -> String {
+    format!(
+        "Saved holds at most {} posts. Remove one first.",
+        blyg_core::shelf::SHELF_MAX
+    )
+}
+
 impl FakeBackend {
     // --- shelf --- the same rules as the store (pinned.rs).
     pub(super) fn shelf(&self) -> Vec<LocalId> {
@@ -25,10 +37,10 @@ impl FakeBackend {
         }
         let at = st.shelf.iter().position(|p| p == id);
         match (on, at) {
-            (true, None) if st.shelf.len() >= 50 => {
+            (true, None) if st.shelf.len() >= blyg_core::shelf::SHELF_MAX => {
                 return Err(CoreError::Rejected {
                     status: 400,
-                    message: "Saved holds at most 50 posts. Remove one first.".into(),
+                    message: over_capacity(),
                     details: vec![],
                 });
             }
@@ -41,9 +53,23 @@ impl FakeBackend {
         Ok(())
     }
 
-    /// The fake shelf lives on this computer only.
+    /// The fake shelf lives on this computer only. It records being asked:
+    /// a real backend answers this out of the store (`sync::shelf`, up to
+    /// four `meta` reads, two queries, the shelf table read whole and two
+    /// parses of lists as long as `SHELF_MAX`), so what a caller costs is
+    /// how often it asks.
     pub(super) fn shelf_state(&self) -> blyg_core::shelf::SyncState {
+        self.shelf_state_calls.fetch_add(1, Ordering::SeqCst);
         blyg_core::shelf::SyncState::Local
+    }
+
+    /// --- shelf sync --- How many times anything has asked this backend
+    /// for `shelf_state`, counted where it is answered rather than where
+    /// it is called: a caller that reports its own reads can say it didn't
+    /// while reading by another route.
+    #[cfg(test)]
+    pub(crate) fn shelf_state_calls(&self) -> u64 {
+        self.shelf_state_calls.load(Ordering::SeqCst)
     }
 
     // --- shelf sync --- yours (by server id), then others'.

@@ -60,9 +60,11 @@ asked again without it only when a 400 names the key (studio 0.49's strict body:
   after your studio sign-in) in your Keychain. Signing out revokes it. The protected
   resource is `{blyg-url}/api` (under the mount). A grant made by an older Burrow for
   the host-rooted `{origin}/api` keeps refreshing as it was issued; nothing is migrated.
-- Or make an **API token** in Studio → More → Client access (REST API, every permission:
-  read, draft, publish, manage and `reading:state`; it lasts 30 days) and paste it. A
-  token missing a permission gets a 403 that names it.
+- Or make an **API token** in Studio → More → Client access (REST API, every permission
+  the page offers: read, draft, publish, manage, `reading:state` and private; it lasts
+  30 days) and paste it. A token missing a permission gets a 403 that names it, by the
+  name that page prints (`oauth::permission_name`). The Connect sheet asks for the same
+  list (`oauth::MANUAL_TOKEN_PERMISSIONS`).
 - Or the **studio password**: Burrow signs in at `{blyg-url}/studio/login` like the
   browser does, keeps the session cookie in memory only (the password is in your
   Keychain), and signs in again when the session ends.
@@ -329,7 +331,10 @@ publishing and deleting a hopper are direct calls that need the blyg to answer.
 - Each TK scope's provenance (AI disclosure for text generated **in Burrow**) goes with
   the text, on `POST /api/items` and `PATCH /api/items/:id`. Generation on the blyg's own
   server (`POST /api/items/:id/generate {scope, expectedRevision}`) records its
-  disclosure itself.
+  disclosure itself. **Contract 7 (studio 0.73) drops `provenance` from both bodies**,
+  and they are strict, so sending it is a `400` naming the key: the studio owns
+  disclosure there, and text generated in a client publishes unmarked. Burrow asks once
+  a session and then stops sending it, and says so while the author is writing.
 - Pins are `PUT /api/items/:id/versions/:version/pin {expectedRevision}`. An item's
   version history is `GET /api/items/:id/versions`.
 - An item's `responses` is `"default" | "show" | "hide"`. The app works out whether a

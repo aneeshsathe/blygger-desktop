@@ -219,13 +219,29 @@ fn auth_param(header: &str, name: &str) -> Option<String> {
     None
 }
 
+/// A permission's user-facing name: the word the studio's consent page and
+/// its Client access page print, which is the wire scope without its
+/// `owner:` prefix (`owner:private` → `private`). `reading:state` has no
+/// prefix and is named as it is, the way that page lists it, and so is a
+/// scope Burrow doesn't know — only the blyg's own challenge can name one.
+///
+/// One name per permission, in every line a person reads on the way
+/// through a sign-in. Wire ids stay on the wire.
+pub fn permission_name(scope: &str) -> &str {
+    scope.strip_prefix("owner:").unwrap_or(scope)
+}
+
 /// The permissions a manual token needs, as Studio → More → Client access
-/// words them (`reading:state` is studio 0.39+ and `private` is studio
-/// 0.73+; an older studio doesn't offer either).
+/// words them ([`permission_name`]). `reading:state` is studio 0.39+ and
+/// `private` is studio 0.73+, so the line asks for what the page offers
+/// rather than marking which two are optional: "… and `reading:state` and
+/// private where offered" put two `and`s in a row (user testing, 0.29.2).
 pub const MANUAL_TOKEN_PERMISSIONS: &str = concat!(
-    "every permission (read, draft, publish, manage, and ",
+    "every permission it offers (read, draft, publish, manage, ",
     read_state_scope!(),
-    " and private where offered)"
+    " and ",
+    crate::private_permission!(),
+    ")"
 );
 
 /// What to say when the blyg answered 403 "insufficient scope". `granted`
@@ -236,6 +252,9 @@ pub fn missing_scope_message(required: &[String], granted: Option<&str>) -> Stri
         .iter()
         .map(String::as_str)
         .filter(|s| granted.is_none_or(|g| !g.split_whitespace().any(|x| x == *s)))
+        // The blyg's challenge names scopes; the owner is told permissions,
+        // by the name the page they're sent to prints.
+        .map(permission_name)
         .collect();
     let named = if missing.is_empty() {
         "a permission it doesn't have".to_string()
@@ -997,6 +1016,10 @@ impl BrowserSignIn {
 }
 
 #[cfg(test)]
+#[path = "oauth_permission_tests.rs"]
+mod permission_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1135,11 +1158,13 @@ mod tests {
             &["owner:draft".into(), "owner:publish".into()],
             Some("owner:read owner:draft"),
         );
-        assert!(m.contains("the owner:publish permission."), "{m}");
-        assert!(!m.contains("owner:draft"), "{m}");
+        // The owner is told the permission by name, not the wire scope
+        // (`permission_name`; `oauth_permission_tests.rs`).
+        assert!(m.contains("the publish permission."), "{m}");
+        assert!(!m.contains("draft"), "{m}");
         let m = missing_scope_message(&["owner:publish".into()], None);
         assert!(m.contains("Studio → More → Client access"), "{m}");
-        assert!(m.contains("owner:publish"), "{m}");
+        assert!(m.contains("the publish permission"), "{m}");
         // An older browser sign-in, without the read-state scope.
         let m = missing_scope_message(
             &[READ_STATE_SCOPE.into()],
@@ -1149,8 +1174,8 @@ mod tests {
         assert!(m.contains("Sign in with the browser again"), "{m}");
         let m = missing_scope_message(&[READ_STATE_SCOPE.into()], None);
         // --- private items --- `private` joined the list at studio 0.73,
-        // between `reading:state` and "where offered".
-        assert!(m.contains("reading:state and private where offered"), "{m}");
+        // last, and the line asks for every permission the page offers.
+        assert!(m.contains("reading:state and private)"), "{m}");
     }
 
     #[test]

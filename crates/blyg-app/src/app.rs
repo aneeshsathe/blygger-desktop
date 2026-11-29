@@ -275,7 +275,7 @@ pub(crate) use sheet::connect::{CancelOnDrop, ConnectSheet, ConnectWay, Disconne
 use sheet::publish::{HeldLabelsSheet, PublishSheet, TangleSheet};
 
 // The main window's features, each a child module extending `MainView`.
-mod chrome; // title bar, config-problems banner, status bar, toasts
+pub(crate) mod chrome; // title bar, config-problems banner, status bar, toasts
 mod connect; // connecting and disconnecting a blyg
 pub(crate) mod esc; // Esc and clicks take the keyboard back from web views (Windows)
 mod looks; // config file, prefs, theme, fonts, Settings' hotkey
@@ -983,9 +983,8 @@ impl Render for MainView {
             .on_action(cx.listener(Self::toggle_preview))
             .on_action(cx.listener(Self::open_permalink))
             .on_action(cx.listener(Self::open_settings))
-            .on_action(cx.listener(Self::font_bigger))
-            .on_action(cx.listener(Self::font_smaller))
-            .on_action(cx.listener(Self::font_reset))
+            .map(|d| self.font_actions(d, cx))
+            .map(|d| self.toast_actions(d, cx)) // --- private items --- esc
             .on_action(cx.listener(Self::new_draft))
             .on_action(cx.listener(Self::fake_offline))
             .on_action(cx.listener(Self::fake_conflict))

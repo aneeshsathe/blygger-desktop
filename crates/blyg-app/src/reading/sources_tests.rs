@@ -755,3 +755,55 @@ fn mentions_shows_the_lens_and_the_local_feed_tagged(cx: &mut TestAppContext) {
         assert!(v.shown_keys().iter().all(|k| v.mention_tags(k).is_empty()));
     });
 }
+
+/// --- shelf sync --- Saved's sync line costs nothing on any other source.
+///
+/// The header above the list is rebuilt on every reading render — every
+/// keystroke in the search field, every selection — while
+/// `Backend::shelf_state` is answered out of the store: on a blyg that
+/// keeps Saved, four `meta` reads, `lists_held`, `shelf_waiting`, the
+/// shelf table read whole and two `serde_json` parses of lists up to
+/// `SHELF_MAX`, which contract 7 raised from 50 entries to 1,000 (counted
+/// off `sync::shelf`, not measured). Reading it before deciding whether
+/// there was a line to show put all of that on the keystroke path of Feed,
+/// folders, hoppers and Mentions, which have no line
+/// (`shelf_lens::source_note` takes the state as a closure).
+///
+/// The count is the backend's own (`FakeBackend::shelf_state_calls`),
+/// taken where the call is answered: a renderer that reports its own reads
+/// can say it didn't read while reading by another route.
+#[gpui_kit::test]
+fn the_list_header_asks_for_saveds_state_only_on_saved(cx: &mut TestAppContext) {
+    let (view, fake, cx) = setup(cx);
+    for src in [
+        Source::Smart(Smart::All),
+        Source::Smart(Smart::Unread),
+        Source::Smart(Smart::Background),
+        Source::Smart(Smart::Raw),
+        Source::Own,
+        Source::Mentions,
+    ] {
+        view.update(cx, |v, cx| v.select_source(src.clone(), cx));
+        settle(cx);
+        let before = fake.shelf_state_calls();
+        view.read_with(cx, |v, _| {
+            let _ = v.render_source_title();
+        });
+        assert_eq!(
+            fake.shelf_state_calls(),
+            before,
+            "{src:?}'s header read the store for Saved's state"
+        );
+    }
+    view.update(cx, |v, cx| v.select_source(Source::Smart(Smart::Shelf), cx));
+    settle(cx);
+    let before = fake.shelf_state_calls();
+    view.read_with(cx, |v, _| {
+        let _ = v.render_source_title();
+    });
+    assert_eq!(
+        fake.shelf_state_calls(),
+        before + 1,
+        "Saved's header should ask once, and once only"
+    );
+}

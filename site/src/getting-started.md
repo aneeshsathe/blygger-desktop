@@ -93,6 +93,23 @@ or the server changed), Burrow stops syncing instead of retrying, keeps every
 change waiting on your Mac, and opens the sign-in sheet to say why. Signing in
 again sends what waited.
 
+### The private-posts permission
+
+A blyg on blygger-studio 0.73 or later keeps its private posts behind a
+permission of their own, and a sign-in made before that studio hasn't got it.
+Such a sign-in isn't refused: a private post is simply absent from the lists
+the blyg serves, which is indistinguishable from a post that was deleted. So
+while that permission is missing, Burrow keeps syncing but never deletes a
+post of yours for being absent from a list, and says so once a session.
+
+To grant it, sign in again from **Burrow › Connect…** allowing every
+permission, or make a token with the private permission in
+**Blyg › Client Access…**. The next check starts pruning again; Burrow
+doesn't need restarting. Burrow only asks for this when your blyg actually
+offers the permission, which it reads from the blyg's sign-in metadata rather
+than from the studio's version number, so an older blyg is unaffected and
+never nags.
+
 | | |
 |---|---|
 | ![Connected to a blyg](screenshots/live-list.png) | ![Checking the token](screenshots/connect-check.png) |

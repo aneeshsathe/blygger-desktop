@@ -160,12 +160,18 @@ reply isn't usable. The tab shows every word it wrote as the assistant's
 
 ## Disclosure
 
-Generated text is always disclosed as generated when you publish. Burrow
-records which model wrote each gap and sends it to your blyg with the text
-(every studio Burrow works with takes it; see [Server requirements](server.md)).
-If a blyg ever refuses it, Burrow warns you before publishing generated
-text, and Cancel is the default. Proofreading isn't generated prose and isn't
-disclosed.
+Generated text is disclosed as generated when you publish, on a blyg that
+takes a client's disclosure. Burrow records which model wrote each gap and
+sends it to your blyg with the text (see
+[Server requirements](server.md)).
+
+**A blyg on blygger-studio 0.73 or later records disclosure itself and no
+longer accepts Burrow's.** On such a blyg, text generated here publishes with
+no model and no sources attached. Burrow asks your blyg once a session, and
+when that's the answer it tells you while you're still writing rather than
+waiting for the publish sheet, so the choice isn't sprung on you after a whole
+post. The warning before publishing stays as a backstop, with Cancel the
+default. Proofreading isn't generated prose and isn't disclosed.
 
 If generated text in a thread holds a quote (`![[id]]` on its own line) that
 the gap's instruction didn't ask for, the publish sheet warns you: publishing

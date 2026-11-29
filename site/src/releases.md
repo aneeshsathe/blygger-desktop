@@ -5,6 +5,74 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.29.2
+
+Burrow speaks blygger-studio's API contract 7, which studio 0.73 to 0.75
+serve. There's nothing new to learn here: it's the release that makes those
+studios safe to use.
+
+### Your posts aren't deleted for being private
+
+Contract 7 moved a blyg's private posts behind a permission of their own, and
+a sign-in made before studio 0.73 hasn't got it. The catch is that such a
+sign-in isn't refused — a private post is just *absent* from the lists the
+blyg serves, which is exactly how a deleted post looks. Burrow now reads which
+permissions its sign-in actually holds, and while that one is missing it keeps
+syncing but deletes nothing of yours on a list's word.
+
+It also says so, once a session, and names the fix: sign in again from
+**Burrow › Connect…** allowing every permission, or make a token with the
+private permission in **Blyg › Client Access…**. The next check prunes again
+without a restart. You'll only see this if your blyg actually offers the
+permission — Burrow asks the blyg, not the version number
+([Getting started](getting-started.md#the-private-posts-permission)).
+
+### Saved syncs again, and says only true things
+
+On those blygs Saved had stopped sending your blyg anything and claimed it was
+"kept on this computer until Burrow is updated" — an update wouldn't have
+helped, because the sign-in's permissions were the problem. Worse, a queued
+change that drained without being sent could still report "Synced with your
+blyg." Saved is sent again on any contract Burrow knows, and never says it
+synced something it kept here. Saved also holds 1,000 posts now, not 50.
+
+### A quiet blyg costs almost nothing to watch
+
+Burrow reads the Background lens when the blyg has actually moved, instead of
+on a timer. That lens is the one read a studio can't answer cheaply — it's
+built and hashed in full before the `ETag` check, so even "nothing changed"
+costs the blyg every row it walked. Burrow now watches a read the studio *does*
+answer cheaply and opens the lens only once that says the list moved: roughly
+30x fewer of those reads while Burrow sits open and idle, and about 5x fewer
+while you're reading, since your own read marks move the list and that is a
+change worth following. Your own edits still appear at once, **Sync now**
+still re-reads everything, and new posts still arrive within a minute of the
+blyg having them. On `sync-cadence = low` the floor is fifteen minutes instead
+of five ([Configuration](config.md)).
+
+### Generated text tells you whether your blyg will mark it
+
+Studio 0.73 records AI disclosure itself and no longer accepts a client's.
+Burrow used to meet that refusal with a retry ladder on every save of a post
+holding generated text; it now asks once a session and remembers the answer.
+And because the blyg will publish that text with no model or sources attached,
+Burrow says so while you're writing rather than letting you find out at
+publish time ([AI helpers](ai.md)).
+
+### Smaller things
+
+- **Reading › Saved** says whether Saved reached your blyg, the way Saved's
+  own sheet (⌘B) always did.
+- **A notice that waits for you** can be cleared with esc, and its last line
+  says so.
+- **Browsing a minified blyg:** a page whose minifier drops the quotes a
+  value doesn't need now has its item recognised behind the link.
+- **Browsing a WordPress page:** a page offering oEmbed autodiscovery lists
+  that link first, and Burrow used to follow it and remember the page as
+  naming no blyg item for a week. It reads the item link now.
+- **Sample data:** the tour's four-post conversation shows its quotes as
+  quotes.
+
 ## Burrow 0.29.1
 
 ### The web app comes with the release again

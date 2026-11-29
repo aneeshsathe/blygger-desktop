@@ -290,6 +290,12 @@ struct State {
 pub struct FakeBackend {
     state: Arc<Mutex<State>>,
     generation: Arc<AtomicU64>,
+    /// --- shelf sync --- How many times `shelf_state` has been asked.
+    /// A real backend answers it out of the store, so what matters is who
+    /// asks and how often, not what it says: `shelf_state_calls` lets a
+    /// test count the asking where it is answered
+    /// (`reading/sources_tests.rs`, the Reader's list header).
+    shelf_state_calls: Arc<AtomicU64>,
     timing: Timing,
     media_dir: Option<std::path::PathBuf>,
     /// Where scratch-note images are kept (`blyg_core::scratch_media`).
@@ -493,6 +499,7 @@ impl FakeBackend {
                 upkeep: Default::default(),                 // --- upkeep ---
             })),
             generation: Arc::new(AtomicU64::new(0)),
+            shelf_state_calls: Arc::new(AtomicU64::new(0)), // --- shelf sync ---
             timing,
             media_dir: media_cache_dir(),
             scratch_dir: blyg_core::scratch_media::dir(&blyg_core::config::data_dir()),
