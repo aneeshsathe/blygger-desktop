@@ -607,16 +607,31 @@ fn slow_report() {}
 /// 2.4x to 5.6x, and the measures moved together (the store report's
 /// seeding step correlated +0.8 to +0.9 with the steps after it). A budget
 /// read against a figure like that reports the scheduler.
+/// It holds on what the command does, not on the `timing)` label above it:
+/// every line that runs the reports (a `cargo test` filtered to `timing_`,
+/// ignored tests included, outside a comment) has to carry the flag. Take
+/// the flag off and that line still matches, so this fails; rename the step
+/// and it still matches; add a second such command and it has to carry the
+/// flag too, rather than the first one answering for it.
 #[test]
 fn the_timing_job_runs_one_report_at_a_time() {
     let path = crates_dir().join("../scripts/check.sh");
     let script = std::fs::read_to_string(&path).unwrap();
-    let step = script
+    let runs: Vec<&str> = script
         .lines()
-        .find(|l| l.trim_start().starts_with("timing)"))
-        .expect("scripts/check.sh has a `timing)` step");
+        .map(str::trim_start)
+        .filter(|l| !l.starts_with('#') && l.contains("--ignored") && l.contains("timing_"))
+        .collect();
     assert!(
-        step.contains("--test-threads=1"),
-        "scripts/check.sh's timing step lets the reports run beside each other:\n{step}"
+        !runs.is_empty(),
+        "scripts/check.sh runs no timing reports: either this rule has nothing left to \
+         hold, or the command no longer names --ignored and timing_ on one line"
     );
+    for run in runs {
+        assert!(
+            run.contains("--test-threads=1"),
+            "scripts/check.sh lets the timing reports run beside each other, so each one \
+             times the others:\n{run}"
+        );
+    }
 }
