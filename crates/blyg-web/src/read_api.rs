@@ -106,16 +106,19 @@ struct HopperRow {
 /// published HTML's text after the title line.
 fn excerpt(r: &ReadingItem, title: &str) -> String {
     let md = r.content_md.trim();
+    // A thread's title is its first line, `# Title`, and `title` is that
+    // line's *plain* text: compare the two the same way, or a heading
+    // written with Markdown in it ("# A *third* view", a labelled link,
+    // inline code) isn't recognised and the card reads its title twice.
+    let titled = md
+        .lines()
+        .next()
+        .and_then(blyg_core::plain_title)
+        .is_some_and(|l| l == title);
     let body = md
         .lines()
         .skip_while(|l| l.trim().is_empty())
-        // A thread's title is its heading line, `# Title`.
-        .skip(usize::from(
-            md.lines()
-                .next()
-                .map(|l| l.trim().trim_start_matches('#').trim())
-                == Some(title),
-        ))
+        .skip(usize::from(titled))
         // A quote on its own line is another post, not this one's words.
         .filter(|l| !l.trim_start().starts_with("![["))
         .collect::<Vec<_>>()
