@@ -159,9 +159,12 @@ pub fn alternate_json_href(html: &str, base: &str) -> Option<String> {
         let tag = &head[at..at + close + 1];
         let rel = attr(tag, "rel").unwrap_or_default().to_ascii_lowercase();
         let ty = attr(tag, "type").unwrap_or_default().to_ascii_lowercase();
-        if rel.split_ascii_whitespace().any(|r| r == "alternate")
-            && ty.starts_with("application/json")
-        {
+        // §15.4 step 1: `rel` is a space-separated token list, and `type` is
+        // compared as a media type with its parameters set aside — so
+        // `application/json; charset=utf-8` is the item document's type and
+        // `application/json+oembed` (a CMS page lists one first) is not.
+        let media = ty.split(';').next().unwrap_or_default().trim();
+        if rel.split_ascii_whitespace().any(|r| r == "alternate") && media == "application/json" {
             let Some(href) = attr(tag, "href").filter(|h| !h.is_empty()) else {
                 continue;
             };
