@@ -41,6 +41,19 @@
 //! `cargo test -p blyg-app agreement` runs 128 histories; the ignored
 //! `agreement_long_histories` runs many more, longer ones:
 //! `cargo test -p blyg-app agreement_long -- --ignored`.
+//!
+//! What a case may and may not share, because 256 of them run in one GPUI
+//! app: a case owns its temporary directory, its store, its backend and its
+//! window, and closes the window when it ends ([`Rig::close`]). The app's
+//! own globals — the key bindings, the config — are set once in
+//! [`agreement`], as the app sets them once. Setting them per case cost the
+//! whole run: `bind_keys` appends to the keymap and marks every live window
+//! dirty, and a window that is never closed is live for the rest of the
+//! test, so a case paid for every case before it twice over (every window
+//! redrawn, each draw resolving keys through a longer keymap). Measured over
+//! 32 cases, a case went from 271 ms to 1,080 ms — while the SQLite open
+//! and the `LiveBackend` open, the per-case cost that *looks* expensive,
+//! stayed flat at 9 ms and 0.7 ms.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -254,6 +267,26 @@ impl Rig<'_> {
         });
     }
 
+    /// End the case: close the window, so the view, its backend and the
+    /// stores under it go before the case's temporary directory does.
+    ///
+    /// Without this the window stays open for the rest of the test (GPUI's
+    /// test context never closes one), and a case pays for every case
+    /// before it: a refresh draws every live window, and every window's
+    /// draw reads a keymap that the next case's `bind_keys` makes longer.
+    /// It also leaves a `LiveBackend` — two SQLite connections and a
+    /// writer thread — alive per case, holding files inside a directory
+    /// `TempDir` is about to remove.
+    fn close(self) {
+        let Rig { view, cx } = self;
+        drop(view);
+        cx.update(|window, _| window.remove_window());
+        // The window's removal releases the view, and releasing the view
+        // drops the backend: both happen in the effect flush, not in
+        // `remove_window`.
+        cx.run_until_parked();
+    }
+
     /// Deliver as the app does: a batch through `on_core_events`, a lone
     /// event through `on_core_event`.
     fn tell(&mut self, events: Vec<CoreEvent>) {
@@ -305,16 +338,6 @@ fn run(cx: &mut TestAppContext, h: &History, incremental: bool) -> Vec<Snap> {
         .unwrap(),
     );
     let prefs = Prefs::from_config(ConfigStore::in_memory(CONNECTED).config());
-    cx.update(|cx| {
-        gpui_kit::init(cx);
-        crate::app::bind_keys(cx);
-        crate::settings::init(
-            ConfigStore::in_memory(CONNECTED),
-            Arc::new(MemoryTokenStore::default()),
-            None,
-            cx,
-        );
-    });
     let backend: Arc<dyn Backend> = live;
     let (view, cx) = cx.add_window_view(move |window, cx| {
         MainView::new(backend, None, prefs, std::time::Instant::now(), window, cx)
@@ -406,6 +429,7 @@ fn run(cx: &mut TestAppContext, h: &History, incremental: bool) -> Vec<Snap> {
         rig.tell(told);
         out.push(rig.snap());
     }
+    rig.close();
     out
 }
 
@@ -455,6 +479,31 @@ fn check(h: &History, inc: &[Snap], rec: &[Snap]) -> Result<(), String> {
 }
 
 fn agreement(cx: &mut TestAppContext, cases: u32, max_events: usize) {
+    // Once for the whole test, not once per case. These are the app's own
+    // globals, and the app sets them once: `bind_keys` *appends* to the
+    // keymap, so a case used to add the whole table again (every window's
+    // draw then resolves keys through a keymap N times too long), and it
+    // marks every live window dirty, which in a test context draws them
+    // all. `settings::init` replaces a global, which notifies its
+    // observers. None of it is per-case state: a case's isolation is its
+    // own temporary directory, store, backend and window, below.
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::app::bind_keys(cx);
+        crate::settings::init(
+            ConfigStore::in_memory(CONNECTED),
+            Arc::new(MemoryTokenStore::default()),
+            None,
+            cx,
+        );
+    });
+    // One window that outlives every case. `Rig::close` removes a case's
+    // window, and GPUI quits the app when the last window closes on a
+    // platform whose windows are the app (`QuitMode::Default` is
+    // `cfg!(not(target_os = "macos"))`) — which would free the leaked
+    // `VisualTestContext`s the next case is about to use. This window is
+    // never the last one.
+    cx.add_empty_window();
     let cx = RefCell::new(cx);
     let mut runner = TestRunner::new(Config {
         cases,
