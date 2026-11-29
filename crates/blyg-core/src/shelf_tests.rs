@@ -77,7 +77,12 @@ fn read_on_get_shelf_and_written_on_put_shelf() {
 
 #[test]
 fn a_put_never_carries_more_than_the_cap() {
-    let many: Vec<Entry> = (0..60).map(|i| Entry::own(format!("it-{i}"))).collect();
+    // Ten over whatever the contract's ceiling is (1,000 since 7.0.0): the
+    // cap is read from `SHELF_MAX`, never written out, so a studio that
+    // raises it again doesn't make this test a lie.
+    let many: Vec<Entry> = (0..SHELF_MAX + 10)
+        .map(|i| Entry::own(format!("it-{i}")))
+        .collect();
     let body = put_body(&many, 0);
     assert_eq!(body["entries"].as_array().unwrap().len(), SHELF_MAX);
     let (kept, over) = cap(many.clone());

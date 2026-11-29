@@ -23,8 +23,9 @@ pub struct Published {
     pub content_md: String,
 }
 
-/// The most posts the shelf holds (studio's `PUT /shelf` limit; the
-/// native shelf refuses a 51st the same way).
+/// The most posts the shelf holds (studio's `PUT /shelf` limit, 1,000
+/// since contract 7.0.0; the native shelf refuses one past it the same
+/// way).
 pub const SHELF_MAX: usize = blyg_core::shelf::SHELF_MAX;
 
 #[derive(Debug, Default)]

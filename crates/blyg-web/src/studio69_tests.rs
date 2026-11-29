@@ -98,8 +98,8 @@ fn the_page_derives_its_mount_as_the_rust_does() {
 // ---------------------------------------------------------------- the contract
 
 #[test]
-fn contracts_5_and_6_are_spoken() {
-    for cv in ["5.14.0", "6.0.0", "6.2.0"] {
+fn contracts_5_to_7_are_spoken() {
+    for cv in ["5.14.0", "6.0.0", "6.2.0", "7.0.0", "7.3.0"] {
         let body = json!({ "contractVersion": cv, "operations": [] }).to_string();
         assert_eq!(
             api::detect(200, &body, false),
@@ -113,10 +113,10 @@ fn contracts_5_and_6_are_spoken() {
     else {
         panic!("contract 4 is too old");
     };
-    assert!(why.contains("5.x or 6.x"), "{why}");
-    let Mode::Unsupported { why } = api::detect(200, r#"{"contractVersion":"7.0.0"}"#, false)
+    assert!(why.contains("5.x or 7.x"), "{why}");
+    let Mode::Unsupported { why } = api::detect(200, r#"{"contractVersion":"8.0.0"}"#, false)
     else {
-        panic!("contract 7 is newer than Burrow knows");
+        panic!("contract 8 is newer than Burrow knows");
     };
     assert!(why.contains("newer than Burrow knows"), "{why}");
 }

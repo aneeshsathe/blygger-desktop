@@ -1127,7 +1127,9 @@ mod tests {
         assert!(m.contains("lacks the reading:state permission"), "{m}");
         assert!(m.contains("Sign in with the browser again"), "{m}");
         let m = missing_scope_message(&[READ_STATE_SCOPE.into()], None);
-        assert!(m.contains("reading:state where offered"), "{m}");
+        // --- private items --- `private` joined the list at studio 0.73,
+        // between `reading:state` and "where offered".
+        assert!(m.contains("reading:state and private where offered"), "{m}");
     }
 
     #[test]

@@ -153,8 +153,10 @@ fn a_blyg_is_told_apart_from_a_demo_server() {
         api::detect(200, r#"{"contractVersion":"4.2.0"}"#, false),
         Mode::Unsupported { .. }
     ));
+    // 8.0.0: contract 7 is one Burrow speaks since 0.29.2, so the
+    // "newer than Burrow knows" sentinel is the major after it.
     assert!(matches!(
-        api::detect(200, r#"{"contractVersion":"7.0.0"}"#, false),
+        api::detect(200, r#"{"contractVersion":"8.0.0"}"#, false),
         Mode::Unsupported { .. }
     ));
     assert_eq!(v(Burrow::detect(200, caps, false))["mode"], "live");

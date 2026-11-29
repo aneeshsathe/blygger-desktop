@@ -426,16 +426,19 @@ fn the_shelf_comes_first_keeps_its_order_and_holds_fifty() {
     assert_eq!(view(&b)["current"]["shelved"], true);
     assert_eq!(outcome(b.toggle_shelf())["message"], "Removed from Saved");
     assert_eq!(view(&b)["shelf_len"], 1);
-    // Fifty at most.
-    for i in 0..60 {
+    // The contract's ceiling at most (1,000 since 7.0.0), read from
+    // `SHELF_MAX` rather than written out, so raising it there doesn't make
+    // this test a lie.
+    let cap = crate::store::SHELF_MAX;
+    for i in 0..cap + 10 {
         b.capture(&format!("note {i}"), false, NOW);
     }
     let rest: Vec<String> = ids(&view(&b)).into_iter().filter(|id| id != c).collect();
-    for id in &rest[..49] {
+    for id in &rest[..cap - 1] {
         assert_eq!(outcome(b.set_on_shelf(id, true))["action"], "nothing");
     }
-    assert_eq!(view(&b)["shelf"].as_array().unwrap().len(), 50);
-    let full = outcome(b.set_on_shelf(&rest[49], true));
+    assert_eq!(view(&b)["shelf"].as_array().unwrap().len(), cap);
+    let full = outcome(b.set_on_shelf(&rest[cap - 1], true));
     assert_eq!(full["action"], "toast", "{full}");
 }
 
