@@ -109,6 +109,8 @@ fn the_sources_pane_lists_hoppers_under_background(cx: &mut TestAppContext) {
                 Entry::Smart { smart, .. } => smart.label().into(),
                 Entry::Own => "Your blyg".into(),
                 Entry::Mentions { .. } => "Mentions".into(), // --- contacts ---
+                // --- private items --- (not listed on the sample blyg)
+                Entry::Private { count } => format!("Private {count}"),
                 Entry::Hopper(h) => format!(
                     "▤ {} {}{}",
                     h.name,
