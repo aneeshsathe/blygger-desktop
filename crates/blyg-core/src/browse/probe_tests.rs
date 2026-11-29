@@ -1,9 +1,12 @@
-//! --- browse --- The probe's reader of a page's `<link>` tags, against
-//! pages written as a minifier writes them: Hugo's drops the quotes a value
-//! doesn't need, so `<link rel=alternate type=application/json href=…>` is
-//! what a probed page often carries (blygger-studio#181). Protocol 0.4
-//! §15.4 step 1 locates the element by HTML's own attribute rules, which
-//! take a value double-quoted, single-quoted or unquoted.
+//! --- browse --- Which links name a blyg item, and the reader of a page's
+//! `<link>` tags that answers it. The pages here are written the way a
+//! minifier writes them as well as by hand: Hugo's drops the quotes a value
+//! doesn't need, so a minified page's item link is
+//! `<link rel=alternate type=application/json href=…>` (blygger-studio#181),
+//! and protocol 0.4 §15.4 step 1 locates the element by HTML's own
+//! attribute rules — a value double-quoted, single-quoted or unquoted.
+
+use serde_json::json;
 
 use super::*;
 
@@ -89,4 +92,90 @@ fn only_the_pages_first_bytes_are_read() {
         alternate_json_href(&html, "https://blyg.example.com/").as_deref(),
         Some("https://blyg.example.com/items/abc.json")
     );
+}
+
+#[test]
+fn finds_the_alternate_item_document() {
+    let html = r#"<html><head>
+        <link rel="stylesheet" href="/s.css">
+        <LINK type="application/json; charset=utf-8" REL='Alternate Index' href="../items/abc.json?x=1&amp;y=2">
+        <link rel="alternate" type="application/json" href="/other.json">
+        </head>"#;
+    assert_eq!(
+        alternate_json_href(html, "https://blyg.example.com/b/f/abc/").as_deref(),
+        Some("https://blyg.example.com/b/f/items/abc.json?x=1&y=2")
+    );
+    // An RSS alternate, a `<linkx>` and an empty href don't count.
+    let html = r#"<link rel="alternate" type="application/rss+xml" href="/feed.xml">
+        <linkx rel="alternate" type="application/json" href="/no.json">
+        <link rel="alternate" type="application/json" href="">"#;
+    assert_eq!(alternate_json_href(html, "https://blyg.example.com/"), None);
+    assert_eq!(alternate_json_href("", "https://blyg.example.com/"), None);
+}
+
+#[test]
+fn only_a_blyg_document_from_its_own_origin_names_an_item() {
+    let doc = json!({"blyg": "0.4", "id": "abc", "origin": "https://blyg.example.com/b"});
+    let got = item_of_doc(&doc, "https://blyg.example.com/b/items/abc.json").unwrap();
+    assert_eq!(got.origin, "https://blyg.example.com/b/");
+    assert_eq!(got.id, "abc");
+    // Served from elsewhere than it claims (§12.2).
+    assert_eq!(
+        item_of_doc(&doc, "https://evil.example.org/items/abc.json"),
+        None
+    );
+    // Not a blyg document, or no usable id.
+    let plain = json!({"id": "abc", "origin": "https://blyg.example.com/"});
+    assert_eq!(item_of_doc(&plain, "https://blyg.example.com/x.json"), None);
+    let bad = json!({"blyg": "0.4", "id": "a/b", "origin": "https://blyg.example.com/"});
+    assert_eq!(item_of_doc(&bad, "https://blyg.example.com/x.json"), None);
+}
+
+#[test]
+fn own_permalinks_need_no_request() {
+    let own = vec!["https://blyg.example.com/b/".to_string()];
+    let hit = |u: &str| own_permalink(u, &own).map(|r| r.id);
+    assert_eq!(
+        hit("https://blyg.example.com/b/f/abc/").as_deref(),
+        Some("abc")
+    );
+    assert_eq!(
+        hit("https://blyg.example.com/b/t/xyz").as_deref(),
+        Some("xyz")
+    );
+    assert_eq!(hit("https://blyg.example.com/b/f/abc/v2/"), None);
+    assert_eq!(hit("https://blyg.example.com/f/abc/"), None);
+    assert_eq!(hit("https://blyg.example.com/b/about/"), None);
+}
+
+#[test]
+fn a_local_classification_keeps_order_and_uses_the_cache() {
+    let store = Store::open_in_memory().unwrap();
+    let own = vec!["https://blyg.example.com/".to_string()];
+    let hit = ItemRef {
+        origin: "https://other.example.org/".into(),
+        id: "q1".into(),
+    };
+    store
+        .put_link_probe("https://other.example.org/f/q1/", Some(&hit), 1_000)
+        .unwrap();
+    store
+        .put_link_probe("https://example.org/wiki", None, 1_000)
+        .unwrap();
+    let urls: Vec<String> = [
+        "mailto:someone@example.org",
+        "https://example.org/wiki#Section",
+        "https://blyg.example.com/f/mine/",
+        "https://other.example.org/f/q1/",
+    ]
+    .map(String::from)
+    .to_vec();
+    // Nothing here needs the network: everything is known or not a page.
+    let got = classify(&store, &client(), &own, &urls, 2_000);
+    assert_eq!(got.len(), 4);
+    assert_eq!(got[0].target, None);
+    assert_eq!(got[1].url, "https://example.org/wiki#Section");
+    assert_eq!(got[1].target, None);
+    assert_eq!(got[2].target.as_ref().map(|t| t.id.as_str()), Some("mine"));
+    assert_eq!(got[3].target, Some(hit));
 }
