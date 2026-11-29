@@ -248,11 +248,26 @@ fn parity_with_worker() {
                 ));
             }
         }
-        let tk_errors = f["tk"]["errors"].as_array().unwrap().len();
-        if got.stats.tk_errors.len() != tk_errors {
+        // Reasons, in order, not just how many: the studio's wording is what
+        // the editor shows, and studio 0.72 reworded the nested-scope one
+        // (`NESTED_SCOPE_REASON`) without changing any count. Offsets are not
+        // compared — the studio's are UTF-16 units and Burrow's are bytes
+        // (`tk.rs`'s header), which agree only while a case is ASCII.
+        let tk_errors: Vec<&str> = f["tk"]["errors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["reason"].as_str().unwrap())
+            .collect();
+        let got_tk: Vec<&str> = got
+            .stats
+            .tk_errors
+            .iter()
+            .map(|e| e.reason.as_str())
+            .collect();
+        if got_tk != tk_errors {
             problems.push(format!(
-                "--- {name}: TK errors\n  expected: {tk_errors}\n  got:      {}",
-                got.stats.tk_errors.len()
+                "--- {name}: TK errors\n  expected: {tk_errors:?}\n  got:      {got_tk:?}"
             ));
         }
 
