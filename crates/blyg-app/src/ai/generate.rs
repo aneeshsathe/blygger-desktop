@@ -232,9 +232,11 @@ fn own_refusal(it: &Item) -> Option<&'static str> {
         // Local-only, never on the blyg at all (docs/SPEC.md § Scratch
         // notes); the studio has no such status to word this for us.
         (Status::Scratch, _) => Some("it is a scratch note, not published"),
-        // A private item arrives as a draft: blyg-core's `parse_status` has
-        // no `Private`, so it hears the draft reason. The refusal is the
-        // same either way.
+        // A private item arrives as a draft: blyg-core's `parse_status`
+        // folds `private` into `Draft`, and an `Item` carries nothing that
+        // tells them apart (`Store::private_state` answers that, with no
+        // store here). So it hears the draft reason where the studio says
+        // `PRIVATE_REASON`; what matters is that both are refused.
         (Status::Draft, _) => Some("item is a draft, not published"),
     }
 }

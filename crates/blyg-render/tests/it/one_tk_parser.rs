@@ -20,9 +20,10 @@
 //!   reads the tokens itself.
 //!
 //! It also finds every copy of the nested-scope reason, in the workspace's
-//! Rust sources and in the dev docs, and wants each to be the whole of
-//! [`NESTED_SCOPE_REASON`] in a file that names the constant — so a copy
-//! can't be left behind when the studio rewords it again.
+//! Rust sources and in the dev docs it is written in ([`DOCS`]), and wants
+//! each to be the whole of [`NESTED_SCOPE_REASON`] in a file that names the
+//! constant — so a copy can't be left behind when the studio rewords it
+//! again.
 //!
 //! It reads names, not types: it can't tell that a file naming the constant
 //! quotes it in the right place, and a scanner that reached the tokens
@@ -301,8 +302,21 @@ fn product_files() -> BTreeMap<String, String> {
     all
 }
 
+/// The dev docs that describe the grammar, each read for a copy of the
+/// reason. Named one by one rather than walked: `docs/` holds a directory
+/// a pull request may skip the Rust jobs for (`scripts/ci-skip.py`'s
+/// `SKIP`), and a test that walked `docs` would read it. A doc not listed
+/// here is not scanned — the limit of this half of the check — and
+/// `the_scanned_docs_exist` fails on a listed one that moved.
+const DOCS: &[&str] = &[
+    "docs/AI.md",
+    "docs/BLYGGER-SPEC-DIGEST.md",
+    "docs/CONFORMANCE-READER.md",
+    "docs/RENDER.md",
+];
+
 /// Every Rust source of every workspace crate (its tests included) and
-/// every dev doc, by the path a message should name.
+/// every doc in [`DOCS`], by the path a message should name.
 fn sources_and_docs() -> BTreeMap<String, String> {
     let mut all = BTreeMap::new();
     for dir in member_dirs() {
@@ -313,10 +327,12 @@ fn sources_and_docs() -> BTreeMap<String, String> {
             }
         }
     }
-    files_under(&repo_dir().join("docs"), "md", &repo_dir(), &mut all);
-    // `docs/private/` is the maintainer's own notes, gitignored: nothing
-    // there can be corrected by a commit, so it isn't scanned.
-    all.retain(|rel, _| !rel.starts_with("docs/private/"));
+    for doc in DOCS {
+        let p = repo_dir().join(doc);
+        if let Ok(text) = std::fs::read_to_string(&p) {
+            all.insert((*doc).to_string(), text);
+        }
+    }
     all
 }
 
@@ -366,6 +382,17 @@ fn the_nested_scope_reason_is_written_once() {
         bad.len(),
         bad.join("\n\n")
     );
+}
+
+#[test]
+fn the_scanned_docs_exist() {
+    for doc in DOCS {
+        assert!(
+            repo_dir().join(doc).is_file(),
+            "{doc} is in DOCS (tests/it/one_tk_parser.rs) but isn't there: it was renamed or \
+             removed, so the scan above stopped reading it"
+        );
+    }
 }
 
 #[test]
