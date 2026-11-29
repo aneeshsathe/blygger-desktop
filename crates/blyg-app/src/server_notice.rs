@@ -97,8 +97,7 @@ pub const NO_DISCLOSURE_TOAST: &str = "This blyg records AI disclosure itself";
 /// model and the sources, so no source mention reaches a blyg a scope drew
 /// on) and what to do instead (generate on the blyg, where the studio
 /// records it). No contract number: the author can't act on one.
-pub const NO_DISCLOSURE_TOAST_SUB: &str =
-    "Text generated here will publish with no model and no sources, so a blyg a scope drew \
+pub const NO_DISCLOSURE_TOAST_SUB: &str = "Text generated here will publish with no model and no sources, so a blyg a scope drew \
      on is never told. Generate on the blyg instead, where its studio records the \
      disclosure.";
 

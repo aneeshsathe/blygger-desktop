@@ -832,7 +832,10 @@ fn model_a_change_this_access_cannot_see_converges() {
     while !sim.converged() {
         sim.wait();
         let log = sim.pull(true, None);
-        assert!(log.removed.is_empty(), "a page it can't see is not a deletion");
+        assert!(
+            log.removed.is_empty(),
+            "a page it can't see is not a deletion"
+        );
         n += 1;
         assert!(n < 40, "a hidden change settles: {log:?}");
     }
@@ -848,10 +851,7 @@ fn model_a_change_this_access_cannot_see_converges() {
 fn model_a_hidden_change_mid_walk_is_not_an_ended_list() {
     let rows = [(0, 10), (1, 20), (2, 30), (3, 40), (0, 50), (1, 60)];
     let mut sim = Sim::new(&rows, 1, 2, Prune::Allowed);
-    let log = sim.pull(
-        false,
-        Some((1, Box::new(Ev::Hidden))),
-    );
+    let log = sim.pull(false, Some((1, Box::new(Ev::Hidden))));
     assert!(log.interrupted, "the hidden edit landed mid-walk: {log:?}");
     assert!(log.removed.is_empty());
     sim.quiet();

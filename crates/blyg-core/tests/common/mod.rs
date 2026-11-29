@@ -1182,9 +1182,8 @@ fn dispatch(req: &Req, s: &mut State, segs: &[&str]) -> Reply {
             // A hidden item is left out of the counts too, silently: the
             // studio gives no 403 to react to (contract 7.0.0).
             let seen = |i: &SItem| !s.hidden_items.contains(&i.id);
-            let n = |f: &dyn Fn(&SItem) -> bool| {
-                s.items.values().filter(|i| seen(i) && f(i)).count()
-            };
+            let n =
+                |f: &dyn Fn(&SItem) -> bool| s.items.values().filter(|i| seen(i) && f(i)).count();
             (
                 200,
                 json!({

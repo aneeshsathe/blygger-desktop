@@ -40,7 +40,10 @@ fn on_windows_it_names_this_pc_and_where_new_builds_are() {
 #[test]
 fn the_no_disclosure_notice_says_what_is_lost_and_what_to_do_instead() {
     use super::{NO_DISCLOSURE_TOAST, NO_DISCLOSURE_TOAST_SUB};
-    assert_eq!(NO_DISCLOSURE_TOAST, "This blyg records AI disclosure itself");
+    assert_eq!(
+        NO_DISCLOSURE_TOAST,
+        "This blyg records AI disclosure itself"
+    );
     // What is lost: the model and the sources, so a blyg a scope drew on is
     // never told (spec §16.3's `source` mention can't be sent without them).
     assert!(NO_DISCLOSURE_TOAST_SUB.contains("no model and no sources"));

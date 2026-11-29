@@ -213,7 +213,8 @@ fn a_hidden_item_is_left_out_of_the_summarys_counts_without_a_403() {
 fn the_shelf_takes_a_thousand_entries() {
     // Contract 7.0.0 raised `PUT /shelf`'s ceiling from 50 to 1000.
     assert_eq!(
-        blyg_core::shelf::SHELF_MAX, 1000,
+        blyg_core::shelf::SHELF_MAX,
+        1000,
         "a shelf write is capped at the contract's ceiling"
     );
 }
@@ -238,7 +239,8 @@ fn a_private_status_is_not_a_kind_burrow_chokes_on() {
         st.unchecked.push("/api/items".into());
     }
     let b = open(&env);
-    b.sync_now().expect("a private item's row reads like any other");
+    b.sync_now()
+        .expect("a private item's row reads like any other");
     assert_eq!(b.items().len(), 3, "it is held here, whatever its status");
 }
 
