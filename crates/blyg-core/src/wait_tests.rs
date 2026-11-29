@@ -34,10 +34,12 @@ fn a_runner_at_the_baselines_speed_or_faster_reads_a_budget_as_written() {
 fn a_slow_runner_widens_a_budget_by_how_much_slower_it_is_up_to_the_cap() {
     assert_eq!(factor_at(2.0), 2.0);
     assert_eq!(factor_at(2.7), 2.7);
-    assert!(
-        MAX_FACTOR >= 2.7,
-        "CI's macOS runners have been 2.7x apart; the cap has to cover that"
-    );
+    const {
+        assert!(
+            MAX_FACTOR >= 2.7,
+            "CI's macOS runners have been 2.7x apart; the cap has to cover that"
+        );
+    }
     // Past the cap, the calibration run is what went wrong, not the runner.
     assert_eq!(factor_at(10.0), MAX_FACTOR);
 }
@@ -101,6 +103,8 @@ fn a_repeated_step_runs_its_rounds_and_hands_back_the_last_run() {
     });
     assert_eq!(runs, FASTEST_REPS);
     assert_eq!(out, FASTEST_REPS, "the last run's output");
-    assert!(FASTEST_REPS > 1, "one run is not a fastest-of");
+    const {
+        assert!(FASTEST_REPS > 1, "one run is not a fastest-of");
+    }
     budget.done();
 }
