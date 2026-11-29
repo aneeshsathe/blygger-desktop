@@ -51,6 +51,11 @@ checks must include CI's `what changed` job (`changes`) as well as the Rust
 jobs. If it fails, the Rust jobs are skipped, and GitHub counts a skipped
 job as passing.
 
+Before pushing again to a branch whose CI is still running, check for a run
+in progress and let it finish when its output is what you're waiting on: a
+push cancels it, and the non-blocking `timing` job is the only place its
+figures exist, so cancelling one costs another full cycle to get them back.
+
 ## Judgement: the PR body
 
 Fill in `.github/pull_request_template.md` (GitHub puts it in every new PR):

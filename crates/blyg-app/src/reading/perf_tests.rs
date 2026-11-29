@@ -65,10 +65,57 @@ impl Meter {
         cost: Cost,
         f: impl FnOnce(&mut VisualTestContext) -> T,
     ) -> T {
+        self.measured(cx, what, cost, |cx| (f(cx), None))
+    }
+
+    /// Run `f`, a step whose wall clock isn't the figure because it waits
+    /// on another thread, and read the figure it hands back instead: the
+    /// time this thread spent awake. The pauses a wait makes are a fixed
+    /// cost of waiting, not work (`blyg_core::wait::Budget` says so), and
+    /// a loaded runner stretches them several times over.
+    fn step_awake<T>(
+        &mut self,
+        cx: &mut VisualTestContext,
+        what: &str,
+        cost: Cost,
+        f: impl FnOnce(&mut VisualTestContext) -> (T, std::time::Duration),
+    ) -> T {
+        self.measured(cx, what, cost, |cx| {
+            let (out, awake) = f(cx);
+            (out, Some(awake))
+        })
+    }
+
+    /// Run `f`, a step that reads and leaves nothing behind, and read it
+    /// against its fastest of `FASTEST_REPS` runs. The work meter still
+    /// runs it once: what a step costs the store is what one call costs,
+    /// and repeating it would count the same rows again.
+    fn step_fastest<T>(
+        &mut self,
+        cx: &mut VisualTestContext,
+        what: &str,
+        cost: Cost,
+        mut f: impl FnMut(&mut VisualTestContext) -> T,
+    ) -> T {
+        if let Meter::Clock(budget) = self {
+            return budget.fastest(what, cost.ms, || f(cx));
+        }
+        self.measured(cx, what, cost, |cx| (f(cx), None))
+    }
+
+    /// [`step`](Self::step) and [`step_awake`](Self::step_awake): `f`'s
+    /// own figure when it has one, the clock around it otherwise.
+    fn measured<T>(
+        &mut self,
+        cx: &mut VisualTestContext,
+        what: &str,
+        cost: Cost,
+        f: impl FnOnce(&mut VisualTestContext) -> (T, Option<std::time::Duration>),
+    ) -> T {
         match self {
             Meter::Work { work, over } => {
                 work.take();
-                let out = f(cx);
+                let (out, _) = f(cx);
                 settle(cx);
                 let n = work.take();
                 let limit = (rows() as f64 * cost.steps_a_row) as u64;
@@ -78,7 +125,13 @@ impl Meter {
                 }
                 out
             }
-            Meter::Clock(budget) => budget.time(what, cost.ms, || f(cx)),
+            Meter::Clock(budget) => {
+                let t = Instant::now();
+                let (out, own) = f(cx);
+                let took = own.unwrap_or_else(|| t.elapsed());
+                budget.check(what, took, cost.ms);
+                out
+            }
         }
     }
 
@@ -165,7 +218,10 @@ fn reading_screen_steps(cx: &mut TestAppContext, meter: impl FnOnce(&LiveBackend
     // The budgets (ms) are from CI's macOS runner, over four runs
     // (`blyg_core::wait::Budget` says how). A refresh of the whole list
     // varied about 2x there: 90-156 ms a tick, 102-215 a burst, 81-218
-    // with a post open.
+    // with a post open. Those runs had this binary's six timing reports
+    // running on every core at once, so each figure holds the others'
+    // work; the job now runs one report at a time, and the worst of each
+    // range stays the budget until it has printed figures taken that way.
     let mut meter = meter(&live);
     meter.step(
         cx,
@@ -192,11 +248,27 @@ fn reading_screen_steps(cx: &mut TestAppContext, meter: impl FnOnce(&LiveBackend
     // Let the burst's follow-up work (ItemsChanged's requery) finish, so it
     // isn't measured as part of opening a post below.
     settle(cx);
+    // Timed once: `unread_count` reads the store's reading cache
+    // (`Store::reading_rows`), so a second call would time a cache hit
+    // rather than the count. The thinnest budget here (7.22 ms against 10
+    // on the first serialised CI job), and thin because of the budget, not
+    // because of the measurement.
     meter.step(cx, "unread count", cost(10.0, 0.25), |_| {
         live.unread_count()
     });
     // CI: 5.6, 7.1, 9.7, 10.3 ms; 1.5x 10.3 is 15.4, up to 20.
-    meter.step(cx, "sources pane entries", cost(20.0, 0.25), |cx| {
+    //
+    // Read against its fastest of three: `source_entries` rebuilds the list
+    // from what's already in memory on every call (no store, no cache it
+    // fills), so its runs are three samples of one quantity. The first
+    // serialised job measured 20.06 ms — the job's only overrun, and twice
+    // what it measured on the contended runs above, which is the wrong
+    // direction for contention. Three runs landing together near 20 ms mean
+    // `source_entries` has grown since those figures (Mentions, trails,
+    // hoppers and folders all list through it) and wants looking at; a best
+    // of three near 8 ms means 20.06 was a hiccup. Either answer is worth
+    // more than a wider budget.
+    meter.step_fastest(cx, "sources pane entries", cost(20.0, 0.25), |cx| {
         view.read_with(cx, |v, _| v.source_entries().len())
     });
 
@@ -211,25 +283,33 @@ fn reading_screen_steps(cx: &mut TestAppContext, meter: impl FnOnce(&LiveBackend
             .unwrap()
     });
     let before = view.read_with(cx, |v, _| v.reading.refreshes);
-    meter.step(
+    meter.step_awake(
         cx,
         "open a post (mark read)",
-        // CI's macOS runner: 77.7 ms (PR #98, the first run with the read
-        // mark in place: 1 poll round, all of it outside the pauses), so
-        // 1.5x is 116.6, rounded up to 120.
-        cost(120.0, 4.0),
+        // CI's macOS runner, awake: 77.7 ms (PR #98, the first run with the
+        // read mark in place: 1 poll round, all of it outside the pauses),
+        // then 62.37 and 148.16 on the first two serialised jobs. It varies
+        // about 2x between runs — more than its binary-mates, which moved
+        // 1.3-1.4x between those same two jobs — because the rounds it
+        // needs depend on how soon the writing thread is scheduled. So the
+        // budget is 1.5x the worst of the three, 222, rounded up to 230.
+        //
+        // The figure is the awake time, not the wall clock. Opening a post
+        // waits on the thread that writes the read mark, and each poll
+        // round that finds it unfinished pauses 2 ms plus the timer's
+        // overshoot — which a loaded runner stretches several times over,
+        // while asking for more rounds. Budgeting that made this the report
+        // that overran most often (10 of 29 runs of the job).
+        cost(230.0, 4.0),
         |cx| {
-            let t = Instant::now();
+            let started = Instant::now();
             view.update_in(cx, |v, window, cx| v.open_reading(key.clone(), window, cx));
-            let mut awake = t.elapsed();
+            let mut awake = started.elapsed();
             // Until the post's versions are in and its row shows the read
-            // mark (in place: no list refresh); not `settle`, whose twenty fixed pauses
-            // (60 ms here, several hundred on a CI runner) would be timed.
-            // Polling still pauses 2 ms (plus the timer's overshoot) after
-            // each round that finds it unfinished, so the rounds and the
-            // time this thread spent outside those pauses are printed too:
-            // they tell work from sleep. (The read mark is written on
-            // another thread, partly during the pauses.)
+            // mark (in place: no list refresh); not `settle`, whose twenty
+            // fixed pauses (60 ms here, several hundred on a CI runner)
+            // would be timed. (The read mark is written on another thread,
+            // partly during the pauses.)
             let mut rounds = 0;
             poll("the opened post's read mark and versions", || {
                 let t = Instant::now();
@@ -251,7 +331,8 @@ fn reading_screen_steps(cx: &mut TestAppContext, meter: impl FnOnce(&LiveBackend
                 done
             });
             eprintln!(
-                "  {rounds} poll rounds; {:.2} ms on this thread outside the pauses",
+                "  {rounds} poll rounds; {:.2} ms of wall clock, {:.2} ms of it awake",
+                started.elapsed().as_secs_f64() * 1e3,
                 awake.as_secs_f64() * 1e3
             );
             assert_eq!(
@@ -259,6 +340,7 @@ fn reading_screen_steps(cx: &mut TestAppContext, meter: impl FnOnce(&LiveBackend
                 before,
                 "opening a post refreshed the whole list"
             );
+            ((), awake)
         },
     );
     meter.step(
@@ -349,25 +431,19 @@ fn pairwise(
     next
 }
 
-/// The reorder at scale, old against new (the old one only in release:
-/// it's quadratic).
+/// The reorder at scale.
+///
+/// It used to time the quadratic `pairwise` scan beside it, to show what
+/// `keep_order` replaced. That cost 7.8 s of every timing run to re-prove a
+/// settled fact, and proved nothing the suite doesn't: that the two agree
+/// is `keep_order_matches_the_pairwise_scan`, which runs in the blocking
+/// job on every pull request.
 #[test]
 #[ignore = "timing: run by the CI timing job"]
 fn timing_keep_order_at_scale() {
     let all = synth::reading(rows(), 5);
     let held = all.clone();
     let mut budget = Budget::default();
-    if !cfg!(debug_assertions) {
-        let fresh = all.clone();
-        let t = Instant::now();
-        let old = pairwise(&held, &fresh);
-        eprintln!(
-            "{:<44} {:>9.2} ms",
-            "reorder, pairwise (before)",
-            t.elapsed().as_secs_f64() * 1e3
-        );
-        assert_eq!(old.len(), all.len());
-    }
     let fresh = all.clone();
     // CI's macOS runner: 24 and 49 ms (about 2x apart) in the runs that
     // went over the old 20; under 20 in the others.
