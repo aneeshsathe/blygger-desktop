@@ -353,3 +353,7 @@ mod tests {
         assert_eq!(got[3].target, Some(hit));
     }
 }
+
+#[cfg(test)]
+#[path = "probe_tests.rs"]
+mod probe_tests;
