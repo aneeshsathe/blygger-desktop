@@ -75,12 +75,16 @@
 //!   before and after is inside the range
 //!   [`OrderChange::dirty`](crate::ops::OrderChange::dirty) reports, and
 //!   when it reports `None` no rank changed at all. **Soundness, not
-//!   minimality**: `ops.rs` documents the case where the range is
-//!   deliberately wider than it needs to be (a batch that removes one row
-//!   and adds another further down reports the whole span between them,
-//!   because proving which of the ranks between actually moved costs more
-//!   than redrawing them), so a minimality law would fail against correct
-//!   code. Soundness is what the UI depends on: it redraws only `dirty()`,
+//!   minimality**: `ops.rs` documents the range as the smallest one the
+//!   operator *computes*, not always the smallest that exists. It reports
+//!   the span from the lowest `(sort key, key)` the batch disturbed to the
+//!   highest, because proving which of the ranks between those two moved
+//!   costs more than redrawing them — so two in-place value changes with
+//!   untouched ranks between them report the lot, and a batch that removes
+//!   one row and adds another further down reports everything from the
+//!   first. A minimality law would fail here against correct code;
+//!   `law_a_conservative_dirty_range_is_sound_and_not_minimal` pins the
+//!   first of those cases down rather than leaving it implied. Soundness is what the UI depends on: it redraws only `dirty()`,
 //!   so a rank left out is a stale row on screen.
 //!
 //! # Refusal — a precondition of all six, not a seventh law
@@ -89,10 +93,10 @@
 //! refused ([`Illegal`]) and **nothing lands**: the harness replays a fresh
 //! operator to the step in question, offers it the bad input, and asserts
 //! both the variant raised and that the operator's state and `state_rows()`
-//! are bit-for-bit what they were. A half-applied batch would leave the
+//! are exactly what they were. A half-applied batch would leave the
 //! operator and the collection disagreeing with nothing to say so. Every
 //! `Illegal` variant is reachable from the generator, and
-//! `oracle::census::every_refusal_is_reachable` is the count that proves
+//! `census_tests::every_refusal_is_reachable` is the count that proves
 //! it.
 //!
 //! Where an operator *cannot* see a problem it is not offered one:
