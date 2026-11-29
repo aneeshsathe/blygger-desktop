@@ -3,7 +3,9 @@
 //! crate have, and no crate but the app may reach GPUI at all (directly or
 //! through anything it depends on).
 //!
-//! - `blyg-render`, `blyg-embed`: leaves (pure rendering; the local model).
+//! - `blyg-render`, `blyg-embed`, `blyg-ivm`: leaves (pure rendering; the
+//!   local model; the incremental-view-maintenance operators, which nothing
+//!   depends on yet).
 //! - `blyg-core`: no UI; renders with `blyg-render`.
 //! - `blyg-ai`, `blyg-ext`: on top of `blyg-core`.
 //! - the `blyg-ext-*` extensions: on `blyg-ext` (and what it stands on).
@@ -42,6 +44,9 @@ use serde_json::Value;
 const ALLOWED: &[(&str, &[&str])] = &[
     ("blyg-render", &[]),
     ("blyg-embed", &[]),
+    // Live queries, proven on their own before anything is wired to them:
+    // batches of weighted changes in, batches out, and no model to borrow.
+    ("blyg-ivm", &[]),
     // Itself: its `test-support` feature, for its integration tests.
     ("blyg-core", &["blyg-core", "blyg-render"]),
     ("blyg-ai", &["blyg-core", "blyg-render"]),

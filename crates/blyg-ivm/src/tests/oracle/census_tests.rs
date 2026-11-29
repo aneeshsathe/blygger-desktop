@@ -1,0 +1,132 @@
+//! Testing the test: the generator's coverage, as counts with floors.
+//!
+//! See [`census`](super::census) for what is counted, why, and the
+//! measured figures.
+
+use super::{census, domain};
+
+/// How many histories the census draws, and from where. The same strategy
+/// the laws use, through proptest's own runner at a fixed seed.
+const RUNS: usize = 400;
+const SEED: u8 = 5;
+
+/// Floors, at about half the measured figures (380, 65 and 2,581 — see
+/// the census's module docs). **Not to be lowered**: a floor that cannot
+/// be met means the generator stopped reaching the state, and the
+/// generator is what should change.
+const FLOOR_PROMOTIONS: usize = 200;
+const FLOOR_STALE_PROMOTIONS: usize = 30;
+const FLOOR_BOUNDARY_TIES: usize = 1_200;
+const FLOOR_EMPTY_BATCHES: usize = 100;
+
+fn correlated() -> census::Census {
+    let histories: Vec<_> = domain::draw(&domain::script(16), RUNS, SEED)
+        .iter()
+        .map(domain::build)
+        .collect();
+    census::over(&histories)
+}
+
+fn uncorrelated() -> census::Census {
+    let histories: Vec<_> = domain::draw(&domain::loose_worlds(16), RUNS, SEED)
+        .iter()
+        .map(|worlds| domain::build_uncorrelated(worlds))
+        .collect();
+    census::over(&histories)
+}
+
+/// The three states the laws are for are reached, often.
+#[test]
+fn the_generator_reaches_the_states_the_laws_are_for() {
+    let got = correlated();
+    assert!(
+        got.promotions >= FLOOR_PROMOTIONS,
+        "an unchanged row past the window entering it: {} of {} steps, floor {FLOOR_PROMOTIONS}",
+        got.promotions,
+        got.steps
+    );
+    assert!(
+        got.stale_promotions >= FLOOR_STALE_PROMOTIONS,
+        "a row edited past the window and promoted later: {} of {} steps, \
+         floor {FLOOR_STALE_PROMOTIONS}",
+        got.stale_promotions,
+        got.steps
+    );
+    assert!(
+        got.boundary_ties >= FLOOR_BOUNDARY_TIES,
+        "a change in a tie class straddling a rank boundary: {} of {} steps, \
+         floor {FLOOR_BOUNDARY_TIES}",
+        got.boundary_ties,
+        got.steps
+    );
+    assert!(
+        got.empty_batches >= FLOOR_EMPTY_BATCHES,
+        "a batch that says nothing: {} of {} steps, floor {FLOOR_EMPTY_BATCHES}",
+        got.empty_batches,
+        got.steps
+    );
+}
+
+/// Why the generator folds small edits instead of drawing whole worlds.
+///
+/// A promotion is a rank move of a row the previous world held
+/// **unchanged**, so it needs the next world to be mostly the same world.
+/// Drawing each world independently reaches it a fraction as often — nine
+/// times less, and twenty-two times less for the stale-outside promotion,
+/// which needs two such steps. This is the number that justifies the
+/// generator's design rather than a guess that it is better.
+///
+/// The margin asserted is five-fold, not the nine measured: the narrow
+/// domains mean independent worlds do collide on a row's value sometimes,
+/// so this ratio is the one figure here that is sensitive to `SLOTS` and
+/// `BODIES`. The census's module docs have the whole table.
+#[test]
+fn correlated_worlds_reach_promotions_that_independent_ones_do_not() {
+    let (near, loose) = (correlated(), uncorrelated());
+    assert!(
+        loose.promotions * 5 < near.promotions,
+        "correlated worlds promoted {} times in {} steps, independent ones {} in {} — \
+         not the margin the generator is designed for",
+        near.promotions,
+        near.steps,
+        loose.promotions,
+        loose.steps
+    );
+    assert!(
+        loose.stale_promotions * 5 < near.stale_promotions,
+        "correlated worlds reached a stale-outside promotion {} times, independent \
+         ones {}",
+        near.stale_promotions,
+        loose.stale_promotions
+    );
+}
+
+/// Every refusal is asked for. A variant the generator never reaches is a
+/// variant nothing has proven, however carefully it is written.
+#[test]
+fn every_refusal_is_reachable() {
+    let got = correlated();
+    for variant in [
+        "AlreadyHeld",
+        "NotHeld",
+        "StaleOld",
+        "CountBelowZero",
+        "EmptyDelta",
+    ] {
+        assert!(
+            got.refusals.get(variant).copied().unwrap_or(0) > 0,
+            "the generator never asks for Illegal::{variant}: {:?}",
+            got.refusals
+        );
+    }
+}
+
+/// The figures the census's module docs quote, printed rather than
+/// asserted: `cargo test -p blyg-ivm census_report -- --ignored
+/// --nocapture`.
+#[test]
+#[ignore = "a report, not a check (see the census module docs)"]
+fn census_report() {
+    println!("correlated:   {:?}", correlated());
+    println!("uncorrelated: {:?}", uncorrelated());
+}
