@@ -177,7 +177,9 @@ fn making_a_published_item_private_is_refused_before_it_is_sent() {
 fn a_private_publish_this_sign_in_cannot_make_says_which_it_was() {
     let chosen = private_scope_refusal(false);
     assert!(
-        chosen.to_string().contains(blyg_core::private_permission!()),
+        chosen
+            .to_string()
+            .contains(blyg_core::private_permission!()),
         "it names the permission to tick: {chosen}"
     );
     let by_default = private_scope_refusal(true);
@@ -281,18 +283,61 @@ fn the_notebook_settings_round_trip_through_the_model() {
     assert_eq!(settings_body(&public)["defaultVisibility"], json!("public"));
 }
 
-/// The Agentic driver's keys are another agent's work package: this change
-/// must not start carrying them, because a half-carried setting is worse
-/// than one that is plainly not carried at all.
+/// A settings write names exactly the keys Burrow carries and no others: a
+/// half-carried setting is worse than one plainly not carried at all, and a
+/// key that crept in would be written back as Burrow's idea of it.
+///
+/// The whole key set is asserted rather than a list of keys that must be
+/// absent, so the test cannot fall behind what `settings_body` sends, and so
+/// it names no key belonging to a work package that isn't this one (naming
+/// one read to `contract_coverage.rs` as a test *of* that key).
 #[test]
-fn the_agentic_driver_keys_are_not_carried_yet() {
-    let body = settings_body(&Settings {
+fn a_settings_write_names_exactly_the_keys_burrow_carries() {
+    let all = Settings {
+        site_title: Some("A notebook".into()),
+        author_name: Some("A".into()),
+        author_bio: Some("B".into()),
+        site_url: Some("https://blyg.example.com".into()),
+        theme: Some("ink".into()),
+        avatar_media_id: Some("m1".into()),
+        timezone: Some("Europe/London".into()),
+        accept_mentions: Some(true),
+        show_responses_default: Some(true),
+        highlight_generated_default: Some(true),
+        picker_typing: Some(blyg_core::PickerTyping::Editor),
         default_visibility: Some(Visibility::Private),
-        ..Default::default()
-    });
-    for key in ["agenticDriver", "agenticFrequency", "agenticHidden"] {
-        assert_eq!(body.get(key), None, "{key} belongs to the Agentic driver");
-    }
+        setup_seen_version: Some("0.75.0".into()),
+        author_links: vec![],
+    };
+    let body = settings_body(&all);
+    let mut keys: Vec<&str> = body
+        .as_object()
+        .expect("an object body")
+        .keys()
+        .map(String::as_str)
+        .collect();
+    // The set, not the order: the body's order is the writer's.
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        [
+            "acceptMentions",
+            "authorBio",
+            "authorLinks",
+            "authorName",
+            "avatarMediaId",
+            "defaultVisibility",
+            "highlightGeneratedDefault",
+            "pickerTyping",
+            "setupSeenVersion",
+            "showResponsesDefault",
+            "siteTitle",
+            "siteUrl",
+            "theme",
+            "timezone",
+        ],
+        "every key Burrow carries, and nothing a later work package owns"
+    );
 }
 
 // ------------------------------------------------ the read side of the surface
@@ -318,16 +363,58 @@ fn the_picker_never_offers_a_private_item_but_the_notebook_search_does() {
         ["9876543210srqpnmkjhgfedc"],
         "the private one is not a target a publish would accept"
     );
-    assert!(offered.iter().all(|p| !p.private));
+    assert!(offered.iter().all(|p| !p.private()));
 
     let found = notebook(&private, &q, &w).expect("the notebook finds its own");
-    assert!(found.private, "and marks it, as the blyg's own search does");
+    assert!(
+        found.private(),
+        "and marks it, as the blyg's own search does"
+    );
     assert_eq!(found.id, "0123456789abcdefghjkmnpqrs");
     assert_eq!(found.version, 0, "it has no public version to quote");
     assert!(
-        notebook(&private, &PickQuery { text: "elsewhere".into(), ..Default::default() }, &words("elsewhere")).is_none(),
+        notebook(
+            &private,
+            &PickQuery {
+                text: "elsewhere".into(),
+                ..Default::default()
+            },
+            &words("elsewhere")
+        )
+        .is_none(),
         "the query still has to match"
     );
+}
+
+/// The premise `Pickable::private` is derived from: the `[[` / `![[` picker
+/// offers only a *published* post of yours, whose version is 1 or more. If
+/// `pick::mine` ever offered an unpublished one, `private()` would start
+/// calling it private — so the premise is held here rather than assumed.
+#[test]
+fn a_pick_of_your_own_has_a_version_unless_it_is_private() {
+    use blyg_core::pick::{PickQuery, mine, words};
+    let q = PickQuery {
+        text: "post".into(),
+        ..Default::default()
+    };
+    let w = words(&q.text);
+    for (status, version) in [
+        (Status::Draft, 0),
+        (Status::Withdrawn, 2),
+        (Status::Scratch, 0),
+    ] {
+        let mut it = item_at("9876543210srqpnmkjhgfedc", "a post", false);
+        it.status = status;
+        it.version = version;
+        assert!(
+            mine(&it, &q, &w).is_none(),
+            "{status:?} is not a target a publish would accept"
+        );
+    }
+    let public = item_at("9876543210srqpnmkjhgfedc", "a post", false);
+    let row = mine(&public, &q, &w).expect("a published post is");
+    assert!(row.version >= 1, "and carries the version a quote takes");
+    assert!(!row.private());
 }
 
 /// An item that is private, how far its private history has got, and whether
@@ -399,7 +486,11 @@ fn item_at(server_id: &str, md: &str, private: bool) -> Item {
         local_id: LocalId(format!("L-{server_id}")),
         server_id: Some(ServerId(server_id.into())),
         kind: Kind::Fragment,
-        status: if private { Status::Draft } else { Status::Public },
+        status: if private {
+            Status::Draft
+        } else {
+            Status::Public
+        },
         version: if private { 0 } else { 1 },
         dirty: false,
         content_md: md.into(),

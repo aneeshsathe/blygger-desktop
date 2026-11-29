@@ -49,9 +49,15 @@ fn set_default_visibility(to: &str) {
     assert_eq!(st, 200, "setting defaultVisibility to {to}: {v}");
 }
 
-/// A never-published draft on the server.
+/// A never-published fragment on the server.
 fn drafted(b: &LiveBackend, text: &str) -> (LocalId, String) {
-    let id = b.create_draft(Kind::Fragment, text).unwrap();
+    drafted_as(b, Kind::Fragment, text)
+}
+
+/// A never-published draft on the server. A thread, when the text quotes
+/// something: only a thread may transclude (decision #102).
+fn drafted_as(b: &LiveBackend, kind: Kind, text: &str) -> (LocalId, String) {
+    let id = b.create_draft(kind, text).unwrap();
     b.sync_now().unwrap();
     let sid = sid_of(b, &id);
     (id, sid)
@@ -67,7 +73,9 @@ fn a_private_publish_keeps_the_item_off_every_public_route() {
     let t = tag("private");
     let (id, sid) = drafted(&b, &format!("{t}\n\nA thought kept to myself."));
 
-    let out = b.publish_with(&id, Some("first"), &privately()).expect("a private publish");
+    let out = b
+        .publish_with(&id, Some("first"), &privately())
+        .expect("a private publish");
     assert_eq!(
         out.private_version,
         Some(1),
@@ -116,7 +124,9 @@ fn a_second_private_publish_is_p2_and_the_history_lists_both() {
     b.save(&id, &format!("{t}\n\nSecond thoughts, slept on."))
         .unwrap();
     b.sync_now().unwrap();
-    let out = b.publish_with(&id, Some("slept on it"), &privately()).expect("p2");
+    let out = b
+        .publish_with(&id, Some("slept on it"), &privately())
+        .expect("p2");
     assert_eq!(out.private_version, Some(2));
 
     // `GET /items/{id}/private-versions`, as the history panel reads it.
@@ -150,12 +160,20 @@ fn a_public_item_cannot_be_made_private() {
     let dir = tempfile::tempdir().unwrap();
     let b = manual(dir.path());
     let t = tag("private-409");
-    let (id, sid) = published(&b, Kind::Fragment, &format!("{t}\n\nOut in the world."), None);
+    let (id, sid) = published(
+        &b,
+        Kind::Fragment,
+        &format!("{t}\n\nOut in the world."),
+        None,
+    );
 
     // Burrow refuses it before anything is sent: it knows the item's version.
     match b.publish_with(&id, None, &privately()) {
         Err(CoreError::CannotMakePrivate) => {}
-        other => panic!("expected the local refusal, got {:?}", other.map(|o| o.version)),
+        other => panic!(
+            "expected the local refusal, got {:?}",
+            other.map(|o| o.version)
+        ),
     }
 
     // And the studio answers 409 `conflict` for the same request, which is
@@ -171,7 +189,9 @@ fn a_public_item_cannot_be_made_private() {
     assert_eq!(st, 409, "{v}");
     assert_eq!(v["code"], "conflict");
     assert!(
-        v["message"].as_str().is_some_and(|m| m.contains("withdraw")),
+        v["message"]
+            .as_str()
+            .is_some_and(|m| m.contains("withdraw")),
         "the studio says what to do instead: {v}"
     );
     assert_eq!(
@@ -230,9 +250,10 @@ fn publishing_text_that_names_a_private_item_says_which_directive_and_why() {
     let (secret, secret_sid) = drafted(&b, &format!("{t} secret\n\nNot for anyone."));
     b.publish_with(&secret, None, &privately()).expect("p1");
 
-    // A thread that quotes it, and one that links it.
-    let (quoting, _) = drafted(
+    // A thread that quotes it, and a fragment that links it.
+    let (quoting, _) = drafted_as(
         &b,
+        Kind::Thread,
         &format!("{t} quoting\n\n![[{secret_sid}]]\n\nand a word after."),
     );
     match b.publish(&quoting, None) {
@@ -293,18 +314,25 @@ fn the_blygs_default_visibility_decides_a_publish_that_names_none() {
     let b = manual(dir.path());
     let t = tag("private-default");
 
+    // The draft is made first, so the blyg's default is private for as
+    // short a window as possible: the suite shares one Worker.
+    let (id, sid) = drafted(&b, &format!("{t}\n\nTyped into a notebook."));
     set_default_visibility("private");
     // Burrow reads the setting, so it can label the button before the author
     // presses it rather than finding out from the answer.
-    b.sync_now().unwrap();
+    assert_eq!(
+        b.settings().expect("the blyg's settings").default_visibility,
+        Some(Visibility::Private),
+        "read from the blyg"
+    );
     assert_eq!(
         b.default_visibility(),
         Visibility::Private,
-        "the blyg's own default, as Burrow read it"
+        "and held, so a surface can ask it while drawing"
     );
 
-    let (id, sid) = drafted(&b, &format!("{t}\n\nTyped into a notebook."));
     let out = b.publish(&id, None).expect("a plain publish");
+    set_default_visibility("public");
     assert_eq!(
         out.private_version,
         Some(1),
@@ -312,13 +340,29 @@ fn the_blygs_default_visibility_decides_a_publish_that_names_none() {
     );
     assert_eq!(server_item(&sid)["status"], "private");
 
-    // The author can still choose public in the action.
-    set_default_visibility("public");
-    b.sync_now().unwrap();
+    // Back to a public default, read again: an ordinary publish is public.
+    assert_eq!(
+        b.settings().expect("the blyg's settings").default_visibility,
+        Some(Visibility::Public)
+    );
     assert_eq!(b.default_visibility(), Visibility::Public);
     let (other, other_sid) = drafted(&b, &format!("{t} two\n\nMeant for everyone."));
     assert_eq!(b.publish(&other, None).expect("public").version, 1);
     assert_eq!(server_item(&other_sid)["status"], "public");
+
+    // And the setting Burrow carries but never acts on survives a write
+    // from here: `setupSeenVersion` is still whatever the blyg said.
+    let before = b.settings().expect("settings").setup_seen_version;
+    b.save_settings(&Settings {
+        site_title: b.settings().expect("settings").site_title,
+        ..Default::default()
+    })
+    .expect("a settings write");
+    assert_eq!(
+        b.settings().expect("settings").setup_seen_version,
+        before,
+        "a write that names neither key leaves both alone"
+    );
 }
 
 /// The item list carries a private item, marked as private, so the notebook

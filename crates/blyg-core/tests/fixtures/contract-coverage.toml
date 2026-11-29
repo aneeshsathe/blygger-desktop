@@ -133,71 +133,24 @@ items = [
 # covered fails as stale; the coincidences are listed in 0.30.0's notes so
 # that work doesn't read the check as saying those fields are tested.
 
-[[pending]]
-item = "operation:listPrivateVersions"
-pending = "0.30.0 private items (p1, p2, … in the history panel)"
+# --- 0.30.0 private items (core) ---
+#
+# The pending entries for the private surface are gone: tests name them
+# (tests/it/private_items.rs, src/store/private_tests.rs and the real-studio
+# tests/it/e2e/private_items.rs). What stays below is what Burrow
+# deliberately doesn't read, one reason each.
 
-[[pending]]
-item = "property:listPrivateVersions/200.items"
-pending = "0.30.0 private items (the private history's page)"
-
-[[pending]]
-item = "property:listPrivateVersions/200.page"
-pending = "0.30.0 private items (the private history's page)"
-
-[[pending]]
-item = "property:publishItem/request.visibility"
-pending = "0.30.0 Notebook mode (publish privately; omitted unless the author chose, so the blyg's defaultVisibility decides)"
-
-[[pending]]
-item = "enum:publishItem/request.visibility=*"
-pending = "0.30.0 Notebook mode (publish privately)"
-
-[[pending]]
-item = "property:publishItem/200.privateVersion"
-pending = "0.30.0 private items (the private version a publish added)"
-
-
-[[pending]]
+[[exempt]]
 item = "property:getReadingSummary/200.counts.private"
-pending = "0.30.0 Notebook mode (the private tab's count)"
+reason = "Burrow doesn't read GET /reading/summary at all (its counts are of the reading list it holds, blyg_core::reading), so the private source's count has no reader here; the notebook's own list is `Store::private_items` over the item list Burrow already walks"
 
-[[pending]]
+[[exempt]]
 item = "property:ReadingEntry.own.private"
-pending = "0.30.0 Notebook mode (reader cards marked private)"
+reason = "Burrow doesn't read GET /reading's own entries — it builds its own reading rows from the items it holds, which is why every other `ReadingEntry.own` member is in the baseline — and asks `Store::private_state` for the mark instead; it reads that route only for the Background lens's `background` (background::parse_entry) and the mentions lens"
 
-
-[[pending]]
+[[exempt]]
 item = "property:search/200.items[].private"
-pending = "0.30.0 owner search marks private hits"
-
-[[pending]]
-item = "property:GenerationProvenance.private"
-pending = "0.30.0 private taint (a public publish is refused while the mark is set)"
-
-[[pending]]
-item = "property:Settings.defaultVisibility"
-pending = "0.30.0 Notebook mode"
-
-[[pending]]
-item = "enum:Settings.defaultVisibility=*"
-pending = "0.30.0 Notebook mode"
-
-[[pending]]
-item = "property:Settings.setupSeenVersion"
-pending = "0.30.0 settings round-trip (Burrow has its own tour, so it only carries the value)"
-
-[[pending]]
-item = "property:updateSettings/request.defaultVisibility"
-pending = "0.30.0 Notebook mode (writing the blyg's default; read to label the publish button)"
-
-[[pending]]
-item = "enum:updateSettings/request.defaultVisibility=*"
-pending = "0.30.0 Notebook mode"
-
-[[pending]]
-item = "property:updateSettings/request.setupSeenVersion"
-pending = "0.30.0 settings round-trip (Burrow has its own tour, so it only carries the value)"
+reason = "Burrow answers GET /search itself, locally (crate::pick, which is why operation:search is in the baseline); its own answer marks a private hit the same way (pick::Pickable::private, set by pick::notebook for the notebook's search and never by the `[[`/`![[` picker)"
 
 [[pending]]
 item = "property:updateSettings/request.agenticDriver"

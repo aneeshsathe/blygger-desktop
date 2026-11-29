@@ -59,6 +59,7 @@ mod hoppers;
 mod mentions;
 mod nearby;
 mod posts;
+mod private; // --- private items ---
 mod profiles;
 mod reader_order;
 mod reading;
@@ -285,6 +286,8 @@ struct State {
     book: contacts_seed::Book,
     // --- upkeep --- stale quotes refreshed, asked yet (`fake/upkeep_seed.rs`).
     upkeep: upkeep_seed::FakeUpkeep,
+    // --- private items --- the notebook: each private post's history.
+    private: private::Notebook,
 }
 
 pub struct FakeBackend {
@@ -447,6 +450,12 @@ impl FakeBackend {
         for (id, vs) in &rd.own_versions {
             versions.insert(id.clone(), vs.clone());
         }
+        // --- private items --- the sample blyg's notebook starts empty, as
+        // a blyg with no private posts does. Seeding one would add a row to
+        // the sample list and move every test that counts or indexes it;
+        // the wave that builds the Notebook screens seeds its own, with the
+        // tests that read it. `publish_privately` fills this in a session.
+        let private = private::Notebook::new();
         let synced = items
             .iter()
             .map(|i| (i.local_id.clone(), i.content_md.clone()))
@@ -497,6 +506,7 @@ impl FakeBackend {
                 site: fake_site(),                          // --- site ---
                 book: Default::default(),                   // --- contacts ---
                 upkeep: Default::default(),                 // --- upkeep ---
+                private,                                    // --- private items ---
             })),
             generation: Arc::new(AtomicU64::new(0)),
             shelf_state_calls: Arc::new(AtomicU64::new(0)), // --- shelf sync ---

@@ -108,6 +108,19 @@ pub struct Pickable {
     pub source_title: Option<String>,
 }
 
+impl Pickable {
+    /// --- private items --- Whether this row is a private post of your own,
+    /// as the studio's own search marks its hits (`search`'s `private:
+    /// true`). Derived rather than carried: [`mine`] offers only a published
+    /// post, whose version is 1 or more, and [`imported`] only a post with a
+    /// version, so a row of yours with no public version is one [`notebook`]
+    /// made. `a_pick_of_your_own_has_a_version_unless_it_is_private` holds
+    /// that premise.
+    pub fn private(&self) -> bool {
+        self.source == PickSource::Mine && self.version == 0
+    }
+}
+
 /// The query's words, lowercased (at most [`MAX_WORDS`]).
 pub fn words(query: &str) -> Vec<String> {
     query
@@ -217,6 +230,37 @@ pub fn mine(it: &Item, q: &PickQuery, words: &[String]) -> Option<Pickable> {
         source: PickSource::Mine,
         kind: it.kind,
         version: it.version,
+        at: it.updated.clone(),
+        subscription_id: None,
+        source_title: None,
+    })
+}
+
+/// --- private items --- A row for one of your *private* posts, for the
+/// notebook's own search. It is not a [`mine`] row: a private item has no
+/// public version, so it can be neither quoted nor linked, and
+/// [`search_in`] (the `[[` / `![[` picker) leaves it out by requiring
+/// [`Status::Public`]. Its caller is the private list
+/// (`Backend::private_items`), which is what says the item is private; this
+/// marks the row as the studio's own search does (`search`'s `private:
+/// true`).
+pub fn notebook(it: &Item, q: &PickQuery, words: &[String]) -> Option<Pickable> {
+    let sid = it.server_id.as_ref()?;
+    if q.exclude.as_deref() == Some(sid.0.as_str()) || !matches(words, &it.content_md, &sid.0) {
+        return None;
+    }
+    Some(Pickable {
+        id: sid.0.clone(),
+        title: crate::model::plain_title_read(&it.content_md).unwrap_or_else(|| "Untitled".into()),
+        excerpt: excerpt(&it.content_md),
+        label: pick_label(
+            crate::model::plain_title(&it.content_md).as_deref(),
+            link_label_md(&it.content_md, it.kind),
+        ),
+        source: PickSource::Mine,
+        kind: it.kind,
+        // A private item's public counter is 0: there is nothing to quote.
+        version: 0,
         at: it.updated.clone(),
         subscription_id: None,
         source_title: None,

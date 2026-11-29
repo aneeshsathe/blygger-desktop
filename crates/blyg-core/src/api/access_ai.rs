@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::auth::{self, Credential};
 use super::wire::Published;
-use super::{Api, Body, command_body, enc, read_json};
+use super::{Api, Body, enc, read_json};
 use crate::access_ai::{
     AccessGate, AiModels, Authorization, ChangeCategory, ChangeClass, DraftedNote,
     NewAuthorization, NewToken, PublishExtras, ServerAiSettings,
@@ -204,20 +204,10 @@ impl Api {
         note: Option<&str>,
         extras: &PublishExtras,
     ) -> Result<Published> {
-        let mut body = command_body(revision, note);
-        if extras.note_generated && body.get("note").is_some() {
-            body["noteGenerated"] = json!(true);
-        }
-        if let Some(c) = extras.change_category {
-            body["changeCategory"] = json!(c.map(ChangeCategory::as_str));
-        }
-        if extras.tangle {
-            body["tangle"] = json!(true); // --- tangle ---
-        }
         self.call_as(
             "POST",
             &format!("/api/items/{}/publish", enc(id)),
-            Some(body),
+            Some(super::publish_body(revision, note, extras)),
         )
     }
 }

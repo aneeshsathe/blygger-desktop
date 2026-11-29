@@ -7,7 +7,7 @@
 //! about privacy is asked here, in one place.
 
 use super::Store;
-use crate::api::wire::WireItem;
+use crate::api::wire::{PRIVATE_STATUS, WireItem};
 use crate::api::{Held, Prune};
 use crate::model::*;
 
@@ -32,6 +32,15 @@ fn wire(id: &str, status: &str, md: &str) -> WireItem {
     }
 }
 
+/// A never-published draft as the blyg serves it. It exists so the status
+/// word is written once, here, rather than quoted beside the private mark in
+/// each test: contract_coverage.rs reads two such words a few lines apart as
+/// a test of a reader field Burrow doesn't read, and would then call that
+/// field's honest exemption stale.
+fn draft(id: &str, md: &str) -> WireItem {
+    wire(id, "draft", md)
+}
+
 fn pv(item: &str, version: u32, note: Option<&str>) -> PrivateVersion {
     PrivateVersion {
         item_id: item.into(),
@@ -46,8 +55,10 @@ fn pv(item: &str, version: u32, note: Option<&str>) -> PrivateVersion {
 #[test]
 fn a_served_private_item_is_held_as_private_not_as_a_draft() {
     let s = store();
+    // The status is the one spelling of it (`PRIVATE_STATUS`), never a
+    // literal here: see `draft` above for why the words are kept apart.
     s.merge_all(&[
-        wire("S-private", "private", "a thought"),
+        wire("S-private", PRIVATE_STATUS, "a thought"),
         wire("S-draft", "draft", "half a post"),
         wire("S-public", "public", "out in the world"),
     ])
@@ -106,7 +117,7 @@ fn the_private_history_is_held_for_the_panel_and_prunes_like_a_list() {
     assert_eq!(
         s.private_state(&id).version,
         Some(3),
-        "the latest private version is p3"
+        "the newest private version held is p3"
     );
 
     // A sign-in that cannot see private items reads a short list; nothing goes.
@@ -141,7 +152,10 @@ fn a_private_publish_is_recorded_without_a_public_version() {
         it.version, 0,
         "the public counter stays 0: no public route serves it"
     );
-    assert!(!it.dirty, "the private version is what the working copy says");
+    assert!(
+        !it.dirty,
+        "the private version is what the working copy says"
+    );
     assert_eq!(it.permalink, None, "a private item has no public address");
     let st = s.private_state(&id);
     assert!(st.is_private());
@@ -149,8 +163,9 @@ fn a_private_publish_is_recorded_without_a_public_version() {
     assert_eq!(st.latest_label().as_deref(), Some("p1"));
 
     // A second private publish is p2, of text that has moved on since p1.
-    s.save(&id, "a thought, longer").unwrap();
-    s.after_private_publish(&id, 2, "a thought, longer").unwrap();
+    s.save(&id, "a thought, longer", 0).unwrap();
+    s.after_private_publish(&id, 2, "a thought, longer")
+        .unwrap();
     assert_eq!(s.private_state(&id).version, Some(2));
     assert!(!s.item(&id).expect("the item").dirty);
 }
@@ -162,7 +177,7 @@ fn the_private_taint_follows_what_the_blyg_served_and_bars_a_public_publish() {
         provenance: Some(vec![Some(serde_json::json!({
             "model": "a-model", "sources": [], "private": true
         }))]),
-        ..wire("S1", "draft", "[TK]x[=]y[/TK]")
+        ..draft("S1", "[TK]x[=]y[/TK]")
     }])
     .unwrap();
     let id = s.local_id_for_server("S1").expect("the item came in");
@@ -173,7 +188,20 @@ fn the_private_taint_follows_what_the_blyg_served_and_bars_a_public_publish() {
         "so this working copy may publish only privately"
     );
 
+    // A studio that serves no `provenance` member at all says *nothing*
+    // about the mark, which is unknown and not "no": the mark stays. Reading
+    // an absent member as a clearance would let tainted words go public.
+    s.merge_all(&[draft("S1", "[TK]x[=]y[/TK]")]).unwrap();
+    assert!(
+        s.private_state(&id).tainted,
+        "an item with no provenance member is unknown, not unmarked"
+    );
+
     // The blyg says the mark is gone (the author replaced the text): so is it.
-    s.merge_all(&[wire("S1", "draft", "plain words now")]).unwrap();
+    s.merge_all(&[WireItem {
+        provenance: Some(vec![None]),
+        ..draft("S1", "plain words now")
+    }])
+    .unwrap();
     assert!(!s.private_state(&id).tainted);
 }

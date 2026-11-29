@@ -11,7 +11,8 @@ guard" below). `docs/SERVER.md` has the
 details. **Contract vendored**: blygger-studio v0.75.0 (contract 7.3.0; Burrow 0.29.2),
 so a 7.x blyg syncs and prunes as one Burrow knows. **Features synced to** v0.71.0
 (contract 6.3.0; Burrow 0.28.0), whose rendering Burrow's matches (`docs/RENDER.md`);
-studio 0.72-0.75's private items, Notebook mode and Agentic driver are Burrow 0.30.0.
+studio 0.72-0.75's Notebook mode and Agentic driver are Burrow 0.30.0, whose
+private-items core ("The notebook" below) is built.
 Protocol: blygger-spec 0.4 r23 (f5817bd, `docs/CONFORMANCE.md`). The floor stays `MIN_STUDIO` (0.49.12): every newer
 feature is asked for only when the blyg's capabilities or answers offer it. Goal: **zero
 friction between a thought and a published post.** The feel target is
@@ -550,6 +551,59 @@ to any publish-scoped token even though a private publish from it is refused. Bu
 asks for `owner:private` at sign-in (`oauth::OWNER_SCOPES`, filtered to what the blyg
 lists), and `scopes_supported` on the auth metadata — readable unauthenticated, unlike
 `scopes` — is what tells Burrow a blyg offers the permission at all.
+
+**The notebook: what a private item is here** (contract 7.0.0; `model::PrivateState`,
+`crates/blyg-core/src/store/private.rs`, `crates/blyg-core/tests/it/private_items.rs`
+and its real-studio half `crates/blyg-core/tests/it/e2e/private_items.rs`).
+A private item is *published*, but to no public route: its public `version` stays 0,
+it has no permalink, and its text lives in private versions of their own counter —
+p1, p2, … , never v1 (`PrivateVersion::label`). Burrow holds that history in
+`private_versions`, replaced from `GET /api/items/{id}/private-versions` under the same
+prune decision as every other served list, and reads the blyg's own word for the item
+(`status: "private"`) from the column the store already keeps verbatim.
+
+`Status` has **no fifth variant**: a private item reads as a `Status::Draft`, and the
+question is asked of `Backend::private_state` instead (private, how far its private
+history has got, and whether its working copy is marked). A variant would reach every
+`match` on `Status` across the UI crates, so the change that needs the distinction on
+screen is the change that should make it; until then there is one answer, in one place.
+
+**A publish names a visibility only when the author chose one in that action**
+(`access_ai::PublishExtras::visibility`, `api::publish_body`). Omitted, the blyg's
+`defaultVisibility` decides — the one setting a notebook's owner set to protect
+themselves — so always sending `public` would silently override it. Burrow reads the
+setting (`Backend::default_visibility`) to label the button *before* it is pressed, and
+works out what a publish will do the way the studio does
+(`LiveBackend::effective_visibility`), so three refusals are given before anything is
+sent, each matching one the studio gives:
+
+- a published item cannot be made private (`CoreError::CannotMakePrivate`; the studio
+  answers 409 `conflict` and says to withdraw it instead);
+- words a generated scope drew from a private item publish only privately
+  (`CoreError::PrivateTaint`, from `GenerationProvenance.private` as the blyg served
+  it; the studio refuses it from a column of its own, whatever became of the source);
+- a 403 on a private publish is **never** answered by publishing publicly
+  (`CoreError::PrivateWriteRefused`), and its message says whether the author or the
+  blyg's default made the publish private, because an owner who chose nothing has
+  otherwise nothing to act on.
+
+A publish whose text names a private item is a 400 `invalid-input` whose
+`details.errors` carry `{directive, reason}`. That one refusal is lifted out of
+`CoreError::Rejected` whole (`CoreError::NamesPrivate`, `api::private_refusal`, reason
+`api::PRIVATE_REFUSAL`) so a surface can mark the directive the author wrote; every
+other directive refusal keeps the ordinary rejection. **Where a private id sorts in
+`[[id]]` resolution is unsettled upstream** — spec §10.2 step 3 names drafts, unknown
+ids, withdrawn items with nothing retained and L0 rows, but not the private case, and a
+ruling was asked for. The e2e pins what studio 0.75.0 does, observed: the id stops at
+step 1 and is never looked for among imported items, so the reason is "item is private"
+and never "ambiguous id". Burrow invents no answer beyond that.
+
+The notebook's list is `Backend::private_items`, read from the item list Burrow already
+walks rather than a second `GET /items?status=private`, and its own search is
+`Backend::private_picks` (`pick::notebook`, marking each hit as the blyg's `GET /search`
+does). The `[[` / `![[` picker never offers a private item — `pick::mine` takes only a
+published post — because a publish naming one is refused, and offering it would walk
+the author into that refusal.
 
 **Generation provenance is the studio's on contract 7.** `provenance` was dropped from
 item create and edit, and those bodies are strict, so sending it is a 400 naming the

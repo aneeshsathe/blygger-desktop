@@ -23,6 +23,7 @@ mod nearby; // --- nearby ---
 pub use lineage::Served as LineageServed;
 mod loose; // --- loose ends ---
 mod pick;
+mod private; // --- private items ---
 mod provenance;
 mod shelf; // --- shelf ---
 pub use shelf::{SHELF_OP_KEY, ShelfRow};
@@ -217,6 +218,12 @@ pub struct Op {
 #[derive(Debug, Clone)]
 pub struct SyncRow {
     pub item: Item,
+    /// --- private items --- `items.status` as the blyg wrote it, `private`
+    /// included. `item.status` cannot say that (a private item parses as
+    /// [`Status::Draft`]), so comparing the parsed one against a served
+    /// `private` would call the item changed on every pull. Compared here,
+    /// never shown: what a surface asks is `Store::private_state`.
+    pub served_status: String,
     pub server_kind: Option<Kind>,
     pub base_content: Option<String>,
     pub theirs: Option<String>,
@@ -265,6 +272,7 @@ fn row_to_sync(r: &Row) -> rusqlite::Result<SyncRow> {
     };
     Ok(SyncRow {
         item,
+        served_status: r.get(3)?,
         server_kind: r.get::<_, Option<String>>(15)?.map(|k| parse_kind(&k)),
         base_content: r.get(16)?,
         theirs: r.get(17)?,
@@ -1709,6 +1717,10 @@ fn insert_wire(tx: &Connection, w: &WireItem) -> rusqlite::Result<LocalId> {
         // A new row: nothing held to remove.
         add_versions(tx, &id, v)?;
     }
+    // --- private items --- the blyg's mark on a generated scope, which bars
+    // a public publish. Taken on both intake paths, or an item that arrives
+    // marked would publish publicly until its next edit.
+    private::follow_taint_tx(tx, &id, w)?;
     Ok(id)
 }
 
@@ -1798,7 +1810,10 @@ fn merge_one(
             w.highlight.map(ResponsesMode::as_str),
         ],
     )?;
-    let meta_changed = status_str(it.status) != w.status
+    // --- private items --- the blyg's mark on a generated scope, which bars
+    // a public publish, and the private counter of an item no longer private.
+    private::follow_taint_tx(tx, id, w)?;
+    let meta_changed = row.served_status != w.status
         || it.version != w.version
         || (w.permalink.is_some() && it.permalink != w.permalink)
         || it.show_responses != w.shows_responses()
