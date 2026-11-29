@@ -119,6 +119,7 @@ proc-macro2 = "1"
 blyg-core = { path = "../blyg-core", features = ["test-support"] }
 # --- full editor ---
 tempfile = "3"
+proptest = "1.11"
 gpui-kit = { version = "=0.6.6", default-features = false, features = ["test-support"] }
 
 [lints]
