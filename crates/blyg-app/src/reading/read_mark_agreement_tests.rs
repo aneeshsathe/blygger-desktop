@@ -541,7 +541,22 @@ fn agreement(cx: &mut TestAppContext, cases: u32, max_events: usize) {
     }
 }
 
+// Hangs on Windows and takes the whole test binary with it: CI showed 631 tests
+// completing in the three minutes before this one started and *zero* afterwards,
+// then the 90-minute job timeout. Total silence means every thread stopped, not
+// just this test, which is what a GPUI test holding a serialising lock looks like.
+// The written case below still runs on both platforms, so the fault this oracle
+// was calibrated against stays covered everywhere; what Windows loses is the
+// 128-case random search. Unverified hypothesis, recorded so the next person
+// doesn't start from nothing: `remove_window()` in `Rig::close` may wait on a
+// platform event a headless Windows runner never delivers. Diagnosing it needs a
+// Windows machine -- it cannot be reproduced on macOS, and each CI attempt costs
+// a 90-minute timeout.
 #[gpui_kit::test]
+#[cfg_attr(
+    windows,
+    ignore = "hangs the test binary on Windows; see the comment above"
+)]
 fn agreement_in_place_marks_and_a_re_read_leave_the_same_screen(cx: &mut TestAppContext) {
     agreement(cx, 128, 12);
 }

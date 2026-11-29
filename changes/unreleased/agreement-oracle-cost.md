@@ -35,3 +35,10 @@ section: Development
   80 s over the test rather than 15 s. Left alone deliberately: `settle`
   waits for background work that has already started, and no cheaper
   condition for "the view's startup work has landed" was identified.
+- **Known issue, Windows: the 128-case agreement search does not run there.** It
+  hangs and takes the whole test binary with it — CI showed 631 tests completing
+  in the three minutes before it started and none after, then the 90-minute job
+  timeout. The written case runs on both platforms, so the fault this oracle is
+  calibrated against stays covered; what Windows loses is the random search. The
+  suspected cause (unverified) is `remove_window()` waiting on a platform event a
+  headless runner never delivers.
