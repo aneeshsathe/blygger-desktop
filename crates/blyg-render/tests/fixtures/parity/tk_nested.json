@@ -8,7 +8,7 @@
     "errors": [
       {
         "at": 12,
-        "reason": "nested TK scopes are not supported"
+        "reason": "nested TK scopes are not supported: mark the text around the inner scope instead"
       }
     ]
   },

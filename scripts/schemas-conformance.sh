@@ -25,7 +25,7 @@
 set -euo pipefail
 
 STUDIO_REPO=https://github.com/blygger/blygger-studio
-STUDIO_TAG=v0.69.0
+STUDIO_TAG=v0.75.0
 
 die() { printf 'schemas-conformance: %s\n' "$*" >&2; exit 2; }
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

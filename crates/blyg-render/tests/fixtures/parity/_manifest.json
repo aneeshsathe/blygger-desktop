@@ -1,6 +1,6 @@
 {
   "generator": "gen_parity.mjs",
-  "studio": "0.71.0",
+  "studio": "0.75.0",
   "markdown_it": "14.3.3",
   "linkify_it": "5.0.2",
   "cases": 311,

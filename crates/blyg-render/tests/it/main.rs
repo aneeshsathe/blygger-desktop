@@ -10,5 +10,6 @@ mod math_shape;
 mod mentions;
 mod parity;
 mod preview;
+mod resync_0_75;
 mod spec102;
 mod text_content;

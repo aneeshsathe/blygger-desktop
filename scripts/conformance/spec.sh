@@ -3,13 +3,15 @@
 # scripts/schemas-conformance.sh and scripts/feeds-conformance.sh
 # (docs/CONFORMANCE.md).
 #
-# Commit f5817bd is upstream main (2026-11-23): blygger/blygger-spec#38 (the
-# toolkit at revision 21 and studio 0.69.0) merged, then b53599c, the reader
-# suite at the twenty-third revision (decision #118, spec §2 text content:
-# fixtures 111 and 112). Its feeds and schemas suites are fbc3f62's.
-# Render target: blygger-studio v0.71.0 (Burrow 0.28.0, docs/RENDER.md).
+# Commit f74e484 is upstream main (2026-11-28): the conformance toolkit at
+# protocol 0.4's twenty-fifth revision and studio 0.75.0. Against f5817bd (the
+# pin for the 0.71.0 render re-sync) the reader suite's 112 fixtures and the
+# feeds suite are byte-identical, and so are schemas' grammar corpus, harness
+# and studio adapter; schemas gained §16.16's `generationSource` shape, which
+# Burrow's adapter does not reach.
+# Render target: blygger-studio v0.75.0 (Burrow 0.29.2, docs/RENDER.md).
 SPEC_REPO=https://github.com/blygger/blygger-spec
-SPEC_COMMIT=f5817bdcdf6b6d36c8f587de44fb09c7c9f75b37 # upstream main
+SPEC_COMMIT=f74e48417fd1fcfd3bc597056cf8eb8f9580968a # upstream main
 
 # spec_checkout <scratch dir>: prints the path of a blygger-spec checkout at
 # SPEC_COMMIT: $BLYG_SPEC_DIR when set, else a shallow fetch into the
