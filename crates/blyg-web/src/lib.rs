@@ -325,6 +325,11 @@ pub struct Burrow {
     reading_in: bool,
     /// Live: your posts were read (or held from a last visit).
     items_in: bool,
+    /// --- new notice --- The reading rows this browser had when the news
+    /// was last told, so a refresh can say how many came in since
+    /// (`reading_news_seen`). `None` until it is armed: a browser holding
+    /// nothing has no news, and a start's own fill isn't news.
+    news: Option<std::collections::HashSet<String>>,
     /// Live: what the hoppers and the thumbs were last read whole under,
     /// when they're read on their own (`live::LISTS`). Not persisted: the
     /// first refresh after a load reads them once.
@@ -406,6 +411,7 @@ impl Burrow {
             reading_dirty: false,
             reading_in: true,
             items_in: true,
+            news: None, // --- new notice --- armed when a refresh settles
             side_seen: Default::default(),
             pace: Default::default(),
             nets: Default::default(),

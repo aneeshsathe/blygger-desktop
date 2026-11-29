@@ -159,10 +159,20 @@ export function refresh() {
   clearTimeout(pollT);
   refreshing = (async () => {
     try {
-      do { refreshAgain = false; await refreshOnce(); } while (refreshAgain && !S.B.is_offline());
+      // The news is told per run, then counted from there, so a post is
+      // never announced twice and a start's own fill is never news.
+      do { refreshAgain = false; await refreshOnce(); S.B.reading_news_seen(); } while (refreshAgain && !S.B.is_offline());
     } finally { refreshing = null; dropEarly(); schedule(); }
   })();
   return refreshing;
+}
+
+/** An install's answer (`live_reading`): say what came in, as the desktop
+    does. Nothing to say on a start's own fill, or when nothing is new
+    (src/live.rs `reading_news`). */
+function news(answer) {
+  const o = JSON.parse(answer);
+  if (o.toast) toast(esc(o.toast));
 }
 
 /** One refresh. Each run plans under its own `/api/changes` answer
@@ -217,7 +227,7 @@ async function refreshOnce() {
     const empty = S.B.reading_held() === 0;
     const hopsP = readAll('/api/hoppers');
     jobs.push(readAll('/api/reading/imported', '', 100, empty ? (page) => {
-      if (S.B.reading_held() === 0) { S.B.live_reading(page, '[]'); drawn(); }
+      if (S.B.reading_held() === 0) { news(S.B.live_reading(page, '[]')); drawn(); }
     } : undefined).then(async (rows) => {
       const hops = await hopsP;
       if (!rows.error || rows.error.code === 'not-found') {
@@ -226,7 +236,7 @@ async function refreshOnce() {
           S.B.changes_accept('reading', rev, now(), rows.json + hops.json);
           return;
         }
-        S.B.live_reading(rows.error ? '[]' : rows.json, hops.error ? '[]' : hops.json);
+        news(S.B.live_reading(rows.error ? '[]' : rows.json, hops.error ? '[]' : hops.json));
         // Each row carries its hoppers and thumb: those are settled too.
         // (What was fetched paces the list's safety net, `fetched` in
         // `changes_accept`; the lists settled with it leave theirs alone.)

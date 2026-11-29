@@ -652,6 +652,12 @@ impl Burrow {
         b.items_in = items_in;
         b.reading_seen = cache.seen;
         b.place_reading_rows();
+        // --- new notice --- a browser that held a list has news to tell:
+        // what the first refresh finds on top of what it held. One that
+        // held nothing has none, and arms when that refresh settles.
+        if held {
+            b.reading_news_seen();
+        }
         // Marks made since the list was written, sent or not.
         b.rows_changed();
         for r in &mut b.rd.rows {
@@ -720,7 +726,31 @@ impl Burrow {
         self.excerpts.borrow_mut().clear();
         self.reading_dirty = true;
         self.overlay_reading();
-        json(&json!({ "rows": self.rd.rows.len(), "hoppers": self.rd.hoppers.len() }))
+        // --- new notice --- what came in since this browser last looked.
+        let new = self.reading_news();
+        json(&json!({
+            "rows": self.rd.rows.len(),
+            "hoppers": self.rd.hoppers.len(),
+            "new": new,
+            "toast": (new > 0).then(|| news_toast(new)),
+        }))
+    }
+
+    /// --- new notice --- What this refresh brought in: rows of the blyg's
+    /// list that this browser hasn't seen and you haven't read. 0 until
+    /// the news is armed ([`Burrow::reading_news_seen`]), so a start's own
+    /// fill is never news.
+    fn reading_news(&self) -> usize {
+        let Some(seen) = &self.news else {
+            return 0;
+        };
+        self.rd
+            .rows
+            .iter()
+            .filter(|r| {
+                !blyg_core::own::is_own_row(r) && r.is_unread() && !seen.contains(&key_of(r))
+            })
+            .count()
     }
 
     /// How many rows of the blyg's reading list are held (not counting your
@@ -732,6 +762,16 @@ impl Burrow {
             .iter()
             .filter(|r| !blyg_core::own::is_own_row(r))
             .count()
+    }
+
+    /// --- new notice --- The news has been told: count what comes in from
+    /// the list as it stands now. `live.js` calls it when a refresh has
+    /// finished, so the posts a start fills the list with are not news,
+    /// and a notice is never shown twice for the same post. A browser that
+    /// held a list from a last visit starts armed (`new_live`), so its
+    /// first refresh says what came in while it was away.
+    pub fn reading_news_seen(&mut self) {
+        self.news = Some(self.rd.rows.iter().map(key_of).collect());
     }
 
     /// The reading list and hoppers, for their own IndexedDB snapshot
@@ -1477,6 +1517,13 @@ impl Conditional {
         let recheck = CHANGES_RECHECK.as_millis() as f64;
         self.changes_gone_at.is_none_or(|t| now_ms - t >= recheck)
     }
+}
+
+/// --- new notice --- What the page says when a refresh brings posts in.
+/// The desktop's status says what there is to read; a browser said
+/// nothing at all (user testing, 0.29.x).
+fn news_toast(n: usize) -> String {
+    format!("{} new to read", crate::vm::group_thousands(n))
 }
 
 /// Whether two answers for one list page hold the same rows: the same
