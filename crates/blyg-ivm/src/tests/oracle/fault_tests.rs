@@ -38,6 +38,11 @@
 //! | `RecomputeSortKeyAtRemoval` | (b) | (a) (b) |
 //! | `DirtyTooNarrow` | (f) | **(f)** |
 //! | `CountSignum` | (a) | (a) (b) (d) refusal |
+//! | `JoinMissesOneSide` | (a) | (a) (b) |
+//! | `JoinForgetsRetraction` | (a) | (a) (b) (c) |
+//! | `ArgMaxOnlyWhenWinnerChanges` | (a) | (a) (b) (c) |
+//! | `UnionCollidesKeys` | (e) | (a) (b) (e) |
+//! | `ReparamEmitsState` | (g) | (b) (g) |
 //!
 //! `LeakState` is caught by (d) and nothing else, and `DirtyTooNarrow` by
 //! (f) and nothing else, which is the result those two laws exist for.
@@ -47,10 +52,46 @@
 //! operator emitting either is *provably correct* under the law the
 //! crate's module docs lead with. (e) is the only reason a consumer's
 //! repaints and its map-application order are accounted for at all.
+//!
+//! # What the relational wave's faults say about the laws
+//!
+//! Three readings, and two of them were not expected.
+//!
+//! **(c) catches two output-only faults.** `JoinForgetsRetraction` and
+//! `ArgMaxOnlyWhenWinnerChanges` are caught by (c) as well as (a) and (b),
+//! which looks at first like (c) losing its specificity. It is not: both
+//! faults make the output a function of *how the batch was split*. A
+//! retraction dropped from a batch of three is a different loss than the
+//! same retraction dropped from three batches of one, and an argmax that
+//! republishes a group only when the batch named its winner publishes
+//! different things depending on which deltas arrived together. That is
+//! precisely what (c) is a law about, so (c) catching them is (c) working.
+//! The other way round is the thing to watch for, and it did not happen:
+//! nothing here is caught by (c) and not by (a).
+//!
+//! **A join whose state stays right is caught by the output alone.**
+//! `JoinMissesOneSide` lands both sides' changes correctly and only fails
+//! to look for matches on one of them. (c) and (d) see nothing — there is
+//! nothing wrong with what it holds — so the difference it emits is the
+//! whole of the evidence, which
+//! `a_join_that_misses_one_side_is_caught_by_the_difference_it_emits`
+//! asserts rather than leaves to the table.
+//!
+//! **(g) is not reducible to (b).** `ReparamEmitsState` is caught by (b)
+//! over the generated schedules, which would suggest (g) is redundant.
+//! It is not: (b) only catches it because a row leaving the view is never
+//! retracted. Restrict the schedule to parameter changes that *widen* the
+//! predicate and (b) goes quiet while (g) still fires — see
+//! `a_widening_reparameterise_slips_past_every_law_but_g`. A real
+//! `Smart::Today` crossing midnight widens for most of the rows it moves.
 
 use std::collections::BTreeSet;
 
-use super::bent::{BentCount, BentMap, BentOrdered, FAULTS, Fault};
+use super::bent::{
+    BentArgMax, BentCount, BentJoin, BentMap, BentOrdered, BentParamFilter, BentUnion, FAULTS,
+    Fault,
+};
+use super::param::{self, ParamHistory};
 use super::{Broken, History, Law, Laws, domain, model};
 
 /// Which bent operator carries a fault.
@@ -62,6 +103,14 @@ enum Home {
     Count,
     /// The ordered index.
     Order,
+    /// The inner join of two collections.
+    Join,
+    /// The union of two collections.
+    Union,
+    /// The winner of each group.
+    Winner,
+    /// The filter whose predicate can change.
+    Param,
 }
 
 /// What a fault's control asserts.
@@ -128,6 +177,26 @@ fn control(fault: Fault) -> Control {
         // One per delta instead of the change the batch makes: an update
         // read as an arrival, the classic weighted-stream bug.
         Fault::CountSignum => caught(Home::Count, Law::A),
+        // A delta on the right side produces no pairs. Its state stays
+        // right, so only the output can say so.
+        Fault::JoinMissesOneSide => caught(Home::Join, Law::A),
+        // A pair whose row has left is still published: the emitted batch
+        // is a prefix of the right one, so (a) sees the missing
+        // retraction first.
+        Fault::JoinForgetsRetraction => caught(Home::Join, Law::A),
+        // A row that was losing rises past the winner and the group is
+        // never republished.
+        Fault::ArgMaxOnlyWhenWinnerChanges => caught(Home::Winner, Law::A),
+        // Both inputs publish under one side tag, so a key held by both
+        // is one row and a consumer keeps whichever it applied last. That
+        // is law (e)'s duplicate key exactly, and (e) is the law the
+        // union's key design exists to satisfy.
+        Fault::UnionCollidesKeys => caught(Home::Union, Law::E),
+        // A parameter change answered with the new collection instead of
+        // the difference. (g) is the law for it; see
+        // `a_widening_reparameterise_slips_past_every_law_but_g` for the
+        // case where nothing else can see it.
+        Fault::ReparamEmitsState => caught(Home::Param, Law::G),
     }
 }
 
@@ -141,6 +210,22 @@ fn histories() -> Vec<History> {
     out.push(domain::directed_top_deleted(20));
     out.push(domain::directed_straddling_changes(7));
     out
+}
+
+/// The schedule the parameterised controls are run against: fixed, so
+/// the table below means the same thing on every run.
+fn schedule(h: &History, first: model::Keep) -> ParamHistory<model::Keep> {
+    let plan = param::fixed_plan(h.batches.len());
+    ParamHistory::new(
+        h.clone(),
+        &plan,
+        &[
+            first,
+            model::Keep::LowSlot,
+            model::Keep::Everything,
+            model::Keep::Live,
+        ],
+    )
 }
 
 /// One bent operator under `laws`, over one history.
@@ -157,6 +242,25 @@ fn run(home: Home, fault: Fault, h: &History, laws: Laws) -> Result<(), Box<Brok
             laws,
             || BentOrdered::new(fault),
             &model::Order,
+        ),
+        Home::Join => {
+            super::laws_of_stage::<BentJoin, _>(h, laws, || BentJoin::new(fault), &model::Paired)
+        }
+        Home::Union => {
+            super::laws_of_stage::<BentUnion, _>(h, laws, || BentUnion::new(fault), &model::Both)
+        }
+        Home::Winner => super::laws_of_stage::<BentArgMax, _>(
+            h,
+            laws,
+            || BentArgMax::new(fault),
+            &model::WinnersUnder(model::By::Body),
+        ),
+        Home::Param => param::laws_of_param::<BentParamFilter, _>(
+            &schedule(h, model::Keep::Live),
+            laws,
+            |at| BentParamFilter::new(fault, at),
+            model::KeptUnder,
+            model::Keep::Live,
         ),
     }
 }
@@ -187,7 +291,15 @@ fn caught_by(home: Home, fault: Fault, histories: &[History]) -> BTreeSet<Law> {
 #[test]
 fn an_operator_that_is_not_bent_passes_every_law() {
     for h in &histories() {
-        for home in [Home::Map, Home::Count, Home::Order] {
+        for home in [
+            Home::Map,
+            Home::Count,
+            Home::Order,
+            Home::Join,
+            Home::Union,
+            Home::Winner,
+            Home::Param,
+        ] {
             if let Err(broken) = run(home, Fault::None, h, Laws::ALL) {
                 panic!("{home:?} with no fault broke {broken}");
             }
@@ -332,5 +444,67 @@ fn a_bounded_buffer_passes_random_histories_and_fails_a_directed_one() {
     assert!(
         matches!(broken.law, Law::B | Law::D),
         "a forgotten row is a missing row or a missing count, not {broken}"
+    );
+}
+
+/// (g), the other way round: a parameter change that answers with its new
+/// collection instead of the difference is invisible to every law but its
+/// own, **when the change only widens the view**.
+///
+/// This is the finding, and it is why (g) has to exist rather than being
+/// folded into (a). Over the generated schedules the same fault is also
+/// caught by (b), because a row that leaves the view is never retracted
+/// and the accumulated collection keeps it. Narrow the schedule to
+/// parameter changes that only *widen* the predicate and (b) goes quiet:
+/// every row the consumer holds is a row it should hold, every row it
+/// should hold is one it has been told about, and the only thing wrong is
+/// that the batch named rows that did not change. Nothing but (g) is
+/// looking at that.
+#[test]
+fn a_widening_reparameterise_slips_past_every_law_but_g() {
+    // Every change asks for the widest predicate there is, so the first
+    // one lets rows in and the rest change nothing: **no row ever leaves
+    // the view**, which is what takes (b) out of the running.
+    let widening = |h: &History| {
+        let plan = param::fixed_plan(h.batches.len());
+        ParamHistory::new(h.clone(), &plan, &[model::Keep::Everything])
+    };
+    let run_widening = |fault: Fault, h: &History, laws: Laws| {
+        param::laws_of_param::<BentParamFilter, _>(
+            &widening(h),
+            laws,
+            |at| BentParamFilter::new(fault, at),
+            model::KeptUnder,
+            model::Keep::Live,
+        )
+    };
+
+    for h in &histories() {
+        run_widening(Fault::None, h, Laws::ALL)
+            .unwrap_or_else(|broken| panic!("a correct reparameterise broke {broken}"));
+        run_widening(Fault::ReparamEmitsState, h, Laws::ALL.without(Law::G))
+            .unwrap_or_else(|broken| panic!("a whole-state reparameterise was caught by {broken}"));
+    }
+    assert!(
+        histories().iter().any(
+            |h| run_widening(Fault::ReparamEmitsState, h, Laws::only(Law::G))
+                .is_err_and(|broken| broken.law == Law::G)
+        ),
+        "(g) must catch a reparameterise that emits the new state"
+    );
+}
+
+/// A join that misses matches on one side only is caught although its
+/// **state stays right**, which is the reading worth having: nothing about
+/// what it holds is wrong, so (c) and (d) are both silent and the
+/// difference it emits is the only evidence.
+#[test]
+fn a_join_that_misses_one_side_is_caught_by_the_difference_it_emits() {
+    let histories = histories();
+    let caught = caught_by(Home::Join, Fault::JoinMissesOneSide, &histories);
+    assert!(caught.contains(&Law::A), "(a) must catch it: {caught:?}");
+    assert!(
+        !caught.contains(&Law::C) && !caught.contains(&Law::D),
+        "its state is right, so (c) and (d) have nothing to see: {caught:?}"
     );
 }

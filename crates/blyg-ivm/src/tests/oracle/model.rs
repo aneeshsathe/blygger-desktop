@@ -21,6 +21,26 @@
 //! not move a row. A wide domain makes them vanishingly rare, and
 //! `oracle::census` measures that rather than assuming it.
 //!
+//! # Two collections out of one world
+//!
+//! The operators that take two inputs are given one world cut in two by
+//! key: [`JOIN_SPLIT`] for the joins, [`UNION_RIGHT_START`] and
+//! [`UNION_LEFT_END`] — which **overlap** — for the union. One world,
+//! because every generator, census and refusal in the oracle is written
+//! against [`World`], and because a join whose right side never moves
+//! tests almost nothing: cutting the key space means the generator's
+//! ordinary small edits land on both sides, and `oracle::census` measures
+//! how often each does rather than leaving it to be assumed.
+//!
+//! # The query as a parameter
+//!
+//! [`Keep`] and [`By`] are the parameters the parameterised operators are
+//! asked to change to, and [`KeptUnder`], [`OrderUnder`] and
+//! [`WinnersUnder`] are models *of a parameter*, so law (g) —
+//! `reparameterise(p2)` emits `diff(recompute(w, p1), recompute(w, p2))`
+//! — is two recomputes of the same world by this file, exactly as (a) is
+//! two recomputes of two worlds.
+//!
 //! # A model is a parameter
 //!
 //! [`Model`] and [`OrderModel`] are handed **every world so far**, not just
@@ -323,4 +343,367 @@ impl OrderModel for KeptOrder {
 /// The census asks this; no operator is consulted.
 pub fn rank_in(world: &World, key: Key) -> Option<usize> {
     sorted(world).iter().position(|(k, _)| *k == key)
+}
+
+// ---- two collections, from one world ------------------------------------
+
+/// Where a world is cut in two for the operators that take two inputs:
+/// keys below this are the left collection, the rest the right one.
+///
+/// One world rather than two, because the harness's [`World`] is what
+/// every generator, census and refusal in the oracle is written against,
+/// and a join whose right side is a second static world would test almost
+/// nothing. Cutting the key space means the generator's ordinary small
+/// edits land on **both** sides — `census::count` measures how often each
+/// side moves, rather than leaving it to be assumed.
+pub const JOIN_SPLIT: Key = 7;
+
+/// One past the last key the left input of a union holds.
+pub const UNION_LEFT_END: Key = 9;
+/// The first key the right input of a union holds. It is **below**
+/// [`UNION_LEFT_END`], so the keys between the two are held by both sides
+/// at once: that overlap is the state the union's whole design question is
+/// about, and a disjoint cut would never reach it.
+pub const UNION_RIGHT_START: Key = 5;
+
+/// The rows of a world whose key `wanted` accepts.
+///
+/// The cuts are open at the top on purpose: a directed history uses more
+/// keys than [`KEYS`], and a side that stopped at `KEYS` would quietly
+/// disagree with the harness about where the collection ends.
+fn keys_where(world: &World, wanted: impl Fn(Key) -> bool) -> World {
+    world
+        .iter()
+        .filter(|(key, _)| wanted(**key))
+        .map(|(key, row)| (*key, *row))
+        .collect()
+}
+
+/// The left collection of a join.
+pub fn left_side(world: &World) -> World {
+    keys_where(world, |key| key < JOIN_SPLIT)
+}
+
+/// The right collection of a join.
+pub fn right_side(world: &World) -> World {
+    keys_where(world, |key| key >= JOIN_SPLIT)
+}
+
+/// The left input of a union.
+pub fn union_left(world: &World) -> World {
+    keys_where(world, |key| key < UNION_LEFT_END)
+}
+
+/// The right input of a union.
+pub fn union_right(world: &World) -> World {
+    keys_where(world, |key| key >= UNION_RIGHT_START)
+}
+
+/// What the two sides of a join match on: the sort slot. Three values over
+/// four or five rows a side, so a row matches several on the other side as
+/// a matter of course, and a slot with nothing on one side happens often
+/// enough for a match count to cross zero — the two states a join's whole
+/// difficulty lives in. `census::count` measures both.
+pub fn join_key(_key: &Key, row: &Row) -> u8 {
+    row.slot
+}
+
+/// Which input of a union a published row came from.
+///
+/// The model's own tag, not the engine's: this file may name nothing from
+/// the operators, and a model that borrowed the engine's side tag would
+/// agree with an engine that put every row under the same one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Hand {
+    /// The left input.
+    Left,
+    /// The right input.
+    Right,
+}
+
+/// How many distinct join keys a collection's rows are under: the bucket
+/// index a two-input operator is entitled to hold, on top of the rows.
+fn buckets(world: &World) -> usize {
+    world
+        .iter()
+        .map(|(key, row)| join_key(key, row))
+        .collect::<BTreeSet<_>>()
+        .len()
+}
+
+/// What a two-input operator may hold: both collections, and one per join
+/// key either of them has a row under.
+fn two_sided_rows(world: &World) -> usize {
+    let (left, right) = (left_side(world), right_side(world));
+    left.len() + buckets(&left) + right.len() + buckets(&right)
+}
+
+/// Every pair of rows, one from each side, whose join keys are equal.
+pub struct Paired;
+
+impl Model for Paired {
+    type K = (Key, Key);
+    type V = (Row, Row);
+
+    fn recompute(&self, worlds: &[World]) -> BTreeMap<(Key, Key), (Row, Row)> {
+        let world = latest(worlds);
+        let (left, right) = (left_side(&world), right_side(&world));
+        let mut out = BTreeMap::new();
+        for (kl, rl) in &left {
+            for (kr, rr) in &right {
+                if join_key(kl, rl) == join_key(kr, rr) {
+                    out.insert((*kl, *kr), (*rl, *rr));
+                }
+            }
+        }
+        out
+    }
+
+    fn state_rows(&self, worlds: &[World]) -> usize {
+        two_sided_rows(&latest(worlds))
+    }
+}
+
+/// Every matched pair, and one null-extended row per left row that matches
+/// nothing at all.
+pub struct PairedOrNone;
+
+impl Model for PairedOrNone {
+    type K = (Key, Option<Key>);
+    type V = (Row, Option<Row>);
+
+    fn recompute(&self, worlds: &[World]) -> BTreeMap<(Key, Option<Key>), (Row, Option<Row>)> {
+        let world = latest(worlds);
+        let (left, right) = (left_side(&world), right_side(&world));
+        let mut out = BTreeMap::new();
+        for (kl, rl) in &left {
+            let mut matched = false;
+            for (kr, rr) in &right {
+                if join_key(kl, rl) == join_key(kr, rr) {
+                    matched = true;
+                    out.insert((*kl, Some(*kr)), (*rl, Some(*rr)));
+                }
+            }
+            if !matched {
+                out.insert((*kl, None), (*rl, None));
+            }
+        }
+        out
+    }
+
+    fn state_rows(&self, worlds: &[World]) -> usize {
+        two_sided_rows(&latest(worlds))
+    }
+}
+
+/// Both inputs' rows, each under the side it came from: `UNION ALL`, so a
+/// key held by both sides is two rows.
+pub struct Both;
+
+impl Model for Both {
+    type K = (Hand, Key);
+    type V = Row;
+
+    fn recompute(&self, worlds: &[World]) -> BTreeMap<(Hand, Key), Row> {
+        let world = latest(worlds);
+        let mut out = BTreeMap::new();
+        for (key, row) in union_left(&world) {
+            out.insert((Hand::Left, key), row);
+        }
+        for (key, row) in union_right(&world) {
+            out.insert((Hand::Right, key), row);
+        }
+        out
+    }
+
+    fn state_rows(&self, _worlds: &[World]) -> usize {
+        0
+    }
+}
+
+// ---- the query as a parameter -------------------------------------------
+
+/// Which predicate a parameterised filter is asked for.
+///
+/// Three, not two: a change between two of them has to be able to leave
+/// some rows alone, or law (g) would only ever be asserted about a batch
+/// that mentions everything.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Keep {
+    /// The rows that are live: the predicate the unparameterised filter
+    /// uses, so the two read the same collection.
+    Live,
+    /// The rows in the lowest sort slot. Unrelated to liveness, so a
+    /// change between the two moves rows both ways at once.
+    LowSlot,
+    /// Every row. The parameter under which the filter is the identity,
+    /// which is the widest difference from either of the others.
+    Everything,
+}
+
+/// What [`Keep::Live`] keeps.
+pub fn keeps_live(row: &Row) -> bool {
+    lives(row)
+}
+
+/// What [`Keep::LowSlot`] keeps.
+pub fn keeps_low_slot(row: &Row) -> bool {
+    row.slot == 0
+}
+
+/// What [`Keep::Everything`] keeps.
+pub fn keeps_everything(_row: &Row) -> bool {
+    true
+}
+
+/// The predicate one parameter asks for, as a function pointer: that is
+/// what lets a parameterised filter be handed another one of the same
+/// type.
+pub fn keep_fn(parameter: Keep) -> fn(&Row) -> bool {
+    match parameter {
+        Keep::Live => keeps_live,
+        Keep::LowSlot => keeps_low_slot,
+        Keep::Everything => keeps_everything,
+    }
+}
+
+/// Which order a parameterised index, or a parameterised winner, is asked
+/// for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum By {
+    /// By sort slot, ties left to the row key: the order the
+    /// unparameterised index uses.
+    Slot,
+    /// By body. Unrelated to the slot, so a change between the two moves
+    /// almost every rank.
+    Body,
+    /// By body, then slot. It agrees with [`By::Body`] wherever the bodies
+    /// differ, so a change between the two moves *some* ranks — the case
+    /// a whole-index answer would be lying about if the narrow one were
+    /// never reached.
+    BodyThenSlot,
+}
+
+/// The sort key [`By::Slot`] asks for.
+pub fn sort_by_slot(row: &Row) -> (u8, u8) {
+    (row.slot, 0)
+}
+
+/// The sort key [`By::Body`] asks for.
+pub fn sort_by_body(row: &Row) -> (u8, u8) {
+    (row.body, 0)
+}
+
+/// The sort key [`By::BodyThenSlot`] asks for.
+pub fn sort_by_body_then_slot(row: &Row) -> (u8, u8) {
+    (row.body, row.slot)
+}
+
+/// The sort key one parameter asks for, as a function pointer.
+pub fn sort_fn(parameter: By) -> fn(&Row) -> (u8, u8) {
+    match parameter {
+        By::Slot => sort_by_slot,
+        By::Body => sort_by_body,
+        By::BodyThenSlot => sort_by_body_then_slot,
+    }
+}
+
+/// The ordering key [`By::Slot`] asks a winner for.
+pub fn ord_by_slot(_key: &Key, row: &Row) -> (u8, u8) {
+    sort_by_slot(row)
+}
+
+/// The ordering key [`By::Body`] asks a winner for.
+pub fn ord_by_body(_key: &Key, row: &Row) -> (u8, u8) {
+    sort_by_body(row)
+}
+
+/// The ordering key [`By::BodyThenSlot`] asks a winner for.
+pub fn ord_by_body_then_slot(_key: &Key, row: &Row) -> (u8, u8) {
+    sort_by_body_then_slot(row)
+}
+
+/// The ordering key one parameter asks for, as a function pointer.
+pub fn ord_fn(parameter: By) -> fn(&Key, &Row) -> (u8, u8) {
+    match parameter {
+        By::Slot => ord_by_slot,
+        By::Body => ord_by_body,
+        By::BodyThenSlot => ord_by_body_then_slot,
+    }
+}
+
+/// The rows one parameter's predicate keeps. The operator behind it holds
+/// the **whole** collection, which is what the state figure says.
+pub struct KeptUnder(pub Keep);
+
+impl Model for KeptUnder {
+    type K = Key;
+    type V = Row;
+
+    fn recompute(&self, worlds: &[World]) -> BTreeMap<Key, Row> {
+        let keep = keep_fn(self.0);
+        latest(worlds)
+            .into_iter()
+            .filter(|(_, row)| keep(row))
+            .collect()
+    }
+
+    /// The whole collection, failing rows included: a filter that can be
+    /// asked again has to be able to name the rows a new predicate lets
+    /// in, and those are precisely the ones it is not publishing.
+    fn state_rows(&self, worlds: &[World]) -> usize {
+        latest(worlds).len()
+    }
+}
+
+/// Every row in rank order under one parameter's sort key.
+pub struct OrderUnder(pub By);
+
+impl OrderModel for OrderUnder {
+    fn ordered(&self, worlds: &[World]) -> Vec<(Key, Row)> {
+        let sort = sort_fn(self.0);
+        let mut rows: Vec<(Key, Row)> = latest(worlds)
+            .iter()
+            .map(|(key, row)| (*key, *row))
+            .collect();
+        rows.sort_by_key(|(key, row)| (sort(row), *key));
+        rows
+    }
+
+    fn state_rows(&self, worlds: &[World]) -> usize {
+        latest(worlds).len()
+    }
+}
+
+/// The winner of each group under one parameter's ordering: the row with
+/// the greatest `(ordering key, row key)`.
+pub struct WinnersUnder(pub By);
+
+impl Model for WinnersUnder {
+    type K = Group;
+    type V = (Key, Row);
+
+    fn recompute(&self, worlds: &[World]) -> BTreeMap<Group, (Key, Row)> {
+        let order = ord_fn(self.0);
+        let mut out: BTreeMap<Group, (Key, Row)> = BTreeMap::new();
+        for (key, row) in latest(worlds) {
+            let rank = (order(&key, &row), key);
+            match out.get(&group_of(&key, &row)) {
+                Some((held, held_row)) if (order(held, held_row), *held) >= rank => {}
+                _ => {
+                    out.insert(group_of(&key, &row), (key, row));
+                }
+            }
+        }
+        out
+    }
+
+    /// Every row, and one per group with a row in it: when a winner
+    /// leaves, the runner-up has to be named, so the rows that are not
+    /// winning are held too.
+    fn state_rows(&self, worlds: &[World]) -> usize {
+        let world = latest(worlds);
+        let groups: BTreeSet<Group> = world.iter().map(|(key, row)| group_of(key, row)).collect();
+        world.len() + groups.len()
+    }
 }

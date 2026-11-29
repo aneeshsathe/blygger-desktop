@@ -87,6 +87,16 @@
 //!   first of those cases down rather than leaving it implied. Soundness is what the UI depends on: it redraws only `dirty()`,
 //!   so a rank left out is a stale row on screen.
 //!
+//! - **(g) reparameterise.** `reparameterise(p2)` emits exactly
+//!   `diff(recompute(world, p1), recompute(world, p2))`, over an
+//!   **unchanged world**. It is (a) with the world standing still and the
+//!   query moving, which is the one transition a delta cannot express at
+//!   all: `Smart::Today` changes its answer at midnight with no input
+//!   delta anywhere. Only the parameterised operators can fail it, and
+//!   [`param`] is where it is stated, along with the interleaving claim
+//!   that goes with it — a `reparameterise` and a `step` compose in either
+//!   order.
+//!
 //! # Refusal — a precondition of all six, not a seventh law
 //!
 //! Input that is not a legal change to the state an operator holds is
@@ -143,6 +153,11 @@ mod independence_tests;
 mod law_tests;
 mod work_tests;
 
+// --- the relational wave: joins, a union, a winner per group, and law (g)
+pub mod param;
+mod param_tests;
+// --- end of the relational wave
+
 use model::{Key, Model, OrderModel, Row, World};
 
 /// One of the six laws, or the refusal precondition they all stand on.
@@ -164,6 +179,11 @@ pub enum Law {
     E,
     /// (f) `dirty()` is sound: every changed rank is inside it.
     F,
+    /// (g) reparameterise: a parameter change emits the difference of two
+    /// recomputes of **one** world under the two parameters. It is
+    /// checked by [`param::laws_of_param`] and its ordered twin, and no
+    /// operator without a parameter can fail it.
+    G,
     /// Illegal input is refused and nothing lands. Not one of the six: a
     /// precondition of all of them.
     Refusal,
@@ -179,12 +199,13 @@ impl Law {
             Self::D => 3,
             Self::E => 4,
             Self::F => 5,
-            Self::Refusal => 6,
+            Self::G => 6,
+            Self::Refusal => 7,
         }
     }
 
     /// Every law, for a test that wants to ask each one on its own.
-    pub fn all() -> [Self; 7] {
+    pub fn all() -> [Self; 8] {
         [
             Self::A,
             Self::B,
@@ -192,6 +213,7 @@ impl Law {
             Self::D,
             Self::E,
             Self::F,
+            Self::G,
             Self::Refusal,
         ]
     }
@@ -217,7 +239,7 @@ pub struct Laws(u8);
 
 impl Laws {
     /// Every law.
-    pub const ALL: Self = Self(0x7f);
+    pub const ALL: Self = Self(0xff);
 
     /// Just one law, plus refusal, which cannot be switched off: a step
     /// that refuses a legal batch returns no output for any other law to

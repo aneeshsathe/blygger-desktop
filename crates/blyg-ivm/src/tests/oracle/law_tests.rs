@@ -7,7 +7,12 @@
 //!
 //! Every operator and both chains go through the same six laws, because a
 //! law that holds of one operator and not of two composed is not a law of
-//! the engine.
+//! the engine. The two-input operators go through them on a world cut in
+//! two by key (`pipes::join_sides`), so the generator's ordinary edits
+//! move both sides of a join without the generator knowing one exists.
+//! Law (g) — the query changing rather than the data — is in
+//! [`param_tests`](super::param_tests), because it needs a schedule of
+//! parameter changes as well as a history.
 
 use proptest::prelude::*;
 use proptest::test_runner::Config;
@@ -42,6 +47,32 @@ pub fn check(h: &History, laws: Laws) {
             laws,
             pipes::KeptIndex::new,
             &model::KeptOrder,
+        )?;
+        super::laws_of_stage::<pipes::Joining, _>(h, laws, pipes::Joining::new, &model::Paired)?;
+        super::laws_of_stage::<pipes::LeftJoining, _>(
+            h,
+            laws,
+            pipes::LeftJoining::new,
+            &model::PairedOrNone,
+        )?;
+        super::laws_of_stage::<pipes::Uniting, _>(h, laws, pipes::Uniting::new, &model::Both)?;
+        super::laws_of_stage::<pipes::Winning, _>(
+            h,
+            laws,
+            pipes::Winning::new,
+            &model::WinnersUnder(model::By::Body),
+        )?;
+        super::laws_of_stage::<pipes::ParamKept, _>(
+            h,
+            laws,
+            pipes::ParamKept::new,
+            &model::KeptUnder(model::Keep::Live),
+        )?;
+        super::laws_of_order::<pipes::ParamIndex, _>(
+            h,
+            laws,
+            pipes::ParamIndex::new,
+            &model::OrderUnder(model::By::Slot),
         )?;
         Ok(())
     })();
