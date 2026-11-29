@@ -861,3 +861,28 @@ fn a_notice_takes_esc_first_and_the_sheet_keeps_the_next(cx: &mut TestAppContext
         "esc never reached the sheet"
     );
 }
+
+/// --- private items --- …and from the editor, which is where the
+/// no-disclosure notice is raised. gpui-base binds `escape` inside its own
+/// inputs, deeper than the main window, so the notice needs its own
+/// `Blygger > Input` row to be reachable while the caret is in the text
+/// (`keymap::OUTRANKS_INPUT`). The caret doesn't move: a writer loses
+/// nothing by clearing the card.
+#[gpui_kit::test]
+fn esc_dismisses_a_notice_raised_while_writing(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup(cx);
+    cx.simulate_keystrokes("enter"); // open the first post, caret in its text
+    cx.run_until_parked();
+    assert!(editor_focused(&view, cx));
+    let before = editor_text(&view, cx);
+    view.update(cx, |v, cx| v.provenance_unavailable(cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    view.read_with(cx, |v, _| {
+        assert!(v.toast.is_none(), "esc in the editor left the notice up");
+        assert!(v.studio.guards.sticky_toast.is_none());
+    });
+    assert!(editor_focused(&view, cx), "the caret stayed in the text");
+    assert_eq!(editor_text(&view, cx), before, "and the text is untouched");
+}
