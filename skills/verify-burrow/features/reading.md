@@ -39,10 +39,12 @@ Reader are the toggle at the top right. j/k move, ⏎ reads more, / searches.
 | `rd-agentic-unwritten` | the Agentic feed with no edition: how one gets made (⌥⌘E, Settings › Agentic feed, an assistant on your blyg) and the "Write an edition now" line, wrapped across the reading pane (`BLYGGER_SNAPSHOT_WIDTH=800` for a narrow window) |
 | `rd-agentic-writing` | ⌥⌘E with a slow stand-in provider: "Writing an edition with Codex (local)…" above the empty tab |
 | `rd-agentic-written` | the edition Burrow wrote (stand-in provider): "by Burrow · Codex (local) · demo-model" |
-| `rd-saved` | Saved (the shelf, renamed), its sync line, the first post open |
+| `rd-saved` | Saved (the shelf, renamed) in the Reader: the sources pane, and its empty state (the sample blyg has nothing saved) |
+| `saved-sheet` | Saved's own sheet (⌘B), where the line saying whether Saved reached the blyg is |
 | `rd-stream-copies` | Kit's tides opened from the stream: "the author says it is also at …" under its source line |
 | `rd-stream-catchup-summary` | Catch up on Rue's thread, then `s`: the blyg's summary first |
 | `newer` | the toast sync shows for a blyg on a newer studio ("Your blyg runs a newer studio") |
+| `private-hidden` | the toast for a sign-in the blyg won't show its private posts to ("This sign-in can't see your private posts"), which must never read like `newer` |
 | `rd-stream-date` | the first card's date clicked: its post open in the side pane (studio 0.71) |
 | `rd-gen-read` | Lin's post in the Reader, scrolled to its end: what its generated sentence read (Kit's post, told; a web page) |
 | `settings-background-locked` | Settings › BACKGROUND for a sign-in that can't change the rules: greyed, with the reason, scrolled into view; no key reaches a locked rule (it is no tab stop), so READ MARKS above it stays as it was |
@@ -93,5 +95,13 @@ Journeys (0.28.0):
   read-only sign-in is `real-server-testing` with an owner:read token.
 - `newer` shows the toast sync raises; that sync keeps going and removes
   nothing on a newer contract is the e2e's (`real-server-testing`).
+- `private-hidden` shows the toast itself. Which sign-ins raise it, and
+  that the lists then lose nothing, is `private_scope.rs` and the e2e's.
+- Saved is empty in the sample data (`fake.rs` starts `shelf` and
+  `shelf_reading` empty), so `rd-saved` shows its empty state, not posts.
+- The fake blyg keeps no Saved: its `shelf_state` is always
+  `SyncState::Local`, so `saved-sheet` can only show "On this computer
+  only…". The other three lines (synced, waiting, kept here) need a real
+  studio (`real-server-testing`).
 - A scene that opens a post's web view (the original page) shows a blank
   pane in fake mode: there's no network.
