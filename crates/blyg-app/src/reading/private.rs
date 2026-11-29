@@ -254,7 +254,6 @@ pub fn row(item: &Item, origin: &str) -> Option<ReadingItem> {
     let numbered = Item {
         status: Status::Public,
         version: 1,
-        permalink: None,
         ..item.clone()
     };
     let mut r = blyg_core::own::row(&numbered, origin)?;
