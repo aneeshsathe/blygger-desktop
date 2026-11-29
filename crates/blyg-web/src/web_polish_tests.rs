@@ -38,15 +38,20 @@ fn row(rid: &str, md: &str) -> Value {
     })
 }
 
-/// One of your own posts, as `GET /api/items` sends it.
+/// One of your own posts, as `GET /api/items` sends it. Published, so it
+/// is a row of Reading too (`blyg_core::own::rows`) — a draft is not, and
+/// would make "your own post is not news" pass for the wrong reason.
 fn wire(id: &str, md: &str) -> Value {
     json!({
-        "id": id, "revision": 3, "kind": "thread", "status": "draft",
+        "id": id, "revision": 3, "kind": "thread", "status": "public",
         "created": "2026-11-01T10:00:00Z", "updated": "2026-11-05T10:00:00Z",
-        "version": 0, "contentMd": md, "dirty": false, "stubOf": null,
+        "version": 1, "contentMd": md, "dirty": false, "stubOf": null,
         "forkedFrom": null, "provenance": [], "responses": "default", "highlight": "default"
     })
 }
+
+/// A server id of the shape the blyg sends (26 characters).
+const OWN: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaa";
 
 // ------------------------------------------------------- a card's title, once
 
@@ -125,7 +130,7 @@ fn the_new_notice_leaves_out_your_posts_and_what_you_have_read() {
 
     let mut b = Burrow::new_live(NOW, None, Some(cache), BASE);
     // A post of yours comes in (it is a row of Reading): no news.
-    b.live_items(&json!([wire("aaaaaaaaaaaaaaaaaaaaaaaaaa", "# Mine\n\nBody.")]).to_string());
+    b.live_items(&json!([wire(OWN, "# Mine\n\nBody.")]).to_string());
     let rows = json!([row("r1", "# One\n\nBody.")]);
     let out = v(b.live_reading(&rows.to_string(), "[]"));
     assert_eq!(out["new"], 0, "your own post is not news: {out}");
@@ -133,7 +138,10 @@ fn the_new_notice_leaves_out_your_posts_and_what_you_have_read() {
     // A row that arrives already read is not something to read.
     let mut read = row("r5", "# Five\n\nBody.");
     read["readVersion"] = json!(1);
-    let out = v(b.live_reading(&json!([read, row("r1", "# One\n\nBody.")]).to_string(), "[]"));
+    let out = v(b.live_reading(
+        &json!([read, row("r1", "# One\n\nBody.")]).to_string(),
+        "[]",
+    ));
     assert_eq!(out["new"], 0, "a read row is not news: {out}");
 }
 
@@ -201,7 +209,8 @@ fn a_cold_start_stays_within_its_request_budget() {
 
     let sheets = n(&html, r#"rel="stylesheet""#);
     let modules = n(&html, r#"rel="modulepreload""#) + n(&html, r#"<script type="module" async"#);
-    let marks = n(&html, r#"rel="icon""#) + n(&html, r#"rel="apple-touch-icon""#)
+    let marks = n(&html, r#"rel="icon""#)
+        + n(&html, r#"rel="apple-touch-icon""#)
         + n(&html, r#"rel="manifest""#);
     // The faces the page draws with, fetched as it draws them.
     let faces = n(&www("style.css"), "@font-face");
@@ -260,10 +269,7 @@ fn the_page_links_one_stylesheet_built_from_the_five_sources() {
         at.windows(2).all(|w| w[0] < w[1]),
         "serve.sh must name the stylesheets in the cascade's order: {order:?}"
     );
-    assert!(
-        sh.contains("burrow.css"),
-        "serve.sh writes dist/burrow.css"
-    );
+    assert!(sh.contains("burrow.css"), "serve.sh writes dist/burrow.css");
 }
 
 /// The Background lens is `GET /api/reading?background=true`, read page by
@@ -290,7 +296,7 @@ fn your_own_posts_do_not_make_the_background_lens_stale() {
 
     // Your posts come in (a start, or your own publish): the lens is
     // worked out from none of them.
-    b.live_items(&json!([wire("aaaaaaaaaaaaaaaaaaaaaaaaaa", "# Mine\n\nBody.")]).to_string());
+    b.live_items(&json!([wire(OWN, "# Mine\n\nBody.")]).to_string());
     assert!(
         !b.wr_bg_wanted(),
         "an own-posts install read the whole Background lens again"
