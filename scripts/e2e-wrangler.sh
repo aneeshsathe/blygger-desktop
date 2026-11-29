@@ -113,18 +113,27 @@ mint_token() {
   jar="$BLYG_E2E_SCRATCH/cookies.$host.$port"
   curl -fsS -o /dev/null -c "$jar" --data-urlencode "password=$(password)" "$base/studio/login" \
     || die "signing in to :$port failed"
-  # reading:state (studio 0.39+; the name is provisional, see READ_STATE_SCOPE
-  # in crates/blyg-core/src/api/oauth.rs): an older studio refuses a scope it
-  # doesn't know with a 400, so it gets the four owner scopes.
-  local four='"owner:read","owner:draft","owner:publish","owner:manage"'
-  out="$(curl -sS -b "$jar" -H 'content-type: application/json' -w '\n%{http_code}' \
-    -d "{\"name\":\"burrow-e2e\",\"scope\":[$four,\"reading:state\"],\"resource\":\"api\"}" \
-    "$base/api/authorizations")"
-  if [ "${out##*$'\n'}" = 400 ]; then
+  # A studio refuses a scope it doesn't know with a 400, and refuses the whole
+  # list with it, so the ask is a ladder: widest first, each rung dropping the
+  # newest scope. This mirrors oauth::Discovery::scope, which keeps only what
+  # the server's scopes_supported lists.
+  #   - owner:private (studio 0.73+, contract 7.0.0): without it the blyg hides
+  #     private items from every list, so an absence stops meaning a deletion
+  #     and Burrow prunes nothing. A token short of it doesn't fail the suite:
+  #     it quietly stops every assertion about a row going away from testing
+  #     anything.
+  #   - reading:state (studio 0.39+; the name is provisional, see
+  #     READ_STATE_SCOPE in crates/blyg-core/src/api/oauth.rs).
+  local owner='"owner:read","owner:draft","owner:publish","owner:manage"'
+  local ask
+  for ask in "$owner,\"reading:state\",\"owner:private\"" \
+             "$owner,\"reading:state\"" \
+             "$owner"; do
     out="$(curl -sS -b "$jar" -H 'content-type: application/json' -w '\n%{http_code}' \
-      -d "{\"name\":\"burrow-e2e\",\"scope\":[$four],\"resource\":\"api\"}" \
+      -d "{\"name\":\"burrow-e2e\",\"scope\":[$ask],\"resource\":\"api\"}" \
       "$base/api/authorizations")"
-  fi
+    [ "${out##*$'\n'}" = 400 ] || break
+  done
   rm -f "$jar"
   case "${out##*$'\n'}" in
     200) printf '%s' "${out%$'\n'*}" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);process.stdout.write(j.accessToken??j.access_token)})' ;;
