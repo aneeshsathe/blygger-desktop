@@ -291,6 +291,29 @@ fn fault_report() {
     }
 }
 
+/// `ops.rs` point 3, as a fault: an index that reports no dirty rank at
+/// all.
+///
+/// The rows it holds are right, the lengths it reports are right, and a
+/// list told to redraw nothing leaves every edited row on screen as it
+/// was. Only (f) looks at that — the same result as `DirtyTooNarrow`, by
+/// the loudest possible version of the same bug, which is worth asserting
+/// separately because an index that *worked its answer out by diffing the
+/// order* would report exactly this for a value change that leaves the
+/// sort key alone.
+#[test]
+fn an_index_that_reports_no_dirty_rank_is_caught_by_f_alone() {
+    let histories = histories();
+    for h in &histories {
+        run(Home::Order, Fault::DropOutput, h, Laws::ALL.without(Law::F))
+            .unwrap_or_else(|broken| panic!("an empty dirty range was caught by {broken}"));
+    }
+    assert_eq!(
+        caught_by(Home::Order, Fault::DropOutput, &histories),
+        BTreeSet::from([Law::F]),
+    );
+}
+
 /// A bounded buffer passes every random history and fails a directed one.
 ///
 /// That is the whole reason directed histories exist: the bug is invisible

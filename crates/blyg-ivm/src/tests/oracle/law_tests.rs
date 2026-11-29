@@ -214,19 +214,25 @@ fn law_a_no_op_update_in_the_input_changes_nothing() {
     assert!(out.canonical().is_empty(), "no count moved");
     assert_eq!(counts.count(&1), Some(1));
 
-    // And through the pipelines, where a no-op update must not reach the
-    // index as a change: this is what `MapValue` dropping a flattened
-    // update buys. `Kept` is "as canonical as its input" and hands the
-    // no-op on, which is why (e) is stated of canonical input.
+    // The rewrite drops it outright, which is what the `W: PartialEq`
+    // bound buys: the operator downstream is handed the step's output
+    // verbatim, not its canonical form.
     let mut mapped = pipes::Mapped::new();
     assert!(
-        mapped
-            .step(&batch)
-            .expect("stateless")
-            .canonical()
-            .is_empty(),
-        "a rewrite of a no-op update means nothing"
+        mapped.step(&batch).expect("stateless").is_empty(),
+        "a rewrite of a no-op update emits nothing at all"
     );
+
+    // The filter is another matter, and this is why (e) is stated of
+    // canonical input rather than of any input at all: `Filter` is
+    // documented as "as canonical as the input", and handed a no-op update
+    // on a row that passes it rightly hands one on. It means nothing — the
+    // canonical form is empty — and no batch the engine is ever given by a
+    // difference of two worlds holds one.
+    let mut kept = pipes::Kept::new();
+    let out = kept.step(&batch).expect("stateless");
+    assert_eq!(out.len(), 1, "as canonical as its input, and no more");
+    assert!(out.canonical().is_empty(), "and it means nothing");
 }
 
 /// A batch larger than the collection is ordinary: it is checked whole and
