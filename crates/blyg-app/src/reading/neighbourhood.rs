@@ -630,8 +630,13 @@ mod tests {
         };
         let model = lineage_vm::build(A, "mid", &src);
         let mut budget = blyg_core::wait::Budget::default();
-        // A release build is ~1 ms; a pure build from the same input, so
-        // it's read against the fastest of three runs.
+        // A release build is ~1 ms; a pure build from the same input (this
+        // module holds no Mutex, Cell or OnceLock), so it's read against
+        // the fastest of three runs. Its runs scatter rather than fall:
+        // 0.76 0.60 0.51 on one CI job and 1.09 0.58 0.74 on the next, the
+        // quickest in the middle. Two jobs disagreeing on the order is what
+        // says it's one quantity on a busy machine, which is the case a
+        // fastest-of is for.
         let m = budget.fastest("a map among 4,000 posts", 25.0, || {
             build(&model, &local, &Index::new(&rows, &[], None))
         });

@@ -178,9 +178,20 @@ fn timing_reading_list_at_scale() {
             .unwrap()
     });
     budget.time("reading() after a mark", 40.0, || store.reading());
-    // `prepare_cached`: the first call parses the statement, and at a fifth
-    // of a millisecond that parse is most of the figure (0.19, 0.00, 0.00).
-    budget.time("responses_to", 5.0, || {
+    // An index lookup (`reading_refs_target` covers its whole WHERE), so
+    // the runs are one quantity and it takes a fastest of three. Taking it
+    // off one was a mistake, on the grounds that `prepare_cached`'s first
+    // parse was most of a 0.19 ms figure: true, and not a reason to prefer
+    // a single sample. As one it measured 39.97 ms against this 5 ms budget
+    // — about 200x its own history of 0.2-0.7 ms, with no change to the
+    // query or its index. That is not this step's cost; it is what a
+    // machine stalling through a fifth of a millisecond looks like.
+    //
+    // Which is also to say the clock doesn't guard this step and no budget
+    // here would: 0.2 ms is a twenty-fifth of the 5 ms floor `Budget` won't
+    // go under. What guards it is the VM steps counted for the same call in
+    // `reading_list_at_scale_does_bounded_work`, which hold on any machine.
+    budget.fastest("responses_to", 5.0, || {
         store.responses_to(&first.origin, &first.remote_id)
     });
     // A pull that changes nothing writes nothing and leaves nothing behind,
@@ -229,8 +240,13 @@ fn timing_pace_layered_feed_at_scale() {
     // isn't three samples of one quantity either, so the first call stands.
     let logs = budget.time("cached_changelogs (300)", 8.0, || store.cached_changelogs());
     assert_eq!(logs.len(), LOGS);
-    // A pure map over rows already in memory: no store, nothing kept.
-    let facts = budget.fastest("RowFacts, UI thread (4k rows)", 8.0, || {
+    // Timed once. Code-reading cleared this one for a fastest-of — a pure
+    // map over rows already in memory, no store, nothing kept — and the
+    // runs said otherwise: 1.22, 1.01, 0.45 ms, in order and 2.7x apart.
+    // Whatever warms (the allocator reaching a steady state, most likely),
+    // the first run and the last aren't measuring the same thing, and data
+    // beats reading the code.
+    let facts = budget.time("RowFacts, UI thread (4k rows)", 8.0, || {
         rows.iter()
             .map(|r| blyg_core::pace::RowFacts::of(r, false))
             .collect::<Vec<_>>()

@@ -286,9 +286,13 @@ fn reading_screen_steps(cx: &mut TestAppContext, meter: impl FnOnce(&LiveBackend
     meter.step_awake(
         cx,
         "open a post (mark read)",
-        // CI's macOS runner: 77.7 ms awake (PR #98, the first run with the
+        // CI's macOS runner, awake: 77.7 ms (PR #98, the first run with the
         // read mark in place: 1 poll round, all of it outside the pauses),
-        // so 1.5x is 116.6, rounded up to 120.
+        // then 62.37 and 148.16 on the first two serialised jobs. It varies
+        // about 2x between runs — more than its binary-mates, which moved
+        // 1.3-1.4x between those same two jobs — because the rounds it
+        // needs depend on how soon the writing thread is scheduled. So the
+        // budget is 1.5x the worst of the three, 222, rounded up to 230.
         //
         // The figure is the awake time, not the wall clock. Opening a post
         // waits on the thread that writes the read mark, and each poll
@@ -296,7 +300,7 @@ fn reading_screen_steps(cx: &mut TestAppContext, meter: impl FnOnce(&LiveBackend
         // overshoot — which a loaded runner stretches several times over,
         // while asking for more rounds. Budgeting that made this the report
         // that overran most often (10 of 29 runs of the job).
-        cost(120.0, 4.0),
+        cost(230.0, 4.0),
         |cx| {
             let started = Instant::now();
             view.update_in(cx, |v, window, cx| v.open_reading(key.clone(), window, cx));

@@ -18,6 +18,10 @@ section: Development
   only the first call does the refresh its label names. A fastest-of line
   prints the runs it chose from and says so when they fall rather than
   sitting together, which is what tells the two apart.
+- **Opening a post is budgeted at 230 ms.** Its awake time varies about 2x
+  between runs, more than anything else in its report, because the poll
+  rounds it needs depend on how soon the thread writing the read mark is
+  scheduled; the budget is 1.5x the worst of three serialised figures.
 - **The reorder report no longer re-times the quadratic scan it replaced.**
   That cost 7.8 s of every timing run to re-prove a settled fact; that the
   two agree is `keep_order_matches_the_pairwise_scan`, which runs in the

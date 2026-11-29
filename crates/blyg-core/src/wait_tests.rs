@@ -17,21 +17,12 @@ fn runs(ms: &[f64]) -> Vec<Duration> {
         .collect()
 }
 
-/// Every figure here is one CI's first serialised timing job printed, so
-/// the line between a step whose runs are samples of one quantity and a
-/// step that is still warming is drawn where the real data put it.
+/// Every series here is one CI's serialised timing jobs printed, so the
+/// line between runs that are samples of one quantity and runs that are
+/// two is drawn where the real data put it.
 #[test]
 fn runs_that_fall_are_told_from_runs_that_sit_together() {
-    // One quantity: the order of these made no difference.
-    assert!(
-        !falling(&runs(&[227.57, 225.66, 202.41])),
-        "an unchanged merge of 2k"
-    );
-    assert!(
-        !falling(&runs(&[15.06, 16.79, 13.94])),
-        "reading() after the pull"
-    );
-    // Still warming, so the fastest is the cheapest path and not a figure.
+    // Falling: the slow runs come first, so the step was still warming.
     assert!(falling(&runs(&[53.96, 44.24, 18.92])), "reading() warm");
     assert!(
         falling(&runs(&[21.42, 20.71, 13.09])),
@@ -39,8 +30,35 @@ fn runs_that_fall_are_told_from_runs_that_sit_together() {
     );
     assert!(falling(&runs(&[1.08, 0.50, 0.24])), "cached_changelogs");
     assert!(
-        falling(&runs(&[0.76, 0.60, 0.51])),
+        falling(&runs(&[1.22, 1.01, 0.45])),
+        "RowFacts, which code-reading had cleared"
+    );
+
+    // One quantity, however spread: the order is what tells them apart.
+    assert!(
+        !falling(&runs(&[229.47, 214.38, 200.47])),
+        "an unchanged merge of 2k: in order, but only 1.14x apart"
+    );
+    assert!(
+        !falling(&runs(&[15.06, 16.79, 13.94])),
+        "reading() after the pull"
+    );
+    assert!(
+        !falling(&runs(&[6.94, 7.03, 7.14])),
+        "the sources pane, rising"
+    );
+    // Scatter, not warming: the quickest run is in the middle, and
+    // absorbing that is what `fastest` is for. The same site printed
+    // 0.76 0.60 0.51 the run before, which is how we know it scatters.
+    assert!(
+        !falling(&runs(&[1.09, 0.58, 0.74])),
         "a map among 4,000 posts"
+    );
+
+    // Nothing to take a ratio of.
+    assert!(
+        !falling(&runs(&[0.19, 0.00, 0.00])),
+        "responses_to, under the clock's own granularity"
     );
     assert!(!falling(&[]), "no runs, nothing to say");
 }

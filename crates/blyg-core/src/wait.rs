@@ -97,7 +97,12 @@ pub fn wall_clock(d: Duration) {
 /// - About 1.5x the worst figure CI's macOS runner printed for it, release
 ///   build, over several runs (the timing job prints every report's
 ///   figures), rounded up: to 0.5 ms under 10, 5 under 50, 10 above.
-/// - Never under 5 ms: below that a scheduler hiccup is the figure.
+/// - Never under 5 ms: below that a scheduler hiccup is the figure. A step
+///   whose figure is a fraction of that floor isn't guarded by the clock at
+///   all, whatever its budget says; what guards it is the work its gate
+///   counts.
+/// - Where the runner's figures vary by more than about 2x between runs,
+///   the report's comment says so, and the budget is from the worst.
 /// - One figure per report, written where the report is. No CI-only factor
 ///   and no detecting CI; a local Mac passes it by a wide margin.
 /// - What's timed is the work alone: a fixed pause (`settle`'s, a poll
@@ -258,14 +263,31 @@ pub const FASTEST_REPS: usize = 3;
 /// that weren't spread 1.49x, 1.64x, 2.85x and 4.50x. 1.4 sits in the gap.
 const FALLING: f64 = 1.4;
 
-/// Whether `took`'s runs are too far apart to be samples of one quantity,
-/// so the fastest of them is the cheapest path through the step and not a
-/// figure for it. Nothing asserts on this: it labels a printed line.
+/// The shortest run [`falling`] will take a ratio against, in seconds.
+const RESOLUTION: f64 = 50e-6;
+
+/// Whether `took`'s runs *fall*: each no slower than the one before, and
+/// the last faster than the first by [`FALLING`] or more. Then the step was
+/// still warming and the fastest run is the warmed path, not a figure for
+/// the step. Nothing asserts on this: it labels a printed line.
+///
+/// Falling, not merely spread out. A series that scatters (1.09, 0.58,
+/// 0.74) is one quantity measured on a machine doing other things, and
+/// absorbing that is what [`Budget::fastest`] is for; a series that falls
+/// (1.22, 1.01, 0.45) is two quantities, and no amount of repeating fixes
+/// it. Scatter and warming both spread the runs, so a ratio alone can't
+/// tell them apart — the order can, since only warming puts the slow runs
+/// first.
 fn falling(took: &[Duration]) -> bool {
-    let (Some(best), Some(worst)) = (took.iter().min(), took.iter().max()) else {
+    let (Some(first), Some(last)) = (took.first(), took.last()) else {
         return false;
     };
-    worst.as_secs_f64() >= best.as_secs_f64() * FALLING
+    // A ratio needs a denominator that is a measurement. A report prints to
+    // two places in milliseconds, so a run under this is `0.00` on the page
+    // and the clock's own granularity below it: nothing to take a ratio of.
+    last.as_secs_f64() >= RESOLUTION
+        && took.is_sorted_by(|a, b| a >= b)
+        && first.as_secs_f64() >= last.as_secs_f64() * FALLING
 }
 
 #[expect(
