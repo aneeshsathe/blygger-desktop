@@ -963,6 +963,7 @@ dependencies = [
  "ammonia",
  "base64 0.22.1",
  "blyg-core",
+ "blyg-ivm",
  "blyg-render",
  "chrono",
  "console_error_panic_hook",

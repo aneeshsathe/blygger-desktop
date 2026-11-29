@@ -65,7 +65,11 @@ fn backend(dir: &std::path::Path, seed: usize) -> (Arc<LiveBackend>, Arc<Mutex<V
         let store = Store::open(&dir.join("blygger.db")).unwrap();
         for i in 0..seed {
             store
-                .create_draft(Kind::Fragment, &format!("a post about tide tables, no {i}"), 0)
+                .create_draft(
+                    Kind::Fragment,
+                    &format!("a post about tide tables, no {i}"),
+                    0,
+                )
                 .unwrap();
         }
     }
@@ -87,15 +91,49 @@ fn backend(dir: &std::path::Path, seed: usize) -> (Arc<LiveBackend>, Arc<Mutex<V
     (live, events)
 }
 
-/// The list as the window holds it after a whole read: the shelf first,
-/// then the rows the search answered. This is `requery_with`'s order
-/// (`reload_shelf` then `refresh`), and the authority every comparison
-/// here is against.
-fn whole_read(b: &dyn Backend) -> ListModel {
-    let mut list = ListModel::default();
-    list.set_shelf(b.shelf());
-    list.set_query("", b.search(""));
-    list
+/// One list kept two ways: by patching each change in, and by reading the
+/// whole thing again. Every comparison here is between the two, so the
+/// authority is the path the window takes after a re-pull
+/// (`requery_with`: `reload_shelf`, then `refresh`) rather than anything
+/// this test works out itself.
+struct Both {
+    kept: ListModel,
+    read: ListModel,
+}
+
+impl Both {
+    /// Both primed from one whole read, as the window is after a requery.
+    fn primed(b: &dyn Backend) -> Self {
+        let mut both = Self {
+            kept: ListModel::default(),
+            read: ListModel::default(),
+        };
+        for list in [&mut both.kept, &mut both.read] {
+            list.set_shelf(b.shelf());
+            list.set_query("", b.search(""));
+        }
+        both
+    }
+
+    /// The whole read the window would have done, on the shadow only.
+    fn reread(&mut self, b: &dyn Backend) {
+        self.read.set_shelf(b.shelf());
+        self.read.refresh(b.search(""));
+    }
+
+    fn agree(&self, what: &str) {
+        assert_eq!(ids(&self.kept), ids(&self.read), "{what}: the rows");
+        assert_eq!(
+            self.kept.shelf_len(),
+            self.read.shelf_len(),
+            "{what}: the shelf block"
+        );
+        assert_eq!(
+            self.kept.selected(),
+            self.read.selected(),
+            "{what}: the selection"
+        );
+    }
 }
 
 fn ids(list: &ListModel) -> Vec<LocalId> {
@@ -119,31 +157,41 @@ fn changes(events: &Mutex<Vec<CoreEvent>>) -> Vec<ItemChange> {
     rows
 }
 
-/// Drive every precise emitter that works offline, stepping the list from
-/// the events alone and checking it against a whole read after each one.
-/// Returns how many changes the events carried.
-fn drive(b: &LiveBackend, events: &Mutex<Vec<CoreEvent>>, list: &mut ListModel) -> usize {
+/// Drive every precise emitter that works offline, patching the events
+/// into one list and reading the other again after each, and checking
+/// that the two agree. Returns how many changes the events carried.
+///
+/// Four of the eight precise emitters aren't driven here, and all four
+/// for the same reason: they need the blyg. `fork` fetches the post it
+/// forks; `withdraw` wants a published post; `set_responses` and
+/// `set_highlight` want a server id. Offline each is an error before it
+/// reaches the store. Every one of the eight builds its event through the
+/// same `LiveBackend::item_moved`, so what they would carry is an
+/// arrival, an update or a departure of one row — the three cases driven
+/// below — and `crates/blyg-core/tests/it/e2e/` is where a real blyg is.
+fn drive(b: &LiveBackend, events: &Mutex<Vec<CoreEvent>>, both: &mut Both) -> usize {
     let mut carried = 0usize;
-    let mut take = |list: &mut ListModel, what: &str| {
+    let mut take = |both: &mut Both, what: &str| {
         for change in changes(events) {
             carried += 1;
-            assert!(list.step(&change), "{what}: the list could not place the row");
+            assert!(
+                both.kept.step(&change),
+                "{what}: the list could not place the row"
+            );
         }
-        let want = whole_read(b);
-        assert_eq!(ids(list), ids(&want), "{what}: the rows");
-        assert_eq!(list.shelf_len(), want.shelf_len(), "{what}: the shelf block");
-        assert_eq!(list.selected(), want.selected(), "{what}: the selection");
+        both.reread(b);
+        both.agree(what);
     };
 
     // An arrival.
     let note = b
         .create_scratch(Kind::Fragment, "a half-thought about tide tables")
         .unwrap();
-    take(list, "a scratch note arrived");
+    take(both, "a scratch note arrived");
 
     // Another, which will leave again.
     let drop_me = b.create_scratch(Kind::Thread, "a thought to drop").unwrap();
-    take(list, "a second scratch note arrived");
+    take(both, "a second scratch note arrived");
 
     // A stub of someone else's post.
     b.create_stub(
@@ -156,63 +204,54 @@ fn drive(b: &LiveBackend, events: &Mutex<Vec<CoreEvent>>, list: &mut ListModel) 
         "a reply about tide tables",
     )
     .unwrap();
-    take(list, "a stub arrived");
-
-    // A fork of someone else's post.
-    b.fork(&RemoteRef {
-        origin: "https://else.example/".into(),
-        id: "Y".repeat(26),
-        version: 1,
-        cited: None,
-    })
-    .unwrap();
-    take(list, "a fork arrived");
+    take(both, "a stub arrived");
 
     // An update: the scratch note becomes a draft, where it already sits.
     b.promote(&note, Promote::Draft).unwrap();
-    take(list, "a scratch note became a draft");
+    take(both, "a scratch note became a draft");
 
-    // A departure from the middle of the list, not its ends.
-    let middle = ids(list)[ids(list).len() / 2].clone();
-    b.delete_draft(&middle).unwrap();
-    take(list, "a post in the middle was deleted");
+    // A departure from the middle of the list, not from its ends.
+    let rows = ids(&both.kept);
+    b.delete_draft(&rows[rows.len() / 2]).unwrap();
+    take(both, "a post in the middle was deleted");
 
     // And a departure of the row the selection is on.
-    let selected = list.selected().cloned().expect("a row is selected");
+    let selected = both.kept.selected().cloned().expect("a row is selected");
     b.delete_draft(&selected).unwrap();
-    take(list, "the selected post was deleted");
+    take(both, "the selected post was deleted");
 
-    // A departure of a row that never left the list's head.
+    // A departure from the head of the list.
     b.delete_draft(&drop_me).unwrap();
-    take(list, "a scratch note was deleted");
+    take(both, "a scratch note was deleted");
 
     carried
 }
 
-/// 1. The law: the rows the list holds, having been shown only the
-/// changes, are the rows a whole read would have listed.
+/// Claim 1, the law: the rows the list holds, having been shown only
+/// the changes, are the rows a whole read would have listed.
 #[test]
 fn a_patched_list_is_what_a_whole_read_would_list() {
     let dir = tempfile::tempdir().unwrap();
     let (b, events) = backend(dir.path(), 20);
-    let mut list = whole_read(b.as_ref());
+    let mut both = Both::primed(b.as_ref());
     events.lock().unwrap().clear();
-    let rows_at_start = list.results().len();
+    let rows_at_start = both.kept.results().len();
 
-    let carried = drive(&b, &events, &mut list);
+    let carried = drive(&b, &events, &mut both);
 
-    assert_eq!(carried, 8, "one change per mutation: {carried}");
+    assert_eq!(carried, 7, "one change per mutation: {carried}");
     assert_eq!(
-        list.results().len(),
-        rows_at_start + 1,
-        "four posts arrived, three of them (and one seeded post) left"
+        both.kept.results().len(),
+        rows_at_start,
+        "three posts arrived; three left (one of them, and two seeded)"
     );
+    assert_eq!(rows_at_start, 20, "and the run really had a list to move");
     // Nothing in the run fell back to a whole read.
-    assert!(list.is_kept(), "the index survived the whole run");
+    assert!(both.kept.is_kept(), "the index survived the whole run");
 }
 
-/// 1b. The same, with a shelf: shelved rows come first in the shelf's own
-/// order, and a row patched in has to land after them.
+/// Claim 1 again, with a shelf: shelved rows come first in the shelf's
+/// own order, and a row patched in has to land after them.
 #[test]
 fn a_patched_list_keeps_the_shelf_block() {
     let dir = tempfile::tempdir().unwrap();
@@ -220,16 +259,16 @@ fn a_patched_list_keeps_the_shelf_block() {
     for id in b.items().iter().take(3).map(|i| i.local_id.clone()) {
         b.set_on_shelf(&id, true).unwrap();
     }
-    let mut list = whole_read(b.as_ref());
-    assert_eq!(list.shelf_len(), 3, "three posts are on the shelf");
+    let mut both = Both::primed(b.as_ref());
+    assert_eq!(both.kept.shelf_len(), 3, "three posts are on the shelf");
     events.lock().unwrap().clear();
 
-    drive(&b, &events, &mut list);
-    assert!(list.is_kept());
+    drive(&b, &events, &mut both);
+    assert!(both.kept.is_kept());
 }
 
-/// 2. The index's work on a step is the size of the change, not of the
-/// collection: twenty-five times the posts, the same count.
+/// Claim 2: the index's work on a step is the size of the change, not
+/// of the collection — twenty-five times the posts, the same count.
 ///
 /// The figure is `Ordered`'s own (`blyg_ivm::work::Work`), counted inside
 /// the operator that does the filing — not reported by `ListModel`, whose
@@ -244,28 +283,30 @@ fn a_step_costs_the_change_and_not_the_collection() {
     for seed in [20, 500] {
         let dir = tempfile::tempdir().unwrap();
         let (b, events) = backend(dir.path(), seed);
-        let mut list = whole_read(b.as_ref());
+        let mut both = Both::primed(b.as_ref());
         events.lock().unwrap().clear();
-        // Primed: the first step builds the index from the rows already
-        // listed, which costs the collection once. What is measured is
-        // every step after that, as a run of changes really arrives.
-        let first = changes(&events);
-        assert!(first.is_empty());
+        // Warm: the first step builds the index from the rows already
+        // listed, which costs the collection once, and is the figure this
+        // test is not about. What is measured is every step after it, as
+        // a run of changes really arrives.
         let warm = b
             .create_scratch(Kind::Fragment, "the step that builds the index")
             .unwrap();
         for change in changes(&events) {
-            assert!(list.step(&change));
+            assert!(both.kept.step(&change));
         }
         b.delete_draft(&warm).unwrap();
         for change in changes(&events) {
-            assert!(list.step(&change));
+            assert!(both.kept.step(&change));
         }
-        let before = list.kept_work().expect("the index is kept").rows();
+        both.reread(b.as_ref());
+        both.agree("the warm-up");
+        let before = both.kept.kept_work().expect("the index is kept").rows();
 
-        carried.push(drive(&b, &events, &mut list));
-        worked.push(list.kept_work().expect("still kept").rows() - before);
+        carried.push(drive(&b, &events, &mut both));
+        worked.push(both.kept.kept_work().expect("still kept").rows() - before);
     }
+    eprintln!("index rows touched over {carried:?} changes: {worked:?}");
     assert_eq!(
         carried[0], carried[1],
         "twenty-five times the posts, the same changes: {carried:?}"
@@ -301,9 +342,9 @@ fn post(id: &str, updated: &str) -> Item {
     }
 }
 
-/// 4. The index is only right while it holds the rows listed, so every
-/// other way the rows change drops it. A patch onto rows the index no
-/// longer describes is the one failure that would be silent, and it is
+/// Claim 4: the index is only right while it holds the rows listed, so
+/// every other way the rows change drops it. A patch onto rows the index
+/// no longer describes is the one failure that would be silent, and it is
 /// what this guards.
 #[test]
 fn anything_else_that_changes_the_rows_drops_the_index() {
@@ -359,7 +400,10 @@ fn anything_else_that_changes_the_rows_drops_the_index() {
     assert!(!l.is_kept(), "the shelf reordered the rows");
     let mut l = fresh();
     l.set_query("tide", rows.clone());
-    assert!(!l.is_kept(), "a typed query is a query the index can't answer");
+    assert!(
+        !l.is_kept(),
+        "a typed query is a query the index can't answer"
+    );
     assert!(
         !l.step(&arrival),
         "and a step on it says so rather than guessing"
@@ -373,16 +417,16 @@ const QUIET: &str = "blyg-url = https://blyg.example.com\nquiet-writing = true\n
 /// A window over a real store holding `seed` posts, with its events
 /// collected rather than delivered, so each one can be handed over on its
 /// own.
-fn window<'a>(
-    dir: &std::path::Path,
-    seed: usize,
-    cx: &'a mut TestAppContext,
-) -> (
+/// What `window` hands back: the view, the backend under it, the events
+/// it raised, and the context to drive it with.
+type Window<'a> = (
     Entity<MainView>,
     Arc<LiveBackend>,
     Arc<Mutex<Vec<CoreEvent>>>,
     &'a mut VisualTestContext,
-) {
+);
+
+fn window<'a>(dir: &std::path::Path, seed: usize, cx: &'a mut TestAppContext) -> Window<'a> {
     let (live, events) = backend(dir, seed);
     let prefs = Prefs::from_config(ConfigStore::in_memory(QUIET).config());
     cx.update(|cx| {
@@ -407,8 +451,8 @@ fn window<'a>(
     (view, live, events, cx)
 }
 
-/// 3. A precise event updates the window's Posts list without the store
-/// being read; a coarse one reads it, and that read grows with the
+/// Claim 3: a precise event updates the window's Posts list without the
+/// store being read; a coarse one reads it, and that read grows with the
 /// collection.
 ///
 /// The counter is SQLite's own progress handler
@@ -436,7 +480,7 @@ fn a_precise_event_updates_the_list_without_reading_the_store(cx: &mut TestAppCo
             let work = live.count_store_work();
             work.take();
             for ev in batch {
-                view.update(cx, |v, window, cx| v.on_core_event(ev, window, cx));
+                view.update_in(cx, |v, window, cx| v.on_core_event(ev, window, cx));
             }
             settle(cx);
             let steps = work.take();
@@ -452,11 +496,13 @@ fn a_precise_event_updates_the_list_without_reading_the_store(cx: &mut TestAppCo
         }
 
         // The same change, announced coarsely: the window reads the list.
-        let id = live.create_scratch(Kind::Fragment, "a coarse note").unwrap();
+        let id = live
+            .create_scratch(Kind::Fragment, "a coarse note")
+            .unwrap();
         events.lock().unwrap().clear();
         let work = live.count_store_work();
         work.take();
-        view.update(cx, |v, window, cx| {
+        view.update_in(cx, |v, window, cx| {
             v.on_core_event(CoreEvent::ItemsChanged, window, cx)
         });
         settle(cx);

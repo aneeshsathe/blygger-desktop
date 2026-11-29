@@ -15,6 +15,12 @@ path = "src/main.rs"
 
 [dependencies]
 blyg-core = { path = "../blyg-core" }
+# --- precise changes --- the incremental engine: the Posts list is kept as
+# an ordered index and a precise `CoreEvent::ItemRows` is patched into it
+# rather than read again (`app/posts_index.rs`, `vm::ListModel`). blyg-app
+# is also the only crate the graph lets see both this and the core's
+# events, so `tests/ivm_events.rs` lives here too.
+blyg-ivm = { path = "../blyg-ivm" }
 blyg-ai = { path = "../blyg-ai" }
 blyg-embed = { path = "../blyg-embed" } # --- nearby ---
 # --- extensions --- (the host, and the bundled extensions, markdown-notes and
@@ -117,11 +123,6 @@ proc-macro2 = "1"
 [dev-dependencies]
 # Test-only hooks (`LiveBackend::count_store_work`), for the perf tests.
 blyg-core = { path = "../blyg-core", features = ["test-support"] }
-# --- precise changes --- blyg-app is the only crate the crate graph lets
-# see both the core's events and the incremental engine, so the test that
-# drives one from the other lives here (`tests/ivm_events.rs`). A
-# dev-dependency: no product code in blyg-app names `blyg_ivm` yet.
-blyg-ivm = { path = "../blyg-ivm" }
 # --- full editor ---
 tempfile = "3"
 proptest = "1.11"

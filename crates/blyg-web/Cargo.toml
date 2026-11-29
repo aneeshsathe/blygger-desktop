@@ -15,6 +15,9 @@ crate-type = ["cdylib", "rlib"]
 blyg-core = { path = "../blyg-core", default-features = false }
 # The studio preview, exactly as the native app renders it.
 blyg-render = { path = "../blyg-render" }
+# `crates/blyg-app/src/vm.rs` (included) keeps the list's rows as an ordered
+# index. Nothing here steps one yet; the file needs the type to compile.
+blyg-ivm = { path = "../blyg-ivm" }
 # `crates/blyg-app/src/studio/sanitize.rs` (included read-only) cleans quoted
 # snapshots with it, as the app does.
 ammonia = "4"

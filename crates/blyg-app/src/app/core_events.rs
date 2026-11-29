@@ -2,6 +2,9 @@
 //! the batch of core events the store raises, and a refused credential.
 
 use super::*;
+// --- precise changes --- the one place that decides what this event
+// costs the Posts list (`app/posts_index.rs`).
+use super::posts::posts_index::ListPath;
 
 impl MainView {
     /// Pull everything once, showing "loading your posts…" until it's done;
@@ -106,7 +109,7 @@ impl MainView {
             }
         }
         match ev {
-            CoreEvent::ItemsChanged | CoreEvent::ItemRows(_) => {
+            ev @ (CoreEvent::ItemsChanged | CoreEvent::ItemRows(_)) => {
                 // --- follow-ups --- a queued promotion uploaded local images.
                 if let Some(id) = self.current.as_ref().map(|c| c.local_id.clone()) {
                     self.scratch_sync_editor(&id, window, cx);
@@ -115,7 +118,12 @@ impl MainView {
                 if self.reading.view == reading::View::Reading && !reading_follows {
                     self.reading_changed(cx);
                 }
-                self.requery_later(window, cx)
+                // --- precise changes --- one place decides: patch the
+                // rows the event carries into the list, or read it again.
+                match self.posts_for_core_event(&ev, window, cx) {
+                    ListPath::Stepped => {}
+                    ListPath::Repull => self.requery_later(window, cx),
+                }
             }
             CoreEvent::SyncStatus(s) => {
                 self.sync = s;

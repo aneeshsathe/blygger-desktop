@@ -13,11 +13,17 @@
 //! `crates/blyg-core/tests/it/crate_graph.rs` allows blyg-core
 //! `blyg-core` and `blyg-render` and counts dev-dependencies the same as
 //! the rest. `blyg-ivm` may depend on nothing. So the one crate the graph
-//! lets see both sides is `blyg-app` (`*`), and the dependency here is a
-//! dev-dependency: no product code in blyg-app names `blyg_ivm`, and
-//! wiring the window to the engine is a separate piece of work. The
-//! alternative was to widen the graph rules, which is a bigger decision
-//! than a test's address.
+//! lets see both sides is `blyg-app` (`*`). The alternative was to widen
+//! the graph rules, which is a bigger decision than a test's address.
+//!
+//! blyg-app depends on blyg-ivm for real now: the Posts list is kept as
+//! an ordered index and a precise change is patched into it rather than
+//! read again (`crates/blyg-app/src/vm.rs`'s `ListModel::step`, decided
+//! in `crates/blyg-app/src/app/posts_index.rs`, measured in
+//! `crates/blyg-app/src/app/posts_index_tests.rs`). This test stays, and
+//! stays at this level: it is the one that says the event payloads are
+//! sufficient for *any* pipeline, with no `ListModel` and no window in
+//! the way.
 //!
 //! # What the events do and don't cover
 //!
