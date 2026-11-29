@@ -107,6 +107,22 @@ pub struct State {
     pub reading: Option<Vec<Value>>,
     /// A cap on `GET /api/reading/imported` page sizes, below the contract's.
     pub reading_page_size: usize,
+    /// --- reading cadence --- `GET /api/changes` answers 404, as studio
+    /// 0.67 (contract 6.0.0) and everything after it does: sync then has no
+    /// change counters and goes by conditional reads instead
+    /// (`Engine::validating`). False (served) by default, because most
+    /// tests predate the removal and read more clearly with counters.
+    ///
+    /// Only a studio that *also* answers with `ETag`s is one Burrow
+    /// validates against, so this goes with [`State::etags`]: without them
+    /// a blyg with no counters is read whole every pull.
+    pub changes_gone: bool,
+    /// --- reading cadence --- Answer every `GET`'s 200 with an `ETag` over
+    /// its body, and a bodyless `304` to a request that comes back with
+    /// that validator (studio 0.65+, contract 5.14.0). Off by default: a
+    /// mock that sends none is a studio before 0.65, which is what the
+    /// tests written before this read as.
+    pub etags: bool,
     /// Stored read state, `(sub, remote_id)` → version (max-merged).
     pub reads: BTreeMap<(String, String), u32>,
     /// Read-state clears (`DELETE …/read`, `POST /api/reading/unread`):
@@ -180,6 +196,17 @@ pub struct State {
     /// answers *exactly* as an id no item has, so these are left out of
     /// every list and answer 404 on every item route.
     pub hidden_items: BTreeSet<String>,
+    /// Body keys this blyg will not take at all, as contract 7.0.0 dropped
+    /// `provenance` from item create and edit. The schemas are strict, so
+    /// the answer is a 400 naming the key, before anything happens — in
+    /// `message` and again in `details.issues`
+    /// (`refused_key`; `blyg_core::api::refuses_key` reads it).
+    ///
+    /// A knob rather than the fixture: the mock checks traffic against
+    /// contract 5.0.0 (`contract::contract()`, the oldest studio Burrow
+    /// supports), which still has `provenance`, so vendoring 7.3.0 into
+    /// `openapi-current.json` doesn't make the mock refuse anything.
+    pub refused_keys: BTreeSet<String>,
     /// `GET /api/contacts` (`None`: not served, 404).
     pub contacts: Option<Vec<Value>>,
     /// Handles a publish reports as `unresolvedHandles`.
@@ -425,11 +452,11 @@ fn handle(mut conn: TcpStream, state: Arc<Mutex<State>>) {
         let _ = conn.flush();
         return;
     }
-    let (status, body) = {
+    let (status, body, serves_etags) = {
         let mut st = state.lock().unwrap();
         let (status, body) = route(&req, &mut st);
         check(&req, status, &body, &mut st);
-        (status, body)
+        (status, body, st.etags)
     };
     // --- profiles --- a bare string is a public text file (OPML, a feed).
     let (ctype, body) = match body {
@@ -451,12 +478,40 @@ fn handle(mut conn: TcpStream, state: Arc<Mutex<State>>) {
         429 => "Too Many Requests",
         _ => "Other",
     };
+    // --- reading cadence --- Conditional reads (studio 0.65+): a `GET`'s
+    // 200 carries an `ETag` over its body, and a request that comes back
+    // with that validator is answered `304` with no body at all. The body
+    // was built and checked all the same, which is what the studio does
+    // too for an operation outside its short-circuit set.
+    let etag = (serves_etags && status == 200 && req.method == "GET").then(|| weak_etag(&body));
+    if let Some(tag) = &etag
+        && req.header("if-none-match") == Some(tag.as_str())
+    {
+        let _ = write!(
+            conn,
+            "HTTP/1.1 304 Not Modified\r\netag: {tag}\r\ncache-control: no-store\r\nconnection: close\r\n\r\n"
+        );
+        let _ = conn.flush();
+        return;
+    }
+    let validator = etag.map(|t| format!("etag: {t}\r\n")).unwrap_or_default();
     let _ = write!(
         conn,
-        "HTTP/1.1 {status} {reason}\r\ncontent-type: {ctype}\r\ncache-control: no-store\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+        "HTTP/1.1 {status} {reason}\r\ncontent-type: {ctype}\r\n{validator}cache-control: no-store\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
         body.len()
     );
     let _ = conn.flush();
+}
+
+/// A validator over a response body. Opaque to the client, which only ever
+/// compares it, so any hash will do (FNV-1a; the mock links no digest).
+fn weak_etag(body: &str) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in body.as_bytes() {
+        h ^= u64::from(*b);
+        h = h.wrapping_mul(0x100_0000_01b3);
+    }
+    format!("\"{h:x}\"")
 }
 
 /// The request's query as pairs.
@@ -516,6 +571,13 @@ fn invalid(message: &str) -> (u16, Value) {
         message,
         json!({ "issues": [{ "path": [], "message": message }] }),
     )
+}
+
+/// --- private items --- A strict body's refusal of a key its schema
+/// hasn't got, as the studio words it: `request: Unrecognized key: "x"`,
+/// in `message` and again in `details.issues` (`State::refused_keys`).
+fn refused_key(key: &str) -> (u16, Value) {
+    invalid(&format!("request: Unrecognized key: \"{key}\""))
 }
 
 fn not_found() -> (u16, Value) {
@@ -1065,6 +1127,19 @@ fn route(req: &Req, s: &mut State) -> (u16, Value) {
     {
         return invalid(&e);
     }
+    // --- private items --- A key this blyg's strict bodies haven't got
+    // (contract 7 dropped `provenance`): 400 naming it, before anything
+    // happens, whatever the 5.0.0 fixture still allows.
+    if let Some(key) = req
+        .json()
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(k, _)| k.clone())
+        .find(|k| s.refused_keys.contains(k))
+    {
+        return refused_key(&key);
+    }
     match dispatch(req, s, &segs) {
         Ok(r) | Err(r) => r,
     }
@@ -1099,6 +1174,8 @@ fn dispatch(req: &Req, s: &mut State, segs: &[&str]) -> Reply {
             }
             (200, caps)
         }
+        // --- reading cadence --- studio 0.67+ has no change counters.
+        ("GET", ["api", "changes"]) if s.changes_gone => return Err(not_found()),
         ("GET", ["api", "changes"]) => (200, changes(s)),
         // ---- items
         ("GET", ["api", "items", "summary"]) => {

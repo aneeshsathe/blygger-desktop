@@ -1077,12 +1077,24 @@ mod tests {
         assert_eq!(scope_for(Some(&new)), SCOPE);
         let old: Vec<Value> = new
             .iter()
-            .filter(|v| *v != READ_STATE_SCOPE)
+            .filter(|v| *v != READ_STATE_SCOPE && *v != crate::api::PRIVATE_SCOPE)
             .cloned()
             .collect();
         assert_eq!(
             scope_for(Some(&old)),
-            "owner:read owner:private owner:draft owner:publish owner:manage offline_access"
+            "owner:read owner:draft owner:publish owner:manage offline_access"
+        );
+        // --- private items --- A studio between 0.39 and 0.72: it knows
+        // `reading:state` and not `owner:private` (studio 0.73), which is
+        // the blyg most sign-ins will meet for a while yet.
+        let before_7: Vec<Value> = new
+            .iter()
+            .filter(|v| *v != crate::api::PRIVATE_SCOPE)
+            .cloned()
+            .collect();
+        assert_eq!(
+            scope_for(Some(&before_7)),
+            "owner:read owner:draft owner:publish owner:manage reading:state offline_access"
         );
         assert_eq!(scope_for(None), SCOPE);
     }

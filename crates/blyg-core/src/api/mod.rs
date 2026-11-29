@@ -191,10 +191,21 @@ pub fn names_whole_blyg(e: &CoreError) -> bool {
 /// The difference matters where a field has both failure modes.
 /// `provenance` is refused by contract 7 outright (the server owns
 /// generation provenance now), and it was refused before that when a
-/// source no longer resolved — the first is permanent and worth
-/// remembering, the second is worth retrying with less
+/// source no longer resolved — the first is worth remembering for the
+/// session, the second is worth retrying with less
 /// (`Engine::push_provenance`).
+///
+/// So the key must be the one *named* as unrecognised, not merely
+/// mentioned: a complaint about the contents names it as the head of a
+/// path (`provenance.0.sources.0: …`), and asking again with less of it is
+/// the right answer to that one. The quoting around the name is the
+/// studio's schema library's and differs between its majors, so both forms
+/// count.
 pub fn refuses_key(e: &CoreError, key: &str) -> bool {
+    let refused = |m: &str| {
+        m.contains("Unrecognized key")
+            && (m.contains(&format!("\"{key}\"")) || m.contains(&format!("'{key}'")))
+    };
     match e {
         CoreError::Rejected {
             status: 400,
@@ -202,7 +213,7 @@ pub fn refuses_key(e: &CoreError, key: &str) -> bool {
             details,
         } => std::iter::once(message)
             .chain(details)
-            .any(|m| m.contains("Unrecognized key") && m.contains(key)),
+            .any(|m| refused(m.as_str())),
         _ => false,
     }
 }

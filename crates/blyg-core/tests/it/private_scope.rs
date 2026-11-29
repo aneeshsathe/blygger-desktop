@@ -239,38 +239,64 @@ fn a_private_status_is_not_a_kind_burrow_chokes_on() {
 }
 
 #[test]
-fn reading_is_polled_no_harder_than_the_studio_polls_it() {
-    // Studio 0.72.2: `/reading` and `/reading/summary` are deliberately left
-    // out of the studio's own `revisionReads` short-circuit, because they can
-    // depend on an import backfill that advances no counter. So they render
-    // in full before the ETag check, and a conditional read saves bandwidth
-    // but not database reads. The Studio dropped them to five minutes to stay
-    // inside D1's free tier; Burrow must not be more aggressive than that.
-    let normal = SyncOptions::for_cadence(SyncCadence::Normal);
-    assert!(
-        normal.reading_gap >= Duration::from_secs(5 * 60),
-        "the reading list's head is re-read at most every five minutes, not {:?}",
-        normal.reading_gap
+fn the_lens_is_polled_no_harder_than_the_studio_polls_it() {
+    // Studio 0.72.2: `GET /api/reading` is deliberately left out of the
+    // studio's own `revisionReads` short-circuit, because it can depend on
+    // an import backfill that advances no counter. So it is built and hashed
+    // in full before the ETag check, and a 304 saves the body but not the
+    // database reads behind it. The Studio dropped its own polling of it to
+    // five minutes to stay inside D1's free tier; Burrow is not more
+    // aggressive than the blyg's own Studio.
+    for cadence in [SyncCadence::Normal, SyncCadence::Low] {
+        let o = SyncOptions::for_cadence(cadence);
+        assert!(
+            o.background_gap >= Duration::from_secs(5 * 60),
+            "the Background lens is re-read at most every five minutes, not {:?} ({cadence:?})",
+            o.background_gap
+        );
+        assert!(
+            o.background_gap >= o.reading_gap,
+            "and never oftener than the cheap read that tells it to ({cadence:?})"
+        );
+    }
+    // `GET /api/reading/imported` *is* short-circuited, so the read that
+    // watches for the blyg's own poll stays quick: pacing it would cost the
+    // reader minutes and save the blyg nothing.
+    assert_eq!(
+        SyncOptions::for_cadence(SyncCadence::Normal).reading_gap,
+        Duration::from_secs(60),
     );
 }
 
-#[test]
-fn a_blyg_that_records_its_own_disclosure_is_not_asked_to_take_ours() {
-    // Contract 7.0.0 removed `provenance` from item create and edit, and both
-    // schemas are strict, so sending it is a 400. Burrow used to find that
-    // out by walking a four-step retry ladder and then falling back, costing
-    // six requests where one would do, on every save of a generated item.
+/// A blyg on contract 7: its item bodies haven't got `provenance`, and they
+/// are strict, so sending it is a 400 naming the key
+/// (`State::refused_keys`, the studio's own wording).
+fn env_refusing_provenance() -> Env {
     let env = env_at("7.3.0", Some(all_scopes()));
-    let b = open(&env);
-    b.sync_now().unwrap();
-    let before = env.mock.state().log.len();
+    env.mock
+        .state()
+        .refused_keys
+        .insert("provenance".to_string());
+    env
+}
 
-    let id = b
-        .create_draft(Kind::Fragment, "[TK]write a line=a generated line[/TK]")
-        .unwrap();
+/// The writes of an item, since `from` in the mock's log.
+fn item_writes(env: &Env, from: usize) -> Vec<String> {
+    env.mock
+        .state()
+        .log
+        .iter()
+        .skip(from)
+        .filter(|l| l.starts_with("PATCH /api/items") || l.starts_with("POST /api/items"))
+        .cloned()
+        .collect()
+}
+
+/// Save `body` with one scope's provenance and sync.
+fn save_generated(b: &LiveBackend, id: &LocalId, body: &str) {
     b.save_with_provenance(
-        &id,
-        "[TK]write a line=a generated line[/TK]",
+        id,
+        body,
         &[Some(ScopeProvenance {
             model: "a-model".into(),
             ..Default::default()
@@ -278,24 +304,82 @@ fn a_blyg_that_records_its_own_disclosure_is_not_asked_to_take_ours() {
     )
     .unwrap();
     b.sync_now().unwrap();
+}
 
-    let writes: Vec<String> = env
-        .mock
-        .state()
-        .log
-        .iter()
-        .skip(before)
-        .filter(|l| l.starts_with("PATCH /api/items") || l.starts_with("POST /api/items"))
-        .cloned()
-        .collect();
+#[test]
+fn a_blyg_that_records_its_own_disclosure_is_asked_once_a_session() {
+    // Contract 7.0.0 removed `provenance` from item create and edit, and both
+    // schemas are strict, so sending it is a 400 naming the key. Burrow used
+    // to meet that by walking a four-step retry ladder and then falling back
+    // — reading `push_provenance`, up to six requests where one would do, on
+    // every save of a generated item.
+    let env = env_refusing_provenance();
+    let b = open(&env);
+    b.sync_now().unwrap();
+    let before = env.mock.state().log.len();
+
+    let body = "[TK]write a line=a generated line[/TK]";
+    let id = b.create_draft(Kind::Fragment, body).unwrap();
+    save_generated(&b, &id, body);
+
+    // The create asks once and is refused, then creates the text alone; the
+    // edit that follows doesn't ask at all. One probe a session, not a ladder.
+    let writes = item_writes(&env, before);
     assert!(
-        writes.len() <= 2,
-        "one create and one edit; a studio that cannot take provenance is asked once, \
-         not walked down a ladder: {writes:?}"
+        writes.len() <= 3,
+        "a create that asks once and is refused, the create of the text alone, \
+         and an edit that doesn't ask: {writes:?}"
     );
     assert!(
         !b.provenance_available(),
         "and Burrow knows it cannot disclose generated text here, so it can say so \
          while the author is still writing rather than at publish time"
+    );
+
+    // Every save after the probe costs exactly one request: nothing offers
+    // the key again this session.
+    let before = env.mock.state().log.len();
+    let body = "[TK]write a line=a generated line, longer[/TK]";
+    save_generated(&b, &id, body);
+    assert_eq!(
+        item_writes(&env, before).len(),
+        1,
+        "one request a save once the blyg has said no"
+    );
+}
+
+#[test]
+fn a_blyg_that_takes_provenance_again_is_believed_next_launch() {
+    // The recovery the mark on disk must not block. `refuses_key` reads a
+    // message, and a message can be misread; a studio can also be fixed or
+    // rolled back. So the skip lives for the session only, and the next
+    // launch asks again — otherwise one refusal, right or wrong, would end
+    // disclosure on that blyg for good.
+    let env = env_refusing_provenance();
+    let body = "[TK]write a line=a generated line[/TK]";
+    let id = {
+        let b = open(&env);
+        b.sync_now().unwrap();
+        let id = b.create_draft(Kind::Fragment, body).unwrap();
+        save_generated(&b, &id, body);
+        assert!(!b.provenance_available(), "the blyg refused it");
+        id
+    };
+
+    // The blyg takes the key again, and Burrow opens afresh on the same
+    // database: the mark is still there, so the UI is right from launch...
+    env.mock.state().refused_keys.clear();
+    let b = open(&env);
+    assert!(
+        !b.provenance_available(),
+        "the mark on disk is what the UI reads before the first push"
+    );
+    // ...and the first push of a generated save asks again, lands, and
+    // clears it. The disclosure held here all along is what goes.
+    save_generated(&b, &id, "[TK]write a line=a generated line, again[/TK]");
+    assert!(
+        b.provenance_available(),
+        "a push that landed clears the mark: a blyg that takes provenance again \
+         is not shut out by what an earlier session found"
     );
 }

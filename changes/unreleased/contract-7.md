@@ -10,22 +10,30 @@ section: Fixed
   that permission is missing, removes nothing of yours on the word of a list
   (`api::hides_items`, `crates/blyg-core/tests/it/private_scope.rs`). Sign in
   again and the next check starts pruning without a restart.
-- **A blyg that records AI disclosure itself is asked once, not six times.**
-  Studio 0.73 stopped accepting a client's generation provenance, because the
-  studio owns it now. Burrow used to meet that refusal with a four-step retry
-  ladder and two saves — six requests where one would do, on every save of a
-  post with generated text. A body that refuses the field outright is now told
-  apart from one that refuses its contents, remembered, and never asked again
-  (`api::refuses_key`).
-- **The reading list is re-read every five minutes, not every minute.**
-  `/api/reading` and `/api/reading/summary` are the two reads a studio
-  deliberately leaves out of its conditional short-circuit, because both can
-  depend on an import that advances no counter: they are built and hashed in
-  full before the `ETag` check, so a 304 saves the body but not the database
-  reads behind it. At a minute apart that cost a small blyg about a million
-  database rows an hour while Burrow was open — enough to spend a free
-  Cloudflare D1 tier in about five hours. Five minutes is what the studio's own
-  Studio does since 0.72.2 (`sync::READING_GAP`). Everything else Burrow polls
-  is inside that short-circuit and already costs the blyg nothing, so the wait
-  is on this one read rather than the whole schedule; `sync-cadence = low` still
-  makes it ten minutes.
+- **A blyg that records AI disclosure itself is asked once a session, not once
+  a save.** Studio 0.73 stopped accepting a client's generation provenance,
+  because the studio owns it now. Burrow used to meet that refusal with a
+  four-step retry ladder and two saves — up to six requests where one would do,
+  on every save of a post with generated text. A body that refuses the field
+  outright is now told apart from one that refuses its contents, and the answer
+  is kept for the session (`api::refuses_key`). A blyg that takes disclosure
+  again is believed at the next launch, so one refusal can't end disclosure
+  there for good.
+- **Burrow lets the blyg's own poll set the pace, instead of a timer.** A
+  studio short-circuits a conditional read only for the operations in its
+  allow-list; `GET /api/reading`, which the Background lens is read through, is
+  deliberately left out, because the lens can depend on an import that
+  advances no counter. It is built and hashed in full before the `ETag` check,
+  so a 304 saves the body and costs the blyg every row it walked — about 16,000
+  on a small node. Read once a minute, that was roughly a million database rows
+  an hour while Burrow was open, enough to spend a free Cloudflare D1 tier in a
+  few hours.
+
+  Burrow now watches with a read the studio *does* short-circuit (`GET
+  /api/reading/imported`, which costs the blyg nothing when nothing changed),
+  and reads the lens only once that says the list has moved — so about as often
+  as the blyg's own half-hourly poll of the blygs you follow lands something,
+  and never oftener than every five minutes (`sync::BACKGROUND_GAP`; fifteen on
+  `sync-cadence = low`). Your own moves still show at once, Sync now still
+  re-reads everything, and new posts still arrive within a minute of the blyg
+  having them.
