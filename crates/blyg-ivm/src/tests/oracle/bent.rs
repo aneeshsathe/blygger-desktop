@@ -8,11 +8,18 @@
 //! knob off passes every law — so a control that fails can only be failing
 //! for the reason it is named for.
 //!
-//! The three operators here are written from scratch rather than wrapped
-//! around the engine's, for two reasons. A wrapper can only corrupt what
-//! an operator published, and half of these faults are about what it
+//! The operators here are written from scratch rather than wrapped around
+//! the engine's, for two reasons. A wrapper can only corrupt what an
+//! operator published, and half of these faults are about what it
 //! *holds*; and a second implementation that passes the same laws is worth
 //! having on its own.
+//!
+//! The first three are written incrementally, because the faults they
+//! carry are about what an increment gets wrong. The four added by the
+//! relational wave are written as a **recompute and diff** of the rows
+//! they hold: for a join or an argmax the cheap implementation *is* the
+//! claim being calibrated, so a control that reached the answer the same
+//! way could share its bug.
 //!
 //! The dirty range here is computed the model's way — the exact span of
 //! ranks whose occupant changed, read off a before-and-after snapshot —
@@ -27,7 +34,7 @@ use crate::delta::{Batch, Delta};
 use crate::ops::OrderChange;
 
 use super::model::{self, Group, Key, Row};
-use super::{Bad, OrderedLike, Refusal, Stage};
+use super::{Bad, OrderedLike, Refusal, Stage, param, pipes};
 
 /// How many rows past the window a [`Fault::BoundedBuffer`] index keeps.
 ///
@@ -73,6 +80,20 @@ pub enum Fault {
     DirtyTooNarrow,
     /// Adds one per delta instead of the change the batch really makes.
     CountSignum,
+    /// A join that looks for matches when its left side changes and not
+    /// when its right side does.
+    JoinMissesOneSide,
+    /// A join that keeps publishing a pair whose row has left.
+    JoinForgetsRetraction,
+    /// A winner per group recomputed only when the batch named the row
+    /// that *was* winning, rather than when any member changed.
+    ArgMaxOnlyWhenWinnerChanges,
+    /// A union that drops the side from its key, so both inputs publish
+    /// under one and a key held by both is one row.
+    UnionCollidesKeys,
+    /// A reparameterise that answers with its new collection instead of
+    /// the difference the parameter change makes.
+    ReparamEmitsState,
 }
 
 /// How many faults there are.
@@ -81,7 +102,7 @@ pub enum Fault {
 /// but not spliced into [`Fault::next`]'s chain, fails a test rather than
 /// quietly going uncontrolled: the chain would end twice and `all()` would
 /// come back short.
-pub const FAULTS: usize = 13;
+pub const FAULTS: usize = 18;
 
 impl Fault {
     /// The fault after this one, or `None` at the end of the list.
@@ -104,7 +125,12 @@ impl Fault {
             Self::RetractByKeyIgnoringValue => Some(Self::RecomputeSortKeyAtRemoval),
             Self::RecomputeSortKeyAtRemoval => Some(Self::DirtyTooNarrow),
             Self::DirtyTooNarrow => Some(Self::CountSignum),
-            Self::CountSignum => None,
+            Self::CountSignum => Some(Self::JoinMissesOneSide),
+            Self::JoinMissesOneSide => Some(Self::JoinForgetsRetraction),
+            Self::JoinForgetsRetraction => Some(Self::ArgMaxOnlyWhenWinnerChanges),
+            Self::ArgMaxOnlyWhenWinnerChanges => Some(Self::UnionCollidesKeys),
+            Self::UnionCollidesKeys => Some(Self::ReparamEmitsState),
+            Self::ReparamEmitsState => None,
         }
     }
 
@@ -519,5 +545,355 @@ impl OrderedLike for BentOrdered {
 
     fn refusal(bad: &Bad) -> Refusal {
         bad.by_order.clone()
+    }
+}
+
+// ---- the controls for the relational wave -------------------------------
+//
+// These four are written as a **recompute and diff** of the rows they
+// hold, rather than incrementally. A control is a second opinion about the
+// answer, not a second performance claim, and a recompute is the one
+// implementation that cannot share a bug with the operator it is
+// calibrating: it reaches the right answer the only way the oracle itself
+// trusts. `model::diff` is what turns the two recomputes into a batch,
+// which is the same function that builds the engine's input and the law's
+// expectation, so it is already trusted by everything here.
+
+/// Whether a whole batch reads as a change to `held`, and if not, the
+/// first reason why. The same check the real operators make, written once
+/// for the three controls that hold rows.
+fn readable(held: &BTreeMap<Key, Row>, input: &Batch<Key, Row>) -> Result<(), Illegal<Key>> {
+    let mut landing: BTreeMap<Key, Option<Row>> = BTreeMap::new();
+    for delta in input.iter() {
+        let holds = match landing.get(&delta.key) {
+            Some(slot) => *slot,
+            None => held.get(&delta.key).copied(),
+        };
+        match (delta.old.as_ref(), delta.new.as_ref()) {
+            (None, None) => return Err(Illegal::EmptyDelta(delta.key)),
+            (None, Some(_)) if holds.is_some() => return Err(Illegal::AlreadyHeld(delta.key)),
+            (Some(_), _) if holds.is_none() => return Err(Illegal::NotHeld(delta.key)),
+            (Some(old), _) if holds != Some(*old) => return Err(Illegal::StaleOld(delta.key)),
+            _ => {}
+        }
+        landing.insert(delta.key, delta.new);
+    }
+    Ok(())
+}
+
+/// Lands a batch on a plain map.
+fn land(held: &mut BTreeMap<Key, Row>, input: &Batch<Key, Row>) {
+    for delta in input.iter() {
+        match delta.new {
+            Some(row) => {
+                held.insert(delta.key, row);
+            }
+            None => {
+                held.remove(&delta.key);
+            }
+        }
+    }
+}
+
+/// How many distinct join keys a collection's rows are under: the bucket
+/// index a two-input operator is entitled to hold on top of the rows.
+fn buckets(held: &BTreeMap<Key, Row>) -> usize {
+    held.iter()
+        .map(|(key, row)| model::join_key(key, row))
+        .collect::<BTreeSet<_>>()
+        .len()
+}
+
+/// Every pair of rows, one from each side, whose join keys are equal.
+fn pairs(
+    left: &BTreeMap<Key, Row>,
+    right: &BTreeMap<Key, Row>,
+) -> BTreeMap<(Key, Key), (Row, Row)> {
+    let mut out = BTreeMap::new();
+    for (kl, rl) in left {
+        for (kr, rr) in right {
+            if model::join_key(kl, rl) == model::join_key(kr, rr) {
+                out.insert((*kl, *kr), (*rl, *rr));
+            }
+        }
+    }
+    out
+}
+
+/// An inner join that can be bent.
+pub struct BentJoin {
+    fault: Fault,
+    left: BTreeMap<Key, Row>,
+    right: BTreeMap<Key, Row>,
+}
+
+impl BentJoin {
+    /// One with `fault`.
+    pub fn new(fault: Fault) -> Self {
+        Self {
+            fault,
+            left: BTreeMap::new(),
+            right: BTreeMap::new(),
+        }
+    }
+}
+
+impl Stage for BentJoin {
+    type K = (Key, Key);
+    type V = (Row, Row);
+
+    fn step(
+        &mut self,
+        input: &Batch<Key, Row>,
+    ) -> Result<Batch<(Key, Key), (Row, Row)>, Illegal<Key>> {
+        let (left, right) = pipes::join_sides(input);
+        readable(&self.left, &left)?;
+        readable(&self.right, &right)?;
+
+        let was = pairs(&self.left, &self.right);
+        let stale = self.right.clone();
+        land(&mut self.left, &left);
+        land(&mut self.right, &right);
+
+        // The right side's changes are landed and never looked *for*: a
+        // delta on it moves no pair at all, which is a join that misses
+        // matches on one side only. Its state stays right, so nothing but
+        // the output can say so.
+        let other = if self.fault == Fault::JoinMissesOneSide {
+            &stale
+        } else {
+            &self.right
+        };
+        let out = model::diff(&was, &pairs(&self.left, other));
+
+        if self.fault == Fault::JoinForgetsRetraction {
+            // A matched row leaving takes its pairs with it, and this one
+            // keeps publishing them.
+            return Ok(out
+                .into_iter()
+                .filter(|delta| delta.new.is_some())
+                .collect());
+        }
+        Ok(out)
+    }
+
+    fn state_rows(&self) -> usize {
+        self.left.len() + buckets(&self.left) + self.right.len() + buckets(&self.right)
+    }
+
+    fn state(&self) -> Vec<((Key, Key), (Row, Row))> {
+        pipes::held_sides(self.left.iter(), self.right.iter())
+    }
+
+    fn refusal(bad: &Bad) -> Refusal {
+        bad.by_order.clone()
+    }
+}
+
+/// A union that can be bent.
+pub struct BentUnion {
+    fault: Fault,
+}
+
+impl BentUnion {
+    /// One with `fault`.
+    pub fn new(fault: Fault) -> Self {
+        Self { fault }
+    }
+}
+
+impl Stage for BentUnion {
+    type K = (model::Hand, Key);
+    type V = Row;
+
+    fn step(
+        &mut self,
+        input: &Batch<Key, Row>,
+    ) -> Result<Batch<(model::Hand, Key), Row>, Illegal<Key>> {
+        let (left, right) = pipes::union_sides(input);
+        let mut out = Batch::new();
+        for (hand, side) in [(model::Hand::Left, &left), (model::Hand::Right, &right)] {
+            // The side dropped from the key: both inputs publish under one
+            // tag, so a key held by both is one row and whichever side was
+            // written last is the row you see. The same bug as keying by
+            // the row key alone, said in the key type the model uses.
+            let tag = if self.fault == Fault::UnionCollidesKeys {
+                model::Hand::Left
+            } else {
+                hand
+            };
+            for delta in side.iter() {
+                out.push(Delta {
+                    key: (tag, delta.key),
+                    old: delta.old,
+                    new: delta.new,
+                });
+            }
+        }
+        Ok(out)
+    }
+
+    fn state_rows(&self) -> usize {
+        0
+    }
+
+    fn state(&self) -> Vec<((model::Hand, Key), Row)> {
+        Vec::new()
+    }
+
+    fn refusal(bad: &Bad) -> Refusal {
+        match bad.by_order {
+            Refusal::Nothing => Refusal::Nothing,
+            _ => Refusal::Blind,
+        }
+    }
+}
+
+/// The winner of each group of `held`, by body then row key: the ordering
+/// `pipes::Winning` is built with.
+fn winners(held: &BTreeMap<Key, Row>) -> BTreeMap<Group, (Key, Row)> {
+    let mut out: BTreeMap<Group, (Key, Row)> = BTreeMap::new();
+    for (key, row) in held {
+        let rank = (model::ord_by_body(key, row), *key);
+        let group = model::group_of(key, row);
+        match out.get(&group) {
+            Some((held_key, held_row))
+                if (model::ord_by_body(held_key, held_row), *held_key) >= rank => {}
+            _ => {
+                out.insert(group, (*key, *row));
+            }
+        }
+    }
+    out
+}
+
+/// A winner per group that can be bent.
+pub struct BentArgMax {
+    fault: Fault,
+    rows: BTreeMap<Key, Row>,
+}
+
+impl BentArgMax {
+    /// One with `fault`.
+    pub fn new(fault: Fault) -> Self {
+        Self {
+            fault,
+            rows: BTreeMap::new(),
+        }
+    }
+}
+
+impl Stage for BentArgMax {
+    type K = Group;
+    type V = (Key, Row);
+
+    fn step(&mut self, input: &Batch<Key, Row>) -> Result<Batch<Group, (Key, Row)>, Illegal<Key>> {
+        readable(&self.rows, input)?;
+        let named: BTreeSet<Key> = input.iter().map(|delta| delta.key).collect();
+        let was = winners(&self.rows);
+        land(&mut self.rows, input);
+        let out = model::diff(&was, &winners(&self.rows));
+
+        if self.fault == Fault::ArgMaxOnlyWhenWinnerChanges {
+            // A group is republished only when the batch named the row
+            // that *was* winning it. A row that was losing and rose past
+            // the winner moves nothing, which is the whole point of an
+            // argmax and the easiest thing to get wrong.
+            return Ok(out
+                .into_iter()
+                .filter(|delta| match delta.old {
+                    Some((winner, _)) => named.contains(&winner),
+                    None => true,
+                })
+                .collect());
+        }
+        Ok(out)
+    }
+
+    fn state_rows(&self) -> usize {
+        let groups: BTreeSet<Group> = self
+            .rows
+            .iter()
+            .map(|(key, row)| model::group_of(key, row))
+            .collect();
+        self.rows.len() + groups.len()
+    }
+
+    fn state(&self) -> Vec<(Group, (Key, Row))> {
+        self.rows
+            .iter()
+            .map(|(key, row)| (model::group_of(key, row), (*key, *row)))
+            .collect()
+    }
+
+    fn refusal(bad: &Bad) -> Refusal {
+        bad.by_order.clone()
+    }
+}
+
+/// A parameterised filter that can be bent.
+pub struct BentParamFilter {
+    fault: Fault,
+    at: model::Keep,
+    rows: BTreeMap<Key, Row>,
+}
+
+impl BentParamFilter {
+    /// One with `fault`, at `at`.
+    pub fn new(fault: Fault, at: model::Keep) -> Self {
+        Self {
+            fault,
+            at,
+            rows: BTreeMap::new(),
+        }
+    }
+
+    /// The view the parameter in force publishes.
+    fn view(&self, at: model::Keep) -> BTreeMap<Key, Row> {
+        let keep = model::keep_fn(at);
+        self.rows
+            .iter()
+            .filter(|(_, row)| keep(row))
+            .map(|(key, row)| (*key, *row))
+            .collect()
+    }
+}
+
+impl param::ParamStage for BentParamFilter {
+    type K = Key;
+    type V = Row;
+    type P = model::Keep;
+
+    fn step(&mut self, input: &Batch<Key, Row>) -> Result<Batch<Key, Row>, Illegal<Key>> {
+        readable(&self.rows, input)?;
+        let was = self.view(self.at);
+        land(&mut self.rows, input);
+        Ok(model::diff(&was, &self.view(self.at)))
+    }
+
+    fn reparameterise(&mut self, at: model::Keep) -> Batch<Key, Row> {
+        let was = self.view(self.at);
+        self.at = at;
+        let is = self.view(at);
+        if self.fault == Fault::ReparamEmitsState {
+            // The new collection, as arrivals, instead of the difference.
+            // What a consumer holds is then right about every row that is
+            // *in* the new view and wrong about every row that left it,
+            // so a parameter change that only widens the predicate slips
+            // past every law but (g).
+            return is
+                .into_iter()
+                .map(|(key, row)| Delta::arrive(key, row))
+                .collect();
+        }
+        model::diff(&was, &is)
+    }
+
+    fn state_rows(&self) -> usize {
+        self.rows.len()
+    }
+
+    fn state(&self) -> Vec<(Key, Row)> {
+        self.rows.iter().map(|(key, row)| (*key, *row)).collect()
     }
 }

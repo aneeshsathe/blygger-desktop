@@ -18,6 +18,27 @@
 //!   ranks, so the window's edge falls inside one; an index that breaks
 //!   ties by the wrong thing is right everywhere else.
 //!
+//! The relational wave adds four more, on the same principle:
+//!
+//! - **multi-match** — a changed row on one side of a join matching two or
+//!   more on the other. A join written for the one-to-one case is right
+//!   everywhere else.
+//! - **match count crossing zero**, counted in both directions. This is
+//!   the left join's own hard case: the left rows under that join key gain
+//!   or lose their null-extended copies without appearing in the batch at
+//!   all, so an implementation that looks only at the keys it was handed
+//!   never finds them. Counted both ways round because getting it right in
+//!   one direction and wrong in the other is the ordinary way to get it
+//!   wrong.
+//! - **a winner moving while its group's membership stands still** — a row
+//!   that was losing, edited past the winner. An argmax that recomputes a
+//!   group only when the batch names its winner is right until this
+//!   happens.
+//!
+//! A fourth state law (g) needs — a parameter change that changes nothing —
+//! is counted by `param::census` rather than here, because it is a
+//! property of the schedule and not of the world.
+//!
 //! The census also counts how often each [`Illegal`](crate::Illegal)
 //! variant is reached, because a refusal nothing ever asks for is not
 //! proven either.
@@ -33,6 +54,10 @@
 //! | stale-outside promotion | 59 | 3 |
 //! | boundary tie | 2,539 | 2,698 |
 //! | empty batch | 621 | 63 |
+//! | multi-match | 1,884 | 2,666 |
+//! | match count 0 → more | 587 | 1,583 |
+//! | match count more → 0 | 551 | 1,581 |
+//! | winner moved in place | 402 | 31 |
 //!
 //! | refusal | asked for |
 //! |---|---|
@@ -62,6 +87,16 @@
 //! job is to say which part of the generator's design each state is paying
 //! for, and for this one it is `SLOTS`.
 //!
+//! **The two join states go the same way, and further.** Independent
+//! worlds reach a multi-match and a match count crossing zero *more* often
+//! than correlated ones (2,666 against 1,884; 1,583 against 587), because
+//! they churn both sides of the split harder. What buys those states is
+//! the narrow join-key domain and `JOIN_SPLIT`, not the fold — same as the
+//! boundary ties. **A winner moving in place is the opposite**, and by the
+//! widest margin in this table: 402 against 31, thirteen-fold. It is a row
+//! edited where it sits, which independent worlds reach only by accident,
+//! and it is the state the whole argmax rests on.
+//!
 //! The floors the tests assert are set at roughly half those figures. They
 //! are not to be lowered: a census that cannot meet its floor means the
 //! generator stopped reaching the state, and the generator is what should
@@ -78,7 +113,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::Illegal;
 
-use super::model::{self, Key, World};
+use super::model::{self, Group, Key, Model as _, Row, World};
 use super::{History, Refusal};
 
 /// How often one run of the generator reached each state.
@@ -97,6 +132,25 @@ pub struct Census {
     /// Steps where a change landed in a tie class straddling a rank
     /// boundary.
     pub boundary_ties: usize,
+    /// Steps where a changed row on one side of a join matches **two or
+    /// more** rows on the other. One delta, several output pairs: the
+    /// state a join that handled only the one-to-one case would be right
+    /// everywhere else in.
+    pub multi_matches: usize,
+    /// Steps where a join key's match count on the right went **from zero
+    /// to more**, with a left row under it. Every such left row loses its
+    /// null-extended copy without being mentioned in the batch at all,
+    /// which is the left join's own hard case.
+    pub matches_appear: usize,
+    /// Steps where a join key's match count on the right went **to zero**,
+    /// with a left row under it: the same transition back, which a left
+    /// join can get right in one direction and wrong in the other.
+    pub matches_vanish: usize,
+    /// Steps where a group's winner changed while the group's
+    /// **membership did not**: a row that was losing edited past the
+    /// winner. An argmax that recomputed a group only when the batch named
+    /// its winner is right until this happens.
+    pub winner_moves_in_place: usize,
     /// How often each refusal was asked for, by the variant's name.
     pub refusals: BTreeMap<&'static str, usize>,
 }
@@ -109,6 +163,10 @@ impl Census {
         self.promotions += other.promotions;
         self.stale_promotions += other.stale_promotions;
         self.boundary_ties += other.boundary_ties;
+        self.multi_matches += other.multi_matches;
+        self.matches_appear += other.matches_appear;
+        self.matches_vanish += other.matches_vanish;
+        self.winner_moves_in_place += other.winner_moves_in_place;
         for (what, count) in &other.refusals {
             *self.refusals.entry(what).or_insert(0) += count;
         }
@@ -124,6 +182,84 @@ fn named<K>(illegal: &Illegal<K>) -> &'static str {
         Illegal::CountBelowZero => "CountBelowZero",
         Illegal::EmptyDelta(_) => "EmptyDelta",
     }
+}
+
+/// How many of a collection's rows are under one join key.
+fn under(side: &World, join: u8) -> usize {
+    side.iter()
+        .filter(|(key, row)| model::join_key(key, row) == join)
+        .count()
+}
+
+/// Every join key any of these collections has a row under.
+fn join_keys(sides: [&World; 4]) -> BTreeSet<u8> {
+    sides
+        .iter()
+        .flat_map(|side| side.iter().map(|(key, row)| model::join_key(key, row)))
+        .collect()
+}
+
+/// Which keys each group of a world holds.
+fn members(world: &World) -> BTreeMap<Group, BTreeSet<Key>> {
+    let mut out: BTreeMap<Group, BTreeSet<Key>> = BTreeMap::new();
+    for (key, row) in world {
+        out.entry(model::group_of(key, row))
+            .or_default()
+            .insert(*key);
+    }
+    out
+}
+
+/// The join states one step reached, read off the two worlds: a delta with
+/// several matches on the other side, and a match count crossing zero
+/// under a left row.
+fn join_states(
+    before: &World,
+    after: &World,
+    batch: &crate::delta::Batch<Key, Row>,
+) -> (bool, bool, bool) {
+    let (left_before, right_before) = (model::left_side(before), model::right_side(before));
+    let (left_after, right_after) = (model::left_side(after), model::right_side(after));
+
+    let mut multi = false;
+    for delta in batch.iter() {
+        let on_left = delta.key < model::JOIN_SPLIT;
+        let (other_before, other_after) = if on_left {
+            (&right_before, &right_after)
+        } else {
+            (&left_before, &left_after)
+        };
+        for row in delta.old.iter().chain(delta.new.iter()) {
+            let join = model::join_key(&delta.key, row);
+            multi |= under(other_before, join) >= 2 || under(other_after, join) >= 2;
+        }
+    }
+
+    let (mut appear, mut vanish) = (false, false);
+    for join in join_keys([&left_before, &right_before, &left_after, &right_after]) {
+        if under(&left_before, join) == 0 && under(&left_after, join) == 0 {
+            continue;
+        }
+        let (was, is) = (under(&right_before, join), under(&right_after, join));
+        appear |= was == 0 && is > 0;
+        vanish |= was > 0 && is == 0;
+    }
+    (multi, appear, vanish)
+}
+
+/// Whether a group's winner moved while its membership stood still. The
+/// winners come from the model, which is the oracle's authority; no
+/// operator is consulted.
+fn winner_moved_in_place(before: &World, after: &World) -> bool {
+    let at = model::WinnersUnder(model::By::Body);
+    let (was, is) = (
+        at.recompute(std::slice::from_ref(before)),
+        at.recompute(std::slice::from_ref(after)),
+    );
+    let (before_members, after_members) = (members(before), members(after));
+    before_members.iter().any(|(group, keys)| {
+        after_members.get(group) == Some(keys) && was.get(group) != is.get(group)
+    })
 }
 
 /// Whether the tie class of `slot` straddles rank `boundary`: some of its
@@ -227,6 +363,12 @@ pub fn count(h: &History) -> Census {
                 })
         });
         out.boundary_ties += usize::from(straddled);
+
+        let (multi, appear, vanish) = join_states(before, after, batch);
+        out.multi_matches += usize::from(multi);
+        out.matches_appear += usize::from(appear);
+        out.matches_vanish += usize::from(vanish);
+        out.winner_moves_in_place += usize::from(winner_moved_in_place(before, after));
     }
     out
 }

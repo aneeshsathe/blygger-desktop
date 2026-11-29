@@ -18,13 +18,20 @@ const MODEL: &str = include_str!("model.rs");
 /// What the model may not name. The operator types, and the module they
 /// live in — `std::ops::Range` is a different `ops` and is fine, so the
 /// module is matched with its path prefix.
-const FORBIDDEN: [&str; 8] = [
+const FORBIDDEN: [&str; 15] = [
     "Filter",
     "MapValue",
     "FlatMapKeys",
     "CountBy",
     "Ordered",
     "OrderChange",
+    "Join",
+    "LeftJoin",
+    "Union",
+    "ArgMax",
+    "ParamFilter",
+    "Side",
+    "Which",
     "crate::ops",
     "super::ops",
 ];
@@ -71,6 +78,18 @@ fn the_scan_catches_a_planted_operator() {
     assert_eq!(
         names_an_operator(imported),
         vec![(1, "CountBy"), (1, "crate::ops")]
+    );
+
+    let relational = "let pairs = Join::new(left_key, right_key).step(&l, &r);\n";
+    assert_eq!(names_an_operator(relational), vec![(1, "Join")]);
+
+    // The model has its own name for a side of a join and its own tag for
+    // a side of a union, and the operators' `Side` and `Which` are what it
+    // may not borrow: a model that took the engine's tag would agree with
+    // an engine that put a row on the wrong side.
+    assert_eq!(
+        names_an_operator("fn tag(s: Side<Key, Key>) -> Which {}\n"),
+        vec![(1, "Side"), (1, "Which")]
     );
 
     // And a mention in prose is not a use.

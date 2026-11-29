@@ -19,6 +19,14 @@ const FLOOR_STALE_PROMOTIONS: usize = 30;
 const FLOOR_BOUNDARY_TIES: usize = 1_200;
 const FLOOR_EMPTY_BATCHES: usize = 100;
 
+/// Floors for the states the relational operators are for, at about half
+/// the measured figures (1,884 / 587 / 551 / 402). Not to be lowered
+/// either, for the same reason.
+const FLOOR_MULTI_MATCHES: usize = 900;
+const FLOOR_MATCHES_APPEAR: usize = 290;
+const FLOOR_MATCHES_VANISH: usize = 270;
+const FLOOR_WINNER_MOVES_IN_PLACE: usize = 200;
+
 fn correlated() -> census::Census {
     let histories: Vec<_> = domain::draw(&domain::script(16), RUNS, SEED)
         .iter()
@@ -64,6 +72,75 @@ fn the_generator_reaches_the_states_the_laws_are_for() {
         "a batch that says nothing: {} of {} steps, floor {FLOOR_EMPTY_BATCHES}",
         got.empty_batches,
         got.steps
+    );
+}
+
+/// The states a join and a winner-per-group are for are reached, often.
+///
+/// Each is the only place a whole class of bug shows: a delta with several
+/// matches on the other side (a join written for the one-to-one case), a
+/// match count crossing zero in either direction (a left join's
+/// null-extended rows, which change without being named in any batch), and
+/// a group whose winner moved while its membership stood still (an argmax
+/// that only recomputes a group when the batch names its winner).
+#[test]
+fn the_generator_reaches_the_states_the_relational_operators_are_for() {
+    let got = correlated();
+    assert!(
+        got.multi_matches >= FLOOR_MULTI_MATCHES,
+        "a changed row matching two or more on the other side: {} of {} steps, \
+         floor {FLOOR_MULTI_MATCHES}",
+        got.multi_matches,
+        got.steps
+    );
+    assert!(
+        got.matches_appear >= FLOOR_MATCHES_APPEAR,
+        "a match count going from zero to more under a left row: {} of {} steps, \
+         floor {FLOOR_MATCHES_APPEAR}",
+        got.matches_appear,
+        got.steps
+    );
+    assert!(
+        got.matches_vanish >= FLOOR_MATCHES_VANISH,
+        "a match count going to zero under a left row: {} of {} steps, \
+         floor {FLOOR_MATCHES_VANISH}",
+        got.matches_vanish,
+        got.steps
+    );
+    assert!(
+        got.winner_moves_in_place >= FLOOR_WINNER_MOVES_IN_PLACE,
+        "a group whose winner moved while its membership stood still: {} of {} steps, \
+         floor {FLOOR_WINNER_MOVES_IN_PLACE}",
+        got.winner_moves_in_place,
+        got.steps
+    );
+}
+
+/// A winner moving while its group's membership stands still needs
+/// correlated worlds too, and by a wider margin than a promotion does.
+///
+/// It is a row edited in place, which independent worlds reach only by
+/// accident: 402 against 31, thirteen-fold. The two join states are the
+/// other way round — independent worlds churn both sides harder, so they
+/// reach a multi-match and a match count crossing zero *more* often — and
+/// that is the honest reading. What buys those two is the narrow slot
+/// domain and the key split, not the fold, exactly as it is for the
+/// boundary ties.
+#[test]
+fn a_winner_moving_in_place_needs_correlated_worlds() {
+    let (near, loose) = (correlated(), uncorrelated());
+    assert!(
+        loose.winner_moves_in_place * 5 < near.winner_moves_in_place,
+        "correlated worlds moved a winner in place {} times in {} steps, independent \
+         ones {} in {}",
+        near.winner_moves_in_place,
+        near.steps,
+        loose.winner_moves_in_place,
+        loose.steps
+    );
+    assert!(
+        loose.multi_matches > 0 && near.multi_matches > 0,
+        "both generators reach a multi-match: the narrow slot domain is what buys it"
     );
 }
 
