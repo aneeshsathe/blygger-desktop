@@ -3,9 +3,11 @@
 //!
 //! The Background source lists what the studio's Background lens lists
 //! (`GET /api/reading?background=true`, every page, read through
-//! `web-reading.js` `ensure('background')` after the reading list or your
-//! posts were read again); every other source leaves it out. Under an open
-//! post: Background / Foreground, Clear my choice, and the whole blyg;
+//! `web-reading.js` `ensure('background')` after the reading list was read
+//! again, as native sync reads it: the lens is worked out from the reading
+//! list, the subscriptions and the settings, never from your own posts, and
+//! each read costs the blyg a full scan); every other source leaves it out.
+//! Under an open post: Background / Foreground, Clear my choice, and the whole blyg;
 //! ⚙ Reading has the rules. All of it only when the blyg's capabilities
 //! list `setReadingPlacement`; an older studio's Background holds withdrawn
 //! posts, as before. Every request goes through `net.js` `call`.

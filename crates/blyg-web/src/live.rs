@@ -719,6 +719,10 @@ impl Burrow {
         self.rd.rows = out;
         self.reading_in = true;
         self.place_reading_rows();
+        // --- background --- the Background lens is worked out from this
+        // list, so a list that moved leaves the lens to be read again
+        // (`wr_bg_wanted`); an own-posts install doesn't.
+        self.wr.bg_fresh = false;
         // The blyg's list has every mark it was sent; the ones it hasn't
         // been sent yet stay on top (`overlay_reading`).
         self.store.read.clear();

@@ -266,9 +266,14 @@ impl Burrow {
             }
         }
         self.rd.rows = blyg_core::own::merge(theirs, own);
-        // --- background --- each row's place, and the lens read again
-        // (what it's worked out from was just read).
-        self.wr.bg_fresh = false;
+        // --- background --- each row's place, from the lens already held.
+        // The lens is NOT stale here. It's worked out from the reading
+        // list, the subscriptions and the settings, never from your own
+        // posts (native sync's `BACKGROUND_DEPS`, docs/SPEC.md: "not
+        // `items`"), and this runs on every own-posts install — so marking
+        // it stale here read the whole lens again on every start and after
+        // every publish, each read a full scan the studio doesn't
+        // short-circuit. `live_reading` marks it stale.
         self.bg_annotate();
     }
 
