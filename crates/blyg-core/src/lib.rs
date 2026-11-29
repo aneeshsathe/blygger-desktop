@@ -37,6 +37,7 @@ pub mod own; // your published posts as reading rows
 pub mod pace; // the pace-layered Feed (studio 0.68)
 pub mod pick;
 pub mod profile; // --- profiles ---
+pub mod row_change; // --- precise changes --- a changed row, with what it was
 pub mod scratch_media;
 pub mod shelf; // --- shelf sync --- (studio 0.61, `GET/PUT /api/shelf`)
 pub mod site; // --- site ---
@@ -63,5 +64,6 @@ pub use live::LiveBackend;
 pub use model::*;
 pub use pick::{PickQuery, PickSort, PickSource, Pickable};
 pub use profile::{BlogrollEntry, Profile, ProfileKind, ProfilePost, Relation}; // --- profiles ---
+pub use row_change::{ItemChange, RowChange}; // --- precise changes ---
 pub use sync::{SyncCadence, SyncOptions};
 pub use trails::{Trail, TrailStop}; // --- trails ---

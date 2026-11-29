@@ -715,7 +715,7 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if matches!(ev, CoreEvent::ItemsChanged | CoreEvent::ReadingChanged) {
+        if ev.coarse().is_some() {
             self.lineage_strip.stale(); // --- lineage ---
             self.nearby_store_changed(&ev, cx); // --- nearby ---
             // --- own posts --- the ⌘Y history's cached post and responses.
@@ -724,7 +724,7 @@ impl MainView {
             }
         }
         match ev {
-            CoreEvent::ItemsChanged => {
+            CoreEvent::ItemsChanged | CoreEvent::ItemRows(_) => {
                 // --- follow-ups --- a queued promotion uploaded local images.
                 if let Some(id) = self.current.as_ref().map(|c| c.local_id.clone()) {
                     self.scratch_sync_editor(&id, window, cx);

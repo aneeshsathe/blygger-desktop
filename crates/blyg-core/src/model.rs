@@ -1575,7 +1575,23 @@ pub struct ReadMarked {
 #[derive(Debug, Clone, PartialEq)]
 pub enum CoreEvent {
     /// Items list changed (sync pulled something, an id was assigned, …).
+    /// Coarse on purpose, and here for good: it means "read the list
+    /// again", which is all a sync that merged rows it didn't diff can
+    /// honestly say.
     ItemsChanged,
+    /// --- precise changes --- Exactly these item rows changed, each with
+    /// what the row was and what it became
+    /// ([`RowChange`](crate::RowChange)).
+    ///
+    /// It is [`Self::ItemsChanged`] with the rows in it, so a consumer
+    /// that reads the list again handles the two alike
+    /// ([`Self::coarse`]), and one that keeps a view
+    /// (`crates/blyg-ivm`) builds its deltas from the rows and reads
+    /// nothing. Only the emitters that hold the changed row send it: a
+    /// path that also moves something an [`Item`] doesn't carry, or that
+    /// can move a row this one doesn't name, keeps saying
+    /// [`Self::ItemsChanged`].
+    ItemRows(Vec<crate::row_change::ItemChange>),
     SyncStatus(SyncStatus),
     Conflict {
         local_id: LocalId,
@@ -1624,6 +1640,25 @@ pub enum CoreEvent {
     /// longer takes). Sent once per session; nothing syncs on its own until
     /// a new sign-in (queued changes stay queued). The UI asks to sign in.
     SignedOut,
+}
+
+impl CoreEvent {
+    /// The coarse "read that list again" event this one also means, or
+    /// `None` when it isn't about a whole list.
+    ///
+    /// --- precise changes --- A precise change is also the coarse one, so
+    /// a consumer that re-reads matches on this and never has to know
+    /// which of the two it was handed; one that keeps a view reads the
+    /// rows instead. [`Self::ReadMarked`] is not one: it names rows the UI
+    /// updates in place, and asking for a re-pull on it is the cost it was
+    /// added to avoid.
+    pub fn coarse(&self) -> Option<CoreEvent> {
+        match self {
+            Self::ItemsChanged | Self::ItemRows(_) => Some(Self::ItemsChanged),
+            Self::ReadingChanged => Some(Self::ReadingChanged),
+            _ => None,
+        }
+    }
 }
 
 #[cfg(test)]

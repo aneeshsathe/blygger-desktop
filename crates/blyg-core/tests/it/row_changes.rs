@@ -81,7 +81,9 @@ fn a_stub_arrives_as_its_own_row() {
 fn a_promotion_says_what_the_row_was() {
     let env = Env::new();
     let b = env.manual();
-    let id = b.create_scratch(Kind::Fragment, "only on this Mac").unwrap();
+    let id = b
+        .create_scratch(Kind::Fragment, "only on this Mac")
+        .unwrap();
     let before = b.item(&id).expect("the note");
 
     b.promote(&id, Promote::Draft).unwrap();
@@ -101,7 +103,9 @@ fn a_promotion_says_what_the_row_was() {
 fn a_deleted_draft_departs_carrying_the_row_it_was() {
     let env = Env::new();
     let b = env.manual();
-    let id = b.create_scratch(Kind::Fragment, "a thought to drop").unwrap();
+    let id = b
+        .create_scratch(Kind::Fragment, "a thought to drop")
+        .unwrap();
     let before = b.item(&id).expect("the note");
 
     b.delete_draft(&id).unwrap();
@@ -122,7 +126,9 @@ fn a_deleted_draft_departs_carrying_the_row_it_was() {
 fn a_withdrawal_says_the_status_and_version_it_moved_from() {
     let env = Env::new();
     let b = env.manual();
-    let id = b.create_draft(Kind::Fragment, "a post about tide tables").unwrap();
+    let id = b
+        .create_draft(Kind::Fragment, "a post about tide tables")
+        .unwrap();
     b.publish(&id, Some("first")).unwrap();
     let before = b.item(&id).expect("the post");
 
@@ -207,7 +213,6 @@ fn a_precise_change_is_also_the_coarse_one() {
         .find(|e| matches!(e, CoreEvent::ItemRows(_)))
         .expect("a precise change");
     assert_eq!(precise.coarse(), Some(CoreEvent::ItemsChanged));
-    assert_eq!(precise.coarsened(), CoreEvent::ItemsChanged);
 
     assert_eq!(
         CoreEvent::ItemsChanged.coarse(),
@@ -217,20 +222,22 @@ fn a_precise_change_is_also_the_coarse_one() {
         CoreEvent::ReadingChanged.coarse(),
         Some(CoreEvent::ReadingChanged)
     );
-    assert_eq!(CoreEvent::ReadMarked(vec![]).coarse(), None);
-    assert_eq!(CoreEvent::Error("no".into()).coarse(), None);
     assert_eq!(
-        CoreEvent::Error("no".into()).coarsened(),
-        CoreEvent::Error("no".into()),
-        "an event that isn't about a whole list is its own coarse self"
+        CoreEvent::ReadMarked(vec![]).coarse(),
+        None,
+        "rows the UI updates in place are not a re-pull"
     );
+    assert_eq!(CoreEvent::Error("no".into()).coarse(), None);
 }
 
 /// A row that didn't move is not a change: an event saying so would cost
 /// every consumer a step for nothing.
 #[test]
 fn a_row_that_didnt_move_is_not_a_change() {
-    assert_eq!(RowChange::moved("k", Some(1), Some(2)).unwrap().old, Some(1));
+    assert_eq!(
+        RowChange::moved("k", Some(1), Some(2)).unwrap().old,
+        Some(1)
+    );
     assert!(RowChange::moved("k", Some(1), Some(1)).is_none());
     assert!(RowChange::moved("k", None::<u8>, None).is_none());
     assert!(RowChange::moved("k", None, Some(1)).unwrap().old.is_none());

@@ -430,9 +430,12 @@ impl MainView {
 
     /// Hook (store events): what the rail can offer changed.
     pub(super) fn nearby_store_changed(&mut self, ev: &CoreEvent, cx: &mut Context<Self>) {
-        match ev {
-            CoreEvent::ItemsChanged => self.nearby.stamp_own += 1,
-            CoreEvent::ReadingChanged => self.nearby.stamp_held += 1,
+        // --- precise changes --- asked of the event rather than matched
+        // here, so a precise change (`CoreEvent::ItemRows`) counts as the
+        // coarse one it also means.
+        match ev.coarse() {
+            Some(CoreEvent::ItemsChanged) => self.nearby.stamp_own += 1,
+            Some(CoreEvent::ReadingChanged) => self.nearby.stamp_held += 1,
             _ => return,
         }
         if self.nearby.embedder.is_none() || !self.nearby_open_now(cx) {

@@ -116,7 +116,9 @@ fn from_scratch(backend: &dyn Backend) -> (Vec<(LocalId, Item)>, BTreeMap<&'stat
         *counts.entry(status_name(it)).or_default() += 1;
     }
     (
-        rows.into_iter().map(|it| (it.local_id.clone(), it)).collect(),
+        rows.into_iter()
+            .map(|it| (it.local_id.clone(), it))
+            .collect(),
         counts,
     )
 }
@@ -145,15 +147,16 @@ fn changes(events: Vec<CoreEvent>) -> (Vec<ItemChange>, bool) {
 
 /// A backend over a store already holding `seed` posts, with the events it
 /// emits collected.
-fn backend(
-    dir: &std::path::Path,
-    seed: usize,
-) -> (Arc<LiveBackend>, Arc<Mutex<Vec<CoreEvent>>>) {
+fn backend(dir: &std::path::Path, seed: usize) -> (Arc<LiveBackend>, Arc<Mutex<Vec<CoreEvent>>>) {
     {
         let store = Store::open(&dir.join("blygger.db")).unwrap();
         for i in 0..seed {
             store
-                .create_draft(Kind::Fragment, &format!("a post about tide tables, no {i}"), 0)
+                .create_draft(
+                    Kind::Fragment,
+                    &format!("a post about tide tables, no {i}"),
+                    0,
+                )
                 .unwrap();
         }
     }
