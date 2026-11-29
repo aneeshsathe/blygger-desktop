@@ -27,8 +27,12 @@
 //! are made (`Engine::lens_moved`, called from the placement, Background and
 //! rule writes and from publish, withdraw, restore and refresh-quotes). Each
 //! of those routes is newer than contract 5.0.0, which is what this mock
-//! validates against, so it refuses the bodies: those paths want an e2e
-//! against a real studio (`skills/real-server-testing`).
+//! validates against, so it refuses the bodies. Those paths are tested
+//! against a real studio instead, in
+//! `crates/blyg-core/tests/it/e2e/lens_arming.rs`
+//! (`skills/real-server-testing`), which counts the lens reads of the pull
+//! after each write and keeps a control backend beside the one that wrote,
+//! so a read that discovery would have made anyway can't pass for arming.
 
 use std::time::Duration;
 
