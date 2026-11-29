@@ -144,6 +144,19 @@ fn a_quiet_blyg_is_asked_the_cheap_read_and_not_the_expensive_one() {
         cheap > 0,
         "and the read it does short-circuit is what keeps watch"
     );
+    // The premise, shown rather than assumed: this blyg has no counters and
+    // is being read conditionally, which is the only shape where the old
+    // revision test answered "moved" to everything and left the lens read
+    // on a timer alone.
+    assert_eq!(
+        env.mock.state().count("GET /api/changes"),
+        1,
+        "asked once, 404, and not asked again (CHANGES_RECHECK)"
+    );
+    assert!(
+        env.mock.state().not_modified > 0,
+        "and the blyg answered 304 to Burrow's validators"
+    );
 }
 
 #[test]

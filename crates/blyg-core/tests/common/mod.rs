@@ -123,6 +123,10 @@ pub struct State {
     /// mock that sends none is a studio before 0.65, which is what the
     /// tests written before this read as.
     pub etags: bool,
+    /// How many requests have been answered `304 Not Modified`, so a test
+    /// can show that its blyg really is being read conditionally rather
+    /// than passing for some other reason.
+    pub not_modified: usize,
     /// Stored read state, `(sub, remote_id)` → version (max-merged).
     pub reads: BTreeMap<(String, String), u32>,
     /// Read-state clears (`DELETE …/read`, `POST /api/reading/unread`):
@@ -487,6 +491,7 @@ fn handle(mut conn: TcpStream, state: Arc<Mutex<State>>) {
     if let Some(tag) = &etag
         && req.header("if-none-match") == Some(tag.as_str())
     {
+        state.lock().unwrap().not_modified += 1;
         let _ = write!(
             conn,
             "HTTP/1.1 304 Not Modified\r\netag: {tag}\r\ncache-control: no-store\r\nconnection: close\r\n\r\n"
