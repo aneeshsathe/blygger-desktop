@@ -47,9 +47,18 @@
 //! An operator may hold state, but it must never be consulted about what
 //! the right answer is. The right answer is always a from-scratch recompute
 //! over the whole collection; the operator's job is only to reach it
-//! without doing one. So the crate's oracle keeps every row it has ever
-//! been shown, recomputes `f` over that twice, and asserts the difference
-//! against what the operator emitted.
+//! without doing one. So the crate's oracle keeps the *collection* — a
+//! history of whole worlds, which no operator ever sees — recomputes `f`
+//! over two of them, and asserts the difference against what the operator
+//! emitted when it was shown nothing but the difference between those two
+//! worlds. Its model is in its own file and names nothing from [`ops`],
+//! and a scan of that file's source is what says so.
+//!
+//! The equation above is the first of six laws the oracle states, lettered
+//! (a) to (f); each of the others is something the first cannot see. Their
+//! statements, and the thirteen deliberately-wrong operators that show
+//! each one can fail, are in the oracle's module docs (`src/tests/oracle`,
+//! test-only).
 //!
 //! Being right and being cheap are two claims, and the law settles only the
 //! first. An operator that rescans everything it holds on every step passes

@@ -70,6 +70,10 @@ pub enum Edit {
 pub enum BadKind {
     /// An arrival of a row the operator already holds.
     AlreadyHeld,
+    /// The same absent key arriving **twice in one batch**. Illegal for
+    /// the same reason, and a different reading: the batch is checked
+    /// against itself, not only against what is held.
+    ArrivesTwice,
     /// A departure of a row it does not hold.
     NotHeld,
     /// An update whose `old` is not the value held.
@@ -162,6 +166,20 @@ fn bad_against(kind: BadKind, world: &World) -> Option<Bad> {
                 by_order: Refusal::Raises(Illegal::AlreadyHeld(key)),
                 // A count cannot tell a double arrival from two different
                 // rows; `CountBy`'s docs say so.
+                by_count: Refusal::Blind,
+            })
+        }
+        BadKind::ArrivesTwice => {
+            let key = (0..model::KEYS).find(|key| !world.contains_key(key))?;
+            let row = Row {
+                slot: 1,
+                body: 1,
+                live: true,
+            };
+            Some(Bad {
+                what: "the same key arriving twice in one batch",
+                batch: Batch::from_deltas(vec![Delta::arrive(key, row), Delta::arrive(key, row)]),
+                by_order: Refusal::Raises(Illegal::AlreadyHeld(key)),
                 by_count: Refusal::Blind,
             })
         }
@@ -355,6 +373,7 @@ fn edit() -> impl Strategy<Value = Edit> {
 fn bad_kind() -> impl Strategy<Value = BadKind> {
     prop_oneof![
         Just(BadKind::AlreadyHeld),
+        Just(BadKind::ArrivesTwice),
         Just(BadKind::NotHeld),
         Just(BadKind::StaleOld),
         Just(BadKind::StaleOldDeparture),

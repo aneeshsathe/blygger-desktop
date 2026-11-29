@@ -24,28 +24,29 @@
 //!
 //! # Measured, at the seed the tests pin
 //!
-//! 400 histories from `domain::script(16)` at seed 5 — 4,018 steps
+//! 400 histories from `domain::script(16)` at seed 5 — 4,017 steps
 //! correlated, 3,568 uncorrelated:
 //!
 //! | state | correlated | uncorrelated |
 //! |---|---|---|
-//! | promotion | 380 | 42 |
-//! | stale-outside promotion | 65 | 3 |
-//! | boundary tie | 2,581 | 2,698 |
+//! | promotion | 364 | 42 |
+//! | stale-outside promotion | 59 | 3 |
+//! | boundary tie | 2,539 | 2,698 |
+//! | empty batch | 621 | 63 |
 //!
 //! | refusal | asked for |
 //! |---|---|
-//! | `AlreadyHeld` | 70 |
-//! | `NotHeld` | 137 |
-//! | `StaleOld` | 131 |
-//! | `CountBelowZero` | 61 |
-//! | `EmptyDelta` | 116 |
+//! | `AlreadyHeld` | 129 |
+//! | `NotHeld` | 132 |
+//! | `StaleOld` | 112 |
+//! | `CountBelowZero` | 75 |
+//! | `EmptyDelta` | 140 |
 //!
 //! The uncorrelated column is the same number of histories with each world
 //! drawn independently of the last, and it is why the generator is a fold
 //! of small edits: a promotion is a rank move of a row the previous world
 //! held **unchanged**, which needs the next world to be mostly the same
-//! world. Nine times as often correlated, and twenty-two times for the
+//! world. Nearly nine times as often correlated, and twenty times for the
 //! stale-outside promotion, which needs two such steps. (TanStack DB's own
 //! census records 25 hits against 2 on the same comparison. The ratio here
 //! is not larger because the domains are deliberately *narrow*: with three
@@ -54,7 +55,7 @@
 //! they would over a wide one. Narrow domains and correlated worlds buy
 //! different things, and this table is what says so.)
 //!
-//! **Boundary ties need no correlation at all** — 2,581 against 2,698 —
+//! **Boundary ties need no correlation at all** — 2,539 against 2,698 —
 //! and that is the honest reading: what reaches them is the narrow sort-key
 //! domain, not the fold. They are counted here because a tie class
 //! straddling a rank boundary is a state the laws are for; the census's
@@ -64,12 +65,14 @@
 //! The floors the tests assert are set at roughly half those figures. They
 //! are not to be lowered: a census that cannot meet its floor means the
 //! generator stopped reaching the state, and the generator is what should
-//! change. It has already: the first generator drew eight keys with up to
-//! three edits a step and reached 163 promotions and 22 stale-outside
-//! ones. Fourteen keys, up to five edits a step and a heavier departure
-//! weight — a world of nine or ten rows, so four or five ranks past the
-//! window, and enough movement around a row that sits still to promote it
-//! — brought those to 380 and 65.
+//! change. It has already. The first generator drew ten keys with up to
+//! three edits a step and a departure weight of two, and reached 163
+//! promotions and 22 stale-outside ones in 4,090 steps — thin for a state
+//! that is the only place a whole class of bug shows. Fourteen keys, up to
+//! five edits a step and a departure weight of three gives a world of nine
+//! or ten rows, so four or five ranks past the window to be promoted
+//! *from*, and enough movement around a row that sits still to promote it:
+//! 364 and 59.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -83,6 +86,10 @@ use super::{History, Refusal};
 pub struct Census {
     /// Steps taken, for the counts to be read against.
     pub steps: usize,
+    /// Steps whose batch says nothing at all. A batch that says nothing
+    /// must change nothing, which is a case worth reaching rather than
+    /// only writing by hand.
+    pub empty_batches: usize,
     /// Steps where an unchanged row past the window entered it.
     pub promotions: usize,
     /// Steps where a row edited while past the window entered it.
@@ -98,6 +105,7 @@ impl Census {
     /// Adds another run's counts.
     fn absorb(&mut self, other: &Self) {
         self.steps += other.steps;
+        self.empty_batches += other.empty_batches;
         self.promotions += other.promotions;
         self.stale_promotions += other.stale_promotions;
         self.boundary_ties += other.boundary_ties;
@@ -141,6 +149,7 @@ pub fn count(h: &History) -> Census {
 
     for (i, batch) in h.batches.iter().enumerate() {
         let (before, after) = (&h.worlds[i], &h.worlds[i + 1]);
+        out.empty_batches += usize::from(batch.is_empty());
 
         if let Some(bad) = h.bad[i].as_ref() {
             for refusal in [&bad.by_order, &bad.by_count] {

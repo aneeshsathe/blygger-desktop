@@ -17,6 +17,7 @@ const SEED: u8 = 5;
 const FLOOR_PROMOTIONS: usize = 200;
 const FLOOR_STALE_PROMOTIONS: usize = 30;
 const FLOOR_BOUNDARY_TIES: usize = 1_200;
+const FLOOR_EMPTY_BATCHES: usize = 100;
 
 fn correlated() -> census::Census {
     let histories: Vec<_> = domain::draw(&domain::script(16), RUNS, SEED)
@@ -56,6 +57,12 @@ fn the_generator_reaches_the_states_the_laws_are_for() {
         "a change in a tie class straddling a rank boundary: {} of {} steps, \
          floor {FLOOR_BOUNDARY_TIES}",
         got.boundary_ties,
+        got.steps
+    );
+    assert!(
+        got.empty_batches >= FLOOR_EMPTY_BATCHES,
+        "a batch that says nothing: {} of {} steps, floor {FLOOR_EMPTY_BATCHES}",
+        got.empty_batches,
         got.steps
     );
 }
