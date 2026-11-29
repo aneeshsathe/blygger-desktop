@@ -215,7 +215,9 @@ fn a_newer_contracts_plain_rows_arent_remembered() {
     let plain = serde_json::json!({
         "imported": { "subscriptionId": "S1", "remoteId": "R1" }
     });
-    let env = env_at("7.0.0", &[]);
+    // 8.0.0: the sentinel for "newer than Burrow knows" moved up with
+    // CONTRACT_MAJOR_NEWEST = 7 (contract 7 is one Burrow speaks now).
+    let env = env_at("8.0.0", &[]);
     env.mock.state().background_lens = Some(vec![plain]);
     let opts = || SyncOptions {
         start_worker: false,
@@ -371,6 +373,18 @@ enum Guards {
     /// Something Burrow reads or shows: a token with only the read scope
     /// must still get it.
     Read,
+    /// --- private items --- Something Burrow reads that contract 7.0.0
+    /// (studio 0.73) puts behind `owner:private`, which `owner:read` does
+    /// not imply. A sign-in made before that studio doesn't hold the scope,
+    /// so the capabilities don't list the operation and the feature is
+    /// simply absent here — which is what the gate is for: an absence with
+    /// a reason, rather than a 403 on every pull. Burrow asks for the scope
+    /// at sign-in (`oauth::OWNER_SCOPES`), so signing in again brings it
+    /// back. A row may be this only while the contract really does need
+    /// that one scope beyond the read scope, which
+    /// `private_gates_name_operations_the_contract_puts_behind_the_scope`
+    /// checks, so it fails if upstream moves the operation back.
+    Private,
     /// Something Burrow sends: the operation is the write itself.
     Write,
     /// A request Burrow makes only where an older contract lists it (the
@@ -417,14 +431,16 @@ const GATES: &[Gate] = &[
         what: "the web's probe of one thread's quotes at their blygs",
     },
     // --- studio 0.69 ---
+    // --- private items --- contract 7.0.0 moved the Agentic reads from
+    // `owner:read` to `owner:private`.
     Gate {
         constant: "blyg-core/src/agentic.rs::GET_OPERATION",
-        guards: Guards::Read,
+        guards: Guards::Private,
         what: "reading and showing the Agentic feed's edition",
     },
     Gate {
         constant: "blyg-core/src/agentic.rs::LIST_OPERATION",
-        guards: Guards::Read,
+        guards: Guards::Private,
         what: "the Agentic feed list and the tab's name",
     },
     // --- agentic writer ---
@@ -762,8 +778,47 @@ fn read_gates_ask_for_operations_a_read_token_is_listed() {
          the operation that serves it (its own constant: `background::LENS_OPERATION` beside\n\
          `OPERATION`, `shelf::GET_OPERATION` beside `PUT_OPERATION`), and ask for this one\n\
          only before the write. Change a GATES row to Guards::Write only when nothing read\n\
-         or shown depends on that gate:\n{}",
+         or shown depends on that gate, or to Guards::Private when the contract really does\n\
+         put that read behind `owner:private`:\n{}",
         beyond.join("\n")
+    );
+}
+
+/// --- private items --- A `Guards::Private` row names a read the contract
+/// puts behind exactly `owner:private` and nothing else. So the row goes
+/// stale the moment upstream moves the operation back to the read scope (it
+/// should be `Guards::Read` again) or behind some further scope (which this
+/// classification wouldn't describe).
+#[test]
+fn private_gates_name_operations_the_contract_puts_behind_the_scope() {
+    let constants = operation_constants(&product_sources());
+    let contract = crate::common::contract::current();
+    let mut wrong = vec![];
+    for g in GATES.iter().filter(|g| g.guards == Guards::Private) {
+        for op in constants.get(g.constant).cloned().unwrap_or_default() {
+            let scopes = contract.oauth_scopes(&op);
+            let needs_private = scopes.as_ref().is_some_and(|s| {
+                s.iter().any(|s| s == blyg_core::api::PRIVATE_SCOPE)
+                    && s.iter()
+                        .all(|s| s == blyg_core::api::PRIVATE_SCOPE || s == READ_SCOPE)
+            });
+            if !needs_private {
+                wrong.push(format!(
+                    "crates/{}: {op} needs {}\n    it guards: {}",
+                    g.constant,
+                    scopes.map_or_else(|| "the owner's session".to_string(), |s| s.join(", ")),
+                    g.what
+                ));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "A GATES row says the contract puts this read behind {}, and the vendored contract\n\
+         says otherwise. Make it Guards::Read if the read scope is enough again (and gate it\n\
+         on an operation that scope is listed), or classify the scope it really needs:\n{}",
+        blyg_core::api::PRIVATE_SCOPE,
+        wrong.join("\n")
     );
 }
 

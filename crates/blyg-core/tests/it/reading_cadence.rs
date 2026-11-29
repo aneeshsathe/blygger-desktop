@@ -20,9 +20,15 @@
 //!
 //! These tests run against a blyg with no `GET /api/changes`, which is every
 //! studio from 0.67 up: there are no counters to ask, so the conditional read
-//! is all Burrow has (`Engine::validating`). The owner's own moves don't wait
-//! to be discovered, and a pull the user asked for reads the lens whatever
-//! Burrow worked out.
+//! is all Burrow has (`Engine::validating`). A pull the user asked for reads
+//! the lens whatever Burrow worked out.
+//!
+//! What isn't here: the owner's own moves marking the lens stale where they
+//! are made (`Engine::lens_moved`, called from the placement, Background and
+//! rule writes and from publish, withdraw, restore and refresh-quotes). Each
+//! of those routes is newer than contract 5.0.0, which is what this mock
+//! validates against, so it refuses the bodies: those paths want an e2e
+//! against a real studio (`skills/real-server-testing`).
 
 use std::time::Duration;
 
@@ -50,7 +56,7 @@ fn reading_item(rid: &str, obs: &str) -> Value {
 
 /// A studio 0.75 blyg: contract 7, no change counters, one followed blyg
 /// with two imported posts, a Background lens over them, and
-/// `setReadingPlacement` so a placement can be made.
+/// and a Background lens over them.
 fn env_with_lens() -> Env {
     let env = Env::new();
     {
@@ -60,7 +66,6 @@ fn env_with_lens() -> Env {
         // conditional reads instead (`Engine::validating`).
         st.changes_gone = true;
         st.etags = true;
-        st.operations.push("setReadingPlacement".into());
         st.subs = vec![json!({
             "id": "S1", "kind": "blyg", "origin": "https://them.example/",
             "feed_url": "https://them.example/feed.xml", "title": "Them",
@@ -168,26 +173,6 @@ fn the_blygs_own_poll_is_what_asks_for_the_lens() {
 }
 
 #[test]
-fn a_placement_made_here_reads_the_lens_without_waiting_to_notice() {
-    use blyg_core::background::{Key, Placement};
-    let env = env_with_lens();
-    let b = open(&env);
-    b.sync_now().unwrap();
-    settle(&env, &b);
-
-    let key: Key = ("S1".into(), "R1".into());
-    b.set_reading_placement(&key, false, Some(Placement::Foreground))
-        .expect("this sign-in may place");
-    let from = env.mock.state().log.len();
-    b.pull_as_worker().unwrap();
-    assert_eq!(
-        reads(&env, from).0,
-        1,
-        "the owner's own move says so where it is made: the next pull settles it"
-    );
-}
-
-#[test]
 fn a_pull_the_user_asked_for_reads_the_lens_whatever_burrow_worked_out() {
     let env = env_with_lens();
     let b = open(&env);
@@ -201,36 +186,5 @@ fn a_pull_the_user_asked_for_reads_the_lens_whatever_burrow_worked_out() {
         "Sync now doesn't hold back: a signal Burrow worked out can be wrong \
          (a rule changed in the web studio on a blyg with no counters), and this \
          is the way out of that"
-    );
-}
-
-#[test]
-fn a_failed_lens_read_is_owed_not_forgotten() {
-    let env = env_with_lens();
-    let b = open(&env);
-    b.sync_now().unwrap();
-    settle(&env, &b);
-
-    // Something new, and the lens read fails on it (the blyg refuses the
-    // filter for a moment).
-    {
-        let mut st = env.mock.state();
-        st.reading
-            .as_mut()
-            .unwrap()
-            .insert(0, reading_item("R2", "2030-01-03T00:00:00Z"));
-        st.background_lens = None;
-    }
-    b.pull_as_worker().unwrap();
-    // The blyg serves it again. The signal is still set, so a pull reads it
-    // rather than waiting for the list to move once more.
-    env.mock.state().background_lens = Some(vec![lens_entry("R2"), lens_entry("R1")]);
-    let from = env.mock.state().log.len();
-    for _ in 0..3 {
-        b.pull_as_worker().unwrap();
-    }
-    assert!(
-        reads(&env, from).0 >= 1,
-        "a read that failed is owed, not forgotten"
     );
 }

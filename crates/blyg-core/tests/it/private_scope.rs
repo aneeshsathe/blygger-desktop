@@ -204,7 +204,7 @@ fn a_hidden_item_is_left_out_of_the_summarys_counts_without_a_403() {
     let b = open(&env);
     b.sync_now().unwrap();
     hide(&env, &id_of(&env, "the first one"));
-    hide(&env, &id_of(&env, "the third"));
+    hide(&env, &id_of(&env, "# The third\nbody"));
     b.sync_now().expect("a quieter summary is not an error");
     assert_eq!(b.items().len(), 3, "nothing held here went");
 }
@@ -232,6 +232,10 @@ fn a_private_status_is_not_a_kind_burrow_chokes_on() {
             .map(|i| i.id.clone())
             .expect("an item");
         st.items.get_mut(&id).unwrap().status = "private".into();
+        // The mock checks its own answers against contract 5.0.0, whose
+        // `Item.status` has no `private`: the point of the test is a value
+        // from a *newer* contract, so these answers aren't checked.
+        st.unchecked.push("/api/items".into());
     }
     let b = open(&env);
     b.sync_now().expect("a private item's row reads like any other");
@@ -318,7 +322,7 @@ fn a_blyg_that_records_its_own_disclosure_is_asked_once_a_session() {
     b.sync_now().unwrap();
     let before = env.mock.state().log.len();
 
-    let body = "[TK]write a line=a generated line[/TK]";
+    let body = "[TK]write a line[=]a generated line[/TK]";
     let id = b.create_draft(Kind::Fragment, body).unwrap();
     save_generated(&b, &id, body);
 
@@ -339,7 +343,7 @@ fn a_blyg_that_records_its_own_disclosure_is_asked_once_a_session() {
     // Every save after the probe costs exactly one request: nothing offers
     // the key again this session.
     let before = env.mock.state().log.len();
-    let body = "[TK]write a line=a generated line, longer[/TK]";
+    let body = "[TK]write a line[=]a generated line, longer[/TK]";
     save_generated(&b, &id, body);
     assert_eq!(
         item_writes(&env, before).len(),
@@ -356,7 +360,7 @@ fn a_blyg_that_takes_provenance_again_is_believed_next_launch() {
     // launch asks again — otherwise one refusal, right or wrong, would end
     // disclosure on that blyg for good.
     let env = env_refusing_provenance();
-    let body = "[TK]write a line=a generated line[/TK]";
+    let body = "[TK]write a line[=]a generated line[/TK]";
     let id = {
         let b = open(&env);
         b.sync_now().unwrap();
@@ -376,7 +380,7 @@ fn a_blyg_that_takes_provenance_again_is_believed_next_launch() {
     );
     // ...and the first push of a generated save asks again, lands, and
     // clears it. The disclosure held here all along is what goes.
-    save_generated(&b, &id, "[TK]write a line=a generated line, again[/TK]");
+    save_generated(&b, &id, "[TK]write a line[=]a generated line, again[/TK]");
     assert!(
         b.provenance_available(),
         "a push that landed clears the mark: a blyg that takes provenance again \

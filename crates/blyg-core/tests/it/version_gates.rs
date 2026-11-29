@@ -55,8 +55,8 @@ const ALLOWED: &[Allowed] = &[
     },
     Allowed {
         file: "blyg-core/src/api/mod.rs",
-        func: "contract_version",
-        why: "the one reader of the field: it hands the string on, and decides nothing",
+        func: "capabilities_read",
+        why: "the one reader of the field: it hands the string (and the granted scopes) on, and decides nothing",
     },
     Allowed {
         file: "blyg-core/src/api/mod.rs",
@@ -69,19 +69,9 @@ const ALLOWED: &[Allowed] = &[
         why: "connecting refuses a contract that is too old, through `contract`",
     },
     Allowed {
-        file: "blyg-core/src/sync/mod.rs",
-        func: "check_server",
-        why: "a sync starts with the major check, through `contract`",
-    },
-    Allowed {
         file: "blyg-core/src/sync/background.rs",
         func: "lens_memory_key",
         why: "a cache key, compared whole: a studio whose lens read answered plain rows is asked again once its contract changes; the lens's own answer decides Background",
-    },
-    Allowed {
-        file: "blyg-core/src/sync/newer.rs",
-        func: "recheck_contract",
-        why: "the major check again mid-session, before a list removes anything",
     },
     Allowed {
         file: "blyg-core/src/api/mod.rs",
@@ -619,7 +609,7 @@ fn the_allowed_readers_are_seen_in_todays_code() {
         readers(&src).into_iter().map(|r| r.func).collect()
     };
     let api = read("blyg-core/src/api/mod.rs");
-    for func in ["contract", "takes_whole_blyg", "contract_version"] {
+    for func in ["contract", "takes_whole_blyg", "capabilities_read"] {
         assert!(api.iter().any(|f| f == func), "{func}: {api:?}");
     }
     assert_eq!(read("blyg-core/src/contacts.rs"), ["natural_grammar"]);
