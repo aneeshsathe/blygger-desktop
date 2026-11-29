@@ -61,6 +61,10 @@ publish time ([AI helpers](ai.md)).
 
 ### Smaller things
 
+- **Reading › Saved** says whether Saved reached your blyg, the way Saved's
+  own sheet (⌘B) always did.
+- **A notice that waits for you** can be cleared with esc, and its last line
+  says so.
 - **Browsing a minified blyg:** a page whose minifier drops the quotes a
   value doesn't need now has its item recognised behind the link.
 - **Browsing a WordPress page:** a page offering oEmbed autodiscovery lists

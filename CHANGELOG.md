@@ -54,6 +54,15 @@ link, and a page whose CMS offers oEmbed, name their item again.
   Burrow reads from the blyg's sign-in metadata rather than from any version
   number.
 
+  One name for that permission throughout, too — the word your blyg's own
+  Client access page prints. In one sign-in you could meet it three times
+  over: the blyg's refusal named the wire scope (`owner:private`), the notice
+  called it "the private permission", and the line saying what a token needs
+  ran "…manage, and `reading:state` and private where offered", with two
+  `and`s in a row. A refusal now names the permission the way the page you're
+  sent to does, and the Connect sheet asks for the same list as that refusal
+  rather than a second copy of it that had never heard of `private`.
+
 ### Changed
 - **Burrow speaks blygger-studio's API contract 7** (studio 0.73 to 0.75), and
   asks a blyg for the `owner:private` permission at sign-in. A studio that
@@ -89,6 +98,15 @@ link, and a page whose CMS offers oEmbed, name their item again.
   replace from such a sign-in can't drop another device's private entry. And
   Saved never reads "Synced with your blyg." while the list here isn't the one
   the blyg agreed.
+- **Reading › Saved says whether Saved reached your blyg.** The four lines
+  that say where Saved stands — synced, syncing, kept here until Burrow is
+  updated, kept here because this sign-in can't change it — rendered in
+  exactly one place: Saved's own sheet (⌘B), which lists your own posts.
+  Reading › Saved, where the posts you save from other blygs are and where
+  you go to look at Saved, showed no sync state at all, so the fix above was
+  invisible precisely where people keep Saved. The line is under the Saved
+  header in the Reader now, and it is the same line, from the same place
+  (`reading::shelf_lens::source_note`), so the two can't drift apart.
 - **Burrow lets the blyg's own poll set the pace, instead of a timer.** A
   studio short-circuits a conditional read only for the operations in its
   allow-list; `GET /api/reading`, which the Background lens is read through, is
@@ -117,6 +135,18 @@ link, and a page whose CMS offers oEmbed, name their item again.
   is kept for the session (`api::refuses_key`). A blyg that takes disclosure
   again is believed at the next launch, so one refusal can't end disclosure
   there for good.
+
+  The notice it raises says it in the writer's words. It used to read "…so a
+  blyg a scope drew on is never told", which asked someone in the middle of a
+  draft to know that a gap's instruction is called a scope. It now says that
+  the blygs the text read get no credit and no mention.
+- **A notice that waits for you can be dismissed from the keyboard, and says
+  how.** Three notices stay on screen until they're dismissed — your blyg
+  runs a newer studio, this sign-in can't see your private posts, this blyg
+  records AI disclosure itself — and a click was the only thing that cleared
+  any of them, which nothing on the card said. esc clears one now, and the
+  card's last line says so. With no notice up, esc still does exactly what it
+  did before: the key goes straight back to whatever was going to handle it.
 - **Browsing: a link to a minified blyg names its item again.** A static-site
   minifier leaves off the quotes a value doesn't need, so a Hugo-built page's
   item link reads `<link rel=alternate type=application/json href=…>`
