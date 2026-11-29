@@ -458,6 +458,31 @@ const MIGRATIONS: &[&str] = &[
     DROP TABLE shelf;
     ALTER TABLE shelf_v22 RENAME TO shelf;
     "#,
+    // v23 --- private items --- (store/private.rs, contract 7.0.0, studio
+    // 0.73) The notebook. An item the blyg calls private is already held:
+    // `items.status` keeps the blyg's own word, `private` included. What
+    // isn't is how far its private history has got (`private_version`: the
+    // latest p-number known here, NULL until one is), and whether its
+    // working copy drew on a private item (`private_taint`: the studio's
+    // `GenerationProvenance.private`, which bars a public publish).
+    //
+    // `private_versions` is the history the panel shows (p1, p2, …), one row
+    // per private version, replaced from `GET /items/{id}/private-versions`
+    // under the prune decision like every other served list.
+    r#"
+    ALTER TABLE items ADD COLUMN private_version INTEGER;
+    ALTER TABLE items ADD COLUMN private_taint INTEGER NOT NULL DEFAULT 0;
+
+    CREATE TABLE private_versions (
+        local_id      TEXT NOT NULL REFERENCES items(local_id) ON DELETE CASCADE,
+        version       INTEGER NOT NULL,
+        published_at  TEXT NOT NULL,
+        note          TEXT,
+        content_md    TEXT NOT NULL DEFAULT '',
+        content_html  TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY (local_id, version)
+    );
+    "#,
 ];
 
 /// Returns whether any migration ran.

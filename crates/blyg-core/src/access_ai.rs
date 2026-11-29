@@ -546,6 +546,12 @@ pub struct PublishExtras {
     /// --- tangle --- `tangle: true`: the author confirmed the new items the
     /// thread's spans make (sent only after `CoreError::TangleConfirm`).
     pub tangle: bool,
+    /// --- private items --- `visibility`, sent **only** when the author
+    /// chose in that action (contract 7.0.0). `None` sends no key, so the
+    /// blyg's `Settings::default_visibility` decides — the one setting a
+    /// notebook's owner set to protect themselves. `Default` is `None`, so
+    /// every existing caller keeps naming nothing.
+    pub visibility: Option<crate::model::Visibility>,
 }
 
 // ------------------------------------------- change categories (pure, ported)

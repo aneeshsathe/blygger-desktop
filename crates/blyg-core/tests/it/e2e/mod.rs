@@ -28,6 +28,7 @@ mod conditional;
 mod lens_arming; // --- reading cadence ---
 mod links;
 mod maths;
+mod private_items; // --- private items ---
 mod sign_in_path;
 mod studio069;
 mod studio071;

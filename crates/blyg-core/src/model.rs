@@ -233,6 +233,117 @@ pub struct Version {
     pub endcap: bool,
 }
 
+/// --- private items --- What a publish does with the words (contract 7.0.0,
+/// `POST /items/{id}/publish {visibility}`): `public` is an ordinary publish,
+/// and raises a private item to public as v1; `private` keeps a private
+/// version no public route serves and makes the item's status `private`. Only
+/// an item that has never gone public can go private.
+///
+/// Burrow sends the key **only** when the author chose in that action
+/// ([`crate::access_ai::PublishExtras::visibility`]). Omitted, the blyg's
+/// [`Settings::default_visibility`] decides, which is the one setting a
+/// notebook's owner set to protect themselves: a client that always sent
+/// `public` would silently override it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Visibility {
+    #[default]
+    Public,
+    Private,
+}
+
+impl Visibility {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Visibility::Public => "public",
+            Visibility::Private => "private",
+        }
+    }
+
+    /// The contract's two values; anything else is no visibility Burrow knows.
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "public" => Some(Visibility::Public),
+            "private" => Some(Visibility::Private),
+            _ => None,
+        }
+    }
+
+    pub fn is_private(self) -> bool {
+        self == Visibility::Private
+    }
+}
+
+/// --- private items --- One private version of one of your items
+/// (`GET /items/{id}/private-versions`, contract 7.0.0): the owner's notebook
+/// history. Its counter is its own — p1, p2, … — and never a public version
+/// number, so a label saying "v2" would name a version nobody can read
+/// ([`PrivateVersion::label`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PrivateVersion {
+    /// The item's server id.
+    pub item_id: String,
+    pub version: u32,
+    pub note: Option<String>,
+    pub published_at: String,
+    pub content_md: String,
+    /// Rendered for the owner's reader: a `[[id]]` that resolves is an
+    /// anchor, anything else stays as typed. Remote data as far as display
+    /// goes: sanitized before it is drawn, like every served HTML.
+    pub content_html: String,
+}
+
+impl PrivateVersion {
+    /// How a private version is named: `p2`, never `v2`.
+    pub fn label(&self) -> String {
+        format!("p{}", self.version)
+    }
+}
+
+/// --- private items --- What one of your items is to the private surface:
+/// whether the blyg calls it private, how far its private history has got,
+/// and whether its working copy drew on a private item.
+///
+/// One structure rather than booleans in three places. It is *not* a fifth
+/// [`Status`]: a private item's `status` reads as [`Status::Draft`] here,
+/// because adding a variant would reach every match on `Status` across the
+/// UI crates, and the UI wave that needs the distinction is the change that
+/// should make it. Until then this is the one answer
+/// ([`crate::Backend::private_state`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct PrivateState {
+    /// The blyg's own word (`status: "private"`): published privately, and
+    /// served by no public route.
+    pub private: bool,
+    /// The newest private version known here (p1, p2, …), whether or not
+    /// the item is still private: a fact about its history, so an item
+    /// raised to public still names the p-numbers it had.
+    pub version: Option<u32>,
+    /// `GenerationProvenance.private`: a generated scope drew on a private
+    /// item, so these words may publish only privately. The studio keeps the
+    /// mark in a column of its own and refuses a public publish on it; this
+    /// is what a client can see of it.
+    pub tainted: bool,
+}
+
+impl PrivateState {
+    pub fn is_private(&self) -> bool {
+        self.private
+    }
+
+    /// The newest private version's label (`p2`), when one is known.
+    pub fn latest_label(&self) -> Option<String> {
+        self.version.map(|v| format!("p{v}"))
+    }
+
+    /// Whether these words may go public at all. A private *item* may: being
+    /// raised to public is the point of a notebook that shares deliberately.
+    /// Tainted words may not, whatever became of the source they drew on.
+    pub fn publishes_publicly(&self) -> bool {
+        !self.tainted
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SubscriptionKind {
@@ -1124,6 +1235,20 @@ pub struct Settings {
     /// `None` when the server doesn't report it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub picker_typing: Option<PickerTyping>,
+    /// --- private items --- What a publish that names no visibility does to
+    /// an item that was never public (contract 7.0.0). Read to label the
+    /// publish button before the author presses it, and written when they
+    /// change it. `None` when the server doesn't report it, and then never
+    /// sent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_visibility: Option<Visibility>,
+    /// --- private items --- The newest studio release whose own walk-through
+    /// the owner has finished or dismissed (`setupSeenVersion`). Burrow has
+    /// a tour of its own, so this is **carried, never acted on**: it is here
+    /// so a round trip through Burrow doesn't clear what the web studio set.
+    /// `None` when the server doesn't report it, and then never sent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setup_seen_version: Option<String>,
 }
 
 /// --- hoppers --- One of the owner's hoppers: a named collection of posts,
@@ -1269,6 +1394,12 @@ pub struct ScopeProvenance {
     pub pages: Vec<PageSource>,
     /// ISO-8601 generation time; `None` = now.
     pub at: Option<String>,
+    /// --- private items --- `GenerationProvenance.private` (contract
+    /// 7.0.0): this scope's output drew on a private item, so the working
+    /// copy reads like a private item and publishes only privately. The
+    /// studio writes it; a client only ever reads it, and it goes back as
+    /// the contract spells it (the literal `true`; never `false`).
+    pub private: bool,
     /// Sources Burrow can't read as a post or a page (a newer kind, a page
     /// without its citation, a post whose version isn't a number), as
     /// served.
@@ -1336,6 +1467,10 @@ struct WireScope {
     /// as served.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     at: Option<serde_json::Value>,
+    /// --- private items --- The contract's enum is `[true]`, so an unmarked
+    /// scope carries no key at all rather than `false`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    private: bool,
     #[serde(flatten)]
     extra: serde_json::Map<String, serde_json::Value>,
 }
@@ -1374,6 +1509,7 @@ impl From<WireScope> for ScopeProvenance {
             sources,
             pages,
             at,
+            private: w.private,
             other,
             extra,
         }
@@ -1393,6 +1529,7 @@ impl From<ScopeProvenance> for WireScope {
             model: p.model,
             sources,
             at: p.at.map(serde_json::Value::String),
+            private: p.private,
             extra: p.extra,
         }
     }

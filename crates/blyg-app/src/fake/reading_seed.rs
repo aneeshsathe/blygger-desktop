@@ -750,6 +750,11 @@ pub fn seed(now: DateTime<Utc>) -> Seed {
         show_responses_default: Some(false),
         highlight_generated_default: Some(false),
         picker_typing: Some(PickerTyping::Auto),
+        // --- private items --- the sample blyg publishes publicly unless
+        // the author chooses otherwise, and has finished studio 0.75's own
+        // walk-through (carried, never acted on: Burrow has its own tour).
+        default_visibility: Some(blyg_core::Visibility::Public),
+        setup_seen_version: Some("0.75.0".into()),
     };
 
     // "On friction": v1 first, v2 pinned, v3 current.

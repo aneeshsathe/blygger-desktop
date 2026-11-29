@@ -8,8 +8,8 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::model::{
-    Author, AuthorLink, Kind, Mention, PickerTyping, ReadingItem, ResponsesMode, Settings, Status,
-    Subscription, SubscriptionKind, Version,
+    Author, AuthorLink, Kind, Mention, PickerTyping, PrivateVersion, ReadingItem, ResponsesMode,
+    Settings, Status, Subscription, SubscriptionKind, Version,
 };
 
 /// `GET /api/items` element and `GET /api/items/:id` body (the contract's
@@ -69,6 +69,22 @@ pub struct WireItem {
     /// absent on a studio that doesn't serve the member.
     #[serde(default)]
     pub syndication: Option<Value>,
+    /// --- private items --- the collections this item is a member of
+    /// (`GET /api/items/:id`'s `hoppers`, contract 7.0.0). Empty on a studio
+    /// that doesn't serve the member, and on `GET /api/items`'s rows, which
+    /// don't carry it.
+    #[serde(default)]
+    pub hoppers: Vec<ItemHopper>,
+}
+
+/// --- private items --- One `hoppers` entry of `GET /api/items/:id`: a
+/// collection the item is in. A public one shows the item on its page and
+/// feed once the item is public, which is what a raise-to-public has to say.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct ItemHopper {
+    pub id: String,
+    pub name: String,
+    pub public: bool,
 }
 
 impl WireItem {
@@ -139,6 +155,33 @@ impl WireItem {
 
     pub fn local_status(&self) -> Status {
         parse_status(&self.status)
+    }
+
+    /// --- private items --- The blyg's own word: `status: "private"`. Asked
+    /// rather than [`WireItem::local_status`], which reads a private item as
+    /// a [`Status::Draft`] (contract 7's fifth status has no local variant:
+    /// `model::PrivateState`).
+    pub fn is_private(&self) -> bool {
+        self.status == PRIVATE_STATUS
+    }
+
+    /// --- private items --- The collections a raise-to-public would show
+    /// this item on.
+    pub fn public_hoppers(&self) -> impl Iterator<Item = &ItemHopper> {
+        self.hoppers.iter().filter(|h| h.public)
+    }
+
+    /// --- private items --- Whether any generated scope the blyg served
+    /// carries `GenerationProvenance.private`: these words drew on a private
+    /// item and may publish only privately. `None` when the item carries no
+    /// `provenance` member at all (unknown, not "no").
+    pub fn private_taint(&self) -> Option<bool> {
+        let scopes = self.provenance.as_ref()?;
+        Some(scopes.iter().any(|s| {
+            s.as_ref()
+                .and_then(crate::model::ScopeProvenance::from_served)
+                .is_some_and(|p| p.private)
+        }))
     }
 
     /// `stubOf` may also be `{url}` for an L0 stub, which `RemoteRef` can't hold.
@@ -302,6 +345,13 @@ pub struct WireSettings {
     pub highlight_generated_default: Option<bool>,
     #[serde(deserialize_with = "crate::model::lenient")]
     pub picker_typing: Option<PickerTyping>,
+    /// --- private items --- `defaultVisibility`. An unreadable value reads
+    /// as absent, so a visibility a later contract adds doesn't fail the
+    /// whole settings read.
+    #[serde(deserialize_with = "crate::model::lenient")]
+    pub default_visibility: Option<crate::model::Visibility>,
+    /// --- private items --- `setupSeenVersion`, carried and never acted on.
+    pub setup_seen_version: Option<String>,
 }
 
 impl From<WireSettings> for Settings {
@@ -319,6 +369,8 @@ impl From<WireSettings> for Settings {
             show_responses_default: w.show_responses_default,
             highlight_generated_default: w.highlight_generated_default,
             picker_typing: w.picker_typing,
+            default_visibility: w.default_visibility,
+            setup_seen_version: w.setup_seen_version,
         }
     }
 }
@@ -355,12 +407,21 @@ pub fn kind_str(k: Kind) -> &'static str {
     }
 }
 
+/// --- private items --- The blyg's `Item.status` for a private item
+/// (contract 6.4.0). It is stored verbatim in `items.status` (see
+/// `store::merge_one` and `store::insert_wire`), so the store is where the
+/// answer comes from (`Store::private_state`), and this is its one spelling.
+pub const PRIVATE_STATUS: &str = "private";
+
 pub fn parse_status(s: &str) -> Status {
     match s {
         "public" => Status::Public,
         "withdrawn" => Status::Withdrawn,
         // Local-only (never on the wire): stored in `items.status`.
         "scratch" => Status::Scratch,
+        // `private` (contract 6.4.0) lands here too: it is published, but
+        // not publicly, and no local `Status` says that yet. What a caller
+        // asks instead is `Store::private_state` / `WireItem::is_private`.
         _ => Status::Draft,
     }
 }
@@ -398,6 +459,8 @@ pub struct Created {
 /// `POST /api/items/:id/publish` → `{ok, revision, version, warning?}`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Published {
+    /// The *public* version counter: 0 until the item first goes public, and
+    /// still 0 after a private publish ([`Published::private_version`]).
     pub version: u32,
     #[serde(default)]
     pub revision: u64,
@@ -409,6 +472,10 @@ pub struct Published {
     /// --- tangle --- the parts minted or finished, in source order (5.12.0).
     #[serde(default)]
     pub parts: Vec<PublishedPart>,
+    /// --- private items --- the private version this publish added (p1, p2,
+    /// …; contract 7.0.0). `None` for an ordinary publish.
+    #[serde(default, rename = "privateVersion")]
+    pub private_version: Option<u32>,
 }
 
 /// One `parts` entry of a publish: a new item, published before the thread.
@@ -447,6 +514,54 @@ pub struct ReadingPage {
     /// cursor's generation moved: a feed poll, a thumb, a hopper). Only a
     /// first page is compared.
     pub unchanged: bool,
+}
+
+/// --- private items --- One page of `GET /api/items/{id}/private-versions`:
+/// its rows and the cursor for the next page (`None`: the last one). `None`
+/// for a body that isn't a page of that list at all, so a studio answering
+/// something else is not read as an empty history.
+pub fn private_version_page(body: &Value) -> Option<(Vec<PrivateVersion>, Option<String>)> {
+    let page = body.get("page")?.as_object()?;
+    let rows = body.get("items")?.as_array()?;
+    let next = page
+        .get("nextCursor")
+        .and_then(Value::as_str)
+        .map(str::to_string);
+    let rows = rows
+        .iter()
+        .filter_map(|r| serde_json::from_value::<WirePrivateVersion>(r.clone()).ok())
+        .map(WirePrivateVersion::into_private_version)
+        .collect();
+    Some((rows, next))
+}
+
+/// The contract's `PrivateVersion`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WirePrivateVersion {
+    item_id: String,
+    version: u32,
+    #[serde(default)]
+    note: Option<String>,
+    #[serde(default)]
+    published_at: String,
+    #[serde(default)]
+    content_md: String,
+    #[serde(default)]
+    content_html: String,
+}
+
+impl WirePrivateVersion {
+    fn into_private_version(self) -> PrivateVersion {
+        PrivateVersion {
+            item_id: self.item_id,
+            version: self.version,
+            note: self.note,
+            published_at: self.published_at,
+            content_md: self.content_md,
+            content_html: self.content_html,
+        }
+    }
 }
 
 /// `GET /api/reading/imported` serves at most this many rows a page.

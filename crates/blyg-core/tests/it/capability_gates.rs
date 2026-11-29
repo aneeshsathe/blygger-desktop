@@ -469,6 +469,13 @@ const GATES: &[Gate] = &[
         guards: Guards::Read,
         what: "reading many items in one request (a POST, on the read scope)",
     },
+    // --- private items --- contract 7.0.0 put one item's private history
+    // behind `owner:private`, the scope that is the notebook itself.
+    Gate {
+        constant: "blyg-core/src/api/mod.rs::PRIVATE_VERSIONS_OPERATION",
+        guards: Guards::Private,
+        what: "reading and showing one item's private history (p1, p2, …)",
+    },
     Gate {
         constant: "blyg-core/src/background.rs::OPERATION",
         guards: Guards::Write,

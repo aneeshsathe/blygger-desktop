@@ -48,6 +48,43 @@ pub enum CoreError {
     /// with `PublishExtras::tangle` (tangling plan §2.2).
     #[error("publishing this thread also publishes {count} new item{}", if *.count == 1 { "" } else { "s" })]
     TangleConfirm { count: usize, parts: Vec<String> },
+    /// --- private items --- 400 `invalid-input` whose `details.errors`
+    /// name a private item: the text quotes or links one, and a version no
+    /// public route serves cannot be quoted by one that is served. Each
+    /// refusal is carried whole, so a surface can point at the directive
+    /// the author wrote rather than at one message for all of them.
+    #[error(
+        "{} name{} an item that is private",
+        if .refusals.len() == 1 { "that text names a quote or link to" } else { "that text has quotes or links that" },
+        if .refusals.len() == 1 { "s" } else { "" }
+    )]
+    NamesPrivate { refusals: Vec<DirectiveRefusal> },
+    /// --- private items --- A published item cannot be made private
+    /// (contract 7.0.0; the studio answers 409 `conflict`). Refused here
+    /// before anything is sent: Burrow knows the item's version.
+    #[error("this post is already public; withdraw it instead of making it private")]
+    CannotMakePrivate,
+    /// --- private items --- A public publish of words a generated scope
+    /// drew from a private item (`GenerationProvenance.private`). The studio
+    /// refuses it from a column of its own, whatever became of the source;
+    /// this is the same answer, given before the author has written a whole
+    /// post.
+    #[error(
+        "this post holds text drawn from a private item: publish it privately, \
+         or discard those changes"
+    )]
+    PrivateTaint,
+    /// --- private items --- 403 on a publish that was private: this
+    /// sign-in doesn't hold the permission that would let it write a private
+    /// item. `by_default` is whether the blyg's `defaultVisibility` made the
+    /// publish private rather than the author choosing it, which is the case
+    /// an owner has nothing to act on without being told.
+    #[error(
+        "{}, and this sign-in can't write private items. Sign in again and allow \"{}\".",
+        if *.by_default { "this blyg publishes privately by default" } else { "that publish was private" },
+        crate::private_permission!()
+    )]
+    PrivateWriteRefused { by_default: bool },
     /// Item has never reached the server (still local-only) and the op needs a server id.
     #[error("not on the server yet — still syncing")]
     NotSynced,
@@ -63,6 +100,16 @@ pub enum CoreError {
 }
 
 pub type Result<T> = std::result::Result<T, CoreError>;
+
+/// --- private items --- One `details.errors` entry of a publish refusal:
+/// the directive as the author wrote it (`![[id]]`, `[[id]]`) and the
+/// studio's reason for refusing it. Kept as a pair so a surface can mark the
+/// text, rather than flattened into one sentence.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DirectiveRefusal {
+    pub directive: String,
+    pub reason: String,
+}
 
 /// The message of a [`stale`] refusal.
 pub const STALE_MESSAGE: &str = "changed since it was read";
@@ -92,6 +139,10 @@ pub struct PublishOutcome {
     /// own text must take this, or it would save the spans back and the next
     /// publish would mint them again.
     pub rewritten: Option<String>,
+    /// --- private items --- The private version this publish added (p1,
+    /// p2, …), when it was a private publish. `version` is then 0 and
+    /// `permalink` empty: no public route serves a private version.
+    pub private_version: Option<u32>,
 }
 
 /// Someone's post fetched from its public item document because it isn't
@@ -436,6 +487,96 @@ pub trait Backend: Send + Sync {
     // ---------- remote (blocking) ----------
     /// Flush this item's outbox first, then publish.
     fn publish(&self, id: &LocalId, note: Option<&str>) -> Result<PublishOutcome>;
+
+    // --- private items --- The notebook (contract 7.0.0, studio 0.73).
+    // Everything here is additive and defaulted: a backend that doesn't
+    // serve private items answers as a blyg with none.
+
+    /// What a publish that names no visibility does to an item that was
+    /// never public, as the blyg's settings last said
+    /// (`Settings::default_visibility`). Local, instant: a surface reads it
+    /// to label the publish button *before* the author presses it, which is
+    /// the whole reason Burrow carries the setting.
+    fn default_visibility(&self) -> Visibility {
+        Visibility::Public
+    }
+
+    /// Publish privately: `visibility: "private"` named in this action.
+    /// Only an item that has never gone public can; a published one is
+    /// [`CoreError::CannotMakePrivate`]. The outcome's `version` is 0 and
+    /// its `permalink` empty — no public route serves a private version —
+    /// and `private_version` is p1, p2, …
+    fn publish_privately(&self, id: &LocalId, note: Option<&str>) -> Result<PublishOutcome> {
+        self.publish_with(
+            id,
+            note,
+            &crate::access_ai::PublishExtras {
+                visibility: Some(Visibility::Private),
+                ..Default::default()
+            },
+        )
+    }
+
+    /// What one of your items is to the private surface: private, how far
+    /// its private history has got, and whether its working copy drew on a
+    /// private item. Local, instant. **The one answer**: a private item's
+    /// `Item::status` reads as [`Status::Draft`], because contract 7's fifth
+    /// status has no local variant yet (`model::PrivateState`).
+    fn private_state(&self, id: &LocalId) -> PrivateState {
+        let _ = id;
+        PrivateState::default()
+    }
+
+    /// The notebook's list: every item the blyg calls private, newest
+    /// updated first. Local, instant.
+    ///
+    /// Burrow reads it from the item list it already walks (`status:
+    /// "private"` comes down with every row), never from a second
+    /// `GET /items?status=private` walk.
+    fn private_items(&self) -> Vec<Item> {
+        Vec::new()
+    }
+
+    /// The notebook's own search: its private items, every word matching, as
+    /// the blyg's `GET /search` answers for the owner (its hits marked
+    /// `private: true`). The `[[` / `![[` picker ([`Backend::pick_search`])
+    /// never offers one, because a publish naming a private item is refused.
+    fn private_picks(&self, q: &crate::pick::PickQuery) -> Vec<crate::pick::Pickable> {
+        let words = crate::pick::words(&q.text);
+        let rows = self
+            .private_items()
+            .iter()
+            .filter_map(|it| crate::pick::notebook(it, q, &words))
+            .collect();
+        crate::pick::finish(rows, q)
+    }
+
+    /// Whether this blyg serves one item's private history to this sign-in
+    /// (`listPrivateVersions`, which the studio lists only to an access
+    /// holding `owner:private`). Local, as the capabilities last said; a
+    /// surface hides the history panel rather than showing it empty.
+    fn private_history_served(&self) -> bool {
+        false
+    }
+
+    /// One item's private history, oldest first (p1, p2, …). Remote, and
+    /// held for the panel; empty when the blyg doesn't serve it to this
+    /// sign-in ([`Backend::private_history_served`]).
+    fn private_versions(&self, id: &LocalId) -> Result<Vec<PrivateVersion>> {
+        let _ = id;
+        Ok(Vec::new())
+    }
+
+    /// The collections this item is a member of, with whether each is
+    /// public (`GET /items/{id}`'s `hoppers`). What a raise-to-public has to
+    /// name: a public collection shows the item on its page and feed once
+    /// the item is public. Remote.
+    fn item_hoppers(&self, id: &LocalId) -> Result<Vec<crate::api::wire::ItemHopper>> {
+        let _ = id;
+        Ok(Vec::new())
+    }
+    // --- end private items ---
+
     fn withdraw(&self, id: &LocalId, note: Option<&str>) -> Result<u32>;
     /// Irrevocable. UI must confirm first.
     fn pin(&self, id: &LocalId, version: u32) -> Result<()>;

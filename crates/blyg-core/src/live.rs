@@ -176,6 +176,13 @@ const CONTACTS_SERVED_META: &str = "contacts.served";
 /// before any check, and offline.
 const STUDIO_VERSION_META: &str = "studio.version";
 
+/// --- private items --- Whether this blyg served one item's private history
+/// to this sign-in ("1"/"0"), as the last read found. A remembered
+/// "not offered" lives here and not in the data dir's `state.json` (skill
+/// `capability-gating`), so a surface can hide the panel from launch instead
+/// of showing it empty.
+const PRIVATE_HISTORY_META: &str = "private.history_served";
+
 /// --- loose ends --- your posts a verified mention names, as last fetched.
 const MENTIONED_META: &str = "loose_ends.mentioned";
 /// --- contacts --- The Mentions lens's last answer (JSON key pairs).
@@ -421,6 +428,24 @@ impl LiveBackend {
             .server_id
             .map(|s| s.0)
             .ok_or(CoreError::NotSynced)
+    }
+
+    /// --- private items --- What a publish will actually do: what the
+    /// author chose in this action, else — while the item was never public —
+    /// the blyg's `defaultVisibility`, else public. The studio's own rule
+    /// (`src/api.ts`'s `publishItemOperation`), read here so Burrow can
+    /// refuse locally and word a 403 truthfully; Burrow still sends no
+    /// `visibility` key unless the author chose one.
+    fn effective_visibility(
+        &self,
+        extras: &crate::access_ai::PublishExtras,
+        version: u32,
+    ) -> Visibility {
+        extras.visibility.unwrap_or(if version == 0 {
+            self.engine.api.default_visibility().unwrap_or_default()
+        } else {
+            Visibility::Public
+        })
     }
 
     /// Server id for an item, pushing it first if it's still local-only.
@@ -1402,6 +1427,20 @@ impl Backend for LiveBackend {
             });
         }
         self.e().check_publish(&content)?;
+        // --- private items --- the two refusals Burrow can give without a
+        // round trip, both of which the studio also gives. `effective` is
+        // what this publish will do: what the author chose, else the blyg's
+        // default while the item was never public.
+        let state = self.e().store.private_state(id);
+        let effective = self.effective_visibility(extras, row.item.version);
+        if effective.is_private()
+            && let Some(e) = crate::api::private_publish_refusal(row.item.version)
+        {
+            return Err(e);
+        }
+        if !effective.is_private() && !state.publishes_publicly() {
+            return Err(CoreError::PrivateTaint);
+        }
         if self.row(id)?.item.status == Status::Scratch {
             // A scratch note publishes by being promoted first.
             let note = note.map(str::to_string);
@@ -1418,19 +1457,33 @@ impl Backend for LiveBackend {
             .base_content
             .clone()
             .unwrap_or_else(|| row.item.content_md.clone());
-        let p = self.command(id, &sid, |rev| {
-            if *extras == crate::access_ai::PublishExtras::default() {
-                self.e().api.publish(&sid, rev, note)
-            } else {
+        let p = self
+            .command(id, &sid, |rev| {
                 self.e().api.publish_with(&sid, rev, note, extras) // --- access-ai ---
-            }
-        })?;
+            })
+            // --- private items --- a 403 on a private publish is this
+            // sign-in lacking the permission, and the message has to say
+            // *why* the publish was private: an owner who chose nothing
+            // would have nothing to act on. It is never answered by
+            // publishing publicly instead.
+            .map_err(|e| match (&e, effective.is_private()) {
+                (CoreError::Rejected { status: 403, .. }, true) => {
+                    crate::api::private_scope_refusal(extras.visibility.is_none())
+                }
+                _ => e,
+            })?;
         self.e().store.set_revision(id, p.revision)?;
         let w = self.refresh(id, &sid);
-        let permalink = w
-            .as_ref()
-            .and_then(|w| w.permalink.clone())
-            .unwrap_or_else(|| self.permalink_for(row.item.kind, &sid));
+        // --- private items --- no public route serves a private version, so
+        // it has no address to show.
+        let private = p.private_version;
+        let permalink = match private {
+            Some(_) => String::new(),
+            None => w
+                .as_ref()
+                .and_then(|w| w.permalink.clone())
+                .unwrap_or_else(|| self.permalink_for(row.item.kind, &sid)),
+        };
         // --- tangle --- the server rewrote the working copy and minted parts.
         let rewritten = if p.parts.is_empty() {
             None
@@ -1438,9 +1491,13 @@ impl Backend for LiveBackend {
             self.take_tangled(id, w.as_ref(), &p.parts)
         };
         let published = rewritten.clone().unwrap_or(published);
-        self.e()
-            .store
-            .after_publish(id, p.version, &permalink, &published)?;
+        match private {
+            Some(v) => self.e().store.after_private_publish(id, v, &published)?,
+            None => self
+                .e()
+                .store
+                .after_publish(id, p.version, &permalink, &published)?,
+        }
         // --- reading cadence --- An own post's status and version are what
         // the studio's lens works its reasons out from, and own posts are
         // not in `/api/reading/imported`, so the cheap read that watches
@@ -1461,8 +1518,64 @@ impl Backend for LiveBackend {
             warning,
             parts: p.parts.into_iter().map(|part| part.id).collect(),
             rewritten,
+            private_version: private,
         })
     }
+
+    // --- private items ---
+
+    fn default_visibility(&self) -> Visibility {
+        self.engine.api.default_visibility().unwrap_or_default()
+    }
+
+    fn private_state(&self, id: &LocalId) -> crate::model::PrivateState {
+        self.engine.store.private_state(id)
+    }
+
+    fn private_items(&self) -> Vec<Item> {
+        self.engine.store.private_items()
+    }
+
+    fn private_history_served(&self) -> bool {
+        self.engine.store.meta(PRIVATE_HISTORY_META).as_deref() == Some("1")
+    }
+
+    fn private_versions(&self, id: &LocalId) -> Result<Vec<crate::model::PrivateVersion>> {
+        let Some(sid) = self.row(id)?.item.server_id else {
+            return Ok(vec![]);
+        };
+        let remember = |on: bool| {
+            let _ = self
+                .engine
+                .store
+                .set_meta(PRIVATE_HISTORY_META, if on { "1" } else { "0" });
+        };
+        match self.e().track(self.e().api.private_versions(&sid.0)) {
+            Ok(Some(rows)) => {
+                remember(true);
+                let _net = self.e().net_lock();
+                self.e()
+                    .lay_list(|| self.e().store.put_private_versions(id, &rows), |_, _| ())?;
+                Ok(rows)
+            }
+            // Not offered to this sign-in: no history rather than an empty
+            // one, and the panel hides itself (`private_history_served`).
+            Ok(None) => {
+                remember(false);
+                Ok(vec![])
+            }
+            Err(CoreError::Offline) => Ok(self.e().store.private_versions(id)),
+            Err(e) => Err(e),
+        }
+    }
+
+    fn item_hoppers(&self, id: &LocalId) -> Result<Vec<crate::api::wire::ItemHopper>> {
+        let Some(sid) = self.row(id)?.item.server_id else {
+            return Ok(vec![]);
+        };
+        Ok(self.e().track(self.e().api.get_item(&sid.0))?.hoppers)
+    }
+    // --- end private items ---
 
     fn withdraw(&self, id: &LocalId, note: Option<&str>) -> Result<u32> {
         let sid = self.server_id(id)?;

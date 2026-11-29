@@ -355,6 +355,35 @@ publishing and deleting a hopper are direct calls that need the blyg to answer.
   "detached", revision?}`. It takes a JSON body: `{expectedRevision}` for an attachment
   (the post's revision), `{}` for a loose upload. Burrow remembers which post each
   attachment it made belongs to, so it can remove it at that post's revision.
+- Contract 7.0.0 (studio 0.73), the **private items** half, all behind the `private`
+  permission (`owner:private`; see "Degrading gracefully" for what its absence means):
+  - `POST /api/items/:id/publish {visibility: "public" | "private"}`. Burrow sends the
+    key **only** when the author chose in that action; omitted, the blyg's
+    `defaultVisibility` decides while the item was never public. A private publish
+    answers `{ok, revision, version: 0, privateVersion}` — `version` is the public
+    counter and stays 0 — and no public route serves the result.
+  - Refusals, each of which Burrow also gives locally so the author hears it without a
+    round trip: making a **published** item private is `409 conflict`; a private publish
+    from a sign-in without the permission is `403` (never retried as a public one); a
+    publish whose text names a private item is `400 invalid-input` with
+    `details.errors: [{directive, reason}]`, reason `"item is private"`; and a public
+    publish of a working copy the studio marked (`items.private_taint`, from a
+    generated scope that drew on a private item) is refused whatever became of the
+    source.
+  - `GET /api/items/:id/private-versions` is the notebook's history, a cursor page of
+    `{itemId, version, contentMd, contentHtml, publishedAt, note}`. Its counter is its
+    own — p1, p2, … — and is never a public version number. Asked for only where the
+    capabilities list `listPrivateVersions`, which the studio lists only to an access
+    holding the permission.
+  - `GET /api/items/:id` carries `hoppers: [{id, name, public}]`, which Burrow reads so
+    a raise-to-public can name the public collections the item would appear on.
+  - `GET /api/settings` carries `defaultVisibility` and `setupSeenVersion`, and Burrow's
+    `PATCH` sends both back when it holds them. `setupSeenVersion` is **carried and
+    never acted on**: Burrow has a tour of its own, and the key is here so a settings
+    write from Burrow doesn't clear what the web studio set.
+  - `Item.status` gained `private` in contract 6.4.0. A private item comes down the
+    ordinary `GET /api/items` walk with that status; Burrow never asks
+    `?status=private` separately.
 
 ## Degrading gracefully
 
@@ -380,6 +409,14 @@ publishing and deleting a hopper are direct calls that need the blyg to answer.
   least 3 s apart, about 20 writes a minute at most.
 - **A list that keeps changing while it's read** (`cursor-expired` three times running):
   left as held for this pull, read again on the next.
+- **A sign-in without the `private` permission** (`owner:private`, contract 7.0.0): a
+  private item answers *exactly* as an id no item has — 404 by id, and left out of every
+  list and count, with no 403 to react to. So an absence stops meaning a deletion and
+  no list prunes (`api::narrow_prune`, gated on the `scopes` the capabilities report,
+  never on a version); the private history isn't offered, so its panel is absent rather
+  than empty; and Burrow says so once a session where the blyg advertises the permission.
+  Saved is still written: `PUT /api/shelf` keeps the entries such a token cannot see in
+  their places, which the contract promises in `putShelf`'s own description.
 
 ## Cloudflare's free D1 plan
 

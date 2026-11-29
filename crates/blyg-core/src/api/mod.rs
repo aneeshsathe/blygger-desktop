@@ -54,11 +54,12 @@ use std::time::Duration;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::backend::{CoreError, Result};
+use crate::backend::{CoreError, DirectiveRefusal, Result};
 use crate::generate::GenerateOutcome;
 use crate::model::{
-    Hopper, HopperEdit, Kind, Mention, RemoteId, RemoteRef, ResponsesMode, ScopeProvenance,
-    Settings, SubId, SubscribePreview, Subscription, SubscriptionKind, Version,
+    Hopper, HopperEdit, Kind, Mention, PrivateVersion, RemoteId, RemoteRef, ResponsesMode,
+    ScopeProvenance, Settings, SubId, SubscribePreview, Subscription, SubscriptionKind, Version,
+    Visibility,
 };
 use auth::Credential;
 pub use conditional::Traffic;
@@ -103,6 +104,87 @@ macro_rules! private_permission {
     () => {
         "private"
     };
+}
+
+/// --- private items --- The operation that serves one item's private
+/// history (`GET /items/{id}/private-versions`, contract 7.0.0). Gated on
+/// the capabilities' `operations` and never on a version: the studio lists
+/// it only to an access holding [`PRIVATE_SCOPE`], so a sign-in made before
+/// studio 0.73 simply doesn't see the history, with no 403 on every pull
+/// (`tests/it/capability_gates.rs`, `Guards::Private`).
+pub const PRIVATE_VERSIONS_OPERATION: &str = "listPrivateVersions";
+
+/// --- private items --- The `reason` a `[[id]]` / `![[id]]` refusal carries
+/// when the id names a private item: the studio's own `PRIVATE_REASON`
+/// (`src/transclusion.ts`, studio 0.75.0). A sign-in that cannot see private
+/// items hears `"unknown item"` instead, which is a different refusal and
+/// stays an ordinary [`CoreError::Rejected`].
+pub const PRIVATE_REFUSAL: &str = "item is private";
+
+/// --- private items --- The refusal a publish earns when the item is
+/// already public and the author asked for a private version. The studio
+/// answers 409 `conflict`; Burrow knows the item's version, so it refuses
+/// before anything is sent — one fewer round trip, and the same answer
+/// offline. `version` is the item's public version counter (0: never
+/// public).
+pub fn private_publish_refusal(version: u32) -> Option<CoreError> {
+    (version > 0).then_some(CoreError::CannotMakePrivate)
+}
+
+/// --- private items --- The 403 a private publish earns from a sign-in
+/// without [`PRIVATE_SCOPE`]. `by_default` is whether the blyg's
+/// `defaultVisibility` made the publish private rather than the author
+/// choosing it in that action: an owner who chose nothing would otherwise
+/// have nothing to act on.
+///
+/// There is deliberately no third answer. A publish the blyg's default made
+/// private is **never** retried as a public one: that would put words on the
+/// public web that the owner set a setting to keep off it.
+pub fn private_scope_refusal(by_default: bool) -> CoreError {
+    CoreError::PrivateWriteRefused { by_default }
+}
+
+/// --- private items --- The refusal a *public* publish earns while any
+/// generated scope the blyg served carries `GenerationProvenance.private`.
+/// `None` for a private publish: publishing privately is exactly what the
+/// mark allows.
+pub fn taint_refusal(
+    visibility: Visibility,
+    scopes: &[Option<ScopeProvenance>],
+) -> Option<CoreError> {
+    let tainted = scopes.iter().flatten().any(|s| s.private);
+    (tainted && !visibility.is_private()).then_some(CoreError::PrivateTaint)
+}
+
+/// --- private items --- The 400 `invalid-input` a publish earns when its
+/// text names a private item, read whole: `details.errors[{directive,
+/// reason}]`, so the UI can say *which* directive and *why* instead of one
+/// flattened message.
+///
+/// Only this reason is lifted out of [`CoreError::Rejected`]. Another
+/// directive refusal (a draft, a withdrawn item, an ambiguous id) keeps the
+/// ordinary rejection, so nothing that reads a 400 today changes.
+pub fn private_refusal(status: u16, body: &Value) -> Option<CoreError> {
+    if status != 400 || body.get("code").and_then(Value::as_str) != Some("invalid-input") {
+        return None;
+    }
+    let entries = body
+        .get("details")
+        .and_then(|d| d.get("errors"))
+        .and_then(Value::as_array)?;
+    let refusals: Vec<DirectiveRefusal> = entries
+        .iter()
+        .filter_map(|e| {
+            Some(DirectiveRefusal {
+                directive: e.get("directive").and_then(Value::as_str)?.to_string(),
+                reason: e.get("reason").and_then(Value::as_str)?.to_string(),
+            })
+        })
+        .collect();
+    refusals
+        .iter()
+        .any(|r| r.reason == PRIVATE_REFUSAL)
+        .then_some(CoreError::NamesPrivate { refusals })
 }
 
 /// Whether this access may be reading lists with things left out of them:
@@ -384,6 +466,9 @@ struct Site {
     highlight_default: bool,
     /// `pickerTyping`.
     picker_typing: Option<crate::model::PickerTyping>,
+    /// --- private items --- `defaultVisibility`: what a publish that names
+    /// no visibility does to an item that was never public.
+    default_visibility: Option<Visibility>,
 }
 
 /// Collection page size (the contract's maximum outside `/api/reading`).
@@ -994,11 +1079,45 @@ impl Api {
     }
 
     pub fn publish(&self, id: &str, revision: u64, note: Option<&str>) -> Result<Published> {
-        self.call_as(
-            "POST",
-            &format!("/api/items/{}/publish", enc(id)),
-            Some(command_body(revision, note)),
-        )
+        self.publish_with(id, revision, note, &Default::default())
+    }
+
+    /// --- private items --- `GET /api/items/{id}/private-versions`, every
+    /// page, oldest first (contract 7.0.0, `owner:private`). `None` when the
+    /// blyg doesn't offer the operation to this sign-in: a studio before
+    /// 0.73, or a token without the scope, for which the private history
+    /// doesn't exist rather than being empty.
+    pub fn private_versions(&self, id: &str) -> Result<Option<Vec<PrivateVersion>>> {
+        if !self.offers_all(&[PRIVATE_VERSIONS_OPERATION])? {
+            return Ok(None);
+        }
+        let path = format!("/api/items/{}/private-versions", enc(id));
+        let mut all: Vec<PrivateVersion> = Vec::new();
+        let mut cursor: Option<String> = None;
+        for _ in 0..=CURSOR_RESTARTS {
+            let v = match &cursor {
+                Some(c) => self.call("GET", &format!("{path}?cursor={}", enc(c)), None)?,
+                None => self.call("GET", &path, None)?,
+            };
+            let Some((rows, next)) = wire::private_version_page(&v) else {
+                return Err(CoreError::Other(format!("{path} answered no page")));
+            };
+            all.extend(rows);
+            match next {
+                // A server handing back the cursor it was given would loop.
+                Some(n) if cursor.as_deref() == Some(n.as_str()) => {
+                    return Err(CoreError::Other(format!(
+                        "{path} answered the same page twice"
+                    )));
+                }
+                Some(n) => cursor = Some(n),
+                None => {
+                    all.sort_by_key(|v| v.version);
+                    return Ok(Some(all));
+                }
+            }
+        }
+        Err(CoreError::CursorExpired)
     }
 
     /// `POST /api/items/:id/withdraw` → (the withdrawal's version, the
@@ -1386,39 +1505,10 @@ impl Api {
 
     // ---------- settings ----------
 
-    /// `PATCH /api/settings`: sends only the fields that are set.
+    /// `PATCH /api/settings`: sends only the fields that are set
+    /// ([`settings_body`]).
     pub fn put_settings(&self, s: &Settings) -> Result<()> {
-        let mut body = serde_json::Map::new();
-        let mut put = |k: &str, v: &Option<String>| {
-            if let Some(v) = v {
-                body.insert(k.to_string(), json!(v));
-            }
-        };
-        put("siteTitle", &s.site_title);
-        put("authorName", &s.author_name);
-        put("authorBio", &s.author_bio);
-        put("siteUrl", &s.site_url);
-        put("theme", &s.theme);
-        put("avatarMediaId", &s.avatar_media_id);
-        // `Some("")` clears it (the blyg then renders in UTC).
-        put("timezone", &s.timezone);
-        if let Some(on) = s.accept_mentions {
-            body.insert("acceptMentions".into(), json!(on));
-        }
-        if let Some(on) = s.show_responses_default {
-            body.insert("showResponsesDefault".into(), json!(on));
-        }
-        if let Some(on) = s.highlight_generated_default {
-            body.insert("highlightGeneratedDefault".into(), json!(on));
-        }
-        if let Some(t) = s.picker_typing {
-            body.insert("pickerTyping".into(), json!(t.as_str()));
-        }
-        body.insert(
-            "authorLinks".into(),
-            serde_json::to_value(&s.author_links).unwrap_or(json!([])),
-        );
-        let v = self.call("PATCH", "/api/settings", Some(Value::Object(body)))?;
+        let v = self.call("PATCH", "/api/settings", Some(settings_body(s)))?;
         // The reply is the stored settings.
         match serde_json::from_value::<WireSettings>(v) {
             Ok(saved) => self.remember(Some(&saved.into())),
@@ -1440,7 +1530,19 @@ impl Api {
                 .and_then(|s| s.highlight_generated_default)
                 .unwrap_or(false),
             picker_typing: s.and_then(|s| s.picker_typing),
+            default_visibility: s.and_then(|s| s.default_visibility),
         });
+    }
+
+    /// --- private items --- `defaultVisibility` as last read or written
+    /// (`None` until the settings were read). Read, never fetched: a surface
+    /// asks it while drawing the publish button.
+    pub fn default_visibility(&self) -> Option<Visibility> {
+        self.site
+            .lock()
+            .unwrap()
+            .as_ref()
+            .and_then(|s| s.default_visibility)
     }
 
     /// `pickerTyping` as last read or written (`None` until settings were
@@ -1961,6 +2063,80 @@ fn command_body(revision: u64, note: Option<&str>) -> Value {
     b
 }
 
+/// The one body a publish is sent with (`POST /api/items/:id/publish`): the
+/// revision, the note, and whatever the extras say.
+///
+/// --- private items --- `visibility` is here, and it is **omitted** unless
+/// [`crate::access_ai::PublishExtras::visibility`] says the author chose in
+/// that action. The blyg's `defaultVisibility` then decides, which is the one
+/// setting a notebook's owner set to protect themselves; a client that always
+/// sent `public` would silently override it.
+pub fn publish_body(
+    revision: u64,
+    note: Option<&str>,
+    extras: &crate::access_ai::PublishExtras,
+) -> Value {
+    use crate::access_ai::ChangeCategory;
+    let mut body = command_body(revision, note);
+    if extras.note_generated && body.get("note").is_some() {
+        body["noteGenerated"] = json!(true);
+    }
+    if let Some(c) = extras.change_category {
+        body["changeCategory"] = json!(c.map(ChangeCategory::as_str));
+    }
+    if extras.tangle {
+        body["tangle"] = json!(true); // --- tangle ---
+    }
+    if let Some(v) = extras.visibility {
+        body["visibility"] = json!(v.as_str()); // --- private items ---
+    }
+    body
+}
+
+/// The body of a settings write (`PATCH /api/settings`): only the keys that
+/// are set here, never the whole document — a client that wrote the document
+/// back would clear a field a newer studio added (it has nearly happened
+/// with `Settings.discoverSeenAt`; skill `capability-gating`).
+pub fn settings_body(s: &Settings) -> Value {
+    let mut body = serde_json::Map::new();
+    let mut put = |k: &str, v: &Option<String>| {
+        if let Some(v) = v {
+            body.insert(k.to_string(), json!(v));
+        }
+    };
+    put("siteTitle", &s.site_title);
+    put("authorName", &s.author_name);
+    put("authorBio", &s.author_bio);
+    put("siteUrl", &s.site_url);
+    put("theme", &s.theme);
+    put("avatarMediaId", &s.avatar_media_id);
+    // `Some("")` clears it (the blyg then renders in UTC).
+    put("timezone", &s.timezone);
+    // --- private items --- carried, never acted on: Burrow has its own tour.
+    put("setupSeenVersion", &s.setup_seen_version);
+    if let Some(on) = s.accept_mentions {
+        body.insert("acceptMentions".into(), json!(on));
+    }
+    if let Some(on) = s.show_responses_default {
+        body.insert("showResponsesDefault".into(), json!(on));
+    }
+    if let Some(on) = s.highlight_generated_default {
+        body.insert("highlightGeneratedDefault".into(), json!(on));
+    }
+    if let Some(t) = s.picker_typing {
+        body.insert("pickerTyping".into(), json!(t.as_str()));
+    }
+    if let Some(v) = s.default_visibility {
+        // --- private items --- what a publish naming no visibility does.
+        body.insert("defaultVisibility".into(), json!(v.as_str()));
+    }
+    body.insert(
+        "authorLinks".into(),
+        serde_json::to_value(&s.author_links).unwrap_or(json!([])),
+    );
+    Value::Object(body)
+}
+
 /// Percent-encode a path segment.
 fn enc(s: &str) -> String {
     url::form_urlencoded::byte_serialize(s.as_bytes())
@@ -2034,6 +2210,11 @@ fn read_answer(res: std::result::Result<ureq::Response, ureq::Error>) -> Result<
                 (409, "cursor-expired") => return Err(CoreError::CursorExpired),
                 (409, "tangle-confirmation-required") => return Err(tangle_confirm(&body)),
                 _ => {}
+            }
+            // --- private items --- a refusal whose directives name a
+            // private item is carried whole, not flattened to a message.
+            if let Some(e) = private_refusal(code, &body) {
+                return Err(e);
             }
             let message = body
                 .get("message")
