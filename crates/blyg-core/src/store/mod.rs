@@ -48,8 +48,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 
-use crate::api::Prune;
 use crate::api::wire::{WireItem, kind_str, parse_kind, parse_status, status_str};
+use crate::api::{Held, Prune};
 use crate::backend::{CoreError, Result};
 use crate::model::*;
 use crate::util::{lower_contains, new_local_id, now_iso, now_ms};
@@ -396,9 +396,22 @@ impl Store {
     }
 
     /// Whether the blyg's lists may remove what's held here, as last
-    /// checked: `Withheld` on a newer contract and before any check.
+    /// checked, and when they may not, why ([`Held`]).
     pub fn lists_prune(&self) -> Prune {
-        self.lists().checked.unwrap_or(Prune::Withheld)
+        self.lists()
+            .checked
+            .unwrap_or(Prune::Withheld(Held::Unchecked))
+    }
+
+    /// Why the blyg's lists may remove nothing held here, as last checked
+    /// (`None`: they may). What a surface reads to say the true thing: the
+    /// two reasons want different words, and only one of them is mended by
+    /// updating Burrow.
+    pub fn lists_held(&self) -> Option<Held> {
+        match self.lists_prune() {
+            Prune::Allowed => None,
+            Prune::Withheld(why) => Some(why),
+        }
     }
 
     /// What the blyg's contract lets its lists remove (sync's contract
@@ -422,9 +435,14 @@ impl Store {
     }
 
     /// Whether a check found a contract newer than this Burrow knows (not
-    /// merely none made yet).
+    /// merely none made yet, and not a sign-in that can't see every item).
+    ///
+    /// Not "prunes are withheld": that was the same thing until contract
+    /// 7.0.0 gave withholding a second reason ([`Held::HiddenItems`]), and
+    /// reading it as this one told the owner to update Burrow when what
+    /// they needed was to grant their sign-in a scope.
     pub fn newer_contract(&self) -> bool {
-        self.lists().checked == Some(Prune::Withheld)
+        self.lists_held() == Some(Held::NewerContract)
     }
 
     /// A new pull: the last check is from before it. A removal it would

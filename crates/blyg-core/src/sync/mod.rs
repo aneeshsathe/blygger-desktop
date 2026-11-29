@@ -290,6 +290,11 @@ struct NetState {
     /// --- newer contract --- The app was told the blyg runs a newer
     /// studio (`CoreEvent::ServerNewer`), once a session.
     newer_told: bool,
+    /// --- private items --- The blyg's authorization server was asked
+    /// whether it offers `owner:private` while this sign-in hasn't got it
+    /// (`CoreEvent::PrivateItemsHidden`), once a session. Set whatever the
+    /// answer: it can't change without a new sign-in.
+    private_told: bool,
     /// --- private items --- This blyg refused `provenance` as a key its
     /// item bodies may not hold (contract 7, where the studio owns
     /// generation provenance), this session. What the pushes go by, so the
@@ -488,6 +493,7 @@ impl Engine {
                 pushing: false,
                 compatible: false,
                 newer_told: false,
+                private_told: false,
                 provenance_refused: false,
                 outdated: false,
                 reading_served: false,
@@ -910,7 +916,8 @@ impl Engine {
         };
         // --- private items --- A contract Burrow knows still removes
         // nothing while this access may be reading lists with private items
-        // left out of them (contract 7.0.0).
+        // left out of them (contract 7.0.0). Which of the two reasons it is
+        // rides with the decision: they are not the same thing to say.
         let prune = crate::api::narrow_prune(prune, scopes.as_deref());
         self.store.set_lists_prune(prune);
         self.note_syndication_served(); // --- syndication ---
@@ -923,6 +930,9 @@ impl Engine {
         }
         if let Contract::Newer(version) = contract {
             self.tell_newer(version); // --- newer contract ---
+        }
+        if prune == crate::api::Prune::Withheld(crate::api::Held::HiddenItems) {
+            self.tell_private_hidden(); // --- private items ---
         }
         Ok(())
     }

@@ -329,7 +329,7 @@ fn a_newer_contracts_unread_clears_nothing_here() {
     s.mark_many_read(&pairs(&[("s1", "A")]), false).unwrap();
     s.reconcile_read_state(&server(&[("s1", "A", Some(2))]), true)
         .unwrap();
-    s.set_lists_prune(crate::api::Prune::Withheld);
+    s.set_lists_prune(crate::api::Prune::Withheld(crate::api::Held::NewerContract));
     let plan = s
         .reconcile_read_state(&server(&[("s1", "A", None)]), true)
         .unwrap();

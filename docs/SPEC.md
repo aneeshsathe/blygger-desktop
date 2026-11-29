@@ -486,11 +486,30 @@ So on contract 7 an absence stops meaning a deletion, and `Prune::Allowed` is no
 the contract's to give alone. `GET /api/capabilities` carries `scopes`, the permissions
 *this access* holds (contract 7.0.0, added for this), and Burrow narrows the contract's
 decision with it: while `scopes` is served and lacks `owner:private`, lists remove
-nothing held here, exactly as on a newer contract. A studio with no `scopes` key has no
-private items either, so its lists prune as they always did. The scopes are read in the
-same call as the contract (`Api::capabilities_read`), and again wherever the contract is
+nothing held here. A studio with no `scopes` key has no private items either, so its
+lists prune as they always did. The scopes are read in the same call as the contract
+(`Api::capabilities_read`), and again wherever the contract is
 (`Engine::recheck_contract`), so a grant re-made with the permission starts pruning
 again without a restart, and one that loses it stops.
+
+**It is not, though, "exactly as on a newer contract", and a withheld prune says which
+it is** (`api::Held`: `Unchecked`, `NewerContract`, `HiddenItems`; `Store::lists_held`).
+The two reasons want different words to the owner — update Burrow, or grant the sign-in
+the permission — and they allow different things:
+
+- Burrow says the second one once a session (`CoreEvent::PrivateItemsHidden`, a toast:
+  "This sign-in can't see your private posts",
+  `server_notice::PRIVATE_HIDDEN_TOAST_SUB`), naming both ways to grant it, and only
+  where `scopes_supported` advertises the permission (`oauth::advertises`, matched by
+  value: a 7.3.0 node lists `owner:private` second, and a position is not a promise).
+- **Saved is still written.** `PUT /api/shelf` keeps the entries a token without
+  `owner:private` cannot see in their places — the contract says so in `putShelf`'s own
+  description — so a replace from such a sign-in cannot drop another device's private
+  entry, and the shelf is read and replaced whole as usual (`api::shelf_prune`).
+  Withholding it instead left every sign-in made before studio 0.73 unable to sync
+  Saved, told to update Burrow, and then told it had synced. Saved also never reads
+  "Synced with your blyg." while the list here isn't the one the blyg agreed
+  (`Engine::shelf_state`).
 
 The gate asks the permissions and never the contract number, and never `operations`:
 that list is filtered by the *statically* required scopes, so `publishItem` is offered

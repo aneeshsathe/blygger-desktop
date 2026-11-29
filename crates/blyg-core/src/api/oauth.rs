@@ -287,6 +287,27 @@ pub fn scope_for(supported: Option<&[Value]>) -> String {
     }
 }
 
+/// --- private items --- Whether a blyg's authorization server advertises
+/// `scope`, from the `scopes_supported` of its discovery document. That
+/// document is readable **unauthenticated**, unlike the scopes a sign-in
+/// actually holds (`scopes` in `GET /api/capabilities`), which is what
+/// makes the pair worth comparing: a scope the server offers and the
+/// sign-in lacks is one a new sign-in would get.
+///
+/// False for a blyg with no discovery document, and for one that lists no
+/// scopes: there is then nothing to tell the owner to ask for.
+///
+/// Matched by value over the whole array. The order upstream lists them in
+/// is not Burrow's to depend on (`owner:private` is second on a 7.3.0
+/// node), and a position is not a promise.
+pub fn advertises(base_url: &str, scope: &str) -> Result<bool> {
+    Ok(get_json(&discovery_url(base_url))?.is_some_and(|doc| {
+        doc.get("scopes_supported")
+            .and_then(Value::as_array)
+            .is_some_and(|list| list.iter().any(|s| s == scope))
+    }))
+}
+
 /// `{blyg-url}/studio/auth/.well-known/openid-configuration`.
 pub fn discovery_url(base_url: &str) -> String {
     format!(

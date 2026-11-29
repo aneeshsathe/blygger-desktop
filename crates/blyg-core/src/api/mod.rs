@@ -114,12 +114,39 @@ pub fn hides_items(scopes: Option<&[String]>) -> bool {
 /// The contract's prune decision, narrowed by what this access can see: a
 /// contract Burrow knows still removes nothing while the blyg's lists may
 /// be leaving private items out ([`hides_items`]). Withheld stays
-/// withheld — nothing widens a prune.
+/// withheld, under the reason it already carries — nothing widens a prune,
+/// and an unknown contract is the first thing to put right (the Burrow
+/// that knows it asks for the scope too).
 pub fn narrow_prune(prune: Prune, scopes: Option<&[String]>) -> Prune {
-    if hides_items(scopes) {
-        Prune::Withheld
-    } else {
-        prune
+    match prune {
+        Prune::Allowed if hides_items(scopes) => Prune::Withheld(Held::HiddenItems),
+        p => p,
+    }
+}
+
+/// --- private items --- What a read of the *shelf* may remove, from the
+/// decision every other list goes by. The shelf is the one list a sign-in
+/// that cannot see every entry still reads and replaces whole:
+///
+/// - `PUT /api/shelf` from a token without [`PRIVATE_SCOPE`] keeps every
+///   entry that token cannot see in its place — the contract says so in
+///   the operation's own description, and the studio rebuilds the list
+///   that way (its `putShelfOperation`). So a replace from such a sign-in
+///   cannot drop another device's private entry, and withholding the write
+///   protects nothing while costing every Saved change made here.
+/// - A row held here that the blyg's list leaves out names an item this
+///   sign-in cannot see, so it shows nothing in Saved either; the blyg
+///   keeps it, and it comes back the moment the scope does.
+/// - Keeping such a row instead would make the merge differ from the
+///   blyg's list on every pull, and so send a `PUT` on every pull, for
+///   ever.
+///
+/// An unknown contract is untouched: there the shapes themselves are in
+/// question.
+pub fn shelf_prune(prune: Prune) -> Prune {
+    match prune {
+        Prune::Withheld(Held::HiddenItems) => Prune::Allowed,
+        p => p,
     }
 }
 
@@ -240,17 +267,40 @@ pub enum Contract {
     Newer(String),
 }
 
+/// Why a studio's lists may not remove what's held here. Withholding a
+/// prune meant one thing until contract 7.0.0 — the studio speaks a major
+/// Burrow doesn't know — and `Store::newer_contract` was written as
+/// "prunes withheld". [`hides_items`] added a second reason, and the two
+/// want different words to the owner and allow different things, so the
+/// decision carries which it is rather than leaving each surface to guess.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Held {
+    /// No check has landed yet (launched offline, or the last read of
+    /// `/api/capabilities` failed). Nothing is removed and nothing is
+    /// claimed about the blyg: the next check decides.
+    Unchecked,
+    /// The studio speaks a contract major newer than this Burrow knows
+    /// ([`Contract::Newer`]): a page in a shape Burrow doesn't know would
+    /// read as the end of the list. An updated Burrow lifts it.
+    NewerContract,
+    /// This sign-in lacks [`PRIVATE_SCOPE`], so a list may be leaving
+    /// private items out and an absence stops meaning a deletion
+    /// ([`hides_items`]). A sign-in granted the scope lifts it; updating
+    /// Burrow does nothing at all.
+    HiddenItems,
+}
+
 /// Whether a list read from a studio may remove what's held here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Prune {
-    /// A contract Burrow knows: a list read to its end is the truth, and
-    /// what it lacks goes (an item deleted, a post unsubscribed from…).
+    /// A contract Burrow knows, read by a sign-in that sees everything: a
+    /// list read to its end is the truth, and what it lacks goes (an item
+    /// deleted, a post unsubscribed from…).
     #[default]
     Allowed,
-    /// A newer contract ([`Contract::Newer`]): a list adds and updates, and
-    /// removes nothing, whatever it lacks. A page in a shape Burrow doesn't
-    /// know would otherwise read as an empty or ended list.
-    Withheld,
+    /// A list adds and updates, and removes nothing, whatever it lacks.
+    /// [`Held`] says why.
+    Withheld(Held),
 }
 
 impl Contract {
@@ -259,7 +309,7 @@ impl Contract {
         match self {
             Contract::Supported => Some(Prune::Allowed),
             Contract::TooOld => None,
-            Contract::Newer(_) => Some(Prune::Withheld),
+            Contract::Newer(_) => Some(Prune::Withheld(Held::NewerContract)),
         }
     }
 }

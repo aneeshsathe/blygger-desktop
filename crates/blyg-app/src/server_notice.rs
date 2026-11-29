@@ -101,6 +101,24 @@ pub const NO_DISCLOSURE_TOAST_SUB: &str = "Text generated here will publish with
      on is never told. Generate on the blyg instead, where its studio records the \
      disclosure.";
 
+/// --- private items --- The toast when this sign-in can't see the blyg's
+/// private posts (`CoreEvent::PrivateItemsHidden`; studio 0.73 moved them
+/// behind a permission of their own). Sync goes on, and Burrow stops
+/// removing anything on a list's word, because a hidden post reads exactly
+/// like a deleted one.
+pub const PRIVATE_HIDDEN_TOAST: &str = "This sign-in can't see your private posts";
+
+/// [`PRIVATE_HIDDEN_TOAST`]'s line. It names the one thing that helps —
+/// being given the permission — for both ways in, a browser sign-in and a
+/// token. Deliberately not "until Burrow is updated", which is what the
+/// newer-studio notice says and what Saved used to say here by mistake: a
+/// newer Burrow changes nothing about a permission this blyg never gave.
+/// No scope names and no contract numbers, as with the notices above.
+pub const PRIVATE_HIDDEN_TOAST_SUB: &str = "Your blyg keeps private posts behind a permission this sign-in wasn't given, so Burrow \
+     leaves your lists alone rather than read a hidden post as a deleted one. To give it: \
+     Connect… in the Burrow menu, allowing every permission — or, for a token, a new one in \
+     Blyg › Client Access… with the private permission.";
+
 impl MainView {
     /// Sync found a blyg on a newer studio: said once a session, and kept
     /// up until clicked.
@@ -119,6 +137,19 @@ impl MainView {
         self.show_toast(
             NO_DISCLOSURE_TOAST,
             Some(NO_DISCLOSURE_TOAST_SUB.into()),
+            cx,
+        );
+        self.studio.guards.sticky_toast = Some(self.toast_seq);
+    }
+
+    /// --- private items --- This sign-in hasn't got the permission the
+    /// blyg keeps private posts behind. Said once a session, and kept up
+    /// until clicked: until it is given, every list Burrow holds stops
+    /// converging with the blyg's, which is worth more than a glance.
+    pub(super) fn private_items_hidden(&mut self, cx: &mut Context<Self>) {
+        self.show_toast(
+            PRIVATE_HIDDEN_TOAST,
+            Some(PRIVATE_HIDDEN_TOAST_SUB.into()),
             cx,
         );
         self.studio.guards.sticky_toast = Some(self.toast_seq);

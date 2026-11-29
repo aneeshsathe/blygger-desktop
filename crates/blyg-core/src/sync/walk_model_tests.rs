@@ -32,7 +32,7 @@
 //!   `Hidden` in the history; that it never mistakes the quiet page for an
 //!   empty list is (b) and (c).
 //!
-//! - (g) on a contract newer than this Burrow knows (`Prune::Withheld`),
+//! - (g) where the blyg's lists may remove nothing (`Prune::Withheld`),
 //!   nothing is ever removed, whatever the server dropped, even when the
 //!   studio moved to it part-way through a walk: the walk's end checks the
 //!   contract again, as `Engine::read_reading` does. That the store itself
@@ -56,8 +56,8 @@ use std::time::Duration;
 use proptest::prelude::*;
 
 use super::*;
-use crate::api::Prune;
 use crate::api::wire::ChangeState;
+use crate::api::{Held, Prune};
 use crate::sync::{SyncOptions, next_full_every};
 
 type Key = (SubId, RemoteId);
@@ -536,7 +536,7 @@ impl Sim {
             self.c.budget
         );
         // (g) a newer contract's lists remove nothing.
-        if self.s.contract == Prune::Withheld {
+        if self.s.contract != Prune::Allowed {
             assert!(
                 log.removed.is_empty(),
                 "(g) removed {:?} on a newer contract's word",
@@ -587,7 +587,7 @@ impl Sim {
         let rows = match self.c.prune {
             Prune::Allowed => self.c.local == self.s.rows,
             // Every server row as served; the ones it dropped stay here.
-            Prune::Withheld => self
+            Prune::Withheld(_) => self
                 .s
                 .rows
                 .iter()
@@ -730,7 +730,13 @@ fn check(rows: &[(u8, u32)], page_size: usize, budget: u32, evs: &[(Ev, u8)]) {
 
 /// [`check`] against a studio on a contract newer than this Burrow knows.
 fn check_newer(rows: &[(u8, u32)], page_size: usize, budget: u32, evs: &[(Ev, u8)]) {
-    Sim::new(rows, page_size, budget, Prune::Withheld).run(evs);
+    Sim::new(
+        rows,
+        page_size,
+        budget,
+        Prune::Withheld(Held::NewerContract),
+    )
+    .run(evs);
 }
 
 proptest! {
@@ -862,7 +868,12 @@ fn model_a_hidden_change_mid_walk_is_not_an_ended_list() {
 /// contract's list keeps them all.
 #[test]
 fn model_a_newer_contracts_empty_list_removes_nothing() {
-    let mut sim = Sim::new(&[(0, 10), (1, 20), (2, 30)], 2, 4, Prune::Withheld);
+    let mut sim = Sim::new(
+        &[(0, 10), (1, 20), (2, 30)],
+        2,
+        4,
+        Prune::Withheld(Held::NewerContract),
+    );
     sim.pull(false, None);
     assert_eq!(sim.c.local.len(), 3);
     sim.apply(&Ev::Restore { keep: 200 });
@@ -896,7 +907,7 @@ fn model_a_contract_newer_by_a_walks_end_removes_nothing() {
     assert_eq!(sim.c.prune, Prune::Allowed);
     // ...when the studio moves to a newer contract and drops two rows.
     sim.apply(&Ev::Contract {
-        prune: Prune::Withheld,
+        prune: Prune::Withheld(Held::NewerContract),
     });
     sim.apply(&Ev::Delete { at: 0 });
     sim.apply(&Ev::Delete { at: 0 });
@@ -910,6 +921,10 @@ fn model_a_contract_newer_by_a_walks_end_removes_nothing() {
         n += 1;
         assert!(n < 30, "the walk ends");
     }
-    assert_eq!(sim.c.prune, Prune::Withheld, "the walk's end saw it");
+    assert_eq!(
+        sim.c.prune,
+        Prune::Withheld(Held::NewerContract),
+        "the walk's end saw it"
+    );
     assert_eq!(sim.c.local.len(), 4, "and removed nothing");
 }

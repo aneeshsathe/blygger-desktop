@@ -5,7 +5,7 @@
 //! would fail the test.
 
 use crate::api::auth::Credential;
-use crate::api::{Api, Prune};
+use crate::api::{Api, Held, Prune};
 use crate::shelf::{BASE_META, Entry, Remote, SERVED_META, SyncState, TAKEN_OFF_META, WRITES_META};
 use crate::store::{OpKind, Store};
 use crate::sync::{Engine, SyncOptions};
@@ -39,7 +39,8 @@ fn removals_before_saved_was_served_dont_remove_it_elsewhere() {
         entries: vec![a.clone(), c.clone()],
         revision: 1,
     };
-    e.show_shelf_union(&server).unwrap();
+    e.show_shelf_union(&server, Prune::Withheld(Held::NewerContract))
+        .unwrap();
     let shelf = e.store.shelf_wire();
     assert!(shelf.contains(&a) && shelf.contains(&c), "{shelf:?}");
     assert!(shelf.contains(&b));
@@ -90,7 +91,8 @@ fn engine() -> Engine {
 #[test]
 fn a_shelf_change_waits_while_the_contract_is_newer() {
     let e = engine();
-    e.store.set_lists_prune(Prune::Withheld);
+    e.store
+        .set_lists_prune(Prune::Withheld(Held::NewerContract));
     assert!(e.next_op(None, true).unwrap().is_none(), "held");
     assert!(e.earliest_due().is_none(), "the worker doesn't wake for it");
     assert!(e.store.shelf_waiting(), "still queued");
@@ -117,7 +119,8 @@ fn a_read_only_sign_in_holds_a_shelf_change_and_says_so() {
     assert!(e.store.shelf_waiting(), "still queued");
     assert_eq!(e.shelf_state(), SyncState::HeldReadOnly);
     e.store.set_meta(WRITES_META, "1").unwrap();
-    e.store.set_lists_prune(Prune::Withheld);
+    e.store
+        .set_lists_prune(Prune::Withheld(Held::NewerContract));
     assert_eq!(e.shelf_state(), SyncState::HeldNewer);
 }
 
@@ -181,10 +184,12 @@ fn a_saved_removal_with_no_base_stays_off() {
     };
     // A newer contract.
     let e = engine();
-    e.store.set_lists_prune(Prune::Withheld);
+    e.store
+        .set_lists_prune(Prune::Withheld(Held::NewerContract));
     e.store.set_entry_on_shelf(&a, false).unwrap();
     assert_eq!(e.store.meta(BASE_META), None);
-    e.show_shelf_union(&server).unwrap();
+    e.show_shelf_union(&server, Prune::Withheld(Held::NewerContract))
+        .unwrap();
     let shelf = e.store.shelf_wire();
     assert!(!shelf.contains(&a), "newer: A stays off: {shelf:?}");
     assert!(shelf.contains(&b));
@@ -202,12 +207,16 @@ fn a_saved_removal_with_no_base_stays_off() {
 #[test]
 fn a_newer_contracts_shelf_shows_the_union_and_sends_nothing() {
     let e = engine();
-    e.store.set_lists_prune(Prune::Withheld);
+    e.store
+        .set_lists_prune(Prune::Withheld(Held::NewerContract));
     let server = Remote {
         entries: vec![Entry::new("s1", "B")],
         revision: 3,
     };
-    assert!(e.show_shelf_union(&server).unwrap());
+    assert!(
+        e.show_shelf_union(&server, Prune::Withheld(Held::NewerContract))
+            .unwrap()
+    );
     let shelf = e.store.shelf_wire();
     assert!(shelf.contains(&Entry::new("s1", "A")), "{shelf:?}");
     assert!(shelf.contains(&Entry::new("s1", "B")), "{shelf:?}");
@@ -246,7 +255,8 @@ fn a_contact_kept_on_a_newer_contract_is_matched_by_id_then_handle() {
 #[test]
 fn a_shelf_removal_here_sticks_on_a_newer_contract() {
     let e = engine();
-    e.store.set_lists_prune(Prune::Withheld);
+    e.store
+        .set_lists_prune(Prune::Withheld(Held::NewerContract));
     let (a, b, c) = (
         Entry::new("s1", "A"),
         Entry::new("s1", "B"),
@@ -259,10 +269,73 @@ fn a_shelf_removal_here_sticks_on_a_newer_contract() {
         entries: vec![c.clone(), b.clone()],
         revision: 4,
     };
-    e.show_shelf_union(&server).unwrap();
+    e.show_shelf_union(&server, Prune::Withheld(Held::NewerContract))
+        .unwrap();
     let shelf = e.store.shelf_wire();
     assert!(!shelf.contains(&c), "C stays off: {shelf:?}");
     assert!(shelf.contains(&a), "A, dropped there, stays: {shelf:?}");
     assert!(shelf.contains(&b), "B, added there, shows: {shelf:?}");
     assert_eq!(e.store.meta(BASE_META), Some(base), "the base is untouched");
+}
+
+/// --- private items --- A sign-in that cannot see the blyg's private
+/// items still sends its Saved changes. The studio keeps the entries such
+/// a sign-in cannot see in their places across a `PUT /api/shelf`
+/// (`putShelf`'s own description in the contract), so withholding the
+/// write guarded nothing: it only stopped Saved reaching the blyg for
+/// every sign-in granted before studio 0.73.
+#[test]
+fn saved_is_still_sent_by_a_sign_in_that_cannot_see_private_items() {
+    let e = engine();
+    e.store.set_lists_prune(Prune::Withheld(Held::HiddenItems));
+    assert_eq!(e.shelf_held(), None, "nothing holds the write back");
+    assert_eq!(
+        e.next_op(None, true).unwrap().map(|o| o.kind),
+        Some(OpKind::Shelf),
+        "the queued change is handed to the pusher"
+    );
+    assert!(e.earliest_due().is_some(), "and the worker wakes for it");
+    assert_eq!(
+        e.shelf_state(),
+        SyncState::Waiting,
+        "Saved says it is syncing, because it is"
+    );
+    // The other reason still holds it, and names the thing that helps.
+    e.store
+        .set_lists_prune(Prune::Withheld(Held::NewerContract));
+    assert!(e.next_op(None, true).unwrap().is_none());
+    assert_eq!(e.shelf_state(), SyncState::HeldNewer);
+}
+
+/// A change that never left this computer is never called Synced. Saved
+/// read only the outbox, so a list the blyg hasn't agreed with no op left
+/// — a union laid over the blyg's, or an op dropped by a push whose
+/// contract re-read came back withheld — read as "Synced with your blyg."
+#[test]
+fn saved_doesnt_say_synced_while_the_list_here_isnt_the_blygs() {
+    let e = engine();
+    let held = Prune::Withheld(Held::NewerContract);
+    e.store.set_lists_prune(held);
+    let server = Remote {
+        entries: vec![Entry::new("s1", "B")],
+        revision: 3,
+    };
+    e.show_shelf_union(&server, held).unwrap();
+    // Nothing waits in the outbox any more, and nothing was sent.
+    e.store.drop_shelf_ops().unwrap();
+    assert!(!e.store.shelf_waiting());
+    assert!(e.shelf_unsent(), "the blyg agreed no list holding A");
+    assert_eq!(
+        e.shelf_state(),
+        SyncState::HeldNewer,
+        "which is where the change is: here"
+    );
+    // Once the blyg has agreed the list, Synced is the truth again.
+    e.store
+        .set_meta(
+            BASE_META,
+            &serde_json::to_string(&e.store.shelf_wire()).unwrap(),
+        )
+        .unwrap();
+    assert_eq!(e.shelf_state(), SyncState::Synced);
 }

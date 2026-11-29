@@ -27,18 +27,25 @@
 //!   this side took off is recorded as it's taken off (`TAKEN_OFF_META`),
 //!   so it stays off with no agreed base to work it out from. A union
 //!   sent back would bring back what another device took off, and the
-//!   50-entry cap would trim it. Meanwhile the status bar reads Synced (a
-//!   held op isn't due) and Saved says the change is syncing: the
-//!   once-a-session notice is the only sign that it's held.
+//!   ceiling would trim it. Meanwhile the status bar reads Synced (a held
+//!   op isn't due) and Saved says the change is kept here, and until when:
+//!   it never reads Synced while the list here isn't the one the blyg
+//!   agreed.
 //! - Before the session's contract check (launched offline, say) a change
 //!   waits too, and Saved says it's syncing (`SyncState::Waiting`), not
 //!   held for a newer Burrow.
+//! - A sign-in that can't see the blyg's private items (--- private items
+//!   ---) is **not** one of these cases, though its prunes are withheld
+//!   too: `PUT /api/shelf` keeps every entry such a token cannot see in its
+//!   place, so the write is sent as usual and Saved says the truth about it
+//!   (`api::shelf_prune`). Withholding it would have stopped Saved syncing
+//!   for every sign-in granted before studio 0.73.
 //! - Your posts the blyg can't name yet (scratch notes, drafts not sent)
 //!   stay on this computer's shelf in their places, and go once they can.
 
 use super::Engine;
-use crate::api::Prune;
 use crate::api::shelf_api::PutShelf;
+use crate::api::{Held, Prune};
 use crate::backend::{CoreError, Result};
 use crate::model::CoreEvent;
 use crate::shelf::{
@@ -74,15 +81,20 @@ impl Engine {
     /// `None`: it's sent (or there's no synced shelf to hold it for).
     pub(super) fn shelf_held(&self) -> Option<SyncState> {
         if !self.shelf_served() {
-            None
-        } else if !self.store.contract_known() {
-            Some(SyncState::Waiting)
-        } else if self.store.newer_contract() {
-            Some(SyncState::HeldNewer)
-        } else if !self.shelf_writes() {
-            Some(SyncState::HeldReadOnly)
-        } else {
-            None
+            return None;
+        }
+        match self.store.lists_held() {
+            // Launched offline, say: it goes once a check lands.
+            Some(Held::Unchecked) => Some(SyncState::Waiting),
+            Some(Held::NewerContract) => Some(SyncState::HeldNewer),
+            // --- private items --- A sign-in that cannot see every entry
+            // still writes Saved: the studio keeps the entries it hides in
+            // their places across a replace, so the write cannot drop one
+            // (`api::shelf_prune`). Only the read withholds its prunes,
+            // and only for the other lists.
+            Some(Held::HiddenItems) | None => {
+                (!self.shelf_writes()).then_some(SyncState::HeldReadOnly)
+            }
         }
     }
 
@@ -110,8 +122,13 @@ impl Engine {
             SyncState::Local
         } else if let Some(held) = self.shelf_held() {
             // Shown as the blyg has it plus what's kept here; only a change
-            // made here is worth a word.
-            if self.store.shelf_waiting() {
+            // made here is worth a word. A queued op isn't the only one:
+            // the list here can differ from the one the blyg agreed with no
+            // op left (a union laid over it, or an op dropped by a pull
+            // that found the check stale), and "Synced with your blyg"
+            // would then claim a change had reached the blyg that never
+            // left this computer.
+            if self.store.shelf_waiting() || self.shelf_unsent() {
                 held
             } else {
                 SyncState::Synced
@@ -172,6 +189,10 @@ impl Engine {
             Removal::Recheck => self.recheck_contract(),
             _ => self.store.lists_prune(),
         };
+        // --- private items --- The shelf's own decision: a sign-in that
+        // cannot see every entry still reads and replaces it whole, because
+        // `putShelf` keeps what it hides in place (`api::shelf_prune`).
+        let prune = crate::api::shelf_prune(prune);
         match self.shelf_held() {
             // A read-only sign-in follows the blyg's list, writing nothing.
             Some(SyncState::HeldReadOnly) if prune == Prune::Allowed => {
@@ -180,7 +201,7 @@ impl Engine {
             None if prune == Prune::Allowed => self.settle_shelf(server, true),
             // --- newer contract --- (not checked, or the check failed just
             // now): shown, not written.
-            _ => self.show_shelf_union(&server),
+            _ => self.show_shelf_union(&server, prune),
         }
     }
 
@@ -190,7 +211,9 @@ impl Engine {
         let theirs = self.less_taken_off(&server.entries, &local);
         let (merged, over) = cap(merge(base.as_deref(), &local, &theirs));
         if merged == server.entries {
-            // Allowed: `sync_shelf_with` read the contract this pull.
+            // Allowed: `sync_shelf_with` read the contract this pull, and
+            // the shelf prunes for a sign-in that can't see every entry
+            // too (`api::shelf_prune` says why).
             let changed = self.store.apply_shelf(&server.entries, Prune::Allowed)?;
             self.agreed(&server)?;
             return Ok(changed);
@@ -234,13 +257,14 @@ impl Engine {
     /// this side's (the blyg's order first), less what this side took off
     /// since the blyg last agreed (in the base, not here): that removal
     /// stays, waiting to be sent. Nothing is sent: no `PUT`, no new base.
-    /// True when the shelf here changed.
-    pub(super) fn show_shelf_union(&self, server: &Remote) -> Result<bool> {
+    /// True when the shelf here changed. `prune` is the decision this pull
+    /// read, which is never `Allowed` on this path: it says which of the
+    /// reasons held the write back, and the union holds everything here
+    /// anyway.
+    pub(super) fn show_shelf_union(&self, server: &Remote, prune: Prune) -> Result<bool> {
         let local = self.store.shelf_wire();
         let theirs = self.less_taken_off(&server.entries, &local);
-        // Withheld: the union holds everything here anyway.
-        self.store
-            .apply_shelf(&merge(None, &local, &theirs), Prune::Withheld)
+        self.store.apply_shelf(&merge(None, &local, &theirs), prune)
     }
 
     /// A read-only sign-in: the blyg's list merged three ways with this

@@ -1,7 +1,7 @@
 //! --- shelf --- your own posts kept to hand in the Write list.
 
 use super::Store;
-use crate::api::Prune;
+use crate::api::{Held, Prune};
 use crate::backend::CoreError;
 use crate::model::*;
 
@@ -135,8 +135,11 @@ fn a_withheld_shelf_list_takes_nothing_off() {
     let s = store();
     s.set_entry_on_shelf(&theirs("r1"), true).unwrap();
     s.set_entry_on_shelf(&theirs("r2"), true).unwrap();
-    s.apply_shelf(&[theirs("r3"), theirs("r2")], Prune::Withheld)
-        .unwrap();
+    s.apply_shelf(
+        &[theirs("r3"), theirs("r2")],
+        Prune::Withheld(Held::NewerContract),
+    )
+    .unwrap();
     assert_eq!(s.shelf_wire(), [theirs("r3"), theirs("r2"), theirs("r1")]);
     s.apply_shelf(&[theirs("r3")], Prune::Allowed).unwrap();
     assert_eq!(s.shelf_wire(), [theirs("r3")]);

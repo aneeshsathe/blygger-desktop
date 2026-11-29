@@ -445,7 +445,7 @@ impl Store {
     pub fn hopper_not_found(&self, id: &str, prune: crate::api::Prune) -> Result<bool> {
         match prune {
             crate::api::Prune::Allowed => self.remove_hopper(id),
-            crate::api::Prune::Withheld => Ok(false),
+            crate::api::Prune::Withheld(_) => Ok(false),
         }
     }
 
