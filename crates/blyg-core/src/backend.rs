@@ -519,9 +519,8 @@ pub trait Backend: Send + Sync {
 
     /// What one of your items is to the private surface: private, how far
     /// its private history has got, and whether its working copy drew on a
-    /// private item. Local, instant. **The one answer**: a private item's
-    /// `Item::status` reads as [`Status::Draft`], because contract 7's fifth
-    /// status has no local variant yet (`model::PrivateState`).
+    /// private item. Local, instant. The item's own word is
+    /// [`Status::Private`]; this is the one answer for the rest.
     fn private_state(&self, id: &LocalId) -> PrivateState {
         let _ = id;
         PrivateState::default()

@@ -3,11 +3,9 @@
 //!
 //! An item the blyg calls private is already here: `items.status` keeps the
 //! blyg's own word verbatim (`merge_one`, `insert_wire`), `private`
-//! included. A private item's `Item.status` reads as `Status::Draft`, because
-//! contract 7's fifth status has no local variant yet
-//! (`model::PrivateState`), so **every question about privacy is asked
-//! here**: [`Store::private_state`] for one item, [`Store::private_items`]
-//! for the notebook's list.
+//! included, and it reads back as `Status::Private`. What a status cannot
+//! carry is asked here: [`Store::private_state`] for one item's p-counter
+//! and taint, [`Store::private_items`] for the notebook's list.
 //!
 //! The private version counter is not on the item wire at all — a publish
 //! answers it (`privateVersion`), and the history read says what the latest

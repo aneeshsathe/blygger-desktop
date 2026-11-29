@@ -36,6 +36,19 @@ pub enum Status {
     /// pulled. `Backend::promote` turns it into a `Draft` (same `LocalId`);
     /// nothing turns an item back into scratch.
     Scratch,
+    // --- private items ---
+    /// Published, but to the notebook only (contract 7.0.0, `status:
+    /// "private"`): no public route serves it, so it has no public version
+    /// number and no permalink. Its history counts p1, p2, …
+    /// ([`PrivateVersion`]), and the blyg refuses to make a published item
+    /// private ([`crate::CoreError::CannotMakePrivate`]).
+    ///
+    /// The fifth status is the blyg's own word, read where a served item
+    /// enters ([`crate::api::wire::parse_status`]) and written back as
+    /// [`crate::api::wire::PRIVATE_STATUS`]. [`PrivateState`] stays the
+    /// answer for what a *status* cannot carry: how far the private history
+    /// has got, and whether the working copy drew on a private item.
+    Private,
 }
 
 /// Upstream caps fragments at 1000 chars (counted after TK stripping; we count
@@ -304,11 +317,10 @@ impl PrivateVersion {
 /// whether the blyg calls it private, how far its private history has got,
 /// and whether its working copy drew on a private item.
 ///
-/// One structure rather than booleans in three places. It is *not* a fifth
-/// [`Status`]: a private item's `status` reads as [`Status::Draft`] here,
-/// because adding a variant would reach every match on `Status` across the
-/// UI crates, and the UI wave that needs the distinction is the change that
-/// should make it. Until then this is the one answer
+/// One structure rather than booleans in three places. Whether the blyg
+/// calls the item private is also [`Status::Private`], which the Notebook
+/// wave added; this carries what a status cannot — the p-counter and the
+/// taint — and stays the one answer for both
 /// ([`crate::Backend::private_state`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct PrivateState {

@@ -757,6 +757,24 @@ pub fn version_label(item: &Item) -> String {
         Status::Withdrawn => format!("withdrawn · v{}", item.version),
         Status::Draft => "draft".into(),
         Status::Scratch => crate::keymap::hint("scratch · only on this Mac").into(),
+        // --- private items --- no public version to name. How far its
+        // private history has got is `PrivateState::latest_label`, which the
+        // label can't reach from an `Item` (`private_version_label`).
+        Status::Private => PRIVATE_LABEL.into(),
+    }
+}
+
+/// --- private items --- What a private post's status says on its own:
+/// "private". [`private_version_label`] adds the p-number where the surface
+/// has asked the backend for it.
+pub const PRIVATE_LABEL: &str = "private";
+
+/// --- private items --- `version_label` with the item's private history:
+/// "private · p2". `state` is `Backend::private_state`'s answer.
+pub fn private_version_label(item: &Item, state: &blyg_core::PrivateState) -> String {
+    match (item.status, state.latest_label()) {
+        (Status::Private, Some(p)) => format!("{PRIVATE_LABEL} · {p}"),
+        _ => version_label(item),
     }
 }
 
@@ -767,6 +785,8 @@ pub fn pill(item: &Item) -> (String, bool) {
         Status::Scratch => ("scratch".into(), false),
         Status::Public => (format!("v{}", item.version), true),
         Status::Withdrawn => ("withdrawn".into(), false),
+        // --- private items --- never a `vN`: no public route serves it.
+        Status::Private => (PRIVATE_LABEL.into(), false),
     }
 }
 
@@ -885,16 +905,22 @@ pub fn discard(item: &Item) -> Discard {
         // The server refuses to delete anything with a version (live.rs).
         Status::Draft if item.version == 0 => Discard::Delete,
         Status::Withdrawn => Discard::AlreadyWithdrawn,
+        // --- private items --- the blyg deletes it like a draft: its public
+        // version is 0, and the studio refuses a delete only above 0
+        // (blygger-studio `src/api.ts`, `deleteItemOperation`). Nothing
+        // public ever carried it, so there is nothing to withdraw.
+        Status::Private => Discard::Delete,
         Status::Draft | Status::Public => Discard::Withdraw,
     }
 }
 
 /// The noun for a deletable item, for the sheet and the toast.
 pub fn discard_noun(item: &Item) -> &'static str {
-    if item.status == Status::Scratch {
-        "scratch note"
-    } else {
-        "draft"
+    match item.status {
+        Status::Scratch => "scratch note",
+        // --- private items --- never "draft": it was published, privately.
+        Status::Private => "private post",
+        _ => "draft",
     }
 }
 
@@ -906,6 +932,11 @@ pub const DISCARD_NOT_PUBLISHED: crate::platform_text::Text = crate::platform_te
     "Not published, so there's no version to go back to. ⇧⌘⌫ deletes a draft",
 );
 pub const DISCARD_WITHDRAWN: &str = "Withdrawn, so there's no published version to go back to";
+/// --- private items --- Discard changes on a private post: its versions are
+/// private ones (p1, p2, …) and no public version was ever published, so
+/// there is nothing for Discard to restore.
+pub const DISCARD_PRIVATE: &str =
+    "Published privately, so there's no public version to go back to";
 pub const DISCARD_CLEAN: &str = "No unpublished changes to discard";
 pub const DISCARD_OFFLINE: &str = "Discard needs the blyg";
 
@@ -918,6 +949,7 @@ pub fn discard_changes(item: &Item, offline: bool) -> std::result::Result<u32, &
     match item.status {
         Status::Scratch | Status::Draft => Err(DISCARD_NOT_PUBLISHED.get()),
         Status::Withdrawn => Err(DISCARD_WITHDRAWN),
+        Status::Private => Err(DISCARD_PRIVATE), // --- private items ---
         Status::Public if item.version == 0 || item.server_id.is_none() => {
             Err(DISCARD_NOT_PUBLISHED.get())
         }

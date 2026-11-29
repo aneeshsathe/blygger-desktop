@@ -889,6 +889,8 @@ pub fn status_str(s: blyg_core::Status) -> &'static str {
         blyg_core::Status::Public => "public",
         blyg_core::Status::Withdrawn => "withdrawn",
         blyg_core::Status::Scratch => "scratch",
+        // --- private items --- an extension sees the blyg's own word.
+        blyg_core::Status::Private => blyg_core::api::wire::PRIVATE_STATUS,
     }
 }
 
