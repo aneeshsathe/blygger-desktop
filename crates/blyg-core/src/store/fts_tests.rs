@@ -412,11 +412,15 @@ fn upkeep_runs_on_the_typing_writer() {
     )
     .unwrap();
     let store = Store::open(&dir.path().join(crate::live::DB_FILE)).unwrap();
-    crate::wait::until("an upkeep run", || store.meta("fts.test.thread").is_some());
+    // Wait for the LAST thing an upkeep writes, not the first. `fts_upkeep`
+    // records the thread name before it weighs anything and sets
+    // `fts.weighed_at` only after weighing every table, so waiting on the
+    // thread name returns mid-run and the weighing assert below races the
+    // writer -- which is how this test failed on a loaded CI runner.
+    crate::wait::until("an upkeep run", || store.meta("fts.weighed_at").is_some());
     assert_eq!(
         store.meta("fts.test.thread").as_deref(),
         Some("blyg-typing")
     );
-    assert!(store.meta("fts.weighed_at").is_some());
     drop(b);
 }
