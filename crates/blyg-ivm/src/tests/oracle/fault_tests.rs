@@ -18,6 +18,35 @@
 //!    lies about which of them to redraw. Those two are asserted to be
 //!    caught by **nothing but** their own law. The rest record what caught
 //!    them, since a fault being caught twice over is no complaint.
+//!
+//! # Measured
+//!
+//! Over 40 histories from the law's own generator at a fixed seed and the
+//! two directed ones (`fault_report`, an ignored test, prints it):
+//!
+//! | fault | named | caught by |
+//! |---|---|---|
+//! | `DropOutput` | (a) | (a) (b) |
+//! | `ShiftValue` | (a) | (a) (b) |
+//! | `NoOpUpdates` | (e) | **(e)** |
+//! | `DuplicateKeys` | (e) | **(e)** |
+//! | `LeakState` | (d) | **(d)** |
+//! | `ReversedOrder` | (b) | (b) |
+//! | `StaleHeldValue` | (b) | (b) |
+//! | `BoundedBuffer` | (b) | (b) (d) |
+//! | `RetractByKeyIgnoringValue` | refusal | refusal |
+//! | `RecomputeSortKeyAtRemoval` | (b) | (a) (b) |
+//! | `DirtyTooNarrow` | (f) | **(f)** |
+//! | `CountSignum` | (a) | (a) (b) (d) refusal |
+//!
+//! `LeakState` is caught by (d) and nothing else, and `DirtyTooNarrow` by
+//! (f) and nothing else, which is the result those two laws exist for.
+//!
+//! `NoOpUpdates` and `DuplicateKeys` are caught by (e) alone, and that is
+//! worth reading twice: canonical form hides both from (a) and (b), so an
+//! operator emitting either is *provably correct* under the law the
+//! crate's module docs lead with. (e) is the only reason a consumer's
+//! repaints and its map-application order are accounted for at all.
 
 use std::collections::BTreeSet;
 
@@ -133,13 +162,20 @@ fn run(home: Home, fault: Fault, h: &History, laws: Laws) -> Result<(), Box<Brok
 }
 
 /// Every law that catches `fault` when it is the only law being checked.
+///
+/// It is the law that *fired* that counts, not merely that the run failed:
+/// [`Laws::only`] cannot switch the refusal precondition off (a step that
+/// refuses a legal batch leaves no output for any other law to read), so a
+/// fault the refusal catches would otherwise read as caught by all six.
 fn caught_by(home: Home, fault: Fault, histories: &[History]) -> BTreeSet<Law> {
     Law::all()
         .into_iter()
         .filter(|law| {
-            histories
-                .iter()
-                .any(|h| run(home, fault, h, Laws::only(*law)).is_err())
+            histories.iter().any(|h| {
+                run(home, fault, h, Laws::only(*law))
+                    .err()
+                    .is_some_and(|broken| broken.law == *law)
+            })
         })
         .collect()
 }
@@ -229,6 +265,30 @@ fn a_narrow_dirty_range_slips_past_every_law_but_its_own() {
             .any(|h| run(Home::Order, Fault::DirtyTooNarrow, h, Laws::only(Law::F)).is_err()),
         "(f) must catch a changed rank left out of dirty()"
     );
+}
+
+/// Every fault against every law, printed rather than asserted:
+/// `cargo test -p blyg-ivm fault_report -- --ignored --nocapture`.
+///
+/// A fault caught by more letters than its own is not a complaint unless
+/// its own law exists *because* nothing else catches it, which is what
+/// `alone` asserts above. This is the table that shows which is which.
+#[test]
+#[ignore = "a report, not a check (see the module docs)"]
+fn fault_report() {
+    let histories = histories();
+    for fault in Fault::all() {
+        let Control::Caught { home, law, alone } = control(fault) else {
+            continue;
+        };
+        let caught = caught_by(home, fault, &histories);
+        let names: Vec<String> = caught.iter().map(|law| law.to_string()).collect();
+        println!(
+            "{fault:?} on {home:?}: named {law}{}, caught by {}",
+            if alone { " (alone)" } else { "" },
+            names.join(" ")
+        );
+    }
 }
 
 /// A bounded buffer passes every random history and fails a directed one.
