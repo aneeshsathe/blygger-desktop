@@ -86,6 +86,8 @@ pub mod work;
 #[cfg(test)]
 mod delta_tests;
 #[cfg(test)]
+mod history_tests;
+#[cfg(test)]
 mod ops_tests;
 #[cfg(test)]
 #[path = "tests/oracle/mod.rs"]

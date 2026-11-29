@@ -38,9 +38,42 @@
 //! | `RecomputeSortKeyAtRemoval` | (b) | (a) (b) |
 //! | `DirtyTooNarrow` | (f) | **(f)** |
 //! | `CountSignum` | (a) | (a) (b) (d) refusal |
+//! | `KeepResorts` | (b) | (a) (b) (d) |
+//! | `KeepNewAtBottom` | (b) | (a) (b) |
+//! | `KeepDropsDuplicate` | (a) | (a) (b) (d) |
+//! | `KeepLeaksRows` | (d) | **(d)** |
+//! | `PaceDoesNotSink` | (b) | (a) (b) |
 //!
 //! `LeakState` is caught by (d) and nothing else, and `DirtyTooNarrow` by
 //! (f) and nothing else, which is the result those two laws exist for.
+//!
+//! The last five are the history operators', and three things in that
+//! half of the table are worth saying out loud.
+//!
+//! **`KeepLeaksRows` is caught by (d) alone**, which is the strongest
+//! single result here. It is an operator whose every published answer is
+//! correct for ever and which holds one extra row for every row that ever
+//! left the collection — the leak a history operator is *most* exposed
+//! to, because its answer legitimately depends on rows it is no longer
+//! drawing, so "it still needs that row" is always an available excuse.
+//! (d) is what makes the excuse checkable: the model says how many rows
+//! the operator is entitled to, and the end of every history is an empty
+//! collection, where the entitlement is zero.
+//!
+//! **`KeepResorts` is caught by three laws and by no letter in
+//! particular**, and that is not (b) being vague. An operator that
+//! re-answers the snapshot question gets the ranks wrong (b), gets the
+//! rank→row map and its length wrong (a), and holds no rows at all (d).
+//! What is load-bearing is not which letter catches it but *which model*:
+//! against [`replay::KeptSnapshot`] it passes every law there is, and
+//! `a_resorting_keep_order_is_right_about_the_wrong_question` is that
+//! result. The replay law is the only thing in the crate that sees it.
+//!
+//! **`PaceDoesNotSink` is caught by (a) and (b)**, and nothing about the
+//! refusal precondition — because a tick that sinks nothing still ticks
+//! the clock, so the operator is not idle, it is wrong. Neither history
+//! operator claims `Refusal::Nothing` (see
+//! `super::mod`'s docs); the laws that remain are enough.
 //!
 //! `NoOpUpdates` and `DuplicateKeys` are caught by (e) alone, and that is
 //! worth reading twice: canonical form hides both from (a) and (b), so an
@@ -51,7 +84,8 @@
 use std::collections::BTreeSet;
 
 use super::bent::{BentCount, BentMap, BentOrdered, FAULTS, Fault};
-use super::{Broken, History, Law, Laws, domain, model};
+use super::history_bent::{BentKeep, BentPace};
+use super::{Broken, History, Law, Laws, domain, model, replay};
 
 /// Which bent operator carries a fault.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,6 +96,28 @@ enum Home {
     Count,
     /// The ordered index.
     Order,
+    /// `keep_order`, under the **replay** law.
+    Keep,
+    /// The pace-layered order, under the replay law.
+    Pace,
+}
+
+impl Home {
+    /// The laws to run against this operator.
+    ///
+    /// Law (c) — a batch split into sub-batches ends where the atomic one
+    /// did — is a claim about a *world* function, and `crate::history`'s
+    /// module docs say why `keep_order` cannot make it: the step boundary
+    /// is part of its input, so a split refresh is a different history.
+    /// `history_law_tests` holds the counterexample and the law that
+    /// replaces it; here (c) is simply not asked of it, so that a control
+    /// named for another letter is not failing on this one.
+    fn laws(self, laws: Laws) -> Laws {
+        match self {
+            Self::Keep => laws.without(Law::C),
+            _ => laws,
+        }
+    }
 }
 
 /// What a fault's control asserts.
@@ -128,6 +184,35 @@ fn control(fault: Fault) -> Control {
         // One per delta instead of the change the batch makes: an update
         // read as an arrival, the classic weighted-stream bug.
         Fault::CountSignum => caught(Home::Count, Law::A),
+        // `keep_order` read as a world function: it holds nothing, so
+        // every row is a newcomer and the answer is the incoming order.
+        //
+        // Measured, it is caught by (a), (b) *and* (d) — all three read
+        // against the replay, which is the part that matters: (a) sees it
+        // because a held duplicated identity has fewer ranks than rows, so
+        // the lengths differ; (d) because the operator holds no rows at
+        // all. It is **not** `only`, and the reason is not that (b) is
+        // vague: it is that re-answering the wrong question gets
+        // everything wrong at once.
+        //
+        // `a_resorting_keep_order_is_right_about_the_wrong_question` is
+        // the other half of the result, and the one the wave turns on:
+        // against a *snapshot* model this operator passes every law there
+        // is, so what catches it is the replay, not any letter.
+        Fault::KeepResorts => caught(Home::Keep, Law::B),
+        // Newcomers after the held rows rather than on top.
+        Fault::KeepNewAtBottom => caught(Home::Keep, Law::B),
+        // A new identity gets one rank rather than one per row carrying
+        // it, so a duplicate is dropped instead of the first of a key
+        // winning. The list is a row short, so (a)'s lengths see it too.
+        Fault::KeepDropsDuplicate => caught(Home::Keep, Law::A),
+        // Output-correct for ever, holding one more row per row that ever
+        // left. For a history operator the leak is in the state its
+        // answer depends on, which is why (d) matters most here.
+        Fault::KeepLeaksRows => only(Home::Keep, Law::D),
+        // A tick that enters the newcomer and sinks nothing: every row
+        // right, every length right, the order wrong.
+        Fault::PaceDoesNotSink => caught(Home::Pace, Law::B),
     }
 }
 
@@ -144,7 +229,14 @@ fn histories() -> Vec<History> {
 }
 
 /// One bent operator under `laws`, over one history.
+///
+/// A history operator is run twice, under both readings of its answer:
+/// the ranks ([`OrderedLike`](super::OrderedLike)), which is where (b),
+/// (d) and (f) live, and the rank-keyed deltas
+/// ([`Stage`](super::Stage)), which is the only reading law (e) says
+/// anything about. The laws are masked per home (see [`Home::laws`]).
 fn run(home: Home, fault: Fault, h: &History, laws: Laws) -> Result<(), Box<Broken>> {
+    let laws = home.laws(laws);
     match home {
         Home::Map => {
             super::laws_of_stage::<BentMap, _>(h, laws, || BentMap::new(fault), &model::Mapped)
@@ -158,6 +250,14 @@ fn run(home: Home, fault: Fault, h: &History, laws: Laws) -> Result<(), Box<Brok
             || BentOrdered::new(fault),
             &model::Order,
         ),
+        Home::Keep => {
+            super::laws_of_order::<BentKeep, _>(h, laws, || BentKeep::new(fault), &replay::Kept)?;
+            super::laws_of_stage::<BentKeep, _>(h, laws, || BentKeep::new(fault), &replay::Kept)
+        }
+        Home::Pace => {
+            super::laws_of_order::<BentPace, _>(h, laws, || BentPace::new(fault), &replay::Pace)?;
+            super::laws_of_stage::<BentPace, _>(h, laws, || BentPace::new(fault), &replay::Pace)
+        }
     }
 }
 
@@ -180,19 +280,82 @@ fn caught_by(home: Home, fault: Fault, histories: &[History]) -> BTreeSet<Law> {
         .collect()
 }
 
+/// Every home, so that the self-test and the reports cover all of them.
+fn homes() -> [Home; 5] {
+    [Home::Map, Home::Count, Home::Order, Home::Keep, Home::Pace]
+}
+
 /// The self-test: the same code with the knob off passes every law, on all
-/// three operators and on every history. Without this a control could be
+/// five operators and on every history. Without this a control could be
 /// failing because the bent operator is badly written rather than because
 /// it is bent.
 #[test]
 fn an_operator_that_is_not_bent_passes_every_law() {
     for h in &histories() {
-        for home in [Home::Map, Home::Count, Home::Order] {
+        for home in homes() {
             if let Err(broken) = run(home, Fault::None, h, Laws::ALL) {
                 panic!("{home:?} with no fault broke {broken}");
             }
         }
     }
+}
+
+/// The result the replay law exists for, stated both ways round.
+///
+/// `KeepResorts` is `keep_order` read as a world function: it holds
+/// nothing, so no row was ever held before and the answer is the incoming
+/// order. It is *right about that question*, and this test is the proof —
+/// against [`replay::KeptSnapshot`], which asks that question, it passes
+/// every law the harness has. Against [`replay::Kept`], which replays the
+/// refreshes, (b) fails.
+///
+/// So the replay law is not a restatement of the other five: it is the
+/// only thing in the crate that can tell an operator maintaining the
+/// order on screen from one re-sorting it on every edit — which is the one
+/// behaviour `keep_order` exists to prevent, because a re-sort moves the
+/// row under the reader's cursor.
+#[test]
+fn a_resorting_keep_order_is_right_about_the_wrong_question() {
+    let histories = histories();
+    let laws = Laws::ALL.without(Law::C);
+    for h in &histories {
+        super::laws_of_order::<BentKeep, _>(
+            h,
+            laws,
+            || BentKeep::new(Fault::KeepResorts),
+            &replay::KeptSnapshot,
+        )
+        .unwrap_or_else(|broken| {
+            panic!("the world-function reading failed its own question: {broken}")
+        });
+    }
+    let broken = histories
+        .iter()
+        .find_map(|h| {
+            super::laws_of_order::<BentKeep, _>(
+                h,
+                laws,
+                || BentKeep::new(Fault::KeepResorts),
+                &replay::Kept,
+            )
+            .err()
+        })
+        .expect("the replay law must catch a keep_order that re-sorts");
+    assert!(
+        matches!(broken.law, Law::A | Law::B | Law::D),
+        "the replay must catch the re-sort through one of the three laws \
+         that see it: {broken}"
+    );
+
+    // And which laws do catch it, named rather than left to the reader:
+    // all three of (a), (b) and (d), every one of them against the
+    // replay. Pinned, so that a law quietly stopping to see it is a
+    // failure here and not a silence.
+    assert_eq!(
+        caught_by(Home::Keep, Fault::KeepResorts, &histories),
+        BTreeSet::from([Law::A, Law::B, Law::D]),
+        "the laws that see a re-sort, read against the replay"
+    );
 }
 
 /// Each fault is caught, by the letter it is named for.
@@ -273,6 +436,32 @@ fn a_narrow_dirty_range_slips_past_every_law_but_its_own() {
 /// A fault caught by more letters than its own is not a complaint unless
 /// its own law exists *because* nothing else catches it, which is what
 /// `alone` asserts above. This is the table that shows which is which.
+/// (d) for a history operator, the other way round: a leaked row is
+/// invisible to every law but the state size.
+///
+/// It is the same shape as the count's `LeakState`, and it matters more
+/// here. A history operator's answer is a function of what it holds, so
+/// its state is not an implementation detail that happens to be bounded —
+/// it is the thing the answer is *made of*, and an operator whose state
+/// grows by a row per row that ever left is one whose cost per refresh
+/// grows with the age of the session while every answer it gives stays
+/// right.
+#[test]
+fn a_keep_order_that_never_frees_a_row_slips_past_every_law_but_the_state_size() {
+    let histories = histories();
+    let laws = Laws::ALL.without(Law::C).without(Law::D);
+    for h in &histories {
+        run(Home::Keep, Fault::KeepLeaksRows, h, laws)
+            .unwrap_or_else(|broken| panic!("a leaked row was caught by {broken}"));
+    }
+    assert!(
+        histories
+            .iter()
+            .any(|h| run(Home::Keep, Fault::KeepLeaksRows, h, Laws::only(Law::D)).is_err()),
+        "(d) must catch the leak"
+    );
+}
+
 #[test]
 #[ignore = "a report, not a check (see the module docs)"]
 fn fault_report() {

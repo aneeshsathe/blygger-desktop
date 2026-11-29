@@ -87,6 +87,34 @@
 //!   first of those cases down rather than leaving it implied. Soundness is what the UI depends on: it redraws only `dirty()`,
 //!   so a rank left out is a stale row on screen.
 //!
+//! # The replay law — the same six over a different model
+//!
+//! Laws (a) and (b) above are stated against `recompute(w_i)`, a function
+//! of the latest world. The operators in [`crate::history`] are not
+//! functions of the latest world, so for them the model is a from-scratch
+//! **replay of every world so far** ([`replay`]) rather than a recompute
+//! of the last one, and the equation reads
+//! `step(d) == replay(h + d) − replay(h)`. Nothing else changes:
+//! [`laws_of_stage`] and [`laws_of_order`] take a model as a parameter and
+//! [`model::Model`]/[`model::OrderModel`] are handed `&[World]`, so the
+//! second law is a second model and not a second harness.
+//!
+//! Two of the claims here are claims *about* world functions, and
+//! `history_law_tests` holds the counterexample for each rather than
+//! leaving the deviation to a comment:
+//!
+//! - **(c)** is false of `keep_order`: splitting a refresh makes the first
+//!   piece's newcomers *held* for the second, and held rows do not
+//!   re-sort, so a split batch is a different history. The law that
+//!   replaces it — the operator agrees with the replay of the *split*
+//!   history — is `a_split_refresh_is_a_different_history`. (c) does hold
+//!   of the pace-layered order.
+//! - **Refusal's [`Refusal::Nothing`]** is false of both: `keep_order` is
+//!   not idempotent under a duplicated row identity, and in the pace order
+//!   an update is a publication whether or not its bytes changed. The
+//!   `Refusal::Raises` half — illegal input refused, nothing landing —
+//!   holds of both and is asserted as everywhere else.
+//!
 //! # Refusal — a precondition of all six, not a seventh law
 //!
 //! Input that is not a legal change to the state an operator holds is
@@ -142,6 +170,15 @@ mod fault_tests;
 mod independence_tests;
 mod law_tests;
 mod work_tests;
+
+// --- the history operators (`crate::history`) --------------------------
+pub mod history_bent;
+pub mod history_pipes;
+pub mod replay;
+
+mod history_law_tests;
+mod history_work_tests;
+// ----------------------------------------------------------------------
 
 use model::{Key, Model, OrderModel, Row, World};
 

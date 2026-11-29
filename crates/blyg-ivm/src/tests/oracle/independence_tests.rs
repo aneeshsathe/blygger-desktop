@@ -11,22 +11,37 @@
 //! The source comes from `include_str!`, not from a path read at run time:
 //! a scan that reads a file by path quietly passes when the file moves,
 //! and this one fails to compile instead.
+//!
+//! There are two authorities, and both are scanned: `model.rs` for the
+//! world functions and `replay.rs` for the history ones. The second is the
+//! one that would be easiest to get wrong — a replay of `keep_order` or of
+//! the pace order written by calling `crate::history` would agree with a
+//! wrong operator exactly — so the operator types and the module they live
+//! in are on the list too.
 
-/// The model's source, named at compile time.
-const MODEL: &str = include_str!("model.rs");
+/// The models' sources, named at compile time.
+const MODELS: [(&str, &str); 2] = [
+    ("model.rs", include_str!("model.rs")),
+    ("replay.rs", include_str!("replay.rs")),
+];
 
-/// What the model may not name. The operator types, and the module they
+/// What a model may not name. The operator types, and the modules they
 /// live in — `std::ops::Range` is a different `ops` and is fine, so the
 /// module is matched with its path prefix.
-const FORBIDDEN: [&str; 8] = [
+const FORBIDDEN: [&str; 13] = [
     "Filter",
     "MapValue",
     "FlatMapKeys",
     "CountBy",
     "Ordered",
     "OrderChange",
+    "KeepOrder",
+    "PaceLayered",
+    "OrderStep",
     "crate::ops",
     "super::ops",
+    "crate::history",
+    "super::history",
 ];
 
 /// Every forbidden name in `source`, with the line it is on.
@@ -51,12 +66,14 @@ fn names_an_operator(source: &str) -> Vec<(usize, &'static str)> {
 
 #[test]
 fn the_model_names_no_operator() {
-    let found = names_an_operator(MODEL);
-    assert!(
-        found.is_empty(),
-        "model.rs is the oracle's authority and must not consult the engine, \
-         and it names {found:?}"
-    );
+    for (what, source) in MODELS {
+        let found = names_an_operator(source);
+        assert!(
+            found.is_empty(),
+            "{what} is an oracle authority and must not consult the engine, \
+             and it names {found:?}"
+        );
+    }
 }
 
 /// The scan, shown catching something. Without this the test above passes
@@ -75,4 +92,15 @@ fn the_scan_catches_a_planted_operator() {
 
     // And a mention in prose is not a use.
     assert!(names_an_operator("//! a model that reached for `Ordered`\n").is_empty());
+
+    // The history operators are on the list too, which is the planting
+    // that would be hardest to notice: a replay written by calling the
+    // operator agrees with a wrong one exactly.
+    let replayed = "fn replay(worlds: &[World]) -> Vec<Row> {\n    \
+                    let mut keep = KeepOrder::new(ident_of, slot_of);\n}\n";
+    assert_eq!(names_an_operator(replayed), vec![(2, "KeepOrder")]);
+    assert_eq!(
+        names_an_operator("use crate::history::PaceLayered;\n"),
+        vec![(1, "PaceLayered"), (1, "crate::history")]
+    );
 }

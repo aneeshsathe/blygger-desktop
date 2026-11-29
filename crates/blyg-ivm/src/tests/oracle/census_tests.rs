@@ -19,6 +19,15 @@ const FLOOR_STALE_PROMOTIONS: usize = 30;
 const FLOOR_BOUNDARY_TIES: usize = 1_200;
 const FLOOR_EMPTY_BATCHES: usize = 100;
 
+/// Floors for the three states the replay law needs, at about half the
+/// measured figures (1,982, 2,244 and 1,137 of 4,017 steps — see the
+/// census's module docs). **Not to be lowered**, for the same reason: a
+/// floor that cannot be met means the generator stopped reaching the
+/// state, and the law stopped being about anything.
+const FLOOR_WOULD_MOVE: usize = 950;
+const FLOOR_DUPLICATE_IDENTS: usize = 1_100;
+const FLOOR_LAYERED_TICKS: usize = 550;
+
 fn correlated() -> census::Census {
     let histories: Vec<_> = domain::draw(&domain::script(16), RUNS, SEED)
         .iter()
@@ -63,6 +72,40 @@ fn the_generator_reaches_the_states_the_laws_are_for() {
         got.empty_batches >= FLOOR_EMPTY_BATCHES,
         "a batch that says nothing: {} of {} steps, floor {FLOOR_EMPTY_BATCHES}",
         got.empty_batches,
+        got.steps
+    );
+}
+
+/// And the three states the **replay** law is for are reached, often.
+///
+/// These matter more than a count usually does. The first is the only
+/// state in which `keep_order` and a world-function re-sort give different
+/// answers, so a generator that missed it would make the replay law
+/// vacuous and the whole wave pointless; the second is the only state the
+/// duplicate clause is reachable in; the third is what makes the pace
+/// order's layers do anything at all.
+#[test]
+fn the_generator_reaches_the_states_the_replay_law_is_for() {
+    let got = correlated();
+    assert!(
+        got.held_rows_that_would_move >= FLOOR_WOULD_MOVE,
+        "a held row whose place in the incoming order changed: {} of {} steps, \
+         floor {FLOOR_WOULD_MOVE}",
+        got.held_rows_that_would_move,
+        got.steps
+    );
+    assert!(
+        got.duplicate_idents >= FLOOR_DUPLICATE_IDENTS,
+        "one row identity carried by two keys at once: {} of {} steps, \
+         floor {FLOOR_DUPLICATE_IDENTS}",
+        got.duplicate_idents,
+        got.steps
+    );
+    assert!(
+        got.layered_ticks >= FLOOR_LAYERED_TICKS,
+        "a tick onto a collection of mixed pace layers: {} of {} steps, \
+         floor {FLOOR_LAYERED_TICKS}",
+        got.layered_ticks,
         got.steps
     );
 }
