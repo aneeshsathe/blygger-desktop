@@ -8,6 +8,12 @@
 //! disclosure like any other TK. Proofread is the exception: it returns
 //! suggestions, isn't generated prose, and is not disclosed.
 //!
+//! The grammar itself is not parsed here: scopes come from
+//! `blyg_render::parse_scopes`, the one implementation of the studio's
+//! `tk.ts::parseScopes` (re-synced with each studio release). This module
+//! had a second port of it, which drifted;
+//! `crates/blyg-render/tests/it/one_tk_parser.rs` now refuses a second.
+//!
 //! Offsets are byte offsets into Rust `&str`s (always on char boundaries).
 //! The server's are UTF-16 indices; they describe the same positions.
 
@@ -132,105 +138,26 @@ pub fn mark_document(content_md: &str, start: usize, end: usize) -> String {
     )
 }
 
-/// One TK scope (`tk.ts::TkScope`), byte offsets.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TkScope {
-    /// Index of the opening `[TK]`.
-    pub start: usize,
-    /// Index just after the closing `[/TK]`.
-    pub end: usize,
-    /// Trimmed instruction.
-    pub instruction: String,
-    /// Text between `[=]` and `[/TK]`; `None` if never generated.
-    pub output: Option<String>,
-    /// Deduplicated `![[id]]` refs anywhere in the scope, first-occurrence order.
-    pub source_ids: Vec<String>,
-    /// Where `output` begins (just after `[=]`), if the scope has `[=]`.
-    pub output_start: Option<usize>,
-    /// Alone in its own paragraph.
-    pub block: bool,
-}
+/// `tk.ts`'s `{at, reason}` (the renderer's `TkError`), under the name this
+/// crate's callers know.
+pub use blyg_render::TkError as TkParseError;
+/// One TK scope, and a malformed one's reason: the renderer's, which is
+/// the studio's `tk.ts` re-synced (`blyg_render::tk`). The AI path had a
+/// second port of that scan and it drifted — a `[TK]` written in code read
+/// as grammar, a source id taken from the output, the pre-0.72 nested-scope
+/// reason a user reads. There is one scanner now, and
+/// `crates/blyg-render/tests/it/one_tk_parser.rs` refuses a second.
+///
+/// [`TkScope`] carries what this crate needs and more: `source_ids` (the
+/// instruction's `![[id]]` refs, studio 0.32.2), `output_start` for
+/// [`set_scope_output`], `block`, and `imported` for an `impyrt` scope.
+pub use blyg_render::{NESTED_SCOPE_REASON, TkScope, parse_scopes};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TkParseError {
-    pub at: usize,
-    pub reason: String,
-}
-
-/// `tk.ts` `extractSourceIds`: every `![[id]]` / `![[id | label]]` in the
-/// scope (studio 0.47 `directiveInline`), deduplicated in order.
-fn extract_source_ids(scope_text: &str) -> Vec<String> {
-    blyg_core::grammar::source_ids(scope_text)
-}
-
-fn blank_before(s: &str) -> bool {
-    // /(^|\n[ \t]*\n)[ \t]*$/
-    let t = s.trim_end_matches([' ', '\t']);
-    if t.is_empty() {
-        return true;
-    }
-    let Some(t) = t.strip_suffix('\n') else {
-        return false;
-    };
-    t.trim_end_matches([' ', '\t']).ends_with('\n')
-}
-
-fn blank_after(s: &str) -> bool {
-    // /^[ \t]*(\n[ \t]*\n|$)/
-    let t = s.trim_start_matches([' ', '\t']);
-    if t.is_empty() {
-        return true;
-    }
-    let Some(t) = t.strip_prefix('\n') else {
-        return false;
-    };
-    t.trim_start_matches([' ', '\t']).starts_with('\n')
-}
-
-/// `tk.ts::parseScopes`: linear scan, no nesting, no bracket balancing.
-pub fn parse_scopes(content_md: &str) -> (Vec<TkScope>, Vec<TkParseError>) {
-    let mut scopes = vec![];
-    let mut errors = vec![];
-    let mut i = 0;
-    while let Some(rel) = content_md[i..].find("[TK]") {
-        let tk = i + rel;
-        let Some(close_rel) = content_md[tk + 4..].find("[/TK]") else {
-            errors.push(TkParseError {
-                at: tk,
-                reason: "unterminated scope (missing [/TK])".into(),
-            });
-            break;
-        };
-        let close = tk + 4 + close_rel;
-        if let Some(n) = content_md[tk + 4..].find("[TK]").map(|r| tk + 4 + r)
-            && n < close
-        {
-            errors.push(TkParseError {
-                at: n,
-                reason: "nested TK scopes are not supported".into(),
-            });
-            i = close + 5;
-            continue;
-        }
-        let eq = content_md[tk + 4..]
-            .find("[=]")
-            .map(|r| tk + 4 + r)
-            .filter(|&e| e < close);
-        let instr_end = eq.unwrap_or(close);
-        let end = close + 5;
-        scopes.push(TkScope {
-            start: tk,
-            end,
-            instruction: content_md[tk + 4..instr_end].trim().to_string(),
-            output: eq.map(|e| content_md[e + 3..close].to_string()),
-            source_ids: extract_source_ids(&content_md[tk..end]),
-            output_start: eq.map(|e| e + 3),
-            block: blank_before(&content_md[..tk]) && blank_after(&content_md[end..]),
-        });
-        i = end;
-    }
-    (scopes, errors)
-}
+/// --- studio 0.72 --- `tk-generate.ts::runGenerateScope`'s refusal for an
+/// `impyrt` scope: text generated elsewhere and pasted in (decision #37) is
+/// disclosed, not rewritten. Burrow would have written over it.
+pub const IMPYRT_NOT_REGENERATED: &str =
+    "an impyrt scope holds text generated elsewhere; it is not regenerated here";
 
 /// `tk.ts::setScopeOutput`: replace one scope's output, inserting `[=]` if needed.
 pub fn set_scope_output(content_md: &str, scope: &TkScope, new_output: &str) -> String {
@@ -307,6 +234,9 @@ pub fn tk_input(
         .get(index)
         .cloned()
         .ok_or_else(|| AiError::Prompt("unknown scope index".into()))?;
+    if scope.imported.is_some() {
+        return Err(AiError::Prompt(IMPYRT_NOT_REGENERATED.into()));
+    }
     let mut sources = vec![];
     for id in &scope.source_ids {
         let content =
@@ -945,7 +875,7 @@ mod tests {
     fn parse_errors() {
         let (s, e) = parse_scopes("[TK]a [TK]b[/TK] c");
         assert!(s.is_empty());
-        assert_eq!(e[0].reason, "nested TK scopes are not supported");
+        assert_eq!(e[0].reason, NESTED_SCOPE_REASON);
         let (_, e) = parse_scopes("x [TK] never");
         assert_eq!(e[0].reason, "unterminated scope (missing [/TK])");
     }
