@@ -4,6 +4,16 @@
 
 use super::*;
 
+// --- precise changes --- The one place that decides whether a core event
+// is patched into the listed rows or read again. A child of this module
+// because it is the same feature, and `app.rs` is at its line cap.
+#[path = "posts_index.rs"]
+pub(crate) mod posts_index;
+
+#[cfg(test)]
+#[path = "posts_index_tests.rs"]
+mod posts_index_tests;
+
 impl MainView {
     pub(super) fn requery(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settle_search(window, cx);
@@ -75,22 +85,37 @@ impl MainView {
                 Some((id, fresh)) if id == cur => fresh,
                 _ => self.backend.item(&cur),
             };
-            match fresh {
-                Some(fresh) => {
-                    let editor_text = self.editor.read(cx).value();
-                    if fresh.content_md != editor_text.as_ref() && self.mode == Mode::Search {
-                        self.current = Some(fresh);
-                        self.load_current_into_editor(window, cx);
-                    } else {
-                        self.current = Some(fresh);
-                    }
-                }
-                None => self.load_selected(window, cx),
-            }
+            self.adopt_current(fresh, window, cx);
         } else if self.mode == Mode::Search {
             self.load_selected(window, cx);
         }
         cx.notify();
+    }
+
+    /// The open item's metadata, fresh, without clobbering the editor:
+    /// `None` means it's gone, and the selection is loaded instead.
+    ///
+    /// --- precise changes --- Shared with the stepped path
+    /// (`app/posts_index.rs`), which has the fresh copy from the event
+    /// rather than from a read.
+    pub(super) fn adopt_current(
+        &mut self,
+        fresh: Option<Item>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match fresh {
+            Some(fresh) => {
+                let editor_text = self.editor.read(cx).value();
+                if fresh.content_md != editor_text.as_ref() && self.mode == Mode::Search {
+                    self.current = Some(fresh);
+                    self.load_current_into_editor(window, cx);
+                } else {
+                    self.current = Some(fresh);
+                }
+            }
+            None => self.load_selected(window, cx),
+        }
     }
 
     pub(super) fn on_omni_event(

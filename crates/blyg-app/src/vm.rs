@@ -2,9 +2,13 @@
 //! state machine, status-bar rules, publish decisions, highlight ranges,
 //! relative time, image placeholders and the conflict word diff.
 
+use std::cmp::Reverse;
 use std::ops::Range;
 
-use blyg_core::{FRAGMENT_LIMIT, Item, Kind, LocalId, Status, SyncStatus};
+use blyg_core::{FRAGMENT_LIMIT, Item, ItemChange, Kind, LocalId, Status, SyncStatus};
+use blyg_ivm::delta::{Batch, Delta};
+use blyg_ivm::ops::Ordered;
+// `Work` is named in full where it is returned: only a test reads it.
 
 // ---------------------------------------------------------------- list / omnibar
 
@@ -41,6 +45,112 @@ pub struct ListModel {
     // --- shelf ---
     shelf: Vec<LocalId>,
     shelf_len: usize,
+    /// --- precise changes --- `results` as an ordered index, so one
+    /// changed row can be patched in rather than the list read again
+    /// ([`Self::step`]). `None` whenever it isn't known to hold exactly
+    /// the rows listed, which is every state but "patched by `step`".
+    kept: Option<Kept>,
+}
+
+/// --- precise changes --- Where the Posts list puts a row, as the
+/// ascending key [`Ordered`] files it under.
+///
+/// The list's own comparison is `blyg_core::order::own_cmp`, newest
+/// first, so every part after the shelf is a [`Reverse`]:
+///
+/// 1. the shelf's own order (`usize::MAX` for a row off the shelf), which
+///    is what [`ListModel::arrange`] does to a whole read;
+/// 2. `updated` as an instant, and — only for a date that doesn't parse —
+///    its text. `own_cmp` compares the text only when *neither* side
+///    parses, so a row whose date parses carries `None` here and the
+///    comparison falls through to the server id, exactly as it does
+///    there. Carrying the text unconditionally would order two rows whose
+///    different texts mean the same instant by their spelling;
+/// 3. the server id, so a post the blyg hasn't numbered ties last;
+/// 4. the local id, standing in for the store's `rid DESC`. Both run in
+///    creation order (`blyg_core::util::new_local_id` is the clock in
+///    hex), and having it here means no two rows ever compare equal, so
+///    `Ordered`'s own trailing key never settles anything — its point 1.
+///    Where the two disagree (a clock that went backwards between two
+///    posts sharing an instant and both unnumbered) the patched list and
+///    a whole read can put those two rows the other way round; they are
+///    rows nothing else can tell apart either.
+type Place = (
+    usize,
+    Reverse<(Option<i64>, Option<String>)>,
+    Reverse<Option<String>>,
+    Reverse<String>,
+);
+
+/// What the index holds per row: enough to place it, and nothing else.
+///
+/// Not the [`Item`]: the row the list shows comes from the event that
+/// moved it, so the index never holds a second copy of your text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Placed {
+    /// Its place in the shelf's order, or `None` when it's off the shelf.
+    /// It comes from the index, because an event carries the post and not
+    /// the shelf.
+    shelf: Option<usize>,
+    at: Option<i64>,
+    raw: Option<String>,
+    server: Option<String>,
+    id: String,
+}
+
+impl Placed {
+    fn of(item: &Item, shelf: Option<usize>) -> Self {
+        let at = blyg_core::order::parse_ts_ms(&item.updated);
+        Self {
+            shelf,
+            at,
+            raw: at.is_none().then(|| item.updated.clone()),
+            server: item.server_id.as_ref().map(|s| s.0.clone()),
+            id: item.local_id.0.clone(),
+        }
+    }
+}
+
+fn place(row: &Placed) -> Place {
+    (
+        row.shelf.unwrap_or(usize::MAX),
+        Reverse((row.at, row.raw.clone())),
+        Reverse(row.server.clone()),
+        Reverse(row.id.clone()),
+    )
+}
+
+/// The rows listed, as an ordered index.
+struct Kept(Ordered<LocalId, Placed, Place, fn(&Placed) -> Place>);
+
+impl std::fmt::Debug for Kept {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Kept({} rows)", self.0.len())
+    }
+}
+
+impl Kept {
+    /// The index of `results`, which must already be in the order the
+    /// list shows them (shelved rows first, `shelf_len` of them).
+    ///
+    /// Built one row at a time, in that order: each row's place is then
+    /// the end of the order so far, so the sorted `Vec` behind it only
+    /// ever pushes. Fed as one batch it would insert into the middle of a
+    /// growing `Vec` n times over.
+    fn of(results: &[Item], shelf_len: usize) -> Self {
+        let mut index: Ordered<LocalId, Placed, Place, fn(&Placed) -> Place> =
+            Ordered::new(place as fn(&Placed) -> Place);
+        for (ix, item) in results.iter().enumerate() {
+            let row = Placed::of(item, (ix < shelf_len).then_some(ix));
+            // Legal by construction: one arrival per key, and the keys of
+            // a listed set of rows are distinct.
+            let _ = index.step(&Batch::from_deltas(vec![Delta::arrive(
+                item.local_id.clone(),
+                row,
+            )]));
+        }
+        Self(index)
+    }
 }
 
 impl ListModel {
@@ -98,7 +208,13 @@ impl ListModel {
     }
 
     /// Shelved matches first, in shelf order; the rest in the order given.
+    ///
+    /// --- precise changes --- The funnel every whole read goes through
+    /// ([`Self::set_query`], [`Self::set_shelf`], [`Self::refresh`]), and
+    /// so the one place a kept index is dropped for a whole read: the
+    /// index is built again on the next [`Self::step`], from these rows.
     fn arrange(&mut self, mut results: Vec<Item>) -> Vec<Item> {
+        self.kept = None;
         let mut top = Vec::new();
         for id in &self.shelf {
             if let Some(ix) = results.iter().position(|i| &i.local_id == id) {
@@ -126,7 +242,13 @@ impl ListModel {
 
     /// Replace one row in place (after a local edit). Doesn't re-filter: an
     /// item you're editing doesn't vanish because it stopped matching.
+    ///
+    /// --- precise changes --- And doesn't re-order, which is why it drops
+    /// a kept index rather than stepping it: the row you're typing into
+    /// stays where it is until the next whole read, and an index stepped
+    /// with it would move it to the top of the list on a keystroke.
     pub fn update_item(&mut self, item: Item) {
+        self.kept = None;
         if let Some(row) = self
             .results
             .iter_mut()
@@ -139,6 +261,7 @@ impl ListModel {
     /// Drop a deleted row. If it was selected, the row after it (or, at the
     /// end, the one before) becomes the selection, so the list moves on.
     pub fn remove(&mut self, id: &LocalId) {
+        self.kept = None;
         let Some(ix) = self.results.iter().position(|i| &i.local_id == id) else {
             return;
         };
@@ -152,6 +275,110 @@ impl ListModel {
                 .get(ix)
                 .or_else(|| self.results.last())
                 .map(|i| i.local_id.clone());
+        }
+    }
+
+    // --- precise changes ---
+
+    /// Patch one changed row (`CoreEvent::ItemRows`) into the rows listed,
+    /// without reading the list again.
+    ///
+    /// `false` when it couldn't, and the caller must read the list again:
+    /// a typed query (which the index isn't of), or an index that turns
+    /// out not to describe the rows listed. It is never a guess — a
+    /// `false` leaves the index dropped, so the next call says `false`
+    /// too until a whole read has been through [`Self::arrange`].
+    ///
+    /// The index is built on the first call after a whole read, from the
+    /// rows already listed, which costs the collection once. Every call
+    /// after that costs the change: a `BTreeMap` lookup and a binary
+    /// search for the rank the row leaves, the same for the rank it
+    /// takes, and one `Vec` splice. The splice's `memmove` is not in that
+    /// bound, for the reason [`Ordered`]'s own docs give.
+    ///
+    /// `MainView::posts_for_core_event` is the one place that calls this
+    /// or reads the list again; nothing else decides.
+    pub fn step(&mut self, change: &ItemChange) -> bool {
+        if !self.query.trim().is_empty() {
+            return false;
+        }
+        let kept = self
+            .kept
+            .get_or_insert_with(|| Kept::of(&self.results, self.shelf_len));
+        let from = kept.0.rank(&change.key);
+        let held = from.and_then(|r| kept.0.at(r)).map(|(_, row)| row.clone());
+        // The index has to be of the rows listed, and it and the event
+        // have to agree on whether the row was there. When they don't, a
+        // patch would be a quiet wrong answer rather than a slow right
+        // one, so the index goes and the caller reads the list again.
+        let describes = kept.0.len() == self.results.len()
+            && match from {
+                Some(r) => self.results.get(r).map(|i| &i.local_id) == Some(&change.key),
+                None => true,
+            };
+        if !describes || held.is_some() != change.old.is_some() {
+            self.kept = None;
+            return false;
+        }
+        let shelf = held.as_ref().and_then(|row| row.shelf);
+        let new = change.new.as_ref().map(|item| Placed::of(item, shelf));
+        let Some(delta) = Delta::new(change.key.clone(), held, new) else {
+            // Nothing arrived and nothing left: not a change at all.
+            return true;
+        };
+        if kept.0.step(&Batch::from_deltas(vec![delta])).is_err() {
+            self.kept = None;
+            return false;
+        }
+        let to = change
+            .new
+            .clone()
+            .map(|item| (kept.0.rank(&change.key).unwrap_or(0), item, shelf));
+        self.splice(from, to);
+        true
+    }
+
+    /// Whether the rows listed are kept as an index [`Self::step`] can
+    /// patch. Only a test reads it: the window asks [`Self::step`] and
+    /// takes its answer, so nothing in the app has to know.
+    #[cfg(test)]
+    pub fn is_kept(&self) -> bool {
+        self.kept.is_some()
+    }
+
+    /// The kept index's own account of the rows it has touched
+    /// ([`blyg_ivm::work::Work`]), or `None` when there is no index. The
+    /// figure is counted inside `Ordered`, not here — which is why this
+    /// is a read-through and not a counter of its own.
+    #[cfg(test)]
+    pub fn kept_work(&self) -> Option<blyg_ivm::work::Work> {
+        self.kept.as_ref().map(|k| k.0.work())
+    }
+
+    /// Move one row among those listed: the row at `from` leaves, and the
+    /// row in `to` lands at the rank it took, on the shelf or off it.
+    /// Both ranks come from the index, so this only splices; it decides
+    /// nothing, and it is the one change to `results` that keeps the
+    /// index (every other one drops it).
+    ///
+    /// The selection is kept by id, and falls back to the first row when
+    /// the row it was on left — which is what [`Self::refresh`] does with
+    /// the same situation, so a patched list and a re-read one select the
+    /// same row.
+    fn splice(&mut self, from: Option<usize>, to: Option<(usize, Item, Option<usize>)>) {
+        let out_shelf = from.is_some_and(|ix| ix < self.shelf_len);
+        let left = from.map(|ix| self.results.remove(ix).local_id);
+        let mut in_shelf = false;
+        let mut landed = None;
+        if let Some((ix, item, shelf)) = to {
+            in_shelf = shelf.is_some();
+            landed = Some(item.local_id.clone());
+            self.results.insert(ix.min(self.results.len()), item);
+        }
+        self.shelf_len = self.shelf_len - usize::from(out_shelf) + usize::from(in_shelf);
+        let lost = left.is_some() && left == self.selected && left != landed;
+        if lost || self.selected.is_none() {
+            self.selected = self.results.first().map(|i| i.local_id.clone());
         }
     }
 

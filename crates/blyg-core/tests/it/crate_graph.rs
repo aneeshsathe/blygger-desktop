@@ -54,8 +54,12 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("blyg-ext-*", &["blyg-ext", "blyg-core", "blyg-render"]),
     // Burrow in a browser: the model and renderer, compiled to wasm (the
     // view-models it shares with blyg-app are included by path, not a
-    // dependency, so GPUI stays out).
-    ("blyg-web", &["blyg-core", "blyg-render"]),
+    // dependency, so GPUI stays out). blyg-ivm comes with one of them:
+    // `blyg-app/src/vm.rs`'s `ListModel` keeps its rows as an ordered
+    // index, and a file compiled unchanged cannot have one dependency
+    // here and another there. The rule this widens is about GPUI, and
+    // blyg-ivm depends on nothing at all.
+    ("blyg-web", &["blyg-core", "blyg-render", "blyg-ivm"]),
     ("blyg-app", &["*"]),
 ];
 

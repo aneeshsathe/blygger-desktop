@@ -18,7 +18,11 @@
 //!   and the only thing that can say is the row as it was. This is the same
 //!   reason TanStack DB's sync API refuses an update without its previous
 //!   value.
-//! - **Weights bought nothing here.** With no join, no union and no
+//! - **Weights bought nothing here.** *Written before the join, union and
+//!   `FlatMapKeys` operators existed, and kept as the record of why keyed
+//!   deltas were chosen; its premise no longer describes this crate, and
+//!   whether the conclusion survives those operators has not been
+//!   re-examined.* With no join, no union and no
 //!   re-keying, a row never arrives twice on legal input, so a
 //!   multiplicity would never exceed one and the operator that collapsed it
 //!   would be the identity function.

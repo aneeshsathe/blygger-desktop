@@ -527,3 +527,22 @@ impl MainView {
         .into_any_element()
     }
 }
+
+pub(crate) fn shake_offset(t: f32) -> f32 {
+    // keyframes: 25% -6, 50% +6, 75% -3, 100% 0
+    let k = [
+        (0.0, 0.0),
+        (0.25, -6.0),
+        (0.5, 6.0),
+        (0.75, -3.0),
+        (1.0, 0.0),
+    ];
+    for w in k.windows(2) {
+        let ((t0, v0), (t1, v1)) = (w[0], w[1]);
+        if t <= t1 {
+            let f = if t1 > t0 { (t - t0) / (t1 - t0) } else { 0.0 };
+            return v0 + (v1 - v0) * f;
+        }
+    }
+    0.0
+}

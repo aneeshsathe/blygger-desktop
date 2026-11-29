@@ -27,7 +27,13 @@ use serde_json::{Value, json};
 
 use crate::background::Key;
 use crate::model::{Item, ReadingItem, RemoteVersion};
-use crate::util::parse_ts_ms;
+/// A date as an instant in milliseconds, or `None` when it doesn't parse.
+///
+/// Re-exported because it is the first part of this module's own order
+/// ([`own_cmp`]): a consumer that keeps a list instead of sorting one
+/// again has to build the same key, and building it from anything else
+/// would be a second, differing opinion about what "newest" means.
+pub use crate::util::parse_ts_ms;
 
 /// Two reading rows in list order, given each one's [`ReadingItem::sort_at`]
 /// (worked out once by a caller that sorts many rows).
