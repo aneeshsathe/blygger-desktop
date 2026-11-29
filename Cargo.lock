@@ -818,6 +818,7 @@ dependencies = [
  "blyg-ext-inspect",
  "blyg-ext-notes",
  "blyg-ext-reading-time",
+ "blyg-ivm",
  "blyg-render",
  "chrono",
  "ed25519-dalek",

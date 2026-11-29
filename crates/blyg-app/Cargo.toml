@@ -117,6 +117,11 @@ proc-macro2 = "1"
 [dev-dependencies]
 # Test-only hooks (`LiveBackend::count_store_work`), for the perf tests.
 blyg-core = { path = "../blyg-core", features = ["test-support"] }
+# --- precise changes --- blyg-app is the only crate the crate graph lets
+# see both the core's events and the incremental engine, so the test that
+# drives one from the other lives here (`tests/ivm_events.rs`). A
+# dev-dependency: no product code in blyg-app names `blyg_ivm` yet.
+blyg-ivm = { path = "../blyg-ivm" }
 # --- full editor ---
 tempfile = "3"
 proptest = "1.11"
