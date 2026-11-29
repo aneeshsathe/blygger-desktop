@@ -95,6 +95,45 @@ fn only_the_pages_first_bytes_are_read() {
 }
 
 #[test]
+fn an_oembed_alternate_is_not_the_item_document() {
+    // §15.4 step 1 compares `type` as a media type with its parameters set
+    // aside: `application/json+oembed` is not `application/json`. A page
+    // built by a CMS with oEmbed autodiscovery lists that link first, and
+    // the first matching `<link>` is the one read, so taking it fetches a
+    // document that is not an item and caches the link as naming none for
+    // a week. The studio pins this page shape too.
+    let html = concat!(
+        "<html><head>",
+        r#"<link rel="alternate" title="oEmbed (JSON)" type="application/json+oembed""#,
+        r#" href="https://site.example.org/wp-json/oembed/1.0/embed?url=x" />"#,
+        r#"<link rel="blyg" href="https://blyg.example.com/" />"#,
+        r#"<link rel="alternate" type="application/json" href="https://blyg.example.com/items/abc.json" />"#,
+        "</head></html>"
+    );
+    assert_eq!(
+        alternate_json_href(html, "https://site.example.org/archives/a-poem.html").as_deref(),
+        Some("https://blyg.example.com/items/abc.json")
+    );
+    // A parameter is still set aside, quoted or not.
+    let html = r#"<link rel="alternate" type="application/json; charset=utf-8" href="/d.json">"#;
+    assert_eq!(
+        alternate_json_href(html, "https://blyg.example.com/p/").as_deref(),
+        Some("https://blyg.example.com/d.json")
+    );
+    let html = "<link rel=alternate type=application/json;charset=utf-8 href=/d.json>";
+    assert_eq!(
+        alternate_json_href(html, "https://blyg.example.com/p/").as_deref(),
+        Some("https://blyg.example.com/d.json")
+    );
+    // A media type that merely starts with it is another type.
+    let html = "<link rel=alternate type=application/json-seq href=/no.json>";
+    assert_eq!(
+        alternate_json_href(html, "https://blyg.example.com/p/"),
+        None
+    );
+}
+
+#[test]
 fn finds_the_alternate_item_document() {
     let html = r#"<html><head>
         <link rel="stylesheet" href="/s.css">
