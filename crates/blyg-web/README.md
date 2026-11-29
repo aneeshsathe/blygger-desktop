@@ -317,6 +317,13 @@ local studios under `wrangler dev`, `dev-proxy.py`, 3,000 reading posts and
 
 What a start does, in order:
 
+0. The page links **one stylesheet**. The sources stay one per area
+   (`www/style.css`, `www/phone.css`, `www/web-reading.css`,
+   `www/writing.css`, `www/hub.css`); `serve.sh` concatenates them into
+   dist/burrow.css in that order, the cascade's, because five `<link>`s
+   were five requests in front of the first paint.
+   `src/web_polish_tests.rs` holds the order, and what a cold start asks
+   the host for all told (`COLD_START_REQUESTS`, lowered and never raised).
 1. `index.html` asks for every module and the wasm at once
    (`modulepreload`, `preload`), and `net.js`, which imports nothing, runs as
    soon as it arrives: it sends the reads every live start makes

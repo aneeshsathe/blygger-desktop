@@ -21,11 +21,13 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="phone.css">
-<!-- --- web-reading --- --><link rel="stylesheet" href="web-reading.css"><!-- --- end web-reading --- -->
-<!-- web-writing --><link rel="stylesheet" href="writing.css"><!-- end web-writing -->
-<link rel="stylesheet" href="hub.css">
+<!-- One stylesheet, not five: every one of them stood in front of the
+     first paint, and a start asked the blyg's host for 32-34 things before
+     it drew anything (user testing, 0.29.x). The sources stay one per area
+     (style, phone, --- web-reading ---, web-writing, hub); serve.sh
+     concatenates them into dist/burrow.css in this order, the cascade's,
+     and src/web_polish_tests.rs holds both the order and the count. -->
+<link rel="stylesheet" href="burrow.css">
 <script type="importmap">{ "imports": { "env": "./env.js" } }</script>
 <!-- Everything a start needs is asked for at once, not one module after
      another: net.js starts the first owner-API reads (it imports nothing,
