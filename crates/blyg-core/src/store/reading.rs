@@ -511,7 +511,7 @@ impl Store {
     /// picks. True if any went. Nothing goes on a newer contract's word
     /// (`lists_prune`).
     fn prune_reading(&self, gone: impl Fn(&SubId, &RemoteId, &str) -> bool) -> Result<bool> {
-        if self.lists_prune() == crate::api::Prune::Withheld {
+        if self.lists_prune() != crate::api::Prune::Allowed {
             return Ok(false);
         }
         self.remove_reading(gone)

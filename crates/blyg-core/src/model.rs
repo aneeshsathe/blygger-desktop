@@ -1470,6 +1470,14 @@ pub enum CoreEvent {
     /// per local database, when first noticed; cleared if a later push with
     /// provenance lands. See `Backend::provenance_available`.
     ProvenanceUnavailable,
+    /// --- private items --- This sign-in hasn't got `owner:private`, so
+    /// the blyg leaves its private items out of every list rather than
+    /// refusing them, and Burrow removes nothing on a list's word
+    /// (`api::hides_items`). Sent once per session, and only where the
+    /// blyg's authorization server advertises the scope, so the owner is
+    /// told something they can act on: sign in again, or make a token with
+    /// the private permission. Updating Burrow does nothing for it.
+    PrivateItemsHidden,
     /// The server turned out to be a stock blygger-studio, without the
     /// extensions in docs/SERVER.md (sent once per local database). See
     /// `Backend::server_extensions`.

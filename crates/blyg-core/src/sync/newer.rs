@@ -14,8 +14,9 @@
 //! - Nothing held here is removed on the word of that studio's lists, until
 //!   a Burrow that knows the contract: a page in a shape Burrow doesn't know
 //!   would read as an empty or ended list. The store holds the one switch
-//!   (`Store::lists_prune`). It starts not checked (nothing removed, and
-//!   nothing called newer either: `Store::newer_contract`),
+//!   (`Store::lists_prune`, with `Store::lists_held` for why). It starts not
+//!   checked (nothing removed, and nothing called newer either:
+//!   `Store::newer_contract`),
 //!   `Engine::check_server` sets it, and it's checked again on each
 //!   safety-net pull and before a removal that may come long after the
 //!   session's first check (a walk that spans pulls, a subscription list
@@ -49,8 +50,16 @@
 //!   quotes (`upkeep.freshness`), the mentions lens cache and each row's
 //!   syndication list (`set_reading_syndication`, `merge_wire_syndication`).
 //! - The app is told once a session (`CoreEvent::ServerNewer`).
+//!
+//! Withholding a prune has a second reason since contract 7.0.0: a sign-in
+//! without `owner:private`, whose lists may be leaving private items out
+//! (`api::hides_items`). It is **not** a newer contract, and the decision
+//! says which it is (`api::Held`), because they want different words to the
+//! owner — update Burrow, or grant the sign-in the scope — and allow
+//! different things (the shelf is written in the second case:
+//! `api::shelf_prune`).
 
-use crate::api::{Contract, Prune};
+use crate::api::{Contract, Held, Prune};
 use crate::backend::Result;
 use crate::contacts::Contact;
 use crate::model::{CoreEvent, Subscription};
@@ -139,7 +148,8 @@ impl Engine {
         match self.store.lists_prune_now() {
             crate::store::Removal::Now => Prune::Allowed,
             crate::store::Removal::Recheck => self.recheck_contract(),
-            crate::store::Removal::Never => Prune::Withheld,
+            // The recorded decision, which carries why it withholds.
+            crate::store::Removal::Never => self.store.lists_prune(),
         }
     }
 
@@ -151,13 +161,13 @@ impl Engine {
     /// check to report (known no more: not called newer meanwhile).
     pub(crate) fn recheck_contract(&self) -> Prune {
         let Ok((version, scopes)) = self.api.capabilities_read() else {
-            return Prune::Withheld;
+            return Prune::Withheld(Held::Unchecked);
         };
         let contract = crate::api::contract(version.as_deref());
         let Some(prune) = contract.prune() else {
             self.state().compatible = false;
             self.store.forget_contract();
-            return Prune::Withheld;
+            return Prune::Withheld(Held::Unchecked);
         };
         // --- private items --- A grant re-made with `owner:private` is
         // seen here, so a session that started without it starts pruning
@@ -167,7 +177,30 @@ impl Engine {
         if let Contract::Newer(version) = contract {
             self.tell_newer(version);
         }
+        if prune == Prune::Withheld(Held::HiddenItems) {
+            self.tell_private_hidden();
+        }
         prune
+    }
+
+    /// --- private items --- Say once a session that this sign-in cannot
+    /// see the blyg's private items, and so that Burrow is leaving its
+    /// lists alone. Only when the blyg's authorization server advertises
+    /// the scope to ask for (`scopes_supported`, readable unauthenticated;
+    /// the scopes the sign-in holds come from `/api/capabilities`, which
+    /// needs the sign-in): a blyg with nothing to grant gets no notice.
+    ///
+    /// Asked once whatever the answer, and never while the state lock is
+    /// held: this reads the network.
+    pub(super) fn tell_private_hidden(&self) {
+        if std::mem::replace(&mut self.state().private_told, true) {
+            return;
+        }
+        if crate::api::oauth::advertises(self.api.base_url(), crate::api::PRIVATE_SCOPE)
+            .unwrap_or(false)
+        {
+            self.emit(CoreEvent::PrivateItemsHidden);
+        }
     }
 
     /// Say once a session that the blyg runs a newer studio (`version`:

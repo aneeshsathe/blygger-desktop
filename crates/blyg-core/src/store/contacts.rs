@@ -31,7 +31,7 @@ impl Store {
     pub fn take_served_contacts(&self, served: Vec<Contact>, prune: Prune) -> Result<()> {
         let list = match prune {
             Prune::Allowed => served,
-            Prune::Withheld => keep_held(&self.contacts(), served, same_contact),
+            Prune::Withheld(_) => keep_held(&self.contacts(), served, same_contact),
         };
         self.write_contacts(&list)
     }

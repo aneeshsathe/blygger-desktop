@@ -759,14 +759,12 @@ impl MainView {
             CoreEvent::ServerOutdated => self.server_outdated(cx),
             CoreEvent::ServerNewer(contract) => self.server_newer(&contract, cx),
             CoreEvent::ProvenanceUnavailable => self.provenance_unavailable(cx),
+            CoreEvent::PrivateItemsHidden => self.private_items_hidden(cx),
             // The "older than 0.40" sheet is gone: below the 0.47 floor the
             // outdated notice already says it all (`server_notice`).
             CoreEvent::ServerLimited => {}
-            CoreEvent::SignedOut => {
-                if !self.sheet.is_open() {
-                    self.signed_out(window, cx);
-                }
-            }
+            CoreEvent::SignedOut if !self.sheet.is_open() => self.signed_out(window, cx),
+            CoreEvent::SignedOut => {}
         }
     }
 

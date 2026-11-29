@@ -287,7 +287,7 @@ impl Store {
         let held: Vec<Entry>;
         let server = match prune {
             Prune::Allowed => server,
-            Prune::Withheld => {
+            Prune::Withheld(_) => {
                 held = server
                     .iter()
                     .cloned()
