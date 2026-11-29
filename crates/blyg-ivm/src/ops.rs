@@ -104,13 +104,20 @@ impl<F> Filter<F> {
 /// Rewrites each value, keeping its key. Stateless.
 ///
 /// `old` and `new` go through the same function, so an arrival stays an
-/// arrival and a departure stays a departure. A rewrite can flatten an
-/// update into no change — mapping a post to its word count, when an edit
-/// did not change the count — and that is noticed by
-/// [`Batch::canonical`] rather than here, because dropping it would need
-/// `W: PartialEq`, which nothing else about the operator needs.
+/// arrival and a departure stays a departure.
 ///
-/// Work: one row per delta read, and one per delta emitted.
+/// A rewrite that is not injective can flatten an update into no change —
+/// mapping a post to its word count, when an edit did not change the count
+/// — and such an update is **dropped here**, which is why `step` asks for
+/// `W: PartialEq`. Leaving it to [`Batch::canonical`] is not enough: a
+/// step's output goes to the operator downstream verbatim, and
+/// [`Ordered`] handed a no-op update files the value again and reports the
+/// rank dirty, so a list repaints a row that did not change. The oracle's
+/// law (e) — no duplicate keys, no delta whose `old == new` — is the
+/// general statement, and this operator was its one real case.
+///
+/// Work: one row per delta read, and one per delta emitted. A flattened
+/// update is read and not emitted.
 pub struct MapValue<F> {
     rewrite: F,
     work: Work,
@@ -135,22 +142,28 @@ impl<F> MapValue<F> {
         0
     }
 
-    /// The same changes, with every value rewritten.
-    pub fn step<K: Clone, V, W>(&mut self, input: &Batch<K, V>) -> Batch<K, W>
+    /// The same changes, with every value rewritten, and an update the
+    /// rewrite flattened dropped as the no change it is.
+    pub fn step<K: Clone, V, W: PartialEq>(&mut self, input: &Batch<K, V>) -> Batch<K, W>
     where
         F: Fn(&V) -> W,
     {
         let mut out = Batch::new();
         for delta in input.iter() {
             self.work.touch(1);
-            if delta.old.is_none() && delta.new.is_none() {
+            let old = delta.old.as_ref().map(&self.rewrite);
+            let new = delta.new.as_ref().map(&self.rewrite);
+            // Both `None` is the delta that says nothing; `old == new` with
+            // both there is an update the rewrite flattened. Neither is a
+            // change, and emitting one makes a consumer repaint a row.
+            if old == new {
                 continue;
             }
             self.work.touch(1);
             out.push(Delta {
                 key: delta.key.clone(),
-                old: delta.old.as_ref().map(&self.rewrite),
-                new: delta.new.as_ref().map(&self.rewrite),
+                old,
+                new,
             });
         }
         out
