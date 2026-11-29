@@ -255,6 +255,17 @@ impl LiveBackend {
         self.engine.pull()
     }
 
+    /// --- reading cadence --- A pull as the background worker makes one:
+    /// the reading list's head waits out `reading_gap` and the studio's
+    /// Background lens waits for both its signal and `background_gap`.
+    /// `sync_now` and `pull_now` are pulls the user asked for and wait for
+    /// neither. Tests only (the `test-support` feature), so the cadence can
+    /// be driven without a worker thread and without sleeping.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn pull_as_worker(&self) -> Result<()> {
+        self.engine.pull_background()
+    }
+
     /// Whether the server has `GET /api/reading/imported` (false until the first pull proves otherwise).
     pub fn reading_available(&self) -> bool {
         !self.engine.reading_unavailable()
@@ -1430,6 +1441,11 @@ impl Backend for LiveBackend {
         self.e()
             .store
             .after_publish(id, p.version, &permalink, &published)?;
+        // --- reading cadence --- An own post's status and version are what
+        // the studio's lens works its reasons out from, and own posts are
+        // not in `/api/reading/imported`, so the cheap read that watches
+        // for the blyg's own poll cannot see this one. Say so here.
+        self.e().lens_moved();
         self.e().emit(CoreEvent::ItemsChanged);
         // --- contacts --- handles the blyg left as written.
         let warning = match (
@@ -1458,6 +1474,9 @@ impl Backend for LiveBackend {
                 .store
                 .set_status_version(id, Status::Withdrawn, v)?;
         }
+        // --- reading cadence --- withdrawn is a reason the lens always
+        // counts, and no cheap read of ours shows an own post changing.
+        self.e().lens_moved();
         self.e().emit(CoreEvent::ItemsChanged);
         Ok(v)
     }
@@ -1524,6 +1543,9 @@ impl Backend for LiveBackend {
         let w = self.e().track(self.e().api.get_item_full(&sid))?;
         self.e()
             .lay_list(|| self.e().store.replace_from_server(id, &w), |_, _| ())?;
+        // --- reading cadence --- a restore moves an own post's version,
+        // which the lens's reasons follow.
+        self.e().lens_moved();
         self.e().emit(CoreEvent::ItemsChanged);
         self.e().emit_status();
         Ok(())
@@ -2296,7 +2318,11 @@ impl Backend for LiveBackend {
                 self.e().background_served(),
             )));
         }
-        self.e().track(self.e().api.put_background_rule(rule, on))
+        let rules = self.e().track(self.e().api.put_background_rule(rule, on))?;
+        // --- reading cadence --- a rule is one of the three things the
+        // lens is worked out from: the next pull reads it again.
+        self.e().lens_moved();
+        Ok(rules)
     }
     // --- end background ---
 
@@ -2581,6 +2607,9 @@ impl Backend for LiveBackend {
         self.e()
             .store
             .after_publish(id, r.version, &permalink, &published)?;
+        // --- reading cadence --- a refreshed quote is a new version of an
+        // own post, and `quotes-refreshed` is one of the lens's rules.
+        self.e().lens_moved();
         // The thread is current now; the next pull confirms it.
         let rest: Vec<_> = self
             .e()

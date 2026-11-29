@@ -85,12 +85,42 @@ pub fn newer_toast_sub() -> &'static str {
     NEWER_TOAST_SUB.get()
 }
 
+/// --- private items --- The toast when the blyg won't record the AI
+/// disclosure of text generated here (`CoreEvent::ProvenanceUnavailable`;
+/// contract 7.0.0 dropped `provenance` from item create and edit, because
+/// the studio owns generation provenance now).
+pub const NO_DISCLOSURE_TOAST: &str = "This blyg records AI disclosure itself";
+
+/// [`NO_DISCLOSURE_TOAST`]'s line. Said while the author is still writing,
+/// not at publish time: a mark that only surfaces on publish lets someone
+/// write a whole post believing it is disclosed. It says what is lost (the
+/// model and the sources, so no source mention reaches a blyg a scope drew
+/// on) and what to do instead (generate on the blyg, where the studio
+/// records it). No contract number: the author can't act on one.
+pub const NO_DISCLOSURE_TOAST_SUB: &str = "Text generated here will publish with no model and no sources, so a blyg a scope drew \
+     on is never told. Generate on the blyg instead, where its studio records the \
+     disclosure.";
+
 impl MainView {
     /// Sync found a blyg on a newer studio: said once a session, and kept
     /// up until clicked.
     pub(super) fn server_newer(&mut self, contract: &str, cx: &mut Context<Self>) {
         eprintln!("blygger: the blyg serves contract {contract}, newer than this Burrow knows");
         self.show_toast(NEWER_TOAST, Some(newer_toast_sub().into()), cx);
+        self.studio.guards.sticky_toast = Some(self.toast_seq);
+    }
+
+    /// --- private items --- The blyg refused Burrow's AI provenance as a
+    /// key its item bodies may not hold: it records generation provenance
+    /// itself. Said once per local database, and kept up until clicked —
+    /// publishing undisclosed generated text is a decision-#37 failure, so
+    /// it is not a notice to let scroll past.
+    pub(super) fn provenance_unavailable(&mut self, cx: &mut Context<Self>) {
+        self.show_toast(
+            NO_DISCLOSURE_TOAST,
+            Some(NO_DISCLOSURE_TOAST_SUB.into()),
+            cx,
+        );
         self.studio.guards.sticky_toast = Some(self.toast_seq);
     }
 

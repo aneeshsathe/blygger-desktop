@@ -29,11 +29,13 @@ mod list_prune_scan;
 mod newer_contract;
 mod no_git;
 mod personal_data;
+mod private_scope;
 mod profiles;
 mod publish;
 mod read_sync;
 mod reader_order;
 mod reading;
+mod reading_cadence; // --- reading cadence ---
 mod save_if_base;
 mod scratch;
 mod shell_scripts;

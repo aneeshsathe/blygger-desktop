@@ -150,7 +150,7 @@ impl Engine {
     /// this time, and a contract now too old is left to the next pull's
     /// check to report (known no more: not called newer meanwhile).
     pub(crate) fn recheck_contract(&self) -> Prune {
-        let Ok(version) = self.api.contract_version() else {
+        let Ok((version, scopes)) = self.api.capabilities_read() else {
             return Prune::Withheld;
         };
         let contract = crate::api::contract(version.as_deref());
@@ -159,6 +159,10 @@ impl Engine {
             self.store.forget_contract();
             return Prune::Withheld;
         };
+        // --- private items --- A grant re-made with `owner:private` is
+        // seen here, so a session that started without it starts pruning
+        // again without a restart; and one that loses it stops.
+        let prune = crate::api::narrow_prune(prune, scopes.as_deref());
         self.store.set_lists_prune(prune);
         if let Contract::Newer(version) = contract {
             self.tell_newer(version);

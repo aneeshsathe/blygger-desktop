@@ -72,6 +72,44 @@ pub const FULL_PULL_EVERY: Duration = Duration::from_secs(10 * 60);
 /// The longest the safety net backs off to (`SyncOptions::full_pull_max`).
 pub const FULL_PULL_MAX: Duration = Duration::from_secs(2 * 60 * 60);
 
+/// How often background pulls re-read the head of the reading list
+/// (`SyncOptions::reading_gap`).
+///
+/// A minute. This read is `GET /api/reading/imported`, whose operation
+/// (`listImportedReading`) *is* in the studio's conditional short-circuit
+/// set (`revisionReads` in its `src/conditional-operation.ts`): on a 304
+/// the handler never runs, so a check that finds nothing costs the blyg a
+/// counter read and nothing more. Pacing this read further buys the blyg
+/// nothing and costs the reader minutes of staleness, so it stays where it
+/// was.
+///
+/// The reads that are *not* in that set are the ones to pace, and they are
+/// `GET /api/reading`'s (`listReading`): the Background lens
+/// ([`BACKGROUND_GAP`]), the mentions lens and the one read-state flags
+/// read a session. Those render and hash in full before the `ETag` check,
+/// so a 304 saves the body and not the database reads behind it.
+pub const READING_GAP: Duration = Duration::from_secs(60);
+
+/// The soonest two reads of the studio's Background lens may be (`GET
+/// /api/reading?background=true`, `SyncOptions::background_gap`), and the
+/// floor under the signal that asks for one at all
+/// (`Engine::background_due`).
+///
+/// `listReading` is deliberately left out of the studio's conditional
+/// short-circuit, because the lens can depend on an import backfill that
+/// advances no change counter: it is built and hashed in full before the
+/// `ETag` check, so a 304 costs the blyg every row it walked — about 16,000
+/// on a small node. Studio 0.72.2 cut the Studio's own polling of it from
+/// 15 seconds to five minutes after a free D1 tier was spent in two hours
+/// (studio#180, fredcy), and Burrow is not more aggressive than the blyg's
+/// own Studio.
+///
+/// Five minutes is only the floor, though, and not the cadence: the lens is
+/// read when a *cheap* read has proved something it is worked out from
+/// moved, so on a quiet blyg it is read when the blyg's own poll lands
+/// something (roughly half-hourly) rather than every five minutes.
+pub const BACKGROUND_GAP: Duration = Duration::from_secs(5 * 60);
+
 /// The safety net's next interval after a pass that read everything whole
 /// because it was due: back to `opts.full_pull_every` when it found what
 /// the counters missed (`surprise`), else twice `last`, up to
@@ -107,12 +145,16 @@ pub const READ_CLEAR: &str = "read_clear";
 /// How hard Burrow polls the blyg (`sync-cadence` in the config file).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SyncCadence {
-    /// Change checks every 15 s, like Studio.
+    /// A pull a minute, with it the head of the reading list
+    /// ([`READING_GAP`]; a cheap conditional read), and the studio's
+    /// Background lens no oftener than every five minutes and only when
+    /// something it is worked out from moved ([`BACKGROUND_GAP`]).
     #[default]
     Normal,
     /// For a blyg on a metered or free database plan (Cloudflare D1's free
-    /// tier): change checks every minute, the reading list read again at
-    /// most every 10 minutes, the safety net hourly at first.
+    /// tier): a pull every four minutes, the reading list's head read again
+    /// at most every 10, the Background lens at most every 15, the safety
+    /// net hourly at first.
     Low,
 }
 
@@ -156,6 +198,12 @@ pub struct SyncOptions {
     /// A manual sync, a real subscription change and the safety net don't
     /// wait.
     pub reading_gap: Duration,
+    /// --- reading cadence --- The soonest two reads of the studio's
+    /// Background lens may be ([`BACKGROUND_GAP`]). A floor, not a cadence:
+    /// the lens is read only when a cheap read proved something it is
+    /// worked out from moved (`Engine::background_due`). A manual sync and
+    /// the safety net don't wait.
+    pub background_gap: Duration,
     /// The first wait after a 5xx (the blyg's Worker or database failed,
     /// e.g. a `D1_ERROR` once the free tier's daily reads are spent).
     /// Doubles on each one, up to `server_backoff_max`.
@@ -178,6 +226,7 @@ impl SyncOptions {
                 full_pull_every: Duration::from_secs(60 * 60),
                 full_pull_max: Duration::from_secs(6 * 60 * 60),
                 reading_gap: Duration::from_secs(10 * 60),
+                background_gap: Duration::from_secs(15 * 60),
                 server_backoff_initial: Duration::from_secs(2 * 60),
                 server_backoff_max: Duration::from_secs(60 * 60),
                 ..normal
@@ -198,7 +247,8 @@ impl Default for SyncOptions {
             lineage_fetches: 20,
             full_pull_every: FULL_PULL_EVERY,
             full_pull_max: FULL_PULL_MAX,
-            reading_gap: Duration::from_secs(60),
+            reading_gap: READING_GAP,
+            background_gap: BACKGROUND_GAP,
             server_backoff_initial: Duration::from_secs(30),
             server_backoff_max: Duration::from_secs(30 * 60),
             conditional_reads: true,
@@ -240,6 +290,17 @@ struct NetState {
     /// --- newer contract --- The app was told the blyg runs a newer
     /// studio (`CoreEvent::ServerNewer`), once a session.
     newer_told: bool,
+    /// --- private items --- This blyg refused `provenance` as a key its
+    /// item bodies may not hold (contract 7, where the studio owns
+    /// generation provenance), this session. What the pushes go by, so the
+    /// blyg is asked once and every save after it sends the text alone.
+    ///
+    /// Deliberately not the mark on disk (`PROVENANCE_UNAVAILABLE`), which
+    /// is there so the UI is right from launch: a mark that drove the skip
+    /// itself could never be cleared, since the push that would clear it
+    /// would never be made. A blyg that takes provenance again, and a
+    /// refusal `api::refuses_key` misread, both recover on the next launch.
+    provenance_refused: bool,
     /// The server proved older than Burrow's minimum, studio 0.49.12 (its
     /// contract isn't 5.x); cleared once it isn't.
     outdated: bool,
@@ -257,6 +318,23 @@ struct NetState {
     full_every: Duration,
     /// When a read of the reading list (head or whole) was last accepted.
     reading_at: Option<Instant>,
+    /// --- reading cadence --- Something the studio's Background lens is
+    /// worked out from moved since the lens was last read: the reading list
+    /// really changed (not a 304, nor a page whose rows were as they were),
+    /// the subscription list did, or a placement or a rule went from here.
+    ///
+    /// The lens read is `GET /api/reading?background=true`, which the
+    /// studio does *not* short-circuit on a 304, so it is paid for in full
+    /// every time it is asked ([`BACKGROUND_GAP`]). Every read that can
+    /// prove it needs re-reading is one the studio *does* short-circuit, so
+    /// Burrow asks those and reads the lens only when one of them says to.
+    ///
+    /// Sticky: cleared when a read of the lens succeeds, so a failed one is
+    /// tried again rather than waiting for the next change.
+    lens_stale: bool,
+    /// --- reading cadence --- When the Background lens was last read
+    /// (`SyncOptions::background_gap`).
+    lens_at: Option<Instant>,
     /// When a whole walk of the reading list last reached its end.
     whole_at: Option<Instant>,
     /// A whole walk part-way through, carried on by the next pull.
@@ -410,6 +488,7 @@ impl Engine {
                 pushing: false,
                 compatible: false,
                 newer_told: false,
+                provenance_refused: false,
                 outdated: false,
                 reading_served: false,
                 changes: None,
@@ -417,6 +496,8 @@ impl Engine {
                 full_at: None,
                 full_every: opts.full_pull_every,
                 reading_at: None,
+                lens_stale: false,
+                lens_at: None,
                 whole_at: None,
                 walk: None,
                 deep_pending: false,
@@ -821,11 +902,16 @@ impl Engine {
         if self.state().compatible {
             return Ok(());
         }
-        let contract = crate::api::contract(self.api.contract_version()?.as_deref());
+        let (version, scopes) = self.api.capabilities_read()?;
+        let contract = crate::api::contract(version.as_deref());
         let Some(prune) = contract.prune() else {
             self.mark_outdated();
             return Err(CoreError::ServerOutdated);
         };
+        // --- private items --- A contract Burrow knows still removes
+        // nothing while this access may be reading lists with private items
+        // left out of them (contract 7.0.0).
+        let prune = crate::api::narrow_prune(prune, scopes.as_deref());
         self.store.set_lists_prune(prune);
         self.note_syndication_served(); // --- syndication ---
         self.note_background_served(); // --- background ---
@@ -966,8 +1052,13 @@ impl Engine {
                 if item.server_id.is_some() {
                     return self.store.drop_op(op.seq);
                 }
-                // The provenance goes with the text.
-                let prov = self.create_provenance(&item.local_id, &content);
+                // The provenance goes with the text. --- private items ---
+                // unless this blyg has already refused the key this session
+                // (contract 7): it isn't offered again, and the tracking
+                // stays dirty for a session that finds a blyg taking it.
+                let prov = (!self.provenance_refused())
+                    .then(|| self.create_provenance(&item.local_id, &content))
+                    .flatten();
                 let w = match self.api.create_item(
                     &content,
                     item.kind,
@@ -975,6 +1066,27 @@ impl Engine {
                     prov.as_deref(),
                 ) {
                     Ok(w) => w,
+                    // --- private items --- The key itself refused: this
+                    // blyg records generation provenance and takes none.
+                    // Create the text alone and queue no push for the
+                    // disclosure, since there is nowhere here to put it.
+                    Err(e) if prov.is_some() && crate::api::refuses_key(&e, "provenance") => {
+                        self.provenance_unavailable()?;
+                        let w = self.api.create_item(
+                            &content,
+                            item.kind,
+                            item.stub_of.as_ref(),
+                            None,
+                        )?;
+                        return self.store.op_created(
+                            op.seq,
+                            &item.local_id,
+                            &w.id,
+                            &content,
+                            item.kind,
+                            w.revision,
+                        );
+                    }
                     // The provenance itself refused (e.g. a cited source that
                     // no longer resolves): create without it, and the push
                     // that follows sends it again (or reports it).
@@ -1010,7 +1122,10 @@ impl Engine {
                         self.provenance_landed()?;
                         self.store.prov_pushed(&item.local_id, &content, &prov)
                     }
-                    // Nothing tracked to disclose yet; a later push carries it.
+                    // Nothing tracked to disclose yet; a later push carries
+                    // it. --- private items --- Not on a blyg that won't
+                    // take the key: there is nothing for that push to send.
+                    None if self.provenance_refused() => Ok(()),
                     None => self.store.queue_prov_push(&item.local_id),
                 }
             }
@@ -1162,6 +1277,15 @@ impl Engine {
         content: &str,
         base: Option<&str>,
     ) -> Result<crate::api::wire::WireItem> {
+        // --- private items --- This blyg records generation provenance
+        // itself (contract 7), as this session already found out: there is
+        // nothing to send with the text, and nothing to read back off the
+        // item to carry over either. The tracking here is left alone and
+        // left dirty, so the next session asks again and a studio that
+        // takes provenance once more records what was held meanwhile.
+        if self.provenance_refused() {
+            return self.api.save_item(sid, rev, content);
+        }
         let Some(n) = crate::tk::scope_count(content) else {
             // Malformed TK (mid-typing): positions mean nothing yet. The
             // tracked provenance stays dirty for the next well-formed push.
@@ -1234,6 +1358,17 @@ impl Engine {
                 self.store.prov_pushed(id, content, scopes)?;
                 return Ok(w);
             }
+            // --- private items --- A studio on contract 7 owns generation
+            // provenance and its item bodies are strict, so the field is
+            // refused as a key, not as contents: there is nothing to retry
+            // with less of. The text goes on its own, and this session
+            // doesn't offer it again (`push_text`). The tracking here is
+            // left as it is, dirty: nothing is sent, so nothing was
+            // disclosed, and the next session asks again.
+            Err(e) if crate::api::refuses_key(&e, "provenance") => {
+                self.provenance_unavailable()?;
+                return self.api.save_item(sid, rev, content);
+            }
             Err(CoreError::Rejected {
                 status: 400,
                 message,
@@ -1283,6 +1418,37 @@ impl Engine {
     fn provenance_landed(&self) -> Result<()> {
         if self.store.meta(PROVENANCE_UNAVAILABLE).is_some() {
             self.store.delete_meta(PROVENANCE_UNAVAILABLE)?;
+        }
+        Ok(())
+    }
+
+    /// --- private items --- Whether this blyg has refused `provenance` as
+    /// a key its item bodies may not hold, this session
+    /// (`NetState::provenance_refused`): the pushes skip offering it, and
+    /// the blyg is asked once a session rather than once a save.
+    fn provenance_refused(&self) -> bool {
+        self.state().provenance_refused
+    }
+
+    /// This blyg records generation provenance itself and will not take
+    /// Burrow's (contract 7.0.0). Noted for the session, so no later push
+    /// offers it, and said once per local database: text generated in the
+    /// app will publish here with no model and no sources, which the author
+    /// needs to know while they are still writing rather than at publish
+    /// time (`Backend::provenance_available`,
+    /// `ai::generate::publish_needs_warning`).
+    ///
+    /// The two live for different spans on purpose. The session flag is
+    /// what skips the ask, so it dies with the session and a blyg that
+    /// takes provenance again is asked once more next launch. The mark on
+    /// disk is what the UI reads, so it must be right before the first
+    /// push of a session; it is cleared by the first push that lands
+    /// ([`Engine::provenance_landed`]).
+    fn provenance_unavailable(&self) -> Result<()> {
+        self.state().provenance_refused = true;
+        if self.store.meta(PROVENANCE_UNAVAILABLE).is_none() {
+            self.store.set_meta(PROVENANCE_UNAVAILABLE, "1")?;
+            self.emit(CoreEvent::ProvenanceUnavailable);
         }
         Ok(())
     }
@@ -1516,6 +1682,16 @@ impl Engine {
         let read = self.read_reading(&rev, start, forced_reading)?;
         surprise |= read.surprise;
         reading_changed |= read.changed;
+        // --- reading cadence --- What the expensive lens read waits for.
+        // Everything that can put it out of date is proved by a read the
+        // studio short-circuits on a 304: the reading list's own head
+        // (`read.list_moved`) and the subscription list. The owner's own
+        // moves don't wait to be discovered — a placement, a rule, a blyg
+        // sent to Background all set this where they are made — and a
+        // manual sync reads it anyway (`open`, below).
+        if read.list_moved || subs_changed {
+            self.state().lens_stale = true;
+        }
         let reading_err = read.read_err;
         // Thumbs and hoppers ride on a whole walk (the cursor's generation
         // covers them); without one they have reads of their own, below.
@@ -1549,21 +1725,46 @@ impl Engine {
         } else {
             reading_changed |= self.store.sync_reading_hoppers()?;
         }
-        // --- background --- the studio's Background lens, read again when
-        // what it's worked out from moved (and, like the reading list, not
-        // before `reading_gap` in a background pull).
-        if self.background_due(
-            stale("background", background::BACKGROUND_DEPS),
-            full || gap_open,
-        ) && self.churn_due("background", !background)
-        {
+        // --- background --- the studio's Background lens. --- reading
+        // cadence --- `GET /api/reading?background=true` is one of the few
+        // reads a studio doesn't short-circuit on a 304, so it is paid for
+        // in full whenever it is asked: it waits for a cheap read to prove
+        // something it's worked out from moved (`lens_stale`), and then for
+        // its own floor (`background_gap`). A pull the user asked for and
+        // the safety net don't wait for either.
+        let lens_open = !background
+            || full
+            || self
+                .state()
+                .lens_at
+                .is_none_or(|t| t.elapsed() >= self.opts.background_gap);
+        // A studio with change counters says exactly what moved, the lens's
+        // `settings` included; without them (`validating`) `stale` is true
+        // every pull and says nothing, and the cheap reads above are what
+        // prove it. A pull the user asked for and the safety net read the
+        // lens whatever they said: a signal Burrow worked out can be wrong
+        // (a rule changed in the web studio on a blyg with no counters),
+        // and Sync now is the way out of that.
+        let moved = full
+            || !background
+            || (!validating && stale("background", background::BACKGROUND_DEPS));
+        let lens_stale = {
+            let mut st = self.state();
+            st.lens_stale |= moved;
+            st.lens_stale
+        };
+        if self.background_due(lens_stale, lens_open) && self.churn_due("background", !background) {
+            self.state().lens_at = Some(Instant::now());
             match self.fetch_background() {
                 Ok(changed) => {
                     surprise |= changed && forced("background", background::BACKGROUND_DEPS);
                     reading_changed |= changed;
+                    self.state().lens_stale = false;
                     self.churn_read("background");
                     self.accept(&rev, "background", background::BACKGROUND_DEPS)?;
                 }
+                // Left stale, so the next pull past the floor tries again
+                // rather than waiting for the list to move once more.
                 Err(e) => self.left_as_held("background", e)?,
             }
         }
@@ -2189,9 +2390,15 @@ impl Engine {
                 st.reading_unavailable = false;
                 st.reading_served = true;
             }
+            // --- reading cadence --- Past the probe, the blyg's list has
+            // really moved (or this is a walk, which is asked for by
+            // something that moved): what's worked out from the list needs
+            // re-reading (`NetState::lens_stale`).
+            out.list_moved = true;
             if std::mem::take(&mut probe) && page.unchanged {
                 // The head is as it was: nothing to merge, and no reason
                 // for a deep walk (that's for a move the head can't show).
+                out.list_moved = false;
                 self.state().reading_at = Some(Instant::now());
                 return Ok(out);
             }
@@ -2411,6 +2618,13 @@ impl Engine {
 struct ReadOut {
     /// A row here changed (merged, pruned, read state taken).
     changed: bool,
+    /// --- reading cadence --- The blyg's reading list really moved: the
+    /// head's first page was not the page last read at that URL (neither a
+    /// 304 nor the same rows), or the list was walked rather than probed.
+    /// False when the probe found the head as it was — nothing the blyg's
+    /// own poll did has landed since, so nothing worked out from the
+    /// reading list needs re-reading (`NetState::lens_stale`).
+    list_moved: bool,
     /// A safety-net walk found what the counters missed.
     surprise: bool,
     /// A whole walk reached the list's end in this pull, under these

@@ -20,12 +20,13 @@ fn an_older_contract_is_too_old_and_nothing_is_read() {
 
 /// Studio 0.67 moved to contract 6 and released Burrow stopped syncing.
 /// A newer major syncs on, but its lists never remove what's held here.
+/// (8.0.0 is the sentinel: 7 is a contract Burrow speaks since 0.29.2.)
 #[test]
 fn a_newer_major_syncs_without_pruning() {
-    assert_eq!(contract(Some("7.0.0")), Contract::Newer("7.0.0".into()));
+    assert_eq!(contract(Some("8.0.0")), Contract::Newer("8.0.0".into()));
     assert_eq!(contract(Some(" 12.3.1 ")), Contract::Newer("12.3.1".into()));
     assert_eq!(
-        Contract::Newer("7.0.0".into()).prune(),
+        Contract::Newer("8.0.0".into()).prune(),
         Some(Prune::Withheld)
     );
 }

@@ -3,7 +3,7 @@
 Burrow talks to a blyg's **owner API**: blygger-studio's private authoring and reading
 API (https://github.com/blygger/blygger-studio), documented as an OpenAPI contract
 (`openapi.json`; route guide in its `docs/api.md`). Burrow 0.16 and later speak
-**API contract 5.x** (and 6.x since 0.27.3), which means **blygger-studio 0.49.12 or later**. It is tested
+**API contract 5.x** (6.x since 0.27.3, 7.x since 0.29.2), which means **blygger-studio 0.49.12 or later**. It is tested
 end to end against **studio 0.49.12** (contract 5.0.0), and every route it uses is
 checked against that `openapi.json` in its tests (`crates/blyg-core/tests/fixtures/`).
 

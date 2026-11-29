@@ -117,7 +117,7 @@ span. Core therefore:
 /api/items/summary` for the count. It maps a transport failure to
 `ConnectError::Unreachable`, 401 to `WrongToken` (or `WrongPassword`), a
 contract below 5 or no capabilities route to `Outdated` ("needs
-blygger-studio 0.49.12 or later"), a contract above 5 to `TooNew`, a 404 on
+blygger-studio 0.49.12 or later"), a contract above `CONTRACT_MAJOR_NEWEST` to `TooNew`, a 404 on
 the count to `MissingExtensions`, and anything else to `Other`. The sync
 engine makes the same contract check once a session before it reads or
 writes anything (`Engine::check_server`): too old marks the blyg outdated

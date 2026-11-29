@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Blygger Studio API",
-    "version": "6.3.0",
+    "version": "7.3.0",
     "description": "Private authoring and reading API. Protocol files remain a separate public interface."
   },
   "servers": [
@@ -25,6 +25,7 @@
             "tokenUrl": "/studio/auth/oauth2/token",
             "scopes": {
               "owner:read": "Read private drafts, reading material, media, and settings",
+              "owner:private": "Read and change private items, the notebook: their working copies, private versions and media",
               "owner:draft": "Create and edit drafts, upload media, and use configured AI generation",
               "owner:publish": "Publish, withdraw, refresh, pin, and change public item responses or media",
               "owner:manage": "Change settings, subscriptions, signals, collections, and response moderation",
@@ -223,6 +224,13 @@
               "type": "string"
             }
           },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The scopes this access holds; the owner's own session holds every scope. Without owner:private, private items are left out of every list and answer 404 by id, so a client must not take their absence for deletion."
+          },
           "extensions": {
             "type": "array",
             "items": {
@@ -258,6 +266,7 @@
           "contractVersion",
           "endpoints",
           "operations",
+          "scopes",
           "extensions"
         ]
       },
@@ -284,6 +293,7 @@
             "enum": [
               "draft",
               "public",
+              "private",
               "withdrawn"
             ]
           },
@@ -461,6 +471,13 @@
           },
           "at": {
             "type": "string"
+          },
+          "private": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "The output drew on a private item: the working copy reads like a private item and publishes only privately."
           }
         },
         "required": [
@@ -682,6 +699,28 @@
             "type": "string",
             "description": "Owner instructions for changelog summaries: the public-page and reader summaries, and a change note drafted with \"summarize full history to date\"."
           },
+          "agenticDriver": {
+            "type": "string",
+            "enum": [
+              "off",
+              "external",
+              "resident"
+            ],
+            "description": "Who writes the default Agentic feed: external, an outside agent with a token (PUT /agentic/default; the default); resident, the built-in digest (blygger-spec docs/agentic-digest-plan.md); or off, no Agentic feed."
+          },
+          "agenticHidden": {
+            "type": "boolean",
+            "description": "With agenticDriver off, hide the Agentic feed tab in Reading."
+          },
+          "agenticFrequency": {
+            "type": "string",
+            "enum": [
+              "hourly",
+              "daily",
+              "weekly"
+            ],
+            "description": "How often the built-in digest is written: on the hour, daily at 07:00, or Mondays at 07:00, in the owner's timezone."
+          },
           "agenticTitle": {
             "type": "string",
             "description": "The owner's name for the Agentic feed tab (\"Daily digest\", \"My briefing\"), at most 40 characters; also the heading of each edition's thread. Empty restores \"Agentic feed\"."
@@ -765,6 +804,14 @@
               "editor",
               "panel"
             ]
+          },
+          "defaultVisibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "private"
+            ],
+            "description": "What a publish that names no visibility does to an item that was never public. private: a private notebook that shares deliberately; going public then needs visibility: \"public\"."
           },
           "feedOrder": {
             "type": "string",
@@ -888,6 +935,10 @@
           "updateNoticeAck": {
             "type": "boolean"
           },
+          "setupSeenVersion": {
+            "type": "string",
+            "description": "What's new: the newest studio release whose walk-through the owner has finished or dismissed, as 0.72.0; empty until setup first finishes. Settings and highlights from later releases are offered once after an upgrade."
+          },
           "discoverSeenAt": {
             "type": "string",
             "description": "Discover: the listing date of the newest blygger.com listing the owner has been shown, ISO; empty until Discover is first opened. Listings after it are new."
@@ -927,6 +978,9 @@
           "changelogDisplay",
           "readerChangelogDisplay",
           "changelogSummaryPrompt",
+          "agenticDriver",
+          "agenticHidden",
+          "agenticFrequency",
           "agenticTitle",
           "readerMarkRead",
           "readerOrder",
@@ -937,6 +991,7 @@
           "highlightGeneratedDefault",
           "autoChangeNotes",
           "pickerTyping",
+          "defaultVisibility",
           "feedOrder",
           "frontPage",
           "postsPath",
@@ -954,6 +1009,7 @@
           "setup",
           "updateFeedUrl",
           "updateNoticeAck",
+          "setupSeenVersion",
           "discoverSeenAt",
           "extensions"
         ]
@@ -1481,11 +1537,91 @@
             "properties": {
               "entry": {
                 "$ref": "#/components/schemas/ReadingEntry"
+              },
+              "receipt": {
+                "type": "object",
+                "properties": {
+                  "sourcePage": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sourceOrigin": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sourceId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sourceKind": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "relation": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "How the source answers: stub, transclusion or fork."
+                  },
+                  "author": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "verifiedAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "targetItemId": {
+                    "type": "string",
+                    "description": "The owner's item it answers."
+                  }
+                },
+                "required": [
+                  "sourcePage",
+                  "sourceOrigin",
+                  "sourceId",
+                  "sourceKind",
+                  "relation",
+                  "author",
+                  "verifiedAt",
+                  "targetItemId"
+                ],
+                "description": "For a mention: the verified receipt, as the receiver stored it."
+              },
+              "site": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "listed": {
+                    "type": "boolean",
+                    "description": "Listed in the blygger.com directory."
+                  }
+                },
+                "required": [
+                  "title",
+                  "listed"
+                ],
+                "description": "For a remote entry: the met origin, as the last discovery saw it."
               }
             },
-            "required": [
-              "entry"
-            ],
             "additionalProperties": false
           }
         ]
@@ -1543,6 +1679,20 @@
               },
               "contentHtml": {
                 "type": "string"
+              },
+              "private": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ],
+                "description": "Published privately: this is the latest private version, which no public route serves."
+              },
+              "draft": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ],
+                "description": "A draft in a hopper, listed only under the hopper lens: this is its working copy."
               }
             },
             "required": [
@@ -1675,7 +1825,7 @@
           "displayAt",
           "background"
         ],
-        "description": "The reading entry the reference resolves to, as GET /reading returns it."
+        "description": "For sub and remoteId: the reading entry the reference resolves to, as GET /reading returns it."
       },
       "EntryBackground": {
         "type": "object",
@@ -1731,6 +1881,35 @@
             "maxLength": 256,
             "description": "The item's id: the own item's id, else the imported item's remote id."
           },
+          "mention": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Instead of sub and remoteId: a verified mention receipt's id, from a blyg the reader may not follow. It resolves only while the receipt is verified, and is drawn from what the receiver stored (source page, author, relation)."
+          },
+          "remote": {
+            "type": "object",
+            "properties": {
+              "origin": {
+                "type": "string",
+                "maxLength": 2048,
+                "format": "uri",
+                "description": "The blyg's origin."
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "description": "The item's id on that blyg."
+              }
+            },
+            "required": [
+              "origin",
+              "id"
+            ],
+            "additionalProperties": false,
+            "description": "Instead of sub and remoteId: an item on a blyg the reader does not hold, read live when opened. It resolves only when the built-in digest's last discovery met that origin (in the blygger.com directory or the reading)."
+          },
           "version": {
             "type": "integer",
             "exclusiveMinimum": 0,
@@ -1771,10 +1950,6 @@
             "description": "Entries in a section with the same group are shown together under the first of them."
           }
         },
-        "required": [
-          "sub",
-          "remoteId"
-        ],
         "additionalProperties": false
       },
       "AgenticEditionInput": {
@@ -2257,6 +2432,42 @@
           "probability",
           "classifiedAt",
           "overridden"
+        ]
+      },
+      "PrivateVersion": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number",
+            "description": "The private counter: shown as p1, p2, …; never a public version number."
+          },
+          "contentMd": {
+            "type": "string"
+          },
+          "contentHtml": {
+            "type": "string",
+            "description": "Rendered for the owner's reader: `[[id]]` links that resolve are anchors, anything else stays as typed."
+          },
+          "publishedAt": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "itemId",
+          "version",
+          "contentMd",
+          "contentHtml",
+          "publishedAt",
+          "note"
         ]
       },
       "ImportedItem": {
@@ -3892,6 +4103,7 @@
                       "type": "string",
                       "enum": [
                         "owner:read",
+                        "owner:private",
                         "owner:draft",
                         "owner:publish",
                         "owner:manage",
@@ -4670,19 +4882,6 @@
                   {
                     "type": "object",
                     "properties": {
-                      "provenance": {
-                        "type": "array",
-                        "items": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/components/schemas/GenerationProvenance"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        }
-                      },
                       "contentMd": {
                         "type": "string"
                       },
@@ -4966,6 +5165,7 @@
               "enum": [
                 "draft",
                 "public",
+                "private",
                 "withdrawn"
               ]
             },
@@ -5277,19 +5477,6 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "provenance": {
-                    "type": "array",
-                    "items": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/components/schemas/GenerationProvenance"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  },
                   "contentMd": {
                     "type": "string"
                   },
@@ -5756,6 +5943,7 @@
                       "enum": [
                         "draft",
                         "public",
+                        "private",
                         "withdrawn"
                       ]
                     },
@@ -5895,6 +6083,29 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "hoppers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "public": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "public"
+                        ]
+                      },
+                      "description": "The hoppers this item is a member of. A public one shows the item on its page and feed once the item is public."
                     }
                   },
                   "required": [
@@ -5916,7 +6127,8 @@
                     "pins",
                     "media",
                     "publishedMedia",
-                    "published"
+                    "published",
+                    "hoppers"
                   ]
                 }
               }
@@ -6071,6 +6283,7 @@
             ]
           }
         ],
+        "description": "Publishing with visibility private also requires owner:private, because the item becomes one the token could otherwise not see.",
         "parameters": [
           {
             "schema": {
@@ -6096,6 +6309,14 @@
                   },
                   "note": {
                     "type": "string"
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "public",
+                      "private"
+                    ],
+                    "description": "`private` keeps a private version that no public route serves; the item's status becomes `private`. Only an item that has never gone public can do this. Omitted or `public`: an ordinary publish, which raises a private item to public as v1."
                   },
                   "tangle": {
                     "type": "boolean",
@@ -6145,6 +6366,11 @@
                     },
                     "version": {
                       "type": "number"
+                    },
+                    "privateVersion": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "description": "A private publish's private version number. `version` stays the public counter, 0 until the item first goes public."
                     },
                     "warning": {
                       "type": "string"
@@ -8819,6 +9045,28 @@
                     "type": "string",
                     "description": "Owner instructions for changelog summaries: the public-page and reader summaries, and a change note drafted with \"summarize full history to date\"."
                   },
+                  "agenticDriver": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "external",
+                      "resident"
+                    ],
+                    "description": "Who writes the default Agentic feed: external, an outside agent with a token (PUT /agentic/default; the default); resident, the built-in digest (blygger-spec docs/agentic-digest-plan.md); or off, no Agentic feed."
+                  },
+                  "agenticHidden": {
+                    "type": "boolean",
+                    "description": "With agenticDriver off, hide the Agentic feed tab in Reading."
+                  },
+                  "agenticFrequency": {
+                    "type": "string",
+                    "enum": [
+                      "hourly",
+                      "daily",
+                      "weekly"
+                    ],
+                    "description": "How often the built-in digest is written: on the hour, daily at 07:00, or Mondays at 07:00, in the owner's timezone."
+                  },
                   "agenticTitle": {
                     "type": "string",
                     "description": "The owner's name for the Agentic feed tab (\"Daily digest\", \"My briefing\"), at most 40 characters; also the heading of each edition's thread. Empty restores \"Agentic feed\"."
@@ -8893,6 +9141,14 @@
                       "editor",
                       "panel"
                     ]
+                  },
+                  "defaultVisibility": {
+                    "type": "string",
+                    "enum": [
+                      "public",
+                      "private"
+                    ],
+                    "description": "What a publish that names no visibility does to an item that was never public. private: a private notebook that shares deliberately; going public then needs visibility: \"public\"."
                   },
                   "feedOrder": {
                     "type": "string",
@@ -8987,6 +9243,10 @@
                   },
                   "updateNoticeAck": {
                     "type": "boolean"
+                  },
+                  "setupSeenVersion": {
+                    "type": "string",
+                    "description": "What's new: the newest studio release whose walk-through the owner has finished or dismissed, as 0.72.0; empty until setup first finishes. Settings and highlights from later releases are offered once after an upgrade."
                   },
                   "discoverSeenAt": {
                     "type": "string",
@@ -11265,8 +11525,8 @@
                     "items": {
                       "$ref": "#/components/schemas/ShelfEntry"
                     },
-                    "maxItems": 50,
-                    "description": "The whole list, in order (at most 50). Replaces the stored list. An entry that does not resolve (an unknown subscription, an item not held under it, a withdrawn own item, an imported tombstone with no retained pin) is dropped quietly, never refused, and a repeated entry keeps its first position; the response is what was stored."
+                    "maxItems": 1000,
+                    "description": "The whole list, in order (at most 1000). Replaces the stored list. An entry that does not resolve (an unknown subscription, an item not held under it, a withdrawn own item, an imported tombstone with no retained pin) is dropped quietly, never refused, and a repeated entry keeps its first position; the response is what was stored. For a token without owner:private, entries it cannot see keep their places, and anything past the ceiling comes off the end of its own list."
                   },
                   "expectedRevision": {
                     "type": "integer",
@@ -12012,7 +12272,7 @@
           },
           {
             "ownerOAuth": [
-              "owner:read"
+              "owner:private"
             ]
           }
         ],
@@ -12079,7 +12339,7 @@
                   "required": [
                     "feeds"
                   ],
-                  "description": "The agentic feeds in the owner's order. One, `default`, until the Studio offers more (blygger-spec docs/agentic-feed-plan.md §3.3)."
+                  "description": "The agentic feeds in the owner's order. One, `default`, until the Studio offers more (blygger-spec docs/agentic-feed-plan.md §3.3). Every Agentic route needs owner:private (and the write owner:manage too): an edition may name any own item, so the feed is notebook access."
                 }
               }
             }
@@ -12229,7 +12489,7 @@
           },
           {
             "ownerOAuth": [
-              "owner:read"
+              "owner:private"
             ]
           }
         ],
@@ -12416,7 +12676,8 @@
           },
           {
             "ownerOAuth": [
-              "owner:manage"
+              "owner:manage",
+              "owner:private"
             ]
           }
         ],
@@ -12463,6 +12724,175 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AgenticEdition"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agentic/{feed}/regenerate": {
+      "post": {
+        "operationId": "regenerateAgentic",
+        "tags": [
+          "studio"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          },
+          {
+            "ownerOAuth": [
+              "owner:manage",
+              "owner:private"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "feed",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/AgenticEdition"
+                    },
+                    {
+                      "description": "The edition the built-in digest just wrote. 409 when the feed is not the default one or the built-in digest is not its writer (Settings → AI → agentic feed)."
+                    }
+                  ]
                 }
               }
             }
@@ -16675,6 +17105,248 @@
         }
       }
     },
+    "/items/{id}/private-versions": {
+      "get": {
+        "operationId": "listPrivateVersions",
+        "tags": [
+          "studio"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          },
+          {
+            "ownerOAuth": [
+              "owner:private"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8192,
+              "description": "The opaque nextCursor from the preceding page of this collection, filters, and order."
+            },
+            "required": false,
+            "description": "The opaque nextCursor from the preceding page of this collection, filters, and order.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Previously accepted ETag for this exact resource and request context."
+            },
+            "required": false,
+            "description": "Previously accepted ETag for this exact resource and request context.",
+            "name": "if-none-match",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Validator for this representation."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PrivateVersion"
+                      }
+                    },
+                    "page": {
+                      "type": "object",
+                      "properties": {
+                        "limit": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "limit",
+                        "nextCursor"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "page"
+                  ]
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified. No body; reuse the representation paired with the supplied ETag.",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/hoppers/{id}/memberships": {
       "get": {
         "operationId": "listHopperMemberships",
@@ -19311,6 +19983,13 @@
                           "id": {
                             "type": "string"
                           },
+                          "private": {
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ],
+                            "description": "Set on a private item (the notebook), listed only for the owner session and tokens holding owner:private."
+                          },
                           "excerpt": {
                             "type": "string"
                           },
@@ -19750,9 +20429,11 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "description": "all, own (your blyg), private (your private items only), or a subscription id."
             },
             "required": false,
+            "description": "all, own (your blyg), private (your private items only), or a subscription id.",
             "name": "sub",
             "in": "query"
           },
@@ -19864,6 +20545,10 @@
                         "own": {
                           "type": "number"
                         },
+                        "private": {
+                          "type": "number",
+                          "description": "Own items that are private, the `private` source."
+                        },
                         "subscriptions": {
                           "type": "object",
                           "additionalProperties": {
@@ -19874,6 +20559,7 @@
                       "required": [
                         "all",
                         "own",
+                        "private",
                         "subscriptions"
                       ]
                     },
@@ -20063,9 +20749,11 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "description": "all, own (your blyg), private (your private items only), or a subscription id."
             },
             "required": false,
+            "description": "all, own (your blyg), private (your private items only), or a subscription id.",
             "name": "sub",
             "in": "query"
           },

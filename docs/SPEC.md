@@ -3,14 +3,16 @@
 Burrow is a blygger client (called Blygger Desktop up to 0.6.0; only the
 displayed name changed, see "Naming" below). A native macOS client for a Blygger blog ("blyg") running the Blygger reference
 Worker (blygger-studio) 0.49.12 or later, stock and fully supported: Burrow speaks
-the studio's private API contracts 5.x and 6.x (`blyg_core::api::CONTRACT_MAJOR` to
+the studio's private API contracts 5.x, 6.x and 7.x (`blyg_core::api::CONTRACT_MAJOR` to
 `CONTRACT_MAJOR_NEWEST`). On an older blyg (or a Worker fork) nothing syncs: local
 changes wait until the studio is updated, and Burrow says so once, with a status-bar
 notice. On a newer contract sync goes on but removes nothing held here ("Contract
 guard" below). `docs/SERVER.md` has the
-details. **Synced to** blygger-studio v0.71.0 (contract 6.3.0; Burrow 0.28.0), whose
-rendering Burrow's matches (`docs/RENDER.md`), and blygger-spec protocol 0.4 r23 (f5817bd,
-`docs/CONFORMANCE.md`). The floor stays `MIN_STUDIO` (0.49.12): every newer
+details. **Contract vendored**: blygger-studio v0.75.0 (contract 7.3.0; Burrow 0.29.2),
+so a 7.x blyg syncs and prunes as one Burrow knows. **Features synced to** v0.71.0
+(contract 6.3.0; Burrow 0.28.0), whose rendering Burrow's matches (`docs/RENDER.md`);
+studio 0.72-0.75's private items, Notebook mode and Agentic driver are Burrow 0.30.0.
+Protocol: blygger-spec 0.4 r23 (f5817bd, `docs/CONFORMANCE.md`). The floor stays `MIN_STUDIO` (0.49.12): every newer
 feature is asked for only when the blyg's capabilities or answers offer it. Goal: **zero
 friction between a thought and a published post.** The feel target is
 Notational Velocity: one window, type to search, ⏎ to create, nothing ever
@@ -431,8 +433,8 @@ Error bodies are `{code, message, details?}` (`details.issues: [{path, message}]
 validation failures); a wrong method is `405`.
 
 **Contract guard.** Before any list is read, once a session, sync reads `GET
-{blyg-url}/api/capabilities` (`Api::contract_version`, authenticated) and checks its
-`contractVersion` (`api::contract`): majors 5 and 6 are spoken (`CONTRACT_MAJOR`,
+{blyg-url}/api/capabilities` (`Api::capabilities_read`, authenticated) and checks its
+`contractVersion` (`api::contract`): majors 5 to 7 are spoken (`CONTRACT_MAJOR`,
 `CONTRACT_MAJOR_NEWEST`); anything older, or a 404 (a studio before 0.49.7, a Worker
 fork), is `ServerOutdated` ("Burrow needs blygger-studio 0.49.12 or later",
 `api::MIN_STUDIO`) and nothing is pushed or pulled. The connect check refuses it too
@@ -440,7 +442,7 @@ fork), is `ServerOutdated` ("Burrow needs blygger-studio 0.49.12 or later",
 
 A newer major, or a `contractVersion` that isn't a number ("next"), is
 `Contract::Newer` (Burrow 0.28.0; before, each new major was an outage until a release
-added it, as contract 6 was in 0.27.3). Sync goes on, each feature gated on the
+added it, as contract 6 was in 0.27.3 and contract 7 in 0.29.2). Sync goes on, each feature gated on the
 operations the capabilities list, as on any studio, and your writes (publish, edits,
 read marks, hoppers) go through. But a page in a shape Burrow doesn't know
 would read as an empty or ended list, so **nothing held here is removed on that
@@ -471,10 +473,62 @@ it once a session (`CoreEvent::ServerNewer`, a toast: "Your blyg
 runs a newer studio", `server_notice::newer_toast_sub`). The connect check lets such a
 blyg connect.
 
+**A contract Burrow knows can still hide posts from it** (studio 0.73, contract 7.0.0;
+`api::hides_items`, `api::narrow_prune`, `crates/blyg-core/tests/it/private_scope.rs`).
+Private items moved behind a permission of their own, `owner:private`, which
+`owner:read` does not imply, so a sign-in made before studio 0.73 keeps working and
+quietly stops seeing them. The studio's rule is that such an item answers *exactly* as
+an id no item has: 404 on every `/api/items/{id}` route and its media, and left out of
+item lists, `/api/items/summary`'s counts, `/api/search`, the reader's `own` and
+`private` sources, hopper memberships and hopper counts. No 403 says so, by design.
+
+So on contract 7 an absence stops meaning a deletion, and `Prune::Allowed` is no longer
+the contract's to give alone. `GET /api/capabilities` carries `scopes`, the permissions
+*this access* holds (contract 7.0.0, added for this), and Burrow narrows the contract's
+decision with it: while `scopes` is served and lacks `owner:private`, lists remove
+nothing held here, exactly as on a newer contract. A studio with no `scopes` key has no
+private items either, so its lists prune as they always did. The scopes are read in the
+same call as the contract (`Api::capabilities_read`), and again wherever the contract is
+(`Engine::recheck_contract`), so a grant re-made with the permission starts pruning
+again without a restart, and one that loses it stops.
+
+The gate asks the permissions and never the contract number, and never `operations`:
+that list is filtered by the *statically* required scopes, so `publishItem` is offered
+to any publish-scoped token even though a private publish from it is refused. Burrow
+asks for `owner:private` at sign-in (`oauth::OWNER_SCOPES`, filtered to what the blyg
+lists), and `scopes_supported` on the auth metadata — readable unauthenticated, unlike
+`scopes` — is what tells Burrow a blyg offers the permission at all.
+
+**Generation provenance is the studio's on contract 7.** `provenance` was dropped from
+item create and edit, and those bodies are strict, so sending it is a 400 naming the
+key. Burrow tells that refusal apart from one about the field's *contents* (a cited post
+that no longer resolves, which its retry ladder strips and sends again:
+`api::refuses_key` against `Engine::push_provenance`), and asks the blyg once a session
+rather than on every save of a post with generated text. Reading `push_provenance`, the
+ladder's upper bound is six requests where one would do (full → `without_posts` →
+`only_pages` → `bare` → nulls → a plain save); that bound is counted off the code, not
+measured. The skip is driven by a session flag and the mark on disk
+(`sync::PROVENANCE_UNAVAILABLE`) only tells the UI, from launch, what the blyg does
+with disclosure: a mark that drove the skip itself could never be cleared, so a blyg
+that would take provenance again — or one `refuses_key` misread — would be shut out for
+good. One probe a session, then one request a save, and a studio that takes it again is
+believed on the next launch. Text generated in
+Burrow then publishes with no model and no sources, which is a decision-#37 failure, so
+it is said once while the author is still writing rather than at publish time
+(`CoreEvent::ProvenanceUnavailable`, `server_notice::NO_DISCLOSURE_TOAST`); the
+publish-time warning (`ai::generate::publish_needs_warning`) stays as the backstop.
+Marking such text in the text instead (`[TK]impyrt=…[/TK]`) is lossier still, and in
+three ways: it discloses no sources at all (`sources: []` by grammar), it takes the
+instruction's place (the keyword occupies the instruction slot), and it carries no
+generation time at all — only an optional model name (the studio's `IMPYRT_INLINE`).
+Protocol §5.7 RECOMMENDS both `model` and `at`, and the conformance toolkit raises an
+advisory warning on an `impyrt` entry with no `at`. So it is not a silent substitute;
+carrying the instruction in a comment to self beside it is Burrow 0.30.0.
+
 The authoritative contract is upstream blygger-studio's OpenAPI document
 (`openapi.json`, contract 5.0.0 from studio v0.49.12, vendored as
 `crates/blyg-core/tests/fixtures/openapi.json`, and the test mock checks all traffic
-against it). The newest studio's contract (6.3.0, studio v0.71.0) is vendored as
+against it). The newest studio's contract (7.3.0, studio v0.75.0) is vendored as
 `openapi-current.json` beside it, and the e2e checks a real studio's answers against that. Its route guide is `docs/api.md` in https://github.com/blygger/blygger-studio.
 The key points:
 
@@ -564,7 +618,32 @@ The key points:
 - Read state is advertised on `GET /api/reading` (`readState`, `readStateClear`), read
   once a session from `GET /api/reading?limit=1`.
 
-**Change counters, and conditional reads** (`sync/mod.rs`, `api/conditional.rs`, `api/read_batch.rs`). Each pull first reads `GET /api/changes` (one small answer: an `epoch` and a counter per domain) and re-reads only the lists whose counters moved (`ITEMS_DEPS`, `READING_DEPS`, …); a new epoch forgets every stored counter. **Studio 0.65 (contract 5.14.0, studio#152) deprecates `/api/changes`; 0.66 keeps it; 0.67 removes it with contract 6.** Studio 0.65 also answers every private `GET` but `/changes` with an `ETag` (and `Cache-Control: private, no-cache`), and a bodyless `304` when the request's `If-None-Match` matches. There is no capability for it: a blyg offers it when its answers carry an `ETag`. Burrow keeps each URL's last `200` body beside its ETag (in memory, per credential and blyg; whole URL, cursor and query included, as the key; `KEEP_BYTES` 32 MB, least recently used first; no body over 8 MB), asks with `If-None-Match` only where it holds one, and hands a `304` the kept body byte for byte: **a 304 is never read as an empty answer**, so nothing is pruned on a 304 that a 200 wouldn't prune, and a 304 with no body kept is asked again without a validator. `POST /api/read-batch` children take `ifNoneMatch` the same way (sent only with a kept ETag, since an older studio's strict child schema refuses the key) and a `{status: 304, body: null}` child gets the kept body. While counters exist they stay the idle check, and conditional reads only make the re-reads they call for cheaper. When `/changes` answers 404 it isn't asked again for `CHANGES_RECHECK` (3 h), and sync goes by conditional reads (`Engine::validating`): every list is asked each pull (every 60 s), an unchanged one comes back 304 as held, the reading list's head page says whether it moved, and the safety net paces only the reading list's whole walks. A new launch asks its first pull unconditionally. Contract 6 is spoken since 0.27.3 (`CONTRACT_MAJOR_NEWEST`); a later major syncs without removing anything ("Contract guard").
+**Change counters, and conditional reads** (`sync/mod.rs`, `api/conditional.rs`, `api/read_batch.rs`). Each pull first reads `GET /api/changes` (one small answer: an `epoch` and a counter per domain) and re-reads only the lists whose counters moved (`ITEMS_DEPS`, `READING_DEPS`, …); a new epoch forgets every stored counter. **Studio 0.65 (contract 5.14.0, studio#152) deprecates `/api/changes`; 0.66 keeps it; 0.67 removes it with contract 6.** Studio 0.65 also answers every private `GET` but `/changes` with an `ETag` (and `Cache-Control: private, no-cache`), and a bodyless `304` when the request's `If-None-Match` matches. There is no capability for it: a blyg offers it when its answers carry an `ETag`. Burrow keeps each URL's last `200` body beside its ETag (in memory, per credential and blyg; whole URL, cursor and query included, as the key; `KEEP_BYTES` 32 MB, least recently used first; no body over 8 MB), asks with `If-None-Match` only where it holds one, and hands a `304` the kept body byte for byte: **a 304 is never read as an empty answer**, so nothing is pruned on a 304 that a 200 wouldn't prune, and a 304 with no body kept is asked again without a validator. `POST /api/read-batch` children take `ifNoneMatch` the same way (sent only with a kept ETag, since an older studio's strict child schema refuses the key) and a `{status: 304, body: null}` child gets the kept body. While counters exist they stay the idle check, and conditional reads only make the re-reads they call for cheaper. When `/changes` answers 404 it isn't asked again for `CHANGES_RECHECK` (3 h), and sync goes by conditional reads (`Engine::validating`): every list is asked each pull (every 60 s), an unchanged one comes back 304 as held, the reading list's head page says whether it moved, and the safety net paces only the reading list's whole walks. A new launch asks its first pull unconditionally. Contract 6 is spoken since 0.27.3 and contract 7 since 0.29.2 (`CONTRACT_MAJOR_NEWEST`); a later major syncs without removing anything ("Contract guard").
+
+**What the reading list's reads cost the blyg** (`sync::READING_GAP`,
+`sync::BACKGROUND_GAP`, `Engine::background_due`; `crates/blyg-core/tests/it/reading_cadence.rs`).
+A 304 is cheap for Burrow and not always cheap for the blyg. A studio short-circuits a
+conditional read only for the operations in its `revisionReads` allow-list: for those
+the handler never runs, so a 304 costs a counter read. `listReading` — `GET
+/api/reading`, the Background and mentions lenses — is deliberately **not** in that
+list, because the lens can depend on an import backfill that advances no counter, so it
+is built and hashed in full before the `ETag` check and a 304 costs the blyg every row
+it walked (about 16,000 on a small node; studio#180). `listImportedReading` (`GET
+/api/reading/imported`, which is Burrow's reading-list walk) **is** in it.
+
+So Burrow gates the expensive read on the cheap one rather than on a clock. Every pull
+(60 s) asks the head of `/api/reading/imported` conditionally; while its first page comes
+back as the page last read at that URL — a 304, or the same rows — the blyg's own poll of
+the blygs you follow (about half-hourly) has landed nothing, and nothing worked out from
+the reading list is re-read. When that page moves, the Background lens is read, and no
+oftener than `background_gap` (5 minutes; 15 on `sync-cadence = low`). The owner's own
+moves don't wait to be noticed — a placement, a rule, a blyg sent to Background each mark
+the lens stale where they are made — a failed lens read stays owed, and a pull the user
+asked for or the safety net reads it whatever Burrow worked out, since a signal Burrow
+derives can be wrong (a rule changed in the web studio on a blyg with no counters). On a
+blyg that still has counters they remain the precise signal, `settings` included. The one
+read-state flags read (`GET /api/reading?limit=1`) is made once a session, and the
+mentions lens only when Mentions is open.
 
 **Read-state sync** (see `docs/SERVER.md`): each row's `readVersion`; `PUT
 /api/reading/:sub/:remoteId/read {version, readAt?}`, `POST /api/reading/read {items:
@@ -613,7 +692,7 @@ valid in threads. See upstream `worker/src/transclusion.ts` for which ids resolv
 
 **Withdrawn posts are background** (studio 0.49.0; `reading/sources_vm.rs` `is_background`, `own::with_background`). The sources pane's **Background** smart feed (after All) lists withdrawn posts only, newest first: the blygs' tombstones, signalled or not (`Backend::background_reading`), and your own withdrawn posts (`own::withdrawn_row`, a tombstone row without its text). Every other smart feed, folder, subscription, Your blyg, the counts and the stream leave them out. Withdrawn rows are held read at their version: never unread, no count, no dot.
 
-**Background and Foreground** (studio 0.61.0, contract 5.10.0; `blyg_core::background`, `api/background_api.rs`, `sync/background.rs`, `reading/background.rs`, `blyg-web/src/web_background.rs`). The lens is read where the capabilities list `listReading` (owner:read) and its answer is the lens (every entry carries `background`, `background::is_lens`; a studio before 0.61 refuses the filter or ignores it, and has no Background); placing posts and blygs and changing the rules need `setReadingPlacement` (owner:manage), so a read-only sign-in sees Background and no chips (`Backend::background_placing`). An entry is in Background by the owner's choice on it (`PUT /api/reading/placement {source, sub, id, placement: background|foreground|null}`), else its whole blyg's (`PATCH /api/subscriptions/{id} {background}`), else a rule that counts (withdrawn always; `minor`, the owner's own version the change classifier calls typo, minor or refresh, unless `Settings.backgroundRules.minor` is false). **Burrow reads the studio's answer rather than working it out**: `minor` comes from the studio-private change classifier, and placements have no read route, so the rules can't be recomputed client-side to match exactly. Native sync reads the studio's Background lens (`GET /api/reading?background=true`, every page of 50) whenever `reading`, `subscriptions` or `settings` moved (`BACKGROUND_DEPS`; not `items`: the studio's own trigger moves `reading` when an own post's status, version or reasons change, and a draft edit can't move the lens, a consumer of its own; a background pull waits out `reading_gap` as the reading list does) and keeps it in the store's meta (`background.set`, with `background.served`; no table). `BackgroundSet::annotate` puts `ReadingItem::background` (`{on, reasons, placement, blyg, detail}`) on every row; a row not in the lens is in the foreground. `ReadingItem::is_background` is the one rule: `background.on` once known, else withdrawn (older studios, and before the first read). Withdrawn posts still come from `Backend::background_reading`; one the owner moved to Foreground joins the list in its place (`own::with_background`). The studio only reports a Foreground choice on entries it lists in Background, so Burrow remembers the ones made here (`BackgroundSet.foreground`) to offer **Clear my choice**; a Foreground choice made in the studio on a post outside Background isn't seen until it's cleared. Under an open post: **↓ Background** / **↑ Foreground** (`b` on the reading screen), **↺ Clear my choice** when there's a choice, and for someone's post **⇊ / ⇈ Blyg to Background / Foreground** (`reading/background.rs` `chips`). A choice is sent at once, shows at once (`BackgroundSet::place`, `place_blyg`) and is settled by the next read of the lens (the write moves `reading`). A lens that changes under every walk of it (a studio expires its cursor on every post a subscription's backfill imports) is kept as held for that pull, and after three in a row it sits out 1, 2, 4 … up to 32 pulls (`sync/churn.rs`, said once a session; a Sync now the user asks for still reads it); while the lens is held stale, newly imported rows sit in the Feed until it settles. Settings (⌘,) › BACKGROUND (the row after CHANGELOG): withdrawn (always on) and each rule; a change is a partial `PATCH /api/settings {backgroundRules: {rule: on}}` (the studio merges it). **Mentions leaves Background out**, as the studio's does: `GET /api/reading?mentions=true` now answers foreground entries only (its `background` filter defaults to false), and Burrow's own Mentions keys skip `is_background` rows; there is no union of the two. Responses (`/api/mentions`, verified) are unaffected. Nothing here marks anything read or changes anything published. **A revised post leads with its latest changelog entry** (`reading/change_lead.rs`): on a stream card for someone's blyg post past v1 (not RSS, not yours, not withdrawn), the first line is `V3: <note>` for the current version, read from the origin's changelog (`Backend::remote_versions`) once the virtualized stream draws the card, three at a time, kept in memory per (post, version) for the session; with no note, or no answer (asked again after a minute), `V3: No changelog entry available`.
+**Background and Foreground** (studio 0.61.0, contract 5.10.0; `blyg_core::background`, `api/background_api.rs`, `sync/background.rs`, `reading/background.rs`, `blyg-web/src/web_background.rs`). The lens is read where the capabilities list `listReading` (owner:read) and its answer is the lens (every entry carries `background`, `background::is_lens`; a studio before 0.61 refuses the filter or ignores it, and has no Background); placing posts and blygs and changing the rules need `setReadingPlacement` (owner:manage), so a read-only sign-in sees Background and no chips (`Backend::background_placing`). An entry is in Background by the owner's choice on it (`PUT /api/reading/placement {source, sub, id, placement: background|foreground|null}`), else its whole blyg's (`PATCH /api/subscriptions/{id} {background}`), else a rule that counts (withdrawn always; `minor`, the owner's own version the change classifier calls typo, minor or refresh, unless `Settings.backgroundRules.minor` is false). **Burrow reads the studio's answer rather than working it out**: `minor` comes from the studio-private change classifier, and placements have no read route, so the rules can't be recomputed client-side to match exactly. Native sync reads the studio's Background lens (`GET /api/reading?background=true`, every page of 50) whenever `reading`, `subscriptions` or `settings` moved (`BACKGROUND_DEPS`; not `items`: the studio's own trigger moves `reading` when an own post's status, version or reasons change, and a draft edit can't move the lens, a consumer of its own; a background pull reads it only when a *cheap* read has proved one of those moved, and no oftener than `background_gap`: see "What the reading list's reads cost the blyg" below) and keeps it in the store's meta (`background.set`, with `background.served`; no table). `BackgroundSet::annotate` puts `ReadingItem::background` (`{on, reasons, placement, blyg, detail}`) on every row; a row not in the lens is in the foreground. `ReadingItem::is_background` is the one rule: `background.on` once known, else withdrawn (older studios, and before the first read). Withdrawn posts still come from `Backend::background_reading`; one the owner moved to Foreground joins the list in its place (`own::with_background`). The studio only reports a Foreground choice on entries it lists in Background, so Burrow remembers the ones made here (`BackgroundSet.foreground`) to offer **Clear my choice**; a Foreground choice made in the studio on a post outside Background isn't seen until it's cleared. Under an open post: **↓ Background** / **↑ Foreground** (`b` on the reading screen), **↺ Clear my choice** when there's a choice, and for someone's post **⇊ / ⇈ Blyg to Background / Foreground** (`reading/background.rs` `chips`). A choice is sent at once, shows at once (`BackgroundSet::place`, `place_blyg`) and is settled by the next read of the lens (the write moves `reading`). A lens that changes under every walk of it (a studio expires its cursor on every post a subscription's backfill imports) is kept as held for that pull, and after three in a row it sits out 1, 2, 4 … up to 32 pulls (`sync/churn.rs`, said once a session; a Sync now the user asks for still reads it); while the lens is held stale, newly imported rows sit in the Feed until it settles. Settings (⌘,) › BACKGROUND (the row after CHANGELOG): withdrawn (always on) and each rule; a change is a partial `PATCH /api/settings {backgroundRules: {rule: on}}` (the studio merges it). **Mentions leaves Background out**, as the studio's does: `GET /api/reading?mentions=true` now answers foreground entries only (its `background` filter defaults to false), and Burrow's own Mentions keys skip `is_background` rows; there is no union of the two. Responses (`/api/mentions`, verified) are unaffected. Nothing here marks anything read or changes anything published. **A revised post leads with its latest changelog entry** (`reading/change_lead.rs`): on a stream card for someone's blyg post past v1 (not RSS, not yours, not withdrawn), the first line is `V3: <note>` for the current version, read from the origin's changelog (`Backend::remote_versions`) once the virtualized stream draws the card, three at a time, kept in memory per (post, version) for the session; with no note, or no answer (asked again after a minute), `V3: No changelog entry available`.
 
 **Compose while reading** (`reading/compose.rs`). A post box runs along the foot of the reading screen, under the Stream and under the Reader's three panes alike: a layout row, never over the post, one line until you type more, up to eight lines. `c` (with the list focused) or ⇧⌘K (Blyg › Compose While Reading, from anywhere in the window) puts the caret in it; esc returns the keys to the list and keeps the text; while it has the keys the list's single keys don't fire. **Post** (⌘⏎) first holds the text for `HOLD_SECS` (3 s): the footer counts down ("Posting in 3 s · esc cancels · ⌘⏎ posts now"), esc, **Cancel** or any edit cancels with nothing sent, ⌘⏎ again posts at once; a hold rather than an Undo on the toast, because nothing leaves the Mac until it ends, while a withdraw after the fact leaves a tombstone feeds may already have. Then it publishes through quick capture's path (a scratch note promoted with `Promote::Publish`, the same floor rules); **Draft** (⌘D) saves a draft on the blyg; **⤢** moves the text into the editor as a draft. It posts a fragment, or a thread when it quotes a post or runs past 1000 characters; the footer says which. A failed post keeps the text with the error, and the retry reuses the draft it left. @-mentions, spelling and the `[[` / `![[` pickers work as in quick capture; with a blyg post open, **❝ Quote** puts its `![[id]]` in the box. Unsent text is kept in `state.json` (`compose_draft`), across screens and restarts (not in `BLYGGER_FAKE`). **Burrow opens on Reading** (`launch_into_reading`), and the tour ends there unless it was started from a post being written; it stays on Posts during onboarding or the tour, over the Connect sheet, or with no blyg to read from.
 

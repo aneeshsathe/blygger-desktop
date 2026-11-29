@@ -108,6 +108,7 @@ impl Engine {
             set.place(key, withdrawn, placement);
             self.store.put_background_set(&set)?;
         }
+        self.lens_moved();
         self.emit(CoreEvent::ReadingChanged);
         Ok(())
     }
@@ -120,18 +121,36 @@ impl Engine {
             set.place_blyg(sub, on, rows);
             self.store.put_background_set(&set)?;
         }
+        self.lens_moved();
         self.emit(CoreEvent::ReadingChanged);
         Ok(())
     }
 }
 
 impl Engine {
-    /// Read the lens on this pull: something it depends on moved (`stale`)
-    /// and the pull may walk reading lists now (`open`), or the blyg serves
-    /// it and it was never read here.
+    /// Read the lens on this pull: something it depends on has been *shown*
+    /// to have moved (`stale`, `NetState::lens_stale`) and the lens's own
+    /// floor has passed (`open`, `SyncOptions::background_gap`), or the blyg
+    /// serves it and it was never read here.
+    ///
+    /// --- reading cadence --- `stale` used to be true on every pull of
+    /// every studio from 0.65 up, because `GET /api/changes` went away and
+    /// the revision test it is built on then answers "moved" to everything;
+    /// only the timer held the read back. The lens read is one of the few a
+    /// studio doesn't short-circuit on a 304, so a timer meant paying for
+    /// the whole lens on a fixed clock whether or not the blyg had anything
+    /// new. Now it waits to be told, by reads that *are* short-circuited.
     pub(super) fn background_due(&self, stale: bool, open: bool) -> bool {
         (stale && open)
             || (self.store.background_served()
                 && self.store.meta(crate::background::SET_META).is_none())
+    }
+
+    /// --- reading cadence --- Something the owner just did makes the lens
+    /// out of date: a placement, a blyg sent to Background or brought back,
+    /// a rule turned on or off. Applied here at once, and the next pull
+    /// reads the lens to settle it rather than waiting to notice.
+    pub(crate) fn lens_moved(&self) {
+        self.state().lens_stale = true;
     }
 }

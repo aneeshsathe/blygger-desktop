@@ -55,18 +55,26 @@ macro_rules! read_state_scope {
 pub const READ_STATE_SCOPE: &str = read_state_scope!();
 /// The owner scopes (upstream `src/auth-scopes.ts` `OWNER_SCOPES`, in its
 /// order, which is also the consent page's).
-pub const OWNER_SCOPES: [&str; 5] = [
+pub const OWNER_SCOPES: [&str; 6] = [
     "owner:read",
+    // --- private items --- Contract 7.0.0 (studio 0.73): private items
+    // and their versions need a scope of their own, which `owner:read`
+    // does not imply, and without which they are absent from every list
+    // rather than refused. Second, as upstream orders it (a 7.3.0 node's
+    // `scopes_supported` reads
+    // `owner:read owner:private owner:draft owner:publish owner:manage reading:state`).
+    crate::api::PRIVATE_SCOPE,
     "owner:draft",
     "owner:publish",
     "owner:manage",
     READ_STATE_SCOPE,
 ];
 /// What Burrow asks for: every owner scope, and a refresh token. A studio
-/// that doesn't know one of them (`reading:state` before 0.39) refuses the
-/// lot, so `discover` keeps only those the server lists (`Discovery::scope`).
+/// that doesn't know one of them (`reading:state` before 0.39,
+/// `owner:private` before 0.73) refuses the lot, so `discover` keeps only
+/// those the server lists (`Discovery::scope`).
 pub const SCOPE: &str = concat!(
-    "owner:read owner:draft owner:publish owner:manage ",
+    "owner:read owner:private owner:draft owner:publish owner:manage ",
     read_state_scope!(),
     " offline_access"
 );
@@ -212,11 +220,12 @@ fn auth_param(header: &str, name: &str) -> Option<String> {
 }
 
 /// The permissions a manual token needs, as Studio → More → Client access
-/// words them (`reading:state` is studio 0.39+; an older studio doesn't offer it).
+/// words them (`reading:state` is studio 0.39+ and `private` is studio
+/// 0.73+; an older studio doesn't offer either).
 pub const MANUAL_TOKEN_PERMISSIONS: &str = concat!(
     "every permission (read, draft, publish, manage, and ",
     read_state_scope!(),
-    " where offered)"
+    " and private where offered)"
 );
 
 /// What to say when the blyg answered 403 "insufficient scope". `granted`
@@ -1040,7 +1049,7 @@ mod tests {
         assert_eq!(q["resource"], "https://blyg.example.com/api");
         assert_eq!(
             q["scope"],
-            "owner:read owner:draft owner:publish owner:manage reading:state offline_access"
+            "owner:read owner:private owner:draft owner:publish owner:manage reading:state offline_access"
         );
         assert!(!q.contains_key("prompt"));
         assert_eq!(
@@ -1068,12 +1077,24 @@ mod tests {
         assert_eq!(scope_for(Some(&new)), SCOPE);
         let old: Vec<Value> = new
             .iter()
-            .filter(|v| *v != READ_STATE_SCOPE)
+            .filter(|v| *v != READ_STATE_SCOPE && *v != crate::api::PRIVATE_SCOPE)
             .cloned()
             .collect();
         assert_eq!(
             scope_for(Some(&old)),
             "owner:read owner:draft owner:publish owner:manage offline_access"
+        );
+        // --- private items --- A studio between 0.39 and 0.72: it knows
+        // `reading:state` and not `owner:private` (studio 0.73), which is
+        // the blyg most sign-ins will meet for a while yet.
+        let before_7: Vec<Value> = new
+            .iter()
+            .filter(|v| *v != crate::api::PRIVATE_SCOPE)
+            .cloned()
+            .collect();
+        assert_eq!(
+            scope_for(Some(&before_7)),
+            "owner:read owner:draft owner:publish owner:manage reading:state offline_access"
         );
         assert_eq!(scope_for(None), SCOPE);
     }
@@ -1106,7 +1127,9 @@ mod tests {
         assert!(m.contains("lacks the reading:state permission"), "{m}");
         assert!(m.contains("Sign in with the browser again"), "{m}");
         let m = missing_scope_message(&[READ_STATE_SCOPE.into()], None);
-        assert!(m.contains("reading:state where offered"), "{m}");
+        // --- private items --- `private` joined the list at studio 0.73,
+        // between `reading:state` and "where offered".
+        assert!(m.contains("reading:state and private where offered"), "{m}");
     }
 
     #[test]

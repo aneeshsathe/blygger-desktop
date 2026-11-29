@@ -5,18 +5,14 @@
 # openapi.json over openapi-current.json, move this pair (and the docs that
 # name it), then write the tests the coverage check lists, then build.
 [target]
-studio = "0.71.0"
-contract = "6.3.0"
+studio = "0.75.0"
+contract = "7.3.0"
 
 # Items Burrow doesn't use, one reason each ("Burrow doesn't use X because …").
 # An entry fails once a test names the item.
 # [[exempt]]
 # item = "operation:someOperation"
 # reason = "Burrow doesn't use X because …"
-
-[[exempt]]
-item = "param:*/header:if-none-match"
-reason = "Sent by api::conditional on every kept-ETag GET; e2e/conditional.rs shows it only by the 304s it earns, never naming the header (wanted: the Shim asserting requests carry If-None-Match)"
 
 [[exempt]]
 item = "property:batchRead/request.requests[].ifNoneMatch"
@@ -119,6 +115,177 @@ items = [
   "property:extSpellcheckProofread/200.model",
   "property:extSpellcheckProofread/200.truncated",
 ]
+
+# --- 0.29.2 (studio 0.75, contract 7.3.0) ---
+#
+# 0.29.2 is compatibility only: it widens the contract Burrow accepts to
+# major 7, stops sending a `provenance` contract 7 refuses, requests
+# `owner:private`, and withholds list prunes while this access lacks it
+# (tests/it/private_scope.rs). The private-items and Notebook-mode surface
+# itself, the Agentic driver and the digest's new entry kinds are 0.30.0's
+# work package, so they are pending rather than exempt: a warning while no
+# test names them, and a failure once one does.
+#
+# Several of 7.x's new names are *already* counted as covered, by a quoted
+# word in a test about something else (`PrivateVersion`'s `contentMd` by an
+# AI provider test's `content_md`, `getItem.hoppers[].id` by an unrelated
+# `"id"`, and so on). They have no entry here, because an entry that is
+# covered fails as stale; the coincidences are listed in 0.30.0's notes so
+# that work doesn't read the check as saying those fields are tested.
+
+[[pending]]
+item = "operation:listPrivateVersions"
+pending = "0.30.0 private items (p1, p2, … in the history panel)"
+
+[[pending]]
+item = "property:listPrivateVersions/200.items"
+pending = "0.30.0 private items (the private history's page)"
+
+[[pending]]
+item = "property:listPrivateVersions/200.page"
+pending = "0.30.0 private items (the private history's page)"
+
+[[pending]]
+item = "property:publishItem/request.visibility"
+pending = "0.30.0 Notebook mode (publish privately; omitted unless the author chose, so the blyg's defaultVisibility decides)"
+
+[[pending]]
+item = "enum:publishItem/request.visibility=*"
+pending = "0.30.0 Notebook mode (publish privately)"
+
+[[pending]]
+item = "property:publishItem/200.privateVersion"
+pending = "0.30.0 private items (the private version a publish added)"
+
+
+[[pending]]
+item = "property:getReadingSummary/200.counts.private"
+pending = "0.30.0 Notebook mode (the private tab's count)"
+
+[[pending]]
+item = "property:ReadingEntry.own.private"
+pending = "0.30.0 Notebook mode (reader cards marked private)"
+
+
+[[pending]]
+item = "property:search/200.items[].private"
+pending = "0.30.0 owner search marks private hits"
+
+[[pending]]
+item = "property:GenerationProvenance.private"
+pending = "0.30.0 private taint (a public publish is refused while the mark is set)"
+
+[[pending]]
+item = "property:Settings.defaultVisibility"
+pending = "0.30.0 Notebook mode"
+
+[[pending]]
+item = "enum:Settings.defaultVisibility=*"
+pending = "0.30.0 Notebook mode"
+
+[[pending]]
+item = "property:Settings.setupSeenVersion"
+pending = "0.30.0 settings round-trip (Burrow has its own tour, so it only carries the value)"
+
+[[pending]]
+item = "property:updateSettings/request.defaultVisibility"
+pending = "0.30.0 Notebook mode (writing the blyg's default; read to label the publish button)"
+
+[[pending]]
+item = "enum:updateSettings/request.defaultVisibility=*"
+pending = "0.30.0 Notebook mode"
+
+[[pending]]
+item = "property:updateSettings/request.setupSeenVersion"
+pending = "0.30.0 settings round-trip (Burrow has its own tour, so it only carries the value)"
+
+[[pending]]
+item = "property:updateSettings/request.agenticDriver"
+pending = "0.30.0 the Agentic driver (who writes the digest)"
+
+[[pending]]
+item = "enum:updateSettings/request.agenticDriver=*"
+pending = "0.30.0 the Agentic driver (off, external, resident)"
+
+[[pending]]
+item = "property:updateSettings/request.agenticFrequency"
+pending = "0.30.0 the Agentic driver (how often)"
+
+[[pending]]
+item = "enum:updateSettings/request.agenticFrequency=*"
+pending = "0.30.0 the Agentic driver (hourly, daily, weekly)"
+
+[[pending]]
+item = "property:updateSettings/request.agenticHidden"
+pending = "0.30.0 the Agentic driver (hiding the feed)"
+
+# The same three on the read side. Named one at a time, not as
+# `Settings.agentic*`: `agenticTitle` beside them is already counted as
+# covered, and a pattern that caught it would fail as stale.
+
+[[pending]]
+item = "property:Settings.agenticDriver"
+pending = "0.30.0 the Agentic driver (who writes the digest)"
+
+[[pending]]
+item = "enum:Settings.agenticDriver=*"
+pending = "0.30.0 the Agentic driver (off, external, resident)"
+
+[[pending]]
+item = "property:Settings.agenticFrequency"
+pending = "0.30.0 the Agentic driver (how often)"
+
+[[pending]]
+item = "enum:Settings.agenticFrequency=*"
+pending = "0.30.0 the Agentic driver (hourly, daily, weekly)"
+
+[[pending]]
+item = "property:Settings.agenticHidden"
+pending = "0.30.0 the Agentic driver (hiding the feed)"
+
+# The digest's new entry kinds (studio 0.75). Each object is named on its
+# own for the same reason: a sibling of each is already counted as covered.
+
+[[pending]]
+item = "property:AgenticEntry.remote"
+pending = "0.30.0 the digest's remote entry kind"
+
+[[pending]]
+item = "property:AgenticEntry.remote.id"
+pending = "0.30.0 the digest's remote entry kind"
+
+[[pending]]
+item = "property:AgenticEntry.remote.origin"
+pending = "0.30.0 the digest's remote entry kind"
+
+[[pending]]
+item = "property:AgenticResolvedEntry.receipt"
+pending = "0.30.0 the digest's mention receipt (the far side's verification)"
+
+[[pending]]
+item = "property:AgenticResolvedEntry.receipt.author"
+pending = "0.30.0 the digest's mention receipt (the far side's verification)"
+
+[[pending]]
+item = "property:AgenticResolvedEntry.site"
+pending = "0.30.0 the digest's remote entry kind (the site it came from)"
+
+[[pending]]
+item = "property:AgenticResolvedEntry.site.listed"
+pending = "0.30.0 the digest's remote entry kind (the site it came from)"
+
+[[pending]]
+item = "operation:regenerateAgentic"
+pending = "0.30.0 the Agentic driver (Regenerate now)"
+
+
+
+[[pending]]
+item = "property:AgenticEntry.mention"
+pending = "0.30.0 the digest's new entry kinds (studio 0.75)"
+
+
+
 
 # BEGIN baseline (generated by contract_coverage::regenerate_baseline; don't edit)
 [[group]]
