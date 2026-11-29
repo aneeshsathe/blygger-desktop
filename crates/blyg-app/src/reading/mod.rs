@@ -120,6 +120,8 @@ mod perf_tests; // the reading screens at scale
 mod pick_all_keys_tests;
 mod read_mark; // opening a post marks its row, in place
 #[cfg(test)]
+mod read_mark_agreement_tests; // the in-place mark and a re-read agree
+#[cfg(test)]
 mod read_mark_tests;
 #[cfg(test)]
 mod sources_tests; // --- reader folders ---
