@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use blyg_core::api::Api;
 use blyg_core::api::auth::Credential;
-use blyg_core::{Backend, Kind, LiveBackend, LocalId, SyncOptions};
+use blyg_core::{Backend, Kind, LiveBackend, LocalId, SubId, SyncOptions};
 use blyg_web::Burrow;
 use blyg_web::live::Pager;
 use serde_json::Value;
@@ -193,6 +193,22 @@ fn tag() -> String {
     )
 }
 
+/// Unsubscribes when dropped, so a test that panics first doesn't leave the
+/// subscription behind for the next one to meet as a 409 "already
+/// subscribed". Both tests here share blyg `a` and subscribe to the same
+/// blyg `b`, so one left behind fails whatever runs next. blyg-core's e2e
+/// has its own (`e2e/mod.rs`); this file is a separate test binary in
+/// another crate, so it keeps one here, and
+/// `crates/blyg-core/tests/it/e2e/subscribe_guard.rs` checks that every
+/// subscribe in this file is bound to it.
+struct Unsub<'a>(&'a LiveBackend, SubId);
+
+impl Drop for Unsub<'_> {
+    fn drop(&mut self) {
+        let _ = self.0.unsubscribe(&self.1);
+    }
+}
+
 #[test]
 #[ignore = "needs a local Worker: scripts/e2e-local.sh"]
 fn web_reading_and_posts_follow_native_order() {
@@ -215,6 +231,7 @@ fn web_reading_and_posts_follow_native_order() {
 
     // `a` subscribes: the backfill imports them all in about one second.
     let sub = me.subscribe(&url_b, Some("Sample notes")).unwrap();
+    let _unsub = Unsub(&me, sub.id.clone());
     let held = |me: &LiveBackend| {
         me.sync_now().unwrap();
         let reading = me.reading();
@@ -484,6 +501,7 @@ fn shelf_and_background_lenses_match_the_studio() {
     let (_, plain) = publish(&source, &format!("Neither ({t})"));
     let (_, mine) = publish(&me, &format!("Mine, shelved and in Background ({t})"));
     let sub = me.subscribe(&url_b, Some("Sample tide notes")).unwrap();
+    let _unsub = Unsub(&me, sub.id.clone());
     wait_until("the backfill", Duration::from_secs(60), || {
         me.sync_now().unwrap();
         let r = me.reading();
