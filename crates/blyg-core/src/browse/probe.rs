@@ -88,7 +88,19 @@ pub fn own_permalink(key: &str, own: &[String]) -> Option<ItemRef> {
     None
 }
 
+/// One attribute's value from a single start tag, in each of HTML's three
+/// forms: double-quoted, single-quoted, or unquoted. A minifier writes
+/// `href=https://…` (Hugo's drops the quotes a value doesn't need, so a
+/// minified page's `<link>` carries none at all: blygger-studio#181), and
+/// §15.4 step 1 locates the element by HTML's own attribute rules — a
+/// pattern that requires quotes refuses valid pages. An unquoted value ends
+/// at the first whitespace or at `>`, as a browser reads it. `name` is ASCII
+/// lowercase, and matches only where it stands on its own, so `href` is
+/// never read out of `data-href`. The studio's `tagAttribute`
+/// (`src/html-attr.ts`).
 fn attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+    // `to_ascii_lowercase` leaves every byte's length alone, so a length
+    // taken from `lower` is a byte offset into `tag`.
     let lower = tag.to_ascii_lowercase();
     let mut from = 0;
     while let Some(i) = lower[from..].find(name) {
@@ -98,19 +110,27 @@ fn attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
         if !lower[..at].ends_with(|c: char| c.is_ascii_whitespace()) {
             continue;
         }
-        let rest = lower[from..].trim_start();
-        let Some(rest) = rest.strip_prefix('=') else {
+        let Some(rest) = lower[from..].trim_start().strip_prefix('=') else {
             continue;
         };
-        let rest_t = rest.trim_start();
-        let start = tag.len() - rest_t.len();
-        let quote = rest_t.chars().next()?;
-        if quote != '"' && quote != '\'' {
-            continue;
-        }
-        let val = &tag[start + 1..];
-        let end = val.find(quote)?;
-        return Some(&val[..end]);
+        let val = &tag[tag.len() - rest.trim_start().len()..];
+        return Some(match val.chars().next() {
+            // Quoted: up to the closing quote. Without one the attribute
+            // has no value a browser would read either.
+            Some(q @ ('"' | '\'')) => {
+                let inner = &val[1..];
+                &inner[..inner.find(q)?]
+            }
+            // Unquoted: up to the first whitespace or `>` — or to the end,
+            // when [`PAGE_BYTES`] cut the tag short. Both stop there rather
+            // than swallowing the rest of the tag.
+            _ => {
+                let end = val
+                    .find(|c: char| c.is_ascii_whitespace() || c == '>')
+                    .unwrap_or(val.len());
+                &val[..end]
+            }
+        });
     }
     None
 }
