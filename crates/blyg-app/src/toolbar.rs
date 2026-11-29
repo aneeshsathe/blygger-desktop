@@ -110,6 +110,10 @@ pub struct Facts<'a> {
     /// --- discard changes --- A restore (or discard) of the current post
     /// is on its way.
     pub restoring: bool,
+    /// --- private items --- the blyg publishes privately by default
+    /// (`Settings::default_visibility`, read from the cached settings): the
+    /// Publish button says "Add version" instead.
+    pub default_private: bool,
 }
 
 pub const NEED_POSTS: crate::platform_text::Text =
@@ -238,6 +242,23 @@ pub fn rule(action: &str, f: &Facts) -> (Option<String>, bool) {
     }
 }
 
+/// --- private items --- The Publish button's label and tooltip name, which
+/// the blyg's default visibility and the post in hand decide
+/// (`reading::private::publish_button`). Every other button's label is the
+/// keymap's.
+fn publish_label(f: &Facts) -> Option<&'static str> {
+    let i = f.current?;
+    Some(crate::app::reading::private::publish_button(
+        if f.default_private {
+            blyg_core::Visibility::Private
+        } else {
+            blyg_core::Visibility::Public
+        },
+        i.status,
+        i.version,
+    ))
+}
+
 /// The tooltip's name for a button (New follows `new-note`).
 fn tip_label(k: &Keybind, new_note: NewNote) -> &'static str {
     match (k.action, new_note) {
@@ -272,11 +293,19 @@ pub fn buttons(f: &Facts, capture_hotkey: &str) -> Vec<Button> {
                 continue;
             };
             let (reason, active) = rule(action, f);
+            // --- private items --- Publish is the one button whose label
+            // the blyg's settings decide.
+            let private_label = (*action == "Publish").then(|| publish_label(f)).flatten();
+            let label = private_label.unwrap_or(label);
             out.push(Button {
                 action: k.action,
                 icon,
                 label,
-                tooltip: keymap::tooltip(tip_label(&k, f.new_note), &k, capture_hotkey),
+                tooltip: keymap::tooltip(
+                    private_label.unwrap_or_else(|| tip_label(&k, f.new_note)),
+                    &k,
+                    capture_hotkey,
+                ),
                 reason,
                 active,
                 group,
@@ -479,6 +508,9 @@ impl MainView {
                 .restoring
                 .as_ref()
                 .is_some_and(|r| self.current.as_ref().is_some_and(|c| &c.local_id == r)),
+            // --- private items --- cached, never fetched: the label is read
+            // before the author presses the button.
+            default_private: self.backend.default_visibility().is_private(),
         }
     }
 

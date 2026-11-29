@@ -182,6 +182,9 @@ pub fn follows_feed(mode: ReadMode, source: &Source) -> bool {
             source,
             Source::Hopper(_)
                 | Source::Trail(_)
+                // --- private items --- the notebook is your own posts in
+                // the one list order, not a feed the blyg arranges.
+                | Source::Private
                 | Source::Smart(Smart::Shelf | Smart::Raw | Smart::Agentic)
         )
 }

@@ -99,6 +99,11 @@ pub enum Source {
     /// --- contacts --- the held posts that mention you
     /// (`mentions_feed`).
     Mentions,
+    /// --- private items --- your private posts, and nothing else: the
+    /// studio's `private` pseudo-source (`?sub=private`), the reader view of
+    /// a notebook. Not a placement: a private post is a foreground row
+    /// everywhere else too (`reading::private`).
+    Private,
 }
 
 impl Default for Source {
@@ -188,6 +193,12 @@ pub fn in_source(
     filed: &HashMap<SubId, String>,
     now: DateTime<Utc>,
 ) -> bool {
+    // --- private items --- which rows are private is the screen's answer
+    // (`State::private_keys`), so the rule lives with the filter that has it
+    // (`State::private_shown`); nothing else here can say.
+    if *source == Source::Private {
+        return false;
+    }
     // --- reader order --- Raw: what came in, Background or not; yours aren't.
     if *source == Source::Smart(Smart::Raw) {
         return !super::own::is_own_row(r);
@@ -218,6 +229,7 @@ pub fn in_source(
         // --- agentic feed --- listed in the edition's order by `State::refilter`.
         Source::Smart(Smart::Agentic) => false,
         Source::Smart(Smart::Raw) => true,
+        Source::Private => false, // handled above
     }
 }
 
@@ -278,6 +290,10 @@ pub enum Entry {
     Trail(blyg_core::Trail),
     /// --- contacts --- "Mentions", under All unread: a dot, never a count.
     Mentions { unread: bool },
+    /// --- private items --- "Private", under Your blyg: how many private
+    /// posts are held (never an unread count — your own posts are never
+    /// unread).
+    Private { count: usize },
 }
 
 impl Entry {
@@ -292,6 +308,7 @@ impl Entry {
             Entry::Hopper(h) => Some(Source::Hopper(h.id.clone())),
             Entry::Trail(t) => Some(Source::Trail(t.id.clone())), // --- trails ---
             Entry::Mentions { .. } => Some(Source::Mentions),     // --- contacts ---
+            Entry::Private { .. } => Some(Source::Private),       // --- private items ---
         }
     }
 }
@@ -479,11 +496,22 @@ pub fn source_label(
         Source::Own => super::own::OWN_LABEL.into(),
         Source::Trail(_) => "Trail".into(), // --- trails --- (named by the caller)
         Source::Mentions => MENTIONS_LABEL.into(), // --- contacts ---
+        Source::Private => PRIVATE_LABEL.into(), // --- private items ---
     }
 }
 
 /// --- contacts --- The Mentions feed's name.
 pub const MENTIONS_LABEL: &str = "Mentions";
+
+/// --- private items --- What the sources pane calls the notebook. The
+/// studio's row reads `private`; Burrow's source names are capitalized
+/// ("Background", "Saved"). Here rather than in `reading::private`, because
+/// this module is compiled into blyg-web and that one is not
+/// (`reading::private` re-exports both as `SOURCE_LABEL` and `EMPTY`).
+pub const PRIVATE_LABEL: &str = "Private";
+
+/// --- private items --- The notebook with nothing in it.
+pub const PRIVATE_EMPTY: &str = "Nothing private yet. A post published privately is kept here,                                  with its own history, and no public page serves it.";
 
 /// What the list says when the selected source has nothing to show.
 pub fn empty_label(source: &Source) -> &'static str {
@@ -513,6 +541,7 @@ pub fn empty_label(source: &Source) -> &'static str {
         Source::Hopper(_) => "Nothing in this hopper yet. Press h on a post to put it here.",
         Source::Trail(_) => "No stops held here yet. Press t on a post to add it to the trail.",
         Source::Mentions => "No post you hold mentions you yet.", // --- contacts ---
+        Source::Private => PRIVATE_EMPTY,                         // --- private items ---
     }
 }
 
@@ -569,6 +598,9 @@ mod tests {
                     format!("{}{}", if *filed { "  " } else { "" }, sub.title)
                 }
                 Entry::Own => "Your blyg".into(),
+                // --- private items --- (`entries` never adds one: the pane
+                // inserts it, as it inserts Mentions)
+                Entry::Private { count } => format!("Private {count}"),
                 Entry::Hopper(h) => format!("▤ {}", h.name),
                 Entry::Trail(t) => format!("⤳ {}", t.name), // --- trails ---
                 Entry::Mentions { .. } => "Mentions".into(),

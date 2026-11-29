@@ -378,6 +378,14 @@ pub const PINNED_ACTIONS: [&str; 4] = [
     "Back to current",
 ];
 
+/// --- private items --- The chip that raises a private post to public, and
+/// its one-sentence tooltip. Here rather than in `reading::private`, because
+/// this module is compiled into blyg-web and that one is not
+/// (`reading::private` re-exports them as `RAISE` and `RAISE_TIP`).
+pub const RAISE_PUBLIC: &str = "Make public";
+pub const RAISE_PUBLIC_TIP: &str =
+    "Publishes this post publicly as v1. A private version is never raised by changing its      status: this is a fresh publish, and it cannot be made private again.";
+
 /// What an action row needs to know to label itself.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ActionCtx {
@@ -545,6 +553,8 @@ pub fn action_chip(id: &'static str, cx: &ActionCtx) -> ActionChip {
             "Back to current",
             format!("Shows the current version, v{}, again.", cx.current),
         ),
+        // --- private items --- raise this private post to public.
+        RAISE_PUBLIC => on(RAISE_PUBLIC, RAISE_PUBLIC_TIP.into()),
         other => on(other, String::new()),
     }
 }
@@ -560,6 +570,8 @@ pub fn primary_chip(id: &str) -> bool {
             | "Reply"
             | "Catch up"
             | "Subscribe"
+            // --- private items --- the notebook's one action stays in the row.
+            | RAISE_PUBLIC
             // The Background chip itself (`background::PLACE`).
             | "Background"
             | "Quote this version"

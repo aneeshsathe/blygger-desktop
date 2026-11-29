@@ -101,6 +101,8 @@ mod subscriptions;
 // --- stub quotes --- the stub editor's hint line and passage chooser.
 pub(crate) mod stub_bar;
 mod versions;
+// --- private items --- Notebook mode: the `private` source and its cards.
+pub(crate) mod private;
 // --- reader folders --- the Reader's sources pane (smart feeds, folders).
 pub(crate) mod sources;
 pub(crate) mod sources_vm;
@@ -380,6 +382,19 @@ pub enum RSheet {
         busy: bool,
         focus: FocusHandle,
     },
+    /// --- private items --- "Make public": asked first, naming the public
+    /// collections the raise would show it on.
+    RaisePublic {
+        id: LocalId,
+        /// The post, as the question names it.
+        title: String,
+        /// Its public collections (`Backend::item_hoppers`, filtered), read
+        /// when the question is asked.
+        hoppers: Load<Vec<blyg_core::api::wire::ItemHopper>>,
+        error: Option<String>,
+        busy: bool,
+        focus: FocusHandle,
+    },
     /// --- mark all read --- "Mark 37 posts in Rue read?", asked first.
     MarkAll(Box<marks::MarkAll>),
     /// --- OPML --- Import Subscriptions from OPML… (preview, run, summary).
@@ -465,6 +480,10 @@ pub struct State {
     pub filed: HashMap<SubId, String>,
     /// --- hoppers --- the blyg's hoppers, in its order.
     pub hoppers: Vec<blyg_core::Hopper>,
+    /// --- private items --- the keys of the rows the blyg calls private
+    /// (`private::keys`): the one place the screen asks whether a row in
+    /// hand is a notebook row. Rebuilt wherever `rows` is.
+    pub private_keys: HashSet<Key>,
     /// --- hoppers --- rows held only because a hopper read returned them
     /// (posts this Mac doesn't hold): listed under their hopper, nowhere else.
     pub hopper_only: HashSet<Key>,
@@ -573,6 +592,9 @@ impl State {
             filed: backend.subscription_folders(),
             hoppers: backend.hoppers(),
             hopper_only: hoppers::unheld_keys(backend),
+            // --- private items --- `rows` here is the backend's reading
+            // list, which holds none of yours; `reading_with_own` fills both.
+            private_keys: HashSet::new(),
             hopper_order: backend.hopper_order(),
             source: sources_vm::Source::default(),
             pane: sources_vm::Pane::default(),
@@ -635,6 +657,11 @@ impl State {
         // --- contacts --- the Mentions feed lists what it holds.
         if self.mode == stream_vm::ReadMode::Reader && self.source == sources_vm::Source::Mentions {
             self.shown = self.mentions_shown(&searched);
+        }
+        // --- private items --- the notebook lists the private rows, in the
+        // one list order the rest follow.
+        if self.mode == stream_vm::ReadMode::Reader && self.source == sources_vm::Source::Private {
+            self.shown = self.private_shown(&searched);
         }
         // --- hoppers --- a post only a hopper holds shows under it alone.
         let in_hopper = match (&self.mode, &self.source) {
@@ -855,6 +882,10 @@ impl MainView {
         r.hoppers = self.backend.hoppers();
         r.hopper_only = hoppers::unheld_keys(self.backend.as_ref());
         r.hopper_order = self.backend.hopper_order();
+        // --- private items --- a source that stops being listed (the last
+        // private post raised to public) keeps its empty state rather than
+        // jumping the selection, as an emptied folder does.
+        r.private_keys = private::keys(&self.backend.private_items());
         if let sources_vm::Source::Hopper(id) = &r.source
             && !r.hoppers.iter().any(|h| &h.id == id)
         {
@@ -935,6 +966,8 @@ impl MainView {
                 self.reading.hoppers = self.backend.hoppers(); // --- hoppers ---
                 self.reading.hopper_only = hoppers::unheld_keys(self.backend.as_ref());
                 self.reading.hopper_order = self.backend.hopper_order();
+                // --- private items ---
+                self.reading.private_keys = private::keys(&self.backend.private_items());
                 self.reload_reading_shelf(); // --- shelf sync ---
                 self.agentic_refresh(false, cx); // --- agentic feed ---
                 self.dictionary_refresh(false, cx); // --- dictionary ---
@@ -1306,6 +1339,8 @@ impl MainView {
             RSheet::HopperName { .. } => (440., self.render_hopper_name_sheet(sheet, cx)),
             RSheet::HopperConfirm { .. } => (460., self.render_hopper_confirm(sheet, cx)),
             RSheet::MarkAll(m) => (440., self.render_mark_all(m, cx)), // --- mark all read ---
+            // --- private items ---
+            RSheet::RaisePublic { .. } => (480., self.render_raise_private(sheet, cx)),
         };
         Some(self.sheet_frame(width, content, cx))
     }

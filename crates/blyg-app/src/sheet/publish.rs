@@ -11,11 +11,14 @@ use crate::app::{MainView, first_publish_note, note_ai, server_notice};
 
 pub(crate) struct PublishSheet {
     pub(crate) id: LocalId,
-    pub(crate) title: String,
     pub(crate) next_version: u32,
     pub(crate) note: Entity<InputState>,
     /// --- access-ai --- the blyg's draft note and change classifier.
     pub(crate) ai: note_ai::NoteAi,
+    /// --- private items --- what this publish is, read when the sheet
+    /// opened: the heading, `⏎`'s verb, and whether "Publish privately" is
+    /// offered (`reading::private::SheetChoice`).
+    pub(crate) choice: crate::app::reading::private::SheetChoice,
 }
 
 /// Publishing a post with labelled links to a blyg below studio 0.47
@@ -30,9 +33,9 @@ impl SheetView for PublishSheet {
         let p = kit.p;
         let PublishSheet {
             id,
-            title,
             next_version,
             note,
+            choice,
             ..
         } = self;
         Shown::from((
@@ -42,9 +45,21 @@ impl SheetView for PublishSheet {
                     cx.stop_propagation();
                     this.close_sheet(window, cx);
                 }))
-                .child(kit.heading(format!("Publish “{title}” as v{next_version}")))
+                .child(kit.heading(choice.heading.clone()))
+                // --- private items --- in Notebook mode, what "add version"
+                // does: nothing goes public, and nothing is announced.
+                .children(choice.note.map(|n| {
+                    div()
+                        .id("publish-private-note")
+                        .debug_selector(|| "publish-private-note".into())
+                        .mb(px(8.))
+                        .text_size(px(12.))
+                        .text_color(p.muted)
+                        .line_height(relative(1.45))
+                        .child(n)
+                }))
                 // A first publish: say it goes public, and for good.
-                .when(*next_version == 1, |d| {
+                .when(*next_version == 1 && choice.note.is_none(), |d| {
                     let host =
                         crate::settings::blyg_url(cx).map(|u| crate::vm::url_host(&u).unwrap_or(u));
                     d.child(
@@ -74,11 +89,31 @@ impl SheetView for PublishSheet {
                 .children(v.render_auto_crosspost(id, cx)) // --- auto cross-post ---
                 .child(
                     kit.keys_row(vec![
-                        kit.key_hint("⏎", "publish"),
+                        kit.key_hint("⏎", choice.verb),
                         kit.key_hint("esc", "cancel"),
                     ])
                     .debug_selector(|| "publish-keys".into()),
                 )
+                // --- private items --- the other choice on a blyg that
+                // publishes publicly by default: keep this one to yourself.
+                .children(choice.offers_private.then(|| {
+                    div()
+                        .id("publish-privately")
+                        .debug_selector(|| "publish-privately".into())
+                        .mt(px(6.))
+                        .text_size(px(12.))
+                        .text_color(p.accent_text())
+                        .cursor_pointer()
+                        .hover(|s| s.underline())
+                        .child(crate::app::reading::private::PUBLISH_PRIVATELY)
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _: &MouseDownEvent, window, cx| {
+                                cx.stop_propagation();
+                                this.publish_privately(window, cx)
+                            }),
+                        )
+                }))
                 .into_any_element(),
         ))
     }

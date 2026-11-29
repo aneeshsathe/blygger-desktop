@@ -519,6 +519,27 @@ impl FakeBackend {
             media_dir: media_cache_dir(),
             scratch_dir: blyg_core::scratch_media::dir(&blyg_core::config::data_dir()),
         }
+        // --- private items --- BLYGGER_FAKE_NOTEBOOK=1: the sample blyg is
+        // a notebook (`defaultVisibility: private`) with one private post in
+        // it, so the Notebook screens can be seen and shot. Off by default,
+        // so the sample list stays the length ~25 tests count on; the tests
+        // for these screens publish privately through the backend instead.
+        .notebook_if(crate::dev_flags::get().fake.notebook)
+    }
+
+    /// Seed the notebook: a draft of yours, published privately, through the
+    /// path a publish takes. `on == false` leaves the sample blyg alone.
+    fn notebook_if(self, on: bool) -> Self {
+        if !on {
+            return self;
+        }
+        {
+            let mut st = self.lock();
+            st.rd.settings.default_visibility = Some(blyg_core::Visibility::Private);
+        }
+        let id = self.insert(Kind::Fragment, private::SAMPLE_MD, Status::Draft);
+        let _ = self.private_publish_now(&id, Some("first pass"));
+        self
     }
 
     /// --- hover cards --- Tests: give a post a server id of the blyg

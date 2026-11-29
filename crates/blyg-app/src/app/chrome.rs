@@ -75,6 +75,19 @@ impl MainView {
         self.studio.guards.sticky_toast = Some(self.toast_seq);
     }
 
+    /// [`MainView::show_toast_until_dismissed`] with a second line: a
+    /// refusal that says both what happened and what to do
+    /// (`reading::private::refusal`).
+    pub(super) fn show_notice_until_dismissed(
+        &mut self,
+        text: impl Into<SharedString>,
+        sub: impl Into<SharedString>,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_toast(text, Some(sub.into()), cx);
+        self.studio.guards.sticky_toast = Some(self.toast_seq);
+    }
+
     /// --- private items --- The actions a sticky notice answers to, on the
     /// main window's root (`app.rs`).
     pub(super) fn toast_actions(&self, d: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -387,7 +400,12 @@ impl MainView {
                     let tip = vm::edits_tip(item);
                     div()
                         .id("version")
-                        .child(vm::version_label(item))
+                        // --- private items --- "private · p2": the status
+                        // bar is the one place the p-number has room.
+                        .child(vm::private_version_label(
+                            item,
+                            &self.backend.private_state(&item.local_id),
+                        ))
                         .when_some(tip, |d, tip| {
                             d.tooltip(move |_, cx| cx.new(|_| reading::Tip(tip.clone())).into())
                         })

@@ -60,6 +60,9 @@ pub struct Fake {
     pub no_provenance: bool,
     /// `BLYGGER_FAKE_STUDIO_LATEST`: the studio release the fake reports.
     pub studio_latest: Option<String>,
+    /// `BLYGGER_FAKE_NOTEBOOK`: the sample blyg is a notebook (private by
+    /// default) with one private post, so the Notebook screens can be seen.
+    pub notebook: bool,
 }
 
 /// The auto-updater's switches.
@@ -180,6 +183,7 @@ impl DevFlags {
                 no_read: is_set(get, "BLYGGER_FAKE_NO_READ"),
                 no_provenance: is_set(get, "BLYGGER_FAKE_NO_PROVENANCE"),
                 studio_latest: text(get, "BLYGGER_FAKE_STUDIO_LATEST"),
+                notebook: is_set(get, "BLYGGER_FAKE_NOTEBOOK"),
             },
             test_token: text(get, "BLYGGER_TEST_TOKEN"),
             data_dir_override: is_set(get, "BLYGGER_DATA_DIR"),
@@ -353,6 +357,7 @@ pub const CLASSES: &[(&str, Class)] = &[
     ("BLYGGER_FAKE_NO_READ", Always),
     ("BLYGGER_FAKE_NO_PROVENANCE", Always),
     ("BLYGGER_FAKE_STUDIO_LATEST", Always),
+    ("BLYGGER_FAKE_NOTEBOOK", Always),
     ("BLYGGER_TEST_TOKEN", Always),
     ("BLYGGER_TIMING", Always),
     ("BLYGGER_NO_ACTIVATE", Always),

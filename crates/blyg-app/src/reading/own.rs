@@ -215,6 +215,11 @@ impl MainView {
     /// a hopper holds, read, so they never count).
     pub(super) fn reading_with_own(&self) -> Vec<ReadingItem> {
         let mut extra = self.own_rows();
+        // --- private items --- your private posts are foreground rows of
+        // yours, as the studio's identity set has them (`reading-data.ts`):
+        // in the Feed and under Your blyg, and listed alone by the `private`
+        // source.
+        extra.extend(self.private_rows());
         extra.extend(super::hoppers::unheld_rows(self.backend.as_ref()));
         let mut rows = merge(self.backend.reading(), extra);
         let mut background = self.background_rows();

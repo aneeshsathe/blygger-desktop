@@ -68,12 +68,22 @@ impl MainView {
                 self._subs.push(sub);
                 note.update(cx, |s, cx| s.focus(window, cx));
                 self.auto_crosspost_load(cx); // --- auto cross-post ---
+                // --- private items --- what this publish is, read once,
+                // from the cached settings and the post in hand.
+                let choice = crate::app::reading::private::SheetChoice::new(
+                    &title,
+                    self.backend.default_visibility(),
+                    &self.backend.private_state(&item.local_id),
+                    item.status,
+                    item.version,
+                    next_version,
+                );
                 self.sheet.open(PublishSheet {
                     id: item.local_id,
-                    title,
                     next_version,
                     note,
                     ai: Default::default(), // --- access-ai ---
+                    choice,
                 });
                 self.note_ai_start(next_version, window, cx); // --- access-ai ---
                 cx.notify();
@@ -133,7 +143,7 @@ impl MainView {
 
     /// --- access-ai --- `start_publish` with the note's provenance and the
     /// confirmed change category.
-    pub(super) fn start_publish_with(
+    pub(crate) fn start_publish_with(
         &mut self,
         id: LocalId,
         note_opt: Option<String>,
@@ -245,6 +255,16 @@ impl MainView {
     /// A publish the blyg refused: say why.
     /// A long one (a formula and its reason) stays until it's dismissed.
     pub(crate) fn publish_failed(&mut self, e: &CoreError, cx: &mut Context<Self>) {
+        // --- private items --- the notebook's refusals are worded for a
+        // person, and say what to do (`reading::private::refusal`); none of
+        // them offers "publish publicly instead".
+        if let Some((head, sub)) = crate::app::reading::private::refusal(e) {
+            match sub {
+                Some(s) => self.show_notice_until_dismissed(head, s, cx),
+                None => self.show_toast_until_dismissed(head, cx),
+            }
+            return;
+        }
         let text = format!("Publish failed: {e}");
         if text.chars().count() > LONG_TOAST {
             self.show_toast_until_dismissed(text, cx);
