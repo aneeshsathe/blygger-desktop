@@ -156,16 +156,25 @@ impl Budget {
     /// is handed back.
     ///
     /// Only for a step whose runs are **samples of one quantity**: a pure
-    /// function, a render, a merge that changes nothing. The minimum of
-    /// runs that aren't is just the cheapest path through the step, and a
-    /// slowdown anywhere else in it goes unseen — so a step that leaves
-    /// anything behind for the next run to find goes through
-    /// [`time`](Self::time). That includes a cache the first call fills
-    /// **inside something the step calls**, which is easy to miss: five
-    /// sites here had to be taken back off `fastest` because they read
-    /// `Store::reading_rows`, whose cache the first call warms, and two of
-    /// those followed a write that dirtied it — so only their first run
-    /// measured the refresh their label named.
+    /// function, a render, a merge that changes nothing. Nothing in what
+    /// this prints says *which* quantity it measured, and that is what
+    /// makes it a sharp tool — given a step whose runs differ, it reports
+    /// the cheapest path through that step in the same format, and with
+    /// the same confidence, as a figure for the step itself.
+    ///
+    /// So a step that leaves anything behind for the next run to find goes
+    /// through [`time`](Self::time) — including a cache the first call
+    /// fills **inside something the step calls**, which is the easy one to
+    /// miss. Six sites came back off `fastest` once CI printed their runs.
+    /// Four of them reach `Store::reading_rows`, whose cache the first call
+    /// fills; and two of those four followed a write that dirtied that
+    /// cache exactly once, so their first run measured the refresh their
+    /// label named while the other two measured a clean cache hit. The
+    /// minimum there was not a cautious reading of "reading() after a
+    /// mark": it was a confident reading of something else. The remaining
+    /// two came off for a first `prepare_cached` parse that was most of the
+    /// figure, and for runs that fell 4.5x with no cache of ours in them —
+    /// a series that falls is not one quantity, whatever is behind it.
     ///
     /// The printed runs are the check: they sit together when they are one
     /// quantity (227.57 225.66 202.41), and fall when they aren't (53.96
