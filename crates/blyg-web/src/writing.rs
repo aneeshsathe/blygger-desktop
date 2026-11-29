@@ -1747,7 +1747,7 @@ impl Burrow {
             .unwrap_or_default();
         let mut parts = vec![];
         if let Some(w) = blyg_core::contacts::unresolved_warning(&handles) {
-            parts.push(capitalised(&w));
+            parts.push(api::capitalised(&w));
         }
         if let Some(w) = v
             .get("warning")
@@ -1853,14 +1853,6 @@ fn withdrawn_toast(v: u32, note: &str) -> String {
         format!("Withdrawn as v{v}. It stays listed as withdrawn.")
     } else {
         format!("Withdrawn as v{v} · “{note}”. It stays listed as withdrawn.")
-    }
-}
-
-fn capitalised(s: &str) -> String {
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_uppercase().chain(c).collect(),
-        None => String::new(),
     }
 }
 

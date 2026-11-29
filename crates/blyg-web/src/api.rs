@@ -97,9 +97,12 @@ impl ApiError {
     }
 }
 
-/// The studio's messages start lowercase ("invalid url"); a toast starts
-/// with a capital.
-fn capitalised(s: &str) -> String {
+/// The studio's messages start lowercase ("invalid url"); a line of UI
+/// text starts with a capital. The one place that does it: anything of the
+/// studio's that Burrow web shows as a sentence goes through here
+/// (`syndication.rs`, `writing.rs`), or a toast reads "… address. invalid
+/// url" (user testing, 0.29.x).
+pub(crate) fn capitalised(s: &str) -> String {
     let mut c = s.chars();
     c.next()
         .map(|f| f.to_uppercase().chain(c).collect())
