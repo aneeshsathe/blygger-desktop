@@ -106,6 +106,11 @@ jobs:
   # Its own job, so it runs beside the tests instead of after them.
   web:
     name: web app (wasm-release)
+    # Gated like the other Rust jobs: this is a cargo build, so a change the
+    # Rust jobs skip has nothing here to break either, and the weekly
+    # advisory run (rust=false) no longer takes a macOS runner for it.
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -121,6 +126,10 @@ jobs:
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           cache-directories: ~/blyg-web-tools
+          # Main only, as the other jobs: this cache is ~340 MB, and a wave
+          # of parallel pull requests saving one each pushed the release
+          # caches out of the repo's 10 GB. Pull requests restore main's.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build the web app
         run: |
@@ -177,7 +186,25 @@ jobs:
   timing:
     name: timing reports (never blocks)
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    # Pushes to main, not every pull request. The job blocks nothing
+    # (continue-on-error), yet it was the longest in every run measured
+    # (median 19m16s on a pull request against 12m48s for the check job) and
+    # so set the whole run's wall clock: 94% of it is the release build
+    # (16m43s of 17m55s in run 46229714773), against ~68s of reports. A
+    # merge waits for every job to report, scripts/pr-watch.sh included, so
+    # each pull request spent ~7 minutes on numbers nothing gates on. The
+    # reports still run on the merge commit, so main keeps a figure for
+    # every commit that lands, and the budgets stay calibrated on the same
+    # runner. A release branch still gets them on its pull request, because
+    # skills/burrow-release step 10 reads them before merging; so does any
+    # pull request carrying the `timing` label (label it, then push: a push
+    # is what starts a run, and the label is read from that run's event).
+    # Failing both, `scripts/check.sh timing` runs them locally.
+    if: >-
+      needs.changes.outputs.rust == 'true'
+      && (github.event_name != 'pull_request'
+      || startsWith(github.head_ref, 'release-')
+      || contains(github.event.pull_request.labels.*.name, 'timing'))
     runs-on: macos-latest
     timeout-minutes: 90
     continue-on-error: true
