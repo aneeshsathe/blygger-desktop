@@ -98,7 +98,10 @@ fn the_publish_button_says_what_this_blyg_will_do() {
         "publish publicly",
         "on a public-by-default blyg, a private post's publish raises it"
     );
-    assert_eq!(private::publish_button(Private, Status::Draft, 0), "Add version");
+    assert_eq!(
+        private::publish_button(Private, Status::Draft, 0),
+        "Add version"
+    );
     assert_eq!(
         private::publish_button(Public, Status::Private, 0),
         "Publish publicly"
@@ -106,9 +109,21 @@ fn the_publish_button_says_what_this_blyg_will_do() {
     assert_eq!(private::publish_button(Public, Status::Draft, 0), "Publish");
     // "Publish privately" is the other choice, and only where it exists.
     assert!(private::offers_publish_privately(Public, Status::Draft, 0));
-    assert!(!private::offers_publish_privately(Private, Status::Draft, 0));
-    assert!(!private::offers_publish_privately(Public, Status::Public, 1));
-    assert!(!private::offers_publish_privately(Public, Status::Private, 0));
+    assert!(!private::offers_publish_privately(
+        Private,
+        Status::Draft,
+        0
+    ));
+    assert!(!private::offers_publish_privately(
+        Public,
+        Status::Public,
+        1
+    ));
+    assert!(!private::offers_publish_privately(
+        Public,
+        Status::Private,
+        0
+    ));
 }
 
 /// A private version is p1, p2, …; "v2" would name a version nobody can read.
@@ -132,7 +147,10 @@ fn the_publish_sheet_counts_private_versions_in_ps() {
         "Add a private version of “Half-believed things” (p2)"
     );
     assert_eq!(c.verb, "add version");
-    assert!(c.note.is_some(), "a notebook publish says nothing goes public");
+    assert!(
+        c.note.is_some(),
+        "a notebook publish says nothing goes public"
+    );
     assert!(!c.offers_private);
     let raise = private::SheetChoice::new(
         "Half-believed things",
@@ -142,7 +160,10 @@ fn the_publish_sheet_counts_private_versions_in_ps() {
         0,
         1,
     );
-    assert_eq!(raise.heading, "Publish “Half-believed things” publicly as v1");
+    assert_eq!(
+        raise.heading,
+        "Publish “Half-believed things” publicly as v1"
+    );
     assert_eq!(raise.verb, "publish publicly");
     let plain = private::SheetChoice::new(
         "A draft",
@@ -192,7 +213,14 @@ fn a_raise_names_the_public_hoppers_it_would_join() {
 fn a_private_card_offers_no_quote_reply_or_web_page() {
     let ids = private::action_ids(super::vm::CURRENT_ACTIONS.to_vec());
     assert_eq!(ids.first(), Some(&private::RAISE));
-    for gone in ["Quote", "Reply", "Link post", "Open on web", "AI reply", "Fork"] {
+    for gone in [
+        "Quote",
+        "Reply",
+        "Link post",
+        "Open on web",
+        "AI reply",
+        "Fork",
+    ] {
         assert!(
             !ids.contains(&gone),
             "a private card must not offer {gone}: {ids:?}"
@@ -239,9 +267,15 @@ fn the_refusals_are_worded_for_a_person_and_never_offer_public() {
         }],
     })
     .expect("a wording for the 400");
-    assert!(head.starts_with("![[01J9PRIVATE]]"), "names the directive: {head}");
+    assert!(
+        head.starts_with("![[01J9PRIVATE]]"),
+        "names the directive: {head}"
+    );
     assert!(head.contains("private"));
-    assert!(sub.expect("what to do").contains("make that post public first"));
+    assert!(
+        sub.expect("what to do")
+            .contains("make that post public first")
+    );
 
     let (head, sub) =
         private::refusal(&CoreError::CannotMakePrivate).expect("a wording for the 409");
@@ -332,7 +366,10 @@ fn setup(cx: &mut TestAppContext) -> (Entity<MainView>, Arc<FakeBackend>, &mut V
 /// sample list keeps its length. Returns the post's local and server ids.
 fn publish_one_privately(fake: &FakeBackend) -> (LocalId, String) {
     let id = fake
-        .create_draft(Kind::Fragment, "Half-believed things\n\nKept here while wrong.")
+        .create_draft(
+            Kind::Fragment,
+            "Half-believed things\n\nKept here while wrong.",
+        )
         .expect("a draft");
     fake.publish_privately(&id, Some("first pass"))
         .expect("a private publish");
@@ -405,25 +442,22 @@ async fn the_private_source_lists_the_notebook_and_counts_it(cx: &mut TestAppCon
 
     // And it is a foreground row everywhere else, as the studio has it.
     view.update(cx, |v, cx| {
-        v.select_source(
-            Source::Smart(super::sources_vm::Smart::All),
-            cx,
-        )
+        v.select_source(Source::Smart(super::sources_vm::Smart::All), cx)
     });
     settle(cx);
     assert!(
-        view.read_with(cx, |v, _| v.reading_shown_ids()).contains(&server),
+        view.read_with(cx, |v, _| v.reading_shown_ids())
+            .contains(&server),
         "a private post is in the Feed too: nothing routes it to Background"
     );
     view.update(cx, |v, cx| {
-        v.select_source(
-            Source::Smart(super::sources_vm::Smart::Background),
-            cx,
-        )
+        v.select_source(Source::Smart(super::sources_vm::Smart::Background), cx)
     });
     settle(cx);
     assert!(
-        !view.read_with(cx, |v, _| v.reading_shown_ids()).contains(&server),
+        !view
+            .read_with(cx, |v, _| v.reading_shown_ids())
+            .contains(&server),
         "and never in Background"
     );
 }
@@ -437,9 +471,7 @@ async fn a_private_card_is_marked_and_offers_no_public_link(cx: &mut TestAppCont
     settle(cx);
     view.update(cx, |v, cx| v.select_source(Source::Private, cx));
     settle(cx);
-    view.update_in(cx, |v, window, cx| {
-        v.open_reading(key(&server), window, cx)
-    });
+    view.update_in(cx, |v, window, cx| v.open_reading(key(&server), window, cx));
     settle(cx);
 
     let ids: Vec<&str> = view.read_with(cx, |v, _| {
@@ -451,7 +483,10 @@ async fn a_private_card_is_marked_and_offers_no_public_link(cx: &mut TestAppCont
             "a private card offers no {gone}: {ids:?}"
         );
     }
-    assert!(ids.contains(&private::RAISE), "it offers Make public: {ids:?}");
+    assert!(
+        ids.contains(&private::RAISE),
+        "it offers Make public: {ids:?}"
+    );
 
     // And the one gate holds even when another surface asks anyway.
     view.update_in(cx, |v, window, cx| {
@@ -459,7 +494,7 @@ async fn a_private_card_is_marked_and_offers_no_public_link(cx: &mut TestAppCont
             .reading
             .rows
             .iter()
-            .find(|r| r.remote_id.to_string() == server)
+            .find(|r| r.remote_id == server)
             .cloned()
             .expect("the private row");
         v.item_action(row, "Open on web", window, cx)
@@ -478,10 +513,7 @@ async fn a_private_card_is_marked_and_offers_no_public_link(cx: &mut TestAppCont
 async fn make_public_asks_first_then_publishes_publicly(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(cx);
     let (local, server) = publish_one_privately(&fake);
-    let hopper = fake
-        .create_hopper("Slow reading")
-        .expect("a hopper")
-        .id;
+    let hopper = fake.create_hopper("Slow reading").expect("a hopper").id;
     fake.update_hopper(
         &hopper,
         &blyg_core::HopperEdit {
@@ -501,9 +533,7 @@ async fn make_public_asks_first_then_publishes_publicly(cx: &mut TestAppContext)
     settle(cx);
     view.update(cx, |v, cx| v.select_source(Source::Private, cx));
     settle(cx);
-    view.update_in(cx, |v, window, cx| {
-        v.open_reading(key(&server), window, cx)
-    });
+    view.update_in(cx, |v, window, cx| v.open_reading(key(&server), window, cx));
     settle(cx);
 
     view.update_in(cx, |v, window, cx| {
@@ -511,9 +541,10 @@ async fn make_public_asks_first_then_publishes_publicly(cx: &mut TestAppContext)
     });
     settle(cx);
     let question = view.read_with(cx, |v, _| match v.reading.sheet.as_ref() {
-        Some(super::RSheet::RaisePublic { title, hoppers, .. }) => {
-            Some(private::raise_question(title, hoppers.ready().map(Vec::as_slice).unwrap_or(&[])))
-        }
+        Some(super::RSheet::RaisePublic { title, hoppers, .. }) => Some(private::raise_question(
+            title,
+            hoppers.ready().map(Vec::as_slice).unwrap_or(&[]),
+        )),
         _ => None,
     });
     let question = question.expect("the raise sheet is up");

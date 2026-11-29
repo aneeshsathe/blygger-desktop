@@ -119,9 +119,9 @@ mod own_tests; // --- own posts ---
 #[cfg(test)]
 mod perf_tests; // the reading screens at scale
 #[cfg(test)]
-mod private_tests;
-#[cfg(test)]
 mod pick_all_keys_tests;
+#[cfg(test)]
+mod private_tests;
 mod read_mark; // opening a post marks its row, in place
 #[cfg(test)]
 mod read_mark_agreement_tests; // the in-place mark and a re-read agree

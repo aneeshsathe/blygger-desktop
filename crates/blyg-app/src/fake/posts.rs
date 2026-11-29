@@ -1,5 +1,7 @@
 //! The sample blyg's own posts: drafts, saves, publishing and versions.
 
+use blyg_core::Visibility;
+
 use super::*;
 
 impl FakeBackend {
@@ -219,6 +221,22 @@ impl FakeBackend {
     }
 
     pub(super) fn publish(&self, id: &LocalId, note: Option<&str>) -> Result<PublishOutcome> {
+        // --- private items --- a publish that names no visibility is the
+        // blyg's decision, as `LiveBackend::publish` leaves it to the studio:
+        // one path, with or without the author's choice.
+        self.publish_as(id, note, None)
+    }
+
+    /// A publish, with the visibility the author named in this action
+    /// (`None`: they named none, so the blyg's `defaultVisibility` decides
+    /// while the item has never been public — `LiveBackend::publish_with`'s
+    /// `effective_visibility`).
+    pub(super) fn publish_as(
+        &self,
+        id: &LocalId,
+        note: Option<&str>,
+        named: Option<Visibility>,
+    ) -> Result<PublishOutcome> {
         if self.item(id).is_some_and(|i| i.status == Status::Scratch) {
             let note = note.map(str::to_string);
             return self
@@ -235,6 +253,21 @@ impl FakeBackend {
                 message: "resolve the sync conflict first".into(),
                 details: vec![],
             });
+        }
+        // --- private items --- what this publish does: the author's choice,
+        // else the blyg's default while the item was never public.
+        let version = self.item(id).map(|i| i.version).unwrap_or(0);
+        if named.is_some_and(|v| v.is_private()) && version > 0 {
+            // The studio answers 409; Burrow refuses it before anything is
+            // sent, because it knows the item's version.
+            return Err(CoreError::CannotMakePrivate);
+        }
+        if version == 0
+            && named
+                .unwrap_or_else(|| self.default_visibility())
+                .is_private()
+        {
+            return self.private_publish_now(id, note);
         }
         let (outcome, sink) = {
             let mut st = self.lock();

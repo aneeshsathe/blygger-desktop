@@ -226,20 +226,9 @@ impl FakeBackend {
             true => tangle_seed::tangle(self, id)?, // --- tangle ---
             false => None,
         };
-        // --- private items --- the blyg decides as the studio does: the
-        // author's choice when they made one in this action, else
-        // `defaultVisibility`, and only for an item that was never public.
-        let version = self.item(id).map(|i| i.version).unwrap_or(0);
-        let chosen = extras.visibility.unwrap_or_else(|| self.default_visibility());
-        if version == 0 && chosen.is_private() {
-            let out = self.publish_privately(id, note)?;
-            self.lock().access_ai.last_extras = Some(*extras);
-            return Ok(out);
-        }
-        if version > 0 && extras.visibility.is_some_and(|v| v.is_private()) {
-            return Err(CoreError::CannotMakePrivate);
-        }
-        let mut out = self.publish(id, note)?;
+        // --- private items --- the author's choice when they made one in
+        // this action, else the blyg's default (`publish_as`).
+        let mut out = self.publish_as(id, note, extras.visibility)?;
         self.lock().access_ai.last_extras = Some(*extras);
         if let Some((text, parts)) = tangled {
             out.rewritten = Some(text);

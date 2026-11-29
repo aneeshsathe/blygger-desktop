@@ -24,8 +24,7 @@ pub(super) type Notebook = Vec<(LocalId, Vec<PrivateVersion>)>;
 /// --- private items --- The one private post `BLYGGER_FAKE_NOTEBOOK=1`
 /// seeds. Invented content, no brackets a renderer would read
 /// (`fake/sample_html_tests.rs`).
-pub(super) const SAMPLE_MD: &str =
-    "Three things I only half believe\n\nKept here while they are still wrong:      that a reading list is a kind of weather report, that every archive is an      argument, and that the best note is the one you had to walk to.";
+pub(super) const SAMPLE_MD: &str = "Three things I only half believe\n\nKept here while they are still wrong:      that a reading list is a kind of weather report, that every archive is an      argument, and that the best note is the one you had to walk to.";
 
 impl FakeBackend {
     pub(super) fn default_visibility(&self) -> Visibility {
@@ -116,9 +115,7 @@ impl FakeBackend {
         id: &LocalId,
         note: Option<&str>,
     ) -> Result<PublishOutcome> {
-        simulate_latency(self.timing.publish);
-        self.remote_guard()?;
-        self.private_publish_now(id, note)
+        self.publish_as(id, note, Some(Visibility::Private))
     }
 
     /// [`FakeBackend::publish_privately`] without the pretend network: the

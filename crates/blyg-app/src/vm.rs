@@ -935,8 +935,7 @@ pub const DISCARD_WITHDRAWN: &str = "Withdrawn, so there's no published version 
 /// --- private items --- Discard changes on a private post: its versions are
 /// private ones (p1, p2, …) and no public version was ever published, so
 /// there is nothing for Discard to restore.
-pub const DISCARD_PRIVATE: &str =
-    "Published privately, so there's no public version to go back to";
+pub const DISCARD_PRIVATE: &str = "Published privately, so there's no public version to go back to";
 pub const DISCARD_CLEAN: &str = "No unpublished changes to discard";
 pub const DISCARD_OFFLINE: &str = "Discard needs the blyg";
 

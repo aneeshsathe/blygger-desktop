@@ -402,6 +402,9 @@ fn a_pick_of_your_own_has_a_version_unless_it_is_private() {
         (Status::Draft, 0),
         (Status::Withdrawn, 2),
         (Status::Scratch, 0),
+        // --- private items --- the picker never offers one: a publish
+        // naming it is refused (`CoreError::NamesPrivate`).
+        (Status::Private, 0),
     ] {
         let mut it = item_at("9876543210srqpnmkjhgfedc", "a post", false);
         it.status = status;
@@ -476,9 +479,9 @@ fn an_items_hoppers_say_which_are_public() {
     assert!(old.hoppers.is_empty() && !old.is_private());
 }
 
-/// An `Item` as the store builds one. A private item's `status` reads as
-/// `Draft` (contract 7's fifth status has no local variant yet, deliberately:
-/// see the notes in `model::PrivateState`), so the private state is asked for
+/// An `Item` as the store builds one. A private item's `status` is
+/// `Status::Private`, the blyg's own word; how far its private history has
+/// got and whether its working copy drew on a private item are asked for
 /// separately — `Backend::private_state`, tested on a real store in
 /// `store/private_tests.rs`.
 fn item_at(server_id: &str, md: &str, private: bool) -> Item {
@@ -487,7 +490,7 @@ fn item_at(server_id: &str, md: &str, private: bool) -> Item {
         server_id: Some(ServerId(server_id.into())),
         kind: Kind::Fragment,
         status: if private {
-            Status::Draft
+            Status::Private
         } else {
             Status::Public
         },

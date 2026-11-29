@@ -209,10 +209,7 @@ pub fn refusal(e: &CoreError) -> Option<(String, Option<String>)> {
             let head = match named.as_slice() {
                 [] => "That text quotes or links a post that is private.".to_string(),
                 [one] => format!("{one} names a post that is private."),
-                many => format!(
-                    "{} name posts that are private.",
-                    many.join(", ")
-                ),
+                many => format!("{} name posts that are private.", many.join(", ")),
             };
             Some((
                 head,
@@ -292,7 +289,9 @@ pub fn keys(items: &[Item]) -> HashSet<Key> {
 /// own answer and Burrow never calls that route (contract coverage marks it
 /// exempt), so the count is read off the list that is on the screen.
 pub fn count(rows: &[ReadingItem], private: &HashSet<Key>) -> usize {
-    rows.iter().filter(|r| private.contains(&vm::key(r))).count()
+    rows.iter()
+        .filter(|r| private.contains(&vm::key(r)))
+        .count()
 }
 
 /// The actions a private card offers: the own-post set without the ones that

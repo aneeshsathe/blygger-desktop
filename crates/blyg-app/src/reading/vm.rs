@@ -383,8 +383,7 @@ pub const PINNED_ACTIONS: [&str; 4] = [
 /// this module is compiled into blyg-web and that one is not
 /// (`reading::private` re-exports them as `RAISE` and `RAISE_TIP`).
 pub const RAISE_PUBLIC: &str = "Make public";
-pub const RAISE_PUBLIC_TIP: &str =
-    "Publishes this post publicly as v1. A private version is never raised by changing its      status: this is a fresh publish, and it cannot be made private again.";
+pub const RAISE_PUBLIC_TIP: &str = "Publishes this post publicly as v1. A private version is never raised by changing its      status: this is a fresh publish, and it cannot be made private again.";
 
 /// What an action row needs to know to label itself.
 #[derive(Debug, Clone, Default, PartialEq)]
