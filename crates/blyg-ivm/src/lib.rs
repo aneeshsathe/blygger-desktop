@@ -56,9 +56,28 @@
 //!
 //! The equation above is the first of six laws the oracle states, lettered
 //! (a) to (f); each of the others is something the first cannot see. Their
-//! statements, and the thirteen deliberately-wrong operators that show
-//! each one can fail, are in the oracle's module docs (`src/tests/oracle`,
-//! test-only).
+//! statements, and the deliberately-wrong operators that show each one can
+//! fail, are in the oracle's module docs (`src/tests/oracle`, test-only).
+//!
+//! # Two shapes of operator, and two laws
+//!
+//! Everything in [`ops`] is a **world function**: its answer is a function
+//! of the latest collection, so `f(s + d)` above means exactly that.
+//! [`history`] holds the operators whose answer is not — Burrow's
+//! `keep_order`, which leaves an already-held row where it was so the list
+//! does not move under the cursor, and the pace-layered reader order,
+//! whose entry clock is when this reader first saw an item. For those the
+//! law is the same equation over a from-scratch **replay of the whole
+//! history** rather than a recompute of the latest world:
+//!
+//! ```text
+//! step(d)  ==  replay(h + d) − replay(h)
+//! ```
+//!
+//! The oracle's models are handed every world so far rather than the
+//! latest one so that the second law needs a second model and not a second
+//! harness, and [`history`]'s module docs name the two claims a history
+//! operator provably *cannot* make.
 //!
 //! Being right and being cheap are two claims, and the law settles only the
 //! first. An operator that rescans everything it holds on every step passes
@@ -80,6 +99,7 @@
 #![forbid(unsafe_code)]
 
 pub mod delta;
+pub mod history;
 pub mod ops;
 pub mod work;
 
