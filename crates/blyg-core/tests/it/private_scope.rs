@@ -389,3 +389,185 @@ fn a_blyg_that_takes_provenance_again_is_believed_next_launch() {
          is not shut out by what an earlier session found"
     );
 }
+
+// ------------------------------------------------- which reason it is
+
+/// Why a prune is withheld rides with the decision. Until 0.29.2 there was
+/// one reason, so `Store::newer_contract` was written as "prunes withheld";
+/// the scope gate added a second, and reading it as the first told an owner
+/// whose sign-in merely lacked a permission to update Burrow — which does
+/// nothing at all for it.
+#[test]
+fn a_prune_withheld_for_hidden_items_is_not_a_newer_contract() {
+    use blyg_core::api::{Held, Prune, contract, narrow_prune, shelf_prune};
+    let known = contract(Some("7.3.0"))
+        .prune()
+        .expect("7.x is a contract Burrow reads");
+    assert_eq!(known, Prune::Allowed, "the contract itself allows pruning");
+    assert_eq!(
+        narrow_prune(known, Some(&scopes_before_7())),
+        Prune::Withheld(Held::HiddenItems),
+        "a contract Burrow knows, read by a sign-in that can't see private items"
+    );
+    assert_eq!(narrow_prune(known, Some(&all_scopes())), Prune::Allowed);
+    assert_eq!(
+        contract(Some("9.0.0")).prune(),
+        Some(Prune::Withheld(Held::NewerContract)),
+        "the other reason, and the only one an updated Burrow mends"
+    );
+    // Nothing widens a prune, and an unknown contract keeps its own
+    // reason: it is the thing to put right first, and the Burrow that
+    // knows it asks for the scope as well.
+    assert_eq!(
+        narrow_prune(
+            Prune::Withheld(Held::NewerContract),
+            Some(&scopes_before_7())
+        ),
+        Prune::Withheld(Held::NewerContract)
+    );
+    // The shelf is the one list a sign-in that can't see every entry still
+    // reads and replaces whole.
+    assert_eq!(
+        shelf_prune(Prune::Withheld(Held::HiddenItems)),
+        Prune::Allowed
+    );
+    assert_eq!(
+        shelf_prune(Prune::Withheld(Held::NewerContract)),
+        Prune::Withheld(Held::NewerContract),
+        "an unknown contract's shapes are in question, so nothing is written"
+    );
+}
+
+/// `PUT /api/shelf` from a sign-in without `owner:private` keeps the
+/// entries it cannot see in their places — the contract says so in
+/// `putShelf`'s own description, and the studio rebuilds the list that way.
+/// That promise is what makes the write safe to send, and it is read from
+/// the contract rather than from a studio version.
+#[test]
+fn the_contract_promises_a_restricted_shelf_replace_keeps_hidden_entries() {
+    let doc: serde_json::Value =
+        serde_json::from_str(include_str!("../fixtures/openapi-current.json"))
+            .expect("the vendored contract");
+    let put = &doc["paths"]["/shelf"]["put"];
+    assert_eq!(put["operationId"], "putShelf");
+    let scopes = put["security"].to_string();
+    assert!(
+        scopes.contains("owner:manage") && !scopes.contains("owner:private"),
+        "putShelf asks for owner:manage alone, so a sign-in without the private \
+         scope may write the shelf: {scopes}"
+    );
+    let entries = put["requestBody"]["content"]["application/json"]["schema"]["properties"]
+        ["entries"]["description"]
+        .as_str()
+        .expect("the entries description");
+    assert!(
+        entries
+            .contains("For a token without owner:private, entries it cannot see keep their places"),
+        "the promise Burrow's shelf write rests on is in the contract: {entries}"
+    );
+}
+
+// --------------------------------------- the notice that can be acted on
+
+/// What the blyg's authorization server advertises, at the path
+/// `oauth::discovery_url` reads. Unauthenticated, unlike the scopes a
+/// sign-in holds, which is what makes the pair worth comparing.
+fn advertise(env: &Env, scopes: &[&str]) {
+    env.mock.state().public.insert(
+        "/studio/auth/.well-known/openid-configuration".into(),
+        serde_json::json!({ "scopes_supported": scopes }),
+    );
+}
+
+/// A 7.3.0 node's own order: `owner:private` is **second**, so nothing may
+/// match a position.
+const ADVERTISED: &[&str] = &[
+    "owner:read",
+    "owner:private",
+    "owner:draft",
+    "owner:publish",
+    "owner:manage",
+    "reading:state",
+];
+
+#[test]
+fn a_sign_in_that_cannot_see_private_items_is_told_once() {
+    let env = env_at("7.3.0", Some(scopes_before_7()));
+    advertise(&env, ADVERTISED);
+    let b = open(&env);
+    b.sync_now().unwrap();
+    b.sync_now().unwrap();
+    let told: Vec<CoreEvent> = env
+        .events()
+        .into_iter()
+        .filter(|e| *e == CoreEvent::PrivateItemsHidden)
+        .collect();
+    assert_eq!(
+        told,
+        [CoreEvent::PrivateItemsHidden],
+        "said once a session: a new sign-in is what changes the answer"
+    );
+    assert!(
+        !env.events()
+            .iter()
+            .any(|e| matches!(e, CoreEvent::ServerNewer(_))),
+        "and never called a newer studio, which is what the first cut did"
+    );
+}
+
+#[test]
+fn a_blyg_that_doesnt_offer_the_scope_is_not_a_notice() {
+    // Nothing to grant, so a notice would send the owner looking for a
+    // permission that isn't there. Prunes stay withheld all the same: the
+    // blyg's `scopes` is what says this access may be reading lists with
+    // items left out of them.
+    let env = env_at("7.3.0", Some(scopes_before_7()));
+    advertise(
+        &env,
+        &["owner:read", "owner:draft", "owner:publish", "owner:manage"],
+    );
+    let b = open(&env);
+    b.sync_now().unwrap();
+    hide(&env, &id_of(&env, "the second one"));
+    b.sync_now().unwrap();
+    assert_eq!(b.items().len(), 3, "still nothing removed on a list's word");
+    assert!(!env.events().contains(&CoreEvent::PrivateItemsHidden));
+}
+
+#[test]
+fn a_sign_in_that_sees_everything_is_told_nothing() {
+    let env = env_at("7.3.0", Some(all_scopes()));
+    advertise(&env, ADVERTISED);
+    let b = open(&env);
+    b.sync_now().unwrap();
+    assert!(!env.events().contains(&CoreEvent::PrivateItemsHidden));
+}
+
+#[test]
+fn the_advertised_scopes_are_matched_by_value_not_by_place() {
+    use blyg_core::api::{PRIVATE_SCOPE, oauth};
+    let env = Env::new();
+    assert!(
+        !oauth::advertises(&env.mock.url, PRIVATE_SCOPE).unwrap(),
+        "a blyg with no discovery document has nothing to offer"
+    );
+    advertise(&env, &["owner:read", "owner:manage"]);
+    assert!(!oauth::advertises(&env.mock.url, PRIVATE_SCOPE).unwrap());
+    // Last, first, and among names that merely contain it.
+    for list in [
+        vec!["owner:read", PRIVATE_SCOPE],
+        vec![PRIVATE_SCOPE, "owner:read"],
+        vec!["owner:private:extra", "x owner:private", PRIVATE_SCOPE],
+    ] {
+        advertise(&env, &list);
+        assert!(
+            oauth::advertises(&env.mock.url, PRIVATE_SCOPE).unwrap(),
+            "{list:?}"
+        );
+    }
+    advertise(&env, &["owner:private:extra", "x owner:private"]);
+    assert!(
+        !oauth::advertises(&env.mock.url, PRIVATE_SCOPE).unwrap(),
+        "a name that only contains it is not it"
+    );
+}

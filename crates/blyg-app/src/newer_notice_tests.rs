@@ -59,3 +59,32 @@ fn the_no_disclosure_notice_says_what_is_lost_and_what_to_do_instead() {
         assert!(!s.contains('⌘') && !s.contains('⌥') && !s.contains('⇧') && !s.contains('⌃'));
     }
 }
+
+/// --- private items --- The notice for a sign-in the blyg won't show its
+/// private posts to (`CoreEvent::PrivateItemsHidden`). The mistake it
+/// exists to end: Burrow read "prunes withheld" as "the studio is newer
+/// than this Burrow" and told the owner to update Burrow, which does
+/// nothing for a permission their sign-in was never given.
+#[test]
+fn the_private_posts_notice_names_the_permission_not_an_update() {
+    use super::{PRIVATE_HIDDEN_TOAST, PRIVATE_HIDDEN_TOAST_SUB};
+    assert_eq!(
+        PRIVATE_HIDDEN_TOAST,
+        "This sign-in can't see your private posts"
+    );
+    // The one thing that helps, for both ways in: a browser sign-in and a
+    // token. Both name a real menu item.
+    assert!(PRIVATE_HIDDEN_TOAST_SUB.contains("Connect… in the Burrow menu"));
+    assert!(PRIVATE_HIDDEN_TOAST_SUB.contains("Blyg › Client Access…"));
+    // Never the newer-studio advice, and nothing the owner can't act on.
+    for s in [PRIVATE_HIDDEN_TOAST, PRIVATE_HIDDEN_TOAST_SUB] {
+        assert!(!s.to_lowercase().contains("update"), "{s}");
+        assert!(!s.contains("newer"), "{s}");
+        assert!(!s.contains("contract") && !s.contains("owner:"), "{s}");
+        // No platform-only spelling to respell: it names no keys.
+        assert!(!s.contains('⌘') && !s.contains('⌥') && !s.contains('⇧') && !s.contains('⌃'));
+    }
+    // And the newer-studio notice still says its own thing, so one can't
+    // be mistaken for the other.
+    assert!(super::newer_toast_sub().contains("newer than this Burrow"));
+}

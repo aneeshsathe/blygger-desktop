@@ -27,7 +27,7 @@ fn a_newer_major_syncs_without_pruning() {
     assert_eq!(contract(Some(" 12.3.1 ")), Contract::Newer("12.3.1".into()));
     assert_eq!(
         Contract::Newer("8.0.0".into()).prune(),
-        Some(Prune::Withheld)
+        Some(Prune::Withheld(Held::NewerContract))
     );
 }
 

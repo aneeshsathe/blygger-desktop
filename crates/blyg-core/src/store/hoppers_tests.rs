@@ -189,7 +189,7 @@ fn a_newer_contracts_hoppers_remove_nothing() {
     let s = seeded();
     s.set_hopper_member("H1", &SubId::from("s1"), &RemoteId::from("B"), true)
         .unwrap();
-    s.set_lists_prune(crate::api::Prune::Withheld);
+    s.set_lists_prune(crate::api::Prune::Withheld(crate::api::Held::NewerContract));
     s.replace_hoppers(&[]).unwrap();
     assert_eq!(s.hoppers().len(), 1, "H1 kept");
     assert_eq!(hopper_ops(&s).len(), 1, "its op kept");
@@ -230,13 +230,16 @@ fn a_stale_checks_hopper_removal_is_held_back() {
 /// any check, it stays with its waiting ops.
 #[test]
 fn a_hopper_the_blyg_doesnt_find_goes_only_when_allowed() {
-    use crate::api::Prune;
+    use crate::api::{Held, Prune};
     let s = seeded();
     s.replace_hoppers(&[fetched(hopper("H1", "Slow", 1), &[("s1", "A")])])
         .unwrap();
     s.set_hopper_member("H1", &SubId::from("s1"), &RemoteId::from("B"), true)
         .unwrap();
-    assert!(!s.hopper_not_found("H1", Prune::Withheld).unwrap());
+    assert!(
+        !s.hopper_not_found("H1", Prune::Withheld(Held::NewerContract))
+            .unwrap()
+    );
     assert_eq!(s.hoppers().len(), 1, "kept");
     assert_eq!(hopper_ops(&s).len(), 1, "its op still waits");
     assert!(s.hopper_not_found("H1", Prune::Allowed).unwrap());
