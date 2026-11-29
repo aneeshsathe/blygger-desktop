@@ -20,6 +20,18 @@
 //! - (e) a post new at the head is merged by the first or second request
 //!   of the next foreground pull.
 //!
+//! - (h) --- private items --- a change the client cannot see converges.
+//!   The studio documents that **hiding covers content, not change
+//!   signals**: when the owner edits an item this access may not see
+//!   (contract 7, a sign-in without `owner:private`), the `reading`
+//!   counter, the `ETag` and the cursor's generation all move, and the rows
+//!   served are the same ones ([`Ev::Hidden`]). A client must read that as
+//!   a change it cannot see — and go on converging — not as a malformed or
+//!   ended page: it still accepts the revision, still prunes only on a
+//!   whole walk, and must not spin. That it converges is (a) and (d) with
+//!   `Hidden` in the history; that it never mistakes the quiet page for an
+//!   empty list is (b) and (c).
+//!
 //! - (g) on a contract newer than this Burrow knows (`Prune::Withheld`),
 //!   nothing is ever removed, whatever the server dropped, even when the
 //!   studio moved to it part-way through a walk: the walk's end checks the
@@ -203,6 +215,13 @@ enum Ev {
     },
     /// The counter moved and the list didn't.
     Noise,
+    /// --- private items --- The owner edited an item this access cannot
+    /// see (contract 7, a sign-in without `owner:private`). Hiding covers
+    /// content, not change signals: the `reading` counter moves, the
+    /// validator moves (so a cursor handed out before it expires), and the
+    /// rows served are the same ones. A client learns that something
+    /// changed and never what.
+    Hidden,
     /// A read mark from this Mac.
     OwnRead,
     /// The database was restored: a new epoch, every `keep`th row kept.
@@ -315,6 +334,11 @@ impl Sim {
                 s.moved();
             }
             Ev::Noise => s.rev += 1,
+            // --- private items --- The signals move; the rows don't.
+            Ev::Hidden => {
+                s.rev += 1;
+                s.generation += 1;
+            }
             Ev::OwnRead => {
                 s.rev += 1;
                 self.c.reads_sent = true;
@@ -664,6 +688,7 @@ fn change() -> impl Strategy<Value = Ev> {
         1 => any::<usize>().prop_map(|at| Ev::Delete { at }),
         1 => (0u8..4).prop_map(|sub| Ev::Unsubscribe { sub }),
         1 => Just(Ev::Noise),
+        1 => Just(Ev::Hidden),
         1 => Just(Ev::OwnRead),
         1 => (1u8..4).prop_map(|keep| Ev::Restore { keep }),
     ]
@@ -777,6 +802,60 @@ fn model_a_new_post_shows_while_a_walk_is_under_way() {
         1,
         &[pull(), (Ev::Head { sub: 0 }, 0), pull()],
     );
+}
+
+/// (h), by example: the owner edits a private item this access cannot see.
+/// Every change signal moves — the counter, the validator, so the cursor's
+/// generation too — and the rows served don't. The client must take that as
+/// a change it can't see: accept the revision, hold every row, and settle.
+#[test]
+fn model_a_change_this_access_cannot_see_converges() {
+    let rows = [(0, 10), (1, 20), (2, 30), (3, 40)];
+    let mut sim = Sim::new(&rows, 2, 4, Prune::Allowed);
+    while sim.pull(false, None).done != Some(true) {
+        sim.wait();
+    }
+    assert_eq!(sim.c.local.len(), 4);
+
+    // Three hidden edits in a row: nothing visible differs, every signal
+    // moved, and a cursor from before each one is dead.
+    for _ in 0..3 {
+        sim.apply(&Ev::Hidden);
+    }
+    let seen_before = sim.c.seen;
+    assert_ne!(seen_before, Some(sim.s.rev), "the counter moved");
+
+    // The reads that follow find a list identical to the one held. Nothing
+    // may be removed, and the revision must be accepted all the same, or
+    // every later pull would read the whole list again for ever.
+    let mut n = 0;
+    while !sim.converged() {
+        sim.wait();
+        let log = sim.pull(true, None);
+        assert!(log.removed.is_empty(), "a page it can't see is not a deletion");
+        n += 1;
+        assert!(n < 40, "a hidden change settles: {log:?}");
+    }
+    assert_eq!(sim.c.local.len(), 4, "every row still held");
+    assert_eq!(sim.c.seen, Some(sim.s.rev), "and the revision accepted");
+}
+
+/// (h), mid-walk: the hidden edit lands between two pages of a whole walk,
+/// so the cursor it is holding expires on a change with nothing to show.
+/// The walk starts over and still reaches the end; a 409 on an invisible
+/// change is not an ended list.
+#[test]
+fn model_a_hidden_change_mid_walk_is_not_an_ended_list() {
+    let rows = [(0, 10), (1, 20), (2, 30), (3, 40), (0, 50), (1, 60)];
+    let mut sim = Sim::new(&rows, 1, 2, Prune::Allowed);
+    let log = sim.pull(
+        false,
+        Some((1, Box::new(Ev::Hidden))),
+    );
+    assert!(log.interrupted, "the hidden edit landed mid-walk: {log:?}");
+    assert!(log.removed.is_empty());
+    sim.quiet();
+    assert_eq!(sim.c.local.len(), 6, "the walk got there in the end");
 }
 
 /// (g), by example: the server drops every row, and a whole walk of a newer
