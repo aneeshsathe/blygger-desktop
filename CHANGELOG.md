@@ -22,6 +22,203 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.29.2] - 2026-11-28
+
+Burrow speaks blygger-studio's API contract 7, which studio 0.73 to 0.75 serve.
+Nothing here is new to use. Contract 7 moved a blyg's private posts behind a
+permission of their own, `owner:private`, and this release is about what the
+absence of that permission meant: a sign-in made before studio 0.73 hasn't got
+it, and such a sign-in doesn't meet a refusal — a private post is simply
+*absent* from the blyg's lists, which is exactly how a deleted one looks. So
+Burrow no longer deletes a post of yours for being missing from a list; Saved
+syncs again for sign-ins made before studio 0.73; and a sign-in that can't see
+your private posts says so and offers to sign in again, instead of advising an
+update that wouldn't have helped.
+
+The Background lens is read when the blyg has moved rather than on a timer,
+which takes the reads of the one route a studio doesn't short-circuit down by
+about 30x while Burrow sits open and idle, and about 5x while you are reading —
+your own read marks move the list, and that is a change worth following. Saved
+holds 1,000 entries now, not 50. And two browsing fixes let a minified page's
+link, and a page whose CMS offers oEmbed, name their item again.
+
+### Added
+- **Burrow says when your sign-in can't see your private posts, and what to
+  do about it.** A blyg on studio 0.73 or newer keeps private posts behind a
+  permission of its own, and a sign-in made before that studio hasn't got it:
+  the posts aren't refused, they're simply absent, so Burrow stops removing
+  anything of yours on a list's word. It now says so once a session, and
+  names the fix — sign in again from Connect… in the Burrow menu allowing
+  every permission, or make a token with the private permission in Blyg ›
+  Client Access…. Only when your blyg actually offers the permission, which
+  Burrow reads from the blyg's sign-in metadata rather than from any version
+  number.
+
+### Changed
+- **Burrow speaks blygger-studio's API contract 7** (studio 0.73 to 0.75), and
+  asks a blyg for the `owner:private` permission at sign-in. A studio that
+  doesn't offer it is unaffected: Burrow only asks for the permissions a blyg
+  lists. A blyg's saved posts are kept on Saved up to 1,000 now, not 50.
+
+### Fixed
+- **Studio 0.73 and newer: a post of yours missing from the blyg's lists is no
+  longer deleted here.** Contract 7 moved private items behind a permission of
+  their own, `owner:private`, which a sign-in made before studio 0.73 doesn't
+  have. Without it a private item isn't refused, it is simply absent: left out
+  of item lists, the counts, search, your own reader sources and hopper
+  memberships, and answering like an id no post has. Burrow reads the
+  permissions its sign-in holds (`scopes` in `GET /api/capabilities`) and, while
+  that permission is missing, removes nothing of yours on the word of a list
+  (`api::hides_items`, `crates/blyg-core/tests/it/private_scope.rs`). Sign in
+  again and the next check starts pruning without a restart.
+- **Saved keeps syncing on studio 0.73 and newer, and never says it synced
+  something it kept here.** Burrow held back the removals a blyg's lists would
+  make for two different reasons — the studio speaks an API contract Burrow
+  doesn't know, or the sign-in hasn't got the permission the blyg keeps private
+  posts behind — and told them apart nowhere. So a sign-in made before studio
+  0.73 was treated as a blyg from the future: Saved stopped sending the blyg
+  anything, said "Changed here · kept on this computer until Burrow is updated"
+  (an update would not have helped), and, where a queued change drained without
+  being sent, said "Synced with your blyg." about a change that never left the
+  computer.
+
+  The two reasons are now one decision that carries which it is (`api::Held`),
+  so each surface says the true thing. Saved is *sent* on any contract Burrow
+  knows, whether or not the sign-in can see every entry: the contract has `PUT
+  /api/shelf` keep the entries a sign-in cannot see in their places, so a
+  replace from such a sign-in can't drop another device's private entry. And
+  Saved never reads "Synced with your blyg." while the list here isn't the one
+  the blyg agreed.
+- **Burrow lets the blyg's own poll set the pace, instead of a timer.** A
+  studio short-circuits a conditional read only for the operations in its
+  allow-list; `GET /api/reading`, which the Background lens is read through, is
+  deliberately left out, because the lens can depend on an import that
+  advances no counter. It is built and hashed in full before the `ETag` check,
+  so a 304 saves the body and costs the blyg every row it walked — about 16,000
+  on a small node. Read once a minute, that was roughly a million database rows
+  an hour while Burrow was open, enough to spend a free Cloudflare D1 tier in a
+  few hours.
+
+  Burrow now watches with a read the studio *does* short-circuit (`GET
+  /api/reading/imported`, which costs the blyg nothing when nothing changed),
+  and reads the lens only once that says the list has moved — so about as often
+  as the blyg's own half-hourly poll of the blygs you follow lands something,
+  and never oftener than every five minutes (`sync::BACKGROUND_GAP`; fifteen on
+  `sync-cadence = low`). Your own moves still show at once, Sync now still
+  re-reads everything, and new posts still arrive within a minute of the blyg
+  having them.
+- **A blyg that records AI disclosure itself is asked once a session, not once
+  a save.** Studio 0.73 stopped accepting a client's generation provenance,
+  because the studio owns it now. Burrow used to meet that refusal with a
+  four-step retry ladder and two saves — up to six requests where one would do,
+  a bound counted off the ladder rather than measured, on every save of a post
+  with generated text. A body that refuses the field
+  outright is now told apart from one that refuses its contents, and the answer
+  is kept for the session (`api::refuses_key`). A blyg that takes disclosure
+  again is believed at the next launch, so one refusal can't end disclosure
+  there for good.
+- **Browsing: a link to a minified blyg names its item again.** A static-site
+  minifier leaves off the quotes a value doesn't need, so a Hugo-built page's
+  item link reads `<link rel=alternate type=application/json href=…>`
+  (§5.8). The probe that classifies a link read a value only when it was
+  quoted, so such a blyg's posts were never recognised behind a link, and
+  nothing said why. It now reads a value in each of HTML's three forms —
+  double-quoted, single-quoted or unquoted, which ends at whitespace or `>`
+  — as protocol 0.4 §15.4 step 1 asks and the studio's own reader does
+  (`crates/blyg-core/src/browse/probe.rs`).
+- **Browsing: a link to a page with an oEmbed link names its item again.** A
+  page whose CMS offers oEmbed autodiscovery carries
+  `<link rel="alternate" type="application/json+oembed" …>`, usually before
+  the item link. The probe that classifies a link took any `type` beginning
+  with `application/json`, so it read the oEmbed answer, found no blyg item
+  in it, and remembered the link as naming none for a week. `type` is now
+  compared as a media type with its parameters set aside, as protocol 0.4
+  §15.4 step 1 asks: `application/json; charset=utf-8` counts,
+  `application/json+oembed` doesn't
+  (`crates/blyg-core/src/browse/probe.rs`).
+- **Sample data: the sample conversation's quotes read as quotes in the
+  Reader.** The four-post conversation the tour's Catch up step opens, and
+  Lin's “Worth rereading”, showed `![[id]]` as text; their HTML is baked
+  as a blyg bakes it now.
+### Development
+- **The e2e suite tests pruning again.** Its token asked a studio for five
+  permissions and never gained `owner:private`, so against a studio 0.73 or
+  newer every list removal was withheld and every assertion about a row going
+  away passed without testing anything. It asks for six now, down a ladder for
+  older studios — six, then without `owner:private` (before studio 0.73), then
+  without `reading:state` (before 0.39) — the way `oauth::Discovery::scope`
+  keeps only what a blyg's `scopes_supported` lists
+  (`scripts/e2e-wrangler.sh`).
+- **Sample backend: each feature's answers live in its own file.** The
+  sample backend's `Backend` methods are inherent methods in
+  `crates/blyg-app/src/fake/<feature>.rs`, beside its sample data
+  (`fake/<feature>_seed.rs`), and `crates/blyg-app/build_forwarding.rs`
+  writes `impl Backend for FakeBackend` from the trait. A required method
+  with no answer fails the build, naming it. A new `Backend` method no
+  longer touches `fake.rs`.
+- **Check: sample HTML is what a blyg would serve.** `fake/sample_html_tests.rs`
+  walks every sample reading row, the Background lens and the pinned
+  versions, and fails on a raw `[[`, `![[` or `[[+` outside code.
+- **Timing reports run one at a time.** CI's `timing` job ran every report
+  in a test binary at once (four in blyg-core's perf target, six in
+  blyg-app), so each report timed the others: over 29 runs every measure
+  spread 2.4x to 5.6x, the measures moved together, and four of them
+  overran, the worst in 10 of those runs. `scripts/check.sh timing` now
+  passes `--test-threads=1`, and `crates/blyg-core/tests/it/timing_scan.rs`
+  keeps it there, holding on what the command does rather than on the label
+  above it. The first serialised job overran one budget, by 0.3%.
+- **A report step whose runs are samples of one quantity is read against
+  its fastest run.** `blyg_core::wait::Budget::fastest` runs a step three
+  times and takes the quickest, so one descheduled run no longer fails a
+  report: an unchanged merge, a row's facts, the neighbourhood map and the
+  sources pane go through it. A step that leaves something behind for the
+  next run to find is timed once instead, a cache inside what it calls
+  included — every `Store::reading()` here fills one, and after a write
+  only the first call does the refresh its label names. A fastest-of line
+  prints the runs it chose from and says so when they fall rather than
+  sitting together, which is what tells the two apart.
+- **Opening a post is budgeted at 230 ms.** Its awake time varies about 2x
+  between runs, more than anything else in its report, because the poll
+  rounds it needs depend on how soon the thread writing the read mark is
+  scheduled; the budget is 1.5x the worst of three serialised figures.
+- **The reorder report no longer re-times the quadratic scan it replaced.**
+  That cost 7.8 s of every timing run to re-prove a settled fact; that the
+  two agree is `keep_order_matches_the_pairwise_scan`, which runs in the
+  blocking job on every pull request.
+- **Opening a post is budgeted on work, not waiting.** The reading screen's
+  report measures the time its thread spent awake rather than the wall
+  clock it spent waiting on the thread that writes the read mark — the
+  pauses a wait makes are a fixed cost of waiting, and budgeting them made
+  this the report that overran most often.
+- **The subscribe-guard scan reads Burrow in a browser's e2e too.** Every e2e
+  subscription has to be bound to a drop guard that names it, so a test that
+  panics first doesn't leave it behind for whatever runs next to meet as a 409
+  "already subscribed". The scan read blyg-core's e2e directory and nothing
+  else, so neither subscribe in `crates/blyg-web/tests/e2e.rs` had a guard: in
+  the studio 0.75.0 run its Shelf test panicked before its own `unsubscribe`,
+  and the only other test in that file then failed with a 409 that said nothing
+  about its own cause. Each source now has its own test in
+  `crates/blyg-core/tests/it/e2e/subscribe_guard.rs`, because the guards a file
+  may use live in its own test binary, and the web e2e keeps an `Unsub` of its
+  own. `crates/blyg-app/src/switcher_e2e.rs` stays out of the scan and the
+  module says why: its subscribe is made only when the blyg isn't already
+  followed, and the subscription is kept when it was, so there is nothing for a
+  guard to name.
+
+### Not verified
+- **The cheaper Background lens doesn't help a blyg whose imported reading
+  list is empty.** The saving above comes from watching `GET
+  /api/reading/imported` and reading the lens only once that says the list has
+  moved. Where the imported list is empty — a blyg that follows nobody, or
+  whose first imports haven't landed yet — no page of it carries a row, so the
+  walk records no mark, starts whole on each pull, and reports the list as
+  moved every time: the lens is read exactly as often as before. Such a blyg's
+  lens still holds its own posts, so it isn't cheap by default. This is cost,
+  not staleness — Background is never stale there, only re-read — and it is
+  left as it stands, with nothing pinning the present behaviour in a test,
+  because that behaviour may itself be the bug
+  (`crates/blyg-core/src/sync/walk.rs`, `crates/blyg-core/src/sync/mod.rs`).
+
 ## [0.29.1] - 2026-11-24
 
 The release attaches Burrow in a browser again, as a signed zip, so an owner

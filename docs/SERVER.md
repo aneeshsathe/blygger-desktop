@@ -329,7 +329,10 @@ publishing and deleting a hopper are direct calls that need the blyg to answer.
 - Each TK scope's provenance (AI disclosure for text generated **in Burrow**) goes with
   the text, on `POST /api/items` and `PATCH /api/items/:id`. Generation on the blyg's own
   server (`POST /api/items/:id/generate {scope, expectedRevision}`) records its
-  disclosure itself.
+  disclosure itself. **Contract 7 (studio 0.73) drops `provenance` from both bodies**,
+  and they are strict, so sending it is a `400` naming the key: the studio owns
+  disclosure there, and text generated in a client publishes unmarked. Burrow asks once
+  a session and then stops sending it, and says so while the author is writing.
 - Pins are `PUT /api/items/:id/versions/:version/pin {expectedRevision}`. An item's
   version history is `GET /api/items/:id/versions`.
 - An item's `responses` is `"default" | "show" | "hide"`. The app works out whether a
