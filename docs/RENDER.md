@@ -89,6 +89,21 @@ case-insensitive) mark text generated elsewhere. The instruction reads
 `impyrt`, the output is the text after the first `=`, `TkScope::imported`
 carries the model, and no sources are declared.
 
+`mark_imported(text, start, end)` writes one (tk.ts `markImported`), and
+`mark_imported_around` (tk.ts `markImportedAround`, studio 0.72,
+studio#184) does it for a selection that already **holds** a scope: scopes
+do not nest, so each stretch of the selection outside them is wrapped on
+its own, the scopes are left exactly as they are, and a selection that
+starts inside one starts at that scope rather than cutting it in half.
+Whitespace between two scopes stays outside any wrapper, and so does a
+stretch's own leading and trailing whitespace. `scopes_within` is the
+test it uses (`s.start < end && s.end > start`: a scope the selection
+only cuts into counts, one it merely abuts does not). The error a
+selection would otherwise earn names this way out:
+`NESTED_SCOPE_REASON`, "nested TK scopes are not supported: mark the text
+around the inner scope instead". Nothing in Burrow's UI offers it yet —
+these are the grammar half, ported with the 0.75.0 re-sync.
+
 **Sanitizing** (studio 0.32). The Worker's thread preview runs its
 allowlist sanitizer (`importer/sanitize.ts`) over the walked HTML before the
 TK and link splices; its public pages run it over a thread's baked HTML, so
@@ -372,6 +387,12 @@ pub fn normalize_selection(text: &str) -> String;      // markdown.ts normalizeS
 pub fn selection_from_quote(quote_md: &str) -> String; // transclusion.ts selectionFromQuote
 pub fn locate_selection(target_html: &str, selection: &str) -> Option<TextQuoteSelector>;
 
+pub fn parse_scopes(md: &str) -> (Vec<TkScope>, Vec<TkError>); // tk.ts parseScopes
+pub const NESTED_SCOPE_REASON: &str;                  // tk.ts NESTED_SCOPE_REASON (studio 0.72)
+pub fn scopes_within(text: &str, start: usize, end: usize) -> Vec<TkScope>; // tk.ts scopesWithin
+pub fn mark_imported(text: &str, start: usize, end: usize) -> String;       // tk.ts markImported
+pub fn mark_imported_around(text: &str, start: usize, end: usize) -> String; // tk.ts markImportedAround
+
 pub fn render_markdown(md: &str) -> String;           // the Worker's renderMarkdown
 pub fn publish_grammar_errors(md: &str, kind: Kind) -> Vec<Unresolved>; // #102: fragment directive lines, reserved @vN lines
 pub fn absolutize_html(html: &str, base: &str) -> String; // RFC 3986 against an identity origin (#102)
@@ -407,7 +428,13 @@ pub fn preview_script() -> String;  pub fn embed_css() -> &'static str;  pub fn 
   reports them as `Unavailable(Circular)`.
 - **Unresolved quotes.** The marker shows the Worker's exact reason string
   (`Display`). `UnresolvedReason::human()` gives a plain sentence for the
-  status bar.
+  status bar. `Private` ("item is private", transclusion.ts
+  `PRIVATE_REASON`, studio 0.73 / studio#178) is an own item published
+  privately: local, never on the public surface, and not a draft. Only a
+  caller that may see private things hears it; one that may not hears
+  `UnknownItem`, because a hidden item is not one of ours. No resolver in
+  Burrow returns it yet — blyg-core's `Status` has no `Private` — so this
+  is the renderer's half of the private-items work.
 - **Line map.** `line_map` lists `(source_line, block_index)` for each
   `[data-line]` element, in document order. Nested blocks carry no line.
 - **Page shell.** Its CSP is `default-src 'none'`, images from anywhere,
@@ -453,7 +480,33 @@ node crates/blyg-render/tests/fixtures/gen_parity.mjs /path/to/studio/clone
 cargo test -p blyg-render
 ```
 
-**Reference version: studio 0.71.0** (tag `v0.71.0`, unpatched),
+**Reference version: studio 0.75.0** (tag `v0.75.0`, commit `3e018c4`,
+unpatched), re-generated 2026-11-29 from 0.71.0 (markdown-it 14.3.3,
+linkify-it 5.0.2 — the same locked versions; 0.75.0 only raised
+markdown-it's floor from `^14` to `^14.3.3`). **Of the 311 cases, 310 came
+back byte-identical and one field of the 311th changed**:
+`tk_nested.json`'s `tk.errors[0].reason`, now `NESTED_SCOPE_REASON`
+("nested TK scopes are not supported: mark the text around the inner scope
+instead", studio 0.72 / studio#184). Nothing else moved, which the studio's
+own source explains: of the modules `gen_parity.mjs` bundles
+(`markdown.ts`, `embeds.ts`, `tk.ts`, `authoring.ts`, `transclusion.ts`,
+`importer/sanitize.ts`, `pages.ts`, `grammar.ts`, `link-label.ts`,
+`comments.ts`, `contacts.ts` and `read-api.ts`'s `previewTangles`), only
+four differ at all between `v0.71.0` and `v0.75.0`, and three of the four
+differ only by threading a `restricted` flag for private items through
+`resolveTarget` — which changes nothing for a store that holds none (every
+item in `fake_store.json` has an explicit `public`, `draft` or `withdrawn`
+status, so `servedPublicly` answers as 0.71's `status === "draft"` test
+did). `tk.ts` is the fourth, with the reason above and the new
+`scopesWithin` / `markImportedAround`, which the preview path never calls.
+
+Since this run the parity test compares TK error **reasons** in order, not
+only how many: the 0.72 rewording changed no count, so nothing in the old
+comparison could have caught it. (It still does not compare offsets — the
+studio's are UTF-16 units and `blyg-render`'s are bytes, which agree only
+while a case is ASCII; all three cases that carry a TK error are.)
+
+**Studio 0.71.0** (tag `v0.71.0`, unpatched),
 re-generated 2026-11-23 from 0.68.0 (markdown-it 14.3.3). Of the 293
 existing cases one changed: `tr_sanitize_markdown` keeps `<ol start="3">`
 (0.69's sanitizer, #114), which Burrow already did, so its r21 rewrite is
@@ -598,8 +651,8 @@ from its list", so every list only shrinks:
 
 Bug emulation: none. The patched-Worker bugs (patch 9) and the 0.47.0
 label bugs were dropped earlier; the three Worker behaviours under
-"Worker behaviour pinned as it is" are still the studio's in 0.71.0, and
-the r15 rewrites that 0.71.0 still needs (#102 (9) inline spans and the
+"Worker behaviour pinned as it is" are still the studio's in 0.75.0, and
+the r15 rewrites that 0.75.0 still needs (#102 (9) inline spans and the
 empty wrapper between two quotes, the reserved labelled `@vN`) remain.
 
 ### Earlier syncs
@@ -673,7 +726,7 @@ partial quote of list items that keeps their structure, came with the
 re-sync to 0.71 (above); until then Burrow flattened those items to
 paragraphs.
 
-Results (studio 0.71.0). Tests compare after collapsing whitespace between
+Results (studio 0.75.0). Tests compare after collapsing whitespace between
 tags. The block-scope directive cases of decision #60 (`tr_in_tk_block`,
 `tr_block_tk_directive_output`, `tr_block_tk_directive_split`,
 `tr_block_tk_directive_attached`) match the studio's own output since 0.67;

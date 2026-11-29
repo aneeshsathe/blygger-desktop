@@ -4,6 +4,8 @@
 # Every case not listed must pass. A case listed here that now passes is
 # reported as fixed; take it out.
 #
-# None at blygger-spec f5817bd (Burrow 0.28.0): all 112 cases pass, 35 of
-# them "unreported" (they pass what Burrow reports; Burrow sends no links[],
-# which the studio computes at publish).
+# None at blygger-spec f74e484 (Burrow 0.29.2, the studio 0.75.0 render
+# re-sync): all 112 cases pass, 77 outright and 35 "unreported" (they pass
+# what Burrow reports; Burrow sends no links[], which the studio computes at
+# publish). The same at f5817bd, with the same 77 + 35 split: the suite's
+# 112 fixtures are byte-identical at the two pins.

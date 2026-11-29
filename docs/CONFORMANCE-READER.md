@@ -59,9 +59,8 @@ got better is reported as fixed so the baseline can be tightened. The suite
 itself exits 1 on any fail, which would make the script useless as a check
 while known divergences remain, so its exit code is ignored.
 
-**Not in CI.** It needs the network (a fetch from GitHub) and Node 20, and
-the pinned toolkit is still on a fork branch. Run it by hand when `blyg-render`
-changes or the pin moves.
+**Not in CI.** It needs the network (a fetch from GitHub) and Node 20. Run
+it by hand when `blyg-render` changes or the pin moves.
 
 By hand, without the script:
 
@@ -75,10 +74,14 @@ node run.mjs --cmd "<target>/debug/examples/blyg-conformance --batch" --batch \
 ## Pin and results
 
 The pin, the per-suite results and the deviations are in
-`docs/CONFORMANCE.md`. At blygger-spec `f5817bd` (112 fixtures, Burrow
-0.28.0 with the studio 0.71.0 render re-sync), every case passes. 35 cases
-are "unreported": they pass on everything Burrow reports, but Burrow sends
-no `links[]`. The suite's committed `out/` is its own self-check run.
+`docs/CONFORMANCE.md`. At blygger-spec `f74e484` (112 fixtures, Burrow
+0.29.2 with the studio 0.75.0 render re-sync), every case passes: 77
+outright and 35 "unreported" — they pass on everything Burrow reports, but
+Burrow sends no `links[]`. The same 77 + 35 at the previous pin,
+`f5817bd`, because the 112 fixtures are byte-identical at the two
+commits (only the suite's `README.md`, its studio adapter and its
+committed `out/` moved). The suite's committed `out/` is its own self-check
+run, at studio 0.75.0: 112 pass, 0 fail, 0 warn.
 
 The suite marks some fixtures ambiguous, where the spec text allows more
 than one reading. Burrow's readings: an inline `![[id@vN]]` is inert text;
@@ -126,6 +129,15 @@ Findings from earlier runs, checked against the code.
    provenance is filtered to the instruction's ids, so what Burrow
    discloses is right. But regenerating sends quotes that appear only in
    the output to the model as sources.
+5. **The AI crate's nested-scope reason is the pre-0.72 wording.** The
+   0.75.0 re-sync moved `blyg_render::NESTED_SCOPE_REASON` to the studio's
+   "nested TK scopes are not supported: mark the text around the inner
+   scope instead", but `blyg_ai::prompts::parse_scopes` still says "nested
+   TK scopes are not supported" (`crates/blyg-ai/src/prompts.rs`), and
+   `blyg-app`'s generate path reads that one. So which wording a user sees
+   depends on which parser noticed. Two parsers for one grammar is the
+   underlying problem (finding 3); until they are one, the strings should
+   at least match.
 
 
 ### Adapter-model artefacts
