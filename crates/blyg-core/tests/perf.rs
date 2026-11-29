@@ -155,13 +155,20 @@ fn timing_reading_list_at_scale() {
     // mark_read (2.6-8.4, varying 3x: 12.6, so 15) and responses_to
     // (0.2-0.7, so the 5 ms floor) keep what they had.
     //
-    // Every step but the mark is a read, or a merge that changes nothing,
-    // so it is the same work every time: `fastest` runs each three times
-    // and reads the quickest. Those ranges are from runs in which the
-    // reports timed each other, so the worst of each is still the budget
-    // until the job has printed figures taken one report at a time.
+    // Those ranges are from runs in which the reports timed each other, so
+    // the worst of each is still the budget until the job has printed
+    // figures taken one report at a time.
+    //
+    // Every `store.reading()` here is timed once, not read against a
+    // fastest of three: it goes through the store's reading cache
+    // (`Store::reading_rows`), which the first call fills. The mark and the
+    // pull each dirty that cache exactly once, so for those two only the
+    // first call does the refresh the label names — a second would time a
+    // clean cache hit. The first serialised CI job shows it: 53.96, 44.24,
+    // 18.92 ms for the warm read, falling as the cache settles, and 21.42,
+    // 20.71, 13.09 after the mark.
     let (all, _) = time("reading() cold", || store.reading());
-    budget.fastest("reading() warm", 190.0, || store.reading());
+    budget.time("reading() warm", 190.0, || store.reading());
     let first = &all[10];
     // The first mark is the one that writes the row; a second would time a
     // repeat of an unchanged write, so this one is timed once.
@@ -170,15 +177,20 @@ fn timing_reading_list_at_scale() {
             .mark_read(&first.subscription_id, &first.remote_id)
             .unwrap()
     });
-    budget.fastest("reading() after a mark", 40.0, || store.reading());
-    budget.fastest("responses_to", 5.0, || {
+    budget.time("reading() after a mark", 40.0, || store.reading());
+    // `prepare_cached`: the first call parses the statement, and at a fifth
+    // of a millisecond that parse is most of the figure (0.19, 0.00, 0.00).
+    budget.time("responses_to", 5.0, || {
         store.responses_to(&first.origin, &first.remote_id)
     });
+    // A pull that changes nothing writes nothing and leaves nothing behind,
+    // and its runs sit together (227.57, 225.66, 202.41), so the fastest of
+    // three is a sample of one quantity here.
     let pull = unchanged_pull();
     budget.fastest("merge an unchanged pull of 2k", 410.0, || {
         store.merge_reading(&pull, false, &kinds).unwrap()
     });
-    budget.fastest("reading() after the pull", 45.0, || store.reading());
+    budget.time("reading() after the pull", 45.0, || store.reading());
     budget.done();
 }
 
@@ -211,10 +223,13 @@ fn timing_pace_layered_feed_at_scale() {
         store.put_changelog(&r.origin, &r.remote_id, &log).unwrap();
     }
     let mut budget = Budget::default();
-    // A read and a pure map, so each is read against its fastest of three:
-    // at a budget of 8 ms a single scheduling hiccup is the whole figure.
-    let logs = budget.fastest("cached_changelogs (300)", 8.0, || store.cached_changelogs());
+    // Timed once: it is the first query this store sees, and its runs fell
+    // 1.08, 0.50, 0.24 ms on CI as SQLite's and the system's page caches
+    // filled. Nothing of Burrow's is warming, but a series that falls 4.5x
+    // isn't three samples of one quantity either, so the first call stands.
+    let logs = budget.time("cached_changelogs (300)", 8.0, || store.cached_changelogs());
     assert_eq!(logs.len(), LOGS);
+    // A pure map over rows already in memory: no store, nothing kept.
     let facts = budget.fastest("RowFacts, UI thread (4k rows)", 8.0, || {
         rows.iter()
             .map(|r| blyg_core::pace::RowFacts::of(r, false))

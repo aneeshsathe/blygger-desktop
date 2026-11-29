@@ -248,19 +248,26 @@ fn reading_screen_steps(cx: &mut TestAppContext, meter: impl FnOnce(&LiveBackend
     // Let the burst's follow-up work (ItemsChanged's requery) finish, so it
     // isn't measured as part of opening a post below.
     settle(cx);
-    // Both are reads that leave nothing behind (`source_entries` rebuilds
-    // the list from what's in memory each call, `unread_count` is one
-    // query), so each is read against its fastest of three runs. They are
-    // the two thinnest budgets in this report — the first serialised CI job
-    // printed 7.22 ms against 10 and 20.06 against 20 — and the fastest of
-    // three is what tells a floor from a hiccup: three runs landing
-    // together near 20 ms mean `source_entries` has grown since the figures
-    // below (Mentions, trails, hoppers and folders all list through it),
-    // which wants looking at rather than a wider budget.
-    meter.step_fastest(cx, "unread count", cost(10.0, 0.25), |_| {
+    // Timed once: `unread_count` reads the store's reading cache
+    // (`Store::reading_rows`), so a second call would time a cache hit
+    // rather than the count. The thinnest budget here (7.22 ms against 10
+    // on the first serialised CI job), and thin because of the budget, not
+    // because of the measurement.
+    meter.step(cx, "unread count", cost(10.0, 0.25), |_| {
         live.unread_count()
     });
     // CI: 5.6, 7.1, 9.7, 10.3 ms; 1.5x 10.3 is 15.4, up to 20.
+    //
+    // Read against its fastest of three: `source_entries` rebuilds the list
+    // from what's already in memory on every call (no store, no cache it
+    // fills), so its runs are three samples of one quantity. The first
+    // serialised job measured 20.06 ms — the job's only overrun, and twice
+    // what it measured on the contended runs above, which is the wrong
+    // direction for contention. Three runs landing together near 20 ms mean
+    // `source_entries` has grown since those figures (Mentions, trails,
+    // hoppers and folders all list through it) and wants looking at; a best
+    // of three near 8 ms means 20.06 was a hiccup. Either answer is worth
+    // more than a wider budget.
     meter.step_fastest(cx, "sources pane entries", cost(20.0, 0.25), |cx| {
         view.read_with(cx, |v, _| v.source_entries().len())
     });
@@ -420,25 +427,19 @@ fn pairwise(
     next
 }
 
-/// The reorder at scale, old against new (the old one only in release:
-/// it's quadratic).
+/// The reorder at scale.
+///
+/// It used to time the quadratic `pairwise` scan beside it, to show what
+/// `keep_order` replaced. That cost 7.8 s of every timing run to re-prove a
+/// settled fact, and proved nothing the suite doesn't: that the two agree
+/// is `keep_order_matches_the_pairwise_scan`, which runs in the blocking
+/// job on every pull request.
 #[test]
 #[ignore = "timing: run by the CI timing job"]
 fn timing_keep_order_at_scale() {
     let all = synth::reading(rows(), 5);
     let held = all.clone();
     let mut budget = Budget::default();
-    if !cfg!(debug_assertions) {
-        let fresh = all.clone();
-        let t = Instant::now();
-        let old = pairwise(&held, &fresh);
-        eprintln!(
-            "{:<44} {:>9.2} ms",
-            "reorder, pairwise (before)",
-            t.elapsed().as_secs_f64() * 1e3
-        );
-        assert_eq!(old.len(), all.len());
-    }
     let fresh = all.clone();
     // CI's macOS runner: 24 and 49 ms (about 2x apart) in the runs that
     // went over the old 20; under 20 in the others.

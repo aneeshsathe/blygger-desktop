@@ -152,11 +152,26 @@ impl Budget {
     }
 
     /// Time `f` [`FASTEST_REPS`] times and read the fastest run against
-    /// `ms`: one descheduled run then costs nothing. Only for a step that
-    /// is cheap to repeat and the same work each time — a query, a pure
-    /// function, a render, a merge that changes nothing. A step that leaves
-    /// something behind (a first write, a cache it fills) goes through
-    /// [`time`](Self::time). The last run's output is handed back.
+    /// `ms`: one descheduled run then costs nothing. The last run's output
+    /// is handed back.
+    ///
+    /// Only for a step whose runs are **samples of one quantity**: a pure
+    /// function, a render, a merge that changes nothing. The minimum of
+    /// runs that aren't is just the cheapest path through the step, and a
+    /// slowdown anywhere else in it goes unseen — so a step that leaves
+    /// anything behind for the next run to find goes through
+    /// [`time`](Self::time). That includes a cache the first call fills
+    /// **inside something the step calls**, which is easy to miss: five
+    /// sites here had to be taken back off `fastest` because they read
+    /// `Store::reading_rows`, whose cache the first call warms, and two of
+    /// those followed a write that dirtied it — so only their first run
+    /// measured the refresh their label named.
+    ///
+    /// The printed runs are the check: they sit together when they are one
+    /// quantity (227.57 225.66 202.41), and fall when they aren't (53.96
+    /// 44.24 18.92). A line whose runs fall far enough says so, and means
+    /// the step wanted `time`, or wants warming up before the part being
+    /// timed.
     pub fn fastest<T>(&mut self, what: &str, ms: f64, mut f: impl FnMut() -> T) -> T {
         let mut took = Vec::with_capacity(FASTEST_REPS);
         let mut out = None;
@@ -171,7 +186,12 @@ impl Budget {
     }
 
     /// [`fastest`](Self::fastest) once its runs are timed: the fastest is
-    /// the figure, and the others are printed beside it.
+    /// the figure, the others are printed beside it, and a series that
+    /// falls by [`FALLING`] or more is said to be falling. That last is a
+    /// label, never an assertion: a ratio between two measured times would
+    /// be one more wall-clock bound to go red on a slow machine, which is
+    /// what this module exists to stop. It tells a reader of the job's log
+    /// that the step wanted [`time`](Self::time).
     fn fastest_of(&mut self, what: &str, took: &[Duration], ms: f64) {
         let Some(&best) = took.iter().min() else {
             return;
@@ -180,7 +200,17 @@ impl Budget {
             .iter()
             .map(|d| format!("{:.2}", d.as_secs_f64() * 1e3))
             .collect();
-        self.note(what, best, ms, &format!("  fastest of {}", runs.join(" ")));
+        let note = if falling(took) {
+            "  ← falling, so these runs aren't one quantity"
+        } else {
+            ""
+        };
+        self.note(
+            what,
+            best,
+            ms,
+            &format!("  fastest of {}{note}", runs.join(" ")),
+        );
     }
 
     /// Note `took` (measured by the test: a median, an awake time, say) if
@@ -212,6 +242,22 @@ impl Budget {
 
 /// How many times [`Budget::fastest`] runs a step, keeping the fastest.
 pub const FASTEST_REPS: usize = 3;
+
+/// How far apart a step's slowest and fastest runs have to be for
+/// [`Budget::fastest`] to call the series falling. The runs that were one
+/// quantity on CI's first serialised job spread 1.12x and 1.20x; the ones
+/// that weren't spread 1.49x, 1.64x, 2.85x and 4.50x. 1.4 sits in the gap.
+const FALLING: f64 = 1.4;
+
+/// Whether `took`'s runs are too far apart to be samples of one quantity,
+/// so the fastest of them is the cheapest path through the step and not a
+/// figure for it. Nothing asserts on this: it labels a printed line.
+fn falling(took: &[Duration]) -> bool {
+    let (Some(best), Some(worst)) = (took.iter().min(), took.iter().max()) else {
+        return false;
+    };
+    worst.as_secs_f64() >= best.as_secs_f64() * FALLING
+}
 
 #[expect(
     clippy::disallowed_methods,
