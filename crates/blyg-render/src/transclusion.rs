@@ -127,6 +127,12 @@ impl Resolver for NoResolver {
 pub enum UnresolvedReason {
     UnknownItem,
     Draft,
+    /// An own item published privately (`status: private`, studio 0.73,
+    /// studio#178): local, never on the public surface, and not a draft.
+    /// Only a caller that may see private things hears this; one that may not
+    /// hears [`UnresolvedReason::UnknownItem`], because a hidden item is not
+    /// one of ours (transclusion.ts `resolveTarget`, `restricted`).
+    Private,
     Withdrawn,
     Ambiguous,
     SourceWithdrawn,
@@ -152,6 +158,8 @@ impl fmt::Display for UnresolvedReason {
         let s = match self {
             UnresolvedReason::UnknownItem => "unknown item",
             UnresolvedReason::Draft => "item is a draft, not published",
+            // transclusion.ts `PRIVATE_REASON` (studio 0.73).
+            UnresolvedReason::Private => "item is private",
             UnresolvedReason::Withdrawn => "item is withdrawn",
             UnresolvedReason::Ambiguous => "ambiguous id: imported from more than one origin",
             UnresolvedReason::SourceWithdrawn => "source withdrawn by origin",
@@ -186,6 +194,7 @@ impl UnresolvedReason {
         match self {
             UnresolvedReason::UnknownItem => "it isn't in your posts or your reading list".into(),
             UnresolvedReason::Draft => "that post is still a draft".into(),
+            UnresolvedReason::Private => "that post is private, so it can't be quoted".into(),
             UnresolvedReason::Withdrawn => "that post has been withdrawn".into(),
             UnresolvedReason::Ambiguous => {
                 "more than one blyg you read has an item with this id".into()
