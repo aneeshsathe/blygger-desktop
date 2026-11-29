@@ -14,9 +14,19 @@
 #   fmt         cargo fmt --check (with --fix, formats first)
 #   clippy      clippy on every crate and target, warnings are errors
 #   test        the workspace's tests
-#   wording     blyg-app's tests with UI text spelled as Windows shows it
-#               (Ctrl+B, not ⌘B), so a test expecting Mac glyphs fails on a
-#               Mac too (skills/burrow-cross-platform, "Testing wording").
+#   wording     the blyg-app tests Windows never runs, with UI text spelled as
+#               Windows shows it (Ctrl+B, not ⌘B), so a test expecting Mac
+#               glyphs fails on a Mac too (skills/burrow-cross-platform,
+#               "Testing wording"). Those tests only: one that runs on both
+#               platforms already gets Windows' wording from the windows job,
+#               which runs the same cargo test natively, beside the macOS job
+#               and minutes earlier — so the whole suite again was the check
+#               job's 220s twice over, to cover 30 tests. The filters name
+#               what Windows doesn't compile (the updater's tests, which drive
+#               ditto and codesign; keymap::mac_only; the macOS spellchecker;
+#               the verification script), and
+#               crates/blyg-core/tests/it/wording_scan.rs fails when such a
+#               test isn't named here, or a filter names none of them.
 #               Skipped by default on Windows, where it is the normal spelling.
 #   extensions  format check of extensions/community.toml (no network)
 #   ci-skip     no code reads a path CI may skip (scripts/ci-skip.py check)
@@ -88,7 +98,8 @@ for step in "${steps[@]}"; do
       run cargo fmt --all -- --check ;;
     clippy) run cargo clippy --workspace --all-targets --locked -- -D warnings ;;
     test) run cargo test --workspace --locked ;;
-    wording) run env BLYGGER_TEST_SPELLING=windows cargo test -p blyg-app --locked ;;
+    wording) run env BLYGGER_TEST_SPELLING=windows cargo test -p blyg-app --locked -- \
+      update::tests:: composer::spell_mac:: keymap::mac_only:: the_verify_script_ ;;
     extensions) run "$PY" scripts/community-extensions.py check ;;
     ci-skip) run "$PY" scripts/ci-skip.py check ;;
     docs) run scripts/build-site.sh ;;
