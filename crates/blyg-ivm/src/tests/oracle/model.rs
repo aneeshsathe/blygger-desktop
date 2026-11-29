@@ -44,12 +44,17 @@
 //! # A model is a parameter
 //!
 //! [`Model`] and [`OrderModel`] are handed **every world so far**, not just
-//! the latest. Every model here is a *snapshot* model and reads only
-//! `worlds.last()`. A later wave's operators are not functions of the
-//! current world at all — Burrow's `keep_order` leaves already-held rows
-//! where they were, and its pace-layered order is a replay of the whole
-//! history — so they need a *replay* model. Taking the whole slice is what
-//! lets that wave add a second model rather than a second harness.
+//! the latest. Every model *here* is a *snapshot* model and reads only
+//! `worlds.last()`. The operators in `crate::history` are not functions of
+//! the current world at all — Burrow's `keep_order` leaves already-held
+//! rows where they were, and the pace-layered order's entry clock is when
+//! the reader first saw an item — so they need a *replay* model, which is
+//! in [`super::replay`]. Taking the whole slice is what let that be a
+//! second model rather than a second harness.
+//!
+//! The domain functions the replay models read — [`ident_of`],
+//! [`layer_of`], [`maintenance_of`] — are here with the rest, because what
+//! a `Row` means is the generator's business and not an operator's.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Debug;
@@ -81,8 +86,23 @@ pub fn window() -> Range<usize> {
     WINDOW_START..WINDOW_END
 }
 
+/// How many distinct **row identities** the keys share.
+///
+/// Ten identities over [`KEYS`] keys, so keys 10 to 13 carry the same
+/// identity as 0 to 3: whenever both of such a pair are in the collection,
+/// one identity reaches `keep_order` twice, which is the duplicate case its
+/// "the first of a key wins" exists for. Burrow's own duplicate is a post
+/// that is both a reading row and one of your own, so the identity is the
+/// post and the key is the place it came from — which is why this is a
+/// function of the key alone and an update can never change it.
+/// `census::Census::duplicate_idents` is what says how often it happens.
+pub const IDENTS: u8 = 10;
+
 /// A row's key.
 pub type Key = u8;
+
+/// What `keep_order` treats as one row: see [`IDENTS`].
+pub type Ident = u8;
 
 /// A group key, for the operators that re-key by group.
 pub type Group = u8;
@@ -133,6 +153,28 @@ pub fn groups_of(_key: &Key, row: &Row) -> Vec<Group> {
 /// The one group a row is counted in.
 pub fn group_of(_key: &Key, row: &Row) -> Group {
     row.slot
+}
+
+/// The row identity `keep_order` keeps an order of: the key's, modulo
+/// [`IDENTS`], so two keys can carry one identity and an update never
+/// changes one. See [`IDENTS`].
+pub fn ident_of(key: &Key, _row: &Row) -> Ident {
+    key % IDENTS
+}
+
+/// An entry's pace layer: its slot, so layers 0 to 2 of the six are
+/// reached and a tick sinks different entries by different amounts (a
+/// uniform sink would preserve the order and the law would see nothing).
+pub fn layer_of(row: &Row) -> usize {
+    usize::from(row.slot)
+}
+
+/// Whether a new version of a row was maintenance, and so climbs no place:
+/// a row that does not pass the filter. One domain bit, read two ways —
+/// the filter's and the pace order's — which is deliberate: it keeps a
+/// quarter of the updates from climbing without widening the world.
+pub fn maintenance_of(row: &Row) -> bool {
+    !lives(row)
 }
 
 /// The difference between two collections, as a canonical batch: one delta

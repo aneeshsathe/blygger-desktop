@@ -1,8 +1,14 @@
 //! The coverage census: how often the generator reaches the states the
 //! laws are for.
 //!
-//! A floor on a count, not a feeling. Three states matter, because each
-//! one is the only place a particular class of bug shows:
+//! A floor on a count, not a feeling. Six states matter, because each one
+//! is the only place a particular class of bug shows. Three are for the
+//! world functions and three for the history ones
+//! ([`crate::history`]) — a held row that would move under a world-function
+//! order, a row identity reaching one refresh twice, and a tick landing on
+//! a collection of mixed pace layers.
+//!
+//! The first three:
 //!
 //! - **promotion** — a row the previous world held, *unchanged*, at a rank
 //!   past the window, which enters the window next. An index that drops or
@@ -38,6 +44,22 @@
 //! A fourth state law (g) needs — a parameter change that changes nothing —
 //! is counted by `param::census` rather than here, because it is a
 //! property of the schedule and not of the world.
+//! And the three the replay law needs:
+//!
+//! - **a held row that would move** — a row the previous world held whose
+//!   place in the *incoming* order changed. A world-function order moves
+//!   it; `keep_order` must leave it where it was, and this is the only
+//!   state in which the two give different answers. A generator that never
+//!   reached it would pass the replay law and the snapshot law alike, and
+//!   `Fault::KeepResorts` would be caught by nothing.
+//! - **a duplicated identity** — one row identity carried by two
+//!   collection keys at once, which is the only state `keep_order`'s "the
+//!   first of a key wins" is reachable in, and the only one in which it is
+//!   not idempotent.
+//! - **a layered tick** — an arrival onto a collection holding a row of
+//!   non-zero pace layer. A tick onto rows that are all in one layer sinks
+//!   them all by the same amount and so preserves the order: the layered
+//!   sink, which is the whole of the pace order, would not be under test.
 //!
 //! The census also counts how often each [`Illegal`](crate::Illegal)
 //! variant is reached, because a refusal nothing ever asks for is not
@@ -58,6 +80,23 @@
 //! | match count 0 → more | 587 | 1,583 |
 //! | match count more → 0 | 551 | 1,581 |
 //! | winner moved in place | 402 | 31 |
+//! | a held row that would move | 1,982 | 1,830 |
+//! | a duplicated identity | 2,244 | 1,397 |
+//! | a layered tick | 1,137 | 2,183 |
+//!
+//! The three for the replay law want reading beside the first three
+//! rather than under them. They are reached *often* — half the steps or
+//! so — and that is not the generator being lucky: a held row's place in
+//! the incoming order changes whenever any row's slot is edited, an
+//! identity is duplicated whenever two of fourteen keys ten apart are
+//! held at once, and a tick lands on mixed layers whenever a slot differs
+//! anywhere. They are frequent *because* the domains are narrow, which is
+//! the same reason the boundary tie is. The one state that is scarce is
+//! the one that needs two correlated steps, and it is not one of these.
+//! Nor is the layered tick helped by correlation at all — it is **twice**
+//! as common uncorrelated, since an independently drawn world mixes its
+//! slots more — and the floor is set from the correlated column, which is
+//! the one the laws run on.
 //!
 //! | refusal | asked for |
 //! |---|---|
@@ -151,6 +190,21 @@ pub struct Census {
     /// winner. An argmax that recomputed a group only when the batch named
     /// its winner is right until this happens.
     pub winner_moves_in_place: usize,
+    /// Steps where a held row **would have moved** under a world-function
+    /// order and must not: its rank in the incoming order changed while
+    /// the row itself was already held. The only state in which
+    /// `keep_order` and a re-sort give different answers, so the only one
+    /// the replay law can be earning its keep in.
+    pub held_rows_that_would_move: usize,
+    /// Steps where one row identity reached the refresh **twice**: two
+    /// collection keys carrying it. `keep_order`'s "the first of a key
+    /// wins" is only reachable here.
+    pub duplicate_idents: usize,
+    /// Steps where a tick landed on a collection holding a row of
+    /// **non-zero layer**. A tick that only ever sank layer-zero rows
+    /// would sink them all by the same amount and preserve the order, so
+    /// nothing about the layers would be under test.
+    pub layered_ticks: usize,
     /// How often each refusal was asked for, by the variant's name.
     pub refusals: BTreeMap<&'static str, usize>,
 }
@@ -167,6 +221,9 @@ impl Census {
         self.matches_appear += other.matches_appear;
         self.matches_vanish += other.matches_vanish;
         self.winner_moves_in_place += other.winner_moves_in_place;
+        self.held_rows_that_would_move += other.held_rows_that_would_move;
+        self.duplicate_idents += other.duplicate_idents;
+        self.layered_ticks += other.layered_ticks;
         for (what, count) in &other.refusals {
             *self.refusals.entry(what).or_insert(0) += count;
         }
@@ -369,6 +426,31 @@ pub fn count(h: &History) -> Census {
         out.matches_appear += usize::from(appear);
         out.matches_vanish += usize::from(vanish);
         out.winner_moves_in_place += usize::from(winner_moved_in_place(before, after));
+        // --- the states the replay law is for ---------------------------
+        //
+        // A held row whose place in the *incoming* order changed. A world
+        // function would move it; `keep_order` must not, and this is the
+        // only state in which the two give different answers. A row in
+        // both worlds was in the collection at the previous refresh, so
+        // it was held.
+        out.held_rows_that_would_move += usize::from(after.keys().any(|key| {
+            before.contains_key(key) && model::rank_in(before, *key) != model::rank_in(after, *key)
+        }));
+
+        // One row identity carried by two keys at once: "the first of a
+        // key wins" is reachable nowhere else.
+        let mut idents: BTreeMap<u8, usize> = BTreeMap::new();
+        for (key, row) in after {
+            *idents.entry(model::ident_of(key, row)).or_insert(0) += 1;
+        }
+        out.duplicate_idents += usize::from(idents.values().any(|held| *held > 1));
+
+        // A tick onto a collection holding a row of non-zero pace layer:
+        // without one, every entry sinks by the same amount and the
+        // layered sink is not under test at all.
+        let ticks = batch.iter().any(|delta| delta.is_arrival());
+        let layered = before.values().any(|row| model::layer_of(row) > 0);
+        out.layered_ticks += usize::from(ticks && layered);
     }
     out
 }

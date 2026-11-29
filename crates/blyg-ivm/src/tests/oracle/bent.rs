@@ -25,6 +25,12 @@
 //! ranks whose occupant changed, read off a before-and-after snapshot —
 //! not the engine's. That keeps the control independent of the code it is
 //! calibrating, and it is sound, so [`Fault::None`] passes law (f).
+//!
+//! [`Fault`] is the one list of faults in the crate, and the last five of
+//! its variants belong to the history operators ([`crate::history`]);
+//! the bent operators carrying those are in
+//! [`history_bent`](super::history_bent), because they are recomputes over
+//! a whole collection rather than variations on the three here.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -94,6 +100,25 @@ pub enum Fault {
     /// A reparameterise that answers with its new collection instead of
     /// the difference the parameter change makes.
     ReparamEmitsState,
+    /// A `keep_order` that holds nothing, so every row is a newcomer and
+    /// the answer is the incoming order: `keep_order` read as a **world
+    /// function**, and provably right about that question. The fault the
+    /// replay law exists for. Lives in [`history_bent`](super::history_bent).
+    KeepResorts,
+    /// A `keep_order` that puts the newcomers after the held rows rather
+    /// than on top.
+    KeepNewAtBottom,
+    /// A `keep_order` that gives a new identity one rank rather than one
+    /// per row carrying it: the duplicate is dropped instead of the first
+    /// of a key winning.
+    KeepDropsDuplicate,
+    /// A `keep_order` that never frees a departed row. Output-correct for
+    /// ever, and for a history operator the leak is in the very state its
+    /// answer depends on.
+    KeepLeaksRows,
+    /// A pace-layered order whose tick enters the newcomer on top and does
+    /// **not** sink the others.
+    PaceDoesNotSink,
 }
 
 /// How many faults there are.
@@ -102,7 +127,7 @@ pub enum Fault {
 /// but not spliced into [`Fault::next`]'s chain, fails a test rather than
 /// quietly going uncontrolled: the chain would end twice and `all()` would
 /// come back short.
-pub const FAULTS: usize = 18;
+pub const FAULTS: usize = 23;
 
 impl Fault {
     /// The fault after this one, or `None` at the end of the list.
@@ -130,7 +155,14 @@ impl Fault {
             Self::JoinForgetsRetraction => Some(Self::ArgMaxOnlyWhenWinnerChanges),
             Self::ArgMaxOnlyWhenWinnerChanges => Some(Self::UnionCollidesKeys),
             Self::UnionCollidesKeys => Some(Self::ReparamEmitsState),
-            Self::ReparamEmitsState => None,
+            Self::ReparamEmitsState => Some(Self::KeepResorts),
+            // The history operators' faults; the bent operators carrying
+            // them are in `history_bent`.
+            Self::KeepResorts => Some(Self::KeepNewAtBottom),
+            Self::KeepNewAtBottom => Some(Self::KeepDropsDuplicate),
+            Self::KeepDropsDuplicate => Some(Self::KeepLeaksRows),
+            Self::KeepLeaksRows => Some(Self::PaceDoesNotSink),
+            Self::PaceDoesNotSink => None,
         }
     }
 
