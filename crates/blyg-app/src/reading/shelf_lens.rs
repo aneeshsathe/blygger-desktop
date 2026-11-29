@@ -80,6 +80,10 @@ impl MainView {
 }
 
 #[cfg(test)]
+#[path = "shelf_lens_tests.rs"]
+mod sync_note_tests;
+
+#[cfg(test)]
 mod tests {
     // Not `super::*`: it brings in GPUI's own `test`.
     use super::{SyncState, state_note, toggled_toast};

@@ -997,6 +997,10 @@ impl BrowserSignIn {
 }
 
 #[cfg(test)]
+#[path = "oauth_permission_tests.rs"]
+mod permission_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

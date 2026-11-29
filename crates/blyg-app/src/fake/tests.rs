@@ -148,3 +148,18 @@ fn upload_returns_relative_media_url() {
         .unwrap();
     assert!(m.url.starts_with("media/") && m.url.ends_with(".png"));
 }
+
+/// --- shelf sync --- The sample blyg's ceiling is the real one. It refused
+/// a 51st saved post long after contract 7 raised the cap to
+/// `blyg_core::shelf::SHELF_MAX` (1,000) — unreachable with the sample
+/// data, and exactly the kind of number that drifts because nothing reads
+/// it (user testing follow-up, 0.29.2).
+#[test]
+fn the_sample_shelf_refuses_at_the_real_ceiling() {
+    let msg = super::shelf::over_capacity();
+    assert!(
+        msg.contains(&blyg_core::shelf::SHELF_MAX.to_string()),
+        "{msg}"
+    );
+    assert!(!msg.contains("50 posts"), "{msg}");
+}

@@ -44,10 +44,11 @@ fn the_no_disclosure_notice_says_what_is_lost_and_what_to_do_instead() {
         NO_DISCLOSURE_TOAST,
         "This blyg records AI disclosure itself"
     );
-    // What is lost: the model and the sources, so a blyg a scope drew on is
-    // never told (spec §16.3's `source` mention can't be sent without them).
+    // What is lost: the model and the sources, so the blygs the text drew on
+    // get no credit in the post and no mention (spec §16.3's `source`
+    // mention can't be sent without them).
     assert!(NO_DISCLOSURE_TOAST_SUB.contains("no model and no sources"));
-    assert!(NO_DISCLOSURE_TOAST_SUB.contains("never told"));
+    assert!(NO_DISCLOSURE_TOAST_SUB.contains("get no credit and no mention"));
     // What to do instead, in the same breath.
     assert!(NO_DISCLOSURE_TOAST_SUB.contains("Generate on the blyg"));
     // Same rules as the newer-studio notice: no contract numbers, nothing
@@ -87,4 +88,36 @@ fn the_private_posts_notice_names_the_permission_not_an_update() {
     // And the newer-studio notice still says its own thing, so one can't
     // be mistaken for the other.
     assert!(super::newer_toast_sub().contains("newer than this Burrow"));
+}
+
+/// --- private items --- Every word of the no-disclosure notice names
+/// something the author can see. It is read mid-draft by someone who has
+/// never opened the protocol: "a blyg a scope drew on" asked them to know
+/// that a gap's instruction is called a scope and that a scope reads blygs
+/// (user testing, 0.29.2). A mention they do know — it has its own screen.
+#[test]
+fn the_no_disclosure_notice_uses_no_gap_vocabulary() {
+    let sub = super::NO_DISCLOSURE_TOAST_SUB;
+    for word in ["scope", "provenance", "contract", "TK", "gap"] {
+        assert!(!sub.contains(word), "{sub:?} says {word:?}");
+    }
+    // What the author can see instead: the blygs the text read, and that
+    // they are neither credited in the post nor sent a mention.
+    assert!(sub.contains("the blygs it read"), "{sub}");
+    assert!(sub.contains("no mention"), "{sub}");
+}
+
+/// A sticky notice says how to get rid of it, and names a key as well as
+/// the click: these three use the toast's second line for their own body,
+/// so they never reached `show_toast_until_dismissed`'s "Click to
+/// dismiss", and nothing cleared them from the keyboard at all (user
+/// testing, 0.29.2).
+#[test]
+fn a_sticky_notice_names_both_ways_out() {
+    let line = crate::app::chrome::STICKY_DISMISS;
+    assert_eq!(line, "Click or press esc to dismiss");
+    // Spelled the same on both platforms: no glyph to respell.
+    assert!(
+        !line.contains('⌘') && !line.contains('⌥') && !line.contains('⇧') && !line.contains('⌃')
+    );
 }

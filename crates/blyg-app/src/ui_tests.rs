@@ -806,3 +806,55 @@ fn disconnect_forgets_token_and_url(cx: &mut TestAppContext) {
     // …and it offers to connect again.
     assert!(view.read_with(cx, |v, _| v.sheet.is::<crate::app::ConnectSheet>()));
 }
+
+/// --- private items --- A sticky notice goes on esc. The three this
+/// release can raise set `guards.sticky_toast` by hand and were cleared
+/// only by `chrome.rs`'s click listener, so a keyboard-only user could not
+/// get rid of the card at all (user testing, 0.29.2).
+#[gpui_kit::test]
+fn esc_dismisses_a_sticky_notice(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup(cx);
+    view.update(cx, |v, cx| v.private_items_hidden(cx));
+    cx.run_until_parked();
+    view.read_with(cx, |v, _| {
+        let t = v.toast.as_ref().expect("the notice");
+        assert_eq!(
+            t.text.as_ref(),
+            crate::app::server_notice::PRIVATE_HIDDEN_TOAST
+        );
+        assert!(v.studio.guards.sticky_toast.is_some(), "it should stay up");
+    });
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    view.read_with(cx, |v, _| {
+        assert!(v.toast.is_none(), "esc left the notice up");
+        assert!(v.studio.guards.sticky_toast.is_none());
+    });
+}
+
+/// …and esc means what it always meant once the notice has gone: the
+/// notice takes the first one, the open sheet the next. Everything else
+/// esc does (clearing a search, leaving a screen, cancelling a sheet) is a
+/// key-down handler, which runs only after the bindings, so the action has
+/// to hand the key back when there is no notice to clear.
+#[gpui_kit::test]
+fn a_notice_takes_esc_first_and_the_sheet_keeps_the_next(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup(cx);
+    cx.dispatch_action(super::Disconnect);
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |v, _| v.sheet.is::<crate::app::DisconnectSheet>()));
+    view.update(cx, |v, cx| v.provenance_unavailable(cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    view.read_with(cx, |v, _| {
+        assert!(v.toast.is_none(), "the notice went");
+        assert!(v.sheet.is_open(), "and took the sheet with it");
+    });
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(
+        view.read_with(cx, |v, _| !v.sheet.is_open()),
+        "esc never reached the sheet"
+    );
+}
