@@ -25,6 +25,7 @@
 // the helpers below are visible to them).
 mod background;
 mod conditional;
+mod lens_arming; // --- reading cadence ---
 mod links;
 mod maths;
 mod sign_in_path;
