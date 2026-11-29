@@ -422,6 +422,26 @@ impl LiveBackend {
         self.e().store.row(id).ok_or(CoreError::NotFound)
     }
 
+    /// --- precise changes --- Emit the one item row a change moved:
+    /// `was` is the row read *before* it (`None` for a row that wasn't
+    /// there), and the row is read again here. A row that didn't move
+    /// emits nothing (`RowChange::moved`).
+    ///
+    /// `CoreEvent::ItemRows` is `ItemsChanged` with the row in it
+    /// (`CoreEvent::coarse`), so it is only right where this item's own
+    /// row is the whole of what changed. A path that also writes
+    /// something an `Item` doesn't carry (`set_syndication`: the entries
+    /// are their own table), or that can move a second row
+    /// (`resolve_conflict` with `Resolution::KeepBoth` puts the local
+    /// copy in a new draft), says `ItemsChanged` and means it: a precise
+    /// event that under-reports is worse than a coarse one, because the
+    /// consumer that trusts it has no way to notice.
+    fn item_moved(&self, id: &LocalId, was: Option<Item>) {
+        if let Some(change) = crate::RowChange::moved(id.clone(), was, self.item(id)) {
+            self.e().emit(CoreEvent::ItemRows(vec![change]));
+        }
+    }
+
     fn server_id(&self, id: &LocalId) -> Result<String> {
         self.row(id)?
             .item
@@ -1375,7 +1395,7 @@ impl Backend for LiveBackend {
 
     fn create_scratch(&self, kind: Kind, content_md: &str) -> Result<LocalId> {
         let id = self.e().store.create_scratch(kind, content_md)?;
-        self.e().emit(CoreEvent::ItemsChanged);
+        self.item_moved(&id, None);
         Ok(id)
     }
 
@@ -1386,8 +1406,9 @@ impl Backend for LiveBackend {
             self.upload_scratch_media(id, &row.item.content_md)?;
             row = self.row(id)?;
             let kind = promotion_kind(row.item.kind, &row.item.content_md);
+            let was = row.item.clone();
             self.e().store.promote_scratch(id, kind)?;
-            self.e().emit(CoreEvent::ItemsChanged);
+            self.item_moved(id, Some(was));
             self.wake();
             kind
         } else {
@@ -1579,6 +1600,7 @@ impl Backend for LiveBackend {
 
     fn withdraw(&self, id: &LocalId, note: Option<&str>) -> Result<u32> {
         let sid = self.server_id(id)?;
+        let was = self.item(id);
         let _net = self.e().net_lock();
         let (v, revision) = self.command(id, &sid, |rev| self.e().api.withdraw(&sid, rev, note))?;
         self.e().store.set_revision(id, revision)?;
@@ -1590,7 +1612,7 @@ impl Backend for LiveBackend {
         // --- reading cadence --- withdrawn is a reason the lens always
         // counts, and no cheap read of ours shows an own post changing.
         self.e().lens_moved();
-        self.e().emit(CoreEvent::ItemsChanged);
+        self.item_moved(id, was);
         Ok(v)
     }
 
@@ -1681,7 +1703,9 @@ impl Backend for LiveBackend {
             }
         }
         self.e().store.delete_item(id)?;
-        self.e().emit(CoreEvent::ItemsChanged);
+        // The row read at the top of this function, which is what a
+        // consumer needs to take it out of the right place.
+        self.item_moved(id, Some(row.item));
         self.e().emit_status();
         Ok(())
     }
@@ -1758,27 +1782,29 @@ impl Backend for LiveBackend {
         // `POST /api/items {mode: "fork"}` answers with the new draft.
         let w = self.e().track(self.e().api.fork(of))?;
         let id = self.e().store.insert_from_server(&w)?;
-        self.e().emit(CoreEvent::ItemsChanged);
+        self.item_moved(&id, None);
         Ok(id)
     }
 
     fn set_responses(&self, id: &LocalId, mode: ResponsesMode) -> Result<bool> {
         let sid = self.server_id(id)?;
+        let was = self.item(id);
         let w = self.command(id, &sid, |rev| self.e().api.set_responses(&sid, rev, mode))?;
         let (showing, got) = (w.shows_responses(), w.responses_mode());
         self.e().store.set_revision(id, w.revision)?;
         self.e().store.set_responses(id, showing, got)?;
-        self.e().emit(CoreEvent::ItemsChanged);
+        self.item_moved(id, was);
         Ok(showing)
     }
 
     fn set_highlight(&self, id: &LocalId, mode: HighlightMode) -> Result<bool> {
         let sid = self.server_id(id)?;
+        let was = self.item(id);
         let w = self.command(id, &sid, |rev| self.e().api.set_highlight(&sid, rev, mode))?;
         let (on, got) = (w.highlights(), w.highlight);
         self.e().store.set_revision(id, w.revision)?;
         self.e().store.set_highlight(id, on, got)?;
-        self.e().emit(CoreEvent::ItemsChanged);
+        self.item_moved(id, was);
         Ok(on)
     }
 
@@ -2046,7 +2072,7 @@ impl Backend for LiveBackend {
             .e()
             .store
             .create_stub(of, content_md, self.e().debounce_ms())?;
-        self.e().emit(CoreEvent::ItemsChanged);
+        self.item_moved(&id, None);
         self.wake();
         Ok(id)
     }
