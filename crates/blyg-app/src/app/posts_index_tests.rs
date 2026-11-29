@@ -30,10 +30,11 @@
 //! What claim 3 is **not** about: it is run with Quiet writing on, which
 //! is what takes the loose-ends summary out of the picture. That summary
 //! (`loose_ends.rs`) reads every post on a background thread after every
-//! change and stays that way — orphan-ness is a join (whether nothing
-//! points at post A depends on post B's links), and `blyg_ivm` has no
-//! join operator. So the claim is about the Posts list's own path, not
-//! about everything an item change costs the app.
+//! change and is unchanged here — orphan-ness is a join (whether nothing
+//! points at post A depends on post B's links). `blyg_ivm` has `Join` and
+//! `LeftJoin`, so that summary could be maintained the same way; it was
+//! out of scope, not out of reach. So the claim is about the Posts list's
+//! own path, not about everything an item change costs the app.
 
 use std::sync::{Arc, Mutex};
 

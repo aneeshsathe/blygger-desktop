@@ -27,8 +27,11 @@
 //! - the loose-ends summary (`loose_ends_refresh`) still reads every
 //!   post, on a background thread, and that is a **named limit**: whether
 //!   nothing points at a post depends on every other post's links, which
-//!   is a join, and `blyg_ivm` has no join operator. A precise change is
-//!   cheaper for the list; it is not yet cheaper for the line above it.
+//!   is a join. `blyg_ivm` **does** have `Join` and `LeftJoin`, so this is
+//!   a candidate for the same treatment rather than a dead end -- it was
+//!   left alone here for scope, not for want of an operator. A precise
+//!   change is cheaper for the list; it is not yet cheaper for the line
+//!   above it.
 
 use super::*;
 
