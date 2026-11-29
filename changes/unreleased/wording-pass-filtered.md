@@ -16,8 +16,12 @@ section: Development
 - **The cache-prune job no longer waits for the timing reports.** It reads
   nothing they produce, and it can't delete a cache that isn't saved yet, so
   waiting only moved the prune seven minutes later — into the window where a
-  lockfile change has two full generations of caches alive at once. One
-  generation measures 6,118 MB today, so the second puts the peak around
-  10,070 MB against GitHub's 10,000, and eviction is LRU by last access —
-  which takes the two release caches first, since only a release run
-  restores them (`scripts/ci-cache-prune.sh`).
+  lockfile change has two generations of caches alive at once. Shortening
+  that window is the whole of the change. How near the peak comes to
+  GitHub's 10 GB is deliberately not claimed here: one generation measures
+  6.12 GB today, the second generation's sizes are not measured yet, and
+  whether the documented limit is decimal or binary moves the answer by
+  more than the margin it is being compared against. What is measured is
+  the eviction order — LRU by last access, and the two release caches are
+  the least recently touched, because only a release run restores them
+  (`scripts/ci-cache-prune.sh`).
