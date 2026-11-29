@@ -65,10 +65,40 @@ impl Meter {
         cost: Cost,
         f: impl FnOnce(&mut VisualTestContext) -> T,
     ) -> T {
+        self.measured(cx, what, cost, |cx| (f(cx), None))
+    }
+
+    /// Run `f`, a step whose wall clock isn't the figure because it waits
+    /// on another thread, and read the figure it hands back instead: the
+    /// time this thread spent awake. The pauses a wait makes are a fixed
+    /// cost of waiting, not work (`blyg_core::wait::Budget` says so), and
+    /// a loaded runner stretches them several times over.
+    fn step_awake<T>(
+        &mut self,
+        cx: &mut VisualTestContext,
+        what: &str,
+        cost: Cost,
+        f: impl FnOnce(&mut VisualTestContext) -> (T, std::time::Duration),
+    ) -> T {
+        self.measured(cx, what, cost, |cx| {
+            let (out, awake) = f(cx);
+            (out, Some(awake))
+        })
+    }
+
+    /// [`step`](Self::step) and [`step_awake`](Self::step_awake): `f`'s
+    /// own figure when it has one, the clock around it otherwise.
+    fn measured<T>(
+        &mut self,
+        cx: &mut VisualTestContext,
+        what: &str,
+        cost: Cost,
+        f: impl FnOnce(&mut VisualTestContext) -> (T, Option<std::time::Duration>),
+    ) -> T {
         match self {
             Meter::Work { work, over } => {
                 work.take();
-                let out = f(cx);
+                let (out, _) = f(cx);
                 settle(cx);
                 let n = work.take();
                 let limit = (rows() as f64 * cost.steps_a_row) as u64;
@@ -78,7 +108,13 @@ impl Meter {
                 }
                 out
             }
-            Meter::Clock(budget) => budget.time(what, cost.ms, || f(cx)),
+            Meter::Clock(budget) => {
+                let t = Instant::now();
+                let (out, own) = f(cx);
+                let took = own.unwrap_or_else(|| t.elapsed());
+                budget.check(what, took, cost.ms);
+                out
+            }
         }
     }
 
@@ -165,7 +201,10 @@ fn reading_screen_steps(cx: &mut TestAppContext, meter: impl FnOnce(&LiveBackend
     // The budgets (ms) are from CI's macOS runner, over four runs
     // (`blyg_core::wait::Budget` says how). A refresh of the whole list
     // varied about 2x there: 90-156 ms a tick, 102-215 a burst, 81-218
-    // with a post open.
+    // with a post open. Those runs had this binary's six timing reports
+    // running on every core at once, so each figure holds the others'
+    // work; the job now runs one report at a time, and the worst of each
+    // range stays the budget until it has printed figures taken that way.
     let mut meter = meter(&live);
     meter.step(
         cx,
@@ -211,25 +250,29 @@ fn reading_screen_steps(cx: &mut TestAppContext, meter: impl FnOnce(&LiveBackend
             .unwrap()
     });
     let before = view.read_with(cx, |v, _| v.reading.refreshes);
-    meter.step(
+    meter.step_awake(
         cx,
         "open a post (mark read)",
-        // CI's macOS runner: 77.7 ms (PR #98, the first run with the read
-        // mark in place: 1 poll round, all of it outside the pauses), so
-        // 1.5x is 116.6, rounded up to 120.
+        // CI's macOS runner: 77.7 ms awake (PR #98, the first run with the
+        // read mark in place: 1 poll round, all of it outside the pauses),
+        // so 1.5x is 116.6, rounded up to 120.
+        //
+        // The figure is the awake time, not the wall clock. Opening a post
+        // waits on the thread that writes the read mark, and each poll
+        // round that finds it unfinished pauses 2 ms plus the timer's
+        // overshoot — which a loaded runner stretches several times over,
+        // while asking for more rounds. Budgeting that made this the report
+        // that overran most often (10 of 29 runs of the job).
         cost(120.0, 4.0),
         |cx| {
-            let t = Instant::now();
+            let started = Instant::now();
             view.update_in(cx, |v, window, cx| v.open_reading(key.clone(), window, cx));
-            let mut awake = t.elapsed();
+            let mut awake = started.elapsed();
             // Until the post's versions are in and its row shows the read
-            // mark (in place: no list refresh); not `settle`, whose twenty fixed pauses
-            // (60 ms here, several hundred on a CI runner) would be timed.
-            // Polling still pauses 2 ms (plus the timer's overshoot) after
-            // each round that finds it unfinished, so the rounds and the
-            // time this thread spent outside those pauses are printed too:
-            // they tell work from sleep. (The read mark is written on
-            // another thread, partly during the pauses.)
+            // mark (in place: no list refresh); not `settle`, whose twenty
+            // fixed pauses (60 ms here, several hundred on a CI runner)
+            // would be timed. (The read mark is written on another thread,
+            // partly during the pauses.)
             let mut rounds = 0;
             poll("the opened post's read mark and versions", || {
                 let t = Instant::now();
@@ -251,7 +294,8 @@ fn reading_screen_steps(cx: &mut TestAppContext, meter: impl FnOnce(&LiveBackend
                 done
             });
             eprintln!(
-                "  {rounds} poll rounds; {:.2} ms on this thread outside the pauses",
+                "  {rounds} poll rounds; {:.2} ms of wall clock, {:.2} ms of it awake",
+                started.elapsed().as_secs_f64() * 1e3,
                 awake.as_secs_f64() * 1e3
             );
             assert_eq!(
@@ -259,6 +303,7 @@ fn reading_screen_steps(cx: &mut TestAppContext, meter: impl FnOnce(&LiveBackend
                 before,
                 "opening a post refreshed the whole list"
             );
+            ((), awake)
         },
     );
     meter.step(

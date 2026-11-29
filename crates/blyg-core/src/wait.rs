@@ -308,7 +308,11 @@ fn runner_factor() -> f64 {
         eprintln!(
             "runner calibration {:.3} ms (baseline {BASELINE_MS:.2}), factor {factor:.2}{}",
             best.as_secs_f64() * 1e3,
-            if factor >= MAX_FACTOR { " (capped)" } else { "" }
+            if factor >= MAX_FACTOR {
+                " (capped)"
+            } else {
+                ""
+            }
         );
         factor
     })

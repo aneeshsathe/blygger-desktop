@@ -154,23 +154,32 @@ fn timing_reading_list_at_scale() {
     // - the merge 195.1-272.6: 408.9, so 410
     // mark_read (2.6-8.4, varying 3x: 12.6, so 15) and responses_to
     // (0.2-0.7, so the 5 ms floor) keep what they had.
+    //
+    // Every step but the mark is a read, or a merge that changes nothing,
+    // so it is the same work every time: `fastest` runs each three times
+    // and reads the quickest, and the runner-speed factor takes the
+    // machine off the figure. Those ranges are from runs in which the
+    // reports timed each other, so the worst of each is still the budget
+    // until the job has printed figures taken one report at a time.
     let (all, _) = time("reading() cold", || store.reading());
-    budget.time("reading() warm", 190.0, || store.reading());
+    budget.fastest("reading() warm", 190.0, || store.reading());
     let first = &all[10];
+    // The first mark is the one that writes the row; a second would time a
+    // repeat of an unchanged write, so this one is timed once.
     budget.time("mark_read one post", 15.0, || {
         store
             .mark_read(&first.subscription_id, &first.remote_id)
             .unwrap()
     });
-    budget.time("reading() after a mark", 40.0, || store.reading());
-    budget.time("responses_to", 5.0, || {
+    budget.fastest("reading() after a mark", 40.0, || store.reading());
+    budget.fastest("responses_to", 5.0, || {
         store.responses_to(&first.origin, &first.remote_id)
     });
     let pull = unchanged_pull();
-    budget.time("merge an unchanged pull of 2k", 410.0, || {
+    budget.fastest("merge an unchanged pull of 2k", 410.0, || {
         store.merge_reading(&pull, false, &kinds).unwrap()
     });
-    budget.time("reading() after the pull", 45.0, || store.reading());
+    budget.fastest("reading() after the pull", 45.0, || store.reading());
     budget.done();
 }
 
@@ -203,13 +212,17 @@ fn timing_pace_layered_feed_at_scale() {
         store.put_changelog(&r.origin, &r.remote_id, &log).unwrap();
     }
     let mut budget = Budget::default();
-    let logs = budget.time("cached_changelogs (300)", 8.0, || store.cached_changelogs());
+    // A read and a pure map, so each is read against its fastest of three:
+    // at a budget of 8 ms a single scheduling hiccup is the whole figure.
+    let logs = budget.fastest("cached_changelogs (300)", 8.0, || store.cached_changelogs());
     assert_eq!(logs.len(), LOGS);
-    let facts = budget.time("RowFacts, UI thread (4k rows)", 8.0, || {
+    let facts = budget.fastest("RowFacts, UI thread (4k rows)", 8.0, || {
         rows.iter()
             .map(|r| blyg_core::pace::RowFacts::of(r, false))
             .collect::<Vec<_>>()
     });
+    // The replay takes the facts, so it runs once; it is pure processor
+    // work, which is what the runner-speed factor models best.
     let pos = budget.time("pace::positions, off it (4k rows)", 60.0, || {
         blyg_core::pace::positions(facts, &logs)
     });

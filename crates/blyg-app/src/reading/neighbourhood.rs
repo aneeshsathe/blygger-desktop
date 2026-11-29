@@ -630,8 +630,9 @@ mod tests {
         };
         let model = lineage_vm::build(A, "mid", &src);
         let mut budget = blyg_core::wait::Budget::default();
-        // A release build is ~1 ms.
-        let m = budget.time("a map among 4,000 posts", 25.0, || {
+        // A release build is ~1 ms; a pure build from the same input, so
+        // it's read against the fastest of three runs.
+        let m = budget.fastest("a map among 4,000 posts", 25.0, || {
             build(&model, &local, &Index::new(&rows, &[], None))
         });
         assert_eq!(m.nodes.len(), 5);

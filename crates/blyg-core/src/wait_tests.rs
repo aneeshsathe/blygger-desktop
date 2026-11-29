@@ -11,40 +11,43 @@ use std::time::Duration;
 
 use super::*;
 
-/// A calibration figure `x` times the baseline runner's.
-fn calibration(x: f64) -> Duration {
-    Duration::from_secs_f64(BASELINE_MS * x / 1e3)
+/// The factor on a runner `x` times slower than the baseline, to nine
+/// places (a figure in nanoseconds and back is not exact in binary, and
+/// nine places is far finer than any budget reads).
+fn factor_at(x: f64) -> f64 {
+    let calibration = Duration::from_secs_f64(BASELINE_MS * x / 1e3);
+    (factor_from(calibration) * 1e9).round() / 1e9
 }
 
 #[test]
 fn a_runner_at_the_baselines_speed_or_faster_reads_a_budget_as_written() {
-    assert_eq!(factor_from(calibration(1.0)), 1.0);
+    assert_eq!(factor_at(1.0), 1.0);
     assert_eq!(
-        factor_from(calibration(0.5)),
+        factor_at(0.5),
         1.0,
         "a fast runner never gets a tighter budget than the figure written"
     );
-    assert_eq!(factor_from(calibration(0.01)), 1.0);
+    assert_eq!(factor_at(0.01), 1.0);
 }
 
 #[test]
 fn a_slow_runner_widens_a_budget_by_how_much_slower_it_is_up_to_the_cap() {
-    let twice = factor_from(calibration(2.0));
-    assert!((twice - 2.0).abs() < 1e-9, "{twice}");
-    let spread = factor_from(calibration(2.7));
-    assert!((spread - 2.7).abs() < 1e-9, "{spread}");
+    assert_eq!(factor_at(2.0), 2.0);
+    assert_eq!(factor_at(2.7), 2.7);
     assert!(
         MAX_FACTOR >= 2.7,
         "CI's macOS runners have been 2.7x apart; the cap has to cover that"
     );
     // Past the cap, the calibration run is what went wrong, not the runner.
-    assert_eq!(factor_from(calibration(10.0)), MAX_FACTOR);
+    assert_eq!(factor_at(10.0), MAX_FACTOR);
 }
 
 #[test]
 fn a_figure_read_at_the_baselines_speed_is_the_runners_divided_by_the_factor() {
+    // Halves and quarters, so the division is exact in binary.
     let took = Duration::from_millis(300);
-    assert_eq!(at_baseline(took, 3.0), Duration::from_millis(100));
+    assert_eq!(at_baseline(took, 2.0), Duration::from_millis(150));
+    assert_eq!(at_baseline(took, 4.0), Duration::from_millis(75));
     assert_eq!(
         at_baseline(took, 1.0),
         took,
@@ -68,15 +71,22 @@ fn the_calibration_workload_does_the_same_work_every_time() {
 
 #[test]
 fn a_step_run_more_than_once_is_read_against_its_fastest_run() {
+    // Against the scaled limit, so this holds in a debug build too.
+    let ms = 10.0;
+    let limit = Budget::limit(ms);
+    let (slow, quick) = (limit * 4, limit / 2);
     let mut budget = Budget::default();
-    let ms = Duration::from_millis;
-    budget.fastest_of("one lucky run", &[ms(50), ms(7), ms(40)], 10.0);
+    budget.fastest_of("one lucky run", &[slow, quick, slow], ms);
     assert!(budget.over.is_empty(), "{:?}", budget.over);
-    budget.fastest_of("every run over", &[ms(50), ms(40), ms(30)], 10.0);
+    let least = limit * 2;
+    budget.fastest_of("every run over", &[slow, limit * 3, least], ms);
     assert_eq!(budget.over.len(), 1, "{:?}", budget.over);
     let over = budget.over[0].clone();
     assert!(over.contains("every run over"), "{over}");
-    assert!(over.contains("30ms"), "the fastest run is the figure: {over}");
+    assert!(
+        over.contains(&format!("{least:?}")),
+        "the fastest run is the figure: {over}"
+    );
     budget.over.clear();
     budget.done();
 }
