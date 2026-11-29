@@ -321,7 +321,9 @@ fn the_blygs_default_visibility_decides_a_publish_that_names_none() {
     // Burrow reads the setting, so it can label the button before the author
     // presses it rather than finding out from the answer.
     assert_eq!(
-        b.settings().expect("the blyg's settings").default_visibility,
+        b.settings()
+            .expect("the blyg's settings")
+            .default_visibility,
         Some(Visibility::Private),
         "read from the blyg"
     );
@@ -342,7 +344,9 @@ fn the_blygs_default_visibility_decides_a_publish_that_names_none() {
 
     // Back to a public default, read again: an ordinary publish is public.
     assert_eq!(
-        b.settings().expect("the blyg's settings").default_visibility,
+        b.settings()
+            .expect("the blyg's settings")
+            .default_visibility,
         Some(Visibility::Public)
     );
     assert_eq!(b.default_visibility(), Visibility::Public);

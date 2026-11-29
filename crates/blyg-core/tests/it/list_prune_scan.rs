@@ -29,6 +29,9 @@ const TABLES: &[&str] = &[
     "reading",
     "items",
     "versions",
+    // --- private items --- one item's private history, as
+    // `GET /items/{id}/private-versions` serves it (schema v23).
+    "private_versions",
     "shelf",
 ];
 

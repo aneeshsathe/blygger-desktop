@@ -85,10 +85,10 @@ impl Store {
 
     /// Hold the private history the blyg served (`GET
     /// /items/{id}/private-versions`). The blyg's list replaces what's held
-    /// here only when its lists may remove ([`Prune`], `lists_prune`): a
-    /// sign-in without `owner:private` reads a private item as absent
-    /// altogether, so a short list is not a shortened history. The latest
-    /// version held becomes the item's private counter.
+    /// here only when its lists may remove (`api::Prune`,
+    /// [`Store::lists_prune`]): a sign-in without `owner:private` reads a
+    /// private item as absent altogether, so a short list is not a shortened
+    /// history. The newest version held becomes the item's private counter.
     pub fn put_private_versions(&self, id: &LocalId, rows: &[PrivateVersion]) -> Result<()> {
         let removal = self.lists_prune_now();
         let mut c = self.conn();
