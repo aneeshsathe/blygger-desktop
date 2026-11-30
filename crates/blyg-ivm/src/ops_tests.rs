@@ -20,6 +20,7 @@
 
 use std::cell::Cell;
 use std::cmp::Reverse;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use crate::Illegal;
@@ -1212,4 +1213,226 @@ fn an_index_given_a_new_sort_key_republishes_the_order_and_dirties_what_moved() 
     // The same key again moves nothing, and says so.
     let standing = index.reparameterise(|row: &Row| -row.0);
     assert_eq!(standing.dirty(), None);
+}
+
+// ---- re-keying: two input rows, and one output key ----------------------
+
+#[test]
+fn two_rows_in_one_group_keep_their_own_output_keys() {
+    // The re-keying question, and the reason one delta per key is still
+    // enough now that a re-keying operator is in the crate: `FlatMapKeys`
+    // **adds** the group to the key rather than swapping the key for it,
+    // so two posts in one hopper are two output keys and neither can hide
+    // the other. `means` is the canonical form, so two rows here is also
+    // the claim that nothing was composed away.
+    let mut view = by_hopper();
+    let one: Post = (vec!["reading"], "first");
+    let two: Post = (vec!["reading"], "second");
+    let mut batch = Batch::new();
+    batch.arrive("p1", one.clone());
+    batch.arrive("p2", two.clone());
+    assert_eq!(
+        means(view.step(&batch)),
+        vec![
+            (("reading", "p1"), None, Some(one)),
+            (("reading", "p2"), None, Some(two)),
+        ]
+    );
+}
+
+#[test]
+fn the_group_alone_could_not_be_the_key_and_canonical_is_where_it_would_show() {
+    // The control for the test above: the same two rows under the group
+    // alone, which is what a `FlatMapKeys` that published the group
+    // instead of extending the key would emit. `canonical` keeps the first
+    // `old` and the last `new` per key, so one of the two rows is simply
+    // gone, and the batch that loses it is an ordinary one — no law could
+    // see the loss, because the batch is self-consistent. This is the
+    // multiplicity a weighted stream would have carried and a keyed delta
+    // cannot, and `crate::delta`'s note on weights is the argument that
+    // nothing in `ops.rs` asks for it.
+    let one: Post = (vec!["reading"], "first");
+    let two: Post = (vec!["reading"], "second");
+    let projected: Batch<&'static str, Post> = Batch::from_deltas(vec![
+        Delta::arrive("reading", one),
+        Delta::arrive("reading", two.clone()),
+    ]);
+    assert_eq!(means(projected), vec![("reading", None, Some(two))]);
+}
+
+// ---- the table in `ops.rs`'s module docs, kept true of the file ---------
+
+/// `ops.rs`'s own source, named at compile time rather than read by path:
+/// a scan that reads a file by path quietly passes when the file moves,
+/// and this one fails to compile instead. `oracle::independence_tests`
+/// reads the model's source the same way.
+const OPS: &str = include_str!("ops.rs");
+
+/// A `pub struct` in `ops.rs` that is not an operator, so the table is not
+/// asked to classify it. One entry, and it is a result type rather than a
+/// thing with a `step`.
+const NOT_OPERATORS: [&str; 1] = ["OrderChange"];
+
+/// One row of the table in `ops.rs`'s module docs: the operator, the type
+/// its step publishes, and how its output key is related to its input key.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Published {
+    operator: String,
+    publishes: String,
+    rekeying: String,
+}
+
+/// The table, read out of the module docs. A row is a doc line beginning
+/// `| [`, so the header and the separator are not rows.
+fn published_keys(source: &str) -> Vec<Published> {
+    source
+        .lines()
+        .filter_map(|line| line.trim_start().strip_prefix("//!"))
+        .map(str::trim)
+        .filter(|line| line.starts_with("| ["))
+        .filter_map(|line| {
+            let cells: Vec<&str> = line
+                .trim_matches('|')
+                .split('|')
+                .map(|cell| cell.trim().trim_matches('`'))
+                .collect();
+            let [operator, publishes, rekeying] = cells.as_slice() else {
+                return None;
+            };
+            Some(Published {
+                operator: operator
+                    .trim_matches(|c| c == '[' || c == ']' || c == '`')
+                    .into(),
+                publishes: (*publishes).into(),
+                rekeying: (*rekeying).into(),
+            })
+        })
+        .collect()
+}
+
+/// Every `pub struct` declared in `ops.rs`: every operator, and the result
+/// types [`NOT_OPERATORS`] names.
+fn declared_structs(source: &str) -> Vec<String> {
+    source
+        .lines()
+        .filter_map(|line| line.strip_prefix("pub struct "))
+        .map(|rest| {
+            rest.split(|c: char| !c.is_alphanumeric() && c != '_')
+                .next()
+                .unwrap_or_default()
+                .to_string()
+        })
+        .collect()
+}
+
+/// `ops.rs` with its comments cut out, so a type the table names has to be
+/// in a signature and not only in the table itself.
+fn code_of(source: &str) -> String {
+    source
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Whether a published type is the shape its row's third column claims.
+/// This is the whole argument of `crate::delta`'s note on weights, as
+/// something the file can contradict.
+fn shape_holds(rekeying: &str, publishes: &str) -> bool {
+    match rekeying {
+        // The input key, untouched: nothing is re-keyed, so nothing can
+        // meet.
+        "keeps" => publishes.starts_with("Batch<K, "),
+        // The input key is still a component of the output key, so the
+        // re-keying is injective and two input rows cannot land on one
+        // output key.
+        "extends" => publishes.starts_with("Batch<("),
+        // An aggregate: one row per group *is* the answer, and the
+        // multiplicity is in the value — a count, or the winning row's own
+        // key. A `Batch<G, V>` here would be the hole, publishing one of a
+        // group's rows with nothing to say which it was or that there was
+        // another.
+        "groups" => publishes == "Batch<G, u64>" || publishes.starts_with("Batch<G, (K,"),
+        // Ranks rather than keys.
+        "ranks" => publishes == "OrderChange",
+        _ => false,
+    }
+}
+
+#[test]
+fn every_operator_says_what_key_it_publishes() {
+    let classified: BTreeSet<String> = published_keys(OPS)
+        .into_iter()
+        .map(|row| row.operator)
+        .collect();
+    let declared: BTreeSet<String> = declared_structs(OPS)
+        .into_iter()
+        .filter(|name| !NOT_OPERATORS.contains(&name.as_str()))
+        .collect();
+    assert_eq!(
+        classified, declared,
+        "every operator in ops.rs is a row of the table in its module docs, naming the type it \
+         publishes and how that output key is related to its input key. A new operator is the \
+         one place `delta.rs`'s one-delta-per-key could start losing a row — a key that is a \
+         projection of the input key has two input rows landing on it — so it answers the \
+         question before anything is built on it"
+    );
+}
+
+#[test]
+fn a_published_key_is_the_shape_its_row_claims() {
+    let code = code_of(OPS);
+    let rows = published_keys(OPS);
+    assert!(!rows.is_empty(), "the table has no rows at all");
+    for row in rows {
+        assert!(
+            code.contains(&row.publishes),
+            "the table says {} publishes `{}`, which is in no signature in ops.rs: the table \
+             has drifted from the code, or the signature is wrapped over two lines",
+            row.operator,
+            row.publishes
+        );
+        assert!(
+            shape_holds(&row.rekeying, &row.publishes),
+            "the table calls {}'s `{}` a key that {}, and it is not that shape",
+            row.operator,
+            row.publishes,
+            row.rekeying
+        );
+    }
+}
+
+#[test]
+fn the_scan_catches_an_operator_that_is_not_in_the_table() {
+    // Without this the two tests above pass just as well with a broken
+    // matcher or an empty table.
+    let planted = "//! | operator | publishes | re-keying |\n\
+                   //! |---|---|---|\n\
+                   //! | [`Filter`] | `Batch<K, V>` | keeps |\n\
+                   pub struct Filter<F> {\n\
+                   pub struct Project<K, G, F> {\n";
+    assert_eq!(
+        published_keys(planted),
+        vec![Published {
+            operator: "Filter".into(),
+            publishes: "Batch<K, V>".into(),
+            rekeying: "keeps".into(),
+        }],
+        "the header and the separator are not rows"
+    );
+    assert_eq!(declared_structs(planted), vec!["Filter", "Project"]);
+}
+
+#[test]
+fn the_shape_check_refuses_a_group_that_cannot_say_which_row_won() {
+    // The classification is checkable, not merely asserted: a projecting
+    // key under either of the two words that promise no loss is refused.
+    assert!(shape_holds("extends", "Batch<(G, K), V>"));
+    assert!(!shape_holds("extends", "Batch<G, V>"));
+    assert!(shape_holds("groups", "Batch<G, u64>"));
+    assert!(shape_holds("groups", "Batch<G, (K, V)>"));
+    assert!(!shape_holds("groups", "Batch<G, V>"));
+    assert!(!shape_holds("keeps", "Batch<G, V>"));
+    // And a word the table does not define is not a classification.
+    assert!(!shape_holds("by group", "Batch<G, u64>"));
 }
