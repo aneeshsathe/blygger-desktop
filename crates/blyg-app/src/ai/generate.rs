@@ -6,10 +6,16 @@
 //! provenance), so every write that changes the scopes goes through
 //! `Backend::save_with_provenance` with one entry per scope.
 
+#[cfg(test)]
+#[path = "generate_tests.rs"]
+mod generate_tests;
+
 use blyg_ai::AiError;
-use blyg_ai::hydrate::Hydration;
+use blyg_ai::hydrate::{Held, Hydration};
 use blyg_ai::prompts::{self, Prompt};
-use blyg_core::{Backend, Item, PageSource, ProvenanceSource, ReadingItem, ScopeProvenance, tk};
+use blyg_core::{
+    Backend, Item, PageSource, ProvenanceSource, ReadingItem, ScopeProvenance, Status, tk,
+};
 
 /// The editor's text after a server generate: the server's `content_md`
 /// (`sent`, the text the server spliced into, with the generated words)
@@ -186,24 +192,53 @@ pub fn prepare_fill(
 }
 
 /// --- studio 0.71 --- The blyg a held item lives on, for reading a gap's
-/// links (`blyg_ai::hydrate`): `ours` for your own posts, the post's own
-/// blyg for one you read; `None` when Burrow doesn't hold it.
-pub fn held_home(
-    items: &[Item],
-    reading: &[ReadingItem],
-    ours: Option<&str>,
-    id: &str,
-) -> Option<String> {
-    if items
+/// links (`blyg_ai::hydrate`): `ours` for your own published posts, the
+/// post's own blyg for one you read, [`Held::Refused`] for a post of yours
+/// that isn't published, and [`Held::No`] when Burrow doesn't hold it.
+///
+/// The studio resolves the same ids through `resolveTarget`
+/// (`src/transclusion.ts`), so [`own_refusal`] refuses what it refuses.
+pub fn held_home(items: &[Item], reading: &[ReadingItem], ours: Option<&str>, id: &str) -> Held {
+    if let Some(it) = items
         .iter()
-        .any(|i| i.server_id.as_ref().is_some_and(|s| s.0 == id))
+        .find(|i| i.server_id.as_ref().is_some_and(|s| s.0 == id))
     {
-        return Some(ours.unwrap_or_default().to_string());
+        return match own_refusal(it) {
+            Some(reason) => Held::Refused(reason.into()),
+            None => Held::On(ours.unwrap_or_default().to_string()),
+        };
     }
     reading
         .iter()
         .find(|r| r.remote_id == id)
-        .map(|r| r.origin.clone())
+        .map_or(Held::No, |r| Held::On(r.origin.clone()))
+}
+
+/// Why a post of your own may not be read for a generation, in the studio's
+/// own words, or `None` when it may.
+///
+/// `resolveTarget` asks `servedPublicly` first (`src/served-publicly.ts`:
+/// `PUBLIC_STATUSES = ["public", "withdrawn"]`, with a reason that tells a
+/// draft from a private item), then refuses a withdrawn item for the `kind`
+/// withdrawal gave it (`model.ts` sets `status = 'withdrawn', kind =
+/// 'withdrawn'` together), and finally wants the published version's row.
+fn own_refusal(it: &Item) -> Option<&'static str> {
+    match (it.status, it.version) {
+        (Status::Public, 1..) => None,
+        // Published, but the blyg hasn't numbered it: no version row, which
+        // is `resolveTarget`'s "unknown item".
+        (Status::Public, 0) => Some("unknown item"),
+        (Status::Withdrawn, _) => Some("item is withdrawn"),
+        // Local-only, never on the blyg at all (docs/SPEC.md § Scratch
+        // notes); the studio has no such status to word this for us.
+        (Status::Scratch, _) => Some("it is a scratch note, not published"),
+        // A private item arrives as a draft: blyg-core's `parse_status`
+        // folds `private` into `Draft`, and an `Item` carries nothing that
+        // tells them apart (`Store::private_state` answers that, with no
+        // store here). So it hears the draft reason where the studio says
+        // `PRIVATE_REASON`; what matters is that both are refused.
+        (Status::Draft, _) => Some("item is a draft, not published"),
+    }
 }
 
 /// --- studio 0.71 --- `job` with what reading its links found (`h`), as

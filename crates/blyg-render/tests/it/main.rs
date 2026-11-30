@@ -8,6 +8,7 @@ mod engine_parity;
 mod list_start;
 mod math_shape;
 mod mentions;
+mod one_tk_parser;
 mod parity;
 mod preview;
 mod resync_0_75;

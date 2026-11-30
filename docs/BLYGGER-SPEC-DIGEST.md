@@ -259,8 +259,10 @@ not syntax.
   own paragraph (blank line or document edge on both sides); otherwise it is inline.
 - Parsing is a linear scan for the three tokens with **no bracket balancing**. `![[id]]`
   inside a scope is safe because no token starts with `]`.
-- **No nesting.** Errors are `nested TK scopes are not supported` and
-  `unterminated scope (missing [/TK])`.
+- **No nesting.** The errors are `blyg_render::NESTED_SCOPE_REASON` — "nested TK
+  scopes are not supported: mark the text around the inner scope instead", which
+  studio 0.72 (studio#184) reworded to name the way out, `mark_imported_around` —
+  and `unterminated scope (missing [/TK])`.
 - Valid in both fragments and threads.
 - **Quote vs source**: inside a scope, *every* `![[id]]` (inline or own-line, in the
   instruction or the output) is a **source reference**, never a transclusion.

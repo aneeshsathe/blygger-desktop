@@ -180,9 +180,9 @@ fn hydrate_reads_held_items_and_fetches_pages() {
     );
     let texts = ["draw on the links", draft.as_str()];
     let mut home = |id: &str| match id {
-        OURS => Some("https://blyg.example.com".to_string()),
-        THEIRS => Some("https://friend.example.net".to_string()),
-        _ => None,
+        OURS => Held::On("https://blyg.example.com".to_string()),
+        THEIRS => Held::On("https://friend.example.net".to_string()),
+        _ => Held::No,
     };
     let excluded = vec!["1111111111111111111111111a".to_string()];
     let h = hydrate(&texts, &excluded, &mut home, &f, AT);
@@ -208,12 +208,50 @@ fn hydrate_reads_held_items_and_fetches_pages() {
     );
 }
 
+/// A held item a generation may not read is refused with the studio's own
+/// reason, not reported as missing: `tk-hydrate.ts` pushes `resolveTarget`'s
+/// reason into `failed`, so the author reads it at the checkpoint. Its
+/// address is not a held item either — the studio's `heldItem` skips an id
+/// that doesn't resolve, so the URL falls through to a page fetch, which
+/// the blyg answers 404 for.
+#[test]
+fn a_refused_item_says_why_and_its_address_is_not_a_held_item() {
+    let url = format!("https://blyg.example.com/f/{OURS}");
+    let f = Table::new(vec![]);
+    let mut home = |id: &str| {
+        if id == OURS {
+            Held::Refused("item is a draft, not published".into())
+        } else {
+            Held::No
+        }
+    };
+    let text = format!("Mine [[{OURS}]] and its address {url} too.");
+    let h = hydrate(&[&text], &[], &mut home, &f, AT);
+    assert!(h.items.is_empty(), "nothing a generation may read: {h:?}");
+    let link = format!("[[{OURS}]]");
+    let said: Vec<(&str, &str)> = h
+        .failed
+        .iter()
+        .map(|x| (x.link.as_str(), x.reason.as_str()))
+        .collect();
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert_eq!(said[0], (link.as_str(), "item is a draft, not published"));
+    assert_eq!(said[1].0, url.as_str());
+    assert_eq!(f.asked.lock().unwrap().as_slice(), [url]);
+}
+
 /// An id on another host than its blyg's is just a page.
 #[test]
 fn an_id_on_another_host_is_fetched() {
     let url = format!("https://mirror.example.org/{THEIRS}");
     let f = Table::new(vec![]);
-    let mut home = |id: &str| (id == THEIRS).then(|| "https://friend.example.net".to_string());
+    let mut home = |id: &str| {
+        if id == THEIRS {
+            Held::On("https://friend.example.net".to_string())
+        } else {
+            Held::No
+        }
+    };
     let h = hydrate(&[&url], &[], &mut home, &f, AT);
     assert!(h.items.is_empty());
     assert_eq!(h.failed.len(), 1);
@@ -237,7 +275,7 @@ fn hydrate_reads_at_most_eight_of_each() {
     let h = hydrate(
         &[&text],
         &[],
-        &mut |_| Some("https://blyg.example.com".into()),
+        &mut |_| Held::On("https://blyg.example.com".into()),
         &f,
         AT,
     );

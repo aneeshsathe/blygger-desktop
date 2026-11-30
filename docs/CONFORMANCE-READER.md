@@ -109,6 +109,21 @@ Findings from earlier runs, checked against the code.
   the quote is unresolved at the top, where the pre-publish check counts it.
 - **An ordered list keeps its integer `start`** (`whole-list-start-kept`),
   as studio 0.69's sanitizer does (#114).
+- **The TK grammar has one parser** (what were findings 3, 4 and 5). The AI
+  crate had a second port of `tk.ts::parseScopes`, and all three findings
+  were its drift from the renderer's: it read a `[TK]` written in code as
+  grammar (so one scope index meant two different scopes, #68), it took a
+  scope's source ids from the output as well as the instruction (studio
+  0.32.2, #60), and its nested-scope reason was the pre-0.72 wording — a
+  string a user reads, through `prompts::tk_input`'s "working copy has
+  malformed TK scopes: {reason}". `blyg_ai::prompts` now re-exports
+  `blyg_render::parse_scopes`, `TkScope` and `NESTED_SCOPE_REASON`, and
+  `crates/blyg-render/tests/it/one_tk_parser.rs` refuses a second scanner or
+  a second copy of the reason. `blyg_core::tk::parse` (the parser the
+  position-keyed provenance uses) is still its own scan; it skips code and
+  gives no reason of its own, so it agrees with the renderer on every
+  well-formed text, and it is on that check's reviewed list until it is
+  folded in too.
 
 ### Open, not reached by any fixture
 
@@ -120,24 +135,28 @@ Findings from earlier runs, checked against the code.
    re-renders the post's `content_md` rather than baking the published
    `content_html`. So a post with unpublished edits previews differently
    from what publish bakes.
-3. **The AI crate's TK parser doesn't skip code, but the others do.**
-   `blyg_ai::prompts::parse_scopes` is a plain token scan, while
-   `blyg_core::tk::parse` and `blyg_render::parse_scopes` skip tokens inside
-   code (#68). With `` `[TK]x[=]y[/TK]` `` in code before a real scope,
-   scope index 0 means different scopes to the two parsers.
-4. **The AI crate takes TK source ids from the output too.** The recorded
-   provenance is filtered to the instruction's ids, so what Burrow
-   discloses is right. But regenerating sends quotes that appear only in
-   the output to the model as sources.
-5. **The AI crate's nested-scope reason is the pre-0.72 wording.** The
-   0.75.0 re-sync moved `blyg_render::NESTED_SCOPE_REASON` to the studio's
-   "nested TK scopes are not supported: mark the text around the inner
-   scope instead", but `blyg_ai::prompts::parse_scopes` still says "nested
-   TK scopes are not supported" (`crates/blyg-ai/src/prompts.rs`), and
-   `blyg-app`'s generate path reads that one. So which wording a user sees
-   depends on which parser noticed. Two parsers for one grammar is the
-   underlying problem (finding 3); until they are one, the strings should
-   at least match.
+3. **Burrow discloses a hydrated source as nothing at all.** The studio
+   discloses every source a generation read, the items a gap only *links*
+   included (`tk-generate.ts`'s `for (const {id, target} of
+   hydration.items) await addItem(...)`, unfiltered). Burrow reads and feeds
+   such an item (`generate::with_links`) but then drops it from the
+   provenance: `generate::provenance_with` keeps only sources the scope
+   *quotes*, because `blyg_core::tk::validate` refuses a provenance source
+   the scope doesn't quote — a rule written against a pre-0.70 studio, when
+   a generation's sources could only be the scope's own `![[id]]` refs. So
+   a `[[id]]` naming a held item is read, fed to the model, and disclosed
+   nowhere.
+
+   The rule the studio now holds is "disclose every source that was read",
+   not "every source the scope quotes". Taking it would touch three places:
+   `blyg_core::tk::validate`'s last check (a provenance source must be
+   quoted), `generate::provenance_with`'s filter, and `tk::remap`, which
+   drops a source the new scope no longer quotes when provenance is carried
+   across an edit. Two of the three are in `blyg-core`, and the change
+   alters what Burrow puts on the wire as disclosure, so it is the
+   maintainer's call; it also depends on the §16.3 question open upstream
+   (what a client must disclose for a source it only read). Nothing here
+   implements it.
 
 
 ### Adapter-model artefacts

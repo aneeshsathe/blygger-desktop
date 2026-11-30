@@ -189,15 +189,21 @@ The blyg server uses the existing owner token.
 
 ## Prompts (`prompts.rs`)
 
-**TK parity.** `SYSTEM_PROMPT`, `tk_user_content`, `mark_document`,
-`parse_scopes` and `set_scope_output` mirror the reference Worker's `worker/src/ai/provider.ts` and
-`tk.ts` byte for byte. `tk_job(content_md, index, resolve, style_prompt)`
-builds the prompt the way `tk-generate.ts::runGenerateScope` does:
+**TK parity.** `SYSTEM_PROMPT`, `tk_user_content`, `mark_document` and
+`set_scope_output` mirror the reference Worker's `worker/src/ai/provider.ts` and
+`tk.ts` byte for byte. The grammar itself is not parsed here: `prompts`
+re-exports `blyg_render::parse_scopes`, `TkScope` and `NESTED_SCOPE_REASON`,
+the one implementation of `tk.ts::parseScopes`
+(`crates/blyg-render/src/tk.rs`, kept in step by the studio re-syncs, and a
+second scanner refused by `crates/blyg-render/tests/it/one_tk_parser.rs`).
+`tk_job(content_md, index, resolve, style_prompt)` builds the prompt the way
+`tk-generate.ts::runGenerateScope` does:
 
 - the style prompt is appended as `\n\n<style>`;
 - the scope's current output is used when regenerating;
 - sources are resolved through the caller's `resolve(id)`, which returns a local published fragment;
-- the working copy is included with the active scope wrapped in `<<<TK-SCOPE>>>…<<<END-TK-SCOPE>>>`.
+- the working copy is included with the active scope wrapped in `<<<TK-SCOPE>>>…<<<END-TK-SCOPE>>>`;
+- an `impyrt` scope is refused (`IMPYRT_NOT_REGENERATED`): it holds text generated elsewhere and pasted in, which is disclosed, not rewritten.
 
 `tests/fixtures/provider_ts_parity.json` is generated from the server's own
 TypeScript by `node crates/blyg-ai/tests/fixtures/gen_parity.mjs`. Re-run the

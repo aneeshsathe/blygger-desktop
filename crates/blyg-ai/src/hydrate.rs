@@ -58,6 +58,27 @@ pub struct Failure {
     pub reason: String,
 }
 
+/// What Burrow holds under an id, as far as a generation may read it: the
+/// answer the studio's `resolveTarget` gives, in the form [`hydrate`] needs.
+///
+/// A post of your own is a source only once it is published. The studio
+/// decides that in `src/served-publicly.ts` (`PUBLIC_STATUSES = ["public",
+/// "withdrawn"]`, so a draft and a private item are refused) and then
+/// refuses a withdrawn item for the `kind` withdrawal gave it. The author
+/// wrote the link, so reading one is no breach — but a draft, a private
+/// post and a withdrawal are not what a generation draws on, on either
+/// client, and here the text would go to whichever provider is configured.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Held {
+    /// A source: the blyg the item lives on (your own blyg for your own
+    /// posts; empty when Burrow doesn't know its URL).
+    On(String),
+    /// Held, but not a source, with the studio's reason for refusing it.
+    Refused(String),
+    /// Not held here at all.
+    No,
+}
+
 /// What reading a gap's links found.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Hydration {
@@ -421,7 +442,7 @@ pub fn fetch_page(fetch: &dyn Fetch, url: &str, at: &str) -> Result<Page, Failur
 pub fn hydrate(
     texts: &[&str],
     exclude: &[String],
-    home: &mut dyn FnMut(&str) -> Option<String>,
+    home: &mut dyn FnMut(&str) -> Held,
     fetch: &dyn Fetch,
     at: &str,
 ) -> Hydration {
@@ -440,13 +461,21 @@ pub fn hydrate(
                 link: format!("[[{id}]]"),
                 reason: format!("not read: over the limit of {MAX_ITEMS} linked items"),
             });
-        } else if home(id).is_some() {
-            h.items.push(id.clone());
-        } else {
-            h.failed.push(Failure {
+            continue;
+        }
+        // `tk-hydrate.ts`: an id that resolves is a source, and one that
+        // doesn't is a failure carrying the reason, so the author reads it
+        // at the checkpoint rather than being sent to sync.
+        match home(id) {
+            Held::On(_) => h.items.push(id.clone()),
+            Held::Refused(reason) => h.failed.push(Failure {
+                link: format!("[[{id}]]"),
+                reason,
+            }),
+            Held::No => h.failed.push(Failure {
                 link: format!("[[{id}]]"),
                 reason: "not held in Burrow (sync, or follow its blyg)".into(),
-            });
+            }),
         }
     }
 
@@ -497,9 +526,11 @@ pub fn hydrate(
     h
 }
 
-/// The held item a URL names (`heldItem`): an id in its path, held, whose
-/// own blyg is the URL's host.
-fn held_at(u: &str, home: &mut dyn FnMut(&str) -> Option<String>) -> Option<String> {
+/// The held item a URL names (`heldItem`): an id in its path, held and a
+/// source, whose own blyg is the URL's host. An id `home` refuses is passed
+/// over, exactly as `heldItem`'s `if (!resolved.ok) continue` does, so the
+/// URL goes on to the page fetch — which a blyg answers 404 for.
+fn held_at(u: &str, home: &mut dyn FnMut(&str) -> Held) -> Option<String> {
     let url = url::Url::parse(u).ok()?;
     let host = url.host_str()?;
     let path = url.path();
@@ -516,7 +547,7 @@ fn held_at(u: &str, home: &mut dyn FnMut(&str) -> Option<String>) -> Option<Stri
             let mut k = i;
             while k + 26 <= i + run {
                 let id = &path[k..k + 26];
-                if let Some(origin) = home(id)
+                if let Held::On(origin) = home(id)
                     && url::Url::parse(&origin)
                         .ok()
                         .and_then(|o| o.host_str().map(str::to_string))

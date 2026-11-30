@@ -76,6 +76,81 @@ fn tk_job_errors_like_the_server() {
     );
 }
 
+// --------------------------------------------------- one parser for the grammar
+
+/// The TK grammar has one implementation, `blyg_render::tk` (the studio's
+/// `tk.ts`, re-synced): the AI path indexes the same scopes the renderer
+/// and the provenance keying do. Its own scan read a `[TK]` written inside
+/// code as grammar, so one index meant two different scopes
+/// (docs/CONFORMANCE-READER.md finding 3).
+#[test]
+fn tokens_written_in_code_are_not_a_scope_in_the_ai_path() {
+    let md = "`[TK]an example[=]x[/TK]` and then [TK]really do it[/TK]";
+    let (scopes, errors) = parse_scopes(md);
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(scopes.len(), 1, "the one quoted in code is an example");
+    assert_eq!(scopes[0].instruction, "really do it");
+    let (scope, input) = tk_input(md, 0, &mut |_| None).unwrap();
+    assert_eq!(scope.instruction, "really do it");
+    assert!(
+        input
+            .document_context
+            .contains("<<<TK-SCOPE>>>[TK]really do it")
+    );
+}
+
+/// A `![[id]]` the *output* names is not a source (studio 0.32.2, upstream
+/// #60): only the instruction's refs are fed to the model. The AI path's own
+/// scan took them from the whole scope (finding 4).
+#[test]
+fn a_source_the_output_names_is_not_fed_to_the_model() {
+    let id = "0123456789abcdefghjkmnpqrs";
+    let md = format!("[TK]summarise it[=]as argued in ![[{id}]][/TK]");
+    assert!(parse_scopes(&md).0[0].source_ids.is_empty());
+    // So nothing has to resolve: the scope quotes no source.
+    let job = tk_job(&md, 0, &mut |_| None, None).unwrap();
+    assert!(job.source_ids.is_empty());
+}
+
+/// The reason a user reads for a nested scope is the studio's own
+/// (`tk.ts::NESTED_SCOPE_REASON`, 0.72, studio#184), which names the way
+/// out. The AI path had a second copy, stuck at the pre-0.72 wording with
+/// no instruction in it (finding 5).
+#[test]
+fn a_nested_scope_says_what_the_studio_says() {
+    let (scopes, errors) = parse_scopes("[TK]a [TK]b[/TK] c");
+    assert!(scopes.is_empty());
+    assert_eq!(errors.len(), 1);
+    assert_eq!(errors[0].reason, blyg_render::NESTED_SCOPE_REASON);
+    // The route a user takes: `tk_input` puts the reason in the error.
+    assert_eq!(
+        tk_input("[TK]a [TK]b[/TK] c", 0, &mut |_| None).unwrap_err(),
+        AiError::Prompt(format!(
+            "working copy has malformed TK scopes: {}",
+            blyg_render::NESTED_SCOPE_REASON
+        ))
+    );
+}
+
+/// `[TK]impyrt=…[/TK]` is text generated elsewhere and pasted in (decision
+/// #37). The studio's `runGenerateScope` refuses to regenerate one; Burrow
+/// would have written over the author's pasted text.
+#[test]
+fn an_impyrt_scope_is_not_regenerated() {
+    for md in [
+        "[TK]impyrt=Written by another tool.[/TK]",
+        "[TK]impyrt a-model[=]Written by another tool.[/TK]",
+    ] {
+        assert_eq!(
+            tk_input(md, 0, &mut |_| None).unwrap_err(),
+            AiError::Prompt(
+                "an impyrt scope holds text generated elsewhere; it is not regenerated here".into()
+            ),
+            "{md}"
+        );
+    }
+}
+
 // ------------------------------------------------------------------ helpers
 
 /// Replies from a script, records requests.
