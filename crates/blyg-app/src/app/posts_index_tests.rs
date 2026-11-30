@@ -146,7 +146,7 @@ fn ids(list: &ListModel) -> Vec<LocalId> {
 
 /// Every precise change the collected events carried. An event asking for
 /// a re-pull is a failure here: these paths know what moved.
-fn changes(events: &Mutex<Vec<CoreEvent>>) -> Vec<ItemChange> {
+pub(super) fn changes(events: &Mutex<Vec<CoreEvent>>) -> Vec<ItemChange> {
     let batch = std::mem::take(&mut *events.lock().unwrap());
     let mut rows = Vec::new();
     for e in batch {
