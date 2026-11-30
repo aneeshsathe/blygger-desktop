@@ -14,6 +14,10 @@ pub(crate) mod posts_index;
 #[path = "posts_index_tests.rs"]
 mod posts_index_tests;
 
+#[cfg(test)]
+#[path = "optimistic_tests.rs"]
+mod optimistic_tests;
+
 impl MainView {
     pub(super) fn requery(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settle_search(window, cx);
