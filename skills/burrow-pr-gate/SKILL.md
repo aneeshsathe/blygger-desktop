@@ -28,6 +28,14 @@ order (`--run` also runs those tests without the feature and wants a
 failure). CI's `test-first` job fails a PR that changes product code but no
 test, unless a commit has a `No-test: <reason>` trailer.
 
+That trailer must sit in the **same final block** as `Co-Authored-By:`,
+with no blank line between them: git parses only the message's last
+paragraph as trailers, so a `No-test:` line in a paragraph of its own is
+ordinary prose and the check still fails — naming the product file, not the
+format, which sends you looking in the wrong place. Confirm it parsed
+before you trust it: `git log -1 --format='%(trailers:key=No-test,valueonly)'`
+prints the reason, or nothing at all.
+
 A test drives the path the app runs. A `#[cfg(test)]` twin of a production
 function (the same job with different inputs, or on another thread) proves
 the twin only: a synchronous, test-only list rebuild always passed one flag
