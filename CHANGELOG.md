@@ -22,6 +22,401 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.29.3] - 2026-11-29
+
+A fix release, led by a privacy fix. When the AI filled a `[TK]` gap, a
+`[[id]]` (or a link to its address) naming your own draft, private post or
+withdrawn post was read and sent to the configured AI provider as a source.
+The studio refuses all three, and Burrow now does too, and says so at the
+checkpoint. The same change makes AI generation read `[TK]` scopes through the
+renderer, so a scope quoted inside code is an example again rather than the
+gap that gets filled.
+
+Deleting a draft or scratch note in the Posts list is instant, and the list
+patches the one row a change moved instead of reading every post again. The
+preview words its TK and transclusion refusals as studio 0.75.0 does. A
+publish leaves the visibility to your blyg's own default unless you chose one,
+and a settings change no longer drops the blyg's `defaultVisibility` or
+`setupSeenVersion`. Nothing new to learn: the rest is groundwork — the
+incremental engine (`crates/blyg-ivm`) behind the Posts list, and blyg-core's
+private-items API that 0.30.0's Notebook builds on, which no screen uses yet.
+
+### Fixed
+- **AI: a post of your own is a generation source only once it is published.**
+  A `[[id]]`, or a link to its address, naming your own draft, private post
+  or withdrawal used to be read and fed to the configured AI provider. The
+  studio refuses all three (`resolveTarget`), and Burrow now does too,
+  saying which it is at the checkpoint so you can go on without it
+  (`crates/blyg-app/src/ai/generate.rs`).
+- **AI: a `[TK]` written inside code is an example, not a scope.** The TK
+  generation path read the grammar with a second parser of its own, so a
+  scope quoted in a code span shifted which scope a generation filled. It
+  now reads scopes through the renderer, the one implementation of the
+  studio's grammar (`crates/blyg-render/src/tk.rs`): a nested scope says
+  what the studio says ("mark the text around the inner scope instead"), a
+  `![[id]]` only the output names is no longer sent to the model as a
+  source, and an `impyrt` scope — text generated elsewhere and pasted in —
+  is refused instead of written over.
+- **The blyg's `defaultVisibility` and `setupSeenVersion` round-trip.** A
+  settings change from Burrow no longer leaves either behind.
+
+### Changed
+- **Posts: deleting a draft or scratch note is instant.** The row leaves the
+  list the moment you confirm, instead of after the write has been to the
+  store (and, for a draft the blyg has, to the blyg). If the write is refused
+  the row comes back exactly where it was, with the same selection, and the
+  toast says why. The list is no longer read again afterwards either, so what
+  a delete costs doesn't grow with how many posts you have
+  (`crates/blyg-app/src/app/posts_index.rs`).
+- **The Posts list is kept, not read again, when a change says what moved.**
+  The emitters that know which row moved (`create_scratch`, `create_stub`,
+  `fork`, `promote`, `delete_draft`, `withdraw`, `set_responses`,
+  `set_highlight`) send it with what it was, and the window now patches that
+  row into the list it already holds through a `blyg-ivm` ordered index
+  (`crates/blyg-app/src/vm.rs`, decided in
+  `crates/blyg-app/src/app/posts_index.rs`) instead of searching the store
+  again and re-sorting every post. Measured on the real store: a precise
+  change costs 66 SQLite steps whether you hold 25 posts or 400, where
+  reading the list again costs 1,589 and 21,089. Every other change — a sync
+  that merged rows it didn't diff, a shelf move, anything with a search typed
+  — still reads the list, as it must. The loose-ends line above the list is
+  unchanged and still reads every post on a background thread: whether
+  nothing points at a post depends on every other post, which no index here
+  can do incrementally.
+- **The preview follows studio 0.75.0.** A nested `[TK]` scope now says what
+  to do about it ("mark the text around the inner scope instead"), marking a
+  selection as generated works when the selection already holds a scope (each
+  stretch around it is wrapped on its own, so nothing nests), and a quote or
+  link naming a post that was published privately is refused with the
+  studio's own reason, "item is private"
+  (`crates/blyg-render/src/tk.rs`, `crates/blyg-render/src/transclusion.rs`).
+- **A publish names a visibility only when you chose one.** With nothing
+  chosen, the blyg's own `defaultVisibility` decides, so a notebook that
+  publishes privately by default keeps doing so through Burrow. A publish
+  that default makes private is never answered by publishing publicly.
+- **Clearer refusals around private posts.** Text that quotes or links a
+  private post is refused with the directive you wrote and the blyg's
+  reason, not one flat message; a published post says to withdraw rather
+  than reporting a conflict; text a generated passage drew from a private
+  post may only publish privately; and a sign-in that can't write private
+  items says which permission is missing, and whether the blyg's default or
+  your own choice made the publish private.
+
+### Security
+- **RUSTSEC-2026-0620 (curve25519-dalek) does not reach Burrow's update
+  signature checks, and is recorded rather than worked around.** The advisory
+  is an arithmetic bug in the AVX-512 backend: on that backend alone, a
+  scalar multiplication over an attacker-chosen point can give a wrong
+  answer, so a valid signature under an attacker-chosen public key can read
+  as invalid. The `serial`, `fiat` and AVX2 `simd` backends are unaffected.
+  Burrow reaches the crate at 4.1.3 through `ed25519-dalek` 2, which
+  `crates/blyg-app/src/update/verify.rs` uses to check a release's signature,
+  and **4.1.3 selects the AVX-512 backend only on a nightly compiler** —
+  `rust-toolchain.toml` pins stable 1.100.0, no build passes
+  `-C target-cpu=native` or an `avx512` target feature, and the macOS builds
+  are ARM, where the backend does not exist. The updater also verifies
+  against a public key built into the binary, not one an attacker supplies.
+  The fix is `>= 5.1.0`, published the same day, which `ed25519-dalek` 2
+  cannot take (it requires `curve25519-dalek ^4`, and 4.2.0 is yanked), so
+  moving to it means `ed25519-dalek` 3 — a major bump of the crate that
+  verifies signatures, which belongs in its own change rather than riding
+  along with an unrelated one. `deny.toml` carries the advisory's id with
+  that reasoning until then, and `cargo deny` fails again once the entry
+  stops matching.
+
+### Development
+- **Private items: the core of a notebook.** blyg-core can publish a post
+  privately (contract 7.0.0's `visibility`), keeps its private history
+  (p1, p2, …), lists the private items it holds and refuses what the blyg
+  would refuse — before sending it. The surface for it:
+  `Backend::publish_privately`, `private_state`, `private_items`,
+  `private_versions`, `private_history_served`, `item_hoppers` and
+  `default_visibility` (`crates/blyg-core/src/backend.rs`), answered by the
+  store in `crates/blyg-core/src/store/private.rs`. No screen calls it yet:
+  only the sample data (`crates/blyg-app/src/fake/private.rs`) does. The
+  Notebook UI that uses it comes in 0.30.0.
+- **Tests: a case in a GPUI property test closes its window, and the app's
+  globals are set once.** The reading list's read-mark agreement oracle
+  (`crates/blyg-app/src/reading/read_mark_agreement_tests.rs`) runs 128
+  histories twice over in one GPUI app, and left every case's window open
+  and re-ran `bind_keys` per case — so a refresh drew every window a case
+  had ever opened, through a keymap each case made one table longer, and
+  every case's `LiveBackend` (two SQLite connections and a writer thread)
+  stayed alive. A case cost 271 ms at the start of the run and 1,080 ms
+  thirty-two cases in; it now costs the same at both ends, the test goes
+  from 264 s to 32 s, and blyg-app's suite from ~264 s (bounded below by
+  this one test) to 75 s. Same 128 cases, same six properties, same
+  histories. Closing the window also drops the backend, and so both SQLite
+  connections, before the case's `TempDir` is removed, and joins the typing
+  writer: 256 of each used to stay alive to the end of the test, with the
+  databases' files unlinked under them.
+- **The same oracle's calibration now has a case that is certain, not
+  merely likely.** The fault it was calibrated on — `r.refilter()` gone
+  from `MainView::read_marked`, which leaves All unread listing a post it
+  has just marked read — was caught by three of four runs of the drawn
+  histories and missed by the fourth, because the runner is seeded from
+  entropy and reaching the state needs All unread to be picked *and* a
+  later mark to raise a listed row. The minimal history it shrinks to (one
+  held row, two events) is now
+  `a_mark_in_all_unread_stops_listing_the_row_it_read`, which runs every
+  time and asks the same six properties through the same path. The search
+  still draws 128 fresh histories; nothing was narrowed to make the
+  calibration repeatable.
+- **Known residual, Windows.** The per-case setup that is left is
+  `crate::test_wait::settle`'s twenty 2 ms sleeps (15 s of the test's 32 s
+  on macOS, 10 s of it real sleeping). `std::thread::sleep` on Windows
+  honours the system timer period, typically about 15.6 ms, so the same
+  twenty rounds cost roughly 0.3 s a run there instead of 0.04 s — about
+  80 s over the test rather than 15 s. Left alone deliberately: `settle`
+  waits for background work that has already started, and no cheaper
+  condition for "the view's startup work has landed" was identified.
+- **Known issue, Windows: the 128-case agreement search does not run there.** It
+  hangs and takes the whole test binary with it — CI showed 631 tests completing
+  in the three minutes before it started and none after, then the 90-minute job
+  timeout. The written case runs on both platforms, so the fault this oracle is
+  calibrated against stays covered; what Windows loses is the random search. The
+  suspected cause (unverified) is `remove_window()` waiting on a platform event a
+  headless runner never delivers.
+- **`app.rs` shrinks: core events move to `app/core_events.rs`.** The first pull
+  after connecting, the core-event batch handling (`coalesce_core_events` and
+  its tests) and the signed-out flow now live in their own `impl MainView`
+  file, and `shake_offset` joins the chrome in `app/chrome.rs`. `app.rs` fell
+  from 1167 to 909 lines and `APP_RS_MAX_LINES` with it, with no slack left
+  over: a ratchet with room to grow is the thing it exists to prevent. No behaviour change.
+- **A test build's timestamps never tie, so a work count can be asserted as
+  an equality.** `blyg_core::util::now_iso` is millisecond-granular, and a
+  loop that seeds posts writes far faster than that: 200 posts through
+  `create_draft` came out on **7** distinct `updated` values. Burrow's Posts
+  list sorts by `updated` (`crates/blyg-app/src/vm.rs`'s `place`), so the
+  length of the ordered index's run of equal sort keys — and with it what a
+  step costs — was a function of how fast the machine ran. Two work-count
+  equalities went red on it, `[22, 20]` and `[26, 30]`, both on a loaded
+  runner and neither reproducible on an idle one. A build with
+  `test-support` now stamps with `max(now, last + 1)`
+  (`blyg-core/src/util.rs`'s `stamp_ms`), so nothing a process writes ties.
+  A shipped build keeps the real clock: there, tied rows order by local id,
+  which rises with the clock too, so the order comes out the same and only
+  the cost of the tie-break moves. The fix is at the clock rather than in
+  the tests because one of the two keys was the product's own, which a test
+  cannot change without giving up what it is checking.
+- **Three claims that had gone backwards.**
+  `crates/blyg-core/tests/it/crate_graph.rs` said nothing depended on
+  blyg-ivm and described its input as "batches of weighted changes" — the
+  design that crate explicitly rejected; it now states the derivation
+  (`delta.rs`), and that blyg-app and blyg-web depend on it. The docs site's
+  architecture page said "a workspace of four crates" and listed four of
+  twelve. And `doc_paths.rs` now says in its own module docs that `docs/` is
+  outside what it reads, so the backticked paths in `docs/SPEC.md`,
+  `docs/IVM.md` and their siblings are on trust, and why widening it is a
+  job: those pages name around sixty of the reference Worker's own sources.
+- **The FTS-upkeep test waits for the last thing an upkeep writes, not the
+  first.** `Store::fts_upkeep` records which thread it ran on before it
+  weighs anything and writes `fts.weighed_at` only after weighing every
+  table, so a test that waited for the thread name and then asserted the
+  weighing had happened was racing the typing writer across the whole weigh
+  loop. It passed locally and failed on a loaded CI runner
+  (`crates/blyg-core/src/store/fts_tests.rs`).
+- **Conformance re-run at blygger-spec `f74e484`** (the toolkit at spec
+  revision 25 and studio 0.75.0): the reader suite's 112 cases and the
+  schemas suite's 28 grammar cases, with the parity corpus re-generated
+  against blygger-studio v0.75.0 (`docs/CONFORMANCE.md`, `docs/RENDER.md`).
+- **CI's Windows-wording pass runs the tests Windows never runs, and those
+  only.** It ran blyg-app's whole suite a second time with every UI string
+  spelled as Windows shows it: 1302 tests, 220s, the same 220s the `check`
+  job had just spent on them. A test that runs on both platforms already gets
+  Windows' wording from the `windows` job, which runs the same `cargo test`
+  natively, beside the macOS job and minutes earlier; what only this pass can
+  read is the Windows spelling of a test Windows never runs — the updater's
+  notices, whose tests drive `ditto` and `codesign`. There are 30 of those, so
+  the pass now names them on its command line (3.2s locally against 66.6s for
+  the whole suite) and `crates/blyg-core/tests/it/wording_scan.rs` walks
+  blyg-app's module tree for `#[cfg]`s macOS keeps and Windows drops and fails
+  when one of them isn't named. The keymap tests Windows doesn't compile moved
+  into `keymap::mac_only` so the pass covers new ones with no command to edit.
+- **The cache-prune job no longer waits for the timing reports.** It reads
+  nothing they produce, and it can't delete a cache that isn't saved yet, so
+  waiting only moved the prune seven minutes later — into the window where a
+  lockfile change has two generations of caches alive at once. Shortening
+  that window is the whole of the change. How near the peak comes to
+  GitHub's 10 GB is deliberately not claimed here: one generation measures
+  6.12 GB today, the second generation's sizes are not measured yet, and
+  whether the documented limit is decimal or binary moves the answer by
+  more than the margin it is being compared against. What is measured is
+  the eviction order — LRU by last access, and the two release caches are
+  the least recently touched, because only a release run restores them
+  (`scripts/ci-cache-prune.sh`).
+- **How to write a test that bounds work, not just results**
+  (`skills/work-counting/SKILL.md`). The counter has to live in the type
+  that performs the work: a count the code under test reports about itself
+  passes on the very defect it was written to catch. Two cases a week apart
+  say so. Proving `source_note`'s lazy `SyncState` kept the store off the
+  keystroke path needed the count taken inside the backend — the
+  closure-call count passed on the eager version — and holding
+  `crates/blyg-ivm`'s index to the change rather than the collection needed
+  the count inside the element's comparison, because `iter().nth(k)` walks
+  every element while reporting one row touched. The skill also asks a cost
+  test to be calibrated by putting the slow shape back and watching it fail,
+  to bound work per bit of collection size where a logarithm is real rather
+  than asserting a flat equality correct code would break, and to state what
+  the bound cannot see.
+- **Live queries: an incremental-view-maintenance engine, `crates/blyg-ivm`.**
+  Batches of keyed changes in, the changes they caused out, so an edited row
+  costs the change rather than a walk of the collection on screen. It
+  depends on nothing, and what proves it on its own is its oracle — a law
+  against from-scratch recomputes over generated histories, with
+  deliberately-wrong operators to show the law can fail. `delta.rs` is the
+  change itself (what a row was, what it became, and the canonical form
+  that holds one change per key and is therefore safe to apply in any
+  order); `ops.rs` holds a filter, a value rewrite, a
+  one-row-to-many-groups fan-out, a group count, an ordered index that
+  answers `len`, `at`, `rank` and `range` for a virtualised list, an inner
+  and a left join, a union, a winner-per-group and a filter whose predicate
+  the caller can change; `history.rs` holds the two orders that are
+  functions of the history rather than of the latest collection;
+  `work.rs` counts what a step cost, from inside the element type so that
+  an operator cannot flatter itself.
+- **The instant delete is a layer, not an edit.** `blyg-ivm` grew an
+  optimistic overlay (`crates/blyg-ivm/src/overlay.rs`): the pending row and
+  the confirmed row are two rows under one key, a `Union` and an `ArgMax` pick
+  the pending one, and so a confirmation publishes nothing at all and a
+  failure is the confirmed row the overlay never threw away. Every pending
+  change ends confirmed, superseded or rolled back — nothing can stay pending
+  for ever (`crates/blyg-ivm/src/overlay_tests.rs`).
+- **The optimistic overlay grew transactions.** Several proposed changes can now
+  be shown, confirmed and undone as one unit
+  (`crates/blyg-ivm/src/overlay.rs`): `Overlay::transact` admits them whole or
+  not at all, publishes one batch with a delta per row, and a failure puts back
+  every row the transaction still holds in one more batch, so a list never
+  shows half a user action. A one-row transaction *is* a proposal — `propose`
+  is that door with one ask — so there is one path and not two. Each row still
+  settles against the collection on its own, because the authority arrives one
+  row at a time and holding a known-stale row on screen to wait for the rest
+  would be worse; the overlay's module docs argue that against the
+  alternatives. Every transaction ends confirmed, superseded, rolled back or
+  retired by a whole read, and nothing can stay pending for ever
+  (`crates/blyg-ivm/src/overlay_tests.rs`).
+- **Nothing in the app deletes more than one post**, so no multi-row action is
+  wired to it: `ListModel::propose_deletes` is the door `propose_delete` is one
+  ask of, and `crates/blyg-app/src/app/optimistic_tests.rs` drives two writes
+  through it as one transaction against a real store.
+- **Core events carry the changed row.** `CoreEvent::ItemRows` names
+  exactly the item rows a change moved, each with what the row was and
+  what it became (`crates/blyg-core/src/row_change.rs`), so a consumer can
+  maintain a view without reading the list again. The coarse
+  `ItemsChanged` and `ReadingChanged` stay and still mean "read it again",
+  which is all a sync that merged rows it didn't diff can honestly say;
+  `CoreEvent::coarse` pairs the two so a consumer that re-reads handles
+  both alike. Eight emitters in `crates/blyg-core/src/live.rs` are precise
+  (new notes and stubs, forks, promotion, deletion, withdrawal, the
+  responses and highlight choices); every other emitter, and the whole
+  reading list, stays coarse. `crates/blyg-app/tests/ivm_events.rs` keeps
+  a `crates/blyg-ivm` pipeline from nothing but these events and checks it
+  against a from-scratch recompute.
+- **blyg-ivm: the note on why keyed deltas beat a weight per row is
+  re-derived for the operators the crate now has, and the property it rests
+  on is checked.** `delta.rs` argued that a weight bought nothing because,
+  with no join, no union and no re-keying, a row could never arrive twice.
+  All three premises are false — `Join`, `LeftJoin`, `Union` and the
+  re-keying `FlatMapKeys` are in `ops.rs` — and the conclusion holds for
+  another reason, which is now what the paragraph says. Every operator's
+  output key either keeps the input key, **extends** it (`FlatMapKeys`
+  publishes `(group, key)`, `Join` `(left key, right key)`, `Union`
+  `(side, key)`), so the re-keying is injective and two input rows cannot
+  land on one output key, or names a **group**, where one row per group is
+  the answer and the multiplicity is in the value: `CountBy`'s value *is*
+  the count, so the crate does have a weight — in a row, where it can be
+  read, retracted and refused (`Illegal::CountBelowZero`). `ops.rs`'s
+  module docs hold that as a table, and `ops_tests`'s
+  `every_operator_says_what_key_it_publishes` keeps it true of the file: a
+  new `pub struct` there fails until it names the type its step publishes
+  and which of the three its key is, with the classification checked
+  against the type rather than taken on trust. The shape that would break
+  the argument is a key that *projects* the input key over a collection of
+  input rows, and `the_group_alone_could_not_be_the_key_and_canonical_is
+  _where_it_would_show` is that loss, constructed. No operator was
+  changed and no behaviour with it; `two_rows_in_one_group_keep_their_own
+  _output_keys` is the case `FlatMapKeys` had no test for, two keys
+  meeting in one group rather than one key moving between groups.
+- **The same table, and the same guard, over `history.rs` — and the
+  guard's own scope is now derived rather than conventional.** The scan
+  read `ops.rs` alone, so it classified nine of the crate's eleven
+  operators and said nothing about `history.rs`, which is where the next
+  ordered or paced operator would go. `KeepOrder` and `PaceLayered` are
+  now rows of a table in their own module docs, publishing
+  `Batch<usize, (K, V)>` under a fourth word, **ranks**: a rank is an
+  index into the order the step publishes, so it holds one row by
+  construction, and the delta's value carries the row's own key, so a
+  consumer can still say which row a rank now holds. Both halves are
+  checked — a `Batch<usize, V>` is refused. On top of that,
+  `no_operator_lives_outside_the_scan` walks the crate's `src/` and
+  refuses any product file outside the scan that declares `pub fn step`,
+  or that publishes a `Batch<…>` from a `pub fn` return or a `pub type`
+  under any key but the input `K`. A file added before it is even wired
+  into `lib.rs` fails, which is how it was calibrated. What it proves in
+  passing is worth saying: `overlay.rs` publishes batches without a
+  `step`, and does so under the input key — checked, not exempted.
+- **The oracle said six laws and states seven.** `enum Law` has (a) to
+  (g) plus the refusal precondition, so three claims in
+  `tests/oracle/mod.rs` were stale — refusal as "a precondition of all
+  six, not a seventh law" (wrong twice: all seven, and it would be an
+  eighth), and the enum's own two. Two others that say "six" are right
+  and stayed: `laws_of_stage` really checks (a) to (f), and the replay
+  law really is six, because the history operators have no
+  `reparameterise` and (g) is not a claim that can be made about them.
+  Both now say *which* six, so the next reader cannot take either for the
+  crate's total. One more in `fault_tests.rs` was stale the same way.
+- **`Law::all()` is now derived from the declaration.** `Law::bit`'s
+  exhaustive `match` forces a new law to be *acknowledged*, but nothing
+  forced it into `Law::all()` (a literal array) or into `Laws::ALL` (a
+  literal `0xff`) — and a law missing from the first has no control
+  calibrated against it, while one missing from the second is checked by
+  no property run at all, both with every test green. That is `FAULTS`'s
+  failure in another shape, so `every_law_is_one_the_harness_asks_on_its
+  _own` reads the variants out of the `enum Law` declaration and asserts
+  `Law::all()` lists each one, and that `Laws::ALL` has every law's bit.
+  No count was raised or lowered to make anything agree.
+- **A `next(self) -> Option<Self>` chain is checked for its shape, not its
+  length** (`crates/blyg-core/tests/it/chain_scan.rs`). Two agent waves
+  each added five faults to blyg-ivm's oracle and each raised its `FAULTS`
+  ratchet 13 → 18; git merged the two identical constants with no conflict
+  at all, the union of the two chains ended twice, and `Fault::all()`
+  walked the first wave's tail, counted 18 and agreed with the constant —
+  five faults uncontrolled with 153 tests passing. The scan requires one
+  head, one tail, no fork and a walk that reaches every variant the match
+  names, which is not a quantity a merge can satisfy by moving both sides
+  at once. `the_merge_that_spliced_two_tails_is_caught` holds that merge
+  verbatim.
+- **How to use the incremental-view-maintenance engine**
+  (`skills/burrow-ivm/SKILL.md`). When to keep a view instead of re-reading
+  it and what adopting that costs; the **whole operator inventory**, which
+  exists because two agents in a row reasoned about the engine from the
+  part of it they had read, concluded `blyg-ivm` has no join, and committed
+  that as a fact — it has `Join` and `LeftJoin`, both with fault controls;
+  what each of the laws (a)-(g) and the replay law asks of someone writing
+  an operator, and why (d) is the only one that can see a leak; the real
+  path from a precise `CoreEvent` carrying a previous value through
+  `blyg_core::row_change` to the one function that decides step-or-re-read
+  (`crates/blyg-app/src/app/posts_index.rs`) and the tests that prove it;
+  the optimistic overlay as `Union` -> `ArgMax` -> `MapValue` -> `Filter`,
+  where the exact undo is `ArgMax` naming the runner-up and a confirmation
+  is a no-op because `MapValue` drops a no-op update; and the calibration
+  discipline — neuter your own fix and watch the named test fail. Each trap
+  carries the instance that earned it, including the clock-derived sort key
+  that turned `main` red and the `FAULTS` ratchet two agents raised to 18
+  when the truth was 23, which a clean git merge and 153 passing tests both
+  agreed with.
+- **The incremental engine is in the instructions an agent reads first.**
+  `CLAUDE.md`'s crate list named blyg-core, blyg-ai and blyg-app and left
+  `crates/blyg-ivm` out, so a crate with 170 tests that two crates depend
+  on was invisible in the file every agent is told to read first. It has a
+  line there now, pointing at `docs/IVM.md`: what the engine is, why a
+  change is a keyed delta rather than a row and a weight, what the laws
+  (a) to (g) each catch that the others cannot, why an operator is never
+  the authority on its own answer, why being right and being cheap are two
+  claims, and what was deliberately not built — weights, a count's
+  reparameterise, most of the studio's pace-layered inputs, an optimistic
+  anything but the delete, an incremental loose-ends summary.
+
 ## [0.29.2] - 2026-11-28
 
 Burrow speaks blygger-studio's API contract 7, which studio 0.73 to 0.75 serve.

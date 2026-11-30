@@ -53,7 +53,10 @@ does this (blygger-studio 0.70 and later). With Burrow's other providers
 Mac:
 
 - a `[[id]]` link, or the address of a post on its own blyg, is the post
-  Burrow holds (yours, or one you read); it is never fetched;
+  Burrow holds (one you read, or one of yours once it is published); it is
+  never fetched. Your own draft, scratch note, private post or withdrawn
+  post is never sent to the model: as on your blyg, it can't be read, and
+  the checkpoint below says why;
 - any other `http(s)` address is fetched: at most 8 pages and 8 linked
   posts per gap, each page for at most 15 seconds and 4 MB, web pages and
   plain text only, with no cookies. Its readable text (cut at 30,000

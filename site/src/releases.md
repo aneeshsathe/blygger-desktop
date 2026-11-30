@@ -5,6 +5,35 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.29.3
+
+A fix release, and a privacy fix first. When Burrow's AI filled a `[TK]`
+gap, a `[[id]]` (or a link to its address) naming your own draft, private
+post or withdrawn post was read and sent to your AI provider. Your blyg
+never reads those as sources, and now Burrow doesn't either: the checkpoint
+says why the post wasn't read, and you can generate without it
+([AI helpers](ai.md#reading-the-links-in-a-gap)). A `[TK]` written inside
+code is now an example rather than a gap, so it no longer shifts which gap
+⌘G fills.
+
+- **Deleting a draft or a scratch note is instant.** The post leaves the
+  Posts list as soon as you confirm. If your blyg refuses, it comes back
+  where it was, still selected, and the toast says why.
+- **The Posts list keeps up without starting over.** A new note or stub,
+  a fork, a delete or a withdrawal updates that one row instead of reading
+  every post again, so it costs the same with 25 posts as with 400 (with a
+  search typed, the list is still read again).
+- **The preview speaks studio 0.75.** A `[TK]` inside another says to
+  mark the text around the inner one instead, marking a selection as
+  generated works when it already holds a gap, and a quote of a post
+  published privately is refused with the blyg's own reason.
+- **A publish leaves the choice to your blyg.** Unless you choose a
+  visibility, your blyg's default decides, and a refusal about a private
+  post says what was refused and why.
+- **Settings keep your blyg's own.** Changing a setting from Burrow no
+  longer resets the blyg's default visibility or its record of the setup
+  you've seen.
+
 ## Burrow 0.29.2
 
 Burrow speaks blygger-studio's API contract 7, which studio 0.73 to 0.75
