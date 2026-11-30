@@ -538,7 +538,8 @@ fn platform_alone(src: &str) -> Vec<Alone> {
 }
 
 /// Sources of the crate that are not tests, as `(path from src/, text)`.
-fn crate_sources() -> Vec<(String, String)> {
+/// Shared with the crate's other scans (`tray_tests`).
+pub(crate) fn crate_sources() -> Vec<(String, String)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut out = Vec::new();
     let mut dirs = vec![root.clone()];

@@ -283,3 +283,51 @@ fn the_tour_tray_is_never_written() {
     assert!(again.items.is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// ==== where a quote drag may be made ====
+
+/// Where a quote drag is made outside `tray.rs`, and why that site cannot
+/// offer a private post. A new entry needs the same answer.
+const DRAG_ALLOWED: &[(&str, &str)] = &[(
+    "lineage_strip.rs",
+    "its entries come from the lineage index, which `reading/lineage.rs`'s `own_lineage` \
+     builds from published posts only (`version > 0 && status == Public`), so a private \
+     post of yours is never one of them",
+)];
+
+/// --- private items --- Every drag that offers a post as a quote is made in
+/// `tray.rs`, where `quotable` is asked.
+///
+/// The card, the reading composer and the quote tray all refuse a private
+/// post, because a published post that quoted one would be refused
+/// (`CoreError::NamesPrivate`). `split.rs`'s read-only held pane made its own
+/// `DraggedQuote::row` and asked nothing. It could not in the end reach a
+/// private row — `beside_row` sends an own row to the editor instead
+/// (`a_private_post_beside_the_editor_is_yours_to_write_in`) — but nothing
+/// said so, and the next site would not be so lucky. So the makers are one
+/// place, and this keeps them there.
+#[test]
+fn a_quote_drag_is_made_where_quotable_is_asked() {
+    let bad: Vec<String> = crate::key_handlers_tests::crate_sources()
+        .into_iter()
+        .filter(|(path, _)| path != "tray.rs")
+        .filter(|(path, _)| !DRAG_ALLOWED.iter().any(|(a, _)| a == path))
+        .flat_map(|(path, text)| {
+            let mut hits = Vec::new();
+            for (at, _) in text.match_indices("DraggedQuote") {
+                let rest = &text[at + "DraggedQuote".len()..];
+                if rest.starts_with("::row(") || rest.trim_start().starts_with('{') {
+                    hits.push(format!("{path}:{}", text[..at].lines().count()));
+                }
+            }
+            hits
+        })
+        .collect();
+    assert!(
+        bad.is_empty(),
+        "a quote drag made outside tray.rs asks nothing about the post: {bad:?}\n\
+         Call `MainView::row_quote_drag`, which asks `quotable` (a withdrawn post, a \
+         feed's and a private one are not quotes to offer), or add the site to \
+         DRAG_ALLOWED with the reason it cannot offer a private post."
+    );
+}
