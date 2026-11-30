@@ -110,67 +110,41 @@ The cost of adopting it:
   operator added without a law and a deliberately-wrong twin is one nobody
   can trust; that is most of the work.
 
-## The laws, and what each asks of you
+## The laws
 
-Seven lettered laws and a precondition, stated in
-`crates/blyg-ivm/src/tests/oracle`. Its model lives in its own file, names
-nothing from `ops`, and a **source scan** says so
-(`crates/blyg-ivm/src/tests/oracle/independence_tests.rs`).
+Seven lettered laws, (a) to (g), plus the refusal precondition they all
+stand on. **They are written out in exactly one place**, the module docs of
+`crates/blyg-ivm/src/tests/oracle`, and that is deliberate: the "six laws,
+lettered (a) to (f)" that `crates/blyg-ivm/src/lib.rs` carried was stale
+before anyone noticed, because a law described twice is a law that can
+disagree with itself. Read them there before adding or changing an
+operator. What follows is only what the letters themselves don't tell you.
 
-- **(a) delta.** Your canonical output is `diff(recompute(before),
-  recompute(after))`. You are never the authority on the right answer — a
-  from-scratch recompute is, and your job is to reach it without doing one.
-- **(b) materialised.** Every batch you ever emitted, applied to an empty
-  map, is the recompute *now*. This catches the operator whose stream is
-  self-consistent and wrong: each step agreeing with its own last answer
-  while the total drifts.
-- **(c) partitioned.** One batch delivered in pieces ends at the same
-  output **and the same state** as the atomic one, and the fork runs to the
-  end of the history, so divergence in state nobody publishes is still
-  seen. Don't let a step boundary mean anything.
-- **(d) state size.** `state_rows()` equals a figure the model computed
-  without asking you, and every history ends with the collection departed
-  and **zero** rows held.
-- **(e) minimal output.** Given canonical input: no duplicate keys, no
-  delta whose `old == new`. Not sortedness.
-- **(f) `dirty()` is sound.** Every rank whose occupant changed is inside
-  the range you report. **Soundness, not minimality** — the UI redraws only
-  that range, so a rank left out is a stale row on screen, while a rank
-  wrongly included is a repaint. A minimality law would fail against
-  correct code.
-- **(g) reparameterise.** It emits exactly `diff(recompute(world, p1),
-  recompute(world, p2))` over an **unchanged** world: (a) with the world
-  standing still.
-- **Refusal**, a precondition of all seven: input that is not a legal
-  change to what you hold raises `Illegal` and **nothing lands**. Check the
-  whole batch first, and against *itself* as well as your state, so a batch
-  that departs a row and brings it back is legal and one that arrives the
-  same row twice is not.
-
-**(d) is the one to understand: it is the only law that can see a leak.**
-An operator can be output-correct for ever while its state grows by an
-entry per edit ever made, and the other six are blind to it. That blindness
-is proved rather than asserted — `a_leaked_row_slips_past_every_law_but_the_state_size`
-runs the leaking operator against all the others *together* and requires
-them to stay quiet. Count every index, not just the rows: a `Join` bucket
-that is never emptied is a leak a law about rows alone cannot see. It bites
-hardest on the history operators, whose answers legitimately depend on rows
-they no longer draw — "it still needs that row" is always available as an
-excuse, and (d) plus a zero-held end is what makes the excuse checkable.
-
-**The replay law is a different model, not an eighth letter.** For a
-history operator the equation is `step(d) == replay(h + d) − replay(h)`, a
-fold over the whole history (`crates/blyg-ivm/src/tests/oracle/replay.rs`)
-rather than a recompute of the latest world; the harness is the same one
-and the models are handed every world so far. This is not a technicality:
-a `KeepOrder` that re-sorts on every edit **passes every law the harness
-has** against a snapshot model and fails against the replay model. No
-world-function law can tell a maintained order from a re-sorted one, which
-is the one behaviour `keep_order` exists to prevent. Law (c) is also false
-of `KeepOrder` — its step boundary *is* part of its input — and the
-counterexample lives in
-`crates/blyg-ivm/src/tests/oracle/history_law_tests.rs` rather than in a
-comment.
+- **(d), state size, is the only law that can see a leak.** An operator can
+  be output-correct for ever while its state grows by an entry per edit
+  ever made. That the other six are blind to it is proved rather than
+  asserted: `a_leaked_row_slips_past_every_law_but_the_state_size` runs the
+  leaking operator against all of them *together* and requires them to stay
+  quiet. So count every index, not just the rows — a `Join` bucket that is
+  never emptied is a leak a law stated about rows alone cannot see. It
+  bites hardest on the history operators, whose answers legitimately depend
+  on rows they no longer draw: "it still needs that row" is always
+  available as an excuse, and (d) plus a zero-held end is what makes the
+  excuse checkable.
+- **The replay law is a different model, not an eighth letter.** A
+  `KeepOrder` that re-sorts on every edit **passes every law the harness
+  has** against a snapshot model and fails against the replay model —
+  `a_resorting_keep_order_is_right_about_the_wrong_question` states the
+  result both ways round. No world-function law can tell a maintained order
+  from a re-sorted one, which is the one behaviour `keep_order` exists to
+  prevent. Law (c) is false of it too, for a reason its own docs give.
+- **An operator is five edits, not one.** The operator itself; a shell in
+  `crates/blyg-ivm/src/tests/oracle/pipes.rs` so the laws can read it; a
+  from-scratch model in `crates/blyg-ivm/src/tests/oracle/model.rs`, which
+  may name nothing from `ops` and is held to that by a source scan
+  (`crates/blyg-ivm/src/tests/oracle/independence_tests.rs`); a `Fault`
+  variant with its control; and a census state, if your operator has a hard
+  case a random history would reach rarely.
 
 ## Making a query precise, end to end
 
@@ -198,15 +172,13 @@ cannot honestly say which moved.
 
 **2. A view model that keeps the index.** `crates/blyg-app/src/vm.rs` holds
 an `Option` of an `Ordered`, dropped to `None` whenever it isn't known to
-hold exactly the rows listed. Two things there are worth copying: the sort
-key folds the **whole** order, tie-breaks included, and is built so no two
-rows compare equal — `Ordered` sorts ascending by `(sort_key, key)` and
-that trailing key is a determinism guarantee of last resort, **not** your
-app's tie-break, and Burrow's own comparison is descending, so ordering on
-an ascending key would list genuine ties backwards and look almost right.
-And the index is built one row at a time in list order, so the sorted `Vec`
-behind it only ever pushes; fed as one batch it would insert into the
-middle of a growing `Vec` n times over.
+hold exactly the rows listed. Copy its two non-obvious moves, which its own
+docs justify: the sort key folds the **whole** order so that no two rows
+compare equal — `Ordered`'s trailing key is a determinism guarantee of last
+resort and **not** your app's tie-break, and Burrow's real comparison is
+descending, so ordering on an ascending key lists genuine ties backwards
+and looks almost right — and the index is built one row at a time in list
+order, so the sorted `Vec` only ever pushes.
 
 **3. One place decides step-or-re-read.** `MainView::posts_for_core_event`
 in `crates/blyg-app/src/app/posts_index.rs` answers `ListPath::Stepped` or
@@ -238,45 +210,36 @@ blyg-core may not depend on blyg-ivm
 ## The optimistic overlay
 
 `crates/blyg-ivm/src/overlay.rs` shows a write before the collection
-agrees. It guarantees an **exact undo** on failure, and **total**
+agrees, and guarantees an **exact undo** on failure plus **total**
 reconciliation: every pending change ends confirmed, superseded or rolled
-back, and a run that answers every write leaves nothing held.
+back, and a run that answers every write leaves nothing held. Its module
+docs carry the design, and `crates/blyg-ivm/src/overlay_tests.rs` the three
+claims. Two things to take away before reading them:
 
-It is built **out of** the operators: `Union` → `ArgMax` → `MapValue` →
-`Filter`, with no new operator.
-
-- The confirmed row and the pending row are **two rows under one key**.
-  `Union` puts the side into the key so a keyed collection can hold both,
-  and needs no state to do it; `ArgMax` groups by the row's key and orders
-  by the side, and `Which` orders `Left < Right`, so the pending side wins.
-- **The undo is not computed here.** It is `ArgMax` naming the runner-up
-  when the winner leaves — already covered by laws (a) to (f). A
-  hand-rolled `(was, wanted)` subtraction would be a correctness claim with
-  no law behind it, which is the whole reason for this shape.
+- **It is built out of the operators, not beside them**: `Union` →
+  `ArgMax` → `MapValue` → `Filter`, with no new operator. The confirmed row
+  and the pending row are two rows under one key, and **the undo is not
+  computed anywhere** — it is `ArgMax` naming the runner-up when the winner
+  leaves, so it inherits the laws instead of being a correctness claim with
+  nothing behind it. That is the whole reason for the shape.
 - **A confirmation is a no-op because `MapValue` drops a no-op update.**
   When the authoritative value turns out to be the pending one, the winner
   moves from the pending row to the confirmed row: a real change to
-  `ArgMax`'s output, no change at all to the value. `MapValue` strips the
-  side and drops the flattened update, so nothing downstream repaints a row
-  that did not move. That drop is the bug the relational wave's oracle
-  found and fixed under law (e); the overlay is its payoff.
-- A pending deletion is `Shown::Gone`, which `Filter`'s four-case table
-  turns into a departure; the failure of that write is an arrival of
-  exactly the row that left.
+  `ArgMax`'s output, no change at all to the value. That drop is the bug
+  the relational wave's oracle found and fixed under law (e), and the
+  overlay is its payoff — the clearest case in the repo for building the
+  oracle first.
 
-What is **not** an operator is the **ledger** — when a pending change stops
-being pending. No operator could decide it, and it is where (d) bites. What
-makes reconciliation total: **any** authoritative change on a key retires
-that key's pending change, agreeing or not; a whole read retires every one
-(`Overlay::forget`); and a second change on a key that already has one is
-refused, because with two live one outcome would have to retire a change it
-was not about.
+What is **not** an operator is the **ledger**, the decision about when a
+pending change stops being pending. No operator could make it, and it is
+where (d) bites: reconciliation is total only because **any** authoritative
+change on a key retires that key's pending change, agreeing or not.
 
 In the app only the Posts **delete** is optimistic, and
 `crates/blyg-app/src/app/posts_index.rs` says why: a deletion is the one
-write whose result the app can predict exactly. The other emitters stamp
-`updated` from the clock, so every confirmation would be a supersession and
-the row would jump when the write landed — worse than waiting.
+write whose result the app can predict exactly. The others stamp `updated`
+from the clock, so every confirmation would be a supersession and the row
+would jump when the write landed — worse than waiting.
 
 ## How to calibrate
 
@@ -284,23 +247,15 @@ the row would jump when the write landed — worse than waiting.
 fail.** The controls are in `crates/blyg-ivm/src/tests/oracle/bent.rs`: one
 `Fault` variant per deliberate bug, and a table in
 `crates/blyg-ivm/src/tests/oracle/fault_tests.rs` naming which operator
-carries it and **which letter must fire**. A fault marked `alone` must be
-caught by that letter and *no other* — the claim that justifies (d) and (f)
-existing. `Fault::None` is the self-test: the same code with the knob off
-passes every law, so a control that fails can only be failing for the
-reason it is named for.
-
-Three things there that are design, not accident. The bent operators are
-**written from scratch**, not wrapped around the real ones — a wrapper can
+carries it and **which letter must fire** — `alone` meaning that letter and
+*no other*, which is the claim that justifies (d) and (f) existing at all.
+`Fault::None` is the self-test. Both files explain their own shape; the two
+ideas worth carrying to another crate are that a control is **written from
+scratch** rather than wrapped around the code it calibrates (a wrapper can
 only corrupt what an operator published, and half the faults are about what
-it *holds*. `Fault::next` and `Home::next` are **chains of exhaustive
-matches**, not arrays, so a new variant cannot be added without the
-compiler asking for an arm, and `Fault::all()` and `homes()` walk them. And
-the generator's design is justified by a **number**:
+it *holds*), and that the generator's design is justified by a **number** —
 `crates/blyg-ivm/src/tests/oracle/census.rs` counts how often each state
-the laws are for is actually reached, correlated worlds against
-independently drawn ones, and sets a floor — including every `Illegal`
-variant, because a refusal nothing asks for is not proven either.
+the laws are for is actually reached, and sets a floor.
 
 Then the discipline, which is the part that catches things:
 
@@ -379,6 +334,18 @@ histories.
   regeneration, because it only proves the generator agrees with itself. A
   fixture that validates a change must **predate** it: fixed, committed
   inputs produced under the old implementation, compared against the new.
+- **A line number in a backticked path — and an enforcer's own blind
+  spot.** `crates/blyg-core/tests/it/doc_paths.rs` checks that every repo
+  path a dev doc names in backticks exists. Append a line number to a full
+  path and it **fails**: the leading `crates` still makes the span read as
+  a path, and it cannot resolve. Append one to a bare file name
+  (`ops.rs:123`) and it passes **unchecked** — the colon fails the
+  bare-name charset, so the span is never read as a path at all. A line
+  number is therefore either a build break or a silently unverified claim,
+  and it rots either way. Name a function or a type. The general lesson is
+  the one worth keeping: **know which of your claims your checker is
+  actually reading**, because a check with a quiet hole reads exactly like
+  a check that passed.
 - **A bound asserted equal at two sizes where a logarithm is real.** A
   `BTreeMap` probe and a binary search both grow, so `Ordered`'s test holds
   comparisons **per bit of collection size** across three decades rather
