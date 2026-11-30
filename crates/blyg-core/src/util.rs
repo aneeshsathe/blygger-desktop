@@ -14,8 +14,51 @@ pub fn now_ms() -> i64 {
 
 /// `2026-09-24T12:34:56.789Z`, same shape as the Worker's `nowIso()` so the two
 /// sort together lexicographically.
+///
+/// Every stamp this writes is greater than the one before it in a build with
+/// `test-support`; see [`stamp_ms`].
 pub fn now_iso() -> String {
-    iso_from_ms(now_ms())
+    iso_from_ms(stamp_ms())
+}
+
+/// The millisecond a stamp is written with: [`now_ms`] in a shipped build,
+/// and in a build with `test-support` `max(now_ms(), last + 1)`, so no two
+/// stamps a process writes are ever equal.
+///
+/// **Why a test build differs here.** `now_ms` is millisecond-granular, so a
+/// loop that writes faster than that gives several rows one timestamp, and
+/// *how many* of them share it is a function of how fast the machine ran.
+/// That is fine in a shipped build — Burrow's Posts list orders tied rows by
+/// local id, which rises with the clock, so the order comes out the same
+/// either way and only the cost of the tie-break moves. It is not fine in a
+/// test: a work count asserted as an equality then rests on the machine, and
+/// two of them went red on exactly that (`[22, 20]` and `[26, 30]`, both on
+/// a loaded runner, neither reproducible on an idle one). The alternative
+/// was to keep the clock out of those tests' keys, which costs them the
+/// product's own ordering — the thing they exist to check.
+///
+/// The floor is process-wide and the values are not reproducible run to run;
+/// what is reproducible is that nothing ties, which is what the counts
+/// depend on. It moves stamps, never [`now_ms`] itself, so pacing and
+/// expiry still read the real clock. A burst of *n* writes can put a stamp
+/// up to *n* milliseconds ahead of the wall clock.
+#[cfg(not(feature = "test-support"))]
+fn stamp_ms() -> i64 {
+    now_ms()
+}
+
+#[cfg(feature = "test-support")]
+fn stamp_ms() -> i64 {
+    use std::sync::atomic::AtomicI64;
+    static LAST: AtomicI64 = AtomicI64::new(i64::MIN);
+    let mut last = LAST.load(Ordering::Relaxed);
+    loop {
+        let next = now_ms().max(last.saturating_add(1));
+        match LAST.compare_exchange_weak(last, next, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(_) => return next,
+            Err(seen) => last = seen,
+        }
+    }
 }
 
 pub fn iso_from_ms(ms: i64) -> String {
@@ -350,4 +393,5 @@ mod tests {
         let b = new_local_id();
         assert_ne!(a, b);
     }
+
 }
