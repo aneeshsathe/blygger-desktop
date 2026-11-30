@@ -368,6 +368,13 @@ impl FakeBackend {
 
     pub(super) fn delete_draft(&self, id: &LocalId) -> Result<()> {
         let mut st = self.lock();
+        if st.fail_deletes {
+            return Err(CoreError::Rejected {
+                status: 500,
+                message: "the blyg refused the delete".into(),
+                details: vec![],
+            });
+        }
         let before = st.items.len();
         st.items.retain(|i| {
             !(&i.local_id == id && matches!(i.status, Status::Draft | Status::Scratch))

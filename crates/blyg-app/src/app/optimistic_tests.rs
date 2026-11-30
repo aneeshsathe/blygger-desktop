@@ -153,13 +153,18 @@ fn a_refused_delete_puts_the_row_back_where_it_was(cx: &mut TestAppContext) {
     settle(cx);
 
     // A draft of the sample data, and the list as it stands.
+    // Off the shelf: a shelved row's place in the block is not one the
+    // index can give back, so `propose_delete` refuses it on purpose.
     let id = view.read_with(cx, |v, _| {
         v.list
             .results()
             .iter()
-            .find(|i| matches!(i.status, Status::Draft | Status::Scratch))
+            .find(|i| {
+                matches!(i.status, Status::Draft | Status::Scratch)
+                    && !v.list.is_on_shelf(&i.local_id)
+            })
             .map(|i| i.local_id.clone())
-            .expect("the sample data has a draft")
+            .expect("the sample data has a draft off the shelf")
     });
     let before = view.read_with(cx, |v, _| v.list.results().to_vec());
     let selected = view.read_with(cx, |v, _| v.list.selected().cloned());

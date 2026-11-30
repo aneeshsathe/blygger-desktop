@@ -95,6 +95,17 @@
 //! are [`Illegal`], not rows — absorbing them quietly would leave the
 //! operator's state and the collection's disagreeing with nothing to say
 //! so. A failed step leaves the operator exactly as it was.
+//!
+//! # What the user just did, before the collection agrees
+//!
+//! [`overlay`] is the one thing here built *out of* the operators rather
+//! than beside them: a pending write laid over the confirmed collection
+//! as a [`Union`](ops::Union) of two sides with an
+//! [`ArgMax`](ops::ArgMax) picking the pending one, so that a
+//! confirmation publishes nothing and a failure is the runner-up the
+//! argmax already holds. Its own law is the leak law (d) in another
+//! shape: every pending change ends confirmed, superseded or rolled back,
+//! and a run that answers every write leaves nothing held.
 
 #![forbid(unsafe_code)]
 

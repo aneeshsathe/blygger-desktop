@@ -32,6 +32,24 @@
 //!   left alone here for scope, not for want of an operator. A precise
 //!   change is cheaper for the list; it is not yet cheaper for the line
 //!   above it.
+//!
+//! --- optimistic overlay --- The other direction is `posts_delete_now`:
+//! a write the *user* asked for, shown before the store has agreed. It is
+//! here and not in `discard.rs` for the same reason the paragraph above
+//! gives -- the list has one place that decides what it shows, and a
+//! proposal and a confirmation are two halves of one decision. The layer
+//! itself is `blyg_ivm::overlay`, kept by `vm::ListModel`.
+//!
+//! **Only the delete is optimistic.** Of the eight precise emitters in
+//! `crates/blyg-core/src/live.rs`, a deletion is the one whose result the
+//! app can predict exactly: the row is gone, so the authoritative event
+//! agrees with what the view is showing and the confirmation costs
+//! nothing. `promote` and `create_scratch` stamp `updated` from the
+//! clock, and `create_scratch` mints the id, so what the app could show
+//! optimistically would differ from the authoritative row in a field the
+//! list sorts by: every confirmation would be a supersession, and the row
+//! would jump when the write landed. That is worse than waiting, so those
+//! paths still wait.
 
 use super::*;
 
@@ -90,5 +108,125 @@ impl MainView {
         self.loose_ends_refresh(cx); // --- loose ends --- still a whole read
         cx.notify();
         ListPath::Stepped
+    }
+
+    /// --- optimistic overlay --- Delete a post without waiting for the
+    /// write: the row leaves the list in this call, and the write's
+    /// outcome either confirms that or undoes it exactly.
+    ///
+    /// The one place the Posts list proposes a write, as
+    /// [`Self::posts_for_core_event`] is the one place it answers one.
+    /// What it is doing, in order:
+    ///
+    /// 1. `ListModel::propose_delete` takes the row out of the rows
+    ///    listed through the overlay, which keeps the confirmed row
+    ///    underneath so the undo is exact. It reads nothing.
+    /// 2. The housekeeping a delete needs either way — the cross-post
+    ///    the list showed it. It reads nothing.
+    /// 2. The write goes off the UI thread (a draft the blyg has is
+    ///    deleted there too). **Only the rows listed are optimistic**:
+    ///    the open post, the omnibar's focus and the cross-post queue
+    ///    still move when the write lands, so a refusal has nothing to
+    ///    undo but the one thing the overlay can undo exactly.
+    /// 3. The outcome is reconciled: a failure is `rolled_back`, and a
+    ///    success is `settled` **only if nothing has retired the change
+    ///    already** — `blyg_core::live`'s `delete_draft` emits the
+    ///    authoritative departure itself, so when that event gets here
+    ///    first ([`Self::posts_for_core_event`]) this finds a stale
+    ///    ticket and does nothing. `settled` is for the write that
+    ///    announces nothing, which would otherwise leave its change
+    ///    pending for ever; it reads one row, never the list.
+    ///
+    /// Known limit: when the write's own answer wins that race, the
+    /// authoritative event arrives for a row the index has already let
+    /// go, so the next event reads the list again. The path it replaced
+    /// read the list every time.
+    ///
+    /// Without a ticket (a typed query, a shelved row, a row not listed)
+    /// it falls back to the waiting kind of delete: the row goes when the
+    /// write says so, and the list is read again.
+    pub(crate) fn posts_delete_now(
+        &mut self,
+        id: LocalId,
+        noun: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let ticket = self.list.propose_delete(&id);
+        if let Some(ix) = self.list.selected_index() {
+            self.list_scroll.scroll_to_item(ix, ScrollStrategy::Nearest);
+        }
+        cx.notify();
+
+        let backend = self.backend.clone();
+        let task = cx.background_spawn({
+            let id = id.clone();
+            async move { backend.delete_draft(&id) }
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let result = task.await;
+            let _ = this.update_in(cx, |v, window, cx| {
+                match result {
+                    Ok(()) => {
+                        match &ticket {
+                            Some(ticket) => {
+                                let now = v.backend.item(&id);
+                                if !v.list.settled(ticket, now) {
+                                    v.requery_later(window, cx);
+                                }
+                            }
+                            // The waiting kind: the row goes now.
+                            None => {
+                                v.list.remove(&id);
+                                v.requery(window, cx);
+                            }
+                        }
+                        v.posts_deleted(&id, &noun, window, cx);
+                    }
+                    Err(why) => {
+                        // The row comes back where it was, and then the
+                        // toast says why it did.
+                        if ticket.is_some_and(|t| !v.list.rolled_back(&t)) {
+                            v.requery_later(window, cx);
+                        }
+                        v.list.select(&id);
+                        match why {
+                            CoreError::Offline => v.show_toast(
+                                format!("Offline. Delete the {noun} again when you're back online."),
+                                None,
+                                cx,
+                            ),
+                            why => {
+                                v.show_toast(format!("Couldn't delete the {noun}: {why}"), None, cx)
+                            }
+                        }
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// --- optimistic overlay --- What a landed delete changes besides
+    /// the rows listed. Not optimistic, and deliberately: each of these
+    /// would have to be undone by hand if the write were refused, and a
+    /// hand-written undo is what this feature exists to avoid.
+    fn posts_deleted(
+        &mut self,
+        id: &LocalId,
+        noun: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.auto_crosspost_forget(id, cx); // --- auto cross-post ---
+        if self.current.as_ref().is_some_and(|c| &c.local_id == id) {
+            self.current = None;
+            self.mode = Mode::Search;
+            self.omni.update(cx, |s, cx| s.focus(window, cx));
+        }
+        let mut head = noun.to_string();
+        head[..1].make_ascii_uppercase();
+        self.show_toast(format!("{head} deleted"), None, cx);
     }
 }

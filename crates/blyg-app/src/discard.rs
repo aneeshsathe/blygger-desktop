@@ -139,45 +139,11 @@ impl MainView {
             return;
         };
         self.focus_after_sheet(window, cx);
-        cx.notify();
-        // A server draft is deleted on the blyg too (network), so off the UI thread.
-        let backend = self.backend.clone();
-        let task = cx.background_spawn({
-            let id = id.clone();
-            async move { backend.delete_draft(&id) }
-        });
-        cx.spawn_in(window, async move |this, cx| {
-            let result = task.await;
-            let _ = this.update_in(cx, |v, window, cx| {
-                match result {
-                    Ok(()) => {
-                        // The list moves on to the next post, previewed.
-                        v.list.remove(&id);
-                        v.auto_crosspost_forget(&id, cx); // --- auto cross-post ---
-                        if v.current.as_ref().is_some_and(|c| c.local_id == id) {
-                            v.current = None;
-                            v.mode = Mode::Search;
-                            v.omni.update(cx, |s, cx| s.focus(window, cx));
-                        }
-                        v.requery(window, cx);
-                        if let Some(ix) = v.list.selected_index() {
-                            v.list_scroll.scroll_to_item(ix, ScrollStrategy::Nearest);
-                        }
-                        let mut noun = noun.to_string();
-                        noun[..1].make_ascii_uppercase();
-                        v.show_toast(format!("{noun} deleted"), None, cx);
-                    }
-                    Err(CoreError::Offline) => v.show_toast(
-                        format!("Offline. Delete the {noun} again when you're back online."),
-                        None,
-                        cx,
-                    ),
-                    Err(e) => v.show_toast(format!("Couldn't delete the {noun}: {e}"), None, cx),
-                }
-                cx.notify();
-            });
-        })
-        .detach();
+        // --- optimistic overlay --- The row leaves the list now; the
+        // write goes off the UI thread (a server draft is deleted on the
+        // blyg too) and its outcome confirms that or undoes it exactly.
+        // One place owns both: `app/posts_index.rs`.
+        self.posts_delete_now(id, noun.to_string(), window, cx);
     }
 
     /// The withdraw sheet's ⏎ (or its Withdraw button).

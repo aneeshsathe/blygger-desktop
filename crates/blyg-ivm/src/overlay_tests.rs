@@ -481,8 +481,11 @@ fn showing_a_pending_change_costs_the_change_and_not_the_collection() {
 
         overlay_work.push(overlay.work().rows() - overlay_before);
         index_work.push(index.work().rows() - index_before);
-        let bits = f64::from(rows).log2();
-        per_bit.push(((tally.compares() + tally.clones()) as f64 / bits).round() as u64);
+        // Per bit of collection size, as the oracle's own work tests do
+        // it (`tests/oracle/work_tests.rs`): integer, so the figure reads
+        // the same everywhere.
+        let bits = u64::from(rows.ilog2()) + 1;
+        per_bit.push((tally.compares() + tally.clones()) / bits);
 
         assert_eq!(overlay.pending(), 0, "nothing left pending");
         assert_eq!(overlay.state_rows(), 0);

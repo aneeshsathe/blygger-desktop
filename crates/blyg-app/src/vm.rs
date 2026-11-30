@@ -8,6 +8,7 @@ use std::ops::Range;
 use blyg_core::{FRAGMENT_LIMIT, Item, ItemChange, Kind, LocalId, Status, SyncStatus};
 use blyg_ivm::delta::{Batch, Delta};
 use blyg_ivm::ops::Ordered;
+use blyg_ivm::overlay::{Overlay, Shown, Ticket};
 // `Work` is named in full where it is returned: only a test reads it.
 
 // ---------------------------------------------------------------- list / omnibar
@@ -50,6 +51,12 @@ pub struct ListModel {
     /// ([`Self::step`]). `None` whenever it isn't known to hold exactly
     /// the rows listed, which is every state but "patched by `step`".
     kept: Option<Kept>,
+    /// --- optimistic overlay --- The writes the user has asked for and
+    /// the store hasn't confirmed, laid over the rows listed. Empty
+    /// except while a write is out, and emptied by every whole read
+    /// ([`Self::arrange`]), which is every authoritative value arriving
+    /// at once.
+    overlay: Overlay<LocalId, Item>,
 }
 
 /// --- precise changes --- Where the Posts list puts a row, as the
@@ -215,6 +222,10 @@ impl ListModel {
     /// index is built again on the next [`Self::step`], from these rows.
     fn arrange(&mut self, mut results: Vec<Item>) -> Vec<Item> {
         self.kept = None;
+        // --- optimistic overlay --- and the one place a pending change
+        // is retired by a read: these rows are the authoritative answer,
+        // so there is nothing left for the overlay to lay over them.
+        self.overlay.forget();
         let mut top = Vec::new();
         for id in &self.shelf {
             if let Some(ix) = results.iter().position(|i| &i.local_id == id) {
@@ -302,6 +313,26 @@ impl ListModel {
         if !self.query.trim().is_empty() {
             return false;
         }
+        // --- optimistic overlay --- every authoritative change goes
+        // through the layer, pending or not: a key with nothing pending
+        // comes back unaltered, and one with a pending change has it
+        // retired here (agreeing or not) and the view put right.
+        match self
+            .overlay
+            .confirmed(change.key.clone(), change.old.clone(), change.new.clone())
+        {
+            Ok((_, batch)) => self.publish(batch),
+            Err(_) => {
+                self.kept = None;
+                false
+            }
+        }
+    }
+
+    /// One change into the rows listed, through the index. The query is
+    /// the caller's to check: every door into this one
+    /// ([`Self::step`], [`Self::publish`]) has already done it.
+    fn patch(&mut self, change: &ItemChange) -> bool {
         let kept = self
             .kept
             .get_or_insert_with(|| Kept::of(&self.results, self.shelf_len));
@@ -335,6 +366,103 @@ impl ListModel {
             .clone()
             .map(|item| (kept.0.rank(&change.key).unwrap_or(0), item, shelf));
         self.splice(from, to);
+        true
+    }
+
+    // --- optimistic overlay ---
+
+    /// Show `id` deleted now, before the write that deletes it has
+    /// landed, and answer the ticket to quote when it returns
+    /// ([`Self::rolled_back`], [`Self::settled`]).
+    ///
+    /// `None` when the list can't show it optimistically and the caller
+    /// must do the waiting kind of delete instead: a typed query (whose
+    /// results are the backend's answer, not the index's), a row that
+    /// isn't listed, a change already pending on it, or an index that
+    /// turns out not to describe the rows listed.
+    ///
+    /// Also `None` for a row in the **shelf block**, and that one is a
+    /// named limit rather than caution: a row's place among the shelved
+    /// ones is a rank [`Self::arrange`] computes over the whole block, so
+    /// [`Self::patch`] has no shelf rank to give a row coming back — the
+    /// same reason a precise *arrival* lands below the block today. The
+    /// delete still happens; it waits. Giving the index a shelf rank for
+    /// an arriving row would also shift the stored `Place` of every
+    /// shelved row below it, which is why [`Self::set_shelf`] drops the
+    /// index rather than stepping it.
+    ///
+    /// On every `None` the
+    /// overlay is left holding nothing, so there is no ticket anyone has
+    /// to remember — which is what keeps the leak law true of this door
+    /// as well as of the three outcomes.
+    pub fn propose_delete(&mut self, id: &LocalId) -> Option<Ticket<LocalId>> {
+        if !self.query.trim().is_empty() || self.is_on_shelf(id) {
+            return None;
+        }
+        let item = self.results.iter().find(|i| &i.local_id == id)?.clone();
+        let (ticket, batch) = self.overlay.propose(id.clone(), Some(item), Shown::Gone).ok()?;
+        if !self.publish(batch) {
+            self.overlay.forget();
+            return None;
+        }
+        Some(ticket)
+    }
+
+    /// The write failed: put the rows back exactly as they were.
+    /// `false` when the list has to be read again instead.
+    pub fn rolled_back(&mut self, ticket: &Ticket<LocalId>) -> bool {
+        match self.overlay.rolled_back(ticket) {
+            Ok(batch) => self.publish(batch),
+            Err(_) => {
+                self.kept = None;
+                false
+            }
+        }
+    }
+
+    /// The write returned without failing and nothing has retired the
+    /// change yet: `now` is the row as the store has it, read back. See
+    /// [`blyg_ivm::overlay::Overlay::settled`] for why this door exists
+    /// at all — a write whose success no event announces would otherwise
+    /// leave its change pending for ever.
+    pub fn settled(&mut self, ticket: &Ticket<LocalId>, now: Option<Item>) -> bool {
+        match self.overlay.settled(ticket, now) {
+            Ok((_, batch)) => self.publish(batch),
+            Err(_) => {
+                self.kept = None;
+                false
+            }
+        }
+    }
+
+    /// How many writes the rows listed are showing the result of without
+    /// the store having confirmed them. Zero once every write has been
+    /// answered, which is the overlay's leak law.
+    pub fn pending(&self) -> usize {
+        self.overlay.pending()
+    }
+
+    /// Whether this row is showing a write that hasn't landed — what
+    /// keeps a pending change distinguishable from confirmed state.
+    pub fn is_pending(&self, id: &LocalId) -> bool {
+        self.overlay.is_pending(id)
+    }
+
+    /// Every change the overlay published, into the rows listed. A batch
+    /// whose first changes land and whose third doesn't still answers
+    /// `false`, and the caller reads the list again — which puts back
+    /// exactly what a whole read would have.
+    fn publish(&mut self, batch: Batch<LocalId, Item>) -> bool {
+        for delta in batch {
+            let change = ItemChange {
+                key: delta.key,
+                old: delta.old,
+                new: delta.new,
+            };
+            if !self.patch(&change) {
+                return false;
+            }
+        }
         true
     }
 

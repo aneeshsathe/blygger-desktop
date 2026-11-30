@@ -233,6 +233,10 @@ struct State {
     uploads: usize,
     /// Refuse uploads with a 415 (test hook).
     fail_uploads: bool,
+    /// --- optimistic overlay --- Refuse every `delete_draft` (test
+    /// hook), so the rollback path runs against a real `Err` from the
+    /// trait rather than one a test handed the outcome handler.
+    fail_deletes: bool,
     // --- profiles ---
     /// Profiles as last "fetched", by the URL asked and by origin.
     profiles: HashMap<String, Profile>,
@@ -482,6 +486,7 @@ impl FakeBackend {
                 outdated: false,
                 uploads: 0,
                 fail_uploads: false,
+                fail_deletes: false,
                 profiles: HashMap::new(),    // --- profiles ---
                 profile_fetches: Vec::new(), // --- profiles ---
                 public_fetches: Vec::new(),
@@ -638,6 +643,12 @@ impl FakeBackend {
     #[cfg(test)]
     pub fn set_fail_uploads(&self, fail: bool) {
         self.lock().fail_uploads = fail;
+    }
+
+    /// Tests: make every `delete_draft` fail, or succeed again.
+    #[cfg(test)]
+    pub fn set_fail_deletes(&self, fail: bool) {
+        self.lock().fail_deletes = fail;
     }
 
     /// Upload a scratch note's local images and swap in their URLs, as
