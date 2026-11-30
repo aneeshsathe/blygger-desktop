@@ -9,8 +9,13 @@
 //! answers with the changes its input caused, so a changed row costs the
 //! change.
 //!
-//! Nothing depends on this crate yet: it is a leaf, proven on its own
-//! before anything is wired to it.
+//! It is still a **leaf** in the dependency graph — it depends on nothing
+//! (`crates/blyg-core/tests/it/crate_graph.rs` is what says so) — and what
+//! proves it on its own is its oracle, not the absence of anything using
+//! it. `blyg-app` does: the Posts list is kept as an ordered index and a
+//! precise change is patched into it rather than read again
+//! (`crates/blyg-app/src/vm.rs`, decided in
+//! `crates/blyg-app/src/app/posts_index.rs`).
 //!
 //! # The law
 //!
@@ -54,10 +59,12 @@
 //! worlds. Its model is in its own file and names nothing from [`ops`],
 //! and a scan of that file's source is what says so.
 //!
-//! The equation above is the first of six laws the oracle states, lettered
-//! (a) to (f); each of the others is something the first cannot see. Their
-//! statements, and the deliberately-wrong operators that show each one can
-//! fail, are in the oracle's module docs (`src/tests/oracle`, test-only).
+//! The equation above is the first of seven laws the oracle states,
+//! lettered (a) to (g); each of the others is something the first cannot
+//! see. Their statements, and the deliberately-wrong operators that show
+//! each one can fail, are in the oracle's module docs
+//! (`crates/blyg-ivm/src/tests/oracle`, test-only), which is the one place
+//! they are written out.
 //!
 //! # Two shapes of operator, and two laws
 //!
