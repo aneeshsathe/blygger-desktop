@@ -50,6 +50,24 @@
 //! list sorts by: every confirmation would be a supersession, and the row
 //! would jump when the write landed. That is worse than waiting, so those
 //! paths still wait.
+//!
+//! **And only one row at a time, because no action here asks for more.**
+//! The overlay takes several changes as one transaction, confirmed or
+//! undone as a unit (`ListModel::propose_deletes`, which
+//! `ListModel::propose_delete` is one ask of), and nothing in the window
+//! passes it more than one id: the Posts list has a single selection. The
+//! one multi-row action the app does offer is in the *reading* list —
+//! ⌘-click / ⇧-click / ⌘A pick posts, `r` and `u` mark them read or
+//! unread (`crates/blyg-app/src/reading/marks.rs`) — and it is not a
+//! candidate for two reasons rather than for want of a transaction:
+//! `Backend::set_read` is one synchronous local write whose answer is
+//! known before the next frame, so there is no interval for an
+//! optimistic row to fill, and it emits the coarse
+//! `CoreEvent::ReadingChanged` rather than a per-row change, so there
+//! would be no authoritative answer to reconcile each row against. The
+//! transaction is therefore proved in `blyg-ivm` and driven through the
+//! view-model door by a test (`optimistic_tests.rs`), and no UI action
+//! was invented for it.
 
 use super::*;
 
@@ -121,14 +139,18 @@ impl MainView {
     /// 1. `ListModel::propose_delete` takes the row out of the rows
     ///    listed through the overlay, which keeps the confirmed row
     ///    underneath so the undo is exact. It reads nothing.
-    /// 2. The housekeeping a delete needs either way — the cross-post
-    ///    the list showed it. It reads nothing.
-    /// 2. The write goes off the UI thread (a draft the blyg has is
+    /// 2. The screen follows the row that went: the list scrolls to the
+    ///    row the selection moved on to (`propose_delete` picks it, by
+    ///    `ListModel::remove`'s rule) and the window is told to redraw,
+    ///    so what you see is right before anything has been written. It
+    ///    reads nothing.
+    /// 3. The write goes off the UI thread (a draft the blyg has is
     ///    deleted there too). **Only the rows listed are optimistic**:
     ///    the open post, the omnibar's focus and the cross-post queue
-    ///    still move when the write lands, so a refusal has nothing to
-    ///    undo but the one thing the overlay can undo exactly.
-    /// 3. The outcome is reconciled: a failure is `rolled_back`, and a
+    ///    still move when the write lands (`posts_deleted`), so a
+    ///    refusal has nothing to undo but the one thing the overlay can
+    ///    undo exactly.
+    /// 4. The outcome is reconciled: a failure is `rolled_back`, and a
     ///    success is `settled` **only if nothing has retired the change
     ///    already** — `blyg_core::live`'s `delete_draft` emits the
     ///    authoritative departure itself, so when that event gets here

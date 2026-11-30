@@ -8,7 +8,7 @@ use std::ops::Range;
 use blyg_core::{FRAGMENT_LIMIT, Item, ItemChange, Kind, LocalId, Status, SyncStatus};
 use blyg_ivm::delta::{Batch, Delta};
 use blyg_ivm::ops::Ordered;
-use blyg_ivm::overlay::{Overlay, Shown, Ticket};
+use blyg_ivm::overlay::{Ask, Overlay, Shown, Ticket, Txn};
 // `Work` is named in full where it is returned: only a test reads it.
 
 // ---------------------------------------------------------------- list / omnibar
@@ -396,21 +396,57 @@ impl ListModel {
     /// to remember — which is what keeps the leak law true of this door
     /// as well as of the three outcomes.
     pub fn propose_delete(&mut self, id: &LocalId) -> Option<Ticket<LocalId>> {
-        if !self.query.trim().is_empty() || self.is_on_shelf(id) {
+        let txn = self.propose_deletes(std::slice::from_ref(id))?;
+        txn.tickets().next()
+    }
+
+    /// Show several rows deleted now, as **one transaction**: they leave
+    /// the list in one batch, and one [`Self::rolled_back`] puts back
+    /// every one of them whose write hasn't been answered yet.
+    ///
+    /// The door [`Self::propose_delete`] is a single ask of, so there is
+    /// one path and not two. Nothing in the Posts screen asks to delete
+    /// more than one post today — no multi-row action is wired — so the
+    /// window only ever passes one id; `two_deletes_as_one_transaction_go_and_come_back_together`
+    /// is what drives several.
+    ///
+    /// `None` on everything [`Self::propose_delete`] refuses, for any of
+    /// the ids, and nothing is shown: a typed query, a row that isn't
+    /// listed, a row in the shelf block, a row with a change already
+    /// pending (`blyg_ivm`'s overlay refuses the whole transaction), or
+    /// an index that turns out not to describe the rows listed. On every
+    /// `None` the overlay is left holding nothing, so there is no ticket
+    /// anyone has to remember.
+    pub fn propose_deletes(&mut self, ids: &[LocalId]) -> Option<Txn<LocalId>> {
+        if !self.query.trim().is_empty() || ids.is_empty() {
             return None;
         }
-        let ix = self.results.iter().position(|i| &i.local_id == id)?;
-        let was_selected = self.selected.as_ref() == Some(id);
-        let item = self.results[ix].clone();
-        let (ticket, batch) = self
-            .overlay
-            .propose(id.clone(), Some(item), Shown::Gone)
-            .ok()?;
+        let mut asks = Vec::with_capacity(ids.len());
+        let mut at = Vec::with_capacity(ids.len());
+        for id in ids {
+            if self.is_on_shelf(id) {
+                return None;
+            }
+            let ix = self.results.iter().position(|i| &i.local_id == id)?;
+            at.push(ix);
+            asks.push(Ask::new(
+                id.clone(),
+                Some(self.results[ix].clone()),
+                Shown::Gone,
+            ));
+        }
+        // Where the list moves on to, worked out before the rows go.
+        let was_selected = self.selected.as_ref().and_then(|sel| {
+            ids.iter()
+                .position(|id| id == sel)
+                .map(|which| at[which] - at.iter().filter(|&&other| other < at[which]).count())
+        });
+        let (txn, batch) = self.overlay.transact(asks).ok()?;
         if !self.publish(batch) {
             self.overlay.forget();
             return None;
         }
-        if was_selected {
+        if let Some(ix) = was_selected {
             // A delete moves the list **on**, to the row after the one
             // that went (or, at the end, the one before) — which is
             // [`Self::remove`]'s rule and the one the Posts screen has
@@ -425,14 +461,15 @@ impl ListModel {
                 .or_else(|| self.results.last())
                 .map(|i| i.local_id.clone());
         }
-        Some(ticket)
+        Some(txn)
     }
 
-    /// The write failed: put the rows back exactly as they were.
-    /// `false` when the list has to be read again instead.
+    /// A write of this ticket's transaction failed: put back every row of
+    /// it that is still pending, exactly as it was. `false` when the list
+    /// has to be read again instead.
     pub fn rolled_back(&mut self, ticket: &Ticket<LocalId>) -> bool {
         match self.overlay.rolled_back(ticket) {
-            Ok(batch) => self.publish(batch),
+            Ok((_, batch)) => self.publish(batch),
             Err(_) => {
                 self.kept = None;
                 false
