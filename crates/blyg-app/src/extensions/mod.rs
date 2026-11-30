@@ -37,6 +37,8 @@ mod picker_tabs_tests; // --- picker sources ---
 pub(crate) mod children_tests;
 #[cfg(test)]
 mod test_hosts; // --- test children ---
+#[cfg(test)]
+mod words_tests; // --- ux 0.30 --- the manage sheet's wording, the tour's paths
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
