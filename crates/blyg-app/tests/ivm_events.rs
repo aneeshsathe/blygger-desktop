@@ -69,16 +69,13 @@ fn keep(it: &Item) -> bool {
     it.status != Status::Withdrawn
 }
 
-/// The group each row is counted in. `Status` is not `Ord`, so the group
-/// key is its name; nothing about the model changes for a test.
+/// The group each row is counted in. `Status` is not `Ord`, so the group key
+/// is its name — the one spelling of it (`api::wire::status_str`, which is
+/// what the store writes), so a status added later needs no edit here and
+/// this test's strings can't drift from the blyg's. Nothing about the model
+/// changes for a test.
 fn status_name(it: &Item) -> &'static str {
-    match it.status {
-        Status::Draft => "draft",
-        Status::Public => "public",
-        Status::Withdrawn => "withdrawn",
-        Status::Scratch => "scratch",
-        Status::Private => "private",
-    }
+    blyg_core::api::wire::status_str(it.status)
 }
 
 fn sort_key(it: &Item) -> SortKey {
