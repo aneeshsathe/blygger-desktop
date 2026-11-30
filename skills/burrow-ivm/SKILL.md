@@ -138,7 +138,8 @@ operator. What follows is only what the letters themselves don't tell you.
   result both ways round. No world-function law can tell a maintained order
   from a re-sorted one, which is the one behaviour `keep_order` exists to
   prevent. Law (c) is false of it too, for a reason its own docs give.
-- **An operator is five edits, not one.** The operator itself; a shell in
+- **An operator is four edits, not one, and sometimes a fifth.** The
+  operator itself; a shell in
   `crates/blyg-ivm/src/tests/oracle/pipes.rs` so the laws can read it; a
   from-scratch model in `crates/blyg-ivm/src/tests/oracle/model.rs`, which
   may name nothing from `ops` and is held to that by a source scan
