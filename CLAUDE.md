@@ -24,7 +24,7 @@ Rules
 - The app was renamed from Blygger to Burrow in display only (see "Naming" in `docs/SPEC.md`).
   Never rename the bundle ID, Keychain service/accounts, data dir or db names, config path,
   `BLYGGER_*` env vars, the `blygger` binary, key contexts or action namespaces, or crates.
-- `scripts/check.sh --fix` must pass before any commit: it formats, then runs what CI runs (fmt, the extension-list and CI-skip checks, clippy `-D warnings`, tests, and the Windows-wording tests; cargo `--locked`). Add `docs` after changing `site/`.
+- `scripts/check.sh --fix` must pass before any commit: it formats, then runs what CI runs (fmt, the extension-list and CI-skip checks, clippy `-D warnings`, tests, and the Windows-wording tests; cargo `--locked`). After changing `site/`, run the docs step **as well** (`scripts/check.sh docs`, or `scripts/check.sh all`): a step name is not an addition, so `--fix docs` runs that one step and nothing else, and exits 0 having checked almost nothing.
 - Personal and orchestration notes go in `CLAUDE.local.md` and `docs/private/` (both gitignored).
 - A mistake that happens twice gets a check, not another sentence here; code is shaped so a
   correct change needs little context. How: `skills/burrow-code-shape`.
@@ -82,4 +82,5 @@ goes once its mistake is a compile error):
 | a test's extension processes end when the test does (a window's host is made through `extensions::new_host`, which stops it at the test's end) | `crates/blyg-app/src/extensions/children_tests.rs` (`a_tests_extension_children_end_with_it`) |
 | shell that CI or a release runs has no bash pattern substitution (`${var//…}`), and the release-notes script finishes on a large changelog under `/bin/bash` 3.2 | `blyg-core/tests/it/shell_scripts.rs` |
 | sample data's HTML is what a blyg serves: no raw `[[`, `![[` or `[[+` outside code | `crates/blyg-app/src/fake/sample_html_tests.rs` (`sample_html_has_no_raw_brackets`) |
+| a stamp a `test-support` build writes is greater than the last, so how many rows share an `updated` is not a function of how fast the test ran — a work count can stay an equality and keep the product's own key | `blyg-core/src/util.rs` (`stamp_ms`), `store/tests.rs` (`stamps_in_a_burst_are_all_different`, `posts_seeded_in_a_loop_get_one_timestamp_each`) |
 | an exhaustive `next(self) -> Option<Self>` chain walks every variant once (one head, one tail, no fork): a merge that splices each wave's own tail orphans the variants after the first, and a count both waves raised alike agrees with the severed walk | `blyg-core/tests/it/chain_scan.rs` (`every_next_chain_walks_every_variant_once`; `the_merge_that_spliced_two_tails_is_caught` holds that merge of blyg-ivm's `Fault` chain verbatim) |

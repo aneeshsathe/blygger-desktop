@@ -17,6 +17,21 @@
 //! - A path git ignores (local-only, such as `docs/private/`) is skipped.
 //! - A path in another repo is followed by `(other repo: <name>)`, which
 //!   exempts that span only (spaces and closing punctuation may come between).
+//!
+//! # What this does not read, and what that costs
+//!
+//! The docs checked are exactly `CLAUDE.md`, `AGENTS.md` and the Markdown
+//! under `skills/` — see [`docs`]. **`docs/` is not among them**, so every
+//! backticked path in `docs/SPEC.md`, `docs/CORE.md`, `docs/RENDER.md`,
+//! `docs/IVM.md` and the rest is on trust: a file moves and those docs go
+//! on naming the old place with nothing failing. If you are adding a page
+//! there, its paths are yours to verify.
+//!
+//! It is not an oversight, and widening it is a job rather than a one-line
+//! change: those docs quote the reference Worker's own sources by name
+//! (`tk.ts`, `pages.ts`, `grammar.ts`, … around sixty spans), and each
+//! would need the `(other repo: <name>)` marker before this test could
+//! read the folder. Until someone does that, `docs/` is unchecked.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};

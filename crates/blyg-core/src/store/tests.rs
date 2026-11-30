@@ -691,3 +691,58 @@ fn an_edit_typed_during_a_generate_waits_for_the_merge() {
     s.save(&id, answer, 0).unwrap();
     assert!(!s.hold_for_merge(&id, Some(answer), until).unwrap());
 }
+
+/// --- distinct stamps --- Every stamp this build writes is greater than
+/// the one before it, so nothing a seeding loop writes ties.
+///
+/// `now_iso` is millisecond-granular, so a loop that writes faster than
+/// that gives several rows one timestamp — and *how many* share it is a
+/// function of how fast the machine ran, which is the one thing a test's
+/// own data must never be. See [`crate::util`]'s `stamp_ms` for why a
+/// shipped build keeps the real clock and a `test-support` build does not.
+#[test]
+fn stamps_in_a_burst_are_all_different() {
+    let stamps: Vec<String> = (0..500).map(|_| now_iso()).collect();
+    let flat = stamps.windows(2).filter(|pair| pair[0] >= pair[1]).count();
+    assert_eq!(
+        flat, 0,
+        "{flat} of 499 consecutive stamps did not increase, so how many rows a \
+         seeding loop gives one timestamp depends on how fast it ran"
+    );
+}
+
+/// --- distinct stamps --- The real instance, at the store: a loop that
+/// seeds posts gives each of them its own `updated`.
+///
+/// Burrow's Posts list really does sort by `updated` (`blyg_app::vm`'s
+/// `place`: `Reverse((updated_ms, raw))` ahead of the server id and the
+/// local id), so a seeded row's rank is decided by the stamp the store
+/// wrote. When several rows share one, the ordered index's run of equal
+/// sort keys is as long as that group — and the group's length is a
+/// function of how fast the seeding loop ran, which is how two work-count
+/// equalities went red with no line of product code wrong. The order was
+/// right either way, because a local id rises with the clock too; only
+/// the cost moved. So a build with `test-support` stamps distinctly, and a
+/// test can keep the product's own key rather than inventing one that
+/// avoids the clock.
+#[test]
+fn posts_seeded_in_a_loop_get_one_timestamp_each() {
+    let s = store();
+    let ids: Vec<_> = (0..200)
+        .map(|i| {
+            s.create_draft(Kind::Fragment, &format!("a post, no {i}"), 0)
+                .unwrap()
+        })
+        .collect();
+    let mut stamps: Vec<String> = ids.iter().map(|id| s.item(id).unwrap().updated).collect();
+    let seeded = stamps.len();
+    stamps.sort();
+    stamps.dedup();
+    assert_eq!(
+        stamps.len(),
+        seeded,
+        "{} of {seeded} seeded posts share an `updated` with another, so how many \
+         of them tie is a function of how fast this loop ran",
+        seeded - stamps.len()
+    );
+}
