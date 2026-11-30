@@ -222,9 +222,7 @@ async fn no_route_quotes_a_private_post(cx: &mut TestAppContext) {
     settle(cx);
     view.update(cx, |v, cx| v.select_source(Source::Private, cx));
     settle(cx);
-    view.update_in(cx, |v, window, cx| {
-        v.open_reading(key(&server), window, cx)
-    });
+    view.update_in(cx, |v, window, cx| v.open_reading(key(&server), window, cx));
     settle(cx);
 
     // The reading composer's quote chip: it writes nothing.
