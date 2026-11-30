@@ -822,11 +822,8 @@ impl MainView {
             .map(|d| crate::ornament::page_row(&self.theme, d, selected))
             .when(opened && !selected, |d| d.bg(p.sel.opacity(0.5)))
             // --- tray --- picked up, it's a quote to drop in a post.
-            .when(!tombstone, |d| {
-                crate::app::tray::draggable(
-                    d,
-                    crate::app::tray::DraggedQuote::row(r, vm::post_title(r)),
-                )
+            .when_some(self.row_quote_drag(r, vm::post_title(r)), |d, q| {
+                crate::app::tray::draggable(d, q)
             })
             .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
                 this.stream_post_click(k_click.clone(), post_click_of(ev), window, cx)

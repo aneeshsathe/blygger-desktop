@@ -325,10 +325,17 @@ impl MainView {
         entry_for_item(item).ok_or("Only a published post can be quoted")
     }
 
-    /// Can `r` be quoted (`![[…]]`)? Not a withdrawn post, not a feed's.
+    /// Can `r` be quoted (`![[…]]`)? Not a withdrawn post, not a feed's,
+    /// and --- private items --- not one of your private posts: no public
+    /// route serves a private version, so a published post that quoted it
+    /// would be refused (`CoreError::NamesPrivate`), and the tray would keep
+    /// the private id to hand in the picker long afterwards.
     fn quotable(&self, r: &ReadingItem) -> Result<(), &'static str> {
         if r.state == "tombstone" {
             return Err("That post was withdrawn");
+        }
+        if self.is_private_row(&rvm::key(r)) {
+            return Err(crate::app::reading::private::NO_PUBLIC_PAGE);
         }
         let feed = self
             .reading
@@ -340,6 +347,14 @@ impl MainView {
             return Err("A feed's post can't be quoted, only a blyg's");
         }
         Ok(())
+    }
+
+    /// --- tray --- A reading row picked up as a quote, or `None` when it
+    /// is not one to quote ([`MainView::quotable`]). The one maker of a drag
+    /// from a reading row: the Reader's list and the Stream both ask here,
+    /// so a row the tray refuses cannot be dragged into a post instead.
+    pub(crate) fn row_quote_drag(&self, r: &ReadingItem, title: String) -> Option<DraggedQuote> {
+        self.quotable(r).ok().map(|()| DraggedQuote::row(r, title))
     }
 
     /// ⌥⌘K / `q`: the post in front of you onto the tray.

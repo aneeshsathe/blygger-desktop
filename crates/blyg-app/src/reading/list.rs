@@ -1031,11 +1031,8 @@ impl MainView {
             // outline, lantern…) on the page's selected ground.
             .map(|d| crate::ornament::page_row(&self.theme, d, selected && focused && shaped))
             // --- tray --- picked up, it's a quote to drop in a post.
-            .when(r.state != "tombstone", |d| {
-                crate::app::tray::draggable(
-                    d,
-                    crate::app::tray::DraggedQuote::row(r, title.clone()),
-                )
+            .when_some(self.row_quote_drag(r, title.clone()), |d, q| {
+                crate::app::tray::draggable(d, q)
             })
             .when(r.is_unread() || edited, |d| {
                 // Unread / edited: an accent bar on the left, as in the mock.
