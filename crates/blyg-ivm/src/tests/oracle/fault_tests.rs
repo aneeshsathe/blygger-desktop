@@ -395,7 +395,8 @@ fn run(home: Home, fault: Fault, h: &History, laws: Laws) -> Result<(), Box<Brok
 /// It is the law that *fired* that counts, not merely that the run failed:
 /// [`Laws::only`] cannot switch the refusal precondition off (a step that
 /// refuses a legal batch leaves no output for any other law to read), so a
-/// fault the refusal catches would otherwise read as caught by all six.
+/// fault the refusal catches would otherwise read as caught by every
+/// letter there is — this walks [`Law::all`], so that is all seven.
 fn caught_by(home: Home, fault: Fault, histories: &[History]) -> BTreeSet<Law> {
     Law::all()
         .into_iter()
@@ -724,5 +725,79 @@ fn a_join_that_misses_one_side_is_caught_by_the_difference_it_emits() {
     assert!(
         !caught.contains(&Law::C) && !caught.contains(&Law::D),
         "its state is right, so (c) and (d) have nothing to see: {caught:?}"
+    );
+}
+
+// ---- the law list, derived from the one place it is declared -----------
+
+/// The oracle's own source. `include_str!` rather than a path read at run
+/// time, for `independence_tests`'s reason: a scan that reads a file by
+/// path quietly passes when the file moves, and this one fails to compile
+/// instead.
+const ORACLE: &str = include_str!("mod.rs");
+
+/// The variants of `enum Law`, read out of the declaration: the doc
+/// comments between them are not variants.
+fn declared_laws(source: &str) -> Vec<String> {
+    let at = source
+        .find("pub enum Law {")
+        .expect("`enum Law` is declared in mod.rs");
+    let body = &source[at..];
+    let end = body.find("\n}").expect("the declaration closes");
+    body[..end]
+        .lines()
+        .skip(1)
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with("//"))
+        .map(|line| line.trim_end_matches(',').to_string())
+        .collect()
+}
+
+/// Every law is one the harness actually asks about.
+///
+/// **What the compiler already forces, and what it does not.** `Law::bit`
+/// is an exhaustive `match`, so a law added to the enum cannot compile
+/// until it is given a bit: the new variant has to be *acknowledged*.
+/// What nothing forces is the new variant into [`Law::all`] — a literal
+/// array whose length the compiler only checks against its own contents —
+/// or into `Laws::ALL`, a literal `0xff` mask. A law missing from the
+/// first has no control calibrated against it; a law missing from the
+/// second is checked by no property run at all, and in both cases every
+/// test stays green. That is `FAULTS`'s failure in another shape, so the
+/// list is derived from the declaration rather than written a third time.
+#[test]
+fn every_law_is_one_the_harness_asks_on_its_own() {
+    let declared = declared_laws(ORACLE);
+    let asked: Vec<String> = Law::all().iter().map(|law| format!("{law:?}")).collect();
+    assert_eq!(
+        asked, declared,
+        "`Law::all()` must list every variant of `enum Law`, in the order it declares them: \
+         the fault tests walk it to ask each law on its own, so a law missing from it is a law \
+         no control is calibrated against"
+    );
+    for law in Law::all() {
+        assert!(
+            Laws::ALL.has(law),
+            "`Laws::ALL` does not check {law}, so no property run does either"
+        );
+    }
+}
+
+#[test]
+fn the_law_scan_reads_the_declaration_and_not_its_doc_comments() {
+    // Without this the test above passes just as well with a matcher that
+    // finds nothing on both sides.
+    let planted = "pub enum Law {\n    \
+                   /// (a) delta: the emitted batch is a difference.\n    \
+                   A,\n    \
+                   /// Illegal input is refused.\n    \
+                   Refusal,\n\
+                   }\n";
+    assert_eq!(declared_laws(planted), vec!["A", "Refusal"]);
+    // And a law added to the enum is seen, which is the whole point: it
+    // is what `Law::all()` would then have to be caught not listing.
+    assert_eq!(
+        declared_laws("pub enum Law {\n    A,\n    H,\n}\n"),
+        vec!["A", "H"]
     );
 }

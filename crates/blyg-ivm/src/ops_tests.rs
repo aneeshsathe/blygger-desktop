@@ -20,6 +20,7 @@
 
 use std::cell::Cell;
 use std::cmp::Reverse;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use crate::Illegal;
@@ -1212,4 +1213,470 @@ fn an_index_given_a_new_sort_key_republishes_the_order_and_dirties_what_moved() 
     // The same key again moves nothing, and says so.
     let standing = index.reparameterise(|row: &Row| -row.0);
     assert_eq!(standing.dirty(), None);
+}
+
+// ---- re-keying: two input rows, and one output key ----------------------
+
+#[test]
+fn two_rows_in_one_group_keep_their_own_output_keys() {
+    // The re-keying question, and the reason one delta per key is still
+    // enough now that a re-keying operator is in the crate: `FlatMapKeys`
+    // **adds** the group to the key rather than swapping the key for it,
+    // so two posts in one hopper are two output keys and neither can hide
+    // the other. `means` is the canonical form, so two rows here is also
+    // the claim that nothing was composed away.
+    let mut view = by_hopper();
+    let one: Post = (vec!["reading"], "first");
+    let two: Post = (vec!["reading"], "second");
+    let mut batch = Batch::new();
+    batch.arrive("p1", one.clone());
+    batch.arrive("p2", two.clone());
+    assert_eq!(
+        means(view.step(&batch)),
+        vec![
+            (("reading", "p1"), None, Some(one)),
+            (("reading", "p2"), None, Some(two)),
+        ]
+    );
+}
+
+#[test]
+fn the_group_alone_could_not_be_the_key_and_canonical_is_where_it_would_show() {
+    // The control for the test above: the same two rows under the group
+    // alone, which is what a `FlatMapKeys` that published the group
+    // instead of extending the key would emit. `canonical` keeps the first
+    // `old` and the last `new` per key, so one of the two rows is simply
+    // gone, and the batch that loses it is an ordinary one — no law could
+    // see the loss, because the batch is self-consistent. This is the
+    // multiplicity a weighted stream would have carried and a keyed delta
+    // cannot, and `crate::delta`'s note on weights is the argument that
+    // nothing in `ops.rs` asks for it.
+    let one: Post = (vec!["reading"], "first");
+    let two: Post = (vec!["reading"], "second");
+    let projected: Batch<&'static str, Post> = Batch::from_deltas(vec![
+        Delta::arrive("reading", one),
+        Delta::arrive("reading", two.clone()),
+    ]);
+    assert_eq!(means(projected), vec![("reading", None, Some(two))]);
+}
+
+// ---- the operators' published keys, kept true of the crate --------------
+//
+// Two claims, and the second is the one that makes the first worth having:
+//
+// 1. every operator in the files below is a row of the table in its own
+//    module docs, naming the type its step publishes and how that output
+//    key is related to its input key, with the classification checked
+//    against the type rather than taken on trust;
+// 2. there is no operator anywhere else in the crate's product code. That
+//    half is **derived from the sources** — a walk of `src/` rather than a
+//    second hand-kept list — because what it has to notice is a file that
+//    nothing names yet. A guard whose scope is conventional reads as a
+//    guard over the crate, and the next person would be right to think so.
+//
+// What the second claim can and cannot see, plainly. It finds an operator
+// by `pub fn step`, which is the crate's one entry point for "a batch in,
+// the changes it caused out", and it finds a re-keyed publication by any
+// `pub fn` return or `pub type` that names a `Batch<` whose key is not the
+// input key `K`. `overlay.rs` is the one product file that publishes
+// batches without a `step` — it is built out of `Union` and `ArgMax` and
+// republishes under the input key — and the key check is what says so,
+// rather than an exemption. What would still slip past is an operator
+// whose output never names `Batch` in a `pub` signature at all: one that
+// published through a trait object, or behind an alias of an alias. There
+// is nothing like that in the crate today.
+
+/// The sources the table is read from, named at compile time rather than
+/// read by path: a scan that reads a file by path quietly passes when the
+/// file moves, and this one fails to compile instead.
+/// `oracle::independence_tests` reads the model's sources the same way.
+const SOURCES: [(&str, &str); 2] = [
+    ("ops.rs", include_str!("ops.rs")),
+    ("history.rs", include_str!("history.rs")),
+];
+
+/// A `pub struct` in a scanned file that is not an operator, so the table
+/// is not asked to classify it. Both are result types rather than things
+/// with a `step`.
+const NOT_OPERATORS: [&str; 2] = ["OrderChange", "OrderStep"];
+
+/// One row of a module-docs table: the operator, the type its step
+/// publishes, and how its output key is related to its input key.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Published {
+    operator: String,
+    publishes: String,
+    rekeying: String,
+}
+
+/// The table, read out of the module docs. A row is a doc line beginning
+/// `| [`, so the header and the separator are not rows.
+fn published_keys(source: &str) -> Vec<Published> {
+    source
+        .lines()
+        .filter_map(|line| line.trim_start().strip_prefix("//!"))
+        .map(str::trim)
+        .filter(|line| line.starts_with("| ["))
+        .filter_map(|line| {
+            let cells: Vec<&str> = line
+                .trim_matches('|')
+                .split('|')
+                .map(|cell| cell.trim().trim_matches('`'))
+                .collect();
+            let [operator, publishes, rekeying] = cells.as_slice() else {
+                return None;
+            };
+            Some(Published {
+                operator: operator
+                    .trim_matches(|c| c == '[' || c == ']' || c == '`')
+                    .into(),
+                publishes: (*publishes).into(),
+                rekeying: (*rekeying).into(),
+            })
+        })
+        .collect()
+}
+
+/// Every `pub struct` declared in a file: its operators, and the result
+/// types [`NOT_OPERATORS`] names.
+fn declared_structs(source: &str) -> Vec<String> {
+    source
+        .lines()
+        .filter_map(|line| line.strip_prefix("pub struct "))
+        .map(|rest| {
+            rest.split(|c: char| !c.is_alphanumeric() && c != '_')
+                .next()
+                .unwrap_or_default()
+                .to_string()
+        })
+        .collect()
+}
+
+/// A source with its comments cut out, so a type a table names has to be
+/// in a signature and not only in the table itself.
+fn code_of(source: &str) -> String {
+    source
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The first two type arguments of the first `Batch<…>` in some text, or
+/// `None` when there is none. The split is at a comma **outside** any
+/// brackets, so a tuple key comes back whole: `Batch<(G, K), V>` is
+/// `("(G, K)", "V")`.
+fn batch_args(text: &str) -> Option<(String, String)> {
+    let inside = &text[text.find("Batch<")? + "Batch<".len()..];
+    let mut args: Vec<String> = Vec::new();
+    let (mut depth, mut start) = (0i32, 0usize);
+    for (at, c) in inside.char_indices() {
+        match c {
+            '<' | '(' | '[' => depth += 1,
+            ')' | ']' => depth -= 1,
+            '>' if depth == 0 => {
+                args.push(inside[start..at].trim().to_string());
+                break;
+            }
+            '>' => depth -= 1,
+            ',' if depth == 0 => {
+                args.push(inside[start..at].trim().to_string());
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    let [key, value, ..] = args.as_slice() else {
+        return None;
+    };
+    Some((key.clone(), value.clone()))
+}
+
+/// The key of every batch a file publishes **publicly**: the `Batch<…>` in
+/// each `pub fn` return type and each `pub type` definition. A private
+/// helper's batch is not a publication, and the test below says why that
+/// matters.
+fn published_batch_keys(source: &str) -> Vec<String> {
+    source
+        .lines()
+        .map(str::trim_start)
+        .filter_map(|line| {
+            if let Some(rhs) = line.strip_prefix("pub type ") {
+                return batch_args(rhs);
+            }
+            if !line.starts_with("pub fn ") && !line.starts_with(") -> ") {
+                return None;
+            }
+            let returns = line.rfind("-> ")?;
+            batch_args(&line[returns..])
+        })
+        .map(|(key, _)| key)
+        .collect()
+}
+
+/// Whether a published type is the shape its row's third column claims.
+/// This is the whole argument of `crate::delta`'s note on weights, as
+/// something the files can contradict.
+fn shape_holds(rekeying: &str, publishes: &str) -> bool {
+    let args = batch_args(publishes);
+    let key = args.as_ref().map(|(key, _)| key.as_str());
+    let value = args.as_ref().map(|(_, value)| value.as_str());
+    match rekeying {
+        // The input key, untouched: nothing is re-keyed, so nothing can
+        // meet.
+        "keeps" => key == Some("K"),
+        // The input key is still a component of the output key, so the
+        // re-keying is injective and two input rows cannot land on one
+        // output key.
+        "extends" => key.is_some_and(|key| key.starts_with('(')),
+        // An aggregate: one row per group *is* the answer, and the
+        // multiplicity is in the value — a count, or the winning row's own
+        // key. A `Batch<G, V>` here would be the hole, publishing one of a
+        // group's rows with nothing to say which it was or that there was
+        // another.
+        "groups" => key == Some("G") && value.is_some_and(|v| v == "u64" || v.starts_with("(K,")),
+        // Addressed by rank rather than by any row key, which is its own
+        // case and not a re-keying: a rank is an index into the order the
+        // step publishes, so it holds exactly one row by construction and
+        // two rows cannot meet on one. Where the rank-keyed form carries a
+        // row it carries that row's own key in its value, so a consumer
+        // can still say *which* row a rank now holds — `ArgMax`'s reason,
+        // for a key that is a position rather than a group.
+        // `ops::OrderChange` is the other spelling: lengths and a span to
+        // redraw, carrying no key at all.
+        "ranks" => {
+            publishes == "OrderChange"
+                || (key == Some("usize") && value.is_some_and(|v| v.starts_with("(K,")))
+        }
+        _ => false,
+    }
+}
+
+#[test]
+fn every_operator_says_what_key_it_publishes() {
+    for (name, source) in SOURCES {
+        let classified: BTreeSet<String> = published_keys(source)
+            .into_iter()
+            .map(|row| row.operator)
+            .collect();
+        let declared: BTreeSet<String> = declared_structs(source)
+            .into_iter()
+            .filter(|held| !NOT_OPERATORS.contains(&held.as_str()))
+            .collect();
+        assert_eq!(
+            classified, declared,
+            "every operator in {name} is a row of the table in its module docs, naming the type \
+             it publishes and how that output key is related to its input key. A new operator \
+             is the one place `delta.rs`'s one-delta-per-key could start losing a row — a key \
+             that is a projection of the input key has two input rows landing on it — so it \
+             answers the question before anything is built on it"
+        );
+    }
+}
+
+#[test]
+fn a_published_key_is_the_shape_its_row_claims() {
+    for (name, source) in SOURCES {
+        let code = code_of(source);
+        let rows = published_keys(source);
+        assert!(!rows.is_empty(), "{name} has no table rows at all");
+        for row in rows {
+            assert!(
+                code.contains(&row.publishes),
+                "{name}'s table says {} publishes `{}`, which is in no signature in the file: \
+                 the table has drifted from the code, or the signature is wrapped over two lines",
+                row.operator,
+                row.publishes
+            );
+            assert!(
+                shape_holds(&row.rekeying, &row.publishes),
+                "{name}'s table calls {}'s `{}` a key that {}, and it is not that shape",
+                row.operator,
+                row.publishes,
+                row.rekeying
+            );
+        }
+    }
+}
+
+/// Every product `.rs` file under the crate's `src/`, as
+/// `(path below src, source)`.
+///
+/// The root comes from `CARGO_MANIFEST_DIR`, which is resolved at compile
+/// time, so it cannot drift; the walk is at run time because the thing it
+/// exists to find is a file nothing names yet. Test code is left out the
+/// way `scripts/test-first.sh` leaves it out — `*_tests.rs`, `tests.rs`,
+/// and anything under a `tests/` directory — because a test helper (the
+/// oracle's bent operators, its pipes) is not a published operator.
+fn product_sources() -> Vec<(String, String)> {
+    fn walk(dir: &std::path::Path, below: &str, out: &mut Vec<(String, String)>) {
+        let read = match std::fs::read_dir(dir) {
+            Ok(read) => read,
+            Err(e) => panic!("the walk cannot read {}: {e}", dir.display()),
+        };
+        for entry in read {
+            let path = entry.expect("a directory entry").path();
+            let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+                continue;
+            };
+            let rel = if below.is_empty() {
+                name.to_string()
+            } else {
+                format!("{below}/{name}")
+            };
+            if path.is_dir() {
+                if name != "tests" {
+                    walk(&path, &rel, out);
+                }
+            } else if name.ends_with(".rs") && !name.ends_with("_tests.rs") && name != "tests.rs" {
+                let source = std::fs::read_to_string(&path).expect("a source file reads");
+                out.push((rel, source));
+            }
+        }
+    }
+
+    let mut out = Vec::new();
+    walk(
+        std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src")),
+        "",
+        &mut out,
+    );
+    out.sort();
+    out
+}
+
+#[test]
+fn no_operator_lives_outside_the_scan() {
+    let files = product_sources();
+    // A walk that found nothing, or that missed one of the files the table
+    // is read from, would make everything below it vacuous.
+    assert!(
+        files.len() >= 5,
+        "the walk found {} product files under src/, so it is not walking the crate: {:?}",
+        files.len(),
+        files.iter().map(|(name, _)| name).collect::<Vec<_>>()
+    );
+    for (scanned, _) in SOURCES {
+        assert!(
+            files.iter().any(|(name, _)| name == scanned),
+            "the walk did not find {scanned}, which the table is read from"
+        );
+    }
+
+    for (name, source) in &files {
+        if SOURCES.iter().any(|(scanned, _)| scanned == name) {
+            continue;
+        }
+        assert!(
+            !source.contains("pub fn step"),
+            "{name} declares `pub fn step`, so it holds an operator the published-key table \
+             never sees. Add the file to SOURCES and give its module docs a table row per \
+             operator, as ops.rs and history.rs have"
+        );
+        let rekeyed: Vec<String> = published_batch_keys(source)
+            .into_iter()
+            .filter(|key| key != "K")
+            .collect();
+        assert!(
+            rekeyed.is_empty(),
+            "{name} publishes a batch keyed {rekeyed:?} rather than by the input key, so it \
+             re-keys outside the table. Add the file to SOURCES and classify what it publishes"
+        );
+    }
+}
+
+#[test]
+fn the_scan_catches_an_operator_that_is_not_in_the_table() {
+    // Without this the three tests above pass just as well with a broken
+    // matcher or an empty table.
+    let planted = "//! | operator | publishes | re-keying |\n\
+                   //! |---|---|---|\n\
+                   //! | [`Filter`] | `Batch<K, V>` | keeps |\n\
+                   pub struct Filter<F> {\n\
+                   pub struct Project<K, G, F> {\n";
+    assert_eq!(
+        published_keys(planted),
+        vec![Published {
+            operator: "Filter".into(),
+            publishes: "Batch<K, V>".into(),
+            rekeying: "keeps".into(),
+        }],
+        "the header and the separator are not rows"
+    );
+    assert_eq!(declared_structs(planted), vec!["Filter", "Project"]);
+
+    // And a history-shaped row reads the same way out of its own file.
+    assert_eq!(
+        published_keys("//! | [`KeepOrder`] | `Batch<usize, (K, V)>` | ranks |\n"),
+        vec![Published {
+            operator: "KeepOrder".into(),
+            publishes: "Batch<usize, (K, V)>".into(),
+            rekeying: "ranks".into(),
+        }]
+    );
+}
+
+#[test]
+fn the_shape_check_refuses_a_group_that_cannot_say_which_row_won() {
+    // The classification is checkable, not merely asserted: a projecting
+    // key under any of the words that promise no loss is refused.
+    assert!(shape_holds("extends", "Batch<(G, K), V>"));
+    assert!(shape_holds(
+        "extends",
+        "Batch<(KL, Option<KR>), (VL, Option<VR>)>"
+    ));
+    assert!(!shape_holds("extends", "Batch<G, V>"));
+    assert!(shape_holds("groups", "Batch<G, u64>"));
+    assert!(shape_holds("groups", "Batch<G, (K, V)>"));
+    assert!(!shape_holds("groups", "Batch<G, V>"));
+    assert!(!shape_holds("keeps", "Batch<G, V>"));
+    // `ranks` is not a licence for any new key: a rank holds one row, and
+    // a rank-keyed row says which row it is.
+    assert!(shape_holds("ranks", "OrderChange"));
+    assert!(shape_holds("ranks", "Batch<usize, (K, V)>"));
+    assert!(!shape_holds("ranks", "Batch<usize, V>"));
+    assert!(!shape_holds("ranks", "Batch<G, (K, V)>"));
+    // And a word no table defines is not a classification.
+    assert!(!shape_holds("by group", "Batch<G, u64>"));
+}
+
+#[test]
+fn the_coverage_scan_reads_public_signatures_and_tuple_keys() {
+    // The two matchers the coverage test stands on, shown working, since
+    // it asserts an absence and an absence is what a broken matcher looks
+    // like.
+    assert_eq!(
+        batch_args("Batch<(KL, Option<KR>), (VL, Option<VR>)>"),
+        Some(("(KL, Option<KR>)".into(), "(VL, Option<VR>)".into())),
+        "a tuple key comes back whole"
+    );
+    assert_eq!(
+        batch_args("Batch<usize, (K, V)>"),
+        Some(("usize".into(), "(K, V)".into()))
+    );
+    assert_eq!(batch_args("OrderChange"), None);
+
+    // `overlay.rs`'s shape: a batch published through an alias, keyed by
+    // the input key.
+    assert_eq!(
+        published_batch_keys(
+            "pub type Proposed<K, V> = Result<(Ticket<K>, Batch<K, V>), Drift<K>>;\n"
+        ),
+        vec!["K"]
+    );
+    // A re-keying publication with no `step` anywhere — the shape the
+    // coverage test would otherwise miss.
+    assert_eq!(
+        published_batch_keys("    pub fn publish(&mut self) -> Batch<(G, K), V> {\n"),
+        vec!["(G, K)"]
+    );
+    // A wrapped signature, whose return is on the closing line.
+    assert_eq!(
+        published_batch_keys("    ) -> Batch<(Which, K), V> {\n"),
+        vec!["(Which, K)"]
+    );
+    // A private helper's batch is not a publication.
+    assert!(published_batch_keys("    fn held(&self) -> Batch<(G, K), V> {\n").is_empty());
+    // And a parameter is not a return.
+    assert!(published_batch_keys("    pub fn step(&mut self, input: &Batch<K, V>) {\n").is_empty());
 }

@@ -23,6 +23,47 @@
 //! by an entry per edit ever made, and no law stated about output could see
 //! it.
 //!
+//! # The key an operator publishes, and why one delta per key is enough
+//!
+//! A batch holds at most one delta per key ([`Batch::canonical`]), so an
+//! operator that re-keys owes an answer to what happens when two input
+//! rows want one output key. None of these owes it, and the third column
+//! is why rather than an assurance that they do not:
+//!
+//! | operator | publishes | re-keying |
+//! |---|---|---|
+//! | [`Filter`] | `Batch<K, V>` | keeps |
+//! | [`MapValue`] | `Batch<K, W>` | keeps |
+//! | [`ParamFilter`] | `Batch<K, V>` | keeps |
+//! | [`Ordered`] | `OrderChange` | ranks |
+//! | [`FlatMapKeys`] | `Batch<(G, K), V>` | extends |
+//! | [`Join`] | `Batch<(KL, KR), (VL, VR)>` | extends |
+//! | [`LeftJoin`] | `Batch<(KL, Option<KR>), (VL, Option<VR>)>` | extends |
+//! | [`Union`] | `Batch<(Which, K), V>` | extends |
+//! | [`CountBy`] | `Batch<G, u64>` | groups |
+//! | [`ArgMax`] | `Batch<G, (K, V)>` | groups |
+//!
+//! **Keeps** is the trivial case: nothing is re-keyed, so nothing can
+//! meet. **Extends** is the load-bearing one — the input key is still a
+//! *component* of the output key, so the re-keying is injective and two
+//! input rows cannot land on one output key. A left row matching three
+//! right rows is three pair keys; two posts in one hopper are
+//! `(hopper, p1)` and `(hopper, p2)`. **Groups** is an aggregate, where
+//! one row per group is the answer by definition and the multiplicity
+//! lives in the **value**: [`CountBy`]'s value *is* the count, and
+//! [`ArgMax`]'s carries the winning row's own key, so a group can say
+//! which of its rows it is publishing.
+//!
+//! What no row here is, and what would overturn the argument, is a key
+//! that **projects** the input key while the output is still a collection
+//! of input rows rather than an aggregate — a `MapKeys`, a [`Union`] keyed
+//! by the row key, a semijoin keyed by the left key alone. That is the
+//! shape where two input rows do meet, and where a weight per row would be
+//! the only thing that knew. `ops_tests`'s
+//! `every_operator_says_what_key_it_publishes` is what keeps this table
+//! true of the file, and [`crate::delta`]'s note on weights is the
+//! argument it belongs to.
+//!
 //! # The query changing, rather than the data
 //!
 //! Several of Burrow's filters are not pure functions of a row.

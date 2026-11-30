@@ -96,7 +96,11 @@
 //!   [`param`] is where it is stated, along with the interleaving claim
 //!   that goes with it — a `reparameterise` and a `step` compose in either
 //!   order.
-//! # The replay law — the same six over a different model
+//! # The replay law — the same six, (a) to (f), over a different model
+//!
+//! Six and not all seven, and not because anything is skipped: the
+//! operators in [`crate::history`] have no `reparameterise`, so (g) is
+//! not a claim that can be made about them at all.
 //!
 //! Laws (a) and (b) above are stated against `recompute(w_i)`, a function
 //! of the latest world. The operators in [`crate::history`] are not
@@ -124,7 +128,7 @@
 //!   `Refusal::Raises` half — illegal input refused, nothing landing —
 //!   holds of both and is asserted as everywhere else.
 //!
-//! # Refusal — a precondition of all six, not a seventh law
+//! # Refusal — a precondition of all seven, not an eighth law
 //!
 //! Input that is not a legal change to the state an operator holds is
 //! refused ([`Illegal`]) and **nothing lands**: the harness replays a fresh
@@ -195,10 +199,16 @@ mod history_work_tests;
 
 use model::{Key, Model, OrderModel, Row, World};
 
-/// One of the six laws, or the refusal precondition they all stand on.
+/// One of the seven laws — (a) to (g) — or the refusal precondition they
+/// all stand on.
 ///
 /// A fault test asserts *which* letter fired, because a law that catches
 /// everything has told you nothing about what it is for.
+///
+/// Not every letter is checked by every harness, which is why the counts
+/// elsewhere in this file are smaller and still right: (g) needs a
+/// schedule of parameter changes as well as a history, so [`param`]
+/// states it and [`laws_of_stage`] and [`laws_of_order`] check (a) to (f).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Law {
     /// (a) delta: the emitted batch is the difference of two recomputes.
@@ -219,8 +229,9 @@ pub enum Law {
     /// checked by [`param::laws_of_param`] and its ordered twin, and no
     /// operator without a parameter can fail it.
     G,
-    /// Illegal input is refused and nothing lands. Not one of the six: a
-    /// precondition of all of them.
+    /// Illegal input is refused and nothing lands. Not one of the seven,
+    /// and not an eighth: a precondition of all of them, which is why
+    /// [`Laws::only`] cannot switch it off.
     Refusal,
 }
 
@@ -573,7 +584,11 @@ fn refusal_of_stage<S: Stage>(
     Ok(())
 }
 
-/// The six laws, over a keyed operator, for the whole of one history.
+/// Laws (a) to (f), over a keyed operator, for the whole of one history.
+///
+/// Six of the seven: (g) needs a schedule of parameter changes as well as
+/// a history, so [`param::laws_of_param`] states it and nothing here
+/// asserts [`Law::G`].
 ///
 /// `laws` is which letters to check; the fault tests run one at a time.
 pub fn laws_of_stage<S, M>(
