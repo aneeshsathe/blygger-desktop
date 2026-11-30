@@ -232,12 +232,16 @@ fn own_refusal(it: &Item) -> Option<&'static str> {
         // Local-only, never on the blyg at all (docs/SPEC.md § Scratch
         // notes); the studio has no such status to word this for us.
         (Status::Scratch, _) => Some("it is a scratch note, not published"),
-        // A private item arrives as a draft: blyg-core's `parse_status`
-        // folds `private` into `Draft`, and an `Item` carries nothing that
-        // tells them apart (`Store::private_state` answers that, with no
-        // store here). So it hears the draft reason where the studio says
-        // `PRIVATE_REASON`; what matters is that both are refused.
         (Status::Draft, _) => Some("item is a draft, not published"),
+        // --- private items --- `servedPublicly` refuses it like a draft,
+        // but `resolveTarget` words it apart: `transclusion.ts:261` picks
+        // the draft's reason only for `status === "draft"` and
+        // `PRIVATE_REASON` (`:249`) for everything else it refuses. A
+        // generation is hydration, which refuses a private item; an explicit
+        // `![[id]]` source is a different path, where the studio allows an
+        // own private item to an access holding `owner:private` and marks
+        // the output tainted (`tk-generate.ts`).
+        (Status::Private, _) => Some("item is private"),
     }
 }
 

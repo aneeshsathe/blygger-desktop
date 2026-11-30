@@ -77,6 +77,7 @@ fn status_name(it: &Item) -> &'static str {
         Status::Public => "public",
         Status::Withdrawn => "withdrawn",
         Status::Scratch => "scratch",
+        Status::Private => "private",
     }
 }
 
