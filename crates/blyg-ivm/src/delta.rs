@@ -18,14 +18,40 @@
 //!   and the only thing that can say is the row as it was. This is the same
 //!   reason TanStack DB's sync API refuses an update without its previous
 //!   value.
-//! - **Weights bought nothing here.** *Written before the join, union and
-//!   `FlatMapKeys` operators existed, and kept as the record of why keyed
-//!   deltas were chosen; its premise no longer describes this crate, and
-//!   whether the conclusion survives those operators has not been
-//!   re-examined.* With no join, no union and no
-//!   re-keying, a row never arrives twice on legal input, so a
-//!   multiplicity would never exceed one and the operator that collapsed it
-//!   would be the identity function.
+//! - **A weight would be either always one, or a value.** The argument
+//!   this once made was that with no join, no union and no re-keying a row
+//!   could never arrive twice, so a multiplicity would never exceed one.
+//!   All three of those premises are false now — [`crate::ops`] has
+//!   `Join`, `LeftJoin`, `Union`, and `FlatMapKeys` re-keys — so the
+//!   conclusion is reached from the output keys instead. Every operator's
+//!   key either **keeps** the input key, **extends** it (`FlatMapKeys`
+//!   publishes `(group, key)`, `Join` `(left key, right key)`, `LeftJoin`
+//!   `(left key, Option<right key>)`, `Union` `(side, key)`) or names a
+//!   **group** (`CountBy`, `ArgMax`). An extension is injective — the
+//!   input key is still a component of the output key — so a left row
+//!   matching three right rows is three keys and two posts in one hopper
+//!   are two, and a multiplicity above one has nowhere to arise. A group
+//!   is an aggregate, one row per group by definition, and that is where
+//!   this crate's weight actually is: `CountBy`'s value *is* the count,
+//!   which makes a multiplicity a number in a row rather than a
+//!   multiplicity in the stream — readable, retractable, and refusable
+//!   ([`crate::Illegal::CountBelowZero`]). `ArgMax` carries the winning
+//!   row's own key in its value for the same reason. `ops.rs`'s module
+//!   docs hold the table, and
+//!   `ops_tests::every_operator_says_what_key_it_publishes` is what makes
+//!   a new operator answer the question before anything is built on it:
+//!   the shape that would break this is a key that **projects** the input
+//!   key over a collection of input rows, where two rows do meet.
+//!
+//!   What the keyed shape genuinely cannot express is a row twice under
+//!   one key, and `FlatMapKeys` is the one operator the question reaches:
+//!   a group its closure names twice is read as one group. That is a
+//!   decision rather than a theorem — the oracle's own model deduplicates
+//!   too, so no law can adjudicate it — and
+//!   `ops_tests::a_group_named_twice_is_one_group` is where it is written
+//!   down, and the control beside it —
+//!   `the_group_alone_could_not_be_the_key_and_canonical_is_where_it_would_show`
+//!   — is the loss itself, in the batch a projecting key would emit.
 //!
 //! [`Batch::canonical`] is the canonical form, and the only thing here that
 //! decides when two batches mean the same thing. An operator may emit two
