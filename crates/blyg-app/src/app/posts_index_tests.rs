@@ -61,7 +61,10 @@ const NOWHERE: &str = "http://127.0.0.1:9";
 
 /// A store already holding `seed` posts, behind a backend whose events are
 /// collected rather than delivered.
-pub(super) fn backend(dir: &std::path::Path, seed: usize) -> (Arc<LiveBackend>, Arc<Mutex<Vec<CoreEvent>>>) {
+pub(super) fn backend(
+    dir: &std::path::Path,
+    seed: usize,
+) -> (Arc<LiveBackend>, Arc<Mutex<Vec<CoreEvent>>>) {
     {
         let store = Store::open(&dir.join("blygger.db")).unwrap();
         for i in 0..seed {

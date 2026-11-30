@@ -399,11 +399,31 @@ impl ListModel {
         if !self.query.trim().is_empty() || self.is_on_shelf(id) {
             return None;
         }
-        let item = self.results.iter().find(|i| &i.local_id == id)?.clone();
-        let (ticket, batch) = self.overlay.propose(id.clone(), Some(item), Shown::Gone).ok()?;
+        let ix = self.results.iter().position(|i| &i.local_id == id)?;
+        let was_selected = self.selected.as_ref() == Some(id);
+        let item = self.results[ix].clone();
+        let (ticket, batch) = self
+            .overlay
+            .propose(id.clone(), Some(item), Shown::Gone)
+            .ok()?;
         if !self.publish(batch) {
             self.overlay.forget();
             return None;
+        }
+        if was_selected {
+            // A delete moves the list **on**, to the row after the one
+            // that went (or, at the end, the one before) — which is
+            // [`Self::remove`]'s rule and the one the Posts screen has
+            // always had. [`Self::splice`] can't know it: for a row that
+            // left because the *collection* changed, falling back to the
+            // first row is right, because that is what a whole read
+            // would select. So the delete says so here rather than
+            // bending the general rule.
+            self.selected = self
+                .results
+                .get(ix)
+                .or_else(|| self.results.last())
+                .map(|i| i.local_id.clone());
         }
         Some(ticket)
     }
@@ -437,13 +457,16 @@ impl ListModel {
 
     /// How many writes the rows listed are showing the result of without
     /// the store having confirmed them. Zero once every write has been
-    /// answered, which is the overlay's leak law.
+    /// answered, which is the overlay's leak law — and the one figure a
+    /// test can read it off, which is why only a test does.
+    #[cfg(test)]
     pub fn pending(&self) -> usize {
         self.overlay.pending()
     }
 
     /// Whether this row is showing a write that hasn't landed — what
-    /// keeps a pending change distinguishable from confirmed state.
+    /// keeps a pending change distinguishable from confirmed state, and
+    /// what stops a second delete of a row whose first is still out.
     pub fn is_pending(&self, id: &LocalId) -> bool {
         self.overlay.is_pending(id)
     }

@@ -23,9 +23,10 @@
 use std::sync::Arc;
 
 use blyg_core::config::MemoryTokenStore;
-use blyg_core::{Backend, ConfigStore, Item, Kind, LocalId, Status};
+use blyg_core::{Backend, ConfigStore, CoreEvent, Item, Kind, LocalId, Status};
 use gpui_kit::TestAppContext;
 
+use super::posts_index::ListPath;
 use super::posts_index_tests::window;
 use crate::app::{MainView, Mode};
 use crate::fake::{FakeBackend, Timing};
@@ -117,6 +118,81 @@ fn a_deleted_post_leaves_the_list_without_the_list_being_read(cx: &mut TestAppCo
     );
 }
 
+/// Claim 1b: the authoritative departure that follows the write is a
+/// no-op — the list is not read again, and not a row moves.
+///
+/// This is the claim `blyg_ivm::overlay`'s `MapValue` makes, driven by
+/// the event `blyg_core::live`'s `delete_draft` really emits. It is also
+/// what says the row the list holds and the row the event carries as
+/// `old` are the same row: one comes from `Backend::search` and the other
+/// from the store, and if they differed in any field the overlay would
+/// refuse the change and the window would read the list again — which is
+/// safe, and would quietly cost exactly what this feature saves.
+///
+/// It drives `ListModel::propose_delete` rather than `posts_delete_now`
+/// so the event can be handed over before the write's own answer; both
+/// are the production functions, and the last two lines are the write's
+/// answer arriving second.
+#[gpui_kit::test]
+fn the_authoritative_departure_is_a_no_op(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let (view, live, events, cx) = window(dir.path(), 12, cx);
+    // Warm: the first step builds the index from the rows listed.
+    live.create_scratch(Kind::Fragment, "a note about tide tables")
+        .unwrap();
+    for ev in std::mem::take(&mut *events.lock().unwrap()) {
+        view.update_in(cx, |v, window, cx| v.on_core_event(ev, window, cx));
+    }
+    settle(cx);
+
+    let id = view.read_with(cx, |v, _| v.list.results()[5].local_id.clone());
+    let ticket = view
+        .update_in(cx, |v, _, _| v.list.propose_delete(&id))
+        .expect("a listed row off the shelf takes a proposal");
+    let shown = view.read_with(cx, |v, _| v.list.results().to_vec());
+    assert!(!shown.iter().any(|i| i.local_id == id), "the row left");
+
+    // The write, and the precise event it really emits.
+    events.lock().unwrap().clear();
+    live.delete_draft(&id).unwrap();
+    let raised = std::mem::take(&mut *events.lock().unwrap());
+    let precise: Vec<CoreEvent> = raised
+        .iter()
+        .filter(|e| matches!(e, CoreEvent::ItemRows(_)))
+        .cloned()
+        .collect();
+    assert_eq!(
+        precise.len(),
+        1,
+        "delete_draft emitted its precise departure: {raised:?}"
+    );
+    for ev in precise {
+        let path = view.update_in(cx, |v, window, cx| v.posts_for_core_event(&ev, window, cx));
+        assert_eq!(
+            path,
+            ListPath::Stepped,
+            "the confirmation made the window read the list again"
+        );
+    }
+    settle(cx);
+    assert_eq!(
+        view.read_with(cx, |v, _| v.list.results().to_vec()),
+        shown,
+        "a confirmation moved a row"
+    );
+    assert_eq!(
+        view.read_with(cx, |v, _| v.list.pending()),
+        0,
+        "and retired the pending change"
+    );
+
+    // The write's own answer, arriving second, finds a stale ticket and
+    // changes nothing.
+    assert!(view.update_in(cx, |v, _, _| v.list.settled(&ticket, None)));
+    assert_eq!(view.read_with(cx, |v, _| v.list.results().to_vec()), shown);
+    assert_eq!(view.read_with(cx, |v, _| v.list.pending()), 0);
+}
+
 /// Claim 2: a write the backend refuses puts the row back exactly where
 /// it was, and leaves nothing pending.
 ///
@@ -167,7 +243,6 @@ fn a_refused_delete_puts_the_row_back_where_it_was(cx: &mut TestAppContext) {
             .expect("the sample data has a draft off the shelf")
     });
     let before = view.read_with(cx, |v, _| v.list.results().to_vec());
-    let selected = view.read_with(cx, |v, _| v.list.selected().cloned());
 
     // The row leaves at once…
     view.update_in(cx, |v, window, cx| {
@@ -187,10 +262,12 @@ fn a_refused_delete_puts_the_row_back_where_it_was(cx: &mut TestAppContext) {
         "the rows are not the ones the list had before the refused delete"
     );
     assert_eq!(after, before, "and not even their values are the same");
+    // The rows are an exact undo; the selection is a choice, and it
+    // lands on the row that came back (see `posts_delete_now`).
     assert_eq!(
         view.read_with(cx, |v, _| v.list.selected().cloned()),
-        selected,
-        "the selection moved"
+        Some(id.clone()),
+        "the list isn't pointing at the post that wouldn't go"
     );
     assert_eq!(
         view.read_with(cx, |v, _| v.list.pending()),

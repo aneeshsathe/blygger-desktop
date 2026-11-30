@@ -152,6 +152,9 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.list.is_pending(&id) {
+            return; // its delete is already out; a second write would 404
+        }
         let ticket = self.list.propose_delete(&id);
         if let Some(ix) = self.list.selected_index() {
             self.list_scroll.scroll_to_item(ix, ScrollStrategy::Nearest);
@@ -189,10 +192,16 @@ impl MainView {
                         if ticket.is_some_and(|t| !v.list.rolled_back(&t)) {
                             v.requery_later(window, cx);
                         }
+                        // The *rows* are an exact undo; the selection is
+                        // a choice, and it lands on the row that came
+                        // back, so the toast below is about the post the
+                        // list is pointing at.
                         v.list.select(&id);
                         match why {
                             CoreError::Offline => v.show_toast(
-                                format!("Offline. Delete the {noun} again when you're back online."),
+                                format!(
+                                    "Offline. Delete the {noun} again when you're back online."
+                                ),
                                 None,
                                 cx,
                             ),
@@ -221,9 +230,12 @@ impl MainView {
     ) {
         self.auto_crosspost_forget(id, cx); // --- auto cross-post ---
         if self.current.as_ref().is_some_and(|c| &c.local_id == id) {
-            self.current = None;
             self.mode = Mode::Search;
             self.omni.update(cx, |s, cx| s.focus(window, cx));
+            // The open post is gone, so the selection is previewed
+            // instead: `adopt_current`'s `None`, which is what the whole
+            // read this path replaced ended up doing (`requery_with`).
+            self.adopt_current(None, window, cx);
         }
         let mut head = noun.to_string();
         head[..1].make_ascii_uppercase();

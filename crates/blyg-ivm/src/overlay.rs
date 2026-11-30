@@ -212,6 +212,21 @@ fn value_of<K, V: Clone>(winner: &((Which, K), Shown<V>)) -> Shown<V> {
     winner.1.clone()
 }
 
+/// What a proposal answers: the ticket to quote when the write returns,
+/// and the view's own change.
+pub type Proposed<K, V> = Result<(Ticket<K>, Batch<K, V>), Drift<K>>;
+
+/// What reconciling an authoritative value answers: how it answered the
+/// pending change (`None` when the key had none), and the view's change.
+pub type Reconciled<K, V> = Result<(Option<Outcome>, Batch<K, V>), Drift<K>>;
+
+/// What an undo answers: the view's change, or the input the layer could
+/// not read.
+pub type Undone<K, V> = Result<Batch<K, V>, Drift<K>>;
+
+/// The winner's value with the side it came from dropped.
+type Strip<K, V> = MapValue<fn(&((Which, K), Shown<V>)) -> Shown<V>>;
+
 type Winner<K, V> = ArgMax<
     (Which, K),
     Shown<V>,
@@ -244,7 +259,7 @@ struct Pending<V> {
 pub struct Overlay<K, V> {
     both: Union,
     winner: Winner<K, V>,
-    value: MapValue<fn(&((Which, K), Shown<V>)) -> Shown<V>>,
+    value: Strip<K, V>,
     present: Filter<fn(&Shown<V>) -> bool>,
     /// The ledger: the changes proposed that nothing has retired.
     pending: BTreeMap<K, Pending<V>>,
@@ -332,12 +347,7 @@ impl<K: Ord + Clone, V: Clone + PartialEq> Overlay<K, V> {
     /// Answers the ticket to quote when the write returns, and the view's
     /// own change. Refused ([`Drift::AlreadyPending`]) when a change is
     /// already pending on the key.
-    pub fn propose(
-        &mut self,
-        key: K,
-        confirmed: Option<V>,
-        want: Shown<V>,
-    ) -> Result<(Ticket<K>, Batch<K, V>), Drift<K>> {
+    pub fn propose(&mut self, key: K, confirmed: Option<V>, want: Shown<V>) -> Proposed<K, V> {
         self.work.touch(1);
         if self.pending.contains_key(&key) {
             return Err(Drift::AlreadyPending(key));
@@ -394,12 +404,7 @@ impl<K: Ord + Clone, V: Clone + PartialEq> Overlay<K, V> {
     /// `old` is the agreement check and is not otherwise needed: the
     /// layer holds the confirmed row, so an `old` that isn't the one held
     /// is [`ArgMax`]'s own refusal, with nothing landed.
-    pub fn confirmed(
-        &mut self,
-        key: K,
-        old: Option<V>,
-        new: Option<V>,
-    ) -> Result<(Option<Outcome>, Batch<K, V>), Drift<K>> {
+    pub fn confirmed(&mut self, key: K, old: Option<V>, new: Option<V>) -> Reconciled<K, V> {
         self.work.touch(1);
         let Some(held) = self.pending.get(&key) else {
             // Not altered, but not relayed raw either: `canonical` is
@@ -442,7 +447,7 @@ impl<K: Ord + Clone, V: Clone + PartialEq> Overlay<K, V> {
     /// holding all along, back in the view. An empty batch when the
     /// ticket is stale: something else has already retired that change,
     /// and the view is already showing what the collection says.
-    pub fn rolled_back(&mut self, ticket: &Ticket<K>) -> Result<Batch<K, V>, Drift<K>> {
+    pub fn rolled_back(&mut self, ticket: &Ticket<K>) -> Undone<K, V> {
         self.work.touch(1);
         if !self.is_live(ticket) {
             return Ok(Batch::new());
@@ -465,11 +470,7 @@ impl<K: Ord + Clone, V: Clone + PartialEq> Overlay<K, V> {
     /// compares against is the one the layer holds rather than one a
     /// caller supplies — so it is also the weaker of the two doors, and
     /// an event is to be preferred where there is one.
-    pub fn settled(
-        &mut self,
-        ticket: &Ticket<K>,
-        now: Option<V>,
-    ) -> Result<(Option<Outcome>, Batch<K, V>), Drift<K>> {
+    pub fn settled(&mut self, ticket: &Ticket<K>, now: Option<V>) -> Reconciled<K, V> {
         if !self.is_live(ticket) {
             return Ok((None, Batch::new()));
         }
@@ -500,7 +501,7 @@ impl<K: Ord + Clone, V: Clone + PartialEq> Overlay<K, V> {
     /// One pending change out of the ledger, and its key out of the
     /// layer. Answers the view's change: the undo, or the authoritative
     /// value that beat it, or nothing when the two agree.
-    fn retire(&mut self, key: &K) -> Result<Batch<K, V>, Drift<K>> {
+    fn retire(&mut self, key: &K) -> Undone<K, V> {
         let Some(held) = self.pending.remove(key) else {
             return Ok(Batch::new());
         };
@@ -543,18 +544,20 @@ impl<K: Ord + Clone, V: Clone + PartialEq> Overlay<K, V> {
     /// whose `old` says the row was not there, which is the shape a
     /// consumer's own agreement check refuses — it reads the list again
     /// rather than patching a wrong answer in.
-    fn pass(
-        &mut self,
-        left: &Batch<K, Shown<V>>,
-        right: &Batch<K, Shown<V>>,
-    ) -> Result<Batch<K, V>, Drift<K>> {
+    fn pass(&mut self, left: &Batch<K, Shown<V>>, right: &Batch<K, Shown<V>>) -> Undone<K, V> {
         let both = self.both.step(left, right);
         let winners = self.winner.step(&both).map_err(Drift::Illegal)?;
         let values: Batch<K, Shown<V>> = self.value.step(&winners);
         let shown = self.present.step(&values);
         Ok(shown
             .into_iter()
-            .filter_map(|delta| Delta::new(delta.key, delta.old.and_then(Shown::row), delta.new.and_then(Shown::row)))
+            .filter_map(|delta| {
+                Delta::new(
+                    delta.key,
+                    delta.old.and_then(Shown::row),
+                    delta.new.and_then(Shown::row),
+                )
+            })
             .collect())
     }
 }

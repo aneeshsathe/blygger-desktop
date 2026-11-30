@@ -189,7 +189,10 @@ fn an_overlaid_view_is_what_a_recompute_of_the_pending_set_would_show() {
     // A pending deletion is visible at once.
     run.propose_delete(2);
     assert!(!run.view.contains_key(&2), "the row is gone from the view");
-    assert!(run.confirmed.contains_key(&2), "and still in the collection");
+    assert!(
+        run.confirmed.contains_key(&2),
+        "and still in the collection"
+    );
 
     // It lands: the authoritative departure agrees with what is shown.
     assert_eq!(run.authoritative(2, None), Some(Outcome::Confirmed));
