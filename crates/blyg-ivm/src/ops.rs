@@ -1634,6 +1634,14 @@ where
         Some((key.clone(), value.clone()))
     }
 
+    /// The row held under one key, winning or not, or `None` when it is
+    /// not held. A `BTreeMap` lookup: `O(log n)` comparisons, no walk —
+    /// which is why it exists beside [`Self::rows`] rather than a caller
+    /// searching that iterator for one key.
+    pub fn row(&self, key: &K) -> Option<&V> {
+        self.rows.get(key).map(|(_, _, value)| value)
+    }
+
     /// Every row held, with the group and ordering key it is filed under.
     pub fn rows(&self) -> impl Iterator<Item = (&K, &G, &O, &V)> {
         self.rows

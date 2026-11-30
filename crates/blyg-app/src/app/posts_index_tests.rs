@@ -61,7 +61,10 @@ const NOWHERE: &str = "http://127.0.0.1:9";
 
 /// A store already holding `seed` posts, behind a backend whose events are
 /// collected rather than delivered.
-fn backend(dir: &std::path::Path, seed: usize) -> (Arc<LiveBackend>, Arc<Mutex<Vec<CoreEvent>>>) {
+pub(super) fn backend(
+    dir: &std::path::Path,
+    seed: usize,
+) -> (Arc<LiveBackend>, Arc<Mutex<Vec<CoreEvent>>>) {
     {
         let store = Store::open(&dir.join("blygger.db")).unwrap();
         for i in 0..seed {
@@ -420,14 +423,18 @@ const QUIET: &str = "blyg-url = https://blyg.example.com\nquiet-writing = true\n
 /// own.
 /// What `window` hands back: the view, the backend under it, the events
 /// it raised, and the context to drive it with.
-type Window<'a> = (
+pub(super) type Window<'a> = (
     Entity<MainView>,
     Arc<LiveBackend>,
     Arc<Mutex<Vec<CoreEvent>>>,
     &'a mut VisualTestContext,
 );
 
-fn window<'a>(dir: &std::path::Path, seed: usize, cx: &'a mut TestAppContext) -> Window<'a> {
+pub(super) fn window<'a>(
+    dir: &std::path::Path,
+    seed: usize,
+    cx: &'a mut TestAppContext,
+) -> Window<'a> {
     let (live, events) = backend(dir, seed);
     let prefs = Prefs::from_config(ConfigStore::in_memory(QUIET).config());
     cx.update(|cx| {
