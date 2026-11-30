@@ -595,6 +595,18 @@ impl MainView {
                     self.open_reading(k, window, cx);
                 }
             }
+            // --- private items --- on a notebook blyg (BLYGGER_FAKE_NOTEBOOK),
+            // `rd-own` goes on to the notebook: the Private source picked,
+            // its post open, so the card's badge and the actions it does and
+            // doesn't offer are on screen. On the ordinary sample blyg there
+            // is no notebook and this step does nothing.
+            (Scene::RdOwn, 2) if self.lists_private_source() => {
+                self.select_source(super::sources_vm::Source::Private, cx);
+                let first = self.shown_keys().first().cloned();
+                if let Some(k) = first {
+                    self.open_reading(k, window, cx);
+                }
+            }
             (Scene::RdOwnPost | Scene::RdOwnFork, 0) => {
                 self.open(&LocalId("01J9M2A".into()), window, cx)
             }

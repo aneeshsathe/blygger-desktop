@@ -391,8 +391,6 @@ pub enum RSheet {
         /// Its public collections (`Backend::item_hoppers`, filtered), read
         /// when the question is asked.
         hoppers: Load<Vec<blyg_core::api::wire::ItemHopper>>,
-        error: Option<String>,
-        busy: bool,
         focus: FocusHandle,
     },
     /// --- mark all read --- "Mark 37 posts in Rue read?", asked first.

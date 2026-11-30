@@ -375,8 +375,6 @@ impl MainView {
                 id: id.clone(),
                 title,
                 hoppers: Load::Loading,
-                error: None,
-                busy: false,
                 focus,
             },
             cx,
@@ -404,14 +402,13 @@ impl MainView {
     /// Named in this action, so a default changed while the sheet was open
     /// cannot turn the answer into another private version.
     pub(crate) fn confirm_raise_private(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(RSheet::RaisePublic { id, busy, .. }) = self.reading.sheet.as_mut() else {
+        let Some(RSheet::RaisePublic { id, .. }) = self.reading.sheet.as_ref() else {
             return;
         };
-        if *busy {
-            return;
-        }
-        *busy = true;
         let id = id.clone();
+        // The sheet goes before the publish starts, so a second ⏎ has
+        // nothing to confirm; a refusal arrives as the publish's own notice
+        // (`MainView::publish_failed`, which words the notebook's four).
         self.close_reading_sheet(window, cx);
         self.start_publish_with(
             id,
@@ -485,23 +482,16 @@ impl MainView {
         let RSheet::RaisePublic {
             title,
             hoppers,
-            error,
-            busy,
             focus,
             ..
         } = sheet
         else {
             return div().into_any_element();
         };
-        let question = match hoppers {
-            Load::Ready(h) => raise_question(title, h),
-            // Until the collections are known, ask without them rather than
-            // naming none: "no public hopper" would be a claim.
-            _ => format!(
-                "Make “{title}” public? Anyone can read it once published, and it can never be \
-                 private again."
-            ),
-        };
+        // Until the collections are known, the question asks without naming
+        // any: one spelling of it, and "no public hopper" would be a claim
+        // the read hasn't come back with yet.
+        let question = raise_question(title, hoppers.ready().map(Vec::as_slice).unwrap_or(&[]));
         div()
             .track_focus(focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
@@ -527,18 +517,6 @@ impl MainView {
                         .text_size(px(12.))
                         .text_color(p.muted)
                         .child("Reading its collections…"),
-                )
-            })
-            .when_some(error.clone(), |d, e| {
-                d.child(div().mt(px(8.)).text_color(p.over).child(e))
-            })
-            .when(*busy, |d| {
-                d.child(
-                    div()
-                        .mt(px(8.))
-                        .text_size(px(12.))
-                        .text_color(p.muted)
-                        .child("Publishing…"),
                 )
             })
             .child(self.keys_row(vec![
