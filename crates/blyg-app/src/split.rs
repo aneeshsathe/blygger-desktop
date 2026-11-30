@@ -410,7 +410,10 @@ impl MainView {
                     .as_ref()
                     .and_then(|a| a.name.clone())
                     .unwrap_or_else(|| row.subscription_title.clone());
-                let drag = super::tray::DraggedQuote::row(row, rvm::post_title(row));
+                // --- tray --- the one maker, which asks `quotable`: a
+                // withdrawn post, a feed's and a private one are not quotes
+                // this pane may offer (`tray_tests`' drag scan).
+                let drag = self.row_quote_drag(row, rvm::post_title(row));
                 div()
                     .id("split-held")
                     .track_focus(focus)
@@ -420,7 +423,7 @@ impl MainView {
                     .bg(p.editor)
                     .child(self.split_header(
                         format!("{who} · {} · read-only", rvm::host(&row.origin)),
-                        Some(drag),
+                        drag,
                         cx,
                     ))
                     .child(
