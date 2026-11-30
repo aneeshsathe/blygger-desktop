@@ -113,6 +113,14 @@
 //! argmax already holds. Its own law is the leak law (d) in another
 //! shape: every pending change ends confirmed, superseded or rolled back,
 //! and a run that answers every write leaves nothing held.
+//!
+//! Several changes can be one **transaction**, confirmed or undone as a
+//! unit. That part is ledger rather than operator — it decides which
+//! rows retire together, and computes no row, no undo and no difference
+//! of its own — so the rows' arithmetic stays the pipeline's and the
+//! laws above still cover it. The leak law applies a level up as well:
+//! every transaction ends, and `overlay`'s docs argue what a partial
+//! authoritative answer means.
 
 #![forbid(unsafe_code)]
 

@@ -146,7 +146,7 @@ fn ids(list: &ListModel) -> Vec<LocalId> {
 
 /// Every precise change the collected events carried. An event asking for
 /// a re-pull is a failure here: these paths know what moved.
-fn changes(events: &Mutex<Vec<CoreEvent>>) -> Vec<ItemChange> {
+pub(super) fn changes(events: &Mutex<Vec<CoreEvent>>) -> Vec<ItemChange> {
     let batch = std::mem::take(&mut *events.lock().unwrap());
     let mut rows = Vec::new();
     for e in batch {
@@ -159,6 +159,52 @@ fn changes(events: &Mutex<Vec<CoreEvent>>) -> Vec<ItemChange> {
         }
     }
     rows
+}
+
+/// The millisecond the clock reads. The store stamps `updated` from
+/// `now_iso()`, which counts milliseconds, so this is the granularity
+/// two writes can tell each other apart at.
+fn clock_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+/// Writes in a millisecond of their own, so the order the list ends up in
+/// is the order the test wrote.
+///
+/// **Why a test has to do this.** The Posts list is ordered by `updated`
+/// first (`Place`, from `blyg_core::order::own_cmp`) and the store stamps
+/// it from the clock, to the millisecond. Two writes inside one
+/// millisecond therefore tie and fall through to the local id instead, so
+/// whether `promote` moved a row at all — and how far — depended on how
+/// fast the machine was running. That changed how many rows the index
+/// touched: `a_step_costs_the_change_and_not_the_collection` printed
+/// `[26, 30]` on a loaded machine against `[30, 30]` on an idle one, and
+/// failed. It is the same defect `tests/ivm_events.rs` took the clock out
+/// of its own sort key for; here the key is the production one and the
+/// test cannot change it, so what it fixes instead is its own data. The
+/// wait is for a condition, never a fixed pause
+/// (`crate::test_wait::poll`), and it fails naming the clock if the
+/// millisecond never passes.
+struct Apart(i64);
+
+impl Apart {
+    fn new() -> Self {
+        Self(clock_ms())
+    }
+
+    /// One write, stamped strictly later than the one before it.
+    fn write<T>(&mut self, write: impl FnOnce() -> T) -> T {
+        let was = self.0;
+        crate::test_wait::poll("the clock to leave the last write's millisecond", || {
+            clock_ms() > was
+        });
+        let out = write();
+        self.0 = clock_ms();
+        out
+    }
 }
 
 /// Drive every precise emitter that works offline, patching the events
@@ -175,6 +221,8 @@ fn changes(events: &Mutex<Vec<CoreEvent>>) -> Vec<ItemChange> {
 /// below — and `crates/blyg-core/tests/it/e2e/` is where a real blyg is.
 fn drive(b: &LiveBackend, events: &Mutex<Vec<CoreEvent>>, both: &mut Both) -> usize {
     let mut carried = 0usize;
+    // Each write below in its own millisecond: see [`Apart`].
+    let mut apart = Apart::new();
     let mut take = |both: &mut Both, what: &str| {
         for change in changes(events) {
             carried += 1;
@@ -188,44 +236,48 @@ fn drive(b: &LiveBackend, events: &Mutex<Vec<CoreEvent>>, both: &mut Both) -> us
     };
 
     // An arrival.
-    let note = b
-        .create_scratch(Kind::Fragment, "a half-thought about tide tables")
-        .unwrap();
+    let note = apart.write(|| {
+        b.create_scratch(Kind::Fragment, "a half-thought about tide tables")
+            .unwrap()
+    });
     take(both, "a scratch note arrived");
 
     // Another, which will leave again.
-    let drop_me = b.create_scratch(Kind::Thread, "a thought to drop").unwrap();
+    let drop_me = apart.write(|| b.create_scratch(Kind::Thread, "a thought to drop").unwrap());
     take(both, "a second scratch note arrived");
 
     // A stub of someone else's post.
-    b.create_stub(
-        &RemoteRef {
-            origin: "https://else.example/".into(),
-            id: "X".repeat(26),
-            version: 2,
-            cited: None,
-        },
-        "a reply about tide tables",
-    )
-    .unwrap();
+    apart.write(|| {
+        b.create_stub(
+            &RemoteRef {
+                origin: "https://else.example/".into(),
+                id: "X".repeat(26),
+                version: 2,
+                cited: None,
+            },
+            "a reply about tide tables",
+        )
+        .unwrap()
+    });
     take(both, "a stub arrived");
 
-    // An update: the scratch note becomes a draft, where it already sits.
-    b.promote(&note, Promote::Draft).unwrap();
+    // An update: the scratch note becomes a draft, and its new stamp moves
+    // it to the head of the list past the two rows written after it.
+    apart.write(|| b.promote(&note, Promote::Draft).unwrap());
     take(both, "a scratch note became a draft");
 
     // A departure from the middle of the list, not from its ends.
     let rows = ids(&both.kept);
-    b.delete_draft(&rows[rows.len() / 2]).unwrap();
+    apart.write(|| b.delete_draft(&rows[rows.len() / 2]).unwrap());
     take(both, "a post in the middle was deleted");
 
     // And a departure of the row the selection is on.
     let selected = both.kept.selected().cloned().expect("a row is selected");
-    b.delete_draft(&selected).unwrap();
+    apart.write(|| b.delete_draft(&selected).unwrap());
     take(both, "the selected post was deleted");
 
     // A departure from the head of the list.
-    b.delete_draft(&drop_me).unwrap();
+    apart.write(|| b.delete_draft(&drop_me).unwrap());
     take(both, "a scratch note was deleted");
 
     carried
