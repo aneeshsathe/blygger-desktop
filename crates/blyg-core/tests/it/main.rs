@@ -13,6 +13,7 @@ mod agentic;
 mod agentic_write; // --- agentic writer ---
 mod auth;
 mod capability_gates;
+mod chain_scan;
 mod changelog_stitch;
 mod config;
 mod config_docs;
