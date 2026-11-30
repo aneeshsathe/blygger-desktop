@@ -12,6 +12,10 @@ use sha2::{Digest, Sha256};
 
 use super::UpdateError;
 
+#[cfg(test)]
+#[path = "verify_tests.rs"]
+mod verify_tests;
+
 /// The release signing key (raw 32-byte Ed25519 public key, base64). Its
 /// private half is the `UPDATE_SIGNING_KEY` secret of the release workflow.
 pub const RELEASE_PUBLIC_KEY_B64: &str = "mnXJcOWPGSTrMKx38w6FqoKQxky6+pj3Ch2IVPrk3+I=";
