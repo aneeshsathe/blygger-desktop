@@ -49,13 +49,22 @@ looks simpler and is not:
   leaving, and only the row as it was can say. (It is the same reason
   TanStack DB's sync API refuses an update without its previous value.)
 
-`crates/blyg-ivm/src/delta.rs` carries a third argument, that weights bought
-nothing because there was no join, no union and no re-keying. **All three
-premises were falsified by operators added later** (`Join`, `LeftJoin`,
-`Union`, `FlatMapKeys`), and the text is marked in place as the record of
-why keyed deltas were chosen rather than as a live claim. Whether the
-conclusion survives those operators has not been re-derived; that
-re-derivation is outstanding work, not a settled question.
+- **A weight would be either always one, or a value.** The argument
+  `crates/blyg-ivm/src/delta.rs` first made was that with no join, no union
+  and no re-keying a row could never arrive twice. All three premises were
+  falsified by operators added later — `Join`, `LeftJoin`, `Union`, and
+  `FlatMapKeys` re-keys — so the conclusion is now reached from the output
+  keys instead. Every operator's key **keeps** the input key, **extends** it
+  injectively (`FlatMapKeys` publishes `(group, key)`, `Join` `(left key,
+  right key)`, `Union` `(side, key)`), or names a **group** (`CountBy`,
+  `ArgMax`). An extension keeps the input key as a component, so a
+  multiplicity above one has nowhere to arise; a group is one row by
+  definition, and that is where this crate's weight really is — `CountBy`'s
+  value *is* the count, so a multiplicity is a number in a row rather than
+  one in the stream, where it can be read, retracted and refused
+  (`Illegal::CountBelowZero`). What would overturn that is named in
+  `delta.rs`: a key that **projects** the input key while the output is
+  still a collection of input rows.
 
 ## The operators
 
@@ -126,8 +135,11 @@ was shown nothing but the difference between those worlds. Its model lives
 in its own file and names nothing from `ops`; a scan of that file's source
 is what says so, rather than a convention.
 
-Six laws, lettered (a) to (f), plus (g) for the operators whose query can
-move. Each exists because something the others cannot see can be wrong:
+Seven laws, lettered (a) to (g). (a) to (f) are asked of every operator;
+(g) only of the ones whose query can move, because it needs a schedule of
+parameter changes as well as a history. The refusal of illegal input is a
+precondition of all seven rather than an eighth law. Each letter exists
+because something the others cannot see can be wrong:
 
 - **(a) delta** — a step is the difference of two recomputes.
 - **(b) materialised** — applying every batch so far gives the latest
@@ -178,6 +190,17 @@ Its blind spot is stated rather than left to be discovered: `Counted` does
 not see bytes moved, so an operator holding a sorted `Vec` shows `O(log n)`
 comparisons on a step whose element moves are `O(n)`, and its doc comment
 says so.
+
+A count is asserted as an **equality**, not a bound, because a bound catches
+less — and that puts a condition on the data: the count has to be a function
+of what the test wrote, or the equality is a coin toss. It went wrong twice
+the same way. Burrow's Posts list sorts by `updated`
+(`crates/blyg-app/src/vm.rs`'s `place`), the store stamps `updated` from a
+millisecond clock, and a loop that seeds posts faster than that gives several
+of them one stamp — so the length of the index's run of equal sort keys, and
+with it the work a step costs, came out as a function of how fast the machine
+ran. Neither fix was in this crate: a build with `test-support` now stamps
+distinctly (`blyg_core::util`), so a test can keep the product's own key.
 
 ## Illegal input is loud
 
@@ -238,9 +261,12 @@ The reading list is not wired to the engine; it still re-reads.
 
 ## What was deliberately not built
 
-- **Weights and multiplicities.** See above — with the original argument's
-  premises now false, what stands is the order-blindness of one delta per
-  key, which `Join`, `Union` and `FlatMapKeys` do not weaken.
+- **Weights and multiplicities.** See above: the operators' output keys
+  leave a multiplicity above one nowhere to arise, and a group's belongs in
+  the row. The one thing the keyed shape genuinely cannot express is a row
+  twice under one key, which `FlatMapKeys` meets when its closure names a
+  group twice and answers by reading it as one group — a decision rather
+  than a theorem, and `delta.rs` says so.
 - **A `reparameterise` on `CountBy`.** A count cannot name the rows a new
   grouping moves.
 - **Two entry points for a history step's two readings.** A step always

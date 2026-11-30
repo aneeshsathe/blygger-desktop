@@ -1,8 +1,9 @@
 # Architecture
 
-Burrow is a Rust workspace of four crates. The UI never talks to the network
-or the database directly: it talks to one trait, `Backend`, and everything
-behind it is local-first.
+Burrow is a Rust workspace of twelve crates, split by what each one is
+allowed to reach. The UI never talks to the network or the database
+directly: it talks to one trait, `Backend`, and everything behind it is
+local-first.
 
 ```
 crates/blyg-core    model.rs (types) · backend.rs (the Backend trait, the UI seam)
@@ -14,9 +15,21 @@ crates/blyg-core    model.rs (types) · backend.rs (the Backend trait, the UI se
 crates/blyg-render  the studio preview renderer: a Rust port of the reference
                     Worker's pipeline, checked against it by parity fixtures
 crates/blyg-ai      AI providers, sign-in and credentials, TK and helper prompts
+crates/blyg-ivm     incremental view maintenance: a batch of keyed changes in,
+                    the changes they caused out, so a live query costs the
+                    change and not the collection
+crates/blyg-embed   the local embedding model, for finding related posts
+crates/blyg-ext     the extension protocol (BXP): manifests, grants, the host
+                    -notes, -crosspost, -reading-time, -inspect: the bundled four
 crates/blyg-app     the GPUI app. It talks only to Arc<dyn Backend>, and has a
                     FakeBackend with sample data (BLYGGER_FAKE=1)
+crates/blyg-web     Burrow in a browser: the model and renderer compiled to
+                    wasm, with blyg-app's view-models included by path
 ```
+
+Each crate's dependencies are a check, not a convention: `cargo metadata`
+must show only what that crate is allowed (`crates/blyg-core/tests/it/crate_graph.rs`),
+and no crate but the app may reach GPUI at all.
 
 - **Local-first.** The UI reads only from SQLite. Every edit is saved locally
   and queued in an outbox; a background thread pushes it about 800 ms after

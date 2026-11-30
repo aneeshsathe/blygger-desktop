@@ -4,8 +4,9 @@
 //! through anything it depends on).
 //!
 //! - `blyg-render`, `blyg-embed`, `blyg-ivm`: leaves (pure rendering; the
-//!   local model; the incremental-view-maintenance operators, which nothing
-//!   depends on yet).
+//!   local model; the incremental-view-maintenance operators). A leaf
+//!   depends on nothing; `blyg-ivm` is itself depended on, by `blyg-app`
+//!   and — because that crate's `vm.rs` is compiled into both — `blyg-web`.
 //! - `blyg-core`: no UI; renders with `blyg-render`.
 //! - `blyg-ai`, `blyg-ext`: on top of `blyg-core`.
 //! - the `blyg-ext-*` extensions: on `blyg-ext` (and what it stands on).
@@ -44,8 +45,13 @@ use serde_json::Value;
 const ALLOWED: &[(&str, &[&str])] = &[
     ("blyg-render", &[]),
     ("blyg-embed", &[]),
-    // Live queries, proven on their own before anything is wired to them:
-    // batches of weighted changes in, batches out, and no model to borrow.
+    // Live queries: a batch of **keyed** changes in — what a row was and
+    // what it became — and the changes they caused out. Not weights, which
+    // is the design `delta.rs` rejected and re-derives: a weight here would
+    // be either always one or a value, because every operator's output key
+    // keeps the input key or extends it injectively, and a group's
+    // multiplicity is a number in a row (`CountBy`'s value *is* the count,
+    // so it can be read, retracted and refused).
     ("blyg-ivm", &[]),
     // Itself: its `test-support` feature, for its integration tests.
     ("blyg-core", &["blyg-core", "blyg-render"]),
