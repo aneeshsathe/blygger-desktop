@@ -6,9 +6,11 @@ clickable mocks under `docs/prototype/`.
 
 - `crates/blyg-core`: API client, SQLite store, sync, and the `Backend` trait (the contract).
 - `crates/blyg-ai`: AI providers, sign-in, TK prompts.
+- `crates/blyg-ivm`: the incremental-view-maintenance operators — a batch of keyed changes in, the changes it caused out, so a live query costs the change and not the collection.
 - `crates/blyg-app`: the GPUI UI. It talks only to `Arc<dyn Backend>`. `BLYGGER_FAKE=1 cargo run -p blyg-app` runs it on in-memory sample data.
 - Server requirements (owner-API extensions to the reference Worker): `docs/SERVER.md`.
-- Development checklists live in `skills/`. Read `skills/README.md` and follow every skill that matches the task: `burrow-pr-gate` before a commit, `burrow-release` for a release.
+- One subsystem note per crate or layer, each saying why it is shaped as it is and what it deliberately doesn't do: `docs/CORE.md`, `docs/RENDER.md`, `docs/EXTENSIONS.md`, `docs/IVM.md`, `docs/AI.md`, `docs/THEMES.md`.
+- Development checklists live in `skills/`. Read `skills/README.md` and follow every skill that matches the task: `burrow-pr-gate` before a commit, `burrow-release` for a release, `burrow-ivm` in or on the incremental engine.
 
 Rules
 - **This is a public repo.** Never commit personal data: names, emails, real blyg URLs,
@@ -80,3 +82,4 @@ goes once its mistake is a compile error):
 | a test's extension processes end when the test does (a window's host is made through `extensions::new_host`, which stops it at the test's end) | `crates/blyg-app/src/extensions/children_tests.rs` (`a_tests_extension_children_end_with_it`) |
 | shell that CI or a release runs has no bash pattern substitution (`${var//…}`), and the release-notes script finishes on a large changelog under `/bin/bash` 3.2 | `blyg-core/tests/it/shell_scripts.rs` |
 | sample data's HTML is what a blyg serves: no raw `[[`, `![[` or `[[+` outside code | `crates/blyg-app/src/fake/sample_html_tests.rs` (`sample_html_has_no_raw_brackets`) |
+| an exhaustive `next(self) -> Option<Self>` chain walks every variant once (one head, one tail, no fork): a merge that splices each wave's own tail orphans the variants after the first, and a count both waves raised alike agrees with the severed walk | `blyg-core/tests/it/chain_scan.rs` (`every_next_chain_walks_every_variant_once`; `the_merge_that_spliced_two_tails_is_caught` holds that merge of blyg-ivm's `Fault` chain verbatim) |
