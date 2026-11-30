@@ -548,3 +548,7 @@ impl MainView {
         d.into_any_element()
     }
 }
+
+#[cfg(test)]
+#[path = "agentic_driver_tests.rs"]
+mod driver_tests;

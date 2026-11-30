@@ -6,8 +6,8 @@
 //! gate, without a server; e2e/studio069.rs reads a real one.
 
 use blyg_core::agentic::{
-    DEFAULT_FEED, DEFAULT_TITLE, Edition, Mode, Present, SectionKind, grouped, parse_edition,
-    parse_feeds, serves, title_or_default,
+    DEFAULT_FEED, DEFAULT_TITLE, Edition, Mode, Present, SectionKind, Target, grouped,
+    parse_edition, parse_feeds, serves, title_or_default,
 };
 use blyg_core::{RemoteId, SubId};
 use serde_json::{Value, json};
@@ -83,8 +83,10 @@ fn an_edition_reads_with_its_sections_entries_and_words() {
     );
     assert_eq!(l.sections[1].note.as_deref(), Some("Smaller things."));
     let lead = &l.sections[0].entries[0];
-    assert_eq!(lead.sub, SubId::from("sub-a"));
-    assert_eq!(lead.remote_id, RemoteId::from("r1"));
+    assert_eq!(
+        lead.target,
+        Target::reading(SubId::from("sub-a"), RemoteId::from("r1"))
+    );
     assert_eq!(lead.version, Some(2));
     assert_eq!(lead.headline.as_deref(), Some("The tide tables were wrong"));
     assert_eq!(lead.summary.as_deref(), Some("A short dek."));

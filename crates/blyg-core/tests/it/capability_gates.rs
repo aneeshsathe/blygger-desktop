@@ -334,6 +334,41 @@ fn writing_an_edition_follows_put_agentic() {
     ));
 }
 
+/// --- agentic driver --- "Regenerate now" is asked only where the
+/// capabilities list `regenerateAgentic` (owner:manage and owner:private),
+/// never by version: a sign-in that may write editions but not regenerate
+/// one sends nothing.
+#[test]
+fn regenerating_follows_regenerate_agentic() {
+    use blyg_core::agentic::{DEFAULT_FEED, Regenerate};
+    let env = env_at("7.3.0", &["getAgentic", "putAgentic"]);
+    let api = Api::new(&env.mock.url, TOKEN);
+    assert_eq!(
+        api.regenerate_agentic(DEFAULT_FEED).unwrap(),
+        Regenerate::NotOffered
+    );
+    assert_eq!(
+        env.mock
+            .state()
+            .count("POST /api/agentic/default/regenerate"),
+        0,
+        "never asked"
+    );
+    let env = env_at("next", &["getAgentic", "regenerateAgentic"]);
+    let api = Api::new(&env.mock.url, TOKEN);
+    // The mock has no such route (404): asked once, and "not offered".
+    assert_eq!(
+        api.regenerate_agentic(DEFAULT_FEED).unwrap(),
+        Regenerate::NotOffered
+    );
+    assert_eq!(
+        env.mock
+            .state()
+            .count("POST /api/agentic/default/regenerate"),
+        1
+    );
+}
+
 /// Every operation a gate looks for is one the newest contract names: a
 /// typo would hide the feature on every studio.
 #[test]
