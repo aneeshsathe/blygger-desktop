@@ -24,7 +24,7 @@ Rules
 - The app was renamed from Blygger to Burrow in display only (see "Naming" in `docs/SPEC.md`).
   Never rename the bundle ID, Keychain service/accounts, data dir or db names, config path,
   `BLYGGER_*` env vars, the `blygger` binary, key contexts or action namespaces, or crates.
-- `scripts/check.sh --fix` must pass before any commit: it formats, then runs what CI runs (fmt, the extension-list and CI-skip checks, clippy `-D warnings`, tests, and the Windows-wording tests; cargo `--locked`). Add `docs` after changing `site/`.
+- `scripts/check.sh --fix` must pass before any commit: it formats, then runs what CI runs (fmt, the extension-list and CI-skip checks, clippy `-D warnings`, tests, and the Windows-wording tests; cargo `--locked`). After changing `site/`, run the docs step **as well** (`scripts/check.sh docs`, or `scripts/check.sh all`): a step name is not an addition, so `--fix docs` runs that one step and nothing else, and exits 0 having checked almost nothing.
 - Personal and orchestration notes go in `CLAUDE.local.md` and `docs/private/` (both gitignored).
 - A mistake that happens twice gets a check, not another sentence here; code is shaped so a
   correct change needs little context. How: `skills/burrow-code-shape`.

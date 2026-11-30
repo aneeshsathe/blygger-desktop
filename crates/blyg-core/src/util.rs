@@ -393,5 +393,4 @@ mod tests {
         let b = new_local_id();
         assert_ne!(a, b);
     }
-
 }
