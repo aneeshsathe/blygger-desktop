@@ -43,6 +43,7 @@ what earlier ones learned.
 | `upstream-sync` | a new studio release or spec revision |
 | `user-testing-pass` | an update's features are merged: agents act as users and report pain points before the release |
 | `work-counting` | a test guards a cost: work per step, store reads on a keystroke, a cache consulted once |
+| `burrow-ivm` | a view is re-read on every event, or you're adding an operator, a law or a precise event to `crates/blyg-ivm` |
 
 ## Writing one
 
