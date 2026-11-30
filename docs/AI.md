@@ -258,7 +258,9 @@ blyg-core's config edit module on the app's one config store
 **Generate.** With the caret inside `[TK]instruction[/TK]` (or
 `[TK]instruction[=]old[/TK]` to regenerate), **⌘G** builds the prompt with
 `prompts::tk_job` (server parity; `![[id]]` sources resolve from your own
-posts and imported reading items, never fetched), picks the provider
+published posts and imported reading items, never fetched; your own draft,
+private post, withdrawal, unnumbered post or scratch note is refused with
+`resolveTarget`'s reason, `generate::held_home`), picks the provider
 (`Accounts::default_provider`), and runs it on its own thread. The status
 bar shows `generating… (codex) · esc cancels`. **esc** sets the cancel flag
 (a CLI child is killed) and the result is dropped; so is one that arrives
