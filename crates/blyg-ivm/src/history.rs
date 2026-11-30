@@ -96,6 +96,38 @@
 //! ranks out anyway, which `Ordered` (whose answer is a sorted `Vec` it
 //! never diffs) does not.
 //!
+//! ## The key a step publishes under
+//!
+//! A batch holds at most one delta per key
+//! ([`Batch::canonical`](crate::delta::Batch::canonical)), so an operator
+//! owes an answer to what happens when two input rows want one output
+//! key. [`ops`](crate::ops)'s module docs hold the same table for the
+//! world functions, in the same three columns:
+//!
+//! | operator | publishes | re-keying |
+//! |---|---|---|
+//! | [`KeepOrder`] | `Batch<usize, (K, V)>` | ranks |
+//! | [`PaceLayered`] | `Batch<usize, (K, V)>` | ranks |
+//!
+//! **Ranks** is its own case rather than a re-keying, and it is the one
+//! place in the crate where the published key is neither the input key
+//! nor built from it. It loses nothing, for two reasons that have to hold
+//! together: a rank is an **index into the order the step publishes**, so
+//! it holds exactly one row by construction and two rows cannot meet on
+//! one; and the delta's **value carries the row's own key**, so a
+//! consumer reading rank 3 can still say *which* row now sits there. That
+//! is [`ops::ArgMax`](crate::ops::ArgMax)'s reason — a new key whose
+//! value names the row it stands for — for a key that is a position
+//! rather than a group. Drop either half and the shape breaks: a
+//! `Batch<usize, V>` would publish a position holding an anonymous row,
+//! and nothing downstream could retract it.
+//!
+//! `ops_tests`'s `every_operator_says_what_key_it_publishes` keeps this
+//! table true of the file, and `no_operator_lives_outside_the_scan` is
+//! what makes an operator added to a *third* file fail rather than go
+//! unclassified. `crate::delta`'s note on weights is the argument the
+//! table belongs to.
+//!
 //! **One cost of carrying both readings, stated plainly.** A step always
 //! works the deltas out, which means copying the ranks it may disturb
 //! before it mutates. For a step that only rewrites values in place that
