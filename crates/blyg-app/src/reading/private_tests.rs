@@ -40,7 +40,10 @@ fn item(status: Status, version: u32) -> Item {
         content_md: "Three things I only half believe\n\nKept here while they are wrong.".into(),
         created: "2026-11-20T09:00:00Z".into(),
         updated: "2026-11-21T09:00:00Z".into(),
-        permalink: None,
+        // A stale permalink is possible: `Store::after_private_publish`
+        // changes the status and the counter and leaves this column alone,
+        // so clearing the link is `private::row`'s job, not the store's.
+        permalink: Some(format!("{ORIGIN}/f/01J9PRIVATEABCDEFGHJKMN")),
         stub_of: None,
         forked_from: None,
         show_responses: true,
@@ -205,6 +208,80 @@ fn a_raise_names_the_public_hoppers_it_would_join() {
         two.ends_with(" It will also appear in the public hoppers Slow reading, Weather."),
         "two hoppers, plural: {two}"
     );
+}
+
+/// Every route that puts `![[id]]` in a post must refuse a private one: the
+/// blyg does (`CoreError::NamesPrivate`), and a client that offers the
+/// gesture anyway promises something the publish will refuse — while the
+/// quote tray would keep the private id to hand in the picker afterwards.
+#[gpui_kit::test]
+async fn no_route_quotes_a_private_post(cx: &mut TestAppContext) {
+    let (view, fake, cx) = setup(cx);
+    let (_, server) = publish_one_privately(&fake);
+    view.update(cx, |v, cx| v.reading_changed(cx));
+    settle(cx);
+    view.update(cx, |v, cx| v.select_source(Source::Private, cx));
+    settle(cx);
+    view.update_in(cx, |v, window, cx| {
+        v.open_reading(key(&server), window, cx)
+    });
+    settle(cx);
+
+    // The reading composer's quote chip: it writes nothing.
+    view.update_in(cx, |v, window, cx| v.compose_quote_open(window, cx));
+    settle(cx);
+    let typed = view.read_with(cx, |v, cx| {
+        v.reading
+            .compose
+            .editor
+            .as_ref()
+            .map(|e| e.read(cx).value().to_string())
+            .unwrap_or_default()
+    });
+    assert!(
+        !typed.contains("![["),
+        "the quote chip must not put a private post's directive in the box: {typed:?}"
+    );
+
+    // The quote tray (`q`, the key and the menu item): refused, with a reason.
+    view.update_in(cx, |v, window, cx| v.add_to_tray(window, cx));
+    settle(cx);
+    assert_eq!(
+        view.read_with(cx, |v, _| v.tray.items.len()),
+        0,
+        "a private post must not go on the quote tray"
+    );
+    assert_eq!(toast_text(&view, cx), private::NO_PUBLIC_PAGE);
+
+    // Dragging the row into a post: nothing to pick up.
+    let drag = view.read_with(cx, |v, _| {
+        let r = v
+            .reading
+            .rows
+            .iter()
+            .find(|r| r.remote_id == server)
+            .cloned()
+            .expect("the private row");
+        v.row_quote_drag(&r, "Half-believed things".into())
+    });
+    assert!(drag.is_none(), "a private row is not a quote to drag");
+    // An ordinary row of someone else's still is: the guard is about
+    // privacy, not about dragging.
+    view.update(cx, |v, cx| {
+        v.select_source(Source::Smart(super::sources_vm::Smart::All), cx)
+    });
+    settle(cx);
+    let theirs = view.read_with(cx, |v, _| {
+        let r = v
+            .reading
+            .rows
+            .iter()
+            .find(|r| !super::own::is_own_row(r) && r.state != "tombstone")
+            .cloned()
+            .expect("a post of someone else's");
+        v.row_quote_drag(&r, "Theirs".into()).is_some()
+    });
+    assert!(theirs, "a post anyone can read is still a quote to drag");
 }
 
 /// The notebook's actions: nothing that needs a public route, nothing that
