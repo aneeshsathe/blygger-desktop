@@ -5,6 +5,16 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.29.4
+
+A security release with nothing new to learn. The updater now checks each
+release's signature with a newer version of the signature library
+(`ed25519-dalek` 3), which clears an advisory (RUSTSEC-2026-0620) in the
+arithmetic library underneath it. Burrow wasn't exposed to it: the affected
+code runs only in builds made with a nightly compiler, and Burrow is built
+with a stable one and never asks for that code. Releases are signed exactly
+as before, so updating from any earlier version works as it always has.
+
 ## Burrow 0.29.3
 
 A fix release, and a privacy fix first. When Burrow's AI filled a `[TK]`
