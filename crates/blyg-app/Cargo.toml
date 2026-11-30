@@ -52,7 +52,13 @@ sha2 = "0.10"
 base64 = "0.22"
 semver = "1"
 url = "2"
-ed25519-dalek = { version = "2", default-features = false, features = ["std", "fast", "zeroize"] }
+# 3.x moves curve25519-dalek to 5.x, which is what clears RUSTSEC-2026-0620.
+# It has no `std` feature any more (its errors implement `core::error::Error`
+# unconditionally), so `alloc` stands in: that is what `std` pulled in on 2.x,
+# and it keeps a SignatureError's source. `fast` is curve25519-dalek's
+# precomputed basepoint tables (verification uses them); `zeroize` wipes a
+# SigningKey on drop, which only the tests build.
+ed25519-dalek = { version = "3", default-features = false, features = ["alloc", "fast", "zeroize"] }
 # --- browser --- (the in-app browser pane; src/browser/). Brave's filter
 # parser turns uBlock Origin / EasyList syntax into WebKit content-blocker
 # JSON (MPL-2.0, used unmodified).
