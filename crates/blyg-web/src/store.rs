@@ -32,6 +32,10 @@ pub const SHELF_MAX: usize = blyg_core::shelf::SHELF_MAX;
 pub struct WebStore {
     items: Vec<Item>,
     versions: HashMap<LocalId, Vec<Published>>,
+    /// --- private items --- how far each post's private history has got
+    /// (p1, p2, …), as a private publish here or the blyg's answer to one
+    /// said (`privateVersion`). Unknown is absent, never 0.
+    private_v: HashMap<LocalId, u32>,
     next_id: u64,
     /// Your shelf, in order: your posts and others' (`crate::shelf`).
     pub shelf: Vec<crate::shelf::Shelved>,
@@ -94,6 +98,11 @@ pub struct Live {
     /// The list the blyg refused (400/403/422), not sent again as it is.
     #[serde(default, skip_serializing)]
     pub shelf_refused: Option<Vec<blyg_core::shelf::Entry>>,
+    /// --- private items --- server ids whose generated text the blyg marks
+    /// as drawn from a private item (`GenerationProvenance.private`): they
+    /// publish only privately (`CoreError::PrivateTaint`).
+    #[serde(default)]
+    pub tainted: std::collections::BTreeSet<String>,
 }
 
 /// The change revisions a list was last read whole under (`GET
@@ -162,6 +171,9 @@ struct Stored {
     /// Live mode: an edit not yet on the blyg (the outbox).
     #[serde(default)]
     pending: bool,
+    /// --- private items --- the newest private version known (p-number).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    private_version: Option<u32>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -244,6 +256,9 @@ impl WebStore {
             // The demo's "sync" is pretend, so only live mode keeps it.
             it.pending_sync = s.pending && store.live.on;
             it.conflict = store.live.conflicts.contains_key(&s.id);
+            if let Some(p) = s.private_version {
+                store.private_v.insert(id.clone(), p);
+            }
             if !s.versions.is_empty() {
                 store.versions.insert(id, s.versions);
             }
@@ -270,6 +285,7 @@ impl WebStore {
                 versions: self.versions.get(&i.local_id).cloned().unwrap_or_default(),
                 stub_of: i.stub_of.clone(),
                 pending: i.pending_sync,
+                private_version: self.private_v.get(&i.local_id).copied(),
             })
             .collect();
         serde_json::to_string(&Snapshot {
@@ -460,10 +476,59 @@ impl WebStore {
         Some(done)
     }
 
+    /// --- private items --- The sample blyg's private publish: the working
+    /// copy becomes the next private version (p1, p2, …). The public version
+    /// stays where it is (0: never public) and nothing gets a permalink.
+    pub fn publish_private(&mut self, id: &LocalId, now: &str) -> Option<(Item, u32)> {
+        let it = self.get_mut(id)?;
+        if it.status == Status::Scratch {
+            it.kind = promotion_kind(it.kind, &it.content_md);
+        }
+        let sid = it
+            .server_id
+            .clone()
+            .unwrap_or_else(|| ServerId(server_id_for(&it.local_id.0)));
+        it.server_id = Some(sid);
+        it.status = Status::Private;
+        it.dirty = false;
+        it.pending_sync = false;
+        it.updated = now.to_string();
+        let done = it.clone();
+        let p = self.private_v.get(id).copied().unwrap_or(0) + 1;
+        self.private_v.insert(id.clone(), p);
+        Some((done, p))
+    }
+
+    /// --- private items --- What the blyg served says about `w`'s words:
+    /// drawn from a private item, or not. A served item without the member
+    /// says nothing, so the mark stays as it was.
+    pub fn note_taint(&mut self, w: &blyg_core::api::wire::WireItem) {
+        match w.private_taint() {
+            Some(true) => {
+                self.live.tainted.insert(w.id.clone());
+            }
+            Some(false) => {
+                self.live.tainted.remove(&w.id);
+            }
+            None => {}
+        }
+    }
+
+    /// --- private items --- The newest private version of `id` known here.
+    pub fn private_version(&self, id: &LocalId) -> Option<u32> {
+        self.private_v.get(id).copied()
+    }
+
+    /// --- private items --- The blyg said `id`'s newest private version.
+    pub fn set_private_version(&mut self, id: &LocalId, p: u32) {
+        self.private_v.insert(id.clone(), p);
+    }
+
     pub fn delete(&mut self, id: &LocalId) -> bool {
         let before = self.items.len();
         self.items.retain(|i| &i.local_id != id);
         self.versions.remove(id);
+        self.private_v.remove(id);
         self.shelf
             .retain(|s| !matches!(s, crate::shelf::Shelved::Own(l) if l == &id.0));
         self.items.len() != before

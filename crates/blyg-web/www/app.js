@@ -18,6 +18,7 @@ import { initPhone, render as renderPhone, showPhone } from './phone.js';
 import { initWebReading } from './web-reading.js';
 // --- end web-reading ---
 import './parity.js'; // --- web-parity --- studio-parity screens
+import { initAgentic } from './web-reading.js'; // --- web-agentic ---
 
 const narrow = matchMedia('(max-width: 700px)');
 function chooseLayout() {
@@ -79,6 +80,7 @@ async function openStore() {
     initDesk();
     initPhone();
     initWebReading(); // --- web-reading --- --- end web-reading ---
+    initAgentic(); // --- web-agentic --- the Agentic feed's keys and settings
     (S.layout === 'phone' ? showPhone : showDesk)(placeOnStart());
     document.documentElement.dataset.ready = ''; // style.css: the desk shows from here
     narrow.addEventListener('change', () => {

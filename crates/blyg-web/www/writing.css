@@ -80,3 +80,8 @@ html[data-layout="phone"] .w-sheet .w-acts button{min-height:38px}
 /* --- syndication --- the Copies elsewhere sheet's rows */
 .w-copy{gap:.5rem;align-items:baseline}
 .w-copy .w-flex{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+/* --- private items --- the publish sheet's Notebook note and "Publish privately" */
+.w-nb.w-muted{margin:-.2rem 0 .6rem;font:.8rem/1.45 Inter,system-ui,sans-serif}
+.w-priv{border:0;background:none;padding:0 4px;font:inherit;color:var(--c-accent);cursor:pointer}
+.w-priv:hover{text-decoration:underline}
+.row2 .w-priv{min-height:44px;padding:0 10px}

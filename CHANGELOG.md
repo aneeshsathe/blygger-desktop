@@ -22,6 +22,106 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.31.1] - 2026-12-05
+
+### Added
+- **Web app: the Agentic feed tab shows the edition, and says who writes
+  it.** The tab reads your blyg's edition (`GET /api/agentic/default`,
+  where the blyg offers `getAgentic`): a masthead, then sections of cards,
+  the assistant's words marked ✦. As in studio 0.75 and Burrow 0.31.0, the
+  built-in digest's entries from outside what you hold show too: a
+  verified mention of your post (opens the page that mentioned you; "your
+  post" opens yours) and the latest from a blyg the digest met (opens in
+  Peek, with ＋ Subscribe…, ⌃⇧U). j/k and ↑/↓ move through the cards, ⏎
+  opens the one selected. While the built-in digest writes the feed,
+  Regenerate now (⌃⇧E) asks it for a fresh edition and says
+  "Regenerating…" while it works. An empty tab says what the built-in
+  digest, an external agent or an off feed means for it.
+  `crates/blyg-web/src/web_agentic.rs`, `crates/blyg-web/www/web-reading.js`.
+- **Web app: Blyg › Agentic feed.** Who writes the feed (the built-in
+  digest, an external agent, or off), how often the digest writes it, and
+  hiding the tab while it's off, each shown only where your blyg has the
+  setting and saved with a partial `PATCH /api/settings`. The tab's name
+  (`agenticTitle`) is there too. Reading leaves the tab out while the feed
+  is off and hidden, on the desk and on a phone.
+- **Burrow web says what came in.** A refresh that brings reading posts in
+  now says "N new to read", as the desktop tells you what there is to
+  read; before, posts appeared with no word at all. It counts posts this
+  browser hasn't seen and you haven't read, never your own, says it once
+  per post, and says nothing for the posts a start fills the list with. A
+  browser opened on a list it held from a last visit says what arrived
+  while it was away (`crates/blyg-web/src/live.rs` `reading_news`,
+  `reading_news_seen`; `www/live.js`).
+- **Burrow web: Notebook mode.** The web app does what the desktop's 0.30.0
+  does with private posts (blygger-studio 0.73-0.75, contract 7). Reading's
+  sources pane lists **Private**, with how many private posts you have,
+  under Your blyg: on a blyg that publishes privately by default, or
+  whenever you have one. A private card is marked `private` and offers no
+  public link, reply, quote, fork or `[[` link. **Make public** asks first,
+  naming the public hoppers the post will join, then publishes it publicly
+  as v1. The Publish button and sheet say what the blyg will do, from its
+  `defaultVisibility`: **Add version** ("Add a private version of “…” (p2)")
+  on a notebook, **Publish publicly** on a private post, **Publish**
+  otherwise, and **Publish privately** (⇧⏎ in the note field, or a click)
+  for a never-published post on an ordinary blyg. A publish names a
+  `visibility` only when you chose one. The refusals (a published post made
+  private, text drawn from a private post, a sign-in that can't write
+  private posts, text naming a private post) say what happened and what to
+  do, and never offer to publish publicly instead
+  (`crates/blyg-web/src/parity/notebook.rs`, `www/writing.js`,
+  `www/web-reading.js`).
+
+### Changed
+- **Burrow web asks for one stylesheet, not five.** A start asked the
+  blyg's host for 32–34 things before it drew anything, five of them
+  stylesheets. The sources stay one per area; `crates/blyg-web/serve.sh`
+  concatenates them into one file in the cascade's order, and
+  `crates/blyg-web/src/web_polish_tests.rs` holds what a cold start asks
+  for (28, lowered and never raised) so it can't drift back.
+
+### Fixed
+- **A private publish's toast says what happened.** Publishing privately
+  (⇧⏎ on the publish sheet) said "Published v0" with a link and "⌘O opens
+  it", though no public page serves a private post. It now says "Kept
+  privately as p1" (the post's private version) and that nothing was
+  announced, as the web app does (`crates/blyg-app/src/app/publish.rs`).
+- **Burrow web stops re-reading the Background lens for your own posts.**
+  The lens is `GET /api/reading?background=true`, read page by page, and
+  it is worked out from the reading list, the subscriptions and the
+  settings — never from your own posts, as native sync's
+  `BACKGROUND_DEPS` has it. The browser marked it stale whenever your
+  posts were installed, so it read the whole lens again on every start and
+  after every publish, restore, withdraw or draft delete. Now only a
+  reading list that moved does (`crates/blyg-web/src/read_api.rs`
+  `place_reading_rows`, `live.rs` `live_reading`).
+- **Burrow web: a thread's card reads its title once.** A card whose title
+  held any Markdown ("# A *third* view", a labelled link, inline code) read
+  the title again at the start of its excerpt: the excerpt skipped the
+  heading only when the line matched the title as written, not as the plain
+  text the title is (`crates/blyg-web/src/read_api.rs`).
+- **Burrow web: Drafts no longer lists private posts.** A private post's
+  public version stays 0, so the Posts list's Drafts filter counted it as
+  never published; it was published, to the notebook. Drafts now holds
+  drafts and notes only, and All still lists private posts
+  (`crates/blyg-web/src/parity/filters.rs`).
+- **Burrow web: a studio message in a toast reads as a sentence.** The
+  studio writes its messages lowercase ("invalid url"), and Copies
+  elsewhere spliced one straight in, so a toast read "Your blyg refused
+  that address. invalid url" — or ended in a dangling space when the blyg
+  said nothing. One helper capitalises them for every line of the page's
+  text now (`crates/blyg-web/src/api.rs` `capitalised`,
+  `syndication.rs` `sentence`).
+
+### Not verified
+- **Burrow web's start-up numbers were not measured again.** The request
+  count is held by a static check over the page's own files
+  (`crates/blyg-web/src/web_polish_tests.rs`); the browser passes
+  (`scripts/browser-web-perf-check.sh`, `scripts/browser-web-flow-pass.sh`)
+  were not re-run, so `coldRequests` in
+  `scripts/browser-web-perf-check.mjs` still says 30 and should be lowered
+  once a run confirms the new figure. Nothing of the Background lens, the
+  "N new" notice or the one stylesheet has been seen in a browser.
+
 ## [0.31.0] - 2026-12-05
 
 Parity with blygger-studio 0.75. Your blyg now says who writes its Agentic

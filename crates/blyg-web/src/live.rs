@@ -152,6 +152,7 @@ impl WebStore {
             if deleting.contains(&w.id) {
                 continue;
             }
+            self.note_taint(&w); // --- private items ---
             seen.insert(w.id.clone());
             let fresh = item_of(&w, &base);
             match self.by_server(&w.id) {
@@ -201,6 +202,7 @@ impl WebStore {
     pub fn apply_server(&mut self, id: &LocalId, w: &WireItem, sent: Option<&str>, force: bool) {
         let base = self.live.base.clone();
         let fresh = item_of(w, &base);
+        self.note_taint(w); // --- private items ---
         self.live.rev.insert(id.0.clone(), w.revision);
         let Some(it) = self.get_mut_pub(id) else {
             return;
@@ -652,6 +654,12 @@ impl Burrow {
         b.items_in = items_in;
         b.reading_seen = cache.seen;
         b.place_reading_rows();
+        // --- new notice --- a browser that held a list has news to tell:
+        // what the first refresh finds on top of what it held. One that
+        // held nothing has none, and arms when that refresh settles.
+        if held {
+            b.reading_news_seen();
+        }
         // Marks made since the list was written, sent or not.
         b.rows_changed();
         for r in &mut b.rd.rows {
@@ -713,6 +721,10 @@ impl Burrow {
         self.rd.rows = out;
         self.reading_in = true;
         self.place_reading_rows();
+        // --- background --- the Background lens is worked out from this
+        // list, so a list that moved leaves the lens to be read again
+        // (`wr_bg_wanted`); an own-posts install doesn't.
+        self.wr.bg_fresh = false;
         // The blyg's list has every mark it was sent; the ones it hasn't
         // been sent yet stay on top (`overlay_reading`).
         self.store.read.clear();
@@ -720,7 +732,31 @@ impl Burrow {
         self.excerpts.borrow_mut().clear();
         self.reading_dirty = true;
         self.overlay_reading();
-        json(&json!({ "rows": self.rd.rows.len(), "hoppers": self.rd.hoppers.len() }))
+        // --- new notice --- what came in since this browser last looked.
+        let new = self.reading_news();
+        json(&json!({
+            "rows": self.rd.rows.len(),
+            "hoppers": self.rd.hoppers.len(),
+            "new": new,
+            "toast": (new > 0).then(|| news_toast(new)),
+        }))
+    }
+
+    /// --- new notice --- What this refresh brought in: rows of the blyg's
+    /// list that this browser hasn't seen and you haven't read. 0 until
+    /// the news is armed ([`Burrow::reading_news_seen`]), so a start's own
+    /// fill is never news.
+    fn reading_news(&self) -> usize {
+        let Some(seen) = &self.news else {
+            return 0;
+        };
+        self.rd
+            .rows
+            .iter()
+            .filter(|r| {
+                !blyg_core::own::is_own_row(r) && r.is_unread() && !seen.contains(&key_of(r))
+            })
+            .count()
     }
 
     /// How many rows of the blyg's reading list are held (not counting your
@@ -732,6 +768,16 @@ impl Burrow {
             .iter()
             .filter(|r| !blyg_core::own::is_own_row(r))
             .count()
+    }
+
+    /// --- new notice --- The news has been told: count what comes in from
+    /// the list as it stands now. `live.js` calls it when a refresh has
+    /// finished, so the posts a start fills the list with are not news,
+    /// and a notice is never shown twice for the same post. A browser that
+    /// held a list from a last visit starts armed (`new_live`), so its
+    /// first refresh says what came in while it was away.
+    pub fn reading_news_seen(&mut self) {
+        self.news = Some(self.rd.rows.iter().map(key_of).collect());
     }
 
     /// The reading list and hoppers, for their own IndexedDB snapshot
@@ -1115,20 +1161,9 @@ impl Burrow {
     /// Publish on the blyg: the request for the open post (`id`), once its
     /// edits are there. `Err` toast when they aren't yet.
     pub fn live_publish_request(&self, id: &str, note: &str) -> String {
-        let id = LocalId(id.into());
-        let Some(it) = self.store.item(&id) else {
-            return json(&json!({ "error": "That post isn't here any more" }));
-        };
-        if it.conflict {
-            return json(&json!({ "error": "Choose which copy to keep before publishing" }));
-        }
-        let (Some(sid), false) = (&it.server_id, it.pending_sync) else {
-            return json(
-                &json!({ "error": "Your last edits haven't reached the blyg yet. Try again when it's back." }),
-            );
-        };
-        let note = Some(note).filter(|n| !n.trim().is_empty());
-        json(&json!({ "req": api::publish(&sid.0, self.store.rev_of(&id), note) }))
+        // --- private items --- naming no visibility: the blyg's
+        // `defaultVisibility` decides (`parity::notebook`).
+        json(&self.publish_request_with(id, note, None))
     }
 
     /// Discard changes on the blyg: the restore request for the open post.
@@ -1146,8 +1181,16 @@ impl Burrow {
     /// again, or `{error}`.
     pub fn live_command_answer(&mut self, id: &str, status: u16, body: &str) -> String {
         let lid = LocalId(id.into());
+        // --- private items --- the notebook's refusals, worded for a person.
+        if let Some(e) = self.publish_refusal(id, status, body) {
+            return json(&json!({ "error": e }));
+        }
         match api::read(status, body, None) {
-            Ok(_) => {
+            Ok(v) => {
+                // --- private items --- a private publish's p-number.
+                if let Some(p) = v.get("privateVersion").and_then(Value::as_u64) {
+                    self.store.set_private_version(&lid, p as u32);
+                }
                 let sid = self
                     .store
                     .item(&lid)
@@ -1181,9 +1224,16 @@ impl Burrow {
         match api::read(status, body, None).and_then(|v| api::parse_item(&v)) {
             Ok(w) => {
                 self.store.apply_server(&lid, &w, None, true);
+                // --- private items --- a post kept privately, or made public
+                // from private, moves between Reading's sources now.
+                self.place_reading_rows();
                 if let Some(it) = self.store.item(&lid) {
                     self.list.update_item(it.clone());
                     self.keep_open(&lid);
+                    // --- private items --- kept privately: no version, no page.
+                    if it.status == Status::Private {
+                        return self.private_published(&lid, note);
+                    }
                     json(&Outcome::Published {
                         version: it.version,
                         permalink: it.permalink.unwrap_or_default(),
@@ -1477,6 +1527,13 @@ impl Conditional {
         let recheck = CHANGES_RECHECK.as_millis() as f64;
         self.changes_gone_at.is_none_or(|t| now_ms - t >= recheck)
     }
+}
+
+/// --- new notice --- What the page says when a refresh brings posts in.
+/// The desktop's status says what there is to read; a browser said
+/// nothing at all (user testing, 0.29.x).
+fn news_toast(n: usize) -> String {
+    format!("{} new to read", crate::vm::group_thousands(n))
 }
 
 /// Whether two answers for one list page hold the same rows: the same

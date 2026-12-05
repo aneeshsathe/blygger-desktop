@@ -295,6 +295,55 @@ fn the_next_filter_comes_round_again() {
     assert_eq!(labels, ["Drafts", "Changes", "Public", "Withdrawn", "All"]);
 }
 
+/// --- private items --- A private post is published (to the notebook), so
+/// its public version staying 0 doesn't make it a draft: Drafts is "never
+/// published", and the 0.30.0 review caught it listing private posts.
+#[test]
+fn drafts_leave_private_posts_out() {
+    let mut b = own(&[]);
+    let mut items: Vec<Value> = ["d000000000000000000000000d", "p000000000000000000000000p"]
+        .iter()
+        .map(|id| {
+            let draft = id.starts_with('d');
+            wire(
+                id,
+                1,
+                if draft {
+                    "Sample draft about tides"
+                } else {
+                    "Sample public note on harbours"
+                },
+                if draft { "draft" } else { "public" },
+                u32::from(!draft),
+                false,
+            )
+        })
+        .collect();
+    items.push(wire(
+        "n000000000000000000000000n",
+        2,
+        "Sample private note on fog",
+        "private",
+        0,
+        false,
+    ));
+    b.live_items(&Value::Array(items).to_string());
+    let f = v(b.post_filters());
+    let drafts = f["chips"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["key"] == "drafts")
+        .unwrap()
+        .clone();
+    assert_eq!(drafts["n"], 1, "the draft, not the private post");
+    b.set_post_filter("drafts", false);
+    assert_eq!(titles(&b), ["Sample draft about tides"]);
+    // All still lists it.
+    b.set_post_filter("all", false);
+    assert_eq!(titles(&b).len(), 3);
+}
+
 #[test]
 fn the_open_post_stays_open_when_the_filter_hides_it() {
     let mut b = own(&[]);

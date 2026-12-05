@@ -5,6 +5,34 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.31.1
+
+**The web app catches up with studio 0.75.** What the desktop app gained in
+0.30.0 and 0.31.0, Burrow in a browser now does too:
+
+- **Notebook mode.** Reading lists **Private** with its count; private cards
+  are marked `private` and offer no public link, reply or quote; **Make
+  public** asks first and names the public hoppers. The Publish button and
+  sheet say what your blyg will do (**Add version**, **Publish publicly**,
+  **Publish**), and **Publish privately** (⇧⏎ in the note field) is there
+  for a never-published post on an ordinary blyg. Drafts no longer lists
+  private posts.
+- **The Agentic feed.** The tab shows your blyg's edition, with mentions of
+  your posts and the latest from blygs the digest met (j/k, ⏎, ⌃⇧U to
+  subscribe). **Blyg › Agentic feed** chooses who writes it (the built-in
+  digest, an external agent, or off) and how often, and **Regenerate now**
+  (⌃⇧E) asks for a fresh edition. In Firefox on Windows and Linux, where
+  Ctrl+Shift+E is the browser's, use the button.
+- Smaller things: one stylesheet instead of five, "N new to read" after a
+  refresh, a card's title read once, and studio messages that read as
+  sentences.
+
+Discover stays in the desktop app: the directory lives on blygger.com, and
+the web app talks only to your blyg.
+
+On the desktop, publishing privately now says "Kept privately as p1"
+instead of "Published v0".
+
 ## Burrow 0.31.0
 
 **Parity with blygger-studio 0.75: who writes the Agentic feed.** In Blyg ›

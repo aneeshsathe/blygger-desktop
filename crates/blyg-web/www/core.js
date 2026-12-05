@@ -177,11 +177,18 @@ export function shelfButton(btn, key) {
 // --- end shelf sync ---
 export function outcome(json, shakeEl) {
   const o = typeof json === 'string' ? JSON.parse(json) : json;
-  if (o?.action === 'toast') toast(esc(o.message));
+  // A refusal's second line says what to do (--- private items ---): it
+  // stays long enough to read.
+  if (o?.action === 'toast') toast(esc(o.message) + (o.sub ? `<br><small>${esc(o.sub)}</small>` : ''), o.sub || o.message?.length > 90 ? 7000 : undefined);
   if (o?.action === 'shake') { shake(shakeEl); toast(esc(o.message)); }
   return o;
 }
 export function publishedToast(r) {
+  // --- private items --- kept in the notebook: a p-number, and no page.
+  if (r.private_label) {
+    toast(`Kept privately as ${esc(r.private_label)}${r.note ? ` · “${esc(r.note)}”` : ''}<br><small>In your notebook: no public page serves it, and nothing was announced.</small>`, 4200);
+    return;
+  }
   const where = esc(r.permalink.replace(/^https?:\/\//, ''));
   toast(`Published v${r.version}${r.note ? ` · “${esc(r.note)}”` : ''}<br><small>${S.live
     ? `<a href="${esc(r.permalink)}" target="_blank" rel="noopener">${where}</a>`
@@ -328,9 +335,13 @@ export function publishState(bar, c) {
   const b = bar?.querySelector('[data-tool="publish"]');
   if (!b) return;
   const done = !!c && c.published && !c.has_edits;
+  // --- private items --- what Publish will do: Publish, Add version
+  // (a notebook blyg) or Publish publicly (a private post).
+  const label = c?.publish_button || 'Publish';
+  if (b.textContent !== label) b.textContent = label;
   b.classList.toggle('idle', done);
   b.setAttribute('aria-disabled', String(done));
-  b.title = done ? `${c.version}: nothing new to publish` : 'Publish';
+  b.title = done ? `${c.version}: nothing new to publish` : label;
 }
 
 /** Build the bar into `host`. `act(name)` runs a tool; returns the bar. */
@@ -606,11 +617,13 @@ export function settle(c) {
 }
 
 /** A stream row: the card, with "✓ Read" under its left edge and the
-    Quote / Reply / Hopper actions under its right. */
+    Quote / Reply / Hopper actions under its right. A private post of
+    yours (--- private items ---) has Hopper only: a reply or quote would
+    name it in a post, which the blyg refuses. */
 export function cardHtml(r) {
   return `<div class="swipewrap">
     ${r.own ? '' : '<div class="bgL" aria-hidden="true">✓ Read</div>'}
-    <div class="acts" aria-label="Actions"><button type="button" data-act="quote" data-key="${esc(r.key)}">❝<small>Quote</small></button><button type="button" data-act="reply" data-key="${esc(r.key)}">↩<small>Reply</small></button><button type="button" data-act="hopper" data-key="${esc(r.key)}">⊕<small>Hopper</small></button></div>
+    <div class="acts" aria-label="Actions">${r.private ? '' : `<button type="button" data-act="quote" data-key="${esc(r.key)}">❝<small>Quote</small></button><button type="button" data-act="reply" data-key="${esc(r.key)}">↩<small>Reply</small></button>`}<button type="button" data-act="hopper" data-key="${esc(r.key)}">⊕<small>Hopper</small></button></div>
     <div class="card${r.unread ? ' unread' : ''}${r.own ? ' own' : ''}" data-key="${esc(r.key)}" tabindex="0" role="button" aria-label="${esc(r.who)}: ${esc(r.title)}">
       <div class="who">${r.unread ? '<span class="dot" aria-label="unread"></span>' : ''}<b>${esc(r.who)}</b> <span>${esc(r.host)} · ${esc(r.when)}</span>${r.glyph ? `<span class="glyph">${esc(r.glyph)}</span>` : ''}${r.badge && r.badge !== 'new' ? `<span class="badge">${esc(r.badge)}</span>` : ''}${(r.why || []).map((w) => `<span class="badge why">${esc(w)}</span>`).join('')}</div>
       <div class="ex"><i>${esc(r.title)}</i>${r.excerpt ? ' ' + esc(r.excerpt) : ''}</div>

@@ -97,9 +97,12 @@ impl ApiError {
     }
 }
 
-/// The studio's messages start lowercase ("invalid url"); a toast starts
-/// with a capital.
-fn capitalised(s: &str) -> String {
+/// The studio's messages start lowercase ("invalid url"); a line of UI
+/// text starts with a capital. The one place that does it: anything of the
+/// studio's that Burrow web shows as a sentence goes through here
+/// (`syndication.rs`, `writing.rs`), or a toast reads "… address. invalid
+/// url" (user testing, 0.29.x).
+pub(crate) fn capitalised(s: &str) -> String {
     let mut c = s.chars();
     c.next()
         .map(|f| f.to_uppercase().chain(c).collect())
@@ -356,14 +359,23 @@ pub fn save_item(server_id: &str, revision: u64, content_md: &str, kind: Option<
 
 /// `POST /api/items/:id/publish {expectedRevision, note?}`.
 pub fn publish(server_id: &str, revision: u64, note: Option<&str>) -> Request {
-    let mut body = json!({ "expectedRevision": revision });
-    if let Some(n) = note.map(str::trim).filter(|n| !n.is_empty()) {
-        body["note"] = json!(blyg_core::text::for_save(n));
-    }
+    publish_with(server_id, revision, note, &Default::default())
+}
+
+/// [`publish`] with what the author chose in that action: the body is
+/// blyg-core's own (`blyg_core::api::publish_body`), so `visibility` goes
+/// only when the author chose one (--- private items ---) and the blyg's
+/// `defaultVisibility` decides otherwise.
+pub fn publish_with(
+    server_id: &str,
+    revision: u64,
+    note: Option<&str>,
+    extras: &blyg_core::access_ai::PublishExtras,
+) -> Request {
     Request {
         method: "POST",
         path: format!("{}/publish", item_path(server_id)),
-        body: Some(body),
+        body: Some(blyg_core::api::publish_body(revision, note, extras)),
     }
 }
 

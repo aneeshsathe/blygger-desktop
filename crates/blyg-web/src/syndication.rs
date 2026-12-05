@@ -88,6 +88,20 @@ fn err(text: impl Into<String>) -> String {
     json(&json!({ "error": { "text": text.into() } }))
 }
 
+/// `head`, then the studio's own words as a sentence of their own. The
+/// studio writes its messages lowercase ("invalid url"), so a toast built
+/// by splicing one in read "Your blyg refused that address. invalid url";
+/// with nothing to add it ended in a dangling space
+/// (`api::capitalised`, user testing 0.29.x).
+fn sentence(head: &str, message: &str) -> String {
+    let m = message.trim();
+    if m.is_empty() {
+        head.to_string()
+    } else {
+        format!("{head} {}", crate::api::capitalised(m))
+    }
+}
+
 fn rows(entries: &[SyndicationEntry]) -> Vec<Value> {
     entries
         .iter()
@@ -251,11 +265,11 @@ impl Burrow {
             404 | 405 => {
                 err("Your blyg doesn't keep copies elsewhere yet (it needs a newer studio)")
             }
-            400 | 422 => err(format!("Your blyg refused that address. {}", message())),
+            400 | 422 => err(sentence("Your blyg refused that address.", &message())),
             409 if v.to_string().contains("revision") => {
                 err("The post changed elsewhere: close this and open it again")
             }
-            409 => err(format!("Your blyg didn't take that. {}", message())),
+            409 => err(sentence("Your blyg didn't take that.", &message())),
             _ => err("Couldn't save the list; try again"),
         }
     }

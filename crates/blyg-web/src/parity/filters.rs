@@ -80,11 +80,13 @@ impl PostFilter {
     }
 
     /// The studio's rules: drafts `version = 0`; changes `dirty` and
-    /// public; public and withdrawn by status.
+    /// public; public and withdrawn by status. --- private items --- A
+    /// private post's public version is 0 too, but it was published (to
+    /// the notebook): never a draft.
     pub fn keeps(self, it: &Item) -> bool {
         match self {
             PostFilter::All => true,
-            PostFilter::Drafts => it.version == 0,
+            PostFilter::Drafts => it.version == 0 && it.status != Status::Private,
             PostFilter::Changes => vm::has_unpublished_edits(it),
             PostFilter::Public => it.status == Status::Public,
             PostFilter::Withdrawn => it.status == Status::Withdrawn,

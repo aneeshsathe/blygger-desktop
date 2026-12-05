@@ -202,35 +202,50 @@ impl MainView {
                         }
                         v.ext_item_published(&id, &out, note_opt.as_deref()); // --- extensions ---
                         v.delight_published(&id, cx); // --- delight ---
-                        let head = match &note_opt {
-                            Some(n) => format!("Published v{} · “{n}”", out.version),
-                            None => format!("Published v{}", out.version),
-                        };
-                        // --- auto cross-post --- the sites chosen for it start
-                        // now, one after another, each with its two sheets.
-                        let auto = v.auto_crosspost_after_publish(&id, window, cx);
-                        // --- browser macros --- a granted macro can cross-post it.
-                        let cross = if !auto.is_empty() {
-                            format!(" · cross-posting to {}", auto.join(", "))
-                        } else if v.macro_cross_post_hint() {
-                            crate::keymap::hint(" · ⇧⌘P to cross-post").to_string()
-                        } else {
-                            String::new()
-                        };
-                        let sub = crate::keymap::hint_owned(format!(
-                            "{} · ⌘O opens it{cross}",
-                            vm::short_permalink(&out.permalink)
-                        ));
-                        let head = match out.parts.len() {
-                            0 => head,
-                            1 => format!("{head} · and 1 new item"),
-                            n => format!("{head} · and {n} new items"),
-                        };
-                        let head = match out.warning {
-                            Some(w) => format!("{head} · {w}"),
-                            None => head,
-                        };
-                        v.show_toast(head, Some(sub.into()), cx);
+                        // --- private items --- a private publish has no
+                        // public version or page: say which p-number it
+                        // became, with no link, ⌘O or cross-post.
+                        'toast: {
+                            if let Some(p) = out.private_version {
+                                let head = match &note_opt {
+                                    Some(n) => format!("Kept privately as p{p} · “{n}”"),
+                                    None => format!("Kept privately as p{p}"),
+                                };
+                                let sub = "In your notebook: no public page serves it, \
+                                       and nothing was announced.";
+                                v.show_toast(head, Some(sub.into()), cx);
+                                break 'toast;
+                            }
+                            let head = match &note_opt {
+                                Some(n) => format!("Published v{} · “{n}”", out.version),
+                                None => format!("Published v{}", out.version),
+                            };
+                            // --- auto cross-post --- the sites chosen for it start
+                            // now, one after another, each with its two sheets.
+                            let auto = v.auto_crosspost_after_publish(&id, window, cx);
+                            // --- browser macros --- a granted macro can cross-post it.
+                            let cross = if !auto.is_empty() {
+                                format!(" · cross-posting to {}", auto.join(", "))
+                            } else if v.macro_cross_post_hint() {
+                                crate::keymap::hint(" · ⇧⌘P to cross-post").to_string()
+                            } else {
+                                String::new()
+                            };
+                            let sub = crate::keymap::hint_owned(format!(
+                                "{} · ⌘O opens it{cross}",
+                                vm::short_permalink(&out.permalink)
+                            ));
+                            let head = match out.parts.len() {
+                                0 => head,
+                                1 => format!("{head} · and 1 new item"),
+                                n => format!("{head} · and {n} new items"),
+                            };
+                            let head = match out.warning {
+                                Some(w) => format!("{head} · {w}"),
+                                None => head,
+                            };
+                            v.show_toast(head, Some(sub.into()), cx);
+                        }
                     }
                     // --- tangle --- new items need the author's yes first.
                     Err(CoreError::TangleConfirm { count, parts }) => {

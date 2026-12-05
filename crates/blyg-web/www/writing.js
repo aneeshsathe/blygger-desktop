@@ -568,6 +568,7 @@ let note = null; // { id, el, offer, busy }
 /** Mount the drafted note and change kind in a publish sheet: `host` holds
     them, `el` is the note's field. */
 export function publishSheet(host, el) {
+  notebookSheet(host, el); // --- private items ---
   const id = currentId();
   let box = host.querySelector('.w-pub');
   const offer = id ? J(S.B.w_note_offer(id)) : { draft: false, classify: false };
@@ -629,15 +630,70 @@ async function classify() {
   n.el.value = c.text;
   drawNote();
 }
+// --- private items --- (src/parity/notebook.rs) What this publish is, as
+// the blyg's defaultVisibility and the post decide it: the heading ("Add a
+// private version of “…” (p2)", "Publish “…” publicly as v1"), ⏎'s verb,
+// Notebook mode's note, and on an ordinary blyg's never-published post,
+// "Publish privately" (⇧⏎ in the note field, or a click). The Rust words
+// it; this only puts the words in the sheet the layout drew.
+function notebookSheet(host, el) {
+  const c = J(S.B.w_publish_choice());
+  host.querySelectorAll('.w-nb').forEach((x) => x.remove());
+  el._wNb = null;
+  if (!c) return;
+  const h = host.querySelector('h4');
+  if (h) h.textContent = c.heading;
+  if (c.note && h) {
+    const p = document.createElement('p');
+    p.className = 'w-muted w-nb';
+    p.textContent = c.note;
+    h.after(p);
+  }
+  const go = host.querySelector('#p-pubGo');
+  if (go) go.textContent = c.button;
+  const verb = host.querySelector('.sk span');
+  if (verb) verb.innerHTML = `<kbd>⏎</kbd> ${esc(c.verb)}`;
+  if (c.offers_private) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'w-nb w-priv';
+    b.title = 'Kept in your notebook: no public page serves it, and nothing is announced';
+    b.innerHTML = `<kbd>${esc(c.private_key)}</kbd> ${esc(c.private_label)}`;
+    b.addEventListener('click', () => publishPrivately(host));
+    if (go) go.before(b);
+    else if (verb) verb.after(b);
+    else host.append(b);
+    el._wNb = host;
+  }
+  if (!el._wNbKey) {
+    el._wNbKey = true;
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || !e.shiftKey || !el._wNb) return;
+      e.preventDefault(); e.stopPropagation();
+      publishPrivately(el._wNb);
+    });
+  }
+}
+/** "Publish privately": the sheet's own publish, with the choice made. The
+    phone's sheet has its Publish button; the desk's publishes on ⏎, which
+    its sheet listens for (desk.js `openSheet`). */
+function publishPrivately(host) {
+  S.B.w_publish_choose('private');
+  const go = host.querySelector('#p-pubGo');
+  if (go) { go.click(); return; }
+  host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+}
+
 /** The publish outcome, with the note's provenance and kind for the blyg. */
 export function withNote(o, text) {
   const f = J(S.B.w_note_finish(text));
   note = null;
-  if (o?.action === 'remote_publish' && (f.generated || f.classified)) o.ex = f;
+  // --- private items --- kept beside the visibility the sheet chose.
+  if (o?.action === 'remote_publish' && (f.generated || f.classified)) o.ex = { ...(o.ex || {}), ...f };
   return o;
 }
 /** live.js asks: the publish request with what the sheet decided. */
-W.publishRequest = (o) => S.B.w_publish_request(o.id, o.note ?? '', !!o.ex.generated, !!o.ex.classified, o.ex.category ?? undefined);
+W.publishRequest = (o) => S.B.w_publish_request(o.id, o.note ?? '', !!o.ex.generated, !!o.ex.classified, o.ex.category ?? undefined, o.ex.visibility ?? undefined);
 W.publishWarning = (r) => { const w = S.B.constructor.w_publish_warning(r.status, r.body); if (w) setTimeout(() => toast(esc(w), 6000), 5400); };
 
 // ---------------------------------------------------------------- settings

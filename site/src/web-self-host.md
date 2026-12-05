@@ -254,6 +254,19 @@ not have is hidden, or says why, until the studio offers it.
   ⚙ Reading, as on the desktop (no key). See
   [Background and Foreground](reading.md#background-and-foreground). Needs a
   studio with `setReadingPlacement` (0.61).
+- **Notebook mode** (blygger-studio 0.73 or later): your private posts are
+  listed under **Private** in the sources pane, with how many there are. A
+  private card is marked private and has no public link, reply, quote or
+  fork. **Make public** on one asks first, naming the public hoppers it
+  will join, then publishes it publicly as v1. The Publish button and sheet
+  say what your blyg will do: **Add version** ("Add a private version of
+  “…” (p2)") on a blyg that publishes privately by default, **Publish
+  publicly** on a private post, and **Publish** otherwise, with **Publish
+  privately** (⇧⏎ in the note field) for a post you've never published.
+  When your blyg refuses a private publish, the web app says why and what
+  to do, and never publishes publicly instead. See
+  [Notebook mode](writing.md#notebook-mode-private-posts) and
+  [Private](reading.md#private).
 - **The shelf syncs** with your blyg, the studio and the desktop app, and
   holds others' posts too: **+ Add to shelf** under an open post, and the
   **Shelf** lens in Sources. See [The shelf](writing.md#the-shelf). Needs a
@@ -272,12 +285,16 @@ not have is hidden, or says why, until the studio offers it.
   order can differ a little from the studio's. Chronological order is the
   same everywhere.
 - **A newer contract is refused.** On a studio whose contract is newer than
-  this build knows (7 or later), the web app says so and doesn't start,
+  this build knows (8 or later), the web app says so and doesn't start,
   while the desktop app keeps syncing what it knows. Update the web app to
   the release made for that studio.
 - **Not here yet**: syndication to other sites, full-text search, the
-  spellcheck dictionary, and the Agentic feed's helpers (its tab reads the
-  edition). Use the desktop app or the studio for those.
+  spellcheck dictionary, Burrow's own Agentic feed writer, and Discover
+  (the directory is on blygger.com, and the web app calls only your blyg).
+  Use the desktop app or the studio for those. The Agentic feed tab itself
+  is here: the edition, who writes it (Blyg › Agentic feed), Regenerate now
+  (⌃⇧E; Firefox on Windows and Linux keeps Ctrl+Shift+E for itself, so use
+  ⌥⇧E or the button there) and the built-in digest's mentions and met blygs.
 
 ## Updating
 

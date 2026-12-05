@@ -50,6 +50,7 @@ pub mod writing;
 // --- web-parity --- studio parity: mark all read, filters, updates, tokens
 pub mod parity;
 pub mod syndication; // --- syndication --- copies elsewhere (decision #98)
+pub mod web_agentic; // --- web-agentic --- who writes the Agentic feed (studio 0.75)
 
 /// The native app's view-model, compiled unchanged.
 #[path = "../../blyg-app/src/vm.rs"]
@@ -216,6 +217,9 @@ struct Current {
     published: bool,
     /// Published, with edits since (Discard changes applies).
     has_edits: bool,
+    /// --- private items --- what Publish will do, from the blyg's
+    /// `defaultVisibility`: Publish, Add version or Publish publicly.
+    publish_button: &'static str,
 }
 
 #[derive(Serialize)]
@@ -325,6 +329,11 @@ pub struct Burrow {
     reading_in: bool,
     /// Live: your posts were read (or held from a last visit).
     items_in: bool,
+    /// --- new notice --- The reading rows this browser had when the news
+    /// was last told, so a refresh can say how many came in since
+    /// (`reading_news_seen`). `None` until it is armed: a browser holding
+    /// nothing has no news, and a start's own fill isn't news.
+    news: Option<std::collections::HashSet<String>>,
     /// Live: what the hoppers and the thumbs were last read whole under,
     /// when they're read on their own (`live::LISTS`). Not persisted: the
     /// first refresh after a load reads them once.
@@ -354,6 +363,8 @@ pub struct Burrow {
     // --- end web-writing ---
     /// --- web-parity --- the studio-parity screens' state.
     parity: parity::Parity,
+    /// --- web-agentic --- the Agentic feed tab and its settings.
+    ag: web_agentic::WebAgentic,
 }
 
 #[wasm_bindgen]
@@ -366,7 +377,10 @@ impl Burrow {
             .as_deref()
             .and_then(WebStore::from_json)
             .unwrap_or_else(|| WebStore::seeded(now));
-        Burrow::from_parts(store, seed::reading(now))
+        let mut b = Burrow::from_parts(store, seed::reading(now));
+        // --- private items --- the demo's private posts, in Reading.
+        b.place_private_rows();
+        b
     }
 
     /// Back to the sample data.
@@ -406,6 +420,7 @@ impl Burrow {
             reading_dirty: false,
             reading_in: true,
             items_in: true,
+            news: None, // --- new notice --- armed when a refresh settles
             side_seen: Default::default(),
             pace: Default::default(),
             nets: Default::default(),
@@ -417,6 +432,7 @@ impl Burrow {
             // --- end web-reading ---
             writing: Default::default(), // --- web-writing ---
             parity: Default::default(),  // --- web-parity ---
+            ag: Default::default(),      // --- web-agentic ---
         }
     }
 
@@ -499,6 +515,7 @@ impl Burrow {
             .iter()
             .take_while(|i| self.store.is_shelved(&i.local_id))
             .count();
+        let default = self.default_visibility(); // --- private items ---
         let current = match (&self.new_post, self.current_item()) {
             (Some(None), _) => Some(Current {
                 id: None,
@@ -518,6 +535,7 @@ impl Burrow {
                 pending: false,
                 published: false,
                 has_edits: false,
+                publish_button: parity::notebook::publish_button(default, Status::Scratch, 0),
             }),
             (_, Some(it)) => {
                 let chars = it.char_count();
@@ -540,6 +558,9 @@ impl Burrow {
                     pending: it.pending_sync,
                     published: it.version > 0,
                     has_edits: vm::has_unpublished_edits(&it),
+                    publish_button: parity::notebook::publish_button(
+                        default, it.status, it.version,
+                    ),
                     content: it.content_md,
                 })
             }
@@ -820,33 +841,12 @@ impl Burrow {
         })
     }
 
-    /// The publish sheet's ⏎. On the sample blyg only: nothing leaves the page.
+    /// The publish sheet's ⏎. Live, `remote_publish` for the page to send;
+    /// the sample blyg publishes at once (nothing leaves the page). ---
+    /// private items --- with the visibility the sheet chose, if any, and
+    /// refused when the blyg would refuse it (`parity::notebook`).
     pub fn publish(&mut self, note: &str, now_ms: f64) -> String {
-        let Some(id) = self.current_id() else {
-            return json(&Outcome::Nothing);
-        };
-        let note = Some(note.trim().to_string()).filter(|n| !n.is_empty());
-        if self.is_live() {
-            // A scratch note becomes a draft first, so the outbox sends it.
-            if self
-                .store
-                .item(&id)
-                .is_some_and(|i| i.status == Status::Scratch)
-            {
-                self.store.promote(&id, &rfc(now_ms));
-                self.keep_open(&id);
-            }
-            return json(&Outcome::RemotePublish { id: id.0, note });
-        }
-        let Some(it) = self.store.publish(&id, note.clone(), &rfc(now_ms)) else {
-            return json(&Outcome::Nothing);
-        };
-        self.keep_open(&id);
-        json(&Outcome::Published {
-            version: it.version,
-            permalink: it.permalink.unwrap_or_default(),
-            note,
-        })
+        self.publish_as(note, now_ms)
     }
 
     /// ⌘D: the open scratch note becomes a draft.
@@ -1117,3 +1117,9 @@ mod ux_tests;
 
 #[cfg(test)]
 mod flow_tests; // the 0.29 flow pass: what felt lost, jumpy or chatty
+
+#[cfg(test)]
+mod web_polish_tests;
+
+#[cfg(test)]
+mod web_agentic_tests;
