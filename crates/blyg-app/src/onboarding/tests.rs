@@ -2693,7 +2693,11 @@ fn the_0_30_card_starts_at_notebook_mode() {
     assert_eq!(steps::tour_of("notebook"), Some(feature("publishing")));
     let tour = TOURS[feature("publishing")].steps;
     let at = |id: &str| tour.iter().position(|s| *s == id).unwrap();
-    assert_eq!(at("notebook"), at("publish-note") + 1, "after the publish sheet");
+    assert_eq!(
+        at("notebook"),
+        at("publish-note") + 1,
+        "after the publish sheet"
+    );
     for (p, key) in [
         (crate::platform_text::Platform::Mac, "⌘⏎"),
         (crate::platform_text::Platform::Windows, "Ctrl+Enter"),
