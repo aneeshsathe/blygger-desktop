@@ -12,13 +12,16 @@ also install extensions other people write, or write your own.
 **Post › Extensions…** opens the Extensions palette: the commands your
 running extensions offer on this screen, **Browse** for each notes folder,
 and **Manage extensions…** (what's installed, whether it's on, and what it's
-allowed). The same rows are the **Extensions** group of the command palette
+allowed). Under each extension, Manage says what it's **Allowed**, and what
+it asks for and hasn't got yet: **Waiting for you to allow (Allow…)** while
+it's on, or **Asks to, once you turn it on** while it's off. The same rows are the **Extensions** group of the command palette
 (⇧⌘P), so ⇧⌘P and a few letters of a command's name run it too. Manage is also where you turn one on or off; see
 [Turning an extension off](#turning-an-extension-off).
 
 The tour (Help › Burrow Tutorial) shows markdown-notes, reading-time and
 inspect running on sample notes, even when yours are off; nothing it does
-changes your config file.
+changes your config file. Its sample folders are named as the tour's ("the
+tour's Notes folder"), not by where they sit on your disk.
 
 ## markdown-notes
 
