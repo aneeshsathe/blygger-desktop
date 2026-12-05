@@ -170,6 +170,7 @@ fn drafted_notes_and_categories_reach_the_publish_request() {
         true,
         true,
         Some("minor".into()),
+        None,
     ));
     let body = &p["req"]["body"];
     assert_eq!(body["expectedRevision"], 7);
@@ -177,11 +178,11 @@ fn drafted_notes_and_categories_reach_the_publish_request() {
     assert_eq!(body["noteGenerated"], true);
     assert_eq!(body["changeCategory"], "minor");
     // Edited by hand: yours, not generated; no classifier, no category.
-    let p = v(b.w_publish_request(&id, "my words", false, false, None));
+    let p = v(b.w_publish_request(&id, "my words", false, false, None, None));
     assert!(p["req"]["body"].get("noteGenerated").is_none());
     assert!(p["req"]["body"].get("changeCategory").is_none());
     // Classified but none chosen: an explicit null.
-    let p = v(b.w_publish_request(&id, "", false, true, None));
+    let p = v(b.w_publish_request(&id, "", false, true, None, None));
     assert_eq!(p["req"]["body"]["changeCategory"], Value::Null);
 }
 
