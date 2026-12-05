@@ -88,32 +88,38 @@ impl SheetView for PublishSheet {
                 .children(v.render_note_ai(cx)) // --- access-ai ---
                 .children(v.render_auto_crosspost(id, cx)) // --- auto cross-post ---
                 .child(
-                    kit.keys_row(vec![
-                        kit.key_hint("⏎", choice.verb),
-                        kit.key_hint("esc", "cancel"),
-                    ])
+                    kit.keys_row(
+                        [
+                            Some(kit.key_hint("⏎", choice.verb)),
+                            // --- private items --- the other choice on a blyg
+                            // that publishes publicly by default, kept to
+                            // yourself: ⇧⏎ in the note field, or a click.
+                            choice.offers_private.then(|| {
+                                div().child(kit.key_hint(
+                                    crate::keymap::hint("⇧⏎"),
+                                    crate::app::reading::private::PUBLISH_PRIVATELY,
+                                )
+                                .id("publish-privately")
+                                .debug_selector(|| "publish-privately".into())
+                                .text_color(p.accent_text())
+                                .cursor_pointer()
+                                .hover(|s| s.underline())
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, _: &MouseDownEvent, window, cx| {
+                                        cx.stop_propagation();
+                                        this.publish_privately(window, cx)
+                                    }),
+                                ))
+                            }),
+                            Some(kit.key_hint("esc", "cancel")),
+                        ]
+                        .into_iter()
+                        .flatten()
+                        .collect(),
+                    )
                     .debug_selector(|| "publish-keys".into()),
                 )
-                // --- private items --- the other choice on a blyg that
-                // publishes publicly by default: keep this one to yourself.
-                .children(choice.offers_private.then(|| {
-                    div()
-                        .id("publish-privately")
-                        .debug_selector(|| "publish-privately".into())
-                        .mt(px(6.))
-                        .text_size(px(12.))
-                        .text_color(p.accent_text())
-                        .cursor_pointer()
-                        .hover(|s| s.underline())
-                        .child(crate::app::reading::private::PUBLISH_PRIVATELY)
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, _: &MouseDownEvent, window, cx| {
-                                cx.stop_propagation();
-                                this.publish_privately(window, cx)
-                            }),
-                        )
-                }))
                 .into_any_element(),
         ))
     }

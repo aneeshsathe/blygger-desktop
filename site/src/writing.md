@@ -221,7 +221,8 @@ press anything, so the Publish button says what will happen:
   serves them, so nothing is announced.
 - **Publish publicly** on a post that's private now.
 - **Publish** otherwise. On an ordinary blyg, the sheet for a post you've
-  never published also offers **Publish privately**.
+  never published also offers **Publish privately**: ⇧⏎ in the note field,
+  or click it.
 
 A private post is yours everywhere in Burrow: it shows in the Feed
 and under Your blyg, and nothing sends it to Background. Reading lists them

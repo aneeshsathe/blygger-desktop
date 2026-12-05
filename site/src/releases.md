@@ -18,7 +18,7 @@ public only when you say so. Burrow follows your blyg's setting everywhere:
 - The Publish button says what will happen: **Add version** on a notebook,
   **Publish publicly** on a private post, **Publish** otherwise. On an
   ordinary blyg, a post you've never published can be **published
-  privately**.
+  privately** (⇧⏎ on the publish sheet).
 - **Make public** asks first, names the hoppers the post will join, and
   publishes it as v1. It can't be undone.
 - When your blyg refuses a private publish, Burrow says why and what to do,

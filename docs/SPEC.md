@@ -578,8 +578,8 @@ it is asked. **Make public** (`vm::RAISE_PUBLIC`) asks first and names the publi
 hoppers from `getItem.hoppers`; it is a fresh publish at v1. The Publish button and
 sheet are worded from `defaultVisibility` (`reading::private::publish_button`,
 `SheetChoice`): "Add version" and "Add a private version of “…” (pN)" on a notebook,
-"Publish publicly" on a private post, and "Publish privately" beside ⏎ for a
-never-published post on a public blyg. `BLYGGER_FAKE_NOTEBOOK=1` makes the sample blyg
+"Publish publicly" on a private post, and "Publish privately" (⇧⏎, the note field's
+shifted Enter, `app/publish.rs`) for a never-published post on a public blyg. `BLYGGER_FAKE_NOTEBOOK=1` makes the sample blyg
 a notebook with one private post.
 
 **A publish names a visibility only when the author chose one in that action**
