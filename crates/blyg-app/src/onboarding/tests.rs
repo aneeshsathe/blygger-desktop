@@ -1169,6 +1169,7 @@ fn steps_ring_something_on_screen(
         (f32::from(s.width), f32::from(s.height))
     });
     let mut checked = 0;
+    let mut covered = Vec::new();
     for step in STEPS.iter().filter(|s| which(s.id)) {
         checked += 1;
         enter(&mut e, step.id);
@@ -1181,6 +1182,20 @@ fn steps_ring_something_on_screen(
         let (x, y, w, h) =
             ring.unwrap_or_else(|| panic!("{}: no ring on {:?}", step.id, step.region));
         assert!(w > 20. && h > 20., "{}: {w}×{h}", step.id);
+        // --- ux 0.30 --- The card is clear of the ring, a web view under
+        // it or not (it stayed bottom left whenever one was up).
+        if let Some(card) = e.cx.debug_bounds("tutorial-card") {
+            let (cx0, cy0) = (f32::from(card.left()), f32::from(card.top()));
+            let (cx1, cy1) = (f32::from(card.right()), f32::from(card.bottom()));
+            let over = (cx1.min(x + w) - cx0.max(x)).max(0.) * (cy1.min(y + h) - cy0.max(y)).max(0.);
+            if over > 1. && !CARD_MAY_COVER.contains(&step.id) {
+                covered.push(format!(
+                    "  {}: the card ({cx0}, {cy0})–({cx1}, {cy1}) covers {over:.0} px² of the ring \
+                     ({x}, {y}, {w}, {h})",
+                    step.id
+                ));
+            }
+        }
         assert!(
             x >= -1. && y >= -1. && x + w <= vw + 1. && y + h <= vh + 1.,
             "{}: ({x}, {y}, {w}, {h}) is off the {vw}×{vh} window",
@@ -1222,7 +1237,16 @@ fn steps_ring_something_on_screen(
         }
     }
     assert!(checked > 0, "no steps to check");
+    assert!(
+        covered.is_empty(),
+        "the tour card covers what its step rings:\n{}",
+        covered.join("\n")
+    );
 }
+
+/// Steps whose ring leaves no corner of the window for the card: the
+/// card keeps to the bottom left.
+const CARD_MAY_COVER: &[&str] = &[];
 
 /// One test per feature tour (`walk::<tour>`, `rings::<tour>`): small tests
 /// run in parallel where one walk through every tour took half a minute.
