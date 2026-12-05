@@ -94,8 +94,8 @@ right.
   its headline, a short summary and why it's there. The tab shows it under
   the name your blyg gives it (set in Blyg › AI on Your Blyg…); j/k step
   through its posts, ⏎ opens one, and a post not on this Mac yet says so and
-  arrives with the next sync. Your blyg's own assistant isn't built yet, so
-  **Burrow's own AI can write the edition** with the provider you set up in
+  arrives with the next sync. When your blyg hands the feed to an external
+  agent (below), **Burrow's own AI can be that agent** with the provider you set up in
   Settings › AI: press ⌥⌘E in the tab (or Blyg › Write an Agentic Feed
   Edition Now, or click "Write an edition now" above it), or turn on
   Settings › Agentic feed › "Write the edition after a sync" to have one
@@ -106,6 +106,29 @@ right.
   It writes only where your sign-in may (studio's `putAgentic`). What it
   sends where: [AI helpers](ai.md#agentic-feed-what-is-sent-where). Before
   the first edition, the tab says "No edition yet." and how one gets made.
+
+  On blygger-studio 0.75 your blyg says **who writes the feed** (Blyg › AI on
+  Your Blyg… › Agentic feed › Who writes it): **the built-in digest**
+  (highlights and happening conversations from what you follow, by rule,
+  every hour, every day at 7:00 or every Monday at 7:00 in your timezone),
+  **an external agent** (a program with a token, Burrow's own AI among
+  them), or **off**. While the digest writes it, **Regenerate now** (⇧⌘E;
+  Ctrl+Shift+X on Windows; Blyg › Regenerate the Agentic Feed Now) sits
+  under the masthead and asks your blyg for a fresh edition; it says
+  "Regenerating…" while your blyg looks around first, which takes a moment.
+  While the feed is off the tab says so, and **Hide the tab in Reading**
+  takes it out of the sources pane. The digest also brings things from
+  outside what you hold: **a verified mention** of one of your posts from a
+  blyg you may not follow ("Ada quoted your post", its blyg and the day it
+  was verified; the headline opens their page, "your post" opens yours), and
+  **the latest from a blyg it met** (in the blygger.com directory or in your
+  reading): the headline opens the post, read live from its blyg, and
+  **Subscribe…** (⇧⌘U; Alt+U on Windows) opens the Subscribe sheet with its
+  address. j/k stop on these cards too, between the posts you hold, and ⏎
+  opens the one selected; ⇧⌘U follows the selected card's blyg (or, with no
+  card selected, the blyg of a post you peek at). Burrow's own AI writes the
+  edition only while an external agent is the choice: with the built-in
+  digest or off, ⌥⌘E says who writes the feed instead.
 - **Raw** is what came in from the blygs you read, newest first, as it
   arrived: nothing moved to Background, nothing folded under a thread,
   withdrawn posts included. Your own posts aren't in it.
@@ -457,11 +480,16 @@ you don't follow yet, newest listing first, five at a time.
 - Each row gives the blyg's name, its address, and how active it is (high,
   medium or low activity, and when it last posted, or "activity not measured
   yet").
+- Under the address, a row says who writes the blyg and which client
+  publishes it ("by Ada · client blygger-studio/0.75.0"), when the directory
+  says. A name with a page is a link; it opens in your browser.
 - Blygs listed since you last opened Discover say **new**. The first time,
   nothing does, since everything would be. Your blyg remembers the newest
   listing you've seen, so the studio and Burrow agree on what's new.
 - j/k (or ↓/↑) move, ⏎ subscribes (the same as **Subscribe…**), **o** opens
-  the blyg in your browser, **m** shows five more, and esc closes.
+  the blyg in your browser, **a** and **c** open the selected row's author's
+  and client's pages (shown when the row has them), **m** shows five more,
+  and esc closes.
 - Your own blyg and the blygs you already follow are left out. One you
   subscribe to stays in the list, marked **added**, until you close it.
 - Subscribing doesn't add a blyg to your public blogroll.

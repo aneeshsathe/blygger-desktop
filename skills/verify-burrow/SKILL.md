@@ -89,7 +89,10 @@ Signals only the PID it started (after checking it is still that binary), then
 deletes the run's data and config; the evidence stays.
 
 `scripts/verify/burrow-verify.sh run <scene>` does launch, doctor, shot and
-stop in one go.
+stop in one go. Prefer it, or put `launch`, `shot` and `stop` in one shell
+command: where a command gate lets one app on screen at a time, the launched
+app holds that turn, so a `shot` sent as a separate command waits for it and
+is refused.
 
 ## Feature map
 

@@ -1020,6 +1020,12 @@ impl FakeBackend {
         self.lock().agentic.puts
     }
 
+    /// --- agentic driver --- Times "Regenerate now" was asked.
+    #[cfg(test)]
+    pub fn agentic_regenerations(&self) -> usize {
+        self.lock().agentic.regenerations
+    }
+
     /// The Mentions feed's sample: three posts that point at your blyg,
     /// and the lens served (the `rd-mentions-feed` demo, tests).
     pub fn add_mentions_sample(&self) {

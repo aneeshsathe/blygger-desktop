@@ -51,6 +51,7 @@ fn key_actions(k: Key) -> &'static [&'static str] {
         Key::Split => &["OpenBeside"],
         Key::CatchUp => &["CatchUp"],
         Key::AgenticWrite => &["WriteAgenticEdition"], // --- agentic writer ---
+        Key::AgenticRegenerate => &["RegenerateAgentic"], // --- 0.31.0 ---
         Key::Discover => &["ShowDiscover"],
         Key::Nearby => &["ToggleNearby"],
         Key::QuietWriting => &["ToggleQuietWriting"],

@@ -334,6 +334,34 @@ fn writing_an_edition_follows_put_agentic() {
     ));
 }
 
+/// --- agentic driver --- "Regenerate now" is asked only where the
+/// capabilities list `regenerateAgentic` (owner:manage and owner:private),
+/// never by version: a sign-in that may write editions but not regenerate
+/// one sends nothing.
+#[test]
+fn regenerating_follows_regenerate_agentic() {
+    use blyg_core::agentic::{DEFAULT_FEED, Regenerate};
+    let env = env_at("7.3.0", &["getAgentic", "putAgentic"]);
+    let api = Api::new(&env.mock.url, TOKEN);
+    assert_eq!(
+        api.regenerate_agentic(DEFAULT_FEED).unwrap(),
+        Regenerate::NotOffered
+    );
+    assert_eq!(
+        env.mock
+            .state()
+            .count("POST /api/agentic/default/regenerate"),
+        0,
+        "never asked"
+    );
+    // Where the capabilities list it, it is asked: the mock keeps to
+    // contract 5, which has no such route (a request outside it fails the
+    // mock), so a real studio answers that in e2e/agentic_driver.rs.
+    assert!(blyg_core::agentic::serves_regenerate(
+        &serde_json::json!({ "operations": ["getAgentic", "regenerateAgentic"] })
+    ));
+}
+
 /// Every operation a gate looks for is one the newest contract names: a
 /// typo would hide the feature on every studio.
 #[test]
@@ -448,6 +476,12 @@ const GATES: &[Gate] = &[
         constant: "blyg-core/src/agentic.rs::PUT_OPERATION",
         guards: Guards::Write,
         what: "Burrow's own AI writing the Agentic feed's edition (`putAgentic`)",
+    },
+    // --- agentic driver --- owner:manage and owner:private.
+    Gate {
+        constant: "blyg-core/src/agentic.rs::REGENERATE_OPERATION",
+        guards: Guards::Write,
+        what: "Regenerate now: the built-in digest writes a fresh edition (`regenerateAgentic`)",
     },
     Gate {
         constant: "blyg-core/src/dictionary.rs::GET_OPERATION",

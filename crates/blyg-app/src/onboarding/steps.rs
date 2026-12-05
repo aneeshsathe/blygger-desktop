@@ -160,6 +160,8 @@ pub enum Key {
     AgenticTab,
     /// --- agentic writer --- ⌥⌘E: Burrow's AI writes the edition.
     AgenticWrite,
+    /// --- 0.31.0 --- ⇧⌘E: the blyg's built-in digest writes a fresh edition.
+    AgenticRegenerate,
     /// --- studio 0.71 --- A Stream card's date was clicked: its post is
     /// open in the side pane.
     StreamDate,
@@ -338,6 +340,9 @@ pub enum Setup {
     MentionsFeed,
     /// --- 0.28.0 --- Reader on the Feed, pace-layered.
     FeedOrder,
+    /// --- 0.31.0 --- `FeedOrder`, with the sample blyg's Agentic feed
+    /// written by its built-in digest.
+    AgenticDigest,
     /// --- 0.26.0 --- The published sample post open (its lineage line
     /// under it), with Settings open over it at Quiet writing.
     QuietWriting,
@@ -1481,7 +1486,7 @@ pub const STEPS: &[Step] = &[
         since: "0.29.0",
         title: ui_text("Burrow writes the edition"),
         caption: ui_text(
-            "Your blyg's own assistant isn't built yet, so Burrow's AI can write the edition: \
+            "When your blyg hands its Agentic feed to an external agent, Burrow's AI can be it: \
                   ⌥⌘E in the Agentic feed tab has the provider you set up in Settings › AI lay \
                   out what's new, each post with a headline and why it's there, signed Burrow. \
                   Settings › Agentic feed writes one after each sync that brings new posts. \
@@ -1492,6 +1497,26 @@ pub const STEPS: &[Step] = &[
         region: Region::Reader,
         button: None,
         setup: Setup::FeedOrder,
+        pause_ms: 1800,
+        settle: false,
+        stay: true,
+    },
+    // --- 0.31.0 --- studio 0.74-0.75: who writes the Agentic feed.
+    Step {
+        id: "agentic-driver",
+        since: "0.31.0",
+        title: ui_text("Who writes the Agentic feed"),
+        // Windows' keys are overrides (`keymap.rs`), not a respelling:
+        // Ctrl+Shift+E drafts a change note there.
+        caption: ui_text_per_platform(
+            "Your blyg says who writes its Agentic feed, in Blyg › AI on Your Blyg…: its built-in digest (highlights and busy conversations from what you follow, hourly, daily or weekly), an external agent with a token (Burrow's ⌥⌘E is one), or nobody. The digest also brings mentions from blygs you don't follow and newly active blygs, each with Subscribe. This sample blyg uses the digest: Regenerate now writes a fresh edition. Press ⇧⌘E.",
+            "Your blyg says who writes its Agentic feed, in Blyg › AI on Your Blyg…: its built-in digest (highlights and busy conversations from what you follow, hourly, daily or weekly), an external agent with a token (Burrow's Ctrl+Shift+J is one), or nobody. The digest also brings mentions from blygs you don't follow and newly active blygs, each with Subscribe. This sample blyg uses the digest: Regenerate now writes a fresh edition. Press Ctrl+Shift+X.",
+        ),
+        keys: &[Key::AgenticRegenerate],
+        key_label: ui_text_per_platform("⇧⌘E", "Ctrl+Shift+X"),
+        region: Region::Reader,
+        button: None,
+        setup: Setup::AgenticDigest,
         pause_ms: 1800,
         settle: false,
         stay: true,
@@ -2186,7 +2211,8 @@ pub const TOURS: &[Tour] = &[
             "raw-tab",
             "count-read",
             "agentic-edition",
-            "agentic-write", // --- agentic writer ---
+            "agentic-write",  // --- agentic writer ---
+            "agentic-driver", // --- 0.31.0 ---
             "background",
             "parts",
             "shelf-add",

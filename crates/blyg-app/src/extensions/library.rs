@@ -972,7 +972,7 @@ impl MainView {
                     .1
                     .into_iter()
                     .find(|v| v.library == lib.library.id && denied.contains(&v.library))
-                    .map(|v| v.path)
+                    .map(|v| super::words::path_label(&v.path, self.ext_tour_dir()))
             })
             .flatten();
         let search = self.ext.lib.search.clone()?;
@@ -1425,7 +1425,13 @@ impl MainView {
                         .gap(px(6.))
                         .text_size(px(10.5))
                         .text_color(p.muted)
-                        .child(div().flex_1().min_w_0().truncate().child(v.path))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .child(super::words::path_label(&v.path, self.ext_tour_dir())),
+                        )
                         .child(
                             div()
                                 .id("lib-vault-remove")
@@ -1469,7 +1475,10 @@ impl MainView {
                     .on_click(cx.listener(|this, _, window, cx| this.ext_pick_vaults(window, cx))),
             )
         } else {
-            let names: Vec<String> = vaults.iter().map(|v| v.path.clone()).collect();
+            let names: Vec<String> = vaults
+                .iter()
+                .map(|v| super::words::path_label(&v.path, self.ext_tour_dir()))
+                .collect();
             message_body(
                 &p,
                 format!(

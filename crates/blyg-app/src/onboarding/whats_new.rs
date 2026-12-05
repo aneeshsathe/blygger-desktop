@@ -26,6 +26,11 @@ pub struct Release {
 }
 
 pub const RELEASES: &[Release] = &[
+    // --- 0.31.0 --- the Agentic feed's driver, Discover's authors.
+    Release {
+        version: "0.31.0",
+        first_step: Some("agentic-driver"),
+    },
     // --- 0.30.0 --- Notebook mode.
     Release {
         version: "0.30.0",

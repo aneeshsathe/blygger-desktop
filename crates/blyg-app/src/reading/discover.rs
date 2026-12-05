@@ -7,7 +7,9 @@
 //! visit, and moves `discoverSeenAt` to the newest listing shown; rows
 //! listed since the last visit say "new". j/k move, ⏎ subscribes (the same
 //! `Backend::subscribe` as Subscribe…), o opens the blyg's home page in the
-//! browser, m shows more, esc closes.
+//! browser, a and c its author's and its client's page (studio 0.75's "by
+//! … · client …" line, when the directory gave the link), m shows more,
+//! esc closes.
 //!
 //! Every text in a row is remote input and is drawn as plain text; links
 //! are https only (`discover::safe_url`).
@@ -23,6 +25,46 @@ use super::RSheet;
 use crate::app::MainView;
 
 gpui_kit::actions!(blygger, [ShowDiscover]);
+
+/// A name on a row's "by … · client …" line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum About {
+    Author,
+    Client,
+}
+
+impl About {
+    fn id(self) -> &'static str {
+        match self {
+            About::Author => "author",
+            About::Client => "client",
+        }
+    }
+
+    fn key(self) -> &'static str {
+        match self {
+            About::Author => "a",
+            About::Client => "c",
+        }
+    }
+
+    fn hint(self) -> &'static str {
+        match self {
+            About::Author => "author's page",
+            About::Client => "client's page",
+        }
+    }
+
+    /// Its link on `b`, when the directory gave a safe one.
+    fn url(self, b: &DirectoryBlyg) -> Option<String> {
+        match self {
+            About::Author => &b.author,
+            About::Client => &b.generator,
+        }
+        .as_ref()
+        .and_then(|n| n.url.clone())
+    }
+}
 
 /// What one Subscribe in this visit came to.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -236,7 +278,20 @@ impl MainView {
         }
     }
 
-    /// j/k (↓/↑) move, ⏎ subscribe, o open, m more, esc close.
+    /// a / c: the selected row's author's or client's page in the browser,
+    /// when the directory gave one.
+    fn discover_open_about(&mut self, kind: About, cx: &mut Context<Self>) {
+        if let Some(url) = self
+            .discover_sheet()
+            .and_then(|s| s.selected())
+            .and_then(|b| kind.url(&b))
+        {
+            cx.open_url(&url);
+        }
+    }
+
+    /// j/k (↓/↑) move, ⏎ subscribe, o open, a / c the author's or client's
+    /// page, m more, esc close.
     fn discover_key(
         &mut self,
         ev: &KeyDownEvent,
@@ -257,6 +312,8 @@ impl MainView {
             "k" | "up" => s.step(-1),
             "m" => s.show_more(),
             "o" => self.discover_open_selected(cx),
+            "a" => self.discover_open_about(About::Author, cx),
+            "c" => self.discover_open_about(About::Client, cx),
             "enter" => {
                 if let Some(b) = s.selected() {
                     self.discover_subscribe(&b.origin, cx);
@@ -269,6 +326,42 @@ impl MainView {
     }
 
     // ------------------------------------------------------------ render
+
+    /// A row's "by Ada · client blygger-studio/0.75.0": plain text, each
+    /// name the directory gave a safe link for opening it in the browser
+    /// (a click, or a / c on the selected row).
+    fn discover_about(&self, row: usize, b: &DirectoryBlyg) -> impl IntoElement {
+        let p = self.palette.on_page();
+        let mut line = div()
+            .id(("discover-about", row))
+            .debug_selector(move || format!("discover-about-{row}"))
+            .flex()
+            .flex_wrap()
+            .text_size(px(11.5))
+            .text_color(p.muted);
+        // `about_parts` gives the author first, then the client.
+        let kinds = b
+            .author
+            .iter()
+            .map(|_| About::Author)
+            .chain(b.generator.iter().map(|_| About::Client));
+        for ((lead, n), kind) in b.about_parts().into_iter().zip(kinds) {
+            line = line.child(div().whitespace_nowrap().child(lead));
+            let name = div()
+                .id(SharedString::from(format!("discover-{}-{row}", kind.id())))
+                .debug_selector(move || format!("discover-{}-{row}", kind.id()))
+                .child(n.name.clone());
+            line = line.child(match n.url.clone() {
+                Some(url) => name
+                    .underline()
+                    .cursor_pointer()
+                    .hover(|s| s.text_color(p.ink))
+                    .on_click(move |_, _, cx| cx.open_url(&url)),
+                None => name,
+            });
+        }
+        line
+    }
 
     pub(super) fn render_discover_sheet(&self, s: &Sheet, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette.on_page();
@@ -375,6 +468,13 @@ impl MainView {
                                                 .truncate()
                                                 .child(b.home_label()),
                                         )
+                                        // --- discover --- who writes it and
+                                        // which client publishes it, each a
+                                        // link when the directory gave one
+                                        // (studio 0.75, `discover.tsx`).
+                                        .when(b.author.is_some() || b.generator.is_some(), |d| {
+                                            d.child(self.discover_about(i, b))
+                                        })
                                         .child(
                                             div()
                                                 .flex()
@@ -447,6 +547,20 @@ impl MainView {
             self.key_hint("⏎", "subscribe").into_any_element(),
             self.key_hint("o", "open in browser").into_any_element(),
         ];
+        // a / c, when the selected row has the link.
+        let selected = s.selected();
+        for kind in [About::Author, About::Client] {
+            if let Some(url) = selected.as_ref().and_then(|b| kind.url(b)) {
+                keys.push(
+                    self.key_hint(kind.key(), kind.hint())
+                        .id(SharedString::from(format!("discover-key-{}", kind.id())))
+                        .debug_selector(move || format!("discover-key-{}", kind.id()))
+                        .cursor_pointer()
+                        .on_click(move |_, _, cx| cx.open_url(&url))
+                        .into_any_element(),
+                );
+            }
+        }
         if more > 0 {
             keys.push(
                 self.key_hint("m", "show more")

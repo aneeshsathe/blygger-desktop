@@ -126,6 +126,10 @@ impl Default for Seed {
                 bg_model_imported: Some(true),
                 bg_instruction: Some("Keep anything about tide tables in view.".into()),
                 bg_flag_disagreement: Some(true),
+                // --- agentic driver --- the studio's defaults.
+                agentic_driver: Some(blyg_core::agentic::Driver::External),
+                agentic_frequency: Some(blyg_core::agentic::Frequency::Daily),
+                agentic_hidden: Some(false),
             },
             models: AiModels {
                 providers: vec![

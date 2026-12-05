@@ -5,6 +5,29 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.31.0
+
+**Parity with blygger-studio 0.75: who writes the Agentic feed.** In Blyg ›
+AI on Your Blyg… › Agentic feed, your blyg chooses its writer: the
+**built-in digest** (highlights and busy conversations from what you follow,
+every hour, every day at 7:00 or every Monday at 7:00), **an external
+agent** with a token (Burrow's own AI, ⌥⌘E, is one), or **off**, with the
+tab hidden if you like.
+
+- **Regenerate now** (⇧⌘E; Blyg › Regenerate the Agentic Feed Now) asks the
+  built-in digest for a fresh edition and says "Regenerating…" while it works.
+- The digest brings **mentions of your posts** ("Ada quoted your post") and
+  **the latest from blygs it met** outside your reading. j/k stop on these
+  cards, ⏎ opens one, and ⇧⌘U subscribes to the selected card's blyg.
+- Burrow's writer (⌥⌘E) writes only while the feed is an external agent's;
+  otherwise it says who writes it.
+- **Discover** says who writes each blyg and which client publishes it;
+  **a** and **c** open their pages.
+- Extensions' Manage says why a capability isn't granted yet, and the tour's
+  card keeps clear of what each step points at.
+
+The Reading tour has a step for it, and What's new starts there.
+
 ## Burrow 0.30.0
 
 **Notebook mode.** A blyg can publish privately by default, and a post goes

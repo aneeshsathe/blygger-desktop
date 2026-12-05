@@ -331,6 +331,18 @@ impl MainView {
                 .map_or(e.len(), |i| i + 1);
             e.insert(at, Entry::Private { count });
         }
+        // --- agentic driver --- off, and the owner chose to hide it.
+        if !self.reading.agentic.tab_shown() {
+            e.retain(|x| {
+                !matches!(
+                    x,
+                    Entry::Smart {
+                        smart: Smart::Agentic,
+                        ..
+                    }
+                )
+            });
+        }
         crate::app::trails::with_trails(e, &self.reading.trails.list) // --- trails ---
     }
 
@@ -1118,6 +1130,8 @@ impl MainView {
                 self.set_pane(next, cx);
                 true
             }
+            // --- agentic driver --- ⏎ opens the selected outside card.
+            "enter" if pane != Pane::Sources && self.agentic_enter(window, cx) => true,
             "enter" if pane == Pane::Sources => {
                 if self.reading.opened.is_none() {
                     self.move_reading(1, window, cx);

@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use blyg_ext::protocol::CommandResult;
-use blyg_ext::{CONSENT_CAVEAT, Capability, ConsentReply, ExtError, ExtState, describe};
+use blyg_ext::{CONSENT_CAVEAT, Capability, ConsentReply, ExtError, ExtState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -747,7 +747,7 @@ impl MainView {
                         .min_w_0()
                         .line_height(relative(1.4))
                         .when(!on, |d| d.text_color(p.muted))
-                        .child(describe(c)),
+                        .child(super::words::cap_words(c, self.ext_tour_dir())),
                 )
                 .child(
                     div()
@@ -840,18 +840,14 @@ impl MainView {
                 .hover(|s| s.bg(p.hover()))
                 .child(label)
         };
-        let caps_line = |label: &'static str, caps: &[Capability]| {
-            (!caps.is_empty()).then(|| {
-                div()
-                    .text_size(px(11.5))
-                    .text_color(p.muted)
-                    .line_height(relative(1.4))
-                    .child(format!(
-                        "{label}: {}",
-                        caps.iter().map(describe).collect::<Vec<_>>().join(" · ")
-                    ))
-            })
+        let caps_line = |text: String| {
+            div()
+                .text_size(px(11.5))
+                .text_color(p.muted)
+                .line_height(relative(1.4))
+                .child(text)
         };
+        let tour_dir = self.ext_tour_dir();
         let cards = status.into_iter().map(|s| {
             let (word, good) = state_word(&s.state);
             let actions = self.ext_manage_actions(&s, &chip, cx);
@@ -907,8 +903,11 @@ impl MainView {
                             .child(s.description.clone()),
                     )
                 })
-                .children(caps_line("Allowed", &s.granted))
-                .children(caps_line("Not allowed", &s.missing))
+                .children(
+                    super::words::manage_lines(&s, tour_dir)
+                        .into_iter()
+                        .map(caps_line),
+                )
                 .when(!actions.is_empty(), |d| {
                     d.child(
                         div()

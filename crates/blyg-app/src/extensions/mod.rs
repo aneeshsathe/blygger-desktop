@@ -24,6 +24,7 @@ mod macros;
 pub(crate) mod reading_slots; // --- reading slots ---
 mod sheets;
 mod tour; // --- onboarding --- the tour's sample extensions
+mod words; // --- ux 0.30 --- capabilities and folders in words
 
 #[cfg(test)]
 #[path = "tests.rs"]
@@ -37,6 +38,8 @@ mod picker_tabs_tests; // --- picker sources ---
 pub(crate) mod children_tests;
 #[cfg(test)]
 mod test_hosts; // --- test children ---
+#[cfg(test)]
+mod words_tests; // --- ux 0.30 --- the manage sheet's wording, the tour's paths
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
