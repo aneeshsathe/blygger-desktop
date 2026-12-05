@@ -797,6 +797,9 @@ fn do_step(e: &mut Env, id: &str) {
         "publish-note" => e.cx.simulate_keystrokes("enter"),
         // --- 0.30.0 --- Notebook mode: ⌘⏎ opens the publish sheet.
         "notebook" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter")),
+        "agentic-driver" => {
+            e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-shift-e"))
+        }
         // --- 0.27.0 --- ⌘⏎, then the publish sheet's ⏎: the confirm step.
         "tangle" => {
             e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter"));
@@ -2751,6 +2754,42 @@ fn the_0_30_card_starts_at_notebook_mode() {
             "“Private”",
             "“Make public”",
             "“Add a private version of …”",
+            &format!("Press {key}."),
+        ] {
+            assert!(caption.contains(words), "{p:?}: {words}: {caption}");
+        }
+        assert_eq!(step.key_label.on(p), key);
+    }
+}
+
+/// --- 0.31.0 --- What's new starts at who writes the Agentic feed, in the
+/// Reading tour after Burrow's own writer, and the step's key is the
+/// built-in digest's Regenerate now on both platforms.
+#[test]
+fn the_0_31_card_starts_at_who_writes_the_feed() {
+    let news = super::whats_new::since(Some("0.30.0"), "0.31.0");
+    assert_eq!(news.len(), 1);
+    assert_eq!(news[0].version, "0.31.0");
+    assert_eq!(news[0].first_step, Some("agentic-driver"));
+    let step = &STEPS[steps::index("agentic-driver").expect("the agentic-driver step")];
+    assert_eq!(step.since, "0.31.0");
+    assert_eq!(steps::tour_of("agentic-driver"), Some(feature("reading")));
+    let tour = TOURS[feature("reading")].steps;
+    let at = |id: &str| tour.iter().position(|s| *s == id).unwrap();
+    assert_eq!(
+        at("agentic-driver"),
+        at("agentic-write") + 1,
+        "after Burrow's own writer"
+    );
+    for (p, key) in [
+        (crate::platform_text::Platform::Mac, "⇧⌘E"),
+        (crate::platform_text::Platform::Windows, "Ctrl+Shift+X"),
+    ] {
+        let caption = step.caption.on(p);
+        for words in [
+            "built-in digest",
+            "external agent",
+            "Blyg › AI on Your Blyg…",
             &format!("Press {key}."),
         ] {
             assert!(caption.contains(words), "{p:?}: {words}: {caption}");
