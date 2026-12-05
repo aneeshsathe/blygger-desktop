@@ -30,8 +30,8 @@
 //! from its receipt (it opens the page that mentioned you, and "your post"
 //! opens yours), and the latest on a blyg the digest met (it opens the
 //! post, read live from its blyg, and offers Subscribe…, ⇧⌘U,
-//! `SubscribeToThisBlyg`). Those cards aren't reading rows, so j/k pass
-//! over them.
+//! `SubscribeToThisBlyg`). Those cards aren't reading rows; j/k stop on
+//! them all the same (`Agentic::steps`), and ⏎ opens the one selected.
 
 use std::collections::HashMap;
 
@@ -53,7 +53,7 @@ gpui_kit::actions!(
         /// --- agentic driver --- The built-in digest writes a fresh edition now.
         RegenerateAgentic,
         /// --- agentic driver --- Subscribe to the blyg of the post peeked at,
-        /// or of the Agentic feed's chosen outside card.
+        /// or of the Agentic feed's selected remote card.
         SubscribeToThisBlyg
     ]
 );
@@ -168,8 +168,17 @@ pub struct Agentic {
     driver_reads: u64,
     /// "Regenerate now".
     pub regen: Regen,
-    /// The outside card chosen last (a click), as (section, entry).
-    outside_chosen: Option<(usize, usize)>,
+    /// The outside card selected (j/k or a click), as (section, entry);
+    /// `None` while a held post, or nothing, is.
+    outside_sel: Option<(usize, usize)>,
+}
+
+/// --- agentic driver --- A stop of j/k in the tab: a held post the list
+/// shows, or an outside card (section, entry), which isn't a row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Step {
+    Held(Key),
+    Outside(usize, usize),
 }
 
 impl Agentic {
@@ -178,7 +187,7 @@ impl Agentic {
         self.edition = e;
         self.cards.clear();
         self.card_at.clear();
-        self.outside_chosen = None;
+        self.outside_sel = None;
     }
 
     /// --- agentic driver --- "Regenerate now" is offered: the built-in
@@ -197,29 +206,67 @@ impl Agentic {
         blyg_core::agentic::tab_shown(self.driver, self.hidden)
     }
 
-    /// The outside card at a section's entry was chosen (clicked).
-    pub fn choose_outside(&mut self, si: usize, ei: usize) {
-        self.outside_chosen = Some((si, ei));
+    /// Select the outside card at (section, entry), or none.
+    pub fn select_outside(&mut self, at: Option<(usize, usize)>) {
+        self.outside_sel = at;
     }
 
-    /// The blyg Subscribe… (⇧⌘U) means in the tab: the remote card chosen
-    /// last, else the first remote card whose blyg isn't `followed`.
-    pub fn subscribe_target(&self, followed: impl Fn(&str) -> bool) -> Option<String> {
+    /// The outside card selected, as (section, entry).
+    pub fn selected_outside(&self) -> Option<(usize, usize)> {
+        self.outside_sel
+    }
+
+    /// The selected card's blyg when it's a remote card (what ⇧⌘U follows).
+    pub fn selected_remote(&self) -> Option<String> {
+        let (si, ei) = self.outside_sel?;
         let l = self.edition.as_ref()?.layout.as_ref()?;
-        let remote_at = |si: usize, ei: usize| match &l.sections.get(si)?.entries.get(ei)?.target {
+        match &l.sections.get(si)?.entries.get(ei)?.target {
             Target::Remote(r) => Some(r.origin.clone()),
             _ => None,
-        };
-        if let Some(o) = self.outside_chosen.and_then(|(si, ei)| remote_at(si, ei)) {
-            return Some(o);
         }
-        l.sections
-            .iter()
-            .flat_map(|s| &s.entries)
-            .find_map(|p| match &p.target {
-                Target::Remote(r) if !followed(&r.origin) => Some(r.origin.clone()),
-                _ => None,
-            })
+    }
+
+    /// Every stop of j/k, in the edition's order: each held post `shown`
+    /// lists (once), and each outside card.
+    pub fn steps(&self, shown: &[Key]) -> Vec<Step> {
+        let Some(l) = self.edition.as_ref().and_then(|e| e.layout.as_ref()) else {
+            return Vec::new();
+        };
+        let listed: std::collections::HashSet<&Key> = shown.iter().collect();
+        let mut seen = std::collections::HashSet::new();
+        let mut out = Vec::new();
+        for (si, s) in l.sections.iter().enumerate() {
+            for (ei, p) in s.entries.iter().enumerate() {
+                match p.key() {
+                    Some(k) => {
+                        if listed.contains(&k) && seen.insert(k.clone()) {
+                            out.push(Step::Held(k));
+                        }
+                    }
+                    None => out.push(Step::Outside(si, ei)),
+                }
+            }
+        }
+        out
+    }
+
+    /// The stop `delta` from the one selected (the outside card, else
+    /// `sel`; neither: before the first). `None`: no move.
+    pub fn step(&self, shown: &[Key], sel: Option<&Key>, delta: isize) -> Option<Step> {
+        let steps = self.steps(shown);
+        let cur = match self.outside_sel {
+            Some((si, ei)) => steps.iter().position(|s| *s == Step::Outside(si, ei)),
+            None => sel.and_then(|k| steps.iter().position(|s| matches!(s, Step::Held(h) if h == k))),
+        };
+        let next = match cur {
+            None if delta > 0 => 0,
+            None => return None,
+            Some(i) => i.checked_add_signed(delta)?,
+        };
+        if Some(next) == cur {
+            return None;
+        }
+        steps.get(next).cloned()
     }
 
     /// Build every card from the rows held now: once per edition or rows
@@ -637,36 +684,79 @@ impl MainView {
         .detach();
     }
 
-    /// --- agentic driver --- ⇧⌘U: subscribe to the blyg of the post peeked
-    /// at (opened, not held), else of the Agentic feed's chosen remote card
-    /// (else its first one not followed). The Subscribe sheet opens with
-    /// the address in it, to preview before following.
+    /// --- agentic driver --- ⇧⌘U: in the Agentic feed with a card
+    /// selected, that card's blyg (a remote card's); else the blyg of the
+    /// post peeked at (opened, not held). The Subscribe sheet opens with the
+    /// address in it, to preview before following.
     pub(crate) fn subscribe_to_this_blyg(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let peeked = self
-            .reading
-            .opened
-            .as_ref()
-            .filter(|o| super::original::is_external(&o.key))
-            .map(|o| o.item.origin.clone());
-        let followed = |o: &str| {
+        let in_tab = self.reading.source == Source::Smart(Smart::Agentic);
+        let target = if in_tab && self.reading.agentic.selected_outside().is_some() {
+            self.reading.agentic.selected_remote()
+        } else {
             self.reading
-                .subs
-                .iter()
-                .any(|s| blyg_core::profile::same_origin(&s.origin, o))
+                .opened
+                .as_ref()
+                .filter(|o| super::original::is_external(&o.key))
+                .map(|o| o.item.origin.clone())
         };
-        let target = peeked.filter(|o| !followed(o)).or_else(|| {
-            (self.reading.source == Source::Smart(Smart::Agentic))
-                .then(|| self.reading.agentic.subscribe_target(followed))
-                .flatten()
-        });
         match target {
             Some(origin) => self.subscribe_prefilled(origin, window, cx),
             None => self.show_toast(
                 "Nothing here to subscribe to",
-                Some("Peek at a post from a blyg you don't follow, or choose one in the Agentic feed".into()),
+                Some(
+                    "Select a blyg's card in the Agentic feed (j/k), or peek at a post from a \
+                     blyg you don't follow"
+                        .into(),
+                ),
                 cx,
             ),
         }
+    }
+
+    /// --- agentic driver --- j/k in the tab: the next stop, a held post
+    /// (opened, as any list's) or an outside card (selected; ⏎ opens it).
+    /// `false` when the tab isn't shown, so the list moves as usual.
+    pub(super) fn agentic_move(
+        &mut self,
+        delta: isize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.reading.source != Source::Smart(Smart::Agentic) {
+            return false;
+        }
+        let shown: Vec<Key> = self.reading.shown_rows().map(vm::key).collect();
+        let sel = self.reading.sel.clone();
+        match self.reading.agentic.step(&shown, sel.as_ref(), delta) {
+            Some(Step::Held(key)) => {
+                self.reading.agentic.select_outside(None);
+                self.reading.site.moving = true;
+                self.open_reading(key, window, cx);
+                self.reading.site.moving = false;
+            }
+            Some(Step::Outside(si, ei)) => {
+                self.reading.agentic.select_outside(Some((si, ei)));
+                // The edition takes the pane again, the card in view.
+                self.reading.opened = None;
+                self.reading.sel = None;
+                self.set_pane(super::sources_vm::Pane::List, cx);
+                cx.notify();
+            }
+            None => {}
+        }
+        true
+    }
+
+    /// --- agentic driver --- ⏎ on a selected outside card opens it.
+    pub(super) fn agentic_enter(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.reading.source != Source::Smart(Smart::Agentic) {
+            return false;
+        }
+        let Some((si, ei)) = self.reading.agentic.selected_outside() else {
+            return false;
+        };
+        self.agentic_open(si, ei, window, cx);
+        true
     }
 
     /// Hook: the driver's actions on the main window.
@@ -700,13 +790,17 @@ impl MainView {
         match c.opens {
             Opens::Reading => {
                 if let Some(key) = key.filter(|_| c.held) {
+                    self.reading.agentic.select_outside(None);
                     self.set_pane(super::sources_vm::Pane::List, cx);
                     self.open_reading(key, window, cx);
                 }
             }
-            Opens::Page(url) => self.browse_link(url, false, false, window, cx),
+            Opens::Page(url) => {
+                self.reading.agentic.select_outside(Some((si, ei)));
+                self.browse_link(url, false, false, window, cx)
+            }
             Opens::Original { origin, id } => {
-                self.reading.agentic.choose_outside(si, ei);
+                self.reading.agentic.select_outside(Some((si, ei)));
                 self.set_pane(super::sources_vm::Pane::List, cx);
                 self.open_original(origin, id, None, window, cx);
             }
@@ -926,7 +1020,11 @@ impl MainView {
         let si = id.0;
         let key = lead.key();
         let c = self.agentic_card(si, lead_ix, lead);
-        let selected = key.is_some() && self.reading.sel.as_ref() == key.as_ref();
+        let outside = self.reading.agentic.selected_outside();
+        let selected = match key.as_ref() {
+            Some(k) => outside.is_none() && self.reading.sel.as_ref() == Some(k),
+            None => outside == Some((si, lead_ix)),
+        };
         let opens = |c: &Card| c.held || !matches!(c.opens, Opens::Reading | Opens::Nothing);
         let open = |ei: usize| {
             cx.listener(move |this: &mut MainView, _: &ClickEvent, window, cx| {
@@ -1045,7 +1143,7 @@ impl MainView {
                     .on_click(cx.listener(
                         move |this, _: &ClickEvent, window, cx| {
                             cx.stop_propagation();
-                            this.reading.agentic.choose_outside(si, lead_ix);
+                            this.reading.agentic.select_outside(Some((si, lead_ix)));
                             this.subscribe_prefilled(origin.clone(), window, cx)
                         },
                     )),

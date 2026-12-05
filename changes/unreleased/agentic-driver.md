@@ -14,6 +14,11 @@ section: Added
 - **Agentic feed: entries from outside your reading.** The digest's verified
   mentions of your posts ("Ada quoted your post", opening their page, and
   "your post" opening yours) and the latest from blygs it met (opening the
-  post read live, with Subscribe…, ⇧⌘U, Alt+U on Windows; the key also
-  subscribes to the blyg of any post you peek at). `reading/agentic.rs`,
+  post read live, with Subscribe…, ⇧⌘U, Alt+U on Windows). j/k stop on
+  these cards between your posts, ⏎ opens one, and ⇧⌘U follows the selected
+  card's blyg (with none selected, a peeked post's). `reading/agentic.rs`,
   `blyg_core::agentic`.
+- **Agentic feed: Burrow's writer defers to the driver.** ⌥⌘E writes an
+  edition only while an external agent writes the feed; with the built-in
+  digest it says so (and Regenerate now's key), and while off, where to
+  turn it on.

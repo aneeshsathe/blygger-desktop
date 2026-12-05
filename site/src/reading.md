@@ -124,7 +124,11 @@ right.
   **the latest from a blyg it met** (in the blygger.com directory or in your
   reading): the headline opens the post, read live from its blyg, and
   **Subscribe…** (⇧⌘U; Alt+U on Windows) opens the Subscribe sheet with its
-  address. j/k step through the posts you hold, not these.
+  address. j/k stop on these cards too, between the posts you hold, and ⏎
+  opens the one selected; ⇧⌘U follows the selected card's blyg (or, with no
+  card selected, the blyg of a post you peek at). Burrow's own AI writes the
+  edition only while an external agent is the choice: with the built-in
+  digest or off, ⌥⌘E says who writes the feed instead.
 - **Raw** is what came in from the blygs you read, newest first, as it
   arrived: nothing moved to Background, nothing folded under a thread,
   withdrawn posts included. Your own posts aren't in it.

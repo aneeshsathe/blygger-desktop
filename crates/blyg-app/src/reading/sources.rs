@@ -1130,6 +1130,8 @@ impl MainView {
                 self.set_pane(next, cx);
                 true
             }
+            // --- agentic driver --- ⏎ opens the selected outside card.
+            "enter" if pane != Pane::Sources && self.agentic_enter(window, cx) => true,
             "enter" if pane == Pane::Sources => {
                 if self.reading.opened.is_none() {
                     self.move_reading(1, window, cx);

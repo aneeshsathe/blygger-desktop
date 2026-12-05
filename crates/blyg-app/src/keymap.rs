@@ -719,7 +719,7 @@ pub fn mac_table() -> Vec<Keybind> {
             "cmd-shift-u",
             Main,
             SubscribeToThisBlyg,
-            "Subscribe to this blyg: the post you peek at, or the Agentic feed's chosen blyg",
+            "Subscribe to this blyg: the Agentic feed's selected card, or the post you peek at",
             Some("Blyg › Subscribe to This Blyg…")
         ),
         kb!(

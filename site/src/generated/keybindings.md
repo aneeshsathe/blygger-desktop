@@ -49,7 +49,7 @@
 | ⌘J | Lineage: what this post draws on and what draws on it | Post › Lineage… |
 | ⌥⌘E | Write an edition now: Burrow's AI lays out your Agentic feed from what's new | Blyg › Write an Agentic Feed Edition Now |
 | ⇧⌘E | Regenerate now: your blyg's built-in digest writes a fresh Agentic feed edition | Blyg › Regenerate the Agentic Feed Now |
-| ⇧⌘U | Subscribe to this blyg: the post you peek at, or the Agentic feed's chosen blyg | Blyg › Subscribe to This Blyg… |
+| ⇧⌘U | Subscribe to this blyg: the Agentic feed's selected card, or the post you peek at | Blyg › Subscribe to This Blyg… |
 | ⌘K | Quote a post in this thread | Post › Quote… |
 | ⌥⌘R | Reply: a new thread of yours that replies to this post (yours too) | Post › Reply |
 | ⌥⌘Q | Quote this post into a thread (![[…]]; the draft open, or a new one) | Post › Quote into a Thread |
