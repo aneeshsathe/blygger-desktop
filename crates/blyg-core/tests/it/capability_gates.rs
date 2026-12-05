@@ -484,6 +484,12 @@ const GATES: &[Gate] = &[
         guards: Guards::Write,
         what: "Burrow's own AI writing the Agentic feed's edition (`putAgentic`)",
     },
+    // --- agentic driver --- owner:manage and owner:private.
+    Gate {
+        constant: "blyg-core/src/agentic.rs::REGENERATE_OPERATION",
+        guards: Guards::Write,
+        what: "Regenerate now: the built-in digest writes a fresh edition (`regenerateAgentic`)",
+    },
     Gate {
         constant: "blyg-core/src/dictionary.rs::GET_OPERATION",
         guards: Guards::Read,

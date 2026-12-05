@@ -5,7 +5,7 @@
 //! and the digest's two entry kinds from outside what the reader holds: a
 //! verified mention (`mention`, drawn from its `receipt`) and an item on a
 //! met blyg (`remote`, with its `site`). Shapes and rules, without a
-//! server; e2e/studio075.rs asks a real one.
+//! server; e2e/agentic_driver.rs asks a real one.
 //!
 //! Studio sources quoted (blygger-studio v0.75.0, other repo: blygger-studio):
 //! - `src/model.ts:163-165`: unknown or absent reads as external, off, daily.
@@ -273,8 +273,12 @@ fn outside_entries_word_themselves_as_the_studio_does() {
 }
 
 /// An outside entry is remote input: a page that isn't http(s) is never
-/// linked to, an origin that isn't is left out, and one whose receipt or
-/// site didn't resolve is dropped (the studio leaves those out too).
+/// linked to, and an origin that isn't is left out. One with nothing to
+/// draw (a mention without its receipt) is left out too. A remote entry
+/// without its `site` is drawn as the studio draws it (`site` is optional
+/// in `AgenticResolvedEntry`; `src/ui/agentic.tsx:110-116` falls back to
+/// the origin's host and "met in your reading"): the studio decides what
+/// resolves, and Burrow doesn't filter further.
 #[test]
 fn outside_entries_are_bounded_as_remote_input() {
     let e = edition_with(vec![
@@ -288,11 +292,16 @@ fn outside_entries_are_bounded_as_remote_input() {
         json!({ "remote": { "origin": "https://cy.blyg.example.com", "id": "y" } }),
     ]);
     let entries = &e.layout.as_ref().unwrap().sections[0].entries;
-    assert_eq!(entries.len(), 1, "{entries:?}");
+    assert_eq!(entries.len(), 2, "{entries:?}");
     let Target::Mention(m) = &entries[0].target else {
         panic!()
     };
     assert_eq!(m.receipt.source_page, None, "never a javascript: link");
+    let Target::Remote(r) = &entries[1].target else {
+        panic!("{:?}", entries[1].target)
+    };
+    assert_eq!(r.name(), "cy.blyg.example.com");
+    assert_eq!(r.where_met(), "met in your reading");
 }
 
 /// `regenerateAgentic` follows its own operation (owner:manage and

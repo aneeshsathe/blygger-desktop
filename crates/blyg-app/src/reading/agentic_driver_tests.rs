@@ -104,6 +104,9 @@ fn a_mention_card_names_its_author_and_opens_their_page() {
 
 /// A remote card: "The latest from <site>", its site's name and whether the
 /// blygger.com directory lists it, and a Subscribe… (`agentic.tsx:110-123`).
+/// Its headline opens the post itself, read live from its blyg (the
+/// studio's `/peek?origin&id`; Burrow's `open_original`), not the site's
+/// front page.
 #[test]
 fn a_remote_card_names_its_site_and_says_where_it_was_met() {
     let e = edition_of(vec![remote(Some("Bea's notes"), true), remote(None, false)]);
@@ -112,7 +115,13 @@ fn a_remote_card_names_its_site_and_says_where_it_was_met() {
     assert_eq!(c.headline, "The latest from Bea's notes");
     assert_eq!(c.byline, "Bea's notes · in the blygger.com directory");
     assert_eq!(c.summary.as_deref(), Some("Notes on tide tables."));
-    assert_eq!(c.opens, Opens::Page("https://bea.blyg.example.com".into()));
+    assert_eq!(
+        c.opens,
+        Opens::Original {
+            origin: "https://bea.blyg.example.com".into(),
+            id: "x1".into()
+        }
+    );
     assert_eq!(c.subscribe.as_deref(), Some("https://bea.blyg.example.com"));
     let c = card(&entries[1], None);
     assert_eq!(c.headline, "The latest from bea.blyg.example.com");
@@ -162,6 +171,79 @@ fn regenerate_shows_only_while_the_digest_writes_it() {
     assert!(
         regenerate_failed_words(&blyg_core::agentic::Regenerate::NotResident)
             .contains("Blyg › AI on Your Blyg…")
+    );
+}
+
+/// The studio's other empty edition (`agentic.tsx:256`): an outside agent
+/// writes it, or the owner chooses the digest; Burrow's own AI is one such
+/// agent, so its key stays.
+#[test]
+fn the_empty_tab_says_who_can_write_it() {
+    let mut a = Agentic::default();
+    a.driver = Some(Driver::External);
+    let note = super::agentic::empty_words(&a);
+    assert!(
+        note.contains("An external agent with a token writes it (PUT /api/agentic/default)"),
+        "{note}"
+    );
+    assert!(note.contains("the built-in digest"), "{note}");
+    a.driver = Some(Driver::Resident);
+    assert_eq!(super::agentic::empty_words(&a), empty_note_resident());
+}
+
+/// Regenerate now and Subscribe are commands with keys (so in the menus
+/// and the palette, and spelled for Windows), not only buttons.
+#[test]
+fn regenerate_and_subscribe_have_keys() {
+    let table = crate::keymap::mac_table();
+    let row = |a: &str| {
+        table
+            .iter()
+            .find(|k| k.action == a)
+            .unwrap_or_else(|| panic!("{a} in the keymap"))
+    };
+    let regen = row("RegenerateAgentic");
+    assert_eq!(regen.key, "cmd-shift-e");
+    assert!(regen.label.starts_with("Regenerate now"), "{}", regen.label);
+    assert!(regen.menu.is_some());
+    assert_eq!(
+        crate::keymap::respell_for_windows("cmd-shift-e"),
+        "ctrl-shift-x",
+        "Ctrl+Shift+E is drafting a change note there"
+    );
+    let sub = row("SubscribeToThisBlyg");
+    assert_eq!(sub.key, "cmd-shift-u");
+    assert!(sub.menu.is_some());
+    assert_eq!(crate::keymap::respell_for_windows("cmd-shift-u"), "alt-u");
+}
+
+/// The key subscribes to the blyg of the remote card chosen last, else the
+/// first remote card whose blyg isn't followed.
+#[test]
+fn the_subscribe_key_finds_its_blyg() {
+    let mut a = Agentic::default();
+    a.set_edition(Some(edition_of(vec![
+        mention(Some("Ada"), "transclusion", None),
+        json!({ "remote": { "origin": "https://followed.blyg.example.com", "id": "f1" },
+                "site": { "title": null, "listed": false } }),
+        remote(None, true),
+    ])));
+    let followed = |o: &str| o.contains("followed");
+    assert_eq!(
+        a.subscribe_target(followed).as_deref(),
+        Some("https://bea.blyg.example.com")
+    );
+    a.choose_outside(0, 1);
+    assert_eq!(
+        a.subscribe_target(followed).as_deref(),
+        Some("https://followed.blyg.example.com"),
+        "the card chosen"
+    );
+    a.choose_outside(0, 0);
+    assert_eq!(
+        a.subscribe_target(followed).as_deref(),
+        Some("https://bea.blyg.example.com"),
+        "a mention card has no blyg to follow"
     );
 }
 
