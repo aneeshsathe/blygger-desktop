@@ -122,9 +122,9 @@ items = [
 # major 7, stops sending a `provenance` contract 7 refuses, requests
 # `owner:private`, and withholds list prunes while this access lacks it
 # (tests/it/private_scope.rs). The private-items and Notebook-mode surface
-# itself, the Agentic driver and the digest's new entry kinds are 0.30.0's
-# work package, so they are pending rather than exempt: a warning while no
-# test names them, and a failure once one does.
+# itself shipped in 0.30.0. The Agentic driver and the digest's new entry
+# kinds are 0.31.0's work package, so they are pending rather than exempt: a
+# warning while no test names them, and a failure once one does.
 #
 # Several of 7.x's new names are *already* counted as covered, by a quoted
 # word in a test about something else (`PrivateVersion`'s `contentMd` by an
@@ -154,23 +154,23 @@ reason = "Burrow answers GET /search itself, locally (crate::pick, which is why 
 
 [[pending]]
 item = "property:updateSettings/request.agenticDriver"
-pending = "0.30.0 the Agentic driver (who writes the digest)"
+pending = "0.31.0 the Agentic driver (who writes the digest)"
 
 [[pending]]
 item = "enum:updateSettings/request.agenticDriver=*"
-pending = "0.30.0 the Agentic driver (off, external, resident)"
+pending = "0.31.0 the Agentic driver (off, external, resident)"
 
 [[pending]]
 item = "property:updateSettings/request.agenticFrequency"
-pending = "0.30.0 the Agentic driver (how often)"
+pending = "0.31.0 the Agentic driver (how often)"
 
 [[pending]]
 item = "enum:updateSettings/request.agenticFrequency=*"
-pending = "0.30.0 the Agentic driver (hourly, daily, weekly)"
+pending = "0.31.0 the Agentic driver (hourly, daily, weekly)"
 
 [[pending]]
 item = "property:updateSettings/request.agenticHidden"
-pending = "0.30.0 the Agentic driver (hiding the feed)"
+pending = "0.31.0 the Agentic driver (hiding the feed)"
 
 # The same three on the read side. Named one at a time, not as
 # `Settings.agentic*`: `agenticTitle` beside them is already counted as
@@ -178,64 +178,64 @@ pending = "0.30.0 the Agentic driver (hiding the feed)"
 
 [[pending]]
 item = "property:Settings.agenticDriver"
-pending = "0.30.0 the Agentic driver (who writes the digest)"
+pending = "0.31.0 the Agentic driver (who writes the digest)"
 
 [[pending]]
 item = "enum:Settings.agenticDriver=*"
-pending = "0.30.0 the Agentic driver (off, external, resident)"
+pending = "0.31.0 the Agentic driver (off, external, resident)"
 
 [[pending]]
 item = "property:Settings.agenticFrequency"
-pending = "0.30.0 the Agentic driver (how often)"
+pending = "0.31.0 the Agentic driver (how often)"
 
 [[pending]]
 item = "enum:Settings.agenticFrequency=*"
-pending = "0.30.0 the Agentic driver (hourly, daily, weekly)"
+pending = "0.31.0 the Agentic driver (hourly, daily, weekly)"
 
 [[pending]]
 item = "property:Settings.agenticHidden"
-pending = "0.30.0 the Agentic driver (hiding the feed)"
+pending = "0.31.0 the Agentic driver (hiding the feed)"
 
 # The digest's new entry kinds (studio 0.75). Each object is named on its
 # own for the same reason: a sibling of each is already counted as covered.
 
 [[pending]]
 item = "property:AgenticEntry.remote"
-pending = "0.30.0 the digest's remote entry kind"
+pending = "0.31.0 the digest's remote entry kind"
 
 [[pending]]
 item = "property:AgenticEntry.remote.id"
-pending = "0.30.0 the digest's remote entry kind"
+pending = "0.31.0 the digest's remote entry kind"
 
 [[pending]]
 item = "property:AgenticEntry.remote.origin"
-pending = "0.30.0 the digest's remote entry kind"
+pending = "0.31.0 the digest's remote entry kind"
 
 [[pending]]
 item = "property:AgenticResolvedEntry.receipt"
-pending = "0.30.0 the digest's mention receipt (the far side's verification)"
+pending = "0.31.0 the digest's mention receipt (the far side's verification)"
 
 [[pending]]
 item = "property:AgenticResolvedEntry.receipt.author"
-pending = "0.30.0 the digest's mention receipt (the far side's verification)"
+pending = "0.31.0 the digest's mention receipt (the far side's verification)"
 
 [[pending]]
 item = "property:AgenticResolvedEntry.site"
-pending = "0.30.0 the digest's remote entry kind (the site it came from)"
+pending = "0.31.0 the digest's remote entry kind (the site it came from)"
 
 [[pending]]
 item = "property:AgenticResolvedEntry.site.listed"
-pending = "0.30.0 the digest's remote entry kind (the site it came from)"
+pending = "0.31.0 the digest's remote entry kind (the site it came from)"
 
 [[pending]]
 item = "operation:regenerateAgentic"
-pending = "0.30.0 the Agentic driver (Regenerate now)"
+pending = "0.31.0 the Agentic driver (Regenerate now)"
 
 
 
 [[pending]]
 item = "property:AgenticEntry.mention"
-pending = "0.30.0 the digest's new entry kinds (studio 0.75)"
+pending = "0.31.0 the digest's new entry kinds (studio 0.75)"
 
 
 
