@@ -256,7 +256,11 @@ impl Agentic {
         let steps = self.steps(shown);
         let cur = match self.outside_sel {
             Some((si, ei)) => steps.iter().position(|s| *s == Step::Outside(si, ei)),
-            None => sel.and_then(|k| steps.iter().position(|s| matches!(s, Step::Held(h) if h == k))),
+            None => sel.and_then(|k| {
+                steps
+                    .iter()
+                    .position(|s| matches!(s, Step::Held(h) if h == k))
+            }),
         };
         let next = match cur {
             None if delta > 0 => 0,

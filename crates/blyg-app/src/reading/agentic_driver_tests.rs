@@ -246,7 +246,11 @@ fn j_and_k_walk_every_card_in_the_editions_order() {
     assert_eq!(a.step(&shown, None, 1), Some(Step::Held(r1.clone())));
     assert_eq!(a.step(&shown, Some(&r1), 1), Some(Step::Outside(0, 1)));
     a.select_outside(Some((0, 1)));
-    assert_eq!(a.step(&shown, Some(&r1), 1), Some(Step::Outside(0, 3)), "from the card");
+    assert_eq!(
+        a.step(&shown, Some(&r1), 1),
+        Some(Step::Outside(0, 3)),
+        "from the card"
+    );
     assert_eq!(a.step(&shown, None, -1), Some(Step::Held(r1.clone())));
     a.select_outside(Some((0, 3)));
     assert_eq!(a.step(&shown, None, 1), None, "the last stop");
@@ -270,7 +274,11 @@ fn the_subscribe_key_takes_the_selected_remote_card() {
     a.select_outside(Some((0, 0)));
     assert_eq!(a.selected_remote(), None, "a mention has no blyg to follow");
     a.set_edition(None);
-    assert_eq!(a.selected_outside(), None, "a new edition, nothing selected");
+    assert_eq!(
+        a.selected_outside(),
+        None,
+        "a new edition, nothing selected"
+    );
 }
 
 /// Burrow's own writer writes only while an outside agent writes the feed
@@ -477,7 +485,9 @@ fn j_reaches_the_outside_cards_and_enter_opens_one(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     settle(cx);
     crate::test_wait::until(cx, "the post read live", |_| {
-        fake.public_fetches().iter().any(|f| f.contains("estuary-1"))
+        fake.public_fetches()
+            .iter()
+            .any(|f| f.contains("estuary-1"))
     });
     cx.dispatch_action(super::agentic::SubscribeToThisBlyg);
     settle(cx);
