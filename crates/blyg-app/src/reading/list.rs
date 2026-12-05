@@ -240,6 +240,10 @@ impl MainView {
             self.stream_move(delta, window, cx);
             return;
         }
+        // --- agentic driver --- the edition's cards, outside ones too.
+        if self.agentic_move(delta, window, cx) {
+            return;
+        }
         // ↑/↓ move through what the list shows (the search's matches).
         let n = self.reading.shown.len();
         if n == 0 {

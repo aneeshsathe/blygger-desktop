@@ -54,6 +54,8 @@ use crate::app::reading::retry_reads::RetryReads;
 use crate::app::reading::catchup::CatchUp;
 // --- agentic writer ---
 use crate::app::reading::agentic_writer::WriteAgenticEdition;
+// --- agentic driver ---
+use crate::app::reading::agentic::{RegenerateAgentic, SubscribeToThisBlyg};
 // --- browse ---
 use crate::app::reading::browse::{ReaderBack, ToggleBrowseHistory};
 // --- reading compose ---
@@ -703,6 +705,22 @@ pub fn mac_table() -> Vec<Keybind> {
             WriteAgenticEdition,
             "Write an edition now: Burrow's AI lays out your Agentic feed from what's new",
             Some("Blyg › Write an Agentic Feed Edition Now")
+        ),
+        // --- agentic driver --- (Ctrl+Shift+X and Alt+U on Windows: Ctrl+Shift+E
+        // drafts a change note there, Ctrl+Shift+U is Nearby)
+        kb!(
+            "cmd-shift-e",
+            Main,
+            RegenerateAgentic,
+            "Regenerate now: your blyg's built-in digest writes a fresh Agentic feed edition",
+            Some("Blyg › Regenerate the Agentic Feed Now")
+        ),
+        kb!(
+            "cmd-shift-u",
+            Main,
+            SubscribeToThisBlyg,
+            "Subscribe to this blyg: the Agentic feed's selected card, or the post you peek at",
+            Some("Blyg › Subscribe to This Blyg…")
         ),
         kb!(
             "cmd-k",
@@ -1427,6 +1445,10 @@ const WINDOWS_OVERRIDES: &[(&str, &str)] = &[
     ("alt-cmd-n", "ctrl-shift-e"),
     // --- agentic writer --- Ctrl+Alt+E is AltGr+E (Polish ę, €).
     ("alt-cmd-e", "ctrl-shift-j"),
+    // --- agentic driver --- Ctrl+Shift+E drafts a change note (above),
+    // Ctrl+Shift+U is Nearby.
+    ("cmd-shift-e", "ctrl-shift-x"),
+    ("cmd-shift-u", "alt-u"),
     // Ctrl+Alt+<key> is AltGr+<key> on Windows, and these type a character
     // on a common layout (`ALTGR_TYPES`): German @ (Q), Polish ł and ś (L,
     // S), Hungarian ł and € (K, U), Hungarian ~ and German ² (1, 2).

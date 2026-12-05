@@ -135,6 +135,9 @@ pub fn aliases(action: &str) -> &'static [&'static str] {
         "FormatBold" => &["bold", "strong", "heavy"],
         "FormatItalic" => &["italic", "emphasis", "emphasise", "emphasize", "slanted"],
         "WriteAgenticEdition" => &["agentic", "digest", "newspaper", "edition"], // --- agentic writer ---
+        // --- agentic driver ---
+        "RegenerateAgentic" => &["agentic", "digest", "refresh", "edition", "regenerate"],
+        "SubscribeToThisBlyg" => &["follow", "subscribe", "peek"],
         "Quit" => &["exit", "close"],
         _ => &[],
     }

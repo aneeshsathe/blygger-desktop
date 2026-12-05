@@ -2,7 +2,10 @@
 //! Catch up summary (`BLYGGER_FAKE=1`, demo scenes). Invented content.
 
 use blyg_core::ReadingItem;
-use blyg_core::agentic::{Agent, Edition, Layout, Mode, Placed, Present, Section, SectionKind};
+use blyg_core::agentic::{
+    Agent, Edition, Layout, Mention, Mode, Placed, Present, Receipt, Remote, Section, SectionKind,
+    Site, Target,
+};
 use blyg_core::dictionary::{Dictionary, OWNER, Source};
 use blyg_core::helpers::CatchUpSummary;
 
@@ -38,8 +41,7 @@ pub fn edition(rows: &[ReadingItem], title: &str) -> Edition {
                  reason: Option<&str>,
                  present| {
         Placed {
-            sub: r.subscription_id.clone(),
-            remote_id: r.remote_id.clone(),
+            target: Target::reading(r.subscription_id.clone(), r.remote_id.clone()),
             version: Some(r.version),
             held_version: Some(r.version),
             headline: headline.map(str::to_string),
@@ -100,6 +102,14 @@ pub fn edition(rows: &[ReadingItem], title: &str) -> Edition {
             entries: briefs,
         });
     }
+    // --- agentic driver --- the digest's outside entries: a verified
+    // mention of one of your posts, and a blyg it met.
+    sections.push(Section {
+        title: "From outside".into(),
+        kind: SectionKind::Section,
+        note: None,
+        entries: outside(),
+    });
     Edition {
         revision: 7,
         updated_at: Some("2026-11-21T07:30:00Z".into()),
@@ -121,6 +131,50 @@ pub fn edition(rows: &[ReadingItem], title: &str) -> Edition {
     }
 }
 
+/// The sample's mention and remote entries (invented blygs).
+fn outside() -> Vec<Placed> {
+    let words = |reason: &str| Placed {
+        target: Target::reading("".into(), "".into()),
+        version: None,
+        held_version: None,
+        headline: None,
+        summary: None,
+        reason: Some(reason.to_string()),
+        present: Present::Excerpt,
+        group: None,
+    };
+    vec![
+        Placed {
+            target: Target::Mention(Mention {
+                id: "mr-sample-1".into(),
+                receipt: Receipt {
+                    source_page: Some("https://wren.blyg.example.com/f/tide-notes".into()),
+                    source_origin: Some("https://wren.blyg.example.com".into()),
+                    source_id: Some("tide-notes".into()),
+                    source_kind: Some("fragment".into()),
+                    relation: Some("transclusion".into()),
+                    author: Some("Wren".into()),
+                    verified_at: Some("2026-11-20T12:00:00Z".into()),
+                    target_item_id: Some("01J9K7TABCDEFGHJKMNPQRS".into()),
+                },
+            }),
+            ..words("Someone you don't follow quoted you")
+        },
+        Placed {
+            target: Target::Remote(Remote {
+                origin: "https://heron.blyg.example.com".into(),
+                id: "estuary-1".into(),
+                site: Site {
+                    title: Some("Heron's estuary".into()),
+                    listed: true,
+                },
+            }),
+            summary: Some("Field notes from a salt marsh, posted most mornings.".into()),
+            ..words("A blyg newly active this week")
+        },
+    ]
+}
+
 // --- agentic writer --- the fake blyg's `PUT /api/agentic/default`.
 
 /// The Agentic feed as the fake blyg holds it: the sample edition until
@@ -135,6 +189,8 @@ pub struct AgenticState {
     pub writable: bool,
     /// Editions written.
     pub puts: usize,
+    /// --- agentic driver --- Times "Regenerate now" was asked.
+    pub regenerations: usize,
 }
 
 impl Default for AgenticState {
@@ -144,6 +200,7 @@ impl Default for AgenticState {
             cleared: false,
             writable: true,
             puts: 0,
+            regenerations: 0,
         }
     }
 }
@@ -192,8 +249,7 @@ impl AgenticState {
                     .filter_map(|p| {
                         let r = held(&p.sub, &p.remote_id)?;
                         Some(Placed {
-                            sub: p.sub.clone(),
-                            remote_id: p.remote_id.clone(),
+                            target: Target::reading(p.sub.clone(), p.remote_id.clone()),
                             version: p.version,
                             held_version: Some(r.version),
                             headline: p.headline.clone(),

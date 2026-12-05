@@ -522,6 +522,11 @@ fn menus_with(spellcheck: bool, blygs: &[app::switcher::Entry]) -> Vec<Menu> {
                     "Write an Agentic Feed Edition Now",
                     app::reading::agentic_writer::WriteAgenticEdition,
                 ),
+                // --- agentic driver ---
+                MenuItem::action(
+                    "Regenerate the Agentic Feed Now",
+                    app::reading::agentic::RegenerateAgentic,
+                ),
                 // --- browse ---
                 MenuItem::action("Back", app::reading::browse::ReaderBack),
                 MenuItem::action(
@@ -533,6 +538,10 @@ fn menus_with(spellcheck: bool, blygs: &[app::switcher::Entry]) -> Vec<Menu> {
                 MenuItem::action("Contacts…", app::reading::contacts::ShowContacts), // --- contacts ---
                 MenuItem::separator(),
                 MenuItem::action("Subscribe…", app::reading::SubscribeTo),
+                MenuItem::action(
+                    "Subscribe to This Blyg…",
+                    app::reading::agentic::SubscribeToThisBlyg,
+                ), // --- agentic driver ---
                 // --- OPML ---
                 MenuItem::action(
                     "Import Subscriptions from OPML…",

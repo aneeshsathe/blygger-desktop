@@ -52,6 +52,27 @@ pub fn agent_name(kind: ProviderKind) -> String {
     format!("Burrow · {}", kind.label())
 }
 
+/// --- agentic driver --- Burrow's own AI is an external agent: while the
+/// blyg's built-in digest writes the feed, or it's off, the writer stays
+/// quiet and its key says who writes it instead. `None`: write.
+pub fn driver_says(driver: Option<blyg_core::agentic::Driver>) -> Option<String> {
+    use blyg_core::agentic::Driver;
+    match driver? {
+        Driver::External => None,
+        Driver::Resident => Some(crate::keymap::hint_owned(
+            "Your blyg's built-in digest writes the Agentic feed. Regenerate now (⇧⌘E) asks it \
+             for a fresh edition; to have Burrow's AI write it, choose an external agent in \
+             Blyg › AI on Your Blyg…"
+                .to_string(),
+        )),
+        Driver::Off => Some(
+            "The Agentic feed is off. Turn it on in Blyg › AI on Your Blyg… (choose an external \
+             agent for Burrow's AI to write it)."
+                .into(),
+        ),
+    }
+}
+
 /// What the tab says while it writes.
 pub fn writing_words(provider: &str) -> String {
     format!("Writing an edition with {provider}…")
@@ -243,6 +264,13 @@ impl MainView {
 
     fn agentic_write(&mut self, auto: bool, cx: &mut Context<Self>) {
         if self.reading.agentic_writer.task.is_some() {
+            return;
+        }
+        // --- agentic driver --- only while an outside agent writes it.
+        if let Some(why) = driver_says(self.reading.agentic.driver) {
+            if !auto {
+                self.show_toast(why, None, cx);
+            }
             return;
         }
         let picked = match pick(cx) {

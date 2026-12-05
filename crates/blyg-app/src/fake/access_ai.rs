@@ -140,6 +140,16 @@ impl FakeBackend {
         if s.bg_flag_disagreement.is_some() {
             ai.bg_flag_disagreement = s.bg_flag_disagreement;
         }
+        // --- agentic driver ---
+        if s.agentic_driver.is_some() {
+            ai.agentic_driver = s.agentic_driver;
+        }
+        if s.agentic_frequency.is_some() {
+            ai.agentic_frequency = s.agentic_frequency;
+        }
+        if s.agentic_hidden.is_some() {
+            ai.agentic_hidden = s.agentic_hidden;
+        }
         if s.auto_change_notes.is_some() {
             ai.auto_change_notes = s.auto_change_notes;
         }

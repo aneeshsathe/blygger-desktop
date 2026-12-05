@@ -2848,6 +2848,11 @@ impl Backend for LiveBackend {
             .track(self.e().api.put_agentic(feed, expected_revision, edition))
     }
 
+    // --- agentic driver ---
+    fn regenerate_agentic(&self, feed: &str) -> Result<crate::agentic::Regenerate> {
+        self.e().track(self.e().api.regenerate_agentic(feed))
+    }
+
     /// The read also sends edits made offline (`dictionary::Pending`).
     fn dictionary(&self) -> Result<Option<crate::dictionary::Dictionary>> {
         let queued = crate::dictionary::Pending::parse(

@@ -21,6 +21,8 @@
 // --- agentic feed --- studio 0.69's edition in the Agentic feed tab.
 pub(crate) mod agentic;
 #[cfg(test)]
+mod agentic_driver_tests; // --- agentic driver ---
+#[cfg(test)]
 mod agentic_tests;
 pub(crate) mod agentic_writer; // --- agentic writer --- Burrow's AI writes the edition
 #[cfg(test)]
@@ -862,6 +864,7 @@ impl MainView {
         .map(|d| self.hopper_actions(d, cx)) // --- hoppers ---
         .map(|d| self.catch_up_actions(d, cx)) // --- catch up ---
         .map(|d| self.agentic_writer_actions(d, cx)) // --- agentic writer ---
+        .map(|d| self.agentic_driver_actions(d, cx)) // --- agentic driver ---
     }
 
     /// Hook: the reading/backend event (`CoreEvent::ReadingChanged`).

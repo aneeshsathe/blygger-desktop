@@ -106,6 +106,29 @@ right.
   It writes only where your sign-in may (studio's `putAgentic`). What it
   sends where: [AI helpers](ai.md#agentic-feed-what-is-sent-where). Before
   the first edition, the tab says "No edition yet." and how one gets made.
+
+  On blygger-studio 0.75 your blyg says **who writes the feed** (Blyg › AI on
+  Your Blyg… › Agentic feed › Who writes it): **the built-in digest**
+  (highlights and happening conversations from what you follow, by rule,
+  every hour, every day at 7:00 or every Monday at 7:00 in your timezone),
+  **an external agent** (a program with a token, Burrow's own AI among
+  them), or **off**. While the digest writes it, **Regenerate now** (⇧⌘E;
+  Ctrl+Shift+X on Windows; Blyg › Regenerate the Agentic Feed Now) sits
+  under the masthead and asks your blyg for a fresh edition; it says
+  "Regenerating…" while your blyg looks around first, which takes a moment.
+  While the feed is off the tab says so, and **Hide the tab in Reading**
+  takes it out of the sources pane. The digest also brings things from
+  outside what you hold: **a verified mention** of one of your posts from a
+  blyg you may not follow ("Ada quoted your post", its blyg and the day it
+  was verified; the headline opens their page, "your post" opens yours), and
+  **the latest from a blyg it met** (in the blygger.com directory or in your
+  reading): the headline opens the post, read live from its blyg, and
+  **Subscribe…** (⇧⌘U; Alt+U on Windows) opens the Subscribe sheet with its
+  address. j/k stop on these cards too, between the posts you hold, and ⏎
+  opens the one selected; ⇧⌘U follows the selected card's blyg (or, with no
+  card selected, the blyg of a post you peek at). Burrow's own AI writes the
+  edition only while an external agent is the choice: with the built-in
+  digest or off, ⌥⌘E says who writes the feed instead.
 - **Raw** is what came in from the blygs you read, newest first, as it
   arrived: nothing moved to Background, nothing folded under a thread,
   withdrawn posts included. Your own posts aren't in it.

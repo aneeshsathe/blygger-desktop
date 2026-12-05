@@ -406,3 +406,122 @@ fn server_ai_shows_the_new_rows_first_in_plain_words(cx: &mut TestAppContext) {
         .expect("the tab name");
     assert!(tab.top() < notes.top(), "{tab:?} above {notes:?}");
 }
+
+// --- agentic driver --- studio 0.75's Agentic feed settings, as Studio's
+// Settings › AI › agentic feed has them (blygger-studio v0.75.0, other repo:
+// blygger-studio, `src/ui/settings.tsx:949-978`): who writes it, how often
+// (only for the built-in digest), and hiding the tab (only while off).
+
+fn open_server_ai(view: &Entity<MainView>, cx: &mut VisualTestContext) {
+    cx.dispatch_action(ShowServerAi);
+    settle(cx, |cx| {
+        view.read_with(
+            cx,
+            |v, _| matches!(v.sheet.get::<crate::app::server_ai::ServerAiSheet>(), Some(s) if matches!(s.load, AiLoad::Ready)),
+        )
+    });
+}
+
+/// ↓ to `row`, passing over the rows not shown.
+fn server_ai_down_to(
+    view: &Entity<MainView>,
+    cx: &mut VisualTestContext,
+    row: super::server_ai::Row,
+) {
+    let at = super::server_ai::ROWS
+        .iter()
+        .position(|r| *r == row)
+        .unwrap();
+    for _ in 0..super::server_ai::ROWS.len() {
+        let sel = view.read_with(cx, |v, _| {
+            v.sheet
+                .get::<crate::app::server_ai::ServerAiSheet>()
+                .map(|s| s.sel)
+        });
+        if sel == Some(at) {
+            return;
+        }
+        keys(cx, "down");
+    }
+    panic!("never reached {row:?}");
+}
+
+/// The rows show as Studio's do: frequency only for the built-in digest,
+/// the hide switch only while off, none on a studio without the keys.
+#[test]
+fn server_ai_driver_rows_show_as_studio_shows_them() {
+    use super::server_ai::{Row, row_shown};
+    use blyg_core::access_ai::ServerAiSettings;
+    use blyg_core::agentic::{Driver, Frequency};
+    let with = |d: Option<Driver>| ServerAiSettings {
+        agentic_driver: d,
+        agentic_frequency: Some(Frequency::Daily),
+        agentic_hidden: Some(false),
+        ..Default::default()
+    };
+    let shown = |s: &ServerAiSettings| {
+        [
+            Row::AgenticDriver,
+            Row::AgenticFrequency,
+            Row::AgenticHidden,
+        ]
+        .map(|r| row_shown(r, s))
+    };
+    assert_eq!(shown(&with(None)), [false, false, false], "an older studio");
+    assert_eq!(shown(&with(Some(Driver::Resident))), [true, true, false]);
+    assert_eq!(shown(&with(Some(Driver::External))), [true, false, false]);
+    assert_eq!(shown(&with(Some(Driver::Off))), [true, false, true]);
+}
+
+/// Choose the built-in digest and its frequency; a save sends those.
+#[gpui_kit::test]
+fn server_ai_chooses_the_digest_and_how_often(cx: &mut TestAppContext) {
+    use super::server_ai::Row;
+    use blyg_core::agentic::{Driver, Frequency};
+    let (view, fake, cx) = setup(cx);
+    open_server_ai(&view, cx);
+    server_ai_down_to(&view, cx, Row::AgenticDriver);
+    // External (the studio's default) ← The built-in digest.
+    keys(cx, "left");
+    server_ai_down_to(&view, cx, Row::AgenticFrequency);
+    // Every day → every Monday.
+    keys(cx, "right");
+    keys(cx, "cmd-enter");
+    settle(cx, |cx| view.read_with(cx, |v, _| !v.sheet.is_open()));
+    let s = fake.server_ai_settings().unwrap();
+    assert_eq!(s.agentic_driver, Some(Driver::Resident));
+    assert_eq!(s.agentic_frequency, Some(Frequency::Weekly));
+    assert_eq!(s.agentic_hidden, Some(false), "not sent, not moved");
+}
+
+/// Off, and the tab hidden; a save sends those.
+#[gpui_kit::test]
+fn server_ai_turns_the_feed_off_and_hides_the_tab(cx: &mut TestAppContext) {
+    use super::server_ai::Row;
+    use blyg_core::agentic::{Driver, Frequency};
+    let (view, fake, cx) = setup(cx);
+    open_server_ai(&view, cx);
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("server-ai-agentic-external-hint").is_some(),
+        "an external agent: how to give it a token"
+    );
+    server_ai_down_to(&view, cx, Row::AgenticDriver);
+    // External → Off.
+    keys(cx, "right");
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("server-ai-agentic-external-hint").is_none(),
+        "the token hint is for an external agent"
+    );
+    server_ai_down_to(&view, cx, Row::AgenticHidden);
+    keys(cx, "space");
+    keys(cx, "cmd-enter");
+    settle(cx, |cx| view.read_with(cx, |v, _| !v.sheet.is_open()));
+    let s = fake.server_ai_settings().unwrap();
+    assert_eq!(s.agentic_driver, Some(Driver::Off));
+    assert_eq!(s.agentic_hidden, Some(true));
+    assert_eq!(s.agentic_frequency, Some(Frequency::Daily), "not moved");
+}
