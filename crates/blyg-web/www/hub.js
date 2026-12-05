@@ -44,6 +44,7 @@ function html(V) {
       ${row('subs', '☷', 'Subscriptions', 'Pause, rename, blogroll, check now, OPML import and export')}
       ${row('peek-url', '⌕', 'Peek at a post', 'Read a post from a blyg you don’t follow')}
       ${row('history', '⟲', 'History', 'The posts you peeked at')}
+      ${row('agentic-settings', '✦', 'Agentic feed', 'Who writes it, how often, hiding the tab')}
     </section>
     <section aria-labelledby="hub-h3"><h3 class="hub-h" id="hub-h3">Writing</h3>
       ${row('shelf', '📚', 'Saved', 'Posts you keep at hand, in your order', desk ? KEYS.saved : '')}

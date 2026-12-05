@@ -724,6 +724,7 @@ fn the_page_only_calls_its_own_api_and_the_worker_never_touches_it() {
 
 /// The page's modules (not the service worker), as index.html loads them.
 const PAGE_MODULES: &[(&str, &str)] = &[
+    ("agentic.js", include_str!("../www/agentic.js")),
     ("app.js", include_str!("../www/app.js")),
     ("core.js", include_str!("../www/core.js")),
     ("desk.js", include_str!("../www/desk.js")),

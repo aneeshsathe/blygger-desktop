@@ -135,7 +135,7 @@ is one pass over the rows it already orders. The code is
 (drawing), with hook lines marked `--- web-reading ---` in the shared files.
 
 The tabs are studio 0.68's, in its order: Feed (the All smart feed),
-Mentions, Agentic feed (a placeholder, as upstream), Saved (the shelf; its
+Mentions, Agentic feed (below), Saved (the shelf; its
 `/api/shelf` routes keep their name), Background and Raw (everything that
 came in, withdrawn posts too, newest first). The Feed is in the blyg's
 `readerOrder`: pace-layered or chronological, switched in the sources pane
@@ -146,8 +146,40 @@ unchanged (`src/web_feed.rs`).
 
 **Not in the web app yet** (native 0.28.0 has them): syndication as native
 has it now, full-text search, the spellcheck dictionary, and the Agentic
-feed's helpers.
+feed's writer (Burrow's own AI writing an edition). Discover isn't either:
+the blygger.com directory is on another origin, and the web app calls only
+its own blyg (`client-security`), so it waits for the studio to serve the
+directory itself.
 <!-- --- end web-reading --- -->
+<!-- --- web-agentic --- -->
+### The Agentic feed
+
+The tab draws the edition the blyg serves (`GET /api/agentic/default`,
+asked when the tab is shown and again after a minute, only where the
+capabilities list `getAgentic`): a masthead (title, who wrote it, when, the
+lede), then sections of cards. The assistant's words (headlines,
+summaries, reasons, notes) are marked ✦ and set in italic; a held post's
+title and opening words are its author's. Studio 0.75's built-in digest
+also writes entries from outside what you hold: a verified mention of your
+post (drawn from its receipt; it opens the page that mentioned you, and
+"your post" opens yours) and the latest from a blyg it met (opened in Peek,
+with ＋ Subscribe…, ⌃⇧U, through the Subscribe screen). j/k and ↑/↓ move
+through the cards, ⏎ opens the one selected.
+
+Who writes it is the blyg's `agenticDriver`: the built-in digest, an
+external agent with a token, or off. While the digest writes it, Regenerate
+now (⌃⇧E, gated on `regenerateAgentic`) asks for a fresh edition (`POST
+/api/agentic/default/regenerate`, slow; one at a time); a 409 says the
+digest doesn't write this feed and reads the settings again. The empty tab
+says what each driver means. **Blyg › Agentic feed** sets the driver, the
+digest's frequency (`agenticFrequency`) and hiding the tab while it's off
+(`agenticHidden`), each shown only where the blyg has the key, with a
+partial `PATCH /api/settings`; the sources pane and the phone's row leave
+the tab out while it's off and hidden. Every text in an edition is drawn as
+text, and links are http(s) only (`blyg_core::agentic`). The demo shows the
+native fake's digest edition, with one mention and one met blyg. The code is
+`src/web_agentic.rs` and `www/agentic.js`.
+<!-- --- end web-agentic --- -->
 <!-- --- web-parity --- -->
 ## Studio parity
 

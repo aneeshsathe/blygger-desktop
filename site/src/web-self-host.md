@@ -276,8 +276,11 @@ not have is hidden, or says why, until the studio offers it.
   while the desktop app keeps syncing what it knows. Update the web app to
   the release made for that studio.
 - **Not here yet**: syndication to other sites, full-text search, the
-  spellcheck dictionary, and the Agentic feed's helpers (its tab reads the
-  edition). Use the desktop app or the studio for those.
+  spellcheck dictionary, Burrow's own Agentic feed writer, and Discover
+  (the directory is on blygger.com, and the web app calls only your blyg).
+  Use the desktop app or the studio for those. The Agentic feed tab itself
+  is here: the edition, who writes it (Blyg › Agentic feed), Regenerate now
+  (⌃⇧E) and the built-in digest's mentions and met blygs.
 
 ## Updating
 

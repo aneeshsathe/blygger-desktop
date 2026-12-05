@@ -121,6 +121,7 @@ export async function start(online) {
   S.B = Burrow.new_live(now(), store, reading, online ? base : '');
   if (!online) S.B.set_offline(true);
   if (online && detected) S.B.wr_loaded('capabilities', detected);
+  if (S.wSettings) S.B.ag_set_settings(S.wSettings); // --- web-agentic --- who writes the feed
   detected = undefined;
   hooks();
   // --- web-writing --- Settings now; contacts once the page has drawn.

@@ -1,0 +1,37 @@
+/* --- web-agentic --- The Agentic feed's edition (agentic.js): a masthead,
+   sections of cards, the assistant's words set apart (✦, italic). */
+.ag-edition { padding: 14px 18px 28px; font-family: var(--fbody); color: var(--c-ink); }
+.ag-mast { border-bottom: 2px solid var(--c-ink); padding-bottom: 10px; margin-bottom: 6px; }
+.ag-mast h2 { margin: 0; font: 600 26px/1.2 var(--fbody); }
+.ag-meta { margin: 4px 0 0; font: 12px var(--fui); color: var(--c-muted); }
+.ag-lede { margin: 8px 0 0; font-size: 16px; }
+.ag-gen { font-style: italic; }
+.ag-mark { color: var(--c-accent); font-style: normal; }
+.ag-sec { margin-top: 16px; }
+.ag-sec h3 { margin: 0 0 4px; font: 600 12px var(--fui); letter-spacing: .08em; text-transform: uppercase; color: var(--c-muted); }
+.ag-note { margin: 0 0 6px; font-size: 14px; color: var(--c-muted); }
+.ag-card { padding: 10px 8px; border-top: 1px solid var(--c-line); border-radius: 6px; cursor: pointer; outline: none; }
+.ag-card:hover, .ag-card:focus-visible, .ag-card.cur { background: var(--c-sel); }
+.ag-k-lead .ag-card:first-of-type .ag-hl { font-size: 21px; }
+.ag-hl { font-size: 17px; line-height: 1.3; font-weight: 600; }
+.ag-by { margin-top: 3px; font: 12px var(--fui); color: var(--c-muted); overflow-wrap: anywhere; }
+.ag-sum, .ag-ex, .ag-why { margin: 5px 0 0; font-size: 15px; line-height: 1.45; }
+.ag-why { font-size: 13px; color: var(--c-muted); }
+.ag-mention, .ag-remote { border-left: 3px solid var(--c-accent); padding-left: 10px; }
+.ag-missing { opacity: .65; }
+.ag-also { margin: 6px 0 0 12px; }
+.ag-small { padding: 4px 6px; border-top: 0; }
+.ag-small .ag-hl { font-size: 14.5px; }
+.ag-acts { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+.ag-btn { font: 13px var(--fui); padding: 5px 10px; border: 1px solid var(--c-line); border-radius: 7px; background: transparent; color: var(--c-ink); cursor: pointer; }
+.ag-btn:hover:not(:disabled) { border-color: var(--c-accent); color: var(--c-accent); }
+.ag-btn:disabled { opacity: .6; cursor: progress; }
+.ag-btn kbd { font-size: 11px; margin-left: 2px; }
+.ag-link { font: inherit; padding: 0; border: 0; background: none; color: var(--c-accent); text-decoration: underline; cursor: pointer; }
+.ag-regen { margin-top: 10px; }
+.ag-failed { margin: 6px 0 0; font: 12.5px var(--fui); color: var(--c-over, #b3261e); }
+.ag-none { padding-top: 22px; }
+.ag-empty { margin: 0 0 4px; font: italic 15px/1.5 var(--fui); color: var(--c-muted); }
+.ag-choice { text-align: left; background: none; border: 0; border-bottom: 1px solid var(--c-line); color: inherit; font: inherit; cursor: pointer; }
+.ag-choice[aria-pressed="true"] b { color: var(--c-accent); }
+.ag-tick { flex: none; width: 1.2em; color: var(--c-accent); }
