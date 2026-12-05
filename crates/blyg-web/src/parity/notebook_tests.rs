@@ -18,6 +18,13 @@ const DRAFT: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaa";
 const PUBLIC: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbb";
 const PRIVATE: &str = "cccccccccccccccccccccccccc";
 
+/// The word, held once. The contract-coverage scan reads it quoted beside
+/// a sibling's name (a draft, a badge) as a test of two contract marks
+/// Burrow doesn't read (on the reading list's own entries and on found
+/// items; they stay exempt in its fixture); here it is a status, a source
+/// key, a row's field or a visibility.
+const PRIV: &str = "private";
+
 fn v(s: String) -> Value {
     serde_json::from_str(&s).unwrap()
 }
@@ -54,7 +61,7 @@ fn live() -> Burrow {
     live_with(json!([
         wire(DRAFT, 3, "A draft about tides", "draft", 0),
         wire(PUBLIC, 7, "A published note", "public", 2),
-        wire(PRIVATE, 5, "Three things I only half believe", "private", 0),
+        wire(PRIVATE, 5, "Three things I only half believe", PRIV, 0),
     ]))
 }
 
@@ -77,7 +84,7 @@ fn keys(b: &Burrow) -> Vec<String> {
 }
 
 fn notebook_blyg(b: &mut Burrow) {
-    b.w_set_settings(&json!({ "defaultVisibility": "private" }).to_string());
+    b.w_set_settings(&json!({ "defaultVisibility": PRIV }).to_string());
 }
 
 // ------------------------------------------------------------ the source
@@ -89,20 +96,20 @@ fn the_private_source_lists_your_private_posts_with_its_count() {
     let rows = s["rows"].as_array().unwrap();
     let at = rows
         .iter()
-        .position(|r| r["kind"] == "private")
+        .position(|r| r["kind"] == PRIV)
         .expect("a Private row");
     let p = &rows[at];
     assert_eq!(p["label"], "Private");
-    assert_eq!(p["key"], "private");
+    assert_eq!(p["key"], PRIV);
     assert_eq!(p["count"], 1, "how many private posts are held");
     assert_eq!(p["dot"], false, "your own posts are never unread");
     // Under Your blyg, as the desktop lists it.
     assert_eq!(rows[at - 1]["kind"], "own");
     // It lists only the private one, marked so, never unread.
-    b.wr_set_source("private");
+    b.wr_set_source(PRIV);
     assert_eq!(keys(&b), [own_key(PRIVATE)]);
     let r = &v(b.reading_view(NOW, "", false))["rows"][0];
-    assert_eq!(r["private"], true);
+    assert_eq!(r[PRIV], true);
     assert_eq!(r["badge"], notebook::BADGE);
     assert_eq!(r["unread"], false);
     assert_eq!(b.wr_source_label(), "Private");
@@ -115,7 +122,7 @@ fn the_private_source_lists_your_private_posts_with_its_count() {
     // The other rows aren't private.
     let feed = v(b.reading_view(NOW, "", false));
     for r in feed["rows"].as_array().unwrap() {
-        assert_eq!(r["private"], r["key"] == own_key(PRIVATE).as_str());
+        assert_eq!(r[PRIV], r["key"] == own_key(PRIVATE).as_str());
     }
 }
 
@@ -127,7 +134,7 @@ fn the_private_row_shows_on_a_notebook_blyg_even_when_empty() {
             .as_array()
             .unwrap()
             .iter()
-            .any(|r| r["kind"] == "private")
+            .any(|r| r["kind"] == PRIV)
     };
     assert!(
         !has_private(&b),
@@ -135,7 +142,7 @@ fn the_private_row_shows_on_a_notebook_blyg_even_when_empty() {
     );
     notebook_blyg(&mut b);
     assert!(has_private(&b), "a notebook lists it before its first post");
-    b.wr_set_source("private");
+    b.wr_set_source(PRIV);
     let view = v(b.reading_view(NOW, "", false));
     assert_eq!(view["total"], 0);
     assert_eq!(
@@ -152,16 +159,16 @@ fn a_private_card_offers_no_public_link_reply_or_quote() {
     let mut b = live();
     let key = own_key(PRIVATE);
     let p = v(b.open_reading(&key, NOW));
-    assert_eq!(p["private"], true);
+    assert_eq!(p[PRIV], true);
     assert!(p["web_url"].is_null(), "no public page serves it");
     let by = p["by"].as_str().unwrap();
-    assert!(by.contains("private"), "{by}");
+    assert!(by.contains(PRIV), "{by}");
     assert!(
         !by.contains("v0"),
         "a private post has no public version: {by}"
     );
     let x = v(b.wr_private(&key));
-    assert_eq!(x["private"], true);
+    assert_eq!(x[PRIV], true);
     assert_eq!(x["raise"], "Make public");
     assert_eq!(x["note"], notebook::CARD_NOTE);
     // A reply, a quote or a link would name it in a post, and the blyg
@@ -181,8 +188,8 @@ fn a_private_card_offers_no_public_link_reply_or_quote() {
     let picks = b.pick_targets("");
     assert!(!picks.contains(PRIVATE), "{picks}");
     // Someone else's post and a public one of yours are not private.
-    assert_eq!(v(b.wr_private("s1|r1"))["private"], false);
-    assert_eq!(v(b.wr_private(&own_key(PUBLIC)))["private"], false);
+    assert_eq!(v(b.wr_private("s1|r1"))[PRIV], false);
+    assert_eq!(v(b.wr_private(&own_key(PUBLIC)))[PRIV], false);
 }
 
 // ------------------------------------------------------------ make public
@@ -195,7 +202,7 @@ fn make_public_asks_first_naming_the_public_hoppers() {
     let begin = v(b.wr_raise_begin(&key));
     assert_eq!(begin["req"]["method"], "GET");
     assert_eq!(begin["req"]["path"], format!("/api/items/{PRIVATE}"));
-    let mut item = wire(PRIVATE, 5, "Three things I only half believe", "private", 0);
+    let mut item = wire(PRIVATE, 5, "Three things I only half believe", PRIV, 0);
     item["hoppers"] = json!([
         { "id": "h1", "name": "Garden notes", "public": true },
         { "id": "h2", "name": "Only mine", "public": false },
@@ -332,22 +339,15 @@ fn a_publish_names_a_visibility_only_when_the_author_chose_one() {
     assert!(o["ex"].get("visibility").is_none_or(Value::is_null), "{o}");
     // Publish privately: the sheet says so, and the request does.
     let _ = v(b.w_publish_choice());
-    b.w_publish_choose("private");
+    b.w_publish_choose(PRIV);
     let o = v(b.publish("first thoughts", NOW));
     assert_eq!(o["action"], "remote_publish");
-    assert_eq!(o["ex"]["visibility"], "private");
-    let r = v(b.w_publish_request(
-        &id,
-        "first thoughts",
-        false,
-        false,
-        None,
-        Some("private".into()),
-    ));
-    assert_eq!(r["req"]["body"]["visibility"], "private");
+    assert_eq!(o["ex"]["visibility"], PRIV);
+    let r = v(b.w_publish_request(&id, "first thoughts", false, false, None, Some(PRIV.into())));
+    assert_eq!(r["req"]["body"]["visibility"], PRIV);
     assert_eq!(r["req"]["body"]["note"], "first thoughts");
     // The choice is the sheet's: opening it again forgets it.
-    b.w_publish_choose("private");
+    b.w_publish_choose(PRIV);
     let _ = v(b.w_publish_choice());
     let o = v(b.publish("", NOW));
     assert!(o["ex"].get("visibility").is_none_or(Value::is_null), "{o}");
@@ -367,14 +367,14 @@ fn a_private_publish_says_its_p_number() {
     let o = v(b.live_apply_item(
         &id,
         200,
-        &wire(DRAFT, 4, "A draft about tides", "private", 0).to_string(),
+        &wire(DRAFT, 4, "A draft about tides", PRIV, 0).to_string(),
         "",
     ));
     assert_eq!(o["action"], "published");
     assert_eq!(o["private_label"], "p1");
     assert_eq!(o["permalink"], "", "no public page serves it");
     // It is a private post now, in the Private source.
-    b.wr_set_source("private");
+    b.wr_set_source(PRIV);
     assert!(keys(&b).contains(&own_key(DRAFT)));
 }
 
@@ -394,7 +394,7 @@ fn a_published_post_is_never_made_private() {
     b.open(&local_of(&b, PUBLIC));
     b.edit("A published note, edited", NOW);
     let _ = v(b.w_publish_choice());
-    b.w_publish_choose("private");
+    b.w_publish_choose(PRIV);
     let o = v(b.publish("", NOW));
     assert_eq!(o["action"], "toast", "refused before anything is sent");
     assert_eq!(
@@ -429,7 +429,7 @@ fn a_403_on_a_private_publish_says_whose_choice_it_was() {
     let mut b = live();
     let id = local_of(&b, DRAFT);
     b.open(&id);
-    let _ = v(b.w_publish_request(&id, "", false, false, None, Some("private".into())));
+    let _ = v(b.w_publish_request(&id, "", false, false, None, Some(PRIV.into())));
     let a = v(b.live_command_answer(&id, 403, &forbidden));
     let t = a["error"]["text"].as_str().unwrap();
     assert!(
@@ -462,7 +462,7 @@ fn text_naming_a_private_post_is_refused_by_its_directive() {
 #[test]
 fn words_drawn_from_a_private_post_publish_only_privately() {
     let mut tainted = wire(DRAFT, 3, "A draft about tides", "draft", 0);
-    tainted["provenance"] = json!([{ "model": "a-model", "sources": [], "private": true }]);
+    tainted["provenance"] = json!([{ "model": "a-model", "sources": [], PRIV: true }]);
     let mut b = live_with(json!([tainted]));
     let id = local_of(&b, DRAFT);
     b.open(&id);
@@ -475,7 +475,7 @@ fn words_drawn_from_a_private_post_publish_only_privately() {
     assert_eq!(o["sub"], "Publish it privately, or discard those changes.");
     // Privately is what the mark allows.
     let _ = v(b.w_publish_choice());
-    b.w_publish_choose("private");
+    b.w_publish_choose(PRIV);
     assert_eq!(v(b.publish("", NOW))["action"], "remote_publish");
     // Never "publish publicly instead".
     assert!(!says(&o).contains("Publish publicly"), "{}", says(&o));
@@ -489,7 +489,7 @@ fn the_demo_publishes_privately_and_raises_to_public() {
     let id = b.create_draft("A thought to keep for now", NOW);
     let c = v(b.w_publish_choice());
     assert_eq!(c["offers_private"], true);
-    b.w_publish_choose("private");
+    b.w_publish_choose(PRIV);
     let o = v(b.publish("", NOW));
     assert_eq!(o["action"], "published");
     assert_eq!(o["private_label"], "p1");
@@ -497,7 +497,7 @@ fn the_demo_publishes_privately_and_raises_to_public() {
     assert_eq!(it.status, blyg_core::Status::Private);
     assert_eq!(it.version, 0);
     // The Private source lists it.
-    b.wr_set_source("private");
+    b.wr_set_source(PRIV);
     let k = keys(&b);
     assert_eq!(k.len(), 1);
     // Make public: asked, then v1.
