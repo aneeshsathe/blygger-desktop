@@ -19,6 +19,7 @@ import * as Wr from './writing.js';
 import { drawHub, hubUse } from './hub.js';
 import { KEYS, capsOf, helpHtml } from './keys.js';
 import { filterChips, pickFilter } from './parity.js'; // --- web-parity ---
+import { agDraw } from './agentic.js'; // --- web-agentic ---
 
 const win = $('#win'), omni = $('#omni'), ed = $('#ed'), list = $('#list'), pv = $('#pv');
 
@@ -154,6 +155,7 @@ function renderReading() {
   rmore = R.total > R.rows.length;
   stepButtons();
   const host = $('#d-stream');
+  if (agDraw(host, (k) => openReading(k))) { deskSources(); return; } // --- web-agentic --- the edition
   draw(host, R.rows.length
     ? R.rows.map(cardHtml).join('') + moreLine(R.total - R.rows.length)
     : R.loading ? LOADING_HTML

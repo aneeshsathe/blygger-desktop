@@ -10,6 +10,7 @@ export const KEYS = {
   newPost: '⌃N', search: '⌃L', publish: '⌃⏎', kind: '⌃T', preview: '⌃E', draft: '⌃D',
   del: '⌃⇧⌫', discard: '⌃⌥Z', link: '⌃K', quote: '⌃⇧K', saved: '⌃B', save: '⌃⌥B',
   open: '⌃O', versions: '⌃⇧Y', markAll: '⌃⌥A', filter: '⌃⌥F',
+  regenerate: '⌃⇧E', subscribeBlyg: '⌃⇧U', // --- web-agentic --- the Agentic feed
 };
 
 /** A chord's keys, one per cap (`esc` and arrows stay whole). */
@@ -27,5 +28,6 @@ export const HELP = [
   [KEYS.saved, 'Saved'], [KEYS.save, 'save or unsave'], [KEYS.versions, 'versions'],
   [KEYS.posts, 'Posts'], [KEYS.reading, 'Reading'], [KEYS.blyg, 'Blyg'],
   [KEYS.markAll, 'mark all read (Reading)'], [KEYS.filter, 'next filter (Posts)'],
+  [KEYS.regenerate, 'regenerate the Agentic feed'], [KEYS.subscribeBlyg, 'subscribe to the selected blyg (Agentic feed)'],
 ];
 export const helpHtml = () => HELP.map(([k, what]) => `${kbd(k)} ${what}`).join(' · ');

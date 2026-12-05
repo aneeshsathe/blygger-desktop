@@ -102,14 +102,14 @@ if [[ "${WASM_OPT:-0}" == 1 ]]; then
     -o "$DIST/pkg/blyg_web_bg.wasm" "$DIST/pkg/blyg_web_bg.wasm"
 fi
 cp "$HERE"/www/* "$DIST/"
-# One stylesheet, not five. index.html links burrow.css; the sources stay
-# one per area and are concatenated in the order the five <link>s had, so
-# the cascade is unchanged. (Five files all stood in front of the first
+# One stylesheet, not six. index.html links burrow.css; the sources stay
+# one per area and are concatenated in the order the <link>s had (agentic.css, 0.32.0, last), so
+# the cascade is unchanged. (Separate files all stood in front of the first
 # paint; src/web_polish_tests.rs holds the order and the request count.)
 cat "$HERE/www/style.css" "$HERE/www/phone.css" "$HERE/www/web-reading.css" \
-  "$HERE/www/writing.css" "$HERE/www/hub.css" > "$DIST/burrow.css"
+  "$HERE/www/writing.css" "$HERE/www/hub.css" "$HERE/www/agentic.css" > "$DIST/burrow.css"
 rm -f "$DIST/style.css" "$DIST/phone.css" "$DIST/web-reading.css" \
-  "$DIST/writing.css" "$DIST/hub.css"
+  "$DIST/writing.css" "$DIST/hub.css" "$DIST/agentic.css"
 # ET Book as the desktop app bundles it: its › and ‹ are real guillemets
 # (the faces in docs/prototype draw them as the ffl and ffi ligatures).
 cp "$ROOT"/crates/blyg-app/assets/fonts/et-book/et-book-roman-line-figures.ttf \

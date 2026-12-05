@@ -50,6 +50,7 @@ pub mod writing;
 // --- web-parity --- studio parity: mark all read, filters, updates, tokens
 pub mod parity;
 pub mod syndication; // --- syndication --- copies elsewhere (decision #98)
+pub mod web_agentic; // --- web-agentic --- who writes the Agentic feed (studio 0.75)
 
 /// The native app's view-model, compiled unchanged.
 #[path = "../../blyg-app/src/vm.rs"]
@@ -362,6 +363,8 @@ pub struct Burrow {
     // --- end web-writing ---
     /// --- web-parity --- the studio-parity screens' state.
     parity: parity::Parity,
+    /// --- web-agentic --- the Agentic feed tab and its settings.
+    ag: web_agentic::WebAgentic,
 }
 
 #[wasm_bindgen]
@@ -429,6 +432,7 @@ impl Burrow {
             // --- end web-reading ---
             writing: Default::default(), // --- web-writing ---
             parity: Default::default(),  // --- web-parity ---
+            ag: Default::default(),      // --- web-agentic ---
         }
     }
 
@@ -1116,3 +1120,6 @@ mod flow_tests; // the 0.29 flow pass: what felt lost, jumpy or chatty
 
 #[cfg(test)]
 mod web_polish_tests;
+
+#[cfg(test)]
+mod web_agentic_tests;

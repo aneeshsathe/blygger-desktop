@@ -979,6 +979,8 @@ impl Burrow {
                     ..
                 }
             )
+            // --- web-agentic --- hidden while off, if the owner chose so.
+            && (self.ag_tab_shown() || !matches!(e, Entry::Smart { smart: Smart::Agentic, .. }))
         });
         for e in entries {
             let row = match &e {
@@ -1283,6 +1285,7 @@ impl Burrow {
                 // asked by name (`parity::offered`).
                 self.wr.ops = Some(crate::parity::offered(&v));
                 // --- end web-parity ---
+                self.ag_capabilities(&v); // --- web-agentic ---
                 1
             }
             _ => 0,

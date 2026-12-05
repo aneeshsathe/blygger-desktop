@@ -24,7 +24,7 @@
 <!-- One stylesheet, not five: every one of them stood in front of the
      first paint, and a start asked the blyg's host for 32-34 things before
      it drew anything (user testing, 0.29.x). The sources stay one per area
-     (style, phone, --- web-reading ---, web-writing, hub); serve.sh
+     (style, phone, --- web-reading ---, web-writing, hub, --- web-agentic ---); serve.sh
      concatenates them into dist/burrow.css in this order, the cascade's,
      and src/web_polish_tests.rs holds both the order and the count. -->
 <link rel="stylesheet" href="burrow.css">
@@ -46,6 +46,7 @@
 <link rel="modulepreload" href="hub.js">
 <link rel="modulepreload" href="keys.js">
 <link rel="modulepreload" href="parity.js">
+<link rel="modulepreload" href="agentic.js"><!-- --- web-agentic --- -->
 <link rel="modulepreload" href="env.js">
 </head>
 <body>

@@ -238,7 +238,7 @@ fn a_cold_start_stays_within_its_request_budget() {
 /// first paint. The page links one, which `serve.sh` builds from the five
 /// sources in the cascade's order.
 #[test]
-fn the_page_links_one_stylesheet_built_from_the_five_sources() {
+fn the_page_links_one_stylesheet_built_from_the_area_sources() {
     let html = www("index.html");
     assert_eq!(
         html.matches(r#"rel="stylesheet""#).count(),
@@ -257,6 +257,7 @@ fn the_page_links_one_stylesheet_built_from_the_five_sources() {
         "web-reading.css",
         "writing.css",
         "hub.css",
+        "agentic.css",
     ];
     let at: Vec<usize> = order
         .iter()

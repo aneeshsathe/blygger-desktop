@@ -147,6 +147,11 @@ pub fn items(now: DateTime<Utc>) -> Vec<Item> {
 #[path = "../../blyg-app/src/fake/reading_seed.rs"]
 pub mod reading_seed;
 
+/// --- web-agentic --- The native fake's Agentic feed edition (a digest's,
+/// with a verified mention and a met blyg), compiled unchanged.
+#[path = "../../blyg-app/src/fake/studio069_seed.rs"]
+pub mod studio069_seed;
+
 /// Everything the Read tab shows: the fake's reading seed plus the
 /// shoreline post, with hopper membership filled in from the seed.
 pub struct Reading {

@@ -20,6 +20,7 @@ import * as Wr from './writing.js';
 // --- end web-writing ---
 import { drawHub, hubUse } from './hub.js';
 import { filterChips, pickFilter } from './parity.js'; // --- web-parity ---
+import { agDraw } from './agentic.js'; // --- web-agentic ---
 
 const app = $('#phone'), ta = $('#p-ta'), q = $('#p-q'), pv = $('#p-pv');
 let V;
@@ -160,6 +161,7 @@ function renderStream() {
   $('#p-tabn').textContent = R.unread ? String(R.unread) : '';
   if (!reading) return;
   phoneChip(); // --- web-reading --- what the stream shows --- end web-reading ---
+  if (agDraw($('#p-stream'), (k) => openReading(k))) { streamShown = 0; return; } // --- web-agentic ---
   streamShown = R.rows.length;
   draw($('#p-stream'), R.rows.length
     ? R.rows.map(cardHtml).join('') + streamMore(R.total - R.rows.length)
