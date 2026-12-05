@@ -227,6 +227,16 @@ you have unpublished edits, the text as it's published.
 The [web app](web-self-host.md#using-it) shows your posts in Reading the
 same way.
 
+### Private
+
+On a blyg with private posts, the sources pane lists **Private**, with how many
+it holds: your notebook, the posts you published privately. They read like
+Your blyg's posts, marked private, with no public link, reply or quote. **Make
+public** on one asks first, names the hoppers it will join, then publishes it
+publicly as v1 (see [Notebook mode](writing.md#notebook-mode-private-posts)).
+If this sign-in can't see private posts, Burrow says so once, with how to
+grant it.
+
 ### Hoppers
 
 A hopper is a collection of posts on your blyg: other people's posts and your
