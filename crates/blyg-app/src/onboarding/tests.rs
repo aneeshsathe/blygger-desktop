@@ -795,6 +795,8 @@ fn do_step(e: &mut Env, id: &str) {
         "capture" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-d")),
         "publish" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter")),
         "publish-note" => e.cx.simulate_keystrokes("enter"),
+        // --- 0.30.0 --- Notebook mode: ⌘⏎ opens the publish sheet.
+        "notebook" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter")),
         // --- 0.27.0 --- ⌘⏎, then the publish sheet's ⏎: the confirm step.
         "tangle" => {
             e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter"));
@@ -2676,4 +2678,36 @@ fn every_after_key_scene_does_its_steps_key() {
         idle.is_empty(),
         "tut-<id>+ scenes whose key the scene doesn't do: {idle:?}"
     );
+}
+
+/// --- 0.30.0 --- What's new in 0.30.0 starts at Notebook mode, in the
+/// publishing tour after the publish sheet, on both platforms' keys.
+#[test]
+fn the_0_30_card_starts_at_notebook_mode() {
+    let news = super::whats_new::since(Some("0.29.4"), "0.30.0");
+    assert_eq!(news.len(), 1);
+    assert_eq!(news[0].version, "0.30.0");
+    assert_eq!(news[0].first_step, Some("notebook"));
+    let step = &STEPS[steps::index("notebook").expect("the notebook step")];
+    assert_eq!(step.since, "0.30.0");
+    assert_eq!(steps::tour_of("notebook"), Some(feature("publishing")));
+    let tour = TOURS[feature("publishing")].steps;
+    let at = |id: &str| tour.iter().position(|s| *s == id).unwrap();
+    assert_eq!(at("notebook"), at("publish-note") + 1, "after the publish sheet");
+    for (p, key) in [
+        (crate::platform_text::Platform::Mac, "⌘⏎"),
+        (crate::platform_text::Platform::Windows, "Ctrl+Enter"),
+    ] {
+        let caption = step.caption.on(p);
+        for words in [
+            "Notebook mode",
+            "“Private”",
+            "“Make public”",
+            "“Add a private version of …”",
+            &format!("Press {key}."),
+        ] {
+            assert!(caption.contains(words), "{p:?}: {words}: {caption}");
+        }
+        assert_eq!(step.key_label.on(p), key);
+    }
 }
