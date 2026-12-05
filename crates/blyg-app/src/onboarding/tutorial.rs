@@ -1857,6 +1857,23 @@ impl MainView {
     /// pane or the Reader's post pane on the Reading screen, in a window
     /// wide enough. Never under the what's-new card or beside the lineage
     /// sheet (the card moves right for it).
+    /// Where the reader's web view is while the tour lets it show: from
+    /// its left edge to the window's right, the whole height (None while
+    /// it's hidden).
+    fn tutorial_reader_rect(&self, window: &Window) -> Option<Rect> {
+        if self.tutorial_hides_reader(window) {
+            return None;
+        }
+        let vp = window.viewport_size();
+        let (full, h) = (f32::from(vp.width), f32::from(vp.height));
+        let w = self.tutorial_content_w(full);
+        let left = match self.reading.mode {
+            ReadMode::Stream => w - stream_pane_w(w),
+            ReadMode::Reader => self.tutorial_reading_region(Region::ReaderPost, w, h)?.0,
+        };
+        Some((left, 0., full - left, h))
+    }
+
     pub(crate) fn tutorial_hides_reader(&self, window: &Window) -> bool {
         let Some(t) = self.onboarding.tutorial.as_ref() else {
             return false;
@@ -1984,14 +2001,21 @@ impl MainView {
             let lineage = self.lineage_open() || step.region == Region::QuietSetting;
             let vp = window.viewport_size();
             let (w, h) = (f32::from(vp.width), f32::from(vp.height));
-            // A web view (the reader, the browser pane) draws over the card
-            // wherever they meet: the card moves only while none is up (the
-            // reader stays clear of the bottom left, tutorial_hides_reader).
-            let web = !self.tutorial_hides_reader(window)
-                || self.browser_rects(w, h).is_some()
-                || (self.reading.view != View::Reading && self.studio.view.preview_visible());
-            let ring = self.tutorial_ring(step.region, window, cx).filter(|_| !web);
-            match card_corner(ring, w, h, card_h_for(caption.chars().count())) {
+            // A web view (the reader, the browser pane, the preview) draws
+            // over the card wherever they meet: the card goes only where
+            // none is (the reader stays clear of the bottom left,
+            // tutorial_hides_reader). The preview's place isn't known here:
+            // while it's up the card stays bottom left.
+            let preview = self.reading.view != View::Reading && self.studio.view.preview_visible();
+            let web: Vec<Rect> = self
+                .tutorial_reader_rect(window)
+                .into_iter()
+                .chain(self.browser_rects(w, h).map(|[pane, _]| pane))
+                .collect();
+            let ring = self
+                .tutorial_ring(step.region, window, cx)
+                .filter(|_| !preview);
+            match card_corner(ring, &web, w, h, card_h_for(caption.chars().count())) {
                 Corner::BottomLeft if lineage => Corner::BottomRight,
                 c => c,
             }
@@ -2094,17 +2118,20 @@ impl MainView {
             .map(|d| match corner {
                 Corner::BottomLeft | Corner::TopLeft => d.left(px(CARD_LEFT)),
                 Corner::BottomRight | Corner::TopRight => d.right(px(CARD_LEFT)),
+                Corner::BottomAt(x) => d.left(px(x)),
             })
             .map(|d| match corner {
                 Corner::TopLeft | Corner::TopRight => d.top(px(CARD_TOP)),
                 // Above the compose box when the step is about it.
-                Corner::BottomLeft | Corner::BottomRight => d.bottom(px(STATUS_H
-                    + 14.
-                    + if step.region == Region::Compose {
-                        self.tutorial_compose_h()
-                    } else {
-                        0.
-                    })),
+                Corner::BottomLeft | Corner::BottomRight | Corner::BottomAt(_) => {
+                    d.bottom(px(STATUS_H
+                        + 14.
+                        + if step.region == Region::Compose {
+                            self.tutorial_compose_h()
+                        } else {
+                            0.
+                        }))
+                }
             })
             .w(px(CARD_W))
             .max_w(relative(0.9))
@@ -2736,22 +2763,29 @@ pub(crate) const DEMO_ACTS: &[&str] = &[
 ];
 
 /// Where the tour card sits in the window.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Corner {
     BottomLeft,
     BottomRight,
     TopRight,
     TopLeft,
+    /// --- ux 0.30 --- At the bottom, its left edge at this x: just right
+    /// of a ring down the window's left side (the sources), where a web
+    /// view on the right leaves no corner.
+    BottomAt(f32),
 }
 
 /// The card's gap below the title bar, at the top corners.
 const CARD_TOP: f32 = crate::app::TITLEBAR_H + 40.;
 
-/// The corner for a card `card_h` tall in a `w` × `h` window, clear of the
-/// step's ring: bottom left as ever, else bottom right, top right, top left
-/// (ux 0.29: the card covered what about ten steps point at). Nowhere
-/// clear: bottom left.
-pub(crate) fn card_corner(ring: Option<Rect>, w: f32, h: f32, card_h: f32) -> Corner {
+/// The place for a card `card_h` tall in a `w` × `h` window, clear of the
+/// step's ring and of every web view in `web` (one draws over the card):
+/// bottom left as ever, else bottom right, top right, top left (ux 0.29:
+/// the card covered what about ten steps point at), else just right of the
+/// ring at the bottom (ux 0.30: with the reader up, a ring down the left
+/// side left no corner). Nowhere clear: bottom left, which the reader
+/// keeps clear of.
+pub(crate) fn card_corner(ring: Option<Rect>, web: &[Rect], w: f32, h: f32, card_h: f32) -> Corner {
     let Some(ring) = ring else {
         return Corner::BottomLeft;
     };
@@ -2762,7 +2796,9 @@ pub(crate) fn card_corner(ring: Option<Rect>, w: f32, h: f32, card_h: f32) -> Co
         Corner::BottomRight => (w - CARD_LEFT - card_w, bottom, card_w, card_h),
         Corner::TopRight => (w - CARD_LEFT - card_w, CARD_TOP, card_w, card_h),
         Corner::TopLeft => (CARD_LEFT, CARD_TOP, card_w, card_h),
+        Corner::BottomAt(x) => (x, bottom, card_w, card_h),
     };
+    let beside = ring.0 + ring.2 + CARD_LEFT;
     [
         Corner::BottomLeft,
         Corner::BottomRight,
@@ -2770,7 +2806,11 @@ pub(crate) fn card_corner(ring: Option<Rect>, w: f32, h: f32, card_h: f32) -> Co
         Corner::TopLeft,
     ]
     .into_iter()
-    .find(|c| !overlaps(ring, at(*c)))
+    .chain((beside + card_w + CARD_LEFT <= w).then_some(Corner::BottomAt(beside)))
+    .find(|c| {
+        let r = at(*c);
+        !overlaps(ring, r) && !web.iter().any(|v| overlaps(*v, r))
+    })
     .unwrap_or(Corner::BottomLeft)
 }
 
