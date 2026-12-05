@@ -891,6 +891,12 @@ impl MainView {
             crate::app::reading::agentic_writer::WriteAgenticEdition,
             Key::AgenticWrite
         );
+        // --- 0.31.0 ---
+        let d = on!(
+            d,
+            crate::app::reading::agentic::RegenerateAgentic,
+            Key::AgenticRegenerate
+        );
         // --- tangles ---
         let d = on!(d, crate::app::trails::PublishTrail, Key::Trail);
         let d = on!(d, crate::app::tray::AddToTray, Key::Tray);
@@ -1384,6 +1390,18 @@ impl MainView {
             Setup::FeedOrder => {
                 self.tutorial_reading(ReadMode::Reader, window, cx);
                 self.set_reader_order(blyg_core::order::ReaderOrder::PaceLayered, cx);
+                cx.notify();
+            }
+            // --- 0.31.0 --- The tour's own sample blyg (never yours) hands
+            // its Agentic feed to the built-in digest, so ⇧⌘E has a writer.
+            Setup::AgenticDigest => {
+                self.tutorial_setup(Setup::FeedOrder, window, cx);
+                if let Ok(mut s) = self.backend.server_ai_settings() {
+                    s.agentic_driver = Some(blyg_core::agentic::Driver::Resident);
+                    if self.backend.save_server_ai_settings(&s).is_ok() {
+                        self.reading.agentic.driver = s.agentic_driver;
+                    }
+                }
                 cx.notify();
             }
             // --- 0.26.0 --- Settings over the published post, at the row.

@@ -94,8 +94,8 @@ right.
   its headline, a short summary and why it's there. The tab shows it under
   the name your blyg gives it (set in Blyg › AI on Your Blyg…); j/k step
   through its posts, ⏎ opens one, and a post not on this Mac yet says so and
-  arrives with the next sync. Your blyg's own assistant isn't built yet, so
-  **Burrow's own AI can write the edition** with the provider you set up in
+  arrives with the next sync. When your blyg hands the feed to an external
+  agent (below), **Burrow's own AI can be that agent** with the provider you set up in
   Settings › AI: press ⌥⌘E in the tab (or Blyg › Write an Agentic Feed
   Edition Now, or click "Write an edition now" above it), or turn on
   Settings › Agentic feed › "Write the edition after a sync" to have one
