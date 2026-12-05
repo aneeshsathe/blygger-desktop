@@ -230,17 +230,22 @@ fn publish_sheet_shift_enter_publishes_privately(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter"));
     cx.run_until_parked();
-    assert!(view.read_with(cx, |v, _| v
-        .sheet
-        .get::<crate::app::PublishSheet>()
-        .is_some_and(|s| s.choice.offers_private)));
+    assert!(view.read_with(cx, |v, _| {
+        v.sheet
+            .get::<crate::app::PublishSheet>()
+            .is_some_and(|s| s.choice.offers_private)
+    }));
     cx.simulate_input("kept to myself");
     cx.simulate_keystrokes("shift-enter");
     crate::test_wait::until(cx, "the private publish to land", |_| {
         fake.item(&id).unwrap().status == Status::Private
     });
     let item = fake.item(&id).unwrap();
-    assert_eq!((item.status, item.version), (Status::Private, 0), "never public");
+    assert_eq!(
+        (item.status, item.version),
+        (Status::Private, 0),
+        "never public"
+    );
     assert!(view.read_with(cx, |v, _| !v.sheet.is_open()));
 }
 
