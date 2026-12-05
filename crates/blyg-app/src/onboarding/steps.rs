@@ -553,6 +553,28 @@ pub const STEPS: &[Step] = &[
         settle: false,
         stay: false,
     },
+    // --- 0.30.0 --- Notebook mode: a blyg that publishes privately.
+    Step {
+        id: "notebook",
+        since: "0.30.0",
+        title: ui_text("Notebook mode: private by default"),
+        caption: ui_text(
+            "A blyg in Notebook mode publishes privately unless you say otherwise. Reading \
+                  lists those posts under “Private”, marked private, with no public link, \
+                  reply or quote. On a private card, “Make public” asks first and names the \
+                  hoppers the post will join. On such a blyg the publish sheet says “Add a \
+                  private version of …”, and a post never published offers “Publish \
+                  privately”. Press ⌘⏎.",
+        ),
+        keys: &[Key::Publish],
+        key_label: ui_text("⌘⏎"),
+        region: Region::Editor,
+        button: Some("Publish"),
+        setup: Setup::Publishable,
+        pause_ms: 1600,
+        settle: false,
+        stay: false,
+    },
     Step {
         id: "full-editor",
         since: "0.1.0",
@@ -2138,6 +2160,7 @@ pub const TOURS: &[Tour] = &[
         steps: &[
             "publish",
             "publish-note",
+            "notebook",
             "versions",
             "discard",
             "conflict",

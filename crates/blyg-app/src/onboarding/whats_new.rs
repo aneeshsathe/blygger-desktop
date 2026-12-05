@@ -26,6 +26,11 @@ pub struct Release {
 }
 
 pub const RELEASES: &[Release] = &[
+    // --- 0.30.0 --- Notebook mode.
+    Release {
+        version: "0.30.0",
+        first_step: Some("notebook"),
+    },
     // --- agentic writer ---
     Release {
         version: "0.29.0",
