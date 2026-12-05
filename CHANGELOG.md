@@ -22,6 +22,55 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.31.0] - 2026-12-05
+
+Parity with blygger-studio 0.75. Your blyg now says who writes its Agentic
+feed — its built-in digest, an external agent (Burrow's own AI is one) or
+nobody — and Burrow follows it: Regenerate now for the digest, the digest's
+mentions and newly met blygs as cards you can walk with j/k and subscribe to,
+and Burrow's writer standing aside when the blyg writes the feed itself.
+Discover says who writes each blyg and which client publishes it. The tour
+has a step for the Agentic feed's driver, and What's new starts there.
+
+### Added
+- **Agentic feed: who writes it (studio 0.75).** Blyg › AI on Your Blyg…
+  › Agentic feed chooses the built-in digest, an external agent (Burrow's
+  own AI is one) or off, how often the digest writes (every hour, every day
+  at 7:00, every Monday at 7:00), and, while off, hiding the tab in Reading.
+  Each is sent alone (`agenticDriver`, `agenticFrequency`, `agenticHidden`),
+  and shown only where the blyg has it.
+- **Agentic feed: Regenerate now.** While the built-in digest writes the
+  feed, ⇧⌘E (Ctrl+Shift+X on Windows; Blyg › Regenerate the Agentic Feed
+  Now, or the chip under the masthead) asks the blyg for a fresh edition,
+  saying "Regenerating…" while it works. Asked only where the blyg's
+  capabilities list `regenerateAgentic`. Off, the tab says so.
+- **Agentic feed: entries from outside your reading.** The digest's verified
+  mentions of your posts ("Ada quoted your post", opening their page, and
+  "your post" opening yours) and the latest from blygs it met (opening the
+  post read live, with Subscribe…, ⇧⌘U, Alt+U on Windows). j/k stop on
+  these cards between your posts, ⏎ opens one, and ⇧⌘U follows the selected
+  card's blyg (with none selected, a peeked post's). `reading/agentic.rs`,
+  `blyg_core::agentic`.
+- **Agentic feed: Burrow's writer defers to the driver.** ⌥⌘E writes an
+  edition only while an external agent writes the feed; with the built-in
+  digest it says so (and Regenerate now's key), and while off, where to
+  turn it on.
+- **Discover: each row says who writes the blyg and which client publishes
+  it.** "by Ada · client blygger-studio/0.75.0" under the address, from the
+  directory's `author`, `generator` and `generatorUrl` (studio 0.75). A name
+  with an https link opens in your browser by a click, or **a** (author) and
+  **c** (client) on the selected row; the keys row shows them when the row
+  has the link. An older directory without these fields shows rows as before
+  (`crates/blyg-core/src/discover.rs`, `crates/blyg-app/src/reading/discover.rs`).
+- **Extensions: Manage says why a capability isn't granted.** "Waiting for
+  you to allow (Allow…)" while the extension is on, "Asks to, once you turn it
+  on" while it's off, instead of "Not allowed". The tour's sample folders are
+  named "the tour's Notes folder" in the Manage, permission and library
+  sheets, not by their path in the data folder
+  (`crates/blyg-app/src/extensions/words.rs`).
+- **Tour: the card keeps clear of what its step rings**, a web view up or
+  not (`crates/blyg-app/src/onboarding/tutorial.rs`).
+
 ## [0.30.0] - 2026-12-04
 
 Notebook mode, the private half of studio 0.75. A blyg can publish
