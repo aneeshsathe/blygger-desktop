@@ -217,34 +217,78 @@ fn regenerate_and_subscribe_have_keys() {
     assert_eq!(crate::keymap::respell_for_windows("cmd-shift-u"), "alt-u");
 }
 
-/// The key subscribes to the blyg of the remote card chosen last, else the
-/// first remote card whose blyg isn't followed.
+/// j/k walk every card in the edition's order: the posts the list shows
+/// (held, matching the search) and the outside cards between them, which
+/// aren't rows. A held post another section repeats is one stop.
 #[test]
-fn the_subscribe_key_finds_its_blyg() {
+fn j_and_k_walk_every_card_in_the_editions_order() {
+    use super::agentic::Step;
+    use blyg_core::{RemoteId, SubId};
+    let mut a = Agentic::default();
+    a.set_edition(Some(edition_of(vec![
+        json!({ "sub": "sub-a", "remoteId": "r1", "entry": {} }),
+        mention(Some("Ada"), "transclusion", None),
+        json!({ "sub": "sub-a", "remoteId": "r2", "entry": {} }),
+        remote(None, true),
+        json!({ "sub": "sub-a", "remoteId": "r1", "entry": {} }),
+    ])));
+    let r1 = (SubId::from("sub-a"), RemoteId::from("r1"));
+    // r2 isn't held (or the search hides it): not a stop.
+    let shown = vec![r1.clone()];
+    assert_eq!(
+        a.steps(&shown),
+        vec![
+            Step::Held(r1.clone()),
+            Step::Outside(0, 1),
+            Step::Outside(0, 3)
+        ]
+    );
+    assert_eq!(a.step(&shown, None, 1), Some(Step::Held(r1.clone())));
+    assert_eq!(a.step(&shown, Some(&r1), 1), Some(Step::Outside(0, 1)));
+    a.select_outside(Some((0, 1)));
+    assert_eq!(a.step(&shown, Some(&r1), 1), Some(Step::Outside(0, 3)), "from the card");
+    assert_eq!(a.step(&shown, None, -1), Some(Step::Held(r1.clone())));
+    a.select_outside(Some((0, 3)));
+    assert_eq!(a.step(&shown, None, 1), None, "the last stop");
+}
+
+/// ⇧⌘U subscribes to the selected remote card's blyg; a mention card, or
+/// no card, names none (the peeked post is the key's only other target).
+#[test]
+fn the_subscribe_key_takes_the_selected_remote_card() {
     let mut a = Agentic::default();
     a.set_edition(Some(edition_of(vec![
         mention(Some("Ada"), "transclusion", None),
-        json!({ "remote": { "origin": "https://followed.blyg.example.com", "id": "f1" },
-                "site": { "title": null, "listed": false } }),
         remote(None, true),
     ])));
-    let followed = |o: &str| o.contains("followed");
+    assert_eq!(a.selected_remote(), None, "nothing selected");
+    a.select_outside(Some((0, 1)));
     assert_eq!(
-        a.subscribe_target(followed).as_deref(),
+        a.selected_remote().as_deref(),
         Some("https://bea.blyg.example.com")
     );
-    a.choose_outside(0, 1);
-    assert_eq!(
-        a.subscribe_target(followed).as_deref(),
-        Some("https://followed.blyg.example.com"),
-        "the card chosen"
+    a.select_outside(Some((0, 0)));
+    assert_eq!(a.selected_remote(), None, "a mention has no blyg to follow");
+    a.set_edition(None);
+    assert_eq!(a.selected_outside(), None, "a new edition, nothing selected");
+}
+
+/// Burrow's own writer writes only while an outside agent writes the feed
+/// (Burrow is then that agent): resident or off, ⌥⌘E says who writes it.
+#[test]
+fn the_writer_defers_to_the_driver() {
+    use super::agentic_writer::driver_says;
+    assert_eq!(driver_says(None), None, "an older studio");
+    assert_eq!(driver_says(Some(Driver::External)), None);
+    let resident = driver_says(Some(Driver::Resident)).expect("says who");
+    assert!(resident.contains("built-in digest"), "{resident}");
+    assert!(
+        resident.contains(crate::keymap::hint("⇧⌘E")),
+        "Regenerate now, with its key: {resident}"
     );
-    a.choose_outside(0, 0);
-    assert_eq!(
-        a.subscribe_target(followed).as_deref(),
-        Some("https://bea.blyg.example.com"),
-        "a mention card has no blyg to follow"
-    );
+    let off = driver_says(Some(Driver::Off)).expect("says it's off");
+    assert!(off.contains("off"), "{off}");
+    assert!(off.contains("Blyg › AI on Your Blyg…"), "{off}");
 }
 
 const CONNECTED: &str = "# test config\nblyg-url = https://blyg.example.com\n";
@@ -397,4 +441,69 @@ fn the_outside_cards_are_drawn(cx: &mut TestAppContext) {
     });
     assert_eq!(kinds, (true, true), "the sample has both kinds");
     assert!(cx.debug_bounds("agentic-subscribe").is_some());
+}
+
+/// Keyboard only: j reaches the mention and remote cards, ⏎ on a remote
+/// card opens its post (read live), and ⇧⌘U subscribes to that card's blyg.
+#[gpui_kit::test]
+fn j_reaches_the_outside_cards_and_enter_opens_one(cx: &mut TestAppContext) {
+    let (view, fake, cx) = setup(cx);
+    show_agentic(&view, cx);
+    crate::test_wait::until(cx, "the edition", |cx| {
+        view.read_with(cx, |v, _| v.reading.agentic.edition().is_some())
+    });
+    settle(cx);
+    let remote = |view: &Entity<MainView>, cx: &mut VisualTestContext| {
+        view.read_with(cx, |v, _| v.reading.agentic.selected_remote())
+    };
+    let mut seen_mention = false;
+    for _ in 0..40 {
+        if remote(&view, cx).is_some() {
+            break;
+        }
+        cx.simulate_keystrokes("j");
+        settle(cx);
+        seen_mention |= view.read_with(cx, |v, _| {
+            v.reading.agentic.selected_outside().is_some()
+                && v.reading.agentic.selected_remote().is_none()
+        });
+    }
+    assert!(seen_mention, "j stops on the mention card");
+    assert_eq!(
+        remote(&view, cx).as_deref(),
+        Some("https://heron.blyg.example.com"),
+        "j reaches the remote card"
+    );
+    cx.simulate_keystrokes("enter");
+    settle(cx);
+    crate::test_wait::until(cx, "the post read live", |_| {
+        fake.public_fetches().iter().any(|f| f.contains("estuary-1"))
+    });
+    cx.dispatch_action(super::agentic::SubscribeToThisBlyg);
+    settle(cx);
+    let typed = view.read_with(cx, |v, cx| match v.reading.sheet.as_ref() {
+        Some(super::RSheet::Subscribe { input, .. }) => Some(input.read(cx).value().to_string()),
+        _ => None,
+    });
+    assert_eq!(typed.as_deref(), Some("https://heron.blyg.example.com"));
+}
+
+/// While the built-in digest writes the feed, ⌥⌘E writes nothing and says
+/// who does.
+#[gpui_kit::test]
+fn the_write_key_says_who_writes_the_feed(cx: &mut TestAppContext) {
+    let (view, fake, cx) = setup(cx);
+    fake.set_server_ai(|s| s.agentic_driver = Some(Driver::Resident));
+    show_agentic(&view, cx);
+    crate::test_wait::until(cx, "the driver read", |cx| {
+        view.read_with(cx, |v, _| v.reading.agentic.regenerates())
+    });
+    cx.dispatch_action(super::agentic_writer::WriteAgenticEdition);
+    settle(cx);
+    let toast = view.read_with(cx, |v, _| v.toast.as_ref().map(|t| t.text.to_string()));
+    assert_eq!(
+        toast,
+        super::agentic_writer::driver_says(Some(Driver::Resident))
+    );
+    assert_eq!(fake.agentic_puts(), 0, "nothing written");
 }
