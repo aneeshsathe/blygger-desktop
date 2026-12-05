@@ -20,7 +20,7 @@
 //!   blyg the digest met (read live in Peek, with Subscribe).
 //!
 //! Everything in an edition is remote input: the page draws it as text
-//! (`www/agentic.js` escapes every field), and links are http(s) only
+//! (`www/web-reading.js`'s `--- web-agentic ---` part escapes every field), and links are http(s) only
 //! (`blyg_core::agentic` drops any other). The web app has no writer of
 //! its own, so there's nothing here to defer to the driver.
 

@@ -19,7 +19,7 @@ import * as Wr from './writing.js';
 import { drawHub, hubUse } from './hub.js';
 import { KEYS, capsOf, helpHtml } from './keys.js';
 import { filterChips, pickFilter } from './parity.js'; // --- web-parity ---
-import { agDraw } from './agentic.js'; // --- web-agentic ---
+import { agDraw } from './web-reading.js'; // --- web-agentic ---
 
 const win = $('#win'), omni = $('#omni'), ed = $('#ed'), list = $('#list'), pv = $('#pv');
 

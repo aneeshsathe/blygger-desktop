@@ -1,4 +1,4 @@
-/* --- web-agentic --- The Agentic feed's edition (agentic.js): a masthead,
+/* --- web-agentic --- The Agentic feed's edition (web-reading.js, its --- web-agentic --- part): a masthead,
    sections of cards, the assistant's words set apart (✦, italic). */
 .ag-edition { padding: 14px 18px 28px; font-family: var(--fbody); color: var(--c-ink); }
 .ag-mast { border-bottom: 2px solid var(--c-ink); padding-bottom: 10px; margin-bottom: 6px; }

@@ -20,7 +20,7 @@ import * as Wr from './writing.js';
 // --- end web-writing ---
 import { drawHub, hubUse } from './hub.js';
 import { filterChips, pickFilter } from './parity.js'; // --- web-parity ---
-import { agDraw } from './agentic.js'; // --- web-agentic ---
+import { agDraw } from './web-reading.js'; // --- web-agentic ---
 
 const app = $('#phone'), ta = $('#p-ta'), q = $('#p-q'), pv = $('#p-pv');
 let V;

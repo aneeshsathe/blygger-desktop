@@ -453,7 +453,7 @@ fn www(name: &str) -> String {
 
 #[test]
 fn the_page_opens_outside_cards_as_outside_links_and_draws_text_only() {
-    let js = www("agentic.js");
+    let js = www("web-reading.js");
     assert!(
         js.contains("'noopener,noreferrer'"),
         "a mention's page opens with no opener or referrer"

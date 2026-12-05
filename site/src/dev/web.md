@@ -178,7 +178,9 @@ partial `PATCH /api/settings`; the sources pane and the phone's row leave
 the tab out while it's off and hidden. Every text in an edition is drawn as
 text, and links are http(s) only (`blyg_core::agentic`). The demo shows the
 native fake's digest edition, with one mention and one met blyg. The code is
-`src/web_agentic.rs` and `www/agentic.js`.
+`src/web_agentic.rs` and the `--- web-agentic ---` part of
+`www/web-reading.js` (not a module of its own: a cold start asks for no
+more than it did).
 <!-- --- end web-agentic --- -->
 <!-- --- web-parity --- -->
 ## Studio parity

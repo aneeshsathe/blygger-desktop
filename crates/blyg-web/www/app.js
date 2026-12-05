@@ -18,7 +18,7 @@ import { initPhone, render as renderPhone, showPhone } from './phone.js';
 import { initWebReading } from './web-reading.js';
 // --- end web-reading ---
 import './parity.js'; // --- web-parity --- studio-parity screens
-import { initAgentic } from './agentic.js'; // --- web-agentic ---
+import { initAgentic } from './web-reading.js'; // --- web-agentic ---
 
 const narrow = matchMedia('(max-width: 700px)');
 function chooseLayout() {

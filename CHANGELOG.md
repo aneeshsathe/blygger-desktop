@@ -37,7 +37,7 @@ them in here.
   Regenerate now (⌃⇧E) asks it for a fresh edition and says
   "Regenerating…" while it works. An empty tab says what the built-in
   digest, an external agent or an off feed means for it.
-  `crates/blyg-web/src/web_agentic.rs`, `crates/blyg-web/www/agentic.js`.
+  `crates/blyg-web/src/web_agentic.rs`, `crates/blyg-web/www/web-reading.js`.
 - **Web app: Blyg › Agentic feed.** Who writes the feed (the built-in
   digest, an external agent, or off), how often the digest writes it, and
   hiding the tab while it's off, each shown only where your blyg has the
