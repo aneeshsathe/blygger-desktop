@@ -26,6 +26,7 @@ fn item(id: &str) -> Item {
 
 fn facts(current: Option<&Item>) -> Facts<'_> {
     Facts {
+        default_private: false, // --- private items ---
         current,
         view: ViewMode::Write,
         screen: Screen::Posts,

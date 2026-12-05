@@ -8,9 +8,9 @@
 //! counts or indexes it (25 of them, measured); the wave that builds the
 //! Notebook screens seeds its own, with the tests that read it.
 //!
-//! A private post's `Item::status` is a `Draft` here as it is everywhere
-//! (contract 7's fifth status has no local variant:
-//! `blyg_core::PrivateState`); what says it is private is `private_state`.
+//! A private post's `Item::status` is `Status::Private`, as the store reads
+//! it from the blyg's own word; what the status cannot carry (the p-counter)
+//! is `private_state`.
 
 use super::*;
 use blyg_core::api::wire::ItemHopper;
@@ -20,6 +20,11 @@ use blyg_core::{PrivateState, PrivateVersion, Visibility};
 /// notebook starts empty (see `FakeBackend::with_timing`): a private post
 /// appears when one is published here.
 pub(super) type Notebook = Vec<(LocalId, Vec<PrivateVersion>)>;
+
+/// --- private items --- The one private post `BLYGGER_FAKE_NOTEBOOK=1`
+/// seeds. Invented content, no brackets a renderer would read
+/// (`fake/sample_html_tests.rs`).
+pub(super) const SAMPLE_MD: &str = "Three things I only half believe\n\nKept here while they are still wrong:      that a reading list is a kind of weather report, that every archive is an      argument, and that the best note is the one you had to walk to.";
 
 impl FakeBackend {
     pub(super) fn default_visibility(&self) -> Visibility {
@@ -34,7 +39,13 @@ impl FakeBackend {
         let st = self.lock();
         let held = st.private.iter().find(|(p, _)| p == id);
         PrivateState {
-            private: held.is_some(),
+            // The item's own word, as the store reads it. The history
+            // outlives it: a post raised to public still names its
+            // p-numbers.
+            private: st
+                .items
+                .iter()
+                .any(|i| &i.local_id == id && i.status == Status::Private),
             version: held.and_then(|(_, vs)| vs.iter().map(|v| v.version).max()),
             tainted: false,
         }
@@ -45,7 +56,7 @@ impl FakeBackend {
         let held: Vec<Item> = st
             .items
             .iter()
-            .filter(|i| st.private.iter().any(|(p, _)| p == &i.local_id))
+            .filter(|i| i.status == Status::Private)
             .cloned()
             .collect();
         Self::sorted(&held)
@@ -53,6 +64,13 @@ impl FakeBackend {
 
     pub(super) fn private_history_served(&self) -> bool {
         true
+    }
+
+    /// Tests: the sample blyg's `defaultVisibility` (Notebook mode when it
+    /// is private), as a blyg's settings carry it.
+    #[cfg(test)]
+    pub fn set_default_visibility(&self, v: Visibility) {
+        self.lock().rd.settings.default_visibility = Some(v);
     }
 
     pub(super) fn private_versions(&self, id: &LocalId) -> Result<Vec<PrivateVersion>> {
@@ -97,8 +115,18 @@ impl FakeBackend {
         id: &LocalId,
         note: Option<&str>,
     ) -> Result<PublishOutcome> {
-        simulate_latency(self.timing.publish);
-        self.remote_guard()?;
+        self.publish_as(id, note, Some(Visibility::Private))
+    }
+
+    /// [`FakeBackend::publish_privately`] without the pretend network: the
+    /// one place the sample blyg's notebook changes, so the startup seed
+    /// (`BLYGGER_FAKE_NOTEBOOK`) and a publish in the running app leave the
+    /// same state.
+    pub(super) fn private_publish_now(
+        &self,
+        id: &LocalId,
+        note: Option<&str>,
+    ) -> Result<PublishOutcome> {
         let it = self.item(id).ok_or(CoreError::NotFound)?;
         if it.version > 0 {
             // The studio answers 409 for this; Burrow refuses it locally.
@@ -108,7 +136,21 @@ impl FakeBackend {
         let (version, sink) = {
             let mut st = self.lock();
             let at = Utc::now().to_rfc3339();
-            let server = it.server_id.map(|s| s.0).unwrap_or_default();
+            let n = st.next_id;
+            st.next_id += 1;
+            // A private publish reaches the blyg, so the item gets its
+            // server id there as a public publish does (`fake/posts.rs`).
+            let server = st
+                .items
+                .iter_mut()
+                .find(|i| &i.local_id == id)
+                .map(|i| {
+                    i.server_id
+                        .get_or_insert_with(|| ServerId(format!("01J9P{n:021}")))
+                        .0
+                        .clone()
+                })
+                .unwrap_or_default();
             if !st.private.iter().any(|(p, _)| p == id) {
                 st.private.push((id.clone(), Vec::new()));
             }
@@ -127,8 +169,11 @@ impl FakeBackend {
                 content_html: blyg_render::render_markdown(&md),
             });
             if let Some(held) = st.items.iter_mut().find(|i| &i.local_id == id) {
+                held.status = Status::Private;
+                held.permalink = None;
                 held.dirty = false;
                 held.pending_sync = false;
+                held.updated = Utc::now().to_rfc3339();
             }
             st.synced.insert(id.clone(), md);
             (version, st.sink.clone())

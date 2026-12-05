@@ -206,6 +206,11 @@ pub fn save_draft(data_dir: Option<&Path>, text: &str) {
 /// can't be quoted that way.
 fn quote_for(this: &MainView) -> Option<String> {
     let o = this.reading.opened.as_ref()?;
+    // --- private items --- the card above this bar offers no Quote either:
+    // a publish naming a private post is refused.
+    if this.is_private_row(&o.key) {
+        return None;
+    }
     let item = &o.item;
     let blyg = this
         .reading

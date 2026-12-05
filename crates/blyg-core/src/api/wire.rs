@@ -157,10 +157,9 @@ impl WireItem {
         parse_status(&self.status)
     }
 
-    /// --- private items --- The blyg's own word: `status: "private"`. Asked
-    /// rather than [`WireItem::local_status`], which reads a private item as
-    /// a [`Status::Draft`] (contract 7's fifth status has no local variant:
-    /// `model::PrivateState`).
+    /// --- private items --- The blyg's own word: `status: "private"`, asked
+    /// of the wire rather than of the parsed [`Status::Private`], so a
+    /// spelling this build doesn't know still reads as "not private".
     pub fn is_private(&self) -> bool {
         self.status == PRIVATE_STATUS
     }
@@ -409,8 +408,9 @@ pub fn kind_str(k: Kind) -> &'static str {
 
 /// --- private items --- The blyg's `Item.status` for a private item
 /// (contract 6.4.0). It is stored verbatim in `items.status` (see
-/// `store::merge_one` and `store::insert_wire`), so the store is where the
-/// answer comes from (`Store::private_state`), and this is its one spelling.
+/// `store::merge_one` and `store::insert_wire`), and this is its one
+/// spelling: `parse_status` reads it as [`Status::Private`] and
+/// `status_str` writes it back.
 pub const PRIVATE_STATUS: &str = "private";
 
 pub fn parse_status(s: &str) -> Status {
@@ -419,9 +419,10 @@ pub fn parse_status(s: &str) -> Status {
         "withdrawn" => Status::Withdrawn,
         // Local-only (never on the wire): stored in `items.status`.
         "scratch" => Status::Scratch,
-        // `private` (contract 6.4.0) lands here too: it is published, but
-        // not publicly, and no local `Status` says that yet. What a caller
-        // asks instead is `Store::private_state` / `WireItem::is_private`.
+        // --- private items --- published to the notebook only (contract
+        // 7.0.0). How far its history has got, and whether its working copy
+        // drew on a private item, are `Store::private_state`.
+        PRIVATE_STATUS => Status::Private,
         _ => Status::Draft,
     }
 }
@@ -432,6 +433,9 @@ pub fn status_str(s: Status) -> &'static str {
         Status::Public => "public",
         Status::Withdrawn => "withdrawn",
         Status::Scratch => "scratch",
+        // The one spelling (`PRIVATE_STATUS`), so the word the store writes
+        // and the word a served item carries cannot drift apart.
+        Status::Private => PRIVATE_STATUS,
     }
 }
 

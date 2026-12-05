@@ -290,6 +290,8 @@ fn status_name(s: Status) -> &'static str {
         Status::Public => "public",
         Status::Withdrawn => "withdrawn",
         Status::Scratch => "scratch",
+        // --- private items --- the blyg's own word.
+        Status::Private => blyg_core::api::wire::PRIVATE_STATUS,
     }
 }
 

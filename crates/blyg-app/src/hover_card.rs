@@ -263,6 +263,15 @@ pub fn own_card(i: &Item, quote: bool) -> Card {
             meta.push("withdrawn".into());
             (None, Some("You withdrew it.".to_string()))
         }
+        // --- private items --- published to your notebook: there is a
+        // version, but no public route serves it, so nothing may quote it.
+        Status::Private => {
+            meta.push(crate::vm::PRIVATE_LABEL.into());
+            (
+                excerpt_of(&i.content_md, ""),
+                Some(crate::app::reading::private::CARD_NOTE.to_string()),
+            )
+        }
     };
     Card {
         id: i

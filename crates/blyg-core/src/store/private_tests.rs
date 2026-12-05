@@ -73,8 +73,9 @@ fn a_served_private_item_is_held_as_private_not_as_a_draft() {
     assert!(!s.private_state(&id("S-public")).is_private());
     assert_eq!(
         s.item(&id("S-private")).expect("the item").status,
-        Status::Draft,
-        "all `status` alone can say, which is why the question has its own answer"
+        Status::Private,
+        "the blyg's own word, read where the item enters (`parse_status`); \
+         what a status cannot carry is `private_state`'s p-counter and taint"
     );
 
     // The notebook's own list, for the private tab.

@@ -162,6 +162,7 @@ fn env_var_names() {
         "BLYGGER_FAKE",
         "BLYGGER_FAKE_NO_PROVENANCE",
         "BLYGGER_FAKE_NO_READ",
+        "BLYGGER_FAKE_NOTEBOOK",
         "BLYGGER_FAKE_STUDIO_LATEST",
         "BLYGGER_LISTS_DIR",
         "BLYGGER_MACRO_TRACE",

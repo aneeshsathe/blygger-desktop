@@ -77,6 +77,22 @@ fn a_post_of_your_own_is_a_source_only_once_it_is_published() {
     }
 }
 
+/// --- private items --- The reason the studio gives a private item is its
+/// own, not the draft's: `src/transclusion.ts:261` picks
+/// `"item is a draft, not published"` only for `status === "draft"` and
+/// `PRIVATE_REASON` (`:249`, `"item is private"`) for every other status
+/// `servedPublicly` refuses. Burrow could not say it until `Status::Private`
+/// existed, so a private post of yours heard the draft's reason.
+#[test]
+fn a_private_post_of_your_own_is_refused_as_private_not_as_a_draft() {
+    let items = [own(Status::Private, 0)];
+    assert_eq!(
+        held_home(&items, &[], Some(OURS), SID),
+        Held::Refused("item is private".into()),
+        "the studio's PRIVATE_REASON, not the draft's"
+    );
+}
+
 /// An id Burrow doesn't hold at all is not a refusal: the reader is told to
 /// sync or follow its blyg, which is a different thing from "your own post
 /// isn't published".

@@ -196,6 +196,10 @@ impl StoreResolver {
                 return Resolution::Unavailable(UnresolvedReason::Draft);
             }
             Status::Withdrawn => return Resolution::Unavailable(UnresolvedReason::Withdrawn),
+            // --- private items --- no public route serves a private
+            // version, so one that is served cannot quote it; the blyg
+            // refuses the publish too (`CoreError::NamesPrivate`).
+            Status::Private => return Resolution::Unavailable(UnresolvedReason::Private),
             Status::Public => {}
         }
         let top = self.stack.borrow().is_empty();

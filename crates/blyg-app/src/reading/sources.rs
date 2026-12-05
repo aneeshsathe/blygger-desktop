@@ -43,6 +43,8 @@ const ICON_ALL: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0
 const ICON_BACKGROUND: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M3.5 5h17v4h-17z"/><path d="M5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13h4"/></svg>"#;
 /// --- contacts --- Mentions: an at sign.
 const ICON_MENTIONS: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="3.6"/><path d="M15.6 12v1.6a2.4 2.4 0 0 0 4.8 0V12a8.4 8.4 0 1 0-3.3 6.7"/></svg>"#;
+/// --- private items --- the notebook: a closed padlock.
+const ICON_PRIVATE: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M6 11h12v8.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5z"/><path d="M8.5 11V7.5a3.5 3.5 0 0 1 7 0V11"/></svg>"#;
 /// --- own posts --- "Your blyg": a house.
 const ICON_OWN: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></svg>"#;
 // --- upkeep --- thumbed down (the thumb, turned over), threads (a quote
@@ -317,6 +319,18 @@ impl MainView {
             })
             .map_or(e.len(), |i| i + 1);
         e.insert(at, Entry::Mentions { unread });
+        // --- private items --- "Private", under Your blyg (the studio lists
+        // it beside `all` and `own`), when this blyg has a notebook.
+        if self.lists_private_source() {
+            let count = self.private_count();
+            // After Your blyg, else after the last smart feed: never after
+            // the hoppers or the subscriptions, which have their own heading.
+            let at = e
+                .iter()
+                .rposition(|x| matches!(x, Entry::Own | Entry::Smart { .. }))
+                .map_or(e.len(), |i| i + 1);
+            e.insert(at, Entry::Private { count });
+        }
         crate::app::trails::with_trails(e, &self.reading.trails.list) // --- trails ---
     }
 
@@ -1567,6 +1581,24 @@ impl MainView {
                     window.focus(&this.reading.focus, cx);
                     this.set_pane(Pane::Sources, cx);
                     this.select_source(Source::Own, cx);
+                }))
+                .into_any_element(),
+            // --- private items --- the notebook: how many it holds.
+            Entry::Private { count: n } => row(SharedString::from("src-private"))
+                .debug_selector(|| "src-private".into())
+                .child(icon(ICON_PRIVATE))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(super::private::SOURCE_LABEL),
+                )
+                .child(count(n))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    window.focus(&this.reading.focus, cx);
+                    this.set_pane(Pane::Sources, cx);
+                    this.select_source(Source::Private, cx);
                 }))
                 .into_any_element(),
             // --- hoppers --- a hopper: its count, and whether it's public.

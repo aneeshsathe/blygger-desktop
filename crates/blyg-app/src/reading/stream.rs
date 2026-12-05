@@ -738,6 +738,8 @@ impl MainView {
                 d.child(badge(p, format!("edited · v{}", r.version)))
             })
             .when(tombstone, |d| d.child(badge(p, "withdrawn".into())))
+            // --- private items --- only you can see this one.
+            .children(self.render_private_badge(&key))
             .children(self.slots_byline(r, cx)); // --- reading slots ---
 
         let lineage = self.render_stream_lineage(r, cx);
@@ -820,11 +822,8 @@ impl MainView {
             .map(|d| crate::ornament::page_row(&self.theme, d, selected))
             .when(opened && !selected, |d| d.bg(p.sel.opacity(0.5)))
             // --- tray --- picked up, it's a quote to drop in a post.
-            .when(!tombstone, |d| {
-                crate::app::tray::draggable(
-                    d,
-                    crate::app::tray::DraggedQuote::row(r, vm::post_title(r)),
-                )
+            .when_some(self.row_quote_drag(r, vm::post_title(r)), |d, q| {
+                crate::app::tray::draggable(d, q)
             })
             .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
                 this.stream_post_click(k_click.clone(), post_click_of(ev), window, cx)
@@ -1092,7 +1091,7 @@ impl MainView {
             current_pinned: false,
             shelved: self.on_reading_shelf(r), // --- shelf sync ---
         };
-        [
+        let ids: Vec<&'static str> = [
             "Quote",
             "Reply",
             "AI reply",
@@ -1108,8 +1107,16 @@ impl MainView {
         .filter(|id| *id != "Link post" || blyg)
         // --- own posts --- no AI reply to yourself.
         .filter(|id| *id != "AI reply" || !super::own::is_own(&key))
-        .map(|id| vm::action_chip(id, &ctx))
-        .collect()
+        .collect();
+        // --- private items --- no public link, no directive naming it.
+        let ids = if self.is_private_row(&key) {
+            super::private::action_ids(ids)
+        } else {
+            ids
+        };
+        ids.into_iter()
+            .map(|id| vm::action_chip(id, &ctx))
+            .collect()
     }
 
     /// The stream post's ⋯ More menu: the less common actions, then
@@ -1165,6 +1172,14 @@ impl MainView {
         else {
             return;
         };
+        // --- private items --- the notebook's own action, asked first.
+        if action == super::private::RAISE {
+            let Some(id) = self.own_local_id(&item.remote_id) else {
+                return;
+            };
+            self.raise_private(id, vm::row_title(&item), window, cx);
+            return;
+        }
         self.item_action(item, action, window, cx);
     }
 

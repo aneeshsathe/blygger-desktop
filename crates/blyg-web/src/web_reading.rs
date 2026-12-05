@@ -280,6 +280,10 @@ pub fn source_key(s: &Source) -> String {
         Source::Hopper(id) => format!("hopper:{id}"),
         Source::Trail(id) => format!("trail:{id}"),
         Source::Mentions => "mentions".into(),
+        // --- private items --- the notebook's source, as the studio spells
+        // it in `?sub=private`. The web app lists no Private row yet, so
+        // nothing names this key; it is here so the key round-trips.
+        Source::Private => "private".into(),
     }
 }
 
@@ -996,6 +1000,20 @@ impl Burrow {
                     count: None,
                     dot: false,
                     on: *cur == Source::Own,
+                    note: None,
+                    letter: None,
+                },
+                // --- private items --- the native app's sources pane adds
+                // this row (`reading::private`); the web app's entries never
+                // hold one yet, and this draws it as the notebook if it ever
+                // does.
+                Entry::Private { count } => SourceRow {
+                    kind: "private",
+                    key: source_key(&Source::Private),
+                    label: crate::reading::sources_vm::PRIVATE_LABEL.into(),
+                    count: Some(*count),
+                    dot: false,
+                    on: *cur == Source::Private,
                     note: None,
                     letter: None,
                 },

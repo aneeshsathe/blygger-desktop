@@ -226,7 +226,9 @@ impl FakeBackend {
             true => tangle_seed::tangle(self, id)?, // --- tangle ---
             false => None,
         };
-        let mut out = self.publish(id, note)?;
+        // --- private items --- the author's choice when they made one in
+        // this action, else the blyg's default (`publish_as`).
+        let mut out = self.publish_as(id, note, extras.visibility)?;
         self.lock().access_ai.last_extras = Some(*extras);
         if let Some((text, parts)) = tangled {
             out.rewritten = Some(text);

@@ -132,6 +132,34 @@ fn a_held_post_opens_read_only_beside_from_reading(cx: &mut TestAppContext) {
     assert_eq!(beside(&view, cx), None);
 }
 
+/// --- private items --- A private post of yours beside the editor is yours
+/// to write in, never the read-only pane that offers a quote drag:
+/// `beside_row` sends any `~own` row whose item Burrow holds to `beside_own`,
+/// and a private item is one it holds. The quote drag in the held pane
+/// depends on this, so it is pinned here.
+#[gpui_kit::test]
+fn a_private_post_beside_the_editor_is_yours_to_write_in(cx: &mut TestAppContext) {
+    let (view, fake, cx) = setup(cx);
+    let private = fake
+        .create_draft(blyg_core::Kind::Fragment, "A note to myself, for now.")
+        .expect("a draft");
+    fake.publish_privately(&private, None)
+        .expect("published privately");
+    let server = fake
+        .item(&private)
+        .and_then(|i| i.server_id)
+        .expect("a server id")
+        .0;
+    open(&view, cx, DRAFT);
+    reading_on(&view, ReadMode::Stream, ("~own", &server), cx);
+    keys(cx, "alt-cmd-enter");
+    assert_eq!(
+        beside(&view, cx),
+        Some(format!("own:{}", private.0)),
+        "a private post of yours opens in the right editor, not as a read-only quote source"
+    );
+}
+
 #[test]
 fn the_right_editor_says_what_it_is() {
     let item = crate::fake::FakeBackend::new()

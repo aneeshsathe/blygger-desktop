@@ -489,6 +489,13 @@ impl MainView {
                 self.item_action(item, action, window, cx)
             }
             "Notes" => self.notes_add_post(item, true, window, cx), // --- notes ---
+            // --- private items --- raise this one to public, asked first.
+            super::private::RAISE => {
+                let Some(id) = self.own_local_id(&item.remote_id) else {
+                    return;
+                };
+                self.raise_private(id, vm::row_title(&item), window, cx)
+            }
             // --- background ---
             super::background::PLACE | super::background::CLEAR | super::background::BLYG => {
                 self.background_action(action, cx)
@@ -567,6 +574,17 @@ impl MainView {
             .iter()
             .find(|s| s.id == item.subscription_id)
             .is_none_or(|s| s.kind == SubscriptionKind::Blyg);
+        // --- private items --- the one gate for every menu, chip and key
+        // that can reach these: no public route serves a private version, so
+        // there is no page to open, and a publish naming it is refused
+        // (`CoreError::NamesPrivate`). The chips leave them out; this is what
+        // holds when another surface doesn't.
+        if self.is_private_row(&vm::key(&item))
+            && matches!(action, "Quote" | "Reply" | "Link post" | "Open on web")
+        {
+            self.show_toast(super::private::NO_PUBLIC_PAGE, None, cx);
+            return;
+        }
         match action {
             "Quote" => {
                 let snippet = if blyg {
@@ -713,6 +731,11 @@ impl MainView {
         } else {
             ids
         };
+        // --- private items --- a private card can't offer a public link or
+        // a directive naming it; it offers "Make public" instead.
+        if self.is_private_row(&o.key) {
+            ids = super::private::action_ids(ids);
+        }
         // --- catch up --- only when it draws on something known here.
         if !ids.is_empty() && self.has_ancestors(&item.origin, &item.remote_id) {
             ids.push("Catch up");
@@ -984,6 +1007,8 @@ impl MainView {
         // --- read/unread --- picked rows (⌘-click, ⇧-click, ⌘A).
         let picked = self.reading.picked.contains(&key);
         let parts = self.render_parts_count(&key); // --- background ---
+        // --- private items --- built before the row's closures take `key`.
+        let private = self.render_private_badge(&key);
         let menu_key = key.clone();
         div()
             .id(("reading-row", ix))
@@ -1006,11 +1031,8 @@ impl MainView {
             // outline, lantern…) on the page's selected ground.
             .map(|d| crate::ornament::page_row(&self.theme, d, selected && focused && shaped))
             // --- tray --- picked up, it's a quote to drop in a post.
-            .when(r.state != "tombstone", |d| {
-                crate::app::tray::draggable(
-                    d,
-                    crate::app::tray::DraggedQuote::row(r, title.clone()),
-                )
+            .when_some(self.row_quote_drag(r, title.clone()), |d, q| {
+                crate::app::tray::draggable(d, q)
             })
             .when(r.is_unread() || edited, |d| {
                 // Unread / edited: an accent bar on the left, as in the mock.
@@ -1071,6 +1093,8 @@ impl MainView {
                                 .child(b),
                         )
                     })
+                    // --- private items --- only you can see this one.
+                    .children(private)
                     // --- contacts --- in the Mentions feed: why it's
                     // there ("named you", "quoted you"…).
                     // One tag, the strongest reason, kept whole: in a narrow
