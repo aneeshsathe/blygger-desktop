@@ -14,6 +14,13 @@
 //! has these under Settings › Background, Burrow beside the classifier
 //! they need). A row shows only where the studio has its key.
 //!
+//! Studio 0.75 adds who writes the Agentic feed (`agenticDriver`: the
+//! built-in digest, an external agent, or off), how often the digest writes
+//! it (`agenticFrequency`, shown only for the digest), and hiding the tab
+//! while it's off (`agenticHidden`, shown only then), as Studio's Settings ›
+//! AI › agentic feed has them; with an external agent, a line says how to
+//! give it a token.
+//!
 //! Keys: ↑/↓ choose a row, ←/→ change its model (or flip its switch, as
 //! Space does), ⌘⏎ saves, esc closes. "other…" types any model id.
 //!
@@ -21,6 +28,7 @@
 //! `// --- access-ai ---`.
 
 use blyg_core::access_ai::{AiFunction, AiModels, ServerAiSettings};
+use blyg_core::agentic::{Driver, Frequency};
 
 use super::*;
 
@@ -55,15 +63,24 @@ pub enum Row {
     JudgeImported,
     /// `bgFlagDisagreement` (studio 0.69).
     FlagDisagreement,
+    /// --- agentic driver --- `agenticDriver` (studio 0.75).
+    AgenticDriver,
+    /// `agenticFrequency`, for the built-in digest.
+    AgenticFrequency,
+    /// `agenticHidden`, while the feed is off.
+    AgenticHidden,
 }
 
 /// The rows, in order.
 /// Studio 0.69's text helpers and Agentic feed come right after TK, above
 /// the fold (user testing, 0.28: they were at the bottom).
-pub const ROWS: [Row; 9] = [
+pub const ROWS: [Row; 12] = [
     Row::Model(AiFunction::Tk),
     Row::Model(AiFunction::Helpers),
     Row::Model(AiFunction::Feed),
+    Row::AgenticDriver,
+    Row::AgenticFrequency,
+    Row::AgenticHidden,
     Row::Model(AiFunction::Changelog),
     Row::AutoNotes,
     Row::Model(AiFunction::Classify),
@@ -85,6 +102,12 @@ pub fn row_shown(row: Row, s: &ServerAiSettings) -> bool {
         Row::Model(AiFunction::Helpers) => s.model_helpers.is_some(),
         Row::JudgeImported => s.judging().offered,
         Row::FlagDisagreement => s.judging().flag,
+        // --- agentic driver --- as Studio shows them.
+        Row::AgenticDriver => s.agentic_driver.is_some(),
+        Row::AgenticFrequency => {
+            s.agentic_driver == Some(Driver::Resident) && s.agentic_frequency.is_some()
+        }
+        Row::AgenticHidden => s.agentic_driver == Some(Driver::Off) && s.agentic_hidden.is_some(),
         _ => true,
     }
 }
@@ -157,6 +180,23 @@ impl ServerAiSheet {
     pub fn inputs(&self) -> Vec<&Entity<InputState>> {
         vec![&self.other, &self.agentic_title]
     }
+}
+
+/// The choice `step` (±1) from `now` in `all`, wrapping.
+fn step_in<T: PartialEq + Copy>(all: &[T], now: T, step: i32) -> T {
+    let at = all.iter().position(|x| *x == now).unwrap_or(0) as i32;
+    all[(at + step).rem_euclid(all.len() as i32) as usize]
+}
+
+/// --- agentic driver --- With an external agent: how to give it a token
+/// (Studio's words, with Burrow's menu).
+pub const EXTERNAL_HINT: &str = "Give your agent a token: in Blyg › Client Access…, create one with owner:read, owner:manage and owner:private, and paste it into the agent. It reads your reading and writes the edition with PUT /api/agentic/default. Burrow's own AI is one such agent (Settings › Agentic feed).";
+
+/// --- agentic driver --- Under the digest's frequency.
+pub fn frequency_hint() -> String {
+    crate::keymap::hint_owned(
+        "In your timezone. Regenerate now (⇧⌘E) on the tab writes one at any time.".to_string(),
+    )
 }
 
 /// What ←/→ cycle through for a function: none, the listed models, the
@@ -338,6 +378,22 @@ impl MainView {
             Row::FlagDisagreement => {
                 let on = s.settings.judging().flag_on;
                 s.settings.bg_flag_disagreement = Some(!on);
+            }
+            // --- agentic driver ---
+            Row::AgenticDriver => {
+                if let Some(d) = s.settings.agentic_driver.as_mut() {
+                    *d = step_in(&Driver::ALL, *d, step);
+                }
+            }
+            Row::AgenticFrequency => {
+                if let Some(f) = s.settings.agentic_frequency.as_mut() {
+                    *f = step_in(&Frequency::ALL, *f, step);
+                }
+            }
+            Row::AgenticHidden => {
+                if let Some(on) = s.settings.agentic_hidden.as_mut() {
+                    *on = !*on;
+                }
             }
             Row::Model(f) => {
                 let Some(cur) = s.settings.model(f).map(str::to_string) else {
@@ -738,6 +794,52 @@ impl MainView {
                 true,
             ))
             .children(other_box(AiFunction::Feed))
+            // --- agentic driver --- who writes it, as Studio shows it.
+            .when_some(s.settings.agentic_driver, |d, driver| {
+                d.child(row(
+                    ix(Row::AgenticDriver),
+                    "Who writes it",
+                    format!("{} — {}", driver.label(), driver.hint()),
+                    true,
+                ))
+                .when(row_shown(Row::AgenticFrequency, &s.settings), |d| {
+                    d.child(row(
+                        ix(Row::AgenticFrequency),
+                        "How often",
+                        s.settings
+                            .agentic_frequency
+                            .unwrap_or_default()
+                            .label()
+                            .to_string(),
+                        true,
+                    ))
+                    .child(
+                        div()
+                            .mx(px(8.))
+                            .text_size(px(11.))
+                            .text_color(p.muted)
+                            .child(frequency_hint()),
+                    )
+                })
+                .when(driver == Driver::External, |d| {
+                    d.child(
+                        div()
+                            .debug_selector(|| "server-ai-agentic-external-hint".into())
+                            .mx(px(8.))
+                            .text_size(px(11.))
+                            .text_color(p.muted)
+                            .child(EXTERNAL_HINT),
+                    )
+                })
+                .when(row_shown(Row::AgenticHidden, &s.settings), |d| {
+                    d.child(row(
+                        ix(Row::AgenticHidden),
+                        "Hide the tab in Reading",
+                        switch(s.settings.agentic_hidden),
+                        true,
+                    ))
+                })
+            })
             .when(s.settings.feed_prompt.is_some(), |d| {
                 d.child(div().mx(px(8.)).mt(px(4.)).text_size(px(11.5)).text_color(p.muted).child(
                     "Agentic feed prompt: how your assistant should organize what you read",

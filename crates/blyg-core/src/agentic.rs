@@ -22,9 +22,19 @@
 //!   bounds it: each text clipped ([`SHORT_MAX`], [`TEXT_MAX`]), at most
 //!   [`SECTIONS_MAX`] sections of [`ENTRIES_MAX`] entries.
 //!
+//! --- agentic driver --- Studio 0.72-0.75 (contract 7.3.0): who writes
+//! the default feed ([`Driver`], `agenticDriver`), how often the built-in
+//! digest writes it ([`Frequency`]), hiding the tab while it's off
+//! ([`tab_shown`]), "Regenerate now" (`POST /api/agentic/{feed}/regenerate`,
+//! gated on [`REGENERATE_OPERATION`], answered as [`Regenerate`]), and two
+//! entry kinds from outside what the reader holds ([`Target`]): a verified
+//! mention, drawn from its receipt, and an item on a blyg the digest met,
+//! read live when opened.
+//!
 //! Every word the assistant wrote (headlines, summaries, notes, reasons,
 //! the lede) is shown as the assistant's own and disclosed as generated.
-//! The entries themselves are the reader's own posts, opened as any other.
+//! The entries themselves are the reader's own posts, opened as any other,
+//! or the outside ones above.
 //! Shapes and rules only, no I/O: `api::agentic` reads (and writes), the
 //! app draws.
 
@@ -37,6 +47,8 @@ pub const LIST_OPERATION: &str = "listAgenticFeeds";
 pub const GET_OPERATION: &str = "getAgentic";
 /// --- agentic writer --- writing an edition (owner:manage today).
 pub const PUT_OPERATION: &str = "putAgentic";
+/// --- agentic driver --- "Regenerate now" (owner:manage and owner:private).
+pub const REGENERATE_OPERATION: &str = "regenerateAgentic";
 
 /// The default feed's id (studio's `DEFAULT_FEED`).
 pub const DEFAULT_FEED: &str = "default";
@@ -58,6 +70,133 @@ pub fn serves_writes(capabilities: &Value) -> bool {
 /// Whether it offers the feed list (`GET /api/agentic`).
 pub fn serves_feeds(capabilities: &Value) -> bool {
     crate::api::offers(capabilities, LIST_OPERATION)
+}
+
+/// --- agentic driver --- Whether it lets this sign-in ask the built-in
+/// digest for a fresh edition (`POST /api/agentic/{feed}/regenerate`).
+pub fn serves_regenerate(capabilities: &Value) -> bool {
+    crate::api::offers(capabilities, REGENERATE_OPERATION)
+}
+
+/// Who writes the default feed (`agenticDriver`; studio `src/model.ts`:
+/// anything else reads as external).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Driver {
+    /// The studio's built-in digest, by rule.
+    Resident,
+    /// An outside agent with a token (Burrow's own AI is one).
+    #[default]
+    External,
+    /// No Agentic feed.
+    Off,
+}
+
+impl Driver {
+    /// In the studio's order (`AGENTIC_DRIVER_OPTIONS`).
+    pub const ALL: [Driver; 3] = [Driver::Resident, Driver::External, Driver::Off];
+
+    pub fn wire(self) -> &'static str {
+        match self {
+            Driver::Resident => "resident",
+            Driver::External => "external",
+            Driver::Off => "off",
+        }
+    }
+
+    /// The contract's name for it; `None` for a name it doesn't have.
+    pub fn from_wire(s: &str) -> Option<Driver> {
+        Driver::ALL.into_iter().find(|d| d.wire() == s)
+    }
+
+    /// The studio's words for the choice (`src/ui/settings.tsx`).
+    pub fn label(self) -> &'static str {
+        match self {
+            Driver::Resident => "The built-in digest",
+            Driver::External => "An external agent",
+            Driver::Off => "Off",
+        }
+    }
+
+    /// The studio's hint beside [`Driver::label`].
+    pub fn hint(self) -> &'static str {
+        match self {
+            Driver::Resident => {
+                "highlights and happening conversations from what you follow, by rule"
+            }
+            Driver::External => "a program of yours, or someone else’s, writes it with a token",
+            Driver::Off => "no Agentic feed",
+        }
+    }
+}
+
+/// How often the built-in digest writes (`agenticFrequency`, in the owner's
+/// timezone; anything else reads as daily).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Frequency {
+    Hourly,
+    #[default]
+    Daily,
+    Weekly,
+}
+
+impl Frequency {
+    /// In the studio's order (`AGENTIC_FREQUENCY_OPTIONS`).
+    pub const ALL: [Frequency; 3] = [Frequency::Hourly, Frequency::Daily, Frequency::Weekly];
+
+    pub fn wire(self) -> &'static str {
+        match self {
+            Frequency::Hourly => "hourly",
+            Frequency::Daily => "daily",
+            Frequency::Weekly => "weekly",
+        }
+    }
+
+    /// The contract's name for it; `None` for a name it doesn't have.
+    pub fn from_wire(s: &str) -> Option<Frequency> {
+        Frequency::ALL.into_iter().find(|f| f.wire() == s)
+    }
+
+    /// The studio's words for the choice.
+    pub fn label(self) -> &'static str {
+        match self {
+            Frequency::Hourly => "Every hour",
+            Frequency::Daily => "Every day, at 7:00",
+            Frequency::Weekly => "Every Monday, at 7:00",
+        }
+    }
+}
+
+/// Whether Reading lists the Agentic feed tab: hidden only while the feed
+/// is off and the owner chose to hide it (studio `src/ui/reading.tsx`). A
+/// studio without the keys keeps it.
+pub fn tab_shown(driver: Option<Driver>, hidden: Option<bool>) -> bool {
+    !(driver == Some(Driver::Off) && hidden == Some(true))
+}
+
+/// What "Regenerate now" came to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Regenerate {
+    /// The edition the built-in digest just wrote.
+    Written(Edition),
+    /// 409: the built-in digest doesn't write this feed (another driver).
+    NotResident,
+    /// Not offered here: the capabilities don't list it, or no such route.
+    NotOffered,
+}
+
+/// `POST /api/agentic/{feed}/regenerate`'s answer as [`Regenerate`]
+/// (studio `src/api.ts`: 409 `conflict` unless the feed is the default one
+/// and the driver is resident). Any other error is returned as it is.
+pub fn regenerate_answer(r: crate::backend::Result<Value>) -> crate::backend::Result<Regenerate> {
+    use crate::backend::CoreError;
+    match r {
+        Ok(v) => parse_edition(&v).map(Regenerate::Written).ok_or_else(|| {
+            CoreError::Other("unexpected response from /api/agentic regenerate".into())
+        }),
+        Err(CoreError::Rejected { status: 409, .. }) => Ok(Regenerate::NotResident),
+        Err(CoreError::NotFound) => Ok(Regenerate::NotOffered),
+        Err(e) => Err(e),
+    }
 }
 
 /// A title, name, headline or model's most characters, as read.
@@ -201,13 +340,132 @@ pub struct Agent {
     pub model: Option<String>,
 }
 
-/// One entry of a section: a post the reader holds, and the assistant's
-/// words about it.
+/// --- agentic driver --- What an entry names: exactly one of a post the
+/// reader holds, a verified mention receipt, or an item on a met blyg
+/// (`AgenticEntry`'s `sub`+`remoteId`, `mention`, `remote`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Target {
+    /// A reading entry: the subscription it's held under (`~own` for your
+    /// own post) and its id.
+    Reading { sub: SubId, remote_id: RemoteId },
+    /// A mention from a blyg the reader may not follow.
+    Mention(Mention),
+    /// An item on a blyg the reader has met but doesn't follow.
+    Remote(Remote),
+}
+
+impl Target {
+    pub fn reading(sub: SubId, remote_id: RemoteId) -> Target {
+        Target::Reading { sub, remote_id }
+    }
+}
+
+/// A verified mention entry: the receipt's id and what the receiver stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Mention {
+    pub id: String,
+    pub receipt: Receipt,
+}
+
+/// `AgenticResolvedEntry.receipt`: remote input, bounded as read (pages
+/// and origins only http(s), texts clipped).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Receipt {
+    /// The page that mentioned yours (http(s) only).
+    pub source_page: Option<String>,
+    /// Its blyg (http(s) only).
+    pub source_origin: Option<String>,
+    pub source_id: Option<String>,
+    pub source_kind: Option<String>,
+    /// stub, transclusion or fork.
+    pub relation: Option<String>,
+    pub author: Option<String>,
+    pub verified_at: Option<String>,
+    /// Your item it answers (its server id).
+    pub target_item_id: Option<String>,
+}
+
+impl Receipt {
+    /// Its blyg's host, as the card's byline names it.
+    pub fn host(&self) -> String {
+        self.source_origin.as_deref().map(host_of).unwrap_or_default()
+    }
+
+    /// The card's words without the assistant's headline: "<author, else
+    /// its host> answered/quoted/forked/mentioned your post".
+    pub fn said(&self) -> String {
+        let who = self.author.clone().unwrap_or_else(|| self.host());
+        let how = match self.relation.as_deref() {
+            Some("stub") => "answered",
+            Some("transclusion") => "quoted",
+            Some("fork") => "forked",
+            _ => "mentioned",
+        };
+        format!("{who} {how} your post")
+    }
+}
+
+/// An item on a met blyg: nothing of it is held; opening reads it live.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Remote {
+    /// The blyg's origin (http(s) only).
+    pub origin: String,
+    pub id: String,
+    pub site: Site,
+}
+
+/// `AgenticResolvedEntry.site`: the met origin, as the last discovery saw
+/// it. Absent reads as untitled and unlisted.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Site {
+    pub title: Option<String>,
+    /// Listed in the blygger.com directory.
+    pub listed: bool,
+}
+
+impl Remote {
+    /// The site's title, else its host.
+    pub fn name(&self) -> String {
+        self.site
+            .title
+            .clone()
+            .unwrap_or_else(|| host_of(&self.origin))
+    }
+
+    /// The card's words without the assistant's headline.
+    pub fn said(&self) -> String {
+        format!("The latest from {}", self.name())
+    }
+
+    /// Where the digest met it.
+    pub fn where_met(&self) -> &'static str {
+        if self.site.listed {
+            "in the blygger.com directory"
+        } else {
+            "met in your reading"
+        }
+    }
+}
+
+/// A URL's host (`https://a.example.com/x` → `a.example.com`), else the text.
+pub fn host_of(url: &str) -> String {
+    let rest = url.split_once("://").map_or(url, |(_, r)| r);
+    rest.split(['/', '?', '#']).next().unwrap_or(rest).to_string()
+}
+
+/// `s` when it's an http(s) URL.
+fn http_only(s: Option<String>) -> Option<String> {
+    s.filter(|u| {
+        let l = u.trim_start().to_ascii_lowercase();
+        l.starts_with("https://") || l.starts_with("http://")
+    })
+}
+
+/// One entry of a section: what it names, and the assistant's words about
+/// it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Placed {
-    /// The subscription it's held under, or `~own` for your own post.
-    pub sub: SubId,
-    pub remote_id: RemoteId,
+    pub target: Target,
     /// The version the assistant judged.
     pub version: Option<u32>,
     /// The version the post is at now (its resolved reading entry's).
@@ -221,9 +479,13 @@ pub struct Placed {
 }
 
 impl Placed {
-    /// The post as Burrow keys a reading row (`(sub, remote id)`).
-    pub fn key(&self) -> (SubId, RemoteId) {
-        (self.sub.clone(), self.remote_id.clone())
+    /// The post as Burrow keys a reading row (`(sub, remote id)`); `None`
+    /// for an outside entry, which isn't a reading row.
+    pub fn key(&self) -> Option<(SubId, RemoteId)> {
+        match &self.target {
+            Target::Reading { sub, remote_id } => Some((sub.clone(), remote_id.clone())),
+            _ => None,
+        }
     }
 
     /// The post moved past the version the assistant judged.
@@ -274,8 +536,7 @@ impl Edition {
         let mut seen = std::collections::HashSet::new();
         let mut out: Vec<(SubId, RemoteId)> = Vec::new();
         for s in self.layout.iter().flat_map(|l| &l.sections) {
-            for p in &s.entries {
-                let k = p.key();
+            for k in s.entries.iter().filter_map(Placed::key) {
                 if seen.insert(k.clone()) {
                     out.push(k);
                 }
@@ -351,8 +612,7 @@ fn placed(p: &Value) -> Option<Placed> {
             .find_map(|k| e.get(*k)?.get("version")?.as_u64())
     });
     Some(Placed {
-        sub: SubId::from(p.get("sub")?.as_str()?),
-        remote_id: RemoteId::from(p.get("remoteId")?.as_str()?),
+        target: target(p)?,
         version: p
             .get("version")
             .and_then(Value::as_u64)
@@ -364,6 +624,49 @@ fn placed(p: &Value) -> Option<Placed> {
         present: Present::parse(p.get("present").and_then(Value::as_str)),
         group: str_of(p, "group"),
     })
+}
+
+/// What an entry names. `None` when it names nothing Burrow can draw: no
+/// reference, a mention without its receipt, or a remote item whose origin
+/// isn't http(s).
+fn target(p: &Value) -> Option<Target> {
+    if let (Some(sub), Some(id)) = (
+        p.get("sub").and_then(Value::as_str),
+        p.get("remoteId").and_then(Value::as_str),
+    ) {
+        return Some(Target::reading(SubId::from(sub), RemoteId::from(id)));
+    }
+    if let Some(id) = p.get("mention").and_then(Value::as_str) {
+        let r = p.get("receipt").filter(|r| r.is_object())?;
+        return Some(Target::Mention(Mention {
+            id: clip(id, SHORT_MAX),
+            receipt: Receipt {
+                source_page: http_only(str_of(r, "sourcePage")),
+                source_origin: http_only(str_of(r, "sourceOrigin")),
+                source_id: short(r, "sourceId"),
+                source_kind: short(r, "sourceKind"),
+                relation: short(r, "relation"),
+                author: short(r, "author"),
+                verified_at: str_of(r, "verifiedAt"),
+                target_item_id: short(r, "targetItemId"),
+            },
+        }));
+    }
+    let remote = p.get("remote")?;
+    let origin = http_only(str_of(remote, "origin"))?;
+    let id = str_of(remote, "id")?;
+    let site = p.get("site");
+    Some(Target::Remote(Remote {
+        origin,
+        id: clip(&id, SHORT_MAX),
+        site: Site {
+            title: site.and_then(|s| short(s, "title")),
+            listed: site
+                .and_then(|s| s.get("listed"))
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+        },
+    }))
 }
 
 /// A short field, clipped to [`SHORT_MAX`].

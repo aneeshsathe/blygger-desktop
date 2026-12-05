@@ -18,12 +18,27 @@
 //! one (`agentic_writer.rs`).
 //! A blyg without editions (its capabilities don't list `getAgentic`) shows
 //! the tab empty, saying what it's for.
+//!
+//! --- agentic driver --- Studio 0.75: the blyg's `agenticDriver` says who
+//! writes the feed. While the built-in digest does, the masthead (and the
+//! empty tab) has "Regenerate now" (⇧⌘E, `RegenerateAgentic`), which asks
+//! the blyg for a fresh edition and says "Regenerating…" while it works
+//! (the studio runs its discovery first). While the feed is off the tab
+//! says so, and the sources pane leaves it out when the owner also chose
+//! to hide it (`agenticHidden`). The digest also writes entries from
+//! outside what the reader holds: a verified mention of your post, drawn
+//! from its receipt (it opens the page that mentioned you, and "your post"
+//! opens yours), and the latest on a blyg the digest met (it opens the
+//! post, read live from its blyg, and offers Subscribe…, ⇧⌘U,
+//! `SubscribeToThisBlyg`). Those cards aren't reading rows, so j/k pass
+//! over them.
 
 use std::collections::HashMap;
 
 use blyg_core::ReadingItem;
 use blyg_core::agentic::{
-    DEFAULT_FEED, Edition, Layout, Placed, Present, SectionKind, grouped, title_or_default,
+    DEFAULT_FEED, Driver, Edition, Layout, Mention, Placed, Present, Regenerate, Remote,
+    SectionKind, Target, grouped, title_or_default,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -31,6 +46,17 @@ use gpui_kit::*;
 use super::sources_vm::{Smart, Source};
 use super::vm::{self, Key};
 use crate::app::MainView;
+
+gpui_kit::actions!(
+    blygger,
+    [
+        /// --- agentic driver --- The built-in digest writes a fresh edition now.
+        RegenerateAgentic,
+        /// --- agentic driver --- Subscribe to the blyg of the post peeked at,
+        /// or of the Agentic feed's chosen outside card.
+        SubscribeToThisBlyg
+    ]
+);
 
 /// The masthead's mark on the assistant's words.
 pub const ASSISTANT_BADGE: &str = "✦ written by your assistant";
@@ -43,6 +69,70 @@ pub fn empty_note(title: &str) -> String {
          feed (⌘,) writes one after each sync that brings new posts. An assistant on your blyg \
          can write it too; its brief is the Agentic feed prompt in Blyg › AI on Your Blyg…"
     ))
+}
+
+/// --- agentic driver --- The control's words, and while it works.
+pub const REGENERATE: &str = "Regenerate now";
+pub const REGENERATING: &str = "Regenerating…";
+
+/// The empty tab while the built-in digest writes the feed (the studio's
+/// words).
+pub fn empty_note_resident() -> String {
+    "No edition yet. The built-in digest finds nothing to put in it yet: no long new posts, \
+     conversations, mentions or newly active blygs."
+        .into()
+}
+
+/// The empty tab while an outside agent writes it (the studio's words;
+/// Burrow's own AI is one such agent).
+pub fn empty_note_external() -> String {
+    crate::keymap::hint_owned(
+        "No edition yet. An external agent with a token writes it (PUT /api/agentic/default), \
+         or choose the built-in digest in Blyg › AI on Your Blyg…. Burrow's own AI is one such \
+         agent: ⌥⌘E writes one now, and Settings › Agentic feed (⌘,) writes one after each \
+         sync that brings new posts."
+            .to_string(),
+    )
+}
+
+/// The tab while the feed is off.
+pub fn off_note() -> String {
+    "The Agentic feed is off. Turn it on, or hide this tab, in Blyg › AI on Your Blyg…".into()
+}
+
+/// What the empty tab says, by who writes it (an older studio: how one
+/// gets made).
+pub fn empty_words(a: &Agentic) -> String {
+    match a.driver {
+        Some(Driver::Resident) => empty_note_resident(),
+        Some(Driver::External) => empty_note_external(),
+        Some(Driver::Off) => off_note(),
+        None => empty_note(&tab_label(a)),
+    }
+}
+
+/// What the tab says when "Regenerate now" didn't write an edition.
+pub fn regenerate_failed_words(r: &Regenerate) -> String {
+    match r {
+        Regenerate::NotResident => "The built-in digest doesn't write this feed: choose it in \
+                                    Blyg › AI on Your Blyg…"
+            .into(),
+        Regenerate::NotOffered => {
+            "Your blyg's studio doesn't offer Regenerate now (studio 0.75).".into()
+        }
+        Regenerate::Written(_) => String::new(),
+    }
+}
+
+/// "Regenerate now", as it stands.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Regen {
+    #[default]
+    Idle,
+    /// Asked, not yet answered.
+    Busy,
+    /// The last ask didn't write one, in words.
+    Failed(String),
 }
 
 /// The edition and the tab's name, as last read.
@@ -66,6 +156,20 @@ pub struct Agentic {
     card_at: HashMap<Key, (usize, usize)>,
     /// Cards built so far (tests count work by it).
     built: usize,
+    // --- agentic driver ---
+    /// Who writes the feed (`agenticDriver`); `None`: not said (an older
+    /// studio, or not read yet).
+    pub driver: Option<Driver>,
+    /// `agenticHidden`: the tab is left out while the feed is off.
+    pub hidden: Option<bool>,
+    /// The driver has been asked for once this session.
+    driver_read: bool,
+    /// Bumped by each driver read: only the latest one's answer lands.
+    driver_reads: u64,
+    /// "Regenerate now".
+    pub regen: Regen,
+    /// The outside card chosen last (a click), as (section, entry).
+    outside_chosen: Option<(usize, usize)>,
 }
 
 impl Agentic {
@@ -74,6 +178,48 @@ impl Agentic {
         self.edition = e;
         self.cards.clear();
         self.card_at.clear();
+        self.outside_chosen = None;
+    }
+
+    /// --- agentic driver --- "Regenerate now" is offered: the built-in
+    /// digest writes the feed.
+    pub fn regenerates(&self) -> bool {
+        self.driver == Some(Driver::Resident)
+    }
+
+    /// No "Regenerate now" is out.
+    pub fn regen_idle(&self) -> bool {
+        self.regen != Regen::Busy
+    }
+
+    /// The sources pane lists the tab.
+    pub fn tab_shown(&self) -> bool {
+        blyg_core::agentic::tab_shown(self.driver, self.hidden)
+    }
+
+    /// The outside card at a section's entry was chosen (clicked).
+    pub fn choose_outside(&mut self, si: usize, ei: usize) {
+        self.outside_chosen = Some((si, ei));
+    }
+
+    /// The blyg Subscribe… (⇧⌘U) means in the tab: the remote card chosen
+    /// last, else the first remote card whose blyg isn't `followed`.
+    pub fn subscribe_target(&self, followed: impl Fn(&str) -> bool) -> Option<String> {
+        let l = self.edition.as_ref()?.layout.as_ref()?;
+        let remote_at = |si: usize, ei: usize| match &l.sections.get(si)?.entries.get(ei)?.target {
+            Target::Remote(r) => Some(r.origin.clone()),
+            _ => None,
+        };
+        if let Some(o) = self.outside_chosen.and_then(|(si, ei)| remote_at(si, ei)) {
+            return Some(o);
+        }
+        l.sections
+            .iter()
+            .flat_map(|s| &s.entries)
+            .find_map(|p| match &p.target {
+                Target::Remote(r) if !followed(&r.origin) => Some(r.origin.clone()),
+                _ => None,
+            })
     }
 
     /// Build every card from the rows held now: once per edition or rows
@@ -89,8 +235,10 @@ impl Agentic {
             let mut out = Vec::with_capacity(s.entries.len());
             for (ei, p) in s.entries.iter().enumerate() {
                 let k = p.key();
-                out.push(card(p, held.get(&k).copied()));
-                self.card_at.entry(k).or_insert((si, ei));
+                out.push(card(p, k.as_ref().and_then(|k| held.get(k).copied())));
+                if let Some(k) = k {
+                    self.card_at.entry(k).or_insert((si, ei));
+                }
             }
             self.built += out.len();
             self.cards.push(out);
@@ -98,6 +246,7 @@ impl Agentic {
     }
 
     /// The card for `key` as last built.
+    #[cfg(test)]
     pub fn card_for(&self, key: &Key) -> Option<&Card> {
         let (si, ei) = *self.card_at.get(key)?;
         self.cards.get(si)?.get(ei)
@@ -149,6 +298,25 @@ pub struct Card {
     pub reason: Option<String>,
     /// The post is on this computer (it opens on a click).
     pub held: bool,
+    /// --- agentic driver --- What a click on it opens.
+    pub opens: Opens,
+    /// A remote card's blyg, offered to subscribe to.
+    pub subscribe: Option<String>,
+    /// A mention card's own post it answers (its server id): "your post".
+    pub your_post: Option<String>,
+}
+
+/// What a card opens.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Opens {
+    /// The post held here, in the reader.
+    Reading,
+    /// A page, where links go (the browser pane, or the default browser).
+    Page(String),
+    /// A post that isn't held, read live from its blyg.
+    Original { origin: String, id: String },
+    /// Nothing (not held yet, or no page).
+    Nothing,
 }
 
 /// The post's own title and its text after the title, on one line, with
@@ -169,8 +337,14 @@ fn clip(s: &str, n: usize) -> String {
     c.into_owned()
 }
 
-/// A card for `p`, from the post as held here (`None`: not held yet).
+/// A card for `p`, from the post as held here (`None`: not held yet, or an
+/// outside entry).
 pub fn card(p: &Placed, held: Option<&ReadingItem>) -> Card {
+    match &p.target {
+        Target::Mention(m) => return mention_card(p, m),
+        Target::Remote(r) => return remote_card(p, r),
+        Target::Reading { .. } => {}
+    }
     let (own_title, after) = match held.map(|r| title_and_words(&r.content_md)) {
         Some((t, a)) => (t.filter(|t| !t.is_empty()), Some(a)),
         None => (None, None),
@@ -194,6 +368,9 @@ pub fn card(p: &Placed, held: Option<&ReadingItem>) -> Card {
             excerpt: None,
             reason: said(&p.reason),
             held: false,
+            opens: Opens::Nothing,
+            subscribe: None,
+            your_post: None,
         };
     };
     let mut byline = format!(
@@ -219,6 +396,76 @@ pub fn card(p: &Placed, held: Option<&ReadingItem>) -> Card {
         excerpt,
         reason: said(&p.reason),
         held: true,
+        opens: Opens::Reading,
+        subscribe: None,
+        your_post: None,
+    }
+}
+
+/// The assistant's headline (marked), else `own`.
+fn headline_or(p: &Placed, own: String) -> (String, bool) {
+    match &p.headline {
+        Some(h) => (super::maths_text::plain_maths(h), true),
+        None => (own, false),
+    }
+}
+
+/// A verified mention's card (studio `MentionCard`): who answered how, the
+/// far side's host and the day it was verified, and "your post".
+fn mention_card(p: &Placed, m: &Mention) -> Card {
+    let r = &m.receipt;
+    let (headline, headline_generated) = headline_or(p, r.said());
+    let mut parts: Vec<String> = Vec::new();
+    let host = r.host();
+    if !host.is_empty() {
+        parts.push(host);
+    }
+    if let Some(d) = r.verified_at.as_deref().and_then(day_words) {
+        parts.push(d);
+    }
+    if r.target_item_id.is_some() {
+        parts.push(YOUR_POST.into());
+    }
+    let said = |s: &Option<String>| s.as_deref().map(super::maths_text::plain_maths);
+    Card {
+        headline,
+        headline_generated,
+        byline: parts.join(" · "),
+        summary: said(&p.summary),
+        excerpt: None,
+        reason: said(&p.reason),
+        held: false,
+        opens: r
+            .source_page
+            .clone()
+            .map_or(Opens::Nothing, Opens::Page),
+        subscribe: None,
+        your_post: r.target_item_id.clone(),
+    }
+}
+
+/// A mention card's link to the post it answers.
+pub const YOUR_POST: &str = "your post";
+
+/// A met blyg's card (studio `RemoteCard`): "The latest from <site>", where
+/// it was met, and Subscribe….
+fn remote_card(p: &Placed, r: &Remote) -> Card {
+    let (headline, headline_generated) = headline_or(p, r.said());
+    let said = |s: &Option<String>| s.as_deref().map(super::maths_text::plain_maths);
+    Card {
+        headline,
+        headline_generated,
+        byline: format!("{} · {}", r.name(), r.where_met()),
+        summary: said(&p.summary),
+        excerpt: None,
+        reason: said(&p.reason),
+        held: false,
+        opens: Opens::Original {
+            origin: r.origin.clone(),
+            id: r.id.clone(),
+        },
+        subscribe: Some(r.origin.clone()),
+        your_post: None,
     }
 }
 
@@ -274,6 +521,11 @@ impl MainView {
     /// edition, off the UI thread. Only the latest read's answer lands.
     pub(crate) fn agentic_refresh(&mut self, always: bool, cx: &mut Context<Self>) {
         let shown = self.reading.source == Source::Smart(Smart::Agentic);
+        // --- agentic driver --- who writes it, read with each edition, and
+        // once a session besides (the sources pane hides an off, hidden tab).
+        if shown || always || !self.reading.agentic.driver_read {
+            self.agentic_driver_refresh(cx);
+        }
         if !(shown || always) {
             return;
         }
@@ -320,20 +572,244 @@ impl MainView {
         .detach();
     }
 
+    /// --- agentic driver --- Read `agenticDriver` and `agenticHidden` off the
+    /// UI thread (a later read's answer wins). A studio without the keys, or
+    /// a failed read, leaves them unsaid: the tab stays, with no Regenerate.
+    fn agentic_driver_refresh(&mut self, cx: &mut Context<Self>) {
+        let a = &mut self.reading.agentic;
+        a.driver_read = true;
+        a.driver_reads += 1;
+        let ticket = a.driver_reads;
+        let backend = self.backend.clone();
+        let task = cx.background_spawn(async move { backend.server_ai_settings() });
+        cx.spawn(async move |this, cx| {
+            let r = task.await;
+            let _ = this.update(cx, |v, cx| {
+                let a = &mut v.reading.agentic;
+                if a.driver_reads != ticket {
+                    return;
+                }
+                match r {
+                    Ok(s) => (a.driver, a.hidden) = (s.agentic_driver, s.agentic_hidden),
+                    Err(blyg_core::CoreError::NotFound) => (a.driver, a.hidden) = (None, None),
+                    // Keep what was read last.
+                    Err(_) => return,
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// --- agentic driver --- ⇧⌘E / Regenerate now: the built-in digest
+    /// writes a fresh edition, which the tab then shows. Slow (the studio
+    /// runs its discovery first); one at a time.
+    pub(crate) fn agentic_regenerate(&mut self, cx: &mut Context<Self>) {
+        let a = &mut self.reading.agentic;
+        if !a.regenerates() || !a.regen_idle() {
+            return;
+        }
+        a.regen = Regen::Busy;
+        cx.notify();
+        let backend = self.backend.clone();
+        let task = cx.background_spawn(async move { backend.regenerate_agentic(DEFAULT_FEED) });
+        cx.spawn(async move |this, cx| {
+            let r = task.await;
+            let _ = this.update(cx, |v, cx| {
+                match r {
+                    Ok(Regenerate::Written(e)) => {
+                        let r = &mut v.reading;
+                        r.agentic.regen = Regen::Idle;
+                        r.agentic.error = None;
+                        r.agentic.set_edition(Some(e));
+                        r.agentic.refresh_cards(&r.rows);
+                        r.refilter();
+                    }
+                    Ok(other) => {
+                        v.reading.agentic.regen = Regen::Failed(regenerate_failed_words(&other));
+                        // The blyg's driver may have moved: ask again.
+                        v.agentic_driver_refresh(cx);
+                    }
+                    Err(e) => {
+                        v.reading.agentic.regen = Regen::Failed(format!("Couldn't regenerate: {e}"))
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// --- agentic driver --- ⇧⌘U: subscribe to the blyg of the post peeked
+    /// at (opened, not held), else of the Agentic feed's chosen remote card
+    /// (else its first one not followed). The Subscribe sheet opens with
+    /// the address in it, to preview before following.
+    pub(crate) fn subscribe_to_this_blyg(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let peeked = self
+            .reading
+            .opened
+            .as_ref()
+            .filter(|o| super::original::is_external(&o.key))
+            .map(|o| o.item.origin.clone());
+        let followed = |o: &str| {
+            self.reading
+                .subs
+                .iter()
+                .any(|s| blyg_core::profile::same_origin(&s.origin, o))
+        };
+        let target = peeked.filter(|o| !followed(o)).or_else(|| {
+            (self.reading.source == Source::Smart(Smart::Agentic))
+                .then(|| self.reading.agentic.subscribe_target(followed))
+                .flatten()
+        });
+        match target {
+            Some(origin) => self.subscribe_prefilled(origin, window, cx),
+            None => self.show_toast(
+                "Nothing here to subscribe to",
+                Some("Peek at a post from a blyg you don't follow, or choose one in the Agentic feed".into()),
+                cx,
+            ),
+        }
+    }
+
+    /// Hook: the driver's actions on the main window.
+    pub(super) fn agentic_driver_actions(
+        &self,
+        d: Stateful<Div>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        d.on_action(cx.listener(|this, _: &RegenerateAgentic, _, cx| this.agentic_regenerate(cx)))
+            .on_action(cx.listener(|this, _: &SubscribeToThisBlyg, window, cx| {
+                this.subscribe_to_this_blyg(window, cx)
+            }))
+    }
+
+    /// A click on the card at section `si`'s entry `ei` (a lead or one
+    /// under it): what the card opens.
+    fn agentic_open(&mut self, si: usize, ei: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(placed) = self
+            .reading
+            .agentic
+            .edition
+            .as_ref()
+            .and_then(|e| e.layout.as_ref())
+            .and_then(|l| l.sections.get(si)?.entries.get(ei))
+            .cloned()
+        else {
+            return;
+        };
+        let c = self.agentic_card(si, ei, &placed).into_owned();
+        let key = placed.key();
+        match c.opens {
+            Opens::Reading => {
+                if let Some(key) = key.filter(|_| c.held) {
+                    self.set_pane(super::sources_vm::Pane::List, cx);
+                    self.open_reading(key, window, cx);
+                }
+            }
+            Opens::Page(url) => self.browse_link(url, false, false, window, cx),
+            Opens::Original { origin, id } => {
+                self.reading.agentic.choose_outside(si, ei);
+                self.set_pane(super::sources_vm::Pane::List, cx);
+                self.open_original(origin, id, None, window, cx);
+            }
+            Opens::Nothing => {}
+        }
+    }
+
+    /// A mention card's "your post": your post, in Posts.
+    fn agentic_open_your_post(&mut self, server_id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let local = self
+            .backend
+            .items()
+            .into_iter()
+            .find(|i| i.server_id.as_ref().is_some_and(|s| s.0 == server_id))
+            .map(|i| i.local_id);
+        match local {
+            Some(id) => self.open_mentioned_post(&id, window, cx),
+            None => self.show_toast("That post of yours isn't on this computer", None, cx),
+        }
+    }
+
+    /// "Regenerate now" (⇧⌘E), or "Regenerating…" while it works, and why
+    /// the last one didn't write.
+    fn render_agentic_regenerate(&self, cx: &mut Context<Self>) -> AnyElement {
+        let p = self.palette.on_page();
+        let a = &self.reading.agentic;
+        let busy = a.regen == Regen::Busy;
+        let label = if busy {
+            REGENERATING.to_string()
+        } else {
+            format!("{REGENERATE}  {}", crate::keymap::hint("⇧⌘E"))
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .child(
+                div().flex().child(
+                    self.chip("agentic-regenerate", label)
+                        .debug_selector(|| "agentic-regenerate".into())
+                        .font_family(self.chrome())
+                        .text_size(px(11.5))
+                        .when(!busy, |d| {
+                            d.cursor_pointer()
+                                .on_click(cx.listener(|this, _, _, cx| this.agentic_regenerate(cx)))
+                        })
+                        .when(busy, |d| d.opacity(0.6)),
+                ),
+            )
+            .when_some(
+                match &a.regen {
+                    Regen::Failed(w) => Some(w.clone()),
+                    _ => None,
+                },
+                |d, w| {
+                    d.child(
+                        div()
+                            .text_size(px(11.5))
+                            .text_color(p.over_text())
+                            .child(w),
+                    )
+                },
+            )
+            .into_any_element()
+    }
+
     /// The Agentic feed tab's edition, or what the tab is for. `wide`: it
     /// takes the reading pane (no post open), set as a page, as the studio
     /// sets it; else it's the list column beside the open post.
     pub(super) fn render_agentic_edition(&self, wide: bool, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette.on_page();
         let a = &self.reading.agentic;
+        // --- agentic driver --- off: the tab says so, edition or not.
+        if a.driver == Some(Driver::Off) {
+            return div()
+                .id("agentic-off")
+                .debug_selector(|| "agentic-off".into())
+                .flex_1()
+                .min_w_0()
+                .child(self.empty_note(off_note()))
+                .into_any_element();
+        }
         let Some(ed) = a.edition() else {
-            let mut note = empty_note(&tab_label(a));
+            let mut note = empty_words(a);
             if let Some(e) = &a.error {
                 note = format!("Couldn't read the edition: {e}");
             } else if a.unoffered {
                 note.push_str(" Your blyg's studio doesn't offer editions yet (studio 0.69).");
             }
-            return self.empty_note(note);
+            if !a.regenerates() {
+                return self.empty_note(note);
+            }
+            return div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .child(self.empty_note(note))
+                .child(div().px(px(16.)).child(self.render_agentic_regenerate(cx)))
+                .into_any_element();
         };
         let Some(l) = ed.layout.as_ref() else {
             return div().into_any_element();
@@ -378,7 +854,8 @@ impl MainView {
                     .when(wide, |d| d.pb(px(6.)).border_b_1().border_color(p.line))
                     .child(masthead_meta(l, when)),
             )
-            .children(l.lede.clone().map(|t| said(t, 13. * k)));
+            .children(l.lede.clone().map(|t| said(t, 13. * k)))
+            .when(a.regenerates(), |d| d.child(self.render_agentic_regenerate(cx)));
         let mut n = 0usize;
         for (si, s) in l.sections.iter().enumerate() {
             col = col.child(
@@ -433,7 +910,8 @@ impl MainView {
             Some(c) => std::borrow::Cow::Borrowed(c),
             None => {
                 let k = p.key();
-                let row = self.reading.rows.iter().find(|r| vm::key(r) == k);
+                let row = k
+                    .and_then(|k| self.reading.rows.iter().find(|r| vm::key(r) == k));
                 std::borrow::Cow::Owned(card(p, row))
             }
         }
@@ -449,16 +927,43 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = self.palette.on_page();
+        let si = id.0;
         let key = lead.key();
-        let c = self.agentic_card(id.0, lead_ix, lead);
-        let selected = self.reading.sel.as_ref() == Some(&key);
-        let open = |key: Key| {
+        let c = self.agentic_card(si, lead_ix, lead);
+        let selected = key.is_some() && self.reading.sel.as_ref() == key.as_ref();
+        let opens = |c: &Card| c.held || !matches!(c.opens, Opens::Reading | Opens::Nothing);
+        let open = |ei: usize| {
             cx.listener(move |this: &mut MainView, _: &ClickEvent, window, cx| {
-                if this.reading.agentic.card_for(&key).is_some_and(|c| c.held) {
-                    this.set_pane(super::sources_vm::Pane::List, cx);
-                    this.open_reading(key.clone(), window, cx);
-                }
+                this.agentic_open(si, ei, window, cx)
             })
+        };
+        let byline = match c.your_post.clone() {
+            // --- agentic driver --- a mention's "your post" opens yours.
+            Some(sid) => {
+                let before = c
+                    .byline
+                    .strip_suffix(YOUR_POST)
+                    .unwrap_or(&c.byline)
+                    .to_string();
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .child(before)
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("agentic-your-post-{si}-{lead_ix}")))
+                            .cursor_pointer()
+                            .underline()
+                            .hover(|d| d.text_color(p.accent_text()))
+                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                                cx.stop_propagation();
+                                this.agentic_open_your_post(&sid, window, cx)
+                            }))
+                            .child(YOUR_POST),
+                    )
+                    .into_any_element()
+            }
+            None => div().child(c.byline.clone()).into_any_element(),
         };
         let mut d = div()
             .id(SharedString::from(format!(
@@ -472,8 +977,8 @@ impl MainView {
             .flex_col()
             .gap(px(2.))
             .when(selected, |d| d.bg(p.sel))
-            .when(c.held, |d| d.cursor_pointer().hover(|d| d.bg(p.sel)))
-            .on_click(open(key))
+            .when(opens(&*c), |d| d.cursor_pointer().hover(|d| d.bg(p.sel)))
+            .on_click(open(lead_ix))
             .child(
                 div()
                     .text_size(px(if brief { 12.5 } else { 13.5 } * k))
@@ -491,7 +996,7 @@ impl MainView {
                     .font_family(self.chrome())
                     .text_size(px(10.5 * k))
                     .text_color(p.muted)
-                    .child(c.byline.clone()),
+                    .child(byline),
             );
         if let Some(s) = &c.summary {
             d = d.child(
@@ -520,9 +1025,35 @@ impl MainView {
                     .child(format!("✦ {r}")),
             );
         }
+        // --- agentic driver --- a met blyg: Subscribe… (⇧⌘U), unless it's
+        // followed already.
+        if let Some(origin) = c.subscribe.clone().filter(|o| {
+            !self
+                .reading
+                .subs
+                .iter()
+                .any(|s| blyg_core::profile::same_origin(&s.origin, o))
+        }) {
+            d = d.child(
+                div().flex().pt(px(2.)).child(
+                    self.chip(
+                        format!("agentic-subscribe-{si}-{lead_ix}"),
+                        format!("Subscribe…  {}", crate::keymap::hint("⇧⌘U")),
+                    )
+                    .debug_selector(|| "agentic-subscribe".into())
+                    .font_family(self.chrome())
+                    .text_size(px(11. * k))
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        cx.stop_propagation();
+                        this.reading.agentic.choose_outside(si, lead_ix);
+                        this.subscribe_prefilled(origin.clone(), window, cx)
+                    })),
+                ),
+            );
+        }
         for (i, (oi, o)) in also.iter().enumerate() {
-            let ok = o.key();
-            let oc = self.agentic_card(id.0, *oi, o);
+            let oc = self.agentic_card(si, *oi, o);
             d = d.child(
                 div()
                     .id(SharedString::from(format!(
@@ -536,8 +1067,8 @@ impl MainView {
                     } else {
                         p.ink
                     })
-                    .when(oc.held, |d| d.cursor_pointer())
-                    .on_click(open(ok))
+                    .when(opens(&*oc), |d| d.cursor_pointer())
+                    .on_click(open(*oi))
                     .child(format!(
                         "· {}  {}",
                         oc.headline,
@@ -548,7 +1079,3 @@ impl MainView {
         d.into_any_element()
     }
 }
-
-#[cfg(test)]
-#[path = "agentic_driver_tests.rs"]
-mod driver_tests;

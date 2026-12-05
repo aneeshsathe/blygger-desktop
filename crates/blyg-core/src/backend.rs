@@ -1712,6 +1712,14 @@ pub trait Backend: Send + Sync {
         Ok(crate::agentic_write::Put::NotOffered)
     }
 
+    /// --- agentic driver --- Remote: the built-in digest writes a fresh
+    /// edition now (`POST /api/agentic/{feed}/regenerate`). Slow: the studio
+    /// runs its discovery first. Not served here unless overridden.
+    fn regenerate_agentic(&self, feed: &str) -> Result<crate::agentic::Regenerate> {
+        let _ = feed;
+        Ok(crate::agentic::Regenerate::NotOffered)
+    }
+
     /// Remote: the blyg's dictionary (`GET /api/dictionary`).
     fn dictionary(&self) -> Result<Option<crate::dictionary::Dictionary>> {
         Ok(None)

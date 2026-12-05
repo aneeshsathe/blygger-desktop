@@ -311,6 +311,13 @@ pub struct ServerAiSettings {
     /// `bgFlagDisagreement`: a note claiming a small change against a large
     /// measured one keeps the entry in view, marked (on by default).
     pub bg_flag_disagreement: Option<bool>,
+    // --- agentic driver --- studio 0.75
+    /// `agenticDriver`: who writes the default Agentic feed.
+    pub agentic_driver: Option<crate::agentic::Driver>,
+    /// `agenticFrequency`: how often the built-in digest writes it.
+    pub agentic_frequency: Option<crate::agentic::Frequency>,
+    /// `agenticHidden`: Reading hides the tab while the feed is off.
+    pub agentic_hidden: Option<bool>,
 }
 
 /// What the AI sheet may show of the classifier's judging of other blygs'
@@ -368,6 +375,13 @@ impl ServerAiSettings {
             bg_model_imported: b("bgModelImported"),
             bg_instruction: s("bgInstruction"),
             bg_flag_disagreement: b("bgFlagDisagreement"),
+            agentic_driver: s("agenticDriver")
+                .as_deref()
+                .and_then(crate::agentic::Driver::from_wire),
+            agentic_frequency: s("agenticFrequency")
+                .as_deref()
+                .and_then(crate::agentic::Frequency::from_wire),
+            agentic_hidden: b("agenticHidden"),
         }
     }
 
@@ -403,6 +417,15 @@ impl ServerAiSettings {
         if let Some(v) = self.bg_flag_disagreement {
             m.insert("bgFlagDisagreement".into(), v.into());
         }
+        if let Some(v) = self.agentic_driver {
+            m.insert("agenticDriver".into(), v.wire().into());
+        }
+        if let Some(v) = self.agentic_frequency {
+            m.insert("agenticFrequency".into(), v.wire().into());
+        }
+        if let Some(v) = self.agentic_hidden {
+            m.insert("agenticHidden".into(), v.into());
+        }
         serde_json::Value::Object(m)
     }
 
@@ -414,7 +437,7 @@ impl ServerAiSettings {
             let t = |o: &Option<String>| o.as_deref().map(str::trim).map(str::to_string);
             (t(now) != t(was)).then(|| now.clone()).flatten()
         }
-        fn flag(now: Option<bool>, was: Option<bool>) -> Option<bool> {
+        fn flag<T: PartialEq + Copy>(now: Option<T>, was: Option<T>) -> Option<T> {
             (now != was).then_some(now).flatten()
         }
         let mut out = ServerAiSettings {
@@ -429,6 +452,9 @@ impl ServerAiSettings {
             bg_model_imported: flag(self.bg_model_imported, loaded.bg_model_imported),
             bg_instruction: text(&self.bg_instruction, &loaded.bg_instruction),
             bg_flag_disagreement: flag(self.bg_flag_disagreement, loaded.bg_flag_disagreement),
+            agentic_driver: flag(self.agentic_driver, loaded.agentic_driver),
+            agentic_frequency: flag(self.agentic_frequency, loaded.agentic_frequency),
+            agentic_hidden: flag(self.agentic_hidden, loaded.agentic_hidden),
             ..ServerAiSettings::default()
         };
         for f in AiFunction::ALL {

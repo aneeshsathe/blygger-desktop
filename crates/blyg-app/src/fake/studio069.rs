@@ -55,6 +55,25 @@ impl FakeBackend {
             .put(&rows, &title, expected_revision, edition))
     }
 
+    /// --- agentic driver --- "Regenerate now": the digest writes only
+    /// while it's the driver (else 409, as the studio answers).
+    pub(super) fn regenerate_agentic(&self, feed: &str) -> Result<blyg_core::agentic::Regenerate> {
+        use blyg_core::agentic::{DEFAULT_FEED, Driver, Regenerate};
+        simulate_latency(self.timing.publish);
+        self.remote_guard()?;
+        if feed != DEFAULT_FEED || self.lock().access_ai.ai.agentic_driver != Some(Driver::Resident) {
+            return Ok(Regenerate::NotResident);
+        }
+        let title = self.lock().access_ai.ai.agentic_title.clone();
+        let title = blyg_core::agentic::title_or_default(title.as_deref().unwrap_or_default());
+        let rows = self.reading();
+        let mut st = self.lock();
+        st.agentic.regenerations += 1;
+        st.agentic.written = None;
+        st.agentic.cleared = false;
+        Ok(Regenerate::Written(st.agentic.edition(&rows, &title)))
+    }
+
     pub(super) fn dictionary(&self) -> Result<Option<blyg_core::dictionary::Dictionary>> {
         self.remote_guard()?;
         Ok(Some(self.lock().dictionary.clone()))

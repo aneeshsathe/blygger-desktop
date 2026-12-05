@@ -5,7 +5,7 @@
 //! (`crate::agentic_write`).
 
 use super::{Api, enc};
-use crate::agentic::{Edition, Feed, parse_edition, parse_feeds};
+use crate::agentic::{Edition, Feed, Regenerate, parse_edition, parse_feeds, regenerate_answer};
 use crate::agentic_write::{EditionInput, Put, put_body};
 use crate::backend::{CoreError, Result};
 
@@ -68,6 +68,19 @@ impl Api {
             Err(CoreError::NotFound) => Ok(Put::NotOffered),
             Err(e) => Err(e),
         }
+    }
+}
+
+impl Api {
+    /// --- agentic driver --- `POST /api/agentic/{feed}/regenerate`: the
+    /// built-in digest writes a fresh edition (after its discovery, so it
+    /// is slow). Asked only where the capabilities list `regenerateAgentic`.
+    pub fn regenerate_agentic(&self, feed: &str) -> Result<Regenerate> {
+        if !self.offers_all(&[crate::agentic::REGENERATE_OPERATION])? {
+            return Ok(Regenerate::NotOffered);
+        }
+        let path = format!("/api/agentic/{}/regenerate", enc(feed));
+        regenerate_answer(self.call("POST", &path, None))
     }
 }
 
