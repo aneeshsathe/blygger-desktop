@@ -207,7 +207,10 @@ fn a_row_says_who_writes_it_and_which_client_publishes_it() {
             .collect::<String>(),
         "by Ada · client blygger-studio/0.71.0"
     );
-    assert_eq!(parts[0].1.url.as_deref(), Some("https://ada.blyg.example.com/"));
+    assert_eq!(
+        parts[0].1.url.as_deref(),
+        Some("https://ada.blyg.example.com/")
+    );
 }
 
 #[test]

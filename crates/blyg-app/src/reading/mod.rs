@@ -63,6 +63,8 @@ pub(crate) mod mentions_vm; // --- contacts --- why a post is in it (the web com
 pub(crate) mod contacts;
 // --- end contacts ---
 pub(crate) mod discover; // --- discover --- (studio 0.60, desktop only)
+#[cfg(test)]
+mod discover_tests; // --- discover --- who writes each blyg
 // --- reader order --- studio 0.68's tabs: the Feed's order and controls, Raw.
 pub(crate) mod feed;
 #[cfg(test)]
