@@ -354,19 +354,12 @@ fn regenerating_follows_regenerate_agentic() {
         0,
         "never asked"
     );
-    let env = env_at("next", &["getAgentic", "regenerateAgentic"]);
-    let api = Api::new(&env.mock.url, TOKEN);
-    // The mock has no such route (404): asked once, and "not offered".
-    assert_eq!(
-        api.regenerate_agentic(DEFAULT_FEED).unwrap(),
-        Regenerate::NotOffered
-    );
-    assert_eq!(
-        env.mock
-            .state()
-            .count("POST /api/agentic/default/regenerate"),
-        1
-    );
+    // Where the capabilities list it, it is asked: the mock keeps to
+    // contract 5, which has no such route (a request outside it fails the
+    // mock), so a real studio answers that in e2e/agentic_driver.rs.
+    assert!(blyg_core::agentic::serves_regenerate(
+        &serde_json::json!({ "operations": ["getAgentic", "regenerateAgentic"] })
+    ));
 }
 
 /// Every operation a gate looks for is one the newest contract names: a

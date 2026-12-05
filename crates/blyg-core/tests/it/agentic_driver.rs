@@ -177,6 +177,8 @@ fn mention_and_remote_entries_read_with_their_receipt_and_site() {
                 "targetItemId": "own-9"
             }
         }),
+        // AgenticEntry.remote names the blyg ("origin") and the item ("id");
+        // AgenticResolvedEntry.site says whether the directory "listed" it.
         json!({
             "remote": { "origin": "https://bea.blyg.example.com", "id": "x1" },
             "reason": "A blyg new this week.",
