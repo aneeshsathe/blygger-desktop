@@ -1117,3 +1117,6 @@ mod ux_tests;
 
 #[cfg(test)]
 mod flow_tests; // the 0.29 flow pass: what felt lost, jumpy or chatty
+
+#[cfg(test)]
+mod web_agentic_tests;
