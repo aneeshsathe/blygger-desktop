@@ -49,6 +49,9 @@ struct ReadRow {
     why: Vec<&'static str>,
     /// Your own post: never read or unread, so no read controls.
     own: bool,
+    /// --- private items --- one of your private posts: no public link,
+    /// reply or quote (`parity::notebook`).
+    private: bool,
 }
 
 #[derive(Serialize)]
@@ -85,6 +88,8 @@ struct ReadPost {
     web_url: Option<String>,
     /// Your own post: no ● Unread, no Background.
     own: bool,
+    /// --- private items --- one of your private posts.
+    private: bool,
 }
 
 #[derive(Serialize)]
@@ -173,8 +178,19 @@ impl Burrow {
         e
     }
 
-    fn row(&self, key: &str) -> Option<&ReadingItem> {
+    pub(crate) fn row(&self, key: &str) -> Option<&ReadingItem> {
         self.rd.rows.iter().find(|r| key_of(r) == key)
+    }
+
+    /// --- private items --- A reply, quote or link would name a private
+    /// post in something published, which the blyg refuses: said here, and
+    /// nothing is made.
+    fn refuse_private(&self, key: &str) -> Option<String> {
+        self.is_private_key(key).then(|| {
+            json(&Outcome::Toast {
+                message: crate::parity::notebook::NO_PUBLIC_PAGE.into(),
+            })
+        })
     }
 
     fn row_by_post(&self, origin: &str, id: &str) -> Option<&ReadingItem> {
@@ -245,6 +261,9 @@ impl Burrow {
             let items = self.store.items();
             let origin = self.origin_str();
             let mut own = blyg_core::own::rows(&items, &origin);
+            // --- private items --- your private posts are rows of yours
+            // too (in the Feed, Your blyg and Private), never Background.
+            own.extend(crate::parity::notebook::rows(&items, &origin));
             // --- background --- your withdrawn posts, for the Background
             // lens (hidden until the studio's lens places them).
             own.extend(
@@ -266,6 +285,12 @@ impl Burrow {
             }
         }
         self.rd.rows = blyg_core::own::merge(theirs, own);
+        // --- private items --- a private row's version stays 0 whatever
+        // its text, so its excerpt isn't kept by version.
+        let private = self.private_keys();
+        self.excerpts
+            .borrow_mut()
+            .retain(|k, _| !private.contains(k));
         // --- background --- each row's place, from the lens already held.
         // The lens is NOT stale here. It's worked out from the reading
         // list, the subscriptions and the settings, never from your own
@@ -374,6 +399,7 @@ impl Burrow {
             .filter(|r| rvm::matches_query(r, query))
             .collect();
         let total = matching.len();
+        let private = self.private_keys(); // --- private items ---
         let shown: Vec<ReadRow> = matching
             .into_iter()
             .skip(from)
@@ -383,12 +409,14 @@ impl Burrow {
                 let key = key_of(r);
                 ReadRow {
                     why: self.wr_mention_tags(&key),
-                    key,
+                    private: private.contains(&key),
                     who: author(r),
                     host: rvm::host(&r.origin),
                     when: rvm::when_label(r, now),
                     unread: r.is_unread(),
-                    badge: if self.own_has_edits(r) {
+                    badge: if private.contains(&key) {
+                        Some(crate::parity::notebook::BADGE.into())
+                    } else if self.own_has_edits(r) {
                         Some(UNPUBLISHED.into())
                     } else {
                         rvm::badge(r)
@@ -404,6 +432,7 @@ impl Burrow {
                         .map(|h| h.name.clone())
                         .collect(),
                     kind: vm::kind_label(r.kind),
+                    key,
                 }
             })
             .collect();
@@ -471,6 +500,7 @@ impl Burrow {
             })
             .collect();
         let me = post_key(&r.origin, &r.remote_id);
+        let private = self.is_private_key(key); // --- private items ---
         let drawn_on_by = self
             .rd
             .rows
@@ -496,11 +526,16 @@ impl Burrow {
             key: key.to_string(),
             title: rvm::post_title(&r),
             by: format!(
-                "{} · {} · {} · v{}{}",
+                "{} · {} · {} · {}{}",
                 author(&r),
                 rvm::host(&r.origin),
                 rvm::when_label(&r, now),
-                r.version,
+                // --- private items --- no public version to name.
+                if private {
+                    crate::parity::notebook::BADGE.to_string()
+                } else {
+                    format!("v{}", r.version)
+                },
                 if self.own_has_edits(&r) {
                     format!(" · {UNPUBLISHED}")
                 } else {
@@ -513,8 +548,10 @@ impl Burrow {
             hoppers: r.hoppers.clone(),
             kind: vm::kind_label(r.kind),
             unread: false,
-            web_url: rvm::web_url(&r),
+            // --- private items --- no public route serves it.
+            web_url: if private { None } else { rvm::web_url(&r) },
             own: blyg_core::own::is_own_row(&r),
+            private,
         })
     }
 
@@ -533,6 +570,9 @@ impl Burrow {
     /// when one is given (a partial quote, spec §16.4), else the whole post.
     /// It opens in the editor with the caret at the end.
     pub fn reply_to(&mut self, key: &str, passage: &str, now_ms: f64) -> String {
+        if let Some(no) = self.refuse_private(key) {
+            return no;
+        }
         let Some(r) = self.row(key).cloned() else {
             return json(&Outcome::Nothing);
         };
@@ -558,6 +598,9 @@ impl Burrow {
     /// ❝ Quote: a new thread quoting the post (labelled, as the picker
     /// labels it) or just `passage` of it.
     pub fn quote_new(&mut self, key: &str, passage: &str, now_ms: f64) -> String {
+        if let Some(no) = self.refuse_private(key) {
+            return no;
+        }
         let Some(r) = self.row(key).cloned() else {
             return json(&Outcome::Nothing);
         };
@@ -595,6 +638,10 @@ impl Burrow {
 
     /// [[ Link: the post as a labelled link, for the clipboard.
     pub fn link_markup(&self, key: &str) -> String {
+        // --- private items --- a publish naming a private post is refused.
+        if self.is_private_key(key) {
+            return String::new();
+        }
         match self.row(key) {
             Some(r) => blyg_render::link_source(&r.remote_id, Some(&rvm::quote_label(r))),
             None => String::new(),

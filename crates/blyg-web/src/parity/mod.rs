@@ -7,6 +7,8 @@
 //! - **Updates**: threads whose quotes have newer versions, and Refresh
 //!   (`updates.rs`).
 //! - **Access tokens**: list, make (shown once) and revoke (`access.rs`).
+//! - **Notebook mode** (contract 7): the Private source, Make public, and
+//!   the publish sheet worded from `defaultVisibility` (`notebook.rs`).
 //!
 //! Every server feature is gated on the operation names the blyg
 //! advertises in `GET /api/capabilities` (`wr_can`), never on its
@@ -26,6 +28,7 @@ use crate::{Burrow, json};
 pub mod access;
 pub mod filters;
 pub mod mark_all;
+pub mod notebook; // --- private items --- Notebook mode (contract 7)
 pub mod updates;
 
 /// Mark all read in one request (`mark_all.rs`).

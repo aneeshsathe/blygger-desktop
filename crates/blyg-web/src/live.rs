@@ -152,6 +152,7 @@ impl WebStore {
             if deleting.contains(&w.id) {
                 continue;
             }
+            self.note_taint(&w); // --- private items ---
             seen.insert(w.id.clone());
             let fresh = item_of(&w, &base);
             match self.by_server(&w.id) {
@@ -201,6 +202,7 @@ impl WebStore {
     pub fn apply_server(&mut self, id: &LocalId, w: &WireItem, sent: Option<&str>, force: bool) {
         let base = self.live.base.clone();
         let fresh = item_of(w, &base);
+        self.note_taint(w); // --- private items ---
         self.live.rev.insert(id.0.clone(), w.revision);
         let Some(it) = self.get_mut_pub(id) else {
             return;
@@ -1159,20 +1161,9 @@ impl Burrow {
     /// Publish on the blyg: the request for the open post (`id`), once its
     /// edits are there. `Err` toast when they aren't yet.
     pub fn live_publish_request(&self, id: &str, note: &str) -> String {
-        let id = LocalId(id.into());
-        let Some(it) = self.store.item(&id) else {
-            return json(&json!({ "error": "That post isn't here any more" }));
-        };
-        if it.conflict {
-            return json(&json!({ "error": "Choose which copy to keep before publishing" }));
-        }
-        let (Some(sid), false) = (&it.server_id, it.pending_sync) else {
-            return json(
-                &json!({ "error": "Your last edits haven't reached the blyg yet. Try again when it's back." }),
-            );
-        };
-        let note = Some(note).filter(|n| !n.trim().is_empty());
-        json(&json!({ "req": api::publish(&sid.0, self.store.rev_of(&id), note) }))
+        // --- private items --- naming no visibility: the blyg's
+        // `defaultVisibility` decides (`parity::notebook`).
+        json(&self.publish_request_with(id, note, None))
     }
 
     /// Discard changes on the blyg: the restore request for the open post.
@@ -1190,8 +1181,16 @@ impl Burrow {
     /// again, or `{error}`.
     pub fn live_command_answer(&mut self, id: &str, status: u16, body: &str) -> String {
         let lid = LocalId(id.into());
+        // --- private items --- the notebook's refusals, worded for a person.
+        if let Some(e) = self.publish_refusal(id, status, body) {
+            return json(&json!({ "error": e }));
+        }
         match api::read(status, body, None) {
-            Ok(_) => {
+            Ok(v) => {
+                // --- private items --- a private publish's p-number.
+                if let Some(p) = v.get("privateVersion").and_then(Value::as_u64) {
+                    self.store.set_private_version(&lid, p as u32);
+                }
                 let sid = self
                     .store
                     .item(&lid)
@@ -1225,9 +1224,16 @@ impl Burrow {
         match api::read(status, body, None).and_then(|v| api::parse_item(&v)) {
             Ok(w) => {
                 self.store.apply_server(&lid, &w, None, true);
+                // --- private items --- a post kept privately, or made public
+                // from private, moves between Reading's sources now.
+                self.place_reading_rows();
                 if let Some(it) = self.store.item(&lid) {
                     self.list.update_item(it.clone());
                     self.keep_open(&lid);
+                    // --- private items --- kept privately: no version, no page.
+                    if it.status == Status::Private {
+                        return self.private_published(&lid, note);
+                    }
                     json(&Outcome::Published {
                         version: it.version,
                         permalink: it.permalink.unwrap_or_default(),

@@ -281,8 +281,7 @@ pub fn source_key(s: &Source) -> String {
         Source::Trail(id) => format!("trail:{id}"),
         Source::Mentions => "mentions".into(),
         // --- private items --- the notebook's source, as the studio spells
-        // it in `?sub=private`. The web app lists no Private row yet, so
-        // nothing names this key; it is here so the key round-trips.
+        // it in `?sub=private` (`parity::notebook`).
         Source::Private => "private".into(),
     }
 }
@@ -305,6 +304,7 @@ pub fn parse_source(k: &str) -> Option<Source> {
         ("hopper", id) if !id.is_empty() => Source::Hopper(id.into()),
         ("own", _) => Source::Own,
         ("mentions", _) => Source::Mentions,
+        ("private", _) => Source::Private, // --- private items ---
         _ => return None,
     })
 }
@@ -600,6 +600,13 @@ impl Burrow {
                 .into_iter()
                 .filter(|r| kind_ok(r))
                 .collect(),
+            // --- private items --- your private posts, in the list order.
+            Source::Private => {
+                let keys = self.private_keys();
+                rows.into_iter()
+                    .filter(|r| kind_ok(r) && keys.contains(&key_of(r)))
+                    .collect()
+            }
             Source::Mentions => {
                 let keys = self.wr_mention_keys();
                 rows.into_iter()
@@ -958,6 +965,8 @@ impl Burrow {
             &HashSet::new(),
             now,
         );
+        // --- private items --- Private, under Your blyg (`parity::notebook`).
+        let entries = self.with_private_entry(entries);
         let cur = &self.wr.source;
         let mut out = Vec::with_capacity(entries.len() + 1);
         // Threads and Fragments are the lens here (it narrows any source),
@@ -1003,10 +1012,7 @@ impl Burrow {
                     note: None,
                     letter: None,
                 },
-                // --- private items --- the native app's sources pane adds
-                // this row (`reading::private`); the web app's entries never
-                // hold one yet, and this draws it as the notebook if it ever
-                // does.
+                // --- private items --- the notebook, with how many it holds.
                 Entry::Private { count } => SourceRow {
                     kind: "private",
                     key: source_key(&Source::Private),

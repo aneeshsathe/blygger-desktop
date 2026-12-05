@@ -483,6 +483,8 @@ async function afterCommand(id, r, note) {
   }
   if (a.error) {
     if (a.error.code === 'offline' || a.error.code === 'unauthorized') problem(a.error);
+    // --- private items --- a notebook refusal: what happened, then what to do.
+    if (a.error.code === 'refused') return { action: 'toast', message: a.error.head, sub: a.error.sub };
     return { action: 'toast', message: a.error.text };
   }
   const g = await call('GET', a.fetch);

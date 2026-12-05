@@ -17,7 +17,7 @@
 // as a sheet). Both layouts also list them on the Blyg tab (hub.js).
 
 import { Pager } from './pkg/blyg_web.js';
-import { $, $$, S, esc, now, persist, toast, isPhone, pref } from './core.js';
+import { $, $$, S, esc, now, persist, toast, isPhone, pref, finishPublish, publishedToast, outcome } from './core.js';
 import { call } from './live.js';
 
 const panel = () => $('#wr-panel');
@@ -672,7 +672,67 @@ export function opened(key, host) {
   siteBar(key, host); // --- reader view ---
   changelogBlock(key, host); // --- changelog display ---
   bgBar(key, host); // --- background ---
+  privateBar(key, host); // --- private items ---
 }
+
+// ---------------------------------------------------------------- private items
+// A private post of yours (src/parity/notebook.rs): marked private, with no
+// public link, reply, quote, fork or [[ link (the post's action rows hide
+// them while `reading-private` is on the page), and Make public, which asks
+// first, naming the public hoppers it will join, then publishes it publicly
+// as v1. Built with text nodes, never HTML.
+function privateBar(key, host) {
+  host.querySelector('.wr-private')?.remove();
+  const x = JSON.parse(S.B.wr_private(key));
+  document.body.classList.toggle('reading-private', !!x.private);
+  if (!x.private) return;
+  const bar = document.createElement('div');
+  bar.className = 'wr-private wr-acts';
+  const badge = document.createElement('span');
+  badge.className = 'wr-badge-private'; badge.textContent = x.badge; badge.title = x.note;
+  const note = document.createElement('small');
+  note.className = 'wr-muted'; note.textContent = x.note;
+  const raise = document.createElement('button');
+  raise.type = 'button'; raise.className = 'wr-btn'; raise.textContent = x.raise; raise.title = x.raise_tip;
+  raise.addEventListener('click', () => askRaise(key, host, bar));
+  bar.append(badge, note, raise);
+  host.prepend(bar);
+}
+async function askRaise(key, host, bar) {
+  let q = JSON.parse(S.B.wr_raise_begin(key));
+  if (q.error) { toast(esc(q.error), 4200); return; }
+  if (q.req) {
+    bar.querySelector('.wr-btn').disabled = true;
+    const r = await call(q.req.method, q.req.path);
+    q = JSON.parse(S.B.wr_raise_question(key, r.status, r.body));
+  }
+  bar.replaceChildren();
+  const ask = document.createElement('p');
+  ask.className = 'wr-ask'; ask.textContent = q.question;
+  const yes = document.createElement('button');
+  yes.type = 'button'; yes.className = 'wr-btn danger'; yes.textContent = `Yes, ${q.confirm.toLowerCase()}`;
+  const no = document.createElement('button');
+  no.type = 'button'; no.className = 'wr-btn'; no.textContent = 'Cancel';
+  no.addEventListener('click', () => privateBar(key, host));
+  yes.addEventListener('click', () => raise(key, host));
+  bar.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); privateBar(key, host); } });
+  bar.append(ask, yes, no);
+  yes.focus();
+}
+async function raise(key, host) {
+  const r = await finishPublish(JSON.parse(S.B.wr_raise(key, now())));
+  if (r.action === 'published') {
+    await persist();
+    publishedToast(r);
+    privateBar(key, host); // public now: the mark and the question go
+    S.render();
+    use[isPhone() ? 'phone' : 'desk']?.openReading?.(key);
+  } else {
+    outcome(r);
+    privateBar(key, host);
+  }
+}
+// --- end private items ---
 
 // ---------------------------------------------------------------- background
 // Under an open post, when the blyg serves Background (studio 0.61): move

@@ -216,6 +216,9 @@ struct Current {
     published: bool,
     /// Published, with edits since (Discard changes applies).
     has_edits: bool,
+    /// --- private items --- what Publish will do, from the blyg's
+    /// `defaultVisibility`: Publish, Add version or Publish publicly.
+    publish_button: &'static str,
 }
 
 #[derive(Serialize)]
@@ -371,7 +374,10 @@ impl Burrow {
             .as_deref()
             .and_then(WebStore::from_json)
             .unwrap_or_else(|| WebStore::seeded(now));
-        Burrow::from_parts(store, seed::reading(now))
+        let mut b = Burrow::from_parts(store, seed::reading(now));
+        // --- private items --- the demo's private posts, in Reading.
+        b.place_private_rows();
+        b
     }
 
     /// Back to the sample data.
@@ -505,6 +511,7 @@ impl Burrow {
             .iter()
             .take_while(|i| self.store.is_shelved(&i.local_id))
             .count();
+        let default = self.default_visibility(); // --- private items ---
         let current = match (&self.new_post, self.current_item()) {
             (Some(None), _) => Some(Current {
                 id: None,
@@ -524,6 +531,7 @@ impl Burrow {
                 pending: false,
                 published: false,
                 has_edits: false,
+                publish_button: parity::notebook::publish_button(default, Status::Scratch, 0),
             }),
             (_, Some(it)) => {
                 let chars = it.char_count();
@@ -546,6 +554,9 @@ impl Burrow {
                     pending: it.pending_sync,
                     published: it.version > 0,
                     has_edits: vm::has_unpublished_edits(&it),
+                    publish_button: parity::notebook::publish_button(
+                        default, it.status, it.version,
+                    ),
                     content: it.content_md,
                 })
             }
@@ -826,33 +837,12 @@ impl Burrow {
         })
     }
 
-    /// The publish sheet's ⏎. On the sample blyg only: nothing leaves the page.
+    /// The publish sheet's ⏎. Live, `remote_publish` for the page to send;
+    /// the sample blyg publishes at once (nothing leaves the page). ---
+    /// private items --- with the visibility the sheet chose, if any, and
+    /// refused when the blyg would refuse it (`parity::notebook`).
     pub fn publish(&mut self, note: &str, now_ms: f64) -> String {
-        let Some(id) = self.current_id() else {
-            return json(&Outcome::Nothing);
-        };
-        let note = Some(note.trim().to_string()).filter(|n| !n.is_empty());
-        if self.is_live() {
-            // A scratch note becomes a draft first, so the outbox sends it.
-            if self
-                .store
-                .item(&id)
-                .is_some_and(|i| i.status == Status::Scratch)
-            {
-                self.store.promote(&id, &rfc(now_ms));
-                self.keep_open(&id);
-            }
-            return json(&Outcome::RemotePublish { id: id.0, note });
-        }
-        let Some(it) = self.store.publish(&id, note.clone(), &rfc(now_ms)) else {
-            return json(&Outcome::Nothing);
-        };
-        self.keep_open(&id);
-        json(&Outcome::Published {
-            version: it.version,
-            permalink: it.permalink.unwrap_or_default(),
-            note,
-        })
+        self.publish_as(note, now_ms)
     }
 
     /// ⌘D: the open scratch note becomes a draft.

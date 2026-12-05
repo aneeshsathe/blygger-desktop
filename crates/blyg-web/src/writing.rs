@@ -72,6 +72,14 @@ pub struct Writing {
     version_md: HashMap<(String, u32), String>,
     /// The demo's pins (it has no blyg to keep them).
     demo_pins: HashSet<(String, u32)>,
+    /// --- private items --- the publish sheet's own choice of visibility
+    /// ("Publish privately"), taken by the publish it starts. Opening the
+    /// sheet clears it: nothing names a visibility the author didn't choose
+    /// in that action.
+    pub(crate) chosen: std::cell::Cell<Option<blyg_core::Visibility>>,
+    /// --- private items --- the publish on its way to the blyg, so its
+    /// refusal can say whose choice made it private.
+    pub(crate) sent: std::cell::RefCell<Option<crate::parity::notebook::Sent>>,
 }
 
 /// One contact, as the h-card needs it.
@@ -579,6 +587,8 @@ fn demo_settings() -> Value {
         "pickerTyping": "auto",
         "showResponsesDefault": false,
         "highlightGeneratedDefault": false,
+        // --- private items --- an ordinary blyg: Publish, or privately.
+        "defaultVisibility": "public",
     })
 }
 
@@ -669,7 +679,7 @@ impl Burrow {
         self.store.item(&LocalId(id.into()))
     }
 
-    fn w_rev(&self, id: &str) -> u64 {
+    pub(crate) fn w_rev(&self, id: &str) -> u64 {
         self.store.live.rev.get(id).copied().unwrap_or(0)
     }
 
@@ -690,7 +700,7 @@ impl Burrow {
         }
     }
 
-    fn w_settings(&self) -> Value {
+    pub(crate) fn w_settings(&self) -> Value {
         match &self.writing.settings {
             Some(s) => s.clone(),
             None if !self.is_live() => demo_settings(),
@@ -1705,8 +1715,10 @@ impl Burrow {
         }))
     }
 
-    /// `POST …/publish` with the note's provenance (`noteGenerated`) and the
-    /// change category Studio keeps privately (`changeCategory`).
+    /// `POST …/publish` with the note's provenance (`noteGenerated`), the
+    /// change category Studio keeps privately (`changeCategory`) and, ---
+    /// private items ---, the `visibility` the author chose in that action
+    /// (Publish privately, Make public), if any.
     pub fn w_publish_request(
         &self,
         id: &str,
@@ -1714,9 +1726,10 @@ impl Burrow {
         generated: bool,
         classified: bool,
         category: Option<String>,
+        visibility: Option<String>,
     ) -> String {
-        let plain = self.live_publish_request(id, note);
-        let mut v: Value = serde_json::from_str(&plain).unwrap_or(Value::Null);
+        let chosen = visibility.as_deref().and_then(blyg_core::Visibility::parse);
+        let mut v = self.publish_request_with(id, note, chosen);
         if let Some(body) = v.pointer_mut("/req/body") {
             let has_note = !note.trim().is_empty();
             if generated && has_note {

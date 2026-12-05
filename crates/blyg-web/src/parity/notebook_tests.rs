@@ -64,7 +64,7 @@ fn local_of(b: &Burrow, server: &str) -> String {
 
 /// The key a reading row of yours has.
 fn own_key(server: &str) -> String {
-    format!("{}|{server}", blyg_core::own::OWN_SUBSCRIPTION)
+    format!("{}|{server}", blyg_core::OWN_SUBSCRIPTION)
 }
 
 fn keys(b: &Burrow) -> Vec<String> {
@@ -122,9 +122,17 @@ fn the_private_source_lists_your_private_posts_with_its_count() {
 #[test]
 fn the_private_row_shows_on_a_notebook_blyg_even_when_empty() {
     let mut b = live_with(json!([wire(PUBLIC, 7, "A published note", "public", 2)]));
-    let has_private =
-        |b: &Burrow| v(b.wr_sources(NOW))["rows"].as_array().unwrap().iter().any(|r| r["kind"] == "private");
-    assert!(!has_private(&b), "no private post, publicly by default: no row");
+    let has_private = |b: &Burrow| {
+        v(b.wr_sources(NOW))["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["kind"] == "private")
+    };
+    assert!(
+        !has_private(&b),
+        "no private post, publicly by default: no row"
+    );
     notebook_blyg(&mut b);
     assert!(has_private(&b), "a notebook lists it before its first post");
     b.wr_set_source("private");
@@ -148,7 +156,10 @@ fn a_private_card_offers_no_public_link_reply_or_quote() {
     assert!(p["web_url"].is_null(), "no public page serves it");
     let by = p["by"].as_str().unwrap();
     assert!(by.contains("private"), "{by}");
-    assert!(!by.contains("v0"), "a private post has no public version: {by}");
+    assert!(
+        !by.contains("v0"),
+        "a private post has no public version: {by}"
+    );
     let x = v(b.wr_private(&key));
     assert_eq!(x["private"], true);
     assert_eq!(x["raise"], "Make public");
@@ -196,7 +207,10 @@ fn make_public_asks_first_naming_the_public_hoppers() {
         "Make “Three things I only half believe” public? Anyone can read it once published, \
          and it can never be private again. It will also appear in the public hopper Garden notes."
     );
-    assert!(!question.contains("Only mine"), "a private hopper shows nothing");
+    assert!(
+        !question.contains("Only mine"),
+        "a private hopper shows nothing"
+    );
     assert_eq!(q["confirm"], "Make public");
     // A failed read still asks, naming no hopper.
     let q = v(b.wr_raise_question(&key, 500, "{}"));
@@ -255,12 +269,18 @@ fn the_publish_sheet_says_what_an_ordinary_blyg_will_do() {
     assert_eq!(c["offers_private"], false);
     // A private post: Publish publicly, as v1.
     let c = choice(&mut b, PRIVATE);
-    assert_eq!(c["heading"], "Publish “Three things I only half believe” publicly as v1");
+    assert_eq!(
+        c["heading"],
+        "Publish “Three things I only half believe” publicly as v1"
+    );
     assert_eq!(c["verb"], "publish publicly");
     assert_eq!(c["button"], "Publish publicly");
     assert_eq!(c["offers_private"], false);
     // The editor's Publish button says the same.
-    assert_eq!(v(b.view(NOW))["current"]["publish_button"], "Publish publicly");
+    assert_eq!(
+        v(b.view(NOW))["current"]["publish_button"],
+        "Publish publicly"
+    );
     b.open(&local_of(&b, DRAFT));
     assert_eq!(v(b.view(NOW))["current"]["publish_button"], "Publish");
 }
@@ -270,7 +290,10 @@ fn the_publish_sheet_on_a_notebook_adds_a_private_version() {
     let mut b = live();
     notebook_blyg(&mut b);
     let c = choice(&mut b, DRAFT);
-    assert_eq!(c["heading"], "Add a private version of “A draft about tides” (p1)");
+    assert_eq!(
+        c["heading"],
+        "Add a private version of “A draft about tides” (p1)"
+    );
     assert_eq!(c["verb"], "add version");
     assert_eq!(c["button"], "Add version");
     assert_eq!(c["note"], notebook::ADD_VERSION_NOTE);
@@ -313,7 +336,14 @@ fn a_publish_names_a_visibility_only_when_the_author_chose_one() {
     let o = v(b.publish("first thoughts", NOW));
     assert_eq!(o["action"], "remote_publish");
     assert_eq!(o["ex"]["visibility"], "private");
-    let r = v(b.w_publish_request(&id, "first thoughts", false, false, None, Some("private".into())));
+    let r = v(b.w_publish_request(
+        &id,
+        "first thoughts",
+        false,
+        false,
+        None,
+        Some("private".into()),
+    ));
     assert_eq!(r["req"]["body"]["visibility"], "private");
     assert_eq!(r["req"]["body"]["note"], "first thoughts");
     // The choice is the sheet's: opening it again forgets it.
@@ -438,15 +468,17 @@ fn words_drawn_from_a_private_post_publish_only_privately() {
     b.open(&id);
     let o = v(b.publish("", NOW));
     assert_eq!(o["action"], "toast");
-    assert_eq!(o["message"], "This post holds text drawn from a private post.");
+    assert_eq!(
+        o["message"],
+        "This post holds text drawn from a private post."
+    );
     assert_eq!(o["sub"], "Publish it privately, or discard those changes.");
     // Privately is what the mark allows.
     let _ = v(b.w_publish_choice());
     b.w_publish_choose("private");
     assert_eq!(v(b.publish("", NOW))["action"], "remote_publish");
-    for o in [&o] {
-        assert!(!says(o).contains("Publish publicly"), "{}", says(o));
-    }
+    // Never "publish publicly instead".
+    assert!(!says(&o).contains("Publish publicly"), "{}", says(&o));
 }
 
 // ------------------------------------------------------------ the demo
@@ -470,7 +502,12 @@ fn the_demo_publishes_privately_and_raises_to_public() {
     assert_eq!(k.len(), 1);
     // Make public: asked, then v1.
     let q = v(b.wr_raise_begin(&k[0]));
-    assert!(q["question"].as_str().unwrap().starts_with("Make “A thought to keep for now” public?"));
+    assert!(
+        q["question"]
+            .as_str()
+            .unwrap()
+            .starts_with("Make “A thought to keep for now” public?")
+    );
     let o = v(b.wr_raise(&k[0], NOW));
     assert_eq!(o["action"], "published");
     assert_eq!(o["version"], 1);
@@ -497,6 +534,12 @@ fn the_page_draws_what_the_rust_decides() {
     assert!(reading.contains("wr_raise_begin"));
     assert!(reading.contains("wr_raise_question"));
     let core = www("core.js");
-    assert!(core.contains("r.private"), "a private card has no Quote or Reply");
-    assert!(core.contains("publish_button"), "the editor's Publish button");
+    assert!(
+        core.contains("r.private"),
+        "a private card has no Quote or Reply"
+    );
+    assert!(
+        core.contains("publish_button"),
+        "the editor's Publish button"
+    );
 }
