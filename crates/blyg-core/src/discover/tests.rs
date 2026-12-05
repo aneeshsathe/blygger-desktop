@@ -72,6 +72,12 @@ fn parse_keeps_usable_rows_in_directory_order_and_drops_the_rest() {
                 events: 2,
                 last_post: None
             },
+            // `author` isn't an object: none. A generator with no URL.
+            author: None,
+            generator: Some(Named {
+                name: "x/1".into(),
+                url: None
+            }),
         }
     );
     assert_eq!(blygs[0].activity.level, Some(ActivityLevel::High));
@@ -128,6 +134,83 @@ fn only_https_urls_with_a_host_are_taken() {
     assert_eq!(b.home, "https://a.blyg.example.com/");
     assert_eq!(b.feed, None);
     assert_eq!(b.title, "a.blyg.example.com");
+}
+
+/// The studio's `parseDirectory` (`src/ui/discover.ts:74-75`, other repo:
+/// blygger-studio) and its test (`test-ui/discover.test.ts:30-31`, other
+/// repo: blygger-studio): who writes each blyg and which client publishes
+/// it, a name trimmed and cut to 120 characters, its link only when it's
+/// safe (Burrow: https only). A directory without them gives `None`.
+#[test]
+fn a_row_says_who_writes_it_and_which_client_publishes_it() {
+    let blygs = fixture();
+    let busy = &blygs[0];
+    assert_eq!(
+        busy.author,
+        Some(Named {
+            name: "Ada".into(),
+            url: Some("https://ada.blyg.example.com/".into())
+        }),
+        "trimmed, with its link"
+    );
+    assert_eq!(
+        busy.generator,
+        Some(Named {
+            name: "blygger-studio/0.71.0".into(),
+            url: Some("https://studio.example.com/".into())
+        })
+    );
+    assert_eq!(
+        busy.about_line().as_deref(),
+        Some("by Ada · client blygger-studio/0.71.0")
+    );
+    // A script and a data URL are no links; the names stay.
+    let quiet = &blygs[2];
+    assert_eq!(
+        quiet.author,
+        Some(Named {
+            name: "Bo".into(),
+            url: None
+        })
+    );
+    assert_eq!(quiet.generator.as_ref().map(|g| g.url.clone()), Some(None));
+    // A blank author name is no author; the client alone.
+    let followed = &blygs[1];
+    assert_eq!(followed.author, None);
+    assert_eq!(
+        followed.about_line().as_deref(),
+        Some("client blygger-studio/0.61.0")
+    );
+    // Neither: no line (a directory older than these fields).
+    let bare = &parse_directory(&json!({ "blygs": [
+        { "origin": "https://a.blyg.example.com/", "listedAt": "2026-10-01", "generator": "   " },
+    ] }))
+    .unwrap()[0];
+    assert_eq!((&bare.author, &bare.generator), (&None, &None));
+    assert_eq!(bare.about_line(), None);
+    assert!(bare.about_parts().is_empty());
+    // An author alone; a long name is cut to 120 characters.
+    let long = "é".repeat(130);
+    let only = &parse_directory(&json!({ "blygs": [
+        { "origin": "https://a.blyg.example.com/", "listedAt": "2026-10-01", "author": { "name": long } },
+    ] }))
+    .unwrap()[0];
+    let name = &only.author.as_ref().unwrap().name;
+    assert_eq!(name.chars().count(), 120);
+    assert_eq!(only.about_line(), Some(format!("by {name}")));
+    // The parts the list draws, each with its own link.
+    let parts = busy.about_parts();
+    assert_eq!(
+        parts
+            .iter()
+            .map(|(lead, n)| format!("{lead}{}", n.name))
+            .collect::<String>(),
+        "by Ada · client blygger-studio/0.71.0"
+    );
+    assert_eq!(
+        parts[0].1.url.as_deref(),
+        Some("https://ada.blyg.example.com/")
+    );
 }
 
 #[test]

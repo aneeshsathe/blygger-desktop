@@ -29,7 +29,14 @@ fn row(host: &str, title: &str, listed: i64, level: Option<&str>, last: Option<i
         "listedAt": ago(listed),
         "protocol": "0.4",
         "protocolLevel": 2,
-        "generator": "blygger-studio/0.61.0",
+        "generator": "blygger-studio/0.75.0",
+        "generatorUrl": "https://studio.example.com/",
+        // --- discover --- who writes it (invented), for a few rows.
+        "author": match host {
+            "tidepool.blyg.example.com" => json!({ "name": "Ada Lantern", "url": "https://tidepool.blyg.example.com/about" }),
+            "lantern.blyg.example.com" => json!({ "name": "Kit Morrow" }),
+            _ => Value::Null,
+        },
         "activity": {
             "level": level,
             "score": 1.0,

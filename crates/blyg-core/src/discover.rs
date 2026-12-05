@@ -16,6 +16,11 @@
 //!   ([`crate::opml::feed_key`]) on a subscription's feed and, unless it
 //!   follows one hopper, its origin ([`subscribed_keys`]). Your own blyg is
 //!   never offered ([`is_self`]).
+//! - **Who and what**: the directory's `author` (`{name, url}`) and
+//!   `generator` / `generatorUrl` (studio 0.75, `src/ui/discover.ts`): a
+//!   name trimmed and cut to [`NAME_MAX`] characters, its link only when
+//!   [`safe_url`] takes it; a row without them shows as before
+//!   ([`DirectoryBlyg::about_parts`]).
 //! - **Order**: newest listing first, the directory's own order (most active
 //!   first) on ties ([`by_listing`]); five at a time ([`PAGE_SIZE`]).
 //! - **New** is one timestamp, `Settings.discoverSeenAt`: the listing date of
@@ -44,6 +49,9 @@ pub const URL_ENV: &str = "BLYGGER_DISCOVER_URL";
 
 /// Rows the list shows at first, and adds on each "show more" (the studio's).
 pub const PAGE_SIZE: usize = 5;
+
+/// The longest author or client name a row shows (the studio's).
+pub const NAME_MAX: usize = 120;
 
 /// The most of the directory Burrow reads (it is about 20 KB for 40 blygs).
 pub const MAX_BYTES: u64 = 2 * 1024 * 1024;
@@ -113,9 +121,63 @@ pub struct DirectoryBlyg {
     /// `listed_at` as unix ms.
     pub listed_ms: i64,
     pub activity: Activity,
+    /// Who writes it: the directory's `author`.
+    pub author: Option<Named>,
+    /// What publishes it: the directory's `generator` and `generatorUrl`.
+    pub generator: Option<Named>,
+}
+
+/// A name the directory gives, with its link when it gave a safe one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Named {
+    pub name: String,
+    /// https only ([`safe_url`]).
+    pub url: Option<String>,
+}
+
+/// A trimmed name, cut to [`NAME_MAX`]; blank or not text: none.
+fn named(name: &Value, url: &Value) -> Option<Named> {
+    let n = name.as_str()?.trim();
+    (!n.is_empty()).then(|| Named {
+        name: n.chars().take(NAME_MAX).collect(),
+        url: safe_url(url),
+    })
 }
 
 impl DirectoryBlyg {
+    /// The line under a row's address, as parts the list draws (each
+    /// name its own link): "by Ada", then " · client blygger-studio/0.75.0".
+    /// Empty when the directory names neither (the studio's
+    /// `src/ui/discover.tsx`).
+    pub fn about_parts(&self) -> Vec<(&'static str, &Named)> {
+        let mut v = Vec::new();
+        if let Some(a) = &self.author {
+            v.push(("by ", a));
+        }
+        if let Some(g) = &self.generator {
+            v.push((
+                if v.is_empty() {
+                    "client "
+                } else {
+                    " · client "
+                },
+                g,
+            ));
+        }
+        v
+    }
+
+    /// [`Self::about_parts`] as one line of text.
+    pub fn about_line(&self) -> Option<String> {
+        let parts = self.about_parts();
+        (!parts.is_empty()).then(|| {
+            parts
+                .iter()
+                .map(|(lead, n)| format!("{lead}{}", n.name))
+                .collect()
+        })
+    }
+
     /// `host/path` of its home page, for the list (the studio's).
     pub fn home_label(&self) -> String {
         match url::Url::parse(&self.home) {
@@ -199,7 +261,13 @@ pub fn parse_directory(json: &Value) -> std::result::Result<Vec<DirectoryBlyg>, 
                 })
                 .unwrap_or_else(|| origin.clone()),
         };
+        let author = r["author"]
+            .is_object()
+            .then(|| named(&r["author"]["name"], &r["author"]["url"]))
+            .flatten();
         out.push(DirectoryBlyg {
+            author,
+            generator: named(&r["generator"], &r["generatorUrl"]),
             home: safe_url(&r["home"]).unwrap_or_else(|| origin.clone()),
             feed: safe_url(&r["feed"]),
             title,

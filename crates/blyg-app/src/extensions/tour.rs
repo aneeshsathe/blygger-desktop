@@ -174,6 +174,12 @@ impl MainView {
         self.ext.tour.is_some()
     }
 
+    /// The tour's sample folder, while it runs: the sheets name the
+    /// folders in it rather than print the data folder's path.
+    pub(crate) fn ext_tour_dir(&self) -> Option<&Path> {
+        self.ext.tour.as_ref().map(|t| t.dir.as_path())
+    }
+
     /// The tutorial starts: park the user's extensions and run the sample
     /// ones. Without a launch (a test without one) the tour shows the
     /// user's host as it is.

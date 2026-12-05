@@ -457,11 +457,16 @@ you don't follow yet, newest listing first, five at a time.
 - Each row gives the blyg's name, its address, and how active it is (high,
   medium or low activity, and when it last posted, or "activity not measured
   yet").
+- Under the address, a row says who writes the blyg and which client
+  publishes it ("by Ada · client blygger-studio/0.75.0"), when the directory
+  says. A name with a page is a link; it opens in your browser.
 - Blygs listed since you last opened Discover say **new**. The first time,
   nothing does, since everything would be. Your blyg remembers the newest
   listing you've seen, so the studio and Burrow agree on what's new.
 - j/k (or ↓/↑) move, ⏎ subscribes (the same as **Subscribe…**), **o** opens
-  the blyg in your browser, **m** shows five more, and esc closes.
+  the blyg in your browser, **a** and **c** open the selected row's author's
+  and client's pages (shown when the row has them), **m** shows five more,
+  and esc closes.
 - Your own blyg and the blygs you already follow are left out. One you
   subscribe to stays in the list, marked **added**, until you close it.
 - Subscribing doesn't add a blyg to your public blogroll.

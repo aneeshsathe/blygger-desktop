@@ -1171,6 +1171,7 @@ fn steps_ring_something_on_screen(
         (f32::from(s.width), f32::from(s.height))
     });
     let mut checked = 0;
+    let mut covered = Vec::new();
     for step in STEPS.iter().filter(|s| which(s.id)) {
         checked += 1;
         enter(&mut e, step.id);
@@ -1183,6 +1184,21 @@ fn steps_ring_something_on_screen(
         let (x, y, w, h) =
             ring.unwrap_or_else(|| panic!("{}: no ring on {:?}", step.id, step.region));
         assert!(w > 20. && h > 20., "{}: {w}×{h}", step.id);
+        // --- ux 0.30 --- The card is clear of the ring, a web view under
+        // it or not (it stayed bottom left whenever one was up).
+        if let Some(card) = e.cx.debug_bounds("tutorial-card") {
+            let (cx0, cy0) = (f32::from(card.left()), f32::from(card.top()));
+            let (cx1, cy1) = (f32::from(card.right()), f32::from(card.bottom()));
+            let over =
+                (cx1.min(x + w) - cx0.max(x)).max(0.) * (cy1.min(y + h) - cy0.max(y)).max(0.);
+            if over > 1. && !CARD_MAY_COVER.contains(&step.id) {
+                covered.push(format!(
+                    "  {}: the card ({cx0}, {cy0})–({cx1}, {cy1}) covers {over:.0} px² of the ring \
+                     ({x}, {y}, {w}, {h})",
+                    step.id
+                ));
+            }
+        }
         assert!(
             x >= -1. && y >= -1. && x + w <= vw + 1. && y + h <= vh + 1.,
             "{}: ({x}, {y}, {w}, {h}) is off the {vw}×{vh} window",
@@ -1224,7 +1240,19 @@ fn steps_ring_something_on_screen(
         }
     }
     assert!(checked > 0, "no steps to check");
+    assert!(
+        covered.is_empty(),
+        "the tour card covers what its step rings:\n{}",
+        covered.join("\n")
+    );
 }
+
+/// Steps whose ring leaves no corner of the window for the card: the
+/// card keeps to the bottom left.
+const CARD_MAY_COVER: &[&str] = &[
+    // The stream, the whole window wide with no post open.
+    "stream", "parts",
+];
 
 /// One test per feature tour (`walk::<tour>`, `rings::<tour>`): small tests
 /// run in parallel where one walk through every tour took half a minute.
@@ -2616,19 +2644,34 @@ fn the_date_step_highlights_the_newest_card(cx: &mut TestAppContext) {
 fn the_tour_card_moves_away_from_its_ring() {
     use super::tutorial::{Corner, card_corner};
     let (w, h, card_h) = (1100., 720., 260.);
-    assert_eq!(card_corner(None, w, h, card_h), Corner::BottomLeft);
+    assert_eq!(card_corner(None, &[], w, h, card_h), Corner::BottomLeft);
     // A ring up top-left leaves the bottom left free.
     let top_left = Some((20., 80., 300., 120.));
-    assert_eq!(card_corner(top_left, w, h, card_h), Corner::BottomLeft);
+    assert_eq!(card_corner(top_left, &[], w, h, card_h), Corner::BottomLeft);
     // The editor's lower left: the card goes right.
     let lower_left = Some((20., 380., 420., 260.));
-    assert_eq!(card_corner(lower_left, w, h, card_h), Corner::BottomRight);
+    assert_eq!(
+        card_corner(lower_left, &[], w, h, card_h),
+        Corner::BottomRight
+    );
     // A ring across the whole bottom: the card goes up.
     let bottom = Some((0., 400., 1100., 260.));
-    assert_eq!(card_corner(bottom, w, h, card_h), Corner::TopRight);
+    assert_eq!(card_corner(bottom, &[], w, h, card_h), Corner::TopRight);
     // A ring over the whole window: nowhere is clear, the usual corner.
     let whole = Some((0., 0., 1100., 720.));
-    assert_eq!(card_corner(whole, w, h, card_h), Corner::BottomLeft);
+    assert_eq!(card_corner(whole, &[], w, h, card_h), Corner::BottomLeft);
+    // --- ux 0.30 --- The sources down the left, the reader's web view on
+    // the right: no corner is clear, so the card sits just right of the
+    // ring.
+    let sources = Some((0., 80., 210., 600.));
+    let reader = [(700., 0., 400., 720.)];
+    assert_eq!(
+        card_corner(sources, &reader, w, h, card_h),
+        Corner::BottomAt(224.)
+    );
+    // No room beside it either: bottom left, which the reader keeps clear of.
+    let wide = Some((0., 80., 500., 600.));
+    assert_eq!(card_corner(wide, &reader, w, h, card_h), Corner::BottomLeft);
 }
 
 /// --- ux 0.29 --- A `tut-<id>+` scene exists only for a step whose key the
