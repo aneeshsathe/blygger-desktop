@@ -210,6 +210,35 @@ post leaves it `public v3 · unpublished edits` until you publish again, and
 its row in Posts gets the edit mark. Hover either to see both ways out: ⌘⏎
 publishes the edits as v4, ⌥⌘Z discards them. The published and pinned marks
 say what they mean on hover too.
+### Notebook mode: private posts
+
+A blyg can publish **privately by default**: its owner turns that on in the
+blyg's studio, and Burrow follows it. Burrow reads the setting before you
+press anything, so the Publish button says what will happen:
+
+- **Add version** on a blyg in Notebook mode. The sheet reads "Add a private
+  version of “…” (p2)": private versions count p1, p2, … and no public page
+  serves them, so nothing is announced.
+- **Publish publicly** on a post that's private now.
+- **Publish** otherwise. On an ordinary blyg, the sheet for a post you've
+  never published also offers **Publish privately**: ⇧⏎ in the note field,
+  or click it.
+
+A private post is yours everywhere in Burrow: it shows in the Feed
+and under Your blyg, and nothing sends it to Background. Reading lists them
+all under **Private** (see [Private](reading.md#private)). Its card is marked
+private and offers no public link, reply or quote, and you can't quote it into
+a post either: a published post that names a private one is refused, so
+Burrow never offers it in the `[[` picker, the quote tray or a drag.
+
+**Make public** on a private card asks first and names the public hoppers the
+post will join. It publishes the post publicly as v1, a fresh publish rather
+than a change of status, and it can't be undone: a published post can be
+withdrawn, never made private. If your blyg refuses a private publish (this
+sign-in can't write private posts, or the text came from a private post),
+Burrow says what happened and what to do, and never publishes publicly
+instead.
+
 ### Your blyg's AI in the publish sheet
 
 When your blyg has its own AI set up (**Blyg › AI on Your Blyg…**), the

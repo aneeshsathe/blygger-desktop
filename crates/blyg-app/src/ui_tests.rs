@@ -218,6 +218,37 @@ fn publish_sheet_enter_publishes_with_note(cx: &mut TestAppContext) {
     assert!(view.read_with(cx, |v, _| !v.sheet.is_open()));
 }
 
+/// --- private items --- Keyboard-only: "Publish privately" has a key.
+/// On a public-by-default blyg, the sheet for a never-published post
+/// offers it, and ⇧⏎ in the note field takes it, note and all (⏎ stays
+/// the public publish).
+#[gpui_kit::test]
+fn publish_sheet_shift_enter_publishes_privately(cx: &mut TestAppContext) {
+    let (view, fake, cx) = setup(cx);
+    let id = LocalId("01J9QK3".into());
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter"));
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |v, _| {
+        v.sheet
+            .get::<crate::app::PublishSheet>()
+            .is_some_and(|s| s.choice.offers_private)
+    }));
+    cx.simulate_input("kept to myself");
+    cx.simulate_keystrokes("shift-enter");
+    crate::test_wait::until(cx, "the private publish to land", |_| {
+        fake.item(&id).unwrap().status == Status::Private
+    });
+    let item = fake.item(&id).unwrap();
+    assert_eq!(
+        (item.status, item.version),
+        (Status::Private, 0),
+        "never public"
+    );
+    assert!(view.read_with(cx, |v, _| !v.sheet.is_open()));
+}
+
 /// Below studio 0.47 a post with labelled links gets the held sheet: ⏎
 /// writes them bare and publishes; esc leaves it as it was.
 #[gpui_kit::test]

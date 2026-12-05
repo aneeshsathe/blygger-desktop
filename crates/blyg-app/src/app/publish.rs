@@ -60,9 +60,20 @@ impl MainView {
                         .placeholder("Version note (optional), e.g. “fixed a typo”")
                 });
                 let sub = cx.subscribe_in(&note, window, |this, note, ev, window, cx| {
-                    if let InputEvent::PressEnter { .. } = ev {
-                        let text = note.read(cx).value().to_string();
-                        this.do_publish(text, window, cx);
+                    if let InputEvent::PressEnter { shift, .. } = ev {
+                        // --- private items --- ⇧⏎ is "Publish privately"
+                        // where the sheet offers it; elsewhere it is ⏎.
+                        let private = *shift
+                            && this
+                                .sheet
+                                .get::<PublishSheet>()
+                                .is_some_and(|s| s.choice.offers_private);
+                        if private {
+                            this.publish_privately(window, cx);
+                        } else {
+                            let text = note.read(cx).value().to_string();
+                            this.do_publish(text, window, cx);
+                        }
                     }
                 });
                 self._subs.push(sub);

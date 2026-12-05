@@ -5,6 +5,28 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.30.0
+
+**Notebook mode.** A blyg can publish privately by default, and a post goes
+public only when you say so. Burrow follows your blyg's setting everywhere:
+
+- Reading's sources pane lists **Private**, your notebook, with its count.
+  A private post is otherwise an ordinary post of yours, and nothing sends it
+  to Background.
+- Private cards are marked private and offer no public link, reply or quote,
+  and Burrow never lets you quote one into a post your blyg would refuse.
+- The Publish button says what will happen: **Add version** on a notebook,
+  **Publish publicly** on a private post, **Publish** otherwise. On an
+  ordinary blyg, a post you've never published can be **published
+  privately** (⇧⏎ on the publish sheet).
+- **Make public** asks first, names the hoppers the post will join, and
+  publishes it as v1. It can't be undone.
+- When your blyg refuses a private publish, Burrow says why and what to do,
+  and never publishes publicly instead.
+
+The tour's Publishing and versions has a step for it. More in
+[Notebook mode](writing.md#notebook-mode-private-posts).
+
 ## Burrow 0.29.4
 
 A security release with nothing new to learn. The updater now checks each

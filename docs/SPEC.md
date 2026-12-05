@@ -11,8 +11,8 @@ guard" below). `docs/SERVER.md` has the
 details. **Contract vendored**: blygger-studio v0.75.0 (contract 7.3.0; Burrow 0.29.2),
 so a 7.x blyg syncs and prunes as one Burrow knows. **Features synced to** v0.71.0
 (contract 6.3.0; Burrow 0.28.0), whose rendering Burrow's matches (`docs/RENDER.md`);
-studio 0.72-0.75's Notebook mode and Agentic driver are Burrow 0.30.0, whose
-private-items core ("The notebook" below) is built.
+studio 0.72-0.75's Notebook mode is Burrow 0.30.0 ("The notebook" below); its
+Agentic driver is planned for 0.31.0.
 Protocol: blygger-spec 0.4 r23 (f5817bd, `docs/CONFORMANCE.md`). The floor stays `MIN_STUDIO` (0.49.12): every newer
 feature is asked for only when the blyg's capabilities or answers offer it. Goal: **zero
 friction between a thought and a published post.** The feel target is
@@ -562,11 +562,25 @@ p1, p2, … , never v1 (`PrivateVersion::label`). Burrow holds that history in
 prune decision as every other served list, and reads the blyg's own word for the item
 (`status: "private"`) from the column the store already keeps verbatim.
 
-`Status` has **no fifth variant**: a private item reads as a `Status::Draft`, and the
-question is asked of `Backend::private_state` instead (private, how far its private
-history has got, and whether its working copy is marked). A variant would reach every
-`match` on `Status` across the UI crates, so the change that needs the distinction on
-screen is the change that should make it; until then there is one answer, in one place.
+`Status::Private` is the blyg's fifth status, read where an item enters
+(`api/wire.rs` `parse_status` maps `"private"` to it and `status_str` writes it back),
+so every `match` on `Status` across the UI crates answers it, including the shared
+view-models blyg-web compiles. `Backend::private_state` still says how far the private
+history has got and whether the working copy is marked.
+
+**On screen (Burrow 0.30.0).** Reading's sources pane has a `private` **source**
+(`Source::Private`, `sources_vm::PRIVATE_LABEL`, with its count), never Background: a
+private post is an ordinary post of the owner's everywhere else. Its cards are marked
+private and carry no public link, reply, quote or web page. Every route that makes a
+quote asks `quotable` (the composer's Quote chip, the quote tray, a row drag, the held
+pane's drag in `split.rs`), and a scan holds that a `DraggedQuote` is made only where
+it is asked. **Make public** (`vm::RAISE_PUBLIC`) asks first and names the public
+hoppers from `getItem.hoppers`; it is a fresh publish at v1. The Publish button and
+sheet are worded from `defaultVisibility` (`reading::private::publish_button`,
+`SheetChoice`): "Add version" and "Add a private version of “…” (pN)" on a notebook,
+"Publish publicly" on a private post, and "Publish privately" (⇧⏎, the note field's
+shifted Enter, `app/publish.rs`) for a never-published post on a public blyg. `BLYGGER_FAKE_NOTEBOOK=1` makes the sample blyg
+a notebook with one private post.
 
 **A publish names a visibility only when the author chose one in that action**
 (`access_ai::PublishExtras::visibility`, `api::publish_body`). Omitted, the blyg's
