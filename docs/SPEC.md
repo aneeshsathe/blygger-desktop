@@ -12,7 +12,8 @@ details. **Contract vendored**: blygger-studio v0.75.0 (contract 7.3.0; Burrow 0
 so a 7.x blyg syncs and prunes as one Burrow knows. **Features synced to** v0.75.0
 (contract 7.3.0; Burrow 0.31.0): studio 0.72-0.75's Notebook mode is Burrow 0.30.0
 ("The notebook" below), and its Agentic driver Burrow 0.31.0 ("Who writes the feed"
-below). Rendering matches v0.71.0's (`docs/RENDER.md`).
+below); the web app has both since Burrow 0.31.1, all but Discover (its directory is
+off the blyg's origin). Rendering matches v0.71.0's (`docs/RENDER.md`).
 Protocol: blygger-spec 0.4 r23 (f5817bd, `docs/CONFORMANCE.md`). The floor stays `MIN_STUDIO` (0.49.12): every newer
 feature is asked for only when the blyg's capabilities or answers offer it. Goal: **zero
 friction between a thought and a published post.** The feel target is
