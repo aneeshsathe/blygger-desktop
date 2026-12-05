@@ -61,7 +61,8 @@ impl FakeBackend {
         use blyg_core::agentic::{DEFAULT_FEED, Driver, Regenerate};
         simulate_latency(self.timing.publish);
         self.remote_guard()?;
-        if feed != DEFAULT_FEED || self.lock().access_ai.ai.agentic_driver != Some(Driver::Resident) {
+        if feed != DEFAULT_FEED || self.lock().access_ai.ai.agentic_driver != Some(Driver::Resident)
+        {
             return Ok(Regenerate::NotResident);
         }
         let title = self.lock().access_ai.ai.agentic_title.clone();
@@ -71,7 +72,9 @@ impl FakeBackend {
         st.agentic.regenerations += 1;
         st.agentic.written = None;
         st.agentic.cleared = false;
-        Ok(Regenerate::Written(st.agentic.edition(&rows, &title)))
+        Ok(Regenerate::Written(Box::new(
+            st.agentic.edition(&rows, &title),
+        )))
     }
 
     pub(super) fn dictionary(&self) -> Result<Option<blyg_core::dictionary::Dictionary>> {

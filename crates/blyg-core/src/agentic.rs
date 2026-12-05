@@ -177,7 +177,7 @@ pub fn tab_shown(driver: Option<Driver>, hidden: Option<bool>) -> bool {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Regenerate {
     /// The edition the built-in digest just wrote.
-    Written(Edition),
+    Written(Box<Edition>),
     /// 409: the built-in digest doesn't write this feed (another driver).
     NotResident,
     /// Not offered here: the capabilities don't list it, or no such route.
@@ -190,9 +190,11 @@ pub enum Regenerate {
 pub fn regenerate_answer(r: crate::backend::Result<Value>) -> crate::backend::Result<Regenerate> {
     use crate::backend::CoreError;
     match r {
-        Ok(v) => parse_edition(&v).map(Regenerate::Written).ok_or_else(|| {
-            CoreError::Other("unexpected response from /api/agentic regenerate".into())
-        }),
+        Ok(v) => parse_edition(&v)
+            .map(|e| Regenerate::Written(Box::new(e)))
+            .ok_or_else(|| {
+                CoreError::Other("unexpected response from /api/agentic regenerate".into())
+            }),
         Err(CoreError::Rejected { status: 409, .. }) => Ok(Regenerate::NotResident),
         Err(CoreError::NotFound) => Ok(Regenerate::NotOffered),
         Err(e) => Err(e),
@@ -388,7 +390,10 @@ pub struct Receipt {
 impl Receipt {
     /// Its blyg's host, as the card's byline names it.
     pub fn host(&self) -> String {
-        self.source_origin.as_deref().map(host_of).unwrap_or_default()
+        self.source_origin
+            .as_deref()
+            .map(host_of)
+            .unwrap_or_default()
     }
 
     /// The card's words without the assistant's headline: "<author, else
@@ -450,7 +455,10 @@ impl Remote {
 /// A URL's host (`https://a.example.com/x` → `a.example.com`), else the text.
 pub fn host_of(url: &str) -> String {
     let rest = url.split_once("://").map_or(url, |(_, r)| r);
-    rest.split(['/', '?', '#']).next().unwrap_or(rest).to_string()
+    rest.split(['/', '?', '#'])
+        .next()
+        .unwrap_or(rest)
+        .to_string()
 }
 
 /// `s` when it's an http(s) URL.

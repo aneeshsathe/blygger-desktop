@@ -435,10 +435,7 @@ fn mention_card(p: &Placed, m: &Mention) -> Card {
         excerpt: None,
         reason: said(&p.reason),
         held: false,
-        opens: r
-            .source_page
-            .clone()
-            .map_or(Opens::Nothing, Opens::Page),
+        opens: r.source_page.clone().map_or(Opens::Nothing, Opens::Page),
         subscribe: None,
         your_post: r.target_item_id.clone(),
     }
@@ -621,7 +618,7 @@ impl MainView {
                         let r = &mut v.reading;
                         r.agentic.regen = Regen::Idle;
                         r.agentic.error = None;
-                        r.agentic.set_edition(Some(e));
+                        r.agentic.set_edition(Some(*e));
                         r.agentic.refresh_cards(&r.rows);
                         r.refilter();
                     }
@@ -718,7 +715,12 @@ impl MainView {
     }
 
     /// A mention card's "your post": your post, in Posts.
-    fn agentic_open_your_post(&mut self, server_id: &str, window: &mut Window, cx: &mut Context<Self>) {
+    fn agentic_open_your_post(
+        &mut self,
+        server_id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let local = self
             .backend
             .items()
@@ -764,14 +766,7 @@ impl MainView {
                     Regen::Failed(w) => Some(w.clone()),
                     _ => None,
                 },
-                |d, w| {
-                    d.child(
-                        div()
-                            .text_size(px(11.5))
-                            .text_color(p.over_text())
-                            .child(w),
-                    )
-                },
+                |d, w| d.child(div().text_size(px(11.5)).text_color(p.over_text()).child(w)),
             )
             .into_any_element()
     }
@@ -855,7 +850,9 @@ impl MainView {
                     .child(masthead_meta(l, when)),
             )
             .children(l.lede.clone().map(|t| said(t, 13. * k)))
-            .when(a.regenerates(), |d| d.child(self.render_agentic_regenerate(cx)));
+            .when(a.regenerates(), |d| {
+                d.child(self.render_agentic_regenerate(cx))
+            });
         let mut n = 0usize;
         for (si, s) in l.sections.iter().enumerate() {
             col = col.child(
@@ -910,8 +907,7 @@ impl MainView {
             Some(c) => std::borrow::Cow::Borrowed(c),
             None => {
                 let k = p.key();
-                let row = k
-                    .and_then(|k| self.reading.rows.iter().find(|r| vm::key(r) == k));
+                let row = k.and_then(|k| self.reading.rows.iter().find(|r| vm::key(r) == k));
                 std::borrow::Cow::Owned(card(p, row))
             }
         }
@@ -951,7 +947,9 @@ impl MainView {
                     .child(before)
                     .child(
                         div()
-                            .id(SharedString::from(format!("agentic-your-post-{si}-{lead_ix}")))
+                            .id(SharedString::from(format!(
+                                "agentic-your-post-{si}-{lead_ix}"
+                            )))
                             .cursor_pointer()
                             .underline()
                             .hover(|d| d.text_color(p.accent_text()))
@@ -977,7 +975,7 @@ impl MainView {
             .flex_col()
             .gap(px(2.))
             .when(selected, |d| d.bg(p.sel))
-            .when(opens(&*c), |d| d.cursor_pointer().hover(|d| d.bg(p.sel)))
+            .when(opens(&c), |d| d.cursor_pointer().hover(|d| d.bg(p.sel)))
             .on_click(open(lead_ix))
             .child(
                 div()
@@ -1044,11 +1042,13 @@ impl MainView {
                     .font_family(self.chrome())
                     .text_size(px(11. * k))
                     .cursor_pointer()
-                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                        cx.stop_propagation();
-                        this.reading.agentic.choose_outside(si, lead_ix);
-                        this.subscribe_prefilled(origin.clone(), window, cx)
-                    })),
+                    .on_click(cx.listener(
+                        move |this, _: &ClickEvent, window, cx| {
+                            cx.stop_propagation();
+                            this.reading.agentic.choose_outside(si, lead_ix);
+                            this.subscribe_prefilled(origin.clone(), window, cx)
+                        },
+                    )),
                 ),
             );
         }
@@ -1067,7 +1067,7 @@ impl MainView {
                     } else {
                         p.ink
                     })
-                    .when(opens(&*oc), |d| d.cursor_pointer())
+                    .when(opens(&oc), |d| d.cursor_pointer())
                     .on_click(open(*oi))
                     .child(format!(
                         "· {}  {}",
