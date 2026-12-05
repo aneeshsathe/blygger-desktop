@@ -118,7 +118,13 @@ fn the_driver_rows_show_only_where_the_blyg_has_them() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|d| format!("{} — {}", d["label"].as_str().unwrap(), d["hint"].as_str().unwrap()))
+        .map(|d| {
+            format!(
+                "{} — {}",
+                d["label"].as_str().unwrap(),
+                d["hint"].as_str().unwrap()
+            )
+        })
         .collect();
     assert_eq!(
         drivers,
@@ -249,7 +255,10 @@ fn the_empty_tab_says_who_writes_it() {
         "{t}"
     );
     assert!(t.contains("choose the built-in digest"), "{t}");
-    assert!(e["regenerate"].is_null(), "only the digest regenerates: {e}");
+    assert!(
+        e["regenerate"].is_null(),
+        "only the digest regenerates: {e}"
+    );
     assert_eq!(e["settings"], true, "a way to the setting: {e}");
 
     let o = empty(json!({ "agenticDriver": "off", "agenticHidden": false }));
@@ -387,7 +396,11 @@ fn an_outside_entry_with_a_link_that_isnt_http_has_none() {
     e["layout"]["sections"][1]["entries"][1]["remote"]["origin"] = json!("data:text/html,x");
     b.ag_read_answer(200, &e.to_string());
     let c = cards(&v(b.ag_view(NOW)));
-    assert_eq!(c.len(), 2, "the remote entry with no http origin is dropped");
+    assert_eq!(
+        c.len(),
+        2,
+        "the remote entry with no http origin is dropped"
+    );
     assert!(c[1]["page"].is_null(), "{}", c[1]);
 }
 

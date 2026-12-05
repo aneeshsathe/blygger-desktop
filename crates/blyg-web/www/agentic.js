@@ -233,6 +233,9 @@ function onKey(e) {
   const down = e.key === 'ArrowDown' || (!inOmni && e.key === 'j');
   const up = e.key === 'ArrowUp' || (!inOmni && e.key === 'k');
   if (down || up) { take(); step(host, down ? 1 : -1); return; }
+  // ⏎ on a card that has focus (Tab), else on the one j/k selected.
+  const focused = t instanceof HTMLElement && host.contains(t) ? t.closest('[data-ag-i]') : null;
+  if (e.key === 'Enter' && focused && !t.closest('button')) { take(); openCard(focused.dataset.agI, host); return; }
   if (e.key === 'Enter' && sel && host.querySelector(`[data-ag-i="${CSS.escape(sel)}"]`)) { take(); openCard(sel, host); }
 }
 

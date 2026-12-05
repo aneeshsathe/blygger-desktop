@@ -188,7 +188,11 @@ fn title_and_words(md: &str) -> (Option<String>, String) {
     let all = blyg_core::plain_text(md);
     let title = blyg_core::plain_title(md);
     let after = match &title {
-        Some(t) => all.strip_prefix(t.as_str()).unwrap_or(&all).trim().to_string(),
+        Some(t) => all
+            .strip_prefix(t.as_str())
+            .unwrap_or(&all)
+            .trim()
+            .to_string(),
         None => all.clone(),
     };
     (title.filter(|t| !t.is_empty()), after)
@@ -286,8 +290,7 @@ fn card(
                     } else {
                         r.subscription_title.clone()
                     };
-                    let mut byline =
-                        format!("{who} · {}", crate::reading::vm::when_label(r, now));
+                    let mut byline = format!("{who} · {}", crate::reading::vm::when_label(r, now));
                     if p.changed_since() || p.version.is_some_and(|v| r.version > v) {
                         byline.push_str(" · changed since the assistant read it");
                     }
@@ -315,12 +318,7 @@ impl Burrow {
         if self.is_live() {
             self.ag.settings.clone()
         } else {
-            Some(
-                self.ag
-                    .demo_settings
-                    .clone()
-                    .unwrap_or_else(demo_settings),
-            )
+            Some(self.ag.demo_settings.clone().unwrap_or_else(demo_settings))
         }
     }
 
@@ -472,7 +470,9 @@ impl Burrow {
                         let also: Vec<Value> = g
                             .also
                             .iter()
-                            .map(|&ei| Value::Object(card(si, ei, &sec.entries[ei], &self.rd.rows, now)))
+                            .map(|&ei| {
+                                Value::Object(card(si, ei, &sec.entries[ei], &self.rd.rows, now))
+                            })
                             .collect();
                         c.insert("also".into(), json!(also));
                         Value::Object(c)
