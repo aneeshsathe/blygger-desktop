@@ -247,6 +247,18 @@ fn publish_sheet_shift_enter_publishes_privately(cx: &mut TestAppContext) {
         "never public"
     );
     assert!(view.read_with(cx, |v, _| !v.sheet.is_open()));
+    // The toast names the private version, not a public "v0" with a link
+    // and ⌘O: no public page serves it (the web app says the same).
+    let (text, sub) = view.read_with(cx, |v, _| {
+        let t = v.toast.as_ref().expect("a toast");
+        (
+            t.text.to_string(),
+            t.sub.as_ref().map(|s| s.to_string()).unwrap_or_default(),
+        )
+    });
+    assert_eq!(text, "Kept privately as p1 · “kept to myself”");
+    assert!(!text.contains("v0") && !sub.contains("opens it"), "{sub}");
+    assert!(sub.contains("no public page serves it"), "{sub}");
 }
 
 /// Below studio 0.47 a post with labelled links gets the held sheet: ⏎
