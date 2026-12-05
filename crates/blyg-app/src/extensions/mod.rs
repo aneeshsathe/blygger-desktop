@@ -24,6 +24,7 @@ mod macros;
 pub(crate) mod reading_slots; // --- reading slots ---
 mod sheets;
 mod tour; // --- onboarding --- the tour's sample extensions
+mod words; // --- ux 0.30 --- capabilities and folders in words
 
 #[cfg(test)]
 #[path = "tests.rs"]
