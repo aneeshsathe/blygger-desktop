@@ -2012,6 +2012,25 @@ pub const STEPS: &[Step] = &[
         stay: true,
     },
     Step {
+        id: "stale-needs-you",
+        since: "0.32.0",
+        title: ui_text("What needs you first"),
+        caption: ui_text(
+            "On a studio of 0.77 or later the sheet opens with a count of every quote \
+                  in your published threads, then “Needs you”: threads a republish \
+                  would fail on until you edit them, each saying why. “Stale now” \
+                  below are the ones a refresh can fix on its own.",
+        ),
+        keys: &[Key::StaleQuotes],
+        key_label: ui_text("Blyg › Stale Quotes…"),
+        region: Region::Whole,
+        button: None,
+        setup: Setup::Posts,
+        pause_ms: 1600,
+        settle: false,
+        stay: true,
+    },
+    Step {
         id: "client-access",
         since: "0.19.0",
         title: ui_text("Who can act as you"),
@@ -2276,6 +2295,7 @@ pub const TOURS: &[Tour] = &[
             "site",
             "contacts-book",
             "stale-quotes",
+            "stale-needs-you",
             "client-access",
         ],
     },

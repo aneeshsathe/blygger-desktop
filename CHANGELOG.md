@@ -22,6 +22,46 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.32.0] - 2026-12-07
+
+Studio 0.77.0 parity (contract 7.4.0). Stale Quotes now says what needs
+you before what a refresh can fix, and Burrow keeps reading after a blyg
+upgrades to 0.75.1 or later, whose new cursors refuse the old ones.
+
+### Added
+- **Stale quotes: studio 0.77's Updates page.** On a studio from 0.77
+  (contract 7.4.0), Blyg › Stale Quotes… opens with a line of counts, every
+  quote in your published threads by status ("12 threads, 9 quotes: 7
+  current · 1 refreshable · 1 passage removed"), then **Needs you**, the
+  threads a republish would fail on, each saying why ("quoted passage
+  removed"), then **Stale now**, the rest, stalest first. The web app's
+  Updates screen does the same. An older studio keeps the one list
+  (`crates/blyg-app/src/upkeep/stale.rs`, `blyg_core::upkeep::StaleSummary`).
+
+### Fixed
+- **Sync: a list whose cursor the blyg stopped accepting starts again from
+  its first page.** Since studio 0.75.1, a cursor minted before the blyg
+  was upgraded is refused with `400 invalid-input`. Reading kept such a
+  cursor across pulls and sent it again on every pull, so it stopped
+  updating until Burrow was restarted; other lists failed instead of
+  reading again. A 400 `invalid-input` to a request that sent a cursor now
+  restarts the list as a `409 cursor-expired` does (at most three times,
+  never pruning on a partial list), in the app and the web app
+  (`crates/blyg-core/src/api/mod.rs`, `crates/blyg-web/src/api.rs`).
+- **Browse: a page's item link is found by protocol 0.4's locating floor.**
+  Following a link to a blyg page, Burrow reads the page's `<link>`
+  attributes in order, so an `href=` written inside another attribute's
+  quoted value (a `title`, say) is no longer taken for the link, and it
+  decodes numeric character references in `href`, so a WordPress page that
+  writes `&#038;` for `&` names its item document correctly. Spec 0.4
+  §15.4 step 1 (decision #124, blygger-spec#48);
+  `crates/blyg-core/src/browse/probe.rs`.
+- **A private item's version history loads however long it is.** The read
+  counted pages against its restart limit, so a history of more than four
+  pages never loaded, and a cursor that expired part-way ended the read
+  instead of starting it again. It now reads every page and restarts like
+  every other list; `crates/blyg-core/src/api/mod.rs` (`private_versions`).
+
 ## [0.31.2] - 2026-12-07
 
 A security release with one change: serde_json 1.0.157, which clears two
