@@ -2342,6 +2342,13 @@ fn provenance_body(scopes: &[Option<ScopeProvenance>]) -> Value {
 mod contract_tests;
 
 #[cfg(test)]
+mod cursor_restart_tests;
+
+#[cfg(test)]
+#[path = "tests/script_server.rs"]
+pub(crate) mod script_server;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
