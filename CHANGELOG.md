@@ -22,6 +22,22 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.31.2] - 2026-12-07
+
+A security release with one change: serde_json 1.0.157, which clears two
+advisories in its `RawValue` handling. Burrow's code never uses `RawValue`,
+but GPUI turns the feature on, and Burrow parses JSON from its blyg and AI
+providers into `Value`. So a crafted response could likely have crashed
+Burrow (reckoned from the advisory, not reproduced). Nothing changes on screen.
+
+### Security
+- **Dependencies: serde_json 1.0.157.** Clears RUSTSEC-2026-0649 (a
+  `RawValue` deserialized from a `Map` skipped JSON validation) and
+  RUSTSEC-2026-0650 (input naming serde_json's private `RawValue` token got
+  past the nesting limit and could overflow the stack). Burrow's own code
+  never uses `RawValue`; GPUI turns the feature on. A `Cargo.lock` change
+  only.
+
 ## [0.31.1] - 2026-12-05
 
 ### Added
