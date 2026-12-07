@@ -92,52 +92,127 @@ pub fn own_permalink(key: &str, own: &[String]) -> Option<ItemRef> {
 /// forms: double-quoted, single-quoted, or unquoted. A minifier writes
 /// `href=https://…` (Hugo's drops the quotes a value doesn't need, so a
 /// minified page's `<link>` carries none at all: blygger-studio#181), and
-/// §15.4 step 1 locates the element by HTML's own attribute rules — a
-/// pattern that requires quotes refuses valid pages. An unquoted value ends
-/// at the first whitespace or at `>`, as a browser reads it. `name` is ASCII
-/// lowercase, and matches only where it stands on its own, so `href` is
-/// never read out of `data-href`. The studio's `tagAttribute`
-/// (`src/html-attr.ts`).
+/// §15.4 step 1's locating floor (protocol 0.4, twenty-sixth revision,
+/// decision #124): a start tag's attributes are read in order, each a name
+/// and optionally `=` and a value double-quoted, single-quoted or unquoted,
+/// an unquoted value ending at whitespace or `>`. Text inside a quoted value
+/// is never an attribute, so `title="… href=/x"` names no `href`. `name` is
+/// ASCII lowercase and matches case-insensitively; the first attribute of
+/// that name wins, as in HTML. No HTML parser is needed (§3). The studio's
+/// `tagAttribute` (`src/html-attr.ts`).
 fn attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
-    // `to_ascii_lowercase` leaves every byte's length alone, so a length
-    // taken from `lower` is a byte offset into `tag`.
-    let lower = tag.to_ascii_lowercase();
-    let mut from = 0;
-    while let Some(i) = lower[from..].find(name) {
-        let at = from + i;
-        from = at + name.len();
-        // A whole attribute name: preceded by whitespace.
-        if !lower[..at].ends_with(|c: char| c.is_ascii_whitespace()) {
+    let b = tag.as_bytes();
+    let stop = |c: u8| c.is_ascii_whitespace() || c == b'>';
+    // Past `<` and the tag's own name.
+    let mut i = 1;
+    while i < b.len() && !stop(b[i]) && b[i] != b'/' {
+        i += 1;
+    }
+    loop {
+        while i < b.len() && (b[i].is_ascii_whitespace() || b[i] == b'/') {
+            i += 1;
+        }
+        if i >= b.len() || b[i] == b'>' {
+            return None;
+        }
+        // A name: at least one character (HTML keeps a leading `=` in it).
+        let start = i;
+        i += 1;
+        while i < b.len() && !stop(b[i]) && b[i] != b'/' && b[i] != b'=' {
+            i += 1;
+        }
+        // All delimiters are ASCII, so every index here is a char boundary.
+        let found = &tag[start..i];
+        while i < b.len() && b[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        let value = if b.get(i) == Some(&b'=') {
+            i += 1;
+            while i < b.len() && b[i].is_ascii_whitespace() {
+                i += 1;
+            }
+            match b.get(i) {
+                // Quoted: up to the closing quote. Without one, the rest of
+                // the tag is inside the value, so no attribute follows.
+                Some(&q @ (b'"' | b'\'')) => {
+                    let from = i + 1;
+                    let end = from + tag[from..].find(q as char)?;
+                    i = end + 1;
+                    &tag[from..end]
+                }
+                // Unquoted: up to whitespace or `>`, or to the end when
+                // [`PAGE_BYTES`] cut the tag short.
+                _ => {
+                    let from = i;
+                    while i < b.len() && !stop(b[i]) {
+                        i += 1;
+                    }
+                    &tag[from..i]
+                }
+            }
+        } else {
+            ""
+        };
+        if found.eq_ignore_ascii_case(name) {
+            return Some(value);
+        }
+    }
+}
+
+/// §15.4 step 1: in `href`, `&amp;` and numeric character references
+/// (`&#38;`, `&#038;`, `&#x26;`) are decoded, each once. Other named
+/// references are outside the floor and stay as written. A numeric
+/// reference to no character (zero, a surrogate, past U+10FFFF) is U+FFFD,
+/// as HTML reads it.
+fn decode_href(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(at) = rest.find('&') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        if let Some(after) = rest.strip_prefix("&amp;") {
+            out.push('&');
+            rest = after;
             continue;
         }
-        let Some(rest) = lower[from..].trim_start().strip_prefix('=') else {
+        if let Some((c, len)) = numeric_reference(rest) {
+            out.push(c);
+            rest = &rest[len..];
             continue;
-        };
-        let val = &tag[tag.len() - rest.trim_start().len()..];
-        return Some(match val.chars().next() {
-            // Quoted: up to the closing quote. Without one the attribute
-            // has no value a browser would read either.
-            Some(q @ ('"' | '\'')) => {
-                let inner = &val[1..];
-                &inner[..inner.find(q)?]
-            }
-            // Unquoted: up to the first whitespace or `>` — or to the end,
-            // when [`PAGE_BYTES`] cut the tag short. Both stop there rather
-            // than swallowing the rest of the tag.
-            _ => {
-                let end = val
-                    .find(|c: char| c.is_ascii_whitespace() || c == '>')
-                    .unwrap_or(val.len());
-                &val[..end]
-            }
-        });
+        }
+        out.push('&');
+        rest = &rest[1..];
     }
-    None
+    out.push_str(rest);
+    out
+}
+
+/// `&#…;` or `&#x…;` at the start of `s`: the character and the reference's
+/// length in bytes.
+fn numeric_reference(s: &str) -> Option<(char, usize)> {
+    let body = s.strip_prefix("&#")?;
+    let (digits, radix, lead) = match body.as_bytes().first()? {
+        b'x' | b'X' => (&body[1..], 16, 3),
+        _ => (body, 10, 2),
+    };
+    let n = digits
+        .bytes()
+        .take_while(|c| (*c as char).is_digit(radix))
+        .count();
+    if n == 0 || digits.as_bytes().get(n) != Some(&b';') {
+        return None;
+    }
+    // Too many digits is past U+10FFFF however it parses.
+    let code = u32::from_str_radix(&digits[..n], radix).unwrap_or(u32::MAX);
+    let c = char::from_u32(code)
+        .filter(|c| *c != '\0')
+        .unwrap_or(char::REPLACEMENT_CHARACTER);
+    Some((c, lead + n + 1))
 }
 
 /// §5.8: the first `<link rel="alternate" type="application/json" href>` in
-/// the page's first [`PAGE_BYTES`], resolved against `base` (the URL the page
-/// was served from). The studio's `alternateJsonHref`.
+/// the page's first [`PAGE_BYTES`], in document order, resolved against
+/// `base` (the URL the page was served from). The studio's `alternateJsonHref`.
 pub fn alternate_json_href(html: &str, base: &str) -> Option<String> {
     let mut end = html.len().min(PAGE_BYTES as usize);
     while !html.is_char_boundary(end) {
@@ -169,10 +244,7 @@ pub fn alternate_json_href(html: &str, base: &str) -> Option<String> {
                 continue;
             };
             let base = url::Url::parse(base).ok()?;
-            return base
-                .join(&href.replace("&amp;", "&"))
-                .ok()
-                .map(|u| u.to_string());
+            return base.join(&decode_href(href)).ok().map(|u| u.to_string());
         }
     }
     None
