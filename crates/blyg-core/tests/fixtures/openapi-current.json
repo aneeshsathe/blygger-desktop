@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Blygger Studio API",
-    "version": "7.3.0",
+    "version": "7.4.0",
     "description": "Private authoring and reading API. Protocol files remain a separate public interface."
   },
   "servers": [
@@ -3545,6 +3545,55 @@
           "partial",
           "status"
         ]
+      },
+      "StaleSummary": {
+        "type": "object",
+        "properties": {
+          "threads": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "quotes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "current": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "refreshable": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "retained": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "passageMissing": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unresolvable": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "affected": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Threads on the list: with a stale or blocking quote."
+          }
+        },
+        "required": [
+          "threads",
+          "quotes",
+          "current",
+          "refreshable",
+          "retained",
+          "passageMissing",
+          "unresolvable",
+          "affected"
+        ],
+        "description": "Every quote in a public thread's live version, by status. Database only, so no quote is `behind`."
       },
       "LineageGlyphLineage": {
         "type": "object",
@@ -23683,10 +23732,14 @@
                       "items": {
                         "$ref": "#/components/schemas/ThreadFreshness"
                       }
+                    },
+                    "summary": {
+                      "$ref": "#/components/schemas/StaleSummary"
                     }
                   },
                   "required": [
-                    "items"
+                    "items",
+                    "summary"
                   ]
                 }
               }

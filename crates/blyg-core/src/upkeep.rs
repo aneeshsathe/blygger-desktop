@@ -429,6 +429,97 @@ mod tests {
         assert_eq!(ids, ["b", "d", "a", "c"]);
     }
 
+    /// Studio 0.77 (contract 7.4.0): `GET /api/freshness` also answers its
+    /// `summary`, every quote of a public thread's live version by status.
+    /// The summary's key is camelCase `passageMissing`; a quote's status
+    /// stays kebab-case `passage-missing`.
+    #[test]
+    fn a_freshness_answer_carries_its_summary() {
+        let f: Freshness = serde_json::from_value(json!({ "summary": {
+            "threads": 329, "quotes": 222, "current": 195, "refreshable": 20,
+            "retained": 1, "passageMissing": 3, "unresolvable": 3, "affected": 9 },
+            "items": [{ "id": "t1", "version": 2, "dirty": false, "stale": 0, "blocking": 1,
+                "behind": 0, "quotes": [{ "id": "q1", "baked": 1, "held": 2, "live": null,
+                "partial": true, "status": "passage-missing" }] }] }))
+        .unwrap();
+        let s = f.summary.expect("0.77 answers a summary");
+        assert_eq!(
+            (s.threads, s.quotes, s.current, s.refreshable),
+            (329, 222, 195, 20)
+        );
+        assert_eq!(
+            (s.retained, s.passage_missing, s.unresolvable, s.affected),
+            (1, 3, 3, 9)
+        );
+        assert_eq!(f.items[0].quotes[0].status, QuoteStatus::PassageMissing);
+        // An older studio answers the list alone: no summary, the same list.
+        let old: Freshness = serde_json::from_value(json!({ "items": [] })).unwrap();
+        assert_eq!(old.summary, None);
+        assert!(old.items.is_empty());
+    }
+
+    /// Studio's `summaryLine`: the totals, then each status, leaving out
+    /// zeros (but never `current`).
+    #[test]
+    fn the_summary_line_reads_as_studios() {
+        let s = StaleSummary {
+            threads: 329,
+            quotes: 222,
+            current: 195,
+            refreshable: 20,
+            retained: 1,
+            passage_missing: 3,
+            unresolvable: 3,
+            affected: 9,
+        };
+        assert_eq!(
+            s.line(),
+            "329 threads, 222 quotes: 195 current · 20 refreshable · 1 on a retained pin · \
+             3 passage removed · 3 source gone"
+        );
+        let one = StaleSummary {
+            threads: 1,
+            quotes: 1,
+            current: 0,
+            refreshable: 1,
+            ..StaleSummary::default()
+        };
+        assert_eq!(one.line(), "1 thread, 1 quote: 0 current · 1 refreshable");
+    }
+
+    /// Studio's `splitStale` and `blockers`: "needs you" is every thread a
+    /// republish would fail on, each saying why; "stale now" the rest; each
+    /// keeps the list's order.
+    #[test]
+    fn needs_you_and_stale_now_split_the_list_and_say_why() {
+        let t = |id: &str, blocking: u32, quotes: Vec<QuoteFreshness>| ThreadFreshness {
+            id: id.into(),
+            version: 1,
+            dirty: false,
+            quotes,
+            stale: 1,
+            blocking,
+            behind: 1,
+        };
+        let mut gone = quote("unresolvable", 1, None, None);
+        gone.reason = Some("withdrawn at its blyg".into());
+        let list = vec![
+            t("a", 0, vec![quote("refreshable", 1, Some(2), None)]),
+            t("b", 1, vec![quote("passage-missing", 1, Some(2), None)]),
+            t("c", 0, vec![]),
+            t("d", 2, vec![gone, quote("unresolvable", 1, None, None)]),
+        ];
+        let (needs_you, stale_now) = split_stale(list, |t| t);
+        let ids = |l: &[ThreadFreshness]| l.iter().map(|t| t.id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(&needs_you), ["b", "d"]);
+        assert_eq!(ids(&stale_now), ["a", "c"]);
+        assert!(needs_you.iter().all(ThreadFreshness::needs_you));
+        assert_eq!(needs_you[0].blockers(), "quoted passage removed");
+        assert_eq!(needs_you[1].blockers(), "withdrawn at its blyg · source gone");
+        // A blocking count with no quotes to name: the line says it.
+        assert_eq!(t("e", 1, vec![]).blockers(), "1 version behind · 1 stale quote · 1 needs editing");
+    }
+
     #[test]
     fn a_refresh_says_what_it_did() {
         let r: Refreshed = serde_json::from_value(json!({

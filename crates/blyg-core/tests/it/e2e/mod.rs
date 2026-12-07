@@ -7236,6 +7236,42 @@ fn stale_quotes_are_listed_and_refreshed() {
     assert!(b.version_text(&frag, 9).is_err());
 }
 
+/// Studio 0.77 (contract 7.4.0): `GET /api/freshness` answers a `summary`
+/// beside the list, from the same scan: every quote of a public thread's
+/// live version by status (database only, so none is `behind`), and
+/// `affected`, the list's length. It's kept with the list.
+#[test]
+#[ignore = "needs a local Worker: scripts/e2e-local.sh"]
+fn the_freshness_summary_counts_every_quote() {
+    let dir = tempfile::tempdir().unwrap();
+    let b = manual(dir.path());
+    let t = tag("summary");
+    let (frag, frag_sid) = published(&b, Kind::Fragment, &format!("{t} the gate"), None);
+    let thread_text = format!("{t} on gates\n\n![[{frag_sid}]]\n\nMore soon.");
+    let (_thread, thread_sid) = published(&b, Kind::Thread, &thread_text, None);
+    b.save(&frag, &format!("{t} the gate, rehung")).unwrap();
+    assert_eq!(b.publish(&frag, None).unwrap().version, 2);
+
+    let list = b.stale_quotes().unwrap();
+    assert!(
+        list.iter().any(|x| x.id.eq_ignore_ascii_case(&thread_sid)),
+        "the thread is stale: {list:?}"
+    );
+    let s = b
+        .cached_stale_summary()
+        .expect("a 0.77 studio answers a summary, kept with the list");
+    // The studio's invariant: every quote has exactly one status.
+    assert_eq!(
+        s.current + s.refreshable + s.retained + s.passage_missing + s.unresolvable,
+        s.quotes,
+        "{s:?}"
+    );
+    assert!(s.refreshable >= 1, "the thread's quote is refreshable: {s:?}");
+    assert!(s.threads >= 1 && s.quotes >= 1, "{s:?}");
+    assert_eq!(s.affected as usize, list.len(), "affected is the list's length");
+    assert!(s.line().contains(" refreshable"), "{}", s.line());
+}
+
 /// A refresh waits for unpublished edits: the blyg refuses it while the
 /// working copy holds anything but the published words.
 #[test]
