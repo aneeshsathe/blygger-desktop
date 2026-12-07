@@ -244,10 +244,7 @@ pub fn alternate_json_href(html: &str, base: &str) -> Option<String> {
                 continue;
             };
             let base = url::Url::parse(base).ok()?;
-            return base
-                .join(&decode_href(href))
-                .ok()
-                .map(|u| u.to_string());
+            return base.join(&decode_href(href)).ok().map(|u| u.to_string());
         }
     }
     None

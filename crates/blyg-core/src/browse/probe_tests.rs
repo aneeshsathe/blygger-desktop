@@ -228,11 +228,19 @@ fn attributes_are_read_in_order_and_a_quoted_value_hides_its_text() {
     let v = |tag: &str, name: &str| attr(tag, name).map(str::to_string);
     // A value planted inside another attribute's quotes is not read.
     assert_eq!(
-        v(r#"<link title="see href=/evil.json" href=/real.json>"#, "href").as_deref(),
+        v(
+            r#"<link title="see href=/evil.json" href=/real.json>"#,
+            "href"
+        )
+        .as_deref(),
         Some("/real.json")
     );
     assert_eq!(
-        v("<link title='a href=\"/evil.json\"' href=\"/real.json\">", "href").as_deref(),
+        v(
+            "<link title='a href=\"/evil.json\"' href=\"/real.json\">",
+            "href"
+        )
+        .as_deref(),
         Some("/real.json")
     );
     assert_eq!(v(r#"<link title=" href=/evil.json">"#, "href"), None);
@@ -247,7 +255,10 @@ fn attributes_are_read_in_order_and_a_quoted_value_hides_its_text() {
         Some("/a.json")
     );
     // A name with no value, and a value-less name before the one asked for.
-    assert_eq!(v("<link async href=/a.json>", "href").as_deref(), Some("/a.json"));
+    assert_eq!(
+        v("<link async href=/a.json>", "href").as_deref(),
+        Some("/a.json")
+    );
     assert_eq!(v("<link href>", "href").as_deref(), Some(""));
     // A whole page with the planted case: the real item document wins.
     let html = concat!(
