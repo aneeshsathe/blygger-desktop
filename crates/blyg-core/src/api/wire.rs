@@ -531,12 +531,16 @@ pub fn private_version_page(body: &Value) -> Option<(Vec<PrivateVersion>, Option
         .get("nextCursor")
         .and_then(Value::as_str)
         .map(str::to_string);
-    let rows = rows
-        .iter()
+    Some((private_versions(rows), next))
+}
+
+/// The contract's `PrivateVersion` rows in the app's shape; a row this
+/// build can't read is left out, not the page.
+pub fn private_versions(rows: &[Value]) -> Vec<PrivateVersion> {
+    rows.iter()
         .filter_map(|r| serde_json::from_value::<WirePrivateVersion>(r.clone()).ok())
         .map(WirePrivateVersion::into_private_version)
-        .collect();
-    Some((rows, next))
+        .collect()
 }
 
 /// The contract's `PrivateVersion`.

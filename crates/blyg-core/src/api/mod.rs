@@ -1096,32 +1096,15 @@ impl Api {
             return Ok(None);
         }
         let path = format!("/api/items/{}/private-versions", enc(id));
-        let mut all: Vec<PrivateVersion> = Vec::new();
-        let mut cursor: Option<String> = None;
-        for _ in 0..=CURSOR_RESTARTS {
-            let v = match &cursor {
-                Some(c) => self.call("GET", &format!("{path}?cursor={}", enc(c)), None)?,
-                None => self.call("GET", &path, None)?,
-            };
-            let Some((rows, next)) = wire::private_version_page(&v) else {
-                return Err(CoreError::Other(format!("{path} answered no page")));
-            };
-            all.extend(rows);
-            match next {
-                // A server handing back the cursor it was given would loop.
-                Some(n) if cursor.as_deref() == Some(n.as_str()) => {
-                    return Err(CoreError::Other(format!(
-                        "{path} answered the same page twice"
-                    )));
-                }
-                Some(n) => cursor = Some(n),
-                None => {
-                    all.sort_by_key(|v| v.version);
-                    return Ok(Some(all));
-                }
-            }
-        }
-        Err(CoreError::CursorExpired)
+        // Every page, to `nextCursor: null`; a list that changed under the
+        // read (or whose cursor an upgraded studio refuses) starts over,
+        // at most `CURSOR_RESTARTS` times, as `collect` does. This used to
+        // count pages against `CURSOR_RESTARTS`, so a history of more than
+        // four pages never loaded.
+        let rows: Vec<Value> = self.collect(&path, "")?;
+        let mut all = wire::private_versions(&rows);
+        all.sort_by_key(|v| v.version);
+        Ok(Some(all))
     }
 
     /// `POST /api/items/:id/withdraw` → (the withdrawal's version, the
