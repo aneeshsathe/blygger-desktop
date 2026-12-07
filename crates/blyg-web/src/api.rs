@@ -12,8 +12,10 @@
 //! The rules are blyg-core's (`blyg_core::api`, contracts 5 and 6): resources are
 //! camelCase (`WireItem`, `imported_row`), lists are cursor pages
 //! (`CursorPage`) read from the first page to `nextCursor: null`, and a
-//! 409 `cursor-expired` drops what was read and starts the list again, at
-//! most `CURSOR_RESTARTS` times, so a list is never partial. Item commands
+//! 409 `cursor-expired` (or a 400 `invalid-input` refusing the cursor a
+//! page sent: studio 0.75.1+ after an upgrade) drops what was read and
+//! starts the list again, at most `CURSOR_RESTARTS` times, so a list is
+//! never partial. Item commands
 //! carry `expectedRevision`; a stale one is 409 `revision-conflict`. Errors
 //! are `{code, message, details}`.
 
@@ -438,6 +440,13 @@ pub fn parse_item(v: &Value) -> Result<WireItem, ApiError> {
     })
 }
 
+/// An error body whose `code` is `invalid-input`.
+fn invalid_input(body: &str) -> bool {
+    serde_json::from_str::<Value>(body)
+        .ok()
+        .is_some_and(|v| v.get("code").and_then(Value::as_str) == Some("invalid-input"))
+}
+
 /// Reads a whole cursor-paged list, one page per round trip: the page asks
 /// [`Pager::next_path`], fetches it, and hands the answer to
 /// [`Pager::feed`] until `next_path` is `None`. On `cursor-expired` the
@@ -498,6 +507,19 @@ impl Pager {
         retry_after: Option<&str>,
     ) -> Result<bool, ApiError> {
         let v = match read(status, body, retry_after) {
+            // Studio 0.75.1+ refuses a cursor minted before the node was
+            // upgraded with 400 `invalid-input`: cursors aren't durable
+            // across a server upgrade. With a cursor sent, that 400 restarts
+            // the list as an expired one does (blyg-core's rule); without
+            // one (a bad `limit`, a filter) it's the plain refusal it is.
+            Err(ApiError::Rejected { status: 400, .. })
+                if self.cursor.is_some() && invalid_input(body) =>
+            {
+                Err(ApiError::CursorExpired)
+            }
+            r => r,
+        };
+        let v = match v {
             Err(ApiError::CursorExpired) if self.restarts < CURSOR_RESTARTS => {
                 self.restarts += 1;
                 self.items.clear();
