@@ -279,10 +279,11 @@ fn numeric_character_references_in_href_are_decoded() {
         href("&#47;items&#x2F;abc.json").as_deref(),
         Some("https://blyg.example.com/items/abc.json")
     );
-    // Decoded once: `&amp;#38;` is the text `&#38;`, not an ampersand.
+    // Decoded once: `&amp;#38;` is the text `&#38;`, so the URL keeps a
+    // `#` (a fragment), not a second ampersand.
     assert_eq!(
         href("/a.json?q=&amp;#38;").as_deref(),
-        Some("https://blyg.example.com/a.json?q=&%2338;")
+        Some("https://blyg.example.com/a.json?q=&#38;")
     );
 }
 
