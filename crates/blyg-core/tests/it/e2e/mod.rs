@@ -7266,9 +7266,16 @@ fn the_freshness_summary_counts_every_quote() {
         s.quotes,
         "{s:?}"
     );
-    assert!(s.refreshable >= 1, "the thread's quote is refreshable: {s:?}");
+    assert!(
+        s.refreshable >= 1,
+        "the thread's quote is refreshable: {s:?}"
+    );
     assert!(s.threads >= 1 && s.quotes >= 1, "{s:?}");
-    assert_eq!(s.affected as usize, list.len(), "affected is the list's length");
+    assert_eq!(
+        s.affected as usize,
+        list.len(),
+        "affected is the list's length"
+    );
     assert!(s.line().contains(" refreshable"), "{}", s.line());
 }
 

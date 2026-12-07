@@ -275,7 +275,9 @@ pub struct Freshness {
     pub summary: Option<StaleSummary>,
 }
 
-fn lenient_summary<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<StaleSummary>, D::Error> {
+fn lenient_summary<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<StaleSummary>, D::Error> {
     let v = serde_json::Value::deserialize(d)?;
     Ok(serde_json::from_value(v).ok())
 }
@@ -623,9 +625,15 @@ mod tests {
         assert_eq!(ids(&stale_now), ["a", "c"]);
         assert!(needs_you.iter().all(ThreadFreshness::needs_you));
         assert_eq!(needs_you[0].blockers(), "quoted passage removed");
-        assert_eq!(needs_you[1].blockers(), "withdrawn at its blyg · source gone");
+        assert_eq!(
+            needs_you[1].blockers(),
+            "withdrawn at its blyg · source gone"
+        );
         // A blocking count with no quotes to name: the line says it.
-        assert_eq!(t("e", 1, vec![]).blockers(), "1 version behind · 1 stale quote · 1 needs editing");
+        assert_eq!(
+            t("e", 1, vec![]).blockers(),
+            "1 version behind · 1 stale quote · 1 needs editing"
+        );
     }
 
     #[test]

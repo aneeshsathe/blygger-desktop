@@ -209,7 +209,8 @@ impl MainView {
         cx.spawn(async move |this, cx| {
             let r = task.await;
             let _ = this.update(cx, |v, cx| {
-                let rows = r.map(|(l, summary)| (shown(v.stale_rows(l), summary.as_ref()), summary));
+                let rows =
+                    r.map(|(l, summary)| (shown(v.stale_rows(l), summary.as_ref()), summary));
                 let Some(s) = v.stale_sheet() else { return };
                 match rows {
                     Ok((rows, summary)) => {

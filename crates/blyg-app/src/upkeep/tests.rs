@@ -190,7 +190,11 @@ fn the_stale_sheet_counts_then_puts_what_needs_you_first(cx: &mut TestAppContext
         s.current + s.refreshable + s.retained + s.passage_missing + s.unresolvable,
         s.quotes
     );
-    assert!(s.line().contains("1 passage removed · 1 source gone"), "{}", s.line());
+    assert!(
+        s.line().contains("1 passage removed · 1 source gone"),
+        "{}",
+        s.line()
+    );
     // Stalest first puts the blocked post last (nothing behind); needs you
     // puts it first.
     let ids: Vec<_> = rows.iter().map(|r| r.id.clone()).collect();
@@ -227,7 +231,11 @@ fn without_a_summary_the_stale_sheet_is_one_list(cx: &mut TestAppContext) {
     let (summary, rows) = stale_sheet_rows(&view, cx);
     assert_eq!(summary, None);
     let ids: Vec<_> = rows.iter().map(|r| r.id.clone()).collect();
-    assert_eq!(ids, vec![Some(id(STALE)), Some(id(BLOCKED))], "stalest first");
+    assert_eq!(
+        ids,
+        vec![Some(id(STALE)), Some(id(BLOCKED))],
+        "stalest first"
+    );
     assert!(cx.debug_bounds("stale-summary").is_none());
     assert!(cx.debug_bounds("stale-needs-you").is_none());
     assert!(cx.debug_bounds("stale-now").is_none());
