@@ -2707,6 +2707,10 @@ impl Backend for LiveBackend {
         self.e().cached_freshness()
     }
 
+    fn cached_stale_summary(&self) -> Option<crate::upkeep::StaleSummary> {
+        self.e().cached_freshness_summary()
+    }
+
     fn stale_quotes(&self) -> Result<Vec<crate::upkeep::ThreadFreshness>> {
         match self.e().track(self.e().fetch_freshness())? {
             Some((list, changed)) => {
@@ -2757,6 +2761,8 @@ impl Backend for LiveBackend {
             .filter(|t| !t.id.eq_ignore_ascii_case(&sid))
             .collect();
         self.e().keep_freshness(rest)?;
+        // The counts no longer match the list; the next ask brings new ones.
+        self.e().keep_freshness_summary(None)?;
         self.e().emit(CoreEvent::ItemsChanged);
         Ok(r)
     }

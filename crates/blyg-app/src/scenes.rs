@@ -92,6 +92,7 @@ scenes! {
     /// upkeep/mod.rs
     Upkeep {
         UpkeepStale = "upkeep-stale",
+        UpkeepNeedsYou = "upkeep-needs-you",
         UpkeepSignals = "upkeep-signals",
         UpkeepActivity = "upkeep-activity",
         UpkeepDiff = "upkeep-diff",

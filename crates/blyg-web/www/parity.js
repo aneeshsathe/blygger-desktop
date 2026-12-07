@@ -104,7 +104,14 @@ function updatesScreen() {
   if (!v.loaded) { updLoad(); return loadingP; }
   if (v.error) return `<p class="bad">${esc(v.error)}</p><div class="wr-acts"><button type="button" class="wr-btn" data-upd-reload>Try again</button></div>`;
   const s = wrScreen();
-  const rows = v.rows.map((t) => `<div class="wr-card${t.failed ? ' bad' : ''}"><div class="wr-row"><span class="wr-ico" aria-hidden="true">↻</span>
+  // Studio 0.77 (a summary came with the list): needs you, then stale now.
+  const heading = (t, i) => {
+    if (v.summary == null || (i > 0 && v.rows[i - 1].needsYou === t.needsYou)) return '';
+    return t.needsYou
+      ? '<h3 class="wr-h upd-needs-you">Needs you</h3><p class="wr-muted">A republish of these would fail until the thread is edited.</p>'
+      : '<h3 class="wr-h upd-stale-now">Stale now</h3>';
+  };
+  const rows = v.rows.map((t, i) => `${heading(t, i)}<div class="wr-card${t.failed ? ' bad' : ''}"><div class="wr-row"><span class="wr-ico" aria-hidden="true">${t.needsYou ? '!' : '↻'}</span>
       <div class="wr-l"><b>${esc(t.title)}</b><small>${esc(t.line)}</small>
       ${t.why ? `<small class="wr-muted">${esc(t.why)}</small>` : ''}${t.failed ? `<small class="bad">${esc(t.failed)}</small>` : ''}</div>
       ${v.canProbe ? `<button type="button" class="wr-btn" data-upd-probe="${esc(t.sid)}" aria-expanded="${s.open === t.sid}">${s.open === t.sid ? '▴' : 'Quotes'}</button>` : ''}
@@ -115,6 +122,7 @@ function updatesScreen() {
   </div>`).join('');
   const any = v.rows.some((t) => !t.why);
   return `<p class="wr-muted">Your threads whose quotes have newer versions, stalest first. A refresh publishes the same words with the quotes brought up to date: a new version. Let small drift wait, and refresh in batches.</p>
+    ${v.summary != null ? `<p class="upd-summary">${esc(v.summary)}</p>` : ''}
     ${v.rows.length && v.canRefresh ? `<label class="wr-field">Version note <input name="updnote" autocomplete="off" value="${esc(v.note)}"></label>
     <div class="wr-acts top"><button type="button" class="wr-btn pri" data-upd-all ${any && !s.busy ? '' : 'disabled'}>Refresh all</button><button type="button" class="wr-btn" data-upd-reload>Check again</button></div>` : ''}
     ${rows || '<p class="wr-muted">Nothing is stale right now.</p>'}

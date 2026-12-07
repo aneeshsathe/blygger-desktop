@@ -6,12 +6,18 @@
 //! here, one only at Lin's blyg), and one quote is current. Refreshing it
 //! publishes a new version with the same words. The signals are the
 //! sample reading list's own thumbs and hopper memberships.
+//!
+//! The list comes with studio 0.77's summary (`StaleSummary`), counted from
+//! the reports as the blyg counts from its database: a `behind` quote reads
+//! as refreshable there, since only the origin knows it's further on. The
+//! `upkeep-needs-you` scene (and tests) give another post quotes a
+//! republish would fail on (`add_blocked`).
 
 use std::collections::HashSet;
 
 use blyg_core::upkeep::{
-    Interaction, InteractionKind, Page, QuoteFreshness, QuoteStatus, Refreshed, ThreadFreshness,
-    Thumb,
+    Interaction, InteractionKind, Page, QuoteFreshness, QuoteStatus, Refreshed, StaleSummary,
+    ThreadFreshness, Thumb,
 };
 use blyg_core::{CoreError, Item, LocalId, Result, Status, Version};
 use chrono::Utc;
@@ -28,6 +34,10 @@ pub struct FakeUpkeep {
     refreshed: HashSet<LocalId>,
     /// Tests: more stale threads, by local id.
     extra: Vec<LocalId>,
+    /// Posts with quotes a republish would fail on (`add_blocked`).
+    blocked: Vec<LocalId>,
+    /// Tests: answer as a studio before 0.77 (no summary).
+    pub no_summary: bool,
 }
 
 fn sid(item: &Item) -> String {
@@ -73,11 +83,54 @@ fn report(item: &Item) -> ThreadFreshness {
     }
 }
 
+/// A post whose quotes would make a republish fail: one quoted passage
+/// is gone from its source's new version, and one source was withdrawn.
+fn blocked_report(item: &Item) -> ThreadFreshness {
+    let quotes = vec![
+        QuoteFreshness {
+            id: "01k2shore00000000000000007".into(),
+            origin: Some("https://shoreline.example.net/".into()),
+            baked: 1,
+            held: Some(2),
+            live: Some(2),
+            partial: true,
+            status: QuoteStatus::PassageMissing,
+            reason: None,
+        },
+        QuoteFreshness {
+            id: "01k2tide000000000000000004".into(),
+            origin: Some("https://tides.example.org/".into()),
+            baked: 1,
+            held: None,
+            live: None,
+            partial: false,
+            status: QuoteStatus::Unresolvable,
+            reason: Some("its post was withdrawn".into()),
+        },
+    ];
+    ThreadFreshness {
+        id: sid(item),
+        version: item.version,
+        dirty: item.dirty,
+        stale: 0,
+        blocking: 2,
+        behind: 0,
+        quotes,
+    }
+}
+
 impl FakeUpkeep {
     /// Tests: make another of the sample's posts stale.
     #[cfg(test)]
     pub fn add(&mut self, id: LocalId) {
         self.extra.push(id);
+    }
+
+    /// Give a sample post quotes a republish would fail on.
+    pub fn add_blocked(&mut self, id: LocalId) {
+        if !self.blocked.contains(&id) {
+            self.blocked.push(id);
+        }
     }
 }
 
@@ -89,12 +142,59 @@ pub(super) fn stale(st: &State) -> Vec<ThreadFreshness> {
     let mut out: Vec<ThreadFreshness> = ids
         .iter()
         .filter(|id| !u.refreshed.contains(*id))
-        .filter_map(|id| st.items.iter().find(|i| &i.local_id == id))
-        .filter(|i| i.status == Status::Public && i.version > 0)
+        .filter_map(|id| published(st, id))
         .map(report)
         .collect();
+    out.extend(
+        u.blocked
+            .iter()
+            .filter_map(|id| published(st, id))
+            .map(blocked_report),
+    );
     blyg_core::upkeep::sort_stalest_first(&mut out);
     out
+}
+
+/// `id`, when it's one of the sample's published posts.
+fn published<'a>(st: &'a State, id: &LocalId) -> Option<&'a Item> {
+    st.items
+        .iter()
+        .find(|i| &i.local_id == id)
+        .filter(|i| i.status == Status::Public && i.version > 0)
+}
+
+/// The list's summary (studio 0.77), or none for an older studio: every
+/// quote of the sample's quoting posts by status. A refreshed thread's two
+/// quotes are current; a `behind` quote is refreshable from the database.
+pub(super) fn summary(st: &State) -> Option<StaleSummary> {
+    let u = &st.upkeep;
+    if u.no_summary {
+        return None;
+    }
+    let list = stale(st);
+    let mut s = StaleSummary {
+        affected: list.len() as u32,
+        ..StaleSummary::default()
+    };
+    let refreshed = u
+        .refreshed
+        .iter()
+        .filter(|id| published(st, id).is_some())
+        .count() as u32;
+    s.threads = list.len() as u32 + refreshed;
+    s.current = 2 * refreshed;
+    s.quotes = 2 * refreshed;
+    for q in list.iter().flat_map(|t| &t.quotes) {
+        s.quotes += 1;
+        match q.status {
+            QuoteStatus::Refreshable | QuoteStatus::Behind => s.refreshable += 1,
+            QuoteStatus::Retained => s.retained += 1,
+            QuoteStatus::PassageMissing => s.passage_missing += 1,
+            QuoteStatus::Unresolvable => s.unresolvable += 1,
+            QuoteStatus::Current | QuoteStatus::Other => s.current += 1,
+        }
+    }
+    Some(s)
 }
 
 /// What the list has heard (the sample's pull has always run).

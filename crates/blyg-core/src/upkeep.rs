@@ -177,6 +177,109 @@ impl ThreadFreshness {
     }
 }
 
+impl ThreadFreshness {
+    /// A republish of this thread would fail until it's edited: studio
+    /// 0.77's "needs you" (`splitStale`).
+    pub fn needs_you(&self) -> bool {
+        self.blocking > 0
+    }
+
+    /// Why a republish would fail, quote by quote (Studio's `blockers`):
+    /// "quoted passage removed", or the resolver's reason, else "source
+    /// gone". A report that counts blocking quotes but names none says its
+    /// [`ThreadFreshness::line`].
+    pub fn blockers(&self) -> String {
+        let why: Vec<String> = self
+            .quotes
+            .iter()
+            .filter(|q| q.status.is_blocking())
+            .map(|q| match q.status {
+                QuoteStatus::PassageMissing => "quoted passage removed".to_string(),
+                _ => q.reason.clone().unwrap_or_else(|| "source gone".into()),
+            })
+            .collect();
+        if why.is_empty() {
+            self.line()
+        } else {
+            why.join(" · ")
+        }
+    }
+}
+
+/// Studio's `splitStale`: the threads a republish would fail on ("needs
+/// you"), then the ones a refresh would re-bake ("stale now"), each in the
+/// list's order. `report` finds each entry's report.
+pub fn split_stale<T>(list: Vec<T>, report: impl Fn(&T) -> &ThreadFreshness) -> (Vec<T>, Vec<T>) {
+    list.into_iter().partition(|t| report(t).needs_you())
+}
+
+/// `GET /freshness`'s `summary` (`StaleSummary`, studio 0.77, contract
+/// 7.4.0): every quote in a public thread's live version, by status. From
+/// the blyg's database only, so no quote is `behind`. `current` is
+/// `quotes` less the other four.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StaleSummary {
+    /// Public threads.
+    pub threads: u32,
+    /// Quotes in their live versions.
+    pub quotes: u32,
+    pub current: u32,
+    pub refreshable: u32,
+    /// On a retained pin (the source was withdrawn).
+    pub retained: u32,
+    /// The summary's key is `passageMissing`; a quote's status is the
+    /// kebab-case `passage-missing` ([`QuoteStatus::PassageMissing`]).
+    pub passage_missing: u32,
+    pub unresolvable: u32,
+    /// Threads on the list: with a stale or blocking quote.
+    pub affected: u32,
+}
+
+impl StaleSummary {
+    /// Studio's `summaryLine`: "329 threads, 222 quotes: 195 current · 20
+    /// refreshable · 3 passage removed …", leaving out zeros (but not
+    /// `current`).
+    pub fn line(&self) -> String {
+        let plural =
+            |n: u32, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+        let mut parts = vec![format!("{} current", self.current)];
+        for (n, what) in [
+            (self.refreshable, "refreshable"),
+            (self.retained, "on a retained pin"),
+            (self.passage_missing, "passage removed"),
+            (self.unresolvable, "source gone"),
+        ] {
+            if n > 0 {
+                parts.push(format!("{n} {what}"));
+            }
+        }
+        format!(
+            "{}, {}: {}",
+            plural(self.threads, "thread", "threads"),
+            plural(self.quotes, "quote", "quotes"),
+            parts.join(" · ")
+        )
+    }
+}
+
+/// `GET /freshness`'s answer: the list, and (studio 0.77 on) its summary.
+/// An older studio answers no summary; nothing is gated on its version.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Freshness {
+    #[serde(default)]
+    pub items: Vec<ThreadFreshness>,
+    /// Absent before studio 0.77; one this build can't read is left out
+    /// rather than losing the list.
+    #[serde(default, deserialize_with = "lenient_summary")]
+    pub summary: Option<StaleSummary>,
+}
+
+fn lenient_summary<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<StaleSummary>, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value(v).ok())
+}
+
 /// Studio's order: stalest first (`behind`, then stale quotes, then
 /// blocking ones); the list's own order breaks ties.
 pub fn sort_stalest_first(list: &mut [ThreadFreshness]) {
@@ -456,6 +559,11 @@ mod tests {
         let old: Freshness = serde_json::from_value(json!({ "items": [] })).unwrap();
         assert_eq!(old.summary, None);
         assert!(old.items.is_empty());
+        // One this build can't read is left out; the list stays.
+        let odd: Freshness = serde_json::from_value(json!({
+            "items": [], "summary": { "threads": -1 } }))
+        .unwrap();
+        assert_eq!(odd.summary, None);
     }
 
     /// Studio's `summaryLine`: the totals, then each status, leaving out

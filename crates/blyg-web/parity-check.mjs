@@ -152,6 +152,11 @@ await page.click('#d-hub [data-hub="updates"]');
 await page.waitForSelector('#wr-body [data-upd-refresh]', { timeout: 20_000 });
 const upd = await page.evaluate(() => document.querySelector('#wr-body').textContent);
 check(/quoting B1/.test(upd) && /stale quote/.test(upd), 'Updates lists the thread with its stale quote');
+// Studio 0.77: the counts first (GET /api/freshness's summary), then the
+// sections; nothing blocks here, so stale now alone.
+const counts = await page.evaluate(() => document.querySelector('#wr-body .upd-summary')?.textContent || '');
+check(/^\d+ threads?, \d+ quotes?: \d+ current/.test(counts), `Updates opens with the counts (${counts})`);
+check(await page.evaluate(() => !!document.querySelector('#wr-body .upd-stale-now') && !document.querySelector('#wr-body .upd-needs-you')), 'the thread is under stale now');
 await page.click('#wr-body [data-upd-probe]');
 await page.waitForFunction(() => /→ v2/.test(document.querySelector('#wr-body').textContent), null, { timeout: 20_000 }).catch(() => {});
 check(/v1 → v2/.test(await page.evaluate(() => document.querySelector('#wr-body').textContent)), 'Quotes shows what changed (v1 → v2)');

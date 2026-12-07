@@ -85,6 +85,8 @@ pub struct Parity {
     pub filter: filters::PostFilter,
     /// `GET /api/freshness`, stalest first, once read (or why not).
     pub stale: Option<Result<Vec<ThreadFreshness>, String>>,
+    /// The counts that came with it (studio 0.77 on).
+    pub stale_summary: Option<blyg_core::upkeep::StaleSummary>,
     /// Each thread's quotes as their blygs answer now, by server id.
     pub probed: HashMap<String, Result<ThreadFreshness, String>>,
     /// Why a thread's last refresh failed, by server id.
