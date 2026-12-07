@@ -14,8 +14,15 @@
 //! A refresh is refused here, with the reason, for a thread with a quote
 //! that no longer matches, with edits not published (here or on the blyg),
 //! or not held in this browser.
+//!
+//! A studio from 0.77 answers the list with its `summary` (`StaleSummary`):
+//! the screen then reads as its Updates page, a line of counts, then "needs
+//! you" (threads a republish would fail on, each saying why), then "stale
+//! now" (the rest, stalest first). Without one it is one list.
 
-use blyg_core::upkeep::{QuoteFreshness, Refreshed, ThreadFreshness, sort_stalest_first};
+use blyg_core::upkeep::{
+    QuoteFreshness, Refreshed, StaleSummary, ThreadFreshness, sort_stalest_first, split_stale,
+};
 use blyg_core::{Item, upkeep};
 use serde::Serialize;
 use serde_json::json;
@@ -74,7 +81,11 @@ struct UpdateRow {
     sid: String,
     id: Option<String>,
     title: String,
+    /// The staleness line, or under needs you, why a republish would fail.
     line: String,
+    /// Under "needs you" (only when the blyg answered a summary).
+    #[serde(rename = "needsYou")]
+    needs_you: bool,
     why: Option<&'static str>,
     quotes: Option<Vec<QuoteRow>>,
     probe_error: Option<String>,
@@ -87,13 +98,25 @@ impl Burrow {
     pub fn upd_loaded(&mut self, status: u16, body: &str) -> String {
         match api::read(status, body, None) {
             Ok(v) => {
+                // Each part on its own: a summary this build can't read
+                // leaves the list as an older studio's.
                 let mut list: Vec<ThreadFreshness> = v
                     .get("items")
                     .and_then(|i| serde_json::from_value(i.clone()).ok())
                     .unwrap_or_default();
+                let summary: Option<StaleSummary> = v
+                    .get("summary")
+                    .and_then(|s| serde_json::from_value(s.clone()).ok());
                 sort_stalest_first(&mut list);
+                // Studio 0.77's sections: needs you, then stale now.
+                if summary.is_some() {
+                    let (mut needs_you, stale_now) = split_stale(list, |t| t);
+                    needs_you.extend(stale_now);
+                    list = needs_you;
+                }
                 let n = list.len();
                 self.parity.stale = Some(Ok(list));
+                self.parity.stale_summary = summary;
                 self.parity.probed.clear();
                 json(&json!({ "n": n }))
             }
@@ -111,7 +134,8 @@ impl Burrow {
     }
 
     /// The Updates screen: `{loaded, error, can, canRefresh, canProbe,
-    /// note, rows}`. `can`: the blyg lists stale threads at all.
+    /// note, summary, rows}`. `can`: the blyg lists stale threads at all;
+    /// `summary`: studio 0.77's line of counts, or null (then no sections).
     pub fn upd_view(&self) -> String {
         let can = self.can(super::STALE_OPERATION);
         let list = match &self.parity.stale {
@@ -121,6 +145,7 @@ impl Burrow {
             }
             Some(Ok(l)) => l,
         };
+        let sections = self.parity.stale_summary.is_some();
         let own = |sid: &str| self.store.by_server(sid).and_then(|l| self.store.item(&l));
         let rows: Vec<UpdateRow> = list
             .iter()
@@ -154,7 +179,12 @@ impl Burrow {
                     title: it.as_ref().map(vm::item_title).unwrap_or_else(|| {
                         format!("Thread {}", t.id.chars().take(8).collect::<String>())
                     }),
-                    line: report.line(),
+                    needs_you: sections && t.needs_you(),
+                    line: if sections && t.needs_you() {
+                        report.blockers()
+                    } else {
+                        report.line()
+                    },
                     why: why_not(report, it.as_ref()),
                     quotes,
                     probe_error: probed.and_then(|p| p.as_ref().err().cloned()),
@@ -168,6 +198,7 @@ impl Burrow {
             "canRefresh": self.can(super::REFRESH_OPERATION),
             "canProbe": self.can(super::FRESHNESS_OPERATION),
             "note": REFRESH_NOTE,
+            "summary": self.parity.stale_summary.as_ref().map(|s| s.line()),
             "rows": rows,
         }))
     }

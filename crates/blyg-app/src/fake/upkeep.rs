@@ -8,6 +8,10 @@ impl FakeBackend {
         upkeep_seed::cached(&self.lock())
     }
 
+    pub(super) fn cached_stale_summary(&self) -> Option<blyg_core::upkeep::StaleSummary> {
+        upkeep_seed::summary(&self.lock())
+    }
+
     pub(super) fn stale_quotes(&self) -> Result<Vec<blyg_core::upkeep::ThreadFreshness>> {
         simulate_latency(self.timing.network);
         self.remote_guard()?;
@@ -65,11 +69,24 @@ impl FakeBackend {
     }
 }
 
-// --- upkeep --- test hooks
+// --- upkeep --- scene and test hooks
+impl FakeBackend {
+    /// Give one of the sample's published posts quotes a republish would
+    /// fail on (the `upkeep-needs-you` scene, tests).
+    pub fn add_blocked_quote(&self, id: &LocalId) {
+        self.lock().upkeep.add_blocked(id.clone());
+    }
+}
+
 #[cfg(test)]
 impl FakeBackend {
     /// Tests: make another of the sample's published posts stale.
     pub fn add_stale_quote(&self, id: &LocalId) {
         self.lock().upkeep.add(id.clone());
+    }
+
+    /// Tests: answer as a studio before 0.77, with no summary.
+    pub fn answer_no_stale_summary(&self) {
+        self.lock().upkeep.no_summary = true;
     }
 }

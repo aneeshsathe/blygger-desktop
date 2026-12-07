@@ -6,10 +6,15 @@
 
 use super::Engine;
 use crate::backend::Result;
-use crate::upkeep::{ThreadFreshness, sort_stalest_first};
+use crate::upkeep::{StaleSummary, ThreadFreshness, sort_stalest_first};
 
 /// `meta` key: the stale threads as last fetched (JSON).
 pub const FRESHNESS_META: &str = "upkeep.freshness";
+
+/// `meta` key: the summary that came with that list (JSON; `null` when the
+/// blyg answered none, before studio 0.77, or a refresh here moved the
+/// list since).
+pub const FRESHNESS_SUMMARY_META: &str = "upkeep.freshness.summary";
 
 /// What a stale quote depends on, by `/api/changes` domain: your items (a
 /// republish), the imports (a source's new version) and the subscriptions.
@@ -36,12 +41,31 @@ impl Engine {
         Ok(true)
     }
 
-    /// `GET /freshness`, kept. `Ok(None)`: the blyg doesn't serve it.
+    /// The summary that came with the list as last fetched, if any.
+    pub fn cached_freshness_summary(&self) -> Option<StaleSummary> {
+        self.store
+            .meta(FRESHNESS_SUMMARY_META)
+            .and_then(|j| serde_json::from_str(&j).ok())
+            .flatten()
+    }
+
+    /// Remember the list's summary (`None`: there's none to trust).
+    pub fn keep_freshness_summary(&self, summary: Option<StaleSummary>) -> Result<()> {
+        if self.cached_freshness_summary() == summary {
+            return Ok(());
+        }
+        let json = serde_json::to_string(&summary).unwrap_or_else(|_| "null".into());
+        self.store.set_meta(FRESHNESS_SUMMARY_META, &json)
+    }
+
+    /// `GET /freshness`, kept with its summary. `Ok(None)`: the blyg
+    /// doesn't serve it. The bool: the list changed.
     pub fn fetch_freshness(&self) -> Result<Option<(Vec<ThreadFreshness>, bool)>> {
-        let Some(list) = self.api.freshness()? else {
+        let Some(f) = self.api.freshness()? else {
             return Ok(None);
         };
-        let changed = self.keep_freshness(list)?;
+        let changed = self.keep_freshness(f.items)?;
+        self.keep_freshness_summary(f.summary)?;
         Ok(Some((self.cached_freshness(), changed)))
     }
 }

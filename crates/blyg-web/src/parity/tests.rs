@@ -395,6 +395,43 @@ fn updates_list_stalest_first_with_the_desktops_reasons() {
     assert_eq!(rows[2]["title"], "Sample public note on harbours");
 }
 
+/// Studio 0.77's Updates page: the counts first, then "needs you" (a
+/// republish would fail, each saying why), then "stale now".
+#[test]
+fn updates_count_then_put_what_needs_you_first() {
+    let mut b = own(&["listStaleThreads", "refreshItem", "getItemFreshness"]);
+    let mut blocked = report("c000000000000000000000000c", 0, 1, false);
+    blocked["behind"] = json!(0);
+    blocked["quotes"][0]["status"] = json!("passage-missing");
+    let body = json!({
+        "summary": { "threads": 12, "quotes": 9, "current": 7, "refreshable": 1,
+                     "retained": 0, "passageMissing": 1, "unresolvable": 0, "affected": 2 },
+        "items": [report("p000000000000000000000000p", 1, 0, false), blocked],
+    });
+    assert_eq!(v(b.upd_loaded(200, &body.to_string()))["n"], 2);
+    let view = v(b.upd_view());
+    assert_eq!(
+        view["summary"],
+        "12 threads, 9 quotes: 7 current · 1 refreshable · 1 passage removed"
+    );
+    let rows = view["rows"].as_array().unwrap();
+    assert_eq!(rows[0]["sid"], "c000000000000000000000000c");
+    assert_eq!(rows[0]["needsYou"], true);
+    assert_eq!(rows[0]["line"], "quoted passage removed");
+    assert_eq!(rows[1]["needsYou"], false);
+    assert_eq!(rows[1]["line"], "2 versions behind · 1 stale quote");
+    // An older studio: no summary, one list, stalest first.
+    let mut b = own(&["listStaleThreads"]);
+    let mut blocked = report("c000000000000000000000000c", 0, 1, false);
+    blocked["behind"] = json!(0);
+    let body = json!({ "items": [blocked, report("p000000000000000000000000p", 1, 0, false)] });
+    b.upd_loaded(200, &body.to_string());
+    let view = v(b.upd_view());
+    assert_eq!(view["summary"], Value::Null);
+    assert_eq!(view["rows"][0]["sid"], "p000000000000000000000000p");
+    assert_eq!(view["rows"][1]["needsYou"], false, "no sections");
+}
+
 #[test]
 fn quotes_show_what_changed() {
     let mut b = own(&["listStaleThreads", "getItemFreshness", "refreshItem"]);
