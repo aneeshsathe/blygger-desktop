@@ -193,7 +193,8 @@ cookie.
   `imported_row`, `contract`): errors are `{code, message, details}`
   (401 → sign in, 409 `revision-conflict`, 409 `cursor-expired`, 429
   with `Retry-After`, validation `details.issues`); lists are read page by
-  page to `nextCursor: null` (`Pager`), and an expired cursor drops what
+  page to `nextCursor: null` (`Pager`), and an expired cursor (409, or a
+  400 `invalid-input` to a page that sent one) drops what
   was read and starts over (at most `CURSOR_RESTARTS` times), so a list is
   never partial.
 - **What it reads.** `GET /api/settings` (`siteUrl`, for permalinks, and

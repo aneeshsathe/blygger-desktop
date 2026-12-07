@@ -210,6 +210,62 @@ fn an_expired_cursor_starts_the_list_again_never_partial() {
     assert_eq!(p.next_path(), None);
 }
 
+/// Studio 0.75.1+'s answer to a cursor it no longer accepts (one minted
+/// before the node upgraded), and to a malformed cursor or a bad `limit`.
+const INVALID_CURSOR: &str =
+    r#"{"code":"invalid-input","message":"Invalid cursor for this collection, filters, or order"}"#;
+
+#[test]
+fn a_cursor_the_studio_no_longer_accepts_starts_the_list_again() {
+    let mut p = Pager::new("/api/hoppers", "", 2);
+    p.feed(200, &page(&[1, 2], Some("minted-before")), None)
+        .unwrap();
+    assert_eq!(p.feed(400, INVALID_CURSOR, None), Ok(true));
+    // Back to the first page, and what was read is dropped.
+    assert_eq!(p.next_path().unwrap(), "/api/hoppers?limit=2");
+    p.feed(200, &page(&[9], None), None).unwrap();
+    assert_eq!(p.take_items(), vec![json!(9)]);
+
+    // A cursor refused on every walk gives up after CURSOR_RESTARTS.
+    let mut p = Pager::new("/api/hoppers", "", 2);
+    let mut last = Ok(true);
+    for _ in 0..=blyg_core::api::CURSOR_RESTARTS {
+        p.feed(200, &page(&[1], Some("dead")), None).unwrap();
+        last = p.feed(400, INVALID_CURSOR, None);
+    }
+    assert_eq!(last, Err(ApiError::CursorExpired));
+    assert_eq!(p.next_path(), None);
+}
+
+#[test]
+fn a_first_page_refused_as_invalid_input_is_a_plain_error() {
+    // No cursor was sent: the 400 is about something else (a bad `limit`).
+    let mut p = Pager::new("/api/hoppers", "", 2);
+    assert!(matches!(
+        p.feed(400, INVALID_CURSOR, None),
+        Err(ApiError::Rejected { status: 400, .. })
+    ));
+    assert_eq!(p.next_path(), None);
+
+    // A 400 to everything: the cursor's restarts once, page 1's surfaces.
+    let mut p = Pager::new("/api/hoppers", "", 2);
+    p.feed(200, &page(&[1], Some("next")), None).unwrap();
+    assert_eq!(p.feed(400, INVALID_CURSOR, None), Ok(true));
+    assert!(matches!(
+        p.feed(400, INVALID_CURSOR, None),
+        Err(ApiError::Rejected { status: 400, .. })
+    ));
+    assert_eq!(p.next_path(), None);
+
+    // Another 400 code to a cursor request is not a restart.
+    let mut p = Pager::new("/api/hoppers", "", 2);
+    p.feed(200, &page(&[1], Some("next")), None).unwrap();
+    assert!(matches!(
+        p.feed(400, r#"{"code":"bad-request","message":"no"}"#, None),
+        Err(ApiError::Rejected { status: 400, .. })
+    ));
+}
+
 #[test]
 fn a_page_that_repeats_its_cursor_is_an_error_not_a_loop() {
     let mut p = Pager::new("/api/items", "", 2);

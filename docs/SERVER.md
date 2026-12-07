@@ -104,6 +104,14 @@ the list is exhausted; the cursor is opaque and passed back verbatim. `limit` is
   is thrown away and the walk starts again from the first page; a restarted page is
   never appended to the old prefix. After three restarts the list is left as held for
   this pull, and the next pull reads it again.
+- **`400 invalid-input` to a request that sent a cursor** is handled the same way.
+  Cursors aren't durable across a server upgrade: studio 0.75.1 changed what the
+  cursors of interactions, thumbs, imported Reading, hoppers, memberships and search
+  encode, and refuses one minted before the upgrade with this 400 (the reading walk
+  keeps its cursor across pulls, so it would otherwise resend a dead one forever).
+  The same 400 to a first page (no cursor: a bad `limit` or filter) is a plain error,
+  so a restart surfaces it after one more request. Burrow keys on status, code and
+  whether a cursor was sent, never on the message.
 - Burrow pages with `limit=100` (the reading flags read `GET /api/reading?limit=1`).
 
 ### Revisions

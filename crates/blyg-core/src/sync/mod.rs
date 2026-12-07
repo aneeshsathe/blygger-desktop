@@ -2659,3 +2659,5 @@ mod read_held_tests; // --- read/unread ---
 mod cadence_tests; // issue #71
 #[cfg(test)]
 mod churn_tests;
+#[cfg(test)]
+mod cursor_restart_tests;
