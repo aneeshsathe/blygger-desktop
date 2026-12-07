@@ -82,7 +82,10 @@ fn a_history_whose_cursor_is_refused_every_time_gives_up() {
         }
         match param(t, "cursor") {
             None => (200, page(1..3, Some("stale".into()))),
-            Some(_) => (409, r#"{"code":"cursor-expired","message":"changed"}"#.into()),
+            Some(_) => (
+                409,
+                r#"{"code":"cursor-expired","message":"changed"}"#.into(),
+            ),
         }
     });
     let r = api(&s).private_versions("P1");
