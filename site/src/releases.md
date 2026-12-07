@@ -5,6 +5,14 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.31.2
+
+A security release with nothing new to learn. Burrow now uses a newer
+version of its JSON library (`serde_json` 1.0.157), which clears two
+advisories (RUSTSEC-2026-0649 and RUSTSEC-2026-0650). The more serious one
+let a specially crafted reply from a server crash the app. Nothing
+changes on screen.
+
 ## Burrow 0.31.1
 
 **The web app catches up with studio 0.75.** What the desktop app gained in
