@@ -52,10 +52,10 @@ BLYG_WORKER_DIR=<scratch studio build> scripts/e2e-local.sh
   (`BLYG_E2E_SKIP_*` skips each).
 - Generated text on contract 7 comes from the blyg itself, which then
   records its provenance (it takes none from a client). Build the scratch
-  studio with a `models.local.json` naming an `openai-chat` provider at
-  `http://127.0.0.1:47871/v1` (no key) and the model `e2e-model`, then
-  `npm run build`: the tests answer as that model on that port. Without
-  it, those tests skip and say so.
+  studio with a `models.local.json` (other repo: blygger-studio) naming an
+  `openai-chat` provider at `http://127.0.0.1:47871/v1` (no key) and the
+  model `e2e-model`, then `npm run build`: the tests answer as that model
+  on that port. Without it, those tests skip and say so.
 - Browser pane checks: `scripts/browser-*-check.sh` (content blocking,
   macros) run the app against local fixture pages, no network. The web app's
   (`browser-web-live-check.sh`, `browser-web-perf-check.sh`) serve `blyg-web`
