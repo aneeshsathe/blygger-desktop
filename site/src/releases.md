@@ -5,6 +5,21 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.32.1
+
+**A maintenance release.** Nothing changes in the app on a real blyg.
+Burrow's tests against a real studio pass against studio 0.77 again, and so
+does the web app's live parity check, so the next release starts from a
+clean bill.
+
+**A known issue on studio 0.77: AI disclosure can land on the wrong
+scope.** If your blyg generates the text of a TK scope and you then type a
+new TK scope *in front of* it, the published post marks your hand-written
+scope as generated and the generated one as not. The studio keeps that
+record by position and doesn't move it when the words change, and since
+contract 7 only the blyg writes it, so Burrow can't correct it. Until the
+studio fixes it (blygger-studio#226), add new TK scopes after the generated ones.
+
 ## Burrow 0.32.0
 
 **Stale Quotes says what needs you first.** On a blyg running studio 0.77

@@ -22,6 +22,64 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.32.1] - 2026-12-07
+
+A maintenance release. Burrow's tests against a real studio now pass
+against studio 0.77 again, every suite and nothing skipped, and the web
+app's live parity check passes too. Nothing changes in the app on a real
+blyg. One known issue is new: on studio 0.77, a TK scope typed in front of
+one the blyg generated moves its AI disclosure (see below).
+
+### Fixed
+- **Sample data: stale quotes list threads only, as the studio does.** With
+  `BLYGGER_FAKE=1`, the Stale Quotes sheet's "Needs you" sample was a
+  fragment, a row no studio lists (its freshness reads public threads
+  only), so the counts line disagreed with the list. A sample post given
+  quotes is now a thread, and the thread count is every public thread.
+
+### Development
+- **E2e: generation provenance tested as contract 7 has it.** Studio 0.77
+  refuses a client's `provenance`, so nine e2e tests that recorded it from
+  the client failed there. Where the subject still exists, the tests now
+  generate on the blyg with a local stand-in model (it records the
+  provenance itself); where it was Burrow writing provenance, they check
+  what contract 7 does: the text saves, nothing is disclosed,
+  `provenance_available()` turns false, one refused request and no error.
+  The old checks still run on a studio that takes a client's provenance
+  (`takes_client_provenance` in `crates/blyg-core/tests/it/e2e/mod.rs`).
+  `scripts/e2e-wrangler.sh` raises the local studio's AI call budgets, and
+  `skills/real-server-testing` says how to build the scratch studio with
+  the stand-in model.
+- **Web e2e: Reading compared as the clients and the studio list it.** The
+  web e2e's model of native Burrow's Reading built your rows from your
+  published posts alone, so the private posts the core e2e leaves on the
+  local blyg read as rows the web listed and native didn't. Native, the web
+  and the studio's reader all list them. One function now builds your rows
+  (`blyg_core::own::reading_rows`, with the private row in
+  `own::private_row`, no longer copied in the app and the web), and the test
+  checks them against the studio's own `GET /api/reading`. That check also
+  showed the test reading neither the capabilities nor the Background lens,
+  as `live.js` and `reading_with_own` do, nor listing a withdrawn post of
+  yours given the Foreground choice, as `with_background` and the studio's
+  reader do; it does all three now, and turns the
+  studio's Background rules off while it runs (`RulesOff` in
+  `crates/blyg-web/tests/e2e.rs`), since its posts, made seconds apart, are
+  what those rules put in Background.
+- **Web parity check: run against studio 0.77, 28 of 28.** Including
+  Updates' counts line and stale-now section.
+  `crates/blyg-web/parity-check.mjs` now expects the Feed (the studio's name
+  for the All source since 0.68) and prints what the page asked when its
+  mark-all check fails.
+
+### Known issues
+- **A TK scope typed in front of one generated on the blyg moves its AI
+  disclosure.** Studio 0.77 keeps a generated scope's provenance by
+  position and doesn't realign it when the words change, and contract 7
+  takes no provenance from a client, so Burrow can't correct it: the
+  published post marks the hand-written scope as generated and the
+  generated one as not. Until the studio fixes it (blygger-studio#226), add a
+  new TK scope after the generated ones.
+
 ## [0.32.0] - 2026-12-07
 
 Studio 0.77.0 parity (contract 7.4.0). Stale Quotes now says what needs
