@@ -122,3 +122,7 @@ pub fn merge(theirs: Vec<ReadingItem>, mut own: Vec<ReadingItem>) -> Vec<Reading
     out.extend(own.map(|(_, o)| o));
     out
 }
+
+#[cfg(test)]
+#[path = "own_tests.rs"]
+mod tests;

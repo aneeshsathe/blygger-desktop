@@ -156,10 +156,12 @@ impl Web {
 
 /// Native Burrow's Reading list (`reading/own.rs` `reading_with_own`, less
 /// the hopper-only and withdrawn rows this test makes none of), as keys.
+/// Your rows are your published AND private posts (`own::reading_rows`):
+/// the core e2e, run first, leaves private posts on `a`.
 fn native_reading(me: &LiveBackend) -> Vec<String> {
     me.sync_now().unwrap();
     let origin = me.base_url().expect("a live backend has a base");
-    let own = blyg_core::own::rows(&me.items(), &origin);
+    let own = blyg_core::own::reading_rows(&me.items(), &origin);
     let rows = blyg_web::reading::vm::order(blyg_core::own::merge(me.reading(), own));
     rows.iter()
         .filter(|r| !blyg_web::reading::sources_vm::is_background(r))
@@ -248,6 +250,29 @@ fn web_reading_and_posts_follow_native_order() {
     let native = native_reading(&me);
     let shown = web.reading();
     assert_eq!(shown, native, "Burrow web lists Reading as native Burrow");
+    // And your own rows are the ones the studio's reader lists (its
+    // default lens, which a token holding `owner:private` sees whole):
+    // the reference, so the two Burrows can't agree on a list it doesn't
+    // show.
+    let own_keys = |keys: Vec<String>| {
+        let mut v: Vec<String> = keys
+            .into_iter()
+            .filter(|k| k.starts_with(&format!("{}|", blyg_core::OWN_SUBSCRIPTION)))
+            .collect();
+        v.sort();
+        v
+    };
+    let studio_own = own_keys(
+        studio_lens(&url_a, &tok_a, "")
+            .into_iter()
+            .map(|(s, r)| format!("{s}|{r}"))
+            .collect(),
+    );
+    assert_eq!(
+        own_keys(shown.clone()),
+        studio_own,
+        "your rows in Reading are the studio reader's"
+    );
     // Newest first by the posts' own dates, whatever the import order.
     // Only this test's posts: `b` may hold others (the core e2e, run first
     // by e2e-local.sh, publishes there too).
