@@ -9,7 +9,9 @@ section: Development
   `own::private_row`, no longer copied in the app and the web), and the test
   checks them against the studio's own `GET /api/reading`. That check also
   showed the test reading neither the capabilities nor the Background lens,
-  as `live.js` and `reading_with_own` do; it reads both now, and turns the
+  as `live.js` and `reading_with_own` do, nor listing a withdrawn post of
+  yours given the Foreground choice, as `with_background` and the studio's
+  reader do; it does all three now, and turns the
   studio's Background rules off while it runs (`RulesOff` in
   `crates/blyg-web/tests/e2e.rs`), since its posts, made seconds apart, are
   what those rules put in Background.

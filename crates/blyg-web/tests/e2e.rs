@@ -179,23 +179,50 @@ impl Web {
 }
 
 /// Native Burrow's Reading list (`reading/own.rs` `reading_with_own`, less
-/// the hopper-only and withdrawn rows this test makes none of), as keys.
-/// Your rows are your published AND private posts (`own::reading_rows`):
-/// the core e2e, run first, leaves private posts on `a`. Each row is placed
-/// by the studio's Background lens, as `reading_with_own` places it: the
-/// studio's rules put some of those posts, made seconds apart, there.
+/// the hopper-only rows this test makes none of), as keys, in its stream
+/// (no Background).
+///
+/// The core e2e, run first, leaves on `a` what this has to model:
+/// - private posts: your rows are your published AND private posts
+///   (`own::reading_rows`);
+/// - posts the studio places in Background: each row is placed by its
+///   lens, as `reading_with_own` places it;
+/// - a withdrawn post of yours given the Foreground choice: listed in its
+///   place, as `with_background` lists it (and the studio's reader does).
 fn native_reading(me: &LiveBackend) -> Vec<String> {
+    use blyg_web::reading::sources_vm::is_background;
     me.sync_now().unwrap();
     let origin = me.base_url().expect("a live backend has a base");
-    let own = blyg_core::own::reading_rows(&me.items(), &origin);
-    let mut rows = blyg_core::own::merge(me.reading(), own);
+    let items = me.items();
+    let key = |r: &blyg_core::ReadingItem| format!("{}|{}", r.subscription_id, r.remote_id);
+    let mut rows =
+        blyg_core::own::merge(me.reading(), blyg_core::own::reading_rows(&items, &origin));
+    // `background_rows`: the blygs' tombstones and your withdrawn posts.
+    let mut background = me.background_reading();
+    background.extend(
+        items
+            .iter()
+            .filter_map(|i| blyg_core::own::withdrawn_row(i, &origin)),
+    );
     if let Some(set) = me.background_set() {
         set.annotate(&mut rows);
+        set.annotate(&mut background);
     }
-    let rows = blyg_web::reading::vm::order(rows);
-    rows.iter()
-        .filter(|r| !blyg_web::reading::sources_vm::is_background(r))
-        .map(|r| format!("{}|{}", r.subscription_id, r.remote_id))
+    // `with_background`: the stream, then the withdrawn posts placed in
+    // the foreground, once each, merged into it.
+    let rows: Vec<_> = blyg_web::reading::vm::order(rows)
+        .into_iter()
+        .filter(|r| !is_background(r))
+        .collect();
+    let mut seen: std::collections::HashSet<String> = rows.iter().map(key).collect();
+    let foreground: Vec<_> = background
+        .into_iter()
+        .filter(|r| r.background.is_some() && !is_background(r))
+        .filter(|r| seen.insert(key(r)))
+        .collect();
+    blyg_core::own::merge(rows, foreground)
+        .iter()
+        .map(key)
         .collect()
 }
 
