@@ -12,6 +12,10 @@
 //! as refreshable there, since only the origin knows it's further on. The
 //! `upkeep-needs-you` scene (and tests) give another post quotes a
 //! republish would fail on (`add_blocked`).
+//!
+//! Like the studio's (`freshness.ts` reads `kind = 'thread'`), the list
+//! holds public threads only, and `threads` counts every public thread:
+//! the hooks that give a sample fragment quotes make it a thread first.
 
 use std::collections::HashSet;
 
@@ -19,7 +23,7 @@ use blyg_core::upkeep::{
     Interaction, InteractionKind, Page, QuoteFreshness, QuoteStatus, Refreshed, StaleSummary,
     ThreadFreshness, Thumb,
 };
-use blyg_core::{CoreError, Item, LocalId, Result, Status, Version};
+use blyg_core::{CoreError, Item, Kind, LocalId, Result, Status, Version};
 use chrono::Utc;
 
 use super::State;
@@ -160,7 +164,12 @@ fn published<'a>(st: &'a State, id: &LocalId) -> Option<&'a Item> {
     st.items
         .iter()
         .find(|i| &i.local_id == id)
-        .filter(|i| i.status == Status::Public && i.version > 0)
+        .filter(|i| public_thread(i))
+}
+
+/// What the studio's freshness reads: a published, public thread.
+fn public_thread(i: &Item) -> bool {
+    i.kind == Kind::Thread && i.status == Status::Public && i.version > 0
 }
 
 /// The list's summary (studio 0.77), or none for an older studio: every
@@ -174,6 +183,7 @@ pub(super) fn summary(st: &State) -> Option<StaleSummary> {
     let list = stale(st);
     let mut s = StaleSummary {
         affected: list.len() as u32,
+        threads: st.items.iter().filter(|i| public_thread(i)).count() as u32,
         ..StaleSummary::default()
     };
     let refreshed = u
@@ -181,7 +191,6 @@ pub(super) fn summary(st: &State) -> Option<StaleSummary> {
         .iter()
         .filter(|id| published(st, id).is_some())
         .count() as u32;
-    s.threads = list.len() as u32 + refreshed;
     s.current = 2 * refreshed;
     s.quotes = 2 * refreshed;
     for q in list.iter().flat_map(|t| &t.quotes) {
