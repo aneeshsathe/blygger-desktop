@@ -118,7 +118,7 @@ check((await unread()) >= 3, `Reading shows b's posts unread (${await unread()})
 await page.keyboard.press('Control+Alt+KeyA');
 await page.waitForSelector('#wr-panel:not([hidden]) [data-markall-go]', { timeout: 10_000 });
 const askText = await page.evaluate(() => document.querySelector('#wr-body').textContent);
-check(/Mark 3 posts read in All\?/.test(askText), 'Mark all read asks first, with the count and source');
+check(/Mark 3 posts read in Feed\?/.test(askText), `Mark all read asks first, with the count and source (${askText.trim().slice(0, 120)})`);
 await page.click('[data-markall-go]');
 await wait(1500);
 check(/Marked 3 posts read/.test(await toastText()), 'it says what it did');
