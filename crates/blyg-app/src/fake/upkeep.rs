@@ -74,9 +74,14 @@ impl FakeBackend {
     /// Give one of the sample's published posts quotes a republish would
     /// fail on (the `upkeep-needs-you` scene, tests).
     pub fn add_blocked_quote(&self, id: &LocalId) {
-        let mut st = self.lock();
-        quoting_thread(&mut st, id);
-        st.upkeep.add_blocked(id.clone());
+        let sink = {
+            let mut st = self.lock();
+            quoting_thread(&mut st, id);
+            st.upkeep.add_blocked(id.clone());
+            st.sink.clone()
+        };
+        // The post is a thread now: the list and the status bar hear it.
+        Self::emit(&sink, CoreEvent::ItemsChanged);
     }
 }
 
@@ -98,9 +103,13 @@ fn quoting_thread(st: &mut State, id: &LocalId) {
 impl FakeBackend {
     /// Tests: make another of the sample's published posts stale.
     pub fn add_stale_quote(&self, id: &LocalId) {
-        let mut st = self.lock();
-        quoting_thread(&mut st, id);
-        st.upkeep.add(id.clone());
+        let sink = {
+            let mut st = self.lock();
+            quoting_thread(&mut st, id);
+            st.upkeep.add(id.clone());
+            st.sink.clone()
+        };
+        Self::emit(&sink, CoreEvent::ItemsChanged);
     }
 
     /// Tests: answer as a studio before 0.77, with no summary.
