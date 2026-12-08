@@ -2,7 +2,10 @@
 //! sources (`{url, cited}`, decision #117) through an edit and through
 //! someone else's reading list; the generate checkpoint and `proceed`; and
 //! `readerMarkRead` written alone. Each test skips, saying so, on a studio
-//! without the feature.
+//! without the feature. On contract 7, which takes no provenance from a
+//! client (`takes_client_provenance`), a web source is recorded by the
+//! blyg generating the scope with the stand-in model instead; a test whose
+//! setup can't be made that way skips, saying so.
 
 use super::*;
 use blyg_core::generate::GenerateOutcome;
@@ -36,6 +39,9 @@ fn a_web_source_survives_an_edit() {
     if !takes_web_sources() {
         eprintln!("skipped: this studio predates web sources (contract 6.3.0)");
         return;
+    }
+    if !takes_client_provenance() {
+        return a_generated_web_source_survives_an_edit();
     }
     let dir = tempfile::tempdir().unwrap();
     let e = e2e();
@@ -84,6 +90,62 @@ fn a_web_source_survives_an_edit() {
     assert!(gen_sources[0].get("origin").is_none(), "{doc}");
 }
 
+/// [`a_web_source_survives_an_edit`] on a studio that records generation
+/// provenance itself (contract 7). The blyg reads the page a scope names
+/// before it generates, and records it as `{url, cited}`: Burrow holds the
+/// page (the writer lists it), an edit of the words around the scope leaves
+/// the record as it was, and the published document discloses the page
+/// with no id and no origin. The scope typed in front, which the older
+/// studios' half asserts, can't be followed here
+/// (`generated_provenance_stays_through_an_edit` says why).
+fn a_generated_web_source_survives_an_edit() {
+    let _model = use_stand_in_model();
+    let dir = tempfile::tempdir().unwrap();
+    let e = e2e();
+    let b = manual(dir.path());
+    let t = tag("web-source");
+    let url = serve_page(
+        "An invented story",
+        &"An invented paragraph for the stand-in model to read. ".repeat(8),
+    );
+    let id = b
+        .create_draft(Kind::Fragment, &format!("{t}\n\n[TK]sum up {url}[/TK]"))
+        .unwrap();
+    b.sync_now().unwrap();
+    let sid = sid_of(&b, &id);
+    let Some(g) = generate_with_model(&b, &id, || {}) else {
+        return;
+    };
+    let body = g.content_md.expect("the spliced body");
+    let recorded = server_provenance(&sid);
+    assert_eq!(recorded.as_array().map(Vec::len), Some(1), "{recorded}");
+    assert_eq!(recorded[0]["model"], MODEL, "{recorded}");
+    let read = recorded[0]["sources"].as_array().expect("its sources");
+    assert_eq!(read.len(), 1, "{recorded}");
+    assert_eq!(read[0]["url"], url.as_str(), "{recorded}");
+    assert!(read[0]["cited"].is_object(), "{recorded}");
+    assert!(read[0].get("id").is_none(), "{recorded}");
+    let (_, scopes) = b.tracked_tk_provenance(&id).expect("held here too");
+    let held = scopes[0].as_ref().expect("the generated scope");
+    assert_eq!(held.pages.len(), 1, "{held:?}");
+    assert_eq!(held.pages[0].url, url);
+    assert!(held.sources.is_empty(), "{held:?}");
+
+    let edited = format!("{body}\n\nA hand-written tail.");
+    b.save(&id, &edited).unwrap();
+    b.sync_now().unwrap();
+    assert_eq!(server_item(&sid)["contentMd"], edited.as_str());
+    assert_eq!(server_provenance(&sid), recorded, "the page, as recorded");
+
+    b.publish(&id, None).unwrap();
+    let doc = public_json(&format!("{}/items/{sid}.json", e.url));
+    assert_eq!(doc["generated"].as_array().map(Vec::len), Some(1), "{doc}");
+    let gen_sources = &doc["generated"][0]["sources"];
+    assert_eq!(gen_sources[0]["url"], url.as_str(), "{doc}");
+    assert!(gen_sources[0].get("id").is_none(), "{doc}");
+    assert!(gen_sources[0].get("origin").is_none(), "{doc}");
+}
+
 /// A post on `b` whose generated scope read a web page that is a post of
 /// `a`'s: `a` reads it in its reading list with the disclosure, and isn't
 /// told (a web source sends no mention, decision #117).
@@ -100,34 +162,54 @@ fn a_followed_post_with_a_web_source_syncs_and_tells_no_one() {
     let me = manual(d1.path());
     let source = backend_at(d2.path(), &src_url, cred_b(), false);
     let t = tag("web-source-read");
-    let (_, mine) = published(&me, Kind::Fragment, &format!("{t} mine"), None);
-    let my_page = format!("{}/f/{mine}/", e.url);
-    let text = format!("{t}\n\n[TK]sum up {my_page}[=]Their summary.[/TK]");
-    let id = source.create_draft(Kind::Fragment, &text).unwrap();
-    source.sync_now().unwrap();
-    let rid = sid_of(&source, &id);
-    let rev = owner_as(
-        &cred_b(),
-        "GET",
-        &src_url,
-        &format!("/api/items/{rid}"),
-        None,
-    )
-    .1["revision"]
-        .as_u64()
-        .unwrap();
-    let (s, v) = owner_as(
-        &cred_b(),
-        "PATCH",
-        &src_url,
-        &format!("/api/items/{rid}"),
-        Some(json!({
-            "provenance": [{ "model": "m", "at": "2030-01-01T00:00:00Z", "sources": [page(&my_page)] }],
-            "expectedRevision": rev,
-        })),
+    // Long enough for a blyg to read as a web page.
+    let words = format!(
+        "{t} mine. {}",
+        "An invented paragraph for the stand-in model to read. ".repeat(8)
     );
-    assert_eq!(s, 200, "{v}");
-    source.sync_now().unwrap();
+    let (_, mine) = published(&me, Kind::Fragment, &words, None);
+    let my_page = format!("{}/f/{mine}/", e.url);
+    let id = if takes_client_provenance() {
+        let text = format!("{t}\n\n[TK]sum up {my_page}[=]Their summary.[/TK]");
+        let id = source.create_draft(Kind::Fragment, &text).unwrap();
+        source.sync_now().unwrap();
+        let rid = sid_of(&source, &id);
+        let rev = owner_as(
+            &cred_b(),
+            "GET",
+            &src_url,
+            &format!("/api/items/{rid}"),
+            None,
+        )
+        .1["revision"]
+            .as_u64()
+            .unwrap();
+        let (s, v) = owner_as(
+            &cred_b(),
+            "PATCH",
+            &src_url,
+            &format!("/api/items/{rid}"),
+            Some(json!({
+                "provenance": [{ "model": "m", "at": "2030-01-01T00:00:00Z", "sources": [page(&my_page)] }],
+                "expectedRevision": rev,
+            })),
+        );
+        assert_eq!(s, 200, "{v}");
+        source.sync_now().unwrap();
+        id
+    } else {
+        // Contract 7: `b` generates the scope itself, reading `a`'s page
+        // as it does.
+        let _model = use_stand_in_model_on(&cred_b(), &src_url);
+        let text = format!("{t}\n\n[TK]sum up {my_page}[/TK]");
+        let id = source.create_draft(Kind::Fragment, &text).unwrap();
+        source.sync_now().unwrap();
+        if generate_with_model(&source, &id, || {}).is_none() {
+            return;
+        }
+        id
+    };
+    let rid = sid_of(&source, &id);
     source.publish(&id, None).unwrap();
 
     let sub = me.subscribe(&src_url, Some("Web source")).unwrap();
@@ -239,115 +321,7 @@ fn reader_mark_read_round_trips_alone() {
     b.save_reader_mark_read(got).unwrap();
 }
 
-// ------------------------------------------------------ the stand-in model
-
-/// The port of the stand-in model: a studio built with a `models.local.json`
-/// naming an `openai-chat` provider at `http://127.0.0.1:47871/v1` and the
-/// model `e2e-model` generates through it. Any other studio can't reach it,
-/// and the tests that need it skip, saying so.
-const MODEL_PORT: u16 = 47871;
-const MODEL: &str = "e2e-model";
-
-/// What the stand-in model writes.
-const GENERATED: &str = "A line the stand-in model wrote.";
-
-/// Answer one Chat Completions request on `l` with [`GENERATED`], running
-/// `during` once the request has arrived and before the answer goes back
-/// (the seconds a real model takes). False when what connected wasn't a
-/// request (the test unblocking an accept nothing else reached).
-fn answer_once(l: &std::net::TcpListener, during: impl FnOnce()) -> bool {
-    use std::io::{Read, Write};
-    let Ok((mut s, _)) = l.accept() else {
-        return false;
-    };
-    let mut got = Vec::new();
-    let mut buf = [0u8; 8192];
-    let head_end = loop {
-        if let Some(at) = got.windows(4).position(|w| w == b"\r\n\r\n") {
-            break at + 4;
-        }
-        match s.read(&mut buf) {
-            Ok(0) | Err(_) => return false,
-            Ok(n) => got.extend_from_slice(&buf[..n]),
-        }
-    };
-    let head = String::from_utf8_lossy(&got[..head_end]).to_ascii_lowercase();
-    let len = head
-        .lines()
-        .find_map(|l| l.strip_prefix("content-length:"))
-        .and_then(|v| v.trim().parse::<usize>().ok())
-        .unwrap_or(0);
-    while got.len() < head_end + len {
-        match s.read(&mut buf) {
-            Ok(0) | Err(_) => break,
-            Ok(n) => got.extend_from_slice(&buf[..n]),
-        }
-    }
-    during();
-    let body = json!({
-        "id": "chatcmpl-e2e", "object": "chat.completion", "model": MODEL,
-        "choices": [{ "index": 0, "finish_reason": "stop",
-                      "message": { "role": "assistant", "content": GENERATED } }]
-    })
-    .to_string();
-    let _ = write!(
-        s,
-        "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
-        body.len()
-    );
-    true
-}
-
-/// `generate_on_blyg` with the stand-in model answering, `during` run while
-/// the blyg waits for it. `None` (and why, on stderr) when this studio
-/// can't reach the stand-in.
-fn generate_with_model(
-    b: &LiveBackend,
-    id: &LocalId,
-    during: impl FnOnce() + Send,
-) -> Option<blyg_core::generate::Generated> {
-    let Ok(l) = std::net::TcpListener::bind(("127.0.0.1", MODEL_PORT)) else {
-        eprintln!("skipped: port {MODEL_PORT} for the stand-in model is taken");
-        return None;
-    };
-    std::thread::scope(|s| {
-        let model = s.spawn(|| answer_once(&l, during));
-        let out = b.generate_on_blyg(id, 0, true);
-        if !model.is_finished() {
-            // Nothing reached the model: let the accept return.
-            let _ = std::net::TcpStream::connect(("127.0.0.1", MODEL_PORT));
-        }
-        let asked = model.join().unwrap();
-        match out {
-            Ok(GenerateOutcome::Generated(g)) if asked => Some(g),
-            Ok(other) => panic!("expected text from the stand-in: {other:?}"),
-            Err(e) => {
-                eprintln!(
-                    "skipped: this studio doesn't generate with the stand-in model \
-                     (a models.local.json naming {MODEL} at 127.0.0.1:{MODEL_PORT}): {e}"
-                );
-                None
-            }
-        }
-    })
-}
-
-/// Make the stand-in the blyg's TK model; the old one is back when the
-/// guard drops.
-fn use_stand_in_model() -> SettingsBack {
-    let e = e2e();
-    let (st, v) = owner("GET", &e.url, "/api/settings", None);
-    assert_eq!(st, 200, "{v}");
-    let back = SettingsBack(e.url.clone(), json!({ "aiModelTk": v["aiModelTk"] }));
-    let (st, v) = owner(
-        "PATCH",
-        &e.url,
-        "/api/settings",
-        Some(json!({ "aiModelTk": MODEL })),
-    );
-    assert_eq!(st, 200, "{v}");
-    back
-}
+// ------------------------------------- generating with the stand-in model
 
 /// A keystroke while the blyg generates (the editor stays live for the
 /// seconds a model takes) leaves a local edit that never saw the generated
@@ -469,11 +443,22 @@ fn a_keystroke_merged_with_the_generated_text_is_pushed_without_a_conflict() {
 /// `exclusiveMinimum` refuses) is dropped, and the web pages the scope
 /// read stay: they cite nothing that must resolve. Before the fix the
 /// retry dropped the pages too.
+///
+/// Only on a studio that takes provenance from a client: on contract 7
+/// Burrow sends none, so there is no citation of its own to refuse (what
+/// it does instead is `client_provenance_is_refused_and_the_text_saves`).
 #[test]
 #[ignore = "needs a local Worker: scripts/e2e-local.sh"]
 fn a_refused_citation_keeps_the_web_pages() {
     if !takes_web_sources() {
         eprintln!("skipped: this studio predates web sources (contract 6.3.0)");
+        return;
+    }
+    if !takes_client_provenance() {
+        eprintln!(
+            "skipped: this studio takes no provenance from a client (contract 7), \
+             so it refuses no citation of Burrow's"
+        );
         return;
     }
     let dir = tempfile::tempdir().unwrap();
@@ -501,11 +486,23 @@ fn a_refused_citation_keeps_the_web_pages() {
 /// Unknown fields on a scope and on its sources, as the blyg holds them,
 /// survive an edit that moves the scope: Burrow writes them back as it
 /// read them. Before the fix they were dropped on the way back.
+///
+/// Only on a studio that takes provenance from a client. On contract 7
+/// nothing can record a field the studio doesn't write (its own generate
+/// is the only writer), and Burrow writes nothing back, so there is no way
+/// back for a field to be dropped on.
 #[test]
 #[ignore = "needs a local Worker: scripts/e2e-local.sh"]
 fn unknown_provenance_fields_survive_an_edit() {
     if !takes_web_sources() {
         eprintln!("skipped: this studio predates web sources (contract 6.3.0)");
+        return;
+    }
+    if !takes_client_provenance() {
+        eprintln!(
+            "skipped: this studio takes no provenance from a client (contract 7): \
+             no unknown field can be recorded, and Burrow writes none back"
+        );
         return;
     }
     let dir = tempfile::tempdir().unwrap();
