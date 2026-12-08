@@ -177,6 +177,111 @@ impl ThreadFreshness {
     }
 }
 
+impl ThreadFreshness {
+    /// A republish of this thread would fail until it's edited: studio
+    /// 0.77's "needs you" (`splitStale`).
+    pub fn needs_you(&self) -> bool {
+        self.blocking > 0
+    }
+
+    /// Why a republish would fail, quote by quote (Studio's `blockers`):
+    /// "quoted passage removed", or the resolver's reason, else "source
+    /// gone". A report that counts blocking quotes but names none says its
+    /// [`ThreadFreshness::line`].
+    pub fn blockers(&self) -> String {
+        let why: Vec<String> = self
+            .quotes
+            .iter()
+            .filter(|q| q.status.is_blocking())
+            .map(|q| match q.status {
+                QuoteStatus::PassageMissing => "quoted passage removed".to_string(),
+                _ => q.reason.clone().unwrap_or_else(|| "source gone".into()),
+            })
+            .collect();
+        if why.is_empty() {
+            self.line()
+        } else {
+            why.join(" · ")
+        }
+    }
+}
+
+/// Studio's `splitStale`: the threads a republish would fail on ("needs
+/// you"), then the ones a refresh would re-bake ("stale now"), each in the
+/// list's order. `report` finds each entry's report.
+pub fn split_stale<T>(list: Vec<T>, report: impl Fn(&T) -> &ThreadFreshness) -> (Vec<T>, Vec<T>) {
+    list.into_iter().partition(|t| report(t).needs_you())
+}
+
+/// `GET /freshness`'s `summary` (`StaleSummary`, studio 0.77, contract
+/// 7.4.0): every quote in a public thread's live version, by status. From
+/// the blyg's database only, so no quote is `behind`. `current` is
+/// `quotes` less the other four.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StaleSummary {
+    /// Public threads.
+    pub threads: u32,
+    /// Quotes in their live versions.
+    pub quotes: u32,
+    pub current: u32,
+    pub refreshable: u32,
+    /// On a retained pin (the source was withdrawn).
+    pub retained: u32,
+    /// The summary's key is `passageMissing`; a quote's status is the
+    /// kebab-case `passage-missing` ([`QuoteStatus::PassageMissing`]).
+    pub passage_missing: u32,
+    pub unresolvable: u32,
+    /// Threads on the list: with a stale or blocking quote.
+    pub affected: u32,
+}
+
+impl StaleSummary {
+    /// Studio's `summaryLine`: "329 threads, 222 quotes: 195 current · 20
+    /// refreshable · 3 passage removed …", leaving out zeros (but not
+    /// `current`).
+    pub fn line(&self) -> String {
+        let plural =
+            |n: u32, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+        let mut parts = vec![format!("{} current", self.current)];
+        for (n, what) in [
+            (self.refreshable, "refreshable"),
+            (self.retained, "on a retained pin"),
+            (self.passage_missing, "passage removed"),
+            (self.unresolvable, "source gone"),
+        ] {
+            if n > 0 {
+                parts.push(format!("{n} {what}"));
+            }
+        }
+        format!(
+            "{}, {}: {}",
+            plural(self.threads, "thread", "threads"),
+            plural(self.quotes, "quote", "quotes"),
+            parts.join(" · ")
+        )
+    }
+}
+
+/// `GET /freshness`'s answer: the list, and (studio 0.77 on) its summary.
+/// An older studio answers no summary; nothing is gated on its version.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Freshness {
+    #[serde(default)]
+    pub items: Vec<ThreadFreshness>,
+    /// Absent before studio 0.77; one this build can't read is left out
+    /// rather than losing the list.
+    #[serde(default, deserialize_with = "lenient_summary")]
+    pub summary: Option<StaleSummary>,
+}
+
+fn lenient_summary<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<StaleSummary>, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value(v).ok())
+}
+
 /// Studio's order: stalest first (`behind`, then stale quotes, then
 /// blocking ones); the list's own order breaks ties.
 pub fn sort_stalest_first(list: &mut [ThreadFreshness]) {
@@ -427,6 +532,108 @@ mod tests {
         sort_stalest_first(&mut l);
         let ids: Vec<_> = l.iter().map(|t| t.id.as_str()).collect();
         assert_eq!(ids, ["b", "d", "a", "c"]);
+    }
+
+    /// Studio 0.77 (contract 7.4.0): `GET /api/freshness` also answers its
+    /// `summary`, every quote of a public thread's live version by status.
+    /// The summary's key is camelCase `passageMissing`; a quote's status
+    /// stays kebab-case `passage-missing`.
+    #[test]
+    fn a_freshness_answer_carries_its_summary() {
+        let f: Freshness = serde_json::from_value(json!({ "summary": {
+            "threads": 329, "quotes": 222, "current": 195, "refreshable": 20,
+            "retained": 1, "passageMissing": 3, "unresolvable": 3, "affected": 9 },
+            "items": [{ "id": "t1", "version": 2, "dirty": false, "stale": 0, "blocking": 1,
+                "behind": 0, "quotes": [{ "id": "q1", "baked": 1, "held": 2, "live": null,
+                "partial": true, "status": "passage-missing" }] }] }))
+        .unwrap();
+        let s = f.summary.expect("0.77 answers a summary");
+        assert_eq!(
+            (s.threads, s.quotes, s.current, s.refreshable),
+            (329, 222, 195, 20)
+        );
+        assert_eq!(
+            (s.retained, s.passage_missing, s.unresolvable, s.affected),
+            (1, 3, 3, 9)
+        );
+        assert_eq!(f.items[0].quotes[0].status, QuoteStatus::PassageMissing);
+        // An older studio answers the list alone: no summary, the same list.
+        let old: Freshness = serde_json::from_value(json!({ "items": [] })).unwrap();
+        assert_eq!(old.summary, None);
+        assert!(old.items.is_empty());
+        // One this build can't read is left out; the list stays.
+        let odd: Freshness = serde_json::from_value(json!({
+            "items": [], "summary": { "threads": -1 } }))
+        .unwrap();
+        assert_eq!(odd.summary, None);
+    }
+
+    /// Studio's `summaryLine`: the totals, then each status, leaving out
+    /// zeros (but never `current`).
+    #[test]
+    fn the_summary_line_reads_as_studios() {
+        let s = StaleSummary {
+            threads: 329,
+            quotes: 222,
+            current: 195,
+            refreshable: 20,
+            retained: 1,
+            passage_missing: 3,
+            unresolvable: 3,
+            affected: 9,
+        };
+        assert_eq!(
+            s.line(),
+            "329 threads, 222 quotes: 195 current · 20 refreshable · 1 on a retained pin · \
+             3 passage removed · 3 source gone"
+        );
+        let one = StaleSummary {
+            threads: 1,
+            quotes: 1,
+            current: 0,
+            refreshable: 1,
+            ..StaleSummary::default()
+        };
+        assert_eq!(one.line(), "1 thread, 1 quote: 0 current · 1 refreshable");
+    }
+
+    /// Studio's `splitStale` and `blockers`: "needs you" is every thread a
+    /// republish would fail on, each saying why; "stale now" the rest; each
+    /// keeps the list's order.
+    #[test]
+    fn needs_you_and_stale_now_split_the_list_and_say_why() {
+        let t = |id: &str, blocking: u32, quotes: Vec<QuoteFreshness>| ThreadFreshness {
+            id: id.into(),
+            version: 1,
+            dirty: false,
+            quotes,
+            stale: 1,
+            blocking,
+            behind: 1,
+        };
+        let mut gone = quote("unresolvable", 1, None, None);
+        gone.reason = Some("withdrawn at its blyg".into());
+        let list = vec![
+            t("a", 0, vec![quote("refreshable", 1, Some(2), None)]),
+            t("b", 1, vec![quote("passage-missing", 1, Some(2), None)]),
+            t("c", 0, vec![]),
+            t("d", 2, vec![gone, quote("unresolvable", 1, None, None)]),
+        ];
+        let (needs_you, stale_now) = split_stale(list, |t| t);
+        let ids = |l: &[ThreadFreshness]| l.iter().map(|t| t.id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(&needs_you), ["b", "d"]);
+        assert_eq!(ids(&stale_now), ["a", "c"]);
+        assert!(needs_you.iter().all(ThreadFreshness::needs_you));
+        assert_eq!(needs_you[0].blockers(), "quoted passage removed");
+        assert_eq!(
+            needs_you[1].blockers(),
+            "withdrawn at its blyg · source gone"
+        );
+        // A blocking count with no quotes to name: the line says it.
+        assert_eq!(
+            t("e", 1, vec![]).blockers(),
+            "1 version behind · 1 stale quote · 1 needs editing"
+        );
     }
 
     #[test]

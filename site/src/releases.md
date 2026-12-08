@@ -5,6 +5,33 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.32.0
+
+**Stale Quotes says what needs you first.** On a blyg running studio 0.77
+or later, **Blyg › Stale Quotes…** opens with a count of every quote in
+your published threads, by status. Then come two lists:
+
+- **Needs you:** threads a republish would fail on until you edit them,
+  each saying why (a quoted passage was removed, or its source is gone).
+- **Stale now:** threads a refresh can bring up to date on its own,
+  stalest first.
+
+The web app's Updates screen does the same. On an older studio the sheet
+is the one list it was.
+
+**Reading keeps up after your blyg upgrades.** Studio 0.75.1 changed the
+page markers ("cursors") it hands out, and refuses the ones it gave out
+before. Burrow kept one for Reading between syncs and sent it again each
+time, so Reading stopped updating until Burrow restarted. Now a refused
+marker starts the list again from the top, in the app and the web app.
+
+Also fixed:
+
+- A private post's version history loads however long it is (more than
+  four pages used to fail).
+- Following a link to a blyg page finds the page's own item link more
+  reliably, including WordPress pages that write `&#038;` for `&`.
+
 ## Burrow 0.31.2
 
 A security release with nothing new to learn. Burrow now uses a newer

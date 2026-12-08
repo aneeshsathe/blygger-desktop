@@ -274,7 +274,11 @@ A thread keeps each quote at the version it had when you published. When a
 quoted post gets a newer version, your thread's quote is *stale*: its row in
 Posts gets a quiet ↻, and `is:stale-quote` lists such threads (the loose-ends
 line says how many). **Blyg › Stale Quotes…** lists them, stalest first,
-with what changed in each quote ("v1 → v3 at its blyg"). **Refresh** (⏎)
+with what changed in each quote ("v1 → v3 at its blyg"). On a studio from
+0.77 it opens with a line of counts, every quote in your published threads
+by status ("12 threads, 9 quotes: 7 current · 1 refreshable · 1 passage
+removed"), then **Needs you**, the threads a republish would fail on, each
+saying why ("quoted passage removed"), then **Stale now**, the rest. **Refresh** (⏎)
 republishes the thread with its quotes brought up to date: a new version with
 the same words, and the note you type (or "refreshed quoted snapshots").
 **Refresh all** (⇧⏎) does every thread that can be. A thread with unpublished

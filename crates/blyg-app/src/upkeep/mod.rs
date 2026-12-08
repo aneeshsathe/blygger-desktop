@@ -82,7 +82,7 @@ pub fn link_of(permalink: Option<&str>) -> Option<String> {
 }
 
 impl MainView {
-    /// `BLYGGER_DEMO=upkeep-stale|upkeep-signals|upkeep-diff|upkeep-alt`
+    /// `BLYGGER_DEMO=upkeep-stale|upkeep-needs-you|upkeep-signals|upkeep-diff|upkeep-alt`
     /// (screenshots, no OS input): the steps call what a key would.
     pub(crate) fn upkeep_demo_step(
         &mut self,
@@ -93,8 +93,14 @@ impl MainView {
     ) {
         const FRICTION: &str = "01J9M2A";
         match (scenario, n) {
-            (Scene::UpkeepStale, 1) => self.toggle_stale_sheet(window, cx),
-            (Scene::UpkeepStale, 2) => self.probe_selected(cx),
+            (Scene::UpkeepStale | Scene::UpkeepNeedsYou, 1) => self.toggle_stale_sheet(window, cx),
+            (Scene::UpkeepStale | Scene::UpkeepNeedsYou, 2) => self.probe_selected(cx),
+            // A sample post whose quotes a republish would fail on.
+            (Scene::UpkeepNeedsYou, 0) => {
+                if let Some(f) = &self.fake {
+                    f.add_blocked_quote(&LocalId("01J9E8B".into()));
+                }
+            }
             (Scene::UpkeepSignals, 1) => self.toggle_signals_sheet(window, cx),
             (Scene::UpkeepActivity, 1) => self.toggle_signals_sheet(window, cx),
             (Scene::UpkeepActivity, 2) => self.signals_tab(signals::Tab::Activity, cx),

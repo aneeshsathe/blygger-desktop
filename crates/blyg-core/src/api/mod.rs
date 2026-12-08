@@ -11,12 +11,15 @@
 //! `nextCursor` of null ends the list, and there are no totals. A list that
 //! changes while it's read answers 409 `cursor-expired`; the pages read so
 //! far are thrown away and the list is read again from the start
-//! ([`Api::collect`]). Item commands carry the revision they were based on
+//! ([`Api::collect`]). A 400 `invalid-input` to a request that sent a
+//! cursor is read the same way: since studio 0.75.1 a cursor minted before
+//! the server was upgraded is refused so. Item commands carry the revision they were based on
 //! (`expectedRevision`); a stale one is 409 `revision-conflict`.
 //!
 //! Error mapping: transport failures → `Offline`, 401 → `Unauthorized`,
 //! 404 → `NotFound`, 409 `revision-conflict` → `RevisionConflict`, 409
-//! `cursor-expired` → `CursorExpired`, 429 → `RateLimited`, any other
+//! `cursor-expired` (or 400 `invalid-input` to a request that sent a
+//! cursor) → `CursorExpired`, 429 → `RateLimited`, any other
 //! non-2xx → `Rejected{status, message, details}` (`details` from the
 //! contract's `details.issues`, `details.errors` and `details.tried`).
 
@@ -475,7 +478,8 @@ struct Site {
 const PAGE: u32 = 100;
 
 /// How many times one list is read again from the start after its cursor
-/// expired (409 `cursor-expired`), before the read gives up for now.
+/// expired (409 `cursor-expired`, or a 400 `invalid-input` refusing the
+/// cursor it sent), before the read gives up for now.
 pub const CURSOR_RESTARTS: usize = 3;
 
 impl std::fmt::Debug for Api {
@@ -651,7 +655,7 @@ impl Api {
                 bearer,
             );
         }
-        let a = read_answer(res);
+        let a = read_answer(res, sent_cursor(url));
         match &a {
             Ok(a) => self.counters.note(a.status, a.text.len(), a.etag.is_some()),
             Err(_) => self.counters.note(0, 0, false),
@@ -1092,32 +1096,15 @@ impl Api {
             return Ok(None);
         }
         let path = format!("/api/items/{}/private-versions", enc(id));
-        let mut all: Vec<PrivateVersion> = Vec::new();
-        let mut cursor: Option<String> = None;
-        for _ in 0..=CURSOR_RESTARTS {
-            let v = match &cursor {
-                Some(c) => self.call("GET", &format!("{path}?cursor={}", enc(c)), None)?,
-                None => self.call("GET", &path, None)?,
-            };
-            let Some((rows, next)) = wire::private_version_page(&v) else {
-                return Err(CoreError::Other(format!("{path} answered no page")));
-            };
-            all.extend(rows);
-            match next {
-                // A server handing back the cursor it was given would loop.
-                Some(n) if cursor.as_deref() == Some(n.as_str()) => {
-                    return Err(CoreError::Other(format!(
-                        "{path} answered the same page twice"
-                    )));
-                }
-                Some(n) => cursor = Some(n),
-                None => {
-                    all.sort_by_key(|v| v.version);
-                    return Ok(Some(all));
-                }
-            }
-        }
-        Err(CoreError::CursorExpired)
+        // Every page, to `nextCursor: null`; a list that changed under the
+        // read (or whose cursor an upgraded studio refuses) starts over,
+        // at most `CURSOR_RESTARTS` times, as `collect` does. This used to
+        // count pages against `CURSOR_RESTARTS`, so a history of more than
+        // four pages never loaded.
+        let rows: Vec<Value> = self.collect(&path, "")?;
+        let mut all = wire::private_versions(&rows);
+        all.sort_by_key(|v| v.version);
+        Ok(Some(all))
     }
 
     /// `POST /api/items/:id/withdraw` → (the withdrawal's version, the
@@ -2167,10 +2154,23 @@ fn url_path(url: &str) -> &str {
 }
 
 fn read_json(res: std::result::Result<ureq::Response, ureq::Error>) -> Result<Value> {
-    json_of(&read_answer(res)?.text)
+    json_of(&read_answer(res, false)?.text)
 }
 
-fn read_answer(res: std::result::Result<ureq::Response, ureq::Error>) -> Result<Answer> {
+/// The request at `url` carried a list cursor (a `cursor` query parameter),
+/// so a refusal of its input may be a refusal of the cursor.
+fn sent_cursor(url: &str) -> bool {
+    url.split_once('?').is_some_and(|(_, q)| {
+        q.split('&')
+            .any(|kv| kv.split('=').next() == Some("cursor"))
+    })
+}
+
+/// `cursor_sent`: the request carried a list cursor ([`sent_cursor`]).
+fn read_answer(
+    res: std::result::Result<ureq::Response, ureq::Error>,
+    cursor_sent: bool,
+) -> Result<Answer> {
     match res {
         Ok(r) => {
             let status = r.status();
@@ -2208,6 +2208,18 @@ fn read_answer(res: std::result::Result<ureq::Response, ureq::Error>) -> Result<
             match (code, code_str) {
                 (409, "revision-conflict") => return Err(CoreError::RevisionConflict),
                 (409, "cursor-expired") => return Err(CoreError::CursorExpired),
+                // Studio 0.75.1 changed what the cursors of interactions,
+                // thumbs, imported Reading, hoppers, memberships and search
+                // encode: cursors aren't durable across a server upgrade,
+                // and one minted before it is refused with 400
+                // `invalid-input` (the studio says to restart from page 1).
+                // Read as expired, it restarts the list wherever a 409
+                // would, within `CURSOR_RESTARTS`, and never prunes on a
+                // partial list. Only when a cursor was sent: the same 400
+                // to a first page (a bad `limit`, a filter) is a real
+                // refusal, and that is what a restart then surfaces. Keyed
+                // on status and code, never on the message's wording.
+                (400, "invalid-input") if cursor_sent => return Err(CoreError::CursorExpired),
                 (409, "tangle-confirmation-required") => return Err(tangle_confirm(&body)),
                 _ => {}
             }
@@ -2340,6 +2352,15 @@ fn provenance_body(scopes: &[Option<ScopeProvenance>]) -> Value {
 #[cfg(test)]
 #[path = "contract_tests.rs"]
 mod contract_tests;
+
+#[cfg(test)]
+mod cursor_restart_tests;
+#[cfg(test)]
+mod private_versions_tests;
+
+#[cfg(test)]
+#[path = "tests/script_server.rs"]
+pub(crate) mod script_server;
 
 #[cfg(test)]
 mod tests {

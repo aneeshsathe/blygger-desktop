@@ -10,10 +10,16 @@
 //!
 //! Studio's advice stands: refresh in batches, as a thread drifts far
 //! enough, rather than a version per alert.
+//!
+//! When the blyg answers studio 0.77's summary, the sheet reads as its
+//! Updates page: a line of counts (every quote of your public threads by
+//! status), then **Needs you** (threads a republish would fail on, each
+//! saying why), then **Stale now** (the rest, stalest first). Without one
+//! (an older studio, or just after a refresh here) it is one list.
 
 use std::collections::HashMap;
 
-use blyg_core::upkeep::{QuoteFreshness, Refreshed, ThreadFreshness};
+use blyg_core::upkeep::{QuoteFreshness, Refreshed, StaleSummary, ThreadFreshness};
 
 use super::*;
 use blyg_core::RemoteId;
@@ -39,7 +45,10 @@ pub struct Row {
 pub(crate) struct StaleSheet {
     pub focus: FocusHandle,
     pub note: Entity<InputState>,
+    /// The rows in the order shown: with a summary, needs you, then stale now.
     pub list: Fetch<Vec<Row>>,
+    /// The counts that came with the list (studio 0.77 on).
+    pub summary: Option<StaleSummary>,
     pub sel: usize,
     /// Each thread's quotes as their blygs answer now, by server id.
     pub probed: HashMap<String, Fetch<ThreadFreshness>>,
@@ -88,6 +97,21 @@ pub fn rows(
         .collect()
 }
 
+/// The rows in the order the sheet shows them: with the blyg's summary,
+/// needs you, then stale now (studio 0.77's `splitStale`); without one,
+/// the list's own order.
+pub fn shown(rows: Vec<Row>, summary: Option<&StaleSummary>) -> Vec<Row> {
+    if summary.is_none() {
+        return rows;
+    }
+    let (mut needs_you, stale_now) = blyg_core::upkeep::split_stale(rows, |r| &r.report);
+    needs_you.extend(stale_now);
+    needs_you
+}
+
+/// The hint under "Needs you" (studio 0.77's).
+pub const NEEDS_YOU_HINT: &str = "A republish of these would fail until the thread is edited.";
+
 /// Why `row` can't be refreshed now, if it can't.
 pub fn why_not(row: &Row) -> Option<&'static str> {
     if row.id.is_none() {
@@ -126,15 +150,17 @@ impl MainView {
         window.focus(&focus, cx);
         // What the list already knows, while the blyg is asked again.
         let cached = self.backend.cached_stale_quotes();
+        let summary = self.backend.cached_stale_summary();
         let list = if cached.is_empty() {
             Fetch::Loading
         } else {
-            Fetch::Ready(self.stale_rows(cached))
+            Fetch::Ready(shown(self.stale_rows(cached), summary.as_ref()))
         };
         self.sheet.open(StaleSheet {
             focus,
             note,
             list,
+            summary,
             sel: 0,
             probed: HashMap::new(),
             done: HashMap::new(),
@@ -174,16 +200,23 @@ impl MainView {
     /// Ask the blyg for the list again (`GET /freshness`).
     fn reload_stale_sheet(&mut self, cx: &mut Context<Self>) {
         let backend = self.backend.clone();
-        let task = cx.background_spawn(async move { backend.stale_quotes() });
+        // The summary is kept with the list, by the same ask.
+        let task = cx.background_spawn(async move {
+            backend
+                .stale_quotes()
+                .map(|l| (l, backend.cached_stale_summary()))
+        });
         cx.spawn(async move |this, cx| {
             let r = task.await;
             let _ = this.update(cx, |v, cx| {
-                let rows = r.map(|l| v.stale_rows(l));
+                let rows =
+                    r.map(|(l, summary)| (shown(v.stale_rows(l), summary.as_ref()), summary));
                 let Some(s) = v.stale_sheet() else { return };
                 match rows {
-                    Ok(rows) => {
+                    Ok((rows, summary)) => {
                         s.sel = s.sel.min(rows.len().saturating_sub(1));
                         s.list = Fetch::Ready(rows);
+                        s.summary = summary;
                     }
                     // A failed check keeps what was shown, if anything.
                     Err(e) if s.list.ready().is_none() => s.list = Fetch::Failed(e.to_string()),
@@ -400,6 +433,18 @@ impl MainView {
                          date: a new version. Let small drift wait and refresh in batches.",
                     ),
             );
+        // Studio 0.77's counts: every quote of your public threads, by status.
+        if let Some(summary) = &s.summary {
+            body = body.child(
+                div()
+                    .id("stale-summary")
+                    .debug_selector(|| "stale-summary".into())
+                    .mb(px(6.))
+                    .text_size(px(12.))
+                    .text_color(p.ink)
+                    .child(summary.line()),
+            );
+        }
         let list = match &s.list {
             Fetch::Loading => self.upkeep_note("Checking quotes…"),
             Fetch::Failed(e) => self.upkeep_note(format!("Couldn't check quotes: {e}")),
@@ -414,7 +459,13 @@ impl MainView {
                     .flex()
                     .flex_col()
                     .gap(px(2.));
+                let sections = s.summary.is_some();
                 for (i, row) in rows.iter().enumerate() {
+                    let needs_you = row.report.needs_you();
+                    let first = i == 0 || rows[i - 1].report.needs_you() != needs_you;
+                    if sections && first {
+                        list = list.child(self.render_stale_heading(needs_you));
+                    }
                     list = list.child(self.render_stale_row(s, i, row, cx));
                 }
                 list.into_any_element()
@@ -473,6 +524,39 @@ impl MainView {
         (520., body.into_any_element())
     }
 
+    /// "Needs you" (with why it matters) or "Stale now", over its rows.
+    fn render_stale_heading(&self, needs_you: bool) -> AnyElement {
+        let p = self.palette;
+        let (id, title) = if needs_you {
+            ("stale-needs-you", "Needs you")
+        } else {
+            ("stale-now", "Stale now")
+        };
+        div()
+            .id(id)
+            .debug_selector(move || id.into())
+            .mt(px(6.))
+            .px(px(8.))
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .text_size(px(11.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(p.muted)
+                    .child(title),
+            )
+            .when(needs_you, |d| {
+                d.child(
+                    div()
+                        .text_size(px(11.5))
+                        .text_color(p.muted)
+                        .child(NEEDS_YOU_HINT),
+                )
+            })
+            .into_any_element()
+    }
+
     fn render_stale_row(
         &self,
         s: &StaleSheet,
@@ -518,7 +602,12 @@ impl MainView {
             .child(div().text_size(px(11.5)).text_color(muted).child(format!(
                 "v{} · {}",
                 row.report.version,
-                row.report.line()
+                // Under needs you, why a republish would fail (studio 0.77).
+                if s.summary.is_some() && row.report.needs_you() {
+                    row.report.blockers()
+                } else {
+                    row.report.line()
+                }
             )));
         if let Some(r) = done {
             el = el.child(div().text_size(px(11.5)).text_color(muted).child(match r {

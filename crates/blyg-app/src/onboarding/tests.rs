@@ -857,7 +857,9 @@ fn do_step(e: &mut Env, id: &str) {
         "contacts-book" => {
             e.cx.dispatch_action(crate::app::reading::contacts::ShowContacts)
         }
-        "stale-quotes" => e.cx.dispatch_action(crate::app::upkeep::ShowStaleQuotes),
+        "stale-quotes" | "stale-needs-you" => {
+            e.cx.dispatch_action(crate::app::upkeep::ShowStaleQuotes)
+        }
         "client-access" => e.cx.dispatch_action(crate::app::access::ShowClientAccess),
         "quote-tray" => e.cx.simulate_keystrokes("q"),
         "split-view" => {

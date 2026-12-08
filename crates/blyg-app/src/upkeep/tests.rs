@@ -157,6 +157,90 @@ fn the_stale_sheet_says_what_changed_and_refreshes(cx: &mut TestAppContext) {
     });
 }
 
+/// The sample's published post given quotes a republish would fail on.
+const BLOCKED: &str = "01J9E8B";
+
+fn stale_sheet_rows(
+    view: &Entity<MainView>,
+    cx: &mut VisualTestContext,
+) -> (
+    Option<blyg_core::upkeep::StaleSummary>,
+    Vec<super::stale::Row>,
+) {
+    view.read_with(cx, |v, _| {
+        match v.sheet.get::<crate::app::upkeep::StaleSheet>() {
+            Some(s) => (s.summary, s.list.ready().cloned().expect("loaded")),
+            _ => panic!("the sheet is open"),
+        }
+    })
+}
+
+/// Studio 0.77's Updates page: a line of counts, then "needs you" (the
+/// threads a republish would fail on, each saying why), then "stale now".
+#[gpui_kit::test]
+fn the_stale_sheet_counts_then_puts_what_needs_you_first(cx: &mut TestAppContext) {
+    let (view, fake, cx) = setup(cx);
+    fake.add_blocked_quote(&id(BLOCKED));
+    cx.dispatch_action(super::ShowStaleQuotes);
+    cx.run_until_parked();
+    let (summary, rows) = stale_sheet_rows(&view, cx);
+    let s = summary.expect("the blyg answered a summary");
+    assert_eq!(s.affected, 2, "{s:?}");
+    assert_eq!(
+        s.current + s.refreshable + s.retained + s.passage_missing + s.unresolvable,
+        s.quotes
+    );
+    assert!(
+        s.line().contains("1 passage removed · 1 source gone"),
+        "{}",
+        s.line()
+    );
+    // Stalest first puts the blocked post last (nothing behind); needs you
+    // puts it first.
+    let ids: Vec<_> = rows.iter().map(|r| r.id.clone()).collect();
+    assert_eq!(ids, vec![Some(id(BLOCKED)), Some(id(STALE))]);
+    assert!(rows[0].report.needs_you() && !rows[1].report.needs_you());
+    assert_eq!(
+        rows[0].report.blockers(),
+        "quoted passage removed · its post was withdrawn"
+    );
+    assert!(super::stale::why_not(&rows[0]).is_some());
+    assert!(cx.debug_bounds("stale-summary").is_some(), "the counts");
+    assert!(cx.debug_bounds("stale-needs-you").is_some(), "needs you");
+    assert!(cx.debug_bounds("stale-now").is_some(), "stale now");
+    // ↓ walks the sheet in the order shown: needs you, then stale now.
+    cx.simulate_keystrokes("down");
+    cx.run_until_parked();
+    let sel = view.read_with(cx, |v, _| {
+        v.sheet
+            .get::<crate::app::upkeep::StaleSheet>()
+            .map(|s| s.sel)
+    });
+    assert_eq!(sel, Some(1));
+}
+
+/// A studio before 0.77 answers no summary: the sheet stays one list,
+/// stalest first, with no counts and no sections.
+#[gpui_kit::test]
+fn without_a_summary_the_stale_sheet_is_one_list(cx: &mut TestAppContext) {
+    let (view, fake, cx) = setup(cx);
+    fake.add_blocked_quote(&id(BLOCKED));
+    fake.answer_no_stale_summary();
+    cx.dispatch_action(super::ShowStaleQuotes);
+    cx.run_until_parked();
+    let (summary, rows) = stale_sheet_rows(&view, cx);
+    assert_eq!(summary, None);
+    let ids: Vec<_> = rows.iter().map(|r| r.id.clone()).collect();
+    assert_eq!(
+        ids,
+        vec![Some(id(STALE)), Some(id(BLOCKED))],
+        "stalest first"
+    );
+    assert!(cx.debug_bounds("stale-summary").is_none());
+    assert!(cx.debug_bounds("stale-needs-you").is_none());
+    assert!(cx.debug_bounds("stale-now").is_none());
+}
+
 #[gpui_kit::test]
 fn edits_hold_a_refresh_and_refresh_all_skips_them(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(cx);

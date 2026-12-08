@@ -218,3 +218,106 @@ fn a_local_classification_keeps_order_and_uses_the_cache() {
     assert_eq!(got[2].target.as_ref().map(|t| t.id.as_str()), Some("mine"));
     assert_eq!(got[3].target, Some(hit));
 }
+
+/// Protocol 0.4 §15.4 step 1 since the twenty-sixth revision (decision #124,
+/// blygger-spec#48): the locating rules are a floor a receiver meets without
+/// an HTML parser. Attributes are read in order, so text inside one
+/// attribute's quoted value is never another attribute.
+#[test]
+fn attributes_are_read_in_order_and_a_quoted_value_hides_its_text() {
+    let v = |tag: &str, name: &str| attr(tag, name).map(str::to_string);
+    // A value planted inside another attribute's quotes is not read.
+    assert_eq!(
+        v(
+            r#"<link title="see href=/evil.json" href=/real.json>"#,
+            "href"
+        )
+        .as_deref(),
+        Some("/real.json")
+    );
+    assert_eq!(
+        v(
+            "<link title='a href=\"/evil.json\"' href=\"/real.json\">",
+            "href"
+        )
+        .as_deref(),
+        Some("/real.json")
+    );
+    assert_eq!(v(r#"<link title=" href=/evil.json">"#, "href"), None);
+    assert_eq!(
+        v(r#"<link title="x rel=alternate" rel=stylesheet>"#, "rel").as_deref(),
+        Some("stylesheet")
+    );
+    // A name may follow a quoted value with no space between: read in
+    // order, it is still the next attribute.
+    assert_eq!(
+        v(r#"<link title="x"href=/a.json>"#, "href").as_deref(),
+        Some("/a.json")
+    );
+    // A name with no value, and a value-less name before the one asked for.
+    assert_eq!(
+        v("<link async href=/a.json>", "href").as_deref(),
+        Some("/a.json")
+    );
+    assert_eq!(v("<link href>", "href").as_deref(), Some(""));
+    // A whole page with the planted case: the real item document wins.
+    let html = concat!(
+        r#"<link rel="alternate" type="application/json" "#,
+        r#"title="mirror href=https://evil.example.net/x.json" href="/items/abc.json">"#
+    );
+    assert_eq!(
+        alternate_json_href(html, "https://blyg.example.com/f/abc/").as_deref(),
+        Some("https://blyg.example.com/items/abc.json")
+    );
+}
+
+/// §15.4 step 1: in `href`, `&amp;` and numeric character references are
+/// decoded. A WordPress page writes its ampersands as `&#038;`.
+#[test]
+fn numeric_character_references_in_href_are_decoded() {
+    let href = |h: &str| {
+        let html = format!(r#"<link rel="alternate" type="application/json" href="{h}">"#);
+        alternate_json_href(&html, "https://blyg.example.com/")
+    };
+    let want = Some("https://blyg.example.com/items/abc.json?x=1&y=2".to_string());
+    assert_eq!(href("/items/abc.json?x=1&amp;y=2"), want);
+    assert_eq!(href("/items/abc.json?x=1&#038;y=2"), want);
+    assert_eq!(href("/items/abc.json?x=1&#38;y=2"), want);
+    assert_eq!(href("/items/abc.json?x=1&#x26;y=2"), want);
+    assert_eq!(href("/items/abc.json?x=1&#X26;y=2"), want);
+    // Any numeric reference, not only the ampersand's.
+    assert_eq!(
+        href("&#47;items&#x2F;abc.json").as_deref(),
+        Some("https://blyg.example.com/items/abc.json")
+    );
+    // Decoded once: `&amp;#38;` is the text `&#38;`, so the URL keeps a
+    // `#` (a fragment), not a second ampersand.
+    assert_eq!(
+        href("/a.json?q=&amp;#38;").as_deref(),
+        Some("https://blyg.example.com/a.json?q=&#38;")
+    );
+}
+
+/// The rest of the floor's cases (`v0.4-plan.md` §33.3), so a change to the
+/// reader keeps them: names and `rel` tokens in any case, a token list, a
+/// `type` parameter, and the first qualifying link in document order.
+#[test]
+fn the_floors_other_cases() {
+    let find = |html: &str| alternate_json_href(html, "https://blyg.example.com/");
+    let want = Some("https://blyg.example.com/items/abc.json".to_string());
+    assert_eq!(
+        find(r#"<LINK REL="Alternate" TYPE="Application/JSON" HREF="/items/abc.json">"#),
+        want
+    );
+    assert_eq!(
+        find(r#"<link rel="alternate nofollow" type="application/json" href="/items/abc.json">"#),
+        want
+    );
+    // Two `application/json` alternates (WordPress adds its REST link): the
+    // first in document order.
+    let html = concat!(
+        r#"<link rel="alternate" type="application/json" href="/items/abc.json">"#,
+        r#"<link rel="alternate" type="application/json" href="/wp-json/wp/v2/posts/7">"#
+    );
+    assert_eq!(find(html), want);
+}

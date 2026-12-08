@@ -7,7 +7,7 @@ use serde_json::json;
 
 use super::{Api, enc};
 use crate::backend::Result;
-use crate::upkeep::{Interaction, Page, Refreshed, ThreadFreshness, Thumb};
+use crate::upkeep::{Freshness, Interaction, Page, Refreshed, ThreadFreshness, Thumb};
 
 /// How many rows a signals page asks for (Studio's page size).
 pub const SIGNALS_PAGE: u32 = 50;
@@ -25,13 +25,10 @@ pub struct VersionText {
 
 impl Api {
     /// `GET /api/freshness`: every published thread with a stale or
-    /// blocking quote, stalest first. `None` on 404.
-    pub fn freshness(&self) -> Result<Option<Vec<ThreadFreshness>>> {
-        #[derive(serde::Deserialize)]
-        struct R {
-            items: Vec<ThreadFreshness>,
-        }
-        Ok(Self::optional(self.call_as::<R>("GET", "/api/freshness", None))?.map(|r| r.items))
+    /// blocking quote, stalest first, and (studio 0.77 on) the `summary` of
+    /// every quote by status. `None` on 404.
+    pub fn freshness(&self) -> Result<Option<Freshness>> {
+        Self::optional(self.call_as::<Freshness>("GET", "/api/freshness", None))
     }
 
     /// `GET /api/items/{id}/freshness[?probe=false]`: one thread's quotes,

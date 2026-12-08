@@ -1567,8 +1567,17 @@ pub trait Backend: Send + Sync {
         Vec::new()
     }
 
-    /// Remote: `GET /freshness`, stalest first, remembered for
-    /// [`Backend::cached_stale_quotes`].
+    /// The counts that came with [`Backend::cached_stale_quotes`] (studio
+    /// 0.77's `StaleSummary`): every quote of your public threads by
+    /// status. `None` before a 0.77 studio answers one, or after a refresh
+    /// here, until the blyg is asked again.
+    fn cached_stale_summary(&self) -> Option<crate::upkeep::StaleSummary> {
+        None
+    }
+
+    /// Remote: `GET /freshness`, stalest first, remembered (with its
+    /// summary) for [`Backend::cached_stale_quotes`] and
+    /// [`Backend::cached_stale_summary`].
     fn stale_quotes(&self) -> Result<Vec<crate::upkeep::ThreadFreshness>> {
         Err(CoreError::Other(
             "checking quotes isn't supported here".into(),

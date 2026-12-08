@@ -26,6 +26,11 @@ pub struct Release {
 }
 
 pub const RELEASES: &[Release] = &[
+    // --- 0.32.0 --- studio 0.77's Updates: counts, needs you, stale now.
+    Release {
+        version: "0.32.0",
+        first_step: Some("stale-needs-you"),
+    },
     // --- 0.31.0 --- the Agentic feed's driver, Discover's authors.
     Release {
         version: "0.31.0",
