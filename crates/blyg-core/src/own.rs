@@ -93,6 +93,38 @@ pub fn rows(items: &[Item], origin: &str) -> Vec<ReadingItem> {
     items.iter().filter_map(|i| row(i, origin)).collect()
 }
 
+/// One private post of yours as a reading row; `None` for anything the
+/// blyg doesn't call private. It has no public version (never unread) and
+/// no public page, so nothing can offer a link the blyg wouldn't serve.
+pub fn private_row(item: &Item, origin: &str) -> Option<ReadingItem> {
+    if item.status != Status::Private {
+        return None;
+    }
+    let numbered = Item {
+        status: Status::Public,
+        version: 1,
+        ..item.clone()
+    };
+    let mut r = row(&numbered, origin)?;
+    r.version = 0;
+    r.read_version = Some(0);
+    r.page = None;
+    r.source_url = None;
+    Some(r)
+}
+
+/// Your rows in Reading's foreground, in `items`' order: every published
+/// post and every private one, as the studio's reader lists your own
+/// (`reading-data.ts` `identitySql`: status public, withdrawn or private,
+/// a withdrawn one in Background, which [`withdrawn_row`] builds). The one
+/// answer for every client, and for a test that models one.
+pub fn reading_rows(items: &[Item], origin: &str) -> Vec<ReadingItem> {
+    items
+        .iter()
+        .filter_map(|i| row(i, origin).or_else(|| private_row(i, origin)))
+        .collect()
+}
+
 /// The reading rows with yours among them in list order
 /// ([`order::reading_cmp`]). `theirs` is already in that order (as a store
 /// or [`order::sort_reading`] leaves it) and keeps it; each of yours goes

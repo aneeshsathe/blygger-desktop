@@ -54,7 +54,10 @@ fn reading_rows_are_your_published_and_private_posts() {
     assert_eq!(ids(&rows), ["pub", "priv"], "in the items' order");
     assert!(rows.iter().all(is_own_row));
     assert_eq!(rows[0].version, 2);
-    assert_eq!(rows[0].page.as_deref(), Some("https://blyg.example.com/f/pub"));
+    assert_eq!(
+        rows[0].page.as_deref(),
+        Some("https://blyg.example.com/f/pub")
+    );
 }
 
 /// A private row has no public version and no public page: never unread,

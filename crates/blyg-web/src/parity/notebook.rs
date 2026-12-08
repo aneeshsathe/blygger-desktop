@@ -10,13 +10,13 @@
 //! an answer (`api::private_refusal`, `api::private_scope_refusal`), a
 //! served item's taint (`WireItem::private_taint`) and its public hoppers
 //! (`WireItem::public_hoppers`), and your post as a reading row
-//! (`own::row`).
+//! (`own::row`, `own::private_row`).
 //!
 //! The wording and the small rules around it are the desktop's
 //! `crates/blyg-app/src/reading/private.rs`, which can't be compiled here
 //! (it draws with GPUI), so they're copied, as `lib.rs` copies
 //! `notes::link`: `raise_question`, `publish_verb`, `publish_button`,
-//! `offers_publish_privately`, `SheetChoice`, `refusal` and `row`, with
+//! `offers_publish_privately`, `SheetChoice` and `refusal`, with
 //! their tests pinning the same strings (`notebook_tests.rs`). The source's
 //! name, its empty line and the Make public chip are the shared
 //! view-models' (`sources_vm::PRIVATE_LABEL`, `PRIVATE_EMPTY`,
@@ -216,29 +216,12 @@ pub fn refusal(e: &CoreError) -> Option<(String, Option<String>)> {
     }
 }
 
-/// One private post of yours as a reading row; `None` for anything the
-/// blyg doesn't call private. It has no public version (never unread) and
-/// no public page, so nothing can offer a link the blyg wouldn't serve.
-pub fn row(item: &Item, origin: &str) -> Option<ReadingItem> {
-    if item.status != Status::Private {
-        return None;
-    }
-    let numbered = Item {
-        status: Status::Public,
-        version: 1,
-        ..item.clone()
-    };
-    let mut r = blyg_core::own::row(&numbered, origin)?;
-    r.version = 0;
-    r.read_version = Some(0);
-    r.page = None;
-    r.source_url = None;
-    Some(r)
-}
-
-/// Every private post of yours as a row.
+/// Every private post of yours as a row (`blyg_core::own::private_row`).
 pub fn rows(items: &[Item], origin: &str) -> Vec<ReadingItem> {
-    items.iter().filter_map(|i| row(i, origin)).collect()
+    items
+        .iter()
+        .filter_map(|i| blyg_core::own::private_row(i, origin))
+        .collect()
 }
 
 /// A publish on its way to the blyg: whether it will be private, and
