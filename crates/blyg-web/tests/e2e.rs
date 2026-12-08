@@ -108,6 +108,12 @@ impl Web {
         // As `live.js` `start`: the settings (and with them the Feed's
         // `readerOrder`), then the lists.
         w.b.w_set_settings(&settings);
+        // The capabilities `detect` read, as `start` hands them over: the
+        // Background lens is read only on a blyg that serves it.
+        let (st, caps, _) = get(base, tok, "/api/capabilities");
+        assert_eq!(st, 200, "{caps}");
+        let out: Value = serde_json::from_str(&w.b.wr_loaded("capabilities", &caps)).unwrap();
+        assert!(out.get("error").is_none(), "{out}");
         w.refresh();
         w
     }
@@ -129,6 +135,24 @@ impl Web {
         let rows = read_all(&self.base, &self.tok, "/api/reading/imported");
         let hops = read_all(&self.base, &self.tok, "/api/hoppers");
         self.b.live_reading(&rows, &hops);
+        // The studio's Background lens, read again after the list, as
+        // `web-reading.js` `bgEnsure` does when Rust says it's wanted.
+        if self.b.wr_bg_wanted() {
+            let spec: Value = serde_json::from_str(&self.b.wr_list("background")).unwrap();
+            let path = spec["path"].as_str().expect("a lens path");
+            let query = spec["query"].as_str().unwrap_or_default();
+            let limit = spec["limit"].as_u64().expect("a page size") as u32;
+            let mut p = Pager::new(path, query, limit);
+            while let Some(next) = p.next_path() {
+                let (st, body, ra) = get(&self.base, &self.tok, &next);
+                let err = p.feed(st, &body, ra);
+                assert_eq!(err, "null", "GET {next}: {err}");
+            }
+            let out: Value =
+                serde_json::from_str(&self.b.wr_loaded("background", &p.items())).unwrap();
+            assert!(out.get("error").is_none(), "{out}");
+            assert!(!self.b.wr_bg_wanted(), "the lens was just read");
+        }
     }
 
     /// The Reading stream's keys, in the order shown.
@@ -155,15 +179,50 @@ impl Web {
 }
 
 /// Native Burrow's Reading list (`reading/own.rs` `reading_with_own`, less
-/// the hopper-only and withdrawn rows this test makes none of), as keys.
+/// the hopper-only rows this test makes none of), as keys, in its stream
+/// (no Background).
+///
+/// The core e2e, run first, leaves on `a` what this has to model:
+/// - private posts: your rows are your published AND private posts
+///   (`own::reading_rows`);
+/// - posts the studio places in Background: each row is placed by its
+///   lens, as `reading_with_own` places it;
+/// - a withdrawn post of yours given the Foreground choice: listed in its
+///   place, as `with_background` lists it (and the studio's reader does).
 fn native_reading(me: &LiveBackend) -> Vec<String> {
+    use blyg_web::reading::sources_vm::is_background;
     me.sync_now().unwrap();
     let origin = me.base_url().expect("a live backend has a base");
-    let own = blyg_core::own::rows(&me.items(), &origin);
-    let rows = blyg_web::reading::vm::order(blyg_core::own::merge(me.reading(), own));
-    rows.iter()
-        .filter(|r| !blyg_web::reading::sources_vm::is_background(r))
-        .map(|r| format!("{}|{}", r.subscription_id, r.remote_id))
+    let items = me.items();
+    let key = |r: &blyg_core::ReadingItem| format!("{}|{}", r.subscription_id, r.remote_id);
+    let mut rows =
+        blyg_core::own::merge(me.reading(), blyg_core::own::reading_rows(&items, &origin));
+    // `background_rows`: the blygs' tombstones and your withdrawn posts.
+    let mut background = me.background_reading();
+    background.extend(
+        items
+            .iter()
+            .filter_map(|i| blyg_core::own::withdrawn_row(i, &origin)),
+    );
+    if let Some(set) = me.background_set() {
+        set.annotate(&mut rows);
+        set.annotate(&mut background);
+    }
+    // `with_background`: the stream, then the withdrawn posts placed in
+    // the foreground, once each, merged into it.
+    let rows: Vec<_> = blyg_web::reading::vm::order(rows)
+        .into_iter()
+        .filter(|r| !is_background(r))
+        .collect();
+    let mut seen: std::collections::HashSet<String> = rows.iter().map(key).collect();
+    let foreground: Vec<_> = background
+        .into_iter()
+        .filter(|r| r.background.is_some() && !is_background(r))
+        .filter(|r| seen.insert(key(r)))
+        .collect();
+    blyg_core::own::merge(rows, foreground)
+        .iter()
+        .map(key)
         .collect()
 }
 
@@ -209,11 +268,47 @@ impl Drop for Unsub<'_> {
     }
 }
 
+/// The studio's Background rules turned off on a blyg while a test runs,
+/// and back as they were when it's dropped (a panic included). These tests
+/// publish many posts seconds apart, which the rules (`burst`,
+/// `superseded`, …) put in Background, so which of them the Feed lists
+/// would be the rules' call, not the one these tests check. An explicit
+/// placement and a withdrawal still count.
+struct RulesOff(Api, Vec<(String, bool)>);
+
+impl RulesOff {
+    fn on(url: &str, tok: &str) -> RulesOff {
+        let api = Api::new(url, Credential::Token(tok.to_string()));
+        let was = api
+            .background_rules()
+            .unwrap()
+            .map(|r| r.rules)
+            .unwrap_or_default();
+        for (rule, on) in &was {
+            if *on {
+                api.put_background_rule(rule, false).unwrap();
+            }
+        }
+        RulesOff(api, was)
+    }
+}
+
+impl Drop for RulesOff {
+    fn drop(&mut self) {
+        for (rule, on) in &self.1 {
+            if *on {
+                let _ = self.0.put_background_rule(rule, true);
+            }
+        }
+    }
+}
+
 #[test]
 #[ignore = "needs a local Worker: scripts/e2e-local.sh"]
 fn web_reading_and_posts_follow_native_order() {
     let (url_a, url_b) = (local("BLYG_E2E_URL"), local("BLYG_E2E_URL_B"));
     let tok_a = token("BLYG_E2E_TOKEN");
+    let _rules = RulesOff::on(&url_a, &tok_a);
     let tok_b = std::env::var("BLYG_E2E_TOKEN_B").unwrap_or_else(|_| tok_a.clone());
     let (d1, d2) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let me = backend(d1.path(), &url_a, &tok_a);
@@ -248,6 +343,29 @@ fn web_reading_and_posts_follow_native_order() {
     let native = native_reading(&me);
     let shown = web.reading();
     assert_eq!(shown, native, "Burrow web lists Reading as native Burrow");
+    // And your own rows are the ones the studio's reader lists (its
+    // default lens, which a token holding `owner:private` sees whole):
+    // the reference, so the two Burrows can't agree on a list it doesn't
+    // show.
+    let own_keys = |keys: Vec<String>| {
+        let mut v: Vec<String> = keys
+            .into_iter()
+            .filter(|k| k.starts_with(&format!("{}|", blyg_core::OWN_SUBSCRIPTION)))
+            .collect();
+        v.sort();
+        v
+    };
+    let studio_own = own_keys(
+        studio_lens(&url_a, &tok_a, "")
+            .into_iter()
+            .map(|(s, r)| format!("{s}|{r}"))
+            .collect(),
+    );
+    assert_eq!(
+        own_keys(shown.clone()),
+        studio_own,
+        "your rows in Reading are the studio reader's"
+    );
     // Newest first by the posts' own dates, whatever the import order.
     // Only this test's posts: `b` may hold others (the core e2e, run first
     // by e2e-local.sh, publishes there too).
@@ -491,6 +609,8 @@ fn shelf_and_background_lenses_match_the_studio() {
         eprintln!("skipped: this studio doesn't serve Background");
         return;
     }
+    // Background here is the placements this test makes, not the rules'.
+    let _rules = RulesOff::on(&url_a, &tok_a);
     let (d1, d2) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let me = backend(d1.path(), &url_a, &tok_a);
     let source = backend(d2.path(), &url_b, &tok_b);

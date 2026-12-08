@@ -260,10 +260,9 @@ impl Burrow {
         let mut own = if self.is_live() {
             let items = self.store.items();
             let origin = self.origin_str();
-            let mut own = blyg_core::own::rows(&items, &origin);
-            // --- private items --- your private posts are rows of yours
-            // too (in the Feed, Your blyg and Private), never Background.
-            own.extend(crate::parity::notebook::rows(&items, &origin));
+            // Your published and --- private items --- private posts (in
+            // the Feed, Your blyg and Private), never Background.
+            let mut own = blyg_core::own::reading_rows(&items, &origin);
             // --- background --- your withdrawn posts, for the Background
             // lens (hidden until the studio's lens places them).
             own.extend(
