@@ -35,7 +35,8 @@ one the blyg generated moves its AI disclosure (see below).
   `BLYGGER_FAKE=1`, the Stale Quotes sheet's "Needs you" sample was a
   fragment, a row no studio lists (its freshness reads public threads
   only), so the counts line disagreed with the list. A sample post given
-  quotes is now a thread, and the thread count is every public thread.
+  quotes is now a thread (the post list and status bar hear it), and the
+  thread count is every public thread.
 
 ### Development
 - **E2e: generation provenance tested as contract 7 has it.** Studio 0.77
