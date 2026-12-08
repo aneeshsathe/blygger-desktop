@@ -144,12 +144,19 @@ fn offline_then_online_flushes_with_backoff() {
         "queued twice"
     );
     assert_eq!(env.mock.state().items.len(), 2);
-    let ev = env.events();
-    let last_status = ev.iter().rev().find_map(|e| match e {
-        CoreEvent::SyncStatus(s) => Some(*s),
-        _ => None,
-    });
-    assert_eq!(last_status, Some(SyncStatus::Synced));
+    // The event follows the status, and a pass may start in between: wait
+    // for the last one heard to say Synced (CI once read it as Syncing).
+    let last_status = || {
+        env.events().iter().rev().find_map(|e| match e {
+            CoreEvent::SyncStatus(s) => Some(*s),
+            _ => None,
+        })
+    };
+    assert!(
+        wait_until(T, || last_status() == Some(SyncStatus::Synced)),
+        "last status event {:?}",
+        last_status()
+    );
 }
 
 #[test]
