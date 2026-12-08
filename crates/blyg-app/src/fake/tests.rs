@@ -198,3 +198,14 @@ fn the_sample_stale_list_holds_threads_only() {
         .count();
     assert_eq!(s.threads as usize, threads, "{s:?}");
 }
+
+/// --- upkeep --- Making a sample post a quoting thread tells the app, as a
+/// sync would: before, the `upkeep-needs-you` scene's post list still said
+/// "fragment" and the status bar counted one thread while the sheet
+/// showed two.
+#[test]
+fn giving_a_sample_post_quotes_says_the_posts_changed() {
+    let (b, rx) = fake();
+    b.add_blocked_quote(&LocalId("01J9E8B".into()));
+    assert!(wait_for(&rx, CoreEvent::ItemsChanged));
+}
