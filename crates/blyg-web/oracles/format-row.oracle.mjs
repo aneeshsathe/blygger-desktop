@@ -29,6 +29,12 @@
 // - The textarea is a model: the browser's insertText (one undo step) is
 //   replaced by a splice; that the page's insertText is one undoable edit
 //   is the browser's, witnessed by the flow pass.
+// - Known survivors (oracle-gaps): `press`'s return value (the page ignores
+//   it), and its empty-refusal branch (only an unknown kind answers an
+//   empty refusal, and every button names a known one: F2). The toggle,
+//   its localStorage key and the DOM wiring (`rowOpen`, `rowHtml`,
+//   `mountFormatRow`) are judged by no law here; the screenshots and the
+//   flow pass witness them.
 
 import { existsSync, readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
