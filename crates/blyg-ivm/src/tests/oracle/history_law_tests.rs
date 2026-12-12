@@ -14,7 +14,7 @@ use crate::history::{KeepOrder, PaceLayered, sink_speed};
 
 use super::model::{self, Key, OrderModel as _, Row, World};
 use super::campaign::{self, Campaign};
-use super::{Broken, History, Law, Laws, domain, history_pipes};
+use super::{Broken, History, Law, Laws, domain, fixed, history_pipes};
 
 /// Both history operators, under `laws`, over one history.
 ///
@@ -22,38 +22,39 @@ use super::{Broken, History, Law, Laws, domain, history_pipes};
 /// [`a_split_refresh_is_a_different_history`], which holds the
 /// counterexample and the law that replaces it.
 pub fn check(h: &History, laws: Laws) {
-    let fail = |broken: Box<Broken>| -> ! { panic!("{broken}") };
-    let got = (|| -> Result<(), Box<Broken>> {
-        let kept = laws.without(Law::C);
-        super::laws_of_order::<history_pipes::Keep, _>(
-            h,
-            kept,
-            history_pipes::Keep::new,
-            &super::replay::Kept,
-        )?;
-        super::laws_of_stage::<history_pipes::KeepRanks, _>(
-            h,
-            kept,
-            history_pipes::KeepRanks::new,
-            &super::replay::Kept,
-        )?;
-        super::laws_of_order::<history_pipes::Pace, _>(
-            h,
-            laws,
-            history_pipes::Pace::new,
-            &super::replay::Pace,
-        )?;
-        super::laws_of_stage::<history_pipes::PaceRanks, _>(
-            h,
-            laws,
-            history_pipes::PaceRanks::new,
-            &super::replay::Pace,
-        )?;
-        Ok(())
-    })();
-    if let Err(broken) = got {
-        fail(broken);
+    if let Err(broken) = both_operators(h, laws) {
+        panic!("{broken}");
     }
+}
+
+/// [`check`], answering the first broken law rather than panicking.
+fn both_operators(h: &History, laws: Laws) -> Result<(), Box<Broken>> {
+    let kept = laws.without(Law::C);
+    super::laws_of_order::<history_pipes::Keep, _>(
+        h,
+        kept,
+        history_pipes::Keep::new,
+        &super::replay::Kept,
+    )?;
+    super::laws_of_stage::<history_pipes::KeepRanks, _>(
+        h,
+        kept,
+        history_pipes::KeepRanks::new,
+        &super::replay::Kept,
+    )?;
+    super::laws_of_order::<history_pipes::Pace, _>(
+        h,
+        laws,
+        history_pipes::Pace::new,
+        &super::replay::Pace,
+    )?;
+    super::laws_of_stage::<history_pipes::PaceRanks, _>(
+        h,
+        laws,
+        history_pipes::PaceRanks::new,
+        &super::replay::Pace,
+    )?;
+    Ok(())
 }
 
 /// The replay law, over correlated worlds: an initial world and a
@@ -95,14 +96,19 @@ fn replay_long_histories() {
     );
 }
 
-/// Twenty rows at once, then the top row removed nineteen times. Random
-/// small edits reach neither the size nor the run of removals, and for a
-/// history operator it is the hardest case there is: every removal
-/// rewrites the ranks below it, and `keep_order` must still not move the
-/// rows that stayed relative to each other.
+/// The replay law over every [`fixed`] history: twenty rows with the top
+/// removed each time — the hardest case there is for a history operator,
+/// since every removal rewrites the ranks below it and `keep_order` must
+/// still not move the rows that stayed relative to each other — the
+/// counterexamples below, and a history built to enter each census state
+/// and refusal.
 #[test]
-fn history_twenty_rows_with_the_top_removed_each_time() {
-    check(&domain::directed_top_deleted(20), Laws::ALL);
+fn history_every_operator_holds_on_every_fixed_history() {
+    for (what, h) in fixed::histories() {
+        if let Err(broken) = both_operators(&h, Laws::ALL) {
+            panic!("{what}: {broken}");
+        }
+    }
 }
 
 /// Two in-place value changes with untouched ranks between them. For these
@@ -187,11 +193,13 @@ fn history_an_empty_batch_changes_nothing() {
 /// reachable there, not a theoretical one.)
 #[test]
 fn a_split_refresh_is_not_the_same_as_an_atomic_one() {
-    let rows = [(0u8, row(0, 0)), (1u8, row(1, 0))];
-    let batch = arrivals(&rows);
+    let h = fixed::split_refresh();
+    let rows: Vec<(Key, Row)> = h.worlds[1].iter().map(|(k, r)| (*k, *r)).collect();
+    assert_eq!(rows, vec![(0, row(0, 0)), (1, row(1, 0))]);
+    let batch = &h.batches[0];
 
     let mut atomic = keeper();
-    atomic.step(&batch).expect("two rows arrive at once");
+    atomic.step(batch).expect("two rows arrive at once");
     assert_eq!(
         atomic.range(0..2),
         vec![rows[0], rows[1]],
@@ -199,9 +207,9 @@ fn a_split_refresh_is_not_the_same_as_an_atomic_one() {
     );
 
     let mut split = keeper();
-    for delta in batch.iter() {
+    for piece in split_into(batch, h.chunks[0]) {
         split
-            .step(&Batch::from_deltas(vec![delta.clone()]))
+            .step(&piece)
             .expect("a sub-batch of a canonical batch is legal");
     }
     assert_eq!(
@@ -296,7 +304,9 @@ fn a_split_batch_leaves_the_pace_order_where_an_atomic_one_did() {
 /// operator's.
 #[test]
 fn a_no_op_refresh_still_converges_a_duplicated_identity() {
+    let h = fixed::duplicated_identity_then_nothing();
     let (early, late) = ((0u8, row(0, 0)), (10u8, row(1, 1)));
+    assert_eq!(h.worlds[1], [early, late].into_iter().collect::<World>());
     assert_eq!(
         model::ident_of(&early.0, &early.1),
         model::ident_of(&late.0, &late.1),
@@ -304,7 +314,7 @@ fn a_no_op_refresh_still_converges_a_duplicated_identity() {
     );
 
     let mut keep = keeper();
-    keep.step(&arrivals(&[early, late])).expect("both arrive");
+    keep.step(&h.batches[0]).expect("both arrive");
     assert_eq!(
         keep.range(0..keep.len()),
         vec![early, late],
@@ -312,7 +322,8 @@ fn a_no_op_refresh_still_converges_a_duplicated_identity() {
     );
 
     // A batch that says nothing at all.
-    let step = keep.step(&Batch::new()).expect("an empty batch is legal");
+    assert!(h.batches[1].is_empty());
+    let step = keep.step(&h.batches[1]).expect("an empty batch is legal");
     assert_eq!(
         keep.range(0..keep.len()),
         vec![early, early],
@@ -351,9 +362,10 @@ fn a_no_op_refresh_still_converges_a_duplicated_identity() {
 /// cannot see.
 #[test]
 fn a_no_op_update_is_a_new_version_and_climbs() {
+    let h = fixed::no_op_update();
     let (first, second) = ((0u8, row(0, 0)), (1u8, row(0, 0)));
     let mut pace = pacer();
-    pace.step(&arrivals(&[first, second])).expect("both arrive");
+    pace.step(&h.batches[0]).expect("both arrive");
     assert_eq!(
         pace.range(0..2),
         vec![second, first],
@@ -362,8 +374,12 @@ fn a_no_op_update_is_a_new_version_and_climbs() {
 
     // An update whose old and new are identical: nothing in the
     // collection changed.
-    let noop = Batch::from_deltas(vec![Delta::update(first.0, first.1, first.1)]);
-    let step = pace.step(&noop).expect("a no-op update is legal");
+    let noop = &h.bad[1].as_ref().expect("the no-op update").batch;
+    assert_eq!(
+        noop.iter().cloned().collect::<Vec<_>>(),
+        vec![Delta::update(first.0, first.1, first.1)]
+    );
+    let step = pace.step(noop).expect("a no-op update is legal");
     assert_eq!(
         pace.range(0..2),
         vec![first, second],

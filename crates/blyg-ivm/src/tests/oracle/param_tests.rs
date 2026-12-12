@@ -21,7 +21,7 @@ use crate::ops::{ArgMax, Ordered, ParamFilter};
 use super::model::{self, Key, Row};
 use super::param::{self, ParamHistory, When};
 use super::campaign::{self, Campaign};
-use super::{Broken, History, Laws, domain, pipes};
+use super::{Broken, History, Laws, domain, fixed, pipes};
 
 /// The parameters a plan's indices are read as. Three of each, so a change
 /// can be to a parameter that keeps the same rows, to one that moves some,
@@ -36,36 +36,41 @@ const BYS: [model::By; 3] = [model::By::Slot, model::By::Body, model::By::BodyTh
 /// Every parameterised operator, under `laws`, over one history and one
 /// schedule.
 fn check(h: &History, plan: &[Option<(usize, When)>], laws: Laws) {
-    let fail = |broken: Box<Broken>| -> ! { panic!("{broken}") };
-    let got = (|| -> Result<(), Box<Broken>> {
-        let filtered = ParamHistory::new(h.clone(), plan, &KEEPS);
-        param::laws_of_param::<pipes::ParamKept, _>(
-            &filtered,
-            laws,
-            pipes::ParamKept::with,
-            model::KeptUnder,
-            model::Keep::Live,
-        )?;
-        let ordered = ParamHistory::new(h.clone(), plan, &BYS);
-        param::laws_of_param::<pipes::Winning, _>(
-            &ordered,
-            laws,
-            pipes::Winning::with,
-            model::WinnersUnder,
-            model::By::Body,
-        )?;
-        param::laws_of_param_order::<pipes::ParamIndex, _>(
-            &ordered,
-            laws,
-            pipes::ParamIndex::with,
-            model::OrderUnder,
-            model::By::Slot,
-        )?;
-        Ok(())
-    })();
-    if let Err(broken) = got {
-        fail(broken);
+    if let Err(broken) = every_operator(h, plan, laws) {
+        panic!("{broken}");
     }
+}
+
+/// [`check`], answering the first broken law rather than panicking.
+fn every_operator(
+    h: &History,
+    plan: &[Option<(usize, When)>],
+    laws: Laws,
+) -> Result<(), Box<Broken>> {
+    let filtered = ParamHistory::new(h.clone(), plan, &KEEPS);
+    param::laws_of_param::<pipes::ParamKept, _>(
+        &filtered,
+        laws,
+        pipes::ParamKept::with,
+        model::KeptUnder,
+        model::Keep::Live,
+    )?;
+    let ordered = ParamHistory::new(h.clone(), plan, &BYS);
+    param::laws_of_param::<pipes::Winning, _>(
+        &ordered,
+        laws,
+        pipes::Winning::with,
+        model::WinnersUnder,
+        model::By::Body,
+    )?;
+    param::laws_of_param_order::<pipes::ParamIndex, _>(
+        &ordered,
+        laws,
+        pipes::ParamIndex::with,
+        model::OrderUnder,
+        model::By::Slot,
+    )?;
+    Ok(())
 }
 
 /// (g), and (a) to (e) around it: a history of small edits with the
@@ -81,6 +86,19 @@ fn law_g_a_parameter_change_emits_the_difference_of_two_recomputes() {
         &(domain::script(16), param::plan(20)),
         |(script, plan)| check(&domain::build(&script), &plan, Laws::ALL),
     );
+}
+
+/// (g) over every [`fixed`] history, under the fixed schedule the fault
+/// controls use: the histories written by hand because a random one is not
+/// trusted to reach them.
+#[test]
+fn law_g_holds_on_every_fixed_history() {
+    for (what, h) in fixed::histories() {
+        let plan = param::fixed_plan(h.batches.len());
+        if let Err(broken) = every_operator(&h, &plan, Laws::ALL) {
+            panic!("{what}: {broken}");
+        }
+    }
 }
 
 #[test]

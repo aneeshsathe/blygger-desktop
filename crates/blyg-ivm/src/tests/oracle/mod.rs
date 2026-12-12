@@ -176,6 +176,7 @@ pub mod bent;
 pub mod campaign;
 pub mod census;
 pub mod domain;
+pub mod fixed;
 pub mod model;
 pub mod pipes;
 pub mod reach;

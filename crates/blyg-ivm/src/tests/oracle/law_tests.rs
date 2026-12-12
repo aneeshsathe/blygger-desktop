@@ -20,63 +20,64 @@ use crate::ops::{CountBy, Ordered};
 
 use super::model::{self, Key, Row};
 use super::campaign::{self, Campaign};
-use super::{Broken, History, Laws, OrderedLike, Stage, domain, pipes};
+use super::{Broken, History, Laws, OrderedLike, Stage, domain, fixed, pipes};
 
 /// Every operator and both chains, under `laws`, over one history.
 ///
-/// A broken law panics with its letter and its own sentence; proptest
+/// A broken law panics with its letter and its own sentence; the campaign
 /// prints the history it shrank to.
 pub fn check(h: &History, laws: Laws) {
-    let fail = |broken: Box<Broken>| -> ! { panic!("{broken}") };
-    let got = (|| -> Result<(), Box<Broken>> {
-        super::laws_of_stage::<pipes::Kept, _>(h, laws, pipes::Kept::new, &model::Kept)?;
-        super::laws_of_stage::<pipes::Mapped, _>(h, laws, pipes::Mapped::new, &model::Mapped)?;
-        super::laws_of_stage::<pipes::KeptMapped, _>(
-            h,
-            laws,
-            pipes::KeptMapped::new,
-            &model::KeptMapped,
-        )?;
-        super::laws_of_stage::<pipes::Grouped, _>(h, laws, pipes::Grouped::new, &model::Grouped)?;
-        super::laws_of_stage::<pipes::Counting, _>(h, laws, pipes::Counting::new, &model::Counts)?;
-        super::laws_of_order::<pipes::Index, _>(h, laws, pipes::Index::new, &model::Order)?;
-        super::laws_of_order::<pipes::KeptIndex, _>(
-            h,
-            laws,
-            pipes::KeptIndex::new,
-            &model::KeptOrder,
-        )?;
-        super::laws_of_stage::<pipes::Joining, _>(h, laws, pipes::Joining::new, &model::Paired)?;
-        super::laws_of_stage::<pipes::LeftJoining, _>(
-            h,
-            laws,
-            pipes::LeftJoining::new,
-            &model::PairedOrNone,
-        )?;
-        super::laws_of_stage::<pipes::Uniting, _>(h, laws, pipes::Uniting::new, &model::Both)?;
-        super::laws_of_stage::<pipes::Winning, _>(
-            h,
-            laws,
-            pipes::Winning::new,
-            &model::WinnersUnder(model::By::Body),
-        )?;
-        super::laws_of_stage::<pipes::ParamKept, _>(
-            h,
-            laws,
-            pipes::ParamKept::new,
-            &model::KeptUnder(model::Keep::Live),
-        )?;
-        super::laws_of_order::<pipes::ParamIndex, _>(
-            h,
-            laws,
-            pipes::ParamIndex::new,
-            &model::OrderUnder(model::By::Slot),
-        )?;
-        Ok(())
-    })();
-    if let Err(broken) = got {
-        fail(broken);
+    if let Err(broken) = every_operator(h, laws) {
+        panic!("{broken}");
     }
+}
+
+/// [`check`], answering the first broken law rather than panicking.
+fn every_operator(h: &History, laws: Laws) -> Result<(), Box<Broken>> {
+    super::laws_of_stage::<pipes::Kept, _>(h, laws, pipes::Kept::new, &model::Kept)?;
+    super::laws_of_stage::<pipes::Mapped, _>(h, laws, pipes::Mapped::new, &model::Mapped)?;
+    super::laws_of_stage::<pipes::KeptMapped, _>(
+        h,
+        laws,
+        pipes::KeptMapped::new,
+        &model::KeptMapped,
+    )?;
+    super::laws_of_stage::<pipes::Grouped, _>(h, laws, pipes::Grouped::new, &model::Grouped)?;
+    super::laws_of_stage::<pipes::Counting, _>(h, laws, pipes::Counting::new, &model::Counts)?;
+    super::laws_of_order::<pipes::Index, _>(h, laws, pipes::Index::new, &model::Order)?;
+    super::laws_of_order::<pipes::KeptIndex, _>(
+        h,
+        laws,
+        pipes::KeptIndex::new,
+        &model::KeptOrder,
+    )?;
+    super::laws_of_stage::<pipes::Joining, _>(h, laws, pipes::Joining::new, &model::Paired)?;
+    super::laws_of_stage::<pipes::LeftJoining, _>(
+        h,
+        laws,
+        pipes::LeftJoining::new,
+        &model::PairedOrNone,
+    )?;
+    super::laws_of_stage::<pipes::Uniting, _>(h, laws, pipes::Uniting::new, &model::Both)?;
+    super::laws_of_stage::<pipes::Winning, _>(
+        h,
+        laws,
+        pipes::Winning::new,
+        &model::WinnersUnder(model::By::Body),
+    )?;
+    super::laws_of_stage::<pipes::ParamKept, _>(
+        h,
+        laws,
+        pipes::ParamKept::new,
+        &model::KeptUnder(model::Keep::Live),
+    )?;
+    super::laws_of_order::<pipes::ParamIndex, _>(
+        h,
+        laws,
+        pipes::ParamIndex::new,
+        &model::OrderUnder(model::By::Slot),
+    )?;
+    Ok(())
 }
 
 /// (a) to (f), over correlated worlds: an initial world and a sequence
@@ -109,14 +110,17 @@ fn law_long_histories() {
     );
 }
 
-/// Twenty rows at once, then the top row removed nineteen times. The
-/// generator settles at seven or eight rows and removes them in any order,
-/// so it reaches neither the size nor the run of rank-0 removals; this is
-/// what catches an index that holds only a bounded number of rows past the
-/// window.
+/// (a) to (f) over every [`fixed`] history: the ones written by hand
+/// because a random history is not trusted to reach them — twenty rows
+/// with the top removed each time, and a history built to enter each
+/// census state and refusal.
 #[test]
-fn law_twenty_rows_with_the_top_removed_each_time() {
-    check(&domain::directed_top_deleted(20), Laws::ALL);
+fn law_every_operator_holds_on_every_fixed_history() {
+    for (what, h) in fixed::histories() {
+        if let Err(broken) = every_operator(&h, Laws::ALL) {
+            panic!("{what}: {broken}");
+        }
+    }
 }
 
 /// (f) is soundness, and this is the case `ops.rs` documents as
