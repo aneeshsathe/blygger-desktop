@@ -179,10 +179,96 @@ impl Reach {
     }
 
     /// The history built to reach this state.
+    ///
+    /// Ranks are the model's: by slot, then by key. The window is ranks
+    /// 2 to 4, keys below 7 are a join's left side, a group is a slot, a
+    /// winner has the greatest `(body, key)`, an identity is a key modulo
+    /// ten and a pace layer is a slot (see [`model`](super::model)).
     pub fn history(self) -> History {
-        // Not built yet: every reach is a history that says nothing.
-        let _ = (row, world, refusal_after);
-        nothing()
+        // Six rows in one tie class: keys 0 to 5 at ranks 0 to 5, so key 5
+        // sits one past the window.
+        let six = || world(&(0..6).map(|key| (key, row(0, 0))).collect::<Vec<_>>());
+        let worlds = match self {
+            // Key 0 leaves, and key 5 — untouched — moves up into rank 4.
+            Self::Promotion => {
+                let mut after = six();
+                after.remove(&0);
+                vec![six(), after]
+            }
+            // Key 5 is edited at rank 5, out of sight; a step later key 0
+            // leaves and key 5 is promoted carrying that edit.
+            Self::StalePromotion => {
+                let mut edited = six();
+                edited.insert(5, row(0, 1));
+                let mut after = edited.clone();
+                after.remove(&0);
+                vec![six(), edited, after]
+            }
+            // Four rows tie at slot 0 across ranks 0 to 3, so the class
+            // straddles the window's first rank, and one of them changes.
+            Self::BoundaryTie => {
+                let before = world(&[(0, row(0, 0)), (1, row(0, 0)), (2, row(0, 0)), (3, row(0, 0))]);
+                let mut after = before.clone();
+                after.insert(1, row(0, 1));
+                vec![before, after]
+            }
+            // The same world twice: the step between says nothing.
+            Self::EmptyBatch => vec![world(&[(0, row(0, 0))]), world(&[(0, row(0, 0))])],
+            // Two right rows (keys 7 and 8) under join key 0, and a left
+            // row arrives under it.
+            Self::MultiMatch => {
+                let before = world(&[(7, row(0, 0)), (8, row(0, 0))]);
+                let mut after = before.clone();
+                after.insert(0, row(0, 0));
+                vec![before, after]
+            }
+            // A left row under join key 0, and its first right match
+            // arrives.
+            Self::MatchesAppear => vec![
+                world(&[(0, row(0, 0))]),
+                world(&[(0, row(0, 0)), (7, row(0, 0))]),
+            ],
+            // The same, the other way round: the only match leaves.
+            Self::MatchesVanish => vec![
+                world(&[(0, row(0, 0)), (7, row(0, 0))]),
+                world(&[(0, row(0, 0))]),
+            ],
+            // Group 0 holds keys 0 and 1, and key 0 wins on body. Key 1 is
+            // edited past it: the same members, a different winner.
+            Self::WinnerMovesInPlace => vec![
+                world(&[(0, row(0, 1)), (1, row(0, 0))]),
+                world(&[(0, row(0, 1)), (1, row(0, 2))]),
+            ],
+            // Keys 0 and 1 tie at slot 1; key 0 moves to slot 2 and so
+            // below key 1, while both are held.
+            Self::HeldRowWouldMove => vec![
+                world(&[(0, row(1, 0)), (1, row(1, 0))]),
+                world(&[(0, row(2, 0)), (1, row(1, 0))]),
+            ],
+            // Keys 0 and 10 carry one identity.
+            Self::DuplicateIdent => vec![world(&[(0, row(0, 0)), (10, row(1, 1))])],
+            // A row of layer 1 is held when a row arrives.
+            Self::LayeredTick => vec![
+                world(&[(0, row(1, 0))]),
+                world(&[(0, row(1, 0)), (1, row(0, 0))]),
+            ],
+            Self::RefusesAlreadyHeld => {
+                return refusal_after(world(&[(0, row(0, 0))]), BadKind::AlreadyHeld);
+            }
+            Self::RefusesNotHeld => {
+                return refusal_after(world(&[(0, row(0, 0))]), BadKind::NotHeld);
+            }
+            Self::RefusesStaleOld => {
+                return refusal_after(world(&[(0, row(0, 0))]), BadKind::StaleOld);
+            }
+            Self::RefusesCountBelowZero => {
+                return refusal_after(world(&[(0, row(0, 0))]), BadKind::CountUnder);
+            }
+            Self::RefusesEmptyDelta => {
+                return refusal_after(world(&[(0, row(0, 0))]), BadKind::EmptyDelta);
+            }
+        };
+        domain::from_worlds(worlds, Vec::new(), Vec::new())
     }
 }
 
