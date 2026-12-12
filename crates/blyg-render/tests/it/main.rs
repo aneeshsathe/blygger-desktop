@@ -12,5 +12,6 @@ mod one_tk_parser;
 mod parity;
 mod preview;
 mod resync_0_75;
+mod resync_0_78;
 mod spec102;
 mod text_content;

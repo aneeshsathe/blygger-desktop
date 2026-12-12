@@ -1,0 +1,12 @@
+{
+  "name": "fmt_sub_tilde_literal",
+  "kind": "fragment",
+  "md": "About ~5 or ~10 minutes, a ~ alone, a~b c~d and 3~4.",
+  "html": "<p>About ~5 or ~10 minutes, a ~ alone, a~b c~d and 3~4.</p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

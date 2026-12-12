@@ -1,0 +1,12 @@
+{
+  "name": "fmt_code_protects",
+  "kind": "fragment",
+  "md": "`x^2^` and `==a==` and `H~2~O` stay code.\n\n```\nx^2^ ==a== H~2~O\n```\n\n    ==indented== x^2^",
+  "html": "<p><code>x^2^</code> and <code>==a==</code> and <code>H~2~O</code> stay code.</p>\n<pre><code>x^2^ ==a== H~2~O\n</code></pre>\n<pre><code>==indented== x^2^\n</code></pre>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

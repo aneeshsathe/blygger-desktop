@@ -1,0 +1,12 @@
+{
+  "name": "fmt_sup_links_code",
+  "kind": "fragment",
+  "md": "e^[x](/u)^ and x^`c^d`^ and ^http://a.example/^ and ~<https://b.example/>~ and x^&amp;^ and ==[l](/m)==.",
+  "html": "<p>e<sup>[x](/u)</sup> and x<sup>`c^d`</sup> and ^<a href=\"http://a.example/%5E\">http://a.example/^</a> and <sub>&lt;<a href=\"https://b.example/\">https://b.example/</a>&gt;</sub> and x<sup>&amp;amp;</sup> and <mark><a href=\"/m\">l</a></mark>.</p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

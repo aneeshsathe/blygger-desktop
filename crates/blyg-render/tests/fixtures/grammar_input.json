@@ -93,6 +93,30 @@
   {
    "content_html": "<h2></h2>\n",
    "kind": "thread"
+  },
+  {
+   "content_html": "<div class=\"blyg-tk-gen\"><h1>Generated heading</h1>\n<p>Body.</p>\n</div>\n",
+   "kind": "fragment"
+  },
+  {
+   "content_html": "  <div class=\"blyg-tk-gen\">\n<h3 id=\"x\">Spaced <strong>heading</strong></h3></div>",
+   "kind": "thread"
+  },
+  {
+   "content_html": "<div class=\"blyg-tk-gen\"><p>Generated, no heading.</p>\n</div>\n",
+   "kind": "fragment"
+  },
+  {
+   "content_html": "<div class=\"blyg-tk-gen other\"><h2>Not the generated wrapper</h2></div>",
+   "kind": "fragment"
+  },
+  {
+   "content_html": "<div class=\"blyg-tk-gen\"><div class=\"blyg-tk-gen\"><h2>Twice wrapped</h2></div></div>",
+   "kind": "fragment"
+  },
+  {
+   "content_html": "<DIV class=\"blyg-tk-gen\"><H2>Upper case</H2></DIV>",
+   "kind": "thread"
   }
  ],
  "stubs": [

@@ -1,0 +1,17 @@
+{
+  "name": "link_label_generated_heading_thread",
+  "kind": "thread",
+  "md": "Quoting:\n\n![[01j9zq3k4m5n6p7q8r9s0t1vg1]]\n\nand [[01j9zq3k4m5n6p7q8r9s0t1vg1]].",
+  "html": "<p>Quoting:</p>\n\n<blockquote class=\"blyg-transclusion\" data-blyg-id=\"01j9zq3k4m5n6p7q8r9s0t1vg1\" data-blyg-version=\"1\">\n<div class=\"blyg-tk-gen\"><h2>A generated <em>title</em></h2>\n<p>Body the model wrote.</p>\n</div>\n\n\n<p class=\"provenance\"><a href=\"/blyg/f/01j9zq3k4m5n6p7q8r9s0t1vg1/\">fragment ↗</a> · snapshot of v1</p></blockquote>\n<p>and <a href=\"/blyg/f/01j9zq3k4m5n6p7q8r9s0t1vg1/\">A generated title</a>.</p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [
+    {
+      "id": "01j9zq3k4m5n6p7q8r9s0t1vg1",
+      "version": 1
+    }
+  ],
+  "errors": []
+}

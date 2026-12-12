@@ -1,0 +1,12 @@
+{
+  "name": "fmt_nesting",
+  "kind": "fragment",
+  "md": "**x^2^** and ==*em* inside== and ~~H~2~O~~ and ==a ~~b~~ c== and ^*a*^ and ~**b**~ and *==x==*.",
+  "html": "<p><strong>x<sup>2</sup></strong> and <mark><em>em</em> inside</mark> and <s>H<sub>2</sub>O</s> and <mark>a <s>b</s> c</mark> and <sup>*a*</sup> and <sub>**b**</sub> and <em><mark>x</mark></em>.</p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

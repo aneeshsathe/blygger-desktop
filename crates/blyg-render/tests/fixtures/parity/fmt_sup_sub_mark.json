@@ -1,0 +1,12 @@
+{
+  "name": "fmt_sup_sub_mark",
+  "kind": "fragment",
+  "md": "E = mc^2^ and H~2~O and ==marked text==.",
+  "html": "<p>E = mc<sup>2</sup> and H<sub>2</sub>O and <mark>marked text</mark>.</p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}
