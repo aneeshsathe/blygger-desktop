@@ -275,3 +275,32 @@ fn a_same_blyg_flag_shows_on_its_row(cx: &mut TestAppContext) {
     let i = row_of(&view, "sub-ada", cx);
     assert!(on_screen(cx, &format!("sub-same-blyg-{i}")));
 }
+
+/// Daily reader: what Reading shows follows the trash, not only the
+/// blyg. Unsubscribed, the source's posts leave the app's own rows;
+/// restored, they're back there, with no restart. (Their read marks are
+/// held by `unsubscribing_says_the_trash_and_lists_it_at_the_end` on the
+/// blyg's side; the app's copy of a hoppered, withdrawn one can differ
+/// after a restore, a 0.33.0 user-testing follow-up.)
+#[gpui_kit::test]
+fn reading_shows_a_restored_sources_posts_again(cx: &mut TestAppContext) {
+    let (view, _fake, cx) = setup(cx, true);
+    let shown = |view: &Entity<MainView>, cx: &mut VisualTestContext| {
+        let mut ids: Vec<_> = view.read_with(cx, |v, _| {
+            v.reading
+                .rows
+                .iter()
+                .filter(|r| r.subscription_id == "sub-rue")
+                .map(|r| r.remote_id.clone())
+                .collect()
+        });
+        ids.sort();
+        ids
+    };
+    let before = shown(&view, cx);
+    assert!(!before.is_empty());
+    unsubscribe(&view, "sub-rue", cx);
+    assert!(shown(&view, cx).is_empty(), "gone from Reading");
+    click(cx, "trash-restore-0");
+    assert_eq!(shown(&view, cx), before, "back in Reading");
+}
