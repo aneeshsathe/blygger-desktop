@@ -242,26 +242,13 @@ pub fn refusal(e: &CoreError) -> Option<(String, Option<String>)> {
 /// doesn't call private.
 ///
 /// A reading row is built from an item in one place
-/// ([`blyg_core::own::row`]); the notebook's differences are named here. A
+/// ([`blyg_core::own::private_row`], over [`blyg_core::own::row`]). A
 /// private post has **no public version** (so it is never unread and never
 /// "edited since you read it") and **no public page** — `page` and
 /// `source_url` are cleared so nothing can offer a link the blyg wouldn't
 /// serve.
 pub fn row(item: &Item, origin: &str) -> Option<ReadingItem> {
-    if item.status != Status::Private {
-        return None;
-    }
-    let numbered = Item {
-        status: Status::Public,
-        version: 1,
-        ..item.clone()
-    };
-    let mut r = blyg_core::own::row(&numbered, origin)?;
-    r.version = 0;
-    r.read_version = Some(0);
-    r.page = None;
-    r.source_url = None;
-    Some(r)
+    blyg_core::own::private_row(item, origin)
 }
 
 /// Every private post of yours as a row, in `items`' order.

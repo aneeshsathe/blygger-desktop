@@ -74,7 +74,28 @@ impl FakeBackend {
     /// Give one of the sample's published posts quotes a republish would
     /// fail on (the `upkeep-needs-you` scene, tests).
     pub fn add_blocked_quote(&self, id: &LocalId) {
-        self.lock().upkeep.add_blocked(id.clone());
+        let sink = {
+            let mut st = self.lock();
+            quoting_thread(&mut st, id);
+            st.upkeep.add_blocked(id.clone());
+            st.sink.clone()
+        };
+        // The post is a thread now: the list and the status bar hear it.
+        Self::emit(&sink, CoreEvent::ItemsChanged);
+    }
+}
+
+/// Only a thread's quotes are tracked (the studio's freshness reads
+/// `kind = 'thread'`), so a sample post given quotes is made one.
+fn quoting_thread(st: &mut State, id: &LocalId) {
+    if let Some(i) = st.items.iter_mut().find(|i| &i.local_id == id) {
+        i.kind = Kind::Thread;
+        if let Some(sid) = &i.server_id {
+            i.permalink = i
+                .permalink
+                .as_ref()
+                .map(|_| permalink(Kind::Thread, &sid.0));
+        }
     }
 }
 
@@ -82,7 +103,13 @@ impl FakeBackend {
 impl FakeBackend {
     /// Tests: make another of the sample's published posts stale.
     pub fn add_stale_quote(&self, id: &LocalId) {
-        self.lock().upkeep.add(id.clone());
+        let sink = {
+            let mut st = self.lock();
+            quoting_thread(&mut st, id);
+            st.upkeep.add(id.clone());
+            st.sink.clone()
+        };
+        Self::emit(&sink, CoreEvent::ItemsChanged);
     }
 
     /// Tests: answer as a studio before 0.77, with no summary.

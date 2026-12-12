@@ -477,9 +477,12 @@ fn discard_changes_goes_back_to_the_published_version() {
     assert!(b.item(&id).unwrap().dirty);
 }
 
-/// Discard changes on a version that disclosed generated text: the words
-/// come back, but upstream leaves `dirty` set (a restore can't carry the
-/// provenance back), and the local copy says so too.
+/// Discard changes on a version that disclosed generated text. Before
+/// studio 0.72.3 the published words come back, but upstream leaves
+/// `dirty` set (a restore couldn't carry the provenance back), and the
+/// local copy says so too. From 0.72.3 (studio#184, migration 0063) each
+/// version keeps the working copy it was published from, with its
+/// provenance, and discard gives back both, clean, here as on the blyg.
 #[test]
 #[ignore = "needs a local Worker: scripts/e2e-local.sh"]
 fn discard_changes_on_a_generated_version_stays_unpublished() {
@@ -488,14 +491,30 @@ fn discard_changes_on_a_generated_version_stays_unpublished() {
     let b = manual(dir.path());
     let t = tag("discard-gen");
     let (_, src) = published(&b, Kind::Fragment, &format!("{t} a source"), None);
-    let text = format!("{t}\n\n[TK]sum up ![[{src}]][=]A short summary.[/TK]");
-    let id = b.create_draft(Kind::Fragment, &t).unwrap();
-    b.save_with_provenance(&id, &text, &[prov("test-model-1", &[&src])])
-        .unwrap();
-    b.sync_now().unwrap();
+    let id = if takes_client_provenance() {
+        let text = format!("{t}\n\n[TK]sum up ![[{src}]][=]A short summary.[/TK]");
+        let id = b.create_draft(Kind::Fragment, &t).unwrap();
+        b.save_with_provenance(&id, &text, &[prov("test-model-1", &[&src])])
+            .unwrap();
+        b.sync_now().unwrap();
+        id
+    } else {
+        // Contract 7: the blyg records provenance only for text it
+        // generates itself.
+        let _model = use_stand_in_model();
+        let text = format!("{t}\n\n[TK]sum up ![[{src}]][/TK]");
+        let id = b.create_draft(Kind::Fragment, &text).unwrap();
+        b.sync_now().unwrap();
+        if generate_with_model(&b, &id, || {}).is_none() {
+            return;
+        }
+        id
+    };
+    let working = b.item(&id).unwrap().content_md;
     let out = b.publish(&id, None).unwrap();
     assert_eq!(out.version, 1);
     let sid = sid_of(&b, &id);
+    let recorded = server_provenance(&sid);
     let doc = public_json(&format!("{}/items/{sid}.json", e.url));
     assert_eq!(doc["generated"].as_array().map(Vec::len), Some(1), "{doc}");
     let published_md = doc["content_md"].as_str().unwrap().to_string();
@@ -503,10 +522,19 @@ fn discard_changes_on_a_generated_version_stays_unpublished() {
     b.save(&id, &format!("{t} rewritten by hand")).unwrap();
     b.restore(&id, 1).unwrap();
     let it = b.item(&id).unwrap();
-    assert_eq!(it.content_md, published_md, "the published words");
     assert!(!it.pending_sync);
-    assert!(server_dirty(&server_item(&sid)));
-    assert!(it.dirty, "still unpublished: v1 had generated text");
+    let server = server_item(&sid);
+    if studio_version(&e.url).is_some_and(|v| v >= (0, 72, 3)) {
+        assert_eq!(it.content_md, working, "the scope, as published from");
+        assert_eq!(server["contentMd"], working.as_str());
+        assert_eq!(server_provenance(&sid), recorded, "its provenance too");
+        assert!(!server_dirty(&server), "{server}");
+        assert!(!it.dirty, "clean, here as on the blyg");
+    } else {
+        assert_eq!(it.content_md, published_md, "the published words");
+        assert!(server_dirty(&server));
+        assert!(it.dirty, "still unpublished: v1 had generated text");
+    }
 }
 
 #[test]
@@ -982,11 +1010,28 @@ fn tk_output_with_dollar_patterns_publishes_verbatim() {
     let b = manual(dir.path());
     let t = tag("dollar");
     let output = r"It costs \$& and \$1, or \$\$ and \$` \$' in total.";
-    let text = format!("{t}\n\n[TK]price it[=]{output}[/TK]");
-    let id = b.create_draft(Kind::Fragment, &t).unwrap();
-    b.save_with_provenance(&id, &text, &[prov("test-model-1", &[])])
-        .unwrap();
-    b.sync_now().unwrap();
+    let id = if takes_client_provenance() {
+        let text = format!("{t}\n\n[TK]price it[=]{output}[/TK]");
+        let id = b.create_draft(Kind::Fragment, &t).unwrap();
+        b.save_with_provenance(&id, &text, &[prov("test-model-1", &[])])
+            .unwrap();
+        b.sync_now().unwrap();
+        id
+    } else {
+        // Contract 7: the blyg generates the text and splices it into the
+        // scope itself, the model writing the dollars.
+        let _model = use_stand_in_model();
+        let id = b
+            .create_draft(Kind::Fragment, &format!("{t}\n\n[TK]price it[/TK]"))
+            .unwrap();
+        b.sync_now().unwrap();
+        let Some(g) = generate_writing(&b, &id, output, || {}) else {
+            return;
+        };
+        let body = g.content_md.expect("the spliced body");
+        assert!(body.contains(output), "spliced verbatim: {body}");
+        id
+    };
     let sid = sid_of(&b, &id);
     b.publish(&id, None).unwrap();
     let doc = public_json(&format!("{}/items/{sid}.json", e.url));
@@ -1000,7 +1045,8 @@ fn tk_output_with_dollar_patterns_publishes_verbatim() {
     );
     // Disclosure of app-generated text needs studio 0.28's provenance field
     // or the provenance extension; an older stock server publishes it
-    // undisclosed (the app warns first).
+    // undisclosed (the app warns first). On contract 7 the blyg generated
+    // it and recorded the provenance itself.
     let recordable = !e.stock || server_item(&sid).get("provenance").is_some();
     let wrapped = if recordable { 1 } else { 0 };
     assert_eq!(html.matches("blyg-tk-gen").count(), wrapped, "{html}");
@@ -1570,9 +1616,252 @@ fn server_provenance(sid: &str) -> Value {
     v["scopes"].clone()
 }
 
+/// Whether the scopes the server holds for an item disclose nothing: no
+/// provenance at all, or `null` for every scope.
+fn discloses_nothing(p: &Value) -> bool {
+    p.is_null() || p.as_array().is_some_and(|a| a.iter().all(Value::is_null))
+}
+
+/// Whether this studio takes provenance from a client on an item edit.
+/// Studios before contract 7 do (from 0.28, and `MIN_STUDIO` is older than
+/// contract 7, so Burrow still writes it there); contract 7 removed
+/// `provenance` from the item create and edit bodies, which are strict, so
+/// the key itself is refused (400, `Unrecognized key: "provenance"`) and
+/// the studio records generation provenance only when it generates the
+/// text itself (`POST /api/items/{id}/generate`). Asked of a throwaway
+/// draft, deleted again; `b` runs the same build, so one answer serves
+/// both.
+fn takes_client_provenance() -> bool {
+    static ANSWER: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ANSWER.get_or_init(|| {
+        let e = e2e();
+        let text = tag("provenance-probe");
+        let (st, made) = owner(
+            "POST",
+            &e.url,
+            "/api/items",
+            Some(json!({ "mode": "blank", "contentMd": text, "kind": "fragment" })),
+        );
+        assert!(st == 200 || st == 201, "a draft to probe with: {st} {made}");
+        let sid = made["id"].as_str().expect("its id").to_string();
+        let (st, v) = owner(
+            "PATCH",
+            &e.url,
+            &format!("/api/items/{sid}"),
+            Some(json!({ "provenance": [], "expectedRevision": made["revision"] })),
+        );
+        let takes = match st {
+            200 => true,
+            400 if v.to_string().contains("Unrecognized key")
+                && v.to_string().contains("provenance") =>
+            {
+                false
+            }
+            _ => panic!("PATCH with provenance: neither taken nor refused as a key: {st} {v}"),
+        };
+        let (st, v) = owner(
+            "DELETE",
+            &e.url,
+            &format!("/api/items/{sid}"),
+            Some(json!({ "expectedRevision": server_rev(&sid) })),
+        );
+        assert!((200..300).contains(&st), "deleting the probe: {st} {v}");
+        if !takes {
+            eprintln!(
+                "this studio records generation provenance itself and takes none from a \
+                 client (contract 7): asserting server generation"
+            );
+        }
+        takes
+    })
+}
+
+// ------------------------------------------------------ the stand-in model
+
+/// The port of the stand-in model: a studio built with a `models.local.json`
+/// naming an `openai-chat` provider at `http://127.0.0.1:47871/v1` and the
+/// model `e2e-model` generates through it. Any other studio can't reach it,
+/// and the tests that need it skip, saying so.
+const MODEL_PORT: u16 = 47871;
+const MODEL: &str = "e2e-model";
+
+/// What the stand-in model writes.
+const GENERATED: &str = "A line the stand-in model wrote.";
+
+/// Answer one Chat Completions request on `l` with `content`, running
+/// `during` once the request has arrived and before the answer goes back
+/// (the seconds a real model takes). False when what connected wasn't a
+/// request (the test unblocking an accept nothing else reached).
+fn answer_once(l: &std::net::TcpListener, content: &str, during: impl FnOnce()) -> bool {
+    use std::io::{Read, Write};
+    let Ok((mut s, _)) = l.accept() else {
+        return false;
+    };
+    let mut got = Vec::new();
+    let mut buf = [0u8; 8192];
+    let head_end = loop {
+        if let Some(at) = got.windows(4).position(|w| w == b"\r\n\r\n") {
+            break at + 4;
+        }
+        match s.read(&mut buf) {
+            Ok(0) | Err(_) => return false,
+            Ok(n) => got.extend_from_slice(&buf[..n]),
+        }
+    };
+    let head = String::from_utf8_lossy(&got[..head_end]).to_ascii_lowercase();
+    let len = head
+        .lines()
+        .find_map(|l| l.strip_prefix("content-length:"))
+        .and_then(|v| v.trim().parse::<usize>().ok())
+        .unwrap_or(0);
+    while got.len() < head_end + len {
+        match s.read(&mut buf) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => got.extend_from_slice(&buf[..n]),
+        }
+    }
+    during();
+    let body = json!({
+        "id": "chatcmpl-e2e", "object": "chat.completion", "model": MODEL,
+        "choices": [{ "index": 0, "finish_reason": "stop",
+                      "message": { "role": "assistant", "content": content } }]
+    })
+    .to_string();
+    let _ = write!(
+        s,
+        "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    true
+}
+
+/// `generate_on_blyg` of the first scope with the stand-in model answering
+/// [`GENERATED`], `during` run while the blyg waits for it. `None` (and
+/// why, on stderr) when this studio can't reach the stand-in.
+fn generate_with_model(
+    b: &LiveBackend,
+    id: &LocalId,
+    during: impl FnOnce() + Send,
+) -> Option<blyg_core::generate::Generated> {
+    generate_writing(b, id, GENERATED, during)
+}
+
+/// [`generate_with_model`], the stand-in writing `content`.
+fn generate_writing(
+    b: &LiveBackend,
+    id: &LocalId,
+    content: &str,
+    during: impl FnOnce() + Send,
+) -> Option<blyg_core::generate::Generated> {
+    use blyg_core::generate::GenerateOutcome;
+    let Ok(l) = std::net::TcpListener::bind(("127.0.0.1", MODEL_PORT)) else {
+        eprintln!("skipped: port {MODEL_PORT} for the stand-in model is taken");
+        return None;
+    };
+    std::thread::scope(|s| {
+        let model = s.spawn(|| answer_once(&l, content, during));
+        let out = b.generate_on_blyg(id, 0, true);
+        if !model.is_finished() {
+            // Nothing reached the model: let the accept return.
+            let _ = std::net::TcpStream::connect(("127.0.0.1", MODEL_PORT));
+        }
+        let asked = model.join().unwrap();
+        match out {
+            Ok(GenerateOutcome::Generated(g)) if asked => Some(g),
+            Ok(other) => panic!("expected text from the stand-in: {other:?}"),
+            // A spent budget isn't a studio without the stand-in: skipping
+            // would hide every test after it (`scripts/e2e-wrangler.sh`
+            // raises the AI budgets for the suite).
+            Err(e @ CoreError::RateLimited { .. }) => {
+                panic!("the blyg's budget refused the generate: {e}")
+            }
+            Err(e) => {
+                eprintln!(
+                    "skipped: this studio doesn't generate with the stand-in model \
+                     (a models.local.json naming {MODEL} at 127.0.0.1:{MODEL_PORT}): {e}"
+                );
+                None
+            }
+        }
+    })
+}
+
+/// Puts a blyg's TK model back when dropped ([`use_stand_in_model`]).
+struct ModelBack {
+    cred: Credential,
+    base: String,
+    was: Value,
+}
+
+impl Drop for ModelBack {
+    fn drop(&mut self) {
+        let body = json!({ "aiModelTk": self.was });
+        let _ = owner_as(&self.cred, "PATCH", &self.base, "/api/settings", Some(body));
+    }
+}
+
+/// Make the stand-in the blyg's TK model; the old one is back when the
+/// guard drops.
+fn use_stand_in_model() -> ModelBack {
+    let e = e2e();
+    use_stand_in_model_on(&e.cred, &e.url)
+}
+
+/// [`use_stand_in_model`] on the blyg at `base` (`url_b()` with `cred_b()`).
+fn use_stand_in_model_on(cred: &Credential, base: &str) -> ModelBack {
+    let (st, v) = owner_as(cred, "GET", base, "/api/settings", None);
+    assert_eq!(st, 200, "{v}");
+    let back = ModelBack {
+        cred: cred.clone(),
+        base: base.to_string(),
+        was: v["aiModelTk"].clone(),
+    };
+    let (st, v) = owner_as(
+        cred,
+        "PATCH",
+        base,
+        "/api/settings",
+        Some(json!({ "aiModelTk": MODEL })),
+    );
+    assert_eq!(st, 200, "{v}");
+    back
+}
+
+/// Serve one web page, `title` over `text` in an `<article>`, at the URL
+/// returned, to every request (the blyg reads the links a scope names
+/// before it generates; `ALLOW_PRIVATE_FETCH` lets it read 127.0.0.1).
+fn serve_page(title: &str, text: &str) -> String {
+    use std::io::{BufRead, BufReader, Write};
+    let html = format!(
+        "<!doctype html><html><head><title>{title}</title></head>\
+         <body><article><h1>{title}</h1><p>{text}</p></article></body></html>"
+    );
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut h = String::new();
+            while reader.read_line(&mut h).is_ok_and(|n| n > 2) {
+                h.clear();
+            }
+            let mut s = stream;
+            let _ = write!(
+                s,
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{html}",
+                html.len()
+            );
+        }
+    });
+    format!("http://{addr}/an-invented-story")
+}
+
 #[test]
 #[ignore = "needs a local Worker: scripts/e2e-local.sh"]
 fn client_recorded_provenance_is_disclosed() {
+    if !takes_client_provenance() {
+        return client_provenance_is_refused_and_the_text_saves();
+    }
     let dir = tempfile::tempdir().unwrap();
     let e = e2e();
     let b = manual(dir.path());
@@ -1638,11 +1927,97 @@ fn client_recorded_provenance_is_disclosed() {
     assert_eq!(p[0]["model"], "test-model-1");
 }
 
+/// [`client_recorded_provenance_is_disclosed`] on a studio that records
+/// generation provenance itself (contract 7): text generated in the app and
+/// saved with its provenance saves as text alone, and nothing is disclosed,
+/// in the item or when it publishes. Burrow says so once, as a notice and
+/// not an error (`provenance_available` false, one `ProvenanceUnavailable`),
+/// and asks once a session: the create offers the key, is refused and goes
+/// again without it, and every later push is the text in one write.
+fn client_provenance_is_refused_and_the_text_saves() {
+    let dir = tempfile::tempdir().unwrap();
+    let e = e2e();
+    let proxy = Proxy::start(&e.url);
+    let b = backend_at(dir.path(), &proxy.url, e.cred.clone(), false);
+    let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    {
+        let ev = events.clone();
+        b.set_event_sink(Box::new(move |e| ev.lock().unwrap().push(e)));
+    }
+    let t = tag("prov-refused");
+    let (_, src) = published(&b, Kind::Fragment, &format!("{t} a source"), None);
+    assert!(b.provenance_available(), "nothing refused yet");
+
+    let generated = format!("[TK]sum up ![[{src}]][=]A short summary.[/TK]");
+    let text = format!("{t}\n\n{generated}\n\nA hand-written tail.");
+    let id = b.create_draft(Kind::Fragment, &t).unwrap();
+    // A wrong-length array is still refused here, before anything is queued.
+    assert!(matches!(
+        b.save_with_provenance(&id, &text, &[]),
+        Err(CoreError::Rejected { status: 400, .. })
+    ));
+    b.save_with_provenance(&id, &text, &[prov("test-model-1", &[&src])])
+        .unwrap();
+    proxy.take();
+    b.sync_now().unwrap();
+    let seen = proxy.take();
+    assert_eq!(
+        count_of(&seen, "POST /api/items"),
+        2,
+        "the create offers provenance once, then sends the text alone: {seen:?}"
+    );
+    let sid = sid_of(&b, &id);
+    assert_eq!(server_item(&sid)["contentMd"], text, "the text saved");
+    let p = server_provenance(&sid);
+    assert!(discloses_nothing(&p), "{p}");
+    assert!(!b.provenance_available(), "the writer is told");
+
+    // A later edit is the text alone, in one write: the key isn't offered
+    // again this session.
+    let text2 = format!(
+        "{t}\n\n[TK]note to self[=]typed by hand[/TK]\n\n{generated}\n\nA hand-written tail."
+    );
+    b.save(&id, &text2).unwrap();
+    b.sync_now().unwrap();
+    let seen = proxy.take();
+    assert_eq!(
+        count_of(&seen, &format!("PATCH /api/items/{sid}")),
+        1,
+        "{seen:?}"
+    );
+    assert_eq!(server_item(&sid)["contentMd"], text2);
+    let p = server_provenance(&sid);
+    assert!(discloses_nothing(&p), "{p}");
+
+    // Published: the generated words, undisclosed.
+    b.publish(&id, None).unwrap();
+    let doc = public_json(&format!("{}/items/{sid}.json", e.url));
+    assert_eq!(doc["generated"].as_array().map_or(0, Vec::len), 0, "{doc}");
+    let html = doc["content_html"].as_str().unwrap();
+    assert!(html.contains("A short summary."), "{html}");
+    assert_eq!(html.matches("blyg-tk-gen").count(), 0, "{html}");
+
+    // Said once, and never as an error.
+    let ev = events.lock().unwrap();
+    let told = ev
+        .iter()
+        .filter(|e| matches!(e, CoreEvent::ProvenanceUnavailable))
+        .count();
+    assert_eq!(told, 1, "{ev:?}");
+    assert!(
+        !ev.iter().any(|e| matches!(e, CoreEvent::Error(_))),
+        "{ev:?}"
+    );
+}
+
 #[test]
 #[ignore = "needs a local Worker: scripts/e2e-local.sh"]
 fn server_held_provenance_follows_its_scope() {
     // Provenance the app never saw (recorded by another client or the
     // Worker's own generate) still follows its scope when the app edits.
+    if !takes_client_provenance() {
+        return generated_provenance_stays_through_an_edit();
+    }
     let dir = tempfile::tempdir().unwrap();
     let e = e2e();
     let b = manual(dir.path());
@@ -1670,6 +2045,65 @@ fn server_held_provenance_follows_its_scope() {
     assert_eq!(p.as_array().unwrap().len(), 2, "{p}");
     assert!(p[0].is_null(), "{p}");
     assert_eq!(p[1]["model"], "elsewhere-model");
+}
+
+/// [`server_held_provenance_follows_its_scope`] on a studio that records
+/// generation provenance itself (contract 7): what the blyg recorded when
+/// it generated the text is held here too, stays with its scope through
+/// an edit of the words around it, and is disclosed when the app
+/// publishes.
+///
+/// A scope typed in front of the generated one can't be followed on such a
+/// studio: it keys its record by position, documents the misattribution as
+/// a known limitation, and takes no realigned record from a client. That
+/// part is skipped, saying so.
+fn generated_provenance_stays_through_an_edit() {
+    let _model = use_stand_in_model();
+    let dir = tempfile::tempdir().unwrap();
+    let e = e2e();
+    let b = manual(dir.path());
+    let t = tag("prov-generated");
+    let id = b
+        .create_draft(Kind::Fragment, &format!("{t}\n\n[TK]write a line[/TK]"))
+        .unwrap();
+    b.sync_now().unwrap();
+    let sid = sid_of(&b, &id);
+    let Some(g) = generate_with_model(&b, &id, || {}) else {
+        return;
+    };
+    let body = g.content_md.expect("the spliced body");
+    assert!(body.contains(GENERATED), "{body}");
+    let recorded = server_provenance(&sid);
+    assert_eq!(recorded.as_array().map(Vec::len), Some(1), "{recorded}");
+    assert_eq!(recorded[0]["model"], MODEL, "{recorded}");
+    let (keyed, scopes) = b.tracked_tk_provenance(&id).expect("held here too");
+    assert_eq!(keyed, body);
+    assert_eq!(scopes.len(), 1, "{scopes:?}");
+    assert_eq!(scopes[0].as_ref().map(|s| s.model.as_str()), Some(MODEL));
+
+    // Hand-written words around the scope: the record stays where it is.
+    let edited = format!("{body}\n\nA hand-written tail.");
+    b.save(&id, &edited).unwrap();
+    b.sync_now().unwrap();
+    assert_eq!(server_item(&sid)["contentMd"], edited.as_str());
+    assert_eq!(server_provenance(&sid), recorded, "kept as recorded");
+
+    b.publish(&id, None).unwrap();
+    let doc = public_json(&format!("{}/items/{sid}.json", e.url));
+    let disclosed = doc["generated"].as_array().expect("generated").clone();
+    assert_eq!(disclosed.len(), 1, "{doc}");
+    assert_eq!(disclosed[0]["model"], MODEL, "{doc}");
+    let html = doc["content_html"].as_str().unwrap();
+    assert_eq!(html.matches("blyg-tk-gen").count(), 1, "{html}");
+    let at = html.find("blyg-tk-gen").unwrap();
+    let wrapped = &html[at..at + html[at..].find("</div>").expect("a block scope")];
+    assert!(wrapped.contains(GENERATED), "{html}");
+    assert!(!wrapped.contains("A hand-written tail."), "{html}");
+    assert!(html[..at].contains(&t), "{html}");
+    eprintln!(
+        "skipped: a scope typed in front of a generated one (this studio keys its \
+         record by position and takes none from a client)"
+    );
 }
 
 // ----------------------------------------------------------- subscriptions
@@ -3479,13 +3913,30 @@ fn a_token_without_a_scope_says_which() {
     let token = minted["accessToken"].as_str().expect("a token").to_string();
     let api = Api::new(&e.url, Credential::Token(token.clone()));
     assert!(api.count_items().is_ok(), "reading is allowed");
+    // The blyg's challenge names the scope by its wire id…
+    let challenge = match agent()
+        .post(&format!("{}/api/items", e.url))
+        .set("authorization", &format!("Bearer {token}"))
+        .send_json(json!({"mode": "blank", "contentMd": "a draft", "kind": "fragment"}))
+    {
+        Err(ureq::Error::Status(403, r)) => r.header("www-authenticate").unwrap_or("").to_string(),
+        Ok(r) => panic!("a read-only token created an item: {}", r.status()),
+        Err(e) => panic!("expected a 403, got {}", e.kind()),
+    };
+    assert!(
+        challenge.contains("insufficient_scope") && challenge.contains("owner:draft"),
+        "{challenge}"
+    );
+    // …and Burrow tells the owner the permission as Client access prints
+    // it (`api::oauth::permission_name`): the wire id stays on the wire.
     match api.create_item("a draft", Kind::Fragment, None, None) {
         Err(CoreError::Rejected {
             status: 403,
             message,
             ..
         }) => {
-            assert!(message.contains("owner:draft"), "{message}");
+            assert!(message.contains("lacks the draft permission"), "{message}");
+            assert!(!message.contains("owner:draft"), "{message}");
             assert!(message.contains("Client access"), "{message}");
             assert!(!message.contains(&token), "never the token");
         }

@@ -94,7 +94,10 @@ JS
       # Studio 0.28+ budgets API work per minute (120 owner writes, 60 for
       # all tokens together); the suite outruns that in seconds. The app's
       # handling of a 429 has its own test, which lowers the budget again.
-      local v; for v in API_READ_LIMIT API_WRITE_LIMIT API_DELEGATED_READ_LIMIT API_DELEGATED_WRITE_LIMIT; do
+      # The AI budgets (20 model calls a day, 5 per token) likewise: on
+      # contract 7 the tests that need generated text generate it on the
+      # blyg, with a local stand-in model that bills nothing.
+      local v; for v in API_READ_LIMIT API_WRITE_LIMIT API_DELEGATED_READ_LIMIT API_DELEGATED_WRITE_LIMIT AI_DAILY_CALL_LIMIT AI_GRANT_DAILY_CALL_LIMIT; do
         printf '%s=100000\n' "$v"
       done
     } >"$BLYG_E2E_SCRATCH/.dev.vars"

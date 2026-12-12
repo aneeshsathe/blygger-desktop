@@ -163,3 +163,49 @@ fn the_sample_shelf_refuses_at_the_real_ceiling() {
     );
     assert!(!msg.contains("50 posts"), "{msg}");
 }
+
+/// --- upkeep --- The studio's freshness list holds public threads only
+/// (its `freshness.ts` reads `kind = 'thread'`), so a sample post given
+/// quotes is a thread: the list, its rows' posts and the summary's thread
+/// count then agree, as they do on a real blyg. Before the fix the
+/// `upkeep-needs-you` scene's blocked post was a fragment, a row no studio
+/// would list.
+#[test]
+fn the_sample_stale_list_holds_threads_only() {
+    let (b, _) = fake();
+    for post in ["01J9E8B", "01J9PX1"] {
+        assert_eq!(b.item(&LocalId(post.into())).unwrap().kind, Kind::Fragment);
+    }
+    b.add_blocked_quote(&LocalId("01J9E8B".into()));
+    b.add_stale_quote(&LocalId("01J9PX1".into()));
+    let list = b.stale_quotes().unwrap();
+    assert_eq!(list.len(), 3, "{list:?}");
+    for t in &list {
+        let post = b
+            .items()
+            .into_iter()
+            .find(|i| i.server_id.as_ref().map(|s| s.0.as_str()) == Some(t.id.as_str()))
+            .expect("a sample post");
+        assert_eq!(post.kind, Kind::Thread, "{}", t.id);
+        assert!(post.permalink.as_deref().unwrap().contains("/t/"));
+    }
+    let s = b.cached_stale_summary().expect("a summary");
+    assert_eq!(s.affected as usize, list.len());
+    let threads = b
+        .items()
+        .into_iter()
+        .filter(|i| i.kind == Kind::Thread && i.status == Status::Public && i.version > 0)
+        .count();
+    assert_eq!(s.threads as usize, threads, "{s:?}");
+}
+
+/// --- upkeep --- Making a sample post a quoting thread tells the app, as a
+/// sync would: before, the `upkeep-needs-you` scene's post list still said
+/// "fragment" and the status bar counted one thread while the sheet
+/// showed two.
+#[test]
+fn giving_a_sample_post_quotes_says_the_posts_changed() {
+    let (b, rx) = fake();
+    b.add_blocked_quote(&LocalId("01J9E8B".into()));
+    assert!(wait_for(&rx, CoreEvent::ItemsChanged));
+}
