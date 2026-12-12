@@ -148,6 +148,9 @@ fn which_lists_follow_the_feeds_order() {
         Source::Folder("f".into()),
         Source::Sub("sub-ada".into()),
         Source::Own,
+        // Studio's `private` pseudo-source lists in the reader order too
+        // (`reading-data.ts`: `PRIVATE_SQL` filters the ordered identities).
+        Source::Private,
     ] {
         assert!(follows_feed(ReadMode::Reader, &s), "{s:?}");
     }
@@ -595,4 +598,66 @@ mod app {
             );
         }
     }
+}
+
+// ---- one tie rule everywhere (studio 0.78 `reading-data.ts`) ----
+
+fn same_second(sub: &str, id: &str) -> ReadingItem {
+    row(sub, id, 1, "2026-11-01T10:00:00Z", "2026-11-01T10:00:00.500Z")
+}
+
+/// Raw breaks a tie as every list does (`blyg_core::order`): a blyg's
+/// subscription id, then the post's id, ascending.
+#[test]
+fn raw_breaks_ties_as_every_list_does() {
+    let rows = vec![
+        same_second("sub-b", "a"),
+        same_second("sub-a", "b"),
+        same_second("sub-a", "a"),
+        row("sub-a", "older", 1, "2026-11-01T09:00:00Z", "2026-11-01T09:00:00Z"),
+    ];
+    let mut shown: Vec<usize> = (0..rows.len()).collect();
+    raw_order(&rows, &mut shown);
+    let mut sorted = rows.clone();
+    blyg_core::order::sort_reading(&mut sorted);
+    let all: Vec<usize> = (0..sorted.len()).collect();
+    assert_eq!(ids(&rows, &shown), ids(&sorted, &all));
+    assert_eq!(ids(&rows, &shown), ["a", "b", "a", "older"]);
+    assert_eq!(rows[shown[0]].subscription_id.as_str(), "sub-a");
+}
+
+/// Rows the pace-layered order hasn't placed yet (they arrived since) go
+/// on top, as the studio's do, and among themselves break ties as the
+/// studio's (`at DESC, source ASC, sub ASC, id ASC` with one `at`).
+#[test]
+fn rows_not_yet_placed_break_ties_as_the_studios() {
+    let mut rows = sample();
+    rows.extend([same_second("sub-b", "n1"), same_second("sub-a", "n2")]);
+    let mut mine = same_second(OWN_SUBSCRIPTION, "n0");
+    mine.origin = "https://blyg.example.com/".into();
+    rows.push(mine);
+    let mut feed = Feed::new(ReaderOrder::PaceLayered);
+    feed.rebuild(&rows[..3], &Default::default());
+    let mut shown: Vec<usize> = (0..rows.len()).rev().collect();
+    arrange(&rows, &mut shown, ReadMode::Reader, &Source::Smart(Smart::All), &feed);
+    assert_eq!(&ids(&rows, &shown)[..3], ["n2", "n1", "n0"]);
+}
+
+/// Studio floats nothing: a post edited since you read it keeps its place
+/// in every list (hoppers, Private, Mentions, the smart feeds); the dot and
+/// the "edited" badge say it changed.
+#[test]
+fn no_list_floats_a_post_edited_since_you_read_it() {
+    let mut rows = sample();
+    // b (11:00), read at v1, now at v2 without a new date.
+    rows[1].version = 2;
+    rows[1].read_version = Some(1);
+    let mut sorted = rows.clone();
+    blyg_core::order::sort_reading(&mut sorted);
+    let listed: Vec<String> = super::vm::order(sorted.clone())
+        .iter()
+        .map(|r| r.remote_id.to_string())
+        .collect();
+    let all: Vec<usize> = (0..sorted.len()).collect();
+    assert_eq!(listed, ids(&sorted, &all));
 }

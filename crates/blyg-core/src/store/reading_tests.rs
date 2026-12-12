@@ -1028,3 +1028,51 @@ fn unread_count_includes_posts_edited_since_you_read_them() {
         .unwrap();
     assert_eq!(s.unread_count(), 1);
 }
+
+/// Rows stored by an earlier Burrow carry the key it sorted by (a post's
+/// own date, to the millisecond). Opening the store keys them again by the
+/// studio's (the earlier of the date and the arrival, to the second), so a
+/// post dated ahead stops holding the top.
+#[test]
+fn rows_stored_under_the_old_key_are_keyed_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("v24.db");
+    let row = |rid: &str, updated: &str, observed: &str| {
+        serde_json::json!({
+            "subscription_id": "s", "remote_id": rid, "subscription_title": "s",
+            "origin": "https://b.example/", "kind": "fragment", "state": "current",
+            "version": 1, "created": updated, "updated": updated,
+            "observed_at": observed, "content_md": rid, "content_html": "",
+            "author": null, "page": null, "thumb": null, "hoppers": []
+        })
+        .to_string()
+    };
+    {
+        let mut c = rusqlite::Connection::open(&path).unwrap();
+        // The schema before the studio's key (the trash tables, studio 0.78).
+        super::schema::migrate_to(&mut c, 24).unwrap();
+        for (rid, updated, observed) in [
+            ("AHEAD", "2027-01-01T00:00:00Z", "2026-11-15T10:00:00Z"),
+            ("PLAIN", "2026-11-15T11:00:00Z", "2026-11-15T11:00:05Z"),
+        ] {
+            c.execute(
+                "INSERT INTO reading (subscription_id, remote_id, origin, observed_at, state, version, json, sort_at) \
+                 VALUES ('s', ?1, 'https://b.example/', ?2, 'current', 1, ?3, ?4)",
+                rusqlite::params![
+                    rid,
+                    observed,
+                    row(rid, updated, observed),
+                    crate::util::iso_from_ms(crate::util::parse_ts_ms(updated).unwrap())
+                ],
+            )
+            .unwrap();
+        }
+    }
+    let s = Store::open(&path).unwrap();
+    let ids: Vec<String> = s
+        .reading()
+        .into_iter()
+        .map(|r| r.remote_id.into_string())
+        .collect();
+    assert_eq!(ids, ["PLAIN", "AHEAD"]);
+}

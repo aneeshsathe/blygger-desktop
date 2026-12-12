@@ -24,6 +24,7 @@ mod crate_graph;
 mod dictionary;
 mod doc_paths;
 mod e2e;
+mod generated_titles;
 mod helpers;
 mod install_command;
 mod lint_exceptions;

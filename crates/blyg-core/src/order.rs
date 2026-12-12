@@ -177,3 +177,7 @@ pub fn feed_positions<'a>(
 #[cfg(test)]
 #[path = "order_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "order_oracle_tests.rs"]
+mod oracle;

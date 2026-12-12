@@ -42,6 +42,7 @@ fn item(sid: Option<&str>, updated: &str) -> Item {
         content_md: "Own post".into(),
         created: updated.into(),
         updated: updated.into(),
+        server_updated: Some(updated.into()),
         permalink: None,
         stub_of: None,
         forked_from: None,
@@ -208,11 +209,11 @@ fn your_rows_merge_into_the_list_by_the_same_order() {
         crate::own::row(&i, "https://blyg.example.com").unwrap()
     };
     let own = vec![
-        mine("o1", "2026-11-15T09:00:00Z"), // ties with c: "~own" > "s1"
+        mine("o1", "2026-11-15T09:00:00Z"), // ties with c: imported first
         mine("o2", "2026-11-15T10:30:00+00:00"),
     ];
     let merged = crate::own::merge(theirs.clone(), own.clone());
-    assert_eq!(ids(&merged), ["a", "o2", "b", "o1", "c"]);
+    assert_eq!(ids(&merged), ["a", "o2", "b", "c", "o1"]);
     // The same as sorting everything at once.
     let mut all = theirs;
     all.extend(own);
@@ -307,4 +308,63 @@ fn the_pace_layered_feed_climbs_an_edit_one_place() {
     let mut rows = vec![b.clone(), c.clone(), a.clone()];
     sort_reading(&mut rows);
     assert_eq!(rows[0].remote_id.as_str(), "a");
+}
+
+// ---- studio 0.78's chronological order (`reading-data.ts`) ----
+
+/// Rows dated the same break ties as the studio's `readingData` does:
+/// `at DESC, source ASC, sub ASC, id ASC`, so a blyg's posts come before
+/// your own in the same second, then by subscription and id, ascending.
+#[test]
+fn ties_break_imported_first_then_subscription_and_id_ascending() {
+    let at = "2026-11-15T10:00:00Z";
+    let mut v = vec![
+        rrow("s2", "a", Some(at), at),
+        rrow("s1", "b", Some(at), at),
+        rrow("s1", "a", Some(at), at),
+    ];
+    let own = crate::own::row(&item(Some("A0"), at), "https://blyg.example.com").unwrap();
+    v.push(own.clone());
+    sort_reading(&mut v);
+    let keys: Vec<(String, String)> = v
+        .iter()
+        .map(|r| (r.subscription_id.to_string(), r.remote_id.to_string()))
+        .collect();
+    let want = [("s1", "a"), ("s1", "b"), ("s2", "a"), ("~own", "A0")];
+    assert_eq!(
+        keys,
+        want.map(|(s, i)| (s.to_string(), i.to_string()))
+    );
+    // `own::merge` puts yours after a blyg's row of the same second.
+    let mut theirs = v.clone();
+    theirs.retain(|r| !crate::own::is_own_row(r));
+    assert_eq!(crate::own::merge(theirs, vec![own]), v);
+}
+
+/// An imported post is at the earlier of its own date and when your blyg
+/// saw it (`MIN(updated, observed_at)`), so a post dated ahead counts from
+/// when it came in; one with no date, from when it came in.
+#[test]
+fn an_imported_post_is_at_the_earlier_of_its_date_and_its_arrival() {
+    let mut v = vec![
+        rrow("s", "ahead", Some("2027-01-01T00:00:00Z"), "2026-11-15T10:00:00Z"),
+        rrow("s", "plain", Some("2026-11-15T11:00:00Z"), "2026-11-15T11:00:05Z"),
+        rrow("s", "undated", None, "2026-11-15T10:30:00Z"),
+    ];
+    sort_reading(&mut v);
+    assert_eq!(ids(&v), ["plain", "undated", "ahead"]);
+}
+
+/// The studio compares dates to the whole second (`strftime('%Y-%m-%dT%H:%M:%SZ')`):
+/// two posts in one second tie, whatever their milliseconds, and the tie
+/// rule orders them.
+#[test]
+fn dates_compare_to_the_whole_second() {
+    let mut v = vec![
+        rrow("s", "b", Some("2026-11-15T10:00:00.900Z"), "2026-11-15T10:00:00.900Z"),
+        rrow("s", "a", Some("2026-11-15T10:00:00.100+00:00"), "2026-11-15T10:00:00.100Z"),
+        rrow("s", "c", Some("2026-11-15T09:59:59.999Z"), "2026-11-15T09:59:59.999Z"),
+    ];
+    sort_reading(&mut v);
+    assert_eq!(ids(&v), ["a", "b", "c"]);
 }
