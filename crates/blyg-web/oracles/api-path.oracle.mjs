@@ -82,10 +82,17 @@ const PIECES = [
   '?', '#', '&', '=', ':', '@', '%', 'items', 'x',
 ];
 const HEADS = ['/api/', '/api', '/', '', '/API/', '/api//', 'https://evil.example/api/', '//evil.example/api/'];
-const piece = fc.oneof(fc.constantFrom(...PIECES), fc.string({ unit: 'binary', maxLength: 4 }));
+// Ordinary pieces are weighted up, so about half the generated paths are
+// ones apiPath accepts and both sides of the boundary are searched.
+const ORDINARY = ['items', 'x', '/', 'abc', '01H8', '.', '-', '_', '~', 'a.b', 'limit=1'];
+const piece = fc.oneof(
+  { weight: 6, arbitrary: fc.constantFrom(...ORDINARY) },
+  { weight: 1, arbitrary: fc.constantFrom(...PIECES) },
+  { weight: 1, arbitrary: fc.string({ unit: 'binary', maxLength: 4 }) },
+);
 const sentHistory = fc.record({
   mount: fc.constantFrom(...MOUNTS),
-  head: fc.constantFrom(...HEADS),
+  head: fc.oneof({ weight: 6, arbitrary: fc.constant('/api/') }, { weight: 1, arbitrary: fc.constantFrom(...HEADS) }),
   pieces: fc.array(piece, { maxLength: 8 }),
 });
 
@@ -133,12 +140,12 @@ oracleProperty({
       {
         name: 'dot dot then a query',
         enters: ['escape-shaped'],
-        build: (g) => ({ ...g, head: '/api/', pieces: ['..', '?', ...g.pieces] }),
+        build: (g) => ({ ...g, head: '/api/', pieces: ['..', '?', ...g.pieces.slice(0, 6)] }),
       },
       {
         name: 'dot dot then a fragment',
         enters: ['escape-shaped'],
-        build: (g) => ({ ...g, head: '/api/', pieces: ['..', '#', ...g.pieces] }),
+        build: (g) => ({ ...g, head: '/api/', pieces: ['..', '#', ...g.pieces.slice(0, 6)] }),
       },
       {
         name: 'a tab inside dot dot',

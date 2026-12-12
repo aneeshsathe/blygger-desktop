@@ -44,9 +44,15 @@ export const SITE = location.origin + (MOUNT ?? '');
 
 /** Whether `path` is a same-origin owner-API path (and nothing else): no
     dot segments or backslashes, encoded or not, in the path (an encoded
-    origin in the query is ordinary), and none at all without a mount. */
+    origin in the query is ordinary), and none at all without a mount.
+    The URL parser deletes TAB, LF and CR anywhere and trims C0 controls
+    and spaces from the end before it resolves dot segments, and a dot
+    segment ends at `?` or `#` as well as `/`: so those characters are
+    refused, and a dot segment is one wherever it ends. Judged from outside
+    by oracles/api-path.oracle.mjs (L1-L4). */
 export function apiPath(path) {
-  return MOUNT !== null && typeof path === 'string' && path.startsWith(API) && !/\/\.\.?(\/|$)|\\|\/\/|^[a-z]+:/i.test(path) &&
+  return MOUNT !== null && typeof path === 'string' && path.startsWith(API) && !/\/\.\.?([/?#]|$)|\\|\/\/|^[a-z]+:/i.test(path) &&
+    !/[\t\n\r]|[\0- ]$/.test(path) &&
     !/%2e|%2f|%5c/i.test(path.split('?')[0]);
 }
 

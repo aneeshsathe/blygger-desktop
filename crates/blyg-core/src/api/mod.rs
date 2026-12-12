@@ -591,6 +591,7 @@ impl Api {
     /// A request with the credential on it, and the browser sign-in's
     /// access token it carries (for the 401 retry).
     fn request_url(&self, method: &str, url: &str) -> Result<(ureq::Request, Option<String>)> {
+        refuse_dot_segment(&self.base, url)?;
         let r = self
             .agent
             .request(method, url)
@@ -2124,11 +2125,41 @@ pub fn settings_body(s: &Settings) -> Value {
     Value::Object(body)
 }
 
-/// Percent-encode a path segment.
+/// Percent-encode a path segment. `.` stays as it is, so an id made only
+/// of dots would make a dot segment: [`refuse_dot_segment`] stops such a
+/// request before it is sent.
 fn enc(s: &str) -> String {
     url::form_urlencoded::byte_serialize(s.as_bytes())
         .collect::<String>()
         .replace('+', "%20")
+}
+
+/// Refuse a request whose path, after the blyg's `base`, has a segment
+/// made only of dots (`.`, `..`, `...`; `%2e` counts as a dot, and TAB, LF
+/// and CR, which URL parsing deletes, count as nothing). The parser
+/// resolves `.` and `..`, so `/api/reading/../../read` would leave the
+/// owner API with the credential on it; server ids are minted and never
+/// look like that. Every request with the owner's credential checks here
+/// first (`request_url`, `session_call`), whichever builder spliced the id.
+fn refuse_dot_segment(base: &str, url: &str) -> Result<()> {
+    let rest = url.strip_prefix(base).unwrap_or(url);
+    let path = rest.split(['?', '#']).next().unwrap_or(rest);
+    let dots = path.split('/').any(|seg| {
+        let seg: String = seg
+            .chars()
+            .filter(|c| !matches!(c, '\t' | '\n' | '\r'))
+            .collect::<String>()
+            .to_ascii_lowercase()
+            .replace("%2e", ".");
+        !seg.is_empty() && seg.chars().all(|c| c == '.')
+    });
+    if dots {
+        return Err(CoreError::Other(format!(
+            "Burrow didn't send {}: an id made only of dots makes a dot segment, which would leave your blyg's /api/",
+            url_path(url)
+        )));
+    }
+    Ok(())
 }
 
 /// A 2xx/3xx answer: its status, `ETag` and body text (empty for a 304).

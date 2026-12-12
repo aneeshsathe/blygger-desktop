@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::auth::{self, Credential};
 use super::wire::Published;
-use super::{Api, Body, enc, read_json};
+use super::{Api, Body, enc, read_json, refuse_dot_segment};
 use crate::access_ai::{
     AccessGate, AiModels, Authorization, ChangeCategory, ChangeClass, DraftedNote,
     NewAuthorization, NewToken, PublishExtras, ServerAiSettings,
@@ -55,6 +55,7 @@ impl Api {
     fn session_call(&self, method: &str, path: &str, body: Option<Value>) -> Result<Value> {
         let body = body.map_or(Body::None, Body::Json);
         let url = format!("{}{}", self.base, path);
+        refuse_dot_segment(&self.base, &url)?;
         let send = |cookie: &str| {
             let r = self
                 .agent
