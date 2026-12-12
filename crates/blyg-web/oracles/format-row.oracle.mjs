@@ -60,6 +60,11 @@ async function loadWasm() {
   writeFileSync(file, glue);
   const m = await import(pathToFileURL(file).href);
   m.initSync({ module: readFileSync(join(PKG, 'blyg_web_bg.wasm')) });
+  // A build from before the row (no `format_edit`) would fail every law
+  // with a counterexample that says nothing about the row: say what it is.
+  if (typeof m.format_edit !== 'function') {
+    throw new Error(`${PKG} is a wasm build older than the Aa row (no format_edit): rebuild it with crates/blyg-web/serve.sh --build-only, or delete it to skip this file`);
+  }
   return m;
 }
 

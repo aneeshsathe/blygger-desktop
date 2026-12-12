@@ -424,7 +424,8 @@ fn web_reading_and_posts_follow_native_order() {
     assert_eq!(shown, native_reading(&me));
 
     // `a` publishes three posts inside one second: `updated DESC, id DESC`
-    // in Posts and among the Reading rows, on the web as natively.
+    // in Posts, the studio reader's order among the Reading rows, on the
+    // web as natively.
     let mut mine = Vec::new();
     for attempt in 0..5 {
         // Start just after a second turns over.
@@ -480,7 +481,18 @@ fn web_reading_and_posts_follow_native_order() {
         .filter(|id| mine.iter().any(|m| m == id))
         .map(str::to_string)
         .collect();
-    assert_eq!(own_rows, want, "Reading: yours in the same order");
+    // Reading breaks a tie its own way (`id ASC`, `order::tie_cmp`), not
+    // Posts' `id DESC`: the studio's chronological reader is the reference.
+    let studio_rows: Vec<String> = studio_lens(&url_a, &tok_a, "order=newest")
+        .into_iter()
+        .filter(|(s, r)| s == blyg_core::OWN_SUBSCRIPTION && mine.contains(r))
+        .map(|(_, r)| r)
+        .collect();
+    assert_eq!(studio_rows.len(), 3, "the studio's reader lists all three");
+    assert_eq!(
+        own_rows, studio_rows,
+        "Reading: yours in the studio's order"
+    );
     assert_eq!(shown, native_reading(&me), "and the whole list as native");
     eprintln!(
         "web order: {} reading rows, {} posts, matched native",
