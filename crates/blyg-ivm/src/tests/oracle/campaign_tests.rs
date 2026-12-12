@@ -42,7 +42,9 @@ fn panic_text(run: impl FnOnce()) -> String {
 fn a_campaign_runs_three_fixed_seeds_and_one_random_one() {
     assert_eq!(campaign::seeds(RngSeed::Random, || 99), vec![1, 2, 3, 99]);
     assert_eq!(
-        campaign::seeds(RngSeed::Fixed(42), || unreachable!("no random seed is drawn")),
+        campaign::seeds(RngSeed::Fixed(42), || unreachable!(
+            "no random seed is drawn"
+        )),
         vec![42],
         "a forced seed is the only one run"
     );
@@ -55,9 +57,15 @@ fn a_campaign_runs_three_fixed_seeds_and_one_random_one() {
 fn each_seed_runs_a_quarter_of_the_budget() {
     let c = named("each_seed_runs_a_quarter_of_the_budget", 256);
     let cases = RefCell::new(0);
-    campaign::run_with(&c, RngSeed::Random, || 99, &(0u32..1000), |_| {
-        *cases.borrow_mut() += 1;
-    });
+    campaign::run_with(
+        &c,
+        RngSeed::Random,
+        || 99,
+        &(0u32..1000),
+        |_| {
+            *cases.borrow_mut() += 1;
+        },
+    );
     assert_eq!(*cases.borrow(), 256, "four seeds of 64");
 
     *cases.borrow_mut() = 0;
@@ -79,9 +87,15 @@ fn each_seed_runs_a_quarter_of_the_budget() {
 fn a_failure_names_its_seed_and_the_line_that_replays_it() {
     let c = named("a_failure_names_its_seed_and_the_line_that_replays_it", 256);
     let text = panic_text(|| {
-        campaign::run_with(&c, RngSeed::Random, || 99, &(0u32..1000), |x| {
-            assert!(x < 500, "{x} is too large");
-        });
+        campaign::run_with(
+            &c,
+            RngSeed::Random,
+            || 99,
+            &(0u32..1000),
+            |x| {
+                assert!(x < 500, "{x} is too large");
+            },
+        );
     });
     assert!(text.contains("at seed 1"), "the first fixed seed: {text}");
     assert!(
@@ -121,9 +135,15 @@ fn an_ignored_campaigns_replay_line_says_so() {
 fn a_replay_runs_the_cases_its_seed_ran_in_the_campaign() {
     let c = named("a_replay_runs_the_cases_its_seed_ran_in_the_campaign", 40);
     let seen = RefCell::new(Vec::new());
-    campaign::run_with(&c, RngSeed::Random, || 99, &(0u32..1_000_000), |x| {
-        seen.borrow_mut().push(x);
-    });
+    campaign::run_with(
+        &c,
+        RngSeed::Random,
+        || 99,
+        &(0u32..1_000_000),
+        |x| {
+            seen.borrow_mut().push(x);
+        },
+    );
     let whole = seen.take();
     assert_eq!(whole.len(), 40);
 

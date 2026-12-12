@@ -170,10 +170,7 @@ impl Reach {
             | Self::RefusesCountBelowZero
             | Self::RefusesEmptyDelta => {
                 let illegal = self.illegal().expect("a refusal reach names its refusal");
-                refusals
-                    .get(census::named(&illegal))
-                    .copied()
-                    .unwrap_or(0)
+                refusals.get(census::named(&illegal)).copied().unwrap_or(0)
             }
         }
     }
@@ -207,7 +204,12 @@ impl Reach {
             // Four rows tie at slot 0 across ranks 0 to 3, so the class
             // straddles the window's first rank, and one of them changes.
             Self::BoundaryTie => {
-                let before = world(&[(0, row(0, 0)), (1, row(0, 0)), (2, row(0, 0)), (3, row(0, 0))]);
+                let before = world(&[
+                    (0, row(0, 0)),
+                    (1, row(0, 0)),
+                    (2, row(0, 0)),
+                    (3, row(0, 0)),
+                ]);
                 let mut after = before.clone();
                 after.insert(1, row(0, 1));
                 vec![before, after]
