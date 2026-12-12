@@ -253,3 +253,20 @@ html[data-mode="live"] .keys.on{display:block}
 @keyframes from-l{from{transform:translateX(-28px);opacity:.3}to{transform:none;opacity:1}}
 #d-post.from-r{animation:from-r .2s ease-out}#d-post.from-l{animation:from-l .2s ease-out}
 #d-ractions button.step{min-width:28px;color:var(--wmuted)}#d-ractions button.step:disabled{opacity:.3}
+
+/* ---------------------------------------------------------------- web 0.78 */
+/* The TK position warning over the editor: a note, not a dialog. */
+.tkwarn { margin: 6px 10px; padding: 6px 10px; border-radius: var(--radius, 6px); font: 12.5px/1.45 var(--fui);
+  background: color-mix(in srgb, var(--c-warn, #c98a00) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c-warn, #c98a00) 45%, transparent); }
+/* The Aa formatting row (studio 0.78), between the text and the bar. */
+.fmt { display: flex; align-items: center; gap: 4px; padding: 2px 8px; flex-wrap: wrap; }
+.fmt button { font: 13px/1 var(--fui); min-height: 32px; min-width: 32px; padding: 4px 8px; border-radius: 6px;
+  border: 1px solid transparent; background: transparent; color: inherit; cursor: pointer; }
+.fmt button:hover, .fmt button:focus-visible { border-color: var(--line, #dcd6c9); }
+.fmt .fmt-toggle { color: var(--muted, #6b665d); }
+.fmt .fmt-row { display: flex; flex-wrap: wrap; gap: 2px; }
+.fmt mark { padding: 0 2px; }
+.w-opt { display: block; width: 100%; text-align: left; padding: 10px; margin: 4px 0; font: inherit; border-radius: 6px;
+  border: 1px solid var(--line, #dcd6c9); background: transparent; color: inherit; cursor: pointer; }
+/* The [[ picker's order chip. */
+.pick-sort { margin: 4px 0 6px; }

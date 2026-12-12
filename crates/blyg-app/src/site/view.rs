@@ -1020,6 +1020,15 @@ impl MainView {
                     f.links_opml = f.links_opml.map(|b| !b)
                 }))
             })
+            // --- settings 0.78 --- each blog on the blogroll as its own link.
+            .when_some(f.links_blogroll, |d, on| {
+                d.child(
+                    self.site_check("site-links-blogroll", on, site::LINKS_BLOGROLL_LABEL, None, cx, |f| {
+                        f.links_blogroll = f.links_blogroll.map(|b| !b)
+                    })
+                    .debug_selector(|| "site-links-blogroll".into()),
+                )
+            })
             .when_some(f.links_blygger_org, |d, on| {
                 d.child(self.site_check("site-links-org", on, "Made with Blygger (blygger.org)", None, cx, |f| {
                     f.links_blygger_org = f.links_blygger_org.map(|b| !b)
@@ -1070,6 +1079,20 @@ impl MainView {
                         }),
                 )
                 .child(self.site_hint("PNG, JPEG, GIF, WebP or SVG. It's public: it's on your pages and in blyg.json.", p))
+            })
+            // --- settings 0.78 --- the avatar as a post's link-preview image.
+            .when_some(f.social_avatar, |d, on| {
+                d.child(
+                    self.site_check(
+                        "site-social-avatar",
+                        on,
+                        site::SOCIAL_AVATAR_LABEL,
+                        Some(site::SOCIAL_AVATAR_HINT),
+                        cx,
+                        |f| f.social_avatar = f.social_avatar.map(|b| !b),
+                    )
+                    .debug_selector(|| "site-social-avatar".into()),
+                )
             })
             .when(f.author_url.is_some(), |d| {
                 d.child(self.site_heading("Author URL", p))
@@ -1204,3 +1227,8 @@ impl MainView {
             .into_any_element()
     }
 }
+
+// --- settings 0.78 --- socialAvatar and linksBlogroll in the sheet.
+#[cfg(test)]
+#[path = "settings_078_tests.rs"]
+mod settings_078_tests;

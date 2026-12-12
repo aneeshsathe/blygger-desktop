@@ -5,8 +5,9 @@
 //! so the editor applies it as one undo step.
 //!
 //! No GPUI here and nothing but `std`, so another front end can include
-//! this file by path (`#[path]`) and share the transforms as written. Bold
-//! and italic are `format.rs`'s `emphasis`; the rest are studio 0.78's
+//! this file by path (`#[path]`) and share the transforms as written (the
+//! web app does: `crates/blyg-web/src/web_format.rs`). Bold and italic are
+//! [`emphasis`] (studio's `formatEdit`); the rest are studio 0.78's
 //! `format-extras.ts` and `format-shortcuts.ts` (`linkEdit`), in byte
 //! offsets where the studio counts UTF-16 units.
 
@@ -24,6 +25,131 @@ impl FormatEdit {
     /// The whole text after the edit.
     pub fn apply(&self, text: &str) -> String {
         format!("{}{}{}", &text[..self.from], self.insert, &text[self.to..])
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Emphasis {
+    Bold,
+    Italic,
+}
+
+impl Emphasis {
+    fn width(self) -> usize {
+        match self {
+            Emphasis::Bold => 2,
+            Emphasis::Italic => 1,
+        }
+    }
+
+    /// Asterisks in a run: 1 italic, 2 bold, 3 both.
+    fn is_on(self, run: usize) -> bool {
+        match self {
+            Emphasis::Bold => run >= 2,
+            Emphasis::Italic => run % 2 == 1,
+        }
+    }
+}
+
+fn stars(s: &str) -> usize {
+    s.bytes().take_while(|b| *b == b'*').count()
+}
+
+fn end_stars(s: &str) -> usize {
+    s.bytes().rev().take_while(|b| *b == b'*').count()
+}
+
+fn wrap_line(line: &str, kind: Emphasis, on: bool) -> String {
+    let w = kind.width();
+    let core = line.trim();
+    let lead = &line[..line.len() - line.trim_start().len()];
+    let tail = &line[line.trim_end().len()..];
+    let mark = "*".repeat(w);
+    let middle = if on {
+        format!("{mark}{core}{mark}")
+    } else {
+        core.get(w..core.len().saturating_sub(w))
+            .unwrap_or_default()
+            .to_string()
+    };
+    format!("{lead}{middle}{tail}")
+}
+
+/// `emphasis`: bold or italic on the selection `from..to` of `text`, or off
+/// when it's already on (markers selected, or just outside the selection).
+pub fn emphasis(text: &str, from: usize, to: usize, kind: Emphasis) -> FormatEdit {
+    let picked = &text[from..to];
+    let w = kind.width();
+    // Across lines each line is wrapped on its own: emphasis can't span a
+    // paragraph.
+    if picked.contains('\n') {
+        let lines: Vec<&str> = picked.split('\n').collect();
+        let filled: Vec<&&str> = lines.iter().filter(|l| !l.trim().is_empty()).collect();
+        let all_on = !filled.is_empty()
+            && filled.iter().all(|l| {
+                // A line of only asterisks is text, not markers (studio#168).
+                let core = l.trim();
+                let run = stars(core).min(end_stars(core));
+                core.len() > run * 2 && kind.is_on(run)
+            });
+        let insert = lines
+            .iter()
+            .map(|l| {
+                if l.trim().is_empty() {
+                    l.to_string()
+                } else {
+                    wrap_line(l, kind, !all_on)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let end = from + insert.len();
+        return FormatEdit {
+            from,
+            to,
+            insert,
+            start: from,
+            end,
+        };
+    }
+    // Spaces stay outside the markers, or markdown doesn't read emphasis.
+    // Only spaces picked: an empty pair after them (studio#168).
+    let lead = picked.len() - picked.trim_start().len();
+    let tail = picked.len() - picked.trim_end().len();
+    let a = from + lead;
+    let b = (to - tail).max(a);
+    let inner = &text[a..b];
+    // Markers selected along with the words.
+    let inner_run = stars(inner).min(end_stars(inner));
+    if !inner.is_empty() && inner.len() > inner_run * 2 && kind.is_on(inner_run) {
+        let bare = inner[w..inner.len() - w].to_string();
+        let end = a + bare.len();
+        return FormatEdit {
+            from: a,
+            to: b,
+            insert: bare,
+            start: a,
+            end,
+        };
+    }
+    // Markers just outside the selection, or around the caret.
+    let run = end_stars(&text[..a]).min(stars(&text[b..]));
+    if kind.is_on(run) {
+        return FormatEdit {
+            from: a - w,
+            to: b + w,
+            insert: inner.to_string(),
+            start: a - w,
+            end: a - w + inner.len(),
+        };
+    }
+    let mark = "*".repeat(w);
+    FormatEdit {
+        from: a,
+        to: b,
+        insert: format!("{mark}{inner}{mark}"),
+        start: a + w,
+        end: a + w + inner.len(),
     }
 }
 

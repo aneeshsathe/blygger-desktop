@@ -2,8 +2,8 @@
   "about": "Budgets for Burrow web's flow pass (scripts/browser-web-flow-pass.sh). Per journey and viewport: worstSettleMs (the slowest step, input to a quiet page), settleMs (all steps), cls (layout shift, Chromium), inputs (clicks, taps and keys), listJumpPx (how far the card in view may move when posts come in above it: a move past it is a kept-state loss, scripts/web-flow-burrow.mjs `anchorKept`). Unless a journey says otherwise, every one must have no jumps, flicker, spinners under 150 ms, empty states flashing before data, duplicate requests in a step, focus misses, or lost scroll, selection or text. Lower a number when a change beats it; raise one only with the reason in the commit.",
   "journeys": {
     "open-to-read": {
-      "desktop": { "worstSettleMs": 1500, "settleMs": 2000, "cls": 0.05, "inputs": 2 },
-      "phone": { "worstSettleMs": 1500, "settleMs": 2000, "cls": 0.05, "inputs": 2 }
+      "desktop": { "worstSettleMs": 1500, "settleMs": 2000, "cls": 0.05, "inputs": 1 },
+      "phone": { "worstSettleMs": 1500, "settleMs": 2000, "cls": 0.05, "inputs": 1 }
     },
     "catch-up": {
       "desktop": { "worstSettleMs": 1500, "settleMs": 3000, "cls": 0.05, "inputs": 7 },

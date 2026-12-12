@@ -95,10 +95,10 @@ impl MainView {
                 v.reading.subs = v.backend.subscriptions();
                 v.reading.trash = v.backend.subscription_trash();
                 let msg = match r {
-                    Ok(Some(title)) => format!("Restored {title}; its posts are coming back"),
-                    Ok(None) => "Deleted for good".to_string(),
+                    Ok(Some(title)) => blyg_core::trash::restored_toast(&title),
+                    Ok(None) => blyg_core::trash::PURGED.to_string(),
                     Err(blyg_core::CoreError::NotFound) => {
-                        "It had already left your blyg's trash".to_string()
+                        blyg_core::trash::ALREADY_GONE.to_string()
                     }
                     Err(e) => format!("Couldn't change the trash: {e}"),
                 };
@@ -156,7 +156,7 @@ impl MainView {
                         self.chip(
                             format!("trash-purge-{i}"),
                             if confirming {
-                                "Delete it and its marks for good?"
+                                blyg_core::trash::PURGE_CONFIRM
                             } else {
                                 "Delete now"
                             },
@@ -183,7 +183,7 @@ impl MainView {
                         .text_color(p.muted)
                         .rule_b(&p)
                         .child(format!("Trash · {}", trash.entries.len()))
-                        .child("deleted after 30 days"),
+                        .child(blyg_core::trash::TRASH_NOTE),
                 )
                 .children(rows)
                 .into_any_element(),

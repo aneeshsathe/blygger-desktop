@@ -98,6 +98,7 @@ export function render({ loadEditor = false } = {}) {
         const [a, b] = [ta.selectionStart, ta.selectionEnd];
         ta.value = c.content;
         if (document.activeElement === ta && id === shownId) ta.setSelectionRange(a, b);
+        S.B.tk_given(); // --- web 0.78 --- the text the editor was given
       }
       ta.placeholder = c.status === 'new' ? 'Write something…' : '';
       shownId = id;
@@ -113,6 +114,9 @@ export function render({ loadEditor = false } = {}) {
     const so = $('#p-stubof');
     so.hidden = !c.stub_of; so.textContent = c.stub_of ?? '';
     conflictBanner($('#p-conflict'), c, () => { render({ loadEditor: true }); touched(); });
+    // --- web 0.78 --- the TK position warning, and Discard in plain view.
+    Wr.tkWarning($('#p-tkwarn'), c);
+    $('#p-discard').hidden = !c.discard_offer;
     publishState($('#p-bar'), c);
     if (previewing) schedulePreview();
   }
@@ -170,9 +174,9 @@ function renderStream() {
   if (agDraw($('#p-stream'), (k) => openReading(k))) { streamShown = 0; return; } // --- web-agentic ---
   streamShown = R.rows.length;
   rankEnsure(streamN); // --- reader order --- the blyg's rank, as deep as shown
-  drawList($('#p-stream'), orderBarHtml(JSON.parse(S.B.wr_order_control())) + (R.rows.length
+  drawList($('#p-stream'), orderBarHtml(JSON.parse(S.B.wr_order_control())) + (R.rows.length && !S.readingFill
     ? R.rows.map(cardHtml).join('') + streamMore(R.total - R.rows.length)
-    : R.loading ? LOADING_HTML
+    : R.loading || S.readingFill ? LOADING_HTML
     : `<p class="stream-empty">${esc(R.empty || (unreadOnly ? 'All read.' : 'Nothing matches.'))}</p>`), listId());
 }
 const streamMore = (n) => (n > 0 ? `<p class="stream-more">${n} more…</p>` : '');
@@ -490,6 +494,8 @@ export function initPhone() {
   Wr.attachEditor(ta);
   Wr.setWritingHooks('phone', { openEditor: () => openEditor(), afterDelete: () => leaveEditor() });
   $('#p-wmenu').addEventListener('click', () => Wr.openPostMenu());
+  $('#p-discard').addEventListener('click', () => Wr.askDiscard()); // --- web 0.78 ---
+  Wr.mountFormat($('#p-fmt'), ta); // --- web 0.78 --- the Aa row
   $('#p-wfork').addEventListener('click', () => Wr.askFork(readKey));
   // --- end web-writing ---
   hubUse('phone', {

@@ -81,7 +81,10 @@ async function openStore() {
     initPhone();
     initWebReading(); // --- web-reading --- --- end web-reading ---
     initAgentic(); // --- web-agentic --- the Agentic feed's keys and settings
-    (S.layout === 'phone' ? showPhone : showDesk)(placeOnStart());
+    // A plain load opens on Reading (the Feed), as the studio and the
+    // desktop (0.14) do; an address that names a view (a deep link, or the
+    // place a reload kept) wins. A change of layout below keeps the view.
+    (S.layout === 'phone' ? showPhone : showDesk)(placeOnStart() ?? 'reading');
     document.documentElement.dataset.ready = ''; // style.css: the desk shows from here
     narrow.addEventListener('change', () => {
       chooseLayout();

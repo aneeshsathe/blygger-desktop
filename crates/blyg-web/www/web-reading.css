@@ -186,3 +186,13 @@ a[data-wr-id] { text-decoration-style: dashed; }
 .reading-private #d-wfork, .reading-private #p-wfork,
 .reading-private #d-pmenu, .reading-private #p-pmenu { display: none !important; }
 /* --- end private items --- */
+
+/* --- web 0.78 --- the unsubscribe trash, under the subscriptions. */
+.wr-trash { margin-top: 18px; border-top: 1px solid var(--c-line); padding-top: 6px; }
+.wr-trash .wr-group { margin: 6px 0; font-size: 13px; }
+.wr-trash .wr-group small { display: inline; margin-left: 6px; }
+.wr-trash-row { display: flex; align-items: center; gap: 6px; }
+.wr-trash-row .wr-grow { flex: 1; min-width: 0; }
+.wr-trash-row small { display: block; color: var(--c-muted); font-size: 12.5px; }
+.wr-mini { font: 12.5px/1 var(--fui, system-ui); padding: 6px 9px; min-height: 30px; border-radius: 6px; border: 1px solid var(--c-line); background: transparent; color: inherit; cursor: pointer; }
+.wr-mini.wr-danger { color: var(--c-over); border-color: currentColor; }

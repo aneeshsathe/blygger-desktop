@@ -104,7 +104,8 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 const logged = [];
 page.on('console', (m) => logged.push(m.text()));
-await page.goto(url);
+// A plain load opens on Reading; the checks start from Posts.
+await page.goto(url + '#posts');
 await page.waitForSelector('#list .row', { timeout: 30_000 });
 await page.waitForFunction(() => document.documentElement.dataset.mode === 'live');
 await wait(1500);

@@ -75,6 +75,19 @@ pub(crate) fn offered(answer: &Value) -> HashSet<&'static str> {
         blyg_core::changelog::CHANGELOG_OPERATION,
         offers(answer, blyg_core::changelog::CHANGELOG_OPERATION),
     );
+    // --- web 0.78 --- the unsubscribe trash (`web_trash.rs`).
+    ask(
+        blyg_core::trash::LIST_OPERATION,
+        offers(answer, blyg_core::trash::LIST_OPERATION),
+    );
+    ask(
+        blyg_core::trash::RESTORE_OPERATION,
+        offers(answer, blyg_core::trash::RESTORE_OPERATION),
+    );
+    ask(
+        blyg_core::trash::PURGE_OPERATION,
+        offers(answer, blyg_core::trash::PURGE_OPERATION),
+    );
     on
 }
 

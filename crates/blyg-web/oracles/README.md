@@ -9,6 +9,9 @@ build copies only `www/`.
 |---|---|
 | `api-path.oracle.mjs` | `www/net.js`, the page's one door to the network: L1–L4 and the `enc` model's law |
 | `list-anchor.oracle.mjs` | `www/core.js`'s list place (`anchorOf`, `anchoredScroll`, `arrivedAbove`): A1 the card in view stays put, A2 the "N new ↑" count |
+| `trash.oracle.mjs` | `www/trash.js`'s trash group: T1 shown exactly when there is a trash, T2 no buttons without writes |
+| `image-shrink.oracle.mjs` | `www/image-shrink.js` with a model codec: S1 never grows, S2 GIF/SVG/small untouched, S3 over a limit the best encoding tried, S4 the shape kept |
+| `format-row.oracle.mjs` | `www/format-row.js` against the built wasm's `format_edit`: F1 the row makes the Rust edit, F2 every button is a Rust edit (skips with no `dist/pkg`) |
 | `page.mjs` | loads `www/net.js` as a page at a given address would, with `fetch`, `location` and `localStorage` stubbed |
 | `enc-model.mjs`, `enc-vectors.json` | a JS model of the Rust `enc`, and the table both Rust copies and the model are checked against |
 | `mutants/*.json` | authored mutants for `oracle-gaps --mutants` |

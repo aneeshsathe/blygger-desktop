@@ -1,13 +1,13 @@
 //! --- settings 0.78 --- "Start the change note with the label" no longer
 //! waits for a classifier model (studio 0.78, ROADMAP row 87).
 //!
-//! Studio 0.78's `socialAvatar` and `linksBlogroll` are not here yet: they
-//! need two fields on `blyg_core::site::SiteConfig`, outside this change's
-//! scope (see the branch's report).
+//! Studio 0.78's `socialAvatar` and `linksBlogroll` are Blyg › Site…'s
+//! (`site/settings_078_tests.rs`).
 
 use blyg_core::access_ai::ServerAiSettings;
 
-use crate::app::server_ai::{CATEGORY_HINT, CATEGORY_HINT_NO_MODEL, CATEGORY_LABEL, category_row};
+use crate::app::server_ai::{CATEGORY_LABEL, category_row};
+use blyg_core::access_ai::{CATEGORY_HINT, CATEGORY_HINT_NO_MODEL};
 
 /// "Start the change note with the label" shows, and can be switched,
 /// with no classifier model; its note says what it does then.
