@@ -65,6 +65,12 @@
 //! variant is reached, because a refusal nothing ever asks for is not
 //! proven either.
 //!
+//! These counts are **measured** reach: they say the generator is pointed
+//! the right way, and nothing about any one run. The other half is
+//! [`reach`](super::reach) — a history built by hand for every state here
+//! and every refusal, checked with [`count`] to enter it, and run under the
+//! laws on every run.
+//!
 //! # Measured, at the seed the tests pin
 //!
 //! 400 histories from `domain::script(16)` at seed 5 — 4,017 steps
