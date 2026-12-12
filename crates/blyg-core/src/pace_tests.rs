@@ -223,6 +223,31 @@ fn a_row_without_a_changelog_counts_as_its_first_and_latest_versions() {
     assert!(row_versions(&r, None, false)[1].maintenance);
 }
 
+/// A blyg's post at version 1 with no changelog cached here: the studio
+/// replays it from the changelog it holds, whose version 1 is the post's
+/// publishing, which the wire gives as `updated`; `created` is when its
+/// draft was made. A plain feed's item has no changelog anywhere: its
+/// `created` stands, as in the studio. (A post whose draft and publishing
+/// fall in different seconds was placed a second early.)
+#[test]
+fn a_blyg_post_without_a_changelog_enters_at_its_publishing() {
+    let r = row(
+        "t",
+        1,
+        "2026-11-01T10:00:00Z", // the draft
+        "2026-11-05T10:00:00Z", // published
+        "2026-11-06T00:00:00Z",
+    );
+    let vs = row_versions(&r, None, false);
+    assert_eq!(vs.len(), 1);
+    assert_eq!(vs[0].at, parse_ts_ms("2026-11-05T10:00:00Z").unwrap());
+    assert_eq!(
+        row_versions(&r, None, true)[0].at,
+        parse_ts_ms("2026-11-01T10:00:00Z").unwrap(),
+        "a plain feed's item: its own date"
+    );
+}
+
 /// Studio `importedVersions`: an l0 item (an RSS or other plain feed's,
 /// `row.l0`) lends no quotes, whatever its text names.
 #[test]

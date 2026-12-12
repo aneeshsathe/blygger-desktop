@@ -14,6 +14,7 @@ fn item(sid: &str, status: Status, version: u32, updated: &str) -> Item {
         content_md: format!("Sample note {sid}"),
         created: updated.into(),
         updated: updated.into(),
+        server_updated: Some(updated.into()),
         permalink: Some(format!("{ORIGIN}/f/{sid}")),
         stub_of: None,
         forked_from: None,
@@ -73,4 +74,54 @@ fn a_private_row_has_no_public_version_or_page() {
     for other in [Status::Public, Status::Draft, Status::Withdrawn] {
         assert!(private_row(&item("x", other, 1, "2026-11-23T09:00:00Z"), ORIGIN).is_none());
     }
+}
+
+/// Your post is at the time the blyg gives it (`updated`, which a publish
+/// sets and saving a working copy doesn't move), as the studio's reader
+/// dates it: not when its draft was made, and not when you last typed in
+/// it here.
+#[test]
+fn your_post_is_at_its_publish_time_not_its_draft_or_a_local_edit() {
+    let mut it = item("A1", Status::Public, 1, "2026-11-20T09:00:00Z");
+    it.created = "2026-11-01T08:00:00Z".into();
+    let r = row(&it, ORIGIN).unwrap();
+    assert_eq!(r.sort_at(), "2026-11-20T09:00:00.000Z");
+    // Edited here since: dirty, a newer local `updated`, the blyg's unmoved.
+    let edited = crate::store::saved_locally(&it, "Edited after publishing");
+    assert!(edited.dirty && edited.updated > it.updated);
+    assert_eq!(row(&edited, ORIGIN).unwrap().sort_at(), r.sort_at());
+    // A private post too (its time is its last private publish).
+    let mut p = item("P1", Status::Private, 0, "2026-11-21T09:00:00Z");
+    p.created = "2026-11-02T08:00:00Z".into();
+    let p = crate::store::saved_locally(&p, "Private, edited");
+    assert_eq!(
+        private_row(&p, ORIGIN).unwrap().sort_at(),
+        "2026-11-21T09:00:00.000Z"
+    );
+}
+
+/// A draft made long ago and published now is new to your reader: the
+/// pace-layered Feed takes it in at its publish time (the studio's
+/// `versions.published_at`), on top, not where its draft's date would sink
+/// it.
+#[test]
+fn a_draft_published_later_enters_the_pace_layered_feed_at_its_publish_time() {
+    let at = |h: u32| format!("2026-11-20T{h:02}:00:00Z");
+    let theirs: Vec<ReadingItem> = (10..14)
+        .map(|h| {
+            let mut r = row(&item(&format!("T{h}"), Status::Public, 1, &at(h)), ORIGIN).unwrap();
+            r.subscription_id = "sub-a".into();
+            r.origin = "https://a.example.com/".into();
+            r
+        })
+        .collect();
+    let mut mine = item("MINE", Status::Public, 1, &at(15));
+    mine.created = "2026-11-01T08:00:00Z".into();
+    let mine = crate::store::saved_locally(&mine, "Edited since");
+    let own = row(&mine, ORIGIN).unwrap();
+    let mut rows = theirs.clone();
+    rows.push(own);
+    let pos = crate::order::feed_positions(&rows, |_| None, |_| false);
+    let top = pos.iter().min_by_key(|(_, p)| **p).unwrap().0;
+    assert_eq!(top.1.as_str(), "MINE", "{pos:?}");
 }

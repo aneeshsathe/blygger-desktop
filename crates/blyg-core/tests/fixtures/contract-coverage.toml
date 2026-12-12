@@ -34,10 +34,6 @@ reason = "The raw parameter's one value; Burrow doesn't send the parameter (see 
 
 # --- 0.28.0 wave B (reading tabs, Background rules, readerOrder): add entries below this line only ---
 
-[[exempt]]
-item = "param:listReading/query:order"
-reason = "Burrow orders the Feed itself (blyg_core::pace, a port of the studio's paceLayeredOrder over the local reading list; reading/feed.rs), so it never asks /reading for an order: the list it syncs is the same whichever order the owner chose"
-
 # --- 0.28.0 wave C (rendering, mentions, picker): add entries below this line only ---
 
 # --- 0.28.0 wave E (studio 0.69) ---

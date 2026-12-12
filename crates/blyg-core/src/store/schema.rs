@@ -502,6 +502,12 @@ const MIGRATIONS: &[&str] = &[
     CREATE TABLE trash_hopper_items AS SELECT * FROM hopper_items WHERE 0;
     CREATE INDEX trash_hopper_items_sub ON trash_hopper_items(subscription_id);
     "#,
+    // v25: the studio's chronological key (`order::chrono_at`: the earlier
+    // of a post's date and its arrival, to the second). Every row is keyed
+    // again from its JSON as the store opens (`reading::backfill_sort_at`).
+    r#"
+    UPDATE reading SET sort_at = '';
+    "#,
 ];
 
 /// Returns whether any migration ran.

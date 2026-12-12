@@ -176,15 +176,14 @@ impl Feed {
 /// Whether what's shown follows the Feed's order: the Stream, and every
 /// Reader source but those that keep their own: hoppers, Saved and Raw, as
 /// the studio's (`reading-data.ts`), Burrow's trails, and the Agentic feed.
+/// Mentions and Private follow it, as the studio's do (its `private`
+/// source and `mentioning` filter the ordered list).
 pub fn follows_feed(mode: ReadMode, source: &Source) -> bool {
     mode == ReadMode::Stream
         || !matches!(
             source,
             Source::Hopper(_)
                 | Source::Trail(_)
-                // --- private items --- the notebook is your own posts in
-                // the one list order, not a feed the blyg arranges.
-                | Source::Private
                 | Source::Smart(Smart::Shelf | Smart::Raw | Smart::Agentic)
         )
 }
@@ -207,31 +206,37 @@ pub fn arrange(
         raw_order(rows, shown);
     } else if follows_feed(mode, source) && feed.order == ReaderOrder::PaceLayered {
         // A row with no place yet arrived since: above every place, as the
-        // studio's does. The sort is stable, so those keep their order.
-        shown.sort_by_key(|&i| {
+        // studio's does, those breaking ties by the one rule.
+        let place = |i: usize| {
             rows.get(i)
                 .and_then(|r| feed.place(&vm::key(r)))
                 .map_or(0, |p| p + 1)
+        };
+        shown.sort_by(|&a, &b| {
+            place(a)
+                .cmp(&place(b))
+                .then_with(|| match (rows.get(a), rows.get(b)) {
+                    (Some(ra), Some(rb)) => blyg_core::order::tie_cmp(ra, rb),
+                    _ => std::cmp::Ordering::Equal,
+                })
         });
     }
 }
 
-/// Raw's order (studio's `rawIdentitySql`): newest first by the post's
-/// date, clamped to when it came in; then subscription and remote id,
-/// descending.
+/// Raw's order (studio's `rawIdentitySql`): the chronological order of
+/// every list ([`blyg_core::order::reading_cmp`]: the post's date clamped
+/// to when it came in, to the second, ties by the one rule).
 pub fn raw_order(rows: &[ReadingItem], shown: &mut [usize]) {
-    let at = |r: &ReadingItem| {
-        blyg_core::pace::clamped(
-            r.updated.as_deref().or(r.created.as_deref()),
-            &r.observed_at,
-        )
-        .unwrap_or(i64::MIN)
-    };
-    shown.sort_by(|&a, &b| {
-        let (ra, rb) = (&rows[a], &rows[b]);
-        at(rb)
-            .cmp(&at(ra))
-            .then_with(|| rb.subscription_id.cmp(&ra.subscription_id))
-            .then_with(|| rb.remote_id.cmp(&ra.remote_id))
+    let at: Vec<String> = shown.iter().map(|&i| rows[i].sort_at()).collect();
+    let mut keyed: Vec<(usize, &str)> = shown
+        .iter()
+        .zip(&at)
+        .map(|(&i, a)| (i, a.as_str()))
+        .collect();
+    keyed.sort_by(|(a, a_at), (b, b_at)| {
+        blyg_core::order::reading_cmp_at(a_at, &rows[*a], b_at, &rows[*b])
     });
+    for (slot, (i, _)) in shown.iter_mut().zip(keyed) {
+        *slot = i;
+    }
 }

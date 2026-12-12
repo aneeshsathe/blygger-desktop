@@ -340,8 +340,8 @@ fn raw_lists_what_came_in_and_the_agentic_feed_nothing_yet() {
     b.wr_set_source("smart:raw");
     assert_eq!(
         keys(&b),
-        ["sub1|r2", "sub1|r1", "sub1|r0"],
-        "Raw: everything that came in, withdrawn too, by id when dated the same"
+        ["sub1|r0", "sub1|r1", "sub1|r2"],
+        "Raw: everything that came in, withdrawn too, by id (ascending) when dated the same"
     );
     b.wr_set_source("smart:agentic");
     assert!(keys(&b).is_empty());

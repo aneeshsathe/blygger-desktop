@@ -969,13 +969,13 @@ fn the_streams_order_is_kept_until_a_row_changes() {
     };
     assert_eq!(keys(&b), ["sub1|r2", "sub1|r1", "sub1|r0"]);
     assert_eq!(keys(&b), ["sub1|r2", "sub1|r1", "sub1|r0"], "drawn again");
-    // The oldest is edited after you read it: it moves to the top, and a
-    // withdrawn post (not kept) leaves, each at the next draw.
+    // The oldest is edited after you read it: it keeps its place (nothing
+    // floats), and a withdrawn post (not kept) leaves at the next draw.
     rows[0]["version"] = json!(2);
     rows[2]["withdrawn"] = json!(true);
     b.live_reading(&rows.to_string(), "[]");
-    assert_eq!(keys(&b), ["sub1|r0", "sub1|r1"]);
-    // Read it: back in its place.
+    assert_eq!(keys(&b), ["sub1|r1", "sub1|r0"]);
+    // Read it: still in its place.
     b.open_reading("sub1|r0", NOW);
     assert_eq!(keys(&b), ["sub1|r1", "sub1|r0"]);
 }
