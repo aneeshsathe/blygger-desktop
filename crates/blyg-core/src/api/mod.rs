@@ -2356,6 +2356,8 @@ mod contract_tests;
 #[cfg(test)]
 mod cursor_restart_tests;
 #[cfg(test)]
+mod dot_id_tests;
+#[cfg(test)]
 mod private_versions_tests;
 
 #[cfg(test)]

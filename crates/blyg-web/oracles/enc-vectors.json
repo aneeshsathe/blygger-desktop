@@ -1,0 +1,33 @@
+{
+  "about": "What the Rust `enc` makes of each id: one table, read by the JS model's law (api-path.oracle.mjs, `enc-model`) and by both Rust copies (crates/blyg-web/tests/enc_vectors.rs, crates/blyg-core/src/api/dot_id_tests.rs), so neither side drifts unseen. A row is [id, enc(id)].",
+  "vectors": [
+    ["", ""],
+    ["a", "a"],
+    ["item_01H8XYZ", "item_01H8XYZ"],
+    ["AZaz09", "AZaz09"],
+    ["*-._~", "*-._%7E"],
+    [".", "."],
+    ["..", ".."],
+    ["...", "..."],
+    ["..a", "..a"],
+    ["a.", "a."],
+    ["a b", "a%20b"],
+    ["a+b", "a%2Bb"],
+    ["with space and + plus", "with%20space%20and%20%2B%20plus"],
+    ["a/b", "a%2Fb"],
+    ["\\", "%5C"],
+    ["a?b#c", "a%3Fb%23c"],
+    ["a&b=c", "a%26b%3Dc"],
+    [":", "%3A"],
+    ["x:y@z", "x%3Ay%40z"],
+    ["%", "%25"],
+    ["%2e%2e", "%252e%252e"],
+    ["\t", "%09"],
+    ["\n\r", "%0A%0D"],
+    ["\u0000", "%00"],
+    ["\u001f", "%1F"],
+    ["\u007f", "%7F"],
+    ["é", "%C3%A9"],
+    ["😀", "%F0%9F%98%80"]
+  ]
+}
