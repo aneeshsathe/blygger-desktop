@@ -435,6 +435,33 @@ dropped on the post box under Reading, it's quoted there.
 
 On Windows the key is Ctrl+Shift+T.
 
+## Unsubscribing and the trash
+
+On a blyg running studio 0.78 or later, **Unsubscribe** on the Subscriptions
+screen (⇧⌘S) doesn't delete anything at once. It asks once more
+("Unsubscribe? To the trash for 30 days"), then moves the source to the
+**trash** at the end of the Subscriptions screen:
+
+- Its posts leave Reading, and it leaves your Sources.
+- Its hopper picks, thumbs and read marks wait in the trash with it, for 30
+  days. Each source there says what it keeps and how many days are left.
+- **Restore** brings it back, with its marks; its posts come back as your
+  blyg reads the source again. Subscribing to the same address again does
+  the same.
+- **Delete now** asks first, then forgets the source and its marks for good.
+  After 30 days your blyg does this on its own.
+
+The trash lives on your blyg, so another studio or Mac sees the same one.
+On an older studio, Unsubscribe deletes the subscription at once, as it
+always did, and there's no trash.
+
+**The same blyg under two addresses.** A blyg can answer at more than one
+address (its own domain and its workers.dev one, say). If you subscribe to
+a blyg you already follow under another address, your blyg refuses, and the
+Subscribe sheet names the subscription that already follows it. If two
+subscriptions turn out to be the same blyg later, each says so on the
+Subscriptions screen; which address to keep is yours.
+
 ## Import and export subscriptions (OPML)
 
 Moving from another feed reader? Export an OPML file there (Feedly,
