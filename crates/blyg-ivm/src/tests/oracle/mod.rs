@@ -146,6 +146,75 @@
 //! docs say so. Offering it that batch would corrupt it and the probe would
 //! then be comparing a corrupted operator against itself.
 //!
+//! # Where each law's promise is written, and what it does not check
+//!
+//! A law is only as good as the promise it holds the engine to, so each
+//! one names where that promise is written. The authority is always a doc
+//! comment in the crate, never an operator's behaviour: an operator is
+//! never consulted about the right answer, and production output is
+//! evidence, not authority. (This repo is public and names no people, so
+//! a decision's authority is the doc comment that records it.)
+//!
+//! | law | authority | does not check |
+//! |---|---|---|
+//! | (a) | the crate docs' "The law" (`step(d) == diff(f(s), f(s + d))`) | a stream that agrees with itself and drifts — (b); what is held — (d) |
+//! | (b) | the crate docs' "The law" (`apply(f(s), step(d)) == f(s + d)`) | each step's own difference — (a) |
+//! | (c) | the crate docs' "The law" and `Batch::canonical`: one delta per key, so no prefix of a canonical batch is illegal | `KeepOrder`, for which a split is a different history (`crate::history`'s docs) |
+//! | (d) | each operator's `state_rows` doc, and the crate docs' "being right and being cheap are two claims" | work done: a rescan holds no extra row; `work_tests` count that |
+//! | (e) | `Batch::canonical` (no duplicate key, no `old == new`) | sortedness; and input that is not canonical, since `Filter` is "as canonical as the input" |
+//! | (f) | `OrderChange::dirty` ("every rank outside it is guaranteed to hold the same key and the same value") | minimality: the range is the one the operator computes |
+//! | (g) | `ops`'s "The query changing, rather than the data" and each `reparameterise` | `CountBy`, which has none on purpose |
+//! | refusal | `Illegal`'s doc ("a batch is checked whole before any of it lands") | a problem the operator cannot see (`CountBy` and a double arrival); "means nothing" for the history operators |
+//! | replay | `crate::history`'s "The law" (`step(d) == replay(h + d) − replay(h)`) | what the studio's pace order reads that this leaf cannot (the list in `PaceLayered`'s docs) |
+//!
+//! # Seeds, and the histories no seed is trusted to find
+//!
+//! Every property runs as a [`campaign`]: seeds 1, 2 and 3 and one random
+//! seed, a quarter of the budget each. A failure prints its seed and the
+//! line that runs it again,
+//! `PROPTEST_RNG_SEED=<seed> cargo test -p blyg-ivm --locked <test path> -- --exact`,
+//! and with that variable set a campaign runs that seed alone.
+//!
+//! A seed is still a sample, so the laws also run over every [`fixed`]
+//! history on every run: the cases a sample is not trusted to reach
+//! (twenty rows with the top removed each time, the conservative dirty
+//! range, the counterexamples below), and a history built to enter each
+//! state the census counts and each refusal ([`reach`]). The census's
+//! floors are **measured** reach — the generator is pointed the right way
+//! — and `reach_tests` is **declared** reach: every state is entered on
+//! every run, and the census's own reading says so.
+//!
+//! # What an oracle file holds
+//!
+//! Laws, and the tests that keep the laws honest — nothing that is one
+//! history's answer written out by hand:
+//!
+//! - the laws over generated histories (the campaigns) and over the fixed
+//!   ones, in `law_tests`, `history_law_tests` and `param_tests`;
+//! - calibration: `fault_tests`, with the bent operators;
+//! - coverage: `census_tests` (measured) and `reach_tests` (declared);
+//! - self-tests of the harness: `independence_tests`, `campaign_tests`,
+//!   and the law scan in `fault_tests`;
+//! - counterexamples, each pinned to a fixed history, where a law is
+//!   false of an operator or deliberately not minimal:
+//!   `a_split_refresh_is_not_the_same_as_an_atomic_one`,
+//!   `a_no_op_refresh_still_converges_a_duplicated_identity`,
+//!   `a_no_op_update_is_a_new_version_and_climbs`,
+//!   `law_a_conservative_dirty_range_is_sound_and_not_minimal` and
+//!   `history_a_dirty_span_is_the_span_of_the_deltas`.
+//!
+//! Examples — one hand-written history and its answer — are in the
+//! operators' own test files (`ops_tests.rs`, `history_tests.rs`).
+//!
+//! **Exempt: `work_tests` and `history_work_tests`.** They are cost
+//! tests, not examples: what they bound is the work a step does, counted
+//! from inside the element type, and **no law can state that** — the laws
+//! are blind to cost by design, because an operator that rescans
+//! everything passes every one of them. A cost bound is the second of the
+//! two claims the crate docs say an operator makes, and these files are
+//! where it is made, beside the first. (`work_tests`' path is also what
+//! `skills/work-counting` points at for the per-bit bound.)
+//!
 //! # Where these files live
 //!
 //! Under `src/tests/`, reached by a `#[path]` in `lib.rs` so that the
@@ -162,7 +231,8 @@
 //!
 //! `cargo test -p blyg-ivm law` runs the default case count, in well under
 //! a minute. `cargo test -p blyg-ivm law_long -- --ignored` runs many more,
-//! longer histories, as `blyg-core`'s `model_long_histories` does.
+//! longer histories, as `blyg-core`'s `model_long_histories` does. A
+//! failure's own replay line runs just its seed.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -173,15 +243,20 @@ use crate::delta::{Batch, Delta};
 use crate::ops::OrderChange;
 
 pub mod bent;
+pub mod campaign;
 pub mod census;
 pub mod domain;
+pub mod fixed;
 pub mod model;
 pub mod pipes;
+pub mod reach;
 
+mod campaign_tests;
 mod census_tests;
 mod fault_tests;
 mod independence_tests;
 mod law_tests;
+mod reach_tests;
 mod work_tests;
 
 // --- the relational wave: joins, a union, a winner per group, and law (g)

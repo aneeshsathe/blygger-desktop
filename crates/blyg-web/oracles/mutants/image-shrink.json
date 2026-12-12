@@ -1,0 +1,58 @@
+[
+  {
+    "id": "keep-larger",
+    "source": "www/image-shrink.js",
+    "find": "return best !== null && best.size < file.size ? best : null;",
+    "replace": "return best;",
+    "intent": "a re-encoding sent though it is larger than the file: S1 must reject it",
+    "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "squash",
+    "source": "www/image-shrink.js",
+    "find": "height: Math.max(1, Math.round(height * scale)),",
+    "replace": "height: Math.max(1, Math.round(height * Math.min(1, MAX_EDGE / height))),",
+    "intent": "each side capped on its own, the shape lost: S4 must reject it",
+    "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "no-webp-retry",
+    "source": "www/image-shrink.js",
+    "find": "if (plan.type === 'image/png' && (first === null || first.size > UPLOAD_LIMIT)) {",
+    "replace": "if (plan.type === 'image/png' && first === null) {",
+    "intent": "a PNG still over 5 MB not tried as WebP: S3 must reject it",
+    "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "any-type-counts",
+    "source": "www/image-shrink.js",
+    "find": "      if (blob && blob.type === type) tried.push(blob);",
+    "replace": "      if (blob) tried.push(blob);",
+    "intent": "a blob in a type not asked for (a browser without WebP answers PNG) kept: S3 must reject it",
+    "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "always-shrink",
+    "source": "www/image-shrink.js",
+    "find": "  if (scale === 1 && size <= UPLOAD_LIMIT) return null;",
+    "replace": "  // (mutant: removed)",
+    "intent": "every image re-encoded, within the limits too: S2 must reject it",
+    "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "png-lossy",
+    "source": "www/image-shrink.js",
+    "find": "quality: type === 'image/png' ? undefined : QUALITY,",
+    "replace": "quality: QUALITY,",
+    "intent": "a PNG asked at 0.85: S3 must reject it",
+    "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "gif-through-both",
+    "source": "www/image-shrink.js",
+    "find": "  if (!RESIZABLE.includes(file.type)) return file;",
+    "replace": "  if (!RESIZABLE.includes(file.type)) return wrap(file, file.name);",
+    "intent": "a GIF or SVG handed back as a new file rather than as it is: S2 must reject it",
+    "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  }
+]

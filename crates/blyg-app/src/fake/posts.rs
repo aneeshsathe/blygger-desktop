@@ -298,6 +298,7 @@ impl FakeBackend {
             it.dirty = false;
             it.pending_sync = false;
             it.updated = Utc::now().to_rfc3339();
+            it.server_updated = Some(it.updated.clone());
             let link = permalink(it.kind, &sid);
             it.permalink = Some(link.clone());
             let version = it.version;

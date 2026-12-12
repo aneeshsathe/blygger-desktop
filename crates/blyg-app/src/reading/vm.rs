@@ -58,8 +58,9 @@ pub fn visible(r: &ReadingItem) -> bool {
 }
 
 /// The list as shown: tombstones hidden unless kept, one row per post (the
-/// first of any duplicate key wins), and posts edited since you read them
-/// moved to the top. Otherwise the backend's order (newest first) is kept.
+/// first of any duplicate key wins), in the backend's order (newest first).
+/// Nothing floats: a post edited since you read it keeps its place, as in
+/// every studio list; its dot and "edited" badge say it changed.
 pub fn order(items: Vec<ReadingItem>) -> Vec<ReadingItem> {
     ordered(items)
 }
@@ -69,16 +70,11 @@ pub fn order(items: Vec<ReadingItem>) -> Vec<ReadingItem> {
 /// (`rows.iter()`).
 pub fn ordered<T: std::borrow::Borrow<ReadingItem>>(items: impl IntoIterator<Item = T>) -> Vec<T> {
     let mut seen = std::collections::HashSet::new();
-    let (mut edited, mut rest): (Vec<T>, Vec<T>) = items
+    items
         .into_iter()
         .filter(|r| visible(r.borrow()))
         .filter(|r| seen.insert(key(r.borrow())))
-        .partition(|r| {
-            let r = r.borrow();
-            r.edited_since_read() && r.state != "tombstone"
-        });
-    edited.append(&mut rest);
-    edited
+        .collect()
 }
 
 // ---------------------------------------------------------------- search

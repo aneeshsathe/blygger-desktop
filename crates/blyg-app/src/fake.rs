@@ -73,6 +73,7 @@ mod studio071;
 mod subscriptions;
 mod syndication;
 mod trails;
+mod trash; // --- trash ---
 mod upkeep;
 
 type Sink = Arc<dyn Fn(CoreEvent) + Send + Sync>;
@@ -86,7 +87,10 @@ const SAMPLE_ORIGIN: &str = "https://notes.example.org/";
 pub const SAMPLE_QUOTE_ID: &str = "01j9t4r7c8m2q5v6w3x8y9z0ab";
 
 fn sample_reading() -> ReadingItem {
-    let when = (Utc::now() - ChronoDuration::days(1)).to_rfc3339();
+    // A minute before Lin's harbour thread (seeded a day back at startup):
+    // made on every call, it would otherwise share that thread's second on
+    // some calls and not others, and the list order with it.
+    let when = (Utc::now() - ChronoDuration::days(1) - ChronoDuration::minutes(1)).to_rfc3339();
     ReadingItem {
         subscription_id: SAMPLE_SUB.into(),
         remote_id: SAMPLE_QUOTE_ID.into(),
@@ -292,6 +296,8 @@ struct State {
     upkeep: upkeep_seed::FakeUpkeep,
     // --- private items --- the notebook: each private post's history.
     private: private::Notebook,
+    // --- trash --- the unsubscribe trash (studio 0.78), newest first.
+    trash: trash::Bin,
 }
 
 pub struct FakeBackend {
@@ -440,6 +446,7 @@ impl FakeBackend {
                 content_md: body.to_string(),
                 created: ago(age),
                 updated: ago(age),
+                server_updated: Some(ago(age)),
                 permalink: public.then(|| permalink(kind, &server)),
                 stub_of: None,
                 forked_from: None,
@@ -512,6 +519,7 @@ impl FakeBackend {
                 book: Default::default(),                   // --- contacts ---
                 upkeep: Default::default(),                 // --- upkeep ---
                 private,                                    // --- private items ---
+                trash: Default::default(),                  // --- trash ---
             })),
             generation: Arc::new(AtomicU64::new(0)),
             shelf_state_calls: Arc::new(AtomicU64::new(0)), // --- shelf sync ---
@@ -966,6 +974,7 @@ impl FakeBackend {
             content_md: content_md.to_string(),
             created: now.clone(),
             updated: now,
+            server_updated: None,
             permalink: None,
             stub_of: None,
             forked_from: None,
@@ -1188,6 +1197,7 @@ fn fake_site() -> blyg_core::site::SiteConfig {
         author_url: Some(String::new()),
         site_url: Some(String::new()),
         avatar_media_id: Some(String::new()),
+        social_avatar: Some(true), // --- settings 0.78 ---
         theme: Some("auto".into()),
         custom_theme: Some(None),
         custom_theme_dark: Some(None),
@@ -1202,6 +1212,7 @@ fn fake_site() -> blyg_core::site::SiteConfig {
         links_external: Some(vec![]),
         links_collections: Some(true),
         links_opml: Some(true),
+        links_blogroll: Some(false), // --- settings 0.78 ---
         links_blygger_org: Some(true),
         links_blygger_com: Some(true),
         hopper_feeds: Some(false),

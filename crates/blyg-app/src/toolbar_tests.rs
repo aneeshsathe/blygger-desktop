@@ -237,7 +237,6 @@ fn buttons_come_from_the_keymap_with_keys_in_tooltips() {
             "Full editor",
             "Versions",
             "Generate",
-            "Discard",
             "Delete",
             "Capture"
         ]

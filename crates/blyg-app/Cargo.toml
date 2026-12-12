@@ -59,6 +59,10 @@ url = "2"
 # precomputed basepoint tables (verification uses them); `zeroize` wipes a
 # SigningKey on drop, which only the tests build.
 ed25519-dalek = { version = "3", default-features = false, features = ["alloc", "fast", "zeroize"] }
+# --- image resize --- images shrink before they upload (src/image_fit.rs,
+# studio 0.78). The same version GPUI already pulls in (with every format):
+# only the codecs used here are named, so this adds nothing to the build.
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 # --- browser --- (the in-app browser pane; src/browser/). Brave's filter
 # parser turns uBlock Origin / EasyList syntax into WebKit content-blocker
 # JSON (MPL-2.0, used unmodified).

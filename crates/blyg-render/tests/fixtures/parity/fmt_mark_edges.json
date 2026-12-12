@@ -1,0 +1,12 @@
+{
+  "name": "fmt_mark_edges",
+  "kind": "fragment",
+  "md": "==a== ===b=== ====c==== =single= a==b==c, == spaced ==, ==x =y==, ==\n==multi\nline== and \\==escaped==.",
+  "html": "<p><mark>a</mark> =<mark>b</mark>= <mark><mark>c</mark></mark> =single= a<mark>b</mark>c, == spaced <mark>, <mark>x =y</mark>, ==\n<mark>multi\nline</mark> and ==escaped</mark>.</p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

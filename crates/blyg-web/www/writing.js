@@ -10,7 +10,7 @@
 // live.js `call()` (same-origin /api/ only). Nothing here runs while you
 // type, except the `@` list once you type an `@`.
 
-import { Pager } from './pkg/blyg_web.js';
+import { Pager, format_edit } from './pkg/blyg_web.js';
 import { $, $$, S, now, esc, persist, touched, toast, outcome, insertText, nonce, isPhone, MD } from './core.js';
 import { call, SITE } from './live.js';
 
@@ -202,7 +202,11 @@ async function upload(file, alt, reencode, sel) {
   toast('Uploading the image…', 8000);
   let blob = file, thumb = '';
   try {
-    if (reencode) blob = await shrink(file, 2560, 5 * 1024 * 1024);
+    // --- web 0.78 --- JPEG, PNG and WebP made smaller as studio 0.78 does
+    // (www/image-shrink.js); anything else the blyg doesn't take goes as JPEG.
+    const sized = await shrunk(file);
+    if (sized !== file) blob = sized;
+    else if (reencode) blob = await shrink(file, 2560, 5 * 1024 * 1024);
     thumb = await shrink(file, 720, 300_000, true);
   } catch {
     if (reencode) { finish(id, begin.n, ''); toast('That image couldn’t be read here. Try a JPEG or PNG.', 4200); return; }
@@ -249,6 +253,14 @@ function finish(id, n, md) {
   const ok = S.B.w_replace_placeholder(id, n, md, now());
   if (ok) touched();
   return ok;
+}
+
+/** --- web 0.78 --- `file` resized before it goes, where studio 0.78 would
+    (www/image-shrink.js, loaded when an image is first sent). */
+export async function shrunk(file) {
+  const m = await import('./image-shrink.js');
+  if (!m.RESIZABLE.includes(file.type)) return file;
+  return m.shrinkImage(file, m.browserCodec());
 }
 
 /** An image as a smaller JPEG (or a `data:` URL for the preview). */
@@ -486,7 +498,7 @@ function askDelete() {
   };
 }
 
-function askDiscard() {
+export function askDiscard() {
   const o = J(S.B.discard_check());
   if (o.action !== 'confirm') { outcome(o); return; }
   const s = openSheet(`<h4>${esc(o.title)}</h4><p>${esc(o.body)}</p>
@@ -704,7 +716,16 @@ export async function openSettings() {
     if (r.status === 200) S.B.w_set_settings(r.body);
     else { toast(esc(J(S.B.constructor.api_error(r.status, r.body))?.text || 'Couldn’t read the settings'), 4200); return; }
   }
-  const f = J(S.B.w_settings_form()).form;
+  const sheet = J(S.B.w_settings_form());
+  const f = sheet.form;
+  // --- web 0.78 --- a switch the blyg reports (null: it doesn't; no row).
+  const opt = (k) => f[k] === null || f[k] === undefined ? '' : `<label class="w-check"><input type="checkbox" id="ws-${k}" ${f[k] ? 'checked' : ''}> ${esc(sheet.labels[k][0])}${sheet.labels[k][1] ? `<small>${esc(sheet.labels[k][1])}</small>` : ''}</label>`;
+  const avatar = f.avatarMediaId === null || f.avatarMediaId === undefined ? '' : `<div class="w-avatar" id="ws-avatar">
+      <span class="w-lbl">Avatar<small>PNG, JPEG, GIF, WebP or SVG. It's public: it's on your pages and in blyg.json.</small></span>
+      <div class="w-row"><span id="ws-avatarNow" class="w-muted">${f.avatarMediaId ? 'An avatar is set' : 'None'}</span><span class="w-flex"></span>
+      ${live() ? '<button type="button" data-x="avatar">Upload…</button>' : ''}<button type="button" data-x="noavatar" ${f.avatarMediaId ? '' : 'hidden'}>Remove</button></div>
+    </div>`;
+  let avatarId = f.avatarMediaId;
   const tz = (() => { try { return Intl.supportedValuesOf('timeZone'); } catch { return []; } })();
   const text = (k, label, hint = '', type = 'text') => `<label class="w-lbl" for="ws-${k}">${label}${hint ? `<small>${hint}</small>` : ''}</label>
     <input id="ws-${k}" class="w-in" type="${type}" value="${esc(f[k])}" autocomplete="off" ${k === 'timezone' ? 'list="ws-tzs"' : ''}>`;
@@ -714,7 +735,10 @@ export async function openSettings() {
     ${text('siteTitle', 'Site title')}
     ${text('authorName', 'Author name')}
     <label class="w-lbl" for="ws-authorBio">Bio</label><textarea id="ws-authorBio" class="w-ta short">${esc(f.authorBio)}</textarea>
+    ${avatar}
+    ${opt('socialAvatar')}
     <label class="w-lbl" for="ws-links">Links<small>one per line: Label | https://…</small></label><textarea id="ws-links" class="w-ta short" spellcheck="false" placeholder="Elsewhere | https://example.org/">${esc(f.links)}</textarea>
+    ${opt('linksBlogroll')}
     ${text('authorUrl', 'Your address', 'authorUrl: your own page, for your h-card and mentions', 'url')}
     ${text('siteUrl', 'Site URL', 'siteUrl: where your blyg is published, if not here', 'url')}
     ${text('timezone', 'Time zone', 'dates on your pages; empty is UTC')}
@@ -724,6 +748,7 @@ export async function openSettings() {
       <select id="ws-picker" class="w-in">${[['auto', 'the picker, where it fits (auto)'], ['editor', 'the picker in the editor'], ['panel', 'the picker in a panel']].map(([v, l]) => `<option value="${v}" ${f.pickerTyping === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <label class="w-check"><input type="checkbox" id="ws-showResponsesDefault" ${f.showResponsesDefault ? 'checked' : ''}> Show responses under new posts</label>
       <label class="w-check"><input type="checkbox" id="ws-highlightGeneratedDefault" ${f.highlightGeneratedDefault ? 'checked' : ''}> Highlight generated text on new posts</label>
+      ${opt('changeCategoryInNote')}
     </fieldset>
     </form>
     <p class="w-err" id="ws-err" hidden></p>
@@ -735,6 +760,12 @@ export async function openSettings() {
       links: $('#ws-links').value, pickerTyping: $('#ws-picker').value,
       showResponsesDefault: $('#ws-showResponsesDefault').checked, highlightGeneratedDefault: $('#ws-highlightGeneratedDefault').checked,
     };
+    // --- web 0.78 --- only what the blyg reports goes back.
+    for (const k of ['socialAvatar', 'linksBlogroll', 'changeCategoryInNote']) {
+      const box = $(`#ws-${k}`);
+      if (box) form[k] = box.checked;
+    }
+    if (avatarId !== null && avatarId !== undefined) form.avatarMediaId = avatarId;
     const r = J(S.B.w_settings_save(JSON.stringify(form)));
     const err = $('#ws-err');
     if (r.error) { err.textContent = r.error.text; err.hidden = false; return; }
@@ -750,7 +781,37 @@ export async function openSettings() {
     toast(esc(res.saved));
   };
   $('#ws-form').addEventListener('submit', (e) => { e.preventDefault(); save(); });
-  s.onclick = (e) => { const x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'save') save(); else closeSheet(); };
+  // --- web 0.78 --- the avatar: uploaded (resized as a post image is),
+  // then saved with the rest.
+  const setAvatar = (id, words) => {
+    avatarId = id;
+    $('#ws-avatarNow').textContent = words;
+    $('[data-x="noavatar"]', s).hidden = !id;
+  };
+  const uploadAvatar = () => {
+    const pick = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp,image/svg+xml' });
+    pick.addEventListener('change', async () => {
+      const file = pick.files?.[0];
+      if (!file) return;
+      $('#ws-avatarNow').textContent = 'Uploading…';
+      const fd = new FormData();
+      const sized = await shrunk(file).catch(() => file);
+      fd.append('file', sized, sized.name || file.name || 'avatar');
+      const r = await call('POST', '/api/media', fd);
+      const a = J(S.B.w_avatar_answer(r.status, r.body));
+      if (a.error) { setAvatar(avatarId, 'Couldn’t upload it'); toast(`Upload failed: ${esc(a.error.text)}`, 4800); return; }
+      setAvatar(a.id, 'New avatar: saved when you press Save');
+    });
+    pick.click();
+  };
+  s.onclick = (e) => {
+    const x = e.target.closest('[data-x]');
+    if (!x) return;
+    if (x.dataset.x === 'save') save();
+    else if (x.dataset.x === 'avatar') uploadAvatar();
+    else if (x.dataset.x === 'noavatar') setAvatar('', 'None: removed when you press Save');
+    else closeSheet();
+  };
 }
 
 // ---------------------------------------------------------------- contacts and the @ list
@@ -862,3 +923,40 @@ export function attachEditor(ta) {
 
 export { W };
 // --- end web-writing ---
+
+// ---------------------------------------------------------------- web 0.78
+/** --- web 0.78 --- The Aa formatting row under the editor `ta`, built
+    into `host` (www/format-row.js, loaded on first use). */
+export async function mountFormat(host, ta) {
+  const m = await import('./format-row.js');
+  let storage = null;
+  try { storage = window.localStorage; } catch { /* private mode: the row starts closed */ }
+  m.mountFormatRow(host, () => ta, {
+    formatEdit: format_edit,
+    toast: (t) => toast(esc(t), 3600),
+    insert: (el, text) => insertText(el, text),
+    esc,
+    storage,
+    menu: (choices, pick) => {
+      const s = openSheet(`<h4>Size the image</h4>
+        ${choices.map((c) => `<button type="button" class="w-opt" data-k="${esc(c.kind)}">${esc(c.label)}</button>`).join('')}
+        <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no">Cancel</button></div>`, { label: 'Image size' });
+      s.onclick = (e) => {
+        const b = e.target.closest('[data-k], [data-x]');
+        if (!b) return;
+        closeSheet();
+        if (b.dataset.k) pick(b.dataset.k);
+      };
+    },
+  });
+}
+
+/** --- web 0.78 --- The TK position warning over the editor (`host`), for
+    the open post `c`: shown while this edit would move a generated
+    scope's AI label (the desktop's words). It blocks nothing. */
+export function tkWarning(host, c) {
+  if (!host) return;
+  const w = c?.tk_warning || '';
+  host.hidden = !w;
+  if (host.textContent !== w) host.textContent = w;
+}

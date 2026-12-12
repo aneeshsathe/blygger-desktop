@@ -230,6 +230,79 @@ fn a_reload_keeps_the_view() {
     );
 }
 
+/// Burrow opened on Posts, so reading took two inputs (the Reading tab,
+/// then a post) where the studio takes one; the desktop has opened on
+/// Reading since 0.14. A plain load now lands on Reading (the Feed), on a
+/// desk and a phone; an address that names a view (a deep link, or the
+/// place a reload keeps) still wins, and a change of layout keeps the view
+/// it has. The flow pass holds the journey to one input.
+#[test]
+fn a_plain_load_opens_on_reading() {
+    let app = www("app.js");
+    assert!(
+        app.contains("placeOnStart() ?? 'reading'"),
+        "the start falls back to Reading, not to the layout's first view"
+    );
+    // The phone reads the desk's word for it.
+    assert!(www("phone.js").contains("{ reading: 'read', posts: 'write' }"));
+    let budgets: Value =
+        serde_json::from_str(include_str!("../../../scripts/web-flow-budgets.json")).unwrap();
+    for viewport in ["desktop", "phone"] {
+        assert_eq!(
+            budgets["journeys"]["open-to-read"][viewport]["inputs"], 1,
+            "open-to-read on {viewport}: one input, as the studio"
+        );
+    }
+}
+
+/// Opening on Reading read the blyg's rank twice in the first second
+/// (flow pass: `GET /api/reading?order=pace-layered` ×2, and the Feed
+/// redrawn in between): once for the reading list's first page, again for
+/// the whole list. The rank waits while the reading list is being read,
+/// and is read once when it's in.
+#[test]
+fn the_rank_waits_for_the_reading_list() {
+    let live = www("live.js");
+    assert!(
+        live.contains("S.readingIn = false") && live.contains("S.readingIn = true"),
+        "the sync says when the reading list is being read"
+    );
+    assert!(
+        www("web-reading.js").contains("S.readingIn === false"),
+        "and the rank isn't read until it's in"
+    );
+}
+
+/// Opening on Reading with nothing held drew the Feed while it filled:
+/// your posts, then the list's first page, then the whole list, then the
+/// rank, each moving cards that were on show (flow pass: 30-50 cards
+/// removed and put back per journey). A first start shows the stream's
+/// placeholder until the list and its rank are in, or 1.5 s, whichever
+/// is first (a long list still shows its first page soon).
+#[test]
+fn a_first_start_on_reading_draws_the_feed_once() {
+    let live = www("live.js");
+    assert!(
+        live.contains("S.readingFill = true"),
+        "the start holds the stream"
+    );
+    assert!(
+        live.contains("setTimeout(fillDone, FILL_MAX_MS)"),
+        "for at most a while"
+    );
+    assert!(www("core.js").contains("export function fillDone"));
+    assert!(
+        www("web-reading.js").contains("fillDone()"),
+        "the rank ends the hold"
+    );
+    for f in ["desk.js", "phone.js"] {
+        assert!(
+            www(f).contains("R.rows.length && !S.readingFill"),
+            "{f} shows the placeholder while held"
+        );
+    }
+}
+
 /// "Loading Burrow…" flashed for a few frames on a fast start (a spinner
 /// shorter than 150 ms). It appears only when the start is slow.
 #[test]

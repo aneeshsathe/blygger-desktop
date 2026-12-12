@@ -13,7 +13,7 @@
 // never overwrites: the blyg's copy is fetched and you choose.
 
 import { Burrow, Pager } from './pkg/blyg_web.js';
-import { $, S, esc, now, load, persist, persistReading, toast, pref } from './core.js';
+import { $, S, esc, now, load, persist, persistReading, toast, pref, fillDone } from './core.js';
 import { MOUNT, SITE, apiPath, call, dropEarly, HELD } from './net.js';
 
 export { MOUNT, SITE, apiPath, call };
@@ -83,8 +83,13 @@ async function headMoved(path) {
     const r = await getCond(first);
     const err = JSON.parse(p.feed(r.status, r.body, r.retryAfter));
     if (err) return { error: err, status: r.status, retryAfter: r.retryAfter };
-    if (!r.same) headPage = { path: first, r };
-    return { moved: !r.same };
+    // After a reload no ETag is held (they live in memory), so the first
+    // check is a 200 however little moved: its rows, compared with the
+    // rows held (src/live.rs `reading_head_same`), say whether it moved.
+    // Reading every page again on each reload doubled a reload's requests.
+    const same = r.same || (r.status === 200 && S.B.reading_head_same(r.body));
+    if (!same) headPage = { path: first, r };
+    return { moved: !same };
   } finally { p.free(); }
 }
 /** The first page `headMoved` just read, for the whole read that follows
@@ -107,6 +112,9 @@ export function loadSaved() {
 }
 
 /** Open the live store (as last persisted, for offline) on this blyg. */
+/** The longest a first start holds the reading stream (`fillDone`). */
+const FILL_MAX_MS = 1500;
+
 export async function start(online) {
   let base = SITE;
   if (online) {
@@ -120,6 +128,13 @@ export async function start(online) {
   saved = undefined; // read once: a later start (none today) reads again
   S.B = Burrow.new_live(now(), store, reading, online ? base : '');
   if (!online) S.B.set_offline(true);
+  // The Feed's rank waits for the first refresh's reading list
+  // (web-reading.js `rankEnsure`): read before it, it's read again after.
+  if (online) S.readingIn = false;
+  // Nothing held yet: the stream shows its placeholder until the list and
+  // its rank are in (core.js `fillDone`), or FILL_MAX_MS, so a long list
+  // still shows its first page soon.
+  if (online && S.B.reading_held() === 0) { S.readingFill = true; setTimeout(fillDone, FILL_MAX_MS); }
   if (online && detected) S.B.wr_loaded('capabilities', detected);
   if (S.wSettings) S.B.ag_set_settings(S.wSettings); // --- web-agentic --- who writes the feed
   detected = undefined;
@@ -163,7 +178,12 @@ export function refresh() {
       // The news is told per run, then counted from there, so a post is
       // never announced twice and a start's own fill is never news.
       do { refreshAgain = false; await refreshOnce(); S.B.reading_news_seen(); } while (refreshAgain && !S.B.is_offline());
-    } finally { refreshing = null; dropEarly(); schedule(); }
+    } finally {
+      refreshing = null; dropEarly(); schedule();
+      // A start's hold on the rank (`start`) ends with its first run, even
+      // one that didn't read the reading list or failed.
+      if (S.readingIn === false) { S.readingIn = true; S.render(); }
+    }
   })();
   return refreshing;
 }
@@ -227,10 +247,14 @@ async function refreshOnce() {
     // the list's order, and puts the rest in behind it.
     const empty = S.B.reading_held() === 0;
     const hopsP = readAll('/api/hoppers');
+    // The Feed's rank (web-reading.js `rankEnsure`) waits until the list
+    // is in: read for the first page, it was read again for the whole.
+    S.readingIn = false;
     jobs.push(readAll('/api/reading/imported', '', 100, empty ? (page) => {
       if (S.B.reading_held() === 0) { news(S.B.live_reading(page, '[]')); drawn(); }
     } : undefined).then(async (rows) => {
       const hops = await hopsP;
+      S.readingIn = true;
       if (!rows.error || rows.error.code === 'not-found') {
         if (plan.validating && rows.same && hops.same && !headMovedNow) {
           // Every page as it was: nothing to install.
@@ -248,7 +272,7 @@ async function refreshOnce() {
         }
         drawn();
       } else fail(rows);
-    }));
+    }).finally(() => { S.readingIn = true; }));
   } else {
     if (plan.hoppers) {
       jobs.push(readHoppers().then((r) => {

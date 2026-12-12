@@ -119,6 +119,14 @@ kbd{font:500 .74rem Inter,system-ui,sans-serif;display:inline-block;min-width:1.
    placeholder that came and went within a few frames read as a flicker. */
 :root{--loading-delay:.2s}
 @keyframes appear{from{opacity:0}to{opacity:1}}
+/* Unseen until the animation runs; an error is shown at once. The whole-
+   page note waits longer than a placeholder: WebKit's phone start takes
+   about 300 ms, so at .2s the note faded in and was gone 35-60 ms later,
+   a flash on every open (the flow pass's short spinner). */
+:root{--boot-delay:.45s}
+.loading,.ploading,.stream-loading{opacity:0}
+#loading,#p-loading{animation-delay:var(--boot-delay)}
+.loading.err,.ploading.err{opacity:1;animation:none}
 .stream-loading{animation:appear .3s var(--loading-delay) both;padding:4px 0}
 .ghost-card{padding:12px 18px;border-bottom:1px solid var(--c-line,rgba(0,0,0,.08))}
 .ghost-card i{display:block;height:10px;margin:8px 0;border-radius:5px;background:currentColor;opacity:.08}
@@ -245,3 +253,20 @@ html[data-mode="live"] .keys.on{display:block}
 @keyframes from-l{from{transform:translateX(-28px);opacity:.3}to{transform:none;opacity:1}}
 #d-post.from-r{animation:from-r .2s ease-out}#d-post.from-l{animation:from-l .2s ease-out}
 #d-ractions button.step{min-width:28px;color:var(--wmuted)}#d-ractions button.step:disabled{opacity:.3}
+
+/* ---------------------------------------------------------------- web 0.78 */
+/* The TK position warning over the editor: a note, not a dialog. */
+.tkwarn { margin: 6px 10px; padding: 6px 10px; border-radius: var(--radius, 6px); font: 12.5px/1.45 var(--fui);
+  background: color-mix(in srgb, var(--c-warn, #c98a00) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c-warn, #c98a00) 45%, transparent); }
+/* The Aa formatting row (studio 0.78), between the text and the bar. */
+.fmt { display: flex; align-items: center; gap: 4px; padding: 2px 8px; flex-wrap: wrap; }
+.fmt button { font: 13px/1 var(--fui); min-height: 32px; min-width: 32px; padding: 4px 8px; border-radius: 6px;
+  border: 1px solid transparent; background: transparent; color: inherit; cursor: pointer; }
+.fmt button:hover, .fmt button:focus-visible { border-color: var(--line, #dcd6c9); }
+.fmt .fmt-toggle { color: var(--muted, #6b665d); }
+.fmt .fmt-row { display: flex; flex-wrap: wrap; gap: 2px; }
+.fmt mark { padding: 0 2px; }
+.w-opt { display: block; width: 100%; text-align: left; padding: 10px; margin: 4px 0; font: inherit; border-radius: 6px;
+  border: 1px solid var(--line, #dcd6c9); background: transparent; color: inherit; cursor: pointer; }
+/* The [[ picker's order chip. */
+.pick-sort { margin: 4px 0 6px; }

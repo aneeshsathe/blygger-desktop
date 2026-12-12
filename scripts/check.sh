@@ -4,8 +4,9 @@
 #
 #   scripts/check.sh --fix        the gate before a commit: format the code,
 #                                 then fmt, extensions, ci-skip, clippy,
-#                                 test and wording (what CI's PR jobs run,
-#                                 bar docs and deny)
+#                                 test and wording, and web-oracles when
+#                                 node and npm are installed (what CI's PR
+#                                 jobs run, bar docs and deny)
 #   scripts/check.sh              the same, failing on unformatted code
 #   scripts/check.sh STEP...      only those steps, in that order
 #   scripts/check.sh all          every step, docs and deny included
@@ -30,6 +31,14 @@
 #               Skipped by default on Windows, where it is the normal spelling.
 #   extensions  format check of extensions/community.toml (no network)
 #   ci-skip     no code reads a path CI may skip (scripts/ci-skip.py check)
+#   web-oracles the web app's JavaScript oracles (crates/blyg-web/oracles,
+#               every *.oracle.mjs; how to add one: its README.md), on
+#               @tanstack/oracles with the versions crates/blyg-web's
+#               package-lock.json pins. Installs them (npm ci) when
+#               node_modules is missing or older than the lockfile. Each run
+#               is the fixed seeds plus one random seed; a failure prints the
+#               line that replays it. Needs node and npm: the default run
+#               leaves it out without them, and says so.
 #   docs        the docs site with the pinned mdBook (scripts/build-site.sh)
 #   deny        cargo deny --locked check (deny.toml): advisories, licences,
 #               bans, sources; needs cargo-deny (`cargo install cargo-deny
@@ -71,8 +80,8 @@ for arg in "$@"; do
   case "$arg" in
     --fix) fix=1 ;;
     -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
-    all) steps+=(fmt extensions ci-skip clippy test wording docs deny) ;;
-    fmt|clippy|test|wording|extensions|ci-skip|docs|deny|deny-policy|deny-advisories|timing) steps+=("$arg") ;;
+    all) steps+=(fmt extensions ci-skip clippy test wording web-oracles docs deny) ;;
+    fmt|clippy|test|wording|extensions|ci-skip|web-oracles|docs|deny|deny-policy|deny-advisories|timing) steps+=("$arg") ;;
     *) echo "check.sh: unknown step '$arg' (try --help)" >&2; exit 2 ;;
   esac
 done
@@ -82,6 +91,11 @@ if [ ${#steps[@]} -eq 0 ]; then
     MINGW*|MSYS*|CYGWIN*) ;;
     *) steps+=(wording) ;;
   esac
+  if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
+    steps+=(web-oracles)
+  else
+    echo "check.sh: no node/npm here, so the web oracles don't run (CI runs them)" >&2
+  fi
 fi
 
 if python3 -c '' >/dev/null 2>&1; then PY=python3; else PY=python; fi
@@ -89,6 +103,14 @@ if python3 -c '' >/dev/null 2>&1; then PY=python3; else PY=python; fi
 run() {
   echo "==> $*" >&2
   "$@"
+}
+
+WEB=crates/blyg-web
+web_oracles() {
+  if [ ! -f "$WEB/node_modules/.package-lock.json" ] || [ "$WEB/package-lock.json" -nt "$WEB/node_modules/.package-lock.json" ]; then
+    run npm --prefix "$WEB" ci --ignore-scripts --no-audit --no-fund
+  fi
+  run npm --prefix "$WEB" run --silent oracles
 }
 
 for step in "${steps[@]}"; do
@@ -102,6 +124,7 @@ for step in "${steps[@]}"; do
       update::tests:: composer::spell_mac:: keymap::mac_only:: the_verify_script_ ;;
     extensions) run "$PY" scripts/community-extensions.py check ;;
     ci-skip) run "$PY" scripts/ci-skip.py check ;;
+    web-oracles) web_oracles ;;
     docs) run scripts/build-site.sh ;;
     deny) run cargo deny --locked check ;;
     deny-policy) run cargo deny --locked check bans licenses sources ;;

@@ -99,11 +99,26 @@ pub struct Filters {
 impl Global for Filters {}
 
 impl Filters {
+    /// The filters in effect: this run's, else a fresh set with the order
+    /// last chosen on this device (`state.json`'s `pick_sort`).
     pub fn get(cx: &App) -> Filters {
-        cx.try_global::<Filters>().cloned().unwrap_or_default()
+        cx.try_global::<Filters>()
+            .cloned()
+            .unwrap_or_else(|| Filters {
+                sort: remembered_sort(crate::app::command_palette::data_dir(cx).as_deref()),
+                ..Filters::default()
+            })
     }
 
+    /// Use `self` from now on; a changed order is remembered across
+    /// restarts.
     pub fn set(self, cx: &mut App) {
+        if Filters::get(cx).sort != self.sort {
+            remember_sort(
+                crate::app::command_palette::data_dir(cx).as_deref(),
+                self.sort,
+            );
+        }
         cx.set_global(self);
     }
 
@@ -119,6 +134,23 @@ impl Filters {
             exclude,
             limit: 0,
         }
+    }
+}
+
+/// --- picker sort --- The order last chosen on this device (newest when
+/// none was, or there's no data dir).
+pub(crate) fn remembered_sort(data_dir: Option<&std::path::Path>) -> PickSort {
+    data_dir
+        .map(blyg_core::state::AppState::load)
+        .and_then(|s| s.pick_sort)
+        .unwrap_or_default()
+}
+
+/// --- picker sort --- Remember `sort` on this device (best effort: an
+/// order that comes back as newest is no loss).
+pub(crate) fn remember_sort(data_dir: Option<&std::path::Path>, sort: PickSort) {
+    if let Some(d) = data_dir {
+        let _ = blyg_core::state::AppState::update(d, |s| s.pick_sort = Some(sort));
     }
 }
 
@@ -634,6 +666,11 @@ pub fn tab_rows(p: Palette, rows: &[PickerResult], sel: usize, pick: OnPick) -> 
 #[cfg(test)]
 #[path = "picker_written_tests.rs"]
 mod written_tests;
+
+// --- picker sort --- the order survives a restart.
+#[cfg(test)]
+#[path = "picker_sort_tests.rs"]
+mod sort_tests;
 
 #[cfg(test)]
 mod tests {

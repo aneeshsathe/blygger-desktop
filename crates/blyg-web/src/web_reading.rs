@@ -159,6 +159,17 @@ pub struct WebReading {
     // --- reader order --- the Feed's order and places (`web_feed.rs`).
     pub feed: crate::web_feed::WebFeed,
     // --- end reader order ---
+    // --- hoppers --- when each post went into each hopper (hopper id →
+    // reading key → `addedAt`), from `GET /api/hoppers/{id}/memberships`
+    // and from what you put in here: a hopper lists in that order.
+    pub hopper_added: HashMap<String, HashMap<String, String>>,
+    /// Hoppers whose memberships were read this session.
+    pub hopper_read: HashSet<String>,
+    // --- mentions --- each inbound mention's `lastSeen` (by id), for the
+    // studio's order (`verified_at DESC, last_seen DESC, id ASC`).
+    pub mention_last_seen: HashMap<String, String>,
+    /// --- web 0.78 --- the unsubscribe trash (`web_trash.rs`).
+    pub trash: crate::web_trash::WebTrash,
     /// Demo: the next id for a made-up subscription or hopper.
     next: u32,
 }
@@ -450,6 +461,9 @@ struct SubRow {
     in_blogroll: bool,
     own_title: bool,
     held: usize,
+    /// --- web 0.78 --- flagged `same-blyg`: which blyg it repeats, in full
+    /// (`blyg_core::trash::same_blyg`, the desktop's line).
+    same_blyg: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -600,29 +614,61 @@ impl Burrow {
                 .into_iter()
                 .filter(|r| kind_ok(r))
                 .collect(),
-            // --- private items --- your private posts, in the list order.
+            // --- private items --- your private posts, in the Feed's reader
+            // order, as the studio's `private` source.
             Source::Private => {
                 let keys = self.private_keys();
-                rows.into_iter()
-                    .filter(|r| kind_ok(r) && keys.contains(&key_of(r)))
-                    .collect()
+                self.feed_order(
+                    rows.into_iter()
+                        .filter(|r| kind_ok(r) && keys.contains(&key_of(r)))
+                        .collect(),
+                )
             }
+            // --- reader order --- in the Feed's reader order, as the
+            // studio's Mentions lens.
             Source::Mentions => {
                 let keys = self.wr_mention_keys();
-                rows.into_iter()
-                    .filter(|r| {
-                        kind_ok(r)
-                            && !svm::is_background(r)
-                            && !crate::reading::own::is_own_row(r)
-                            && keys.contains(&key_of(r))
-                    })
-                    .collect()
+                self.feed_order(
+                    rows.into_iter()
+                        .filter(|r| {
+                            kind_ok(r)
+                                && !svm::is_background(r)
+                                && !crate::reading::own::is_own_row(r)
+                                && keys.contains(&key_of(r))
+                        })
+                        .collect(),
+                )
+            }
+            // --- hoppers --- in the order its posts went in, newest first
+            // (`blyg_core::hopper_order`), as the desktop and the studio.
+            Source::Hopper(id) => {
+                let filed = HashMap::new();
+                let added = self.wr.hopper_added.get(id);
+                let mut shown: Vec<&ReadingItem> = rows
+                    .into_iter()
+                    .filter(|r| kind_ok(r) && svm::in_source(r, &self.wr.source, &filed, now))
+                    .collect();
+                blyg_core::hopper_order::sort(&mut shown, |r| blyg_core::hopper_order::Member {
+                    added_at: added.and_then(|a| a.get(&key_of(r))).map(String::as_str),
+                    sub: &r.subscription_id,
+                    remote_id: &r.remote_id,
+                });
+                shown
             }
             s => {
                 let filed = HashMap::new();
+                // --- unread kept --- a post read in an unread-only view
+                // stays until you leave it (`read_api.rs` `unread_kept`).
+                let kept = self.unread_kept.borrow();
                 let shown = rows
                     .into_iter()
-                    .filter(|r| kind_ok(r) && svm::in_source(r, s, &filed, now))
+                    .filter(|r| {
+                        kind_ok(r)
+                            && (svm::in_source(r, s, &filed, now)
+                                || (*s == Source::Smart(Smart::Unread)
+                                    && kept.1.contains(&key_of(r))
+                                    && svm::in_source(r, &Source::Smart(Smart::All), &filed, now)))
+                    })
                     .collect();
                 // --- reader order --- the Feed's order, where it's followed.
                 self.feed_arrange(shown, s)
@@ -655,7 +701,7 @@ impl Burrow {
             .unwrap_or_else(|| "that subscription".into())
     }
 
-    fn wr_put_sub(&mut self, s: Subscription, d: SubDiag) {
+    pub(crate) fn wr_put_sub(&mut self, s: Subscription, d: SubDiag) {
         // A rename shows on its rows too (their byline falls back to it).
         for r in self
             .rd
@@ -687,6 +733,22 @@ impl Burrow {
         if self.wr.source == Source::Sub(id.into()) {
             self.wr.source = Source::default();
         }
+    }
+
+    /// --- web 0.78 --- `id` was unsubscribed: gone from Sources and
+    /// Reading, and into the blyg's trash where it keeps one.
+    fn wr_unsubscribed(&mut self, id: &str, now: DateTime<Utc>) -> String {
+        let name = self.wr_sub_name(id);
+        let sub = self.rd.subs.iter().find(|s| s.id == id).cloned();
+        let rows: Vec<ReadingItem> = self
+            .rd
+            .rows
+            .iter()
+            .filter(|r| r.subscription_id == id)
+            .cloned()
+            .collect();
+        self.wr_drop_sub(id);
+        json(&self.trash_unsubscribed(sub, rows, &name, now))
     }
 
     fn wr_drop_hopper(&mut self, id: &str) {
@@ -796,11 +858,7 @@ impl Burrow {
                     "Subscribed to {title}. In the demo, nothing is fetched."
                 ))
             }
-            "unsubscribe" => {
-                let name = self.wr_sub_name(&a.id);
-                self.wr_drop_sub(&a.id);
-                toast(format!("Unsubscribed from {name}"))
-            }
+            "unsubscribe" => self.wr_unsubscribed(&a.id, now),
             "pause" | "rename" | "blogroll" => {
                 let Some(mut s) = self.rd.subs.iter().find(|s| s.id == a.id).cloned() else {
                     return error("That subscription isn't here any more");
@@ -924,6 +982,77 @@ impl Burrow {
 }
 
 /// A hopper's address name, as the studio makes it (demo only).
+/// --- mentions --- The Mentions screen's order, the studio's
+/// (`read-api.ts` `listMentions`, other repo: blygger-studio): verified
+/// newest first, unverified (no `verified_at`) after them; then the last
+/// time each was seen, newest first (`first_seen` stands in for a mention
+/// read without one, as the demo's); then id, ascending. Times compare as
+/// the studio's SQL does: as text.
+pub fn mention_order(
+    a: &Mention,
+    b: &Mention,
+    last_seen: &HashMap<String, String>,
+) -> std::cmp::Ordering {
+    let seen = |m: &Mention| {
+        last_seen
+            .get(&m.id)
+            .cloned()
+            .unwrap_or_else(|| m.first_seen.clone())
+    };
+    // SQLite sorts NULL last under DESC.
+    match (&a.verified_at, &b.verified_at) {
+        (Some(x), Some(y)) => y.cmp(x),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => std::cmp::Ordering::Equal,
+    }
+    .then_with(|| seen(b).cmp(&seen(a)))
+    .then_with(|| a.id.cmp(&b.id))
+}
+
+impl Burrow {
+    /// --- hoppers --- A hopper's memberships, read (`GET
+    /// /api/hoppers/{id}/memberships` rows): when each post went in.
+    pub(crate) fn hopper_members_read(&mut self, id: &str, members: &[Value]) {
+        let added: HashMap<String, String> = members
+            .iter()
+            .filter_map(|m| {
+                let s = |k: &str| m.get(k).and_then(Value::as_str);
+                Some((
+                    format!("{}|{}", s("subscriptionId")?, s("remoteId")?),
+                    s("addedAt")?.to_string(),
+                ))
+            })
+            .collect();
+        if self.wr.hopper_added.get(id) != Some(&added) {
+            self.wr.hopper_added.insert(id.to_string(), added);
+            self.reading_dirty = true;
+        }
+        self.wr.hopper_read.insert(id.to_string());
+    }
+
+    /// --- hoppers --- You put `key` in (or took it out of) the hopper
+    /// `id` here: it goes on top of the hopper now, as the studio will
+    /// list it.
+    pub(crate) fn hopper_member_put(
+        &mut self,
+        id: &str,
+        key: &str,
+        added: bool,
+        now: DateTime<Utc>,
+    ) {
+        let m = self.wr.hopper_added.entry(id.to_string()).or_default();
+        if added {
+            m.insert(
+                key.to_string(),
+                now.to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
+            );
+        } else {
+            m.remove(key);
+        }
+    }
+}
+
 fn slug(name: &str) -> String {
     let s: String = name
         .to_lowercase()
@@ -1129,6 +1258,18 @@ impl Burrow {
         source_key(&self.wr.source)
     }
 
+    /// The list on show, by what makes it the list it is (its source, lens
+    /// and the Feed's order): the page keeps each one's place apart
+    /// (`core.js` `drawList`), and adds its query and unread filter.
+    pub fn wr_view_id(&self) -> String {
+        format!(
+            "{}|{:?}|{}",
+            source_key(&self.wr.source),
+            self.wr.lens,
+            self.wr.feed.order().as_str()
+        )
+    }
+
     // ------------------------------------------------------------ lists
 
     /// Where a list is read from (live): `{path, query, limit, one}` for
@@ -1139,6 +1280,7 @@ impl Burrow {
         if !self.is_live() {
             return "null".into();
         }
+        let bg_query = self.background_query();
         let (path, query, limit, one) = match which {
             "subs" => ("/api/subscriptions", "", 100, false),
             "mentions" => ("/api/mentions", "direction=inbound", 100, false),
@@ -1146,15 +1288,23 @@ impl Burrow {
             // `/api/reading` pages hold at most 50.
             "lens" => ("/api/reading", "mentions=true", 50, false),
             // --- background --- the studio's Background lens.
+            // --- reader order --- in the Feed's order, so its rank is
+            // Background's too (`web_feed.rs` `rank_background`).
             "background" => (
                 "/api/reading",
-                blyg_core::background::LENS_QUERY,
+                bg_query.as_str(),
                 blyg_core::background::LENS_LIMIT,
                 false,
             ),
             "history" => ("/api/browse", "limit=100", 100, true),
             "settings" => ("/api/settings", "", 0, true),
             "capabilities" => ("/api/capabilities", "", 0, true),
+            // --- web 0.78 --- one whole read, where the blyg keeps one.
+            "trash" => {
+                return self
+                    .trash_list()
+                    .map_or_else(|| "null".into(), |v| json(&v));
+            }
             _ => return "null".into(),
         };
         json(&json!({ "path": path, "query": query, "limit": limit, "one": one }))
@@ -1171,6 +1321,7 @@ impl Burrow {
             "history" => self.wr.history.is_some(),
             "settings" => self.wr.accept_mentions.is_some(),
             "capabilities" => self.wr.contract.is_some(),
+            "trash" => self.trash_has(), // --- web 0.78 ---
             _ => false,
         }
     }
@@ -1212,6 +1363,13 @@ impl Burrow {
                 n
             }
             "mentions" => {
+                self.wr.mention_last_seen = items()
+                    .iter()
+                    .filter_map(|m| {
+                        let s = |k: &str| m.get(k).and_then(Value::as_str).map(str::to_string);
+                        Some((s("id")?, s("lastSeen")?))
+                    })
+                    .collect();
                 let list: Vec<Mention> = items()
                     .into_iter()
                     .filter_map(|m| serde_json::from_value::<WireMention>(m).ok())
@@ -1274,6 +1432,7 @@ impl Burrow {
                 self.wr.bg_rules = blyg_core::background::BackgroundRules::from_settings(&v);
                 1
             }
+            "trash" => self.trash_loaded(&v), // --- web 0.78 ---
             "capabilities" => {
                 self.wr.contract = v
                     .get("contractVersion")
@@ -1305,6 +1464,7 @@ impl Burrow {
                 self.wr.outbound = None;
             }
             "history" => self.wr.history = None,
+            "trash" => self.wr.trash.entries = None, // --- web 0.78 ---
             _ => {}
         }
     }
@@ -1339,10 +1499,16 @@ impl Burrow {
                     in_blogroll: s.in_blogroll,
                     own_title: !s.title_follows_source,
                     held: held.get(s.id.as_str()).copied().unwrap_or(0),
+                    same_blyg: blyg_core::trash::same_blyg(s),
                 }
             })
             .collect();
-        json(&json!({ "rows": rows, "loaded": !self.is_live() || self.wr.subs_loaded }))
+        json(&json!({
+            "rows": rows,
+            "loaded": !self.is_live() || self.wr.subs_loaded,
+            // --- web 0.78 --- Unsubscribe's second click.
+            "confirm": self.unsubscribe_confirm(),
+        }))
     }
 
     /// The Mentions screen: inbound mentions grouped under your posts
@@ -1352,7 +1518,7 @@ impl Burrow {
         let now = at(now_ms);
         let items = self.store.items();
         let mut ms: Vec<Mention> = self.wr.mentions.clone().unwrap_or_default();
-        ms.sort_by(|a, b| b.first_seen.cmp(&a.first_seen));
+        ms.sort_by(|a, b| mention_order(a, b, &self.wr.mention_last_seen));
         let rows: Vec<(rvm::MentionRow, &Mention)> = ms
             .iter()
             .map(|m| (rvm::mention_row(m, &self.wr.seen, now), m))
@@ -1434,6 +1600,26 @@ impl Burrow {
             "loaded": self.wr.mentions.is_some(),
             "outboundLoaded": self.wr.outbound.is_some(),
         }))
+    }
+
+    /// --- hoppers --- Before the hopper `id` is shown: the memberships to
+    /// read for its order (`{path, query, limit}`, every page, then
+    /// `wr_hopper_members`), or `null` (read this session, or the demo).
+    pub fn wr_hopper_wants(&self, id: &str) -> String {
+        if !self.is_live() || self.wr.hopper_read.contains(id) {
+            return "null".into();
+        }
+        json(&json!({
+            "path": format!("{}/memberships", hopper_path(id)),
+            "query": "",
+            "limit": 100,
+        }))
+    }
+
+    /// --- hoppers --- The hopper `id`'s memberships, read (a JSON array).
+    pub fn wr_hopper_members(&mut self, id: &str, members_json: &str) {
+        let list: Vec<Value> = serde_json::from_str(members_json).unwrap_or_default();
+        self.hopper_members_read(id, &list);
     }
 
     /// The Hoppers screen.
@@ -1614,6 +1800,10 @@ impl Burrow {
             }
             _ => {}
         }
+        // --- web 0.78 --- restore from and delete from the trash.
+        if let Some(out) = self.trash_do(action, &a.id) {
+            return out;
+        }
         if !self.is_live() {
             return self.wr_demo(action, &a, at(now_ms));
         }
@@ -1703,6 +1893,10 @@ impl Burrow {
         now_ms: f64,
     ) -> String {
         let a = args(args_json);
+        // --- web 0.78 --- the trash's answers.
+        if let Some(out) = self.trash_done(action, &a.id, status, body) {
+            return out;
+        }
         let v = match api::read(status, body, None) {
             Ok(v) => v,
             Err(e) => {
@@ -1722,6 +1916,17 @@ impl Burrow {
                     _ => {}
                 }
                 let text = match (action, &e) {
+                    // --- web 0.78 --- the same blyg under another address:
+                    // the studio's refusal, which names the subscription
+                    // that holds it.
+                    (
+                        "preview" | "subscribe",
+                        api::ApiError::Rejected {
+                            status: 409,
+                            message,
+                            ..
+                        },
+                    ) if message.contains("the same blyg as") => e.message(),
                     ("preview" | "subscribe", api::ApiError::Rejected { status: 409, .. }) => {
                         "You already follow that".into()
                     }
@@ -1778,11 +1983,7 @@ impl Burrow {
                     &json!({ "toast": format!("Subscribed to {t}. Its posts arrive as the blyg reads them."), "reload": ["reading"] }),
                 )
             }
-            "unsubscribe" => {
-                let name = self.wr_sub_name(&a.id);
-                self.wr_drop_sub(&a.id);
-                toast(format!("Unsubscribed from {name}"))
-            }
+            "unsubscribe" => self.wr_unsubscribed(&a.id, now),
             "pause" | "rename" | "blogroll" => {
                 if let Some((s, d)) = sub_of(&v) {
                     self.wr_put_sub(s, d);

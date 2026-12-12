@@ -531,6 +531,7 @@ mod tests {
             content_md: "Harbour notes, a sample".into(),
             created: at.into(),
             updated: at.into(),
+            server_updated: None,
             permalink: Some(format!("{ORIGIN}/f/{SID}")),
             stub_of: None,
             forked_from: None,
@@ -569,11 +570,13 @@ mod tests {
         let mut unnumbered = item(Status::Public, 1, "2026-10-01T10:00:00Z");
         unnumbered.server_id = None;
         assert!(row(&unnumbered, ORIGIN).is_none());
-        // Unpublished edits: dated by when it was written, not the edit.
+        // Unpublished edits: dated by its publishing, not the edit.
         let mut dirty = item(Status::Public, 1, "2026-10-01T10:00:00Z");
         dirty.updated = "2026-10-05T10:00:00Z".into();
         dirty.dirty = true;
-        assert!(row(&dirty, ORIGIN).unwrap().updated.is_none());
+        let r = row(&dirty, ORIGIN).unwrap();
+        assert_eq!(r.updated, r.created);
+        assert!(!r.post_time().edited);
     }
 
     #[test]

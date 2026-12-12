@@ -305,6 +305,16 @@ pub fn core_feed_orders() -> Vec<FeedOrder> {
 pub const DEFAULT_FEED_ORDER: &str = "pace-layered";
 
 /// Where the links section sits (`linksPosition`).
+/// --- settings 0.78 --- The `socialAvatar` toggle, in studio 0.78's words
+/// (its Settings, right after the avatar).
+pub const SOCIAL_AVATAR_LABEL: &str = "Use the avatar in link previews of posts with no image";
+/// Its hint.
+pub const SOCIAL_AVATAR_HINT: &str = "Off, a post with no image of its own shares as a text card. \
+     Either way the avatar shows as a small thumbnail, never the large banner.";
+/// --- settings 0.78 --- The `linksBlogroll` toggle (studio 0.78's Links,
+/// after the OPML file).
+pub const LINKS_BLOGROLL_LABEL: &str = "Each blog in your blogroll as its own link";
+
 pub const LINKS_POSITIONS: [(&str, &str); 3] = [
     ("left", "On the left (default)"),
     ("right", "On the right"),
@@ -415,6 +425,10 @@ pub struct SiteConfig {
     pub site_url: Option<String>,
     #[serde(default)]
     pub avatar_media_id: Option<String>,
+    /// --- settings 0.78 --- `socialAvatar`: a post with no image of its
+    /// own shares with the avatar as its link-preview image (studio 0.78).
+    #[serde(default)]
+    pub social_avatar: Option<bool>,
     // Appearance
     #[serde(default)]
     pub theme: Option<String>,
@@ -446,6 +460,10 @@ pub struct SiteConfig {
     pub links_collections: Option<bool>,
     #[serde(default)]
     pub links_opml: Option<bool>,
+    /// --- settings 0.78 --- `linksBlogroll`: each blog on the blogroll as
+    /// its own link in the menu (studio 0.78).
+    #[serde(default)]
+    pub links_blogroll: Option<bool>,
     #[serde(default)]
     pub links_blygger_org: Option<bool>,
     #[serde(default)]
@@ -716,6 +734,11 @@ pub fn parse_update_state(v: &Value, current: Option<String>) -> StudioUpdate {
         checked_at: s("updateCheckedAt"),
     }
 }
+
+// --- settings 0.78 ---
+#[cfg(test)]
+#[path = "site_078_tests.rs"]
+mod site_078_tests;
 
 #[cfg(test)]
 mod tests {

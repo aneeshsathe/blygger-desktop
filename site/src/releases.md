@@ -5,6 +5,54 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.33.0
+
+**Unsubscribed, not gone.** On a blyg running studio 0.78 or later,
+Unsubscribe moves a source to the trash at the end of the Subscriptions
+screen (⇧⌘S) for 30 days. Its posts leave Reading, and its hopper picks,
+thumbs and read marks wait with it. **Restore**, or subscribing to it again,
+brings it all back; **Delete now** asks first, then forgets it. See
+[Unsubscribing and the trash](reading.md#unsubscribing-and-the-trash).
+
+**The same blyg under two addresses.** Subscribing to a blyg you already
+follow under another address shows your blyg's reason, naming the
+subscription that follows it, and a subscription the blyg flags as a
+second address says so on the Subscriptions screen.
+
+**The formatting row.** Edit › Format › Formatting Buttons (or *Aa* at the
+editor's top right, with the toolbar on) opens studio 0.78's row of
+formatting buttons: strike, superscript, subscript, highlight, a task list,
+a table, and small, medium or full width for the image the caret is on.
+Each is one edit, so one Undo takes it back. The row stays open or shut on
+this computer only.
+
+**Images shrink before they upload.** An image over 2400 pixels on a side or
+over 5 MB is scaled down first (JPEG at quality 85, PNG losslessly), turned
+the right way up, with its location data left behind. GIFs and SVGs go up as
+they are. The same goes for your avatar.
+
+**A warning before a TK label moves.** Typing a new TK scope in front of a
+generated one now says, below the text, which scope would publish labelled
+as generated and which without its label, and suggests adding new scopes
+after the generated ones.
+
+**Discard shows only where there's something to discard,** as in studio: on
+a published post with unpublished changes.
+
+**Reading in studio's order.** Chronological lists now order exactly as your
+blyg's studio does, ties included, and your own posts take their place when
+you publish them, not when the draft was made. A post edited since you read
+it keeps its place and says it changed, instead of floating to the top.
+
+**The web app.** It now opens on Reading. The Feed takes your blyg's own
+pace-layered ranking, and the list header switches Pace-layered ·
+Chronological (⌃⇧O). A sync no longer moves the card you're reading: new
+posts wait under "N new ↑", and each source keeps its scroll place. Everything
+above is on the web too: the trash, the formatting row, image shrinking, the
+TK warning and Discard, plus two Site settings, an avatar in link previews
+and each blogroll blog as its own link, which the desktop's Blyg › Site…
+also has.
+
 ## Burrow 0.32.1
 
 **A maintenance release.** Nothing changes in the app on a real blyg.

@@ -216,6 +216,40 @@ reading panel through `wrExtend` (`www/web-reading.js`). A live check runs
 them against two local studios: `crates/blyg-web/parity-check.mjs`.
 <!-- --- end web-parity --- -->
 
+### Studio 0.78
+
+What studio 0.78 added, ported with the desktop's own code and words:
+
+- **The unsubscribe trash** (`listSubscriptionTrash`,
+  `restoreSubscription`, `purgeSubscriptionTrash`, each asked by name in
+  `parity::offered`): `src/web_trash.rs` over `blyg_core::trash` (its
+  types, order, lines and toasts), drawn by `www/trash.js` (`trashState`,
+  judged by `oracles/trash.oracle.mjs`). The trash is one whole read
+  (`GET /api/subscription-trash`); a blyg that doesn't list the operation
+  is asked nothing.
+- **The same blyg under two addresses**: the studio's 409 refusal is shown
+  as it words it, and a `same-blyg` flag gives the desktop's line
+  (`blyg_core::trash::same_blyg`).
+- **The Aa row**: `src/web_format.rs` compiles the desktop's
+  `crates/blyg-app/src/app/format_text.rs` unchanged and answers each press
+  in UTF-16 units (`format_edit`); `www/format-row.js` applies the answer as
+  one undoable edit (`oracles/format-row.oracle.mjs` checks it against the
+  built wasm, and skips without one).
+- **Discard in plain view** and **the TK position warning**:
+  `src/web_editor.rs` (`vm::discard_changes`; `blyg_core::tk_order`).
+- **Images resized before upload**: `www/image-shrink.js`, studio's rules,
+  with the codec handed in so `oracles/image-shrink.oracle.mjs` judges it
+  with a model codec.
+- **Settings**: `socialAvatar`, `linksBlogroll` and `changeCategoryInNote`
+  are shown only where the blyg reports them, and a save sends only what
+  changed (`writing::settings_patch`); the avatar uploads through
+  `POST /api/media`.
+- **The [[ picker's order** (`pick_targets_by`), kept in `localStorage`
+  (`burrow-web.pickSort`), as the desktop keeps it in `state.json`.
+
+The new modules are loaded with `import()` when first used, so they add
+nothing to the cold start's requests.
+
 ## Staying fast with thousands of posts
 
 A blyg can hold hundreds of your posts and thousands to read, and a phone

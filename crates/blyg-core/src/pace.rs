@@ -342,6 +342,9 @@ pub struct RowFacts {
     pub quotes: Vec<Key>,
     /// The studio's Background says the current version is maintenance.
     pub maintenance: bool,
+    /// A plain feed's (RSS, Atom): no changelog anywhere, so its own
+    /// `created` dates its first version.
+    pub l0: bool,
 }
 
 impl RowFacts {
@@ -378,6 +381,7 @@ impl RowFacts {
             observed_at: row.observed_at.clone(),
             quotes,
             maintenance: row.background.as_ref().is_some_and(|b| b.maintenance()),
+            l0,
         }
     }
 
@@ -385,7 +389,9 @@ impl RowFacts {
     /// versions up to the current one, else its first and latest versions;
     /// times clamped to when it was seen; the current quotes stand for
     /// every pinned version's and the current one's. None when no time of
-    /// it parses.
+    /// it parses. A blyg's post at version 1 with no changelog here enters
+    /// at `updated`, its publishing (what the changelog the studio holds
+    /// says), not `created`, when its draft was made.
     pub fn versions(&self, changelog: Option<&[RemoteVersion]>) -> Vec<PaceVersion> {
         let Some(fallback) = parse_ts_ms(&self.observed_at)
             .or_else(|| self.updated.as_deref().and_then(parse_ts_ms))
@@ -400,9 +406,14 @@ impl RowFacts {
             .filter(|v| v.version <= self.version)
             .collect();
         let mut out: Vec<PaceVersion> = if logged.is_empty() {
+            let first = if self.version <= 1 && !self.l0 {
+                self.updated.as_deref().or(self.created.as_deref())
+            } else {
+                self.created.as_deref().or(self.updated.as_deref())
+            };
             let mut v = vec![PaceVersion {
                 version: 1,
-                at: at(self.created.as_deref().or(self.updated.as_deref())),
+                at: at(first),
                 pinned: false,
                 quotes: if self.version <= 1 {
                     self.quotes.clone()

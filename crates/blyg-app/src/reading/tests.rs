@@ -85,10 +85,10 @@ fn cmd_r_shows_reading_edited_on_top_tombstones_hidden(cx: &mut TestAppContext) 
             .iter()
             .map(|r| r.remote_id.as_str())
             .collect();
-        // Edited since read, newest first, on top; then the rest in order.
+        // Edited last (the sample's newest dates), on top: nothing floats.
         assert_eq!(&ids[..2], &[RUE_TRUST, LIN_GARDENS], "{ids:?}");
-        // --- background --- withdrawn posts are held (last, for the
-        // Background feed) but the stream never shows them.
+        // --- background --- withdrawn posts are held (for the Background
+        // feed) but the stream never shows them.
         let shown = v.reading_shown_ids();
         assert!(
             !shown.contains(&ADA_GONE.to_string()),
@@ -98,7 +98,9 @@ fn cmd_r_shows_reading_edited_on_top_tombstones_hidden(cx: &mut TestAppContext) 
             !shown.contains(&RUE_KEPT.to_string()),
             "a thumbed tombstone is background too"
         );
-        assert_eq!(&ids[ids.len() - 2..], &[ADA_GONE, RUE_KEPT], "{ids:?}");
+        for gone in [ADA_GONE, RUE_KEPT] {
+            assert!(ids.contains(&gone), "{gone} held: {ids:?}");
+        }
         assert_eq!(
             super::vm::badge(&v.reading_rows()[0]).as_deref(),
             Some("edited · v5")

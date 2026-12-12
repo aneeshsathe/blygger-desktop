@@ -33,6 +33,11 @@ const TABLES: &[&str] = &[
     // `GET /items/{id}/private-versions` serves it (schema v23).
     "private_versions",
     "shelf",
+    // --- trash --- the unsubscribe trash (schema v24): the blyg's trash
+    // list fills `trash_subscriptions`, and the rows it keeps move here.
+    "trash_subscriptions",
+    "trash_reading",
+    "trash_hopper_items",
 ];
 
 const ALLOW_FILE: &str = "crates/blyg-core/tests/fixtures/list-prune-allow.txt";

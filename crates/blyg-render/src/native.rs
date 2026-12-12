@@ -9,7 +9,9 @@
 //! [`Block::Transclusion`] for the caller to fill from what it holds, and an
 //! inline `[[id]]` link (outside code) is a [`Span`] with `item` set, for
 //! the caller to label. TK scopes are shown as their output (what the
-//! published page shows).
+//! published page shows). Studio 0.78's `^sup^`, `~sub~` and `==mark==` are
+//! span styles, a task item's box is its own span ([`Span::task`],
+//! [`split_task`]) and a sized image keeps its `width`/`height`.
 //!
 //! This never feeds the HTML renderer, so it can't change published output.
 
@@ -23,6 +25,7 @@ use markdown_it::plugins::cmark::block::hr::ThematicBreak;
 use markdown_it::plugins::cmark::block::lheading::SetextHeader;
 use markdown_it::plugins::cmark::block::list::{BulletList, OrderedList};
 use markdown_it::plugins::cmark::block::paragraph::Paragraph;
+use markdown_it::plugins::cmark::block::reference::Definition;
 use markdown_it::plugins::cmark::inline::autolink::Autolink;
 use markdown_it::plugins::cmark::inline::backticks::CodeInline;
 use markdown_it::plugins::cmark::inline::emphasis::{Em, Strong};
@@ -34,7 +37,7 @@ use markdown_it::plugins::extra::tables::Table;
 
 use crate::Kind;
 use crate::links::NativeLink;
-use crate::markdown::{Linkified, YtFacade};
+use crate::markdown::{Linkified, Mark, Sub, Sup, TaskBox, YtFacade};
 
 /// A run of inline text with one style.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -44,6 +47,13 @@ pub struct Span {
     pub strong: bool,
     pub code: bool,
     pub strike: bool,
+    /// `^sup^`, `~sub~`, `==mark==` (studio 0.78).
+    pub sup: bool,
+    pub sub: bool,
+    pub mark: bool,
+    /// A task item's box, `☐ ` or `☑ ` as the published page shows it:
+    /// `Some(done)`. Always the first span of the item's first paragraph.
+    pub task: Option<bool>,
     /// The link target, when this run is (inside) a link.
     pub link: Option<String>,
     /// An `[[id]]` internal link: the target's id. `text` is the author's
@@ -74,10 +84,14 @@ pub enum Block {
     },
     Code(String),
     Rule,
-    /// An image, shown as a compact placeholder.
+    /// An image, shown as a compact placeholder. `width`/`height` are the
+    /// author's size (`{width=33%}`, spec §16.10): bare pixels or a
+    /// percentage, as written.
     Image {
         alt: String,
         src: String,
+        width: Option<String>,
+        height: Option<String>,
     },
     /// A YouTube link on its own line (the published page's facade).
     Embed {
@@ -149,9 +163,16 @@ fn untoken_block(b: Block, ids: &[NativeLink]) -> Block {
                 .map(|i| i.into_iter().map(|b| untoken_block(b, ids)).collect())
                 .collect(),
         },
-        Block::Image { alt, src } => Block::Image {
+        Block::Image {
+            alt,
+            src,
+            width,
+            height,
+        } => Block::Image {
             alt: text(alt),
             src: text(src),
+            width,
+            height,
         },
         Block::Code(c) => Block::Code(text(c)),
         Block::Embed { url } => Block::Embed { url: text(url) },
@@ -260,7 +281,7 @@ fn parse_into(src: &str, out: &mut Vec<Block>) {
 fn blocks(nodes: &[Node], out: &mut Vec<Block>) {
     for n in nodes {
         if n.is::<Paragraph>() {
-            para(n, out);
+            para(&n.children, out);
         } else if let Some(h) = n.cast::<ATXHeading>() {
             out.push(Block::Heading(h.level, inline(&n.children)));
         } else if let Some(h) = n.cast::<SetextHeader>() {
@@ -274,11 +295,7 @@ fn blocks(nodes: &[Node], out: &mut Vec<Block>) {
             let items = n
                 .children
                 .iter()
-                .map(|li| {
-                    let mut b = Vec::new();
-                    blocks(&li.children, &mut b);
-                    b
-                })
+                .map(|li| item_blocks(&li.children))
                 .collect();
             out.push(Block::List { ordered, items });
         } else if let Some(c) = n.cast::<CodeFence>() {
@@ -316,9 +333,41 @@ fn blocks(nodes: &[Node], out: &mut Vec<Block>) {
     }
 }
 
+/// A list item's blocks. A tight item holds its paragraphs' inline nodes
+/// directly (markdown-it hides tight paragraphs): each run of them is one
+/// paragraph, as on the published page.
+fn item_blocks(nodes: &[Node]) -> Vec<Block> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    for (i, n) in nodes.iter().enumerate() {
+        if is_block(n) {
+            para(&nodes[start..i], &mut out);
+            blocks(std::slice::from_ref(n), &mut out);
+            start = i + 1;
+        }
+    }
+    para(&nodes[start..], &mut out);
+    out
+}
+
+fn is_block(n: &Node) -> bool {
+    n.is::<Paragraph>()
+        || n.is::<ATXHeading>()
+        || n.is::<SetextHeader>()
+        || n.is::<Blockquote>()
+        || n.is::<BulletList>()
+        || n.is::<OrderedList>()
+        || n.is::<CodeFence>()
+        || n.is::<CodeBlock>()
+        || n.is::<ThematicBreak>()
+        || n.is::<YtFacade>()
+        || n.is::<Table>()
+        || n.is::<Definition>()
+}
+
 /// A paragraph: images standing alone become their own placeholder blocks,
 /// so a photo between two lines of text doesn't render as a word.
-fn para(n: &Node, out: &mut Vec<Block>) {
+fn para(children: &[Node], out: &mut Vec<Block>) {
     let mut run: Vec<&Node> = Vec::new();
     let flush = |run: &mut Vec<&Node>, out: &mut Vec<Block>| {
         let mut spans = Vec::new();
@@ -331,12 +380,20 @@ fn para(n: &Node, out: &mut Vec<Block>) {
         }
         run.clear();
     };
-    for k in &n.children {
+    for k in children {
         if let Some(img) = k.cast::<Image>() {
             flush(&mut run, out);
+            let attr = |name: &str| {
+                k.attrs
+                    .iter()
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, v)| v.clone())
+            };
             out.push(Block::Image {
                 alt: inline_text(&k.children),
                 src: img.url.clone(),
+                width: attr("width"),
+                height: attr("height"),
             });
         } else {
             run.push(k);
@@ -389,6 +446,14 @@ fn walk_inline(n: &Node, style: &Span, out: &mut Vec<Span>) {
         });
         return;
     }
+    if let Some(b) = n.cast::<TaskBox>() {
+        out.push(Span {
+            text: format!("{} ", b.glyph()),
+            task: Some(b.done),
+            ..style.clone()
+        });
+        return;
+    }
     if n.is::<Image>() {
         // Inside a link or a heading: a word-sized placeholder.
         let alt = inline_text(&n.children);
@@ -407,6 +472,12 @@ fn walk_inline(n: &Node, style: &Span, out: &mut Vec<Span>) {
         s.strong = true;
     } else if n.is::<Strikethrough>() {
         s.strike = true;
+    } else if n.is::<Sup>() {
+        s.sup = true;
+    } else if n.is::<Sub>() {
+        s.sub = true;
+    } else if n.is::<Mark>() {
+        s.mark = true;
     } else if n.is::<CodeInline>() {
         s.code = true;
     } else if let Some(l) = n.cast::<Link>() {
@@ -454,9 +525,12 @@ fn merge(spans: Vec<Span>) -> Vec<Span> {
                     && l.strong == s.strong
                     && l.code == s.code
                     && l.strike == s.strike
+                    && (l.sup, l.sub, l.mark) == (s.sup, s.sub, s.mark)
                     && l.link == s.link
                     && l.item.is_none()
-                    && s.item.is_none() =>
+                    && s.item.is_none()
+                    && l.task.is_none()
+                    && s.task.is_none() =>
             {
                 l.text.push_str(&s.text)
             }
@@ -465,6 +539,120 @@ fn merge(spans: Vec<Span>) -> Vec<Span> {
     }
     out
 }
+
+/// A task item ([`Span::task`]): whether it's done, and its blocks without
+/// the box, for a list that hangs the box where the bullet goes (the
+/// published page's `li.task`). `None` for any other item.
+pub fn split_task(item: &[Block]) -> Option<(bool, Vec<Block>)> {
+    let Some(Block::Para(spans)) = item.first() else {
+        return None;
+    };
+    let done = spans.first()?.task?;
+    let mut rest = item.to_vec();
+    let rest_spans: Vec<Span> = spans[1..].to_vec();
+    if rest_spans.iter().all(|s| s.text.trim().is_empty()) {
+        rest.remove(0);
+    } else {
+        rest[0] = Block::Para(rest_spans);
+    }
+    Some((done, rest))
+}
+
+/// `text` in Unicode superscript (`sup`) or subscript letters, when every
+/// character has one: the GPUI stream can't raise or lower a run, so `x^2^`
+/// reads `x²` and `H~2~O` reads `H₂O`. `None` when any character has no
+/// such form (the caller shows the text as written).
+pub fn scripted(text: &str, sup: bool) -> Option<String> {
+    const SUP: &[(char, char)] = &[
+        ('0', '⁰'),
+        ('1', '¹'),
+        ('2', '²'),
+        ('3', '³'),
+        ('4', '⁴'),
+        ('5', '⁵'),
+        ('6', '⁶'),
+        ('7', '⁷'),
+        ('8', '⁸'),
+        ('9', '⁹'),
+        ('+', '⁺'),
+        ('-', '⁻'),
+        ('−', '⁻'),
+        ('=', '⁼'),
+        ('(', '⁽'),
+        (')', '⁾'),
+        ('a', 'ᵃ'),
+        ('b', 'ᵇ'),
+        ('c', 'ᶜ'),
+        ('d', 'ᵈ'),
+        ('e', 'ᵉ'),
+        ('f', 'ᶠ'),
+        ('g', 'ᵍ'),
+        ('h', 'ʰ'),
+        ('i', 'ⁱ'),
+        ('j', 'ʲ'),
+        ('k', 'ᵏ'),
+        ('l', 'ˡ'),
+        ('m', 'ᵐ'),
+        ('n', 'ⁿ'),
+        ('o', 'ᵒ'),
+        ('p', 'ᵖ'),
+        ('r', 'ʳ'),
+        ('s', 'ˢ'),
+        ('t', 'ᵗ'),
+        ('u', 'ᵘ'),
+        ('v', 'ᵛ'),
+        ('w', 'ʷ'),
+        ('x', 'ˣ'),
+        ('y', 'ʸ'),
+        ('z', 'ᶻ'),
+    ];
+    const SUB: &[(char, char)] = &[
+        ('0', '₀'),
+        ('1', '₁'),
+        ('2', '₂'),
+        ('3', '₃'),
+        ('4', '₄'),
+        ('5', '₅'),
+        ('6', '₆'),
+        ('7', '₇'),
+        ('8', '₈'),
+        ('9', '₉'),
+        ('+', '₊'),
+        ('-', '₋'),
+        ('−', '₋'),
+        ('=', '₌'),
+        ('(', '₍'),
+        (')', '₎'),
+        ('a', 'ₐ'),
+        ('e', 'ₑ'),
+        ('h', 'ₕ'),
+        ('i', 'ᵢ'),
+        ('j', 'ⱼ'),
+        ('k', 'ₖ'),
+        ('l', 'ₗ'),
+        ('m', 'ₘ'),
+        ('n', 'ₙ'),
+        ('o', 'ₒ'),
+        ('p', 'ₚ'),
+        ('r', 'ᵣ'),
+        ('s', 'ₛ'),
+        ('t', 'ₜ'),
+        ('u', 'ᵤ'),
+        ('v', 'ᵥ'),
+        ('x', 'ₓ'),
+    ];
+    let table = if sup { SUP } else { SUB };
+    if text.is_empty() {
+        return None;
+    }
+    text.chars()
+        .map(|c| table.iter().find(|(from, _)| *from == c).map(|(_, to)| *to))
+        .collect()
+}
+
+#[cfg(test)]
+#[path = "native_tests.rs"]
+mod native_tests;
 
 #[cfg(test)]
 mod tests {
@@ -528,7 +716,9 @@ mod tests {
             b[7],
             Block::Image {
                 alt: "A heron".into(),
-                src: "media/h.png".into()
+                src: "media/h.png".into(),
+                width: None,
+                height: None,
             }
         );
         assert!(matches!(&b[8], Block::Embed { url } if url.contains("youtube")));

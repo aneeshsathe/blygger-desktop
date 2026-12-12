@@ -272,6 +272,36 @@ not have is hidden, or says why, until the studio offers it.
   **Shelf** lens in Sources. See [The shelf](writing.md#the-shelf). Needs a
   studio with `getShelf` and `putShelf` (0.61); otherwise the shelf stays in
   this browser.
+- **Studio 0.78's additions** (blygger-studio 0.78 or later):
+  - **Unsubscribing keeps the source for 30 days.** ⚙ Blyg › Subscriptions
+    ends with **Trash · N** ("deleted after 30 days"): each source with
+    what it kept and the days left, **Restore** (its posts come back with
+    the next poll) and **Delete now** (asked twice). The group is hidden
+    while the trash is empty, and on a studio without one unsubscribing
+    deletes at once, as before. A sign-in that can't restore or delete
+    sees no buttons.
+  - **The same blyg under two addresses**: subscribing to a blyg you
+    already follow under another address is refused in the studio's words,
+    and a subscription the studio flagged says which one it repeats.
+  - **The Aa row** under the editor: bold, italic, link, strike,
+    superscript, subscript, highlight, a task list, a table and the size of
+    the image under the caret, each one undo step. It stays open or closed
+    in this browser.
+  - **Discard** shows beside the post's other actions (on a phone, in the
+    top bar) while a published post has unpublished edits.
+  - **Images are made smaller before they go**: a JPEG, PNG or WebP over
+    2400 px on its longest side or over 5 MB is resized and re-encoded (a
+    PNG stays lossless, or becomes WebP if it is still too big), and only
+    kept if it came out smaller. A GIF or an SVG goes as it is. The avatar
+    too.
+  - **A TK scope typed before a generated one** is warned about above the
+    text, naming the scopes; it stops nothing.
+  - **Settings**: the avatar (upload or remove), "Use the avatar in link
+    previews of posts with no image", "Each blog in your blogroll as its
+    own link", and "Start the change note with the label", each shown only
+    where your blyg reports it.
+  - **The [[ picker** lists newest or oldest first (the chip at its top);
+    the choice stays in this browser.
 
 ### Known limits (0.29.0)
 

@@ -7,7 +7,6 @@
 #   <path under crates/> <function> | <reason>
 #
 blyg-core/src/tk.rs parse | the provenance parser: the scope positions the studio's cache is keyed by, with `None` for malformed text and no reason string of its own. It skips code, as `parse_scopes` does; folding the two is a blyg-core change of its own
-blyg-core/src/model.rs strip_tk | the published length: a scope stripped to its output, with no scope boundaries kept. Keeps blyg-core's `published_len` off the renderer's `Mapped` machinery
 blyg-render/src/native.rs tk_output | the same strip for the native (GPUI) block builder, which has no document offsets to map; `blyg-core` cannot be its caller (the renderer is a leaf)
 blyg-render/src/comments.rs find_closer | `tk.ts::findCloser`: not a parse but a skip, so a `*/` inside a whole scope doesn't close a comment. It needs no instruction, output or error
 blyg-app/src/ai/generate.rs under_caret | an unclosed `[TK]` before the caret, when `blyg_core::tk::parse` has already refused the text: there are no scopes to index, only the question of whether the caret sits in the broken one

@@ -17,6 +17,7 @@ impl MainView {
             .update(cx, |s, cx| s.set_value(text.to_string(), window, cx));
         self.loading_editor = false;
         self.assist.update(cx, |a, cx| a.reset(cx)); // --- composer ---
+        self.tk_rebase(text); // --- tk position ---
     }
 
     /// Load the selected row into the editor (NV preview-as-you-move).
@@ -313,6 +314,8 @@ impl MainView {
             .children(self.render_own_post_bar(cx))
             // --- stub quotes --- a stub's hint line and passage chooser.
             .children(self.render_stub_bar(cx))
+            .children(self.render_format_row(cx)) // --- format row ---
+            .children(self.render_tk_position_warning(cx)) // --- tk position ---
             .child(
                 // --- nearby --- the rail sits right of the text.
                 div().flex_1().min_h_0().flex().child(

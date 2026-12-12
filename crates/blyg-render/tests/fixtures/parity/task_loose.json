@@ -1,0 +1,12 @@
+{
+  "name": "task_loose",
+  "kind": "fragment",
+  "md": "- [ ] one\n\n- [X] two\n\n- [x]three\n- [ ]\n- [ ] \n- [x] *em* after",
+  "html": "<ul>\n<li class=\"task\">\n<p><span class=\"task-box\">☐</span> one</p>\n</li>\n<li class=\"task\">\n<p><span class=\"task-box\">☑</span> two</p>\n</li>\n<li>\n<p>[x]three</p>\n</li>\n<li>\n<p>[ ]</p>\n</li>\n<li>\n<p>[ ]</p>\n</li>\n<li class=\"task\">\n<p><span class=\"task-box\">☑</span> <em>em</em> after</p>\n</li>\n</ul>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

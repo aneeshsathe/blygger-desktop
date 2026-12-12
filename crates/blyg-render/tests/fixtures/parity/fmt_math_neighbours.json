@@ -1,0 +1,12 @@
+{
+  "name": "fmt_math_neighbours",
+  "kind": "fragment",
+  "md": "$x^2$ and x^2^ and $H_2$ and H~2~ and ==$a$==.",
+  "html": "<p><math><semantics><msup><mi>x</mi><mn class=\"tml-sml-pad\">2</mn></msup><annotation encoding=\"application/x-tex\">x^2</annotation></semantics></math> and x<sup>2</sup> and <math><semantics><msub><mi>H</mi><mn>2</mn></msub><annotation encoding=\"application/x-tex\">H_2</annotation></semantics></math> and H<sub>2</sub> and <mark><math><semantics><mi>a</mi><annotation encoding=\"application/x-tex\">a</annotation></semantics></math></mark>.</p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

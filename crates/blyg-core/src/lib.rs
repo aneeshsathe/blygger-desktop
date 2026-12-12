@@ -21,6 +21,7 @@ pub mod floor;
 pub mod generate; // --- studio 0.71 --- generate on the blyg, its checkpoint (contract 6.3.0)
 pub mod grammar;
 pub mod helpers; // --- helpers --- catch-up summary (studio 0.69)
+pub mod hopper_order;
 pub mod ids; // SubId, RemoteId: a reading post's two ids, typed apart
 pub mod lineage; // --- lineage counts ---
 pub mod live;
@@ -50,7 +51,11 @@ pub mod syndication; // --- syndication --- (decision #98)
 pub mod synth;
 pub mod text; // --- unicode --- §5 text rules (decision #103)
 pub mod tk;
+pub mod tk_order; // --- tk position --- a generated scope's disclosure kept by position
 pub mod trails; // --- trails ---
+pub mod trash; // --- trash --- the unsubscribe trash (studio 0.78, contract 7.5.0)
+#[cfg(test)]
+mod trash_tests;
 pub mod upkeep; // --- upkeep --- stale quotes, signals
 mod util;
 pub mod wait; // the one sleep (crates' clippy.toml)

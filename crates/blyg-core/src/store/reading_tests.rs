@@ -529,11 +529,11 @@ fn order_of(s: &Store) -> Vec<String> {
 fn sorts_by_the_posts_own_date_not_the_import_time() {
     let s = store();
     // All three imported at once (a fresh subscription): the post dates
-    // decide, not observed_at.
+    // (`updated`, the studio's; any spelling) decide, not observed_at.
     let obs = "2030-01-10T00:00:00Z";
     let items = vec![
-        dated("old", obs, Some("2029-06-01T00:00:00Z"), None),
-        dated("new", obs, Some("2029-12-01T00:00:00+01:00"), None),
+        dated("old", obs, None, Some("2029-06-01T00:00:00Z")),
+        dated("new", obs, None, Some("2029-12-01T00:00:00+01:00")),
         dated("mid", obs, None, Some("Mon, 01 Oct 2029 08:00:00 GMT")),
     ];
     s.merge_reading(&items, true, &HashMap::new()).unwrap();
@@ -584,8 +584,8 @@ fn observed_at_is_only_the_fallback() {
         dated(
             "dated",
             "2030-01-09T00:00:00Z",
-            Some("2030-01-04T00:00:00Z"),
             None,
+            Some("2030-01-04T00:00:00Z"),
         ),
     ];
     s.merge_reading(&items, true, &HashMap::new()).unwrap();
@@ -604,7 +604,7 @@ fn migration_fills_sort_at_for_existing_rows() {
         serde_json::json!({
             "subscription_id": "s", "remote_id": rid, "subscription_title": "s",
             "origin": "https://a.example/", "kind": "fragment", "state": "current",
-            "version": 1, "created": created, "updated": null, "observed_at": observed,
+            "version": 1, "created": null, "updated": created, "observed_at": observed,
             "content_md": rid, "content_html": "", "author": null, "page": null,
             "thumb": null, "hoppers": []
         })
@@ -1027,4 +1027,52 @@ fn unread_count_includes_posts_edited_since_you_read_them() {
     s.mark_read(&SubId::from("s"), &RemoteId::from("B"))
         .unwrap();
     assert_eq!(s.unread_count(), 1);
+}
+
+/// Rows stored by an earlier Burrow carry the key it sorted by (a post's
+/// own date, to the millisecond). Opening the store keys them again by the
+/// studio's (the earlier of the date and the arrival, to the second), so a
+/// post dated ahead stops holding the top.
+#[test]
+fn rows_stored_under_the_old_key_are_keyed_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("v24.db");
+    let row = |rid: &str, updated: &str, observed: &str| {
+        serde_json::json!({
+            "subscription_id": "s", "remote_id": rid, "subscription_title": "s",
+            "origin": "https://b.example/", "kind": "fragment", "state": "current",
+            "version": 1, "created": updated, "updated": updated,
+            "observed_at": observed, "content_md": rid, "content_html": "",
+            "author": null, "page": null, "thumb": null, "hoppers": []
+        })
+        .to_string()
+    };
+    {
+        let mut c = rusqlite::Connection::open(&path).unwrap();
+        // The schema before the studio's key (the trash tables, studio 0.78).
+        super::schema::migrate_to(&mut c, 24).unwrap();
+        for (rid, updated, observed) in [
+            ("AHEAD", "2027-01-01T00:00:00Z", "2026-11-15T10:00:00Z"),
+            ("PLAIN", "2026-11-15T11:00:00Z", "2026-11-15T11:00:05Z"),
+        ] {
+            c.execute(
+                "INSERT INTO reading (subscription_id, remote_id, origin, observed_at, state, version, json, sort_at) \
+                 VALUES ('s', ?1, 'https://b.example/', ?2, 'current', 1, ?3, ?4)",
+                rusqlite::params![
+                    rid,
+                    observed,
+                    row(rid, updated, observed),
+                    crate::util::iso_from_ms(crate::util::parse_ts_ms(updated).unwrap())
+                ],
+            )
+            .unwrap();
+        }
+    }
+    let s = Store::open(&path).unwrap();
+    let ids: Vec<String> = s
+        .reading()
+        .into_iter()
+        .map(|r| r.remote_id.into_string())
+        .collect();
+    assert_eq!(ids, ["PLAIN", "AHEAD"]);
 }

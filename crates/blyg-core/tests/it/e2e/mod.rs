@@ -30,11 +30,13 @@ mod lens_arming; // --- reading cadence ---
 mod links;
 mod maths;
 mod private_items; // --- private items ---
+mod reading_order; // studio 0.78's Reading order, both orders
 mod sign_in_path;
 mod studio069;
 mod studio071;
 mod subscribe_guard;
 mod tangle;
+mod trash; // --- trash --- studio 0.78's unsubscribe trash
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -3312,15 +3314,37 @@ fn a_reading_list_past_the_page_budget_is_read_by_its_head() {
     other.pull_now().unwrap();
     let part = proxy.take_full();
     assert_eq!(pages(&part), 20, "a whole walk: {part:?}");
-    assert_eq!(
-        held_rows(d3.path(), &small.id),
-        3,
-        "nothing removed before the walk's end"
-    );
+    // On a studio with the unsubscribe trash (0.78) the source is in its
+    // trash, which a pull reads whole: its rows move there at once, kept
+    // for a restore, not pruned (`Store::hold_trash`). Without one, the
+    // walk removes them only once it has read the whole list.
+    let trashed = other.subscription_trash().is_some();
+    let in_trash = |dir: &Path| {
+        stored(
+            dir,
+            "SELECT COUNT(*) FROM trash_reading WHERE subscription_id = ?1",
+            &small.id,
+        )
+        .and_then(|n| n.parse::<usize>().ok())
+        .unwrap_or(0)
+    };
+    if trashed {
+        assert_eq!(held_rows(d3.path(), &small.id), 0, "moved to the trash");
+        assert_eq!(in_trash(d3.path()), 3, "all three, kept in the trash");
+    } else {
+        assert_eq!(
+            held_rows(d3.path(), &small.id),
+            3,
+            "nothing removed before the walk's end"
+        );
+    }
     other.pull_now().unwrap();
     let end = proxy.take_full();
     assert_eq!(firsts(&end), 0, "{end:?}");
     assert_eq!(held_rows(d3.path(), &small.id), 0, "pruned at the end");
+    if trashed {
+        assert_eq!(in_trash(d3.path()), 3, "the walk's end leaves the trash be");
+    }
     assert_eq!(held_rows(d3.path(), &big.id), BIG + 1, "and nothing else");
 }
 
@@ -4183,6 +4207,10 @@ struct Unsub<'a>(&'a LiveBackend, SubId);
 impl Drop for Unsub<'_> {
     fn drop(&mut self) {
         let _ = self.0.unsubscribe(&self.1);
+        // --- trash --- and out of the trash (studio 0.78), so the next
+        // subscribe to the same source starts fresh, not restored. Before
+        // 0.78 there's no trash: this fails, and nothing is left.
+        let _ = self.0.purge_subscription(&self.1);
     }
 }
 
@@ -4192,6 +4220,7 @@ struct ApiUnsub<'a>(&'a Api, SubId);
 impl Drop for ApiUnsub<'_> {
     fn drop(&mut self) {
         let _ = self.0.delete_subscription(&self.1);
+        let _ = self.0.purge_subscription_trash(&self.1); // --- trash ---
     }
 }
 

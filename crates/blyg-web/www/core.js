@@ -119,6 +119,151 @@ export function draw(el, html) {
   el._html = html;
   return true;
 }
+// ---------------------------------------------------------------- the list's place
+// A list redrawn while you're scrolled down in it (a sync brought posts in,
+// a read mark, a ranked order) keeps the card you were looking at where it
+// was: the first card in view, at its offset from the list's top edge. If
+// that card went, the first of the cards after it that's still there holds
+// its own place instead. The rules are these pure functions
+// (oracles/list-anchor.oracle.mjs judges them); `drawList` measures and
+// scrolls.
+
+/** How many cards after the one in view are remembered, for when it goes. */
+export const ANCHOR_SPAN = 60;
+
+/** The card the eye is on: the first whose bottom is below the list's top
+    edge `top`, with the cards after it, each with its offset from that
+    edge. `cards`: `[{key, top, bottom}]` in list order, in the viewport's
+    coordinates. Null when no card is in view. */
+export function anchorOf(cards, top) {
+  const i = cards.findIndex((c) => c.bottom > top + 1);
+  if (i < 0) return null;
+  return { keys: cards.slice(i, i + ANCHOR_SPAN).map((c) => ({ key: c.key, offset: c.top - top })) };
+}
+
+/** The scroll that puts the anchored card back at its offset: `cards` are
+    the redrawn list's `[{key, top}]`, measured at the scroll `scrollTop`.
+    The first remembered card still drawn is held; with none, the scroll
+    stays. */
+export function anchoredScroll(anchor, cards, top, scrollTop) {
+  if (!anchor) return scrollTop;
+  const at = new Map(cards.map((c) => [c.key, c.top]));
+  for (const a of anchor.keys) {
+    if (at.has(a.key)) return scrollTop + (at.get(a.key) - top - a.offset);
+  }
+  return scrollTop;
+}
+
+/** How many of `keys` (the redrawn list, in order) are new since `before`
+    (a Set of the keys drawn before) and sit above `held` (the card the
+    list holds; with none held, every new one). */
+export function arrivedAbove(before, keys, held) {
+  let n = 0;
+  for (const k of keys) {
+    if (k === held) break;
+    if (!before.has(k)) n++;
+  }
+  return n;
+}
+
+/** Each list's place while another is shown (a source, a lens, an order):
+    list id → `{anchor, scrollTop}`. */
+const places = new Map();
+
+function measure(el) {
+  const top = el.getBoundingClientRect().top;
+  const cards = [...el.querySelectorAll('.card[data-key]')].map((c) => {
+    const r = c.getBoundingClientRect();
+    return { key: c.dataset.key, top: r.top, bottom: r.bottom };
+  });
+  return { top, cards };
+}
+
+/** The "N new ↑" pill over a list: posts that came in above the card held. */
+function pillOf(el) {
+  if (el._pill) return el._pill;
+  const wrap = document.createElement('div');
+  wrap.className = 'newpill-wrap';
+  wrap.innerHTML = '<button type="button" class="newpill" hidden></button>';
+  const b = wrap.firstChild;
+  b.addEventListener('click', () => { el.scrollTop = 0; setPill(el, 0); });
+  el.addEventListener('scroll', () => { if (el.scrollTop < 8 && el._newN) setPill(el, 0); }, { passive: true });
+  el._pill = wrap;
+  return wrap;
+}
+function setPill(el, n) {
+  el._newN = n;
+  const b = pillOf(el).firstChild;
+  b.hidden = !n;
+  b.textContent = n ? `${n} new ↑` : '';
+  b.setAttribute('aria-label', n ? `${n} new post${n === 1 ? '' : 's'} above: back to the top` : '');
+}
+
+/** Draw a scrolling list (`el`, whose cards are `.card[data-key]`) whose
+    identity is `id` (its source, lens, order and query): the same list
+    drawn again keeps its place (above), and says how many came in above
+    it; another list goes where it was when last shown, or to the top.
+    Returns whether anything was drawn. */
+export function drawList(el, html, id) {
+  const same = el._listId === id;
+  if (same && el._html === html) return false;
+  const before = measure(el);
+  if (!same && el._listId !== undefined) {
+    places.set(el._listId, { anchor: el.scrollTop > 0 ? anchorOf(before.cards, before.top) : null, scrollTop: el.scrollTop, n: before.cards.length });
+  }
+  // At the top, the list stays at the top: there's no place to keep.
+  const anchor = same && el.scrollTop > 0 ? anchorOf(before.cards, before.top) : null;
+  const drawn = draw(el, html);
+  el.prepend(pillOf(el));
+  el._listId = id;
+  if (!same) {
+    const was = places.get(id);
+    setPill(el, 0);
+    if (!was) { el.scrollTop = 0; return drawn; }
+    el.scrollTop = 0;
+    const now = measure(el);
+    const kept = was.anchor && now.cards.some((c) => was.anchor.keys.some((a) => a.key === c.key));
+    el.scrollTop = kept ? anchoredScroll(was.anchor, now.cards, now.top, 0) : was.scrollTop;
+    return drawn;
+  }
+  if (!anchor) return drawn;
+  const after = measure(el);
+  el.scrollTop = anchoredScroll(anchor, after.cards, after.top, el.scrollTop);
+  const held = after.cards.find((c) => anchor.keys.some((a) => a.key === c.key))?.key;
+  const n = arrivedAbove(new Set(before.cards.map((c) => c.key)), after.cards.map((c) => c.key), held);
+  if (n) setPill(el, (el._newN || 0) + n);
+  return drawn;
+}
+
+/** The Feed's order over the list (desk and phone): Pace-layered or
+    Chronological, as the studio's reader header has it, from
+    `wr_order_control` (`src/web_feed.rs`). Where the list keeps an order
+    of its own (Raw, a hopper, Saved…) there is no control. Labels come from
+    the Rust and are escaped all the same. */
+export function orderBarHtml(o) {
+  if (!o || !o.shown) return '';
+  const b = (x) => `<button type="button" data-order="${esc(x.value)}" class="${x.on ? 'on' : ''}" aria-pressed="${!!x.on}" title="${esc(x.label)} (⌃⇧O)">${esc(x.label)}</button>`;
+  return `<div class="orderbar" role="group" aria-label="Feed order">${o.options.map(b).join('')}${o.note ? `<small>${esc(o.note)}</small>` : ''}</div>`;
+}
+
+/** A list drawn by other means (the Agentic edition) now shows `id`: the
+    list it replaced keeps its place for when it's back. */
+export function leaveList(el, id) {
+  if (el._listId === id) return;
+  if (el._listId !== undefined) {
+    const m = measure(el);
+    places.set(el._listId, { anchor: el.scrollTop > 0 ? anchorOf(m.cards, m.top) : null, scrollTop: el.scrollTop, n: m.cards.length });
+  }
+  el._listId = id;
+  setPill(el, 0);
+}
+
+/** How many cards the list `id` had drawn when last left (0: none), so a
+    paged list draws at least as many again. */
+export function placeDepth(id) {
+  return places.get(id)?.n ?? 0;
+}
+
 /** The next page of a long list, added at its end: the rows above stay as
     they are (drawing them all again is what made scrolling a long stream
     stutter). `html` replaces the list's "N more…" line (`.stream-more`). */
@@ -433,12 +578,35 @@ export function runTool(name, ta, extra) {
 }
 
 // ---------------------------------------------------------------- the link/quote picker
-/** Fill `list` with what [[ link or ❝ quote can point at. */
+// --- web 0.78 --- the picker's order, newest or oldest first, kept in
+// this browser as the desktop keeps it in state.json.
+export const PICK_SORT_KEY = 'burrow-web.pickSort';
+export function pickSort() {
+  try { return localStorage.getItem(PICK_SORT_KEY) === 'oldest' ? 'oldest' : 'newest'; } catch { return 'newest'; }
+}
+function setPickSort(sort) {
+  try { localStorage.setItem(PICK_SORT_KEY, sort); } catch { /* private mode: this page only */ }
+}
+/** Fill `list` with what [[ link or ❝ quote can point at, in the order
+    last chosen (the chip at the top turns it). */
 export function renderPicks(list, query) {
-  const rows = JSON.parse(S.B.pick_targets(query));
-  list.innerHTML = rows.length
+  const sort = pickSort();
+  const rows = JSON.parse(S.B.pick_targets_by(query, sort));
+  list._pickQuery = query;
+  if (!list._sortBound) {
+    list._sortBound = true;
+    list.addEventListener('mousedown', (e) => { if (e.target.closest('[data-pick-sort]')) e.preventDefault(); });
+    list.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-pick-sort]')) return;
+      e.stopPropagation();
+      setPickSort(pickSort() === 'newest' ? 'oldest' : 'newest');
+      renderPicks(list, list._pickQuery ?? '');
+    }, true);
+  }
+  const chip = `<button type="button" class="pf pick-sort" data-pick-sort title="The order the picker lists posts in">${sort === 'oldest' ? 'oldest first ⇅' : 'newest first ⇅'}</button>`;
+  list.innerHTML = chip + (rows.length
     ? rows.map((r) => `<button type="button" class="opt2" data-pick="${esc(r.id)}" data-label="${esc(r.label)}">${esc(r.title)}<small>${esc(r.sub)}</small></button>`).join('')
-    : `<p class="muted">Nothing matches “${esc(query)}”.</p>`;
+    : `<p class="muted">Nothing matches “${esc(query)}”.</p>`);
 }
 /** Insert a pick into `ta`: `[[id | label]]`, or a quote on its own line. */
 export function insertPick(ta, id, label, quote) {
@@ -680,6 +848,27 @@ export function arrive(el, d) {
   void el.offsetWidth; // restart the animation
   el.classList.add(d > 0 ? 'from-r' : 'from-l');
 }
+
+// ---------------------------------------------------------------- first fill
+/** A first start (nothing held) on a live blyg holds the reading stream's
+    placeholder until the list and its rank are in (live.js `start`), so
+    the Feed is drawn once, not moved card by card as it fills. Ends the
+    hold, and draws. */
+export function fillDone() {
+  if (!S.readingFill) return;
+  // A placeholder that has faded in (style.css `.stream-loading`, after
+  // --loading-delay) stays a moment: one gone within 150 ms is a flash.
+  const shown = fillShownAt ? Date.now() - fillShownAt : Infinity;
+  if (shown < FILL_MIN_SHOWN_MS) { setTimeout(fillDone, FILL_MIN_SHOWN_MS - shown); return; }
+  S.readingFill = false;
+  queueMicrotask(() => S.render());
+}
+// From the fade's start: it reads as shown some frames into its .3 s.
+const FILL_MIN_SHOWN_MS = 250;
+let fillShownAt = 0;
+globalThis.document?.addEventListener('animationstart', (e) => {
+  if (S.readingFill && e.target.classList?.contains('stream-loading')) fillShownAt = Date.now();
+});
 
 // ---------------------------------------------------------------- kept place
 /** The view a reload comes back to, kept in the address's fragment

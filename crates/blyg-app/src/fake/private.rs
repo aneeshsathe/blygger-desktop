@@ -174,6 +174,7 @@ impl FakeBackend {
                 held.dirty = false;
                 held.pending_sync = false;
                 held.updated = Utc::now().to_rfc3339();
+                held.server_updated = Some(held.updated.clone());
             }
             st.synced.insert(id.clone(), md);
             (version, st.sink.clone())

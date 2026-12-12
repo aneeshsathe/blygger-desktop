@@ -1,0 +1,12 @@
+{
+  "name": "fmt_strike_sub_mix",
+  "kind": "fragment",
+  "md": "~~a~b~~ then ~a~~ then H~~2~~O then ~~~x~~~ then ~a~b~.",
+  "html": "<p><s>a<sub>b</sub>~ then <sub>a</sub>~ then H</s>2~~O then ~<s>x</s>~ then <sub>a</sub>b~.</p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

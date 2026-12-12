@@ -172,6 +172,36 @@ where the module docs claim a law is the only one that sees a fault, caught
 by that letter *alone*. A leaked row and a too-narrow dirty range each have a
 test saying the other five laws do not notice.
 
+### Seeds, fixed histories, and reach that is declared
+
+Every property runs as a **campaign**: seeds 1, 2 and 3, then one random
+seed, a quarter of the case budget each, so every run asks at least the same
+three quarters of the cases and still looks somewhere new. A failure prints
+its seed and the line that runs it alone:
+
+```text
+PROPTEST_RNG_SEED=<seed> cargo test -p blyg-ivm --locked <test path> -- --exact
+```
+
+A seed is still a sample. So the laws also run, on every run, over a list
+of **fixed histories** written by hand: twenty rows with the top removed each
+time (the size and the run of removals the generator never reaches), the
+straddling changes, the counterexamples, and one history built to enter each
+state the census counts and each refusal. The census's floors are *measured*
+reach; that list is *declared* reach, and the census's own reading checks
+each history enters its state.
+
+The oracle's files hold laws and what keeps them honest — calibration,
+coverage, self-tests, counterexamples pinned to fixed histories. A test that
+writes out one history's answer by hand is an example and lives with the
+operator's own tests (`crates/blyg-ivm/src/ops_tests.rs`,
+`crates/blyg-ivm/src/history_tests.rs`). The cost tests stay beside the laws,
+exempt and saying why: no law can state a cost.
+
+Each law names where its promise is written — a doc comment in the crate,
+never an operator's behaviour — and what it does not check; the table is in
+the oracle's module docs with the laws.
+
 ## Being right and being cheap are two claims
 
 The law settles only the first. An operator that rescans everything it holds

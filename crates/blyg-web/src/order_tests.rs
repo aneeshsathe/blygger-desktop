@@ -142,7 +142,7 @@ fn your_published_posts_are_among_the_reading_rows() {
 }
 
 #[test]
-fn your_posts_dated_the_same_second_go_by_id_descending() {
+fn your_posts_dated_the_same_second_go_by_id_ascending_in_reading() {
     let mut b = Burrow::new_live(NOW, None, None, BASE);
     // The list's own order, chronological (the Feed defaults to
     // pace-layered, as native: `studio69_tests.rs`).
@@ -177,14 +177,15 @@ fn your_posts_dated_the_same_second_go_by_id_descending() {
             "01A03000000000000000000000"
         ]
     );
-    // The Reading rows of yours in the same order.
+    // Reading dates to the second, as the studio's list does: the three
+    // share one, and the id breaks the tie, ascending (`order::tie_cmp`).
     b.live_reading("[]", "[]");
     assert_eq!(
         keys(&b),
         [
             "~own|01A01000000000000000000000",
-            "~own|01A13000000000000000000000",
-            "~own|01A03000000000000000000000"
+            "~own|01A03000000000000000000000",
+            "~own|01A13000000000000000000000"
         ]
     );
 }

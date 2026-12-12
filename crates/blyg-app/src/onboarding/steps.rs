@@ -170,6 +170,9 @@ pub enum Key {
     TkCheckpoint,
     /// The Discover sheet opened.
     Discover,
+    /// --- 0.33.0 --- A source restored from the unsubscribe trash (its
+    /// *Restore*, at the end of Subscriptions).
+    TrashRestore,
     // --- nearby ---
     /// The Nearby rail was shown or hidden (⌥⌘U), or a row chosen or linked.
     Nearby,
@@ -184,6 +187,9 @@ pub enum Key {
     Tangle,
     /// Edit › Format › Formula (⌃⌘M) ran.
     Formula,
+    // --- 0.33.0 ---
+    /// Edit › Format › Formatting Buttons (or *Aa*) showed or hid the row.
+    FormatRow,
     /// The sample burst thread's "+N parts" are listed: unfolded under
     /// its stream card (`p` or a click), or a part of it is open.
     Parts,
@@ -326,6 +332,9 @@ pub enum Setup {
     Consent,
     /// The Subscriptions screen (⇧⌘S).
     Subscriptions,
+    /// --- 0.33.0 --- The Subscriptions screen with a sample source in the
+    /// unsubscribe trash at its end.
+    Trash,
     /// --- tangles --- Posts, the sample draft open and then the versioned
     /// post (so ⌥⌘⏎ has a post to put beside).
     Pair,
@@ -413,6 +422,8 @@ pub const STUBBED: &str = crate::fake::reading_seed::LIN_GARDENS;
 pub const CATCH_UP: &str = crate::fake::reading_seed::TALK_D;
 /// --- 0.24.0 --- The post the Background step moves.
 pub const BACKGROUND: &str = crate::fake::reading_seed::ADA_FINISHED;
+/// --- 0.33.0 --- The sample source the trash step finds in the trash.
+pub const TRASHED: &str = "sub-omar";
 /// The post the shelf steps put on the shelf.
 pub const SHELVED: &str = crate::fake::reading_seed::RUE_TRUST;
 
@@ -1128,6 +1139,27 @@ pub const STEPS: &[Step] = &[
         settle: false,
         stay: true,
     },
+    // --- 0.33.0 --- studio 0.78's Aa row.
+    Step {
+        id: "format-row",
+        since: "0.33.0",
+        title: ui_text("The formatting row"),
+        caption: ui_text(
+            "Edit › Format › Formatting Buttons opens a row above the text (with the \
+                  toolbar on, Aa at the editor's top right does too): strike, superscript, \
+                  subscript, highlight, a task list, a table, and the size of the image the \
+                  caret is on. Each button is one edit, so one Undo takes it back, and each \
+                  is in the Format menu and the command palette (⇧⌘P).",
+        ),
+        keys: &[Key::FormatRow],
+        key_label: ui_text("Edit › Format › Formatting Buttons"),
+        region: Region::Whole,
+        button: None,
+        setup: Setup::EnsureOpen,
+        pause_ms: 1600,
+        settle: false,
+        stay: true,
+    },
     Step {
         id: "echoed-quote",
         since: "0.12.0",
@@ -1751,6 +1783,26 @@ pub const STEPS: &[Step] = &[
         settle: false,
         stay: true,
     },
+    // --- 0.33.0 --- studio 0.78: the unsubscribe trash.
+    Step {
+        id: "trash",
+        since: "0.33.0",
+        title: ui_text("Unsubscribed, not gone"),
+        caption: ui_text(
+            "On a studio of 0.78 or later, Unsubscribe moves a source to the trash at the \
+                  end of Subscriptions for 30 days: its posts leave Reading, and its hopper \
+                  picks, thumbs and read marks wait with it. “Restore” brings it all back, \
+                  as does subscribing to it again; “Delete now” asks, then forgets it.",
+        ),
+        keys: &[Key::TrashRestore],
+        key_label: ui_text("click"),
+        region: Region::Whole,
+        button: None,
+        setup: Setup::Trash,
+        pause_ms: 1600,
+        settle: false,
+        stay: true,
+    },
     Step {
         id: "notes",
         since: "0.4.0",
@@ -2188,6 +2240,7 @@ pub const TOURS: &[Tour] = &[
             "quotes",
             "tangle",
             "maths",
+            "format-row", // --- 0.33.0 ---
             "mentions",
         ],
     },
@@ -2239,6 +2292,7 @@ pub const TOURS: &[Tour] = &[
             "mentions-feed",
             "opml",
             "discover",
+            "trash", // --- 0.33.0 ---
         ],
     },
     Tour {
@@ -2452,6 +2506,7 @@ mod tests {
             Key::ShelfReading,
             Key::ShelfLens,
             Key::Discover,
+            Key::TrashRestore, // --- 0.33.0 ---
             Key::MentionsFeed,
             Key::FeedOrder, // --- 0.28.0 ---
             Key::RawTab,
@@ -2461,6 +2516,7 @@ mod tests {
             Key::MoreMenu, // --- 0.26.0 ---
             Key::Tangle,   // --- 0.27.0 ---
             Key::Formula,
+            Key::FormatRow, // --- 0.33.0 ---
             Key::Parts,
         ] {
             assert!(STEPS.iter().any(|s| s.accepts(k)), "{k:?} isn't taught");

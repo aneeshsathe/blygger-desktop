@@ -87,10 +87,12 @@
         <div class="pacts" id="d-pacts" role="toolbar" aria-label="This post"></div>
         <div class="stubof" id="d-stubof" hidden></div>
         <div class="conflict" id="d-conflict" role="alert" hidden></div>
+        <div class="tkwarn" id="d-tkwarn" role="status" hidden></div>
         <div class="edpanes">
           <textarea class="ed" id="ed" spellcheck="true" aria-label="Editor"></textarea>
           <iframe class="pv" id="pv" title="Preview" sandbox="allow-scripts allow-popups"></iframe>
         </div>
+        <div class="fmt" id="d-fmt"></div>
         <div id="d-bar"></div>
       </div>
     </div>
@@ -156,13 +158,15 @@
 
   <!-- EDITOR -->
   <section class="pview off-r" id="v-edit" aria-label="Editor">
-    <div class="ptop"><button type="button" class="ic back" id="p-back">‹ Posts</button><span class="flex"></span><button type="button" class="ic lbl" id="p-shelfBtn" aria-pressed="false" title="Save or unsave"><span aria-hidden="true">📚</span> Save</button><button type="button" class="ic lbl" id="p-prevBtn" aria-pressed="false" title="Preview"><span aria-hidden="true">👁</span> Preview</button><!-- web-writing --><button type="button" class="ic lbl" id="p-wmenu" title="This post: image, TK, versions, withdraw, discard, delete"><span aria-hidden="true">⋯</span> Post</button><!-- end web-writing --></div>
+    <div class="ptop"><button type="button" class="ic back" id="p-back">‹ Posts</button><span class="flex"></span><button type="button" class="ic lbl" id="p-shelfBtn" aria-pressed="false" title="Save or unsave"><span aria-hidden="true">📚</span> Save</button><button type="button" class="ic lbl" id="p-prevBtn" aria-pressed="false" title="Preview"><span aria-hidden="true">👁</span> Preview</button><button type="button" class="ic lbl" id="p-discard" title="Back to the published version" hidden><span aria-hidden="true">↺</span> Discard</button><!-- web-writing --><button type="button" class="ic lbl" id="p-wmenu" title="This post: image, TK, versions, withdraw, discard, delete"><span aria-hidden="true">⋯</span> Post</button><!-- end web-writing --></div>
     <div class="stubof" id="p-stubof" hidden></div>
     <div class="conflict" id="p-conflict" role="alert" hidden></div>
+    <div class="tkwarn" id="p-tkwarn" role="status" hidden></div>
     <div class="ped">
       <textarea id="p-ta" spellcheck="true" autocapitalize="sentences" aria-label="Editor"></textarea>
       <iframe class="ppv" id="p-pv" title="Preview" sandbox="allow-scripts allow-popups" hidden></iframe>
       <div class="edstat"><button type="button" id="p-kind" class="kindbtn"></button><span id="p-cnt"></span><span class="flex" id="p-ban"></span><span id="p-sync" class="psync"><b></b><span></span></span></div>
+      <div class="fmt" id="p-fmt"></div>
       <div id="p-bar"></div>
     </div>
   </section>

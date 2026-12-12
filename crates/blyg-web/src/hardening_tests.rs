@@ -52,7 +52,7 @@ fn the_page_refuses_a_mount_that_isnt_plain() {
     assert!(net.contains("return MOUNT_RE.test(m) ? m : null;"));
     assert!(net.contains("export const SITE = location.origin + (MOUNT ?? '');"));
     // Without one, nothing is sent and the page says it can't run here.
-    assert!(net.contains("return MOUNT !== null && typeof path === 'string'"));
+    assert!(net.contains("if (!(MOUNT !== null && typeof path === 'string'"));
     let live = include_str!("../www/live.js");
     assert!(live.contains("if (MOUNT !== null) for (const a of document.querySelectorAll('a[href^=\"/studio/login\"]'))"));
     assert!(live.contains("if (MOUNT === null || Burrow.mount_of(location.pathname) !== MOUNT) {"));
@@ -61,11 +61,16 @@ fn the_page_refuses_a_mount_that_isnt_plain() {
 // ---------------------------------------------------------------- API paths
 
 #[test]
-fn an_api_path_refuses_encoded_dots_and_slashes() {
+fn an_api_path_refuses_encoded_dots_and_slashes_that_make_dot_segments() {
     let net = include_str!("../www/net.js");
     // In the path (not the query, where an encoded origin is ordinary),
-    // any case.
-    assert!(net.contains(r"!/%2e|%2f|%5c/i.test(path.split('?')[0])"));
+    // any case: no encoded dot, and an encoded slash or backslash (an id
+    // holding one) only where, read as a slash, it makes no dot segment
+    // and no empty one (oracles/api-path.oracle.mjs L1 and L3).
+    assert!(net.contains(r"const p = path.split('?')[0];"));
+    assert!(net.contains(
+        r"return !/%2e/i.test(p) && !/\/\.\.?(\/|$)|\/\//.test(p.replace(/%2f|%5c/gi, '/'));"
+    ));
 }
 
 // ---------------------------------------------------------------- CSP

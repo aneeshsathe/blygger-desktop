@@ -1078,7 +1078,10 @@ impl Backend for LiveBackend {
     fn refresh_subscriptions(&self) -> Result<()> {
         self.e().check_contract()?;
         let subs = self.e().track(self.e().api.list_subscriptions())?;
-        if self.e().hold_subscriptions(subs)?.changed {
+        let mut changed = self.e().hold_subscriptions(subs)?.changed;
+        // --- trash --- the trash at the end of the list, read again too.
+        changed |= self.e().fetch_trash().unwrap_or(false);
+        if changed {
             self.e().emit(CoreEvent::ReadingChanged);
         }
         Ok(())
@@ -1840,6 +1843,10 @@ impl Backend for LiveBackend {
         let sub = match sub {
             Some(s) => {
                 self.e().hold_subscriptions(subs)?;
+                // --- trash --- Subscribing to a source in the trash
+                // restored it under its own id: what the trash kept here
+                // comes back with it.
+                self.e().store.restore_trashed(&s)?;
                 s
             }
             None => {
@@ -1855,6 +1862,7 @@ impl Backend for LiveBackend {
                     poll: Default::default(),
                 };
                 self.e().store.add_subscription(&s)?;
+                self.e().store.restore_trashed(&s)?; // --- trash ---
                 s
             }
         };
@@ -1865,14 +1873,55 @@ impl Backend for LiveBackend {
 
     fn unsubscribe(&self, sub_id: &SubId) -> Result<()> {
         self.e().track(self.e().api.delete_subscription(sub_id))?;
-        self.e().store.edit_subscription(sub_id, |_| false)?;
-        // Your removal: its rows go now, not on the next whole walk's word
-        // (which a newer contract's never is: `sync/newer.rs`).
-        self.e().store.drop_subscription_rows(sub_id)?;
+        // --- trash --- Where the blyg keeps a trash, the rows and hopper
+        // picks move into the trash here, read marks and thumbs with them.
+        self.e()
+            .store
+            .unsubscribed(sub_id, self.e().trash_served(), crate::util::now_ms())?;
         self.e().emit(CoreEvent::ReadingChanged);
         self.send(Msg::Pull);
         Ok(())
     }
+
+    // --- trash ---
+    fn subscription_trash(&self) -> Option<crate::trash::Trash> {
+        self.e().trash()
+    }
+
+    fn restore_subscription(&self, sub_id: &SubId) -> Result<Subscription> {
+        match self.e().track(self.e().api.restore_subscription(sub_id)) {
+            Ok(sub) => {
+                self.e().store.restore_trashed(&sub)?;
+                self.e().emit(CoreEvent::ReadingChanged);
+                self.send(Msg::Pull);
+                Ok(sub)
+            }
+            // Not in the blyg's trash any more (deleted elsewhere, or
+            // expired): it can't come back, so it leaves here too.
+            Err(CoreError::NotFound) => {
+                self.e().store.purge_trashed(sub_id)?;
+                self.e().emit(CoreEvent::ReadingChanged);
+                Err(CoreError::NotFound)
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    fn purge_subscription(&self, sub_id: &SubId) -> Result<()> {
+        match self
+            .e()
+            .track(self.e().api.purge_subscription_trash(sub_id))
+        {
+            // 404: the blyg had already deleted it; so is it here, now.
+            Ok(()) | Err(CoreError::NotFound) => {
+                self.e().store.purge_trashed(sub_id)?;
+                self.e().emit(CoreEvent::ReadingChanged);
+                Ok(())
+            }
+            Err(e) => Err(e),
+        }
+    }
+    // --- end trash ---
 
     fn set_subscription(
         &self,

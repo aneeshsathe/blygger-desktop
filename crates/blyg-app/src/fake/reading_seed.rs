@@ -355,6 +355,18 @@ pub fn seed(now: DateTime<Utc>) -> Seed {
             r.created = Some(p.to_rfc3339());
         }
         r.observed_at = (now - Duration::minutes(10)).to_rfc3339();
+        // Edited since you read them, and edited last: the studio saw the
+        // new versions minutes ago, so they lead the list by their dates
+        // (no list floats a post; the order is the studio's).
+        let edited = match r.remote_id.as_str() {
+            RUE_TRUST => Some(now - Duration::minutes(2)),
+            LIN_GARDENS => Some(now - Duration::minutes(3)),
+            _ => None,
+        };
+        if let Some(e) = edited {
+            r.updated = Some(e.to_rfc3339());
+            r.observed_at = e.to_rfc3339();
+        }
         match r.remote_id.as_str() {
             LIN_GARDENS => r.content_html = LIN_GARDENS_HTML.into(),
             // An RSS item that carries only text: the Markdown is rendered

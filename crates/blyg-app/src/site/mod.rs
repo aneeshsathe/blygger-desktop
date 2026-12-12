@@ -569,19 +569,27 @@ impl MainView {
             let up = cx
                 .background_spawn(async move {
                     let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+                    // --- image resize --- as studio 0.78 shrinks an avatar.
+                    let (bytes, mime) = crate::image_fit::fit(bytes, mime);
+                    let format = match mime.as_str() {
+                        "image/jpeg" => ImageFormat::Jpeg,
+                        "image/png" => ImageFormat::Png,
+                        "image/webp" => ImageFormat::Webp,
+                        _ => format,
+                    };
                     let m = backend
-                        .upload_media(bytes.clone(), mime, None, None)
+                        .upload_media(bytes.clone(), &mime, None, None)
                         .map_err(|e| e.to_string())?;
                     let id = blyg_core::api::media::media_id(&m.url)
                         .ok_or_else(|| "the blyg didn't say the image's id".to_string())?;
-                    Ok::<_, String>((id, bytes))
+                    Ok::<_, String>((id, bytes, format))
                 })
                 .await;
             let _ = this.update(cx, |v, cx| {
                 if let Some(s) = v.site.sheet.as_mut() {
                     s.uploading = false;
                     match up {
-                        Ok((id, bytes)) => {
+                        Ok((id, bytes, format)) => {
                             s.form.avatar_media_id = Some(id);
                             s.avatar = Some(Arc::new(Image::from_bytes(format, bytes)));
                             s.saved = false;

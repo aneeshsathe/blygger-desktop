@@ -1,0 +1,34 @@
+[
+  {
+    "id": "no-selection-after",
+    "source": "www/format-row.js",
+    "find": "  ta.setSelectionRange(edit.start, edit.end);",
+    "replace": "  // (mutant: removed)",
+    "intent": "the edit made but its selection not set: F1 must reject it",
+    "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "refusal-unsaid",
+    "source": "www/format-row.js",
+    "find": "    if (out.refused) toast(out.refused);",
+    "replace": "    // (mutant: removed)",
+    "intent": "a refused press that says nothing: F1 must reject it",
+    "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "reversed-selection",
+    "source": "www/format-row.js",
+    "find": "  const out = JSON.parse(formatEdit(kind, ta.value, a, b));",
+    "replace": "  const out = JSON.parse(formatEdit(kind, ta.value, b, b));",
+    "intent": "the selection dropped before asking the Rust: F1 must reject it",
+    "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "row-reordered",
+    "source": "www/format-row.js",
+    "find": "  ['bold', '<b>B</b>', 'Bold', 'bold'],\n  ['italic', '<i>I</i>', 'Italic', 'italic'],",
+    "replace": "  ['italic', '<i>I</i>', 'Italic', 'italic'],\n  ['bold', '<b>B</b>', 'Bold', 'bold'],",
+    "intent": "the row out of studio's order: F2 must reject it",
+    "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  }
+]

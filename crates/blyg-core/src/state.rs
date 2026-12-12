@@ -118,6 +118,10 @@ pub struct AppState {
     /// it's published (`<extension>/<macro>`), by `"<blyg host> <local id>"`.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub auto_cross_post: std::collections::BTreeMap<String, Vec<String>>,
+    /// --- picker sort --- The `[[` picker's order, newest or oldest first,
+    /// as last chosen (unset: newest).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pick_sort: Option<crate::pick::PickSort>,
 }
 
 /// --- tray --- A post waiting in the quote tray: what the picker writes

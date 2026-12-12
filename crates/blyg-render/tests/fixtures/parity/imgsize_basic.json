@@ -1,0 +1,12 @@
+{
+  "name": "imgsize_basic",
+  "kind": "fragment",
+  "md": "![a](/a.png){width=33%} ![b](/b.png){width=400} ![c](/c.png){height=200} ![d](/d.png){width=50% height=120} ![e](/e.png){ height=7  width=8 }",
+  "html": "<p><img src=\"/a.png\" alt=\"a\" width=\"33%\"> <img src=\"/b.png\" alt=\"b\" width=\"400\"> <img src=\"/c.png\" alt=\"c\" height=\"200\"> <img src=\"/d.png\" alt=\"d\" width=\"50%\" height=\"120\"> <img src=\"/e.png\" alt=\"e\" width=\"8\" height=\"7\"></p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

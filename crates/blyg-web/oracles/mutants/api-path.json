@@ -1,0 +1,90 @@
+[
+  {
+    "id": "accepts-everything",
+    "source": "www/net.js",
+    "find": "  if (!(MOUNT !== null && typeof path === 'string' && path.startsWith(API) && !/\\/\\.\\.?([/?#]|$)|\\\\|\\/\\/|^[a-z]+:/i.test(path) &&\n    !/[\\t\\n\\r]|[\\0- ]$/.test(path))) return false;\n  const p = path.split('?')[0];\n  return !/%2e/i.test(p) && !/\\/\\.\\.?(\\/|$)|\\/\\//.test(p.replace(/%2f|%5c/gi, '/'));",
+    "replace": "  return true;",
+    "intent": "an apiPath that accepts every path: L1 must reject it",
+    "author": "authored for the web-api-oracle change: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "refuses-everything",
+    "source": "www/net.js",
+    "find": "  if (!(MOUNT !== null && typeof path === 'string' && path.startsWith(API) && !/\\/\\.\\.?([/?#]|$)|\\\\|\\/\\/|^[a-z]+:/i.test(path) &&\n    !/[\\t\\n\\r]|[\\0- ]$/.test(path))) return false;\n  const p = path.split('?')[0];\n  return !/%2e/i.test(p) && !/\\/\\.\\.?(\\/|$)|\\/\\//.test(p.replace(/%2f|%5c/gi, '/'));",
+    "replace": "  return false;",
+    "intent": "an apiPath that refuses every path: L3 must reject it",
+    "author": "authored for the web-api-oracle change: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "before-the-fix",
+    "source": "www/net.js",
+    "find": "  if (!(MOUNT !== null && typeof path === 'string' && path.startsWith(API) && !/\\/\\.\\.?([/?#]|$)|\\\\|\\/\\/|^[a-z]+:/i.test(path) &&\n    !/[\\t\\n\\r]|[\\0- ]$/.test(path))) return false;\n  const p = path.split('?')[0];\n  return !/%2e/i.test(p) && !/\\/\\.\\.?(\\/|$)|\\/\\//.test(p.replace(/%2f|%5c/gi, '/'));",
+    "replace": "  return MOUNT !== null && typeof path === 'string' && path.startsWith(API) && !/\\/\\.\\.?(\\/|$)|\\\\|\\/\\/|^[a-z]+:/i.test(path) &&\n    !/%2e|%2f|%5c/i.test(path.split('?')[0]);",
+    "intent": "apiPath as it was before 2026-12-11: L1 must reject it",
+    "author": "authored for the web-api-oracle change: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "dot-segment-ends-only-at-slash",
+    "source": "www/net.js",
+    "find": "([/?#]|$)",
+    "replace": "(\\/|$)",
+    "intent": "a dot segment that ends only at / or the end, not ? or #",
+    "author": "authored for the web-api-oracle change: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "tab-lf-cr-allowed",
+    "source": "www/net.js",
+    "find": "[\\t\\n\\r]|[\\0- ]$",
+    "replace": "[\\0- ]$",
+    "intent": "TAB, LF and CR inside the path let through",
+    "author": "authored for the web-api-oracle change: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "trailing-controls-allowed",
+    "source": "www/net.js",
+    "find": "[\\t\\n\\r]|[\\0- ]$",
+    "replace": "[\\t\\n\\r]",
+    "intent": "a C0 control or space at the end let through",
+    "author": "authored for the web-api-oracle change: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "no-double-slash-check",
+    "source": "www/net.js",
+    "find": "|\\/\\/|",
+    "replace": "|",
+    "intent": "// inside the path let through",
+    "author": "authored for the web-api-oracle change: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "mount-unchecked",
+    "source": "www/net.js",
+    "find": "return MOUNT_RE.test(m) ? m : null;",
+    "replace": "return m;",
+    "intent": "mountOf takes any mount, //evil.example included: L4 must reject it",
+    "author": "authored for the web-api-oracle change: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "mount-allows-dots",
+    "source": "www/net.js",
+    "find": "(?:\\/(?!\\.\\.?(?:\\/|$))",
+    "replace": "(?:\\/",
+    "intent": "mountOf lets a dot segment through",
+    "author": "authored for the web-api-oracle change: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "encoded-slash-unflattened",
+    "source": "www/net.js",
+    "find": "  return !/%2e/i.test(p) && !/\\/\\.\\.?(\\/|$)|\\/\\//.test(p.replace(/%2f|%5c/gi, '/'));",
+    "replace": "  return !/%2e/i.test(p);",
+    "intent": "an encoded slash let through without reading it as one: `a%2F..%2F..%2Fstudio` would leave the API on a server that decodes before it routes; L1 must reject it",
+    "author": "authored for the web-lists change (the %2F question): the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "encoded-slash-refused",
+    "source": "www/net.js",
+    "find": "  return !/%2e/i.test(p) && !/\\/\\.\\.?(\\/|$)|\\/\\//.test(p.replace(/%2f|%5c/gi, '/'));",
+    "replace": "  return !/%2e|%2f|%5c/i.test(p);",
+    "intent": "apiPath as it was before 2026-12-12, refusing every encoded slash: an id holding one (a remote blyg's) can't be marked read; L3 must reject it",
+    "author": "authored for the web-lists change (the %2F question): the oracle's own author, so a weak set (authored.mjs says why)"
+  }
+]

@@ -11,6 +11,7 @@ export const KEYS = {
   del: '⌃⇧⌫', discard: '⌃⌥Z', link: '⌃K', quote: '⌃⇧K', saved: '⌃B', save: '⌃⌥B',
   open: '⌃O', versions: '⌃⇧Y', markAll: '⌃⌥A', filter: '⌃⌥F',
   regenerate: '⌃⇧E', subscribeBlyg: '⌃⇧U', // --- web-agentic --- the Agentic feed
+  order: '⌃⇧O', // --- reader order --- Pace-layered ⇄ Chronological
 };
 
 /** A chord's keys, one per cap (`esc` and arrows stay whole). */
@@ -27,7 +28,7 @@ export const HELP = [
   [KEYS.link, 'link'], [KEYS.quote, 'quote'],
   [KEYS.saved, 'Saved'], [KEYS.save, 'save or unsave'], [KEYS.versions, 'versions'],
   [KEYS.posts, 'Posts'], [KEYS.reading, 'Reading'], [KEYS.blyg, 'Blyg'],
-  [KEYS.markAll, 'mark all read (Reading)'], [KEYS.filter, 'next filter (Posts)'],
+  [KEYS.markAll, 'mark all read (Reading)'], [KEYS.order, 'pace-layered ⇄ chronological (Reading)'], [KEYS.filter, 'next filter (Posts)'],
   [KEYS.regenerate, 'regenerate the Agentic feed'], [KEYS.subscribeBlyg, 'subscribe to the selected blyg (Agentic feed)'],
 ];
 export const helpHtml = () => HELP.map(([k, what]) => `${kbd(k)} ${what}`).join(' · ');

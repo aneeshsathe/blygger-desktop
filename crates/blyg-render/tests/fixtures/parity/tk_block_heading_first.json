@@ -1,0 +1,19 @@
+{
+  "name": "tk_block_heading_first",
+  "kind": "fragment",
+  "md": "[TK]a title and a line[=]# A generated title\n\nThe line.[/TK]\n\nMine after.",
+  "html": "<div class=\"blyg-tk-gen\"><h1>A generated title</h1>\n<p>The line.</p>\n</div>\n<p>Mine after.</p>\n",
+  "tk": {
+    "scopes": [
+      {
+        "instruction": "a title and a line",
+        "generated": true,
+        "block": true,
+        "source_ids": []
+      }
+    ],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

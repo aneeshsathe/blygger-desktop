@@ -304,6 +304,24 @@ to it), which the caller keeps instead of its own label. Its ids are read
 looser (either case), like its directive grammar; labels are read as the
 grammar reads them.
 
+**Native blocks and studio 0.78's formatting.** `native_blocks` marks
+`^sup^`, `~sub~` and `==mark==` as span styles (`Span::sup`, `sub`,
+`mark`), keeps a sized image's `width`/`height` on `Block::Image` as
+written, and gives a task item's box its own first span (`Span::task`,
+`Some(done)`, text `☐ ` or `☑ `, as the published page's glyph).
+A tight list item's inline text is now one paragraph per run, styles
+kept (it used to split at each styled run). The stream
+(`crates/blyg-app/src/reading/stream.rs`) hangs a task item's box where
+the bullet goes (`split_task`), as the page's `li.task` does; highlights
+`==mark==` with the palette's amber; and names a sized image's size in its
+placeholder (`▣ image · alt · 33% wide`). GPUI's `StyledText` can't raise,
+lower or shrink a run, so a superscript or subscript is drawn in Unicode's
+superscript or subscript letters when every character has one
+(`scripted`: `x^2^` reads `x²`, `H~2~O` reads `H₂O`, `x^n+1^` reads
+`xⁿ⁺¹`) and as written otherwise (`x^é^` reads `xé`): the nearest honest
+form, since a run that only some letters could raise would misstate which
+part is raised.
+
 **`@handle` mentions** (`handles.rs`, contacts.ts `consumeHandles`, studio
 0.56). On a blyg that rewrites handles, an `@handle` naming a contact
 (`Resolver::contact`, any case) becomes `[@Name](url)` before anything
@@ -354,6 +372,26 @@ replaced to match the JavaScript library exactly:
   text, escapes, entities and inline code), line
   breaks around code blocks, list items and empty blockquotes, and no final
   `\n` in a fence left open at the end of a document without one.
+- **The studio's plugins** (studio 0.78, `markdown.ts`). `^sup^` and
+  `~sub~` (markdown-it-sup 2.0.0, markdown-it-sub 2.0.0) are one inline
+  rule here (`ScriptScanner`), run in the same place as theirs: from a lone
+  marker to the next one the parser doesn't skip inside a token (a code
+  span, a link, a linkified URL), with no unescaped whitespace between, and
+  what's between is one text node with its backslash escapes undone — no
+  markup inside (`^*a*^` is `<sup>*a*</sup>`). A run of two or more `~` is
+  strikethrough's, so the subscript rule sits before the `~` pair rule,
+  which would otherwise take a lone `~` as text; a stray `~5` stays as
+  typed. `==mark==` (markdown-it-mark 4.0.0) is strikethrough's algorithm
+  on `=`, so it is `emph.rs` once more. Task lists (`task-lists.ts`) and
+  author-sized images (`image-size.ts`, spec §16.10, decision #75) are core
+  rules after the inline pass, here two passes over the tree before
+  linkify (`task_lists`, `size_images`): an item whose first paragraph
+  opens with `[ ] `, `[x] ` or `[X] ` gets `class="task"` and a
+  `<span class="task-box">☐</span> ` (☑ when done) in place of the
+  marker; a `{width=…}`/`{height=…}` block straight after an image, each
+  a bare integer or a percentage, no key twice and no `0`, sets the
+  attribute (width first, after `src`, `alt` and `title`) and leaves the
+  text. Anything else in the braces stays literal.
 - **Embeds**: none in the HTML. Stock studio (0.40, embeds.ts) keeps
   embeds out of `content_html` and upgrades a bare YouTube link to the
   click-to-play facade with a page script; the preview's own script
@@ -480,7 +518,59 @@ node crates/blyg-render/tests/fixtures/gen_parity.mjs /path/to/studio/clone
 cargo test -p blyg-render
 ```
 
-**Reference version: studio 0.75.0** (tag `v0.75.0`, commit `3e018c4`,
+**Reference version: studio 0.78.2** (commit `fd03528` on blygger-studio's
+main, unpatched; `v0.78.1` is the latest tag and renders identically),
+re-generated 2026-12-11 from 0.75.0 (markdown-it 14.3.3, linkify-it 5.0.2,
+now with markdown-it-sup 2.0.0, markdown-it-sub 2.0.0 and markdown-it-mark
+4.0.0, pinned). Of the releases since 0.75.0 only 0.78.0 changed what the
+preview renders; 0.75.1, 0.76.x (typed data blocks become cards by a page
+script on public pages only: `content_html` is unchanged), 0.77.0 and
+0.78.1–0.78.2 did not. Of the modules `gen_parity.mjs` bundles, four
+changed: `markdown.ts` (the four plugins), `link-label.ts` and `preview.ts`
+(`LEADING_HEADING`, below), `pages.ts` (social cards, a stylesheet for
+task boxes and sized images, the blogroll by name: nothing the preview
+calls) and `embeds.ts` (the data-card script). **Of the 311 existing cases,
+309 came back byte-identical and two changed**, both from the new syntax:
+`lists_task_like` (`- [ ] open` now has its box) and `strike_single`
+(`~single~` is now a subscript). 27 cases were added (338): `fmt_*` for
+sup, sub and mark (basics; `~5` and a lone `~` staying text; spaces,
+escaped spaces and line breaks inside; nesting with emphasis, strike and
+each other; code spans and fences protecting the syntax; odd `=` runs;
+links, autolinks, linkified URLs, entities and `[[id]]` links inside;
+TK output; formulas beside them; Unicode; headings, lists, quotes and
+table cells; a thread through the sanitizer), `task_*` (loose and tight,
+`[X]`, no space after `]`, a bare `[ ]`, ordered and nested, an escaped
+`\[`, not a first paragraph, a heading or quote first, in a quote, in
+code, a reference definition named `x`), `imgsize_*` (every ruled form,
+the ones that stay literal — `px`, `0`, `0%`, empty, a key twice, a class,
+another key, `Width`, a decimal, a space before the brace, two blocks —
+and images in links, emphasis, tables and threads, with a title or a
+reference), `link_label_generated_heading*` (three fake-store items,
+`…vg1`–`…vg3`) and `tk_block_heading_first`, plus six `linkLabel` vectors.
+Burrow matched 312 of the 338 before the port and all 338 after.
+
+**A generated block's heading names the post** (studio 0.78.0, ROADMAP
+row 85). `preview.ts`'s `LEADING_HEADING`,
+`/^\s*(?:<div class="blyg-tk-gen">\s*)?<h[1-6]\b[^>]*>…/i`, lets the
+opening heading sit first inside a generated block, so an AI-disclosed
+post keeps its title in `[[id]]` labels (`link_label`, `anchor_label`;
+the studio uses the same pattern for its cards and `og:title`). Only that
+exact wrapper (any case, as `/i` reads it), once, and only when it opens
+the HTML.
+
+**A latent linkify difference, found by `^sup^`.** markdown-it 14.3.3's
+inline linkify rule reads the scheme back from the source, at most 10
+characters and no more than the pending text's length; it no longer
+matches `SCHEME_RE` against the pending text. While the parser runs
+normally the two agree, so no earlier case told them apart. They part
+when another rule skips tokens: looking for its closing `^`, the
+superscript rule skips `http://a.example/` as a link whenever the pending
+text before the `^` is at least four characters long (`and ^http://…^`
+stays text with the `^` in the link; `d ^http://…^` is a superscript).
+`scheme_before` now reads the source the way 14.3.3 does
+(`fmt_sup_links_code`).
+
+**Studio 0.75.0** (tag `v0.75.0`, commit `3e018c4`,
 unpatched), re-generated 2026-11-29 from 0.71.0 (markdown-it 14.3.3,
 linkify-it 5.0.2 — the same locked versions; 0.75.0 only raised
 markdown-it's floor from `^14` to `^14.3.3`). **Of the 311 cases, 310 came
@@ -651,8 +741,8 @@ from its list", so every list only shrinks:
 
 Bug emulation: none. The patched-Worker bugs (patch 9) and the 0.47.0
 label bugs were dropped earlier; the three Worker behaviours under
-"Worker behaviour pinned as it is" are still the studio's in 0.75.0, and
-the r15 rewrites that 0.75.0 still needs (#102 (9) inline spans and the
+"Worker behaviour pinned as it is" are still the studio's in 0.78.2, and
+the r15 rewrites that 0.78.2 still needs (#102 (9) inline spans and the
 empty wrapper between two quotes, the reserved labelled `@vN`) remain.
 
 ### Earlier syncs
@@ -726,7 +816,7 @@ partial quote of list items that keeps their structure, came with the
 re-sync to 0.71 (above); until then Burrow flattened those items to
 paragraphs.
 
-Results (studio 0.75.0). Tests compare after collapsing whitespace between
+Results (studio 0.78.2). Tests compare after collapsing whitespace between
 tags. The block-scope directive cases of decision #60 (`tr_in_tk_block`,
 `tr_block_tk_directive_output`, `tr_block_tk_directive_split`,
 `tr_block_tk_directive_attached`) match the studio's own output since 0.67;
@@ -734,11 +824,11 @@ tags. The block-scope directive cases of decision #60 (`tr_in_tk_block`,
 
 | suite | cases | match | expected to fail |
 |---|---|---|---|
-| corpus (paragraphs, emphasis, links, linkify edges, headings, lists, code, quotes, images, raw HTML, YouTube, TK, `impyrt`, transclusion, partial quotes (lists, §2 text content), `[[id]]` links, labels, sanitizing, maths, tangling, comments, `@handle` mentions) | 311 | 311 (290 byte-identical; 5 rewritten to r15; 11 with formulas compared by shape) | 0 |
+| corpus (paragraphs, emphasis, links, linkify edges, headings, lists, code, quotes, images, raw HTML, YouTube, TK, `impyrt`, transclusion, partial quotes (lists, §2 text content), `[[id]]` links, labels, sanitizing, maths, tangling, comments, `@handle` mentions, sup/sub/mark, task lists, sized images) | 338 | 338 (316 byte-identical; 5 rewritten to r15; 12 with formulas compared by shape) | 0 |
 | CommonMark 0.31.2 spec examples | 652 | 652 | 0 |
 | linkify-it + markdown-it linkify test vectors | 206 | 206 | 0 |
 | attachments (`mediaHtml`) | 4 | 4 | 0 |
-| bracket grammar (links, directive, `stripGeneratedGrammar`; `labelText`/`linkSource`; `linkLabel`; `withStubQuote`; `unrequestedOutputDirectives`) | 49 + 19 + 5 + 8 + 9 | exact | 3 `withStubQuote` span vectors (WP1) |
+| bracket grammar (links, directive, `stripGeneratedGrammar`; `labelText`/`linkSource`; `linkLabel`; `withStubQuote`; `unrequestedOutputDirectives`) | 49 + 19 + 11 + 8 + 9 | exact | 3 `withStubQuote` span vectors (WP1) |
 
 **Studio 0.48.0** (re-synced 2026-10-19 from 0.47.0). The release fixes
 the six label-grammar bugs that 0.47.0 had and this crate pinned

@@ -57,6 +57,9 @@ impl Burrow {
     /// The lens's entries, read: kept (with this page's Foreground
     /// choices), and put on the rows.
     pub(crate) fn bg_loaded(&mut self, items: &[Value]) -> usize {
+        // --- reader order --- read in the Feed's order (`wr_list`).
+        let ranked = self.background_query().contains("order=pace-layered");
+        self.rank_background(items, ranked);
         let set = BackgroundSet::from_entries(items, self.wr.bg.as_ref());
         let n = set.len();
         self.wr.bg = Some(set);

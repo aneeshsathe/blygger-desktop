@@ -271,7 +271,11 @@ fn bad_against(kind: BadKind, world: &World) -> Option<Bad> {
 /// It is the only constructor: the batches are `diff(worlds[i],
 /// worlds[i + 1])` and nothing else can build one, so no history can
 /// accidentally hand the engine the edits instead of their difference.
-fn from_worlds(mut worlds: Vec<World>, chunks: Vec<usize>, bad: Vec<Option<BadKind>>) -> History {
+pub fn from_worlds(
+    mut worlds: Vec<World>,
+    chunks: Vec<usize>,
+    bad: Vec<Option<BadKind>>,
+) -> History {
     // Every history begins with nothing held and ends with the whole
     // collection departed: law (d)'s closing assertion needs the second,
     // and the first is what makes the engine's first batch an arrival of

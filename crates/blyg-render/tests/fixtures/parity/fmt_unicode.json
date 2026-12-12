@@ -1,0 +1,12 @@
+{
+  "name": "fmt_unicode",
+  "kind": "fragment",
+  "md": "x^é^ and H~₂~ and ==ünï== and x^a b^ and ==日本== and ^€^.",
+  "html": "<p>x<sup>é</sup> and H<sub>₂</sub> and <mark>ünï</mark> and x^a b^ and <mark>日本</mark> and <sup>€</sup>.</p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

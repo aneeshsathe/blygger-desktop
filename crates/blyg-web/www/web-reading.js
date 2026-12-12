@@ -17,7 +17,7 @@
 // as a sheet). Both layouts also list them on the Blyg tab (hub.js).
 
 import { Pager } from './pkg/blyg_web.js';
-import { $, $$, S, esc, now, persist, toast, isPhone, pref, finishPublish, publishedToast, outcome } from './core.js';
+import { $, $$, S, esc, now, persist, toast, isPhone, pref, finishPublish, publishedToast, outcome, leaveList, fillDone } from './core.js';
 import { call } from './live.js';
 import { KEYS, kbd } from './keys.js'; // --- web-agentic ---
 
@@ -155,25 +155,16 @@ function sourcesHtml(d, { manage = true } = {}) {
       ${markAllOffered() ? '<button type="button" data-go="markall" title="Mark every post here read (⌃⌥A)">✓ Mark all read…</button>' : ''}
     </div>` : ''}
     <div class="wr-lens" role="group" aria-label="Lens">${lens('all', 'All')}${lens('thread', 'Threads')}${lens('fragment', 'Fragments')}</div>
-    ${orderHtml(d.readerOrder)}
     ${rows}`;
 }
-// --- reader order --- the Feed's order (src/web_feed.rs), where the list
-// follows it. Labels come from the Rust and are escaped all the same.
-// Where the list doesn't follow it, the control keeps its place, unseen,
-// so the sources under it don't jump as you change source.
-function orderHtml(o) {
-  if (!o) return '';
-  const off = !o.shown;
-  const b = (x) => `<button type="button" data-order="${esc(x.value)}" class="${x.on ? 'on' : ''}" aria-pressed="${!!x.on}"${off ? ' tabindex="-1"' : ''}>${esc(x.label)}</button>`;
-  return `<div class="wr-orderbox${off ? ' unseen' : ''}"${off ? ' aria-hidden="true"' : ''}><div class="wr-lens wr-order" role="group" aria-label="Feed order">${o.options.map(b).join('')}</div>
-    ${o.note ? `<small class="wr-order-note">${esc(o.note)}</small>` : ''}</div>`;
-}
-async function chooseOrder(value) {
+// --- reader order --- the Feed's order (src/web_feed.rs), chosen on the
+// list's own header (`core.js` `orderBarHtml`) or with ⌃⇧O. Each order's
+// list keeps its own place (`drawList`), so nothing here scrolls.
+export async function chooseOrder(value) {
   const o = JSON.parse(S.B.wr_set_reader_order(value));
   if (o.error) { toast(o.error); return; }
-  for (const s of ['#p-stream', '#d-stream']) { const el = $(s); if (el) el.scrollTop = 0; }
   S.render();
+  rankRefresh();
   if (!o.req) return;
   const r = await call(o.req.method, o.req.path, o.req.body);
   S.B.wr_reader_order_answer(o.at, r.status, r.body);
@@ -181,6 +172,47 @@ async function chooseOrder(value) {
   S.render();
   redraw();
 }
+/** ⌃⇧O: the other order, where the list follows the Feed's. */
+export function toggleOrder() {
+  const c = JSON.parse(S.B.wr_order_control());
+  if (!c.shown) return false;
+  chooseOrder(c.options.find((x) => !x.on)?.value ?? c.value);
+  return true;
+}
+/** A cursor-paged list's items (JSON) through the Pager (cursor restarts
+    and all), stopping once `want` are in; null on a failure.
+    `{json, complete}`. */
+async function pages(path, query, limit, want = Infinity) {
+  const p = new Pager(path, query, limit);
+  try {
+    let n = 0;
+    for (let next = p.next_path(); next !== undefined && n < want; next = p.next_path()) {
+      const r = await call('GET', next);
+      const err = JSON.parse(p.feed(r.status, r.body, r.retryAfter));
+      if (err) return null;
+      n = JSON.parse(p.so_far()).length;
+    }
+    return { json: p.items(), complete: p.next_path() === undefined };
+  } finally { p.free(); }
+}
+
+// --- reader order --- The Feed's pace-layered order is the blyg's own
+// (`GET /api/reading?order=pace-layered`, src/web_feed.rs `Ranked`): read
+// when the list moved, and as deep as the list shows. One read at a time;
+// a failed one waits a minute.
+let rankBusy = false, rankWait = 0;
+export function rankEnsure(need) {
+  if (!S.live || !S.B || rankBusy || Date.now() < rankWait || S.B.is_offline()) return;
+  if (S.readingIn === false) return; // the reading list is being read (live.js)
+  const plan = JSON.parse(S.B.wr_rank_plan(need));
+  if (!plan) { fillDone(); return; } // the list is in, its rank too: draw it
+  rankBusy = true;
+  pages(plan.path, plan.query, plan.limit, plan.rows).then((got) => {
+    if (!got) { rankWait = Date.now() + 60_000; return; }
+    if (JSON.parse(S.B.wr_rank_loaded(got.json, got.complete)).changed) S.render();
+  }).finally(() => { rankBusy = false; fillDone(); });
+}
+function rankRefresh() { rankEnsure(100); }
 // --- end reader order ---
 // --- web-parity --- hidden once the blyg is known not to take batches.
 function markAllOffered() { return !(S.live && S.B.wr_ops_known() && !S.B.wr_can('markReadBatch')); }
@@ -189,12 +221,12 @@ function chooseSource(key) {
   S.B.wr_set_source(key);
   use[S.layout]?.sourceChanged?.(); // the reader pane follows the list
   if (key === 'mentions') ensure('lens').then(() => S.render());
-  for (const s of ['#p-stream', '#d-stream']) { const el = $(s); if (el) el.scrollTop = 0; }
+  if (key.startsWith('hopper:')) hopperMembers(key.slice(7)); // --- hoppers ---
+  // Each source keeps its own place (`core.js` `drawList`).
   S.render();
 }
 function chooseLens(lens) {
   S.B.wr_set_lens(lens);
-  for (const s of ['#p-stream', '#d-stream']) { const el = $(s); if (el) el.scrollTop = 0; }
   S.render();
 }
 /** Clicks in a sources list: a source, the lens, or a "More" screen. */
@@ -203,11 +235,20 @@ function sourcesClick(e, { close = false } = {}) {
   if (src) { chooseSource(src.dataset.src); if (close) closePanel(); else redraw(); return true; }
   const l = e.target.closest('[data-lens]');
   if (l) { chooseLens(l.dataset.lens); redraw(); return true; }
-  const o = e.target.closest('[data-order]');
-  if (o) { chooseOrder(o.dataset.order); redraw(); return true; }
   const g = e.target.closest('[data-go]');
   if (g) { go(g.dataset.go); return true; }
   return false;
+}
+
+// --- hoppers --- A hopper lists in the order its posts went in: its
+// memberships say when, read once a session (`wr_hopper_wants`).
+async function hopperMembers(id) {
+  const want = JSON.parse(S.B.wr_hopper_wants(id));
+  if (!want || !S.live) return;
+  const got = await pages(want.path, want.query, want.limit);
+  if (!got) return;
+  S.B.wr_hopper_members(id, got.json);
+  S.render();
 }
 
 let paneReady = false;
@@ -317,6 +358,13 @@ function draw({ focus = false } = {}) {
 }
 
 const loadingP = '<p class="wr-muted">Reading it from the blyg…</p>';
+// --- web 0.78 --- the trash group's module, loaded the first time the
+// Subscriptions screen is drawn (it isn't on the cold start's path).
+let trashMod = null;
+const trashGroup = (confirming) => {
+  if (!trashMod) { import('./trash.js').then((m) => { trashMod = m; redraw(); }); return ''; }
+  return trashMod.trashHtml(trashMod.trashState(JSON.parse(S.B.wr_trash_view(now())), { confirming }), esc);
+};
 const SCREENS = {
   // --- reader view / changelog --- this browser's author's-site choice,
   // and the blyg's changelog display (saved on the blyg).
@@ -339,13 +387,15 @@ const SCREENS = {
 
   subs() {
     ensure('subs', 60_000);
+    ensure('trash', 60_000); // --- web 0.78 --- (asks nothing where there's none)
     const v = JSON.parse(S.B.wr_subs_view(now()));
     const rows = v.rows.map((s) => {
       const open = screen.open === s.id;
       return `<div class="wr-card${s.trouble ? ' bad' : ''}${s.paused ? ' paused' : ''}">
         <div class="wr-row"><span class="wr-let" aria-hidden="true">${esc(s.name.slice(0, 1).toUpperCase())}</span>
           <div class="wr-l"><b>${esc(s.name)}</b><small>${esc(s.host)} · ${s.kind}${s.held ? ` · ${s.held} held` : ''}${s.in_blogroll ? ' · on your blogroll' : ''}</small>
-          ${s.state ? `<small class="${s.trouble ? 'bad' : ''}">${esc(s.state)}</small>` : ''}</div>
+          ${s.state ? `<small class="${s.trouble ? 'bad' : ''}">${esc(s.state)}</small>` : ''}
+          ${s.same_blyg ? `<small class="bad wr-same">${esc(s.same_blyg)}</small>` : ''}</div>
           <button type="button" class="wr-btn" data-show="${esc(s.id)}">Posts</button>
           <button type="button" class="wr-btn" data-open="${esc(s.id)}" aria-expanded="${open}" aria-label="Manage ${esc(s.name)}">${open ? '▴' : '⋯'}</button></div>
         ${open ? `<div class="wr-manage">
@@ -356,7 +406,7 @@ const SCREENS = {
             <button type="button" class="wr-btn" data-pause="${esc(s.id)}" data-on="${!s.paused}">${s.paused ? 'Resume' : 'Pause'}</button>
             <button type="button" class="wr-btn" data-blogroll="${esc(s.id)}" data-on="${!s.in_blogroll}" aria-pressed="${s.in_blogroll}">${s.in_blogroll ? '✓ On your blogroll' : 'Add to your blogroll'}</button>
             ${s.kind === 'blyg' ? `<button type="button" class="wr-btn" data-resync="${esc(s.id)}" title="Read every post of it again">Read again</button>` : ''}
-            <button type="button" class="wr-btn danger" data-unsub="${esc(s.id)}">${screen.confirm === s.id ? 'Yes, unsubscribe' : 'Unsubscribe'}</button>
+            <button type="button" class="wr-btn danger" data-unsub="${esc(s.id)}">${screen.confirm === s.id ? esc(v.confirm) : 'Unsubscribe'}</button>
           </div>
           ${s.feed_url ? `<small class="wr-muted">${esc(s.feed_url)}</small>` : ''}
         </div>` : ''}</div>`;
@@ -367,7 +417,8 @@ const SCREENS = {
         <button type="button" class="wr-btn" data-opml-in>Import OPML…</button>
         <button type="button" class="wr-btn" data-opml-out>Export OPML</button></div>
       ${!v.loaded ? loadingP : ''}
-      ${rows || (v.loaded ? '<p class="wr-muted">No subscriptions yet. ＋ Subscribe to a blyg or a feed.</p>' : '')}`;
+      ${rows || (v.loaded ? '<p class="wr-muted">No subscriptions yet. ＋ Subscribe to a blyg or a feed.</p>' : '')}
+      ${trashGroup(screen.trashConfirm ?? null)}`;
   },
 
   subscribe() {
@@ -500,6 +551,14 @@ async function onClick(e) {
     if (screen.confirm !== d.unsub) { screen.confirm = d.unsub; draw(); return; }
     screen.confirm = null; screen.open = null;
     await act('unsubscribe', { id: d.unsub });
+    return;
+  }
+  // --- web 0.78 --- the trash: Restore at once, Delete now asked twice.
+  if (d.trashAct === 'trash_restore') { screen.trashConfirm = null; await act('trash_restore', { id: d.id }); return; }
+  if (d.trashAct === 'trash_purge') {
+    if (screen.trashConfirm !== d.id) { screen.trashConfirm = d.id; draw(); return; }
+    screen.trashConfirm = null;
+    await act('trash_purge', { id: d.id });
     return;
   }
   if ('poll' in d) { await act('poll'); return; }
@@ -961,7 +1020,7 @@ export function initWebReading() {
   // studio's row of sources), instead of ☰ Sources and a sheet.
   $('#p-srcStrip')?.addEventListener('click', (e) => { const b = e.target.closest('[data-src]'); if (b) chooseSource(b.dataset.src); });
   $('#p-wrChip')?.addEventListener('click', (e) => {
-    if (e.target.closest('[data-clear]')) { S.B.wr_clear_source(); $('#p-stream').scrollTop = 0; S.render(); }
+    if (e.target.closest('[data-clear]')) { S.B.wr_clear_source(); S.render(); }
     else go('sources');
   });
 }
@@ -1058,6 +1117,7 @@ export function agDraw(host, open) {
   if (!S.B || !host) return false;
   syncStrip();
   if (S.B.wr_source() !== SOURCE) return false;
+  leaveList(host, SOURCE); // the list it replaces keeps its place
   opens.set(host, open);
   if (!host._ag) { host._ag = true; host.addEventListener('click', (e) => agOnClick(e, host)); }
   readIfDue();

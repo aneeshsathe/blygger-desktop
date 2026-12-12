@@ -51,6 +51,11 @@ pub mod writing;
 pub mod parity;
 pub mod syndication; // --- syndication --- copies elsewhere (decision #98)
 pub mod web_agentic; // --- web-agentic --- who writes the Agentic feed (studio 0.75)
+// --- web 0.78 --- studio 0.78 on the web: the unsubscribe trash, the Aa
+// row, Discard in plain view, the TK position warning.
+pub mod web_editor;
+pub mod web_format;
+pub mod web_trash;
 
 /// The native app's view-model, compiled unchanged.
 #[path = "../../blyg-app/src/vm.rs"]
@@ -217,6 +222,12 @@ struct Current {
     published: bool,
     /// Published, with edits since (Discard changes applies).
     has_edits: bool,
+    /// --- web 0.78 --- Discard shows in plain view (studio's
+    /// `discard-offer.ts`: `vm::discard_changes` would act, offline aside).
+    discard_offer: bool,
+    /// --- web 0.78 --- the TK position warning for the text now, if this
+    /// edit moves a generated scope's AI label (`blyg_core::tk_order`).
+    tk_warning: Option<String>,
     /// --- private items --- what Publish will do, from the blyg's
     /// `defaultVisibility`: Publish, Add version or Publish publicly.
     publish_button: &'static str,
@@ -355,6 +366,11 @@ pub struct Burrow {
     /// every redraw (one every 30 s, over thousands of posts). Whatever
     /// changes a row calls `rows_changed`.
     placed: std::cell::RefCell<Option<(usize, Vec<usize>)>>,
+    /// --- unread kept --- The unread-only view last drawn (its source,
+    /// lens and query) and the posts read while it showed: they stay in it
+    /// until you leave it, or reload the page (the web has no other
+    /// refresh by hand), as the studio's unread view keeps them.
+    unread_kept: std::cell::RefCell<(String, std::collections::HashSet<String>)>,
     // --- web-reading --- sources, subscriptions, mentions, peek.
     wr: web_reading::WebReading,
     // --- end web-reading ---
@@ -427,6 +443,7 @@ impl Burrow {
             cond: Default::default(),
             excerpts: Default::default(),
             placed: Default::default(),
+            unread_kept: Default::default(),
             // --- web-reading ---
             wr: Default::default(),
             // --- end web-reading ---
@@ -535,6 +552,8 @@ impl Burrow {
                 pending: false,
                 published: false,
                 has_edits: false,
+                discard_offer: false,
+                tk_warning: None,
                 publish_button: parity::notebook::publish_button(default, Status::Scratch, 0),
             }),
             (_, Some(it)) => {
@@ -558,6 +577,8 @@ impl Burrow {
                     pending: it.pending_sync,
                     published: it.version > 0,
                     has_edits: vm::has_unpublished_edits(&it),
+                    discard_offer: web_editor::discard_offer(&it),
+                    tk_warning: self.tk_warning(&it),
                     publish_button: parity::notebook::publish_button(
                         default, it.status, it.version,
                     ),
@@ -1123,3 +1144,10 @@ mod web_polish_tests;
 
 #[cfg(test)]
 mod web_agentic_tests;
+
+#[cfg(test)]
+mod web_lists_tests;
+
+// --- web 0.78 --- studio 0.78 on the web.
+#[cfg(test)]
+mod web078_tests;

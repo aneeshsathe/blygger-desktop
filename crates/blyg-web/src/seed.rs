@@ -35,6 +35,7 @@ pub fn blank(id: &str, kind: Kind, status: Status, content_md: &str, at: &str) -
         content_md: content_md.to_string(),
         created: at.to_string(),
         updated: at.to_string(),
+        server_updated: None,
         permalink: None,
         stub_of: None,
         forked_from: None,

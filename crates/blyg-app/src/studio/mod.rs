@@ -217,6 +217,11 @@ pub(crate) struct WriterGuards {
     /// --- format --- Windows' one-time Ctrl+B hint was shown
     /// (`state.json`'s `bold_key_hint_shown`).
     pub(crate) bold_hint_shown: bool,
+    /// --- format row --- The *Aa* row is open (this device's, `format::row`).
+    pub(crate) format_row_open: bool,
+    /// --- tk position --- The scopes as the blyg keeps their records: the
+    /// text the editor was given and which of its scopes are generated.
+    pub(crate) tk_baseline: Option<(String, Vec<bool>)>,
 }
 
 impl WriterGuards {
@@ -225,6 +230,7 @@ impl WriterGuards {
             bold_hint_shown: data_dir
                 .map(blyg_core::state::AppState::load)
                 .is_some_and(|s| s.bold_key_hint_shown),
+            format_row_open: crate::app::format::row::remembered(data_dir),
             ..Default::default()
         }
     }

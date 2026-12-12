@@ -333,6 +333,24 @@ impl Burrow {
         out
     }
 
+    /// --- unread kept --- The unread-only view being drawn (`""`: the view
+    /// shows read posts too): unread only, or the All unread source, with
+    /// its lens and query.
+    fn unread_view(&self, unread_only: bool, query: &str) -> String {
+        let unread_source = self.wr.source
+            == crate::reading::sources_vm::Source::Smart(crate::reading::sources_vm::Smart::Unread);
+        if !unread_only && !unread_source {
+            return String::new();
+        }
+        format!(
+            "{}|{:?}|{}|{}",
+            crate::web_reading::source_key(&self.wr.source),
+            self.wr.lens,
+            unread_only,
+            query.trim()
+        )
+    }
+
     fn set_read_state(&mut self, key: &str, read: Option<u32>) {
         if let Some(r) = self.rd.rows.iter_mut().find(|r| key_of(r) == key) {
             // Yours are never unread, and no read state is sent for them.
@@ -341,6 +359,13 @@ impl Burrow {
             }
             let changed = r.read_version != read;
             r.read_version = read;
+            // --- unread kept --- read while an unread-only view shows it.
+            if read.is_some() {
+                let mut kept = self.unread_kept.borrow_mut();
+                if !kept.0.is_empty() {
+                    kept.1.insert(key.to_string());
+                }
+            }
             self.store.read.insert(key.to_string(), read);
             if changed {
                 self.rows_changed();
@@ -389,14 +414,24 @@ impl Burrow {
         let now = at(now_ms);
         let rows = self.placed();
         let unread = rows.iter().filter(|r| r.is_unread()).count();
+        // --- unread kept --- a new unread-only view keeps nothing yet.
+        let view = self.unread_view(unread_only, query);
+        {
+            let mut kept = self.unread_kept.borrow_mut();
+            if kept.0 != view {
+                *kept = (view, Default::default());
+            }
+        }
         // --- web-reading --- the chosen source and lens.
         let rows = self.wr_filter(rows, now);
         // --- end web-reading ---
+        let kept = self.unread_kept.borrow();
         let matching: Vec<&ReadingItem> = rows
             .into_iter()
-            .filter(|r| !unread_only || r.is_unread())
+            .filter(|r| !unread_only || r.is_unread() || kept.1.contains(&key_of(r)))
             .filter(|r| rvm::matches_query(r, query))
             .collect();
+        drop(kept);
         let total = matching.len();
         let private = self.private_keys(); // --- private items ---
         let shown: Vec<ReadRow> = matching
@@ -688,6 +723,8 @@ impl Burrow {
         self.store.hopped.insert(key.to_string(), r.hoppers.clone());
         self.reading_dirty = true;
         self.queue_hop(key, hopper, added);
+        // --- hoppers --- on top of the hopper from now.
+        self.hopper_member_put(hopper, key, added, chrono::Utc::now());
         json(&Outcome::Toast {
             message: if added {
                 format!("In {name}")
@@ -739,6 +776,72 @@ impl Burrow {
             })
             .take(40)
             .collect();
+        json(&rows)
+    }
+
+    /// --- web 0.78 --- [`Self::pick_targets`] in date order, as the
+    /// desktop's `[[` picker lists them: `sort` is `newest` or `oldest`
+    /// (the page keeps the last choice in this browser), by the post's
+    /// date (your posts' last change, a read post's place in the order),
+    /// then id.
+    pub fn pick_targets_by(&self, query: &str, sort: &str) -> String {
+        let oldest = sort == "oldest";
+        let q = query.trim().to_lowercase();
+        let ms = |s: &str| {
+            chrono::DateTime::parse_from_rfc3339(s)
+                .map(|d| d.timestamp_millis())
+                .unwrap_or(0)
+        };
+        let own = self
+            .store
+            .items()
+            .into_iter()
+            .filter(|i| i.status == Status::Public)
+            .filter_map(|i| {
+                let sid = i.server_id.clone()?;
+                let title = vm::item_title(&i);
+                Some((
+                    ms(&i.updated),
+                    Target {
+                        id: sid.0,
+                        sub: format!("yours · {}", vm::kind_label(i.kind)),
+                        label: blyg_core::pick::pick_label(
+                            Some(&title),
+                            blyg_core::pick::link_label_md(&i.content_md, i.kind),
+                        ),
+                        title,
+                    },
+                ))
+            });
+        let theirs = self
+            .rd
+            .rows
+            .iter()
+            .filter(|r| !blyg_core::own::is_own_row(r))
+            .map(|r| {
+                (
+                    ms(&r.sort_at()),
+                    Target {
+                        id: r.remote_id.to_string(),
+                        title: rvm::post_title(r),
+                        sub: format!("{} · {}", author(r), rvm::host(&r.origin)),
+                        label: rvm::quote_label(r),
+                    },
+                )
+            });
+        let mut rows: Vec<(i64, Target)> = own
+            .chain(theirs)
+            .filter(|(_, t)| {
+                q.is_empty()
+                    || t.title.to_lowercase().contains(&q)
+                    || t.sub.to_lowercase().contains(&q)
+            })
+            .collect();
+        rows.sort_by(|a, b| {
+            let o = a.0.cmp(&b.0).then_with(|| a.1.id.cmp(&b.1.id));
+            if oldest { o } else { o.reverse() }
+        });
+        let rows: Vec<Target> = rows.into_iter().take(40).map(|(_, t)| t).collect();
         json(&rows)
     }
 

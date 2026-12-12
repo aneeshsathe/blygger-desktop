@@ -12,6 +12,7 @@ mod churn; // a list that changes under every walk sits pulls out
 pub(crate) mod newer; // --- newer contract --- syncing on, removing nothing
 mod shelf; // --- shelf sync --- the studio's synced shelf
 mod syndication; // --- syndication --- copies elsewhere, written in place
+mod trash; // --- trash --- the unsubscribe trash (studio 0.78)
 pub(crate) mod upkeep; // --- upkeep --- stale quotes, kept in meta
 pub mod walk; // head reads and whole walks of the reading list
 mod worker;
@@ -923,6 +924,7 @@ impl Engine {
         self.note_syndication_served(); // --- syndication ---
         self.note_background_served(); // --- background ---
         self.note_shelf_served(); // --- shelf sync ---
+        self.note_trash_served(); // --- trash ---
         {
             let mut st = self.state();
             st.compatible = true;
@@ -1655,6 +1657,16 @@ impl Engine {
                 Err(CoreError::CursorExpired) => {}
                 Err(e) => return Err(e),
             }
+        }
+        // --- trash --- the blyg's unsubscribe trash, read with the
+        // subscription list and before the walk: a source unsubscribed
+        // elsewhere takes its rows into the trash here, marks and all,
+        // before a whole walk could remove them for good. A failed read
+        // leaves what's held.
+        if stale("subscriptions", SUBSCRIPTIONS_DEPS)
+            && let Ok(changed) = self.fetch_trash()
+        {
+            reading_changed |= changed;
         }
         // Read state advances the `reading` revision, so it needs no
         // exception here. A background pull where `reading` moved (imports,

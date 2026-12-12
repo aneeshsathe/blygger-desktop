@@ -63,6 +63,7 @@ pub const CLASSES: &[&str] = &[
     "nested",
     "p-name",
     "provenance",
+    "task-box",
     "u-url",
     "unresolved",
 ];
