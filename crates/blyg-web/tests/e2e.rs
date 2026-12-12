@@ -761,7 +761,9 @@ fn settings_0_78_switch_on_the_web_and_the_desktop() {
         return;
     }
     let was_avatar = form["form"]["socialAvatar"].as_bool().unwrap();
-    let was_roll = form["form"]["linksBlogroll"].as_bool().expect("linksBlogroll too");
+    let was_roll = form["form"]["linksBlogroll"]
+        .as_bool()
+        .expect("linksBlogroll too");
 
     // The web: one switch, one key.
     let mut f = form["form"].clone();
@@ -774,10 +776,13 @@ fn settings_0_78_switch_on_the_web_and_the_desktop() {
     let (st, body) = send(&url, &tok, &r["req"]);
     let saved = val(w.b.w_settings_answer(st, &body, &url));
     assert!(saved.get("error").is_none(), "{saved}");
-    let (_, now) = get(&url, &tok, "/api/settings");
+    let (_, now, _) = get(&url, &tok, "/api/settings");
     let now: Value = serde_json::from_str(&now).unwrap();
     assert_eq!(now["linksBlogroll"], !was_roll);
-    assert_eq!(now["socialAvatar"], was_avatar, "the other key is untouched");
+    assert_eq!(
+        now["socialAvatar"], was_avatar,
+        "the other key is untouched"
+    );
 
     // The desktop: the same through the Site sheet's partial write.
     let api = Api::new(&url, Credential::Token(tok.clone()));
@@ -824,7 +829,9 @@ fn the_web_trash_restores_and_deletes() {
         eprintln!("skipped: this studio keeps no unsubscribe trash (before 0.78)");
         return;
     }
-    let sub = me.subscribe(&url_b, Some(&format!("Web trash {t}"))).unwrap();
+    let sub = me
+        .subscribe(&url_b, Some(&format!("Web trash {t}")))
+        .unwrap();
     let _unsub = Unsub(&me, sub.id.clone());
     let id = sub.id.to_string();
     let read_subs = |w: &mut Web| {
@@ -840,7 +847,10 @@ fn the_web_trash_restores_and_deletes() {
     let act = |w: &mut Web, action: &str| -> Value {
         let args = serde_json::json!({ "id": id }).to_string();
         let r = val(w.b.wr_do(action, &args, now_ms()));
-        let req = r.get("req").unwrap_or_else(|| panic!("{action}: {r}")).clone();
+        let req = r
+            .get("req")
+            .unwrap_or_else(|| panic!("{action}: {r}"))
+            .clone();
         let (st, body) = send(&w.base, &w.tok, &req);
         val(w.b.wr_done(action, &args, st, &body, now_ms()))
     };
@@ -859,7 +869,11 @@ fn the_web_trash_restores_and_deletes() {
     );
 
     let gone = act(&mut w, "unsubscribe");
-    assert_eq!(gone["toast"], blyg_core::trash::UNSUBSCRIBED_TO_TRASH, "{gone}");
+    assert_eq!(
+        gone["toast"],
+        blyg_core::trash::UNSUBSCRIBED_TO_TRASH,
+        "{gone}"
+    );
     read_trash(&mut w);
     let entry = in_trash(&w).expect("the studio lists it in the trash");
     assert!(

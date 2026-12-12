@@ -73,6 +73,7 @@ export function render({ loadEditor = false } = {}) {
       const [a, b] = [ed.selectionStart, ed.selectionEnd];
       ed.value = c.content;
       if (document.activeElement === ed && id === shownId) ed.setSelectionRange(a, b);
+      S.B.tk_given(); // --- web 0.78 --- the text the editor was given
     }
     ed.placeholder = c.status === 'new' ? 'Write something…' : '';
     shownId = id;
@@ -83,6 +84,7 @@ export function render({ loadEditor = false } = {}) {
   so.hidden = !c?.stub_of;
   so.textContent = c?.stub_of ?? '';
   conflictBanner($('#d-conflict'), c, () => { render({ loadEditor: true }); touched(); });
+  Wr.tkWarning($('#d-tkwarn'), c); // --- web 0.78 ---
   $('#d-mode').textContent = V.mode_label;
   $('#d-mode').className = 'modebadge ' + V.mode;
 
@@ -123,7 +125,7 @@ function postActions(c) {
     b('gen', '✦ Write TK', 'Have your blyg write this post’s [TK] scopes', { on: real }),
     c.status === 'scratch' ? b('draft', '✎ Make draft', `Keep this note as a draft (${KEYS.draft})`) : '',
     c.published ? b('history', '⟲ Versions', `Versions: view, diff, restore, pin (${KEYS.versions})`) : '',
-    c.has_edits ? b('discard', '↺ Discard changes', `Back to the published version (${KEYS.discard})`) : '',
+    c.discard_offer ? b('discard', '↺ Discard changes', `Back to the published version (${KEYS.discard})`) : '',
     c.status === 'public' ? b('withdraw', '⊘ Withdraw…', 'Take it back from your blyg (confirmed)') : '',
     real && !c.published ? b('delete', c.status === 'scratch' ? '✕ Delete note…' : '✕ Delete draft…', `Gone for good, after a confirmation (${KEYS.del})`) : '',
   ].join('');
@@ -498,6 +500,7 @@ export function initDesk() {
   }));
   // --- web-writing ---
   Wr.attachEditor(ed);
+  Wr.mountFormat($('#d-fmt'), ed); // --- web 0.78 --- the Aa row
   Wr.setWritingHooks('desk', { openEditor: () => openSelected(), afterDelete: () => render({ loadEditor: true }) });
   $('#d-wfork').addEventListener('click', () => Wr.askFork(rcur));
   // --- end web-writing ---

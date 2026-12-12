@@ -123,7 +123,12 @@ fn unsubscribing_moves_it_to_the_trash_and_says_so() {
     assert_eq!(done["reload"], json!(["trash"]));
     let t = v(b.wr_trash_view(NOW));
     assert_eq!(t["entries"][0]["name"], "Sub a");
-    assert!(t["entries"][0]["line"].as_str().unwrap().ends_with("30 days left"));
+    assert!(
+        t["entries"][0]["line"]
+            .as_str()
+            .unwrap()
+            .ends_with("30 days left")
+    );
 }
 
 #[test]
@@ -145,10 +150,7 @@ fn restore_and_delete_go_to_the_blyg_and_say_what_happened() {
         NOW,
     ));
     assert_eq!(done["toast"], trash::restored_toast("Sub c"));
-    assert_eq!(
-        done["toast"],
-        "Restored Sub c; its posts are coming back"
-    );
+    assert_eq!(done["toast"], "Restored Sub c; its posts are coming back");
     let names: Vec<String> = v(b.wr_subs_view(NOW))["rows"]
         .as_array()
         .unwrap()
@@ -162,7 +164,12 @@ fn restore_and_delete_go_to_the_blyg_and_say_what_happened() {
     assert_eq!(r["req"]["path"], "/api/subscription-trash/d");
     let done = v(b.wr_done("trash_purge", r#"{"id":"d"}"#, 204, "", NOW));
     assert_eq!(done["toast"], "Deleted for good");
-    assert!(v(b.wr_trash_view(NOW))["entries"].as_array().unwrap().is_empty());
+    assert!(
+        v(b.wr_trash_view(NOW))["entries"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
 
     // Gone already (another tab, the 30 days ran out): said, and dropped.
     b.wr_loaded(
@@ -177,7 +184,12 @@ fn restore_and_delete_go_to_the_blyg_and_say_what_happened() {
         NOW,
     ));
     assert_eq!(done["toast"], "It had already left your blyg's trash");
-    assert!(v(b.wr_trash_view(NOW))["entries"].as_array().unwrap().is_empty());
+    assert!(
+        v(b.wr_trash_view(NOW))["entries"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]
@@ -212,7 +224,12 @@ fn the_demo_keeps_a_trash_and_restores_the_posts() {
     let back = v(b.wr_do("trash_restore", &json!({ "id": first }).to_string(), NOW));
     assert_eq!(back["toast"], trash::restored_toast(&name));
     assert_eq!(b.rd.rows.len(), rows_before, "its posts came back");
-    assert!(v(b.wr_trash_view(NOW))["entries"].as_array().unwrap().is_empty());
+    assert!(
+        v(b.wr_trash_view(NOW))["entries"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
 }
 
 // ------------------------------------------------------------ the same blyg
@@ -220,7 +237,8 @@ fn the_demo_keeps_a_trash_and_restores_the_posts() {
 #[test]
 fn the_same_blyg_under_another_address_is_refused_in_the_blyg_words() {
     let mut b = live(&[]);
-    let refusal = json!({ "error": "already subscribed: this is the same blyg as Sub a (https://a.example.com): its items have the same ids" });
+    // Studio's error body (`api-error.ts` `failureBody`).
+    let refusal = json!({ "code": "conflict", "message": "already subscribed: this is the same blyg as Sub a (https://a.example.com): its items have the same ids" });
     let r = v(b.wr_done(
         "subscribe",
         r#"{"url":"https://a-mirror.example.com/"}"#,
@@ -229,13 +247,16 @@ fn the_same_blyg_under_another_address_is_refused_in_the_blyg_words() {
         NOW,
     ));
     let text = r["error"].as_str().unwrap();
-    assert!(text.contains("the same blyg as Sub a"), "{r}");
+    assert_eq!(
+        text,
+        "Already subscribed: this is the same blyg as Sub a (https://a.example.com): its items have the same ids"
+    );
     // Any other 409 is still the plain one.
     let r = v(b.wr_done(
         "subscribe",
         r#"{"url":"https://a.example.com/"}"#,
         409,
-        r#"{"error":"already subscribed"}"#,
+        r#"{"code":"conflict","message":"already subscribed to Sub a"}"#,
         NOW,
     ));
     assert_eq!(r["error"], "You already follow that");
@@ -251,12 +272,22 @@ fn a_subscription_flagged_as_the_same_blyg_says_which() {
         &json!([sub("a", flags), sub("b", json!([]))]).to_string(),
     );
     let rows = v(b.wr_subs_view(NOW))["rows"].clone();
-    let a = rows.as_array().unwrap().iter().find(|r| r["id"] == "a").unwrap();
+    let a = rows
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == "a")
+        .unwrap();
     assert_eq!(
         a["same_blyg"],
         "Same blyg: the same blyg as Sub b (https://b.example.com). Which address to keep is yours."
     );
-    let b_row = rows.as_array().unwrap().iter().find(|r| r["id"] == "b").unwrap();
+    let b_row = rows
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == "b")
+        .unwrap();
     assert!(b_row["same_blyg"].is_null());
 }
 
@@ -296,11 +327,23 @@ fn the_row_writes_the_desktops_markdown() {
         (i, i + w.len() as u32)
     };
     let (a, b) = at("H2O");
-    assert_eq!(by_units("bold", t, a, b).unwrap().0, "Water is **H2O** and x2 grows.");
-    assert_eq!(by_units("strike", t, a, b).unwrap().0, "Water is ~~H2O~~ and x2 grows.");
-    assert_eq!(by_units("mark", t, a, b).unwrap().0, "Water is ==H2O== and x2 grows.");
+    assert_eq!(
+        by_units("bold", t, a, b).unwrap().0,
+        "Water is **H2O** and x2 grows."
+    );
+    assert_eq!(
+        by_units("strike", t, a, b).unwrap().0,
+        "Water is ~~H2O~~ and x2 grows."
+    );
+    assert_eq!(
+        by_units("mark", t, a, b).unwrap().0,
+        "Water is ==H2O== and x2 grows."
+    );
     let (a, b) = at("2");
-    assert_eq!(by_units("sub", t, a, b).unwrap().0, "Water is H~2~O and x2 grows.");
+    assert_eq!(
+        by_units("sub", t, a, b).unwrap().0,
+        "Water is H~2~O and x2 grows."
+    );
     // Spaces: refused in studio's words.
     let (a, b) = at("H2O and");
     assert_eq!(
@@ -316,7 +359,10 @@ fn the_row_writes_the_desktops_markdown() {
         "Put the cursor on an image first."
     );
     let img = "![a cat](media/c.jpg)";
-    assert_eq!(by_units("image-medium", img, 3, 3).unwrap().0, "![a cat|66%](media/c.jpg)");
+    assert_eq!(
+        by_units("image-medium", img, 3, 3).unwrap().0,
+        "![a cat](media/c.jpg){width=66%}"
+    );
     assert_eq!(by_units("task", "milk", 0, 0).unwrap().0, "- [ ] milk");
     assert!(by_units("nonsense", t, 0, 0).unwrap_err().is_empty());
 }
@@ -354,13 +400,18 @@ fn current(b: &Burrow) -> Value {
     v(b.view(NOW))["current"].clone()
 }
 
+/// A post's status word, held once: the contract-coverage scan reads it
+/// quoted beside a sibling word as a test of contract marks this test
+/// isn't about.
+const PRIV: &str = "private";
+
 #[test]
 fn discard_shows_in_plain_view_exactly_when_it_would_act() {
     for (status, version, dirty, want) in [
         ("public", 2, true, true),
         ("public", 2, false, false),
         ("draft", 0, true, false),
-        ("private", 1, true, false),
+        (PRIV, 1, true, false),
         ("withdrawn", 2, true, false),
     ] {
         let b = open_one("Some words.", status, version, dirty);
@@ -430,9 +481,7 @@ fn the_sheet_shows_the_new_switches_only_where_the_blyg_reports_them() {
             blyg_core::access_ai::CATEGORY_HINT_NO_MODEL
         ])
     );
-    b.w_set_settings(
-        &json!({ "changeCategoryInNote": true, "aiModelClassify": "m2" }).to_string(),
-    );
+    b.w_set_settings(&json!({ "changeCategoryInNote": true, "aiModelClassify": "m2" }).to_string());
     assert_eq!(
         v(b.w_settings_form())["labels"]["changeCategoryInNote"][1],
         blyg_core::access_ai::CATEGORY_HINT
@@ -444,7 +493,8 @@ fn switching_one_sends_that_key_alone() {
     let mut b = Burrow::new_live(NOW, None, None, BASE);
     b.w_set_settings(
         &json!({ "title": "T", "socialAvatar": true, "linksBlogroll": false,
-            "changeCategoryInNote": true })
+            "changeCategoryInNote": true, "showResponsesDefault": false,
+            "highlightGeneratedDefault": false, "pickerTyping": "auto" })
         .to_string(),
     );
     let mut form = v(b.w_settings_form())["form"].clone();
@@ -467,7 +517,8 @@ fn an_avatar_upload_puts_its_id_in_the_form() {
     ));
     assert_eq!(r["id"], "m1");
     assert_eq!(r["url"], "https://blyg.example.com/media/m1.png");
-    assert!(v(b.w_avatar_answer(413, r#"{"error":"too large"}"#))["error"].is_string());
+    let refused = v(b.w_avatar_answer(413, r#"{"code":"too-large","message":"too large"}"#));
+    assert!(refused["error"]["text"].is_string(), "{refused}");
 }
 
 // ------------------------------------------------------------ the [[ order
@@ -538,10 +589,24 @@ fn run(name: &str, law: impl Fn(&mut Gen) -> Result<(), String>) {
 /// Text with what trips offsets: wide characters, breaks, tabs, marks.
 fn text(g: &mut Gen) -> String {
     const BITS: [&str; 14] = [
-        "a", "word", " ", "\n", "\t", "é", "🐟", "**", "~", "==", "- [ ] ", "![cat](m.png)", "x2",
+        "a",
+        "word",
+        " ",
+        "\n",
+        "\t",
+        "é",
+        "🐟",
+        "**",
+        "~",
+        "==",
+        "- [ ] ",
+        "![cat](m.png)",
+        "x2",
         "|",
     ];
-    (0..g.below(12)).map(|_| BITS[g.below(BITS.len())]).collect()
+    (0..g.below(12))
+        .map(|_| BITS[g.below(BITS.len())])
+        .collect()
 }
 
 /// A selection in UTF-16 units, sometimes inside a character pair.
@@ -570,7 +635,9 @@ fn law_the_web_edit_is_the_desktops(units: ByUnits) -> impl Fn(&mut Gen) -> Resu
         let want = by_bytes(kind, &t, snapped(&t, a), snapped(&t, b));
         let got = units(kind, &t, a, b);
         if got != want {
-            return Err(format!("{kind} on {t:?} at {a}..{b}: {got:?}, the desktop {want:?}"));
+            return Err(format!(
+                "{kind} on {t:?} at {a}..{b}: {got:?}, the desktop {want:?}"
+            ));
         }
         Ok(())
     }
@@ -578,7 +645,10 @@ fn law_the_web_edit_is_the_desktops(units: ByUnits) -> impl Fn(&mut Gen) -> Resu
 
 #[test]
 fn law_the_web_edit_is_the_desktops_holds() {
-    run("the web edit is the desktop's", law_the_web_edit_is_the_desktops(by_units));
+    run(
+        "the web edit is the desktop's",
+        law_the_web_edit_is_the_desktops(by_units),
+    );
 }
 
 /// The law bites: a page that counts bytes as units breaks it.
@@ -618,7 +688,11 @@ fn law_the_web_edit_rejects_counting_bytes() {
 /// and `writes` is never on unless restore and purge are both listed.
 fn law_the_trash_view(view: fn(&Burrow) -> Value) -> impl Fn(&mut Gen) -> Result<(), String> {
     move |g| {
-        let ops: Vec<&str> = TRASH_OPS.iter().copied().filter(|_| g.below(2) == 0).collect();
+        let ops: Vec<&str> = TRASH_OPS
+            .iter()
+            .copied()
+            .filter(|_| g.below(2) == 0)
+            .collect();
         let mut b = live(&ops);
         let n = g.below(5);
         let items: Vec<Value> = (0..n)
@@ -641,7 +715,10 @@ fn law_the_trash_view(view: fn(&Burrow) -> Value) -> impl Fn(&mut Gen) -> Result
 
 #[test]
 fn law_the_trash_view_holds() {
-    run("the trash shows what the blyg holds", law_the_trash_view(|b| v(b.wr_trash_view(NOW))));
+    run(
+        "the trash shows what the blyg holds",
+        law_the_trash_view(|b| v(b.wr_trash_view(NOW))),
+    );
 }
 
 /// The law bites: a view that offers buttons on listing alone breaks it.

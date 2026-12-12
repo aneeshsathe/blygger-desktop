@@ -245,10 +245,8 @@ fn a_plain_load_opens_on_reading() {
     );
     // The phone reads the desk's word for it.
     assert!(www("phone.js").contains("{ reading: 'read', posts: 'write' }"));
-    let budgets: Value = serde_json::from_str(include_str!(
-        "../../../scripts/web-flow-budgets.json"
-    ))
-    .unwrap();
+    let budgets: Value =
+        serde_json::from_str(include_str!("../../../scripts/web-flow-budgets.json")).unwrap();
     for viewport in ["desktop", "phone"] {
         assert_eq!(
             budgets["journeys"]["open-to-read"][viewport]["inputs"], 1,

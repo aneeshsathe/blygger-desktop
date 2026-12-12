@@ -1197,6 +1197,7 @@ fn fake_site() -> blyg_core::site::SiteConfig {
         author_url: Some(String::new()),
         site_url: Some(String::new()),
         avatar_media_id: Some(String::new()),
+        social_avatar: Some(true), // --- settings 0.78 ---
         theme: Some("auto".into()),
         custom_theme: Some(None),
         custom_theme_dark: Some(None),
@@ -1211,6 +1212,7 @@ fn fake_site() -> blyg_core::site::SiteConfig {
         links_external: Some(vec![]),
         links_collections: Some(true),
         links_opml: Some(true),
+        links_blogroll: Some(false), // --- settings 0.78 ---
         links_blygger_org: Some(true),
         links_blygger_com: Some(true),
         hopper_feeds: Some(false),

@@ -168,6 +168,40 @@ pub const UNSUBSCRIBED_TO_TRASH: &str = "Moved to the trash for 30 days";
 /// The confirmation the Unsubscribe button asks for, where it does.
 pub const UNSUBSCRIBE_CONFIRM: &str = "Unsubscribe? To the trash for 30 days";
 
+/// What restoring says once done.
+pub fn restored_toast(title: &str) -> String {
+    format!("Restored {title}; its posts are coming back")
+}
+/// What *delete now* says once done.
+pub const PURGED: &str = "Deleted for good";
+/// What restoring or deleting says when the blyg's trash no longer holds
+/// it (purged or expired elsewhere: a 404).
+pub const ALREADY_GONE: &str = "It had already left your blyg's trash";
+/// *Delete now*'s second click, asked before anything goes.
+pub const PURGE_CONFIRM: &str = "Delete it and its marks for good?";
+/// The group's note beside "Trash · N".
+pub const TRASH_NOTE: &str = "deleted after 30 days";
+
+/// The flag type studio 0.78's daily check sets on both of a pair of
+/// subscriptions that are one blyg under two addresses.
+pub const SAME_BLYG: &str = "same-blyg";
+
+/// A source flagged [`SAME_BLYG`], said in full beneath its row: which
+/// blyg it repeats, in the studio's words, and that which address to keep
+/// is the owner's choice.
+pub fn same_blyg(s: &Subscription) -> Option<String> {
+    let f = s.poll.flags.iter().find(|f| f.kind == SAME_BLYG)?;
+    let said = f
+        .detail
+        .as_deref()
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+        .unwrap_or("another subscription holds the same posts");
+    Some(format!(
+        "Same blyg: {said}. Which address to keep is yours."
+    ))
+}
+
 /// The newest first, as the studio lists them (`trashed_at` descending,
 /// then id).
 pub fn sort(entries: &mut [TrashedSubscription]) {

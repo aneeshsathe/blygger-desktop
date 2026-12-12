@@ -24,6 +24,9 @@
 // crates/blyg-web/src/web078_tests.rs (`law_the_trash_view_holds`); these
 // laws take it as given, including a view no Rust would build (writes
 // without served), so the drawing holds for any view.
+// - Known survivor (oracle-gaps): `view?.note` → `view.note` — the page
+//   always hands a view (the Rust answers one even before the trash is
+//   read), so no history passes none.
 
 import fc from 'fast-check';
 import { oracleProperty, pass, violation } from '@tanstack/oracles';
@@ -117,6 +120,10 @@ oracleProperty({
     const ids = [...html.matchAll(/data-trash="([^"]*)"/g)].map((m) => m[1]);
     if (JSON.stringify(ids) !== JSON.stringify(expected.ids)) return violation('html', `draws rows ${ids.join(',')}, the view holds ${expected.ids.join(',')}`, 'T1', { actual: ids, expected: expected.ids });
     if (!expected.hidden && !html.includes(`Trash · ${expected.ids.length}`)) return violation('html', 'the heading doesn’t count the entries', 'T1', { actual: st.title, expected: `Trash · ${expected.ids.length}` });
+    if (!expected.hidden && !html.includes(esc(NOTE))) return violation('html', 'the heading doesn’t say when they go', 'T1', { actual: html, expected: NOTE });
+    for (const e of expected.hidden ? [] : plan.view.entries) {
+      if (!html.includes(`<b>${esc(e.name)}</b>`) || !html.includes(esc(e.line))) return violation('html', `row ${e.id} doesn’t show its name and what it kept`, 'T1', { actual: html, expected: [e.name, e.line] });
+    }
     return pass;
   },
   calibrations: [
@@ -147,7 +154,7 @@ oracleProperty({
     const broke = threw(o);
     if (broke) return broke;
     const html = at(o, 'html');
-    const acts = [...html.matchAll(/data-trash-act="([^"]*)" data-id="([^"]*)">([^<]*)</g)].map((m) => ({ act: m[1], id: m[2], label: m[3] }));
+    const acts = [...html.matchAll(/class="wr-mini( wr-danger)?" data-trash-act="([^"]*)" data-id="([^"]*)">([^<]*)</g)].map((m) => ({ danger: !!m[1], act: m[2], id: m[3], label: m[4] }));
     if (!expected.buttons) {
       return acts.length === 0 ? pass : violation('html', `${acts.length} buttons drawn without writes`, 'T2', { actual: acts, expected: [] });
     }
@@ -158,6 +165,7 @@ oracleProperty({
       if (mine.length !== 2 || !restore || !purge || restore.label !== RESTORE) return violation('html', `row ${id} has ${JSON.stringify(mine)}`, 'T2', { actual: mine, expected: 'Restore and Delete now' });
       const want = id === expected.confirming ? CONFIRM : PURGE;
       if (purge.label !== want) return violation('html', `row ${id}’s delete says “${purge.label}”, not “${want}”`, 'T2', { actual: purge.label, expected: want });
+      if (purge.danger !== (id === expected.confirming) || restore.danger) return violation('html', `row ${id}’s second-ask mark is wrong`, 'T2', { actual: mine, expected: id === expected.confirming });
     }
     return pass;
   },

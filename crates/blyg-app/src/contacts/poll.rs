@@ -55,25 +55,10 @@ fn flags(s: &Subscription) -> Option<String> {
     (!f.is_empty()).then(|| f.join(" · "))
 }
 
-/// --- trash --- The flag type studio 0.78's daily check sets on both of a
-/// pair of subscriptions that are one blyg under two addresses.
-pub(crate) const SAME_BLYG: &str = "same-blyg";
-
-/// --- trash --- A source flagged `same-blyg`, said in full beneath its
-/// row (the status line is cut to fit): which blyg it repeats, in the
-/// studio's words, and that which address to keep is the owner's choice.
-pub(crate) fn same_blyg(s: &Subscription) -> Option<String> {
-    let f = s.poll.flags.iter().find(|f| f.kind == SAME_BLYG)?;
-    let said = f
-        .detail
-        .as_deref()
-        .map(str::trim)
-        .filter(|d| !d.is_empty())
-        .unwrap_or("another subscription holds the same posts");
-    Some(format!(
-        "Same blyg: {said}. Which address to keep is yours."
-    ))
-}
+/// --- trash --- A source flagged `same-blyg` (one blyg under two
+/// addresses), said in full beneath its row: `blyg_core::trash`, shared
+/// with the web.
+pub(crate) use blyg_core::trash::same_blyg;
 
 impl MainView {
     /// Hook (the Subscriptions screen opening): read the subscriptions

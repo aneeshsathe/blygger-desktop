@@ -578,12 +578,35 @@ export function runTool(name, ta, extra) {
 }
 
 // ---------------------------------------------------------------- the link/quote picker
-/** Fill `list` with what [[ link or ❝ quote can point at. */
+// --- web 0.78 --- the picker's order, newest or oldest first, kept in
+// this browser as the desktop keeps it in state.json.
+export const PICK_SORT_KEY = 'burrow-web.pickSort';
+export function pickSort() {
+  try { return localStorage.getItem(PICK_SORT_KEY) === 'oldest' ? 'oldest' : 'newest'; } catch { return 'newest'; }
+}
+function setPickSort(sort) {
+  try { localStorage.setItem(PICK_SORT_KEY, sort); } catch { /* private mode: this page only */ }
+}
+/** Fill `list` with what [[ link or ❝ quote can point at, in the order
+    last chosen (the chip at the top turns it). */
 export function renderPicks(list, query) {
-  const rows = JSON.parse(S.B.pick_targets(query));
-  list.innerHTML = rows.length
+  const sort = pickSort();
+  const rows = JSON.parse(S.B.pick_targets_by(query, sort));
+  list._pickQuery = query;
+  if (!list._sortBound) {
+    list._sortBound = true;
+    list.addEventListener('mousedown', (e) => { if (e.target.closest('[data-pick-sort]')) e.preventDefault(); });
+    list.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-pick-sort]')) return;
+      e.stopPropagation();
+      setPickSort(pickSort() === 'newest' ? 'oldest' : 'newest');
+      renderPicks(list, list._pickQuery ?? '');
+    }, true);
+  }
+  const chip = `<button type="button" class="pf pick-sort" data-pick-sort title="The order the picker lists posts in">${sort === 'oldest' ? 'oldest first ⇅' : 'newest first ⇅'}</button>`;
+  list.innerHTML = chip + (rows.length
     ? rows.map((r) => `<button type="button" class="opt2" data-pick="${esc(r.id)}" data-label="${esc(r.label)}">${esc(r.title)}<small>${esc(r.sub)}</small></button>`).join('')
-    : `<p class="muted">Nothing matches “${esc(query)}”.</p>`;
+    : `<p class="muted">Nothing matches “${esc(query)}”.</p>`);
 }
 /** Insert a pick into `ta`: `[[id | label]]`, or a quote on its own line. */
 export function insertPick(ta, id, label, quote) {

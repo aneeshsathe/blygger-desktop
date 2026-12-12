@@ -3,7 +3,7 @@
     "id": "no-selection-after",
     "source": "www/format-row.js",
     "find": "  ta.setSelectionRange(edit.start, edit.end);",
-    "replace": "",
+    "replace": "  // (mutant: removed)",
     "intent": "the edit made but its selection not set: F1 must reject it",
     "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
   },
@@ -11,7 +11,7 @@
     "id": "refusal-unsaid",
     "source": "www/format-row.js",
     "find": "    if (out.refused) toast(out.refused);",
-    "replace": "",
+    "replace": "    // (mutant: removed)",
     "intent": "a refused press that says nothing: F1 must reject it",
     "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
   },

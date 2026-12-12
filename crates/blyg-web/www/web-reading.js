@@ -357,6 +357,13 @@ function draw({ focus = false } = {}) {
 }
 
 const loadingP = '<p class="wr-muted">Reading it from the blyg…</p>';
+// --- web 0.78 --- the trash group's module, loaded the first time the
+// Subscriptions screen is drawn (it isn't on the cold start's path).
+let trashMod = null;
+const trashGroup = (confirming) => {
+  if (!trashMod) { import('./trash.js').then((m) => { trashMod = m; redraw(); }); return ''; }
+  return trashMod.trashHtml(trashMod.trashState(JSON.parse(S.B.wr_trash_view(now())), { confirming }), esc);
+};
 const SCREENS = {
   // --- reader view / changelog --- this browser's author's-site choice,
   // and the blyg's changelog display (saved on the blyg).
@@ -379,13 +386,15 @@ const SCREENS = {
 
   subs() {
     ensure('subs', 60_000);
+    ensure('trash', 60_000); // --- web 0.78 --- (asks nothing where there's none)
     const v = JSON.parse(S.B.wr_subs_view(now()));
     const rows = v.rows.map((s) => {
       const open = screen.open === s.id;
       return `<div class="wr-card${s.trouble ? ' bad' : ''}${s.paused ? ' paused' : ''}">
         <div class="wr-row"><span class="wr-let" aria-hidden="true">${esc(s.name.slice(0, 1).toUpperCase())}</span>
           <div class="wr-l"><b>${esc(s.name)}</b><small>${esc(s.host)} · ${s.kind}${s.held ? ` · ${s.held} held` : ''}${s.in_blogroll ? ' · on your blogroll' : ''}</small>
-          ${s.state ? `<small class="${s.trouble ? 'bad' : ''}">${esc(s.state)}</small>` : ''}</div>
+          ${s.state ? `<small class="${s.trouble ? 'bad' : ''}">${esc(s.state)}</small>` : ''}
+          ${s.same_blyg ? `<small class="bad wr-same">${esc(s.same_blyg)}</small>` : ''}</div>
           <button type="button" class="wr-btn" data-show="${esc(s.id)}">Posts</button>
           <button type="button" class="wr-btn" data-open="${esc(s.id)}" aria-expanded="${open}" aria-label="Manage ${esc(s.name)}">${open ? '▴' : '⋯'}</button></div>
         ${open ? `<div class="wr-manage">
@@ -396,7 +405,7 @@ const SCREENS = {
             <button type="button" class="wr-btn" data-pause="${esc(s.id)}" data-on="${!s.paused}">${s.paused ? 'Resume' : 'Pause'}</button>
             <button type="button" class="wr-btn" data-blogroll="${esc(s.id)}" data-on="${!s.in_blogroll}" aria-pressed="${s.in_blogroll}">${s.in_blogroll ? '✓ On your blogroll' : 'Add to your blogroll'}</button>
             ${s.kind === 'blyg' ? `<button type="button" class="wr-btn" data-resync="${esc(s.id)}" title="Read every post of it again">Read again</button>` : ''}
-            <button type="button" class="wr-btn danger" data-unsub="${esc(s.id)}">${screen.confirm === s.id ? 'Yes, unsubscribe' : 'Unsubscribe'}</button>
+            <button type="button" class="wr-btn danger" data-unsub="${esc(s.id)}">${screen.confirm === s.id ? esc(v.confirm) : 'Unsubscribe'}</button>
           </div>
           ${s.feed_url ? `<small class="wr-muted">${esc(s.feed_url)}</small>` : ''}
         </div>` : ''}</div>`;
@@ -407,7 +416,8 @@ const SCREENS = {
         <button type="button" class="wr-btn" data-opml-in>Import OPML…</button>
         <button type="button" class="wr-btn" data-opml-out>Export OPML</button></div>
       ${!v.loaded ? loadingP : ''}
-      ${rows || (v.loaded ? '<p class="wr-muted">No subscriptions yet. ＋ Subscribe to a blyg or a feed.</p>' : '')}`;
+      ${rows || (v.loaded ? '<p class="wr-muted">No subscriptions yet. ＋ Subscribe to a blyg or a feed.</p>' : '')}
+      ${trashGroup(screen.trashConfirm ?? null)}`;
   },
 
   subscribe() {
@@ -540,6 +550,14 @@ async function onClick(e) {
     if (screen.confirm !== d.unsub) { screen.confirm = d.unsub; draw(); return; }
     screen.confirm = null; screen.open = null;
     await act('unsubscribe', { id: d.unsub });
+    return;
+  }
+  // --- web 0.78 --- the trash: Restore at once, Delete now asked twice.
+  if (d.trashAct === 'trash_restore') { screen.trashConfirm = null; await act('trash_restore', { id: d.id }); return; }
+  if (d.trashAct === 'trash_purge') {
+    if (screen.trashConfirm !== d.id) { screen.trashConfirm = d.id; draw(); return; }
+    screen.trashConfirm = null;
+    await act('trash_purge', { id: d.id });
     return;
   }
   if ('poll' in d) { await act('poll'); return; }

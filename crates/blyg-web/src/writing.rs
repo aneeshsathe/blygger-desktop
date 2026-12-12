@@ -80,6 +80,9 @@ pub struct Writing {
     /// --- private items --- the publish on its way to the blyg, so its
     /// refusal can say whose choice made it private.
     pub(crate) sent: std::cell::RefCell<Option<crate::parity::notebook::Sent>>,
+    /// --- web 0.78 --- the open post's text as the editor was given it,
+    /// with its generated scopes (`web_editor.rs`).
+    pub(crate) tk_base: std::cell::RefCell<Option<crate::web_editor::TkBase>>,
 }
 
 /// One contact, as the h-card needs it.
@@ -572,6 +575,11 @@ pub const TEXT_FIELDS: [&str; 6] = [
     "timezone",
 ];
 const BOOL_FIELDS: [&str; 2] = ["showResponsesDefault", "highlightGeneratedDefault"];
+/// --- web 0.78 --- Switches the sheet shows only where the blyg reports
+/// them (`null` in the form otherwise), and sends only when changed:
+/// studio 0.78's `socialAvatar` and `linksBlogroll`, and the change-note
+/// label, which no longer waits for a classifier model.
+pub const OPT_BOOL_FIELDS: [&str; 3] = ["socialAvatar", "linksBlogroll", "changeCategoryInNote"];
 pub const PICKER_TYPING: [&str; 3] = ["auto", "editor", "panel"];
 
 /// The demo's settings (invented).
@@ -587,6 +595,12 @@ fn demo_settings() -> Value {
         "pickerTyping": "auto",
         "showResponsesDefault": false,
         "highlightGeneratedDefault": false,
+        // --- web 0.78 --- studio 0.78's defaults; no avatar, no classifier.
+        "avatarMediaId": "",
+        "socialAvatar": true,
+        "linksBlogroll": false,
+        "changeCategoryInNote": true,
+        "aiModelClassify": "",
         // --- private items --- an ordinary blyg: Publish, or privately.
         "defaultVisibility": "public",
     })
@@ -626,6 +640,22 @@ pub fn settings_patch(cur: &Value, form: &Value) -> Result<serde_json::Map<Strin
         if Some(new) != cur.get(k).and_then(Value::as_bool) {
             out.insert(k.into(), json!(new));
         }
+    }
+    // --- web 0.78 --- each only where the blyg reports it.
+    for k in OPT_BOOL_FIELDS {
+        if let (Some(was), Some(new)) = (
+            cur.get(k).and_then(Value::as_bool),
+            form.get(k).and_then(Value::as_bool),
+        ) && was != new
+        {
+            out.insert(k.into(), json!(new));
+        }
+    }
+    if cur.get("avatarMediaId").is_some()
+        && let Some(new) = form.get("avatarMediaId").and_then(Value::as_str)
+        && new.trim() != s(cur, "avatarMediaId")
+    {
+        out.insert("avatarMediaId".into(), json!(new.trim()));
     }
     let pt = s(form, "pickerTyping");
     if PICKER_TYPING.contains(&pt.as_str()) && pt != s(cur, "pickerTyping") {
@@ -861,7 +891,25 @@ impl Burrow {
             })
             .unwrap_or_default();
         f.insert("links".into(), json!(rvm::format_links(&links)));
+        // --- web 0.78 --- the switches the blyg reports, and the avatar.
+        for k in OPT_BOOL_FIELDS {
+            f.insert(k.into(), json!(s.get(k).and_then(Value::as_bool)));
+        }
+        f.insert(
+            "avatarMediaId".into(),
+            json!(
+                s.get("avatarMediaId")
+                    .map(|v| v.as_str().unwrap_or_default())
+            ),
+        );
+        let ai = blyg_core::access_ai::ServerAiSettings::from_json(&s);
+        let (_, category_hint) = blyg_core::access_ai::category_row(&ai);
         json(&json!({
+            "labels": {
+                "socialAvatar": [blyg_core::site::SOCIAL_AVATAR_LABEL, blyg_core::site::SOCIAL_AVATAR_HINT],
+                "linksBlogroll": [blyg_core::site::LINKS_BLOGROLL_LABEL, ""],
+                "changeCategoryInNote": [blyg_core::access_ai::CATEGORY_LABEL, category_hint],
+            },
             "live": self.is_live(),
             "known": self.writing.settings.is_some() || !self.is_live(),
             "form": f,
@@ -1083,6 +1131,24 @@ impl Burrow {
             self.writing.uploads.insert(url.clone(), thumb.to_string());
         }
         json(&json!({ "md": image_markdown(&url, alt), "id": m.id, "url": url }))
+    }
+
+    /// --- web 0.78 --- `POST /api/media`'s answer to an avatar upload
+    /// (Settings): `{id, url}` to put in the form, or `{error}`.
+    pub fn w_avatar_answer(&self, status: u16, body: &str) -> String {
+        match api::read(status, body, None).and_then(|v| {
+            serde_json::from_value::<Media>(v).map_err(|e| ApiError::Rejected {
+                status,
+                message: format!("The blyg's answer to the upload doesn't read: {e}"),
+                details: vec![],
+            })
+        }) {
+            Ok(m) => {
+                let url = vm::absolute_url(&m.url, Some(&self.origin_str())).unwrap_or(m.url);
+                json(&json!({ "id": m.id, "url": url }))
+            }
+            Err(e) => api_err(&e),
+        }
     }
 
     /// Where placeholder `n` is in `text`, as `{from, to}` (UTF-16), or

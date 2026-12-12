@@ -32,6 +32,15 @@
 //   (scripts/browser-web-*-check.sh) drive a real one.
 // - The page's wrapping of the result in a File is replaced by a plain
 //   object (`wrap`); renaming is judged only as "the extension matches".
+// - Known survivors (oracle-gaps): a zero-sized decode (`!(width > 0)`) and
+//   `renamed`'s unknown type are guards no history reaches (the codec model
+//   never answers 0 px; only JPEG, PNG and WebP are renamed); a tie between
+//   two encodings of the same size (`<` → `<=` in `chooseResult`'s scan)
+//   sends either, and the laws allow both; the GIF and SVG guard is in both
+//   `shrinkImage` and `shrinkPlan`, so removing one alone changes nothing.
+//   A first PNG encoding answered in another type never happens in the
+//   model (only WebP is answered as PNG), so `attempt`'s null for it is
+//   unreached; the page's default `wrap` is replaced.
 
 import fc from 'fast-check';
 import { oracleProperty, pass, violation } from '@tanstack/oracles';
@@ -115,16 +124,20 @@ const constructed = [
   { name: 'a big png screenshot', enters: ['over a limit', 'png over'], build: () => ({ type: 'image/png', width: 2000, height: 2000, size: 9_000_000, bpp: { jpeg: 0.5, png: 2, webp: 0.2 }, fails: 'none' }) },
   { name: 'a png the browser answers in png', enters: ['over a limit', 'png over', 'codec trouble'], build: () => ({ type: 'image/png', width: 3000, height: 2000, size: 9_000_000, bpp: { jpeg: 0.5, png: 2, webp: 0.2 }, fails: 'other-type' }) },
   { name: 'a small jpeg', enters: ['within the limits'], build: () => ({ type: 'image/jpeg', width: 1200, height: 800, size: 300_000, bpp: { jpeg: 1, png: 1, webp: 1 }, fails: 'none' }) },
+  { name: 'at both limits exactly', enters: ['within the limits'], build: () => ({ type: 'image/jpeg', width: 2400, height: 1600, size: 5 * 1024 * 1024, bpp: { jpeg: 1, png: 1, webp: 1 }, fails: 'none' }) },
+  { name: 'an encoding the same size as the file', enters: ['over a limit'], build: () => ({ type: 'image/jpeg', width: 3000, height: 2000, size: 3_840_000, bpp: { jpeg: 1, png: 1, webp: 1 }, fails: 'none' }) },
+  { name: 'a png encoding exactly at the limit', enters: ['over a limit', 'png over'], build: () => ({ type: 'image/png', width: 2048, height: 2048, size: 9_000_000, bpp: { jpeg: 1, png: 1.25, webp: 1 }, fails: 'none' }) },
   { name: 'a wide compressible image that would grow', enters: ['over a limit'], build: () => ({ type: 'image/webp', width: 6000, height: 100, size: 20_000, bpp: { jpeg: 1, png: 1, webp: 1 }, fails: 'none' }) },
 ];
 const histories = { arbitrary: history, runs: RUNS, fixedSeeds: SEEDS, states: ['passes through by type', 'within the limits', 'over a limit', 'png over', 'codec trouble'], constructed };
-const common = { owns: ['www/image-shrink.js#shrinkImage', 'www/image-shrink.js#shrinkPlan', 'www/image-shrink.js#chooseResult'], histories, resolve, model, reached, driver };
+const common = { histories, resolve, model, reached, driver };
 const AUTH = 'blygger-studio 0.78 src/ui/image-shrink.ts; the maintainer’s brief of 2026-12-11. crates/blyg-web/www/image-shrink.js.';
 const LIMITS = 'A model codec stands in for the canvas (see the file’s limits).';
 
 oracleProperty({
   ...common,
   id: 'S1 an upload never grows',
+  owns: ['www/image-shrink.js#shrinkImage', 'www/image-shrink.js#chooseResult'],
   law: { statement: 'What is sent is the file chosen, or an encoding of it strictly smaller.', authority: AUTH, limits: LIMITS },
   check: (plan, o) => {
     const broke = threw(o, 'S1');
@@ -144,6 +157,7 @@ oracleProperty({
 oracleProperty({
   ...common,
   id: 'S2 GIF, SVG and small images go as they are',
+  owns: ['www/image-shrink.js#shrinkImage', 'www/image-shrink.js#shrinkPlan'],
   law: { statement: 'A GIF or an SVG, and any image within both limits, is sent as it is and never re-encoded.', authority: AUTH, limits: LIMITS },
   check: (plan, o, expected) => {
     const broke = threw(o, 'S2');
@@ -165,6 +179,7 @@ oracleProperty({
 oracleProperty({
   ...common,
   id: 'S3 over a limit, the best encoding tried',
+  owns: ['www/image-shrink.js#shrinkImage', 'www/image-shrink.js#shrinkPlan', 'www/image-shrink.js#chooseResult', 'www/image-shrink.js#renamed'],
   law: {
     statement: 'Over a limit, what is sent is at most 2400 px on its longest side, is the smallest encoding tried in the type asked (or the file, if none was smaller), and fits under 5 MB whenever an encoding tried did; a PNG still over 5 MB is tried as WebP at 0.9; JPEG and WebP are asked at 0.85, PNG losslessly.',
     authority: AUTH,
@@ -192,6 +207,7 @@ oracleProperty({
     const pngOver = plan.type === 'image/png' && (got[0] === null || got[0] > LIMIT);
     const webp = calls.find((c) => c.type === 'image/webp' && c.quality === 0.9);
     if (pngOver && !webp) return no('a PNG still over 5 MB wasn’t tried as WebP at 0.9', calls, 'a WebP 0.9 try');
+    if (!pngOver && calls.length !== 1) return no(`tried ${calls.length} encodings where one was enough`, calls, 'one try');
     const valid = got.filter((g) => g !== null);
     const best = valid.length ? Math.min(...valid) : null;
     if (best !== null && best < plan.size) {
@@ -215,6 +231,7 @@ oracleProperty({
 oracleProperty({
   ...common,
   id: 'S4 a resize keeps the shape',
+  owns: ['www/image-shrink.js#shrinkPlan'],
   law: { statement: 'A resized image keeps the aspect ratio within a pixel.', authority: AUTH, limits: LIMITS },
   check: (plan, o) => {
     const broke = threw(o, 'S4');

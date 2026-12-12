@@ -168,6 +168,8 @@ pub struct WebReading {
     // --- mentions --- each inbound mention's `lastSeen` (by id), for the
     // studio's order (`verified_at DESC, last_seen DESC, id ASC`).
     pub mention_last_seen: HashMap<String, String>,
+    /// --- web 0.78 --- the unsubscribe trash (`web_trash.rs`).
+    pub trash: crate::web_trash::WebTrash,
     /// Demo: the next id for a made-up subscription or hopper.
     next: u32,
 }
@@ -459,6 +461,9 @@ struct SubRow {
     in_blogroll: bool,
     own_title: bool,
     held: usize,
+    /// --- web 0.78 --- flagged `same-blyg`: which blyg it repeats, in full
+    /// (`blyg_core::trash::same_blyg`, the desktop's line).
+    same_blyg: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -696,7 +701,7 @@ impl Burrow {
             .unwrap_or_else(|| "that subscription".into())
     }
 
-    fn wr_put_sub(&mut self, s: Subscription, d: SubDiag) {
+    pub(crate) fn wr_put_sub(&mut self, s: Subscription, d: SubDiag) {
         // A rename shows on its rows too (their byline falls back to it).
         for r in self
             .rd
@@ -728,6 +733,22 @@ impl Burrow {
         if self.wr.source == Source::Sub(id.into()) {
             self.wr.source = Source::default();
         }
+    }
+
+    /// --- web 0.78 --- `id` was unsubscribed: gone from Sources and
+    /// Reading, and into the blyg's trash where it keeps one.
+    fn wr_unsubscribed(&mut self, id: &str, now: DateTime<Utc>) -> String {
+        let name = self.wr_sub_name(id);
+        let sub = self.rd.subs.iter().find(|s| s.id == id).cloned();
+        let rows: Vec<ReadingItem> = self
+            .rd
+            .rows
+            .iter()
+            .filter(|r| r.subscription_id == id)
+            .cloned()
+            .collect();
+        self.wr_drop_sub(id);
+        json(&self.trash_unsubscribed(sub, rows, &name, now))
     }
 
     fn wr_drop_hopper(&mut self, id: &str) {
@@ -837,11 +858,7 @@ impl Burrow {
                     "Subscribed to {title}. In the demo, nothing is fetched."
                 ))
             }
-            "unsubscribe" => {
-                let name = self.wr_sub_name(&a.id);
-                self.wr_drop_sub(&a.id);
-                toast(format!("Unsubscribed from {name}"))
-            }
+            "unsubscribe" => self.wr_unsubscribed(&a.id, now),
             "pause" | "rename" | "blogroll" => {
                 let Some(mut s) = self.rd.subs.iter().find(|s| s.id == a.id).cloned() else {
                     return error("That subscription isn't here any more");
@@ -1282,6 +1299,12 @@ impl Burrow {
             "history" => ("/api/browse", "limit=100", 100, true),
             "settings" => ("/api/settings", "", 0, true),
             "capabilities" => ("/api/capabilities", "", 0, true),
+            // --- web 0.78 --- one whole read, where the blyg keeps one.
+            "trash" => {
+                return self
+                    .trash_list()
+                    .map_or_else(|| "null".into(), |v| json(&v));
+            }
             _ => return "null".into(),
         };
         json(&json!({ "path": path, "query": query, "limit": limit, "one": one }))
@@ -1298,6 +1321,7 @@ impl Burrow {
             "history" => self.wr.history.is_some(),
             "settings" => self.wr.accept_mentions.is_some(),
             "capabilities" => self.wr.contract.is_some(),
+            "trash" => self.trash_has(), // --- web 0.78 ---
             _ => false,
         }
     }
@@ -1408,6 +1432,7 @@ impl Burrow {
                 self.wr.bg_rules = blyg_core::background::BackgroundRules::from_settings(&v);
                 1
             }
+            "trash" => self.trash_loaded(&v), // --- web 0.78 ---
             "capabilities" => {
                 self.wr.contract = v
                     .get("contractVersion")
@@ -1439,6 +1464,7 @@ impl Burrow {
                 self.wr.outbound = None;
             }
             "history" => self.wr.history = None,
+            "trash" => self.wr.trash.entries = None, // --- web 0.78 ---
             _ => {}
         }
     }
@@ -1473,10 +1499,16 @@ impl Burrow {
                     in_blogroll: s.in_blogroll,
                     own_title: !s.title_follows_source,
                     held: held.get(s.id.as_str()).copied().unwrap_or(0),
+                    same_blyg: blyg_core::trash::same_blyg(s),
                 }
             })
             .collect();
-        json(&json!({ "rows": rows, "loaded": !self.is_live() || self.wr.subs_loaded }))
+        json(&json!({
+            "rows": rows,
+            "loaded": !self.is_live() || self.wr.subs_loaded,
+            // --- web 0.78 --- Unsubscribe's second click.
+            "confirm": self.unsubscribe_confirm(),
+        }))
     }
 
     /// The Mentions screen: inbound mentions grouped under your posts
@@ -1768,6 +1800,10 @@ impl Burrow {
             }
             _ => {}
         }
+        // --- web 0.78 --- restore from and delete from the trash.
+        if let Some(out) = self.trash_do(action, &a.id) {
+            return out;
+        }
         if !self.is_live() {
             return self.wr_demo(action, &a, at(now_ms));
         }
@@ -1857,6 +1893,10 @@ impl Burrow {
         now_ms: f64,
     ) -> String {
         let a = args(args_json);
+        // --- web 0.78 --- the trash's answers.
+        if let Some(out) = self.trash_done(action, &a.id, status, body) {
+            return out;
+        }
         let v = match api::read(status, body, None) {
             Ok(v) => v,
             Err(e) => {
@@ -1876,6 +1916,17 @@ impl Burrow {
                     _ => {}
                 }
                 let text = match (action, &e) {
+                    // --- web 0.78 --- the same blyg under another address:
+                    // the studio's refusal, which names the subscription
+                    // that holds it.
+                    (
+                        "preview" | "subscribe",
+                        api::ApiError::Rejected {
+                            status: 409,
+                            message,
+                            ..
+                        },
+                    ) if message.contains("the same blyg as") => e.message(),
                     ("preview" | "subscribe", api::ApiError::Rejected { status: 409, .. }) => {
                         "You already follow that".into()
                     }
@@ -1932,11 +1983,7 @@ impl Burrow {
                     &json!({ "toast": format!("Subscribed to {t}. Its posts arrive as the blyg reads them."), "reload": ["reading"] }),
                 )
             }
-            "unsubscribe" => {
-                let name = self.wr_sub_name(&a.id);
-                self.wr_drop_sub(&a.id);
-                toast(format!("Unsubscribed from {name}"))
-            }
+            "unsubscribe" => self.wr_unsubscribed(&a.id, now),
             "pause" | "rename" | "blogroll" => {
                 if let Some((s, d)) = sub_of(&v) {
                     self.wr_put_sub(s, d);

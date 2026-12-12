@@ -779,6 +779,72 @@ impl Burrow {
         json(&rows)
     }
 
+    /// --- web 0.78 --- [`Self::pick_targets`] in date order, as the
+    /// desktop's `[[` picker lists them: `sort` is `newest` or `oldest`
+    /// (the page keeps the last choice in this browser), by the post's
+    /// date (your posts' last change, a read post's place in the order),
+    /// then id.
+    pub fn pick_targets_by(&self, query: &str, sort: &str) -> String {
+        let oldest = sort == "oldest";
+        let q = query.trim().to_lowercase();
+        let ms = |s: &str| {
+            chrono::DateTime::parse_from_rfc3339(s)
+                .map(|d| d.timestamp_millis())
+                .unwrap_or(0)
+        };
+        let own = self
+            .store
+            .items()
+            .into_iter()
+            .filter(|i| i.status == Status::Public)
+            .filter_map(|i| {
+                let sid = i.server_id.clone()?;
+                let title = vm::item_title(&i);
+                Some((
+                    ms(&i.updated),
+                    Target {
+                        id: sid.0,
+                        sub: format!("yours · {}", vm::kind_label(i.kind)),
+                        label: blyg_core::pick::pick_label(
+                            Some(&title),
+                            blyg_core::pick::link_label_md(&i.content_md, i.kind),
+                        ),
+                        title,
+                    },
+                ))
+            });
+        let theirs = self
+            .rd
+            .rows
+            .iter()
+            .filter(|r| !blyg_core::own::is_own_row(r))
+            .map(|r| {
+                (
+                    ms(&r.sort_at()),
+                    Target {
+                        id: r.remote_id.to_string(),
+                        title: rvm::post_title(r),
+                        sub: format!("{} · {}", author(r), rvm::host(&r.origin)),
+                        label: rvm::quote_label(r),
+                    },
+                )
+            });
+        let mut rows: Vec<(i64, Target)> = own
+            .chain(theirs)
+            .filter(|(_, t)| {
+                q.is_empty()
+                    || t.title.to_lowercase().contains(&q)
+                    || t.sub.to_lowercase().contains(&q)
+            })
+            .collect();
+        rows.sort_by(|a, b| {
+            let o = a.0.cmp(&b.0).then_with(|| a.1.id.cmp(&b.1.id));
+            if oldest { o } else { o.reverse() }
+        });
+        let rows: Vec<Target> = rows.into_iter().take(40).map(|(_, t)| t).collect();
+        json(&rows)
+    }
+
     /// The markup a pick inserts: `[[id | label]]`, or `![[id | label]]` for
     /// a quote. A quote needs a thread: `Err` toast for a fragment.
     pub fn pick_markup(&self, id: &str, label: &str, quote: bool) -> String {

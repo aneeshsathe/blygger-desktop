@@ -47,6 +47,9 @@ fn setup(cx: &mut TestAppContext) -> (Entity<MainView>, Arc<FakeBackend>, &mut V
 }
 
 fn open_at(section: Section, view: &Entity<MainView>, cx: &mut VisualTestContext) {
+    // Tall enough that the whole section is on screen: a click lands only
+    // on what is drawn in the window.
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1400.), gpui_kit::px(2400.)));
     cx.dispatch_action(ShowSite);
     settle(cx);
     view.update(cx, |v, cx| {
@@ -71,9 +74,13 @@ fn the_sample_blyg_reports_both_as_studio_defaults_them() {
 fn the_avatar_toggle_switches_and_saves_alone(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(cx);
     open_at(Section::Profile, &view, cx);
-    let b = cx
-        .debug_bounds("site-social-avatar")
-        .expect("the avatar toggle under the avatar");
+    assert!(
+        cx.debug_bounds("site-social-avatar").is_some(),
+        "the avatar toggle under the avatar"
+    );
+    // Once the sheet has slid in and the row is scrolled to.
+    crate::app::toolbar::tests::scroll_into_view(cx, "site-social-avatar");
+    let b = crate::test_wait::still(cx, "site-social-avatar");
     cx.simulate_click(b.center(), Modifiers::none());
     settle(cx);
     view.update_in(cx, |v, window, cx| {
@@ -95,9 +102,13 @@ fn the_avatar_toggle_switches_and_saves_alone(cx: &mut TestAppContext) {
 fn the_blogroll_toggle_switches_and_saves_alone(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(cx);
     open_at(Section::Links, &view, cx);
-    let b = cx
-        .debug_bounds("site-links-blogroll")
-        .expect("the blogroll toggle in Links");
+    assert!(
+        cx.debug_bounds("site-links-blogroll").is_some(),
+        "the blogroll toggle in Links"
+    );
+    // Once the sheet has slid in and the row is scrolled to.
+    crate::app::toolbar::tests::scroll_into_view(cx, "site-links-blogroll");
+    let b = crate::test_wait::still(cx, "site-links-blogroll");
     cx.simulate_click(b.center(), Modifiers::none());
     settle(cx);
     view.update_in(cx, |v, window, cx| {

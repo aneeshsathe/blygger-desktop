@@ -8,14 +8,6 @@
     "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
   },
   {
-    "id": "gif-resized",
-    "source": "www/image-shrink.js",
-    "find": "export const RESIZABLE = ['image/jpeg', 'image/png', 'image/webp'];",
-    "replace": "export const RESIZABLE = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];",
-    "intent": "a GIF (it may move) re-encoded: S2 must reject it",
-    "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
-  },
-  {
     "id": "squash",
     "source": "www/image-shrink.js",
     "find": "height: Math.max(1, Math.round(height * scale)),",
@@ -43,7 +35,7 @@
     "id": "always-shrink",
     "source": "www/image-shrink.js",
     "find": "  if (scale === 1 && size <= UPLOAD_LIMIT) return null;",
-    "replace": "",
+    "replace": "  // (mutant: removed)",
     "intent": "every image re-encoded, within the limits too: S2 must reject it",
     "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
   },
@@ -53,6 +45,14 @@
     "find": "quality: type === 'image/png' ? undefined : QUALITY,",
     "replace": "quality: QUALITY,",
     "intent": "a PNG asked at 0.85: S3 must reject it",
+    "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "gif-through-both",
+    "source": "www/image-shrink.js",
+    "find": "  if (!RESIZABLE.includes(file.type)) return file;",
+    "replace": "  if (!RESIZABLE.includes(file.type)) return wrap(file, file.name);",
+    "intent": "a GIF or SVG handed back as a new file rather than as it is: S2 must reject it",
     "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
   }
 ]

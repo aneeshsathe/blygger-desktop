@@ -61,7 +61,10 @@ type Remember = fn(Option<&std::path::Path>, PickSort);
 
 fn law(remember: Remember, seed: u64) -> Result<(), String> {
     let history = (
-        proptest::collection::vec(prop_oneof![Just(PickSort::Newest), Just(PickSort::Oldest)], 0..6),
+        proptest::collection::vec(
+            prop_oneof![Just(PickSort::Newest), Just(PickSort::Oldest)],
+            0..6,
+        ),
         any::<bool>(),
         proptest::option::of("[a-z]{1,8}"),
     );
