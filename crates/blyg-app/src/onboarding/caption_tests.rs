@@ -58,6 +58,7 @@ fn key_actions(k: Key) -> &'static [&'static str] {
         // --- 0.27.0 --- ⌘⏎ (then ⏎) reaches the confirm step.
         Key::Tangle => &["Publish"],
         Key::Formula => &["InsertFormula"],
+        Key::FormatRow => &["ToggleFormatRow"], // --- 0.33.0 ---
         // ⇧⌘B shows or hides the pane; the step waits for it to close.
         Key::CloseBrowser => &["ToggleBrowser"],
         Key::LineageMap | Key::LineageRing => &["ShowLineage"],

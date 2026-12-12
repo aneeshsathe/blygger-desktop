@@ -53,6 +53,30 @@ pub const MODELS_FROM_LOCAL: &str = "Your blyg's studio decides which models it 
 #[path = "dictionary.rs"]
 pub(crate) mod dictionary;
 
+/// --- settings 0.78 --- `changeCategoryInNote`'s row, as studio 0.78 words it.
+pub const CATEGORY_LABEL: &str = "Start the change note with the label";
+/// Its note with a classifier model.
+pub const CATEGORY_HINT: &str = "An empty note becomes the label (minor); a note becomes minor: your note, unless it already starts with a label. The publish sheet shows the note as it will publish.";
+/// Its note with none: the blyg's drafted note judges the change itself.
+pub const CATEGORY_HINT_NO_MODEL: &str = "With no classifier model, a drafted change note judges the change itself and starts with the label (minor: what changed). Notes you write are left alone.";
+
+/// Whether the row can be switched (the blyg reports the key: no model
+/// needed since studio 0.78), and the note under it.
+pub fn category_row(s: &ServerAiSettings) -> (bool, &'static str) {
+    let model = s
+        .model_classify
+        .as_deref()
+        .is_some_and(|m| !m.trim().is_empty());
+    (
+        s.change_category_in_note.is_some(),
+        if model {
+            CATEGORY_HINT
+        } else {
+            CATEGORY_HINT_NO_MODEL
+        },
+    )
+}
+
 /// A row of the sheet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Row {
@@ -871,15 +895,24 @@ impl MainView {
                 true,
             ))
             .children(other_box(AiFunction::Classify))
-            .child(row(
-                ix(Row::CategoryInNote),
-                "Start the note with it",
-                switch(s.settings.change_category_in_note),
-                helps.classify,
-            ))
             .child(div().mx(px(8.)).text_size(px(11.)).text_color(p.muted).child(
                 "Off unless you choose a model. It labels each new version typo, minor or major before you publish; you can change or clear the label. Readers see it only as words in your change note.",
             ))
+            // --- settings 0.78 --- shown with or without a model (studio
+            // 0.78, ROADMAP row 87); its note says what it does either way.
+            .child(row(
+                ix(Row::CategoryInNote),
+                CATEGORY_LABEL,
+                switch(s.settings.change_category_in_note),
+                category_row(&s.settings).0,
+            ))
+            .child(
+                div()
+                    .mx(px(8.))
+                    .text_size(px(11.))
+                    .text_color(p.muted)
+                    .child(category_row(&s.settings).1),
+            )
             // --- studio 0.69 --- judging other blygs' changes (Studio:
             // Settings › Background), shown as Studio shows it.
             .when(judging.offered, |d| {

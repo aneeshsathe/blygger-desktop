@@ -2,7 +2,8 @@
 //! markdown's markers written into the text as if typed, so undo takes them
 //! back. ⌘B is the Shelf here, so bold and italic are ⌃⌘B and ⌃⌘I, and a
 //! formula (the studio's Σ button) is ⌃⌘M; on Windows Alt+B, Alt+I and
-//! Alt+M (`keymap::WINDOWS_OVERRIDES`).
+//! Alt+M (`keymap::WINDOWS_OVERRIDES`). The *Aa* row's buttons (studio
+//! 0.78) are `row`; their text transforms are `text`.
 
 use super::*;
 
@@ -11,22 +12,12 @@ gpui_kit::actions!(blygger, [FormatBold, FormatItalic, InsertFormula]);
 /// Windows' one-time hint (`bold_key_hint`).
 pub(crate) const BOLD_KEY_HINT: &str = "Bold is Alt+B; Ctrl+B opens Saved";
 
-/// Replace `from..to` with `insert`, then select `start..end` (byte offsets).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FormatEdit {
-    pub from: usize,
-    pub to: usize,
-    pub insert: String,
-    pub start: usize,
-    pub end: usize,
-}
-
-impl FormatEdit {
-    /// The whole text after the edit.
-    pub fn apply(&self, text: &str) -> String {
-        format!("{}{}{}", &text[..self.from], self.insert, &text[self.to..])
-    }
-}
+// --- format row --- the pure transforms (shared by path), and the Aa row.
+#[path = "format_text.rs"]
+pub(crate) mod text;
+pub use text::FormatEdit;
+#[path = "format_row.rs"]
+pub(crate) mod row;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Emphasis {
@@ -224,6 +215,7 @@ impl MainView {
         .on_action(cx.listener(|this, _: &InsertFormula, window, cx| {
             this.format_edit(formula_edit, window, cx)
         }))
+        .map(|d| self.format_row_actions(d, cx))
     }
 
     /// Windows writers press Ctrl+B for bold, but Ctrl+B is the Shelf there
@@ -247,7 +239,7 @@ impl MainView {
 
     /// Apply an edit to the editor's selection, if the editor has the
     /// keyboard and a post is open.
-    fn format_edit(
+    pub(super) fn format_edit(
         &mut self,
         edit: impl Fn(&str, usize, usize) -> FormatEdit,
         window: &mut Window,

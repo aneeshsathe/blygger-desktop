@@ -252,10 +252,13 @@ anything, and neither holds publishing up:
   as generated in the changelog; edit it and it's yours.
 - **The change classifier**: your blyg labels the change *typo*, *minor* or
   *major*, quietly under the field. Click another label to change it, or the
-  chosen one to clear it. With "Start the note with it" on, the label leads
-  the note (`minor: …`) in the field, where you see the note as it will
-  publish. The label is kept with the version on your blyg, privately:
-  readers see it only as words in your note.
+  chosen one to clear it. With "Start the change note with the label" on,
+  the label leads the note (`minor: …`) in the field, where you see the note
+  as it will publish. The label is kept with the version on your blyg,
+  privately: readers see it only as words in your note. On studio 0.78 the
+  switch shows in **Blyg › AI on Your Blyg…** with no decision model too:
+  then a drafted note judges the change itself and starts with the label
+  (`minor: what changed`), and notes you write are left alone.
 
 On Windows the key is Ctrl+Shift+E.
 
@@ -290,8 +293,11 @@ don't need to refresh each time: let small drift wait and refresh in batches.
 
 Changed your mind about the edits to a published post? **Discard changes**
 puts the editor back to the version your blyg has published. Use ⌥⌘Z,
-**Post › Discard Changes…**, the toolbar's eraser button, or **Discard
-changes…** on the current version in ⌘Y. A sheet asks first ("Discard
+**Post › Discard Changes…**, the toolbar's **Discard** button, or **Discard
+changes…** on the current version in ⌘Y. The toolbar shows Discard as studio
+0.78 shows “discard changes” beside “save draft”: only while a published
+post has edits to discard. A draft has **Delete** in that place (studio's
+“discard draft”). A sheet asks first ("Discard
 unpublished changes? … The editor goes back to v3 as published. You can't
 undo this."): ⏎ discards, esc keeps the edits. Then a toast says "Back to v3
 as published".
@@ -419,6 +425,13 @@ quote it. It's never put in for you.
   (`![two crabs at dusk](…)`), or esc to skip. Until a published post shows
   it, an upload is private: only you (and Burrow,
   signed in as you) can see it.
+  A big photo is made smaller first, as studio 0.78 does: a JPEG, PNG or
+  WebP over 2400 pixels on its longest side, or over 5 MB, is scaled to fit
+  and saved again (photos as JPEG at quality 85, PNGs without loss). It's
+  turned upright first, and the new file carries no camera data, so no GPS
+  position goes up with it. GIFs and SVGs go up as they are, and so does
+  anything the resize can't make smaller. Your avatar (Blyg › Site… ›
+  Profile) is shrunk the same way.
 - **Spellcheck** with the macOS spell checker, your languages and learned
   words: a red wavy underline, and right-click for suggestions, Learn Spelling
   and Ignore. Code, links, quotes and TK markers are skipped, and checking
@@ -451,6 +464,26 @@ you press it while writing Burrow reminds you. In the command palette (⇧⌘P),
 The markers are typed into your text as Markdown, so ⌘Z takes them back. How
 to write formulas, and what else your blyg understands, is on
 [Writing syntax](syntax.md).
+
+### The formatting row (Aa)
+
+With the toolbar on (`show-buttons`), **Aa ▾** at the top right of the
+editor opens a second row of buttons, as in studio 0.78's editor. **Edit ›
+Format › Formatting Buttons** (or “formatting” in the command palette)
+opens and closes it without the toolbar. Burrow remembers it open or closed
+on this Mac, not on your blyg. Each button is one edit, so one ⌘Z takes it
+back, and each is in **Edit › Format** and the command palette too:
+
+| Button | What it writes |
+|---|---|
+| **B**, *I* | bold and italic, as ⌃⌘B and ⌃⌘I |
+| link | `[words]()` with the caret in the parentheses; over an address, `[](address)` with the caret in the brackets |
+| strike | `~~words~~` (again: plain) |
+| x², x₂ | superscript `x^2^` and subscript `H~2~O`, again: plain. Neither holds a space: select a word or number |
+| highlight | `==words==` (again: plain) |
+| ☐ task list | the lines become `- [ ] …`; press again to tick them (`- [x]`), again to clear the boxes |
+| ▦ table | a two-column table to fill in; or select lines copied from a spreadsheet (tab-separated) and they become a table, the first line its header |
+| ⤢ ⅓, ⅔, full | the size of the image the caret is on: `{width=33%}`, `{width=66%}`, or no size for full width. Only the size after the image changes |
 
 ## The preview and the full editor
 
@@ -655,6 +688,16 @@ that post (a model sometimes echoes a quote it saw), the preview shows it as
 the quote publishing will make, and the publish sheet warns before you
 publish. Delete the line, or name the post in the instruction if you meant
 it.
+
+**A gap in front of a generated one.** Your blyg keeps each generated gap's
+AI label by its place among the post's gaps: the first gap's label, the
+second's, and so on, and an edit doesn't move them. So a new
+`[TK]…[/TK]` typed in front of a generated one, or one deleted or moved
+before it, would publish your own words labelled as generated, and the
+model's words without their label. The editor says so above the text as
+soon as an edit would do it, naming the gaps (“TK 1 would publish labelled
+as generated, and TK 2 without its label”): add new gaps after the
+generated ones instead. It's a warning only; nothing stops you saving.
 
 **Highlighting generated text**: the blyg's public
 pages can tint generated passages and mark them with a small robot that says

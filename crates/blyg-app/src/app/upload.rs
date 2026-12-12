@@ -1,5 +1,6 @@
 //! Pasting into the editor: a web address over selected text becomes a
-//! link, and images (pasted or dropped) upload to the blyg's media.
+//! link, and images (pasted or dropped) upload to the blyg's media, shrunk
+//! first when they're big (`image_fit`, studio 0.78).
 
 use super::*;
 
@@ -71,7 +72,29 @@ impl MainView {
         }
     }
 
+    /// --- image resize --- An image is made fit to upload first, off the UI
+    /// thread (`image_fit`: 2400 px on its longest side, 5 MB), then
+    /// uploaded, or kept on this Mac for a scratch note.
     pub(super) fn start_upload(
+        &mut self,
+        bytes: Vec<u8>,
+        mime: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.current.is_none() {
+            self.show_toast("Open or create a post first", None, cx);
+            return;
+        }
+        let fitted = cx.background_spawn(async move { crate::image_fit::fit(bytes, &mime) });
+        cx.spawn_in(window, async move |this, cx| {
+            let (bytes, mime) = fitted.await;
+            let _ = this.update_in(cx, |v, window, cx| v.upload_fitted(bytes, mime, window, cx));
+        })
+        .detach();
+    }
+
+    fn upload_fitted(
         &mut self,
         bytes: Vec<u8>,
         mime: String,

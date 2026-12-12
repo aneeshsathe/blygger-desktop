@@ -807,6 +807,10 @@ fn do_step(e: &mut Env, id: &str) {
             e.cx.simulate_keystrokes("enter");
         }
         "maths" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-m")),
+        // --- 0.33.0 --- Edit › Format › Formatting Buttons (no key).
+        "format-row" => {
+            e.cx.dispatch_action(crate::app::format::row::ToggleFormatRow)
+        }
         "parts" => e.cx.simulate_keystrokes("p"),
         "full-editor" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-3")),
         "write-view" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-1")),

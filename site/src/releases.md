@@ -5,6 +5,28 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.33.0
+
+**The formatting row.** Edit › Format › Formatting Buttons (or *Aa* at the
+editor's top right, with the toolbar on) opens studio 0.78's row of
+formatting buttons: strike, superscript, subscript, highlight, a task list,
+a table, and small, medium or full width for the image the caret is on.
+Each is one edit, so one Undo takes it back. The row stays open or shut on
+this computer only.
+
+**Images shrink before they upload.** An image over 2400 pixels on a side or
+over 5 MB is scaled down first (JPEG at quality 85, PNG losslessly), turned
+the right way up, with its location data left behind. GIFs and SVGs go up as
+they are. The same goes for your avatar.
+
+**A warning before a TK label moves.** Typing a new TK scope in front of a
+generated one now says, below the text, which scope would publish labelled
+as generated and which without its label, and suggests adding new scopes
+after the generated ones.
+
+**Discard shows only where there's something to discard,** as in studio: on
+a published post with unpublished changes.
+
 ## Burrow 0.32.1
 
 **A maintenance release.** Nothing changes in the app on a real blyg.

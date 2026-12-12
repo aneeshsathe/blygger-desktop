@@ -134,6 +134,16 @@ pub fn aliases(action: &str) -> &'static [&'static str] {
         "InsertFormula" => &["maths", "math", "latex", "tex", "equation", "sigma"],
         "FormatBold" => &["bold", "strong", "heavy"],
         "FormatItalic" => &["italic", "emphasis", "emphasise", "emphasize", "slanted"],
+        // --- format row ---
+        "FormatStrike" => &["strike", "strikethrough", "cross out", "delete line"],
+        "FormatSuperscript" => &["superscript", "sup", "power", "exponent"],
+        "FormatSubscript" => &["subscript", "sub", "chemistry"],
+        "FormatHighlight" => &["highlight", "mark", "marker"],
+        "FormatLink" => &["link", "url", "hyperlink"],
+        "TaskList" => &["task", "tasks", "todo", "checkbox", "checklist"],
+        "InsertTable" => &["table", "grid", "spreadsheet", "columns"],
+        "ImageSmall" | "ImageMedium" | "ImageFull" => &["image size", "picture", "width", "resize"],
+        "ToggleFormatRow" => &["formatting", "aa", "format buttons", "toolbar"],
         "WriteAgenticEdition" => &["agentic", "digest", "newspaper", "edition"], // --- agentic writer ---
         // --- agentic driver ---
         "RegenerateAgentic" => &["agentic", "digest", "refresh", "edition", "regenerate"],

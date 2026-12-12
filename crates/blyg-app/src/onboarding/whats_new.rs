@@ -26,6 +26,11 @@ pub struct Release {
 }
 
 pub const RELEASES: &[Release] = &[
+    // --- 0.33.0 --- studio 0.78's editor: the Aa formatting row.
+    Release {
+        version: "0.33.0",
+        first_step: Some("format-row"),
+    },
     // --- 0.32.0 --- studio 0.77's Updates: counts, needs you, stale now.
     Release {
         version: "0.32.0",

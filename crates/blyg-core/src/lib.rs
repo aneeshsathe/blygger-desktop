@@ -50,6 +50,7 @@ pub mod syndication; // --- syndication --- (decision #98)
 pub mod synth;
 pub mod text; // --- unicode --- §5 text rules (decision #103)
 pub mod tk;
+pub mod tk_order; // --- tk position --- a generated scope's disclosure kept by position
 pub mod trails; // --- trails ---
 pub mod upkeep; // --- upkeep --- stale quotes, signals
 mod util;

@@ -27,6 +27,7 @@ mod connection;
 mod dev_flags;
 mod fake;
 mod fonts;
+mod image_fit; // --- image resize --- shrink before upload (studio 0.78)
 mod images;
 #[cfg(test)]
 mod key_handlers_tests;
@@ -55,12 +56,12 @@ mod windows_keys_tests;
 #[path = "app/format_text_tests.rs"]
 mod format_text_tests;
 #[cfg(test)]
-#[path = "app/tk_position_tests.rs"]
-mod tk_position_tests;
-#[cfg(test)]
 mod image_fit_tests;
 #[cfg(test)]
 mod settings_0_78_tests;
+#[cfg(test)]
+#[path = "app/tk_position_tests.rs"]
+mod tk_position_tests;
 // The WebView2 hosting shared by the preview and the browser pane.
 #[cfg(all(target_os = "windows", not(test)))]
 mod webview2_host;
@@ -435,6 +436,19 @@ fn menus_with(spellcheck: bool, blygs: &[app::switcher::Entry]) -> Vec<Menu> {
                         MenuItem::action("Bold", app::format::FormatBold),
                         MenuItem::action("Italic", app::format::FormatItalic),
                         MenuItem::action("Formula", app::format::InsertFormula),
+                        // --- format row ---
+                        MenuItem::action("Link", app::format::row::FormatLink),
+                        MenuItem::action("Strikethrough", app::format::row::FormatStrike),
+                        MenuItem::action("Superscript", app::format::row::FormatSuperscript),
+                        MenuItem::action("Subscript", app::format::row::FormatSubscript),
+                        MenuItem::action("Highlight", app::format::row::FormatHighlight),
+                        MenuItem::action("Task List", app::format::row::TaskList),
+                        MenuItem::action("Table", app::format::row::InsertTable),
+                        MenuItem::action("Image Small", app::format::row::ImageSmall),
+                        MenuItem::action("Image Medium", app::format::row::ImageMedium),
+                        MenuItem::action("Image Full Width", app::format::row::ImageFull),
+                        MenuItem::separator(),
+                        MenuItem::action("Formatting Buttons", app::format::row::ToggleFormatRow),
                     ],
                     disabled: false,
                 }),
