@@ -47,6 +47,7 @@ pub mod upkeep;
 // --- end upkeep ---
 pub mod shelf_api; // --- shelf sync --- (studio 0.61)
 pub mod syndication_api;
+pub mod trash_api; // --- trash --- (studio 0.78, contract 7.5.0)
 pub mod wire; // --- syndication --- (decision #98)
 
 use std::io::Read;

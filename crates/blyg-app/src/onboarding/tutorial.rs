@@ -1354,6 +1354,19 @@ impl MainView {
                 self.tutorial_tidy(window, cx);
                 self.show_view(View::Subscriptions, window, cx);
             }
+            // --- 0.33.0 --- a sample source in the trash, put there again
+            // on Back or a second walk (Restore took it out).
+            Setup::Trash => {
+                self.tutorial_tidy(window, cx);
+                let empty = self
+                    .backend
+                    .subscription_trash()
+                    .is_some_and(|t| t.entries.is_empty());
+                if empty {
+                    let _ = self.backend.unsubscribe(&steps::TRASHED.into());
+                }
+                self.show_view(View::Subscriptions, window, cx);
+            }
             // --- 0.24.0 --- each starts from the sample's own state, so Back
             // and a second walk find the key working again.
             Setup::Background => {
@@ -1576,6 +1589,7 @@ impl MainView {
             "maths" => window.dispatch_action(Box::new(crate::app::format::InsertFormula), cx),
             "new" => self.start_new_post(window, cx),
             "opml" => self.opml_pick(window, cx),
+            "trash" => self.trash_restore_clicked(steps::TRASHED.into(), window, cx),
             "clip" => self.browser_clip(window, cx),
             "cross-post" => self.close_browser(window, cx),
             // --- ux 0.28 --- ⇧⌘P, the auto cross-post step's key; the Post
@@ -2768,6 +2782,7 @@ pub(crate) const DEMO_ACTS: &[&str] = &[
     "maths",
     "new",
     "opml",
+    "trash", // --- 0.33.0 ---
     "clip",
     "cross-post",
     "auto-crosspost",

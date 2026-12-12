@@ -28,7 +28,21 @@ impl FakeBackend {
     pub(super) fn preview_subscription(&self, url: &str) -> Result<SubscribePreview> {
         simulate_latency(self.timing.network);
         self.remote_guard()?;
-        fake_preview(url)
+        let p = fake_preview(url)?;
+        // --- trash --- The same blyg under another address (studio 0.78):
+        // `<name>.workers.example.com` beside a followed `<name>.…` blyg is
+        // refused, naming the subscription, in the studio's words.
+        if let Some(twin) = same_blyg(url, &self.lock().rd.subs) {
+            return Err(CoreError::Rejected {
+                status: 409,
+                message: format!(
+                    "already subscribed: this is the same blyg as {} ({}): its items have the same ids",
+                    twin.title, twin.origin
+                ),
+                details: vec![],
+            });
+        }
+        Ok(p)
     }
 
     pub(super) fn subscribe(&self, url: &str, title: Option<&str>) -> Result<Subscription> {
@@ -49,6 +63,15 @@ impl FakeBackend {
                     message: format!("already subscribed to {}", s.title),
                     details: vec![],
                 });
+            }
+            // --- trash --- Subscribing again to a source in the trash
+            // restores it, under its own id, rows and marks and all.
+            if let Some((sub, rows)) = st.trash.take_source(&feed, &origin) {
+                st.rd.subs.push(sub.clone());
+                st.rd.reading.extend(rows);
+                drop(st);
+                self.reading_changed();
+                return Ok(sub);
             }
             st.next_id += 1;
             let sub = Subscription {
@@ -123,8 +146,16 @@ impl FakeBackend {
         self.remote_guard()?;
         {
             let mut st = self.lock();
+            let sub = st.rd.subs.iter().find(|s| s.id == *sub_id).cloned();
             st.rd.subs.retain(|s| s.id != *sub_id);
-            st.rd.reading.retain(|r| r.subscription_id != *sub_id);
+            let (rows, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut st.rd.reading)
+                .into_iter()
+                .partition(|r| r.subscription_id == *sub_id);
+            st.rd.reading = kept;
+            // --- trash --- To the trash for 30 days, rows and marks with it.
+            if let Some(sub) = sub.filter(|_| st.trash.offered()) {
+                st.trash.put(sub, rows);
+            }
         }
         self.reading_changed();
         Ok(())
@@ -171,6 +202,24 @@ impl FakeBackend {
         self.reading_changed();
         Ok(())
     }
+}
+
+/// The followed blyg that `url` is another address of: a
+/// `<name>.workers.example.com` host beside a blyg whose host starts
+/// `<name>.` (a `workers.dev` host beside its custom domain).
+fn same_blyg<'a>(url: &str, subs: &'a [Subscription]) -> Option<&'a Subscription> {
+    let host = url
+        .trim()
+        .trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .split('/')
+        .next()?;
+    let name = host.strip_suffix(".workers.example.com")?;
+    subs.iter().find(|s| {
+        s.kind == SubscriptionKind::Blyg
+            && crate::app::reading::vm::host(&s.origin).split('.').next() == Some(name)
+            && !crate::app::reading::vm::host(&s.origin).ends_with(".workers.example.com")
+    })
 }
 
 /// What a pasted URL resolves to: an `example.` address ending in `.xml`

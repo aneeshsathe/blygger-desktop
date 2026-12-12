@@ -1,4 +1,5 @@
-//! Subscriptions (⇧⌘S): subscribe with a preview first, unsubscribe,
+//! Subscriptions (⇧⌘S): subscribe with a preview first, unsubscribe (to
+//! the blyg's trash for 30 days, where it keeps one: `trash.rs`),
 //! pause/resume, and the blogroll flag. Following is client-local: there are
 //! no follower counts anywhere.
 
@@ -123,6 +124,12 @@ impl MainView {
         cx.notify();
     }
 
+    /// Unsubscribe (asked twice first, `unsubscribe_clicked`): to the trash
+    /// for 30 days where the blyg keeps one.
+    pub(super) fn sub_unsubscribe(&mut self, sub_id: SubId, cx: &mut Context<Self>) {
+        self.sub_op(sub_id, SubOp::Unsubscribe, cx);
+    }
+
     fn sub_op(&mut self, sub_id: SubId, op: SubOp, cx: &mut Context<Self>) {
         let backend = self.backend.clone();
         let id = sub_id.clone();
@@ -141,9 +148,11 @@ impl MainView {
                     .reading
                     .sub_sel
                     .min(v.reading.subs.len().saturating_sub(1));
+                v.reading.trash = v.backend.subscription_trash(); // --- trash ---
                 match r {
                     Ok(()) if matches!(op, SubOp::Unsubscribe) => {
-                        v.show_toast("Unsubscribed", None, cx)
+                        let to_trash = v.trash_kept();
+                        v.show_toast(super::trash::unsubscribed_toast(to_trash), None, cx)
                     }
                     Ok(()) => {}
                     Err(e) => {
@@ -263,7 +272,16 @@ impl MainView {
                                 .truncate()
                                 .text_color(if bad { p.over } else { p.muted })
                                 .child(line)
-                        }),
+                        })
+                        // --- trash --- the same blyg under two addresses
+                        // (studio 0.78's daily check), said in full.
+                        .children(super::contacts::poll::same_blyg(s).map(|said| {
+                            div()
+                                .debug_selector(move || format!("sub-same-blyg-{i}"))
+                                .text_size(px(11.))
+                                .text_color(p.amber)
+                                .child(said)
+                        })),
                 )
                 // --- reader folders --- choose its folder.
                 .child(
@@ -326,22 +344,15 @@ impl MainView {
                 .child(
                     self.chip(
                         format!("unsub-{i}"),
-                        if confirming {
-                            "Unsubscribe? click again"
-                        } else {
-                            "Unsubscribe"
-                        },
+                        super::trash::unsubscribe_label(confirming, self.trash_kept()),
                     )
+                    .debug_selector(move || format!("unsub-{i}"))
                     .when(confirming, |d| d.border_color(p.over).text_color(p.over))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if this.reading.unsub_confirm.as_ref() == Some(&id3) {
-                            this.reading.unsub_confirm = None;
-                            this.sub_op(id3.clone(), SubOp::Unsubscribe, cx);
-                        } else {
-                            this.reading.unsub_confirm = Some(id3.clone());
-                            cx.notify();
-                        }
-                    })),
+                    .on_click(
+                        cx.listener(move |this, _, _, cx| {
+                            this.unsubscribe_clicked(id3.clone(), cx)
+                        }),
+                    ),
                 )
         });
         div()
@@ -362,7 +373,8 @@ impl MainView {
                             "No subscriptions yet. + Subscribe… adds a blyg or a feed.",
                         ))
                     })
-                    .children(rows),
+                    .children(rows)
+                    .children(self.render_trash_group(cx)), // --- trash ---
             )
             .children(self.render_source_menu(cx)) // --- reader folders ---
             .into_any_element()

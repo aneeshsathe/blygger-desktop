@@ -963,7 +963,7 @@ fn drop_refs(tx: &rusqlite::Connection, sub: &SubId, rid: &RemoteId) -> Result<(
 }
 
 /// Rewrite a row's references (`reading_refs`).
-fn put_refs(tx: &rusqlite::Connection, it: &ReadingItem) -> Result<()> {
+pub(super) fn put_refs(tx: &rusqlite::Connection, it: &ReadingItem) -> Result<()> {
     drop_refs(tx, &it.subscription_id, &it.remote_id)?;
     for r in it.references() {
         tx.execute(

@@ -31,6 +31,7 @@ mod syndication; // --- syndication ---
 pub use syndication::ReadingSyndication;
 mod signals; // issue #71: thumbs without a reading walk
 mod trails; // --- trails ---
+mod trash; // --- trash --- the unsubscribe trash (studio 0.78)
 pub use provenance::Tracked;
 mod read_sync;
 mod reading;
@@ -1510,7 +1511,8 @@ impl Store {
     /// Hold the subscription list the blyg served. `prune`: whether its
     /// lists may remove what's held here. Unless that's allowed, the
     /// subscriptions it lacks stay, after it. Returns whether the store
-    /// changed, and the list now held.
+    /// changed, and the list now held. A listed subscription held in the
+    /// trash was restored elsewhere: its rows come back (`trash.rs`).
     pub fn take_served_subscriptions(
         &self,
         subs: &[Subscription],
@@ -1522,7 +1524,9 @@ impl Store {
             let held = self.subscriptions();
             crate::sync::newer::keep_held(&held, subs.to_vec(), |a, b| a.id == b.id)
         };
-        let changed = self.write_subscriptions(&subs)?;
+        let mut changed = self.write_subscriptions(&subs)?;
+        // --- trash --- listed again: restored elsewhere.
+        changed |= self.restore_listed(&subs)?;
         Ok((changed, subs))
     }
 

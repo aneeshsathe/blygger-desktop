@@ -55,6 +55,26 @@ fn flags(s: &Subscription) -> Option<String> {
     (!f.is_empty()).then(|| f.join(" · "))
 }
 
+/// --- trash --- The flag type studio 0.78's daily check sets on both of a
+/// pair of subscriptions that are one blyg under two addresses.
+pub(crate) const SAME_BLYG: &str = "same-blyg";
+
+/// --- trash --- A source flagged `same-blyg`, said in full beneath its
+/// row (the status line is cut to fit): which blyg it repeats, in the
+/// studio's words, and that which address to keep is the owner's choice.
+pub(crate) fn same_blyg(s: &Subscription) -> Option<String> {
+    let f = s.poll.flags.iter().find(|f| f.kind == SAME_BLYG)?;
+    let said = f
+        .detail
+        .as_deref()
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+        .unwrap_or("another subscription holds the same posts");
+    Some(format!(
+        "Same blyg: {said}. Which address to keep is yours."
+    ))
+}
+
 impl MainView {
     /// Hook (the Subscriptions screen opening): read the subscriptions
     /// again, for their latest poll status. The list shows what's held
@@ -69,6 +89,7 @@ impl MainView {
             let _ = this.update(cx, |v, cx| {
                 if v.reading.view == super::super::View::Subscriptions {
                     v.reading.subs = v.backend.subscriptions();
+                    v.reading.trash = v.backend.subscription_trash(); // --- trash ---
                     v.reading.sub_sel = v
                         .reading
                         .sub_sel
@@ -83,7 +104,7 @@ impl MainView {
 
 #[cfg(test)]
 mod tests {
-    use super::status_line;
+    use super::{same_blyg, status_line};
     use blyg_core::{Subscription, SubscriptionKind};
     use blyg_core::{SubscriptionFlag, SubscriptionPoll};
 
@@ -129,6 +150,37 @@ mod tests {
         assert_eq!(
             status_line(&flagged, now).0,
             "legacy RSS · never polled · site mismatch: feed says notes.example.org"
+        );
+    }
+
+    /// --- trash --- Studio 0.78's daily check flags both of a pair that
+    /// are one blyg under two addresses; the row says so in full.
+    #[test]
+    fn a_same_blyg_flag_is_said_in_full() {
+        assert_eq!(same_blyg(&sub(0, None)), None);
+        let mut twin = sub(0, None);
+        twin.poll.flags = vec![SubscriptionFlag {
+            kind: "same-blyg".into(),
+            at: "2026-12-01T10:00:00.000Z".into(),
+            detail: Some(
+                "the same blyg as Lin (https://lin.workers.example.com/): its items have the \
+                 same ids"
+                    .into(),
+            ),
+        }];
+        assert_eq!(
+            same_blyg(&twin).as_deref(),
+            Some(
+                "Same blyg: the same blyg as Lin (https://lin.workers.example.com/): its items \
+                 have the same ids. Which address to keep is yours."
+            )
+        );
+        twin.poll.flags[0].detail = None;
+        assert_eq!(
+            same_blyg(&twin).as_deref(),
+            Some(
+                "Same blyg: another subscription holds the same posts. Which address to keep is yours."
+            )
         );
     }
 }

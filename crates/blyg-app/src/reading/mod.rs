@@ -102,6 +102,7 @@ pub(crate) mod original;
 // --- responses --- (issue #7)
 pub(crate) mod responses;
 mod subscriptions;
+mod trash; // --- trash --- the unsubscribe trash (studio 0.78)
 #[cfg(test)]
 mod trash_tests;
 // --- stub quotes --- the stub editor's hint line and passage chooser.
@@ -437,6 +438,10 @@ pub struct State {
     pub sub_sel: usize,
     /// A subscription whose "Unsubscribe" was clicked once (click again).
     pub unsub_confirm: Option<SubId>,
+    /// --- trash --- The blyg's unsubscribe trash (`None`: it keeps none),
+    /// and the entry whose "Delete now" was clicked once (click again).
+    pub trash: Option<blyg_core::trash::Trash>,
+    pub purge_confirm: Option<SubId>,
     pub mentions: Load<Vec<Mention>>,
     pub mentions_seen: HashSet<String>,
     pub show_hidden: bool,
@@ -569,6 +574,8 @@ impl State {
             subs: backend.subscriptions(),
             sub_sel: 0,
             unsub_confirm: None,
+            trash: None,         // --- trash ---
+            purge_confirm: None, // --- trash ---
             mentions: Load::Idle,
             mentions_seen: HashSet::new(),
             show_hidden: false,
@@ -880,6 +887,7 @@ impl MainView {
         r.background.placing = self.backend.background_placing();
         r.available = self.backend.read_extensions_available();
         r.subs = self.backend.subscriptions();
+        r.trash = self.backend.subscription_trash(); // --- trash ---
         // --- reader folders ---
         r.folders = self.backend.folders();
         r.filed = self.backend.subscription_folders();
@@ -1006,6 +1014,9 @@ impl MainView {
                 self.reading.folders = self.backend.folders();
                 self.reading.filed = self.backend.subscription_folders();
                 self.reading.unsub_confirm = None;
+                // --- trash --- the trash at the end of the list.
+                self.reading.trash = self.backend.subscription_trash();
+                self.reading.purge_confirm = None;
                 self.refresh_poll_status(cx); // --- contacts --- poll status
             }
         }
