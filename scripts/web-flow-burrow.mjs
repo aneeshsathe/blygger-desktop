@@ -47,13 +47,16 @@ export async function burrowJourneys(ctx) {
   };
 
   // ---------------------------------------------------------------- desk
-  const openDesk = async (J) => {
+  // A plain load opens on Reading (as the studio and the desktop do); a
+  // journey that starts writing opens the address that names Posts.
+  const openDesk = async (J, place = '') => {
     await J.step('open', async () => {
-      await J.page.goto(APP);
-      await J.page.waitForSelector('#list .row', { timeout: 30_000 });
+      await J.page.goto(APP + place);
+      await J.page.waitForSelector(place === '#posts' ? '#list .row' : '#d-stream .card', { timeout: 30_000 });
     }, { scroller: false });
   };
   const deskReading = async (J) => {
+    if (await J.page.$('.views [data-view="reading"].on')) return; // already there: no input
     await J.step('reading', async () => {
       await J.click('.views [data-view="reading"]');
       await J.page.waitForSelector('#d-stream .card', { timeout: 30_000 });
@@ -101,7 +104,7 @@ export async function burrowJourneys(ctx) {
     },
     'draft-revise': async (J) => {
       const title = `Flow draft ${Date.now() % 100000}`;
-      await openDesk(J);
+      await openDesk(J, '#posts');
       await J.step('omnibar', () => J.click('#omni'), { expectFocus: '#omni', scroller: false });
       await J.step('title', () => J.type(title), { expectFocus: '#omni', scroller: false });
       await J.step('create', () => J.press('Enter'), { expectFocus: '#ed', scroller: false });
@@ -189,7 +192,7 @@ export async function burrowJourneys(ctx) {
       J.keep('the card in view where it was (posts came in above)', w0, await anchorKept(J, '#d-stream', w0, jumpBudget('sync-reading', 'desktop')));
     },
     'sync-typing': async (J) => {
-      await openDesk(J);
+      await openDesk(J, '#posts');
       await J.step('open-draft', async () => { await J.fill('#omni', 'Unfinished draft'); await J.press('Enter'); }, { expectFocus: '#ed', scroller: false });
       await J.step('type-1', async () => { await J.press(`${M}+End`); await J.type(' First typed words.'); }, { expectFocus: '#ed' });
       await newPostsOnB(ctx, a, 2);
@@ -207,13 +210,15 @@ export async function burrowJourneys(ctx) {
   };
 
   // ---------------------------------------------------------------- phone
-  const openPhone = async (J) => {
+  const openPhone = async (J, place = '') => {
     await J.step('open', async () => {
-      await J.page.goto(APP);
-      await J.page.waitForFunction(() => document.querySelector('#p-loading.gone') && document.querySelectorAll('#p-list .prow').length > 0, null, { timeout: 30_000 });
+      await J.page.goto(APP + place);
+      await J.page.waitForFunction((write) => document.querySelector('#p-loading.gone')
+        && document.querySelectorAll(write ? '#p-list .prow' : '#p-stream .card').length > 0, place === '#write', { timeout: 30_000 });
     }, { scroller: false });
   };
   const phoneRead = async (J) => {
+    if (await J.page.evaluate(() => document.querySelector('#phone')?.dataset.view === 'read')) return; // already there
     await J.step('read-tab', async () => {
       await J.tap('.tab[data-tab="read"]');
       await J.page.waitForSelector('#p-stream .card', { timeout: 30_000 });
@@ -277,7 +282,7 @@ export async function burrowJourneys(ctx) {
     },
     'draft-revise': async (J) => {
       const title = `Phone draft ${Date.now() % 100000}`;
-      await openPhone(J);
+      await openPhone(J, '#write');
       await J.step('search', () => J.tap('#p-q'), { expectFocus: '#p-q', scroller: false });
       await J.step('title', () => J.type(title), { scroller: false });
       await J.step('start', () => J.tap('#p-list [data-new]'), { expectFocus: '#p-ta', scroller: false });
@@ -362,7 +367,7 @@ export async function burrowJourneys(ctx) {
       J.keep('the Read tab after a reload', 'read', await J.page.evaluate(() => document.querySelector('#phone')?.dataset.view));
     },
     keyboard: async (J) => {
-      await openPhone(J);
+      await openPhone(J, '#write');
       await J.step('open-post', () => J.tap('#p-list .prow'), { scroller: false });
       // The on-screen keyboard: the visual viewport shrinks to 500 px.
       await J.step('keyboard-opens', async () => {

@@ -230,6 +230,33 @@ fn a_reload_keeps_the_view() {
     );
 }
 
+/// Burrow opened on Posts, so reading took two inputs (the Reading tab,
+/// then a post) where the studio takes one; the desktop has opened on
+/// Reading since 0.14. A plain load now lands on Reading (the Feed), on a
+/// desk and a phone; an address that names a view (a deep link, or the
+/// place a reload keeps) still wins, and a change of layout keeps the view
+/// it has. The flow pass holds the journey to one input.
+#[test]
+fn a_plain_load_opens_on_reading() {
+    let app = www("app.js");
+    assert!(
+        app.contains("placeOnStart() ?? 'reading'"),
+        "the start falls back to Reading, not to the layout's first view"
+    );
+    // The phone reads the desk's word for it.
+    assert!(www("phone.js").contains("{ reading: 'read', posts: 'write' }"));
+    let budgets: Value = serde_json::from_str(include_str!(
+        "../../../scripts/web-flow-budgets.json"
+    ))
+    .unwrap();
+    for viewport in ["desktop", "phone"] {
+        assert_eq!(
+            budgets["journeys"]["open-to-read"][viewport]["inputs"], 1,
+            "open-to-read on {viewport}: one input, as the studio"
+        );
+    }
+}
+
 /// "Loading Burrow…" flashed for a few frames on a fast start (a spinner
 /// shorter than 150 ms). It appears only when the start is slow.
 #[test]
