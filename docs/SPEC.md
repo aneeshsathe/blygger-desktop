@@ -253,6 +253,31 @@ disagree on *feel*, follow the mock. On *API behaviour*, this document wins.
   by maths, math, latex, tex or equation, Bold by strong and Italic by emphasis. On
   Windows the first Ctrl+B while writing (the Shelf there) says once "Bold is Alt+B;
   Ctrl+B opens the Shelf" (`state.json`).
+- **The formatting row** (studio 0.78's *Aa*, `more-tools.tsx`; `app/format_row.rs`, the
+  transforms in `app/format_text.rs`, std only so another front end can include it by path).
+  **Aa ▾** at the editor's top right (with `show-buttons`) or Edit › Format › Formatting
+  Buttons shows a row: bold, italic, link (`[words]()`, `[](url)` over an address), strike
+  `~~…~~`, superscript `^…^`, subscript `~…~` (neither holds whitespace: a toast says so),
+  highlight `==…==` (each a toggle), task list (add `- [ ] ` / tick `[x]` / clear, one step per
+  press chosen from the first line), table (selected tab-separated lines, first line the header,
+  `|` escaped; else `| Column | Column |` with the first heading selected; blank lines added only
+  to make it a block) and image size (`{width=33%}`, `{width=66%}`, full width removes the size
+  block; only that block changes). One `FormatEdit` each, so one undo step; menu and palette rows,
+  no keys. Open or closed is per device: the file `format-row-open` in the data dir. Laws:
+  `app/format_text_tests.rs` (model-judged, fixed seeds plus a fresh one, mutants shown failing).
+- **TK position warning** (studio#226; `app/tk_position.rs`, `blyg_core::tk_order`). The blyg keys
+  a generated scope's record by its index among the scopes and never realigns it, so an edit that
+  moves a generated scope off its index mislabels. The editor compares its text with the text it
+  was given (its generated scopes: the tracked provenance, else every scope with an output) and,
+  while any generated scope has left its index, shows a plain warning above the text naming the
+  scopes that would publish labelled and those that would lose the label, and suggesting new
+  scopes go after the generated ones. Never a dialog; silent while the generated scopes keep
+  their places.
+- **Images shrink before upload** (studio 0.78 `image-shrink.ts`; `image_fit.rs`): JPEG, PNG or
+  WebP over 2400 px on the longest side or over 5 MiB is fitted and re-encoded (JPEG q85, PNG
+  lossless; WebP lossless or JPEG, the crate has no lossy WebP), upright from EXIF and with no
+  EXIF kept; GIF, SVG and anything not made smaller go as they are. Editor, scratch notes and
+  the avatar.
 - **Maths** (studio 0.62, decision #105, spec §14; `blyg_render::math`). LaTeX between
   dollars: `$x^2$` inline, `$$…$$` on its own lines. Pandoc's rule keeps money prose: no
   formula opens at a dollar followed by a space, or closes at a dollar followed by a

@@ -88,6 +88,10 @@ use crate::app::extensions::ShowExtensions;
 // --- shelf ---
 use crate::app::shelf::{ShowShelf, ToggleShelf};
 // --- format ---
+use crate::app::format::row::{
+    FormatHighlight, FormatLink, FormatStrike, FormatSubscript, FormatSuperscript, ImageFull,
+    ImageMedium, ImageSmall, InsertTable, TaskList, ToggleFormatRow,
+};
 use crate::app::format::{FormatBold, FormatItalic, InsertFormula};
 // --- access-ai ---
 use crate::app::access::ShowClientAccess;
@@ -386,6 +390,63 @@ pub fn mac_table() -> Vec<Keybind> {
             InsertFormula,
             "Formula: LaTeX between dollars, $x^2$ inline, $$…$$ on its own lines",
             Some("Edit › Format › Formula")
+        ),
+        // --- format row --- studio 0.78's Aa row: menu and palette, no keys
+        // (studio gives these none either), so nothing to respell or clash.
+        menu_only!(
+            FormatLink,
+            "Link the selection: its words become the link text, or an address the link",
+            "Edit › Format › Link"
+        ),
+        menu_only!(
+            FormatStrike,
+            "Strikethrough: ~~the selection~~ (again: plain)",
+            "Edit › Format › Strikethrough"
+        ),
+        menu_only!(
+            FormatSuperscript,
+            "Superscript: x^2^ (no spaces inside; again: plain)",
+            "Edit › Format › Superscript"
+        ),
+        menu_only!(
+            FormatSubscript,
+            "Subscript: H~2~O (no spaces inside; again: plain)",
+            "Edit › Format › Subscript"
+        ),
+        menu_only!(
+            FormatHighlight,
+            "Highlight: ==the selection== (again: plain)",
+            "Edit › Format › Highlight"
+        ),
+        menu_only!(
+            TaskList,
+            "Task list: make the lines tasks, then tick them, then clear the boxes",
+            "Edit › Format › Task List"
+        ),
+        menu_only!(
+            InsertTable,
+            "Table: a skeleton, or selected tab-separated lines made a table",
+            "Edit › Format › Table"
+        ),
+        menu_only!(
+            ImageSmall,
+            "Image size: small, a third of the width ({width=33%})",
+            "Edit › Format › Image Small"
+        ),
+        menu_only!(
+            ImageMedium,
+            "Image size: medium, two thirds ({width=66%})",
+            "Edit › Format › Image Medium"
+        ),
+        menu_only!(
+            ImageFull,
+            "Image size: full width (no size)",
+            "Edit › Format › Image Full Width"
+        ),
+        menu_only!(
+            ToggleFormatRow,
+            "Formatting buttons: show or hide the Aa row above the text",
+            "Edit › Format › Formatting Buttons"
         ),
         // --- end format ---
         kb!(

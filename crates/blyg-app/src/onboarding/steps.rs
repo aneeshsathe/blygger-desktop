@@ -187,6 +187,9 @@ pub enum Key {
     Tangle,
     /// Edit › Format › Formula (⌃⌘M) ran.
     Formula,
+    // --- 0.33.0 ---
+    /// Edit › Format › Formatting Buttons (or *Aa*) showed or hid the row.
+    FormatRow,
     /// The sample burst thread's "+N parts" are listed: unfolded under
     /// its stream card (`p` or a click), or a part of it is open.
     Parts,
@@ -1132,6 +1135,27 @@ pub const STEPS: &[Step] = &[
         region: Region::Whole,
         button: None,
         setup: Setup::Maths("A = \\pi r^2"),
+        pause_ms: 1600,
+        settle: false,
+        stay: true,
+    },
+    // --- 0.33.0 --- studio 0.78's Aa row.
+    Step {
+        id: "format-row",
+        since: "0.33.0",
+        title: ui_text("The formatting row"),
+        caption: ui_text(
+            "Edit › Format › Formatting Buttons opens a row above the text (with the \
+                  toolbar on, Aa at the editor's top right does too): strike, superscript, \
+                  subscript, highlight, a task list, a table, and the size of the image the \
+                  caret is on. Each button is one edit, so one Undo takes it back, and each \
+                  is in the Format menu and the command palette (⇧⌘P).",
+        ),
+        keys: &[Key::FormatRow],
+        key_label: ui_text("Edit › Format › Formatting Buttons"),
+        region: Region::Whole,
+        button: None,
+        setup: Setup::EnsureOpen,
         pause_ms: 1600,
         settle: false,
         stay: true,
@@ -2216,6 +2240,7 @@ pub const TOURS: &[Tour] = &[
             "quotes",
             "tangle",
             "maths",
+            "format-row", // --- 0.33.0 ---
             "mentions",
         ],
     },
@@ -2491,6 +2516,7 @@ mod tests {
             Key::MoreMenu, // --- 0.26.0 ---
             Key::Tangle,   // --- 0.27.0 ---
             Key::Formula,
+            Key::FormatRow, // --- 0.33.0 ---
             Key::Parts,
         ] {
             assert!(STEPS.iter().any(|s| s.accepts(k)), "{k:?} isn't taught");

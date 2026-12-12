@@ -120,7 +120,7 @@ the studio's Settings › AI does:
 | Text helpers | Studio 0.69: the model for small writing jobs on the blyg, such as Catch up's summary. |
 | Agentic feed | The **tab name** (studio 0.69) your assistant's editions go under, and a model and scoring prompt saved for the studio's own. Studio 0.75: **Who writes it** (the built-in digest, an external agent, or off); for the digest, **How often** (every hour, every day at 7:00, every Monday at 7:00, in your timezone); for an external agent, how to give it a token; while off, **Hide the tab in Reading**. |
 | Change notes | The model that drafts version notes, and **Draft automatically** (an empty note is drafted when you publish). |
-| Change classifier | A decision model (Clef, Jev) that labels each new version typo, minor or major, and whether the label **starts the note**. Off unless you choose one. |
+| Change classifier | A decision model (Clef, Jev) that labels each new version typo, minor or major. Off unless you choose one. **Start the change note with the label** shows with or without it (studio 0.78): with a model, the label leads the note; without one, a drafted note judges the change itself and starts with the label. |
 | Judge other blygs' changes | Studio 0.69: the classifier also labels new versions of posts you read that Background's rules leave open; a typo or minor label sends them to Background. An optional **instruction** has it read the version note too, and **Keep in view if the note understates it** keeps such a post in view, marked. |
 
 ↑/↓ choose a row, ←/→ change its model (or flip its switch; Space too),

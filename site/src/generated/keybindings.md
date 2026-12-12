@@ -137,6 +137,17 @@
 | What it does | Menu |
 |---|---|
 | Check spelling while typing (on/off; the spellcheck config key) | Edit › Spelling › Check Spelling While Typing |
+| Link the selection: its words become the link text, or an address the link | Edit › Format › Link |
+| Strikethrough: ~~the selection~~ (again: plain) | Edit › Format › Strikethrough |
+| Superscript: x^2^ (no spaces inside; again: plain) | Edit › Format › Superscript |
+| Subscript: H~2~O (no spaces inside; again: plain) | Edit › Format › Subscript |
+| Highlight: ==the selection== (again: plain) | Edit › Format › Highlight |
+| Task list: make the lines tasks, then tick them, then clear the boxes | Edit › Format › Task List |
+| Table: a skeleton, or selected tab-separated lines made a table | Edit › Format › Table |
+| Image size: small, a third of the width ({width=33%}) | Edit › Format › Image Small |
+| Image size: medium, two thirds ({width=66%}) | Edit › Format › Image Medium |
+| Image size: full width (no size) | Edit › Format › Image Full Width |
+| Formatting buttons: show or hide the Aa row above the text | Edit › Format › Formatting Buttons |
 | Disconnect from this blyg | Burrow › Disconnect… |
 | Open the config file | Burrow › Open Config File |
 | Connect your blyg: the Connect sheet (address, then sign in or a token) | Burrow › Connect… |

@@ -906,6 +906,7 @@ impl MainView {
         let d = on!(d, crate::app::nearby::NearbyDown, Key::Nearby);
         let d = on!(d, crate::app::nearby::NearbyLink, Key::Nearby);
         let d = on!(d, crate::app::format::InsertFormula, Key::Formula); // --- 0.27.0 ---
+        let d = on!(d, crate::app::format::row::ToggleFormatRow, Key::FormatRow); // --- 0.33.0 ---
         on!(d, crate::app::reading::QuotePicker, Key::QuotePicker)
     }
 
@@ -1587,6 +1588,9 @@ impl MainView {
                 self.do_publish(String::new(), window, cx);
             }
             "maths" => window.dispatch_action(Box::new(crate::app::format::InsertFormula), cx),
+            "format-row" => {
+                window.dispatch_action(Box::new(crate::app::format::row::ToggleFormatRow), cx)
+            }
             "new" => self.start_new_post(window, cx),
             "opml" => self.opml_pick(window, cx),
             "trash" => self.trash_restore_clicked(steps::TRASHED.into(), window, cx),
@@ -2780,6 +2784,7 @@ pub(crate) const DEMO_ACTS: &[&str] = &[
     "more-menu",
     "tangle",
     "maths",
+    "format-row", // --- 0.33.0 ---
     "new",
     "opml",
     "trash", // --- 0.33.0 ---

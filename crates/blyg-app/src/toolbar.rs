@@ -128,6 +128,7 @@ pub const ALREADY_WITHDRAWN: &str = "Already withdrawn";
 
 /// Whether `action`'s button shows at all. Delete and Withdraw share a slot
 /// (docs/SPEC.md rule 5): a published post shows Withdraw, never Delete.
+/// Discard shows only with changes to discard.
 pub fn visible(action: &str, f: &Facts) -> bool {
     let published = f
         .current
@@ -135,6 +136,14 @@ pub fn visible(action: &str, f: &Facts) -> bool {
     match action {
         "DeleteDraft" => !published,
         "Withdraw" => published,
+        // --- discard changes --- shown when there are changes to discard,
+        // as studio 0.78 shows "discard changes" beside "save draft" (its
+        // `discardOffer`: a published post with unpublished edits); a
+        // draft's "discard draft" is Delete's slot. While a discard runs it
+        // stays, saying so; offline it stays, saying why it waits.
+        "DiscardChanges" => f
+            .current
+            .is_some_and(|i| f.restoring || vm::discard_changes(i, false).is_ok()),
         _ => true,
     }
 }

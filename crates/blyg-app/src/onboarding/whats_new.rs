@@ -26,10 +26,10 @@ pub struct Release {
 }
 
 pub const RELEASES: &[Release] = &[
-    // --- 0.33.0 --- studio 0.78's unsubscribe trash.
+    // --- 0.33.0 --- studio 0.78: the Aa formatting row and the unsubscribe trash.
     Release {
         version: "0.33.0",
-        first_step: Some("trash"),
+        first_step: Some("format-row"),
     },
     // --- 0.32.0 --- studio 0.77's Updates: counts, needs you, stale now.
     Release {

@@ -380,7 +380,8 @@ fn discard_changes_esc_keeps_the_edits(cx: &mut TestAppContext) {
 }
 
 /// Nothing to discard: a draft (Delete's), a clean published post, and an
-/// edited one while offline. The toolbar button says the same.
+/// edited one while offline. The toolbar shows the button only where there
+/// are changes (studio's condition), and says why not while offline.
 #[gpui_kit::test]
 fn discard_changes_says_why_not(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(cx);
@@ -389,7 +390,6 @@ fn discard_changes_says_why_not(cx: &mut TestAppContext) {
             v.toolbar_buttons(cx)
                 .into_iter()
                 .find(|b| b.action == "DiscardChanges")
-                .expect("the Discard button")
         })
     };
     // The draft.
@@ -398,7 +398,8 @@ fn discard_changes_says_why_not(cx: &mut TestAppContext) {
     assert!(view.read_with(cx, |v, _| !v.sheet.is_open()));
     let not_published = crate::vm::DISCARD_NOT_PUBLISHED.get();
     assert_eq!(toast(&view, cx), not_published);
-    assert_eq!(button(&view, cx).reason.as_deref(), Some(not_published));
+    // Studio offers Discard only where there are changes to discard.
+    assert!(button(&view, cx).is_none(), "a draft shows Delete instead");
     // The published post, clean.
     cx.simulate_keystrokes("down");
     cx.run_until_parked();
@@ -406,16 +407,13 @@ fn discard_changes_says_why_not(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(view.read_with(cx, |v, _| !v.sheet.is_open()));
     assert_eq!(toast(&view, cx), crate::vm::DISCARD_CLEAN);
-    assert_eq!(
-        button(&view, cx).reason.as_deref(),
-        Some(crate::vm::DISCARD_CLEAN)
-    );
+    assert!(button(&view, cx).is_none(), "nothing to discard");
     // Edited: enabled, with its key in the tooltip.
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     cx.simulate_input(" More.");
     cx.run_until_parked();
-    let b = button(&view, cx);
+    let b = button(&view, cx).expect("the Discard button");
     assert_eq!(b.reason, None);
     if crate::keymap::keyless_here("DiscardChanges") {
         assert_eq!(
@@ -430,7 +428,7 @@ fn discard_changes_says_why_not(cx: &mut TestAppContext) {
     fake.set_offline(true);
     cx.run_until_parked();
     assert_eq!(
-        button(&view, cx).reason.as_deref(),
+        button(&view, cx).and_then(|b| b.reason).as_deref(),
         Some(crate::vm::DISCARD_OFFLINE)
     );
     cx.dispatch_action(super::DiscardChanges);

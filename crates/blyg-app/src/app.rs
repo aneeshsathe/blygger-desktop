@@ -260,11 +260,11 @@ enum Mode {
 }
 
 // --- writing --- the editor, publishing, conflicts, pasted links and images
+pub(crate) mod format; // --- format --- bold, italic, formulas, the Aa row
 mod publish;
+pub(crate) mod tk_position;
 mod upload;
-mod writing;
-// --- format --- bold, italic and formulas
-pub(crate) mod format;
+mod writing; // --- tk position --- a label moved by an edit
 
 /// --- sheets --- one main-window sheet at a time; each kind in `sheet/`.
 #[path = "sheet/mod.rs"]
