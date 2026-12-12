@@ -178,12 +178,14 @@ pub mod census;
 pub mod domain;
 pub mod model;
 pub mod pipes;
+pub mod reach;
 
 mod campaign_tests;
 mod census_tests;
 mod fault_tests;
 mod independence_tests;
 mod law_tests;
+mod reach_tests;
 mod work_tests;
 
 // --- the relational wave: joins, a union, a winner per group, and law (g)

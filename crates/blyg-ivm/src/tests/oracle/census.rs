@@ -231,7 +231,7 @@ impl Census {
 }
 
 /// The variant's name, for the refusal census.
-fn named<K>(illegal: &Illegal<K>) -> &'static str {
+pub fn named<K>(illegal: &Illegal<K>) -> &'static str {
     match illegal {
         Illegal::AlreadyHeld(_) => "AlreadyHeld",
         Illegal::NotHeld(_) => "NotHeld",
