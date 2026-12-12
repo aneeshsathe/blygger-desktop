@@ -39,6 +39,20 @@ after the generated ones.
 **Discard shows only where there's something to discard,** as in studio: on
 a published post with unpublished changes.
 
+**Reading in studio's order.** Chronological lists now order exactly as your
+blyg's studio does, ties included, and your own posts take their place when
+you publish them, not when the draft was made. A post edited since you read
+it keeps its place and says it changed, instead of floating to the top.
+
+**The web app.** It now opens on Reading. The Feed takes your blyg's own
+pace-layered ranking, and the list header switches Pace-layered ·
+Chronological (⌃⇧O). A sync no longer moves the card you're reading: new
+posts wait under "N new ↑", and each source keeps its scroll place. Everything
+above is on the web too: the trash, the formatting row, image shrinking, the
+TK warning and Discard, plus two Site settings, an avatar in link previews
+and each blogroll blog as its own link, which the desktop's Blyg › Site…
+also has.
+
 ## Burrow 0.32.1
 
 **A maintenance release.** Nothing changes in the app on a real blyg.

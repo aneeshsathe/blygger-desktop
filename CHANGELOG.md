@@ -22,6 +22,215 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.33.0] - 2026-12-11
+
+Parity with blygger-studio 0.78.2, on the desktop and the web. Unsubscribing
+now moves a source to your blyg's trash for 30 days, with Restore and Delete
+now; the editor has studio's **Aa** formatting row, shows Discard where
+studio does, shrinks big images before they upload and warns before an edit
+would move a generated TK's AI label. Reading now lists in studio's own order
+(ties included), the web app's Feed takes your blyg's pace-layered ranking,
+its lists no longer jump on a refresh, and it opens on Reading. Every end-to-end
+suite passes against studio 0.78.2.
+
+### Added
+- **Writing: the formatting row (Aa).** As in studio 0.78's editor, **Aa ▾**
+  at the top of the editor (with the toolbar on) opens a row of buttons:
+  bold, italic, link, strike (`~~…~~`), superscript (`^…^`), subscript
+  (`~…~`), highlight (`==…==`), a task list (add the boxes, tick them,
+  clear them), a table (a skeleton, or selected tab-separated lines made a
+  table) and the size of the image under the caret (`{width=33%}`,
+  `{width=66%}`, full width). Each is one undo step, and each is in **Edit ›
+  Format** and the command palette, with **Formatting Buttons** to show or
+  hide the row; it stays open or closed on this Mac (`app/format_row.rs`,
+  the transforms in `app/format_text.rs`).
+- **Writing: Discard shows where studio shows it.** The toolbar's Discard
+  button now appears while a published post has unpublished edits, as
+  studio 0.78 shows “discard changes” beside “save draft”; a draft has
+  Delete in its place (`toolbar::visible`).
+- **Images: big ones shrink before they upload.** As studio 0.78 does, a
+  JPEG, PNG or WebP over 2400 px on its longest side, or over 5 MB, is
+  scaled to fit and saved again (photos as JPEG at quality 85, PNG without
+  loss), in the editor, scratch notes and the avatar. It's turned upright
+  from its EXIF orientation first, and the new file has no EXIF, so no GPS
+  position goes up. GIF and SVG go up untouched, and so does anything the
+  resize can't make smaller. Where studio writes WebP lossy, Burrow writes
+  it lossless, or as a JPEG when that is what makes it smaller
+  (`image_fit.rs`).
+- **Preview and Stream: studio 0.78's formatting.** The preview renders
+  `x^2^` as a superscript, `H~2~O` as a subscript (no spaces inside, so a
+  stray `~5` stays as typed) and `==this==` highlighted; a list item that
+  starts `[ ] ` or `[x] ` shows ☐ or ☑; and `![alt](url){width=33%}`,
+  `{width=400}` or `{height=200}` right after an image sizes it (anything
+  else in the braces stays text). The Stream highlights marked text, hangs
+  a task's box where the bullet goes, names an image's size in its
+  placeholder, and draws superscripts and subscripts in Unicode's raised
+  and lowered letters where every character has one (`x²`, `H₂O`), as
+  written otherwise. Byte-identical to blygger-studio 0.78.2 on all 338
+  parity cases (`crates/blyg-render`, `docs/RENDER.md`).
+- **Links: an AI-disclosed post keeps its heading.** A `[[id]]` link to a
+  post whose generated block opens with a heading shows that heading, as
+  the studio does since 0.78, instead of a quoted excerpt.
+- **Blyg › Site…: two studio 0.78 settings.** "Use the avatar in link
+  previews of posts with no image" (under the avatar) and "Each blog in
+  your blogroll as its own link" (under the OPML file), each shown only
+  where your blyg reports it, and saved alone (`site/view.rs`,
+  `blyg_core::site`).
+- **Writing: the [[ picker remembers newest or oldest first** across a
+  restart, on this Mac (`state.json`'s `pick_sort`; `composer/picker.rs`).
+- **Subscriptions: unsubscribing moves a source to the trash for 30 days
+  (studio 0.78).** On a blyg running studio 0.78 or later (contract 7.5.0),
+  Unsubscribe moves the source to the trash at the end of the Subscriptions
+  screen (⇧⌘S): its posts leave Reading, and its hopper picks, thumbs and
+  read marks wait with it. Restore, or subscribing to it again, brings it
+  back with its marks; Delete now (asked twice) forgets it for good; the
+  blyg deletes it after 30 days. A source unsubscribed or restored from
+  another studio follows on the next sync. On an older studio Unsubscribe
+  deletes at once, as before. (`blyg_core::trash`, `store/trash.rs`,
+  `reading/trash.rs`; `Backend::subscription_trash`, `restore_subscription`,
+  `purge_subscription`.)
+- **Subscriptions: the same blyg under two addresses.** Subscribing to a
+  blyg you already follow under another address shows your blyg's reason,
+  naming the subscription that follows it; a subscription the blyg flags
+  `same-blyg` says so in full on the Subscriptions screen.
+- **Tour: the trash.** A step in the Reading tour (“Unsubscribed, not
+  gone”) lands on a sample source in the trash.
+- **Writing: a warning before an edit moves a generated TK's label.** Your
+  blyg keeps each generated scope's AI label by its place among the post's
+  scopes (blygger-studio#226), so a scope typed in front of a generated
+  one would publish your words labelled as generated and the model's
+  without a label. The editor now says so above the text as soon as an edit
+  would do it, naming the scopes, and suggests adding new scopes after the
+  generated ones. It's a warning, never a dialog, and it stays quiet while
+  the generated scopes keep their places (`app/tk_position.rs`,
+  `blyg_core::tk_order`).
+- **Web app: studio 0.78's additions.** On blygger-studio 0.78 or later the
+  web app has the unsubscribe trash (⚙ Blyg › Subscriptions ends with
+  **Trash · N**, "deleted after 30 days": each source with what it kept and
+  the days left, **Restore** and **Delete now**, asked twice; hidden while
+  empty, and no buttons for a sign-in that can't restore or delete); the
+  studio's refusal of a blyg you already follow under another address, and
+  the same-blyg line on a flagged subscription; the **Aa** formatting row
+  under the editor (the desktop's own transforms, each one undo step, open
+  or closed per browser); **Discard** in plain view while a published post
+  has edits; images resized before upload as the studio does (over 2400 px
+  or 5 MB; GIF and SVG untouched; kept only if smaller), the avatar too;
+  the TK position warning; the avatar, "Use the avatar in link previews",
+  "Each blog in your blogroll as its own link" and "Start the change note
+  with the label" in Settings; and the [[ picker's newest/oldest order,
+  kept in the browser (`crates/blyg-web/src/web_trash.rs`, `web_format.rs`,
+  `web_editor.rs`; `www/trash.js`, `www/format-row.js`,
+  `www/image-shrink.js`).
+- **Web app: opens on Reading.** A plain load of `/burrow/` lands on
+  Reading (the Feed), on a desk and a phone, as the studio and the desktop
+  app do: opening to read a post takes one input instead of two. An
+  address that names a view, or the place a reload keeps, still wins
+  (`www/app.js`). A first start draws the Feed once its list and rank are
+  in (at most 1.5 s), instead of moving cards as it fills, and reads the
+  rank once.
+
+### Changed
+- **Blyg › AI on Your Blyg…: “Start the change note with the label” shows
+  without a classifier.** As in studio 0.78, the switch can be turned on or
+  off with no decision model; its note says what it does then (a drafted
+  note judges the change itself and starts with the label; notes you write
+  are left alone) (`server_ai::category_row`).
+
+### Fixed
+- **Reading: lists in the studio's order.** Chronological lists, Raw and the
+  posts that answer one of yours now order as blygger-studio 0.78 does
+  (`reading-data.ts`): someone else's post at the earlier of its date and
+  when your blyg saw it, to the whole second; dated alike, a blyg's post
+  before your own, then by subscription and post id, ascending (Burrow
+  broke such ties the other way). `blyg_core::order`.
+- **Reading: your posts take their place when you publish them.** Your own
+  post is placed by when it was last published, in Chronological and in the
+  pace-layered Feed, not by when its draft was made, and an edit you haven't
+  published doesn't move it (`own::published_at`).
+- **Feed: a blyg's new post enters at its publishing.** In the
+  pace-layered Feed, a first version from a blyg whose changelog Burrow
+  hasn't fetched entered when its draft was made; it now enters when it was
+  published, as the studio's changelog says (`pace::RowFacts`).
+- **Reading: nothing floats.** A post edited since you read it keeps its
+  place in every list (hoppers, Private, Mentions, the smart feeds); its dot
+  and "edited" badge say it changed, as in the studio. Private follows the
+  Feed's order (pace-layered or chronological), as Mentions already did.
+- **Titles: pasted generated text names a post.** A heading that opens a
+  `[TK]impyrt=…[/TK]` scope (pasted generated text, and the form a fork of
+  a generated post comes back in) is the post's title and `[[id]]` label,
+  as a model's output already was, and its words count toward the length.
+- **Web: the list you're reading stays put.** A sync, a read mark or a new
+  order no longer moves the card you're looking at: posts that came in above
+  it wait under a small "N new ↑" that takes you to the top. Each source,
+  lens and order keeps its own place when you switch away and back, on the
+  desk and the phone (`crates/blyg-web/www/core.js` `drawList`).
+- **Web: the Feed's pace-layered order is your blyg's own.** The page reads
+  the studio's ranked list (`GET /api/reading?order=pace-layered`), and a
+  source, Background, Mentions and Private keep that order; posts that came
+  in since go on top until the next read, without reshuffling the rest. The
+  order is still the one your blyg keeps.
+- **Web: Pace-layered · Chronological is on the list's header** (desk and
+  phone), with ⌃⇧O to switch; Chronological says what the studio says, "By
+  when each item or version arrived".
+- **Web: a hopper lists in the order its posts went in**, newest first, as
+  the desktop and the studio do (`crates/blyg-core/src/hopper_order.rs`).
+- **Web: the Mentions screen is in the studio's order** (verified newest
+  first, then last seen, then id).
+- **Web: a post you read in an unread-only view stays** until you leave the
+  view (the phone's unread toggle, All unread).
+- **Web: a reload reads only the head of your reading list** when it's as
+  held, not every page again, and the loading note never flashes.
+- **Web: a post whose id holds a slash can be marked read.** An encoded
+  slash is allowed in an API path when, read as a slash, it makes no dot or
+  empty segment (`crates/blyg-web/www/net.js` `apiPath`).
+
+### Security
+- **Web app: requests stay on your blyg's owner API.** The check every
+  request passes through (`crates/blyg-web/www/net.js`, `apiPath`) now
+  refuses paths that a browser would have resolved to somewhere else on
+  the same site, with your Studio session attached. Nothing Burrow builds
+  itself made such a path; the check no longer relies on that.
+- **An id made only of dots is never sent.** A request naming such an id
+  would have reached a different address than the one it named. The
+  desktop app now refuses it with an error before anything is sent, and
+  the web app's check refuses its path. Ids your blyg mints never look
+  like that.
+
+### Not verified
+- **Images shrinking before upload** is checked by `image_fit.rs`'s tests
+  and the web's image-shrink oracle, not yet by hand in the app's editor.
+
+### Development
+- **IVM oracle: fixed seeds, a replay line, and a declared reach for every
+  state.** Each property in `crates/blyg-ivm/src/tests/oracle/` now runs as
+  a campaign (`oracle/campaign.rs`): seeds 1, 2 and 3 and one random seed, a
+  quarter of the budget each. A failure prints
+  `PROPTEST_RNG_SEED=<seed> cargo test -p blyg-ivm --locked <path> -- --exact`,
+  which runs that seed alone. Every state the census counts and every
+  refusal has a history built to enter it (`oracle/reach.rs`), checked by
+  the census, and the laws run over these and the other hand-written
+  histories (`oracle/fixed.rs`) on every run. The oracle files now hold laws
+  only: fifteen example tests moved to `ops_tests.rs` and
+  `history_tests.rs`. Each law names the doc comment that is its authority
+  and what it does not check.
+- **Web oracles.** `crates/blyg-web/oracles` holds the web app's
+  JavaScript oracles, on `@tanstack/oracles` (pinned in
+  `crates/blyg-web/package.json`): laws the page's door to the network
+  keeps, judged with fixed seeds and one random seed. `scripts/check.sh
+  web-oracles` runs them (and the default run does, where node is
+  installed), as does CI's `web oracles` job. Its README says how to add
+  one. `enc`'s encodings are pinned in one table that both Rust copies and
+  the JS model are checked against.
+- **Web oracles: the list's place and the widened API path.**
+  `oracles/list-anchor.oracle.mjs` (A1 the card in view stays, A2 the new
+  count) with authored mutants in `oracles/mutants/list-anchor.json`; the
+  API-path oracle's L1 also reads `%2F` and `%5C` as slashes and L3 owes
+  ids holding them. The ranked Feed's laws (R0–R2) are seeded property
+  tests in `crates/blyg-web/src/web_lists_tests.rs`, a hopper's order is
+  proptested in `crates/blyg-core/src/hopper_order_tests.rs`, and the flow
+  pass's `sync-reading` journey (desk and phone) fails when the card in view
+  moves past `listJumpPx`.
+
 ## [0.32.1] - 2026-12-07
 
 A maintenance release. Burrow's tests against a real studio now pass
