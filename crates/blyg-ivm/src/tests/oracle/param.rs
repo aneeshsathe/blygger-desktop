@@ -50,8 +50,9 @@
 //! [`dirty()`](OrderChange::dirty) holds every rank whose occupant
 //! differs between the two. Soundness, not minimality — and for a real
 //! change of sort key the range is the whole index, which
-//! `param_tests::law_g_a_new_sort_key_dirties_the_whole_index` says in so
-//! many words rather than leaving it implied.
+//! `a_new_sort_key_dirties_the_whole_index` (in `ops_tests`, with the
+//! other examples over the oracle's rows) says in so many words rather
+//! than leaving it implied.
 
 use std::fmt::Debug;
 
