@@ -1,0 +1,12 @@
+{
+  "name": "imgsize_literal",
+  "kind": "fragment",
+  "md": "![a](/a.png){width=33px} ![c](/c.png){width=0} ![d](/d.png){width=} ![e](/e.png){width=1 width=2} ![f](/f.png){.class} ![g](/g.png){width=10}{height=5} ![h](/h.png) {width=10} ![i](/i.png){Width=10} ![j](/j.png){width=0%} ![k](/k.png){height=007} ![l](/l.png){width=1.5} ![m](/m.png){width=10 alt=x} ![n](/n.png){width=-3} ![o](/o.png){width=%}",
+  "html": "<p><img src=\"/a.png\" alt=\"a\">{width=33px} <img src=\"/c.png\" alt=\"c\">{width=0} <img src=\"/d.png\" alt=\"d\">{width=} <img src=\"/e.png\" alt=\"e\">{width=1 width=2} <img src=\"/f.png\" alt=\"f\">{.class} <img src=\"/g.png\" alt=\"g\" width=\"10\">{height=5} <img src=\"/h.png\" alt=\"h\"> {width=10} <img src=\"/i.png\" alt=\"i\">{Width=10} <img src=\"/j.png\" alt=\"j\">{width=0%} <img src=\"/k.png\" alt=\"k\" height=\"007\"> <img src=\"/l.png\" alt=\"l\">{width=1.5} <img src=\"/m.png\" alt=\"m\">{width=10 alt=x} <img src=\"/n.png\" alt=\"n\">{width=-3} <img src=\"/o.png\" alt=\"o\">{width=%}</p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

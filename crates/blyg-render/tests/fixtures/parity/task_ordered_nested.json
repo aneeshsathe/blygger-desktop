@@ -1,0 +1,12 @@
+{
+  "name": "task_ordered_nested",
+  "kind": "fragment",
+  "md": "1. [ ] first\n2. [x] second\n   - [ ] nested\n   - [x] nested done\n\n* [ ] *em* start\n* [x] `code` after\n* \\[ ] escaped\n* [ ]  two spaces\n* [y] not a box\n* [ ]\ttab",
+  "html": "<ol>\n<li class=\"task\"><span class=\"task-box\">☐</span> first</li>\n<li class=\"task\"><span class=\"task-box\">☑</span> second\n<ul>\n<li class=\"task\"><span class=\"task-box\">☐</span> nested</li>\n<li class=\"task\"><span class=\"task-box\">☑</span> nested done</li>\n</ul>\n</li>\n</ol>\n<ul>\n<li class=\"task\"><span class=\"task-box\">☐</span> <em>em</em> start</li>\n<li class=\"task\"><span class=\"task-box\">☑</span> <code>code</code> after</li>\n<li>[ ] escaped</li>\n<li class=\"task\"><span class=\"task-box\">☐</span>  two spaces</li>\n<li>[y] not a box</li>\n<li>[ ]\ttab</li>\n</ul>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

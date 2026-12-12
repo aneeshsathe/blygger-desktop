@@ -1,0 +1,25 @@
+{
+  "name": "fmt_with_tk",
+  "kind": "fragment",
+  "md": "A [TK]sup it[=]x^2^ and ==hi==[/TK] then ==[TK]inside[=]out[/TK]==.",
+  "html": "<p>A <span class=\"blyg-tk-gen\">x<sup>2</sup> and <mark>hi</mark></span> then <mark><span class=\"blyg-tk-gen\">out</span></mark>.</p>\n",
+  "tk": {
+    "scopes": [
+      {
+        "instruction": "sup it",
+        "generated": true,
+        "block": false,
+        "source_ids": []
+      },
+      {
+        "instruction": "inside",
+        "generated": true,
+        "block": false,
+        "source_ids": []
+      }
+    ],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

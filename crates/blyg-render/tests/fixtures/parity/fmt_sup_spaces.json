@@ -1,0 +1,12 @@
+{
+  "name": "fmt_sup_spaces",
+  "kind": "fragment",
+  "md": "x^a b^ stays, x^a\\ b^ escapes, 2^10^ counts, ^^ is empty, a^b and x^a\\\\ b^ too.\n\nH~a b~ stays, H~a\\ b~ escapes, ~a\nb~ breaks.",
+  "html": "<p>x^a b^ stays, x<sup>a b</sup> escapes, 2<sup>10</sup> counts, ^^ is empty, a^b and x^a\\ b^ too.</p>\n<p>H~a b~ stays, H<sub>a b</sub> escapes, ~a\nb~ breaks.</p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

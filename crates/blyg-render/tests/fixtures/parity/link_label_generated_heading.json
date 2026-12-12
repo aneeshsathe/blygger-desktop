@@ -1,0 +1,12 @@
+{
+  "name": "link_label_generated_heading",
+  "kind": "fragment",
+  "md": "See [[01j9zq3k4m5n6p7q8r9s0t1vg1]], [[01j9zq3k4m5n6p7q8r9s0t1vg2]] and [[01j9zq3k4m5n6p7q8r9s0t1vg3]].",
+  "html": "<p>See <a href=\"/blyg/f/01j9zq3k4m5n6p7q8r9s0t1vg1/\">A generated title</a>, <a href=\"/blyg/t/01j9zq3k4m5n6p7q8r9s0t1vg2/\">“No heading in this generated block.”</a> and <a href=\"/blyg/f/01j9zq3k4m5n6p7q8r9s0t1vg3/\">“Own words first. Not the opening heading”</a>.</p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

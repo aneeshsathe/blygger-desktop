@@ -162,6 +162,27 @@
       "status": "public",
       "version": 1,
       "content_html": "<table><tr><td>left</td><td>right</td></tr></table><section>one</section><aside>two</aside>\n"
+    },
+    {
+      "id": "01j9zq3k4m5n6p7q8r9s0t1vg1",
+      "kind": "fragment",
+      "status": "public",
+      "version": 1,
+      "content_html": "<div class=\"blyg-tk-gen\"><h2>A generated <em>title</em></h2>\n<p>Body the model wrote.</p>\n</div>\n"
+    },
+    {
+      "id": "01j9zq3k4m5n6p7q8r9s0t1vg2",
+      "kind": "thread",
+      "status": "public",
+      "version": 1,
+      "content_html": "<div class=\"blyg-tk-gen\"><p>No heading in this generated block.</p>\n</div>\n"
+    },
+    {
+      "id": "01j9zq3k4m5n6p7q8r9s0t1vg3",
+      "kind": "fragment",
+      "status": "public",
+      "version": 1,
+      "content_html": "<p>Own words first.</p>\n<div class=\"blyg-tk-gen\"><h2>Not the opening heading</h2>\n</div>\n"
     }
   ],
   "imported": [

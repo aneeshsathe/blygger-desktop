@@ -467,6 +467,10 @@ fn merge(spans: Vec<Span>) -> Vec<Span> {
 }
 
 #[cfg(test)]
+#[path = "native_tests.rs"]
+mod native_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

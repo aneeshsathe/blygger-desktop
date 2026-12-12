@@ -1,0 +1,12 @@
+{
+  "name": "task_link_ref",
+  "kind": "fragment",
+  "md": "- [x] with a ref\n- [ ] plain\n\n[x]: /defined",
+  "html": "<ul>\n<li><a href=\"/defined\">x</a> with a ref</li>\n<li class=\"task\"><span class=\"task-box\">☐</span> plain</li>\n</ul>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

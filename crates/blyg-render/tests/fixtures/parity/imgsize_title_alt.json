@@ -1,0 +1,12 @@
+{
+  "name": "imgsize_title_alt",
+  "kind": "fragment",
+  "md": "![alt *em*](/a.png \"title\"){height=64 width=128}\n\n![ref][r]{width=12}\n\n[r]: /r.png",
+  "html": "<p><img src=\"/a.png\" alt=\"alt em\" title=\"title\" width=\"128\" height=\"64\"></p>\n<p><img src=\"/r.png\" alt=\"ref\" width=\"12\"></p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

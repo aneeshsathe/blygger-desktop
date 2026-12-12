@@ -1,0 +1,12 @@
+{
+  "name": "imgsize_remote_thread",
+  "kind": "thread",
+  "md": "![far](https://images.example.org/p.png){width=25%} and ![near](/near.png){height=90}",
+  "html": "<p><img src=\"https://images.example.org/p.png\" alt=\"far\" width=\"25%\"> and <img src=\"/near.png\" alt=\"near\" height=\"90\"></p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

@@ -1,0 +1,12 @@
+{
+  "name": "task_in_quote_and_code",
+  "kind": "fragment",
+  "md": "> - [ ] quoted task\n> - [x] done\n\n```\n- [ ] in code\n```\n\n- `[ ]` code first\n- [x] https://www.example.com/x linked\n- [ ] ==marked== task",
+  "html": "<blockquote>\n<ul>\n<li class=\"task\"><span class=\"task-box\">☐</span> quoted task</li>\n<li class=\"task\"><span class=\"task-box\">☑</span> done</li>\n</ul>\n</blockquote>\n<pre><code>- [ ] in code\n</code></pre>\n<ul>\n<li><code>[ ]</code> code first</li>\n<li class=\"task\"><span class=\"task-box\">☑</span> <a href=\"https://www.example.com/x\">https://www.example.com/x</a> linked</li>\n<li class=\"task\"><span class=\"task-box\">☐</span> <mark>marked</mark> task</li>\n</ul>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

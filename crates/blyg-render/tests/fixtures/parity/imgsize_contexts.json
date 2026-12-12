@@ -1,0 +1,12 @@
+{
+  "name": "imgsize_contexts",
+  "kind": "fragment",
+  "md": "[![a](/a.png){width=20}](/x) and **![b](/b.png)**{width=5} and ![c](/c.png){width=30}text after\n\n`![d](/d.png){width=1}`\n\n| x |\n|---|\n| ![t](/t.png){width=9} |\n\n![e](/e.png){width=10%\n}\n\n![f](/f.png){width=1}www.example.com",
+  "html": "<p><a href=\"/x\"><img src=\"/a.png\" alt=\"a\" width=\"20\"></a> and <strong><img src=\"/b.png\" alt=\"b\"></strong>{width=5} and <img src=\"/c.png\" alt=\"c\" width=\"30\">text after</p>\n<p><code>![d](/d.png){width=1}</code></p>\n<table>\n<thead>\n<tr>\n<th>x</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><img src=\"/t.png\" alt=\"t\" width=\"9\"></td>\n</tr>\n</tbody>\n</table>\n<p><img src=\"/e.png\" alt=\"e\">{width=10%\n}</p>\n<p><img src=\"/f.png\" alt=\"f\" width=\"1\"><a href=\"http://www.example.com\">www.example.com</a></p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}
