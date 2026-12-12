@@ -282,10 +282,19 @@ fn the_rank_waits_for_the_reading_list() {
 #[test]
 fn a_first_start_on_reading_draws_the_feed_once() {
     let live = www("live.js");
-    assert!(live.contains("S.readingFill = true"), "the start holds the stream");
-    assert!(live.contains("setTimeout(fillDone, FILL_MAX_MS)"), "for at most a while");
+    assert!(
+        live.contains("S.readingFill = true"),
+        "the start holds the stream"
+    );
+    assert!(
+        live.contains("setTimeout(fillDone, FILL_MAX_MS)"),
+        "for at most a while"
+    );
     assert!(www("core.js").contains("export function fillDone"));
-    assert!(www("web-reading.js").contains("fillDone()"), "the rank ends the hold");
+    assert!(
+        www("web-reading.js").contains("fillDone()"),
+        "the rank ends the hold"
+    );
     for f in ["desk.js", "phone.js"] {
         assert!(
             www(f).contains("R.rows.length && !S.readingFill"),
