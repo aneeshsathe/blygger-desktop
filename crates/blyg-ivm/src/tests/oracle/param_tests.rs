@@ -15,14 +15,12 @@
 //! [`the_schedule_reaches_a_change_that_changes_nothing`] and printed by
 //! `param_report`.
 
-use proptest::prelude::*;
-use proptest::test_runner::Config;
-
 use crate::delta::{Batch, Delta};
 use crate::ops::{ArgMax, Ordered, ParamFilter};
 
 use super::model::{self, Key, Row};
 use super::param::{self, ParamHistory, When};
+use super::campaign::{self, Campaign};
 use super::{Broken, History, Laws, domain, pipes};
 
 /// The parameters a plan's indices are read as. Three of each, so a change
@@ -70,39 +68,34 @@ fn check(h: &History, plan: &[Option<(usize, When)>], laws: Laws) {
     }
 }
 
-proptest! {
-    #![proptest_config(Config {
-        failure_persistence: None,
-        ..Config::default()
-    })]
-
-    /// (g), and (a) to (e) around it: a history of small edits with the
-    /// query changing at about a third of its steps, before the batch as
-    /// often as after it.
-    #[test]
-    fn law_g_a_parameter_change_emits_the_difference_of_two_recomputes(
-        script in domain::script(16),
-        plan in param::plan(20),
-    ) {
-        check(&domain::build(&script), &plan, Laws::ALL);
-    }
+/// (g), and (a) to (e) around it: a history of small edits with the
+/// query changing at about a third of its steps, before the batch as
+/// often as after it. A [`campaign`]: seeds 1, 2 and 3 and a random one.
+#[test]
+fn law_g_a_parameter_change_emits_the_difference_of_two_recomputes() {
+    campaign::run(
+        &Campaign::default_budget(
+            module_path!(),
+            "law_g_a_parameter_change_emits_the_difference_of_two_recomputes",
+        ),
+        &(domain::script(16), param::plan(20)),
+        |(script, plan)| check(&domain::build(&script), &plan, Laws::ALL),
+    );
 }
 
-proptest! {
-    #![proptest_config(Config {
-        cases: 600,
-        failure_persistence: None,
-        ..Config::default()
-    })]
-
-    #[test]
-    #[ignore = "slow: the long run (see the module docs)"]
-    fn law_g_long_histories(
-        script in domain::script(90),
-        plan in param::plan(100),
-    ) {
-        check(&domain::build(&script), &plan, Laws::ALL);
-    }
+#[test]
+#[ignore = "slow: the long run (see the module docs)"]
+fn law_g_long_histories() {
+    campaign::run(
+        &Campaign {
+            module: module_path!(),
+            name: "law_g_long_histories",
+            budget: 600,
+            ignored: true,
+        },
+        &(domain::script(90), param::plan(100)),
+        |(script, plan)| check(&domain::build(&script), &plan, Laws::ALL),
+    );
 }
 
 fn row(slot: u8, body: u8, live: bool) -> Row {

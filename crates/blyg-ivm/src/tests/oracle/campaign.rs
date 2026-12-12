@@ -32,12 +32,17 @@
 //! rather than printing a replay line that runs something else.
 
 use std::fmt::Debug;
+use std::hash::{BuildHasher, RandomState};
 
 use proptest::strategy::Strategy;
-use proptest::test_runner::RngSeed;
+use proptest::test_runner::{Config, RngSeed, TestError, TestRunner};
 
 /// The seeds every campaign runs, in this order, before its random one.
 pub const FIXED: [u64; 3] = [1, 2, 3];
+
+/// How many legs a campaign has: the fixed seeds and one random one. The
+/// budget is split evenly between them.
+const LEGS: u32 = FIXED.len() as u32 + 1;
 
 /// One property's campaign.
 #[derive(Clone, Copy, Debug)]
@@ -52,26 +57,134 @@ pub struct Campaign {
     pub ignored: bool,
 }
 
-/// The seeds a campaign runs. Not written yet.
-pub fn seeds(_forced: RngSeed, _random: impl FnOnce() -> u64) -> Vec<u64> {
-    unimplemented!("the campaign is not written yet")
+impl Campaign {
+    /// A campaign at proptest's default case count (256, or
+    /// `PROPTEST_CASES`), which is what the `proptest!` blocks it replaced
+    /// ran.
+    pub fn default_budget(module: &'static str, name: &'static str) -> Self {
+        Self {
+            module,
+            name,
+            budget: Config::default().cases,
+            ignored: false,
+        }
+    }
+
+    /// The test's path as libtest names it: the module path without the
+    /// crate, then the function.
+    pub fn path(&self) -> String {
+        let module = self
+            .module
+            .split_once("::")
+            .map_or("", |(_crate, rest)| rest);
+        if module.is_empty() {
+            self.name.to_string()
+        } else {
+            format!("{module}::{}", self.name)
+        }
+    }
+
+    /// The cases each seed runs.
+    fn cases_per_seed(&self) -> u32 {
+        (self.budget / LEGS).max(1)
+    }
 }
 
-/// The line that runs one seed of one test again. Not written yet.
-pub fn replay_line(_path: &str, _seed: u64, _ignored: bool) -> String {
-    unimplemented!("the campaign is not written yet")
+/// The seeds a campaign runs: the one forced, or the fixed three and a
+/// random one.
+pub fn seeds(forced: RngSeed, random: impl FnOnce() -> u64) -> Vec<u64> {
+    match forced {
+        RngSeed::Fixed(seed) => vec![seed],
+        RngSeed::Random => {
+            let mut out = FIXED.to_vec();
+            out.push(random());
+            out
+        }
+    }
 }
 
-/// Runs a campaign. Not written yet.
+/// The line that runs one seed of one test again.
+pub fn replay_line(path: &str, seed: u64, ignored: bool) -> String {
+    let ignored = if ignored { " --ignored" } else { "" };
+    format!("PROPTEST_RNG_SEED={seed} cargo test -p blyg-ivm --locked {path} -- --exact{ignored}")
+}
+
+/// A seed nobody chose: the standard library's per-process hash keys,
+/// which is randomness the crate already has without a dependency.
+fn random_seed() -> u64 {
+    RandomState::new().hash_one(FIXED)
+}
+
+/// Runs `test` over `strategy` as a campaign, with the seed proptest's
+/// configuration names (`PROPTEST_RNG_SEED`) or the fixed three and a
+/// random one.
+pub fn run<S>(campaign: &Campaign, strategy: &S, test: impl Fn(S::Value))
+where
+    S: Strategy,
+    S::Value: Debug,
+{
+    run_with(
+        campaign,
+        Config::default().rng_seed,
+        random_seed,
+        strategy,
+        test,
+    );
+}
+
+/// [`run`], with the forced seed and the random one handed in, so that
+/// the campaign's own tests can say what it does.
 pub fn run_with<S>(
-    _campaign: &Campaign,
-    _forced: RngSeed,
-    _random: impl FnOnce() -> u64,
-    _strategy: &S,
-    _test: impl Fn(S::Value),
+    campaign: &Campaign,
+    forced: RngSeed,
+    random: impl FnOnce() -> u64,
+    strategy: &S,
+    test: impl Fn(S::Value),
 ) where
     S: Strategy,
     S::Value: Debug,
 {
-    unimplemented!("the campaign is not written yet")
+    let path = campaign.path();
+    // libtest names each test's thread after the test. A name that is
+    // not a test path (a test run on the main thread) checks nothing.
+    if let Some(running) = std::thread::current().name()
+        && running.contains("::")
+    {
+        assert_eq!(
+            running, path,
+            "this campaign names another test ({path}), so its replay line would run that \
+             one: name it after the test it is in"
+        );
+    }
+
+    for seed in seeds(forced, random) {
+        let leg = match forced {
+            RngSeed::Fixed(_) => "the seed PROPTEST_RNG_SEED names",
+            RngSeed::Random if FIXED.contains(&seed) => "a fixed seed",
+            RngSeed::Random => "the random seed",
+        };
+        let config = Config {
+            cases: campaign.cases_per_seed(),
+            rng_seed: RngSeed::Fixed(seed),
+            failure_persistence: None,
+            ..Config::default()
+        };
+        let line = replay_line(&path, seed, campaign.ignored);
+        match TestRunner::new(config).run(strategy, |value| {
+            test(value);
+            Ok(())
+        }) {
+            Ok(()) => {}
+            Err(TestError::Fail(why, value)) => panic!(
+                "{path} failed at seed {seed} ({leg}): {}\n\
+                 minimal failing input: {value:?}\n\
+                 run it again: {line}",
+                why.message()
+            ),
+            Err(TestError::Abort(why)) => panic!(
+                "{path} aborted at seed {seed} ({leg}): {}\nrun it again: {line}",
+                why.message()
+            ),
+        }
+    }
 }

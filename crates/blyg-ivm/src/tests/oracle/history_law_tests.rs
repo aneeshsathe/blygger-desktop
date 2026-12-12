@@ -9,13 +9,11 @@
 //! the rank-keyed deltas — because (e) says nothing about an operator that
 //! publishes an order and everything about the deltas a list applies.
 
-use proptest::prelude::*;
-use proptest::test_runner::Config;
-
 use crate::delta::{Batch, Delta};
 use crate::history::{KeepOrder, PaceLayered, sink_speed};
 
 use super::model::{self, Key, OrderModel as _, Row, World};
+use super::campaign::{self, Campaign};
 use super::{Broken, History, Law, Laws, domain, history_pipes};
 
 /// Both history operators, under `laws`, over one history.
@@ -58,43 +56,43 @@ pub fn check(h: &History, laws: Laws) {
     }
 }
 
-proptest! {
-    #![proptest_config(Config {
-        failure_persistence: None,
-        ..Config::default()
-    })]
-
-    /// The replay law, over correlated worlds: an initial world and a
-    /// sequence of small edits, with the batch at each step the difference
-    /// of two worlds and the model a fold over every world so far.
-    #[test]
-    fn history_every_operator_holds_on_a_history_of_small_edits(
-        script in domain::script(24)
-    ) {
-        check(&domain::build(&script), Laws::ALL);
-    }
+/// The replay law, over correlated worlds: an initial world and a
+/// sequence of small edits, with the batch at each step the difference
+/// of two worlds and the model a fold over every world so far. A
+/// [`campaign`]: seeds 1, 2 and 3 and a random one.
+#[test]
+fn history_every_operator_holds_on_a_history_of_small_edits() {
+    campaign::run(
+        &Campaign::default_budget(
+            module_path!(),
+            "history_every_operator_holds_on_a_history_of_small_edits",
+        ),
+        &domain::script(24),
+        |script| check(&domain::build(&script), Laws::ALL),
+    );
 }
 
-proptest! {
-    #![proptest_config(Config {
-        cases: 300,
-        failure_persistence: None,
-        ..Config::default()
-    })]
-
-    /// Fewer cases over shorter histories than `law_tests`'s long run, and
-    /// the reason is the model: a replay folds every world so far, so a
-    /// history of `n` steps costs the model `O(n²)` where a recompute of
-    /// the latest world costs it `O(n)`. Three hundred histories of sixty
-    /// steps is about the same total work as that test's two thousand of
-    /// a hundred and twenty, and it is what found the window bug
-    /// `PaceLayered::window` documents — at step thirty of a history the
-    /// default run never reaches.
-    #[test]
-    #[ignore = "slow: the long run (see the module docs)"]
-    fn replay_long_histories(script in domain::script(60)) {
-        check(&domain::build(&script), Laws::ALL);
-    }
+/// Fewer cases over shorter histories than `law_tests`'s long run, and
+/// the reason is the model: a replay folds every world so far, so a
+/// history of `n` steps costs the model `O(n²)` where a recompute of
+/// the latest world costs it `O(n)`. Three hundred histories of sixty
+/// steps is about the same total work as that test's two thousand of
+/// a hundred and twenty, and it is what found the window bug
+/// `PaceLayered::window` documents — at step thirty of a history the
+/// default run never reaches.
+#[test]
+#[ignore = "slow: the long run (see the module docs)"]
+fn replay_long_histories() {
+    campaign::run(
+        &Campaign {
+            module: module_path!(),
+            name: "replay_long_histories",
+            budget: 300,
+            ignored: true,
+        },
+        &domain::script(60),
+        |script| check(&domain::build(&script), Laws::ALL),
+    );
 }
 
 /// Twenty rows at once, then the top row removed nineteen times. Random

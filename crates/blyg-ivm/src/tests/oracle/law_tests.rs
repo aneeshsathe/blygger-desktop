@@ -14,14 +14,12 @@
 //! [`param_tests`](super::param_tests), because it needs a schedule of
 //! parameter changes as well as a history.
 
-use proptest::prelude::*;
-use proptest::test_runner::Config;
-
 use crate::Illegal;
 use crate::delta::{Batch, Delta};
 use crate::ops::{CountBy, Ordered};
 
 use super::model::{self, Key, Row};
+use super::campaign::{self, Campaign};
 use super::{Broken, History, Laws, OrderedLike, Stage, domain, pipes};
 
 /// Every operator and both chains, under `laws`, over one history.
@@ -81,35 +79,34 @@ pub fn check(h: &History, laws: Laws) {
     }
 }
 
-proptest! {
-    #![proptest_config(Config {
-        failure_persistence: None,
-        ..Config::default()
-    })]
-
-    /// (a) to (f), over correlated worlds: an initial world and a sequence
-    /// of small edits, with the batch at each step the difference of two
-    /// worlds.
-    #[test]
-    fn law_every_operator_holds_on_a_history_of_small_edits(
-        script in domain::script(24)
-    ) {
-        check(&domain::build(&script), Laws::ALL);
-    }
+/// (a) to (f), over correlated worlds: an initial world and a sequence
+/// of small edits, with the batch at each step the difference of two
+/// worlds. A [`campaign`]: seeds 1, 2 and 3 and a random one.
+#[test]
+fn law_every_operator_holds_on_a_history_of_small_edits() {
+    campaign::run(
+        &Campaign::default_budget(
+            module_path!(),
+            "law_every_operator_holds_on_a_history_of_small_edits",
+        ),
+        &domain::script(24),
+        |script| check(&domain::build(&script), Laws::ALL),
+    );
 }
 
-proptest! {
-    #![proptest_config(Config {
-        cases: 2000,
-        failure_persistence: None,
-        ..Config::default()
-    })]
-
-    #[test]
-    #[ignore = "slow: the long run (see the module docs)"]
-    fn law_long_histories(script in domain::script(120)) {
-        check(&domain::build(&script), Laws::ALL);
-    }
+#[test]
+#[ignore = "slow: the long run (see the module docs)"]
+fn law_long_histories() {
+    campaign::run(
+        &Campaign {
+            module: module_path!(),
+            name: "law_long_histories",
+            budget: 2000,
+            ignored: true,
+        },
+        &domain::script(120),
+        |script| check(&domain::build(&script), Laws::ALL),
+    );
 }
 
 /// Twenty rows at once, then the top row removed nineteen times. The
