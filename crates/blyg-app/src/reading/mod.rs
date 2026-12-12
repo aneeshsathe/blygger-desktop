@@ -102,6 +102,8 @@ pub(crate) mod original;
 // --- responses --- (issue #7)
 pub(crate) mod responses;
 mod subscriptions;
+#[cfg(test)]
+mod trash_tests;
 // --- stub quotes --- the stub editor's hint line and passage chooser.
 pub(crate) mod stub_bar;
 mod versions;

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Blygger Studio API",
-    "version": "7.4.0",
+    "version": "7.5.0",
     "description": "Private authoring and reading API. Protocol files remain a separate public interface."
   },
   "servers": [
@@ -647,6 +647,10 @@
           "avatarMediaId": {
             "type": "string"
           },
+          "socialAvatar": {
+            "type": "boolean",
+            "description": "Use the avatar as the social preview image of an item that has no image of its own. On by default; off, such an item unfurls as a text card."
+          },
           "aiModel": {
             "type": "string"
           },
@@ -669,7 +673,7 @@
           },
           "changeCategoryInNote": {
             "type": "boolean",
-            "description": "Lead the changelog note with the classifier's category, in the publish dialog where the author sees it. Matters only while aiModelClassify is set."
+            "description": "Lead the changelog note with the change's category: the classifier's, in the publish dialog where the author sees it, or, with no aiModelClassify, the drafted note's own judgement."
           },
           "feedPrompt": {
             "type": "string"
@@ -868,6 +872,10 @@
             "type": "boolean",
             "description": "Link the blogroll's OPML file in the links section, when the blogroll is not empty."
           },
+          "linksBlogroll": {
+            "type": "boolean",
+            "description": "List each blogroll entry as its own link in the links section. Off by default."
+          },
           "linksBlyggerOrg": {
             "type": "boolean",
             "description": "Link blygger.org in the links section."
@@ -966,6 +974,7 @@
           "siteUrl",
           "timezone",
           "avatarMediaId",
+          "socialAvatar",
           "aiModel",
           "aiModelTk",
           "aiModelChangelog",
@@ -1000,6 +1009,7 @@
           "linksExternal",
           "linksCollections",
           "linksOpml",
+          "linksBlogroll",
           "linksBlyggerOrg",
           "linksBlyggerCom",
           "bgFlagDisagreement",
@@ -1169,6 +1179,78 @@
           "titleFollowsSource",
           "background",
           "hopperFeedUrl"
+        ]
+      },
+      "TrashedSubscription": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The subscription's own id, kept: a restore brings it back under it."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "blyg",
+              "rss"
+            ]
+          },
+          "origin": {
+            "type": "string"
+          },
+          "feedUrl": {
+            "type": "string"
+          },
+          "hopperFeedUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "trashedAt": {
+            "type": "string"
+          },
+          "purgeAfter": {
+            "type": "string",
+            "description": "When the daily tick deletes it for good: 30 days after trashedAt."
+          },
+          "kept": {
+            "type": "object",
+            "properties": {
+              "hopperItems": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "signals": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "readMarks": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "hopperItems",
+              "signals",
+              "readMarks"
+            ],
+            "description": "The owner's marks a restore brings back. The items themselves are re-imported from the source."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "origin",
+          "feedUrl",
+          "hopperFeedUrl",
+          "title",
+          "trashedAt",
+          "purgeAfter",
+          "kept"
         ]
       },
       "Dictionary": {
@@ -9042,6 +9124,10 @@
                   "avatarMediaId": {
                     "type": "string"
                   },
+                  "socialAvatar": {
+                    "type": "boolean",
+                    "description": "Use the avatar as the social preview image of an item that has no image of its own. On by default; off, such an item unfurls as a text card."
+                  },
                   "aiModel": {
                     "type": "string"
                   },
@@ -9064,7 +9150,7 @@
                   },
                   "changeCategoryInNote": {
                     "type": "boolean",
-                    "description": "Lead the changelog note with the classifier's category, in the publish dialog where the author sees it. Matters only while aiModelClassify is set."
+                    "description": "Lead the changelog note with the change's category: the classifier's, in the publish dialog where the author sees it, or, with no aiModelClassify, the drafted note's own judgement."
                   },
                   "feedPrompt": {
                     "type": "string"
@@ -9253,6 +9339,10 @@
                   "linksOpml": {
                     "type": "boolean",
                     "description": "Link the blogroll's OPML file in the links section, when the blogroll is not empty."
+                  },
+                  "linksBlogroll": {
+                    "type": "boolean",
+                    "description": "List each blogroll entry as its own link in the links section. Off by default."
                   },
                   "linksBlyggerOrg": {
                     "type": "boolean",
@@ -10325,6 +10415,7 @@
             ]
           }
         ],
+        "description": "Unsubscribe. The subscription moves to the trash for 30 days with its hopper memberships, thumbs and read marks; its imported items are deleted. Restore it, or subscribe to the same source again, to bring the marks back (ROADMAP row 182).",
         "parameters": [
           {
             "schema": {
@@ -10869,6 +10960,527 @@
                   "required": [
                     "ok",
                     "changed"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/subscription-trash": {
+      "get": {
+        "operationId": "listSubscriptionTrash",
+        "tags": [
+          "studio"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          },
+          {
+            "ownerOAuth": [
+              "owner:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Previously accepted ETag for this exact resource and request context."
+            },
+            "required": false,
+            "description": "Previously accepted ETag for this exact resource and request context.",
+            "name": "if-none-match",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Validator for this representation."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TrashedSubscription"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified. No body; reuse the representation paired with the supplied ETag.",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/subscription-trash/{id}/restore": {
+      "post": {
+        "operationId": "restoreSubscription",
+        "tags": [
+          "studio"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          },
+          {
+            "ownerOAuth": [
+              "owner:manage"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subscription"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/subscription-trash/{id}": {
+      "delete": {
+        "operationId": "purgeSubscriptionTrash",
+        "tags": [
+          "studio"
+        ],
+        "security": [
+          {
+            "ownerSession": []
+          },
+          {
+            "ownerOAuth": [
+              "owner:manage"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
                   ]
                 }
               }

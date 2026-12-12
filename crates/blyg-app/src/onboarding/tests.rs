@@ -977,6 +977,13 @@ fn do_step(e: &mut Env, id: &str) {
         "opml" => e
             .view
             .update_in(e.cx, |v, window, cx| v.opml_pick(window, cx)),
+        // --- 0.33.0 --- a click on the trashed sample source's Restore.
+        "trash" => {
+            let b =
+                e.cx.debug_bounds("trash-restore-0")
+                    .expect("the trash step shows a trashed source");
+            e.cx.simulate_click(b.center(), gpui_kit::Modifiers::none());
+        }
         // A click on ⋯ (the chip's own call).
         "slots" => e.view.update_in(e.cx, |v, window, cx| {
             let item = v

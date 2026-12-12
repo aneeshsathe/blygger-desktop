@@ -1904,6 +1904,12 @@ mod shelf_tests; // --- shelf ---
 mod trails_tests; // --- trails ---
 
 #[cfg(test)]
+mod trash_tests;
+
+#[cfg(test)]
+mod trash_model_tests;
+
+#[cfg(test)]
 mod speed_tests; // lazy re-indexing, the read-only connection
 
 #[cfg(test)]

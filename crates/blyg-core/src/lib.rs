@@ -51,6 +51,8 @@ pub mod synth;
 pub mod text; // --- unicode --- §5 text rules (decision #103)
 pub mod tk;
 pub mod trails; // --- trails ---
+#[cfg(test)]
+mod trash_tests;
 pub mod upkeep; // --- upkeep --- stale quotes, signals
 mod util;
 pub mod wait; // the one sleep (crates' clippy.toml)

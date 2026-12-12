@@ -85,6 +85,7 @@ fn key_actions(k: Key) -> &'static [&'static str] {
         | Key::StreamDate // a click on a card's date (`stream::render_card`)
         | Key::MoreMenu
         | Key::Parts // `p`: reading_key_down
+        | Key::TrashRestore // a click on a trashed source's Restore
         | Key::ConflictAnswered => &[],
     }
 }
