@@ -1234,10 +1234,15 @@ impl MainView {
                 .flex_col()
                 .gap(px(3.))
                 .children(items.iter().enumerate().map(|(i, item)| {
-                    let marker = match ordered {
-                        Some(start) => format!("{}.", *start as usize + i),
-                        None => "•".into(),
+                    // A task item's ☐/☑ hangs where the bullet goes (the
+                    // published page's `li.task`).
+                    let task = blyg_render::split_task(item);
+                    let marker = match (&task, ordered) {
+                        (Some((done, _)), _) => if *done { "☑" } else { "☐" }.into(),
+                        (None, Some(start)) => format!("{}.", *start as usize + i),
+                        (None, None) => "•".into(),
                     };
+                    let item = task.map_or_else(|| item.clone(), |(_, rest)| rest);
                     div()
                         .flex()
                         .gap(px(8.))
@@ -1255,7 +1260,7 @@ impl MainView {
                                 .flex()
                                 .flex_col()
                                 .gap(px(4.))
-                                .children(self.render_blocks(item, post, n, cx)),
+                                .children(self.render_blocks(&item, post, n, cx)),
                         )
                 }))
                 .into_any_element(),
@@ -1270,14 +1275,22 @@ impl MainView {
                 .child(code.clone())
                 .into_any_element(),
             Block::Rule => div().h(px(1.)).my(px(4.)).bg(p.line).into_any_element(),
-            Block::Image { alt, .. } => placeholder(
-                p,
-                if alt.trim().is_empty() {
-                    "▣ image".to_string()
-                } else {
-                    format!("▣ image · {}", alt.trim())
-                },
-            ),
+            Block::Image {
+                alt, width, height, ..
+            } => {
+                let mut label = "▣ image".to_string();
+                if !alt.trim().is_empty() {
+                    label.push_str(&format!(" · {}", alt.trim()));
+                }
+                // The author's size (spec §16.10), as written.
+                match (width, height) {
+                    (Some(w), Some(h)) => label.push_str(&format!(" · {w} × {h}")),
+                    (Some(w), None) => label.push_str(&format!(" · {w} wide")),
+                    (None, Some(h)) => label.push_str(&format!(" · {h} high")),
+                    (None, None) => {}
+                }
+                placeholder(p, label)
+            }
             Block::Embed { url } => placeholder(p, format!("▶ video · {}", vm::host(url))),
             Block::Table => placeholder(p, "▦ table · open the post to see it".into()),
             Block::Transclusion { id, excerpt } => {
@@ -1326,6 +1339,11 @@ impl MainView {
             });
             match &label {
                 Some((l, ..)) => text.push_str(l),
+                // GPUI can't raise or lower a run: x^2^ reads x², and
+                // text with no such letters stays as written.
+                None if s.sup || s.sub => text.push_str(
+                    &blyg_render::scripted(&s.text, s.sup).unwrap_or_else(|| s.text.clone()),
+                ),
                 None => text.push_str(&s.text),
             }
             let r = start..text.len();
@@ -1344,6 +1362,10 @@ impl MainView {
             }
             if s.code {
                 st.background_color = Some(p.sel);
+                styled = true;
+            }
+            if s.mark {
+                st.background_color = Some(p.amber.opacity(0.3));
                 styled = true;
             }
             if s.strike {

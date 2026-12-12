@@ -17,6 +17,12 @@
 //! - line breaks around code blocks, list items and empty blockquotes, where
 //!   the port's renderer differs from markdown-it's `renderToken`.
 //!
+//! And the studio's plugins (studio 0.78, `markdown.ts`): `^sup^` and
+//! `~sub~` (markdown-it-sup 2.0.0, markdown-it-sub 2.0.0), `==mark==`
+//! (markdown-it-mark 4.0.0, the strikethrough algorithm on `=`), task-list
+//! boxes (`task-lists.ts`) and author-sized images (`image-size.ts`, spec
+//! §16.10).
+//!
 //! The result is byte-identical to the Worker on the parity corpus, all 652
 //! CommonMark spec examples and the linkify test vectors (see docs/RENDER.md).
 
@@ -70,6 +76,8 @@ fn engine() -> &'static MarkdownIt {
         inline::escape::add(&mut md);
         inline::backticks::add(&mut md);
         emph::add_with::<'~', 2, true>(&mut md, || Node::new(Strikethrough { marker: '~' }));
+        // markdown-it-mark: strikethrough's rule on `==`.
+        emph::add_with::<'=', 2, true>(&mut md, || Node::new(Mark));
         emph::add_with::<'*', 1, true>(&mut md, || Node::new(Em { marker: '*' }));
         emph::add_with::<'_', 1, false>(&mut md, || Node::new(Em { marker: '_' }));
         emph::add_with::<'*', 2, true>(&mut md, || Node::new(Strong { marker: '*' }));
@@ -92,8 +100,24 @@ fn engine() -> &'static MarkdownIt {
         md.inline.add_rule::<LinkifyInline>();
         // `$…$` / `$$…$$` (studio 0.62, decision #105).
         md.inline.add_rule::<crate::math::MathInline>();
+        // `~sub~` before the `~` pair rule: markdown-it's strikethrough
+        // passes on a lone `~` (a run of two or more is its own), and the
+        // pair rule here would otherwise take it as text.
+        md.inline
+            .add_rule::<ScriptScanner<'~'>>()
+            .before::<emph::EmphPairScanner<'~', true>>();
+        md.inline.add_rule::<ScriptScanner<'^'>>();
         md
     })
+}
+
+/// The engine's parse plus the studio's core rules that run after the
+/// inline pass and before linkify (`image_size`, `task_lists`).
+fn parse(src: &str) -> Node {
+    let mut root = engine().parse(src);
+    size_images(&mut root);
+    task_lists(&mut root);
+    root
 }
 
 /// Render Markdown exactly as the Worker's `renderMarkdown` does.
@@ -101,7 +125,7 @@ fn engine() -> &'static MarkdownIt {
 /// With `line_of` set, every top-level block gets a `data-line` attribute:
 /// `line_of(n)` maps line `n` of `src` (0-based) to the line to report.
 pub(crate) fn render(src: &str, line_of: Option<&dyn Fn(usize) -> usize>) -> (String, MdStats) {
-    let mut root = engine().parse(src);
+    let mut root = parse(src);
     let mut stats = MdStats::default();
     linkify_core(&mut root);
     stats.videos = count_videos(&root);
@@ -129,7 +153,7 @@ pub(crate) fn render(src: &str, line_of: Option<&dyn Fn(usize) -> usize>) -> (St
 /// links turned into [`YtFacade`]s), for `native.rs`. Rendering never uses
 /// this, so it can't change the published HTML.
 pub(crate) fn parse_tree(src: &str) -> Node {
-    let mut root = engine().parse(src);
+    let mut root = parse(src);
     linkify_core(&mut root);
     youtube_facades(&mut root);
     root
@@ -343,27 +367,22 @@ impl NodeValue for Linkified {
     }
 }
 
-fn scheme_before(pending: &str) -> Option<&str> {
-    // /(?:^|[^a-z0-9.+-])([a-z][a-z0-9.+-]*)$/i
-    let bytes = pending.as_bytes();
-    let mut start = bytes.len();
-    while start > 0 {
-        let c = bytes[start - 1];
-        if c.is_ascii_alphanumeric() || matches!(c, b'.' | b'+' | b'-') {
-            start -= 1;
-        } else {
-            break;
-        }
+/// The scheme before the `://` at `pos` (markdown-it 14.3.3
+/// `rules_inline/linkify.mjs`): scheme characters read back from `src`, at
+/// most 10 and no more than the pending text holds, starting with a letter.
+/// The pending text bounds the scan, not supplies it: when another rule
+/// skips tokens (`^sup^` looking for its closing marker) the pending text is
+/// the caller's, and a scheme the skip passed over still counts.
+fn scheme_before<'s>(src: &'s str, pos: usize, pending: &str) -> Option<&'s str> {
+    let is_scheme = |c: u8| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'+' | b'-');
+    let bytes = src.as_bytes();
+    // Scheme characters are ASCII, so counting them counts UTF-16 units too.
+    let min = pos - 10.min(pending.encode_utf16().count()).min(pos);
+    let mut start = pos;
+    while start > min && is_scheme(bytes[start - 1]) {
+        start -= 1;
     }
-    // The run must start with a letter; if it does not, try later start points.
-    let run = &pending[start..];
-    let first_alpha = run.bytes().position(|c| c.is_ascii_alphabetic())?;
-    // A later start is only valid if preceded by [^a-z0-9.+-]: inside the run
-    // every byte is in that set, so only the run's own start qualifies.
-    if first_alpha != 0 {
-        return None;
-    }
-    Some(run)
+    (start != pos && bytes[start].is_ascii_alphabetic()).then(|| &src[start..pos])
 }
 
 struct LinkifyInline;
@@ -379,11 +398,8 @@ impl LinkifyInline {
         if !src.as_bytes()[pos..].starts_with(b"://") {
             return None;
         }
-        let proto = scheme_before(state.trailing_text_get())?;
+        let proto = scheme_before(&state.src, pos, state.trailing_text_get())?;
         let proto_len = proto.len();
-        if proto_len > pos || state.src.get(pos - proto_len..pos) != Some(proto) {
-            return None;
-        }
         let m = linkify::match_at_start(&state.src[pos - proto_len..])?;
         let mut url = m.url;
         if url.len() <= proto_len {
@@ -656,12 +672,13 @@ impl NodeValue for BlygImage {
     fn render(&self, node: &Node, fmt: &mut dyn Renderer) {
         let mut alt = String::new();
         inline_as_text(&node.children, &mut alt);
-        let mut attrs = node.attrs.clone();
-        attrs.push(("src", self.url.clone()));
-        attrs.push(("alt", alt));
+        // markdown-it's own attributes first; `width`/`height` (set on the
+        // image by `size_images`) follow, as `attrSet` appends them.
+        let mut attrs = vec![("src", self.url.clone()), ("alt", alt)];
         if let Some(title) = &self.title {
             attrs.push(("title", title.clone()));
         }
+        attrs.extend(node.attrs.iter().cloned());
         fmt.self_close("img", &attrs);
     }
 }
@@ -801,6 +818,262 @@ fn rewrite_containers(node: &mut Node) {
             child.replace(Item);
         } else if child.is::<Blockquote>() {
             child.replace(Quote);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Studio 0.78 formatting: `^sup^`, `~sub~`, `==mark==`, task lists, image sizes
+
+/// `<sup>` (markdown-it-sup): its one child is the text between the markers.
+#[derive(Debug)]
+pub struct Sup;
+
+/// `<sub>` (markdown-it-sub).
+#[derive(Debug)]
+pub struct Sub;
+
+/// `<mark>` (markdown-it-mark).
+#[derive(Debug)]
+pub struct Mark;
+
+fn render_tag(tag: &str, node: &Node, fmt: &mut dyn Renderer) {
+    fmt.open(tag, &node.attrs);
+    fmt.contents(&node.children);
+    fmt.close(tag);
+}
+
+impl NodeValue for Sup {
+    fn render(&self, node: &Node, fmt: &mut dyn Renderer) {
+        render_tag("sup", node, fmt);
+    }
+}
+
+impl NodeValue for Sub {
+    fn render(&self, node: &Node, fmt: &mut dyn Renderer) {
+        render_tag("sub", node, fmt);
+    }
+}
+
+impl NodeValue for Mark {
+    fn render(&self, node: &Node, fmt: &mut dyn Renderer) {
+        render_tag("mark", node, fmt);
+    }
+}
+
+/// markdown-it-sup and markdown-it-sub (one rule, the marker apart): from a
+/// lone marker to the next one the inline parser doesn't skip as part of a
+/// token, holding no unescaped whitespace. What's between is one text node,
+/// backslash escapes undone: no markup inside.
+struct ScriptScanner<const MARKER: char>;
+
+impl<const MARKER: char> InlineRule for ScriptScanner<MARKER> {
+    const MARKER: char = MARKER;
+
+    // "don't run any pairs in validation mode"
+    fn check(_: &mut InlineState) -> Option<usize> {
+        None
+    }
+
+    fn run(state: &mut InlineState) -> Option<(Node, usize)> {
+        let start = state.pos;
+        let max = state.pos_max;
+        let rest = &state.src[start..max];
+        if !rest.starts_with(MARKER) || (MARKER == '~' && rest[1..].starts_with('~')) {
+            return None;
+        }
+        if start + 2 >= max {
+            return None;
+        }
+        let md = state.md;
+        state.pos = start + 1;
+        let mut found = false;
+        while state.pos < max {
+            if state.src[state.pos..].starts_with(MARKER) {
+                found = true;
+                break;
+            }
+            md.inline.skip_token(state);
+        }
+        let end = state.pos;
+        state.pos = start;
+        if !found || end == start + 1 {
+            return None;
+        }
+        let content = &state.src[start + 1..end];
+        if has_unescaped_space(content) {
+            return None;
+        }
+        let mut text = Node::new(Text {
+            content: unescape_script(content),
+        });
+        text.srcmap = state.get_map(start + 1, end);
+        let mut node = if MARKER == '^' {
+            Node::new(Sup)
+        } else {
+            Node::new(Sub)
+        };
+        node.children.push(text);
+        Some((node, end + 1 - start))
+    }
+}
+
+/// `/(^|[^\\])(\\\\)*\s/`: whitespace after an even run of backslashes.
+fn has_unescaped_space(s: &str) -> bool {
+    let mut slashes = 0;
+    for c in s.chars() {
+        if crate::util::is_js_ws(c) && slashes % 2 == 0 {
+            return true;
+        }
+        slashes = if c == '\\' { slashes + 1 } else { 0 };
+    }
+    false
+}
+
+/// `content.replace(/\\([ \\!"#$%&'()*+,./:;<=>?@[\]^_`{|}~-])/g, '$1')`.
+fn unescape_script(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        match chars.peek() {
+            Some(&n) if c == '\\' && (n == ' ' || n.is_ascii_punctuation()) => {
+                out.push(n);
+                chars.next();
+            }
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// The task-list box (`task-lists.ts`): a text glyph in a span, never an
+/// `<input>`, so it survives every sanitizer and reads as a box in plain
+/// text.
+#[derive(Debug)]
+pub struct TaskBox {
+    pub done: bool,
+}
+
+impl TaskBox {
+    pub fn glyph(&self) -> &'static str {
+        if self.done { "☑" } else { "☐" }
+    }
+}
+
+impl NodeValue for TaskBox {
+    fn render(&self, _: &Node, fmt: &mut dyn Renderer) {
+        fmt.text_raw(&format!(
+            "<span class=\"task-box\">{}</span> ",
+            self.glyph()
+        ));
+    }
+}
+
+/// `task-lists.ts`: a list item whose first paragraph opens with `[ ] `,
+/// `[x] ` or `[X] ` gets the box in place of the marker and `class="task"`.
+fn task_lists(root: &mut Node) {
+    root.walk_mut(|node, _| {
+        if !node.is::<ListItem>() {
+            return;
+        }
+        // A tight item holds its first paragraph's inline nodes directly.
+        let tight = match node.children.first() {
+            Some(p) if p.is::<Paragraph>() => false,
+            Some(t) if t.is::<Text>() => true,
+            _ => return,
+        };
+        let inline = if tight {
+            &mut node.children
+        } else {
+            &mut node.children[0].children
+        };
+        let Some(first) = inline.first_mut().and_then(|n| n.cast_mut::<Text>()) else {
+            return;
+        };
+        let done = match first.content.get(..4) {
+            Some("[ ] ") => false,
+            Some("[x] " | "[X] ") => true,
+            _ => return,
+        };
+        first.content.drain(..4);
+        inline.insert(0, Node::new(TaskBox { done }));
+        node.attrs.push(("class", "task".to_string()));
+    });
+}
+
+/// `image-size.ts` (spec §16.10, decision #75): `{width=…}` / `{height=…}`
+/// straight after an image, each a bare integer or a percentage, sets the
+/// attribute and leaves the text. Anything else in the braces stays text.
+fn size_images(node: &mut Node) {
+    for i in 1..node.children.len() {
+        let (before, after) = node.children.split_at_mut(i);
+        let image = &mut before[i - 1];
+        if !image.is::<Image>() {
+            continue;
+        }
+        let Some(text) = after[0].cast_mut::<Text>() else {
+            continue;
+        };
+        let Some(size) = image_size(&text.content) else {
+            continue;
+        };
+        if let Some(w) = size.width {
+            image.attrs.push(("width", w));
+        }
+        if let Some(h) = size.height {
+            image.attrs.push(("height", h));
+        }
+        text.content.drain(..size.length);
+    }
+    for child in node.children.iter_mut() {
+        size_images(child);
+    }
+}
+
+/// What an attribute block after an image sets.
+#[derive(Debug, PartialEq, Eq)]
+struct ImageSize {
+    /// Bytes of the block, braces included.
+    length: usize,
+    width: Option<String>,
+    height: Option<String>,
+}
+
+/// `parseImageSize`: `/^\{\s*((?:width|height)=\d+%?(?:\s+(?:width|height)=\d+%?)*)\s*\}/`,
+/// with no key twice and no `0` or `0%`.
+fn image_size(text: &str) -> Option<ImageSize> {
+    let mut rest = text
+        .strip_prefix('{')?
+        .trim_start_matches(crate::util::is_js_ws);
+    let mut size = ImageSize {
+        length: 0,
+        width: None,
+        height: None,
+    };
+    loop {
+        let (slot, after) = if let Some(r) = rest.strip_prefix("width=") {
+            (&mut size.width, r)
+        } else {
+            (&mut size.height, rest.strip_prefix("height=")?)
+        };
+        let digits = after.bytes().take_while(u8::is_ascii_digit).count();
+        if digits == 0 {
+            return None;
+        }
+        let len = digits + usize::from(after[digits..].starts_with('%'));
+        let value = &after[..len];
+        if slot.is_some() || value == "0" || value == "0%" {
+            return None;
+        }
+        *slot = Some(value.to_string());
+        let tail = &after[len..];
+        rest = tail.trim_start_matches(crate::util::is_js_ws);
+        if let Some(r) = rest.strip_prefix('}') {
+            size.length = text.len() - r.len();
+            return Some(size);
+        }
+        if rest.len() == tail.len() {
+            return None; // a pair must be followed by whitespace or `}`
         }
     }
 }

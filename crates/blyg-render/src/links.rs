@@ -232,10 +232,19 @@ pub fn anchor_label(content_html: &str) -> Option<String> {
     (!excerpt.is_empty()).then(|| format!("“{excerpt}”"))
 }
 
-/// `/^\s*<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/i`: the inner HTML of a heading
-/// that opens the document.
+/// preview.ts `LEADING_HEADING`,
+/// `/^\s*(?:<div class="blyg-tk-gen">\s*)?<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/i`:
+/// the inner HTML of a heading that opens the document, also as the first
+/// thing in a generated block, so an AI-disclosed post keeps its title
+/// (studio 0.78).
 fn leading_heading(html: &str) -> Option<&str> {
-    let s = html.trim_start_matches(is_js_ws);
+    const GENERATED: &str = "<div class=\"blyg-tk-gen\">";
+    let mut s = html.trim_start_matches(is_js_ws);
+    if s.get(..GENERATED.len())
+        .is_some_and(|p| p.eq_ignore_ascii_case(GENERATED))
+    {
+        s = s[GENERATED.len()..].trim_start_matches(is_js_ws);
+    }
     let b = s.as_bytes();
     let opens = b.len() >= 3
         && b[0] == b'<'
