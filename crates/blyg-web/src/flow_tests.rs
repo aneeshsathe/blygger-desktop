@@ -273,6 +273,27 @@ fn the_rank_waits_for_the_reading_list() {
     );
 }
 
+/// Opening on Reading with nothing held drew the Feed while it filled:
+/// your posts, then the list's first page, then the whole list, then the
+/// rank, each moving cards that were on show (flow pass: 30-50 cards
+/// removed and put back per journey). A first start shows the stream's
+/// placeholder until the list and its rank are in, or 1.5 s, whichever
+/// is first (a long list still shows its first page soon).
+#[test]
+fn a_first_start_on_reading_draws_the_feed_once() {
+    let live = www("live.js");
+    assert!(live.contains("S.readingFill = true"), "the start holds the stream");
+    assert!(live.contains("setTimeout(fillDone, FILL_MAX_MS)"), "for at most a while");
+    assert!(www("core.js").contains("export function fillDone"));
+    assert!(www("web-reading.js").contains("fillDone()"), "the rank ends the hold");
+    for f in ["desk.js", "phone.js"] {
+        assert!(
+            www(f).contains("R.rows.length && !S.readingFill"),
+            "{f} shows the placeholder while held"
+        );
+    }
+}
+
 /// "Loading Burrow…" flashed for a few frames on a fast start (a spinner
 /// shorter than 150 ms). It appears only when the start is slow.
 #[test]
