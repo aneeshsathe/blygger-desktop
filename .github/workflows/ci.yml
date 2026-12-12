@@ -141,6 +141,31 @@ jobs:
           brew list llvm >/dev/null 2>&1 || brew install llvm
           BLYG_WEB_TOOLS="$HOME/blyg-web-tools" ./crates/blyg-web/serve.sh --build-only
 
+  # The web app's JavaScript oracles (crates/blyg-web/oracles): laws its
+  # one door to the network (www/net.js) keeps, judged in Node with fixed
+  # seeds plus one random seed (a failure prints its replay line). No
+  # cargo build, so a small runner; gated like the Rust jobs, so a
+  # screenshots-only pull request and the weekly advisory run skip it.
+  web-oracles:
+    name: web oracles
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: crates/blyg-web/package-lock.json
+
+      - name: Web oracles
+        run: scripts/check.sh web-oracles
+
   # Windows is a supported platform: the same checks (and, in the
   # windows-package job, a release build). Tests that need macOS are
   # cfg(target_os = "macos"); see "Keeping Windows building" in
