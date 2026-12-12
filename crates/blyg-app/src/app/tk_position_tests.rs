@@ -198,7 +198,11 @@ fn what_it_names() {
     let old = "[TK]summarise[=]The model's words.[/TK]";
     let new = "[TK]opening[=]By hand.[/TK]\n\n[TK]summarise[=]The model's words.[/TK]";
     let s = position_shift(old, &[true], new).expect("a scope in front of a generated one");
-    assert_eq!(s.mislabelled, vec![0], "the hand-written scope takes the label");
+    assert_eq!(
+        s.mislabelled,
+        vec![0],
+        "the hand-written scope takes the label"
+    );
     assert_eq!(s.unlabelled, vec![1], "the generated one loses it");
     // After the generated scopes: nothing moves.
     let after = "[TK]summarise[=]The model's words.[/TK]\n\n[TK]closing[=]By hand.[/TK]";

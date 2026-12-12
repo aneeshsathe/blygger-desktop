@@ -42,8 +42,8 @@ use proptest::prelude::*;
 use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 
 use crate::app::format::text::{
-    FormatEdit, ImageSize, Mark, TABLE_SKELETON, image_size_edit, link_edit, mark_edit,
-    table_edit, task_edit,
+    FormatEdit, ImageSize, Mark, TABLE_SKELETON, image_size_edit, link_edit, mark_edit, table_edit,
+    task_edit,
 };
 use crate::app::format::{Emphasis, emphasis};
 
@@ -70,9 +70,18 @@ fn marks_wrap_unwrap_and_refuse_as_studio_does() {
     let t = "a ~~word~~ b";
     assert_eq!(run(mark_edit(t, 4, 8, Mark::Strike), t), "a «word» b");
     assert_eq!(run(mark_edit(t, 2, 10, Mark::Strike), t), "a «word» b");
-    assert_eq!(run(mark_edit("x2", 1, 2, Mark::Superscript), "x2"), "x^«2»^");
-    assert_eq!(run(mark_edit("H2O", 1, 2, Mark::Subscript), "H2O"), "H~«2»~O");
-    assert_eq!(run(mark_edit("a b", 2, 2, Mark::Highlight), "a b"), "a ==«»==b");
+    assert_eq!(
+        run(mark_edit("x2", 1, 2, Mark::Superscript), "x2"),
+        "x^«2»^"
+    );
+    assert_eq!(
+        run(mark_edit("H2O", 1, 2, Mark::Subscript), "H2O"),
+        "H~«2»~O"
+    );
+    assert_eq!(
+        run(mark_edit("a b", 2, 2, Mark::Highlight), "a b"),
+        "a ==«»==b"
+    );
     assert_eq!(mark_edit("a b c", 0, 3, Mark::Superscript), None);
     assert_eq!(
         Mark::Superscript.refused(),
@@ -81,12 +90,18 @@ fn marks_wrap_unwrap_and_refuse_as_studio_does() {
     assert_eq!(mark_edit("a\nb", 0, 3, Mark::Subscript), None);
     // A subscript's `~` beside a strike's `~~` is the strike's.
     let t = "a ~~word~~ b";
-    assert_eq!(run(mark_edit(t, 4, 8, Mark::Subscript), t), "a ~~~«word»~~~ b");
+    assert_eq!(
+        run(mark_edit(t, 4, 8, Mark::Subscript), t),
+        "a ~~~«word»~~~ b"
+    );
 }
 
 #[test]
 fn links_as_studio_writes_them() {
-    assert_eq!(run(Some(link_edit("go here", 3, 7)), "go here"), "go [here](«»)");
+    assert_eq!(
+        run(Some(link_edit("go here", 3, 7)), "go here"),
+        "go [here](«»)"
+    );
     assert_eq!(run(Some(link_edit("ab", 1, 1)), "ab"), "a[«»]()b");
     let t = "see https://blyg.example.com/x";
     assert_eq!(
@@ -143,10 +158,7 @@ fn tables_from_nothing_and_from_a_spreadsheet() {
 fn image_sizes_replace_only_the_size_block() {
     let t = "![a](media/x.png) after";
     let e = image_size_edit(t, 2, ImageSize::Small).unwrap();
-    assert_eq!(
-        run(Some(e), t),
-        "![a](media/x.png){width=33%}«» after"
-    );
+    assert_eq!(run(Some(e), t), "![a](media/x.png){width=33%}«» after");
     let t = "![a](x.png){width=66%}";
     assert_eq!(
         image_size_edit(t, 1, ImageSize::Small).unwrap().apply(t),
@@ -163,7 +175,10 @@ fn image_sizes_replace_only_the_size_block() {
         "the caret away from an image"
     );
     assert_eq!(ImageSize::Medium.width(), Some("66%"));
-    assert_eq!(crate::app::format::text::NO_IMAGE, "Put the cursor on an image first.");
+    assert_eq!(
+        crate::app::format::text::NO_IMAGE,
+        "Put the cursor on an image first."
+    );
 }
 
 // ------------------------------------------------------------ the model
@@ -311,20 +326,31 @@ fn any_text() -> impl Strategy<Value = String> + Clone {
 
 /// A text and a selection on character boundaries.
 fn text_and_selection() -> impl Strategy<Value = (String, usize, usize)> + Clone {
-    (any_text(), any::<prop::sample::Index>(), any::<prop::sample::Index>()).prop_map(
-        |(t, a, b)| {
+    (
+        any_text(),
+        any::<prop::sample::Index>(),
+        any::<prop::sample::Index>(),
+    )
+        .prop_map(|(t, a, b)| {
             let cuts: Vec<usize> = t.char_indices().map(|(i, _)| i).chain([t.len()]).collect();
             let (a, b) = (a.get(&cuts), b.get(&cuts));
             (t.clone(), *a.min(b), *a.max(b))
-        },
-    )
+        })
 }
 
 /// A plain word selected in plain prose: no marker characters anywhere.
 fn plain_word() -> impl Strategy<Value = (String, usize, usize)> + Clone {
     ("[a-z ]{0,8}", "[a-z0-9]{1,6}", "[a-z ]{0,8}").prop_map(|(a, w, b)| {
-        let a = if a.is_empty() || a.ends_with(' ') { a } else { format!("{a} ") };
-        let b = if b.is_empty() || b.starts_with(' ') { b } else { format!(" {b}") };
+        let a = if a.is_empty() || a.ends_with(' ') {
+            a
+        } else {
+            format!("{a} ")
+        };
+        let b = if b.is_empty() || b.starts_with(' ') {
+            b
+        } else {
+            format!(" {b}")
+        };
         (format!("{a}{w}{b}"), a.len(), a.len() + w.len())
     })
 }
@@ -335,12 +361,22 @@ type Transform = fn(&str, usize, usize) -> Option<FormatEdit>;
 /// The toggles, with the marker each writes.
 fn toggles() -> Vec<(&'static str, &'static str, Transform)> {
     vec![
-        ("bold", "**", |t, a, b| Some(emphasis(t, a, b, Emphasis::Bold))),
-        ("italic", "*", |t, a, b| Some(emphasis(t, a, b, Emphasis::Italic))),
+        ("bold", "**", |t, a, b| {
+            Some(emphasis(t, a, b, Emphasis::Bold))
+        }),
+        ("italic", "*", |t, a, b| {
+            Some(emphasis(t, a, b, Emphasis::Italic))
+        }),
         ("strike", "~~", |t, a, b| mark_edit(t, a, b, Mark::Strike)),
-        ("superscript", "^", |t, a, b| mark_edit(t, a, b, Mark::Superscript)),
-        ("subscript", "~", |t, a, b| mark_edit(t, a, b, Mark::Subscript)),
-        ("highlight", "==", |t, a, b| mark_edit(t, a, b, Mark::Highlight)),
+        ("superscript", "^", |t, a, b| {
+            mark_edit(t, a, b, Mark::Superscript)
+        }),
+        ("subscript", "~", |t, a, b| {
+            mark_edit(t, a, b, Mark::Subscript)
+        }),
+        ("highlight", "==", |t, a, b| {
+            mark_edit(t, a, b, Mark::Highlight)
+        }),
     ]
 }
 
@@ -351,8 +387,12 @@ fn all_actions() -> Vec<(&'static str, Transform)> {
     v.push(("link", |t, a, b| Some(link_edit(t, a, b))));
     v.push(("task", |t, a, b| Some(task_edit(t, a, b))));
     v.push(("table", |t, a, b| Some(table_edit(t, a, b))));
-    v.push(("image small", |t, a, _| image_size_edit(t, a, ImageSize::Small)));
-    v.push(("image full", |t, a, _| image_size_edit(t, a, ImageSize::Full)));
+    v.push(("image small", |t, a, _| {
+        image_size_edit(t, a, ImageSize::Small)
+    }));
+    v.push(("image full", |t, a, _| {
+        image_size_edit(t, a, ImageSize::Full)
+    }));
     v
 }
 
@@ -390,7 +430,11 @@ fn law_one_step(f: Transform, (text, from, to): (String, usize, usize)) -> Resul
     Ok(())
 }
 
-fn law_wraps(marker: &str, f: Transform, (text, from, to): (String, usize, usize)) -> Result<(), String> {
+fn law_wraps(
+    marker: &str,
+    f: Transform,
+    (text, from, to): (String, usize, usize),
+) -> Result<(), String> {
     let want = model::wrapped(&text, from, to, marker);
     let e = f(&text, from, to).ok_or("refused a plain word")?;
     let got = (e.apply(&text), e.start, e.end);
@@ -428,33 +472,51 @@ fn allowed(name: &str, text: &str, from: usize, to: usize) -> (usize, usize) {
     }
 }
 
-fn law_outside(name: &str, f: Transform, (text, from, to): (String, usize, usize)) -> Result<(), String> {
+fn law_outside(
+    name: &str,
+    f: Transform,
+    (text, from, to): (String, usize, usize),
+) -> Result<(), String> {
     let Some(e) = f(&text, from, to) else {
         return Ok(());
     };
     if name.starts_with("image") {
         return Ok(()); // its own law, below
     }
-    let (lo, hi) = allowed(name, &text, from, to);
+    let (mut lo, mut hi) = allowed(name, &text, from, to);
+    // A marker's width is in bytes; widen to whole characters.
+    while !text.is_char_boundary(lo) {
+        lo -= 1;
+    }
+    while !text.is_char_boundary(hi) {
+        hi += 1;
+    }
     let out = e.apply(&text);
-    let kept = out.starts_with(&text[..lo]) && out.ends_with(&text[hi..]) && out.len() >= lo + (text.len() - hi);
-    kept.then_some(())
-        .ok_or_else(|| format!("{name} on {text:?} {from}..{to} changed outside {lo}..{hi}: {out:?}"))
+    let kept = out.starts_with(&text[..lo])
+        && out.ends_with(&text[hi..])
+        && out.len() >= lo + (text.len() - hi);
+    kept.then_some(()).ok_or_else(|| {
+        format!("{name} on {text:?} {from}..{to} changed outside {lo}..{hi}: {out:?}")
+    })
 }
 
 /// A grid of cells as tab-separated lines.
 fn grid() -> impl Strategy<Value = Vec<Vec<String>>> + Clone {
-    proptest::collection::vec(
-        proptest::collection::vec("[a-z|é ]{0,5}", 1..5),
-        1..5,
+    proptest::collection::vec(proptest::collection::vec("[a-z|é ]{0,5}", 1..5), 1..5).prop_filter(
+        "a table needs a tab somewhere and a cell on each line",
+        |g| {
+            g.iter().any(|r| r.len() > 1)
+                && g.iter().all(|r| r.iter().any(|c| !c.trim().is_empty()))
+        },
     )
-    .prop_filter("a table needs a tab somewhere and a cell on each line", |g| {
-        g.iter().any(|r| r.len() > 1) && g.iter().all(|r| r.iter().any(|c| !c.trim().is_empty()))
-    })
 }
 
 fn law_table_cells(f: Transform, g: Vec<Vec<String>>) -> Result<(), String> {
-    let pasted: String = g.iter().map(|r| r.join("\t")).collect::<Vec<_>>().join("\n");
+    let pasted: String = g
+        .iter()
+        .map(|r| r.join("\t"))
+        .collect::<Vec<_>>()
+        .join("\n");
     let e = f(&pasted, 0, pasted.len()).ok_or("no table")?;
     let got = model::table_cells(&e.apply(&pasted));
     let width = g.iter().map(Vec::len).max().unwrap_or(0);
@@ -505,9 +567,13 @@ fn law_image_suffix(
     f: fn(&str, usize, ImageSize) -> Option<FormatEdit>,
     (text, caret, image_end, size_end, size): ImageCase,
 ) -> Result<(), String> {
-    let suffix = size.width().map(|w| format!("{{width={w}}}")).unwrap_or_default();
+    let suffix = size
+        .width()
+        .map(|w| format!("{{width={w}}}"))
+        .unwrap_or_default();
     let want = format!("{}{}{}", &text[..image_end], suffix, &text[size_end..]);
-    let e = f(&text, caret, size).ok_or_else(|| format!("no image found at {caret} in {text:?}"))?;
+    let e =
+        f(&text, caret, size).ok_or_else(|| format!("no image found at {caret} in {text:?}"))?;
     let got = e.apply(&text);
     (got == want)
         .then_some(())
@@ -546,12 +612,16 @@ fn law_nothing_outside_the_selection_changes() {
 
 #[test]
 fn law_the_table_keeps_every_cell() {
-    holds("table", grid(), |g| law_table_cells(|t, a, b| Some(table_edit(t, a, b)), g));
+    holds("table", grid(), |g| {
+        law_table_cells(|t, a, b| Some(table_edit(t, a, b)), g)
+    });
 }
 
 #[test]
 fn law_the_image_size_touches_only_the_suffix() {
-    holds("image size", image_line(), |c| law_image_suffix(image_size_edit, c));
+    holds("image size", image_line(), |c| {
+        law_image_suffix(image_size_edit, c)
+    });
 }
 
 // ------------------------------------------------------------ the mutants

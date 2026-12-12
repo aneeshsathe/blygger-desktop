@@ -30,7 +30,12 @@ fn noise(w: u32, h: u32) -> RgbImage {
 fn jpeg(img: &RgbImage, quality: u8) -> Vec<u8> {
     let mut out = Vec::new();
     JpegEncoder::new_with_quality(&mut out, quality)
-        .write_image(img.as_raw(), img.width(), img.height(), image::ExtendedColorType::Rgb8)
+        .write_image(
+            img.as_raw(),
+            img.width(),
+            img.height(),
+            image::ExtendedColorType::Rgb8,
+        )
         .unwrap();
     out
 }
@@ -38,7 +43,12 @@ fn jpeg(img: &RgbImage, quality: u8) -> Vec<u8> {
 fn png_rgba(img: &RgbaImage) -> Vec<u8> {
     let mut out = Vec::new();
     PngEncoder::new(&mut out)
-        .write_image(img.as_raw(), img.width(), img.height(), image::ExtendedColorType::Rgba8)
+        .write_image(
+            img.as_raw(),
+            img.width(),
+            img.height(),
+            image::ExtendedColorType::Rgba8,
+        )
         .unwrap();
     out
 }
@@ -56,7 +66,11 @@ fn dims(bytes: &[u8]) -> (u32, u32) {
 fn the_plan_is_studios() {
     assert_eq!(plan(4032, 3024, 1000), Some((2400, 1800)));
     assert_eq!(plan(4800, 100, 1000), Some((2400, 50)));
-    assert_eq!(plan(2400, 1000, UPLOAD_LIMIT), None, "at the limits: untouched");
+    assert_eq!(
+        plan(2400, 1000, UPLOAD_LIMIT),
+        None,
+        "at the limits: untouched"
+    );
     assert_eq!(
         plan(2000, 1000, UPLOAD_LIMIT + 1),
         Some((2000, 1000)),
@@ -85,7 +99,12 @@ fn a_small_photo_goes_up_as_it_was() {
 #[test]
 fn a_wide_png_stays_a_lossless_png() {
     let img = RgbaImage::from_fn(4800, 100, |x, y| {
-        image::Rgba([(x % 256) as u8, (y * 2) as u8, 40, if x % 2 == 0 { 255 } else { 128 }])
+        image::Rgba([
+            (x % 256) as u8,
+            (y * 2) as u8,
+            40,
+            if x % 2 == 0 { 255 } else { 128 },
+        ])
     });
     let (out, mime) = fit(png_rgba(&img), "image/png");
     assert_eq!(mime, "image/png");
@@ -111,7 +130,10 @@ fn gif_svg_and_the_unreadable_go_up_untouched() {
         assert_eq!(fit(bytes.clone(), mime), (bytes, mime.to_string()));
     }
     let junk = vec![0xffu8, 0xd8, 0xff, 0x00, 0x12];
-    assert_eq!(fit(junk.clone(), "image/jpeg"), (junk, "image/jpeg".to_string()));
+    assert_eq!(
+        fit(junk.clone(), "image/jpeg"),
+        (junk, "image/jpeg".to_string())
+    );
 }
 
 /// A JPEG's APP1 Exif segment: orientation 6 (turn 90° clockwise) and a
