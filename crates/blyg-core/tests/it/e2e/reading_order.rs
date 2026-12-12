@@ -9,7 +9,7 @@
 //! left out; the pace-layered places from `pace::positions` over every row
 //! held, with the changelogs cached here.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use super::*;
 
@@ -208,20 +208,49 @@ fn reading_lists_in_the_studios_order() {
         );
         checks.push((name, got, want));
     }
-    for (name, got, want) in &checks {
+    for (name, got, _) in &checks {
         for k in &mine {
             assert!(got.contains(k), "{name}: {k:?} listed by both");
         }
-        assert_eq!(
-            ours(got),
-            ours(want),
-            "{name}: this test's posts in the studio's order"
-        );
     }
     let (_, got, want) = &checks[0];
     assert_eq!(
         got, want,
         "chronological: everything both list, in the studio's order"
+    );
+    // Pace-layered: the studio replays its own times, which the wire gives
+    // only to the second (your versions' `published_at` to the millisecond,
+    // and the imported rows' listing order within a second, are not on
+    // it). So this test's posts are held to the studio's order second by
+    // second: each one's entry second, in the order each lists them.
+    let entered: HashMap<K, i64> = rows
+        .iter()
+        .filter(|r| mine.contains(&key(r)))
+        .map(|r| {
+            let first = blyg_core::pace::row_versions(r, None, false)[0].at;
+            (key(r), first.div_euclid(1000))
+        })
+        .collect();
+    let (_, got, want) = &checks[1];
+    let seconds = |v: &[K]| ours(v).iter().map(|k| entered[k]).collect::<Vec<_>>();
+    let (g, w) = (seconds(got), seconds(want));
+    let same = ours(got)
+        .iter()
+        .zip(ours(want))
+        .filter(|(a, b)| *a == b)
+        .count();
+    eprintln!(
+        "pace-layered: this test's {} posts, {same} in the studio's position, entry seconds {}",
+        g.len(),
+        if g == w {
+            "in the studio's order"
+        } else {
+            "out of order"
+        }
+    );
+    assert_eq!(
+        g, w,
+        "pace-layered: this test's posts enter in the studio's order, second by second"
     );
     // Yours, published last, entered last: on top of this test's posts.
     for (name, _, want) in &checks {
