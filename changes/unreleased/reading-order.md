@@ -10,6 +10,10 @@ section: Fixed
   post is placed by when it was last published, in Chronological and in the
   pace-layered Feed, not by when its draft was made, and an edit you haven't
   published doesn't move it (`own::published_at`).
+- **Feed: a blyg's new post enters at its publishing.** In the
+  pace-layered Feed, a first version from a blyg whose changelog Burrow
+  hasn't fetched entered when its draft was made; it now enters when it was
+  published, as the studio's changelog says (`pace::RowFacts`).
 - **Reading: nothing floats.** A post edited since you read it keeps its
   place in every list (hoppers, Private, Mentions, the smart feeds); its dot
   and "edited" badge say it changed, as in the studio. Private follows the
