@@ -177,10 +177,8 @@ fn world(seed: u64) -> World {
             updated.map(|u| written(u, &mut rng)),
             written(observed, &mut rng),
         );
-        w.truth.insert(
-            (sub.to_string(), id),
-            Truth::Imported { updated, observed },
-        );
+        w.truth
+            .insert((sub.to_string(), id), Truth::Imported { updated, observed });
         w.theirs.push(row);
     }
     for n in 0..rng.below(9) {
@@ -208,8 +206,10 @@ fn world(seed: u64) -> World {
             // Edited here since, not yet published again.
             it = crate::store::saved_locally(&it, "Own note, edited here");
         }
-        w.truth
-            .insert((OWN_SUBSCRIPTION.to_string(), sid), Truth::Own { published });
+        w.truth.insert(
+            (OWN_SUBSCRIPTION.to_string(), sid),
+            Truth::Own { published },
+        );
         w.items.push(it);
     }
     w
@@ -282,18 +282,27 @@ fn order_is_the_studios(l: &Lister, seed: u64) -> Result<(), String> {
     let got = keys(&(l.list)(&w));
     let want = model(&w, &got);
     if got.len() != w.truth.len() {
-        return Err(format!("{}: {} rows of {}", l.name, got.len(), w.truth.len()));
+        return Err(format!(
+            "{}: {} rows of {}",
+            l.name,
+            got.len(),
+            w.truth.len()
+        ));
     }
-    (got == want)
-        .then_some(())
-        .ok_or_else(|| format!("{}: listed\n  {got:?}\nthe studio lists\n  {want:?}", l.name))
+    (got == want).then_some(()).ok_or_else(|| {
+        format!(
+            "{}: listed\n  {got:?}\nthe studio lists\n  {want:?}",
+            l.name
+        )
+    })
 }
 
 /// Law 2: listing part of the rows keeps their relative order.
 fn filtering_keeps_relative_order(l: &Lister, seed: u64) -> Result<(), String> {
     let w = world(seed);
     let all = keys(&(l.list)(&w));
-    let parts: [(&str, fn(&str) -> bool); 3] = [
+    type Part = (&'static str, fn(&str) -> bool);
+    let parts: [Part; 3] = [
         ("one blyg", |s| s == "sub-a"),
         ("yours", |s| s == OWN_SUBSCRIPTION),
         ("not yours", |s| s != OWN_SUBSCRIPTION),
@@ -307,7 +316,10 @@ fn filtering_keeps_relative_order(l: &Lister, seed: u64) -> Result<(), String> {
         let got = keys(&(l.list)(&part));
         let want: Vec<_> = all.iter().filter(|k| keep(&k.0)).cloned().collect();
         if got != want {
-            return Err(format!("{}: {what}: {got:?}, in the whole list {want:?}", l.name));
+            return Err(format!(
+                "{}: {what}: {got:?}, in the whole list {want:?}",
+                l.name
+            ));
         }
     }
     Ok(())
@@ -340,7 +352,11 @@ fn yours_move_on_publish_only(l: &Lister, seed: u64) -> Result<(), String> {
         it.dirty = false;
         it.updated = when.clone();
         it.server_updated = Some(when);
-        let sid = it.server_id.as_ref().map(|s| s.0.clone()).unwrap_or_default();
+        let sid = it
+            .server_id
+            .as_ref()
+            .map(|s| s.0.clone())
+            .unwrap_or_default();
         w.truth.insert(
             (OWN_SUBSCRIPTION.to_string(), sid),
             Truth::Own { published: at },
@@ -391,7 +407,9 @@ fn caught(check: impl Fn(u64) -> Result<(), String>) -> bool {
 
 #[test]
 fn law_order_is_the_studios() {
-    holds("law_order_is_the_studios", |s| order_is_the_studios(&BURROW, s));
+    holds("law_order_is_the_studios", |s| {
+        order_is_the_studios(&BURROW, s)
+    });
 }
 
 #[test]
@@ -410,7 +428,10 @@ fn law_yours_move_on_publish_only() {
 
 #[test]
 fn law_the_store_breaks_ties_alike() {
-    holds("law_the_store_breaks_ties_alike", the_store_breaks_ties_alike);
+    holds(
+        "law_the_store_breaks_ties_alike",
+        the_store_breaks_ties_alike,
+    );
 }
 
 /// The worlds reach the cases the laws are about: rows in the same second
@@ -425,14 +446,16 @@ fn the_worlds_reach_the_ties() {
         for (k, t) in &w.truth {
             let ms = match *t {
                 Truth::Own { published } => published,
-                Truth::Imported { updated, observed } => updated.map_or(observed, |u| u.min(observed)),
+                Truth::Imported { updated, observed } => {
+                    updated.map_or(observed, |u| u.min(observed))
+                }
             };
             by_second.entry(ms.div_euclid(1000)).or_default().push(&k.0);
         }
         let groups = by_second.values();
         two_subs += groups
             .clone()
-            .filter(|g| g.iter().any(|s| *s == "sub-a") && g.iter().any(|s| *s == "sub-c"))
+            .filter(|g| g.contains(&"sub-a") && g.contains(&"sub-c"))
             .count();
         own_tie += groups
             .filter(|g| g.contains(&OWN_SUBSCRIPTION) && g.iter().any(|s| *s != OWN_SUBSCRIPTION))

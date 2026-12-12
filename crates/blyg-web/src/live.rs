@@ -74,6 +74,7 @@ pub fn item_of(w: &WireItem, base: &str) -> Item {
     } else {
         w.updated.clone()
     };
+    it.server_updated = Some(it.updated.clone()); // own posts' place in Reading
     it.permalink = w.permalink.clone();
     it.stub_of = w.stub_ref();
     it.forked_from = w.fork_ref();
@@ -165,6 +166,7 @@ impl WebStore {
                             it.status = fresh.status;
                             it.version = fresh.version;
                             it.permalink = fresh.permalink;
+                            it.server_updated = fresh.server_updated;
                         }
                     } else {
                         let mut it = fresh;
@@ -212,6 +214,7 @@ impl WebStore {
         it.status = fresh.status;
         it.version = fresh.version;
         it.permalink = fresh.permalink;
+        it.server_updated = fresh.server_updated;
         it.stub_of = fresh.stub_of.or(it.stub_of.take());
         if force || same {
             it.kind = fresh.kind;

@@ -243,7 +243,7 @@ pub struct MergeOutcome {
 const ITEM_COLS: &str = "local_id, server_id, kind, status, version, dirty, content_md, created, updated, \
      permalink, stub_of, forked_from, show_responses, conflict, \
      EXISTS(SELECT 1 FROM outbox o WHERE o.local_id = items.local_id AND o.op <> 'delete_remote'), \
-     server_kind, base_content, theirs_content, responses_mode, highlight, highlight_mode";
+     server_kind, base_content, theirs_content, responses_mode, highlight, highlight_mode, base_updated";
 
 fn row_to_sync(r: &Row) -> rusqlite::Result<SyncRow> {
     let json_ref = |s: Option<String>| s.and_then(|s| serde_json::from_str::<RemoteRef>(&s).ok());
@@ -257,6 +257,7 @@ fn row_to_sync(r: &Row) -> rusqlite::Result<SyncRow> {
         content_md: r.get(6)?,
         created: r.get(7)?,
         updated: r.get(8)?,
+        server_updated: r.get(21)?,
         permalink: r.get(9)?,
         stub_of: json_ref(r.get(10)?),
         forked_from: json_ref(r.get(11)?),
@@ -555,7 +556,7 @@ impl Store {
         ))?;
         let mut rids = HashMap::new();
         let mut v = st
-            .query_map([], |r| Ok((row_to_item(r)?, r.get::<_, i64>(21)?)))?
+            .query_map([], |r| Ok((row_to_item(r)?, r.get::<_, i64>(22)?)))?
             .map(|r| {
                 r.map(|(item, rid)| {
                     rids.insert(item.local_id.clone(), rid);
@@ -686,7 +687,7 @@ impl Store {
              OR rid IN (SELECT rid FROM items_fts_stale) ORDER BY updated DESC, rid DESC"
         ))?;
         let mut v = st
-            .query_map([phrase], |r| Ok((row_to_item(r)?, r.get::<_, bool>(21)?)))?
+            .query_map([phrase], |r| Ok((row_to_item(r)?, r.get::<_, bool>(22)?)))?
             .filter(|r| match r {
                 // Indexed under its old text: what it says now decides.
                 Ok((item, true)) => lower_contains(&item.content_md, &needle),

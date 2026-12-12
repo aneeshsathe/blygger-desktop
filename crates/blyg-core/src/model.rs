@@ -55,25 +55,26 @@ pub enum Status {
 /// `chars()` of the working copy, which is what the user sees).
 pub const FRAGMENT_LIMIT: usize = 1000;
 
-/// Strip `[TK]instruction[=]output[/TK]` scopes to their output (an
-/// ungenerated scope contributes nothing), mirroring the Worker's linear scan
-/// in `tk.ts::parseScopes`: no nesting, and an unterminated scope ends the scan.
+/// Strip every TK scope to its output (an ungenerated scope contributes
+/// nothing): the studio's `stripToOutput` over `parseScopes`
+/// ([`blyg_render::parse_scopes`], its port), so pasted generated text
+/// (`[TK]impyrt=…[/TK]`, `[TK]impyrt <model>=…[/TK]`) reduces to its words
+/// as a model's output does, and a `[TK]` written in code stays text.
 pub fn strip_tk(md: &str) -> String {
-    let mut out = String::with_capacity(md.len());
-    let mut rest = md;
-    while let Some(open) = rest.find("[TK]") {
-        let after = &rest[open + 4..];
-        let Some(close) = after.find("[/TK]") else {
-            break;
-        };
-        out.push_str(&rest[..open]);
-        let body = &after[..close];
-        if let Some(eq) = body.find("[=]") {
-            out.push_str(&body[eq + 3..]);
-        }
-        rest = &after[close + 5..];
+    if !md.contains("[TK]") {
+        return md.to_string();
     }
-    out.push_str(rest);
+    let (scopes, _) = blyg_render::parse_scopes(md);
+    let mut out = String::with_capacity(md.len());
+    let mut last = 0;
+    for s in &scopes {
+        out.push_str(&md[last..s.start]);
+        if let Some(o) = &s.output {
+            out.push_str(o);
+        }
+        last = s.end;
+    }
+    out.push_str(&md[last..]);
     out
 }
 
@@ -119,7 +120,15 @@ pub struct Item {
     pub dirty: bool,
     pub content_md: String,
     pub created: String,
+    /// When it last changed here or on the blyg, whichever is later: the
+    /// Posts list's order (a local edit moves a post up).
     pub updated: String,
+    /// The blyg's own `updated` as last read (`None`: never read, a post
+    /// made here and not yet sent). For a published or private post it is
+    /// when it was last published: saving a working copy doesn't move it
+    /// (blygger-studio `model.ts`). Your post's place in Reading
+    /// ([`crate::own::published_at`]).
+    pub server_updated: Option<String>,
     pub permalink: Option<String>,
     pub stub_of: Option<RemoteRef>,
     pub forked_from: Option<RemoteRef>,
@@ -781,11 +790,11 @@ impl ReadingItem {
         }
     }
 
-    /// The reading list's sort key, newest first: [`Self::post_time`] as a
-    /// normalized UTC timestamp (`2026-09-24T12:34:56.789Z`), so an edit by
-    /// the author moves the post up. Stored in `reading.sort_at`.
+    /// The reading list's sort key, newest first: the studio's
+    /// chronological `at` ([`crate::order::chrono_at`]). Stored in
+    /// `reading.sort_at`.
     pub fn sort_at(&self) -> String {
-        self.post_time().at
+        crate::order::chrono_at(self)
     }
 
     /// Read before, and the author has published a newer version since.
@@ -2017,6 +2026,7 @@ mod lineage_tests {
             content_md: md.into(),
             created: "2030-01-01T00:00:00Z".into(),
             updated: format!("2030-01-0{version}T00:00:00Z"),
+            server_updated: None,
             permalink: None,
             stub_of: None,
             forked_from: None,

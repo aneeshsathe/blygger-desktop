@@ -17,7 +17,9 @@ while its tab was open. Both bugs were invisible in unit tests.
   surface (store, native UI, web) calls. A second copy will drift.
 - **Compare instants, not strings.** `…Z` and `+00:00`, with and without
   milliseconds, all appear. Parse RFC 3339 first.
-- **Always tie-break** (e.g. source then id, descending). Second-granularity
+- **Always tie-break, as the studio does** (`at DESC, source ASC, sub ASC,
+  id ASC`: a blyg's post before your own, then subscription and id,
+  ascending; Burrow through 0.32 broke them descending). Second-granularity
   timestamps tie constantly after quick actions.
 - **Check the spec's order fixtures** (`conformance/feeds/` (other repo: blygger-spec), the pace-layered
   order) and say in your docs which rule you follow and where it differs.

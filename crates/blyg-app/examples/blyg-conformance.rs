@@ -83,6 +83,7 @@ fn item(id: &str, kind: Kind, status: Status, version: u32, md: &str) -> Item {
         content_md: md.into(),
         created: String::new(),
         updated: String::new(),
+        server_updated: None,
         permalink: None,
         stub_of: None,
         forked_from: None,

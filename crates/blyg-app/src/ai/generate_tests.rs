@@ -28,6 +28,7 @@ fn own(status: Status, version: u32) -> Item {
         content_md: "Harbour notes, a sample".into(),
         created: "2024-10-01T00:00:00Z".into(),
         updated: "2024-10-01T00:00:00Z".into(),
+        server_updated: None,
         permalink: Some(format!("{OURS}f/{SID}")),
         stub_of: None,
         forked_from: None,

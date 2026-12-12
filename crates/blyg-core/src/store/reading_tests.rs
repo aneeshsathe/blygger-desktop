@@ -529,11 +529,11 @@ fn order_of(s: &Store) -> Vec<String> {
 fn sorts_by_the_posts_own_date_not_the_import_time() {
     let s = store();
     // All three imported at once (a fresh subscription): the post dates
-    // decide, not observed_at.
+    // (`updated`, the studio's; any spelling) decide, not observed_at.
     let obs = "2030-01-10T00:00:00Z";
     let items = vec![
-        dated("old", obs, Some("2029-06-01T00:00:00Z"), None),
-        dated("new", obs, Some("2029-12-01T00:00:00+01:00"), None),
+        dated("old", obs, None, Some("2029-06-01T00:00:00Z")),
+        dated("new", obs, None, Some("2029-12-01T00:00:00+01:00")),
         dated("mid", obs, None, Some("Mon, 01 Oct 2029 08:00:00 GMT")),
     ];
     s.merge_reading(&items, true, &HashMap::new()).unwrap();
@@ -584,8 +584,8 @@ fn observed_at_is_only_the_fallback() {
         dated(
             "dated",
             "2030-01-09T00:00:00Z",
-            Some("2030-01-04T00:00:00Z"),
             None,
+            Some("2030-01-04T00:00:00Z"),
         ),
     ];
     s.merge_reading(&items, true, &HashMap::new()).unwrap();
@@ -604,7 +604,7 @@ fn migration_fills_sort_at_for_existing_rows() {
         serde_json::json!({
             "subscription_id": "s", "remote_id": rid, "subscription_title": "s",
             "origin": "https://a.example/", "kind": "fragment", "state": "current",
-            "version": 1, "created": created, "updated": null, "observed_at": observed,
+            "version": 1, "created": null, "updated": created, "observed_at": observed,
             "content_md": rid, "content_html": "", "author": null, "page": null,
             "thumb": null, "hoppers": []
         })

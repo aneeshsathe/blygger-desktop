@@ -541,6 +541,7 @@ mod tests {
             content_md: md.into(),
             created: "2026-10-01T00:00:00Z".into(),
             updated: "2026-10-01T00:00:00Z".into(),
+            server_updated: None,
             permalink: None,
             stub_of: None,
             forked_from: None,

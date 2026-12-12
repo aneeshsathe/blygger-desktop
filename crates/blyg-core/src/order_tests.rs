@@ -81,7 +81,7 @@ fn reading_is_newest_first_by_the_posts_own_date() {
 }
 
 #[test]
-fn reading_ties_go_by_subscription_then_id_descending() {
+fn reading_ties_go_by_subscription_then_id_ascending() {
     let at = Some("2026-11-15T10:00:00Z");
     let obs = "2026-11-15T10:00:00Z";
     let mut v = vec![
@@ -95,7 +95,7 @@ fn reading_ties_go_by_subscription_then_id_descending() {
         .iter()
         .map(|r| format!("{}|{}", r.subscription_id, r.remote_id))
         .collect();
-    assert_eq!(keys, ["s2|01A", "s1|01C", "s1|01B", "s1|01A"]);
+    assert_eq!(keys, ["s1|01A", "s1|01B", "s1|01C", "s2|01A"]);
     // Whatever order they came in.
     let mut w = v.clone();
     w.reverse();
@@ -143,8 +143,7 @@ fn a_backfill_observed_in_one_second_sorts_by_the_posts_dates() {
         .collect();
     sort_reading(&mut same);
     let got = ids(&same);
-    let mut want: Vec<String> = (0..50).map(|i| format!("{i:03}")).collect();
-    want.reverse();
+    let want: Vec<String> = (0..50).map(|i| format!("{i:03}")).collect();
     assert_eq!(got, want);
 }
 
@@ -331,10 +330,7 @@ fn ties_break_imported_first_then_subscription_and_id_ascending() {
         .map(|r| (r.subscription_id.to_string(), r.remote_id.to_string()))
         .collect();
     let want = [("s1", "a"), ("s1", "b"), ("s2", "a"), ("~own", "A0")];
-    assert_eq!(
-        keys,
-        want.map(|(s, i)| (s.to_string(), i.to_string()))
-    );
+    assert_eq!(keys, want.map(|(s, i)| (s.to_string(), i.to_string())));
     // `own::merge` puts yours after a blyg's row of the same second.
     let mut theirs = v.clone();
     theirs.retain(|r| !crate::own::is_own_row(r));
@@ -347,8 +343,18 @@ fn ties_break_imported_first_then_subscription_and_id_ascending() {
 #[test]
 fn an_imported_post_is_at_the_earlier_of_its_date_and_its_arrival() {
     let mut v = vec![
-        rrow("s", "ahead", Some("2027-01-01T00:00:00Z"), "2026-11-15T10:00:00Z"),
-        rrow("s", "plain", Some("2026-11-15T11:00:00Z"), "2026-11-15T11:00:05Z"),
+        rrow(
+            "s",
+            "ahead",
+            Some("2027-01-01T00:00:00Z"),
+            "2026-11-15T10:00:00Z",
+        ),
+        rrow(
+            "s",
+            "plain",
+            Some("2026-11-15T11:00:00Z"),
+            "2026-11-15T11:00:05Z",
+        ),
         rrow("s", "undated", None, "2026-11-15T10:30:00Z"),
     ];
     sort_reading(&mut v);
@@ -361,9 +367,24 @@ fn an_imported_post_is_at_the_earlier_of_its_date_and_its_arrival() {
 #[test]
 fn dates_compare_to_the_whole_second() {
     let mut v = vec![
-        rrow("s", "b", Some("2026-11-15T10:00:00.900Z"), "2026-11-15T10:00:00.900Z"),
-        rrow("s", "a", Some("2026-11-15T10:00:00.100+00:00"), "2026-11-15T10:00:00.100Z"),
-        rrow("s", "c", Some("2026-11-15T09:59:59.999Z"), "2026-11-15T09:59:59.999Z"),
+        rrow(
+            "s",
+            "b",
+            Some("2026-11-15T10:00:00.900Z"),
+            "2026-11-15T10:00:00.900Z",
+        ),
+        rrow(
+            "s",
+            "a",
+            Some("2026-11-15T10:00:00.100+00:00"),
+            "2026-11-15T10:00:00.100Z",
+        ),
+        rrow(
+            "s",
+            "c",
+            Some("2026-11-15T09:59:59.999Z"),
+            "2026-11-15T09:59:59.999Z",
+        ),
     ];
     sort_reading(&mut v);
     assert_eq!(ids(&v), ["a", "b", "c"]);

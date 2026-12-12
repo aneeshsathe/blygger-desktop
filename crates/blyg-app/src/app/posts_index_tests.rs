@@ -386,6 +386,7 @@ fn post(id: &str, updated: &str) -> Item {
         content_md: format!("a post, {id}"),
         created: updated.into(),
         updated: updated.into(),
+        server_updated: None,
         permalink: None,
         stub_of: None,
         forked_from: None,

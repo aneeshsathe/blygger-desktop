@@ -412,6 +412,7 @@ mod tests {
             content_md: md.into(),
             created: String::new(),
             updated: String::new(),
+            server_updated: None,
             permalink: None,
             stub_of: None,
             forked_from: None,

@@ -51,6 +51,7 @@ fn own(id: &str, status: Status, version: u32, text: &str) -> Item {
         content_md: text.into(),
         created: String::new(),
         updated: String::new(),
+        server_updated: None,
         permalink: None,
         stub_of: None,
         forked_from: None,

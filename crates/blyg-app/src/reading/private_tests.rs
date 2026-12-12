@@ -40,6 +40,7 @@ fn item(status: Status, version: u32) -> Item {
         content_md: "Three things I only half believe\n\nKept here while they are wrong.".into(),
         created: "2026-11-20T09:00:00Z".into(),
         updated: "2026-11-21T09:00:00Z".into(),
+        server_updated: None,
         // A stale permalink is possible: `Store::after_private_publish`
         // changes the status and the counter and leaves this column alone,
         // so clearing the link is `private::row`'s job, not the store's.

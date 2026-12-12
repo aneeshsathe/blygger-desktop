@@ -116,8 +116,8 @@ fn the_sources_pane_lists_feeds_mentions_hoppers_and_subscriptions() {
             "Keep",
             "Subscriptions",
             // Before the blyg's list is read, in the rows' order.
-            "Sub b",
-            "Sub a"
+            "Sub a",
+            "Sub b"
         ]
     );
     // Before /api/subscriptions is read, the reading list names them.

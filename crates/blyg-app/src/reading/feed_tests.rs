@@ -603,7 +603,13 @@ mod app {
 // ---- one tie rule everywhere (studio 0.78 `reading-data.ts`) ----
 
 fn same_second(sub: &str, id: &str) -> ReadingItem {
-    row(sub, id, 1, "2026-11-01T10:00:00Z", "2026-11-01T10:00:00.500Z")
+    row(
+        sub,
+        id,
+        1,
+        "2026-11-01T10:00:00Z",
+        "2026-11-01T10:00:00.500Z",
+    )
 }
 
 /// Raw breaks a tie as every list does (`blyg_core::order`): a blyg's
@@ -614,7 +620,13 @@ fn raw_breaks_ties_as_every_list_does() {
         same_second("sub-b", "a"),
         same_second("sub-a", "b"),
         same_second("sub-a", "a"),
-        row("sub-a", "older", 1, "2026-11-01T09:00:00Z", "2026-11-01T09:00:00Z"),
+        row(
+            "sub-a",
+            "older",
+            1,
+            "2026-11-01T09:00:00Z",
+            "2026-11-01T09:00:00Z",
+        ),
     ];
     let mut shown: Vec<usize> = (0..rows.len()).collect();
     raw_order(&rows, &mut shown);
@@ -639,7 +651,13 @@ fn rows_not_yet_placed_break_ties_as_the_studios() {
     let mut feed = Feed::new(ReaderOrder::PaceLayered);
     feed.rebuild(&rows[..3], &Default::default());
     let mut shown: Vec<usize> = (0..rows.len()).rev().collect();
-    arrange(&rows, &mut shown, ReadMode::Reader, &Source::Smart(Smart::All), &feed);
+    arrange(
+        &rows,
+        &mut shown,
+        ReadMode::Reader,
+        &Source::Smart(Smart::All),
+        &feed,
+    );
     assert_eq!(&ids(&rows, &shown)[..3], ["n2", "n1", "n0"]);
 }
 

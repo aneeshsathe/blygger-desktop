@@ -462,6 +462,7 @@ impl WebStore {
         it.dirty = false;
         it.pending_sync = false;
         it.updated = now.to_string();
+        it.server_updated = Some(now.to_string());
         it.permalink = Some(seed::permalink(it.kind, &sid.0));
         let done = it.clone();
         self.versions
@@ -493,6 +494,7 @@ impl WebStore {
         it.dirty = false;
         it.pending_sync = false;
         it.updated = now.to_string();
+        it.server_updated = Some(now.to_string());
         let done = it.clone();
         let p = self.private_v.get(id).copied().unwrap_or(0) + 1;
         self.private_v.insert(id.clone(), p);

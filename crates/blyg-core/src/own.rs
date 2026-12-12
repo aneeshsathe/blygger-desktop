@@ -23,15 +23,34 @@ pub fn citation_origin(origin: &str) -> String {
     crate::origin::canonical(origin).unwrap_or_else(|| format!("{}/", origin.trim_end_matches('/')))
 }
 
+/// When your post was last published, the time the studio's reader places
+/// it by (`reading-data.ts`: `i.updated`; the pace-layered order reads the
+/// same publish as `versions.published_at`): the blyg's own `updated`
+/// ([`Item::server_updated`]), which a publish sets and saving a working
+/// copy doesn't move. Not yet read from the blyg: the local `updated` while
+/// the working copy is the published text, else when it was made. The one
+/// answer for every client's Reading.
+pub fn published_at(item: &Item) -> &str {
+    match &item.server_updated {
+        Some(s) if !s.is_empty() => s,
+        _ if !item.dirty => &item.updated,
+        _ => &item.created,
+    }
+}
+
 /// Your published post as a reading row; `None` for a draft, a scratch
 /// note, a withdrawn post, or one the server hasn't numbered yet. Read at
-/// its version (so never unread), dated by when it was written (`updated`
-/// only while the working copy is the published text).
+/// its version (so never unread), at [`published_at`] in either order: its
+/// `updated` and `observed_at` both say it, and so does `created` for a
+/// first version (the pace-layered order enters a post at its first
+/// version; a later one's first publish isn't held here, so it enters no
+/// later than its draft was made, and climbs at its latest).
 pub fn row(item: &Item, origin: &str) -> Option<ReadingItem> {
     if item.status != Status::Public || item.version == 0 {
         return None;
     }
     let sid = item.server_id.as_ref()?.0.clone();
+    let at = published_at(item).to_string();
     Some(ReadingItem {
         subscription_id: OWN_SUBSCRIPTION.into(),
         remote_id: RemoteId::from(sid),
@@ -40,9 +59,13 @@ pub fn row(item: &Item, origin: &str) -> Option<ReadingItem> {
         kind: item.kind,
         state: "current".into(),
         version: item.version,
-        created: Some(item.created.clone()),
-        updated: (!item.dirty).then(|| item.updated.clone()),
-        observed_at: item.created.clone(),
+        created: Some(if item.version <= 1 {
+            at.clone()
+        } else {
+            item.created.clone()
+        }),
+        updated: Some(at.clone()),
+        observed_at: at,
         content_md: item.content_md.clone(),
         content_html: String::new(),
         author: None,

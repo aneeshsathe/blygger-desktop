@@ -5,10 +5,14 @@
 //! second for a whole backfill), and the studio's own timestamps tie to the
 //! second.
 //!
-//! - **Reading rows** ([`reading_cmp`]): newest first by the post's own date,
-//!   [`ReadingItem::sort_at`] (updated, else created, else when your blyg
-//!   first saw it), then subscription id and remote id, both descending, so
-//!   rows dated the same come out the same way every time.
+//! - **Reading rows** ([`reading_cmp`]): the studio's chronological order
+//!   (blygger-studio 0.78 `reading-data.ts`, `identitySql` and
+//!   `readingData`'s `order`), newest first by [`chrono_at`]: your post at
+//!   its `updated` on the blyg (when it was last published;
+//!   [`crate::own::published_at`]), someone else's at the earlier of its
+//!   `updated` and when your blyg saw it (`observed_at`), both to the whole
+//!   second. Ties: a blyg's post before your own, then subscription id,
+//!   then remote id, ascending (`at DESC, source ASC, sub ASC, id ASC`).
 //! - **Your posts** ([`own_cmp`]): newest first by `updated` read as an
 //!   instant (never compared as text: a local edit says `+00:00` with
 //!   milliseconds, the server `Z` without), then the server id descending:
@@ -35,16 +39,46 @@ use crate::model::{Item, ReadingItem, RemoteVersion};
 /// would be a second, differing opinion about what "newest" means.
 pub use crate::util::parse_ts_ms;
 
+/// A row's place in the studio's chronological order (`identitySql`'s
+/// `at`): your post's `updated` (`own::row` puts the blyg's there); someone
+/// else's earlier of `updated` and `observed_at` (`CASE WHEN updated <
+/// observed THEN updated ELSE observed END`), its `observed_at` alone when
+/// it has no `updated`. To the whole second (`strftime('%Y-%m-%dT%H:%M:%SZ')`),
+/// as a normalized UTC timestamp (`2026-09-24T12:34:56.000Z`); empty, and
+/// so last, when no date parses (SQLite's NULL).
+pub fn chrono_at(r: &ReadingItem) -> String {
+    let ms = |s: &str| parse_ts_ms(s).map(|t| t.div_euclid(1000) * 1000);
+    let updated = r.updated.as_deref().and_then(ms);
+    let at = if crate::own::is_own_row(r) {
+        updated.or_else(|| ms(&r.observed_at))
+    } else {
+        match (updated, ms(&r.observed_at)) {
+            (Some(u), Some(o)) => Some(u.min(o)),
+            (u, o) => o.or(u),
+        }
+    };
+    at.map(crate::util::iso_from_ms).unwrap_or_default()
+}
+
+/// Two reading rows dated the same, in the studio's order: a blyg's post
+/// before your own (`source ASC`, "imported" < "own"), then subscription
+/// id and remote id, ascending. The one tie rule: every list that breaks a
+/// tie of its own (Raw, a Feed row not yet placed) asks this.
+pub fn tie_cmp(a: &ReadingItem, b: &ReadingItem) -> Ordering {
+    crate::own::is_own_row(a)
+        .cmp(&crate::own::is_own_row(b))
+        .then_with(|| a.subscription_id.cmp(&b.subscription_id))
+        .then_with(|| a.remote_id.cmp(&b.remote_id))
+}
+
 /// Two reading rows in list order, given each one's [`ReadingItem::sort_at`]
 /// (worked out once by a caller that sorts many rows).
 pub fn reading_cmp_at(a_at: &str, a: &ReadingItem, b_at: &str, b: &ReadingItem) -> Ordering {
-    b_at.cmp(a_at)
-        .then_with(|| b.subscription_id.cmp(&a.subscription_id))
-        .then_with(|| b.remote_id.cmp(&a.remote_id))
+    b_at.cmp(a_at).then_with(|| tie_cmp(a, b))
 }
 
-/// Two reading rows in list order: newest first by the post's own date,
-/// then subscription id and remote id, descending.
+/// Two reading rows in list order: newest first by [`chrono_at`], then
+/// [`tie_cmp`].
 pub fn reading_cmp(a: &ReadingItem, b: &ReadingItem) -> Ordering {
     reading_cmp_at(&a.sort_at(), a, &b.sort_at(), b)
 }

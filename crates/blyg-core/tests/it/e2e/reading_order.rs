@@ -15,6 +15,10 @@ use super::*;
 
 type K = (SubId, RemoteId);
 
+/// Posts `b` publishes back to back, and drafts of yours published after.
+const THEIRS: usize = 24;
+const DRAFTS: usize = 4;
+
 /// The studio's foreground Reading in `order`, every page: `(sub, id)`
 /// keys, yours as `("~own", id)`.
 fn studio_order(base: &str, order: &str) -> Vec<K> {
@@ -41,7 +45,10 @@ fn studio_order(base: &str, order: &str) -> Vec<K> {
 /// withdrawn ones too, annotated with the studio's Background.
 fn burrow_rows(me: &LiveBackend) -> Vec<ReadingItem> {
     let mut theirs = me.reading();
-    let mut seen: HashSet<K> = theirs.iter().map(|r| (r.subscription_id.clone(), r.remote_id.clone())).collect();
+    let mut seen: HashSet<K> = theirs
+        .iter()
+        .map(|r| (r.subscription_id.clone(), r.remote_id.clone()))
+        .collect();
     theirs.extend(
         me.background_reading()
             .into_iter()
@@ -69,7 +76,10 @@ fn key(r: &ReadingItem) -> K {
 
 /// Burrow's foreground in chronological order.
 fn burrow_newest(rows: &[ReadingItem]) -> Vec<K> {
-    rows.iter().filter(|r| !r.is_background()).map(key).collect()
+    rows.iter()
+        .filter(|r| !r.is_background())
+        .map(key)
+        .collect()
 }
 
 /// Burrow's foreground in pace-layered order: each row's place over every
@@ -96,7 +106,12 @@ fn burrow_pace(me: &LiveBackend, rows: &[ReadingItem]) -> Vec<K> {
 fn agreement(got: &[K], want: &[K]) -> (Vec<K>, Vec<K>, usize) {
     let g: HashSet<&K> = got.iter().collect();
     let w: HashSet<&K> = want.iter().collect();
-    let both = |v: &[K], other: &HashSet<&K>| v.iter().filter(|k| other.contains(k)).cloned().collect::<Vec<_>>();
+    let both = |v: &[K], other: &HashSet<&K>| {
+        v.iter()
+            .filter(|k| other.contains(k))
+            .cloned()
+            .collect::<Vec<_>>()
+    };
     let same = got
         .iter()
         .zip(want)
@@ -117,7 +132,7 @@ fn reading_lists_in_the_studios_order() {
     let t = tag("order");
 
     // Your drafts, made before anything else here.
-    let drafts: Vec<LocalId> = (0..2)
+    let drafts: Vec<LocalId> = (0..DRAFTS)
         .map(|n| {
             me.create_draft(Kind::Fragment, &format!("{t} own draft {n}"))
                 .unwrap()
@@ -127,7 +142,7 @@ fn reading_lists_in_the_studios_order() {
     // Posts on b, published as fast as b takes them: several share a
     // second, so the tie rule decides their order.
     let mut theirs = Vec::new();
-    for n in 0..5 {
+    for n in 0..THEIRS {
         let (_, rid) = published(&source, Kind::Fragment, &format!("{t} theirs {n}"), None);
         theirs.push(rid);
     }
@@ -143,50 +158,78 @@ fn reading_lists_in_the_studios_order() {
     }
     // One of yours saved again after publishing: the studio's `updated`
     // stays, and so does its place.
-    me.save(&drafts[0], &format!("{t} own draft 0, edited after publishing"))
-        .unwrap();
+    me.save(
+        &drafts[0],
+        &format!("{t} own draft 0, edited after publishing"),
+    )
+    .unwrap();
     me.sync_now().unwrap();
-    assert!(me.item(&drafts[0]).unwrap().dirty, "the edit is unpublished");
+    assert!(
+        me.item(&drafts[0]).unwrap().dirty,
+        "the edit is unpublished"
+    );
 
     let mine: HashSet<K> = drafts
         .iter()
-        .map(|id| (SubId::from(OWN_SUBSCRIPTION), RemoteId::from(sid_of(&me, id))))
-        .chain(theirs.iter().map(|r| (sub.id.clone(), RemoteId::from(r.as_str()))))
+        .map(|id| {
+            (
+                SubId::from(OWN_SUBSCRIPTION),
+                RemoteId::from(sid_of(&me, id)),
+            )
+        })
+        .chain(
+            theirs
+                .iter()
+                .map(|r| (sub.id.clone(), RemoteId::from(r.as_str()))),
+        )
         .collect();
     let rows = burrow_rows(&me);
+    let ours = |v: &[K]| {
+        v.iter()
+            .filter(|k| mine.contains(k))
+            .cloned()
+            .collect::<Vec<_>>()
+    };
 
-    let studio = studio_order(&e.url, "newest");
-    let burrow = burrow_newest(&rows);
-    let (got, want, same) = agreement(&burrow, &studio);
-    eprintln!(
-        "chronological: {same} of the first {} positions agree ({} listed by both)",
-        studio.len().min(100),
-        got.len()
+    // Both orders measured first, then held to the studio's.
+    let newest = (burrow_newest(&rows), studio_order(&e.url, "newest"));
+    let pace = (
+        burrow_pace(&me, &rows),
+        studio_order(&e.url, "pace-layered"),
     );
-    for k in &mine {
-        assert!(got.contains(k), "{k:?} listed by both");
+    let mut checks = Vec::new();
+    for (name, (burrow, studio)) in [("chronological", &newest), ("pace-layered", &pace)] {
+        let (got, want, same) = agreement(burrow, studio);
+        eprintln!(
+            "{name}: {same} of the first {} positions agree with the studio's ({} listed by both, {} of this test's)",
+            studio.len().min(100),
+            got.len(),
+            ours(&got).len()
+        );
+        checks.push((name, got, want));
     }
-    assert_eq!(got, want, "chronological: Burrow's order is the studio's");
-
-    let studio = studio_order(&e.url, "pace-layered");
-    let burrow = burrow_pace(&me, &rows);
-    let (got, want, same) = agreement(&burrow, &studio);
-    eprintln!(
-        "pace-layered: {same} of the first {} positions agree ({} listed by both)",
-        studio.len().min(100),
-        got.len()
-    );
-    let ours = |v: &[K]| v.iter().filter(|k| mine.contains(k)).cloned().collect::<Vec<_>>();
+    for (name, got, want) in &checks {
+        for k in &mine {
+            assert!(got.contains(k), "{name}: {k:?} listed by both");
+        }
+        assert_eq!(
+            ours(got),
+            ours(want),
+            "{name}: this test's posts in the studio's order"
+        );
+    }
+    let (_, got, want) = &checks[0];
     assert_eq!(
-        ours(&got),
-        ours(&want),
-        "pace-layered: this test's posts in the studio's order"
+        got, want,
+        "chronological: everything both list, in the studio's order"
     );
     // Yours, published last, entered last: on top of this test's posts.
-    let first_two: HashSet<&SubId> = ours(&want).iter().take(2).map(|k| &k.0).collect();
-    assert_eq!(
-        first_two,
-        HashSet::from([&SubId::from(OWN_SUBSCRIPTION)]),
-        "your two posts, published last, lead this test's posts"
-    );
+    for (name, _, want) in &checks {
+        let lead: HashSet<SubId> = ours(want).into_iter().take(DRAFTS).map(|k| k.0).collect();
+        assert_eq!(
+            lead,
+            HashSet::from([SubId::from(OWN_SUBSCRIPTION)]),
+            "{name}: your posts, published last, lead this test's posts"
+        );
+    }
 }

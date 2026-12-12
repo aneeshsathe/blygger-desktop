@@ -87,7 +87,10 @@ const SAMPLE_ORIGIN: &str = "https://notes.example.org/";
 pub const SAMPLE_QUOTE_ID: &str = "01j9t4r7c8m2q5v6w3x8y9z0ab";
 
 fn sample_reading() -> ReadingItem {
-    let when = (Utc::now() - ChronoDuration::days(1)).to_rfc3339();
+    // A minute before Lin's harbour thread (seeded a day back at startup):
+    // made on every call, it would otherwise share that thread's second on
+    // some calls and not others, and the list order with it.
+    let when = (Utc::now() - ChronoDuration::days(1) - ChronoDuration::minutes(1)).to_rfc3339();
     ReadingItem {
         subscription_id: SAMPLE_SUB.into(),
         remote_id: SAMPLE_QUOTE_ID.into(),
@@ -443,6 +446,7 @@ impl FakeBackend {
                 content_md: body.to_string(),
                 created: ago(age),
                 updated: ago(age),
+                server_updated: Some(ago(age)),
                 permalink: public.then(|| permalink(kind, &server)),
                 stub_of: None,
                 forked_from: None,
@@ -970,6 +974,7 @@ impl FakeBackend {
             content_md: content_md.to_string(),
             created: now.clone(),
             updated: now,
+            server_updated: None,
             permalink: None,
             stub_of: None,
             forked_from: None,
