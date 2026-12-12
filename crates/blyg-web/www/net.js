@@ -25,7 +25,7 @@ const API = '/api/';
     percent-encoded): `//evil.example` would make the sign-in link and SITE
     another host. Anything else is `null`, and the page is unsupported. */
 const MOUNT_RE = /^(?:\/(?!\.\.?(?:\/|$))[A-Za-z0-9._~-]+)*$/;
-function mountOf(p) {
+export function mountOf(p) {
   const i = p.lastIndexOf('/burrow/');
   const m = i >= 0 ? p.slice(0, i) : '';
   return MOUNT_RE.test(m) ? m : null;
@@ -44,9 +44,15 @@ export const SITE = location.origin + (MOUNT ?? '');
 
 /** Whether `path` is a same-origin owner-API path (and nothing else): no
     dot segments or backslashes, encoded or not, in the path (an encoded
-    origin in the query is ordinary), and none at all without a mount. */
+    origin in the query is ordinary), and none at all without a mount.
+    The URL parser deletes TAB, LF and CR anywhere and trims C0 controls
+    and spaces from the end before it resolves dot segments, and a dot
+    segment ends at `?` or `#` as well as `/`: so those characters are
+    refused, and a dot segment is one wherever it ends. Judged from outside
+    by oracles/api-path.oracle.mjs (L1-L4). */
 export function apiPath(path) {
-  return MOUNT !== null && typeof path === 'string' && path.startsWith(API) && !/\/\.\.?(\/|$)|\\|\/\/|^[a-z]+:/i.test(path) &&
+  return MOUNT !== null && typeof path === 'string' && path.startsWith(API) && !/\/\.\.?([/?#]|$)|\\|\/\/|^[a-z]+:/i.test(path) &&
+    !/[\t\n\r]|[\0- ]$/.test(path) &&
     !/%2e|%2f|%5c/i.test(path.split('?')[0]);
 }
 

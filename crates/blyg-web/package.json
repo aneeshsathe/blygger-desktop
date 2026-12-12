@@ -1,0 +1,15 @@
+{
+  "name": "blyg-web-oracles",
+  "private": true,
+  "description": "The web app's JavaScript oracles (crates/blyg-web/oracles): dev tooling only, nothing here ships in the web build",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "oracles": "vitest run --config oracles/vitest.config.mjs"
+  },
+  "devDependencies": {
+    "@tanstack/oracles": "0.0.7",
+    "fast-check": "4.11.0",
+    "vitest": "4.1.12"
+  }
+}
