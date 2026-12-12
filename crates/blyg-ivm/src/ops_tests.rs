@@ -1680,3 +1680,398 @@ fn the_coverage_scan_reads_public_signatures_and_tuple_keys() {
     // And a parameter is not a return.
     assert!(published_batch_keys("    pub fn step(&mut self, input: &Batch<K, V>) {\n").is_empty());
 }
+
+// ---- the oracle's rows: examples moved out of the oracle ----------------
+
+/// One concrete case each, over the oracle's own row type
+/// ([`crate::oracle::model::Row`]), of what the laws generalise: a batch
+/// that composes, an illegal one, an empty one, a no-op update, a batch
+/// larger than the collection.
+///
+/// They were in `oracle/law_tests.rs` until the oracle was held to holding
+/// laws only (the TanStack Oracles checklist's ORC-016): a test over one
+/// history the author wrote is an example, and examples are what this file
+/// is. Each of these cases is also in the oracle as a fixed history
+/// (`oracle/fixed.rs`) or a generated awkward input (`oracle/domain.rs`'s
+/// `BadKind`), where the laws judge it.
+mod over_the_oracles_rows {
+    use crate::Illegal;
+    use crate::delta::{Batch, Delta};
+    use crate::ops::{CountBy, Ordered};
+    use crate::oracle::model::{self, Key, Row};
+    use crate::oracle::{Stage, pipes};
+
+    /// An index already holding `rows`, by arrival.
+    fn index_of(rows: &[(Key, Row)]) -> Ordered<Key, Row, u8, fn(&Row) -> u8> {
+        let mut index = Ordered::new(model::slot_of as fn(&Row) -> u8);
+        let mut batch = Batch::new();
+        for (key, row) in rows {
+            batch.arrive(*key, *row);
+        }
+        index.step(&batch).expect("arrivals of rows not held");
+        index
+    }
+
+    fn row(slot: u8, body: u8) -> Row {
+        Row {
+            slot,
+            body,
+            live: true,
+        }
+    }
+
+    /// A row departing and arriving again in one batch is legal, and composes
+    /// to an update: the keyed-delta shape's reason for being. A consumer
+    /// applying the canonical batch in any order keeps the row.
+    #[test]
+    fn a_departure_and_an_arrival_on_one_key_compose_to_an_update() {
+        let was = row(1, 0);
+        let is = row(2, 1);
+        let mut index = index_of(&[(0, was), (1, row(0, 0))]);
+        let batch = Batch::from_deltas(vec![Delta::depart(0, was), Delta::arrive(0, is)]);
+        let change = index.step(&batch).expect("a deletion and a rewrite");
+        assert_eq!(change.len_after(), 2, "the row is still there");
+        assert_eq!(index.range(0..2), vec![(1, row(0, 0)), (0, is)]);
+        assert_eq!(index.state_rows(), 2);
+
+        // And as a batch it means one update, not two changes with an order.
+        let means = batch.canonical().into_deltas();
+        assert_eq!(means, vec![Delta::update(0, was, is)]);
+    }
+
+    /// The same key arriving twice in one batch is illegal, and nothing lands:
+    /// the batch is checked against itself as well as against what is held.
+    #[test]
+    fn the_same_key_arriving_twice_in_one_batch_is_illegal() {
+        let mut index = index_of(&[(0, row(0, 0))]);
+        let was = index.range(0..1);
+        let new = row(1, 1);
+        let batch = Batch::from_deltas(vec![Delta::arrive(1, new), Delta::arrive(1, new)]);
+        assert_eq!(index.step(&batch), Err(Illegal::AlreadyHeld(1)));
+        assert_eq!(index.range(0..index.len()), was, "nothing landed");
+        assert_eq!(index.state_rows(), 1);
+    }
+
+    /// An empty batch changes nothing, and says so.
+    #[test]
+    fn an_empty_batch_changes_nothing() {
+        let mut index = index_of(&[(0, row(0, 0)), (1, row(1, 0))]);
+        let change = index.step(&Batch::new()).expect("an empty batch is legal");
+        assert!(change.is_empty(), "no rank is dirty: {change:?}");
+        assert_eq!((change.len_before(), change.len_after()), (2, 2));
+        assert_eq!(index.state_rows(), 2);
+
+        let mut counts = CountBy::new(model::group_of as fn(&Key, &Row) -> u8);
+        let out = counts.step(&Batch::new()).expect("an empty batch is legal");
+        assert!(out.is_empty());
+        assert_eq!(counts.state_rows(), 0);
+    }
+
+    /// A no-op update — `old == new`, the value already held — is legal and
+    /// means nothing: no state moves, and every operator's canonical output is
+    /// empty. A difference of two worlds can never be one, so it is fed by
+    /// hand.
+    #[test]
+    fn a_no_op_update_in_the_input_changes_nothing() {
+        let held = row(1, 1);
+        let mut index = index_of(&[(0, held), (1, row(0, 0))]);
+        let before = index.range(0..2);
+        let batch = Batch::from_deltas(vec![Delta::update(0, held, held)]);
+        let change = index.step(&batch).expect("legal");
+        assert!(change.is_empty(), "no rank is dirty: {change:?}");
+        assert_eq!(index.range(0..2), before);
+        assert_eq!(index.state_rows(), 2);
+
+        let mut counts = CountBy::new(model::group_of as fn(&Key, &Row) -> u8);
+        counts
+            .step(&Batch::from_deltas(vec![Delta::arrive(0, held)]))
+            .expect("the row arrives");
+        let out = counts.step(&batch).expect("legal");
+        assert!(out.canonical().is_empty(), "no count moved");
+        assert_eq!(counts.count(&1), Some(1));
+
+        // The rewrite drops it outright, which is what the `W: PartialEq`
+        // bound buys: the operator downstream is handed the step's output
+        // verbatim, not its canonical form.
+        let mut mapped = pipes::Mapped::new();
+        assert!(
+            mapped.step(&batch).expect("stateless").is_empty(),
+            "a rewrite of a no-op update emits nothing at all"
+        );
+
+        // The filter is another matter, and this is why (e) is stated of
+        // canonical input rather than of any input at all: `Filter` is
+        // documented as "as canonical as the input", and handed a no-op update
+        // on a row that passes it rightly hands one on. It means nothing — the
+        // canonical form is empty — and no batch the engine is ever given by a
+        // difference of two worlds holds one.
+        let mut kept = pipes::Kept::new();
+        let out = kept.step(&batch).expect("stateless");
+        assert_eq!(out.len(), 1, "as canonical as its input, and no more");
+        assert!(out.canonical().is_empty(), "and it means nothing");
+    }
+
+    /// A batch larger than the collection is ordinary: it is checked whole and
+    /// lands whole. Every history's first batch is one of these (the whole
+    /// initial world arriving on an empty operator); this says it in one
+    /// sentence.
+    #[test]
+    fn a_batch_larger_than_the_collection_lands_whole() {
+        let mut index = index_of(&[(0, row(0, 0))]);
+        let mut batch = Batch::new();
+        for key in 1..9 {
+            batch.arrive(key, row(key % model::SLOTS, 0));
+        }
+        let change = index.step(&batch).expect("eight arrivals onto one row");
+        assert_eq!((change.len_before(), change.len_after()), (1, 9));
+        assert_eq!(index.state_rows(), 9);
+        // Rank 0 still holds the row that was there (key 0, the lowest slot and
+        // the lowest key), so the dirty range starts at 1 rather than sweeping
+        // a list that has nothing to redraw at the top.
+        assert_eq!(index.at(0).map(|(key, _)| *key), Some(0));
+        assert_eq!(change.dirty(), Some(1..9));
+    }
+}
+
+/// The query changing rather than the data, one case each, over the
+/// oracle's rows: both orders of a `reparameterise` and a `step`, the
+/// predicate already in force, a new sort key, a new ordering, and a
+/// parameter a closure captured.
+///
+/// They were in `oracle/param_tests.rs` until the oracle was held to
+/// holding laws only (ORC-016); law (g) itself, over generated histories
+/// and schedules and over the fixed histories, is still there.
+mod reparameterise_over_the_oracles_rows {
+    use crate::delta::{Batch, Delta};
+    use crate::ops::{ArgMax, Ordered, ParamFilter};
+    use crate::oracle::model::{self, Key, Row};
+
+    fn row(slot: u8, body: u8, live: bool) -> Row {
+        Row { slot, body, live }
+    }
+
+    /// Both orders of interleaving, by hand, because they are two claims and
+    /// the generated schedule mixes them.
+    ///
+    /// An operator that recorded a new parameter and applied it lazily — on
+    /// the next step rather than now — passes the *after* order and fails the
+    /// *before* one, because the step that followed would still be judged
+    /// under the old predicate.
+    #[test]
+    fn a_reparameterise_and_a_step_compose_in_either_order() {
+        let (live, dead) = (row(0, 0, true), row(1, 0, false));
+        let mut batch: Batch<Key, Row> = Batch::new();
+        batch.arrive(0, live);
+        batch.arrive(1, dead);
+
+        // The step first, then the parameter change.
+        let mut first = ParamFilter::new(model::keep_fn(model::Keep::Live));
+        let stepped = first.step(&batch).expect("two arrivals");
+        let then_asked = first.reparameterise(model::keep_fn(model::Keep::Everything));
+        assert_eq!(
+            stepped.canonical().len(),
+            1,
+            "only the live row is in the view"
+        );
+        assert_eq!(
+            then_asked.canonical().into_deltas(),
+            vec![Delta::arrive(1, dead)],
+            "and widening the predicate lets the other one in"
+        );
+
+        // The parameter change first, then the step.
+        let mut second = ParamFilter::new(model::keep_fn(model::Keep::Live));
+        let asked = second.reparameterise(model::keep_fn(model::Keep::Everything));
+        assert!(
+            asked.is_empty(),
+            "nothing is held, so a wider predicate lets nothing in: {asked:?}"
+        );
+        let then_stepped = second.step(&batch).expect("two arrivals");
+        assert_eq!(
+            then_stepped.canonical().len(),
+            2,
+            "and the step that follows is judged under the new predicate"
+        );
+
+        // Both orders leave the same collection.
+        let held = |keep: &ParamFilter<Key, Row, fn(&Row) -> bool>| -> Vec<(Key, Row)> {
+            keep.rows().map(|(key, row)| (*key, *row)).collect()
+        };
+        assert_eq!(held(&first), held(&second));
+    }
+
+    /// A reparameterise to the predicate already in force emits nothing.
+    ///
+    /// It is law (g) at `p1 == p2`, where the difference of two identical
+    /// recomputes is empty — and it is the case an operator answering with its
+    /// whole new collection fails loudest, since the collection is not empty
+    /// at all.
+    #[test]
+    fn asking_again_for_the_predicate_in_force_emits_nothing() {
+        let mut keep = ParamFilter::new(model::keep_fn(model::Keep::Live));
+        let mut batch: Batch<Key, Row> = Batch::new();
+        for key in 0..6 {
+            batch.arrive(key, row(key % model::SLOTS, 0, key % 2 == 0));
+        }
+        keep.step(&batch).expect("six arrivals");
+        let again = keep.reparameterise(model::keep_fn(model::Keep::Live));
+        assert!(again.is_empty(), "nothing changed: {again:?}");
+        assert_eq!(keep.state_rows(), 6, "and the collection is still held");
+    }
+
+    /// A sort key an index can be handed another of: a function pointer, so
+    /// the same type names both the key in force and its replacement.
+    type SortKey = fn(&Row) -> (u8, u8);
+
+    /// An index whose sort key can change.
+    type Index = Ordered<Key, Row, (u8, u8), SortKey>;
+
+    /// An index of `rows`, ordered by `sort`, shown them in one batch.
+    fn index_of(rows: &[(Key, Row)], sort: SortKey) -> Index {
+        let mut index = Ordered::new(sort);
+        let mut batch: Batch<Key, Row> = Batch::new();
+        for (key, row) in rows {
+            batch.arrive(*key, *row);
+        }
+        index.step(&batch).expect("arrivals of rows not held");
+        index
+    }
+
+    /// The keys an index lists, in rank order.
+    fn listed(index: &Index) -> Vec<Key> {
+        index
+            .range(0..index.len())
+            .into_iter()
+            .map(|(key, _)| key)
+            .collect()
+    }
+
+    /// A new sort key moves every rank, so the dirty range is the **whole
+    /// index**, and that is said here rather than left implied.
+    ///
+    /// The other two cases are what make the first a measurement rather than a
+    /// shrug: a sort key that reorders only the top of the list reports only
+    /// the top, and one that lists the rows in the order already in force
+    /// reports nothing at all.
+    #[test]
+    fn a_new_sort_key_dirties_the_whole_index() {
+        // Slots ascending, bodies descending: the two orders are exact
+        // reverses of one another.
+        let reversing: Vec<(Key, Row)> = (0..6).map(|key| (key, row(key, 5 - key, true))).collect();
+        let mut index = index_of(&reversing, model::sort_by_slot);
+        assert_eq!(listed(&index), vec![0, 1, 2, 3, 4, 5]);
+
+        let change = index.reparameterise(model::sort_by_body);
+        assert_eq!(
+            listed(&index),
+            vec![5, 4, 3, 2, 1, 0],
+            "the order is reversed"
+        );
+        assert_eq!(
+            change.dirty(),
+            Some(0..6),
+            "every rank moved, so every rank is dirty — the whole index"
+        );
+        assert_eq!(
+            (change.len_before(), change.len_after()),
+            (6, 6),
+            "the same rows, in another order"
+        );
+
+        let again = index.reparameterise(model::sort_by_body);
+        assert_eq!(
+            again.dirty(),
+            None,
+            "and the sort key already in force repaints nothing"
+        );
+
+        // Bodies that agree with the slots except for the lowest two, which
+        // swap: a range of two ranks, not six.
+        let top_swap: Vec<(Key, Row)> = (0..6)
+            .map(|key| (key, row(key, if key < 2 { 1 - key } else { key }, true)))
+            .collect();
+        let mut index = index_of(&top_swap, model::sort_by_slot);
+        assert_eq!(listed(&index), vec![0, 1, 2, 3, 4, 5]);
+        let narrow = index.reparameterise(model::sort_by_body);
+        assert_eq!(listed(&index), vec![1, 0, 2, 3, 4, 5]);
+        assert_eq!(
+            narrow.dirty(),
+            Some(0..2),
+            "only the two ranks that swapped, although a rebuild touched them all"
+        );
+    }
+
+    /// A group whose winner changes under a new ordering is an **update**, and
+    /// a group whose winner does not change is not mentioned at all.
+    ///
+    /// A reparameterise cannot move a row between groups — only the ordering
+    /// changed — so no group arrives or departs, and the batch names exactly
+    /// the groups a reader could tell apart.
+    #[test]
+    fn a_new_ordering_updates_only_the_groups_whose_winner_moved() {
+        type Group = fn(&Key, &Row) -> u8;
+        type Ord = fn(&Key, &Row) -> (u8, u8);
+        let mut winners: ArgMax<Key, Row, u8, (u8, u8), Group, Ord> =
+            ArgMax::new(model::group_of, model::ord_by_body);
+
+        let mut batch: Batch<Key, Row> = Batch::new();
+        // Group 0: two rows, and the one with the higher body is not the one
+        // with the higher key — so the ordering is what decides it.
+        batch.arrive(0, row(0, 2, true));
+        batch.arrive(1, row(0, 1, true));
+        // Group 1: one row, so no ordering can change its winner.
+        batch.arrive(2, row(1, 0, true));
+        winners.step(&batch).expect("three arrivals");
+        assert_eq!(winners.winner(&0), Some((0, row(0, 2, true))));
+
+        // By slot the two rows of group 0 tie, and the greater row key wins.
+        let out = winners.reparameterise(model::ord_by_slot);
+        let moved = out.canonical().into_deltas();
+        assert_eq!(moved.len(), 1, "only group 0 moved: {moved:?}");
+        assert_eq!(moved[0].key, 0);
+        assert_eq!(moved[0].old, Some((0, row(0, 2, true))));
+        assert_eq!(
+            moved[0].new,
+            Some((1, row(0, 1, true))),
+            "a tie on the ordering key goes to the greater row key"
+        );
+        assert_eq!(
+            winners.winner(&1),
+            Some((2, row(1, 0, true))),
+            "and the group with one row was never mentioned"
+        );
+    }
+
+    /// The parameter a closure captured, which is the shape `Smart::Today`
+    /// has: the predicate reads a value that is not in the row at all, and
+    /// midnight is a `reparameterise` with no input delta anywhere.
+    ///
+    /// This is why `reparameterise` takes the operator's own closure type
+    /// rather than a parameter type. A caller that has to capture something
+    /// picks `Box<dyn Fn>`; one switching between two named predicates uses a
+    /// function pointer; the operator needs no opinion about which.
+    #[test]
+    fn a_predicate_can_capture_a_parameter_that_is_not_in_the_row() {
+        type Today = Box<dyn Fn(&Row) -> bool>;
+
+        // "Today" is the slot that matches the day, and nothing in a row says
+        // which day it is.
+        fn is_today(day: u8) -> Today {
+            Box::new(move |row: &Row| row.slot == day)
+        }
+
+        let mut keep: ParamFilter<Key, Row, Today> = ParamFilter::new(is_today(0));
+        let mut batch: Batch<Key, Row> = Batch::new();
+        for key in 0..6 {
+            batch.arrive(key, row(key % 2, 0, true));
+        }
+        let today = keep.step(&batch).expect("six arrivals");
+        assert_eq!(today.canonical().len(), 3, "the three rows in slot 0");
+
+        // Midnight: no delta anywhere, and the view changes completely.
+        let moved = keep.reparameterise(is_today(1)).canonical().into_deltas();
+        assert_eq!(moved.len(), 6, "three leave and three arrive: {moved:?}");
+        assert_eq!(moved.iter().filter(|d| d.is_departure()).count(), 3);
+        assert_eq!(moved.iter().filter(|d| d.is_arrival()).count(), 3);
+    }
+}

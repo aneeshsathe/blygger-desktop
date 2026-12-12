@@ -10,10 +10,10 @@
 //! publishes an order and everything about the deltas a list applies.
 
 use crate::delta::{Batch, Delta};
-use crate::history::{KeepOrder, PaceLayered, sink_speed};
+use crate::history::{KeepOrder, PaceLayered};
 
-use super::model::{self, Key, OrderModel as _, Row, World};
 use super::campaign::{self, Campaign};
+use super::model::{self, Key, OrderModel as _, Row, World};
 use super::{Broken, History, Law, Laws, domain, fixed, history_pipes};
 
 /// Both history operators, under `laws`, over one history.
@@ -139,30 +139,6 @@ fn history_a_dirty_span_is_the_span_of_the_deltas() {
         dirty.len() > ranks.len(),
         "and it is still a span, so the ranks between are inside it"
     );
-}
-
-/// A row written back exactly as it was changes nothing, and a batch that
-/// says nothing changes nothing — as long as no identity is duplicated,
-/// which is the carve-out
-/// [`a_no_op_refresh_still_converges_a_duplicated_identity`] states.
-#[test]
-fn history_an_empty_batch_changes_nothing() {
-    let mut keep = keeper();
-    let mut pace = pacer();
-    let batch = arrivals(&[(0, row(0, 0)), (1, row(1, 0))]);
-    keep.step(&batch).expect("two rows arrive");
-    pace.step(&batch).expect("two rows arrive");
-    let (kept, paced) = (keep.range(0..keep.len()), pace.range(0..pace.len()));
-
-    let keep_step = keep.step(&Batch::new()).expect("an empty batch is legal");
-    let pace_step = pace.step(&Batch::new()).expect("an empty batch is legal");
-    assert!(keep_step.is_empty(), "no rank is dirty: {keep_step:?}");
-    assert!(pace_step.is_empty(), "no rank is dirty: {pace_step:?}");
-    assert!(keep_step.moved().is_empty() && pace_step.moved().is_empty());
-    assert_eq!(keep.range(0..keep.len()), kept);
-    assert_eq!(pace.range(0..pace.len()), paced);
-    assert_eq!(keep.state_rows(), 4, "two rows and two ranks");
-    assert_eq!(pace.state_rows(), 2);
 }
 
 // ---- (c): a split refresh is a different history ------------------------
@@ -389,142 +365,10 @@ fn a_no_op_update_is_a_new_version_and_climbs() {
     assert_eq!(step.dirty(), Some(0..2));
 }
 
-// ---- the rules of the pace order, one at a time -------------------------
-
-/// A tick sinks every other entry by its own layer's speed, which is what
-/// makes the layers cross and the order worth maintaining.
-#[test]
-fn a_tick_sinks_every_other_entry_by_its_layers_speed() {
-    // Layer 0 (slot 0) sinks a whole place a tick, layer 2 a quarter of
-    // one.
-    let fast = (0u8, row(0, 0));
-    let slow = (1u8, row(2, 0));
-    let mut pace = pacer();
-    pace.step(&arrivals(&[fast, slow])).expect("both arrive");
-    assert_eq!(pace.depth(&fast.0), Some(sink_speed(0)));
-    assert_eq!(pace.depth(&slow.0), Some(0), "the newcomer is on top");
-
-    pace.step(&arrivals(&[(2u8, row(1, 0))])).expect("a third");
-    assert_eq!(
-        pace.depth(&fast.0),
-        Some(2 * sink_speed(0)),
-        "the fast layer has sunk twice"
-    );
-    assert_eq!(
-        pace.depth(&slow.0),
-        Some(sink_speed(2)),
-        "the slow layer a quarter of a place"
-    );
-    assert_eq!(
-        pace.range(0..3)
-            .iter()
-            .map(|(key, _)| *key)
-            .collect::<Vec<_>>(),
-        vec![2, 1, 0],
-        "shallowest first: the newcomer, the slow sinker, the fast one"
-    );
-}
-
-/// A new version that was maintenance climbs no place — and its rank is
-/// dirty all the same, because the row on screen did change.
-#[test]
-fn a_maintenance_version_climbs_no_place_and_is_still_dirty() {
-    let (under, over) = ((0u8, row(0, 0)), (1u8, row(0, 0)));
-    let mut pace = pacer();
-    pace.step(&arrivals(&[under, over])).expect("both arrive");
-    let before = pace.range(0..2);
-
-    // `maintenance_of` is "does not pass the filter", so flipping `live`
-    // off is a maintenance version.
-    let maintained = Row {
-        live: false,
-        ..under.1
-    };
-    assert!(model::maintenance_of(&maintained));
-    let step = pace
-        .step(&Batch::from_deltas(vec![Delta::update(
-            under.0, under.1, maintained,
-        )]))
-        .expect("a new version");
-    assert_eq!(
-        pace.range(0..2)
-            .iter()
-            .map(|(key, _)| *key)
-            .collect::<Vec<_>>(),
-        before.iter().map(|(key, _)| *key).collect::<Vec<_>>(),
-        "no place was climbed"
-    );
-    assert_eq!(step.moved().len(), 1, "and one rank is dirty: {step:?}");
-    assert_eq!(step.dirty(), Some(1..2));
-}
-
-/// The top entry's new version has nowhere to climb to, and the step says
-/// only that its rank is dirty.
-#[test]
-fn a_new_version_of_the_top_entry_climbs_nowhere() {
-    let top = (0u8, row(0, 0));
-    let mut pace = pacer();
-    pace.step(&arrivals(&[top])).expect("one row arrives");
-    let edited = Row { body: 1, ..top.1 };
-    let step = pace
-        .step(&Batch::from_deltas(vec![Delta::update(
-            top.0, top.1, edited,
-        )]))
-        .expect("a new version");
-    assert_eq!(pace.range(0..1), vec![(top.0, edited)]);
-    assert_eq!(step.dirty(), Some(0..1));
-    assert_eq!(step.len_before(), 1);
-    assert_eq!(step.len_after(), 1);
-}
-
-// ---- refusal, the half that does hold -----------------------------------
-
-/// Illegal input is refused and **nothing lands**, in both operators: the
-/// half of the refusal precondition a history operator makes exactly as
-/// every other does.
-#[test]
-fn illegal_input_is_refused_and_nothing_lands() {
-    let held = (0u8, row(1, 1));
-    let other = (1u8, row(0, 0));
-    let mut keep = keeper();
-    let mut pace = pacer();
-    keep.step(&arrivals(&[held, other])).expect("two arrive");
-    pace.step(&arrivals(&[held, other])).expect("two arrive");
-    let (kept, paced) = (keep.range(0..keep.len()), pace.range(0..pace.len()));
-    let (kept_rows, paced_rows) = (keep.state_rows(), pace.state_rows());
-
-    let stale = Row { body: 2, ..held.1 };
-    let bad: [(&str, Batch<Key, Row>, crate::Illegal<Key>); 4] = [
-        (
-            "an arrival of a row already held",
-            Batch::from_deltas(vec![Delta::arrive(held.0, held.1)]),
-            crate::Illegal::AlreadyHeld(held.0),
-        ),
-        (
-            "a departure of a row that is not held",
-            Batch::from_deltas(vec![Delta::depart(9, held.1)]),
-            crate::Illegal::NotHeld(9),
-        ),
-        (
-            "an update whose old is not the value held",
-            Batch::from_deltas(vec![Delta::update(held.0, stale, held.1)]),
-            crate::Illegal::StaleOld(held.0),
-        ),
-        (
-            "a delta with no old and no new",
-            Batch::from_deltas(vec![super::delta(held.0, None, None)]),
-            crate::Illegal::EmptyDelta(held.0),
-        ),
-    ];
-    for (what, batch, want) in bad {
-        assert_eq!(keep.step(&batch).err(), Some(want.clone()), "keep: {what}");
-        assert_eq!(pace.step(&batch).err(), Some(want), "pace: {what}");
-        assert_eq!(keep.range(0..keep.len()), kept, "keep moved on: {what}");
-        assert_eq!(pace.range(0..pace.len()), paced, "pace moved on: {what}");
-        assert_eq!(keep.state_rows(), kept_rows);
-        assert_eq!(pace.state_rows(), paced_rows);
-    }
-}
+// The pace order's rules one at a time, an empty batch, and the half of
+// the refusal precondition a history operator makes as every other does
+// are examples, so they are in `history_tests.rs`; the laws judge the same
+// cases here through the campaigns and `fixed`.
 
 // ---- helpers ------------------------------------------------------------
 
@@ -551,14 +395,6 @@ fn row(slot: u8, body: u8) -> Row {
         body,
         live: true,
     }
-}
-
-fn arrivals(rows: &[(Key, Row)]) -> Batch<Key, Row> {
-    let mut batch = Batch::new();
-    for (key, row) in rows {
-        batch.arrive(*key, *row);
-    }
-    batch
 }
 
 /// A batch in pieces of `chunk` deltas, in order. The harness's own
