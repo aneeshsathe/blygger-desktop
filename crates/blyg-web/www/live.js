@@ -83,8 +83,13 @@ async function headMoved(path) {
     const r = await getCond(first);
     const err = JSON.parse(p.feed(r.status, r.body, r.retryAfter));
     if (err) return { error: err, status: r.status, retryAfter: r.retryAfter };
-    if (!r.same) headPage = { path: first, r };
-    return { moved: !r.same };
+    // After a reload no ETag is held (they live in memory), so the first
+    // check is a 200 however little moved: its rows, compared with the
+    // rows held (src/live.rs `reading_head_same`), say whether it moved.
+    // Reading every page again on each reload doubled a reload's requests.
+    const same = r.same || (r.status === 200 && S.B.reading_head_same(r.body));
+    if (!same) headPage = { path: first, r };
+    return { moved: !same };
   } finally { p.free(); }
 }
 /** The first page `headMoved` just read, for the whole read that follows

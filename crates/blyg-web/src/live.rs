@@ -45,6 +45,12 @@ struct ReadingCache {
     hoppers: Vec<Hopper>,
     #[serde(default)]
     seen: Seen,
+    /// --- reader order --- the blyg's pace-layered rank as last read.
+    #[serde(default)]
+    rank: Option<crate::web_feed::Ranked>,
+    /// When each post went into each hopper (hopper id → key → `addedAt`).
+    #[serde(default)]
+    hopper_added: HashMap<String, HashMap<String, String>>,
 }
 
 #[derive(Serialize)]
@@ -52,6 +58,8 @@ struct ReadingCacheRef<'a> {
     rows: &'a [ReadingItem],
     hoppers: &'a [Hopper],
     seen: &'a Seen,
+    rank: &'a Option<crate::web_feed::Ranked>,
+    hopper_added: &'a HashMap<String, HashMap<String, String>>,
 }
 
 /// An item as the blyg holds it, in the app's model. Its local id is its
@@ -640,7 +648,10 @@ impl Burrow {
             rows: legacy,
             hoppers: legacy_hoppers,
             seen: Default::default(),
+            rank: None,
+            hopper_added: HashMap::new(),
         });
+        let (rank, hopper_added) = (cache.rank, cache.hopper_added);
         let mut b = Burrow::from_parts(
             store,
             seed::Reading {
@@ -653,6 +664,8 @@ impl Burrow {
         b.reading_in = held;
         b.items_in = items_in;
         b.reading_seen = cache.seen;
+        b.wr.feed.ranked = rank; // --- reader order ---
+        b.wr.hopper_added = hopper_added;
         b.place_reading_rows();
         // --- new notice --- a browser that held a list has news to tell:
         // what the first refresh finds on top of what it held. One that
@@ -721,6 +734,8 @@ impl Burrow {
         self.rd.rows = out;
         self.reading_in = true;
         self.place_reading_rows();
+        // --- reader order --- the rank is read again for what came in.
+        self.rank_stale();
         // --- background --- the Background lens is worked out from this
         // list, so a list that moved leaves the lens to be read again
         // (`wr_bg_wanted`); an own-posts install doesn't.
@@ -789,6 +804,45 @@ impl Burrow {
             rows: &self.rd.rows,
             hoppers: &self.rd.hoppers,
             seen: &self.reading_seen,
+            rank: &self.wr.feed.ranked,
+            hopper_added: &self.wr.hopper_added,
+        })
+    }
+
+    /// A first page of `GET /api/reading/imported` (its JSON body), read
+    /// with no ETag kept (the first check after a reload: ETags live in
+    /// memory only): whether every row on it is held as it is there (same
+    /// version, read mark, date, state, thumb and hoppers). Then the list
+    /// didn't move at its head, as a 304 would have said, and isn't read
+    /// whole again (a reload read all its pages every time).
+    pub fn reading_head_same(&self, body: &str) -> bool {
+        let Ok(v) = serde_json::from_str::<Value>(body) else {
+            return false;
+        };
+        let Some(items) = v.get("items").and_then(Value::as_array) else {
+            return false;
+        };
+        if items.is_empty() {
+            return self.reading_held() == 0;
+        }
+        let held: HashMap<String, &ReadingItem> =
+            self.rd.rows.iter().map(|r| (key_of(r), r)).collect();
+        items.iter().all(|i| {
+            let Ok(r) = imported_row(i) else {
+                return false;
+            };
+            held.get(&key_of(&r)).is_some_and(|h| {
+                let mut a = h.hoppers.clone();
+                let mut b = r.hoppers.clone();
+                a.sort();
+                b.sort();
+                h.version == r.version
+                    && h.read_version == r.read_version
+                    && h.updated == r.updated
+                    && h.state == r.state
+                    && h.thumb == r.thumb
+                    && a == b
+            })
         })
     }
 
@@ -1002,7 +1056,8 @@ impl Burrow {
             serde_json::from_str(members_json).unwrap_or_default();
         let mut of: HashMap<String, Vec<String>> = HashMap::new();
         for h in &hoppers {
-            for m in members.get(&h.id).into_iter().flatten() {
+            let list = members.get(&h.id).map(Vec::as_slice).unwrap_or_default();
+            for m in list {
                 let s = |k: &str| m.get(k).and_then(Value::as_str);
                 if let (Some(sub), Some(rid)) = (s("subscriptionId"), s("remoteId")) {
                     of.entry(format!("{sub}|{rid}"))
@@ -1010,6 +1065,8 @@ impl Burrow {
                         .push(h.id.clone());
                 }
             }
+            // --- hoppers --- when each went in: the hopper's own order.
+            self.hopper_members_read(&h.id, list);
         }
         let mut changed = self.rd.hoppers != hoppers;
         self.rd.hoppers = hoppers;

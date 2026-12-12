@@ -119,6 +119,11 @@ kbd{font:500 .74rem Inter,system-ui,sans-serif;display:inline-block;min-width:1.
    placeholder that came and went within a few frames read as a flicker. */
 :root{--loading-delay:.2s}
 @keyframes appear{from{opacity:0}to{opacity:1}}
+/* Unseen until the animation runs: WebKit drew the note at full opacity
+   for the frames before it started the animation (a 35 ms flash on every
+   open). An error is shown at once. */
+.loading,.ploading,.stream-loading{opacity:0}
+.loading.err,.ploading.err{opacity:1;animation:none}
 .stream-loading{animation:appear .3s var(--loading-delay) both;padding:4px 0}
 .ghost-card{padding:12px 18px;border-bottom:1px solid var(--c-line,rgba(0,0,0,.08))}
 .ghost-card i{display:block;height:10px;margin:8px 0;border-radius:5px;background:currentColor;opacity:.08}

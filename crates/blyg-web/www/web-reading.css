@@ -158,9 +158,21 @@ a[data-wr-id] { text-decoration-style: dashed; }
 .item-content pre::-webkit-scrollbar-thumb { background: var(--c-muted, #8a867c); border-radius: 4px; }
 .item-content pre::-webkit-scrollbar-track { background: transparent; }
 
-/* The Feed's order: what it does under it, and its place kept when hidden. */
-.wr-orderbox.unseen { visibility: hidden; }
-.wr-order-note { display: block; margin: 0 12px 4px; color: var(--c-muted); font: 11px/1.35 Inter, system-ui, sans-serif; }
+/* The Feed's order, on the list's own header (core.js `orderBarHtml`):
+   two choices and what the chosen one does, as the studio's reader. */
+.orderbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; padding: 6px 12px 4px; border-bottom: 1px solid var(--c-line, rgba(0,0,0,.08)); font-family: Inter, system-ui, sans-serif; }
+.orderbar button { border: 1px solid transparent; background: none; color: var(--c-muted); font: 500 11.5px Inter, system-ui, sans-serif; padding: 3px 8px; border-radius: 6px; min-height: 26px; }
+.orderbar button.on { background: var(--c-sel); color: var(--c-ink); }
+.orderbar button:focus-visible { outline: 2px solid var(--c-accent, #3a6ea5); outline-offset: 1px; }
+.orderbar small { flex-basis: 100%; color: var(--c-muted); font-size: 11px; line-height: 1.35; }
+#phone .orderbar { padding: .5rem 1rem .4rem; }
+#phone .orderbar button { min-height: 44px; font-size: .85rem; }
+
+/* "N new ↑" over a list kept in place (core.js `drawList`): it takes no
+   room, so showing it moves no card. */
+.newpill-wrap { position: sticky; top: 0; height: 0; z-index: 3; display: flex; justify-content: center; overflow: visible; }
+.newpill { margin-top: 8px; padding: 4px 12px; border: 0; border-radius: 999px; background: var(--c-ink, #222); color: var(--c-bg, #fff); font: 500 12px Inter, system-ui, sans-serif; box-shadow: 0 2px 6px rgba(0,0,0,.2); cursor: pointer; }
+.newpill[hidden] { display: none; }
 
 /* --- private items --- a private post of yours: its mark, Make public and
    its question; no Quote, Reply, Fork or [[ link (a post naming it would be

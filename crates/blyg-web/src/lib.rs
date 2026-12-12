@@ -355,6 +355,11 @@ pub struct Burrow {
     /// every redraw (one every 30 s, over thousands of posts). Whatever
     /// changes a row calls `rows_changed`.
     placed: std::cell::RefCell<Option<(usize, Vec<usize>)>>,
+    /// --- unread kept --- The unread-only view last drawn (its source,
+    /// lens and query) and the posts read while it showed: they stay in it
+    /// until you leave it, or reload the page (the web has no other
+    /// refresh by hand), as the studio's unread view keeps them.
+    unread_kept: std::cell::RefCell<(String, std::collections::HashSet<String>)>,
     // --- web-reading --- sources, subscriptions, mentions, peek.
     wr: web_reading::WebReading,
     // --- end web-reading ---
@@ -427,6 +432,7 @@ impl Burrow {
             cond: Default::default(),
             excerpts: Default::default(),
             placed: Default::default(),
+            unread_kept: Default::default(),
             // --- web-reading ---
             wr: Default::default(),
             // --- end web-reading ---

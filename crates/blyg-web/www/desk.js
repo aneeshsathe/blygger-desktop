@@ -8,10 +8,10 @@ import {
   finishPublish, finishDiscard, conflictBanner,
   showPreview, editorBar, runTool, renderPicks, insertPick, renderPost, holdSentences,
   swipeCards, swipePosts, arrive, cardHtml, applyTheme, draw, drawMore, onNearEnd, settle,
-  shelfNote, shelfButton, publishState, keepPlace,
+  shelfNote, shelfButton, publishState, keepPlace, drawList, placeDepth, orderBarHtml,
 } from './core.js';
 // --- web-reading ---
-import { deskSources, opened, wrUse, go as wrGo } from './web-reading.js';
+import { deskSources, opened, wrUse, go as wrGo, chooseOrder, toggleOrder, rankEnsure } from './web-reading.js';
 // --- end web-reading ---
 // --- web-writing ---
 import * as Wr from './writing.js';
@@ -147,7 +147,12 @@ function postAction(a) {
 const RPAGE = 100;
 let rlimit = RPAGE;
 let rmore = false;
+/** The list on show (its source, lens, order and query): each keeps its
+    own place (core.js `drawList`). */
+const listId = () => `${S.B.wr_view_id()}|${rq}`;
 function renderReading() {
+  // A list come back to draws at least as deep as it was left.
+  if (view === 'reading') rlimit = Math.max(rlimit, placeDepth(listId()));
   const R = JSON.parse(S.B.reading_page(now(), rq, false, view === 'reading' ? rlimit : 0));
   $('#d-unread').textContent = R.unread ? String(R.unread) : '';
   if (view !== 'reading') return;
@@ -156,10 +161,11 @@ function renderReading() {
   stepButtons();
   const host = $('#d-stream');
   if (agDraw(host, (k) => openReading(k))) { deskSources(); return; } // --- web-agentic --- the edition
-  draw(host, R.rows.length
+  rankEnsure(rlimit); // --- reader order --- the blyg's rank, as deep as shown
+  drawList(host, orderBarHtml(JSON.parse(S.B.wr_order_control())) + (R.rows.length
     ? R.rows.map(cardHtml).join('') + moreLine(R.total - R.rows.length)
     : R.loading ? LOADING_HTML
-    : `<div class="empty">${esc(R.empty || 'Nothing matches.')}</div>`);
+    : `<div class="empty">${esc(R.empty || 'Nothing matches.')}</div>`), listId());
   host.querySelector('.card.cur')?.classList.remove('cur');
   if (rcur) host.querySelector(`.card[data-key="${CSS.escape(rcur)}"]`)?.classList.add('cur');
   deskSources(); // --- web-reading --- the sources pane --- end web-reading ---
@@ -424,7 +430,7 @@ export function initDesk() {
   omni.addEventListener('focus', () => { if (view === 'posts') { mode = 'search'; render(); } });
   omni.addEventListener('input', () => {
     if (view === 'blyg') setView('posts');
-    if (view === 'reading') { rq = omni.value; rlimit = RPAGE; $('#d-stream').scrollTop = 0; render(); return; }
+    if (view === 'reading') { rq = omni.value; rlimit = RPAGE; render(); return; }
     S.B.set_query(omni.value); render({ loadEditor: true });
   });
   omni.addEventListener('keydown', (e) => {
@@ -506,6 +512,8 @@ export function initDesk() {
     onTap: (key) => openReading(key),
   });
   $('#d-stream').addEventListener('click', (e) => {
+    const o = e.target.closest('.orderbar [data-order]'); // --- reader order ---
+    if (o) { chooseOrder(o.dataset.order); return; }
     const b = e.target.closest('.acts [data-act]'); if (!b) return;
     readAction(b.dataset.act, b.dataset.key);
   });
@@ -545,6 +553,7 @@ export function initDesk() {
     if (e.ctrlKey && !e.shiftKey && (code === 'Digit1' || code === 'Digit2')) { e.preventDefault(); hud(code === 'Digit1' ? KEYS.posts : KEYS.reading); setView(code === 'Digit1' ? 'posts' : 'reading'); omni.focus(); }
     else if (e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey && code === 'KeyF' && view === 'posts') { e.preventDefault(); hud(KEYS.filter); toast(esc(pickFilter('next', mode === 'edit'))); render({ loadEditor: mode !== 'edit' }); } // --- web-parity ---
     else if (e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey && code === 'KeyA' && view === 'reading') { e.preventDefault(); hud(KEYS.markAll); wrGo('markall'); } // --- web-parity ---
+    else if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && code === 'KeyO' && view === 'reading') { if (toggleOrder()) { e.preventDefault(); hud(KEYS.order); } } // --- reader order ---
     else if (e.ctrlKey && !e.shiftKey && code === 'Digit3') { e.preventDefault(); hud(KEYS.blyg); setView('blyg'); $('#d-hub [data-hub]')?.focus(); }
     else if (mod && e.key === 'Enter') { e.preventDefault(); hud(KEYS.publish); askPublish(); }
     else if (mod && e.shiftKey && (e.key === 'Backspace' || e.key === 'Delete')) { e.preventDefault(); hud(KEYS.del); askDelete(); }

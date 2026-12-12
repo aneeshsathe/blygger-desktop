@@ -11,8 +11,19 @@ while its tab was open. Both bugs were invisible in unit tests.
 ## Order
 
 - **The backend's order is not an order.** The studio's imported-reading
-  endpoint orders by `observed_at`, which is identical for every post in a
-  backfill. Re-sort on the client, always.
+  endpoint (`/reading/imported`) orders by `observed_at`, which is identical
+  for every post in a backfill. Re-sort its rows on the client, always, and
+  sort the chronological order there too.
+- **Except an order only the backend can compute.** The pace-layered order
+  (`GET /api/reading?order=pace-layered`) ranks with what a client doesn't
+  hold (every version's changelog, pins across blygs, the studio's own
+  maintenance verdicts), so a client's replay of it agrees on about half
+  the positions. Take the backend's rank as it is; filter it for a source
+  (keep the rank's relative order); put rows that came in since on top until
+  the next ranked read, without moving the rows already shown; read it
+  again when the list moved, through the same cursor pager. Hoppers are the
+  same kind of list: their order is when each post went in (`addedAt`,
+  newest first), which only the memberships say.
 - **One function, shared.** Put the comparator in one module that every client
   surface (store, native UI, web) calls. A second copy will drift.
 - **Compare instants, not strings.** `…Z` and `+00:00`, with and without
@@ -51,7 +62,13 @@ interaction, and that an idle client stays at a few requests a minute.
 
 - The one order is `blyg-core/src/order.rs`; the store, `blyg-app` and
   `blyg-web` all call it. Change the rule there, with its tests, and nowhere
-  else.
+  else. A hopper's order is `blyg-core/src/hopper_order.rs` (the store's SQL
+  in `store/hoppers.rs` says the same).
+- The web's pace-layered Feed is the studio's rank (`blyg-web/src/web_feed.rs`
+  `Ranked`, `ranked_arrange`; laws R0–R2 in `web_lists_tests.rs`); its own
+  replay orders only what the rank hasn't placed. A list redrawn keeps the
+  card in view where it was (`www/core.js` `drawList`,
+  `oracles/list-anchor.oracle.mjs`).
 - Native sync's dependency map (`ITEMS_DEPS`, `READING_DEPS`, `HOPPERS_DEPS`,
   `SIGNALS_DEPS`) and the safety-net backoff (`next_full_every`) live in
   `blyg-core/src/sync/mod.rs`; `blyg-web/src/live.rs` uses the same ones.

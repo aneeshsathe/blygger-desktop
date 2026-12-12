@@ -333,6 +333,24 @@ impl Burrow {
         out
     }
 
+    /// --- unread kept --- The unread-only view being drawn (`""`: the view
+    /// shows read posts too): unread only, or the All unread source, with
+    /// its lens and query.
+    fn unread_view(&self, unread_only: bool, query: &str) -> String {
+        let unread_source = self.wr.source
+            == crate::reading::sources_vm::Source::Smart(crate::reading::sources_vm::Smart::Unread);
+        if !unread_only && !unread_source {
+            return String::new();
+        }
+        format!(
+            "{}|{:?}|{}|{}",
+            crate::web_reading::source_key(&self.wr.source),
+            self.wr.lens,
+            unread_only,
+            query.trim()
+        )
+    }
+
     fn set_read_state(&mut self, key: &str, read: Option<u32>) {
         if let Some(r) = self.rd.rows.iter_mut().find(|r| key_of(r) == key) {
             // Yours are never unread, and no read state is sent for them.
@@ -341,6 +359,13 @@ impl Burrow {
             }
             let changed = r.read_version != read;
             r.read_version = read;
+            // --- unread kept --- read while an unread-only view shows it.
+            if read.is_some() {
+                let mut kept = self.unread_kept.borrow_mut();
+                if !kept.0.is_empty() {
+                    kept.1.insert(key.to_string());
+                }
+            }
             self.store.read.insert(key.to_string(), read);
             if changed {
                 self.rows_changed();
@@ -389,14 +414,24 @@ impl Burrow {
         let now = at(now_ms);
         let rows = self.placed();
         let unread = rows.iter().filter(|r| r.is_unread()).count();
+        // --- unread kept --- a new unread-only view keeps nothing yet.
+        let view = self.unread_view(unread_only, query);
+        {
+            let mut kept = self.unread_kept.borrow_mut();
+            if kept.0 != view {
+                *kept = (view, Default::default());
+            }
+        }
         // --- web-reading --- the chosen source and lens.
         let rows = self.wr_filter(rows, now);
         // --- end web-reading ---
+        let kept = self.unread_kept.borrow();
         let matching: Vec<&ReadingItem> = rows
             .into_iter()
-            .filter(|r| !unread_only || r.is_unread())
+            .filter(|r| !unread_only || r.is_unread() || kept.1.contains(&key_of(r)))
             .filter(|r| rvm::matches_query(r, query))
             .collect();
+        drop(kept);
         let total = matching.len();
         let private = self.private_keys(); // --- private items ---
         let shown: Vec<ReadRow> = matching
@@ -688,6 +723,8 @@ impl Burrow {
         self.store.hopped.insert(key.to_string(), r.hoppers.clone());
         self.reading_dirty = true;
         self.queue_hop(key, hopper, added);
+        // --- hoppers --- on top of the hopper from now.
+        self.hopper_member_put(hopper, key, added, chrono::Utc::now());
         json(&Outcome::Toast {
             message: if added {
                 format!("In {name}")

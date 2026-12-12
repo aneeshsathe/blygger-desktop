@@ -43,17 +43,24 @@ WASM.catch(() => {}); // a failure is app.js's to report, through init
 export const SITE = location.origin + (MOUNT ?? '');
 
 /** Whether `path` is a same-origin owner-API path (and nothing else): no
-    dot segments or backslashes, encoded or not, in the path (an encoded
-    origin in the query is ordinary), and none at all without a mount.
-    The URL parser deletes TAB, LF and CR anywhere and trims C0 controls
-    and spaces from the end before it resolves dot segments, and a dot
-    segment ends at `?` or `#` as well as `/`: so those characters are
-    refused, and a dot segment is one wherever it ends. Judged from outside
-    by oracles/api-path.oracle.mjs (L1-L4). */
+    dot segments or backslashes, and no encoded dots, in the path (an
+    encoded origin in the query is ordinary), and none at all without a
+    mount. The URL parser deletes TAB, LF and CR anywhere and trims C0
+    controls and spaces from the end before it resolves dot segments, and a
+    dot segment ends at `?` or `#` as well as `/`: so those characters are
+    refused, and a dot segment is one wherever it ends.
+    An encoded slash or backslash (`%2F`, `%5C`) is let through: it is how
+    `enc` writes an id holding one, and a remote blyg's ids are its own
+    (the contract asks only that a remoteId is non-empty; the studio
+    decodes `%2F` in a segment to the stored id). Read as a slash, it must
+    still make no dot segment and no empty one, so a server that decodes
+    before it routes is led nowhere else. Judged from outside by
+    oracles/api-path.oracle.mjs (L1-L4). */
 export function apiPath(path) {
-  return MOUNT !== null && typeof path === 'string' && path.startsWith(API) && !/\/\.\.?([/?#]|$)|\\|\/\/|^[a-z]+:/i.test(path) &&
-    !/[\t\n\r]|[\0- ]$/.test(path) &&
-    !/%2e|%2f|%5c/i.test(path.split('?')[0]);
+  if (!(MOUNT !== null && typeof path === 'string' && path.startsWith(API) && !/\/\.\.?([/?#]|$)|\\|\/\/|^[a-z]+:/i.test(path) &&
+    !/[\t\n\r]|[\0- ]$/.test(path))) return false;
+  const p = path.split('?')[0];
+  return !/%2e/i.test(p) && !/\/\.\.?(\/|$)|\/\//.test(p.replace(/%2f|%5c/gi, '/'));
 }
 
 async function send(method, path, body, etag) {
