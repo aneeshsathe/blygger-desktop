@@ -849,6 +849,27 @@ export function arrive(el, d) {
   el.classList.add(d > 0 ? 'from-r' : 'from-l');
 }
 
+// ---------------------------------------------------------------- first fill
+/** A first start (nothing held) on a live blyg holds the reading stream's
+    placeholder until the list and its rank are in (live.js `start`), so
+    the Feed is drawn once, not moved card by card as it fills. Ends the
+    hold, and draws. */
+export function fillDone() {
+  if (!S.readingFill) return;
+  // A placeholder that has faded in (style.css `.stream-loading`, after
+  // --loading-delay) stays a moment: one gone within 150 ms is a flash.
+  const shown = fillShownAt ? Date.now() - fillShownAt : Infinity;
+  if (shown < FILL_MIN_SHOWN_MS) { setTimeout(fillDone, FILL_MIN_SHOWN_MS - shown); return; }
+  S.readingFill = false;
+  queueMicrotask(() => S.render());
+}
+// From the fade's start: it reads as shown some frames into its .3 s.
+const FILL_MIN_SHOWN_MS = 250;
+let fillShownAt = 0;
+globalThis.document?.addEventListener('animationstart', (e) => {
+  if (S.readingFill && e.target.classList?.contains('stream-loading')) fillShownAt = Date.now();
+});
+
 // ---------------------------------------------------------------- kept place
 /** The view a reload comes back to, kept in the address's fragment
     (`#reading`, `#read`): a reload put the phone back on Write and the desk

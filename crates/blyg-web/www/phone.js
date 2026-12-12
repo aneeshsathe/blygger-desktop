@@ -174,9 +174,9 @@ function renderStream() {
   if (agDraw($('#p-stream'), (k) => openReading(k))) { streamShown = 0; return; } // --- web-agentic ---
   streamShown = R.rows.length;
   rankEnsure(streamN); // --- reader order --- the blyg's rank, as deep as shown
-  drawList($('#p-stream'), orderBarHtml(JSON.parse(S.B.wr_order_control())) + (R.rows.length
+  drawList($('#p-stream'), orderBarHtml(JSON.parse(S.B.wr_order_control())) + (R.rows.length && !S.readingFill
     ? R.rows.map(cardHtml).join('') + streamMore(R.total - R.rows.length)
-    : R.loading ? LOADING_HTML
+    : R.loading || S.readingFill ? LOADING_HTML
     : `<p class="stream-empty">${esc(R.empty || (unreadOnly ? 'All read.' : 'Nothing matches.'))}</p>`), listId());
 }
 const streamMore = (n) => (n > 0 ? `<p class="stream-more">${n} more…</p>` : '');

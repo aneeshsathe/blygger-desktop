@@ -17,7 +17,7 @@
 // as a sheet). Both layouts also list them on the Blyg tab (hub.js).
 
 import { Pager } from './pkg/blyg_web.js';
-import { $, $$, S, esc, now, persist, toast, isPhone, pref, finishPublish, publishedToast, outcome, leaveList } from './core.js';
+import { $, $$, S, esc, now, persist, toast, isPhone, pref, finishPublish, publishedToast, outcome, leaveList, fillDone } from './core.js';
 import { call } from './live.js';
 import { KEYS, kbd } from './keys.js'; // --- web-agentic ---
 
@@ -203,13 +203,14 @@ async function pages(path, query, limit, want = Infinity) {
 let rankBusy = false, rankWait = 0;
 export function rankEnsure(need) {
   if (!S.live || !S.B || rankBusy || Date.now() < rankWait || S.B.is_offline()) return;
+  if (S.readingIn === false) return; // the reading list is being read (live.js)
   const plan = JSON.parse(S.B.wr_rank_plan(need));
-  if (!plan) return;
+  if (!plan) { fillDone(); return; } // the list is in, its rank too: draw it
   rankBusy = true;
   pages(plan.path, plan.query, plan.limit, plan.rows).then((got) => {
     if (!got) { rankWait = Date.now() + 60_000; return; }
     if (JSON.parse(S.B.wr_rank_loaded(got.json, got.complete)).changed) S.render();
-  }).finally(() => { rankBusy = false; });
+  }).finally(() => { rankBusy = false; fillDone(); });
 }
 function rankRefresh() { rankEnsure(100); }
 // --- end reader order ---

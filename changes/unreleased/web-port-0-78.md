@@ -21,4 +21,6 @@ section: Added
   Reading (the Feed), on a desk and a phone, as the studio and the desktop
   app do: opening to read a post takes one input instead of two. An
   address that names a view, or the place a reload keeps, still wins
-  (`www/app.js`).
+  (`www/app.js`). A first start draws the Feed once its list and rank are
+  in (at most 1.5 s), instead of moving cards as it fills, and reads the
+  rank once.
