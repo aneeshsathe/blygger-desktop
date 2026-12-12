@@ -265,6 +265,10 @@ struct Unsub<'a>(&'a LiveBackend, SubId);
 impl Drop for Unsub<'_> {
     fn drop(&mut self) {
         let _ = self.0.unsubscribe(&self.1);
+        // --- web 0.78 --- and out of the trash (studio 0.78), so the next
+        // subscribe to the same source starts fresh, not restored. Before
+        // 0.78 there's no trash: this fails, and nothing is left.
+        let _ = self.0.purge_subscription(&self.1);
     }
 }
 
@@ -715,4 +719,181 @@ fn shelf_and_background_lenses_match_the_studio() {
     }
     me.sync_now().unwrap();
     me.unsubscribe(&sub.id).unwrap();
+}
+
+// ------------------------------------------------------------ studio 0.78
+
+/// A `{req}` the page would `call`: (status, body).
+fn send(base: &str, tok: &str, req: &Value) -> (u16, String) {
+    let method = req["method"].as_str().expect("a method");
+    let url = format!("{base}{}", req["path"].as_str().expect("a path"));
+    let r = agent()
+        .request(method, &url)
+        .set("authorization", &format!("Bearer {tok}"));
+    let res = match req.get("body").filter(|b| !b.is_null()) {
+        Some(b) => r.send_json(b.clone()),
+        None => r.call(),
+    };
+    match res {
+        Ok(r) => (r.status(), r.into_string().unwrap_or_default()),
+        Err(ureq::Error::Status(c, r)) => (c, r.into_string().unwrap_or_default()),
+        Err(e) => panic!("{method} {url}: {e}"),
+    }
+}
+
+fn val(s: String) -> Value {
+    serde_json::from_str(&s).unwrap_or_else(|e| panic!("{e}: {s}"))
+}
+
+/// `socialAvatar` and `linksBlogroll` (studio 0.78): reported, switched
+/// one at a time by the web's Settings sheet and by the desktop's Site
+/// sheet (`SiteConfig::patch`), each write naming that key alone, and put
+/// back as they were.
+#[test]
+#[ignore = "needs a local Worker: scripts/e2e-local.sh"]
+fn settings_0_78_switch_on_the_web_and_the_desktop() {
+    let url = local("BLYG_E2E_URL");
+    let tok = token("BLYG_E2E_TOKEN");
+    let mut w = Web::start(&url, &tok);
+    let form = val(w.b.w_settings_form());
+    if form["form"]["socialAvatar"].is_null() {
+        eprintln!("skipped: this studio doesn't report socialAvatar (before 0.78)");
+        return;
+    }
+    let was_avatar = form["form"]["socialAvatar"].as_bool().unwrap();
+    let was_roll = form["form"]["linksBlogroll"].as_bool().expect("linksBlogroll too");
+
+    // The web: one switch, one key.
+    let mut f = form["form"].clone();
+    f["linksBlogroll"] = Value::Bool(!was_roll);
+    let r = val(w.b.w_settings_save(&f.to_string()));
+    assert_eq!(
+        r["req"]["body"],
+        serde_json::json!({ "linksBlogroll": !was_roll })
+    );
+    let (st, body) = send(&url, &tok, &r["req"]);
+    let saved = val(w.b.w_settings_answer(st, &body, &url));
+    assert!(saved.get("error").is_none(), "{saved}");
+    let (_, now) = get(&url, &tok, "/api/settings");
+    let now: Value = serde_json::from_str(&now).unwrap();
+    assert_eq!(now["linksBlogroll"], !was_roll);
+    assert_eq!(now["socialAvatar"], was_avatar, "the other key is untouched");
+
+    // The desktop: the same through the Site sheet's partial write.
+    let api = Api::new(&url, Credential::Token(tok.clone()));
+    let base = api.site_config().unwrap().expect("the site settings");
+    assert_eq!(base.social_avatar, Some(was_avatar));
+    assert_eq!(base.links_blogroll, Some(!was_roll));
+    let mut form = base.clone();
+    form.social_avatar = Some(!was_avatar);
+    let patch = form.patch(&base);
+    assert_eq!(patch.keys().collect::<Vec<_>>(), ["socialAvatar"]);
+    let after = api.put_site_config(patch).unwrap();
+    assert_eq!(after.social_avatar, Some(!was_avatar));
+    assert_eq!(after.links_blogroll, Some(!was_roll));
+
+    // As they were.
+    let mut back = after.clone();
+    back.social_avatar = Some(was_avatar);
+    back.links_blogroll = Some(was_roll);
+    api.put_site_config(back.patch(&after)).unwrap();
+    let end = api.site_config().unwrap().unwrap();
+    assert_eq!(
+        (end.social_avatar, end.links_blogroll),
+        (Some(was_avatar), Some(was_roll))
+    );
+}
+
+/// The unsubscribe trash in a browser (studio 0.78, contract 7.5.0):
+/// unsubscribing on the web lists the source in the trash with its days
+/// left, Restore brings it back to Sources, and Delete now takes it out
+/// for good, each through the requests the page sends.
+#[test]
+#[ignore = "needs a local Worker: scripts/e2e-local.sh"]
+fn the_web_trash_restores_and_deletes() {
+    let (url_a, url_b) = (local("BLYG_E2E_URL"), local("BLYG_E2E_URL_B"));
+    let tok_a = token("BLYG_E2E_TOKEN");
+    let tok_b = std::env::var("BLYG_E2E_TOKEN_B").unwrap_or_else(|_| tok_a.clone());
+    let (d1, d2) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let me = backend(d1.path(), &url_a, &tok_a);
+    let source = backend(d2.path(), &url_b, &tok_b);
+    let t = tag();
+    publish(&source, &format!("web trash {t}"));
+    let mut w = Web::start(&url_a, &tok_a);
+    if w.b.wr_list("trash") == "null" {
+        eprintln!("skipped: this studio keeps no unsubscribe trash (before 0.78)");
+        return;
+    }
+    let sub = me.subscribe(&url_b, Some(&format!("Web trash {t}"))).unwrap();
+    let _unsub = Unsub(&me, sub.id.clone());
+    let id = sub.id.to_string();
+    let read_subs = |w: &mut Web| {
+        let subs = read_all(&w.base, &w.tok, "/api/subscriptions");
+        w.b.wr_loaded("subs", &subs);
+    };
+    let read_trash = |w: &mut Web| {
+        let spec = val(w.b.wr_list("trash"));
+        let (st, body, _) = get(&w.base, &w.tok, spec["path"].as_str().unwrap());
+        assert_eq!(st, 200, "{body}");
+        w.b.wr_loaded("trash", &body);
+    };
+    let act = |w: &mut Web, action: &str| -> Value {
+        let args = serde_json::json!({ "id": id }).to_string();
+        let r = val(w.b.wr_do(action, &args, now_ms()));
+        let req = r.get("req").unwrap_or_else(|| panic!("{action}: {r}")).clone();
+        let (st, body) = send(&w.base, &w.tok, &req);
+        val(w.b.wr_done(action, &args, st, &body, now_ms()))
+    };
+    let in_trash = |w: &Web| -> Option<Value> {
+        val(w.b.wr_trash_view(now_ms()))["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["id"] == id.as_str())
+            .cloned()
+    };
+    read_subs(&mut w);
+    assert_eq!(
+        val(w.b.wr_subs_view(now_ms()))["confirm"],
+        blyg_core::trash::UNSUBSCRIBE_CONFIRM
+    );
+
+    let gone = act(&mut w, "unsubscribe");
+    assert_eq!(gone["toast"], blyg_core::trash::UNSUBSCRIBED_TO_TRASH, "{gone}");
+    read_trash(&mut w);
+    let entry = in_trash(&w).expect("the studio lists it in the trash");
+    assert!(
+        entry["line"].as_str().unwrap().ends_with("30 days left"),
+        "{entry}"
+    );
+    assert_eq!(val(w.b.wr_trash_view(now_ms()))["writes"], true);
+
+    let back = act(&mut w, "trash_restore");
+    assert_eq!(
+        back["toast"],
+        blyg_core::trash::restored_toast(&format!("Web trash {t}")),
+        "{back}"
+    );
+    read_subs(&mut w);
+    read_trash(&mut w);
+    assert!(in_trash(&w).is_none());
+    assert!(
+        val(w.b.wr_subs_view(now_ms()))["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["id"] == id.as_str()),
+        "back in Sources"
+    );
+
+    act(&mut w, "unsubscribe");
+    read_trash(&mut w);
+    assert!(in_trash(&w).is_some());
+    let purged = act(&mut w, "trash_purge");
+    assert_eq!(purged["toast"], blyg_core::trash::PURGED, "{purged}");
+    read_trash(&mut w);
+    assert!(in_trash(&w).is_none());
+    // Again: it already left.
+    let again = act(&mut w, "trash_purge");
+    assert_eq!(again["toast"], blyg_core::trash::ALREADY_GONE, "{again}");
 }

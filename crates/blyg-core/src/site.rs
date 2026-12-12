@@ -718,6 +718,10 @@ pub fn parse_update_state(v: &Value, current: Option<String>) -> StudioUpdate {
 }
 
 #[cfg(test)]
+#[path = "site_078_tests.rs"]
+mod site_078_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;

@@ -635,6 +635,11 @@ pub fn tab_rows(p: Palette, rows: &[PickerResult], sel: usize, pick: OnPick) -> 
 #[path = "picker_written_tests.rs"]
 mod written_tests;
 
+// --- picker sort --- the order survives a restart.
+#[cfg(test)]
+#[path = "picker_sort_tests.rs"]
+mod sort_tests;
+
 #[cfg(test)]
 mod tests {
     use super::{BracketPicker, Filters, PickKind, insert, link_trigger, query, row_text};

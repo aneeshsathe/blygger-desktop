@@ -1204,3 +1204,8 @@ impl MainView {
             .into_any_element()
     }
 }
+
+// --- settings 0.78 --- socialAvatar and linksBlogroll in the sheet.
+#[cfg(test)]
+#[path = "settings_078_tests.rs"]
+mod settings_078_tests;

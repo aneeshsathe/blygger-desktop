@@ -1,0 +1,34 @@
+[
+  {
+    "id": "shown-without-trash",
+    "source": "www/trash.js",
+    "find": "view && view.served && Array.isArray(view.entries)",
+    "replace": "view && Array.isArray(view.entries)",
+    "intent": "a group drawn on a blyg that keeps no trash: T1 must reject it",
+    "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "buttons-on-listing",
+    "source": "www/trash.js",
+    "find": "      buttons: view.writes\n",
+    "replace": "      buttons: view.served\n",
+    "intent": "Restore and Delete now for a sign-in that can only list: T2 must reject it",
+    "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "confirm-every-row",
+    "source": "www/trash.js",
+    "find": "label: confirming === e.id ? view.purge_confirm : PURGE",
+    "replace": "label: confirming ? view.purge_confirm : PURGE",
+    "intent": "every row asking the second time after one press: T2 must reject it",
+    "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "hidden-never",
+    "source": "www/trash.js",
+    "find": "  const hidden = entries.length === 0;",
+    "replace": "  const hidden = false;",
+    "intent": "an empty trash still drawn: T1 must reject it",
+    "author": "authored for the web 0.78 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  }
+]
