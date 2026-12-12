@@ -3314,15 +3314,37 @@ fn a_reading_list_past_the_page_budget_is_read_by_its_head() {
     other.pull_now().unwrap();
     let part = proxy.take_full();
     assert_eq!(pages(&part), 20, "a whole walk: {part:?}");
-    assert_eq!(
-        held_rows(d3.path(), &small.id),
-        3,
-        "nothing removed before the walk's end"
-    );
+    // On a studio with the unsubscribe trash (0.78) the source is in its
+    // trash, which a pull reads whole: its rows move there at once, kept
+    // for a restore, not pruned (`Store::hold_trash`). Without one, the
+    // walk removes them only once it has read the whole list.
+    let trashed = other.subscription_trash().is_some();
+    let in_trash = |dir: &Path| {
+        stored(
+            dir,
+            "SELECT COUNT(*) FROM trash_reading WHERE subscription_id = ?1",
+            &small.id,
+        )
+        .and_then(|n| n.parse::<usize>().ok())
+        .unwrap_or(0)
+    };
+    if trashed {
+        assert_eq!(held_rows(d3.path(), &small.id), 0, "moved to the trash");
+        assert_eq!(in_trash(d3.path()), 3, "all three, kept in the trash");
+    } else {
+        assert_eq!(
+            held_rows(d3.path(), &small.id),
+            3,
+            "nothing removed before the walk's end"
+        );
+    }
     other.pull_now().unwrap();
     let end = proxy.take_full();
     assert_eq!(firsts(&end), 0, "{end:?}");
     assert_eq!(held_rows(d3.path(), &small.id), 0, "pruned at the end");
+    if trashed {
+        assert_eq!(in_trash(d3.path()), 3, "the walk's end leaves the trash be");
+    }
     assert_eq!(held_rows(d3.path(), &big.id), BIG + 1, "and nothing else");
 }
 
