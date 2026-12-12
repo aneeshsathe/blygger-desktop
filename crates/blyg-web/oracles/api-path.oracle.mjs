@@ -122,7 +122,9 @@ oracleProperty({
     limits:
       'Under /api/ is a prefix check: a path that resolves to another resource under /api/ (a dot segment inside it) is not caught here, only one that leaves it. Pages with a null mount are L2. The URL parser is Node’s (see the file’s limits).',
   },
-  owns: ['www/net.js#apiPath', 'www/net.js#call'],
+  // `call` is the door it drives, but its headers, bodies and early reads
+  // are no part of this law: it owns only the check.
+  owns: ['www/net.js#apiPath'],
   histories: {
     arbitrary: sentHistory,
     runs: RUNS,
@@ -161,6 +163,11 @@ oracleProperty({
         name: 'dot dot then a trailing control',
         enters: ['escape-shaped'],
         build: (g) => ({ ...g, head: '/api/', pieces: ['..', '\0'] }),
+      },
+      {
+        name: 'an encoded dot dot then a query',
+        enters: ['escape-shaped'],
+        build: (g) => ({ ...g, head: '/api/', pieces: ['.', '%2e', '?', ...g.pieces.slice(0, 5)] }),
       },
     ],
   },
@@ -410,7 +417,7 @@ function kept(mount) {
 oracleProperty({
   id: 'L4 a mount never leaves the blyg',
   law: {
-    statement: 'A page whose address names a mount the URL parser would not keep as it is (another host, a dot segment, a backslash, anything encoded or re-encoded) has a null MOUNT.',
+    statement: 'mountOf gives null for a page address whose mount the URL parser would not keep as it is (another host, a dot segment, a backslash, anything encoded or re-encoded).',
     authority: 'mountOf in crates/blyg-web/www/net.js and mount_of in crates/blyg-web/src/api.rs (their doc comments); maintainer decision 2026-12-04 (L4).',
     limits:
       'One direction only: a mount the parser keeps may still be refused (net.js allows only letters, digits and -._~). The mount is the text before the last /burrow/ in the address, as the app is served.',
@@ -433,9 +440,14 @@ oracleProperty({
   },
   model: (plan) => ({ mustBeNull: !kept(plan.mount) }),
   reached: (plan, trace, expected) => [expected.mustBeNull ? 'rewritten' : 'kept'],
+  // mountOf itself, on one page: a page per address would import net.js
+  // hundreds of times, slow enough under the gap check that its idle cut
+  // ("no progress") ended runs and killed mutants L4 never judged. That the
+  // page's MOUNT is mountOf(its address) is L2's premise, which its
+  // no-mount pages exercise.
   driver: async (plan, observe) => {
-    const { net } = await open(plan.pathname);
-    observe('MOUNT', net.MOUNT);
+    const { net } = await open(pageOf(''));
+    observe('MOUNT', net.mountOf(plan.pathname));
   },
   check: (plan, observations, expected) => {
     const mount = observations.find((o) => o.checkpoint === 'MOUNT')?.value;

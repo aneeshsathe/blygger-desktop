@@ -25,7 +25,7 @@ const API = '/api/';
     percent-encoded): `//evil.example` would make the sign-in link and SITE
     another host. Anything else is `null`, and the page is unsupported. */
 const MOUNT_RE = /^(?:\/(?!\.\.?(?:\/|$))[A-Za-z0-9._~-]+)*$/;
-function mountOf(p) {
+export function mountOf(p) {
   const i = p.lastIndexOf('/burrow/');
   const m = i >= 0 ? p.slice(0, i) : '';
   return MOUNT_RE.test(m) ? m : null;
