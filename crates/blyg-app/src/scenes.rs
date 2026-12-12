@@ -225,6 +225,9 @@ scenes! {
         TbWithdraw = "tb-withdraw",
         TbDiscard = "tb-discard",
         TbCapture = "tb-capture",
+        // --- 0.33.0 --- the Aa row and the TK position warning
+        TbFormatRow = "tb-format-row",
+        TbTkWarning = "tb-tk-warning",
     }
     /// browser/view.rs
     Browser {

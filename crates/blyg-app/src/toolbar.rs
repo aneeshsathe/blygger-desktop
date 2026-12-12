@@ -771,6 +771,33 @@ impl MainView {
             (Scene::TbDelete | Scene::TbWithdraw | Scene::TbDiscard, 0) => {
                 self.discard_demo(scenario, window, cx)
             }
+            // --- 0.33.0 --- the Aa row open over a draft using its marks,
+            // and a hand-written scope typed in front of a generated one.
+            (Scene::TbFormatRow, 0) => {
+                self.open(&LocalId("01J9QK3".into()), window, cx);
+                if !self.format_row_open() {
+                    self.toggle_format_row(cx);
+                }
+                let marks = "\n\nLow water at 06:12, x^2^ and H~2~O, ==high water at noon==.\n\n\
+                             - [ ] check the gauge\n- [x] log the wind";
+                self.editor.update(cx, |s, cx| s.insert(marks, window, cx));
+                self.after_edit(cx);
+            }
+            (Scene::TbTkWarning, 0) => {
+                // A draft whose one scope has the model's words, as opened.
+                let id = LocalId("01J9QK3".into());
+                let text = "[TK]summarise the tide log[=]The tide turned twice.[/TK]";
+                let _ = self.backend.save(&id, text);
+                self.current = None;
+                self.open(&id, window, cx);
+            }
+            (Scene::TbTkWarning, 1) => {
+                let text = "[TK]an opening, by hand[=]I kept the log.[/TK]\n\n\
+                            [TK]summarise the tide log[=]The tide turned twice.[/TK]";
+                self.editor
+                    .update(cx, |s, cx| s.set_value(text, window, cx));
+                self.after_edit(cx);
+            }
             (Scene::TbCapture, 0) => crate::capture::toggle(cx),
             (Scene::TbCapture, 1) => crate::capture::demo_fill(
                 "An idea on the stairs: tide tables as a writing prompt.",
