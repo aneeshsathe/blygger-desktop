@@ -73,6 +73,7 @@ mod studio071;
 mod subscriptions;
 mod syndication;
 mod trails;
+mod trash; // --- trash ---
 mod upkeep;
 
 type Sink = Arc<dyn Fn(CoreEvent) + Send + Sync>;
@@ -292,6 +293,8 @@ struct State {
     upkeep: upkeep_seed::FakeUpkeep,
     // --- private items --- the notebook: each private post's history.
     private: private::Notebook,
+    // --- trash --- the unsubscribe trash (studio 0.78), newest first.
+    trash: trash::Bin,
 }
 
 pub struct FakeBackend {
@@ -512,6 +515,7 @@ impl FakeBackend {
                 book: Default::default(),                   // --- contacts ---
                 upkeep: Default::default(),                 // --- upkeep ---
                 private,                                    // --- private items ---
+                trash: Default::default(),                  // --- trash ---
             })),
             generation: Arc::new(AtomicU64::new(0)),
             shelf_state_calls: Arc::new(AtomicU64::new(0)), // --- shelf sync ---

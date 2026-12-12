@@ -80,6 +80,50 @@ fn changelog_display_follows_the_settings_a_read_shows() {
     assert!(env.mock.state().settings_puts.is_empty());
 }
 
+/// --- trash --- The unsubscribe trash is read where the capabilities list
+/// `listSubscriptionTrash` (owner:read), and restored from and deleted from
+/// only where they list `restoreSubscription` and `purgeSubscriptionTrash`
+/// (owner:manage). A studio before 0.78 lists neither: no trash.
+#[test]
+fn the_trash_follows_list_subscription_trash() {
+    let env = env_at(
+        "7.5.0",
+        &[
+            "listSubscriptionTrash",
+            "restoreSubscription",
+            "purgeSubscriptionTrash",
+        ],
+    );
+    let api = Api::new(&env.mock.url, TOKEN);
+    assert!(api.serves_trash().unwrap());
+    assert!(api.takes_trash().unwrap());
+    let env = env_at("7.5.0", &["listSubscriptionTrash"]);
+    let api = Api::new(&env.mock.url, TOKEN);
+    assert!(api.serves_trash().unwrap(), "a read-only sign-in sees it");
+    assert!(!api.takes_trash().unwrap(), "and changes nothing");
+    let env = env_at("7.4.0", &[]);
+    assert!(!Api::new(&env.mock.url, TOKEN).serves_trash().unwrap());
+}
+
+/// --- trash --- Against a studio without the trash, unsubscribing keeps
+/// today's behaviour: its rows go at once, and no trash shows.
+#[test]
+fn without_the_trash_unsubscribing_deletes_and_no_trash_shows() {
+    let env = env_at("7.4.0", &[]);
+    env.mock.state().subs = vec![serde_json::json!({
+        "id": "S1", "kind": "blyg", "origin": "https://them.example/",
+        "feed_url": "https://them.example/feed.xml", "title": "Them",
+        "status": "active", "in_blogroll": false
+    })];
+    let b = env.manual();
+    b.sync_now().unwrap();
+    assert!(b.subscription_trash().is_none(), "no trash here");
+    assert_eq!(b.subscriptions().len(), 1);
+    b.unsubscribe(&SubId::from("S1")).unwrap();
+    assert!(b.subscriptions().is_empty());
+    assert!(b.subscription_trash().is_none(), "still none");
+}
+
 #[test]
 fn contacts_follow_list_contacts() {
     let env = env_at("7.0.0", &["listContacts"]);
@@ -549,6 +593,22 @@ const GATES: &[Gate] = &[
         constant: "blyg-core/src/shelf.rs::PUT_OPERATION",
         guards: Guards::Write,
         what: "sending a change to the shelf (`shelf::takes`)",
+    },
+    // --- trash --- the unsubscribe trash (studio 0.78, contract 7.5.0).
+    Gate {
+        constant: "blyg-core/src/trash.rs::LIST_OPERATION",
+        guards: Guards::Read,
+        what: "reading and showing the unsubscribe trash, and unsubscribing into it (`Api::serves_trash`)",
+    },
+    Gate {
+        constant: "blyg-core/src/trash.rs::RESTORE_OPERATION",
+        guards: Guards::Write,
+        what: "restoring a source from the trash (`Api::takes_trash`)",
+    },
+    Gate {
+        constant: "blyg-core/src/trash.rs::PURGE_OPERATION",
+        guards: Guards::Write,
+        what: "deleting a source from the trash now (`Api::takes_trash`)",
     },
     Gate {
         constant: "blyg-core/src/syndication.rs::PUT_OPERATION",

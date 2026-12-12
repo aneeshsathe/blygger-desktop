@@ -672,6 +672,33 @@ pub trait Backend: Send + Sync {
             "checking feeds isn't supported here".into(),
         ))
     }
+    // --- trash --- the unsubscribe trash (studio 0.78, `crate::trash`).
+
+    /// The blyg's unsubscribe trash as held here, newest first. `None`
+    /// where the blyg keeps none (a studio before 0.78, or nothing
+    /// connected): unsubscribing then deletes at once, as it always did,
+    /// and nothing shows a trash. Local. Additive; the default keeps none.
+    fn subscription_trash(&self) -> Option<crate::trash::Trash> {
+        None
+    }
+    /// *restore*: the trashed subscription comes back under its own id with
+    /// its hopper picks, thumbs and read marks, and the blyg re-imports its
+    /// items. Remote; refused (`Rejected{409}`) while a live subscription
+    /// follows the same source; `NotFound` when the blyg no longer holds it
+    /// (then it leaves the trash here too). Additive; the default refuses.
+    fn restore_subscription(&self, sub_id: &SubId) -> Result<Subscription> {
+        let _ = sub_id;
+        Err(CoreError::Other("there's no trash here".into()))
+    }
+    /// *delete now*: the trashed subscription and everything it kept go for
+    /// good, here and on the blyg (also when the blyg no longer had it).
+    /// Remote. Additive; the default refuses.
+    fn purge_subscription(&self, sub_id: &SubId) -> Result<()> {
+        let _ = sub_id;
+        Err(CoreError::Other("there's no trash here".into()))
+    }
+    // --- end trash ---
+
     /// thumb: Some(1) / Some(-1) / None (clear).
     fn signal(&self, sub_id: &SubId, remote_id: &RemoteId, thumb: Option<i8>) -> Result<()>;
     fn mentions(&self) -> Result<Vec<Mention>>;

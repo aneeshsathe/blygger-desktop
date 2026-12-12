@@ -35,6 +35,7 @@ mod studio069;
 mod studio071;
 mod subscribe_guard;
 mod tangle;
+mod trash; // --- trash --- studio 0.78's unsubscribe trash
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -4183,6 +4184,10 @@ struct Unsub<'a>(&'a LiveBackend, SubId);
 impl Drop for Unsub<'_> {
     fn drop(&mut self) {
         let _ = self.0.unsubscribe(&self.1);
+        // --- trash --- and out of the trash (studio 0.78), so the next
+        // subscribe to the same source starts fresh, not restored. Before
+        // 0.78 there's no trash: this fails, and nothing is left.
+        let _ = self.0.purge_subscription(&self.1);
     }
 }
 
@@ -4192,6 +4197,7 @@ struct ApiUnsub<'a>(&'a Api, SubId);
 impl Drop for ApiUnsub<'_> {
     fn drop(&mut self) {
         let _ = self.0.delete_subscription(&self.1);
+        let _ = self.0.purge_subscription_trash(&self.1); // --- trash ---
     }
 }
 

@@ -14,3 +14,7 @@ blyg-core/src/store/hoppers.rs set_hopper_member | your removal: a post taken ou
 blyg-core/src/store/hoppers.rs remove_hopper | your removal: a hopper deleted here (`LiveBackend::delete_hopper`); one the blyg answers 404 for by id goes through `hopper_not_found`, which takes the decision
 blyg-core/src/store/shelf.rs set_on_shelf | your removal: a post of yours taken off Saved here
 blyg-core/src/store/shelf.rs set_entry_on_shelf | your removal: a post taken off Saved here
+blyg-core/src/store/trash.rs trash_subscription | your removal: a subscription unsubscribed here moves its rows and hopper picks into the trash, nothing deleted (`Store::hold_trash`, the trash list's lay, takes the decision)
+blyg-core/src/store/trash.rs restore_trashed | your restore: a source restored here (or subscribed to again) moves what the trash kept back
+blyg-core/src/store/trash.rs purge_trashed | your removal: a source deleted now from the trash here, or one the blyg answered 404 for by id
+blyg-core/src/store/trash.rs restore_listed | moves rows back into the lists, never removes one: what it deletes is the trash's own copy of rows it just put back (a subscription the blyg lists is not in its trash)

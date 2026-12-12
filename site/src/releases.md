@@ -5,6 +5,20 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.33.0
+
+**Unsubscribed, not gone.** On a blyg running studio 0.78 or later,
+Unsubscribe moves a source to the trash at the end of the Subscriptions
+screen (⇧⌘S) for 30 days. Its posts leave Reading, and its hopper picks,
+thumbs and read marks wait with it. **Restore**, or subscribing to it again,
+brings it all back; **Delete now** asks first, then forgets it. See
+[Unsubscribing and the trash](reading.md#unsubscribing-and-the-trash).
+
+**The same blyg under two addresses.** Subscribing to a blyg you already
+follow under another address shows your blyg's reason, naming the
+subscription that follows it, and a subscription the blyg flags as a
+second address says so on the Subscriptions screen.
+
 ## Burrow 0.32.1
 
 **A maintenance release.** Nothing changes in the app on a real blyg.

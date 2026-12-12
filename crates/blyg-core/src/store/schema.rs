@@ -483,6 +483,25 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (local_id, version)
     );
     "#,
+    // v24 --- trash --- (store/trash.rs, crate::trash; studio 0.78,
+    // contract 7.5.0) The unsubscribe trash. A subscription unsubscribed
+    // here (or that the blyg's trash list names) moves its held reading
+    // rows and hopper picks into shadow tables, read marks and thumbs with
+    // them, so nothing that reads `reading` or `hopper_items` sees it and
+    // a restore puts the very rows back. Each shadow table has the columns
+    // of its source table, in order (`trash_tables_mirror_their_sources`
+    // fails when a later migration adds one to one side only).
+    r#"
+    CREATE TABLE trash_subscriptions (
+        id    TEXT PRIMARY KEY,
+        json  TEXT NOT NULL,
+        sub   TEXT
+    );
+    CREATE TABLE trash_reading AS SELECT * FROM reading WHERE 0;
+    CREATE INDEX trash_reading_sub ON trash_reading(subscription_id);
+    CREATE TABLE trash_hopper_items AS SELECT * FROM hopper_items WHERE 0;
+    CREATE INDEX trash_hopper_items_sub ON trash_hopper_items(subscription_id);
+    "#,
 ];
 
 /// Returns whether any migration ran.
