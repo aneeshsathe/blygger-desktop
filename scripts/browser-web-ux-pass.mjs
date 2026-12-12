@@ -232,7 +232,7 @@ try {
     await step(p, 'open', 'first open of /burrow/', async () => {
       const t = Date.now();
       await pg.goto(`${ORIGIN}/burrow/`);
-      await pg.waitForSelector('#list .row', { timeout: 30_000 });
+      await pg.waitForSelector('#d-stream .card', { timeout: 30_000 });
       p.firstList = Date.now() - t;
     });
     await sleep(4000);
@@ -250,7 +250,7 @@ try {
     const p = await newPersona('reader-desk', { width: 1440, height: 900 });
     const pg = p.page;
     await pg.goto(`${ORIGIN}/burrow/`);
-    await pg.waitForSelector('#list .row', { timeout: 30_000 });
+    await pg.waitForSelector('#d-stream .card', { timeout: 30_000 });
     await step(p, 'reading', 'open Reading (⌃2)', async () => { await pg.keyboard.press(`${mod}+2`); await pg.waitForSelector('#d-stream .card', { timeout: 15_000 }); });
     await step(p, 'unread-badge', `tab badge says "${await text(pg, '#d-unread')}"`);
     await step(p, 'open-first', 'click the first card', () => pg.click('#d-stream .card'));
@@ -343,7 +343,7 @@ try {
   {
     const p = await newPersona('writer-desk', { width: 1440, height: 900 });
     const pg = p.page;
-    await pg.goto(`${ORIGIN}/burrow/`);
+    await pg.goto(`${ORIGIN}/burrow/#posts`);
     await pg.waitForSelector('#list .row', { timeout: 30_000 });
     await step(p, 'type-omni', 'type a new title into the omnibar', async () => { await pg.click('#omni'); await pg.keyboard.type('Invented idea about drift wood'); });
     await step(p, 'enter-create', '⏎ creates a draft', () => pg.keyboard.press('Enter'));
@@ -393,7 +393,7 @@ try {
   {
     const p = await newPersona('keys-desk', { width: 1440, height: 900 });
     const pg = p.page;
-    await pg.goto(`${ORIGIN}/burrow/`);
+    await pg.goto(`${ORIGIN}/burrow/#posts`);
     await pg.waitForSelector('#list .row', { timeout: 30_000 });
     const focus = () => pg.evaluate(() => { const e = document.activeElement; return e ? `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''} "${(e.innerText || e.getAttribute('aria-label') || e.placeholder || '').trim().slice(0, 40)}"` : 'none'; });
     const tabs = [];
@@ -423,7 +423,7 @@ try {
     const pg = p.page;
     await step(p, 'open', 'first open on a phone', async () => {
       await pg.goto(`${ORIGIN}/burrow/`);
-      await pg.waitForFunction(() => document.querySelector('#p-loading.gone') && document.querySelectorAll('#p-list .prow').length > 0, null, { timeout: 60_000 });
+      await pg.waitForFunction(() => document.querySelector('#p-loading.gone') && document.querySelectorAll('#p-stream .card').length > 0, null, { timeout: 60_000 });
     });
     await sleep(3000);
     await step(p, 'write-tab', 'Write tab settled');
@@ -490,6 +490,109 @@ try {
     await closePanel(pg);
     await p.ctx.close();
   }
+  // ================================================================ 0.33.0: studio 0.78's additions (desktop)
+  // A plain open lands on Reading; the Order header and ⌃⇧O; each source
+  // keeps its place; the unsubscribe trash and Restore; then the writer's
+  // Aa row and Discard in plain view. Each check throws, so a failure is
+  // the step's ERROR in observations.json.
+  {
+    const p = await newPersona('v033-desk', { width: 1440, height: 900 });
+    const pg = p.page;
+    const v033 = (obs.v033 = {});
+    const cards = () => pg.$$eval('#d-stream .card', (c) => c.length).catch(() => 0);
+    /** The stream's scroller: the card list's nearest scrolling box. */
+    const scroller = (op, y) => pg.evaluate(([op, y]) => {
+      let el = document.querySelector('#d-stream .card');
+      while (el && !(el.scrollHeight > el.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement;
+      if (!el) return null;
+      if (op === 'set') el.scrollTop = y;
+      return Math.round(el.scrollTop);
+    }, [op, y]);
+    await step(p, 'opens-on-reading', 'a plain /burrow/: the Feed, with no key pressed', async () => {
+      await pg.goto(`${ORIGIN}/burrow/`);
+      await pg.waitForSelector('#d-stream .card', { timeout: 30_000 });
+    });
+    await sleep(3000);
+    v033.orderBefore = await text(pg, '.orderbar [data-order].on');
+    await step(p, 'order-key', `the Order header says "${v033.orderBefore}"; ⌃⇧O`, async () => {
+      await pg.keyboard.press('Control+Shift+O');
+      await sleep(1000);
+      v033.orderAfter = await text(pg, '.orderbar [data-order].on');
+      if (!v033.orderBefore || v033.orderBefore === v033.orderAfter) throw new Error(`⌃⇧O left the order at "${v033.orderAfter}"`);
+    });
+    await pg.keyboard.press('Control+Shift+O');
+    await sleep(1000);
+    await step(p, 'place-kept', 'scroll the Feed, open another source, come back: the same place', async () => {
+      const want = await scroller('set', 700);
+      await sleep(400);
+      const srcs = await pg.$$('#d-wr-sources .wr-src');
+      if (srcs.length < 2) throw new Error('fewer than two sources');
+      const on = await pg.$$eval('#d-wr-sources .wr-src', (b) => b.findIndex((x) => x.classList.contains('on')));
+      if (on < 0) throw new Error('no source is on');
+      await srcs[on === srcs.length - 1 ? 0 : srcs.length - 1].click();
+      await sleep(800);
+      await (await pg.$$('#d-wr-sources .wr-src'))[on].click();
+      await sleep(800);
+      const got = await scroller('get');
+      v033.place = { want, got };
+      if (want == null || got == null || Math.abs(got - want) > 40) throw new Error(`scrolled to ${want}, came back at ${got}`);
+    });
+    /** The caret at the end of the editor, as a click there puts it. */
+    const toEnd = () => pg.$eval('#ed', (e) => { e.focus(); e.setSelectionRange(e.value.length, e.value.length); });
+    v033.cardsBefore = await cards();
+    await step(p, 'subscriptions', '☷ Subscriptions', () => pg.click('#d-wr-sources [data-go="subs"]'));
+    await step(p, 'unsubscribe', 'Unsubscribe, then again: to the trash', async () => {
+      await pg.click('[data-open]'); // the subscription's ⋯
+      await pg.click('[data-unsub]');
+      await pg.click('[data-unsub]');
+      await pg.waitForSelector('.wr-trash', { timeout: 10_000 });
+      v033.trash = await text(pg, '.wr-trash');
+    });
+    await step(p, 'restore', 'Restore', async () => {
+      await pg.click('[data-trash-act="trash_restore"]');
+      await pg.waitForSelector('.wr-trash', { state: 'detached', timeout: 10_000 });
+      await pg.waitForSelector('[data-open]', { timeout: 10_000 }); // listed again
+    });
+    await step(p, 'reading-again', 'back to the Feed: the source’s posts are back', async () => {
+      await closePanel(pg);
+      for (let t = 0; t < 20 && (await cards()) < v033.cardsBefore; t++) await sleep(500);
+      v033.cardsAfter = await cards();
+      if (v033.cardsAfter < v033.cardsBefore) throw new Error(`${v033.cardsBefore} cards before, ${v033.cardsAfter} after Restore`);
+    });
+    // The writer: a published post of one's own.
+    await step(p, 'own-post', 'Posts (⌃1), open “Own post A01”', async () => {
+      await pg.keyboard.press(`${mod}+1`);
+      await pg.click('#omni'); await pg.keyboard.type('Own post A01');
+      await pg.keyboard.press('Enter');
+      await pg.waitForSelector('#ed');
+    });
+    await step(p, 'discard-shown', 'type at the end: ↺ Discard changes shows over the editor', async () => {
+      await toEnd(); await pg.keyboard.type(' A second thought.');
+      await pg.waitForSelector('[data-pa="discard"]', { timeout: 5000 });
+    });
+    await step(p, 'aa-open', 'Aa ▾', () => pg.click('#d-fmt [data-fmt-toggle]'));
+    await step(p, 'aa-highlight', 'select “thought”, then the highlight button', async () => {
+      await toEnd();
+      await pg.keyboard.press('ArrowLeft');
+      for (let i = 0; i < 'thought'.length; i++) await pg.keyboard.press('Shift+ArrowLeft');
+      await pg.click('#d-fmt [data-fmt="mark"]');
+      const v = await pg.$eval('#ed', (e) => e.value);
+      if (!v.includes('==thought==')) throw new Error(`the text ends “${v.slice(-40)}”`);
+    });
+    await step(p, 'aa-undo', '⌘Z (⌃Z off a Mac): one undo takes the highlight back', async () => {
+      // The browser's own undo, so the platform's key.
+      await pg.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+z`);
+      const v = await pg.$eval('#ed', (e) => e.value);
+      if (v.includes('==')) throw new Error(`still “${v.slice(-40)}”`);
+    });
+    await step(p, 'discard', 'Discard changes, ⏎: the published text again', async () => {
+      await pg.click('[data-pa="discard"]');
+      await sleep(300);
+      await pg.keyboard.press('Enter');
+      await pg.waitForSelector('[data-pa="discard"]', { state: 'detached', timeout: 10_000 });
+    });
+    await p.ctx.close();
+  }
   // ================================================================ a path-mounted blyg (desktop, then phone)
   {
     const APP = `${ORIGIN_M}${MOUNT}/burrow/`;
@@ -528,7 +631,7 @@ try {
     }, { mount: MOUNT, bBase: b.base });
     console.log(`    mount seed answers: ${seeded.join(' ')}`);
     await step(p, 'open', `first open of ${MOUNT}/burrow/`, async () => {
-      await pg.goto(APP);
+      await pg.goto(`${APP}#posts`);
       await pg.waitForSelector('#list .row', { timeout: 30_000 });
     });
     await sleep(4000);
@@ -569,7 +672,7 @@ try {
     pp.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') q.errors.push(`console ${m.type()}: ${m.text().slice(0, 300)}`); });
     await step(q, 'open', `the phone at ${MOUNT}/burrow/`, async () => {
       await pp.goto(APP);
-      await pp.waitForFunction(() => document.querySelector('#p-loading.gone') && document.querySelectorAll('#p-list .prow').length > 0, null, { timeout: 60_000 });
+      await pp.waitForFunction(() => document.querySelector('#p-loading.gone') && document.querySelectorAll('#p-stream .card').length > 0, null, { timeout: 60_000 });
     });
     await step(q, 'read-tab', 'tap Read', async () => { await pp.tap('.tab[data-tab="read"]'); await sleep(1500); });
     await step(q, 'saved-tab', 'tap Saved', () => pp.tap('.tab[data-tab="shelf"]'));
