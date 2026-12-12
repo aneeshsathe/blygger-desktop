@@ -294,7 +294,7 @@ impl MainView {
         self.studio.guards.format_row_open
     }
 
-    fn toggle_format_row(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_format_row(&mut self, cx: &mut Context<Self>) {
         let open = !self.studio.guards.format_row_open;
         self.studio.guards.format_row_open = open;
         remember(super::super::command_palette::data_dir(cx).as_deref(), open);

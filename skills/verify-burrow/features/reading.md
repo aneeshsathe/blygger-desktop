@@ -80,6 +80,20 @@ Journeys (0.28.0):
   source line; a click opens the copy.
 - A blyg on a newer studio: a toast once a session; syncing goes on.
 
+Journeys (0.33.0):
+- Reading order: Chronological and Raw list posts as studio 0.78 does
+  (the earlier of a post's date and when your blyg saw it; ties: a blyg's
+  post before your own, then subscription and post id). The pace-layered
+  Feed is the blyg's own rank. An edited post keeps its place; its dot
+  and "edited" badge say it changed.
+- Unsubscribe trash: Subscriptions (⇧⌘S), a row's Unsubscribe, click
+  again: the source goes to "Trash · N" at the end of the screen. Restore
+  brings it and its marks back; Delete now asks, then forgets it. Both
+  are clicks: the Subscriptions screen has no keys for its rows.
+  `tut-trash` lands on a sample source in the trash.
+- The same blyg under two addresses: subscribing names the subscription
+  that follows it already.
+
 `scripts/verify/burrow-verify.sh scenes | grep '^rd-'` lists the rest.
 
 ## Gotchas

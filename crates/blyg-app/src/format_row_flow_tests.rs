@@ -285,3 +285,24 @@ fn a_scope_in_front_of_a_generated_one_is_warned_about(cx: &mut TestAppContext) 
     cx.run_until_parked();
     assert!(editor_text(&view, cx).ends_with(" more"));
 }
+
+/// Keyboard-only: the row's actions have no keys of their own, so the
+/// palette is the way in. Select a word, ⇧⌘P, “highlight”, ⏎: the word is
+/// marked, and the editor has the keyboard again for the next keystroke.
+#[gpui_kit::test]
+fn a_rows_action_run_from_the_palette_edits_the_selection(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup(cx);
+    open(&view, cx, DRAFT);
+    type_over(cx, "mind this");
+    select_last(cx, 4);
+    keys(cx, "cmd-shift-p");
+    cx.simulate_input("highlight");
+    cx.run_until_parked();
+    keys(cx, "enter");
+    assert!(!palette_open(&view, cx));
+    assert_eq!(editor_text(&view, cx), "mind ==this==");
+    let focused = view.update_in(cx, |v, window, cx| {
+        v.editor.read(cx).focus_handle(cx).is_focused(window)
+    });
+    assert!(focused, "the editor has the keyboard again");
+}

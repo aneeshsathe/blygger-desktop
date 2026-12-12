@@ -38,6 +38,17 @@ for Post.
 **Dictionary (studio 0.69).** Blyg › Dictionary… lists your blyg's words and
 installed sets; Learn Spelling in the editor's spelling menu adds there too.
 
+**The Aa row, Discard, image shrink, the TK warning (studio 0.78, 0.33.0).**
+Edit › Format › Formatting Buttons (or, with the toolbar on, **Aa ▾** at
+the editor's top right) opens a row: strike, superscript, subscript,
+highlight, task list, table, image size. None has a key of its own: from
+the keyboard, select the words, ⇧⌘P, type “highlight” (or “strike”,
+“task”…) and ⏎. A published post with unpublished edits shows Discard in
+the toolbar (a draft shows Delete there). Drop or paste an image over
+2400 px or 5 MB: it goes up shrunk. Type a `[TK]…[/TK]` scope in front of
+one the model filled: a warning above the text names both scopes and
+suggests adding new ones after the generated ones.
+
 ## Driving it with burrow-verify
 
 | Scene | Shows |
@@ -48,6 +59,10 @@ installed sets; Learn Spelling in the editor's spelling menu adds there too.
 | `publish` | a published post edited (unpublished changes) |
 | `published` | publish with a note: the "Published v1" toast, `v1` in the list |
 | `preview` | the preview pane beside the editor |
+| `tb-format-row` | the Aa row open over a draft using superscript, subscript, highlight and a task list |
+| `tb-discard` | a published post edited: Discard's confirmation sheet |
+| `tb-tk-warning` | a hand-written scope typed in front of a generated one: the warning above the text |
+| `tut-format-row` | the tour's step for the Aa row |
 | `ai-checkpoint` | ⌘G on the (fake) blyg with a link it can't read: "1 of 2 links in this TK could not be read. Generate anyway?", Details open (d), ⏎ / esc |
 | `ai-checkpoint-details` | the same, Details open: each link and why |
 | `no-disclosure` | the toast a blyg that records AI disclosure itself raises while you write: generated text publishes with no model and no sources |
@@ -76,6 +91,9 @@ scripts/verify/burrow-verify.sh run published
 
 - Sample posts are fixed (`fake.rs`); ids like `01J9QK3` are the lighthouse
   fragment. A scene that types appends to it.
+- No scene can show an image shrinking: the scenes don't drop files. The
+  resize is held by `image_fit.rs`'s tests; check the upload's size against
+  a local studio (`real-server-testing`).
 - `live-*` scenes publish to a local studio and need `BLYGGER_FAKE` unset;
   this script always runs fake mode, so they aren't for it. Use
   `real-server-testing` for those.
