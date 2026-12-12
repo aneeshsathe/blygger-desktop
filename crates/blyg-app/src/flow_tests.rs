@@ -890,6 +890,11 @@ fn linked_from_says_only_you_see_these(cx: &mut TestAppContext) {
 #[path = "writer_flow_tests.rs"]
 mod writer;
 
+// --- format row --- the Aa row, Discard where studio shows it, and the
+// TK position warning, typed.
+#[path = "format_row_flow_tests.rs"]
+mod format_row;
+
 // --- studio#168 --- the editor edge cases, typed.
 #[path = "editor_edges_tests.rs"]
 mod editor_edges;

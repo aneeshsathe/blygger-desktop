@@ -49,6 +49,18 @@ mod update;
 mod vm;
 #[cfg(test)]
 mod windows_keys_tests;
+// --- format row --- the formatting row's laws, the TK position law,
+// image resizing and studio 0.78's settings.
+#[cfg(test)]
+#[path = "app/format_text_tests.rs"]
+mod format_text_tests;
+#[cfg(test)]
+#[path = "app/tk_position_tests.rs"]
+mod tk_position_tests;
+#[cfg(test)]
+mod image_fit_tests;
+#[cfg(test)]
+mod settings_0_78_tests;
 // The WebView2 hosting shared by the preview and the browser pane.
 #[cfg(all(target_os = "windows", not(test)))]
 mod webview2_host;
