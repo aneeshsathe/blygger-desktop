@@ -173,11 +173,13 @@ use crate::delta::{Batch, Delta};
 use crate::ops::OrderChange;
 
 pub mod bent;
+pub mod campaign;
 pub mod census;
 pub mod domain;
 pub mod model;
 pub mod pipes;
 
+mod campaign_tests;
 mod census_tests;
 mod fault_tests;
 mod independence_tests;
