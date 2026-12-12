@@ -255,6 +255,24 @@ fn a_plain_load_opens_on_reading() {
     }
 }
 
+/// Opening on Reading read the blyg's rank twice in the first second
+/// (flow pass: `GET /api/reading?order=pace-layered` ×2, and the Feed
+/// redrawn in between): once for the reading list's first page, again for
+/// the whole list. The rank waits while the reading list is being read,
+/// and is read once when it's in.
+#[test]
+fn the_rank_waits_for_the_reading_list() {
+    let live = www("live.js");
+    assert!(
+        live.contains("S.readingIn = false") && live.contains("S.readingIn = true"),
+        "the sync says when the reading list is being read"
+    );
+    assert!(
+        www("web-reading.js").contains("S.readingIn === false"),
+        "and the rank isn't read until it's in"
+    );
+}
+
 /// "Loading Burrow…" flashed for a few frames on a fast start (a spinner
 /// shorter than 150 ms). It appears only when the start is slow.
 #[test]
