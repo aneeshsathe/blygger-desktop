@@ -2,7 +2,7 @@
   {
     "id": "accepts-everything",
     "source": "www/net.js",
-    "find": "  return MOUNT !== null && typeof path === 'string' && path.startsWith(API) && !/\\/\\.\\.?([/?#]|$)|\\\\|\\/\\/|^[a-z]+:/i.test(path) &&\n    !/[\\t\\n\\r]|[\\0- ]$/.test(path) &&\n    !/%2e|%2f|%5c/i.test(path.split('?')[0]);",
+    "find": "  if (!(MOUNT !== null && typeof path === 'string' && path.startsWith(API) && !/\\/\\.\\.?([/?#]|$)|\\\\|\\/\\/|^[a-z]+:/i.test(path) &&\n    !/[\\t\\n\\r]|[\\0- ]$/.test(path))) return false;\n  const p = path.split('?')[0];\n  return !/%2e/i.test(p) && !/\\/\\.\\.?(\\/|$)|\\/\\//.test(p.replace(/%2f|%5c/gi, '/'));",
     "replace": "  return true;",
     "intent": "an apiPath that accepts every path: L1 must reject it",
     "author": "authored for the web-api-oracle change: the oracle's own author, so a weak set (authored.mjs says why)"
@@ -10,7 +10,7 @@
   {
     "id": "refuses-everything",
     "source": "www/net.js",
-    "find": "  return MOUNT !== null && typeof path === 'string' && path.startsWith(API) && !/\\/\\.\\.?([/?#]|$)|\\\\|\\/\\/|^[a-z]+:/i.test(path) &&\n    !/[\\t\\n\\r]|[\\0- ]$/.test(path) &&\n    !/%2e|%2f|%5c/i.test(path.split('?')[0]);",
+    "find": "  if (!(MOUNT !== null && typeof path === 'string' && path.startsWith(API) && !/\\/\\.\\.?([/?#]|$)|\\\\|\\/\\/|^[a-z]+:/i.test(path) &&\n    !/[\\t\\n\\r]|[\\0- ]$/.test(path))) return false;\n  const p = path.split('?')[0];\n  return !/%2e/i.test(p) && !/\\/\\.\\.?(\\/|$)|\\/\\//.test(p.replace(/%2f|%5c/gi, '/'));",
     "replace": "  return false;",
     "intent": "an apiPath that refuses every path: L3 must reject it",
     "author": "authored for the web-api-oracle change: the oracle's own author, so a weak set (authored.mjs says why)"
@@ -18,7 +18,7 @@
   {
     "id": "before-the-fix",
     "source": "www/net.js",
-    "find": "  return MOUNT !== null && typeof path === 'string' && path.startsWith(API) && !/\\/\\.\\.?([/?#]|$)|\\\\|\\/\\/|^[a-z]+:/i.test(path) &&\n    !/[\\t\\n\\r]|[\\0- ]$/.test(path) &&\n    !/%2e|%2f|%5c/i.test(path.split('?')[0]);",
+    "find": "  if (!(MOUNT !== null && typeof path === 'string' && path.startsWith(API) && !/\\/\\.\\.?([/?#]|$)|\\\\|\\/\\/|^[a-z]+:/i.test(path) &&\n    !/[\\t\\n\\r]|[\\0- ]$/.test(path))) return false;\n  const p = path.split('?')[0];\n  return !/%2e/i.test(p) && !/\\/\\.\\.?(\\/|$)|\\/\\//.test(p.replace(/%2f|%5c/gi, '/'));",
     "replace": "  return MOUNT !== null && typeof path === 'string' && path.startsWith(API) && !/\\/\\.\\.?(\\/|$)|\\\\|\\/\\/|^[a-z]+:/i.test(path) &&\n    !/%2e|%2f|%5c/i.test(path.split('?')[0]);",
     "intent": "apiPath as it was before 2026-12-11: L1 must reject it",
     "author": "authored for the web-api-oracle change: the oracle's own author, so a weak set (authored.mjs says why)"
@@ -70,5 +70,21 @@
     "replace": "(?:\\/",
     "intent": "mountOf lets a dot segment through",
     "author": "authored for the web-api-oracle change: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "encoded-slash-unflattened",
+    "source": "www/net.js",
+    "find": "  return !/%2e/i.test(p) && !/\\/\\.\\.?(\\/|$)|\\/\\//.test(p.replace(/%2f|%5c/gi, '/'));",
+    "replace": "  return !/%2e/i.test(p);",
+    "intent": "an encoded slash let through without reading it as one: `a%2F..%2F..%2Fstudio` would leave the API on a server that decodes before it routes; L1 must reject it",
+    "author": "authored for the web-lists change (the %2F question): the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "encoded-slash-refused",
+    "source": "www/net.js",
+    "find": "  return !/%2e/i.test(p) && !/\\/\\.\\.?(\\/|$)|\\/\\//.test(p.replace(/%2f|%5c/gi, '/'));",
+    "replace": "  return !/%2e|%2f|%5c/i.test(p);",
+    "intent": "apiPath as it was before 2026-12-12, refusing every encoded slash: an id holding one (a remote blyg's) can't be marked read; L3 must reject it",
+    "author": "authored for the web-lists change (the %2F question): the oracle's own author, so a weak set (authored.mjs says why)"
   }
 ]

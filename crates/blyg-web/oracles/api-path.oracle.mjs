@@ -8,13 +8,16 @@
 // them. These laws say what the door promises:
 //
 // - L1: every path `apiPath` accepts, on a page with a mount, is sent to a
-//   URL that the browser resolves under `{origin}{mount}/api/`; a refused
-//   path is sent nowhere.
+//   URL that the browser resolves under `{origin}{mount}/api/`, and that
+//   still resolves there when its encoded slashes and backslashes (`%2F`,
+//   `%5C`) are read as slashes (a server that decodes before it routes);
+//   a refused path is sent nowhere.
 // - L2: `apiPath` never throws, whatever it is handed, and accepts nothing
 //   on a page without a mount.
 // - L3: every path the Rust builds (a template from crates/blyg-web/src with
 //   each id passed through `enc`) is accepted, for every id that isn't made
-//   only of dots.
+//   only of dots and whose parts between slashes and backslashes are
+//   neither empty nor only dots.
 // - L4: a page whose address names a mount that the URL parser would not
 //   keep as it is (`//evil.example`, a dot segment, a backslash, anything
 //   percent-encoded or encoded on the way) has no mount (MOUNT is null).
@@ -69,6 +72,14 @@ function resolved(url, href) {
 /** Whether `to` is under the owner API of the blyg at `mount`. */
 const underApi = (to, mount) => to !== null && to.origin === ORIGIN && to.pathname.startsWith(mount + '/api/');
 
+/** `path` as a server that decodes `%2F` and `%5C` before it routes reads
+    it: those as `/` in the path (not the query). */
+const decodedSlashes = (path) => {
+  const q = path.indexOf('?');
+  const [p, rest] = q < 0 ? [path, ''] : [path.slice(0, q), path.slice(q)];
+  return p.replace(/%2f|%5c/gi, '/') + rest;
+};
+
 // ------------------------------------------------------------------- L1
 // Histories: a page (one of MOUNTS) and a path, built from a head and a
 // list of pieces. The pieces are what the URL parser treats specially (dot
@@ -117,8 +128,8 @@ oracleProperty({
   id: 'L1 accepted paths stay under the owner API',
   law: {
     statement:
-      'On a page with a mount, every path apiPath accepts makes call send exactly one request, which the browser resolves under {origin}{mount}/api/; a path it refuses is sent nowhere.',
-    authority: 'apiPath and call in crates/blyg-web/www/net.js (their doc comments); maintainer decision 2026-12-04 (L1).',
+      'On a page with a mount, every path apiPath accepts makes call send exactly one request, which the browser resolves under {origin}{mount}/api/, and which resolves there too with its %2F and %5C read as slashes; a path it refuses is sent nowhere.',
+    authority: 'apiPath and call in crates/blyg-web/www/net.js (their doc comments); maintainer decision 2026-12-04 (L1); the brief of 2026-12-11 (the %2F question: allow an encoded slash only if no route is reached that the path does not name).',
     limits:
       'Under /api/ is a prefix check: a path that resolves to another resource under /api/ (a dot segment inside it) is not caught here, only one that leaves it. Pages with a null mount are L2. The URL parser is Node’s (see the file’s limits).',
   },
@@ -129,7 +140,7 @@ oracleProperty({
     arbitrary: sentHistory,
     runs: RUNS,
     fixedSeeds: SEEDS,
-    states: ['accepted', 'escape-shaped'],
+    states: ['accepted', 'escape-shaped', 'escape when decoded'],
     measured: ['refused'],
     constructed: [
       {
@@ -164,6 +175,13 @@ oracleProperty({
         enters: ['escape-shaped'],
         build: (g) => ({ ...g, head: '/api/', pieces: ['..', '\0'] }),
       },
+      // An id holding `/..` (a remote blyg's), as enc writes it: harmless
+      // to the URL parser, out of the API to a server that decodes first.
+      {
+        name: 'encoded slashes around dot dot',
+        enters: ['escape when decoded'],
+        build: (g) => ({ ...g, head: '/api/', pieces: ['x', '%2f', '..', '%2f', '..', '%5c', '..', '%2f'] }),
+      },
       {
         name: 'an encoded dot dot then a query',
         enters: ['escape-shaped'],
@@ -180,7 +198,9 @@ oracleProperty({
     const states = [];
     const accepted = trace.find((o) => o.checkpoint === 'accepted');
     if (accepted) states.push(accepted.value ? 'accepted' : 'refused');
-    if (!underApi(resolved(plan.mount + plan.path, ORIGIN + pageOf(plan.mount)), plan.mount)) states.push('escape-shaped');
+    const href = ORIGIN + pageOf(plan.mount);
+    if (!underApi(resolved(plan.mount + plan.path, href), plan.mount)) states.push('escape-shaped');
+    else if (!underApi(resolved(plan.mount + decodedSlashes(plan.path), href), plan.mount)) states.push('escape when decoded');
     return states;
   },
   driver: sendThroughCall,
@@ -202,6 +222,15 @@ oracleProperty({
         `accepted ${JSON.stringify(plan.path)}, which the browser sends to ${to ? to.origin + to.pathname : 'no URL'}, outside ${expected.origin}${expected.under}`,
         'L1',
         { actual: to, expected },
+      );
+    }
+    const decoded = resolved(plan.mount + decodedSlashes(plan.path), ORIGIN + pageOf(plan.mount));
+    if (!underApi(decoded, plan.mount)) {
+      return violation(
+        'accepted',
+        `accepted ${JSON.stringify(plan.path)}, which a server reading %2F and %5C as slashes routes to ${decoded ? decoded.pathname : 'no URL'}, outside ${expected.under}`,
+        'L1',
+        { actual: decoded, expected },
       );
     }
     return pass;
@@ -336,7 +365,9 @@ const builtHistory = fc.record({
 
 /** The template with its ids filled in (through the model of `enc`), and
     what is outside L3's domain about them: a path segment that got an id
-    made only of dots, or one holding `/` or `\\`. */
+    made only of dots, or one holding `/` or `\\` with a part between them
+    (or at an end) that is empty or only dots: read as slashes, those
+    would be dot or empty segments. */
 function build(h) {
   let i = 0;
   let dotSegment = false;
@@ -344,7 +375,7 @@ function build(h) {
   const path = h.template.replace(/\{q?\}/g, (slot) => {
     const v = h.ids[i++];
     if (slot === '{}' && dotOnly(v)) dotSegment = true;
-    if (slot === '{}' && /[/\\]/.test(v)) separator = true;
+    if (slot === '{}' && /[/\\]/.test(v) && v.split(/[/\\]/).some((part) => part === '' || dotOnly(part))) separator = true;
     return encModel(v);
   });
   return { mount: h.mount, path, dotSegment, separator };
@@ -353,10 +384,10 @@ function build(h) {
 oracleProperty({
   id: 'L3 every path the Rust builds is accepted',
   law: {
-    statement: 'On a page with a mount, apiPath accepts every path the Rust builds from its templates with ids passed through enc, unless an id in a path segment is made only of dots or holds a slash or a backslash.',
+    statement: 'On a page with a mount, apiPath accepts every path the Rust builds from its templates with ids passed through enc, unless an id in a path segment is made only of dots, or holds a slash or a backslash next to an empty or dot-only part.',
     authority: 'apiPath in crates/blyg-web/www/net.js; enc and the path builders in crates/blyg-web/src; maintainer decisions 2026-12-04 (L3) and 2026-12-11 (the Rust refuses a dot-only id).',
     limits:
-      'enc is modelled in JS (enc-model.mjs); its match to the Rust is pinned only on the enc-vectors.json table (ORC-014). TEMPLATES is copied from crates/blyg-web/src by hand: a new template is not judged until it is added here. Dot-only ids in a path segment are outside the domain: the Rust refuses them, and apiPath refusing them is L1’s business. So are ids in a path segment holding `/` or `\\` (narrowed 2026-12-11, ORC-004): enc makes them %2F and %5C, which apiPath refuses on purpose (the 2026-11-22 hardening, src/hardening_tests.rs), though the contract allows any non-empty remoteId. Such an id’s path is refused, not sent elsewhere; that is an open question for the maintainer, not a property of this law.',
+      'enc is modelled in JS (enc-model.mjs); its match to the Rust is pinned only on the enc-vectors.json table (ORC-014). TEMPLATES is copied from crates/blyg-web/src by hand: a new template is not judged until it is added here. Dot-only ids in a path segment are outside the domain: the Rust refuses them, and apiPath refusing them is L1’s business. An id holding `/` or `\\` is in the domain (widened 2026-12-12, the %2F question: the contract allows any non-empty remoteId, a remote blyg’s blyg:id reaches the studio unchecked, and the studio’s routes decode %2F in a segment to the stored id, so `PUT /api/reading/{sub}/a%2Fb/read` marks the row `a/b`), unless a part of it between slashes is empty or only dots: read as a slash by a server that decodes first, that would be an empty or dot segment, and apiPath refuses it (L1’s decoded reading). Such an id’s path is refused, not sent elsewhere.',
   },
   owns: ['www/net.js#apiPath'],
   histories: {
@@ -368,7 +399,8 @@ oracleProperty({
       { name: 'a minted item id', enters: ['owed'], build: (g) => ({ ...g, template: '/api/items/{}', ids: ['item01', 'b', 'c'] }) },
       { name: 'ids with special characters', enters: ['owed'], build: (g) => ({ ...g, template: '/api/signals/{}/{}', ids: ['a?#%\t :@', '..a', 'c'] }) },
       { name: 'a dot-only id in a path segment', enters: ['dot-only id'], build: (g) => ({ ...g, template: '/api/items/{}', ids: ['..', ...g.ids.slice(1)] }) },
-      { name: 'an id with a slash in a path segment', enters: ['separator id'], build: (g) => ({ ...g, template: '/api/items/{}', ids: ['a/b', ...g.ids.slice(1)] }) },
+      { name: 'an id with a slash in a path segment', enters: ['owed'], build: (g) => ({ ...g, template: '/api/reading/{}/{}/read', ids: ['s1', 'a/b\\c', g.ids[2]] }) },
+      { name: 'an id with a slash next to dots', enters: ['separator id'], build: (g) => ({ ...g, template: '/api/items/{}', ids: ['a/../b', ...g.ids.slice(1)] }) },
     ],
   },
   resolve: build,

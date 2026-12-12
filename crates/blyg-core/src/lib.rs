@@ -21,6 +21,7 @@ pub mod floor;
 pub mod generate; // --- studio 0.71 --- generate on the blyg, its checkpoint (contract 6.3.0)
 pub mod grammar;
 pub mod helpers; // --- helpers --- catch-up summary (studio 0.69)
+pub mod hopper_order;
 pub mod ids; // SubId, RemoteId: a reading post's two ids, typed apart
 pub mod lineage; // --- lineage counts ---
 pub mod live;

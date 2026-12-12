@@ -1123,3 +1123,6 @@ mod web_polish_tests;
 
 #[cfg(test)]
 mod web_agentic_tests;
+
+#[cfg(test)]
+mod web_lists_tests;

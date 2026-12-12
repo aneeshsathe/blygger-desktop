@@ -8,6 +8,7 @@ build copies only `www/`.
 | File | What it is |
 |---|---|
 | `api-path.oracle.mjs` | `www/net.js`, the page's one door to the network: L1–L4 and the `enc` model's law |
+| `list-anchor.oracle.mjs` | `www/core.js`'s list place (`anchorOf`, `anchoredScroll`, `arrivedAbove`): A1 the card in view stays put, A2 the "N new ↑" count |
 | `page.mjs` | loads `www/net.js` as a page at a given address would, with `fetch`, `location` and `localStorage` stubbed |
 | `enc-model.mjs`, `enc-vectors.json` | a JS model of the Rust `enc`, and the table both Rust copies and the model are checked against |
 | `mutants/*.json` | authored mutants for `oracle-gaps --mutants` |
