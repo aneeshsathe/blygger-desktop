@@ -1,0 +1,34 @@
+[
+  {
+    "id": "always-reset",
+    "source": "www/core.js",
+    "find": "  if (!anchor) return scrollTop;\n  const at = new Map(cards.map((c) => [c.key, c.top]));",
+    "replace": "  return 0;\n  const at = new Map(cards.map((c) => [c.key, c.top]));",
+    "intent": "a list that goes back to the top on every redraw (the 0.32 web): A1 must reject it",
+    "author": "authored for the web-lists change: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "keep-scroll-only",
+    "source": "www/core.js",
+    "find": "    if (at.has(a.key)) return scrollTop + (at.get(a.key) - top - a.offset);",
+    "replace": "    if (at.has(a.key)) return scrollTop;",
+    "intent": "a list that keeps its scrollTop and not the card in view: posts above push it down; A1 must reject it",
+    "author": "authored for the web-lists change: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "first-anchor-only",
+    "source": "www/core.js",
+    "find": "  return { keys: cards.slice(i, i + ANCHOR_SPAN).map((c) => ({ key: c.key, offset: c.top - top })) };",
+    "replace": "  return { keys: cards.slice(i, i + 1).map((c) => ({ key: c.key, offset: c.top - top })) };",
+    "intent": "an anchor that is lost when the card in view is removed (no fallback to the next): A1 must reject it",
+    "author": "authored for the web-lists change: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "count-every-new",
+    "source": "www/core.js",
+    "find": "    if (k === held) break;\n    if (!before.has(k)) n++;",
+    "replace": "    if (!before.has(k)) n++;",
+    "intent": "a new-posts count of every new card, above or below: A2 must reject it",
+    "author": "authored for the web-lists change: the oracle's own author, so a weak set (authored.mjs says why)"
+  }
+]

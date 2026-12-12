@@ -119,6 +119,151 @@ export function draw(el, html) {
   el._html = html;
   return true;
 }
+// ---------------------------------------------------------------- the list's place
+// A list redrawn while you're scrolled down in it (a sync brought posts in,
+// a read mark, a ranked order) keeps the card you were looking at where it
+// was: the first card in view, at its offset from the list's top edge. If
+// that card went, the first of the cards after it that's still there holds
+// its own place instead. The rules are these pure functions
+// (oracles/list-anchor.oracle.mjs judges them); `drawList` measures and
+// scrolls.
+
+/** How many cards after the one in view are remembered, for when it goes. */
+export const ANCHOR_SPAN = 60;
+
+/** The card the eye is on: the first whose bottom is below the list's top
+    edge `top`, with the cards after it, each with its offset from that
+    edge. `cards`: `[{key, top, bottom}]` in list order, in the viewport's
+    coordinates. Null when no card is in view. */
+export function anchorOf(cards, top) {
+  const i = cards.findIndex((c) => c.bottom > top + 1);
+  if (i < 0) return null;
+  return { keys: cards.slice(i, i + ANCHOR_SPAN).map((c) => ({ key: c.key, offset: c.top - top })) };
+}
+
+/** The scroll that puts the anchored card back at its offset: `cards` are
+    the redrawn list's `[{key, top}]`, measured at the scroll `scrollTop`.
+    The first remembered card still drawn is held; with none, the scroll
+    stays. */
+export function anchoredScroll(anchor, cards, top, scrollTop) {
+  if (!anchor) return scrollTop;
+  const at = new Map(cards.map((c) => [c.key, c.top]));
+  for (const a of anchor.keys) {
+    if (at.has(a.key)) return scrollTop + (at.get(a.key) - top - a.offset);
+  }
+  return scrollTop;
+}
+
+/** How many of `keys` (the redrawn list, in order) are new since `before`
+    (a Set of the keys drawn before) and sit above `held` (the card the
+    list holds; with none held, every new one). */
+export function arrivedAbove(before, keys, held) {
+  let n = 0;
+  for (const k of keys) {
+    if (k === held) break;
+    if (!before.has(k)) n++;
+  }
+  return n;
+}
+
+/** Each list's place while another is shown (a source, a lens, an order):
+    list id → `{anchor, scrollTop}`. */
+const places = new Map();
+
+function measure(el) {
+  const top = el.getBoundingClientRect().top;
+  const cards = [...el.querySelectorAll('.card[data-key]')].map((c) => {
+    const r = c.getBoundingClientRect();
+    return { key: c.dataset.key, top: r.top, bottom: r.bottom };
+  });
+  return { top, cards };
+}
+
+/** The "N new ↑" pill over a list: posts that came in above the card held. */
+function pillOf(el) {
+  if (el._pill) return el._pill;
+  const wrap = document.createElement('div');
+  wrap.className = 'newpill-wrap';
+  wrap.innerHTML = '<button type="button" class="newpill" hidden></button>';
+  const b = wrap.firstChild;
+  b.addEventListener('click', () => { el.scrollTop = 0; setPill(el, 0); });
+  el.addEventListener('scroll', () => { if (el.scrollTop < 8 && el._newN) setPill(el, 0); }, { passive: true });
+  el._pill = wrap;
+  return wrap;
+}
+function setPill(el, n) {
+  el._newN = n;
+  const b = pillOf(el).firstChild;
+  b.hidden = !n;
+  b.textContent = n ? `${n} new ↑` : '';
+  b.setAttribute('aria-label', n ? `${n} new post${n === 1 ? '' : 's'} above: back to the top` : '');
+}
+
+/** Draw a scrolling list (`el`, whose cards are `.card[data-key]`) whose
+    identity is `id` (its source, lens, order and query): the same list
+    drawn again keeps its place (above), and says how many came in above
+    it; another list goes where it was when last shown, or to the top.
+    Returns whether anything was drawn. */
+export function drawList(el, html, id) {
+  const same = el._listId === id;
+  if (same && el._html === html) return false;
+  const before = measure(el);
+  if (!same && el._listId !== undefined) {
+    places.set(el._listId, { anchor: el.scrollTop > 0 ? anchorOf(before.cards, before.top) : null, scrollTop: el.scrollTop, n: before.cards.length });
+  }
+  // At the top, the list stays at the top: there's no place to keep.
+  const anchor = same && el.scrollTop > 0 ? anchorOf(before.cards, before.top) : null;
+  const drawn = draw(el, html);
+  el.prepend(pillOf(el));
+  el._listId = id;
+  if (!same) {
+    const was = places.get(id);
+    setPill(el, 0);
+    if (!was) { el.scrollTop = 0; return drawn; }
+    el.scrollTop = 0;
+    const now = measure(el);
+    const kept = was.anchor && now.cards.some((c) => was.anchor.keys.some((a) => a.key === c.key));
+    el.scrollTop = kept ? anchoredScroll(was.anchor, now.cards, now.top, 0) : was.scrollTop;
+    return drawn;
+  }
+  if (!anchor) return drawn;
+  const after = measure(el);
+  el.scrollTop = anchoredScroll(anchor, after.cards, after.top, el.scrollTop);
+  const held = after.cards.find((c) => anchor.keys.some((a) => a.key === c.key))?.key;
+  const n = arrivedAbove(new Set(before.cards.map((c) => c.key)), after.cards.map((c) => c.key), held);
+  if (n) setPill(el, (el._newN || 0) + n);
+  return drawn;
+}
+
+/** The Feed's order over the list (desk and phone): Pace-layered or
+    Chronological, as the studio's reader header has it, from
+    `wr_order_control` (`src/web_feed.rs`). Where the list keeps an order
+    of its own (Raw, a hopper, Saved…) there is no control. Labels come from
+    the Rust and are escaped all the same. */
+export function orderBarHtml(o) {
+  if (!o || !o.shown) return '';
+  const b = (x) => `<button type="button" data-order="${esc(x.value)}" class="${x.on ? 'on' : ''}" aria-pressed="${!!x.on}" title="${esc(x.label)} (⌃⇧O)">${esc(x.label)}</button>`;
+  return `<div class="orderbar" role="group" aria-label="Feed order">${o.options.map(b).join('')}${o.note ? `<small>${esc(o.note)}</small>` : ''}</div>`;
+}
+
+/** A list drawn by other means (the Agentic edition) now shows `id`: the
+    list it replaced keeps its place for when it's back. */
+export function leaveList(el, id) {
+  if (el._listId === id) return;
+  if (el._listId !== undefined) {
+    const m = measure(el);
+    places.set(el._listId, { anchor: el.scrollTop > 0 ? anchorOf(m.cards, m.top) : null, scrollTop: el.scrollTop, n: m.cards.length });
+  }
+  el._listId = id;
+  setPill(el, 0);
+}
+
+/** How many cards the list `id` had drawn when last left (0: none), so a
+    paged list draws at least as many again. */
+export function placeDepth(id) {
+  return places.get(id)?.n ?? 0;
+}
+
 /** The next page of a long list, added at its end: the rows above stay as
     they are (drawing them all again is what made scrolling a long stream
     stutter). `html` replaces the list's "N more…" line (`.stream-more`). */

@@ -9,11 +9,12 @@ import {
   finishPublish, conflictBanner,
   showPreview, editorBar, runTool, renderPicks, insertPick, renderPost, holdSentences,
   swipeCards, swipePosts, arrive, cardHtml, draw, drawMore, onNearEnd, settle,
-  shelfNote, shelfButton, publishState, keepPlace,
+  shelfNote, shelfButton, publishState, keepPlace, drawList, placeDepth, orderBarHtml,
 } from './core.js';
 import { setOffline, resetData, LOADING_HTML } from './desk.js';
+import { KEYS } from './keys.js';
 // --- web-reading ---
-import { phoneChip, opened, wrUse } from './web-reading.js';
+import { phoneChip, opened, wrUse, chooseOrder, toggleOrder, rankEnsure } from './web-reading.js';
 // --- end web-reading ---
 // --- web-writing ---
 import * as Wr from './writing.js';
@@ -151,8 +152,13 @@ function renderList() {
 
 /** Read: the unread counts always; the cards only on the Read screen (not
     under an open post, so marking it read redraws nothing you can't see). */
+/** The list on show (its source, lens, order, query and the unread
+    filter): each keeps its own place (core.js `drawList`). */
+const listId = () => `${S.B.wr_view_id()}|${$('#p-rq').value}|${unreadOnly}`;
 function renderStream() {
   const reading = pview === 'read';
+  // A list come back to draws at least as deep as it was left.
+  if (reading) streamN = Math.max(streamN, placeDepth(listId()));
   const R = JSON.parse(S.B.reading_page(now(), $('#p-rq').value, unreadOnly, reading ? streamN : 0));
   const u = $('#p-unreadOnly');
   u.textContent = `● ${R.unread} unread`;
@@ -163,10 +169,11 @@ function renderStream() {
   phoneChip(); // --- web-reading --- what the stream shows --- end web-reading ---
   if (agDraw($('#p-stream'), (k) => openReading(k))) { streamShown = 0; return; } // --- web-agentic ---
   streamShown = R.rows.length;
-  draw($('#p-stream'), R.rows.length
+  rankEnsure(streamN); // --- reader order --- the blyg's rank, as deep as shown
+  drawList($('#p-stream'), orderBarHtml(JSON.parse(S.B.wr_order_control())) + (R.rows.length
     ? R.rows.map(cardHtml).join('') + streamMore(R.total - R.rows.length)
     : R.loading ? LOADING_HTML
-    : `<p class="stream-empty">${esc(R.empty || (unreadOnly ? 'All read.' : 'Nothing matches.'))}</p>`);
+    : `<p class="stream-empty">${esc(R.empty || (unreadOnly ? 'All read.' : 'Nothing matches.'))}</p>`), listId());
 }
 const streamMore = (n) => (n > 0 ? `<p class="stream-more">${n} more…</p>` : '');
 let streamShown = 0; // Read cards on screen
@@ -180,9 +187,10 @@ function streamNext() {
   drawMore($('#p-stream'), R.rows.map(cardHtml).join('') + streamMore(R.total - streamShown));
 }
 /** Back to the top of the stream: one page again. */
+/** A new query or filter: from its first page (its list keeps its own
+    place, core.js `drawList`). */
 function streamFromTop() {
   streamN = PAGE;
-  $('#p-stream').scrollTop = 0;
 }
 
 let pvT;
@@ -426,6 +434,8 @@ export function initPhone() {
   document.addEventListener('keydown', (e) => {
     if (S.layout !== 'phone') return;
     if (e.key === 'Escape' && $('.psheet.on')) { e.preventDefault(); closeSheet(); }
+    // --- reader order --- a phone with a keyboard: as on the desk.
+    else if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === 'KeyO' /* KEYS.order */ && pview === 'read' && toggleOrder()) e.preventDefault();
   });
 
   // write
@@ -552,6 +562,8 @@ export function initPhone() {
     onTap: (key) => openReading(key),
   });
   $('#p-stream').addEventListener('click', (e) => {
+    const o = e.target.closest('.orderbar [data-order]'); // --- reader order ---
+    if (o) { chooseOrder(o.dataset.order); return; }
     const b = e.target.closest('.acts [data-act]'); if (!b) return;
     const key = b.dataset.key;
     if (b.dataset.act === 'quote') quote(key);

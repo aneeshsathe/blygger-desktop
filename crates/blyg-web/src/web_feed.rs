@@ -13,18 +13,29 @@
 //!   is the studio's default, pace-layered (`ReaderOrder::default`, as
 //!   native's), and a choice stays
 //!   in this tab.
-//! - The places are worked out again on the next draw after the rows
-//!   change (`rows_changed`), over every held row, with no cached pins
-//!   (the page keeps no changelogs): the app's replay with fewer facts.
+//! - Pace-layered, the Feed takes the blyg's rank: the order
+//!   `GET /api/reading?order=pace-layered` gives (its first pages, as many
+//!   as the list shows, read again after the reading list changed), and the
+//!   Background lens's when it was read in that order. The studio ranks
+//!   with facts this page lacks (every version's changelog, pins), so its
+//!   rank is the order, not a replay of it here ([`ranked_arrange`]).
+//!   Sources, Background, a subscription, Mentions and Private keep that
+//!   rank's order among their rows. A row that came in after the rank was
+//!   read goes on top until the next read; one held then but below the
+//!   pages read follows them, in the app's replay over the held rows (no
+//!   cached pins: the page keeps no changelogs). Chronological stays
+//!   sorted here (`blyg_core::order`).
 //! - Hoppers, Saved, Raw and the Agentic feed keep their own order
 //!   (`feed::follows_feed`), as the studio's do. Raw lists from every held
 //!   row, withdrawn ones too, which the other sources never show.
 
 use std::cell::{Cell, RefCell};
+use std::collections::{HashMap, HashSet};
 
 use blyg_core::ReadingItem;
 use blyg_core::order::ReaderOrder;
 use blyg_core::pace::RowFacts;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use wasm_bindgen::prelude::*;
 
@@ -38,6 +49,63 @@ use crate::{Burrow, json};
 /// Reader (Raw and hoppers keep their own order there).
 const MODE: ReadMode = ReadMode::Reader;
 
+/// How many rows one page of `GET /api/reading` holds at most.
+pub const RANK_PAGE: usize = 50;
+
+/// The blyg's pace-layered rank as last read: the first pages of
+/// `GET /api/reading?order=pace-layered`, top first, and every row held
+/// when it was read (a row that isn't among those came in since).
+#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Ranked {
+    /// Reading keys (`sub|remoteId`), top first.
+    pub keys: Vec<String>,
+    /// The Background lens's keys, in the order it was read pace-layered
+    /// (empty until it is).
+    #[serde(default)]
+    pub background: Vec<String>,
+    /// Every row held when the rank was read.
+    pub known: HashSet<String>,
+    /// The pages read reached the list's end.
+    pub complete: bool,
+}
+
+impl Ranked {
+    /// Each ranked key's place: the Feed's first, then Background's (the
+    /// two never share a row, nor a list).
+    fn index(&self) -> HashMap<&str, usize> {
+        let mut at: HashMap<&str, usize> =
+            HashMap::with_capacity(self.keys.len() + self.background.len());
+        for (i, k) in self.background.iter().enumerate() {
+            at.insert(k, i);
+        }
+        for (i, k) in self.keys.iter().enumerate() {
+            at.insert(k, i);
+        }
+        at
+    }
+}
+
+/// `shown` (in the order the page would show it without a rank) in the
+/// rank's order: rows that came in since the rank was read (neither ranked
+/// nor known then) on top, as they come; then the ranked rows, in the
+/// rank's order; then the rest (held, but below the pages read), as they
+/// come. Filtering `shown` first or after gives the same order, and an
+/// arrival never moves the rows that were there before it
+/// (`ranked_tests.rs`).
+pub fn ranked_arrange<T>(mut shown: Vec<T>, key: impl Fn(&T) -> String, rank: &Ranked) -> Vec<T> {
+    let at = rank.index();
+    // Stable: equal keys keep their order.
+    shown.sort_by_cached_key(|t| {
+        let k = key(t);
+        match at.get(k.as_str()) {
+            Some(&i) => (1u8, i),
+            None if rank.known.contains(&k) => (2, 0),
+            None => (0, 0),
+        }
+    });
+    shown
+}
+
 /// The Feed's order and places, and whether the blyg keeps the order.
 #[derive(Debug)]
 pub struct WebFeed {
@@ -46,6 +114,10 @@ pub struct WebFeed {
     stale: Cell<bool>,
     /// The blyg's settings carry `readerOrder` (studio 0.68).
     kept_on_blyg: bool,
+    /// The blyg's pace-layered rank, once read.
+    pub(crate) ranked: Option<Ranked>,
+    /// The reading list was read again since the rank was.
+    pub(crate) rank_stale: bool,
 }
 
 impl Default for WebFeed {
@@ -54,6 +126,8 @@ impl Default for WebFeed {
             feed: RefCell::new(Feed::new(ReaderOrder::default())),
             stale: Cell::new(true),
             kept_on_blyg: false,
+            ranked: None,
+            rank_stale: false,
         }
     }
 }
@@ -93,17 +167,34 @@ impl Burrow {
     /// references rather than indices). Otherwise as they are.
     pub(crate) fn feed_arrange<'a>(
         &self,
-        mut shown: Vec<&'a ReadingItem>,
+        shown: Vec<&'a ReadingItem>,
         source: &Source,
     ) -> Vec<&'a ReadingItem> {
-        if self.wr.feed.order() != ReaderOrder::PaceLayered || !feed::follows_feed(MODE, source) {
+        if !feed::follows_feed(MODE, source) {
+            return shown;
+        }
+        self.feed_order(shown)
+    }
+
+    /// `shown` in the Feed's reader order, whatever the source: kept as it
+    /// is when chronological (the list's own order); pace-layered, in the
+    /// blyg's rank, with the app's replay for what the rank doesn't place.
+    /// Mentions and Private follow it too, as the studio's do
+    /// (`reading-data.ts` `identitySql`, other repo: blygger-studio).
+    pub(crate) fn feed_order<'a>(&self, mut shown: Vec<&'a ReadingItem>) -> Vec<&'a ReadingItem> {
+        if self.wr.feed.order() != ReaderOrder::PaceLayered {
             return shown;
         }
         self.feed_places(&self.rd.rows);
-        let f = self.wr.feed.feed.borrow();
-        // Stable: rows with no place keep the list's order.
-        shown.sort_by_key(|r| f.place(&vm_key(r)).map_or(0, |p| p + 1));
-        shown
+        {
+            let f = self.wr.feed.feed.borrow();
+            // Stable: rows with no place keep the list's order.
+            shown.sort_by_key(|r| f.place(&vm_key(r)).map_or(0, |p| p + 1));
+        }
+        match &self.wr.feed.ranked {
+            Some(rank) => ranked_arrange(shown, |r| crate::read_api::key_of(r), rank),
+            None => shown,
+        }
     }
 
     /// Raw: every row that came in (withdrawn ones too; yours aren't),
@@ -165,12 +256,123 @@ fn order_note(order: ReaderOrder) -> &'static str {
             "The newest post goes on top and sinks the rest; a new version climbs one place, \
              and pinned posts sink slower."
         }
-        ReaderOrder::Newest => "Newest first, by each post's own date.",
+        ReaderOrder::Newest => "By when each item or version arrived.",
+    }
+}
+
+/// The keys of `GET /api/reading` entries, in their order: an imported
+/// entry is `sub|remoteId`, one of yours `~own|id` (`read_api::key_of`).
+pub fn entry_keys(items: &[Value]) -> Vec<String> {
+    items
+        .iter()
+        .filter_map(|e| {
+            let s = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).map(str::to_string);
+            if let Some(i) = e.get("imported") {
+                return Some(format!("{}|{}", s(i, "subscriptionId")?, s(i, "remoteId")?));
+            }
+            let o = e.get("own")?;
+            Some(format!("{}|{}", blyg_core::OWN_SUBSCRIPTION, s(o, "id")?))
+        })
+        .collect()
+}
+
+impl Burrow {
+    /// The list was read again: the rank is read again before it's trusted
+    /// for what came in (until then, arrivals go on top).
+    pub(crate) fn rank_stale(&mut self) {
+        self.wr.feed.rank_stale = true;
+    }
+
+    /// The Background lens was read (`order=pace-layered` when the Feed is
+    /// pace-layered): its order is the rank among Background's rows.
+    pub(crate) fn rank_background(&mut self, items: &[Value], ranked: bool) {
+        if !ranked {
+            return;
+        }
+        let keys = entry_keys(items);
+        let rank = self.wr.feed.ranked.get_or_insert_with(|| Ranked {
+            known: self.rd.rows.iter().map(crate::read_api::key_of).collect(),
+            ..Ranked::default()
+        });
+        if rank.background != keys {
+            rank.background = keys;
+            self.reading_dirty = true;
+        }
+    }
+
+    /// The query the Background lens is read with: in the Feed's order.
+    pub(crate) fn background_query(&self) -> String {
+        let base = blyg_core::background::LENS_QUERY;
+        match self.wr.feed.order() {
+            ReaderOrder::PaceLayered if self.wr.feed.kept_on_blyg => {
+                format!("{base}&order=pace-layered")
+            }
+            _ => base.to_string(),
+        }
     }
 }
 
 #[wasm_bindgen]
 impl Burrow {
+    /// Whether the blyg's rank should be read now, for a list showing
+    /// `need` rows: `{path, query, limit, rows}` (read pages until `rows`
+    /// are in, or the list ends), or `null`. Due when the Feed is
+    /// pace-layered on a blyg that keeps the order, and the rank is
+    /// missing, older than the reading list, or shorter than the list.
+    pub fn wr_rank_plan(&self, need: usize) -> String {
+        let f = &self.wr.feed;
+        if !self.is_live() || !f.kept_on_blyg || f.order() != ReaderOrder::PaceLayered {
+            return "null".into();
+        }
+        let have = f.ranked.as_ref().map_or(0, |r| r.keys.len());
+        let complete = f.ranked.as_ref().is_some_and(|r| r.complete);
+        // A Background-only rank (the lens was read first) has no Feed yet.
+        let due = have == 0 && !complete || f.rank_stale || (have < need && !complete);
+        if !due {
+            return "null".into();
+        }
+        let rows = need.max(have).max(RANK_PAGE).div_ceil(RANK_PAGE) * RANK_PAGE;
+        json(&json!({
+            "path": "/api/reading",
+            "query": "order=pace-layered",
+            "limit": RANK_PAGE,
+            "rows": rows,
+        }))
+    }
+
+    /// The rank's pages, read (`GET /api/reading?order=pace-layered`
+    /// entries, a JSON array, top first); `complete`: they reached the
+    /// list's end. Returns `{changed}`: whether the order it gives moved.
+    pub fn wr_rank_loaded(&mut self, items_json: &str, complete: bool) -> String {
+        let items: Vec<Value> = serde_json::from_str(items_json).unwrap_or_default();
+        let keys = entry_keys(&items);
+        let known: HashSet<String> = self.rd.rows.iter().map(crate::read_api::key_of).collect();
+        let background = self
+            .wr
+            .feed
+            .ranked
+            .as_ref()
+            .map(|r| r.background.clone())
+            .unwrap_or_default();
+        let next = Ranked {
+            keys,
+            background,
+            known,
+            complete,
+        };
+        let changed = self.wr.feed.ranked.as_ref() != Some(&next);
+        self.wr.feed.ranked = Some(next);
+        self.wr.feed.rank_stale = false;
+        self.reading_dirty = true;
+        json(&json!({ "changed": changed }))
+    }
+
+    /// The order control over the list (desk and phone): `{value, label,
+    /// note, shown, options}`, shown where the list follows the Feed.
+    pub fn wr_order_control(&self) -> String {
+        json(&self.feed_control())
+    }
+
     /// Choose the Feed's order (`pace-layered`, `newest`): shown at once.
     /// Returns `{at, req?}`: on a blyg that keeps it, the `PATCH` to send,
     /// whose answer goes to `wr_reader_order_answer` with `at`.
