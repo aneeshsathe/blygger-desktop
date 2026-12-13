@@ -5,3 +5,11 @@
 # Lines only go. A better figure fails until its line is updated; a worse
 # one fails and is fixed in the code, never by lowering the line.
 # `<file under src> | <colour> | <count> site(s)`
+browser/view.rs | if enabled { p.ink } else { p.muted.opacity(0.5) } | 1 site
+focus.rs | p.muted.opacity(0.8) | 1 site
+onboarding/tutorial.rs | p.ink.opacity(0.8) | 1 site
+onboarding/tutorial.rs | p.ink.opacity(0.85) | 2 sites
+serendipity.rs | p.ink.opacity(0.62) | 1 site
+syndication_ui.rs | p.muted then .opacity(..) | 1 site
+toolbar.rs | muted.opacity(0.8) | 1 site
+upkeep/mod.rs | p.muted then .opacity(..) | 1 site

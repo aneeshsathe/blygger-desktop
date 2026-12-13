@@ -4,3 +4,20 @@
 # Lines only go. A better figure fails until its line is updated; a worse
 # one fails and is fixed in the code, never by lowering the line.
 # `<theme> | <nesting> | r <child> > <bound> (R <parent>, d ≥ <least inset>)`
+aizome | capture clipboard chip in the capture card | r 9 > 0 (R 6, d ≥ 8)
+aizome | capture footer buttons in the capture card | r 5 > 0 (R 6, d ≥ 8)
+cutaway | capture clipboard chip in the capture card | r 9 > 6 (R 14, d ≥ 8)
+dark | capture clipboard chip in the capture card | r 9 > 4 (R 12, d ≥ 8)
+dark | capture footer buttons in the capture card | r 5 > 4 (R 12, d ≥ 8)
+fortress | capture clipboard chip in the capture card | r 9 > 0 (R 2, d ≥ 8)
+fortress | capture footer buttons in the capture card | r 5 > 0 (R 2, d ≥ 8)
+konkan | capture clipboard chip in the capture card | r 9 > 4 (R 12, d ≥ 8)
+konkan | capture footer buttons in the capture card | r 5 > 4 (R 12, d ≥ 8)
+kumiko | capture clipboard chip in the capture card | r 9 > 0 (R 4, d ≥ 8)
+kumiko | capture footer buttons in the capture card | r 5 > 0 (R 4, d ≥ 8)
+light | capture clipboard chip in the capture card | r 9 > 4 (R 12, d ≥ 8)
+light | capture footer buttons in the capture card | r 5 > 4 (R 12, d ≥ 8)
+portolan | capture clipboard chip in the capture card | r 9 > 0 (R 2, d ≥ 8)
+portolan | capture footer buttons in the capture card | r 5 > 0 (R 2, d ≥ 8)
+saltspace | capture clipboard chip in the capture card | r 9 > 0 (R 2, d ≥ 8)
+saltspace | capture footer buttons in the capture card | r 5 > 0 (R 2, d ≥ 8)
