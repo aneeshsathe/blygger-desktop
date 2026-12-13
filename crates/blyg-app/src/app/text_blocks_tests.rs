@@ -169,6 +169,20 @@ fn a_quote_indented_into_a_list_item_stays_in_it() {
     }
 }
 
+/// An unindented line continues a list item only while a paragraph is open
+/// in it (lazily): after the item's fence closes it ends the item, and an
+/// indented fence after it is the top level's (a random seed's case).
+#[test]
+fn a_line_continues_an_item_lazily_only_after_a_paragraph() {
+    let t = "1. ```\n   ```\ntext\n   ```\n>";
+    assert!(markdown_it_in_fence(t, t.len()), "{t:?}");
+    assert!(in_fence(t, t.len()), "{t:?}");
+    // After the item's paragraph, the same line is its lazy continuation.
+    let t = "1. item\ntext\n   ```\n>";
+    assert!(!markdown_it_in_fence(t, t.len()), "{t:?}");
+    assert!(!in_fence(t, t.len()), "{t:?}");
+}
+
 #[test]
 fn the_quote_is_refused_in_code_blocks_and_says_why() {
     assert_eq!(QUOTE_IN_CODE, "A quote cannot go inside a code block.");
