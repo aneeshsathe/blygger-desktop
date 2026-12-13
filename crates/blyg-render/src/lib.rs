@@ -50,7 +50,7 @@ pub use grammar::{
 pub use handles::HandleCard; // --- contacts ---
 pub use links::{
     ListLevel, SelectionLine, anchor_label, excerpt_from_html, link_label, normalize_selection,
-    plain_text_from_html, selection_lines, selection_text,
+    plain_text_from_html, selection_lines, selection_text, strip_transclusion_quotes,
 };
 pub use native::{Block, LINK_LABEL, Span, native_blocks, scripted, split_task};
 pub use shell::{

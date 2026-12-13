@@ -97,6 +97,10 @@ scenes! {
         UpkeepActivity = "upkeep-activity",
         UpkeepDiff = "upkeep-diff",
         UpkeepAlt = "upkeep-alt",
+        // --- quote refresh --- Stale Refs with a judgment outcome and the
+        // runs open; Settings scrolled to HOUSEKEEPING.
+        UpkeepStaleRefs = "upkeep-stale-refs",
+        UpkeepHousekeeping = "upkeep-housekeeping",
     }
     /// ai/view.rs
     Ai {
@@ -129,6 +133,7 @@ scenes! {
         RdStreamResponses = "rd-stream-responses",
         RdStreamLineage = "rd-stream-lineage",
         RdStreamLineageRing = "rd-stream-lineage-ring",
+        RdInResponse = "rd-in-response", // --- in response to ---
         RdThreePane = "rd-three-pane",
         // --- studio 0.71 --- a card's date opens the post; what a post's
         // generated text read, at the end of the post in the Reader.

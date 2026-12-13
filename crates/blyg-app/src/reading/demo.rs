@@ -174,6 +174,23 @@ impl MainView {
             (Scene::RdStreamResponses, 1) => {
                 open(self, crate::fake::reading_seed::LIN_BENCH, window, cx)
             }
+            // --- in response to --- a one-line reply to your fragment,
+            // quoting none of it: its card leads with what it answers.
+            (Scene::RdInResponse, 0) => {
+                if let Some(f) = &self.fake {
+                    f.add_unquoted_reply();
+                }
+                self.show_view(View::Reading, window, cx)
+            }
+            (Scene::RdInResponse, 1) => {
+                let ix = self
+                    .reading
+                    .shown_rows()
+                    .position(|r| r.remote_id == "01k2rue0rep1y0fr1ct10n00001");
+                if let Some(ix) = ix {
+                    self.stream_select(ix, window, cx);
+                }
+            }
             // --- lineage --- ⌘J on the bench post; `-ring`: Space, then R.
             (Scene::RdStreamLineage | Scene::RdStreamLineageRing, 0) => {
                 self.show_view(View::Reading, window, cx)

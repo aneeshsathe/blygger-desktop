@@ -962,7 +962,7 @@ fn strip_nonempty_tags(s: &str) -> String {
 /// preview.ts `stripTransclusionQuotes`: every baked quote
 /// (`blockquote.blyg-transclusion…`, with whatever it nests) replaced by a
 /// space, by depth so a quote holding an ordinary blockquote goes whole.
-pub(crate) fn strip_transclusion_quotes(html: &str) -> String {
+pub fn strip_transclusion_quotes(html: &str) -> String {
     static OPEN: OnceLock<Regex> = OnceLock::new();
     static ANY: OnceLock<Regex> = OnceLock::new();
     let open = OPEN.get_or_init(|| {

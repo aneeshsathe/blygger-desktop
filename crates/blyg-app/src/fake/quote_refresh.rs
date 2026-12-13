@@ -10,22 +10,31 @@ use super::*;
 
 impl FakeBackend {
     pub(super) fn quote_refresh_served(&self) -> bool {
-        true
+        self.lock().quote_refresh.served
     }
 
     pub(super) fn quote_refresh_runnable(&self) -> bool {
-        true
+        self.lock().quote_refresh.served
     }
 
     pub(super) fn refresh_runs(&self) -> Result<Option<Vec<RefreshRun>>> {
         simulate_latency(self.timing.network);
         self.remote_guard()?;
-        Ok(Some(self.lock().quote_refresh.runs.clone()))
+        let st = self.lock();
+        Ok(st
+            .quote_refresh
+            .served
+            .then(|| st.quote_refresh.runs.clone()))
     }
 
     pub(super) fn run_quote_refresh(&self, scope: &RunScope) -> Result<RefreshRun> {
         simulate_latency(self.timing.publish);
         self.remote_guard()?;
+        if !self.quote_refresh_served() {
+            return Err(blyg_core::CoreError::Other(
+                blyg_core::api::quote_refresh_api::NOT_SERVED.into(),
+            ));
+        }
         let (run, sink) = {
             let mut st = self.lock();
             let run = quote_refresh_seed::run_now(&mut st, scope)?;
@@ -40,7 +49,8 @@ impl FakeBackend {
     pub(super) fn quote_refresh_settings(&self) -> Result<Option<QuoteRefreshSettings>> {
         simulate_latency(self.timing.network);
         self.remote_guard()?;
-        Ok(Some(self.lock().quote_refresh.settings))
+        let st = self.lock();
+        Ok(st.quote_refresh.served.then_some(st.quote_refresh.settings))
     }
 
     /// A partial write: only the keys that are `Some` change.
@@ -65,13 +75,17 @@ impl FakeBackend {
     }
 
     pub(super) fn editorial_served(&self) -> bool {
-        true
+        self.lock().quote_refresh.editorial
     }
 
     pub(super) fn editorial_queue(&self) -> Result<Option<Vec<EditorialEntry>>> {
         simulate_latency(self.timing.network);
         self.remote_guard()?;
-        Ok(Some(quote_refresh_seed::queue(&self.lock())))
+        let st = self.lock();
+        Ok(st
+            .quote_refresh
+            .editorial
+            .then(|| quote_refresh_seed::queue(&st)))
     }
 
     pub(super) fn dismiss_editorial_entry(&self, id: &str) -> Result<()> {
@@ -103,7 +117,8 @@ impl FakeBackend {
         sub_id: &SubId,
         remote_id: &RemoteId,
     ) -> Option<InResponseTo> {
-        let st = self.lock();
+        let mut st = self.lock();
+        st.quote_refresh.irt_calls += 1;
         let reply = st
             .rd
             .reading
@@ -149,6 +164,49 @@ impl FakeBackend {
     }
 }
 
+impl FakeBackend {
+    /// --- in response to --- Scenes: a one-line reply from Rue to your
+    /// fragment "On friction" (01J9M2A), quoting none of it, newest of all.
+    pub fn add_unquoted_reply(&self) -> Option<RemoteId> {
+        let target = self
+            .item(&blyg_core::LocalId("01J9M2A".into()))?
+            .server_id?;
+        let sink = {
+            let mut st = self.lock();
+            let mut r = st
+                .rd
+                .reading
+                .iter()
+                .find(|r| r.remote_id == super::reading_seed::RUE_TRUST)?
+                .clone();
+            r.remote_id = RemoteId::from("01k2rue0rep1y0fr1ct10n00001");
+            r.kind = Kind::Fragment;
+            r.version = 1;
+            r.read_version = None;
+            r.content_md =
+                "Yes, and the slow part is the point: it's where the noticing happens.".into();
+            r.content_html = format!("<p>{}</p>", r.content_md);
+            r.transclusions = Vec::new();
+            let now = chrono::Utc::now().to_rfc3339();
+            r.created = Some(now.clone());
+            r.updated = Some(now.clone());
+            r.observed_at = now;
+            r.stub_of = Some(blyg_core::StubOf {
+                origin: Some(super::ORIGIN.into()),
+                id: Some(target.0),
+                version: Some(1),
+                url: None,
+                cited: None,
+            });
+            let id = r.remote_id.clone();
+            st.rd.reading.push(r);
+            (st.sink.clone(), id)
+        };
+        Self::emit(&sink.0, CoreEvent::ReadingChanged);
+        Some(sink.1)
+    }
+}
+
 // --- quote refresh --- test hooks
 #[cfg(test)]
 impl FakeBackend {
@@ -156,5 +214,23 @@ impl FakeBackend {
     /// (studio 0.79.1+), or by position (before 0.79).
     pub fn set_tk_records_follow_content(&self, on: bool) {
         self.lock().quote_refresh.tk_records_follow_content = on;
+    }
+
+    /// Tests: answer as a blyg that runs quote refresh (studio 0.79+), or
+    /// one that doesn't.
+    pub fn set_quote_refresh_served(&self, on: bool) {
+        self.lock().quote_refresh.served = on;
+    }
+
+    /// Tests: list the editorial queue to this sign-in, or not.
+    pub fn set_editorial_served(&self, on: bool) {
+        self.lock().quote_refresh.editorial = on;
+    }
+
+    /// --- in response to --- How many times anything has asked this
+    /// backend what a reply answers, counted where it is answered
+    /// (skill `work-counting`).
+    pub fn in_response_to_calls(&self) -> u64 {
+        self.lock().quote_refresh.irt_calls
     }
 }

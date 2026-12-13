@@ -384,6 +384,11 @@ impl MainView {
             .child(self.render_nearby_setting(cx)) // --- nearby ---
             .child(self.render_agentic_writer_setting(cx)) // --- agentic writer ---
             .child(self.render_reader_view_settings(cx)) // --- reader view / changelog ---
+            // --- quote refresh --- how often, and re-bakes per run (studio 0.79).
+            .children(
+                self.render_housekeeping_settings(cx)
+                    .map(|el| row(&p, "HOUSEKEEPING", el)),
+            )
             .child(row(
                 &p,
                 "QUICK CAPTURE",

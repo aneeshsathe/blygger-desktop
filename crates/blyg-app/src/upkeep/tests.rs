@@ -126,7 +126,8 @@ fn the_stale_sheet_says_what_changed_and_refreshes(cx: &mut TestAppContext) {
         );
     });
     assert!(cx.debug_bounds("stale-row-0").is_some());
-    assert!(cx.debug_bounds("stale-refresh").is_some());
+    // --- quote refresh --- every row has its own refresh (studio 0.79).
+    assert!(cx.debug_bounds("stale-row-refresh-0").is_some());
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     let item = fake.item(&id(STALE)).unwrap();
@@ -138,7 +139,9 @@ fn the_stale_sheet_says_what_changed_and_refreshes(cx: &mut TestAppContext) {
         .unwrap()
         .note
         .clone();
-    assert_eq!(note.as_deref(), Some(super::stale::DEFAULT_NOTE));
+    // --- quote refresh --- a row's refresh is one run of quote refresh
+    // (studio 0.79), which writes its own note.
+    assert_eq!(note.as_deref(), Some("Quotes refreshed: 1"));
     view.read_with(cx, |v, _| {
         assert!(!v.has_stale_quote(&item), "the ↻ is gone");
         let Some(s) = v.sheet.get::<crate::app::upkeep::StaleSheet>() else {
@@ -149,10 +152,10 @@ fn the_stale_sheet_says_what_changed_and_refreshes(cx: &mut TestAppContext) {
             Some(0),
             "nothing is stale now"
         );
-        let done = s.done.values().next().expect("the outcome is kept");
+        let done = s.outcome.as_ref().expect("the outcome is kept");
         assert_eq!(
-            done.as_ref().unwrap().words(),
-            format!("v{} · 1 quote refreshed · 1 blyg fetched again", before + 1)
+            done.text,
+            "Refreshed: 1 quote re-baked and republished, flagged below for a second look."
         );
     });
 }
@@ -260,7 +263,11 @@ fn edits_hold_a_refresh_and_refresh_all_skips_them(cx: &mut TestAppContext) {
     let held = rows.iter().find(|r| r.id == Some(id(STALE))).unwrap();
     assert!(super::stale::why_not(held).is_some_and(|w| w.contains("unpublished edits")));
     let before = fake.item(&other).unwrap().version;
+    // --- quote refresh --- Refresh All asks first (studio 0.79).
     cx.simulate_keystrokes("shift-enter");
+    cx.run_until_parked();
+    assert_eq!(fake.item(&other).unwrap().version, before, "it asks first");
+    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(fake.item(&other).unwrap().version, before + 1);
     assert_eq!(fake.item(&id(STALE)).unwrap().version, 2, "held back");
