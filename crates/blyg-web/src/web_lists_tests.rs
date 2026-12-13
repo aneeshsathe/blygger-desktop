@@ -153,6 +153,39 @@ fn the_rank_is_read_when_missing_stale_or_short() {
     assert_eq!(old.wr_rank_plan(100), "null");
 }
 
+/// Subscribing, or a sync while reading, drew the Feed twice in 40-80 ms
+/// (flow pass 0.33 and 0.34: 25-30 cards removed and put back at
+/// subscribe's confirm, 3 at sync-reading's arrival): what came in went on
+/// top and pushed the list's last cards off its page, then the rank read
+/// right after put both back. When the list moved under a rank already
+/// drawn, the plan says to keep what's drawn until the rank is in
+/// (`hold`, web-reading.js `rankEnsure`); a first rank, or one read only
+/// deeper, holds nothing.
+#[test]
+fn the_list_that_moved_waits_for_its_rank() {
+    let mut b = live();
+    let first = v(b.wr_rank_plan(100));
+    assert_eq!(first["hold"], false, "no rank drawn yet: nothing to keep");
+    b.wr_rank_loaded(&entries(&["a|a1", "b|b2"]), false);
+    assert_eq!(
+        v(b.wr_rank_plan(150))["hold"],
+        false,
+        "read deeper only: the rows shown stay as they are"
+    );
+    let rows = json!([
+        row("a", "a1", &at(1)),
+        row("b", "b1", &at(2)),
+        row("a", "a2", &at(3)),
+        row("b", "b2", &at(4)),
+        row("c", "c1", &at(5))
+    ]);
+    b.live_reading(&rows.to_string(), "[]");
+    let plan = v(b.wr_rank_plan(100));
+    assert_eq!(plan["hold"], true, "the list moved: draw it once, ranked");
+    b.wr_rank_loaded(&entries(&["a|a1", "c|c1", "b|b2"]), false);
+    assert_eq!(b.wr_rank_plan(3), "null", "and then nothing is held");
+}
+
 #[test]
 fn rows_below_the_pages_read_follow_them() {
     let mut b = live();
