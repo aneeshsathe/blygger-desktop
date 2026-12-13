@@ -31,6 +31,8 @@ mod excerpt; // --- excerpts as written --- (studio 0.80)
 mod fake;
 mod fonts;
 #[cfg(test)]
+mod hig_deep_links_tests;
+#[cfg(test)]
 mod hig_menu_structure_tests;
 #[cfg(test)]
 mod hig_ratchet_tests;
