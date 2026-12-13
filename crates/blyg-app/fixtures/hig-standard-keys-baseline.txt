@@ -1,0 +1,36 @@
+# HIG oracle 02 O2, standard keys (src/hig_standard_keys_tests.rs): today's
+# violations, as of Burrow 0.34.0.
+# Reviewed baseline: it only shrinks. A change that fixes a violation deletes
+# its line (a line that no longer violates fails the test); a new violation
+# isn't added here, it's fixed. How baselines work: src/hig_baseline_tests.rs.
+
+mac cmd-.: nothing binds it to Cancel
+mac cmd-?: no menu item carries Help
+mac cmd-b: ShowShelf (Post › Saved…) holds the key of Bold
+mac cmd-shift-c: ClipPage (Post › Clip Page to Draft) holds the key of Show Colors
+mac cmd-e: TogglePreview (View › Preview) holds the key of Use Selection for Find
+mac cmd-e: no menu item carries Use Selection for Find
+mac cmd-f: no menu item carries Find
+mac alt-cmd-f: ToggleFocus (View › Focus) holds the key of Jump to the search field
+mac ctrl-cmd-f: no menu item carries Enter Full Screen
+mac cmd-g: AiGenerate (Post › Generate (TK)) holds the key of Find Next
+mac cmd-g: no menu item carries Find Next
+mac cmd-shift-g: AiShorten (Post › Shorten to Fit 1000) holds the key of Find Previous
+mac cmd-shift-g: no menu item carries Find Previous
+mac cmd-h: no menu item carries Hide Burrow
+mac alt-cmd-h: no menu item carries Hide Others
+mac cmd-i: ShowProfile (Blyg › Profile) holds the key of Italic
+mac cmd-j: ShowLineage (Post › Lineage…) holds the key of Jump to Selection
+mac cmd-m: no menu item carries Minimize
+mac cmd-o: OpenPermalink (Post › Open on the Web) holds the key of Open
+mac cmd-shift-p: ShowPalette (View › Command Palette…) holds the key of Page Setup
+mac cmd-shift-s: ShowSubscriptions (Blyg › Subscriptions) holds the key of Duplicate or Save As
+mac cmd-t: ToggleKind (Post › Fragment ⇄ Thread) holds the key of Show Fonts
+mac alt-cmd-t: PublishTrail (Blyg › Publish Trail…) holds the key of Show or Hide Toolbar
+mac cmd-w: no menu item carries Close Window
+windows ctrl-b: ShowShelf (Post › Saved…) holds the key of Bold
+windows ctrl-f: no menu item carries Find
+windows ctrl-i: ShowProfile (Blyg › Profile) holds the key of Italic
+windows ctrl-o: OpenPermalink (Post › Open on the Web) holds the key of Open
+windows ctrl-,: no menu item carries Settings
+windows f1: no menu item carries Help

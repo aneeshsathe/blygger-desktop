@@ -87,6 +87,10 @@ pub fn init(backend: Arc<dyn Backend>, prefs: &Prefs, cx: &mut App) {
     .detach();
 }
 
+#[cfg(test)]
+#[path = "capture_headless_tests.rs"]
+pub(crate) mod headless_tests;
+
 pub fn set_main(handle: WindowHandle<MainView>, cx: &mut App) {
     cx.global_mut::<CaptureGlobal>().main = Some(handle);
 }

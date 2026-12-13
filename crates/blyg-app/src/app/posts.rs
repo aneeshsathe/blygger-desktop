@@ -18,6 +18,10 @@ mod posts_index_tests;
 #[path = "optimistic_tests.rs"]
 mod optimistic_tests;
 
+#[cfg(test)]
+#[path = "hig_restoration_tests.rs"]
+mod hig_restoration_tests;
+
 impl MainView {
     pub(super) fn requery(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settle_search(window, cx);
