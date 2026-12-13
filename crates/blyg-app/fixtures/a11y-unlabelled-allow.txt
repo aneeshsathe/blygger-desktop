@@ -1,7 +1,8 @@
 # Click targets with no role or no name: HIG oracle 01 O1, checked by
 # `src/a11y_names_tests.rs`. `<path from crates/blyg-app/src> <fn> <count>`,
 # one per line: the function holds exactly that many `.on_click`/`.on_mouse_down`
-# chains with no `.role(…)` and name. The baseline only shrinks: a fix lowers
+# chains short of a `.role(…)`, a non-empty `.aria_label(…)` and (for
+# `.on_mouse_down` alone) a press action. The baseline only shrinks: a fix lowers
 # its line's count (or deletes the line), and a new target needs its role and
 # name, not a line here.
 about/mod.rs render 8
