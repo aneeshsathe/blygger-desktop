@@ -487,11 +487,9 @@ impl Burrow {
                 id: e.id.clone(),
                 thread: e.thread.0.clone(),
                 open: self.store.by_server(&e.thread.0).map(|l| l.0),
-                title: if e.title.is_empty() {
-                    self.sr_title(&e.thread.0)
-                } else {
-                    e.title.clone()
-                },
+                // As the rows name it (the queue's own title, which quotes
+                // a heading-less thread, only when this browser has none).
+                title: self.sr_title(&e.thread.0),
                 judged: judgement(e.quote.as_ref().map_or("not-judged", |q| q.label.as_str())),
                 diff: e
                     .quote
