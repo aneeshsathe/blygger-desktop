@@ -1,0 +1,12 @@
+{
+  "name": "md15_link_dest_backslash_space",
+  "kind": "fragment",
+  "md": "[a](/url\\ )\n\n[b](b\\ c)\n\n[c]\n\n[c]: /ref\\ ",
+  "html": "<p><a href=\"/url%5C\">a</a></p>\n<p>[b](b\\ c)</p>\n<p><a href=\"/ref%5C\">c</a></p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

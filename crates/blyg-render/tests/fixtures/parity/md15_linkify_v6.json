@@ -1,0 +1,12 @@
+{
+  "name": "md15_linkify_v6",
+  "kind": "fragment",
+  "md": "見てhttps://example.com/パス、次 and example.com/a_(b) and \"quoted\"@example.com and o'reilly@example.com and https://user:pw@example.com/x",
+  "html": "<p>見て<a href=\"https://example.com/%E3%83%91%E3%82%B9\">https://example.com/パス</a>、次 and <a href=\"http://example.com/a_(b)\">example.com/a_(b)</a> and &quot;quoted&quot;@example.com and <a href=\"mailto:o'reilly@example.com\">o'reilly@example.com</a> and <a href=\"https://user:pw@example.com/x\">https://user:pw@example.com/x</a></p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

@@ -1,0 +1,17 @@
+{
+  "name": "excerpt_drops_quotes_thread",
+  "kind": "thread",
+  "md": "Quoting:\n\n![[01j9zq3k4m5n6p7q8r9s0t1vx4]]\n\nand [[01j9zq3k4m5n6p7q8r9s0t1vx4]], [[01j9zq3k4m5n6p7q8r9s0t1vx3]].",
+  "html": "<p>Quoting:</p>\n\n<blockquote class=\"blyg-transclusion\" data-blyg-id=\"01j9zq3k4m5n6p7q8r9s0t1vx4\" data-blyg-version=\"1\">\n<p>Before.</p>\n<blockquote class=\"blyg-transclusion blyg-partial\" data-blyg-id=\"01j9zq3k4m5n6p7q8r9s0t1v2w\" data-blyg-version=\"3\">\n<p>Quoted.</p>\n<blockquote>\n<p>inner</p>\n</blockquote>\n<p>still quoted</p>\n\n<p class=\"provenance nested\"><a href=\"/blyg/f/01j9zq3k4m5n6p7q8r9s0t1v2w/\">fragment ↗</a> · excerpt of v3</p></blockquote>\n<p>After <sup>a</sup>.</p>\n\n\n<p class=\"provenance\"><a href=\"/blyg/t/01j9zq3k4m5n6p7q8r9s0t1vx4/\">thread ↗</a> · snapshot of v1</p></blockquote>\n<p>and <a href=\"/blyg/t/01j9zq3k4m5n6p7q8r9s0t1vx4/\">“Before. After ^a^.”</a>, <a href=\"/blyg/t/01j9zq3k4m5n6p7q8r9s0t1vx3/\">“Only the ~~quoted~~ words. nested”</a>.</p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [
+    {
+      "id": "01j9zq3k4m5n6p7q8r9s0t1vx4",
+      "version": 1
+    }
+  ],
+  "errors": []
+}
