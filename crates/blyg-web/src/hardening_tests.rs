@@ -122,3 +122,20 @@ fn esc_escapes_single_quotes_too() {
         "export const esc = (s) => String(s ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));"
     ));
 }
+
+// ---------------------------------------------------------------- quotes
+
+/// A quote's source link (`app::notes::link`, the reading view-model's
+/// `> — [title](url)`): a backtick in a page's title is escaped, so it
+/// can't pair with one in the address and open a code span over the link,
+/// which would leave the rest of the address live as Markdown.
+#[test]
+fn a_backtick_in_a_quoted_pages_title_cant_open_a_code_span() {
+    let url = "https://a.example/?q=`/[x](https://evil.example/)";
+    for title in ["`", "  "] {
+        let md = crate::app::notes::link(title, url);
+        let html = blyg_render::render_markdown(&md);
+        assert_eq!(html.matches("<a ").count(), 1, "{md:?} → {html}");
+        assert!(!html.contains("<code>"), "{md:?} → {html}");
+    }
+}

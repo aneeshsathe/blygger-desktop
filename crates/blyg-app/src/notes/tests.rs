@@ -34,6 +34,26 @@ fn links_escape_brackets_and_wrap_parentheses() {
     );
 }
 
+/// A backtick in a page's title (or in the address shown when there is
+/// no title) is escaped: unescaped, it pairs with one in the address and
+/// the code span outranks the link, so the rest of the address after it
+/// is Markdown, a link of the page's choosing included.
+#[test]
+fn a_backtick_in_the_title_cant_open_a_code_span_over_the_link() {
+    let url = "https://a.example/?q=`/[x](https://evil.example/)";
+    for title in ["`", "  "] {
+        let md = link(title, url);
+        let html = blyg_render::render_markdown(&md);
+        assert_eq!(html.matches("<a ").count(), 1, "{md:?} → {html}");
+        assert!(!html.contains("evil.example/\">"), "{md:?} → {html}");
+        assert!(!html.contains("<code>"), "{md:?} → {html}");
+    }
+    assert_eq!(
+        link("a `b`", "https://blyg.example.com/"),
+        "[a \\`b\\`](https://blyg.example.com/)"
+    );
+}
+
 #[test]
 fn selections_are_quoted_with_their_source() {
     assert_eq!(

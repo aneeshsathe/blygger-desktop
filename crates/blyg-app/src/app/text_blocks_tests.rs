@@ -139,6 +139,50 @@ fn a_quote_never_attaches_to_a_transclusion_above_it() {
     );
 }
 
+/// markdown-it agrees: a `>` line ends a list item, so the fence after it
+/// is the top level's (seed 0x18f0f0b329a07a18's smallest case).
+#[test]
+fn a_quote_line_ends_the_list_item_above_it() {
+    for (t, at) in [
+        ("- item\n>\n  ```\nx", 16),
+        ("- ```\n- item\n>\n  ```\n```js", 22),
+    ] {
+        assert!(markdown_it_in_fence(t, at), "{t:?} at {at}");
+        assert!(in_fence(t, at), "{t:?} at {at}");
+    }
+}
+
+/// A `>` indented to the item's content column doesn't end it (pandoc and
+/// markdown-it agree), with words after it or none.
+#[test]
+fn a_quote_indented_into_a_list_item_stays_in_it() {
+    // A `>` indented to the item's content is a quote inside the item: the
+    // item goes on, the fence after it is the item's, and `x` ends both.
+    for t in [
+        "- item\n  >\n  ```\nx",
+        "- item\n   >\n  ```\nx",
+        "- item\n  > q\n  ```\nx",
+        "- item\n\n  > q\n  ```\nx",
+    ] {
+        assert!(!markdown_it_in_fence(t, t.len()), "{t:?}");
+        assert!(!in_fence(t, t.len()), "{t:?}");
+    }
+}
+
+/// An unindented line continues a list item only while a paragraph is open
+/// in it (lazily): after the item's fence closes it ends the item, and an
+/// indented fence after it is the top level's (a random seed's case).
+#[test]
+fn a_line_continues_an_item_lazily_only_after_a_paragraph() {
+    let t = "1. ```\n   ```\ntext\n   ```\n>";
+    assert!(markdown_it_in_fence(t, t.len()), "{t:?}");
+    assert!(in_fence(t, t.len()), "{t:?}");
+    // After the item's paragraph, the same line is its lazy continuation.
+    let t = "1. item\ntext\n   ```\n>";
+    assert!(!markdown_it_in_fence(t, t.len()), "{t:?}");
+    assert!(!in_fence(t, t.len()), "{t:?}");
+}
+
 #[test]
 fn the_quote_is_refused_in_code_blocks_and_says_why() {
     assert_eq!(QUOTE_IN_CODE, "A quote cannot go inside a code block.");
@@ -152,6 +196,10 @@ fn the_quote_is_refused_in_code_blocks_and_says_why() {
         "````\n```\nstill code|",
         // An empty line under a list item's fence is still the item's.
         "- ```\n  code\n|",
+        // A `>` line ends the list item above it, so the indented fence
+        // after it is a top-level one, and `|` is inside it.
+        "- item\n>\n  ```\nx|",
+        "- ```\n- item\n>\n  ```\n`|``js",
     ] {
         assert_eq!(apply(t, blockquote_edit), "∅", "{t:?}");
     }
@@ -163,6 +211,8 @@ fn the_quote_is_refused_in_code_blocks_and_says_why() {
         "    ```\n|indented code isn't a fence",
         "> ```\n> code\nleft| the quote",
         "- ```\n  code\nleft| the list",
+        "- item\n  >\n  ```\nleft| the list",
+        "- item\n  > q\n  ```\nleft| the list",
     ] {
         assert_ne!(apply(t, blockquote_edit), "∅", "{t:?}");
     }
@@ -171,7 +221,7 @@ fn the_quote_is_refused_in_code_blocks_and_says_why() {
 // ------------------------------------------------------------ the harness
 
 /// Seeds every run replays. Add a failing run's seed here.
-const FIXED_SEEDS: &[u64] = &[1, 2, 3, 0x0080_0000];
+const FIXED_SEEDS: &[u64] = &[1, 2, 3, 0x0080_0000, 0x18f0_f0b3_29a0_7a18];
 
 fn fresh_seed() -> u64 {
     std::time::SystemTime::now()
@@ -241,7 +291,7 @@ fn lines_and_selection(
 /// no code spans, no line indented four or more past its container.
 const FENCE_LINES: &[&str] = &[
     "```", "````", "~~~", "```js", "text", "", "> ```", "> text", ">", "> > ```", "- ```",
-    "- item", "  ```", "  text", "1. ```", "   ```",
+    "- item", "  ```", "  text", "1. ```", "   ```", "  >", "  > text",
 ];
 
 /// Prose with quotes, a transclusion, fences, list items and wide

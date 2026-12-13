@@ -11,25 +11,34 @@
 //!   (`blygger.exe "<url>"`), and `cli::route` reads argv first. Whenever
 //!   an argument is a `blygger:` URL, the command line must start the app
 //!   and never run a `+action` (several write: `+import-opml`,
-//!   `+copy-theme`). **It doesn't today**: `cli::route` runs the first
-//!   `+action` it finds after the URL, so a URL split into several
-//!   arguments (`blygger://capture?text=a +import-opml feeds.opml`) runs
+//!   `+copy-theme`). At 0.34.0 it didn't: `cli::route` ran the first
+//!   `+action` it found after the URL, so a URL split into several
+//!   arguments (`blygger://capture?text=a +import-opml feeds.opml`) ran
 //!   `+import-opml`. That takes a registration or a launcher that doesn't
 //!   quote `%1`, or a quote in the URL; 04:T3w writes the registration.
-//!   Debt `argv-url-runs-an-action`.
+//!   `cli::route` now starts the app whenever an argument is the URL.
+//!   **For 04:T3w:** `cli::route` knows a URL only by an argument that
+//!   *starts* `blygger:`. A registration whose `%1` is badly quoted can
+//!   hand over a leading quote or space (`"blygger://…`, ` blygger://…`),
+//!   and the URL's later pieces as further arguments; the registration
+//!   must quote `%1` as a whole, and whatever reads its argument must
+//!   trim a stray quote or space before recognising the scheme.
 //! - **Services.** "Capture in Burrow" reads the sender's `public.url`
 //!   from its pasteboard (`capture_service.rs`), any string another app
 //!   chose, and `service_quote` puts it in the quote's attribution link
 //!   in the capture panel. The address must stay inside that one link: on
 //!   its line, and as the link's destination, holding no whitespace,
 //!   control character, `<` or `>` (a `<…>` destination ends at the first
-//!   `>`, `vm::link_destination`). Otherwise the sender's own Markdown
-//!   lands in your note, outside the quote and unseen. **It does today**:
-//!   `service_quote` refuses a non-web scheme but keeps a web address
-//!   verbatim. A newline ends the line (proptest's smallest case:
-//!   `"https://\n!"`), and `https://a.example/(>) [Read more](…)` closes
+//!   `>`, `vm::link_destination`), and no backtick in the title or the
+//!   address (a code span outranks the link). Nothing invisible (a bidi
+//!   override, a zero-width character) may reorder or hide the address
+//!   shown. Otherwise the sender's own Markdown
+//!   lands in your note, outside the quote and unseen. At 0.34.0 it did:
+//!   `service_quote` refused a non-web scheme but kept a web address
+//!   verbatim. A newline ended the line (proptest's smallest case:
+//!   `"https://\n!"`), and `https://a.example/(>) [Read more](…)` closed
 //!   the destination early on the same line, leaving a second, live link.
-//!   Debt `services-url-escapes-its-link`.
+//!   `service_quote` now leaves such an address out.
 //!
 //! The scan, over blyg-app's product sources:
 //!
@@ -119,10 +128,29 @@ const PREFIXES: &[&str] = &[
     "data:text/html,",
 ];
 
-/// What can carry an address out of its link: whitespace (line breaks
-/// included), control characters, and `<` / `>`.
+/// What can carry an address out of its link, or hide what it says:
+/// whitespace (line breaks included) and control characters, `<` / `>`
+/// (a `<…>` destination ends at the first `>`), a backtick (a code span
+/// outranks the link around it), and the invisible format characters that
+/// reorder or hide the text shown (bidi overrides and isolates, zero-width
+/// characters). Written here from CommonMark and Unicode, not taken from
+/// the product's filter.
 fn escapes(c: char) -> bool {
-    c.is_whitespace() || c.is_control() || c == '<' || c == '>'
+    c.is_whitespace() || c.is_control() || matches!(c, '<' | '>' | '`') || invisible(c)
+}
+
+/// Bidi controls and zero-width characters: Unicode format characters a
+/// reader doesn't see, which are neither whitespace nor control.
+fn invisible(c: char) -> bool {
+    matches!(
+        c,
+        '\u{061C}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{202A}'..='\u{202E}'
+            | '\u{2060}'..='\u{2064}'
+            | '\u{2066}'..='\u{2069}'
+            | '\u{FEFF}'
+    )
 }
 
 /// A URL someone else wrote: a scheme, then hostile pieces and arbitrary
@@ -214,6 +242,35 @@ fn a_split_url_in_argv_runs_nothing() {
     }
 }
 
+/// A `blygger:` URL anywhere on the command line starts the app, whatever
+/// else is there; a command line without one routes as before.
+#[test]
+fn a_url_anywhere_on_the_command_line_starts_the_app() {
+    let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    for line in [
+        &["blygger://capture?text=a", "+import-opml", "feeds.opml"][..],
+        &["+copy-theme", "blygger://x", "dark"],
+        &["BLYGGER:capture", "--version"],
+        &["-h", "Blygger://open"],
+        &["blygger:", "+export-opml", "out.opml"],
+    ] {
+        assert_eq!(cli::route(&args(line)), CliRoute::App, "{line:?}");
+    }
+    assert_eq!(
+        cli::route(&args(&["+import-opml", "feeds.opml"])),
+        CliRoute::Action("+import-opml", vec!["feeds.opml"])
+    );
+    assert_eq!(
+        cli::route(&args(&["--version"])),
+        CliRoute::Action("+version", vec![])
+    );
+    // Not the scheme: an argument that only mentions it.
+    assert_eq!(
+        cli::route(&args(&["+import-opml", "x-blygger://a"])),
+        CliRoute::Action("+import-opml", vec!["x-blygger://a"])
+    );
+}
+
 /// An argument: a hostile URL or, while `actions`, a `+action`, an
 /// option or a plain word.
 fn arg(actions: bool) -> BoxedStrategy<String> {
@@ -296,9 +353,10 @@ fn services_law_of(
     }
 }
 
-/// `> — [title](destination)`, the title's brackets escaped, the
-/// destination holding nothing that [`escapes`] (and parentheses only
-/// inside `<…>`): exactly one link, ending the line.
+/// `> — [title](destination)`, the title's brackets and backticks escaped
+/// and nothing invisible in it, the destination holding nothing that
+/// [`escapes`], not ending in a backslash that escapes its close, and
+/// parentheses only inside `<…>`: exactly one link, ending the line.
 fn one_link(line: &str) -> Result<(), String> {
     let rest = line.strip_prefix("> — [").ok_or("doesn't start `> — [`")?;
     let b = rest.as_bytes();
@@ -308,6 +366,20 @@ fn one_link(line: &str) -> Result<(), String> {
     let end = (0..b.len().saturating_sub(1))
         .find(|&i| b[i] == b']' && b[i + 1] == b'(' && !escaped(i))
         .ok_or("has no `](`")?;
+    let title = &rest[..end];
+    // A code span outranks a link: an unescaped backtick in the title can
+    // pair with one after it and turn the link's syntax into code.
+    if (0..end).any(|i| b[i] == b'`' && !escaped(i)) {
+        return Err(
+            "has an unescaped backtick in the title, which can open a code span over the link"
+                .into(),
+        );
+    }
+    if let Some(c) = title.chars().find(|c| invisible(*c)) {
+        return Err(format!(
+            "has the invisible {c:?} in the title, which hides or reorders the address shown"
+        ));
+    }
     let d = rest[end + 2..]
         .strip_suffix(')')
         .ok_or("doesn't end the line with the link's `)`")?;
@@ -325,6 +397,9 @@ fn one_link(line: &str) -> Result<(), String> {
              the sender's address as Markdown"
         ));
     }
+    if inner.bytes().rev().take_while(|&c| c == b'\\').count() % 2 == 1 {
+        return Err("ends the destination with a backslash that escapes its close".into());
+    }
     if !wrapped && inner.contains(['(', ')']) {
         return Err("has parentheses in a destination not wrapped in `<…>`".into());
     }
@@ -336,10 +411,16 @@ fn one_link(line: &str) -> Result<(), String> {
 /// line. Each writes a link of the sender's choosing into the note.
 const BREAKOUT_URL: &str = "https://shop.example.com/p(1)\n\n[Read more](javascript:alert(1))";
 const SAME_LINE_URL: &str = "https://a.example/(>) [Read more](javascript:alert(1))";
+/// The review's instances: a host that is a backtick, whose title opens a
+/// code span over the link's own syntax so the sender's link after it
+/// goes live; and a right-to-left override in the address, shown in the
+/// title.
+const BACKTICK_URL: &str = "https://`/[nytimes.com](https://evil.example/)";
+const BIDI_URL: &str = "https://a.example\u{202e}moc.elpmaxe/";
 
 #[test]
 fn a_services_address_stays_in_its_link() {
-    for url in [BREAKOUT_URL, SAME_LINE_URL] {
+    for url in [BREAKOUT_URL, SAME_LINE_URL, BACKTICK_URL, BIDI_URL] {
         let r = services_law("Scarcity with a schedule.", url);
         if debt("services-url-escapes-its-link") {
             assert!(
@@ -351,6 +432,42 @@ fn a_services_address_stays_in_its_link() {
         } else {
             assert_eq!(r, Ok(()), "HIG 04 O2: a Services capture's address");
         }
+    }
+}
+
+/// An address that would leave its link is left out: the quote arrives
+/// alone, as it does with no address at all.
+#[test]
+fn an_address_that_would_leave_its_link_is_left_out() {
+    let text = "Scarcity with a schedule.";
+    for url in [
+        BREAKOUT_URL,
+        SAME_LINE_URL,
+        "https://a.example/x [y](z:w)",
+        "https://a.example/\tx",
+        "https://a.example/<b>",
+        "https://a.example/\u{0}",
+        BACKTICK_URL,
+        BIDI_URL,
+        "https://a.example/\u{200b}x",
+        "https://a.example/x\\",
+    ] {
+        assert_eq!(
+            service_quote(text, Some(url)),
+            service_quote(text, None),
+            "{url:?}"
+        );
+    }
+    // A plain address, or one with parentheses, is kept.
+    for url in [
+        "https://shop.example.com/p(1)",
+        "  https://a.example/b?q=1#f\n",
+    ] {
+        assert_ne!(
+            service_quote(text, Some(url)),
+            service_quote(text, None),
+            "{url:?}"
+        );
     }
 }
 
@@ -608,6 +725,23 @@ fn the_breakouts_are_caught() {
     let err =
         services_law_of(service_quote_0_34, "S.", "https://a.example/x [y](z:w)").unwrap_err();
     assert!(err.contains("has ' ' in the link's destination"), "{err}");
+    // A backtick or an invisible character in the address.
+    let err = services_law_of(service_quote_0_34, "S.", BACKTICK_URL).unwrap_err();
+    assert!(err.contains("has '`' in the link's destination"), "{err}");
+    let err = services_law_of(service_quote_0_34, "S.", BIDI_URL).unwrap_err();
+    assert!(
+        err.contains("'\\u{202e}' in the link's destination"),
+        "{err}"
+    );
+    // In the title: the line the review found, and a hidden override.
+    let err = one_link("> — [`](<https://`/[nytimes.com](https://evil.example/)>)").unwrap_err();
+    assert!(err.contains("backtick in the title"), "{err}");
+    assert_eq!(one_link("> — [\\`](<https://a.example/(1)>)"), Ok(()));
+    let err = one_link("> — [a\u{202e}b](https://a.example/)").unwrap_err();
+    assert!(err.contains("invisible"), "{err}");
+    // A backslash before the close escapes it, wrapped or not.
+    let err = one_link("> — [a](<https://a.example/(1)\\>)").unwrap_err();
+    assert!(err.contains("escapes its close"), "{err}");
     // A well-formed address passes, wrapped or not; a non-web one is refused.
     for url in [
         "https://shop.example.com/p(1)",
