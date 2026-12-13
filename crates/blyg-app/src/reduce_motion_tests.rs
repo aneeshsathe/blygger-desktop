@@ -232,12 +232,12 @@ fn match_arm_reads(code: &[char], open: usize, at: usize, locals: &[String]) -> 
     // The arm: after the last `,` or braced arm at the block's own depth.
     let mut depth = 0i32;
     let mut arm = open + 1;
-    for i in open + 1..at {
-        match code[i] {
+    for (i, &c) in code.iter().enumerate().take(at).skip(open + 1) {
+        match c {
             '(' | '[' | '{' => depth += 1,
             ')' | ']' | '}' => {
                 depth -= 1;
-                if depth == 0 && code[i] == '}' {
+                if depth == 0 && c == '}' {
                     arm = i + 1;
                 }
             }
@@ -261,10 +261,8 @@ fn gated(code: &[char], at: usize) -> bool {
         match code[i] {
             ')' | ']' | '}' => depth += 1,
             '(' | '[' | '{' if depth > 0 => depth -= 1,
-            '{' => {
-                if if_branch_reads(code, i, &locals) || match_arm_reads(code, i, at, &locals) {
-                    return true;
-                }
+            '{' if if_branch_reads(code, i, &locals) || match_arm_reads(code, i, at, &locals) => {
+                return true;
             }
             _ => {}
         }
