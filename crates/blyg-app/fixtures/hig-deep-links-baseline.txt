@@ -1,0 +1,8 @@
+# HIG plan 04, oracle O2 (src/hig_deep_links_tests.rs): the reviewed ways an
+# outside URL gets into Burrow, and today's debts.
+#
+#   entry <path under crates/> <url-scheme|services> | <what it opens>
+#   debt <finding id> | <why it is still open>
+#
+# A way in not listed fails, and so does a line that no longer matches.
+# Debts only shrink: a fixed one fails until its line is deleted.

@@ -28,6 +28,8 @@ mod dev_flags;
 mod excerpt; // --- excerpts as written --- (studio 0.80)
 mod fake;
 mod fonts;
+#[cfg(test)]
+mod hig_deep_links_tests;
 mod image_fit; // --- image resize --- shrink before upload (studio 0.78)
 mod images;
 #[cfg(test)]

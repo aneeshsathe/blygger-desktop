@@ -1,0 +1,7 @@
+# HIG plan 04, oracle O1 (tests/it/hig_entry_points.rs): today's entry-point
+# findings, by id. This list only shrinks: a finding not here fails the
+# test, and a line whose finding is gone fails it too (delete the line).
+#
+#   <finding id> | <why it is still open>
+#
+# The URL scheme (04:T3 for macOS, 04:T3w for Windows) isn't built yet.

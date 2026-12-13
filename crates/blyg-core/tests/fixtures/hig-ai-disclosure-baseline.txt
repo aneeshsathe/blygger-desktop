@@ -1,0 +1,14 @@
+# HIG plan 04, oracle O5 (tests/it/hig_ai_disclosure.rs): functions in
+# blyg-app's AI code that write post text and record no provenance.
+#
+#   undisclosed <path under crates/> <fn> <write set> | <reason>
+#       AI output written with no provenance: HIG debt (generative-ai ›
+#       Transparency). It only shrinks; the HIG plan's Decisions settled
+#       that proofread is disclosed like every other helper (04:T7).
+#   not-ai-text <path under crates/> <fn> <write set> | <what it writes>
+#       a write that isn't AI output (reviewed).
+#
+# The write set (`splice_editor=1,save=1`) is what was reviewed: a listed
+# function that gains or loses a write fails until reviewed again. A
+# function not listed fails; so does a line whose function no longer
+# writes without provenance.

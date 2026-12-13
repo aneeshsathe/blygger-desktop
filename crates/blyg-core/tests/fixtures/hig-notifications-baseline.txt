@@ -1,0 +1,8 @@
+# HIG plan 04, oracle O3 (tests/it/hig_notifications.rs): the reviewed
+# sink files, the only product files that may call the OS's notifications
+# (and each must call `notify::decide(`).
+#
+#   sink <path under crates/> | <why this file may call them>
+#
+# Nothing else can be listed: an ungated post or an undriven policy can't
+# be excused. Empty until 04:T5.
