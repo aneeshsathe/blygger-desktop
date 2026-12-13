@@ -454,7 +454,7 @@ impl MainView {
             let _ = this.update(cx, |v, cx| {
                 if let Some(SettingsSheet { scroll, .. }) = v.sheet.get() {
                     let o = scroll.offset();
-                    scroll.set_offset(point(o.x, (o.y + px(420.)).min(px(0.))));
+                    scroll.set_offset(point(o.x, (o.y + px(220.)).min(px(0.))));
                 }
                 cx.notify();
             });

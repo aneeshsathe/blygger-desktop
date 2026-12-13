@@ -620,7 +620,8 @@ impl MainView {
                     .child(
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(format!("{}:", o.title)),
+                            // A title that ends in its own stop takes no second one.
+                            .child(format!("{}:", o.title.trim_end_matches(['.', ':']))),
                     )
                     .child(o.text.clone()),
             );

@@ -182,15 +182,9 @@ impl MainView {
                 }
                 self.show_view(View::Reading, window, cx)
             }
-            (Scene::RdInResponse, 1) => {
-                let ix = self
-                    .reading
-                    .shown_rows()
-                    .position(|r| r.remote_id == "01k2rue0rep1y0fr1ct10n00001");
-                if let Some(ix) = ix {
-                    self.stream_select(ix, window, cx);
-                }
-            }
+            // The scene shows the Reader layout: open the reply so its full
+            // view leads with what it answers.
+            (Scene::RdInResponse, 1) => open(self, "01k2rue0rep1y0fr1ct10n00001", window, cx),
             // --- lineage --- ⌘J on the bench post; `-ring`: Space, then R.
             (Scene::RdStreamLineage | Scene::RdStreamLineageRing, 0) => {
                 self.show_view(View::Reading, window, cx)
