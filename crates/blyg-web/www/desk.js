@@ -149,6 +149,10 @@ function postAction(a) {
 // the last card drawn.
 const RPAGE = 100;
 let rlimit = RPAGE;
+// How much of rlimit is `keptDepth`'s, for cards kept on show as posts
+// came in above: the rank isn't read deeper for those (it was read again
+// from its first page for three more rows).
+let rgrown = 0;
 let rmore = false;
 /** The list on show (its source, lens, order and query): each keeps its
     own place (core.js `drawList`). */
@@ -165,15 +169,17 @@ function renderReading() {
   if (agDraw(host, (k) => openReading(k))) { shown(); deskSources(); return; } // --- web-agentic --- the edition
   // --- reader order --- the blyg's rank, as deep as shown; a list that
   // moved keeps what it shows until its rank is in (web-reading.js).
-  if (!rankEnsure(rlimit) || host._listId !== listId()) {
+  if (!rankEnsure(Math.max(1, rlimit - rgrown)) || host._listId !== listId()) {
     // The same list drawn again keeps every card it showed: what came in
     // above deepens the page (core.js `keptDepth`).
     if (host._listId === listId()) {
       const drawn = new Set([...host.querySelectorAll('.card[data-key]')].map((c) => c.dataset.key));
+      const was = rlimit;
       rlimit = keptDepth(drawn, rlimit, (n) => {
         if (n !== asked) { R = JSON.parse(S.B.reading_page(now(), rq, false, n)); asked = n; }
         return R.rows.map((r) => r.key);
       }, R.total - (host._total ?? R.total));
+      rgrown += rlimit - was;
     }
     shown();
     drawList(host, orderBarHtml(JSON.parse(S.B.wr_order_control())) + (R.rows.length && !S.readingFill
@@ -197,9 +203,10 @@ const moreLine = (n) => (n > 0 ? `<div class="empty stream-more">${n} more…</d
 function moreReading() {
   if (S.layout !== 'desk' || view !== 'reading' || !rmore) return;
   const R = JSON.parse(S.B.reading_range(now(), rq, false, rkeys.length, RPAGE));
-  if (!R.rows.length || R.total <= rkeys.length) { rlimit = rkeys.length + RPAGE; renderReading(); return; }
+  if (!R.rows.length || R.total <= rkeys.length) { rlimit = rkeys.length + RPAGE; rgrown = 0; renderReading(); return; }
   rkeys = rkeys.concat(R.rows.map((r) => r.key));
   rlimit = rkeys.length;
+  rgrown = 0;
   rmore = R.total > rkeys.length;
   drawMore($('#d-stream'), R.rows.map(cardHtml).join('') + moreLine(R.total - rkeys.length));
 }
@@ -458,7 +465,7 @@ export function initDesk() {
   omni.addEventListener('focus', () => { if (view === 'posts') { mode = 'search'; render(); } });
   omni.addEventListener('input', () => {
     if (view === 'blyg') setView('posts');
-    if (view === 'reading') { rq = omni.value; rlimit = RPAGE; render(); return; }
+    if (view === 'reading') { rq = omni.value; rlimit = RPAGE; rgrown = 0; render(); return; }
     S.B.set_query(omni.value); render({ loadEditor: true });
   });
   omni.addEventListener('keydown', (e) => {
@@ -467,7 +474,7 @@ export function initDesk() {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         stepPost(e.key === 'ArrowDown' ? 1 : -1, { slide: false });
-      } else if (e.key === 'Escape') { omni.value = ''; rq = ''; rlimit = RPAGE; render(); }
+      } else if (e.key === 'Escape') { omni.value = ''; rq = ''; rlimit = RPAGE; rgrown = 0; render(); }
       else if (e.key === 'Tab' && !e.shiftKey) {
         // Tab goes on to the list (the open card, else the first), not
         // through the sources pane first; ⇧Tab from a card reaches it.
