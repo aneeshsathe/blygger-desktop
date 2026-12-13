@@ -63,9 +63,8 @@ pub fn blocks(md: &str, html: &str, kind: Kind) -> Vec<Block> {
 /// `blocks` after the title a surface shows above them: a first block that
 /// reads as the title is dropped.
 pub fn after_title(mut b: Vec<Block>, title: &str) -> Vec<Block> {
-    let title = title.trim();
     let first = b.first().map(|f| f.plain());
-    if !title.is_empty() && first.as_deref().map(str::trim) == Some(title) {
+    if !title.trim().is_empty() && first.is_some_and(|f| blyg_core::reads_as_title(&f, title)) {
         b.remove(0);
     }
     b
@@ -264,6 +263,16 @@ fn placeholder(p: Palette, label: String) -> AnyElement {
 /// A run of spans as styled text: struck, emphasis, strong, code, mark,
 /// and raised or lowered letters as GPUI can show them (x², H₂O).
 pub fn styled(spans: &[Span], look: &Look) -> StyledText {
+    let (text, hl) = runs(spans, look);
+    StyledText::new(text).with_highlights(hl)
+}
+
+/// [`styled`]'s text and the style over each run (sorted, not
+/// overlapping), for a caller that draws them itself or a test.
+pub fn runs(
+    spans: &[Span],
+    look: &Look,
+) -> (String, Vec<(std::ops::Range<usize>, HighlightStyle)>) {
     let p = look.p;
     let mut text = String::new();
     let mut hl: Vec<(std::ops::Range<usize>, HighlightStyle)> = Vec::new();
@@ -319,7 +328,7 @@ pub fn styled(spans: &[Span], look: &Look) -> StyledText {
         let found = crate::vm::highlight_ranges(&text, q);
         hl = crate::app::reading::stream::overlay_highlights(hl, &found, *mark);
     }
-    StyledText::new(text).with_highlights(hl)
+    (text, hl)
 }
 
 /// A look with the given text size, line budget and colour, no marks.

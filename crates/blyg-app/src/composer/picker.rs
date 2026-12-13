@@ -448,7 +448,20 @@ pub fn rows(
                 .when(i == sel, |d| d.bg(p.pick()))
                 .when(i != sel, |d| d.hover(|s| s.bg(p.hover())))
                 .on_click(move |_, window, cx| pick(i, window, cx))
-                .child(div().truncate().child(title))
+                // --- title marks --- the title's own words drawn with
+                // their marks as styles; a stand-in (a label) as it is.
+                .child(div().truncate().map(|d| {
+                    match (title == r.title.trim())
+                        .then(|| crate::title_marks::spans(&r.md, true))
+                        .flatten()
+                    {
+                        Some(t) => d.child(crate::excerpt::styled(
+                            &t,
+                            &crate::excerpt::look(p, 13., 1., p.ink),
+                        )),
+                        None => d.child(title),
+                    }
+                }))
                 .children(links_as.map(|l| {
                     div()
                         .text_size(px(11.5))

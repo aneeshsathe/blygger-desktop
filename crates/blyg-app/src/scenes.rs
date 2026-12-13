@@ -191,6 +191,11 @@ scenes! {
         RdMathsPreview = "rd-maths-preview",
         // Reply to it, then select a passage that takes in a formula.
         RdMathsQuote = "rd-maths-quote",
+        // --- title marks --- a title with ~~, ~, == and ^ marks drawn as
+        // styles: in the Reader's list, the Stream, and the posts list.
+        RdTitleMarks = "rd-title-marks",
+        RdStreamTitleMarks = "rd-stream-title-marks",
+        RdTitleMarksPosts = "rd-title-marks-posts",
     }
     /// profiles/demo.rs
     Profiles {

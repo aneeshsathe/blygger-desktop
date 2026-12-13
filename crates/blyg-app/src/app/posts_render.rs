@@ -194,20 +194,22 @@ impl MainView {
             self.palette.on_side()
         };
         let chrome = self.theme.chrome_font(&self.prefs);
-        let title: SharedString = vm::item_title(item).into();
-        let highlights: Vec<_> = vm::highlight_ranges(&title, self.list.query())
-            .into_iter()
-            .map(|r| {
-                (
-                    r,
+        // --- title marks --- struck, raised and highlighted words drawn,
+        // with the search's matches over them.
+        let title = crate::excerpt::styled(
+            &crate::title_marks::item(item),
+            &crate::excerpt::Look {
+                marks: Some((
+                    self.list.query().to_string(),
                     HighlightStyle {
                         color: Some(p.accent),
                         font_weight: Some(FontWeight::SEMIBOLD),
                         ..Default::default()
                     },
-                )
-            })
-            .collect();
+                )),
+                ..crate::excerpt::look(p, lsize, 1., p.ink)
+            },
+        );
         let (pill_text, pill_pub) = vm::pill(item);
         // Once per row: the label scan reads the whole post.
         let held = self.labels_held(&item.content_md);
@@ -259,13 +261,7 @@ impl MainView {
                                 .child(shelf::GLYPH),
                         )
                     })
-                    .child(
-                        div()
-                            .min_w_0()
-                            .flex_1()
-                            .truncate()
-                            .child(StyledText::new(title).with_highlights(highlights)),
-                    ),
+                    .child(div().min_w_0().flex_1().truncate().child(title)),
             )
             .child(
                 div()

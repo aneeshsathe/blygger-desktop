@@ -760,22 +760,27 @@ impl MainView {
                     .into_any_element(),
             ]
         } else if r.kind == Kind::Thread {
-            let title = vm::post_title(r);
-            let rest = stream_vm::without_title(&blocks, &title);
+            // --- title marks --- the heading as the row draws it: struck,
+            // raised and highlighted words, formulas as their text.
+            let title = crate::title_marks::row(r);
+            let words: String = title.iter().map(|s| s.text.as_str()).collect();
+            let rest = stream_vm::without_title(&blocks, &words);
             let (shown, _more) = stream_vm::preview(&rest);
             let k2 = key.clone();
             // --- stream search --- the matches marked, as in the Reader.
-            let marks = overlay_highlights(
-                vec![],
-                &crate::vm::highlight_ranges(&title, &self.reading.query),
-                self.search_mark(),
+            let heading = crate::excerpt::styled(
+                &title,
+                &crate::excerpt::Look {
+                    marks: Some((self.reading.query.clone(), self.search_mark())),
+                    ..crate::excerpt::look(p, text_px + 3., 1., p.ink)
+                },
             );
             let mut v = vec![
                 div()
                     .text_size(px(text_px + 3.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .line_height(relative(1.3))
-                    .child(StyledText::new(title).with_highlights(marks))
+                    .child(heading)
                     .into_any_element(),
             ];
             v.extend(self.render_blocks(&shown, r, &mut n, cx));
