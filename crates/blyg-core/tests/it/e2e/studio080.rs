@@ -356,6 +356,11 @@ fn in_response_to_reads_as_the_studio_reads_it() {
             .in_response_to(&sub.id, &RemoteId::from(rid.as_str()))
             .expect("a reply has a target");
         assert_eq!(theirs["quoted"], quoted, "{theirs}");
+        assert_eq!(
+            theirs["excerpt"].as_str(),
+            ours.excerpt.as_deref(),
+            "{theirs}"
+        );
         assert_eq!(ours.quoted, quoted);
         assert_eq!(theirs["label"].as_str(), ours.label.as_deref(), "{theirs}");
         assert_eq!(
@@ -363,11 +368,6 @@ fn in_response_to_reads_as_the_studio_reads_it() {
             ours.sub.as_ref().map(|s| s.as_str())
         );
         assert_eq!(ours.sub.as_ref().map(|s| s.as_str()), Some("~own"));
-        assert_eq!(
-            theirs["excerpt"].as_str(),
-            ours.excerpt.as_deref(),
-            "{theirs}"
-        );
         assert_eq!(theirs["id"].as_str(), ours.id.as_deref());
         assert_eq!(theirs["version"].as_u64(), ours.version.map(u64::from));
     }
