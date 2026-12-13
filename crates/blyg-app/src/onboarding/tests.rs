@@ -1007,9 +1007,7 @@ fn do_step(e: &mut Env, id: &str) {
             let second = v.ext_libraries().into_iter().nth(1).expect("two folders");
             v.ext_lib_choose(Some(second.library.id), window, cx)
         }),
-        "clip" => {
-            e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-k"))
-        }
+        "clip" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-k")),
         "cross-post" => e.cx.simulate_keystrokes("escape"),
         // ⌃⌘P: the command palette, with the open post's on/off rows.
         "auto-crosspost" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-p")),
