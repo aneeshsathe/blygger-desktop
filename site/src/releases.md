@@ -26,6 +26,9 @@ answers show under it. Click to open it.
 on links show a post's opening with its formatting: struck text struck,
 superscripts raised, formulas as their text, images as a placeholder. Blocks
 quoted from other posts are left out, unless the post is only a quote.
+Titles keep their formatting too, in the posts list, Reading's rows and
+headings, hover cards and the picker: `~~struck~~` words struck, `x^2^`
+raised, `H~2~O` lowered and `==noon==` highlighted, with no marks showing.
 
 ### Web
 

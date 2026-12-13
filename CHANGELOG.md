@@ -116,6 +116,12 @@ does. Every end-to-end suite passes against studio 0.80.0.
   `crates/blyg-web/oracles/stub.oracle.mjs`).
 
 ### Changed
+- **Titles keep their formatting** (studio 0.80). In the posts list, the
+  Reader's rows, the Stream's headings, hover cards and the [[ picker, a
+  title's `~~struck~~` words are struck, `x^2^` is raised, `H~2~O` lowered
+  and `==noon==` highlighted, instead of showing the marks. A link's or
+  quote's label is still written with the marks as typed. A marked title
+  is no longer shown a second time as the post's first line in the Stream.
 - **Preview: renders as blygger-studio 0.80 does.** The studio moved to
   markdown-it 15 and linkify-it 6, and Burrow's renderer follows: a
   `[[id]]` link's label leaves out the quotes a post transcludes and shows
