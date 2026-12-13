@@ -314,6 +314,17 @@ fn the_stream_keeps_what_it_shows_while_its_rank_is_read() {
     }
 }
 
+/// A list kept deeper for posts that came in above (core.js `keptDepth`)
+/// read the rank again from its first page for those few rows (flow pass:
+/// sync-reading's arrival, `GET /api/reading?order=pace-layered` and its
+/// next page twice). The rank is read as deep as the list was asked for,
+/// not for the cards kept on show.
+#[test]
+fn the_rank_is_not_read_deeper_for_cards_kept_on_show() {
+    assert!(www("desk.js").contains("rankEnsure(Math.max(1, rlimit - rgrown))"));
+    assert!(www("phone.js").contains("rankEnsure(Math.max(1, streamN - sgrown))"));
+}
+
 /// Opening on Reading with nothing held drew the Feed while it filled:
 /// your posts, then the list's first page, then the whole list, then the
 /// rank, each moving cards that were on show (flow pass: 30-50 cards
