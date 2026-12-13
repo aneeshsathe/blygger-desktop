@@ -85,6 +85,17 @@ pub enum CoreError {
         crate::private_permission!()
     )]
     PrivateWriteRefused { by_default: bool },
+    /// --- quote refresh --- 409 on a refresh (studio 0.79): quotes in the
+    /// thread block a republish, each named with its class
+    /// (`crate::upkeep::BlockerClass`). Editorial work, not a failure: the
+    /// thread needs editing, a notice, or withdrawing (`crate::editorial`).
+    #[error(
+        "this thread needs an editorial decision before it can be republished: {}",
+        crate::upkeep::blocked_words(.quotes)
+    )]
+    QuotesBlocked {
+        quotes: Vec<crate::upkeep::BlockedQuote>,
+    },
     /// Item has never reached the server (still local-only) and the op needs a server id.
     #[error("not on the server yet — still syncing")]
     NotSynced,
@@ -1658,6 +1669,114 @@ pub trait Backend: Send + Sync {
         Err(CoreError::Other("signals aren't supported here".into()))
     }
     // --- end upkeep ---
+    // --- quote refresh --- studio 0.79 (contract 7.6.0): the daemon that
+    // re-bakes stale quotes (`crate::quote_refresh`), the editorial queue
+    // it leaves (`crate::editorial`), "in response to" on a stub
+    // (`crate::in_response_to`), and whether TK records follow their
+    // scopes (`crate::tk_order`). Each "not served" answer is genuine, so
+    // these have defaults.
+
+    /// Local: the blyg runs quote refresh and lists its runs to this
+    /// sign-in (`listRefreshRuns`), as of the last check.
+    fn quote_refresh_served(&self) -> bool {
+        false
+    }
+
+    /// Local: this sign-in may run it now (`runQuoteRefresh`, the publish
+    /// scope), as of the last check.
+    fn quote_refresh_runnable(&self) -> bool {
+        false
+    }
+
+    /// Remote: the last 30 runs, newest first (`GET /quote-refresh/runs`).
+    /// `Ok(None)`: not served.
+    fn refresh_runs(&self) -> Result<Option<Vec<crate::quote_refresh::RefreshRun>>> {
+        Ok(None)
+    }
+
+    /// Remote: one run now (`POST /quote-refresh/run`): as the schedule
+    /// would, Refresh All, or the threads named. Republished threads come
+    /// back with the next pull, which this starts.
+    fn run_quote_refresh(
+        &self,
+        scope: &crate::quote_refresh::RunScope,
+    ) -> Result<crate::quote_refresh::RefreshRun> {
+        let _ = scope;
+        Err(CoreError::Other(
+            crate::api::quote_refresh_api::NOT_SERVED.into(),
+        ))
+    }
+
+    /// Remote: how often the daemon runs, and how many threads a run may
+    /// republish. `Ok(None)`: not served.
+    fn quote_refresh_settings(&self) -> Result<Option<crate::quote_refresh::QuoteRefreshSettings>> {
+        Ok(None)
+    }
+
+    /// Remote: save the keys that are `Some` (a partial write: every other
+    /// setting stays as it is); the stored values back.
+    fn save_quote_refresh_settings(
+        &self,
+        s: &crate::quote_refresh::QuoteRefreshSettings,
+    ) -> Result<crate::quote_refresh::QuoteRefreshSettings> {
+        let _ = s;
+        Err(CoreError::Other(
+            crate::api::quote_refresh_api::NOT_SERVED.into(),
+        ))
+    }
+
+    /// Local: this sign-in may read the editorial queue
+    /// (`listEditorialQueue`, `owner:editorial`), as of the last check.
+    fn editorial_served(&self) -> bool {
+        false
+    }
+
+    /// Remote: the open entries, newest first (`GET /editorial-queue`).
+    /// `Ok(None)`: not offered to this sign-in.
+    fn editorial_queue(&self) -> Result<Option<Vec<crate::editorial::EditorialEntry>>> {
+        Ok(None)
+    }
+
+    /// Remote: dismiss one open entry. One no longer open is `NotFound`.
+    fn dismiss_editorial_entry(&self, id: &str) -> Result<()> {
+        let _ = id;
+        Err(CoreError::Other(
+            crate::api::quote_refresh_api::NO_QUEUE.into(),
+        ))
+    }
+
+    /// Remote: a standard action on blocked threads (by server id): one
+    /// result per thread, in the order given. A withdrawal takes one.
+    fn editorial_action(
+        &self,
+        action: crate::editorial::EditorialAction,
+        threads: &[ServerId],
+    ) -> Result<Vec<crate::editorial::ActionResult>> {
+        let _ = (action, threads);
+        Err(CoreError::Other(
+            crate::api::quote_refresh_api::NO_QUEUE.into(),
+        ))
+    }
+
+    /// Local: what a reading post answers when it is a stub, labelled from
+    /// the copy held here now. `None`: not a stub, or not held.
+    fn in_response_to(
+        &self,
+        sub_id: &SubId,
+        remote_id: &RemoteId,
+    ) -> Option<crate::in_response_to::InResponseTo> {
+        let _ = (sub_id, remote_id);
+        None
+    }
+
+    /// Local: the blyg keeps each TK scope's generation record with the
+    /// scope as it moves (studio 0.79.1+, `tk_order::records_follow_content`),
+    /// as of the last check. False: records by position, and the editor
+    /// warns before an edit moves one.
+    fn tk_records_follow_content(&self) -> bool {
+        false
+    }
+    // --- end quote refresh ---
     // --- changelog display --- studio 0.58 (contract 5.8.0): what a
     // reader sees of a changelog, and the blyg's AI summaries of one
     // (`crate::changelog`). All additive with defaults.

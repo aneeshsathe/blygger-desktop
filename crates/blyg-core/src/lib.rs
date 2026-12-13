@@ -17,12 +17,14 @@ pub mod config;
 pub mod contacts; // --- contacts --- (studio 0.56)
 pub mod dictionary; // --- dictionary --- (studio 0.69, contract 6.2.0)
 pub mod discover; // --- discover --- (studio 0.60, desktop only)
+pub mod editorial; // --- editorial queue --- (studio 0.79, contract 7.6.0)
 pub mod floor;
 pub mod generate; // --- studio 0.71 --- generate on the blyg, its checkpoint (contract 6.3.0)
 pub mod grammar;
 pub mod helpers; // --- helpers --- catch-up summary (studio 0.69)
 pub mod hopper_order;
 pub mod ids; // SubId, RemoteId: a reading post's two ids, typed apart
+pub mod in_response_to; // --- in response to --- a stub's target in Reading (studio 0.79)
 pub mod lineage; // --- lineage counts ---
 pub mod live;
 pub mod loose; // --- loose ends ---
@@ -38,6 +40,7 @@ pub mod own; // your published posts as reading rows
 pub mod pace; // the pace-layered Feed (studio 0.68)
 pub mod pick;
 pub mod profile; // --- profiles ---
+pub mod quote_refresh; // --- quote refresh --- the daemon, its runs and settings (studio 0.79)
 pub mod row_change; // --- precise changes --- a changed row, with what it was
 pub mod scratch_media;
 pub mod shelf; // --- shelf sync --- (studio 0.61, `GET/PUT /api/shelf`)

@@ -508,6 +508,14 @@ const MIGRATIONS: &[&str] = &[
     r#"
     UPDATE reading SET sort_at = '';
     "#,
+    // v26 --- in response to --- (store/in_response_to.rs, studio 0.79's
+    // `inResponseTo`) a stub's target is found among the held posts by its
+    // id, whichever subscription holds it: an index on the id alone, as a
+    // blyg spells it in any case, so labelling a reply costs a lookup and
+    // not a walk of `reading` (`store/in_response_to_tests.rs`).
+    r#"
+    CREATE INDEX reading_remote ON reading(remote_id COLLATE NOCASE);
+    "#,
 ];
 
 /// Returns whether any migration ran.

@@ -17,6 +17,7 @@ mod folders; // --- reader folders ---
 mod fts; // text-index upkeep
 pub use fts::FtsUpkeep;
 mod hoppers; // --- hoppers ---
+mod in_response_to; // --- in response to --- (studio 0.79)
 pub use hoppers::{FetchedHopper, HOPPERS_KNOWN, HopperOp, hopper_key};
 mod lineage; // --- lineage counts ---
 mod nearby; // --- nearby ---

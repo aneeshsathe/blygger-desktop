@@ -55,7 +55,7 @@ macro_rules! read_state_scope {
 pub const READ_STATE_SCOPE: &str = read_state_scope!();
 /// The owner scopes (upstream `src/auth-scopes.ts` `OWNER_SCOPES`, in its
 /// order, which is also the consent page's).
-pub const OWNER_SCOPES: [&str; 6] = [
+pub const OWNER_SCOPES: [&str; 7] = [
     "owner:read",
     // --- private items --- Contract 7.0.0 (studio 0.73): private items
     // and their versions need a scope of their own, which `owner:read`
@@ -68,15 +68,18 @@ pub const OWNER_SCOPES: [&str; 6] = [
     "owner:publish",
     "owner:manage",
     READ_STATE_SCOPE,
+    // --- editorial queue --- Contract 7.6.0 (studio 0.79): the queue quote
+    // refresh leaves sits on a scope of its own, last as upstream orders it.
+    crate::api::EDITORIAL_SCOPE,
 ];
 /// What Burrow asks for: every owner scope, and a refresh token. A studio
 /// that doesn't know one of them (`reading:state` before 0.39,
-/// `owner:private` before 0.73) refuses the lot, so `discover` keeps only
-/// those the server lists (`Discovery::scope`).
+/// `owner:private` before 0.73, `owner:editorial` before 0.79) refuses the
+/// lot, so `discover` keeps only those the server lists (`Discovery::scope`).
 pub const SCOPE: &str = concat!(
     "owner:read owner:private owner:draft owner:publish owner:manage ",
     read_state_scope!(),
-    " offline_access"
+    " owner:editorial offline_access"
 );
 /// The name the studio's consent page shows (self-asserted).
 pub const CLIENT_NAME: &str = "Burrow";
@@ -232,16 +235,16 @@ pub fn permission_name(scope: &str) -> &str {
 }
 
 /// The permissions a manual token needs, as Studio → More → Client access
-/// words them ([`permission_name`]). `reading:state` is studio 0.39+ and
-/// `private` is studio 0.73+, so the line asks for what the page offers
+/// words them ([`permission_name`]). `reading:state` is studio 0.39+,
+/// `private` 0.73+ and `editorial` 0.79+, so the line asks for what the page offers
 /// rather than marking which two are optional: "… and `reading:state` and
 /// private where offered" put two `and`s in a row (user testing, 0.29.2).
 pub const MANUAL_TOKEN_PERMISSIONS: &str = concat!(
     "every permission it offers (read, draft, publish, manage, ",
     read_state_scope!(),
-    " and ",
+    ", ",
     crate::private_permission!(),
-    ")"
+    " and editorial)"
 );
 
 /// What to say when the blyg answered 403 "insufficient scope". `granted`
@@ -1093,7 +1096,7 @@ mod tests {
         assert_eq!(q["resource"], "https://blyg.example.com/api");
         assert_eq!(
             q["scope"],
-            "owner:read owner:private owner:draft owner:publish owner:manage reading:state offline_access"
+            "owner:read owner:private owner:draft owner:publish owner:manage reading:state owner:editorial offline_access"
         );
         assert!(!q.contains_key("prompt"));
         assert_eq!(
@@ -1121,7 +1124,11 @@ mod tests {
         assert_eq!(scope_for(Some(&new)), SCOPE);
         let old: Vec<Value> = new
             .iter()
-            .filter(|v| *v != READ_STATE_SCOPE && *v != crate::api::PRIVATE_SCOPE)
+            .filter(|v| {
+                *v != READ_STATE_SCOPE
+                    && *v != crate::api::PRIVATE_SCOPE
+                    && *v != crate::api::EDITORIAL_SCOPE
+            })
             .cloned()
             .collect();
         assert_eq!(
@@ -1133,7 +1140,7 @@ mod tests {
         // the blyg most sign-ins will meet for a while yet.
         let before_7: Vec<Value> = new
             .iter()
-            .filter(|v| *v != crate::api::PRIVATE_SCOPE)
+            .filter(|v| *v != crate::api::PRIVATE_SCOPE && *v != crate::api::EDITORIAL_SCOPE)
             .cloned()
             .collect();
         assert_eq!(
@@ -1175,7 +1182,8 @@ mod tests {
         let m = missing_scope_message(&[READ_STATE_SCOPE.into()], None);
         // --- private items --- `private` joined the list at studio 0.73,
         // last, and the line asks for every permission the page offers.
-        assert!(m.contains("reading:state and private)"), "{m}");
+        // --- editorial queue --- and `editorial` at studio 0.79, last.
+        assert!(m.contains("reading:state, private and editorial)"), "{m}");
     }
 
     #[test]

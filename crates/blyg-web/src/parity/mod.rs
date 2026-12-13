@@ -75,6 +75,15 @@ pub(crate) fn offered(answer: &Value) -> HashSet<&'static str> {
         blyg_core::changelog::CHANGELOG_OPERATION,
         offers(answer, blyg_core::changelog::CHANGELOG_OPERATION),
     );
+    // --- tk records --- a blyg that keeps TK records with their scopes
+    // (studio 0.79.1+) gets no position warning (`web_editor.rs`).
+    ask(
+        blyg_core::tk_order::RECORDS_FOLLOW_CONTENT_OPERATION,
+        offers(
+            answer,
+            blyg_core::tk_order::RECORDS_FOLLOW_CONTENT_OPERATION,
+        ),
+    );
     // --- web 0.78 --- the unsubscribe trash (`web_trash.rs`).
     ask(
         blyg_core::trash::LIST_OPERATION,
