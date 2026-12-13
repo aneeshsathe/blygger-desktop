@@ -723,72 +723,8 @@ mod tests {
         assert_eq!(t.pick(&p, WindowAppearance::VibrantLight).id, "light");
     }
 
-    /// Every surface that paints its own ground must carry text that reads
-    /// on it: the sidebars (Posts and the Reader's subscriptions), the
-    /// selected row, the title bar's labels, the status bar, and the tinted
-    /// panels inside pages (a dark title bar once gave dark-on-dark here).
-    #[test]
-    fn text_reads_on_every_surface_of_every_builtin() {
-        let t = builtins();
-        let mut bad = Vec::new();
-        for id in t.registry.ids() {
-            let p = t.get(&id).palette;
-            let mut need = |what: &str, fg: Hsla, bg: Hsla, min: f32| {
-                let c = contrast(fg, bg);
-                if c < min {
-                    bad.push(format!("{id}: {what} {c:.2} < {min}"));
-                }
-            };
-            need("page ink", p.ink, p.bg, 4.5);
-            let side = p.on_side();
-            need("sidebar ink", side.ink, side.bg, 4.5);
-            need("sidebar muted", side.muted, side.bg, 3.0);
-            let sel = p.on_sel();
-            need("selected-row ink", sel.ink, sel.bg, 4.5);
-            let bar = p.on_bar();
-            need("title-bar ink", bar.ink, p.bar, 4.5);
-            need("title-bar labels", bar.muted, p.bar, 3.0);
-            let st = p.on_status();
-            need("status-bar ink", st.ink, p.status, 4.5);
-            need("panel ink", p.ink, p.panel(), 4.5);
-            need("panel muted", p.muted, p.panel(), 3.0);
-            // --- the reading side ---
-            // Lists on the page (the Reader's posts, the stream,
-            // Subscriptions, versions, profiles): the selected ground.
-            let ps = p.page_sel();
-            need("page-selected ink", p.ink, ps, 4.5);
-            need("page-selected muted", p.muted, ps, 3.0);
-            need("page-selected accent", p.accent, ps, 3.0);
-            // Stands apart from the page (1.0 would be invisible).
-            need("page-selected ground vs page", ps, p.bg, 1.03);
-            need("toggle trough muted", p.muted, p.well(), 3.0);
-            need("links on the page", p.accent, p.bg, 3.0);
-            let (fg, bg) = p.badge();
-            need("new badge", fg, bg, 3.0);
-            let (fg, bg) = p.quiet_badge();
-            need("quiet badge", fg, bg, 3.0);
-            need("edited badge", p.edited, over(p.edited_bg, p.bg), 3.0);
-            need("notice banner", p.notice, over(p.notice_bg, p.bg), 3.0);
-            need("pin label on the page", p.notice, p.bg, 3.0);
-            // Stream quote boxes: the quoted text and the footer.
-            need("quote ink", p.ink, p.quote_bg, 4.5);
-            need("quote footer", p.muted, p.quote_bg, 3.0);
-            // Toasts and tooltips; the title bar's active button; a theme
-            // swatch's edge on this theme's sheets.
-            need("toast / tooltip ink", p.toast_ink, p.toast, 4.5);
-            need("title-bar active ground", bar.sel, p.bar, 1.1);
-            need("swatch edge", crate::ornament::edge_on(p.bg), p.bg, 1.5);
-            // The reader's WebView paper.
-            need("reader ink", p.ink, p.editor, 4.5);
-            need("reader muted", p.muted, p.editor, 3.0);
-        }
-        assert!(bad.is_empty(), "{}", bad.join("\n"));
-    }
-
-    /// A translucent `c` laid over an opaque `ground`.
-    fn over(c: Hsla, ground: Hsla) -> Hsla {
-        mix(ground, c.opacity(1.0), c.a)
-    }
+    // The contrast law over every built-in theme is the HIG oracle O1:
+    // `hig_visual_tests/contrast_tests.rs`.
 
     #[test]
     fn reader_css_takes_the_palette() {

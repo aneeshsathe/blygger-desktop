@@ -1,0 +1,118 @@
+# O1 contrast: text/ground pairs in the built-in themes under 4.5:1 today
+# (`crates/blyg-app/src/hig_visual_tests/contrast_tests.rs`). HIG plan 03, M-A
+# retunes these. Pairs the old theme.rs test held also keep its floor
+# (3:1 or 4.5:1), which no line here can lower.
+# Lines only go. A better figure fails until its line is updated; a worse
+# one fails and is fixed in the code, never by lowering the line.
+# `<theme> | <pair> | <ratio, rounded down> < <minimum>`
+aizome | amber text on the page | 2.04 < 4.5
+aizome | error text on the page | 4.28 < 4.5
+aizome | green text on the page | 2.79 < 4.5
+aizome | new badge | 3.93 < 4.5
+aizome | notice banner | 4.30 < 4.5
+aizome | page-selected accent | 3.86 < 4.5
+aizome | page-selected muted | 4.45 < 4.5
+aizome | toggle trough muted | 4.45 < 4.5
+aizome | warning text on the page | 2.65 < 4.5
+cutaway | amber text on the page | 2.05 < 4.5
+cutaway | error text on the page | 4.30 < 4.5
+cutaway | green text on the page | 2.81 < 4.5
+cutaway | new badge | 3.87 < 4.5
+cutaway | notice banner | 4.32 < 4.5
+cutaway | page-selected accent | 3.96 < 4.5
+cutaway | page-selected muted | 4.48 < 4.5
+cutaway | quiet badge | 4.38 < 4.5
+cutaway | selected-row accent | 3.96 < 4.5
+cutaway | sidebar new badge | 4.26 < 4.5
+cutaway | title-bar labels | 3.79 < 4.5
+cutaway | toggle trough muted | 4.48 < 4.5
+cutaway | warning text on the page | 2.67 < 4.5
+dark | error text on the page | 3.84 < 4.5
+dark | page muted | 4.27 < 4.5
+dark | page-selected muted | 3.66 < 4.5
+dark | panel muted | 4.03 < 4.5
+dark | quiet badge | 3.76 < 4.5
+dark | quote footer | 3.66 < 4.5
+dark | reader muted | 4.27 < 4.5
+dark | selected-row muted | 3.66 < 4.5
+dark | sidebar muted | 4.27 < 4.5
+dark | status-bar labels | 4.03 < 4.5
+dark | title-bar labels | 4.03 < 4.5
+dark | toggle trough muted | 3.66 < 4.5
+fortress | error text on the page | 3.60 < 4.5
+fortress | page-selected muted | 4.44 < 4.5
+fortress | selected-row muted | 4.44 < 4.5
+fortress | toggle trough muted | 4.44 < 4.5
+konkan | amber text on the page | 2.10 < 4.5
+konkan | error text on the page | 4.41 < 4.5
+konkan | green text on the page | 2.88 < 4.5
+konkan | links on the page | 3.71 < 4.5
+konkan | new badge | 3.23 < 4.5
+konkan | notice banner | 4.43 < 4.5
+konkan | page-selected accent | 3.11 < 4.5
+konkan | page-selected muted | 4.09 < 4.5
+konkan | panel muted | 4.35 < 4.5
+konkan | quiet badge | 4.19 < 4.5
+konkan | quote footer | 4.39 < 4.5
+konkan | reader links | 3.71 < 4.5
+konkan | status-bar labels | 4.44 < 4.5
+konkan | toggle trough muted | 4.09 < 4.5
+konkan | warning text on the page | 2.74 < 4.5
+kumiko | amber text on the page | 2.01 < 4.5
+kumiko | error text on the page | 4.21 < 4.5
+kumiko | green text on the page | 2.75 < 4.5
+kumiko | notice banner | 4.25 < 4.5
+kumiko | panel muted | 3.49 < 4.5
+kumiko | pin label on the page | 4.49 < 4.5
+kumiko | quiet badge | 4.09 < 4.5
+kumiko | sidebar muted | 4.23 < 4.5
+kumiko | status-bar labels | 3.49 < 4.5
+kumiko | toggle trough muted | 4.17 < 4.5
+kumiko | warning text on the page | 2.61 < 4.5
+light | amber text on the page | 2.25 < 4.5
+light | green text on the page | 3.09 < 4.5
+light | page muted | 3.61 < 4.5
+light | page-selected muted | 3.07 < 4.5
+light | panel muted | 3.26 < 4.5
+light | quiet badge | 3.18 < 4.5
+light | quote footer | 3.07 < 4.5
+light | reader muted | 3.61 < 4.5
+light | selected-row muted | 3.07 < 4.5
+light | sidebar muted | 3.61 < 4.5
+light | status-bar labels | 3.26 < 4.5
+light | title-bar labels | 3.26 < 4.5
+light | toggle trough muted | 3.07 < 4.5
+light | warning text on the page | 2.93 < 4.5
+portolan | amber text on the page | 1.92 < 4.5
+portolan | error text on the page | 4.03 < 4.5
+portolan | green text on the page | 2.63 < 4.5
+portolan | notice banner | 4.09 < 4.5
+portolan | panel muted | 3.96 < 4.5
+portolan | pin label on the page | 4.29 < 4.5
+portolan | quiet badge | 4.03 < 4.5
+portolan | sidebar muted | 4.31 < 4.5
+portolan | status-bar labels | 3.96 < 4.5
+portolan | toggle trough muted | 4.10 < 4.5
+portolan | warning text on the page | 2.50 < 4.5
+saltspace | amber text on the page | 1.94 < 4.5
+saltspace | error text on the page | 4.07 < 4.5
+saltspace | green text on the page | 2.66 < 4.5
+saltspace | links on the page | 4.24 < 4.5
+saltspace | new badge | 3.62 < 4.5
+saltspace | notice banner | 4.12 < 4.5
+saltspace | pin label on the page | 4.34 < 4.5
+saltspace | quiet badge | 4.26 < 4.5
+saltspace | reader links | 4.24 < 4.5
+saltspace | sidebar accent | 3.75 < 4.5
+saltspace | sidebar muted | 4.38 < 4.5
+saltspace | sidebar new badge | 3.22 < 4.5
+saltspace | toggle trough muted | 4.34 < 4.5
+saltspace | warning text on the page | 2.53 < 4.5
+shola | amber text on the page | 2.02 < 4.5
+shola | error text on the page | 4.23 < 4.5
+shola | green text on the page | 2.76 < 4.5
+shola | new badge | 4.49 < 4.5
+shola | notice banner | 4.26 < 4.5
+shola | quiet badge | 4.45 < 4.5
+shola | status-bar labels | 3.66 < 4.5
+shola | warning text on the page | 2.63 < 4.5

@@ -1,0 +1,18 @@
+# HIG oracle 02 O3, toggle state (src/hig_toggle_state_tests.rs): today's
+# violations, as of Burrow 0.34.0.
+# Reviewed baseline: it only shrinks. A change that fixes a violation deletes
+# its line (a line that no longer violates fails the test); a new violation
+# isn't added here, it's fixed. How baselines work: src/hig_ratchet_tests.rs.
+
+Edit › Format › Formatting Buttons (ToggleFormatRow) shows no state
+Post › Fragment ⇄ Thread (ToggleKind) shows no state
+Post › Save / Remove from Saved (ToggleShelf) shows no state
+Blyg › Sources Pane (ToggleSources) shows no state
+Blyg › Browsing History (ToggleBrowseHistory) shows no state
+View › Preview (TogglePreview) shows no state
+View › Focus (ToggleFocus) shows no state
+View › Quiet Writing (ToggleQuietWriting) shows no state
+View › Nearby Thoughts (ToggleNearby) shows no state
+View › Show/Hide Browser Pane (ToggleBrowser) shows no state
+View › Notes (ToggleNotes) shows no state
+windows: windows_menu.rs draws no check mark (its item arm doesn't bind and use `checked`)

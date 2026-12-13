@@ -1,0 +1,21 @@
+# Animations that move, resize or repeat outside a Reduce Motion branch: HIG
+# oracle 01 O3, checked by `src/reduce_motion_tests.rs`.
+# `<path from crates/blyg-app/src> <fn> <what moves> | <count>`, one per line
+# (`repeat`, a property such as `left` or `mt`, or both joined by `+`): the
+# function holds exactly that many. The baseline only shrinks: a fix lowers
+# its line's count (or deletes the line), and a new animation sits in a
+# branch `delight::reduce_motion()` chooses, not on a line here.
+ai/view.rs render_ai_status repeat | 1
+app/chrome.rs render_status_bar left | 1
+app/chrome.rs render_status_bar repeat | 1
+app/chrome.rs render_toast mb | 1
+browser/view.rs render_browser_pane right | 1
+capture.rs render mt | 1
+extensions/reading_slots.rs render_slots_sheet mt | 1
+extensions/sheets.rs render_ext_overlay mt | 1
+notes/drawer.rs render_notes_drawer w | 1
+onboarding/tutorial.rs render_tutorial repeat | 1
+profiles/view.rs render_profile_sheet right | 1
+reading/mod.rs sheet_frame mt | 1
+sheet/mod.rs render_sheet mt | 1
+site/view.rs render_site_overlay mt | 1

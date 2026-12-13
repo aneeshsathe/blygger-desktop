@@ -1,0 +1,33 @@
+# HIG oracle 02 O1, menu structure (src/hig_menu_structure_tests.rs): today's
+# violations, as of Burrow 0.34.0. Both platforms show one tree today, so the
+# windows lines judge that same tree by Windows' law.
+# Reviewed baseline: it only shrinks. A change that fixes a violation deletes
+# its line (a line that no longer violates fails the test); a new violation
+# isn't added here, it's fixed. How baselines work: src/hig_ratchet_tests.rs.
+
+mac: no File menu
+mac: no Format menu
+mac: no Window menu
+mac: Post comes before Blyg
+mac: Post comes before View
+mac: Blyg comes before View
+mac: Format is a submenu of Edit, not a menu of the bar
+mac: File › Close Window is missing
+mac: Help › Burrow Help is missing
+mac: Burrow › Services is missing
+mac: Burrow › Hide Burrow is missing
+mac: Burrow › Hide Others is missing
+mac: Burrow › Show All is missing
+mac: View › Enter Full Screen is missing
+mac: Window › Minimize is missing
+mac: Window › Zoom is missing
+mac: Window › Bring All to Front is missing
+windows: no File menu
+windows: no Format menu
+windows: the bar has a Burrow menu, which its order doesn't
+windows: Post comes before Blyg
+windows: Post comes before View
+windows: Blyg comes before View
+windows: Format is a submenu of Edit, not a menu of the bar
+windows: File › Exit is missing
+windows: Help › Burrow Help is missing

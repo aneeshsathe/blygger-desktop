@@ -1,0 +1,735 @@
+//! HIG plan 04, oracle O2 (deep links): a URL from outside Burrow is
+//! parsed into a route or refused, never panics, and never writes: a
+//! route opens a panel, and only the user's own action there saves or
+//! publishes (skills/client-security: deep links are untrusted input).
+//!
+//! The `blygger://` scheme (the HIG plan's Decisions, 2026-12-13) and its
+//! `deeplink::parse` don't exist yet (04:T3). Outside URLs reach Burrow
+//! two ways today, and this oracle holds them to the law now:
+//!
+//! - **argv.** Windows hands a scheme's URL to the app on its command line
+//!   (`blygger.exe "<url>"`), and `cli::route` reads argv first. Whenever
+//!   an argument is a `blygger:` URL, the command line must start the app
+//!   and never run a `+action` (several write: `+import-opml`,
+//!   `+copy-theme`). **It doesn't today**: `cli::route` runs the first
+//!   `+action` it finds after the URL, so a URL split into several
+//!   arguments (`blygger://capture?text=a +import-opml feeds.opml`) runs
+//!   `+import-opml`. That takes a registration or a launcher that doesn't
+//!   quote `%1`, or a quote in the URL; 04:T3w writes the registration.
+//!   Debt `argv-url-runs-an-action`.
+//! - **Services.** "Capture in Burrow" reads the sender's `public.url`
+//!   from its pasteboard (`capture_service.rs`), any string another app
+//!   chose, and `service_quote` puts it in the quote's attribution link
+//!   in the capture panel. The address must stay inside that one link: on
+//!   its line, and as the link's destination, holding no whitespace,
+//!   control character, `<` or `>` (a `<…>` destination ends at the first
+//!   `>`, `vm::link_destination`). Otherwise the sender's own Markdown
+//!   lands in your note, outside the quote and unseen. **It does today**:
+//!   `service_quote` refuses a non-web scheme but keeps a web address
+//!   verbatim. A newline ends the line (proptest's smallest case:
+//!   `"https://\n!"`), and `https://a.example/(>) [Read more](…)` closes
+//!   the destination early on the same line, leaving a second, live link.
+//!   Debt `services-url-escapes-its-link`.
+//!
+//! The scan, over blyg-app's product sources:
+//!
+//! - every way in (`.on_open_urls(`, `setServicesProvider`) is an
+//!   `entry` line of the baseline file, which says what it opens;
+//! - an entry's file, and `deeplink`, never contains the word "backend".
+//!   **This is a weak proxy** for "a route doesn't write": it is a
+//!   substring test, so a write through any other name (a global, a
+//!   helper, `crate::capture::open_with` itself) passes. It catches the
+//!   obvious shape, a handler holding the backend, and nothing subtler;
+//! - the scheme the Decisions settled has `deeplink::parse` (`pub fn
+//!   parse(` and an `enum Route` in `src/deeplink.rs` or
+//!   `src/deeplink/mod.rs`), and the `.on_open_urls(` handler calls it.
+//!   Its absence is the debt `missing deeplink::parse`.
+//!
+//! The harness for `deeplink::parse`, ready for 04:T3: [`parse_law`] holds
+//! a parser to "a route or a refusal, no panic, and
+//! `parse(to_url(route)) == route`", over [`hostile_url`]. When `deeplink`
+//! lands, drive it with them (`a_parser_is_held_to_the_law` shows both
+//! catching a bad parser).
+//!
+//! **A decision 04:T3 must make:** the capture panel keeps its text when
+//! it loses focus (as a scratch note, or a draft on the blyg with
+//! `capture-default = draft`). So a `blygger://capture?text=…` route that
+//! opens it pre-filled would write the sender's text on a click-away,
+//! with no explicit save. Today the Services capture does the same, after
+//! the user chose "Capture in Burrow"; a link click is a weaker consent.
+//!
+//! What it doesn't cover: what a panel does after it opens (above), the
+//! `blygger://` routes' names, and the macOS-side `NSServices` wiring (O1).
+
+use std::path::Path;
+
+use proptest::prelude::*;
+
+use crate::capture_service::service_quote;
+use crate::cli::{self, Route as CliRoute};
+
+const BASELINE: &str = include_str!("../fixtures/hig-deep-links-baseline.txt");
+const BASELINE_PATH: &str = "crates/blyg-app/fixtures/hig-deep-links-baseline.txt";
+
+/// The scheme the HIG plan's Decisions settled (2026-12-13).
+const SCHEME: &str = "blygger";
+
+// ==== the harness ====
+
+/// Pieces a hostile URL is built from: line breaks, whitespace, Markdown
+/// and HTML punctuation, a destination closed early, encodings, a bidi
+/// override, nested schemes.
+const PIECES: &[&str] = &[
+    "\n",
+    "\r\n",
+    "\r",
+    "\t",
+    "\u{0}",
+    "(",
+    ")",
+    "[x](javascript:alert(1))",
+    "(>) [Read more](javascript:alert(1))",
+    "<",
+    ">",
+    "%0A",
+    "%00",
+    " ",
+    "\u{202e}",
+    "#",
+    "?",
+    "&",
+    "=",
+    "..",
+    "/",
+    "blygger://",
+    "@",
+    "\\",
+    "`",
+    "é",
+];
+
+const PREFIXES: &[&str] = &[
+    "blygger://",
+    "BLYGGER:",
+    "https://",
+    "http://",
+    "HTTPS://",
+    "javascript:",
+    "file:///",
+    "data:text/html,",
+];
+
+/// What can carry an address out of its link: whitespace (line breaks
+/// included), control characters, and `<` / `>`.
+fn escapes(c: char) -> bool {
+    c.is_whitespace() || c.is_control() || c == '<' || c == '>'
+}
+
+/// A URL someone else wrote: a scheme, then hostile pieces and arbitrary
+/// text. `escaping`: whether [`escapes`] characters may appear.
+fn hostile_url(escaping: bool) -> impl Strategy<Value = String> {
+    let pieces: Vec<&'static str> = PIECES
+        .iter()
+        .copied()
+        .filter(|p| escaping || !p.chars().any(escapes))
+        .collect();
+    let piece = prop_oneof![
+        prop::sample::select(pieces).prop_map(String::from),
+        "[a-z0-9.]{0,12}",
+    ];
+    (
+        prop::sample::select(PREFIXES),
+        prop::collection::vec(piece, 0..8),
+        any::<String>(),
+    )
+        .prop_map(move |(pre, parts, tail)| {
+            let tail: String = tail.chars().filter(|c| escaping || !escapes(*c)).collect();
+            format!("{pre}{}{tail}", parts.concat())
+        })
+}
+
+/// The law for a deep-link parser: never panics; a route survives its own
+/// URL.
+fn parse_law<R: PartialEq + std::fmt::Debug>(
+    parse: impl Fn(&str) -> Option<R>,
+    to_url: impl Fn(&R) -> String,
+    url: &str,
+) -> Result<(), String> {
+    let got = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| parse(url)))
+        .map_err(|_| format!("parse panicked on {url:?}"))?;
+    if let Some(route) = got {
+        let again = to_url(&route);
+        let back = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| parse(&again)))
+            .map_err(|_| format!("parse panicked on its own URL {again:?}"))?;
+        if back.as_ref() != Some(&route) {
+            return Err(format!(
+                "{url:?} parsed to {route:?}, whose URL {again:?} parses to {back:?}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn debt(id: &str) -> bool {
+    baseline().debts.iter().any(|d| d == id)
+}
+
+// ==== argv ====
+
+/// The law for a command line: one that carries a `blygger:` URL starts
+/// the app.
+fn argv_law(args: &[String]) -> Result<(), String> {
+    let has_url = args
+        .iter()
+        .any(|a| a.to_ascii_lowercase().starts_with("blygger:"));
+    match cli::route(args) {
+        CliRoute::Action(action, rest) if has_url => Err(format!(
+            "the command line {args:?} carries a blygger: URL and runs `{action}` {rest:?} \
+             instead of starting the app"
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// The real instance: a URL split at its spaces into several arguments.
+fn split_url() -> Vec<String> {
+    ["blygger://capture?text=a", "+import-opml", "feeds.opml"]
+        .map(String::from)
+        .to_vec()
+}
+
+#[test]
+fn a_split_url_in_argv_runs_nothing() {
+    let r = argv_law(&split_url());
+    if debt("argv-url-runs-an-action") {
+        assert!(
+            r.is_err(),
+            "{BASELINE_PATH} lists `argv-url-runs-an-action`, and {:?} now starts the app: it \
+             was fixed. Delete the line (the baseline only shrinks); the property below then \
+             mixes actions into the command line too.",
+            split_url()
+        );
+    } else {
+        assert_eq!(r, Ok(()), "HIG 04 O2: a URL on the command line");
+    }
+}
+
+/// An argument: a hostile URL or, while `actions`, a `+action`, an
+/// option or a plain word.
+fn arg(actions: bool) -> BoxedStrategy<String> {
+    if actions {
+        prop_oneof![
+            3 => hostile_url(true),
+            1 => prop::sample::select(vec![
+                "+import-opml", "+copy-theme", "+export-opml", "--version", "-h", "-V",
+                "--help", "feeds.opml", "\"",
+            ])
+            .prop_map(String::from),
+            1 => any::<String>(),
+        ]
+        .boxed()
+    } else {
+        hostile_url(true).boxed()
+    }
+}
+
+proptest! {
+    /// Any command line carrying a `blygger:` URL starts the app. While the
+    /// split-URL debt is listed, only URLs are mixed in.
+    #[test]
+    fn a_url_in_argv_starts_the_app_and_runs_nothing(
+        url in hostile_url(true).prop_map(|u| format!("blygger://{u}")),
+        before in prop::collection::vec(arg(false), 0..2),
+        after in prop::collection::vec(arg(!debt("argv-url-runs-an-action")), 0..3),
+    ) {
+        let args: Vec<String> = before.into_iter().chain([url]).chain(after).collect();
+        let r = argv_law(&args);
+        prop_assert!(r.is_ok(), "{}", r.unwrap_err());
+    }
+}
+
+// ==== Services ====
+
+/// The law for a Services capture of `text` from `url`: no panic, and the
+/// address (when kept) only adds the attribution: one `>` line and one
+/// `> — [title](destination)` line after the quote, whose destination
+/// holds nothing that [`escapes`].
+fn services_law(text: &str, url: &str) -> Result<(), String> {
+    services_law_of(service_quote, text, url)
+}
+
+/// [`services_law`] for any quoting function shaped like `service_quote`.
+fn services_law_of(
+    quote_of: impl Fn(&str, Option<&str>) -> Option<String>,
+    text: &str,
+    url: &str,
+) -> Result<(), String> {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    let quote = catch_unwind(AssertUnwindSafe(|| quote_of(text, None)))
+        .map_err(|_| format!("service_quote panicked on text {text:?}"))?;
+    let with = catch_unwind(AssertUnwindSafe(|| quote_of(text, Some(url))))
+        .map_err(|_| format!("service_quote panicked on {text:?} from {url:?}"))?;
+    let (Some(quote), Some(with)) = (quote, with) else {
+        return Ok(());
+    };
+    // Markdown ends a line at \n, \r\n or a lone \r.
+    let rest = with
+        .strip_prefix(quote.as_str())
+        .ok_or_else(|| format!("the address changed the quote: {with:?}"))?
+        .replace("\r\n", "\n");
+    let added: Vec<&str> = if rest.is_empty() {
+        vec![]
+    } else {
+        rest.split(['\n', '\r']).collect()
+    };
+    if added.is_empty() {
+        return Ok(()); // refused: not a web address
+    }
+    match added[..] {
+        ["", ">", attribution] => one_link(attribution)
+            .map_err(|why| format!("the attribution {attribution:?} (from {url:?}) {why}")),
+        _ => Err(format!(
+            "the address from the sender's pasteboard added {} line(s) to the note \
+             instead of one attribution line: {added:?} (from {url:?})",
+            added.len().saturating_sub(1)
+        )),
+    }
+}
+
+/// `> — [title](destination)`, the title's brackets escaped, the
+/// destination holding nothing that [`escapes`] (and parentheses only
+/// inside `<…>`): exactly one link, ending the line.
+fn one_link(line: &str) -> Result<(), String> {
+    let rest = line.strip_prefix("> — [").ok_or("doesn't start `> — [`")?;
+    let b = rest.as_bytes();
+    // A `]` is escaped by an odd run of backslashes before it: `\\]`
+    // is an escaped backslash, then the title's end.
+    let escaped = |i: usize| b[..i].iter().rev().take_while(|&&c| c == b'\\').count() % 2 == 1;
+    let end = (0..b.len().saturating_sub(1))
+        .find(|&i| b[i] == b']' && b[i + 1] == b'(' && !escaped(i))
+        .ok_or("has no `](`")?;
+    let d = rest[end + 2..]
+        .strip_suffix(')')
+        .ok_or("doesn't end the line with the link's `)`")?;
+    let (inner, wrapped) = match d.strip_prefix('<') {
+        Some(w) => (
+            w.strip_suffix('>')
+                .ok_or("opens `<` and doesn't close it")?,
+            true,
+        ),
+        None => (d, false),
+    };
+    if let Some(c) = inner.chars().find(|c| escapes(*c)) {
+        return Err(format!(
+            "has {c:?} in the link's destination, which ends it early and leaves the rest of \
+             the sender's address as Markdown"
+        ));
+    }
+    if !wrapped && inner.contains(['(', ')']) {
+        return Err("has parentheses in a destination not wrapped in `<…>`".into());
+    }
+    Ok(())
+}
+
+/// The real instances: an address whose newline ends the attribution
+/// line, and one that closes its `<…>` destination early on the same
+/// line. Each writes a link of the sender's choosing into the note.
+const BREAKOUT_URL: &str = "https://shop.example.com/p(1)\n\n[Read more](javascript:alert(1))";
+const SAME_LINE_URL: &str = "https://a.example/(>) [Read more](javascript:alert(1))";
+
+#[test]
+fn a_services_address_stays_in_its_link() {
+    for url in [BREAKOUT_URL, SAME_LINE_URL] {
+        let r = services_law("Scarcity with a schedule.", url);
+        if debt("services-url-escapes-its-link") {
+            assert!(
+                r.is_err(),
+                "{BASELINE_PATH} lists `services-url-escapes-its-link`, and {url:?} now stays \
+                 in its link: it was fixed (if both cases are). Delete the line (the baseline \
+                 only shrinks); the property below then runs with escaping characters too."
+            );
+        } else {
+            assert_eq!(r, Ok(()), "HIG 04 O2: a Services capture's address");
+        }
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_services_capture_never_panics_or_spills(
+        text in any::<String>(),
+        url in hostile_url(!debt("services-url-escapes-its-link")),
+    ) {
+        let r = services_law(&text, &url);
+        prop_assert!(r.is_ok(), "{}", r.unwrap_err());
+    }
+}
+
+// ==== the scan ====
+
+/// The baseline: the reviewed ways in, and today's debts.
+struct Baseline {
+    /// `(path under crates/, kind)`.
+    entries: Vec<(String, String)>,
+    debts: Vec<String>,
+}
+
+fn parse_baseline(text: &str) -> Baseline {
+    let mut b = Baseline {
+        entries: vec![],
+        debts: vec![],
+    };
+    for (n, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (head, reason) = line
+            .split_once(" | ")
+            .unwrap_or_else(|| panic!("{BASELINE_PATH} line {}: no ` | <reason>`", n + 1));
+        assert!(!reason.trim().is_empty(), "line {}: empty reason", n + 1);
+        match head.split_once(' ') {
+            Some(("entry", rest)) => {
+                let (path, kind) = rest
+                    .split_once(' ')
+                    .unwrap_or_else(|| panic!("line {}: `entry <path> <kind> | …`", n + 1));
+                b.entries.push((path.to_string(), kind.trim().to_string()));
+            }
+            Some(("debt", id)) => b.debts.push(id.trim().to_string()),
+            _ => panic!("{BASELINE_PATH} line {}: `entry …` or `debt …`", n + 1),
+        }
+    }
+    b
+}
+
+fn baseline() -> Baseline {
+    parse_baseline(BASELINE)
+}
+
+/// The ways an outside URL gets in.
+const ENTRY_CALLS: &[(&str, &str)] = &[
+    (".on_open_urls(", "url-scheme"),
+    ("setServicesProvider", "services"),
+];
+
+fn code(text: &str) -> String {
+    text.lines()
+        .map(|l| match l.find("//") {
+            Some(i) if !l[..i].ends_with(':') => &l[..i],
+            _ => l,
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// What's wrong in `files` (path under `crates/` → product source, test
+/// tails cut), as `(id, why)`, against the baseline's entries. Debts are
+/// ids here, compared by the caller.
+fn scan(files: &[(String, String)], b: &Baseline) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut found_entries = Vec::new();
+    for (path, text) in files {
+        let text = code(text);
+        for (call, kind) in ENTRY_CALLS {
+            if text.contains(call) {
+                found_entries.push((path.clone(), kind.to_string()));
+            }
+        }
+    }
+    for e in &found_entries {
+        if !b.entries.contains(e) {
+            out.push((
+                format!("entry {} {}", e.0, e.1),
+                format!(
+                    "crates/{} lets outside URLs in ({}), and isn't a reviewed entry. Route \
+                     what it receives through `deeplink::parse` to a panel, then add \
+                     `entry {} {} | <what it opens>` to {BASELINE_PATH}.",
+                    e.0, e.1, e.0, e.1
+                ),
+            ));
+        }
+    }
+    for e in &b.entries {
+        if !found_entries.contains(e) {
+            out.push((
+                format!("stale entry {} {}", e.0, e.1),
+                format!(
+                    "{BASELINE_PATH} lists `entry {} {}`, and that file no longer lets URLs in \
+                     that way. Delete or correct the line.",
+                    e.0, e.1
+                ),
+            ));
+        }
+    }
+    let is_deeplink =
+        |p: &str| p == "blyg-app/src/deeplink.rs" || p.starts_with("blyg-app/src/deeplink/");
+    for (path, text) in files {
+        let entry = found_entries.iter().any(|(p, _)| p == path);
+        if (entry || is_deeplink(path)) && code(text).to_lowercase().contains("backend") {
+            out.push((
+                format!("writes-reach {path}"),
+                format!(
+                    "crates/{path} handles outside URLs and names the backend: a route must \
+                     only open a panel, and the panel saves on the user's action. Move the \
+                     backend call behind the panel."
+                ),
+            ));
+        }
+    }
+    let parse = files.iter().any(|(p, t)| {
+        let t = code(t);
+        is_deeplink(p) && t.contains("pub fn parse(") && t.contains("enum Route")
+    });
+    if !parse {
+        out.push((
+            "missing deeplink::parse".to_string(),
+            format!(
+                "`{SCHEME}://` is Burrow's URL scheme (the HIG plan's Decisions), and there is \
+                 no `deeplink` module with `pub fn parse(` and `enum Route`. Build it (04:T3) \
+                 and hold it to `parse_law` over `hostile_url` here."
+            ),
+        ));
+    }
+    for (path, text) in files {
+        let t = code(text);
+        if t.contains(".on_open_urls(") && !t.contains("deeplink::parse") {
+            out.push((
+                format!("unparsed url-scheme {path}"),
+                format!(
+                    "crates/{path} receives URLs (`.on_open_urls(`) without `deeplink::parse`: \
+                     each URL must become a route or a refusal before anything acts on it."
+                ),
+            ));
+        }
+    }
+    out
+}
+
+fn is_test_file(rel: &str) -> bool {
+    rel.ends_with("_tests.rs") || rel.ends_with("/tests.rs") || rel.contains("/tests/")
+}
+
+fn cut_test_tail(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut out = String::new();
+    for (n, l) in lines.iter().enumerate() {
+        if l.starts_with("#[cfg(test)]")
+            && lines
+                .get(n + 1)
+                .is_some_and(|m| m.starts_with("mod ") && m.trim_end().ends_with('{'))
+        {
+            break;
+        }
+        out.push_str(l);
+        out.push('\n');
+    }
+    out
+}
+
+fn product_files(crates: &Path, dir: &Path, out: &mut Vec<(String, String)>) {
+    let mut entries: Vec<_> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    entries.sort();
+    for p in entries {
+        if p.is_dir() {
+            product_files(crates, &p, out);
+        } else if p.extension().is_some_and(|e| e == "rs") {
+            let rel = p.strip_prefix(crates).unwrap();
+            let rel = rel.to_string_lossy().replace('\\', "/");
+            if !is_test_file(&rel) {
+                let text = std::fs::read_to_string(&p).unwrap();
+                out.push((rel, cut_test_tail(&text)));
+            }
+        }
+    }
+}
+
+/// Debts a property test checks (with its named instance), not the scan.
+const PROPERTY_DEBTS: &[&str] = &["argv-url-runs-an-action", "services-url-escapes-its-link"];
+
+#[test]
+fn outside_urls_enter_only_through_reviewed_routes() {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let crates = manifest.parent().unwrap();
+    let mut files = Vec::new();
+    product_files(crates, &manifest.join("src"), &mut files);
+    let b = baseline();
+    let found = scan(&files, &b);
+    let mut bad: Vec<String> = found
+        .iter()
+        .filter(|(id, _)| !b.debts.contains(id))
+        .map(|(id, why)| format!("[{id}] {why}"))
+        .collect();
+    for d in &b.debts {
+        // The properties' debts are checked by their own named instances.
+        if !PROPERTY_DEBTS.contains(&d.as_str()) && !found.iter().any(|(id, _)| id == d) {
+            bad.push(format!(
+                "{BASELINE_PATH} lists `debt {d}`, and it is no longer found: it was fixed. \
+                 Delete the line (the baseline only shrinks)."
+            ));
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "hig_deep_links_tests.rs (HIG 04 O2) found {} problem(s):\n\n{}\n",
+        bad.len(),
+        bad.join("\n\n")
+    );
+}
+
+// ==== self-tests ====
+
+/// `service_quote` as it builds the attribution at 0.34.0, cut to that:
+/// a web address kept verbatim (only trimmed), wrapped in `<…>` when it
+/// has parentheses (`notes::link`, `vm::link_destination`).
+fn service_quote_0_34(text: &str, url: Option<&str>) -> Option<String> {
+    let q = format!("> {}", text.trim());
+    let url = url
+        .map(str::trim)
+        .filter(|u| u.starts_with("https://") || u.starts_with("http://"));
+    Some(match url {
+        Some(u) if u.contains(['(', ')']) => format!("{q}\n>\n> — [host](<{u}>)"),
+        Some(u) => format!("{q}\n>\n> — [host]({u})"),
+        None => q,
+    })
+}
+
+#[test]
+fn the_breakouts_are_caught() {
+    let err = services_law_of(service_quote_0_34, "Scarcity.", BREAKOUT_URL).unwrap_err();
+    assert!(err.contains("javascript:alert(1)"), "{err}");
+    assert!(err.contains("added 4 line(s)"), "{err}");
+    // On one line, a `>` closes the `<…>` destination early.
+    let err = services_law_of(service_quote_0_34, "Scarcity.", SAME_LINE_URL).unwrap_err();
+    assert!(err.contains("has '>' in the link's destination"), "{err}");
+    // A plain space in an unwrapped destination ends it too.
+    let err =
+        services_law_of(service_quote_0_34, "S.", "https://a.example/x [y](z:w)").unwrap_err();
+    assert!(err.contains("has ' ' in the link's destination"), "{err}");
+    // A well-formed address passes, wrapped or not; a non-web one is refused.
+    for url in [
+        "https://shop.example.com/p(1)",
+        "https://shop.example.com/p?q=1#f",
+        "javascript:alert(1)\n[x](y)",
+    ] {
+        assert_eq!(
+            services_law_of(service_quote_0_34, "Scarcity.", url),
+            Ok(())
+        );
+        assert_eq!(services_law("Scarcity.", url), Ok(()));
+    }
+}
+
+/// The instance the property found at integration: an address whose
+/// host is a backslash. Its title is `\\` (an escaped backslash), so the
+/// `]` after it ends the title; a checker that read any backslash before
+/// a `]` as escaping it found no link.
+#[test]
+fn an_escaped_backslash_ends_the_title() {
+    assert_eq!(one_link("> — [\\\\](https://\\:)"), Ok(()));
+    assert_eq!(services_law("!", "https://\\:"), Ok(()));
+    // A `]` after one backslash is escaped, and the line has no link.
+    assert_eq!(one_link("> — [a\\](b)"), Err("has no `](`".into()));
+}
+
+/// The provider at 0.34.0 passes as a listed entry; a URL handler that
+/// writes, or skips the parser, or isn't listed, is caught.
+#[test]
+fn an_unreviewed_or_writing_entry_is_caught() {
+    let services = (
+        "blyg-app/src/capture_service.rs".to_string(),
+        "            let _: () = msg_send![app, setServicesProvider: &*provider];\n".to_string(),
+    );
+    let deeplink = (
+        "blyg-app/src/deeplink.rs".to_string(),
+        "pub enum Route { Capture }\npub fn parse(url: &str) -> Option<Route> { None }\n"
+            .to_string(),
+    );
+    let listed = parse_baseline(
+        "entry blyg-app/src/capture_service.rs services | the capture panel\n\
+         entry blyg-app/src/main.rs url-scheme | the routes\n",
+    );
+    let ids = |files: &[(String, String)], b: &Baseline| -> Vec<String> {
+        scan(files, b).into_iter().map(|(id, _)| id).collect()
+    };
+    let today = [services.clone()];
+    assert_eq!(
+        ids(&today, &listed),
+        [
+            "stale entry blyg-app/src/main.rs url-scheme",
+            "missing deeplink::parse"
+        ]
+    );
+    let writing = (
+        "blyg-app/src/main.rs".to_string(),
+        "    cx.on_open_urls(move |urls| { backend.create_draft(Kind::Fragment, &urls[0]); });\n"
+            .to_string(),
+    );
+    let files = [services.clone(), deeplink.clone(), writing];
+    assert_eq!(
+        ids(&files, &listed),
+        [
+            "writes-reach blyg-app/src/main.rs",
+            "unparsed url-scheme blyg-app/src/main.rs"
+        ]
+    );
+    let good = (
+        "blyg-app/src/main.rs".to_string(),
+        "    cx.on_open_urls(|urls| for u in urls { deeplink::parse(&u).map(open) });\n"
+            .to_string(),
+    );
+    assert_eq!(
+        ids(&[services, deeplink, good.clone()], &listed),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        ids(&[good], &parse_baseline("")),
+        [
+            "entry blyg-app/src/main.rs url-scheme",
+            "missing deeplink::parse"
+        ]
+    );
+}
+
+#[test]
+fn a_parser_is_held_to_the_law() {
+    #[derive(Debug, PartialEq)]
+    enum R {
+        Open(String),
+    }
+    // Panics on a percent sign it can't decode.
+    let panicky = |u: &str| -> Option<R> {
+        let rest = u.strip_prefix("blygger://open/")?;
+        let i = rest.find('%').map_or(rest.len(), |i| i + 3);
+        Some(R::Open(rest[..i].to_string()))
+    };
+    let to_url = |r: &R| match r {
+        R::Open(id) => format!("blygger://open/{id}"),
+    };
+    assert!(
+        parse_law(panicky, to_url, "blygger://open/a%")
+            .unwrap_err()
+            .contains("panicked")
+    );
+    // Writes a URL it then reads as another route.
+    let plain = |u: &str| {
+        u.strip_prefix("blygger://open/")
+            .map(|s| R::Open(s.to_string()))
+    };
+    let with_slash = |r: &R| match r {
+        R::Open(id) => format!("blygger://open/{id}/"),
+    };
+    assert!(
+        parse_law(plain, with_slash, "blygger://open/ab")
+            .unwrap_err()
+            .contains("parses to")
+    );
+    assert_eq!(parse_law(plain, to_url, "blygger://open/ab"), Ok(()));
+    // A refusal is fine.
+    assert_eq!(
+        parse_law(|_| None::<R>, to_url, "javascript:alert(1)"),
+        Ok(())
+    );
+}
