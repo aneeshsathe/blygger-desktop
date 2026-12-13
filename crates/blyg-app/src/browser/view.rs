@@ -31,7 +31,7 @@ gpui_kit::actions!(
         BrowserForward,
         BrowserReload,
         BrowserAddress,
-        /// --- capture --- ⇧⌘C / Post › Clip Page to Draft / "✂ Clip".
+        /// --- capture --- ⇧⌘X / Post › Clip Page to Draft / "✂ Clip".
         ClipPage
     ]
 );
@@ -1545,7 +1545,7 @@ impl MainView {
                     "browser-clip",
                     "✂ Clip",
                     has_page || tour_page,
-                    crate::keymap::hint("Clip the page (or the passage selected on it) into your draft, with its link  ⇧⌘C"),
+                    crate::keymap::hint("Clip the page (or the passage selected on it) into your draft, with its link  ⇧⌘X"),
                 )
                 .on_mouse_down(MouseButton::Left, keep_selection())
                 .on_click(cx.listener(|this, _, window, cx| this.browser_clip(window, cx))),
@@ -1588,7 +1588,7 @@ impl MainView {
             }
             return;
         }
-        // An installed extension's macro, through the ⇧⌘P palette.
+        // An installed extension's macro, through the ⌃⌘P palette.
         if scenario == Scene::BrMacroExt {
             if n == 0 {
                 self.macro_ext_demo(window, cx);

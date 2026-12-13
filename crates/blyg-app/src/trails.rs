@@ -12,7 +12,7 @@
 //!   × takes it off) and "stop 2 of 4" for the post in front of you.
 //! - Trails are listed under **Trails** in the Reader's sources pane; a
 //!   trail as the source lists its stops in its order, so j/k walk it.
-//! - ⌥⌘T (Blyg › Publish Trail…) writes the trail as a thread, `# name`
+//! - ⇧⌘T (Blyg › Publish Trail…) writes the trail as a thread, `# name`
 //!   then `![[id | why]]` per stop with a blank line between, into a new
 //!   draft in the editor. Nothing is published until you publish it (⌘⏎).
 //!   `h` on that sheet makes a hopper of the stops instead (private, like
@@ -53,7 +53,7 @@ pub struct Field {
     pub ask: Ask,
 }
 
-/// The ⌥⌘T sheet.
+/// The ⇧⌘T sheet.
 pub struct PublishSheet {
     pub focus: FocusHandle,
     pub busy: bool,
@@ -452,7 +452,7 @@ impl MainView {
 
     // ------------------------------------------------------------ publish
 
-    /// ⌥⌘T: the publish sheet for the current trail.
+    /// ⇧⌘T: the publish sheet for the current trail.
     pub(crate) fn open_trail_publish(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.reading.trails.publish.is_some() {
             return self.close_trail_publish(window, cx);
@@ -785,7 +785,7 @@ impl MainView {
                     }
                 }))
         });
-        let hint = crate::keymap::hint("t add · ⇧T new · ⌥⌘T publish…");
+        let hint = crate::keymap::hint("t add · ⇧T new · ⇧⌘T publish…");
         let field = trails.field.as_ref().map(|f| {
             div()
                 .flex_1()

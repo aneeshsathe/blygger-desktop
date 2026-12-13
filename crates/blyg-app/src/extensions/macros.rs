@@ -1,4 +1,4 @@
-//! --- extensions --- Browser macros in the ⇧⌘P palette, and the window's
+//! --- extensions --- Browser macros in the ⌃⌘P palette, and the window's
 //! side of `burrow/browser.page` and `burrow/browser.open`
 //! (docs/EXTENSIONS.md § Browser: capture and macros).
 //!
@@ -343,7 +343,7 @@ impl MainView {
     /// end to end. The config enables an installed fixture extension whose
     /// site is the fixture at `BLYGGER_DEMO_URL` on 127.0.0.1 (never a real
     /// site). Signs in there with the fixture's own button, opens a
-    /// published post, chooses the macro's ⇧⌘P row (so `macro.prepare`
+    /// published post, chooses the macro's ⌃⌘P row (so `macro.prepare`
     /// runs), and lets the sheets answer themselves; then prints what the
     /// fixture's `#posted` list holds and quits.
     pub(crate) fn macro_ext_demo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -393,7 +393,7 @@ impl MainView {
                 })
             });
             pause(1500).await;
-            // A published post in the editor, then ⇧⌘P and the macro's row.
+            // A published post in the editor, then ⌃⌘P and the macro's row.
             let row = this
                 .update_in(cx, |v, window, cx| {
                     let item = v

@@ -324,7 +324,7 @@ shows, or the whole stream. A search narrows it to the matches. It asks
 first, with the count (*Mark 37 posts in Rue read?*): ⏎ marks them, esc
 cancels. It's also **Mark All Read…** in a subscription's, folder's or
 hopper's right-click menu, **Mark All Read in …** in the sources pane's own
-menu, **Blyg › Mark All Read…**, and in the command palette (⇧⌘P). **u**
+menu, **Blyg › Mark All Read…**, and in the command palette (⌃⌘P). **u**
 marks a post unread again.
 
 ![Picking posts in the Reader](screenshots/reader-picks.png)
@@ -407,7 +407,7 @@ one is there: yours and other people's, in your order.
   take it off) and "stop 2 of 4" for the post in front of you.
 - The Reader's sources pane lists your trails under **Trails**. Pick one and
   the list shows its stops in order, so j/k walk it.
-- **⌥⌘T** (Blyg › Publish Trail…) writes the trail as a thread of quotes,
+- **⇧⌘T** (Blyg › Publish Trail…) writes the trail as a thread of quotes,
   `# name` then `![[id | why]]` for each stop, into a new draft. Nothing is
   published until you publish it. **h** on that sheet makes a private
   hopper of the stops instead.

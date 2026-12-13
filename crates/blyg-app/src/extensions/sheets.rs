@@ -1,4 +1,4 @@
-//! --- extensions --- The ⇧⌘P Extensions palette (in the style of the ⌘G
+//! --- extensions --- The ⌃⌘P Extensions palette (in the style of the ⌘G
 //! AI palette), the consent sheet (the Publish/Delete sheets' chrome) and
 //! the Manage extensions sheet.
 
@@ -137,7 +137,7 @@ impl MainView {
         rows
     }
 
-    /// ⇧⌘P: open (or close) the palette.
+    /// ⌃⌘P: open (or close) the palette.
     pub(crate) fn ext_toggle_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if matches!(self.ext.overlay, Some(Overlay::Palette { .. })) {
             return self.ext_close(window, cx);
@@ -231,7 +231,7 @@ impl MainView {
         self.ext_run(row.action, window, cx);
     }
 
-    /// Run a palette row's action (this palette's, or ⇧⌘P's Extensions
+    /// Run a palette row's action (this palette's, or ⌃⌘P's Extensions
     /// group: `palette.rs`).
     pub(crate) fn ext_run(
         &mut self,

@@ -370,7 +370,7 @@ scenes! {
     }
     /// extensions/mod.rs (--- ux 0.28 ---): cross-post on and allowed, a
     /// published post edited, ⌘⏎: the Publish sheet's "Then cross-post to";
-    /// `-palette`: ⇧⌘P on that post instead (its on/off rows)
+    /// `-palette`: ⌃⌘P on that post instead (its on/off rows)
     Extensions {
         ExtAutoCrosspost = "ext-auto-crosspost",
         ExtAutoCrosspostPalette = "ext-auto-crosspost-palette",

@@ -1,6 +1,6 @@
 //! --- extensions --- The config lines consent and Settings write, and the
 //! window driving a real `Host` running the real bundled markdown-notes
-//! over a temporary vault of invented notes: consent, the ⇧⌘P palette,
+//! over a temporary vault of invented notes: consent, the ⌃⌘P palette,
 //! the notes library in the drawer (browse, search, open, edit, save, a
 //! save refused when the file changed on disk, a new note), copying into a
 //! post, "Save selection to notes", and the quote picker's notes chip.
@@ -416,7 +416,7 @@ fn the_palette_lists_commands_libraries_and_manage(cx: &mut TestAppContext) {
     assert!(notes.missing.is_empty());
     cx.simulate_keystrokes("escape");
     assert!(view.read_with(cx, |v, _| v.ext.overlay.is_none()));
-    // ⇧⌘P twice closes it.
+    // ⌃⌘P twice closes it.
     cx.dispatch_action(crate::app::extensions::ShowExtensions);
     cx.dispatch_action(crate::app::extensions::ShowExtensions);
     assert!(view.read_with(cx, |v, _| v.ext.overlay.is_none()));
@@ -720,7 +720,7 @@ fn settings_point_markdown_notes_at_a_folder_and_ask(cx: &mut TestAppContext) {
 
 mod macros {
     //! The bundled cross-post extension, running for real (this test
-    //! binary as its process): its ⇧⌘P row, `macro.prepare`, the Preview
+    //! binary as its process): its ⌃⌘P row, `macro.prepare`, the Preview
     //! sheet; and the window's side of `burrow/browser.page` and
     //! `burrow/browser.open`. The browser pane is a stub surface; nothing
     //! loads a real website (the Preview sheet comes before any load, and
@@ -857,7 +857,7 @@ mod macros {
         })
     }
 
-    /// ⇧⌘P, then the macro's row.
+    /// ⌃⌘P, then the macro's row.
     fn choose_macro(view: &Entity<MainView>, cx: &mut VisualTestContext) {
         view.update_in(cx, |v, window, cx| v.ext_toggle_palette(window, cx));
         let i = view.read_with(cx, |v, _| {
@@ -1056,7 +1056,7 @@ mod macros {
         assert!(second.is_empty(), "queued again: {second:?}");
     }
 
-    /// --- ux 0.28 --- Keyboard only: ⇧⌘P and a few letters turn
+    /// --- ux 0.28 --- Keyboard only: ⌃⌘P and a few letters turn
     /// automatic cross-posting on for the open post, ⌘⏎ brings the Publish
     /// sheet with the note field taking keys, and ⏎ publishes and starts
     /// the run (its Preview sheet). No mouse anywhere.
@@ -1079,7 +1079,7 @@ mod macros {
         let post = fake.create_draft(Kind::Fragment, POST).unwrap();
         view.update_in(cx, |v, window, cx| v.open(&post, window, cx));
         cx.run_until_parked();
-        cx.simulate_keystrokes(&crate::keymap::keys("cmd-shift-p"));
+        cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-p"));
         cx.run_until_parked();
         cx.simulate_input("automatically substack");
         cx.run_until_parked();
@@ -1121,7 +1121,7 @@ mod macros {
 
     /// --- auto cross-post --- The Publish sheet's "Then cross-post to"
     /// chips are clicked, not keyed: the keyboard's way to a site is the
-    /// palette (⇧⌘P, "automatically", ⏎), and the line under the chips says
+    /// palette (⌃⌘P, "automatically", ⏎), and the line under the chips says
     /// so, as each platform spells the key. A chip names its site and tick
     /// only (no ⌥ digit: those keys are the reading layout's on Windows).
     #[gpui_kit::test]
@@ -1174,7 +1174,7 @@ mod macros {
         // The line: the palette's key, as each platform spells it.
         let mac = spelled_as(Platform::Mac, super::super::auto_crosspost::keys_hint);
         assert!(
-            mac.starts_with("Or ⇧⌘P and type “automatically” to pick one by keyboard."),
+            mac.starts_with("Or ⌃⌘P and type “automatically” to pick one by keyboard."),
             "{mac}"
         );
         let win = spelled_as(Platform::Windows, super::super::auto_crosspost::keys_hint);

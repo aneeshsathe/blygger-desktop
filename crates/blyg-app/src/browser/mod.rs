@@ -13,7 +13,7 @@
 //! - `blocklist` + `rules` (macOS only, [`blocking_available`]): uBlock
 //!   Origin's default lists as WebKit content
 //!   blockers, per-site shield in `state.json`, `content-blocking` config.
-//! - `capture`: Clip Page (✂ Clip, ⇧⌘C): the page as Markdown into a
+//! - `capture`: Clip Page (✂ Clip, ⇧⌘X): the page as Markdown into a
 //!   draft; the same `PageCapture` that `burrow/browser.page` answers.
 //! - `automation`: running an extension's macro in the pane (the Preview
 //!   and Post sheets, the insert chain), over `surface::BrowserSurface`.

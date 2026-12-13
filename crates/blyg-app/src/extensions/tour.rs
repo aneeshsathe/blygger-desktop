@@ -5,7 +5,7 @@
 //! real bundled markdown-notes, reading-time and inspect over invented
 //! notes in `<data dir>/tour-sample/`: two folders allowed and one not yet (its
 //! chip in the warning colour), and the reading slots on the sample
-//! reading list, and cross-post, so the Publish sheet and ⇧⌘P show its
+//! reading list, and cross-post, so the Publish sheet and ⌃⌘P show its
 //! sites (the sample published post has one turned on). Its macros and
 //! "Open <site>" rows are refused in the tour: they would load a real
 //! website (`ext_tour_refuses_run`).

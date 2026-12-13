@@ -17,7 +17,7 @@ too.
 
 Then comes an optional **interactive tour** of the real window: each step
 highlights a part of it and waits for you to press the key (⌘N, ⌘T, ⌘⏎, ⌘3,
-⌘G, ⌘Y, ⌘R, ⌘J, ⌘K, ⇧⌘C, ⇧⌘P, ⌥⌘F…). The first tour screen offers:
+⌘G, ⌘Y, ⌘R, ⌘J, ⌘K, ⇧⌘X, ⌃⌘P, ⌥⌘F…). The first tour screen offers:
 
 - **Quick tour** (⏎): the essentials in a couple of minutes: search, a new
   post, autosave, fragments and threads, publishing, versions, reading, and

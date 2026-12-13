@@ -67,9 +67,9 @@ pub enum Key {
     LineageRing,
     /// ⌘N (New Post): an empty editor.
     NewPost,
-    /// ✂ Clip or ⇧⌘C in the browser pane.
+    /// ✂ Clip or ⇧⌘X in the browser pane.
     Clip,
-    /// The ⇧⌘P Extensions palette is open.
+    /// The ⌃⌘P Extensions palette is open.
     ExtPalette,
     /// The Manage extensions sheet is open.
     ExtManage,
@@ -115,14 +115,14 @@ pub enum Key {
     /// A hover card is showing over a `[[…]]` in the editor.
     HoverCard,
     // --- flow ---
-    /// The command palette opened (⇧⌘P, View › Command Palette…).
+    /// The command palette opened (⌃⌘P, View › Command Palette…).
     Palette,
     /// Focus mode turned on (⌥⌘F, View › Focus).
     Focus,
     /// Serendipity's card is showing in ⌘N's empty editor.
     Serendipity,
     // --- tangles ---
-    /// A post is going on a trail (`t`: the why field is open), or ⌥⌘T.
+    /// A post is going on a trail (`t`: the why field is open), or ⇧⌘T.
     Trail,
     // --- studio parity (0.19.0) ---
     /// Blyg › Site… is open.
@@ -321,7 +321,7 @@ pub enum Setup {
     /// The browser pane on its sample page, with a sample macro "running"
     /// in it (nothing runs).
     CrossPost,
-    /// The ⇧⌘P Extensions palette, open.
+    /// The ⌃⌘P Extensions palette, open.
     Palette,
     /// --- auto cross-post --- Posts, the sample's published post open and
     /// set to cross-post to Bluesky (for the session; the tour's sample
@@ -809,14 +809,14 @@ pub const STEPS: &[Step] = &[
         since: "0.18.0",
         title: ui_text("Every command, by name"),
         caption: ui_text(
-            "⇧⌘P opens the command palette: every action, theme, font, blyg and hopper, and \
+            "⌃⌘P opens the command palette: every action, theme, font, blyg and hopper, and \
              your posts by title. Type a few letters (“undo edits” finds Discard Changes); \
              each row shows its key, and a theme or font row shows itself on the window as you \
              move to it. ⏎ runs it, ⌘⏎ runs it and keeps the palette open, and the last ten \
              come first.",
         ),
         keys: &[Key::Palette],
-        key_label: ui_text("⇧⌘P"),
+        key_label: ui_text("⌃⌘P"),
         region: Region::Whole,
         button: None,
         setup: Setup::Posts,
@@ -881,7 +881,7 @@ pub const STEPS: &[Step] = &[
         caption: ui_text(
             "A trail is a path through posts you chose to keep. t adds the selected post, with a \
              word on why (⏎ keeps it, esc skips); ⇧T starts another trail. The trail bar walks \
-             it, and ⌥⌘T writes it as a thread of quotes in a new draft: nothing is published \
+             it, and ⇧⌘T writes it as a thread of quotes in a new draft: nothing is published \
              until you publish it.",
         ),
         keys: &[Key::Trail],
@@ -1149,7 +1149,7 @@ pub const STEPS: &[Step] = &[
                   toolbar on, Aa at the editor's top right does too): strike, superscript, \
                   subscript, highlight, a task list, a table, and the size of the image the \
                   caret is on. Each button is one edit, so one Undo takes it back, and each \
-                  is in the Format menu and the command palette (⇧⌘P).",
+                  is in the Format menu and the command palette (⌃⌘P).",
         ),
         keys: &[Key::FormatRow],
         key_label: ui_text("Edit › Format › Formatting Buttons"),
@@ -1538,14 +1538,13 @@ pub const STEPS: &[Step] = &[
         id: "agentic-driver",
         since: "0.31.0",
         title: ui_text("Who writes the Agentic feed"),
-        // Windows' keys are overrides (`keymap.rs`), not a respelling:
-        // Ctrl+Shift+E drafts a change note there.
-        caption: ui_text_per_platform(
+        // Windows' keys are overrides (`keymap.rs`), which the respelling
+        // follows: Ctrl+Shift+J and Ctrl+Shift+X there.
+        caption: ui_text(
             "Your blyg says who writes its Agentic feed, in Blyg › AI on Your Blyg…: its built-in digest (highlights and busy conversations from what you follow, hourly, daily or weekly), an external agent with a token (Burrow's ⌥⌘E is one), or nobody. The digest also brings mentions from blygs you don't follow and newly active blygs, each with Subscribe. This sample blyg uses the digest: Regenerate now writes a fresh edition. Press ⇧⌘E.",
-            "Your blyg says who writes its Agentic feed, in Blyg › AI on Your Blyg…: its built-in digest (highlights and busy conversations from what you follow, hourly, daily or weekly), an external agent with a token (Burrow's Ctrl+Shift+J is one), or nobody. The digest also brings mentions from blygs you don't follow and newly active blygs, each with Subscribe. This sample blyg uses the digest: Regenerate now writes a fresh edition. Press Ctrl+Shift+X.",
         ),
         keys: &[Key::AgenticRegenerate],
-        key_label: ui_text_per_platform("⇧⌘E", "Ctrl+Shift+X"),
+        key_label: ui_text("⇧⌘E"),
         region: Region::Reader,
         button: None,
         setup: Setup::AgenticDigest,
@@ -1897,11 +1896,11 @@ pub const STEPS: &[Step] = &[
         since: "0.10.0",
         title: ui_text("✂ Clip a page into your draft"),
         caption: ui_text(
-            "⇧⌘C, or ✂ Clip in the pane's bar, quotes the page (or the passage you \
+            "⇧⌘X, or ✂ Clip in the pane's bar, quotes the page (or the passage you \
                   selected on it) in your draft, with its title and link. Clip the sample.",
         ),
         keys: &[Key::Clip],
-        key_label: ui_text("⇧⌘C"),
+        key_label: ui_text("⇧⌘X"),
         region: Region::BrowserChrome,
         button: None,
         setup: Setup::Browser,
@@ -1938,12 +1937,12 @@ pub const STEPS: &[Step] = &[
         caption: ui_text(
             "With cross-post on, the Publish sheet has “Then cross-post to”: tick a site (⌥ and \
                   its number), and each time you publish that post Burrow starts its \
-                  cross-post by itself, one site after another. Press ⇧⌘P: this post has an \
+                  cross-post by itself, one site after another. Press ⌃⌘P: this post has an \
                   on/off row per site there too, Bluesky on. It only starts the run: you \
                   still check the text and click Post. (A sample: nothing runs.)",
         ),
         keys: &[Key::Palette],
-        key_label: ui_text("⇧⌘P"),
+        key_label: ui_text("⌃⌘P"),
         region: Region::Whole,
         button: None,
         setup: Setup::AutoCrossPost,

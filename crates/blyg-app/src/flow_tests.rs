@@ -112,7 +112,7 @@ fn palette_open(view: &Entity<MainView>, cx: &mut VisualTestContext) -> bool {
 fn the_palette_finds_actions_by_alias_with_keys_and_reasons(cx: &mut TestAppContext) {
     let (view, _, cx) = setup(cx);
     open(&view, cx, PUBLIC);
-    keys(cx, "cmd-shift-p");
+    keys(cx, "ctrl-cmd-p");
     assert!(palette_open(&view, cx));
     assert!(cx.debug_bounds("palette").is_some(), "drawn");
     // Typed into its own field, not the editor.
@@ -138,9 +138,9 @@ fn the_palette_finds_actions_by_alias_with_keys_and_reasons(cx: &mut TestAppCont
         assert!(v.toast.as_ref().is_some_and(|t| t.text.contains("Discard")));
         let _ = cx;
     });
-    // ⇧⌘P twice closes it too.
-    keys(cx, "cmd-shift-p");
-    keys(cx, "cmd-shift-p");
+    // ⌃⌘P twice closes it too.
+    keys(cx, "ctrl-cmd-p");
+    keys(cx, "ctrl-cmd-p");
     assert!(!palette_open(&view, cx));
 }
 
@@ -149,7 +149,7 @@ fn the_palette_runs_actions_themes_and_posts_and_remembers(cx: &mut TestAppConte
     let (view, _, cx) = setup(cx);
     open(&view, cx, DRAFT);
     // An action: Full Editor (⌘3).
-    keys(cx, "cmd-shift-p");
+    keys(cx, "ctrl-cmd-p");
     cx.simulate_input("full editor");
     cx.run_until_parked();
     assert_eq!(shown(&view, cx)[0].0, "Full Editor");
@@ -158,7 +158,7 @@ fn the_palette_runs_actions_themes_and_posts_and_remembers(cx: &mut TestAppConte
     assert_eq!(view.read_with(cx, |v, _| v.studio.view), ViewMode::Studio);
 
     // A theme, with ⌘⏎: it runs and the palette stays.
-    keys(cx, "cmd-shift-p");
+    keys(cx, "ctrl-cmd-p");
     cx.simulate_input("theme kumiko");
     cx.run_until_parked();
     assert_eq!(shown(&view, cx)[0].0, "Theme: Kumiko");
@@ -171,7 +171,7 @@ fn the_palette_runs_actions_themes_and_posts_and_remembers(cx: &mut TestAppConte
     keys(cx, "escape");
 
     // The empty field: the last commands first, newest first.
-    keys(cx, "cmd-shift-p");
+    keys(cx, "ctrl-cmd-p");
     let rows = shown(&view, cx);
     assert_eq!(rows[0].0, "Theme: Kumiko");
     assert_eq!(rows[1].0, "Full Editor");
@@ -197,7 +197,7 @@ fn the_palette_runs_actions_themes_and_posts_and_remembers(cx: &mut TestAppConte
 #[gpui_kit::test]
 fn the_palette_has_every_group(cx: &mut TestAppContext) {
     let (view, _, cx) = setup(cx);
-    keys(cx, "cmd-shift-p");
+    keys(cx, "ctrl-cmd-p");
     let groups: Vec<&'static str> = view.read_with(cx, |v, _| {
         let o = v.cmd_palette.open.as_ref().unwrap();
         let mut g: Vec<&'static str> = o.entries.iter().map(|e| e.group).collect();

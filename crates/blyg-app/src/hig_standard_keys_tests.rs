@@ -632,7 +632,11 @@ fn palette_trail_and_clip_left_the_reserved_keys() {
         ("PublishTrail", "cmd-shift-t", "alt-ctrl-t"),
         ("ClipPage", "cmd-shift-x", "ctrl-shift-c"),
     ] {
-        assert_eq!(key(Platform::Mac, action), vec![mac.to_string()], "{action} on a Mac");
+        assert_eq!(
+            key(Platform::Mac, action),
+            vec![mac.to_string()],
+            "{action} on a Mac"
+        );
         assert_eq!(
             key(Platform::Windows, action),
             vec![windows.to_string()],

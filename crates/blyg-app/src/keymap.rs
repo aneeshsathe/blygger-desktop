@@ -852,9 +852,10 @@ pub fn mac_table() -> Vec<Keybind> {
         ),
         // --- end own posts ---
         // --- trails --- (`t` / ⇧T on the reading screen are its own keys,
-        // in reading_key_down; ⌥⌘T is free in gpui-base's inputs)
+        // in reading_key_down; ⇧⌘T is ⇧T with ⌘. Not ⌥⌘T, the HIG's Show/Hide
+        // Toolbar. Ctrl+Alt+T on Windows, see WINDOWS_OVERRIDES)
         kb!(
-            "alt-cmd-t",
+            "cmd-shift-t",
             Main,
             PublishTrail,
             "Publish trail…: the current trail as a thread draft (t / ⇧T in Reading add stops)",
@@ -1239,9 +1240,10 @@ pub fn mac_table() -> Vec<Keybind> {
             "Browser pane: edit the address",
             None
         ),
-        // --- capture ---
+        // --- capture --- (⇧⌘X: the page cut out, ✂. Not ⇧⌘C, the HIG's Show
+        // Colors. Ctrl+Shift+C on Windows, see WINDOWS_OVERRIDES)
         kb!(
-            "cmd-shift-c",
+            "cmd-shift-x",
             Browser,
             ClipPage,
             "Browser pane: clip the page (or the passage selected on it) into the draft",
@@ -1326,7 +1328,7 @@ pub fn mac_table() -> Vec<Keybind> {
         // --- extensions --- the commands extensions add, their libraries,
         // and Manage extensions.
         // The commands, libraries and Manage extensions are the command
-        // palette's Extensions group too (⇧⌘P).
+        // palette's Extensions group too (⌃⌘P).
         menu_only!(
             ShowExtensions,
             "Extensions: run an extension's command, browse its notes, manage them",
@@ -1346,8 +1348,11 @@ pub fn mac_table() -> Vec<Keybind> {
         ),
         // --- end contacts ---
         // --- palette --- every action, theme, font, blyg, hopper and post
+        // (⌃⌘P: P for palette, a modifier away from the ⇧⌘P it was, which is
+        // the HIG's Page Setup; ⌘K is Quote. Ctrl+Shift+P on Windows, see
+        // WINDOWS_OVERRIDES)
         kb!(
-            "cmd-shift-p",
+            "ctrl-cmd-p",
             Main,
             ShowPalette,
             "Command palette: every action, theme, font, blyg, hopper and post, by name",
@@ -1540,6 +1545,13 @@ const WINDOWS_OVERRIDES: &[(&str, &str)] = &[
     ("ctrl-cmd-b", "alt-b"),
     ("ctrl-cmd-i", "alt-i"),
     ("ctrl-cmd-m", "alt-m"),
+    // --- palette --- --- trails --- --- capture --- The Mac keys left ⇧⌘P,
+    // ⌥⌘T and ⇧⌘C, which the HIG reserves on a Mac; Windows reserves none of
+    // them, so it keeps them. ⌃⌘P would fold into Ctrl+P (Print), ⇧⌘T into
+    // Ctrl+Shift+T (the tray), ⇧⌘X into Ctrl+Shift+X (Regenerate).
+    ("ctrl-cmd-p", "ctrl-shift-p"),
+    ("cmd-shift-t", "ctrl-alt-t"),
+    ("cmd-shift-x", "ctrl-shift-c"),
     // BLYGGER_FAKE's two (Polish ó and ć): function keys type nothing.
     ("ctrl-alt-cmd-o", "ctrl-shift-f11"),
     ("ctrl-alt-cmd-c", "ctrl-shift-f12"),
@@ -1547,7 +1559,13 @@ const WINDOWS_OVERRIDES: &[(&str, &str)] = &[
 
 /// The pure part of `platform_key`.
 pub fn respell_for_windows(key: &str) -> String {
-    if let Some((_, win)) = WINDOWS_OVERRIDES.iter().find(|(mac, _)| *mac == key) {
+    // In any modifier order: a hint's ⇧⌘X reads as `shift-cmd-x`, the
+    // table's row as `cmd-shift-x`.
+    let n = normalize(key);
+    if let Some((_, win)) = WINDOWS_OVERRIDES
+        .iter()
+        .find(|(mac, _)| *mac == key || normalize(mac) == n)
+    {
         return win.to_string();
     }
     let (body, minus) = match key.strip_suffix("--") {
@@ -2539,6 +2557,8 @@ mod tests {
         assert_eq!(respell_for_windows("cmd-l"), "ctrl-l");
         assert_eq!(respell_for_windows("cmd-shift-,"), "ctrl-shift-,");
         assert_eq!(respell_for_windows("ctrl-alt-cmd-t"), "ctrl-alt-t");
+        // An override holds in a hint's modifier order too (⇧⌘X).
+        assert_eq!(respell_for_windows("shift-cmd-x"), "ctrl-shift-c");
         assert_eq!(respell_for_windows("cmd--"), "ctrl--");
         assert_eq!(respell_for_windows("cmd-shift--"), "ctrl-shift--");
         assert_eq!(respell_for_windows("alt-up"), "alt-up");

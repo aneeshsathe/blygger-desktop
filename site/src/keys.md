@@ -15,7 +15,7 @@ has no key: use Menu › Post › Discard Changes… or the toolbar.
 The app's tooltips, menu and `+list-keybinds` show the Windows
 keys.
 
-**⇧⌘P** opens the command palette: every action below, plus themes, fonts,
+**⌃⌘P** opens the command palette: every action below, plus themes, fonts,
 blygs, hoppers, extension commands and your posts, found by typing part of a
 name. Each row shows its key, so it's also a way to learn them. ⏎ runs a row,
 ⌘⏎ runs it and keeps the palette open. Highlighting a theme or font row

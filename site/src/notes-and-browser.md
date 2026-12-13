@@ -76,7 +76,7 @@ The pane has back, forward and reload (⌘[ ⌘] ⌘R), an address field (⌘L),
 browser), **→ Notes**, **→ Draft** (which reads **❝ Quote → Draft**
 while text is selected on the page), and **✂ Clip**.
 
-- **✂ Clip** (⇧⌘C, or Post › Clip Page to Draft) quotes the passage you
+- **✂ Clip** (⇧⌘X, or Post › Clip Page to Draft) quotes the passage you
   selected on the page, or else the page's main article, in your draft, with
   the page's title and link. With no draft open it starts a new one (a thread
   when the clip is longer than a fragment).
