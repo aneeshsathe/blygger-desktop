@@ -201,16 +201,51 @@ async function pages(path, query, limit, want = Infinity) {
 // when the list moved, and as deep as the list shows. One read at a time;
 // a failed one waits a minute.
 let rankBusy = false, rankWait = 0;
+// A list that moved under a rank already drawn keeps what it shows until
+// its rank is in (`plan.hold`, src/web_feed.rs `wr_rank_plan`), for at
+// most RANK_HOLD_MAX_MS: drawn at once, what came in went on top, pushed
+// the page's last cards off, and the rank moved both back a moment later.
+const RANK_HOLD_MAX_MS = 1500;
+let rankHeld = false, rankHoldT = 0;
+function rankLetGo() {
+  clearTimeout(rankHoldT);
+  if (!rankHeld) return false;
+  rankHeld = false;
+  return true;
+}
+/** Read the rank when it's due. True while the stream should keep what
+    it shows (desk.js and phone.js then don't redraw it). */
 export function rankEnsure(need) {
-  if (!S.live || !S.B || rankBusy || Date.now() < rankWait || S.B.is_offline()) return;
-  if (S.readingIn === false) return; // the reading list is being read (live.js)
+  if (!S.live || !S.B || Date.now() < rankWait || S.B.is_offline()) return rankHeld;
+  if (S.readingIn === false) return false; // the reading list is being read (live.js)
+  if (rankBusy) {
+    // The list came in while a rank was being read: that read ranks the
+    // list before (`wr_rank_loaded_at` leaves it stale), so hold what's
+    // shown for the read after it.
+    if (!rankHeld && JSON.parse(S.B.wr_rank_plan(need))?.hold) rankHold();
+    return rankHeld;
+  }
   const plan = JSON.parse(S.B.wr_rank_plan(need));
-  if (!plan) { fillDone(); return; } // the list is in, its rank too: draw it
+  if (!plan) { fillDone(); return false; } // the list is in, its rank too: draw it
   rankBusy = true;
+  if (plan.hold) rankHold();
+  let changed = false;
   pages(plan.path, plan.query, plan.limit, plan.rows).then((got) => {
     if (!got) { rankWait = Date.now() + 60_000; return; }
-    if (JSON.parse(S.B.wr_rank_loaded(got.json, got.complete)).changed) S.render();
-  }).finally(() => { rankBusy = false; fillDone(); });
+    changed = JSON.parse(S.B.wr_rank_loaded_at(got.json, got.complete, plan.gen)).changed;
+  }).finally(() => {
+    rankBusy = false;
+    // What was held is drawn now, ranked, even when the order stood (or
+    // held again, when the list came in during the read).
+    if (rankLetGo() || changed) S.render();
+    fillDone();
+  });
+  return rankHeld;
+}
+function rankHold() {
+  rankHeld = true;
+  clearTimeout(rankHoldT);
+  rankHoldT = setTimeout(() => { if (rankLetGo()) S.render(); }, RANK_HOLD_MAX_MS);
 }
 function rankRefresh() { rankEnsure(100); }
 // --- end reader order ---

@@ -9,7 +9,7 @@ import {
   finishPublish, conflictBanner,
   showPreview, editorBar, runTool, renderPicks, insertPick, renderPost, holdSentences,
   swipeCards, swipePosts, arrive, cardHtml, draw, drawMore, onNearEnd, settle,
-  shelfNote, shelfButton, publishState, keepPlace, drawList, placeDepth, orderBarHtml,
+  shelfNote, shelfButton, publishState, keepPlace, drawList, placeDepth, orderBarHtml, keptDepth,
 } from './core.js';
 import { setOffline, resetData, LOADING_HTML } from './desk.js';
 import { KEYS } from './keys.js';
@@ -82,6 +82,7 @@ window.addEventListener('popstate', (e) => {
 const PAGE = 40;
 let listN = PAGE * 2;    // Write rows drawn
 let streamN = PAGE;      // Read cards drawn
+let sgrown = 0;          // how much of streamN is keptDepth's: the rank isn't read deeper for it
 
 export function render({ loadEditor = false } = {}) {
   if (!S.B) return;
@@ -164,7 +165,8 @@ function renderStream() {
   const reading = pview === 'read';
   // A list come back to draws at least as deep as it was left.
   if (reading) streamN = Math.max(streamN, placeDepth(listId()));
-  const R = JSON.parse(S.B.reading_page(now(), $('#p-rq').value, unreadOnly, reading ? streamN : 0));
+  let asked = reading ? streamN : 0;
+  let R = JSON.parse(S.B.reading_page(now(), $('#p-rq').value, unreadOnly, asked));
   const u = $('#p-unreadOnly');
   u.textContent = `● ${R.unread} unread`;
   u.setAttribute('aria-pressed', String(unreadOnly));
@@ -173,12 +175,26 @@ function renderStream() {
   if (!reading) return;
   phoneChip(); // --- web-reading --- what the stream shows --- end web-reading ---
   if (agDraw($('#p-stream'), (k) => openReading(k))) { streamShown = 0; return; } // --- web-agentic ---
-  streamShown = R.rows.length;
-  rankEnsure(streamN); // --- reader order --- the blyg's rank, as deep as shown
-  drawList($('#p-stream'), orderBarHtml(JSON.parse(S.B.wr_order_control())) + (R.rows.length && !S.readingFill
-    ? R.rows.map(cardHtml).join('') + streamMore(R.total - R.rows.length)
-    : R.loading || S.readingFill ? LOADING_HTML
-    : `<p class="stream-empty">${esc(R.empty || (unreadOnly ? 'All read.' : 'Nothing matches.'))}</p>`), listId());
+  // --- reader order --- the blyg's rank, as deep as shown; a list that
+  // moved keeps what it shows until its rank is in (web-reading.js).
+  if (!rankEnsure(Math.max(1, streamN - sgrown)) || $('#p-stream')._listId !== listId()) {
+    // The same list drawn again keeps every card it showed: what came in
+    // above deepens the page (core.js `keptDepth`).
+    if ($('#p-stream')._listId === listId()) {
+      const was = streamN;
+      streamN = keptDepth(new Set(streamKeys()), streamN, (n) => {
+        if (n !== asked) { R = JSON.parse(S.B.reading_page(now(), $('#p-rq').value, unreadOnly, n)); asked = n; }
+        return R.rows.map((r) => r.key);
+      }, R.total - ($('#p-stream')._total ?? R.total));
+      sgrown += streamN - was;
+    }
+    streamShown = R.rows.length;
+    drawList($('#p-stream'), orderBarHtml(JSON.parse(S.B.wr_order_control())) + (R.rows.length && !S.readingFill
+      ? R.rows.map(cardHtml).join('') + streamMore(R.total - R.rows.length)
+      : R.loading || S.readingFill ? LOADING_HTML
+      : `<p class="stream-empty">${esc(R.empty || (unreadOnly ? 'All read.' : 'Nothing matches.'))}</p>`), listId());
+    $('#p-stream')._total = R.total;
+  }
 }
 const streamMore = (n) => (n > 0 ? `<p class="stream-more">${n} more…</p>` : '');
 let streamShown = 0; // Read cards on screen
@@ -186,9 +202,10 @@ let streamShown = 0; // Read cards on screen
     again). */
 function streamNext() {
   const R = JSON.parse(S.B.reading_range(now(), $('#p-rq').value, unreadOnly, streamShown, PAGE));
-  if (!R.rows.length || R.total <= streamShown) { streamN += PAGE; renderStream(); return; }
+  if (!R.rows.length || R.total <= streamShown) { streamN += PAGE; sgrown = 0; renderStream(); return; }
   streamShown += R.rows.length;
   streamN = streamShown;
+  sgrown = 0;
   drawMore($('#p-stream'), R.rows.map(cardHtml).join('') + streamMore(R.total - streamShown));
 }
 /** Back to the top of the stream: one page again. */
@@ -196,6 +213,7 @@ function streamNext() {
     place, core.js `drawList`). */
 function streamFromTop() {
   streamN = PAGE;
+  sgrown = 0;
 }
 
 let pvT;

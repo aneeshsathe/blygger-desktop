@@ -156,12 +156,21 @@ const LOCAL: &str = r#"{"local":true}"#;
 pub const STUB_UNMATCHED: &str = "That passage could not be matched to the version this node \
      holds, so the stub quotes the whole post. Choose the passage in the stub editor.";
 
+#[cfg(test)]
+thread_local! {
+    /// How many excerpts were worked out (each renders the post's
+    /// Markdown): counted where the work is done, for the work tests.
+    pub(crate) static EXCERPTS_MADE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// The post's text without its markup, for the stream's excerpt: its own
 /// words after the title (studio 0.80.0's rule, `excerpt_from_html`): a
 /// block quoted from another item is left out, unless the post is only
 /// that, and struck, raised and lowered text and images stay visible.
 fn excerpt(r: &ReadingItem, title: &str) -> String {
     const CHARS: usize = 220;
+    #[cfg(test)]
+    EXCERPTS_MADE.with(|n| n.set(n.get() + 1));
     let md = r.content_md.trim();
     // A thread's title is its first line, `# Title`, and `title` is that
     // line's *plain* text: compare the two the same way, or a heading
@@ -271,18 +280,24 @@ fn author(r: &ReadingItem) -> String {
 }
 
 impl Burrow {
-    /// The stream's excerpt for `r`, made once per version.
+    /// The stream's excerpt for `r`, made once per text: kept by a
+    /// fingerprint of what it's made from (the version, the title, the
+    /// Markdown and the HTML), so a list read again works out only the
+    /// rows that are new or changed. Each one renders the post's Markdown,
+    /// which is most of what a cold open spends drawing the stream.
     fn excerpt_of(&self, r: &ReadingItem, title: &str) -> String {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (r.version, title, &r.content_md, &r.content_html).hash(&mut h);
+        let print = h.finish();
         let key = key_of(r);
-        if let Some((v, e)) = self.excerpts.borrow().get(&key)
-            && *v == r.version
+        if let Some((p, e)) = self.excerpts.borrow().get(&key)
+            && *p == print
         {
             return e.clone();
         }
         let e = excerpt(r, title);
-        self.excerpts
-            .borrow_mut()
-            .insert(key, (r.version, e.clone()));
+        self.excerpts.borrow_mut().insert(key, (print, e.clone()));
         e
     }
 
