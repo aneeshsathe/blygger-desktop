@@ -1,0 +1,8 @@
+# O3 hit targets under 20×20 pt today, in the scenes
+# `crates/blyg-app/src/hig_visual_tests/hit_targets_tests.rs` measures. HIG plan
+# 03, M-C fixes these.
+# Lines only go. A better figure fails until its line is updated; a worse
+# one fails and is fixed in the code, never by lowering the line.
+# `<scene> | <debug selector> | <width>×<height> pt`
+reader | src-disclose-fld-friends | 10.0×14.5 pt
+reader | src-disclose-fld-gardens | 10.0×14.5 pt

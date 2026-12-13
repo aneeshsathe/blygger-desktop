@@ -40,6 +40,8 @@ mod hig_scan_tests;
 mod hig_standard_keys_tests;
 #[cfg(test)]
 mod hig_toggle_state_tests;
+#[cfg(test)]
+mod hig_visual_tests;
 mod image_fit; // --- image resize --- shrink before upload (studio 0.78)
 mod images;
 #[cfg(test)]

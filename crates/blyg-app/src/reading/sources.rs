@@ -1701,6 +1701,10 @@ impl MainView {
                     .child(
                         div()
                             .id(SharedString::from(format!("src-disclose-{}", folder.id)))
+                            .debug_selector({
+                                let id = folder.id.clone();
+                                move || format!("src-disclose-{id}")
+                            })
                             .w(px(10.))
                             .flex_none()
                             .text_size(px(9.))
