@@ -152,6 +152,23 @@ fn a_quote_line_ends_the_list_item_above_it() {
     }
 }
 
+/// A `>` indented to the item's content column doesn't end it (pandoc and
+/// markdown-it agree), with words after it or none.
+#[test]
+fn a_quote_indented_into_a_list_item_stays_in_it() {
+    // A `>` indented to the item's content is a quote inside the item: the
+    // item goes on, the fence after it is the item's, and `x` ends both.
+    for t in [
+        "- item\n  >\n  ```\nx",
+        "- item\n   >\n  ```\nx",
+        "- item\n  > q\n  ```\nx",
+        "- item\n\n  > q\n  ```\nx",
+    ] {
+        assert!(!markdown_it_in_fence(t, t.len()), "{t:?}");
+        assert!(!in_fence(t, t.len()), "{t:?}");
+    }
+}
+
 #[test]
 fn the_quote_is_refused_in_code_blocks_and_says_why() {
     assert_eq!(QUOTE_IN_CODE, "A quote cannot go inside a code block.");
@@ -180,6 +197,8 @@ fn the_quote_is_refused_in_code_blocks_and_says_why() {
         "    ```\n|indented code isn't a fence",
         "> ```\n> code\nleft| the quote",
         "- ```\n  code\nleft| the list",
+        "- item\n  >\n  ```\nleft| the list",
+        "- item\n  > q\n  ```\nleft| the list",
     ] {
         assert_ne!(apply(t, blockquote_edit), "∅", "{t:?}");
     }
@@ -258,7 +277,7 @@ fn lines_and_selection(
 /// no code spans, no line indented four or more past its container.
 const FENCE_LINES: &[&str] = &[
     "```", "````", "~~~", "```js", "text", "", "> ```", "> text", ">", "> > ```", "- ```",
-    "- item", "  ```", "  text", "1. ```", "   ```",
+    "- item", "  ```", "  text", "1. ```", "   ```", "  >", "  > text",
 ];
 
 /// Prose with quotes, a transclusion, fences, list items and wide
