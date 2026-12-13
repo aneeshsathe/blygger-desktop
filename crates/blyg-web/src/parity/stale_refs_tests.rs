@@ -220,7 +220,7 @@ fn the_queue_shows_flags_with_a_word_diff_and_blocked_threads_by_class() {
     let flags = view["flags"].as_array().unwrap();
     assert_eq!(flags.len(), 1, "blocked entries aren't flags");
     assert_eq!(flags[0]["id"], "e1");
-    assert_eq!(flags[0]["judged"], "not judged");
+    assert_eq!(flags[0]["judged"], "meaning not checked");
     let diff = flags[0]["diff"].as_str().unwrap();
     assert!(
         diff.contains("<del>low</del>") || diff.contains("<del>low "),
@@ -278,6 +278,7 @@ fn editorial_actions_ask_first_for_what_cant_be_undone() {
     // Results in order: the refusals are said, the queue read again.
     b.sr_queue_loaded(200, &json!({ "entries": [] }).to_string());
     let out = v(b.sr_acted(
+        "notice",
         200,
         &json!({ "results": [
             { "thread": C, "ok": true, "version": 3 },
@@ -294,6 +295,7 @@ fn editorial_actions_ask_first_for_what_cant_be_undone() {
     );
     assert_eq!(v(b.sr_paths())["queue"], "/api/editorial-queue");
     let ok = v(b.sr_acted(
+        "mark",
         200,
         &json!({ "results": [{ "thread": C, "ok": true }] }).to_string(),
     ));
@@ -368,4 +370,95 @@ fn housekeeping_settings_send_only_what_changed() {
     let mut b = own(&["listStaleThreads"]);
     b.w_set_settings(&cur.to_string());
     assert_eq!(v(b.w_settings_form())["housekeeping"], Value::Null);
+}
+
+// ------------------------------------------------------------ the 0.34.0 web pass
+
+/// I1: what Run now, Refresh All and an action did is kept at the top of
+/// the page, as a row's own refresh is, not only in a toast; P3: an action
+/// says what it did ("Marked for editing"), not "Done for 1 thread".
+#[test]
+fn every_run_and_action_leaves_its_outcome_on_the_page() {
+    let mut b = listed(ALL_OPS);
+    let out = v(b.sr_ran("now", 200, &run(0, 0, json!([])).to_string()));
+    assert_eq!(out["toast"], "Nothing to re-bake.");
+    let top = v(b.sr_view(NOW))["outcome"].clone();
+    assert_eq!(top["title"], "Run now");
+    assert_eq!(top["text"], "Nothing to re-bake.");
+    v(b.sr_ran("all", 200, &run(2, 3, json!([])).to_string()));
+    let top = v(b.sr_view(NOW))["outcome"].clone();
+    assert_eq!(top["title"], "Refresh All");
+    assert_eq!(top["text"], "Re-baked 3 quotes in 2 threads.");
+
+    for (action, words) in [
+        ("mark", "Marked for editing: it's on the editing backlog."),
+        ("notice", "Blocked quotes replaced with notices, and republished."),
+        ("withdraw", "Withdrawn: its page now says so."),
+    ] {
+        let ok = v(b.sr_acted(
+            action,
+            200,
+            &json!({ "results": [{ "thread": C, "ok": true }] }).to_string(),
+        ));
+        let toast = ok["toast"].as_str().unwrap();
+        assert!(toast.ends_with(words), "{action}: {toast}");
+        assert!(!toast.contains("Done for"), "{toast}");
+        let top = v(b.sr_view(NOW))["outcome"].clone();
+        assert_eq!(top["text"], words, "{action}");
+        assert_eq!(top["title"], "Thread c0000000");
+    }
+    let many = v(b.sr_acted(
+        "mark",
+        200,
+        &json!({ "results": [{ "thread": C, "ok": true }, { "thread": P, "ok": true }] }).to_string(),
+    ));
+    assert!(many["toast"].as_str().unwrap().starts_with("2 threads: "), "{many}");
+}
+
+/// P2: studio's words for a schedule that's off.
+#[test]
+fn a_schedule_thats_off_says_how_it_runs() {
+    let mut b = listed(ALL_OPS);
+    b.w_set_settings(&json!({ "quoteRefresh": "manual", "quoteRefreshLimit": 25 }).to_string());
+    assert_eq!(
+        v(b.sr_view(NOW))["schedule"],
+        "Off: runs only when you press Run now, up to 25 threads a run"
+    );
+}
+
+/// I7: a partial quote flagged though its passage didn't change showed an
+/// empty diff; P4: "not judged" in plainer words.
+#[test]
+fn a_flag_whose_passage_didnt_change_says_so() {
+    let mut b = listed(ALL_OPS);
+    let body = json!({ "entries": [
+        { "id": "e1", "kind": "flag", "thread": P, "title": "Harbours", "created": "2026-11-06T11:00:01Z",
+          "quote": { "id": "q1", "oldText": "The tide was low.", "newText": "The tide  was low.", "label": "not-judged" } },
+        { "id": "e2", "kind": "flag", "thread": P, "title": "Harbours", "created": "2026-11-06T11:00:02Z",
+          "quote": { "id": "q2", "oldText": "a cat", "newText": "two cats", "label": "same-meaning" } },
+    ]});
+    b.sr_queue_loaded(200, &body.to_string());
+    let flags = v(b.sr_view(NOW))["flags"].clone();
+    assert_eq!(
+        flags[0]["unchanged"],
+        "The passage is unchanged; the post around it changed."
+    );
+    assert_eq!(flags[0]["judged"], "meaning not checked");
+    assert_eq!(flags[1]["unchanged"], Value::Null);
+}
+
+/// P1: a blocked row named its reason twice, in its line and as a chip.
+#[test]
+fn a_blocked_rows_reason_is_said_once() {
+    let mut b = own(ALL_OPS);
+    let body = json!({
+        "items": [blocked(C)],
+        "summary": { "threads": 1, "quotes": 1, "current": 0, "refreshable": 0, "retained": 0,
+                     "passageMissing": 1, "unresolvable": 0, "affected": 1 },
+    });
+    b.upd_loaded(200, &body.to_string());
+    let rows = v(b.upd_view())["rows"].clone();
+    assert_eq!(rows[0]["needsYou"], true, "{rows}");
+    assert_eq!(rows[0]["line"], "quoted passage removed");
+    assert_eq!(rows[0]["classes"], json!([]), "said in the line already");
 }

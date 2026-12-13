@@ -10,6 +10,10 @@
 // - P3: nothing is sent when the stub is made here (nothing selected, the
 //   demo, offline, your own post), and nothing more after a 401, which
 //   asks to sign in.
+// - P4: what the reader is left reading says what was made: the stub
+//   quoting the passage ("A stub quoting that passage"), or, when it fell
+//   back, studio's note that it quotes the whole post, which nothing
+//   shown after it covers (the 0.34.0 web pass, I2).
 //
 // Authority: blygger-studio 0.80.0's CHANGELOG ("Select a passage, then
 // stub") and `src/ui/reading.tsx` `stub`: `openDraft({mode: 'response',
@@ -27,7 +31,7 @@
 
 import fc from 'fast-check';
 import { oracleProperty, pass, violation } from '@tanstack/oracles';
-import { stubOnBlyg } from '../www/stub.js';
+import { stubOnBlyg, stubSaid } from '../www/stub.js';
 
 const SEEDS = [1, 2, 3];
 const RUNS = 300;
@@ -93,6 +97,10 @@ async function driver(plan, observe) {
     observe('calls', calls);
     observe('notes', notes);
     observe('result', out);
+    // What a caller shows after the note: the reader is left reading the
+    // last thing shown.
+    const said = stubSaid(out);
+    observe('shown', [...notes, ...(said ? [said] : [])].at(-1) ?? null);
   } catch (e) {
     observe('threw', String(e?.message ?? e));
   }
@@ -223,6 +231,44 @@ oracleProperty({
         observe('calls', [{ body: { selection: '' } }]);
         observe('notes', []);
         observe('result', { id: 'x' });
+      },
+    },
+  ],
+});
+
+const MATCHED = 'A stub quoting that passage';
+
+oracleProperty({
+  id: 'P4 what is left showing says what was made',
+  law: {
+    statement: 'When the blyg made the stub, the last thing shown is “A stub quoting that passage” if it quotes the passage, and studio’s note if it fell back to the whole post (the result says `whole`); nothing shown after the note covers it.',
+    authority: 'blygger-studio 0.80.0 src/ui/reading.tsx `stub` (on a fallback its toast is the last thing shown) (other repo: blygger-studio); the 0.34.0 web user-testing pass, finding I2.',
+    limits: 'Only a made stub is judged; what an error or a sign-in shows is the caller’s.',
+  },
+  owns: ['www/stub.js#stubOnBlyg', 'www/stub.js#stubSaid'],
+  ...common,
+  check: (plan, o, expected) => {
+    const broke = threw(o, 'P4');
+    if (broke) return broke;
+    if (expected.result !== 'id') return pass;
+    const r = at(o, 'result');
+    const fell = expected.calls === 2;
+    if (!!r.whole !== fell) return violation('result', `whole is ${!!r.whole} when it ${fell ? 'fell back' : 'matched'}`, 'P4', { actual: r, expected: { whole: fell } });
+    const want = fell ? NOTE : MATCHED;
+    if (at(o, 'shown') !== want) return violation('shown', `left showing “${at(o, 'shown')}”`, 'P4', { actual: at(o, 'shown'), expected: want });
+    return pass;
+  },
+  calibrations: [
+    {
+      name: 'the fallback’s note covered by “quoting that passage”',
+      law: 'P4',
+      difference: 'left showing',
+      history: { constructed: 'an unmatched passage' },
+      driver: (plan, observe) => {
+        observe('calls', [{ body: { selection: 'the spring tide' } }, { body: {} }]);
+        observe('notes', [NOTE]);
+        observe('result', { id: 'x', whole: true });
+        observe('shown', MATCHED);
       },
     },
   ],
