@@ -307,15 +307,18 @@ fn a_blocked_rows_refresh_says_it_needs_your_judgment(cx: &mut TestAppContext) {
     let first = sheet(&view, cx, |s| s.list.ready().unwrap()[0].id.clone());
     assert_eq!(first, Some(id(BLOCKED)), "needs you comes first");
     let v = fake.item(&id(BLOCKED)).unwrap().version;
-    let at = cx.debug_bounds("stale-row-refresh-0").unwrap().center();
-    cx.simulate_click(at, gpui_kit::Modifiers::none());
+    assert!(cx.debug_bounds("stale-row-refresh-0").is_some());
+    // ⏎ is the highlighted row's own refresh, as its button is. A click at
+    // the button's last drawn bounds missed it on CI's runner once: the
+    // list changed after that frame, so the click found the old layout.
+    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(
         fake.item(&id(BLOCKED)).unwrap().version,
         v,
         "not republished"
     );
-    let out = sheet(&view, cx, |s| s.outcome.clone()).unwrap();
+    let out = sheet(&view, cx, |s| s.outcome.clone()).expect("the row's refresh said what it did");
     assert!(out.judgment);
     assert!(out.text.contains("Moved to your queue"), "{out:?}");
     // Its classes, as editorial work.
