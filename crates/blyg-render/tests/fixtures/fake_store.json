@@ -183,6 +183,48 @@
       "status": "public",
       "version": 1,
       "content_html": "<p>Own words first.</p>\n<div class=\"blyg-tk-gen\"><h2>Not the opening heading</h2>\n</div>\n"
+    },
+    {
+      "id": "01j9zq3k4m5n6p7q8r9s0t1vx1",
+      "kind": "fragment",
+      "status": "public",
+      "version": 1,
+      "content_html": "<p><s>Gone</s> 10<sup>6</sup> H<sub>2</sub>O <del>old</del> <img src=\"https://images.example.org/k.png\" alt=\"a kite\"></p>\n"
+    },
+    {
+      "id": "01j9zq3k4m5n6p7q8r9s0t1vx2",
+      "kind": "fragment",
+      "status": "public",
+      "version": 1,
+      "content_html": "<h1>E = mc<sup>2</sup>, <s>not</s> <em>this</em></h1>\n<p>Body.</p>\n"
+    },
+    {
+      "id": "01j9zq3k4m5n6p7q8r9s0t1vx3",
+      "kind": "thread",
+      "status": "public",
+      "version": 1,
+      "content_html": "<blockquote class=\"blyg-transclusion\" data-blyg-id=\"01j9zq3k4m5n6p7q8r9s0t1v2w\" data-blyg-version=\"3\">\n<p>Only the <s>quoted</s> words.</p>\n<blockquote>\n<p>nested</p>\n</blockquote>\n</blockquote>\n"
+    },
+    {
+      "id": "01j9zq3k4m5n6p7q8r9s0t1vx4",
+      "kind": "thread",
+      "status": "public",
+      "version": 1,
+      "content_html": "<p>Before.</p>\n<blockquote class=\"blyg-transclusion blyg-partial\" data-blyg-id=\"01j9zq3k4m5n6p7q8r9s0t1v2w\" data-blyg-version=\"3\">\n<p>Quoted.</p>\n<blockquote>\n<p>inner</p>\n</blockquote>\n<p>still quoted</p>\n</blockquote>\n<p>After <sup>a</sup>.</p>\n"
+    },
+    {
+      "id": "01j9zq3k4m5n6p7q8r9s0t1vx5",
+      "kind": "fragment",
+      "status": "public",
+      "version": 1,
+      "content_html": "<p><s><img src=\"https://images.example.org/k.png\" alt=\"kite\"></s> <sup> </sup>x<img src=\"https://images.example.org/n.png\"> <img src=\"https://images.example.org/m.png\" alt=\" \"> &amp; <strike>struck</strike></p>\n"
+    },
+    {
+      "id": "01j9zq3k4m5n6p7q8r9s0t1vx6",
+      "kind": "thread",
+      "status": "public",
+      "version": 1,
+      "content_html": "<blockquote class=\"blyg-transclusion\" data-blyg-id=\"01j9zq3k4m5n6p7q8r9s0t1v2w\" data-blyg-version=\"3\">\n<p><img src=\"https://images.example.org/k.png\" alt=\"only a kite\"></p>\n</blockquote>\n<p> </p>\n"
     }
   ],
   "imported": [

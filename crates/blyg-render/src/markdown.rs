@@ -8,12 +8,17 @@
 //! replaced to match the JS library exactly:
 //! - link normalisation (`normalizeLink` / `normalizeLinkText`: mdurl parse,
 //!   punycode hosts, mdurl encode/decode), which the port simplifies;
-//! - linkify: both of markdown-it 14's rules (the inline `scheme://` rule and
-//!   the core fuzzy rule) over a linkify-it port, where the port uses a
-//!   different detector (the `linkify` crate);
+//! - linkify: both of markdown-it 15's rules (the inline `scheme://` rule and
+//!   the core fuzzy rule, gated per block on `linkify.test`) over a port of
+//!   linkify-it 6.1, where the port uses a different detector (the
+//!   `linkify` crate);
+//! - markdown-it 15's escapes (`escape.rs`), code spans (`code_span.rs`),
+//!   links and images (`full_link.rs`) and reference definitions
+//!   (`references.rs`), where the port follows an older markdown-it;
 //! - image `alt` text (`renderInlineAsText`, with escapes and entities kept);
 //! - emphasis delimiter classification (`emph.rs`: Unicode symbols count as
-//!   punctuation, as in markdown-it 14 / CommonMark 0.31);
+//!   punctuation, as in markdown-it 15 / CommonMark 0.31, by uc.micro 3's
+//!   tables);
 //! - line breaks around code blocks, list items and empty blockquotes, where
 //!   the port's renderer differs from markdown-it's `renderToken`.
 //!
@@ -73,8 +78,10 @@ fn engine() -> &'static MarkdownIt {
         let mut md = MarkdownIt::new();
         // cmark::add, with emphasis (and strikethrough) from our emph.rs.
         inline::newline::add(&mut md);
-        inline::escape::add(&mut md);
-        inline::backticks::add(&mut md);
+        // markdown-it 15's escapes (a backslash before a space).
+        crate::escape::add(&mut md);
+        // markdown-it 15's code spans (#1201).
+        crate::code_span::add(&mut md);
         emph::add_with::<'~', 2, true>(&mut md, || Node::new(Strikethrough { marker: '~' }));
         // markdown-it-mark: strikethrough's rule on `==`.
         emph::add_with::<'=', 2, true>(&mut md, || Node::new(Mark));
@@ -82,8 +89,8 @@ fn engine() -> &'static MarkdownIt {
         emph::add_with::<'_', 1, false>(&mut md, || Node::new(Em { marker: '_' }));
         emph::add_with::<'*', 2, true>(&mut md, || Node::new(Strong { marker: '*' }));
         emph::add_with::<'_', 2, false>(&mut md, || Node::new(Strong { marker: '_' }));
-        inline::link::add(&mut md);
-        inline::image::add(&mut md);
+        // markdown-it 15's destinations (full_link.rs).
+        crate::full_link::add(&mut md);
         inline::autolink::add(&mut md);
         inline::entity::add(&mut md);
         block::code::add(&mut md);
@@ -91,7 +98,8 @@ fn engine() -> &'static MarkdownIt {
         block::blockquote::add(&mut md);
         block::hr::add(&mut md);
         block::list::add(&mut md);
-        block::reference::add(&mut md);
+        // markdown-it 15's destinations and label limit (references.rs).
+        crate::references::add(&mut md);
         block::heading::add(&mut md);
         block::lheading::add(&mut md);
         block::paragraph::add(&mut md);
@@ -107,8 +115,41 @@ fn engine() -> &'static MarkdownIt {
             .add_rule::<ScriptScanner<'~'>>()
             .before::<emph::EmphPairScanner<'~', true>>();
         md.inline.add_rule::<ScriptScanner<'^'>>();
+        md.add_rule::<LinkifyGateRule>()
+            .after::<markdown_it::parser::block::builtin::BlockParserRule>()
+            .before::<markdown_it::parser::inline::builtin::InlineParserRule>();
         md
     })
+}
+
+/// Whether `linkify.test` passed over a block's inline source (markdown-it
+/// 15's core linkify rule skips the block's text when it didn't). Kept on
+/// the block, which the inline pass leaves in place of its `InlineRoot`.
+#[derive(Debug)]
+struct LinkifyGate(bool);
+impl markdown_it::parser::extset::NodeExt for LinkifyGate {}
+
+/// Records each block's [`LinkifyGate`] while its inline source is still
+/// there: after the block parser, before the inline parser takes it.
+struct LinkifyGateRule;
+impl markdown_it::parser::core::CoreRule for LinkifyGateRule {
+    fn run(root: &mut Node, _: &MarkdownIt) {
+        use markdown_it::parser::inline::InlineRoot;
+        fn walk(node: &mut Node) {
+            let gate = node
+                .children
+                .iter()
+                .find_map(|c| c.cast::<InlineRoot>())
+                .map(|r| linkify::test(&r.content));
+            if let Some(gate) = gate {
+                node.ext.insert(LinkifyGate(gate));
+            }
+            for child in node.children.iter_mut() {
+                walk(child);
+            }
+        }
+        walk(root);
+    }
 }
 
 /// The engine's parse plus the studio's core rules that run after the
@@ -172,7 +213,8 @@ fn block_engine() -> &'static MarkdownIt {
         block::blockquote::add(&mut md);
         block::hr::add(&mut md);
         block::list::add(&mut md);
-        block::reference::add(&mut md);
+        // markdown-it 15's destinations and label limit (references.rs).
+        crate::references::add(&mut md);
         block::heading::add(&mut md);
         block::lheading::add(&mut md);
         block::paragraph::add(&mut md);
@@ -306,7 +348,9 @@ pub(crate) fn line_index(starts: &[usize], offset: usize) -> usize {
 #[derive(Debug)]
 struct JsLinkFormatter;
 
-fn recode_host(url: &str, f: fn(&str) -> Option<String>) -> String {
+/// mdurl `parse`, then the hostname through `f` (punycode) when the
+/// protocol is one markdown-it recodes.
+fn parse_recoded(url: &str, f: fn(&str) -> Option<String>) -> mdurl::Url {
     let mut parsed = mdurl::parse_url(url);
     if let Some(host) = parsed.hostname.as_ref() {
         let recode = match parsed.protocol.as_deref() {
@@ -317,7 +361,7 @@ fn recode_host(url: &str, f: fn(&str) -> Option<String>) -> String {
             parsed.hostname = Some(h);
         }
     }
-    parsed.to_string()
+    parsed
 }
 
 impl LinkFormatter for JsLinkFormatter {
@@ -335,14 +379,27 @@ impl LinkFormatter for JsLinkFormatter {
         }
     }
 
+    /// markdown-it 15 `normalizeLink`: each part encoded on its own, so
+    /// the brackets `format` puts around an IPv6 host stay brackets
+    /// (markdown-it 15.0.1, #1204).
     fn normalize_link(&self, url: &str) -> String {
-        let formatted = recode_host(url, crate::punycode::to_ascii);
-        mdurl::urlencode::encode(&formatted, mdurl::urlencode::ENCODE_DEFAULT_CHARS, true)
-            .into_owned()
+        let mut parsed = parse_recoded(url, crate::punycode::to_ascii);
+        let encode = |part: &mut Option<String>| {
+            if let Some(p) = part.as_mut() {
+                *p = mdurl::urlencode::encode(p, mdurl::urlencode::ENCODE_DEFAULT_CHARS, true)
+                    .into_owned();
+            }
+        };
+        encode(&mut parsed.auth);
+        encode(&mut parsed.hostname);
+        encode(&mut parsed.pathname);
+        encode(&mut parsed.search);
+        encode(&mut parsed.hash);
+        parsed.to_string()
     }
 
     fn normalize_link_text(&self, url: &str) -> String {
-        let formatted = recode_host(url, crate::punycode::to_unicode);
+        let formatted = parse_recoded(url, crate::punycode::to_unicode).to_string();
         mdurl::urlencode::decode(&formatted, mdurl::urlencode::DECODE_DEFAULT_CHARS.add(b'%'))
             .into_owned()
     }
@@ -451,13 +508,19 @@ fn linkify_core(node: &mut Node) {
     if is_linkish(node) || node.is::<Image>() || node.is::<CodeInline>() {
         return;
     }
+    // markdown-it 15 tests a block's whole inline source before its text
+    // runs: `_example.com_` has no fuzzy link (`_` may not precede a host),
+    // though its emphasis holds the text `example.com`.
+    if node.ext.get::<LinkifyGate>().is_some_and(|g| !g.0) {
+        return;
+    }
     let formatter = &engine().link_formatter;
     let mut i = 0;
     while i < node.children.len() {
         let replacement = {
             let child = &node.children[i];
             match child.cast::<Text>() {
-                Some(t) if linkify::pretest(&t.content) && linkify::test(&t.content) => {
+                Some(t) if linkify::test(&t.content) => {
                     let prev_special = i > 0 && node.children[i - 1].is::<TextSpecial>();
                     Some(split_links(
                         &t.content,

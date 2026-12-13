@@ -1,0 +1,12 @@
+{
+  "name": "md15_entities_need_semicolons",
+  "kind": "fragment",
+  "md": "&amp &copy &copy; &AElig x&ampy\n\n[a](/u?a=1&copy=2 \"t &amp t &amp; u\")\n\n```js&copy\ncode\n```",
+  "html": "<p>&amp;amp &amp;copy © &amp;AElig x&amp;ampy</p>\n<p><a href=\"/u?a=1&amp;copy=2\" title=\"t &amp;amp t &amp; u\">a</a></p>\n<pre><code class=\"language-js&amp;copy\">code\n</code></pre>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

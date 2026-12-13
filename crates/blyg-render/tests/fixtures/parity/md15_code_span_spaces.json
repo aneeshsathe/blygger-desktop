@@ -1,0 +1,12 @@
+{
+  "name": "md15_code_span_spaces",
+  "kind": "fragment",
+  "md": "a `  ` b, `   ` c, ``    `` d, ` a ` e, `` ` `` f",
+  "html": "<p>a <code>  </code> b, <code>   </code> c, <code>    </code> d, <code>a</code> e, <code>`</code> f</p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

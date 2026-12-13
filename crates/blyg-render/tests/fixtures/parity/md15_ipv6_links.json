@@ -1,0 +1,12 @@
+{
+  "name": "md15_ipv6_links",
+  "kind": "fragment",
+  "md": "[x](http://[::1]/a) and <http://[2001:db8::1]:8080/p> and http://[::1]:8080/q and ![i](http://[::1]/k.png)",
+  "html": "<p><a href=\"http://[::1]/a\">x</a> and <a href=\"http://[2001:db8::1]:8080/p\">http://[2001:db8::1]:8080/p</a> and <a href=\"http://[::1]:8080/q\">http://[::1]:8080/q</a> and <img src=\"http://[::1]/k.png\" alt=\"i\"></p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

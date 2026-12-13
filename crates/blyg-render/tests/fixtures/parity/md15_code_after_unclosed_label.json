@@ -1,0 +1,12 @@
+{
+  "name": "md15_code_after_unclosed_label",
+  "kind": "fragment",
+  "md": "[foo `bar` baz`\n\n![alt `code` x`\n\n[`a`b`",
+  "html": "<p>[foo <code>bar</code> baz`</p>\n<p>![alt <code>code</code> x`</p>\n<p>[<code>a</code>b`</p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}
