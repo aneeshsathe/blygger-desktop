@@ -9,5 +9,4 @@
 
 entry blyg-app/src/capture_service.rs services | "Capture in Burrow": opens the quick-capture panel holding the quote; the panel saves only on the user's own esc, ⌘S, ⌘D, ⌘⏎ or click-away
 
-debt argv-url-runs-an-action | cli::route runs the first +action after a blygger: URL, so a URL split into several arguments runs it (needs an unquoted %1 or a quote in the URL); 04:T3w's registration and cli::route close it
 debt missing deeplink::parse | 04:T3 builds deeplink::parse and its Route for blygger://, held to parse_law over hostile_url

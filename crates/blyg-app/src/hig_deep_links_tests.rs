@@ -214,6 +214,35 @@ fn a_split_url_in_argv_runs_nothing() {
     }
 }
 
+/// A `blygger:` URL anywhere on the command line starts the app, whatever
+/// else is there; a command line without one routes as before.
+#[test]
+fn a_url_anywhere_on_the_command_line_starts_the_app() {
+    let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    for line in [
+        &["blygger://capture?text=a", "+import-opml", "feeds.opml"][..],
+        &["+copy-theme", "blygger://x", "dark"],
+        &["BLYGGER:capture", "--version"],
+        &["-h", "Blygger://open"],
+        &["blygger:", "+export-opml", "out.opml"],
+    ] {
+        assert_eq!(cli::route(&args(line)), CliRoute::App, "{line:?}");
+    }
+    assert_eq!(
+        cli::route(&args(&["+import-opml", "feeds.opml"])),
+        CliRoute::Action("+import-opml", vec!["feeds.opml"])
+    );
+    assert_eq!(
+        cli::route(&args(&["--version"])),
+        CliRoute::Action("+version", vec![])
+    );
+    // Not the scheme: an argument that only mentions it.
+    assert_eq!(
+        cli::route(&args(&["+import-opml", "x-blygger://a"])),
+        CliRoute::Action("+import-opml", vec!["x-blygger://a"])
+    );
+}
+
 /// An argument: a hostile URL or, while `actions`, a `+action`, an
 /// option or a plain word.
 fn arg(actions: bool) -> BoxedStrategy<String> {
