@@ -1,6 +1,7 @@
 // --- web 0.78 --- The Aa formatting row (studio 0.78, `more-tools.tsx`):
 // bold, italic, link, strike, superscript, subscript, highlight, a task
-// list, a table and an image's size, in studio's order, with its labels
+// list, a table, a blockquote and a code block (studio 0.80's tool row has
+// those two) and an image's size, in studio's order, with its labels
 // and tooltips (without the key hints, as the desktop's row has them).
 //
 // Each button's edit is the desktop's own transform, compiled into the
@@ -28,6 +29,8 @@ export const TOOLS = [
   ['mark', '<mark>H</mark>', 'Highlight: ==text==', 'highlight'],
   ['task', '☐', 'Make the lines a task list; press again to tick, again to clear', 'task list'],
   ['table', '▦', 'Insert a table, or turn selected tab-separated lines (a spreadsheet paste) into one', 'table'],
+  ['quote', '❝', 'Blockquote the selected lines with > : an ordinary quote, not a verified quote of an item. Press again to take it off', 'blockquote'],
+  ['code', '{ }', 'Put the selected lines in a code block, or start an empty one', 'code block'],
   ['image-size', '⤢', 'Size the image under the cursor', 'image size'],
 ];
 
@@ -38,7 +41,7 @@ export const SIZES = [
   ['image-full', '⬜ full', 'full width'],
 ];
 
-export const TOGGLE_TIP = { closed: 'More formatting: bold, italic, strike, sup, sub, highlight, tasks, tables, image size', open: 'Fewer formatting buttons' };
+export const TOGGLE_TIP = { closed: 'More formatting: bold, italic, strike, sup, sub, highlight, tasks, tables, quotes, code blocks, image size', open: 'Fewer formatting buttons' };
 
 /** Whether the row is open in this browser (closed until opened once). */
 export function rowOpen(storage) {

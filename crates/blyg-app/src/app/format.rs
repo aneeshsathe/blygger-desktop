@@ -16,6 +16,9 @@ pub(crate) const BOLD_KEY_HINT: &str = "Bold is Alt+B; Ctrl+B opens Saved";
 #[path = "format_text.rs"]
 pub(crate) mod text;
 pub use text::FormatEdit;
+// --- editor 0.80 --- the block buttons' transforms (shared by path too).
+#[path = "text_blocks.rs"]
+pub(crate) mod blocks;
 #[path = "format_row.rs"]
 pub(crate) mod row;
 

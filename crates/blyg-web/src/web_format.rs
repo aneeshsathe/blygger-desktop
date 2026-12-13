@@ -14,9 +14,15 @@ use wasm_bindgen::prelude::*;
 use crate::json;
 use crate::writing::{byte_of, u16_of};
 
+/// --- editor 0.80 --- The block buttons' transforms (blockquote, code
+/// block), compiled unchanged too.
+#[path = "../../blyg-app/src/app/text_blocks.rs"]
+pub mod blocks;
 /// The desktop's transforms, compiled unchanged.
 #[path = "../../blyg-app/src/app/format_text.rs"]
 pub mod text;
+
+use blocks::{QUOTE_IN_CODE, blockquote_edit, code_block_edit};
 
 use text::{
     Emphasis, FormatEdit, ImageSize, Mark, NO_IMAGE, emphasis, image_size_edit, link_edit,
@@ -24,8 +30,9 @@ use text::{
 };
 
 /// The row's kinds, in studio's order (the image size is one button with
-/// three choices).
-pub const KINDS: [&str; 12] = [
+/// three choices), with studio 0.80's blockquote and code block before the
+/// image size.
+pub const KINDS: [&str; 14] = [
     "bold",
     "italic",
     "link",
@@ -35,6 +42,8 @@ pub const KINDS: [&str; 12] = [
     "mark",
     "task",
     "table",
+    "quote",
+    "code",
     "image-small",
     "image-medium",
     "image-full",
@@ -57,6 +66,8 @@ pub fn edit(kind: &str, text: &str, from: usize, to: usize) -> Result<FormatEdit
         "mark" => mark(Mark::Highlight),
         "task" => Ok(task_edit(text, from, to)),
         "table" => Ok(table_edit(text, from, to)),
+        "quote" => blockquote_edit(text, from, to).ok_or(QUOTE_IN_CODE),
+        "code" => Ok(code_block_edit(text, from, to)),
         "image-small" => size(ImageSize::Small),
         "image-medium" => size(ImageSize::Medium),
         "image-full" => size(ImageSize::Full),

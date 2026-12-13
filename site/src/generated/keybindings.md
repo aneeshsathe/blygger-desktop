@@ -144,6 +144,8 @@
 | Highlight: ==the selection== (again: plain) | Edit › Format › Highlight |
 | Task list: make the lines tasks, then tick them, then clear the boxes | Edit › Format › Task List |
 | Table: a skeleton, or selected tab-separated lines made a table | Edit › Format › Table |
+| Blockquote: > before the lines, an ordinary quote (again: one level off; not in code) | Edit › Format › Blockquote |
+| Code block: the selected lines between fences, or an empty block | Edit › Format › Code Block |
 | Image size: small, a third of the width ({width=33%}) | Edit › Format › Image Small |
 | Image size: medium, two thirds ({width=66%}) | Edit › Format › Image Medium |
 | Image size: full width (no size) | Edit › Format › Image Full Width |

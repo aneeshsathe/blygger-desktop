@@ -56,12 +56,12 @@ mod windows_keys_tests;
 #[path = "app/format_text_tests.rs"]
 mod format_text_tests;
 #[cfg(test)]
-#[path = "app/text_blocks_tests.rs"]
-mod text_blocks_tests;
-#[cfg(test)]
 mod image_fit_tests;
 #[cfg(test)]
 mod settings_0_78_tests;
+#[cfg(test)]
+#[path = "app/text_blocks_tests.rs"]
+mod text_blocks_tests;
 #[cfg(test)]
 #[path = "app/tk_position_tests.rs"]
 mod tk_position_tests;
@@ -447,6 +447,8 @@ fn menus_with(spellcheck: bool, blygs: &[app::switcher::Entry]) -> Vec<Menu> {
                         MenuItem::action("Highlight", app::format::row::FormatHighlight),
                         MenuItem::action("Task List", app::format::row::TaskList),
                         MenuItem::action("Table", app::format::row::InsertTable),
+                        MenuItem::action("Blockquote", app::format::row::FormatBlockquote),
+                        MenuItem::action("Code Block", app::format::row::InsertCodeBlock),
                         MenuItem::action("Image Small", app::format::row::ImageSmall),
                         MenuItem::action("Image Medium", app::format::row::ImageMedium),
                         MenuItem::action("Image Full Width", app::format::row::ImageFull),
