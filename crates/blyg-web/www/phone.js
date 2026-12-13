@@ -183,13 +183,14 @@ function renderStream() {
       streamN = keptDepth(new Set(streamKeys()), streamN, (n) => {
         if (n !== asked) { R = JSON.parse(S.B.reading_page(now(), $('#p-rq').value, unreadOnly, n)); asked = n; }
         return R.rows.map((r) => r.key);
-      });
+      }, R.total - ($('#p-stream')._total ?? R.total));
     }
     streamShown = R.rows.length;
     drawList($('#p-stream'), orderBarHtml(JSON.parse(S.B.wr_order_control())) + (R.rows.length && !S.readingFill
       ? R.rows.map(cardHtml).join('') + streamMore(R.total - R.rows.length)
       : R.loading || S.readingFill ? LOADING_HTML
       : `<p class="stream-empty">${esc(R.empty || (unreadOnly ? 'All read.' : 'Nothing matches.'))}</p>`), listId());
+    $('#p-stream')._total = R.total;
   }
 }
 const streamMore = (n) => (n > 0 ? `<p class="stream-more">${n} more…</p>` : '');

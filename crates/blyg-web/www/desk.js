@@ -169,16 +169,18 @@ function renderReading() {
     // The same list drawn again keeps every card it showed: what came in
     // above deepens the page (core.js `keptDepth`).
     if (host._listId === listId()) {
-      rlimit = keptDepth(new Set(rkeys), rlimit, (n) => {
+      const drawn = new Set([...host.querySelectorAll('.card[data-key]')].map((c) => c.dataset.key));
+      rlimit = keptDepth(drawn, rlimit, (n) => {
         if (n !== asked) { R = JSON.parse(S.B.reading_page(now(), rq, false, n)); asked = n; }
         return R.rows.map((r) => r.key);
-      });
+      }, R.total - (host._total ?? R.total));
     }
     shown();
     drawList(host, orderBarHtml(JSON.parse(S.B.wr_order_control())) + (R.rows.length && !S.readingFill
       ? R.rows.map(cardHtml).join('') + moreLine(R.total - R.rows.length)
       : R.loading || S.readingFill ? LOADING_HTML
       : `<div class="empty">${esc(R.empty || 'Nothing matches.')}</div>`), listId());
+    host._total = R.total;
   }
   host.querySelector('.card.cur')?.classList.remove('cur');
   if (rcur) host.querySelector(`.card[data-key="${CSS.escape(rcur)}"]`)?.classList.add('cur');

@@ -171,16 +171,21 @@ export function arrivedAbove(before, keys, held) {
     page cut at the old depth lost its last ones, which the next page put
     back a frame later (oracles/list-depth.oracle.mjs). `drawn`: the keys
     on show; `limit`: the depth asked for; `page(n)`: the list's first `n`
-    keys. Each arrival on the page adds one to the depth, looked at again
-    until it holds (or the list ends); the last call is `page(depth)`. */
-export function keptDepth(drawn, limit, page) {
+    keys; `grew`: how many more rows the list has than when it was drawn.
+    Each arrival on the page adds one to the depth, looked at again until
+    it holds (or the list ends), and never more than the list grew: a rank
+    read again moves rows into the page without any coming in, and taking
+    those for arrivals deepened the page, which read the rank deeper, which
+    moved more rows in (flow pass: the rank read three times on draft-revise's
+    "leave"). The last call is `page(depth)`. */
+export function keptDepth(drawn, limit, page, grew) {
   let depth = limit;
   for (let i = 0; i < 16; i++) {
     const keys = page(depth);
-    if (!drawn.size || keys.length < depth) return depth;
+    if (!drawn.size || grew <= 0 || keys.length < depth) return depth;
     let fresh = 0;
     for (const k of keys) if (!drawn.has(k)) fresh++;
-    const next = limit + fresh;
+    const next = limit + Math.min(fresh, grew);
     if (next <= depth) return depth;
     depth = next;
   }
