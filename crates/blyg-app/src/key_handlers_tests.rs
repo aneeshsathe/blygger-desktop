@@ -120,7 +120,7 @@ fn parse_fixture(text: &str) -> Result<Vec<Entry>, String> {
     Ok(out)
 }
 
-fn is_ident(c: char) -> bool {
+pub(crate) fn is_ident(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
@@ -252,7 +252,7 @@ fn live_len(code: &[char]) -> usize {
 
 /// The source as `(original, code)`: both cut before the test tail, the
 /// second with comments and literals blanked.
-fn prepare(src: &str) -> (Vec<char>, Vec<char>) {
+pub(crate) fn prepare(src: &str) -> (Vec<char>, Vec<char>) {
     let code = blank(src);
     let keep = live_len(&code);
     let orig: Vec<char> = src.chars().take(keep).collect();
@@ -389,7 +389,7 @@ fn negated(code: &[char], start: usize) -> bool {
 
 /// The `fn` each position is in: the innermost `fn name` whose body holds
 /// it (`<none>` outside any).
-fn enclosing_fns(code: &[char], positions: &[usize]) -> Vec<String> {
+pub(crate) fn enclosing_fns(code: &[char], positions: &[usize]) -> Vec<String> {
     let mut found = vec![String::from("<none>"); positions.len()];
     let mut stack: Vec<Option<String>> = Vec::new();
     let mut pending: Option<String> = None;
@@ -455,7 +455,7 @@ fn enclosing_fns(code: &[char], positions: &[usize]) -> Vec<String> {
     found
 }
 
-fn line_of(code: &[char], pos: usize) -> usize {
+pub(crate) fn line_of(code: &[char], pos: usize) -> usize {
     1 + code[..pos].iter().filter(|&&c| c == '\n').count()
 }
 

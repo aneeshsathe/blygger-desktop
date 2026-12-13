@@ -1,0 +1,15 @@
+# Interface text below 10 pt: HIG oracle 01 O4 (03:M-B), checked by
+# `src/text_floor_tests.rs`. `<path from crates/blyg-app/src> <fn> <size> <count>`,
+# one per line (the size as written, `NAME=9.5` for a constant, `body=9` for
+# a `let`-bound name): the function holds exactly that many. The baseline
+# only shrinks: a fix lowers its line's count (or deletes the line), and new
+# text starts at 10 pt, not with a line here.
+profiles/view.rs render_profile_row 9.5 1
+reading/neighbourhood_view.rs render_lineage_map 9.5 1
+reading/sources.rs render_source_entry 9 1
+reading/sources.rs source_avatar 9 1
+settings_page.rs render_specimen 9.5 3
+settings_page.rs render_specimen body=9 1
+settings_page.rs render_specimen list=9 1
+side.rs render_side_tabs 8.5 1
+switcher.rs render_blyg_title 9 1
