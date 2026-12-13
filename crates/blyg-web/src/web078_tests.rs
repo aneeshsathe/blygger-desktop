@@ -367,6 +367,39 @@ fn the_row_writes_the_desktops_markdown() {
     assert!(by_units("nonsense", t, 0, 0).unwrap_err().is_empty());
 }
 
+/// --- editor 0.80 --- The blockquote button (studio 0.80) and the code
+/// block button: the desktop's Markdown, studio's refusal, and a place in
+/// the row before the image size.
+#[test]
+fn the_block_buttons_write_the_desktops_markdown() {
+    let t = "![[0123456789abcdefghjkmnpqrs]]\nmy 🐟 words\nnext";
+    let line = t.find("my").unwrap() as u32;
+    assert_eq!(
+        by_units("quote", t, line + 2, line + 2).unwrap(),
+        (
+            "![[0123456789abcdefghjkmnpqrs]]\n\n> my 🐟 words\n\nnext".to_string(),
+            "> my 🐟 words".to_string()
+        )
+    );
+    assert_eq!(
+        by_units("quote", "> a\n> b", 0, 7).unwrap().0,
+        "a\nb",
+        "all quoted: one level off"
+    );
+    assert_eq!(
+        by_units("quote", "```\ncode", 6, 6).unwrap_err(),
+        "A quote cannot go inside a code block."
+    );
+    assert_eq!(
+        by_units("code", "say 🐟", 4, 6).unwrap(),
+        ("say \n\n```\n🐟\n```".to_string(), "🐟".to_string())
+    );
+    let at = |k: &str| KINDS.iter().position(|x| *x == k).unwrap();
+    assert!(
+        at("table") < at("quote") && at("quote") < at("code") && at("code") < at("image-small")
+    );
+}
+
 #[test]
 fn the_row_counts_as_the_browser_does_past_the_basic_plane() {
     // "🐟" is two UTF-16 units and four bytes.
@@ -588,7 +621,7 @@ fn run(name: &str, law: impl Fn(&mut Gen) -> Result<(), String>) {
 
 /// Text with what trips offsets: wide characters, breaks, tabs, marks.
 fn text(g: &mut Gen) -> String {
-    const BITS: [&str; 14] = [
+    const BITS: [&str; 17] = [
         "a",
         "word",
         " ",
@@ -603,6 +636,10 @@ fn text(g: &mut Gen) -> String {
         "![cat](m.png)",
         "x2",
         "|",
+        // --- editor 0.80 --- what the block buttons care about.
+        "```",
+        "> ",
+        "![[0123456789abcdefghjkmnpqrs]]",
     ];
     (0..g.below(12))
         .map(|_| BITS[g.below(BITS.len())])

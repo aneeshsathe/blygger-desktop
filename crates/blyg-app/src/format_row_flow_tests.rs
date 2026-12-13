@@ -5,8 +5,9 @@
 use super::*;
 
 use crate::app::format::row::{
-    FormatHighlight, FormatLink, FormatStrike, FormatSubscript, FormatSuperscript, ImageFull,
-    ImageMedium, ImageSmall, InsertTable, TaskList, ToggleFormatRow,
+    FormatBlockquote, FormatHighlight, FormatLink, FormatStrike, FormatSubscript,
+    FormatSuperscript, ImageFull, ImageMedium, ImageSmall, InsertCodeBlock, InsertTable, TaskList,
+    ToggleFormatRow,
 };
 
 fn type_over(cx: &mut VisualTestContext, text: &str) {
@@ -49,6 +50,8 @@ fn the_aa_row_opens_from_the_menu_and_its_buttons_edit_the_post(cx: &mut TestApp
         "highlight",
         "task list",
         "table",
+        "blockquote",
+        "code block",
         "image size",
     ] {
         assert!(labels.iter().any(|l| l == want), "{want}: {labels:?}");
@@ -150,6 +153,12 @@ fn each_format_button_is_one_undo_step(cx: &mut TestAppContext) {
         ("link", true, Box::new(|cx| act(cx, FormatLink))),
         ("task", false, Box::new(|cx| act(cx, TaskList))),
         ("table", false, Box::new(|cx| act(cx, InsertTable))),
+        (
+            "blockquote",
+            false,
+            Box::new(|cx| act(cx, FormatBlockquote)),
+        ),
+        ("code block", true, Box::new(|cx| act(cx, InsertCodeBlock))),
     ];
     for (name, covers, run) in &actions {
         type_over(cx, "one two three");
@@ -202,6 +211,8 @@ fn the_palette_finds_the_rows_actions(cx: &mut TestAppContext) {
         ("highlight", "Highlight"),
         ("checkbox", "Task List"),
         ("table", "Table"),
+        ("blockquote", "Blockquote"),
+        ("code block", "Code Block"),
         ("image size", "Image"),
         ("formatting", "Formatting Buttons"),
     ] {
@@ -305,4 +316,54 @@ fn a_rows_action_run_from_the_palette_edits_the_selection(cx: &mut TestAppContex
         v.editor.read(cx).focus_handle(cx).is_focused(window)
     });
     assert!(focused, "the editor has the keyboard again");
+}
+
+/// --- editor 0.80 --- The blockquote button (studio 0.80) and the code
+/// block button, through the editor: quote the caret's line, unquote it,
+/// refuse inside a code block and say why, and fence the selection.
+#[gpui_kit::test]
+fn the_block_buttons_quote_unquote_refuse_and_fence(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup(cx);
+    open(&view, cx, DRAFT);
+    let toast = |view: &Entity<MainView>, cx: &mut VisualTestContext| {
+        view.read_with(cx, |v, _| v.toast.as_ref().map(|t| t.text.to_string()))
+    };
+
+    // The caret on a line under a transclusion: quoted as its own block.
+    type_over(cx, "![[0123456789abcdefghjkmnpqrs]]\nmy own words\nnext");
+    keys(cx, "up");
+    act(cx, FormatBlockquote);
+    assert_eq!(
+        editor_text(&view, cx),
+        "![[0123456789abcdefghjkmnpqrs]]\n\n> my own words\n\nnext"
+    );
+    // Again, on what it selected: one level off, the blank lines stay.
+    act(cx, FormatBlockquote);
+    assert_eq!(
+        editor_text(&view, cx),
+        "![[0123456789abcdefghjkmnpqrs]]\n\nmy own words\n\nnext"
+    );
+
+    // In a code block: refused, in studio's words.
+    type_over(cx, "```\nlet x = 1;");
+    act(cx, FormatBlockquote);
+    assert_eq!(editor_text(&view, cx), "```\nlet x = 1;");
+    assert_eq!(
+        toast(&view, cx).as_deref(),
+        Some(crate::app::format::blocks::QUOTE_IN_CODE)
+    );
+
+    // The code block: the selection between fences, still selected.
+    type_over(cx, "say\nlet x = 1;");
+    select_last(cx, 10);
+    act(cx, InsertCodeBlock);
+    assert_eq!(editor_text(&view, cx), "say\n\n```\nlet x = 1;\n```");
+    let sel = selection(&view, cx);
+    assert_eq!(&editor_text(&view, cx)[sel], "let x = 1;");
+    // Nothing selected: an empty block with the caret inside.
+    keys(cx, "cmd-a");
+    keys(cx, "backspace");
+    act(cx, InsertCodeBlock);
+    assert_eq!(editor_text(&view, cx), "```\n\n```");
+    assert_eq!(selection(&view, cx), 4..4);
 }

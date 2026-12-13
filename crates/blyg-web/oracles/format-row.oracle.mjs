@@ -85,7 +85,7 @@ function splice(ta, text) {
   ta.selectionStart = ta.selectionEnd = a + text.length;
 }
 
-const BITS = ['a', 'word', ' ', '\n', '\t', 'é', '🐟', '**', '~', '==', '- [ ] ', '- [x] ', '![cat](m.png)', '![dog|33%](d.png)', 'x2', 'H2O', '|', 'a\tb'];
+const BITS = ['a', 'word', ' ', '\n', '\t', 'é', '🐟', '**', '~', '==', '- [ ] ', '- [x] ', '![cat](m.png)', '![dog|33%](d.png)', 'x2', 'H2O', '|', 'a\tb', '```', '> ', '![[0123456789abcdefghjkmnpqrs]]'];
 const KINDS = [...TOOLS.map((t) => t[0]).filter((k) => k !== 'image-size'), ...SIZES.map((s) => s[0])];
 const history = fc.record({
   bits: fc.array(fc.constantFrom(...BITS), { maxLength: 10 }),
@@ -138,6 +138,7 @@ const constructed = [
   { name: 'superscript over a space', enters: ['refused', 'a selection'], build: () => ({ bits: ['H2O', ' ', 'word'], a: 0, b: 0.99, kind: 'sup' }) },
   { name: 'bold past the basic plane', enters: ['edited', 'past the basic plane', 'a selection'], build: () => ({ bits: ['🐟', ' ', 'word', ' ', '🐟'], a: 0.4, b: 0.8, kind: 'bold' }) },
   { name: 'an image sized', enters: ['edited'], build: () => ({ bits: ['![cat](m.png)'], a: 0.2, b: 0.2, kind: 'image-medium' }) },
+  { name: 'a quote in a code block', enters: ['refused'], build: () => ({ bits: ['```', '\n', 'word'], a: 0.99, b: 0.99, kind: 'quote' }) },
 ];
 
 if (!wasm) {
@@ -182,13 +183,13 @@ if (!wasm) {
     id: 'F2 every button is a Rust edit',
     law: {
       statement: 'Every button of the row and every image-size choice names an edit the Rust knows, in studio’s order.',
-      authority: 'Studio 0.78 more-tools.tsx (bold, italic, link, strike, sup, sub, mark, task, table, image size). TOOLS and SIZES in crates/blyg-web/www/format-row.js.',
+      authority: 'Studio 0.78 more-tools.tsx (bold, italic, link, strike, sup, sub, mark, task, table, image size), with studio 0.80 authoring.tsx\u2019s blockquote and code-block buttons before the image size. TOOLS and SIZES in crates/blyg-web/www/format-row.js.',
       limits: 'Needs the built wasm.',
     },
     owns: ['www/format-row.js#TOOLS', 'www/format-row.js#SIZES'],
     histories: { arbitrary: fc.constant(0), runs: 1, fixedSeeds: [1], states: ['row'], constructed: [{ name: 'the row', enters: ['row'], build: () => 0 }] },
     resolve: () => ({}),
-    model: () => ({ order: ['bold', 'italic', 'link', 'strike', 'sup', 'sub', 'mark', 'task', 'table', 'image-size'] }),
+    model: () => ({ order: ['bold', 'italic', 'link', 'strike', 'sup', 'sub', 'mark', 'task', 'table', 'quote', 'code', 'image-size'] }),
     reached: () => ['row'],
     driver: (plan, observe) => {
       observe('order', TOOLS.map((t) => t[0]));
