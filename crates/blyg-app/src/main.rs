@@ -25,6 +25,7 @@ mod cli;
 mod composer; // --- composer --- (@-mentions and spellcheck)
 mod connection;
 mod dev_flags;
+mod excerpt; // --- excerpts as written --- (studio 0.80)
 mod fake;
 mod fonts;
 mod image_fit; // --- image resize --- shrink before upload (studio 0.78)
@@ -46,6 +47,7 @@ mod settings;
 mod test_wait;
 mod theme;
 mod theme_ext; // --- themes --- (chrome surfaces: sheets, popovers, fields)
+mod title_marks; // --- title marks --- (studio 0.80)
 mod update;
 mod vm;
 #[cfg(test)]
@@ -53,12 +55,19 @@ mod windows_keys_tests;
 // --- format row --- the formatting row's laws, the TK position law,
 // image resizing and studio 0.78's settings.
 #[cfg(test)]
+mod excerpt_tests; // --- excerpts as written --- (studio 0.80)
+#[cfg(test)]
 #[path = "app/format_text_tests.rs"]
 mod format_text_tests;
 #[cfg(test)]
 mod image_fit_tests;
 #[cfg(test)]
 mod settings_0_78_tests;
+#[cfg(test)]
+#[path = "app/text_blocks_tests.rs"]
+mod text_blocks_tests;
+#[cfg(test)]
+mod title_marks_tests;
 #[cfg(test)]
 #[path = "app/tk_position_tests.rs"]
 mod tk_position_tests;
@@ -444,6 +453,8 @@ fn menus_with(spellcheck: bool, blygs: &[app::switcher::Entry]) -> Vec<Menu> {
                         MenuItem::action("Highlight", app::format::row::FormatHighlight),
                         MenuItem::action("Task List", app::format::row::TaskList),
                         MenuItem::action("Table", app::format::row::InsertTable),
+                        MenuItem::action("Blockquote", app::format::row::FormatBlockquote),
+                        MenuItem::action("Code Block", app::format::row::InsertCodeBlock),
                         MenuItem::action("Image Small", app::format::row::ImageSmall),
                         MenuItem::action("Image Medium", app::format::row::ImageMedium),
                         MenuItem::action("Image Full Width", app::format::row::ImageFull),
@@ -589,7 +600,7 @@ fn menus_with(spellcheck: bool, blygs: &[app::switcher::Entry]) -> Vec<Menu> {
                 MenuItem::action("Dictionary…", app::server_ai::dictionary::ShowDictionary),
                 MenuItem::action("Site…", app::site::ShowSite), // --- site ---
                 // --- upkeep ---
-                MenuItem::action("Stale Quotes…", app::upkeep::ShowStaleQuotes),
+                MenuItem::action("Stale Refs…", app::upkeep::ShowStaleQuotes),
                 MenuItem::action("Signals…", app::upkeep::ShowSignals),
                 // --- profiles ---
                 MenuItem::separator(),

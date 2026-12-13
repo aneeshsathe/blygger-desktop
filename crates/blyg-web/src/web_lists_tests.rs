@@ -153,6 +153,133 @@ fn the_rank_is_read_when_missing_stale_or_short() {
     assert_eq!(old.wr_rank_plan(100), "null");
 }
 
+/// Subscribing, or a sync while reading, drew the Feed twice in 40-80 ms
+/// (flow pass 0.33 and 0.34: 25-30 cards removed and put back at
+/// subscribe's confirm, 3 at sync-reading's arrival): what came in went on
+/// top and pushed the list's last cards off its page, then the rank read
+/// right after put both back. When the list moved under a rank already
+/// drawn, the plan says to keep what's drawn until the rank is in
+/// (`hold`, web-reading.js `rankEnsure`); a first rank, or one read only
+/// deeper, holds nothing.
+#[test]
+fn the_list_that_moved_waits_for_its_rank() {
+    let mut b = live();
+    let first = v(b.wr_rank_plan(100));
+    assert_eq!(first["hold"], false, "no rank drawn yet: nothing to keep");
+    b.wr_rank_loaded(&entries(&["a|a1", "b|b2"]), false);
+    assert_eq!(
+        v(b.wr_rank_plan(150))["hold"],
+        false,
+        "read deeper only: the rows shown stay as they are"
+    );
+    let rows = json!([
+        row("a", "a1", &at(1)),
+        row("b", "b1", &at(2)),
+        row("a", "a2", &at(3)),
+        row("b", "b2", &at(4)),
+        row("c", "c1", &at(5))
+    ]);
+    b.live_reading(&rows.to_string(), "[]");
+    let plan = v(b.wr_rank_plan(100));
+    assert_eq!(plan["hold"], true, "the list moved: draw it once, ranked");
+    b.wr_rank_loaded(&entries(&["a|a1", "c|c1", "b|b2"]), false);
+    assert_eq!(b.wr_rank_plan(3), "null", "and then nothing is held");
+}
+
+/// Opening on Reading spent ~190 ms of a 200-290 ms long task in
+/// `reading_page`, ~160 of it working out excerpts (each renders the
+/// post's Markdown, linkify and all), and a sync that read the list again
+/// worked every shown excerpt out again: the install threw the excerpts
+/// away, though each is kept by its row's version. A list read again works
+/// out only the excerpts of rows that are new or changed.
+#[test]
+fn a_list_read_again_works_out_only_the_new_excerpts() {
+    let made = || crate::read_api::EXCERPTS_MADE.with(std::cell::Cell::get);
+    let mut b = live();
+    let rows = |n: u32| {
+        Value::Array(
+            (1..=n)
+                .map(|i| {
+                    row(
+                        "a",
+                        &format!("a{i}"),
+                        &format!("2026-10-{:02}T09:00:00Z", i),
+                    )
+                })
+                .collect(),
+        )
+        .to_string()
+    };
+    b.live_reading(&rows(20), "[]");
+    let _ = b.reading_page(NOW, "", false, 100);
+    let first = made();
+    b.live_reading(&rows(21), "[]");
+    let _ = b.reading_page(NOW, "", false, 100);
+    assert_eq!(made() - first, 1, "one row came in: one excerpt worked out");
+    // A row whose text changed is worked out again, whatever its version.
+    let mut changed: Value = serde_json::from_str(&rows(21)).unwrap();
+    changed[0]["contentMd"] = json!("Invented note a1\n\nA rewritten line.");
+    changed[0]["contentHtml"] = json!("<p>Invented note a1</p>\n<p>A rewritten line.</p>");
+    b.live_reading(&changed.to_string(), "[]");
+    let page = v(b.reading_page(NOW, "", false, 100));
+    assert_eq!(made() - first, 2, "the changed row's excerpt is new");
+    assert!(
+        page["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["excerpt"].as_str().unwrap_or("").contains("rewritten")),
+        "and shown"
+    );
+}
+
+/// A sync while reading on the phone still drew the Feed twice (flow pass,
+/// after the hold: 3 cards gone for 12 ms): a rank read already under way
+/// when the list came in landed after it, said the rank was fresh, and the
+/// list was drawn with the arrivals on top, then moved. A rank read that
+/// began before the list last came in leaves the rank to be read again,
+/// and the list held till then.
+#[test]
+fn a_rank_read_from_before_the_list_came_in_is_read_again() {
+    let mut b = live();
+    b.wr_rank_loaded(&entries(&["a|a1", "b|b2", "a|a2", "b|b1"]), true);
+    b.live_reading(
+        &json!([
+            row("a", "a1", &at(1)),
+            row("b", "b1", &at(2)),
+            row("a", "a2", &at(3)),
+            row("b", "b2", &at(4))
+        ])
+        .to_string(),
+        "[]",
+    );
+    let plan = v(b.wr_rank_plan(4));
+    let asked = plan["gen"]
+        .as_f64()
+        .expect("the plan says which list it ranks");
+    // The list comes in again while that read is under way.
+    b.live_reading(
+        &json!([
+            row("a", "a1", &at(1)),
+            row("b", "b1", &at(2)),
+            row("a", "a2", &at(3)),
+            row("b", "b2", &at(4)),
+            row("c", "c1", &at(5))
+        ])
+        .to_string(),
+        "[]",
+    );
+    b.wr_rank_loaded_at(&entries(&["a|a1", "b|b2", "a|a2", "b|b1"]), true, asked);
+    let again = v(b.wr_rank_plan(5));
+    assert_eq!(again["hold"], true, "read before c1 came in: not its rank");
+    b.wr_rank_loaded_at(
+        &entries(&["a|a1", "c|c1", "b|b2", "a|a2", "b|b1"]),
+        true,
+        again["gen"].as_f64().unwrap(),
+    );
+    assert_eq!(b.wr_rank_plan(5), "null", "read after: the rank stands");
+}
+
 #[test]
 fn rows_below_the_pages_read_follow_them() {
     let mut b = live();

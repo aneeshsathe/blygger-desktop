@@ -1,7 +1,8 @@
 //! The *Aa* formatting row (studio 0.78, `more-tools.tsx`): a toggle at the
 //! end of the editor's top edge opens a second row of buttons for bold,
 //! italic, link, strike, superscript, subscript, highlight, a task list, a
-//! table and the image size. Each button runs one text edit
+//! table, a blockquote and a code block (studio 0.80 has those two on its
+//! tool row) and the image size. Each button runs one text edit
 //! (`format::text`) through `format_edit`, so undo takes it back in one
 //! step, and each is an action in the keymap table (Edit › Format, and the
 //! command palette), so the keyboard reaches every one.
@@ -9,6 +10,7 @@
 //! Whether the row is open is this device's choice, as the studio keeps it
 //! in the browser: a marker file in the data dir, never synced.
 
+use super::blocks::{QUOTE_IN_CODE, blockquote_edit, code_block_edit};
 use super::text::{
     FormatEdit, ImageSize, Mark, NO_IMAGE, image_size_edit, link_edit, mark_edit, table_edit,
     task_edit,
@@ -29,6 +31,10 @@ gpui_kit::actions!(
         TaskList,
         /// A table skeleton, or selected tab-separated lines made a table.
         InsertTable,
+        /// `> ` before the lines (studio 0.80); on quoted lines, one level off.
+        FormatBlockquote,
+        /// The selected lines in a fenced code block, or an empty one.
+        InsertCodeBlock,
         ImageSmall,
         ImageMedium,
         ImageFull,
@@ -159,6 +165,24 @@ const TOOLS: &[Tool] = &[
         style: Glyph::Plain,
         action: || Box::new(InsertTable),
     },
+    // --- editor 0.80 --- studio's tool row has these two beside its
+    // formula button; here they join the row, before the image size.
+    Tool {
+        id: "quote",
+        glyph: "❝",
+        label: "blockquote",
+        tip: "Blockquote the selected lines with > : an ordinary quote, not a verified quote of an item. Press again to take it off",
+        style: Glyph::Plain,
+        action: || Box::new(FormatBlockquote),
+    },
+    Tool {
+        id: "code",
+        glyph: "{ }",
+        label: "code block",
+        tip: "Put the selected lines in a code block, or start an empty one",
+        style: Glyph::Plain,
+        action: || Box::new(InsertCodeBlock),
+    },
     Tool {
         id: "image-small",
         glyph: "⤢ ⅓",
@@ -187,8 +211,7 @@ const TOOLS: &[Tool] = &[
 
 /// The toggle's tooltip, open and closed (studio's words).
 pub(crate) const TOGGLE_TIP_OPEN: &str = "Fewer formatting buttons";
-pub(crate) const TOGGLE_TIP_CLOSED: &str =
-    "More formatting: bold, italic, strike, sup, sub, highlight, tasks, tables, image size";
+pub(crate) const TOGGLE_TIP_CLOSED: &str = "More formatting: bold, italic, strike, sup, sub, highlight, tasks, tables, quotes, code blocks, image size";
 
 /// A button's tooltip, with its key when it has one (from the keymap
 /// table, so it's this platform's).
@@ -253,6 +276,12 @@ impl MainView {
             }))
             .on_action(cx.listener(|this, _: &InsertTable, w, cx| {
                 this.row_edit(|t, a, b| Some(table_edit(t, a, b)), None, w, cx)
+            }))
+            .on_action(cx.listener(|this, _: &FormatBlockquote, w, cx| {
+                this.row_edit(blockquote_edit, Some(QUOTE_IN_CODE), w, cx)
+            }))
+            .on_action(cx.listener(|this, _: &InsertCodeBlock, w, cx| {
+                this.row_edit(|t, a, b| Some(code_block_edit(t, a, b)), None, w, cx)
             }))
     }
 

@@ -241,6 +241,7 @@ impl MainView {
         self.background_rules_refresh(cx); // --- background ---
         self.reader_order_refresh(true, cx); // --- reader order ---
         self.count_read_refresh(true, cx); // --- studio 0.71 ---
+        self.housekeeping_refresh(cx); // --- quote refresh ---
         cx.notify();
     }
 

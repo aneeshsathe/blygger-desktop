@@ -65,6 +65,8 @@ pub struct Stream {
     timer: Option<Task<()>>,
     /// The rows (key, version) the list was last sized for.
     synced: Vec<(Key, u32)>,
+    /// --- in response to --- what each drawn reply answers.
+    pub(crate) irt: super::in_response::Cache,
 }
 
 impl Stream {
@@ -75,6 +77,7 @@ impl Stream {
             blocks: RefCell::default(),
             timer: None,
             synced: Vec::new(),
+            irt: Default::default(),
         }
     }
 
@@ -89,6 +92,8 @@ impl Stream {
         if now == self.synced {
             return;
         }
+        // --- in response to --- a target may be held now: ask again.
+        self.irt.clear();
         let old = std::mem::take(&mut self.synced);
         let same_keys = now.len() == old.len() && now.iter().zip(&old).all(|(a, b)| a.0 == b.0);
         if same_keys {
@@ -154,7 +159,7 @@ pub(crate) fn post_blocks(r: &ReadingItem) -> Vec<Block> {
 /// (`$e^{i\pi}$`, `$$…$$`, `blyg_render::math::written`): in a card that
 /// reads as markup. Each becomes its text (`maths_text::tex_text`), in
 /// italics as a formula is set; a code span the author wrote stays code.
-fn formulas_as_text(blocks: &mut [Block]) {
+pub(crate) fn formulas_as_text(blocks: &mut [Block]) {
     fn spans(s: &mut [Span]) {
         for s in s.iter_mut().filter(|s| s.code) {
             let t = s.text.as_str();
@@ -181,7 +186,7 @@ fn formulas_as_text(blocks: &mut [Block]) {
 }
 
 /// Paragraph texts of an HTML fragment (block tags split, the rest dropped).
-fn html_paragraphs(html: &str) -> Vec<String> {
+pub(crate) fn html_paragraphs(html: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
     let mut tag = String::new();
@@ -755,22 +760,27 @@ impl MainView {
                     .into_any_element(),
             ]
         } else if r.kind == Kind::Thread {
-            let title = vm::post_title(r);
-            let rest = stream_vm::without_title(&blocks, &title);
+            // --- title marks --- the heading as the row draws it: struck,
+            // raised and highlighted words, formulas as their text.
+            let title = crate::title_marks::row(r);
+            let words: String = title.iter().map(|s| s.text.as_str()).collect();
+            let rest = stream_vm::without_title(&blocks, &words);
             let (shown, _more) = stream_vm::preview(&rest);
             let k2 = key.clone();
             // --- stream search --- the matches marked, as in the Reader.
-            let marks = overlay_highlights(
-                vec![],
-                &crate::vm::highlight_ranges(&title, &self.reading.query),
-                self.search_mark(),
+            let heading = crate::excerpt::styled(
+                &title,
+                &crate::excerpt::Look {
+                    marks: Some((self.reading.query.clone(), self.search_mark())),
+                    ..crate::excerpt::look(p, text_px + 3., 1., p.ink)
+                },
             );
             let mut v = vec![
                 div()
                     .text_size(px(text_px + 3.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .line_height(relative(1.3))
-                    .child(StyledText::new(title).with_highlights(marks))
+                    .child(heading)
                     .into_any_element(),
             ];
             v.extend(self.render_blocks(&shown, r, &mut n, cx));
@@ -853,6 +863,7 @@ impl MainView {
                     .gap(px(6.))
                     .child(meta)
                     .children(self.render_stream_copies(r)) // --- syndication ---
+                    .children(self.render_in_response(r, false, cx)) // --- in response to ---
                     .children(lineage)
                     // --- background --- a revised post's "V3: …" first.
                     .children(self.render_change_lead(r, cx))
@@ -876,7 +887,11 @@ impl MainView {
 
     /// "↳ stub of …" / "⑂ forked from …" under the byline.
     fn render_stream_lineage(&self, r: &ReadingItem, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let parts = crate::app::profiles::vm::lineage(&r.lineage(), &self.reading.rows);
+        let mut parts = crate::app::profiles::vm::lineage(&r.lineage(), &self.reading.rows);
+        // --- in response to --- the card leads with what it answers.
+        if self.has_in_response(r) {
+            parts.retain(|l| l.id != "pf-lineage-stub");
+        }
         if parts.is_empty() {
             return None;
         }

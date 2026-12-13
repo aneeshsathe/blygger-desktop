@@ -196,3 +196,53 @@ a[data-wr-id] { text-decoration-style: dashed; }
 .wr-trash-row small { display: block; color: var(--c-muted); font-size: 12.5px; }
 .wr-mini { font: 12.5px/1 var(--fui, system-ui); padding: 6px 9px; min-height: 30px; border-radius: 6px; border: 1px solid var(--c-line); background: transparent; color: inherit; cursor: pointer; }
 .wr-mini.wr-danger { color: var(--c-over); border-color: currentColor; }
+
+/* --- web 0.80 --- "↩ in response to …" on a stub's card and full view;
+   the target's opening as written, clamped to about two lines. */
+.card .irt, .wr-irt { font: 12.5px/1.45 var(--fui); color: var(--c-muted, #777); margin-top: .2rem; }
+.card .irt .irt-h b { font-weight: 600; }
+.irt-ex { font: .95em/1.45 var(--fbody); margin: .15rem 0 0; padding-left: .6rem;
+  border-left: 2px solid var(--c-line, #ddd); display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden; }
+.irt-ex p, .irt-ex ul, .irt-ex ol, .irt-ex blockquote { margin: 0; display: inline; }
+.irt-ex img { max-height: 2.6em; vertical-align: middle; }
+.wr-irt { margin: 0 0 .7rem; }
+.wr-irt .irt-a { font: inherit; color: var(--c-accent); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; text-align: left; }
+.wr-irt .irt-a[data-wr-id] { text-decoration-style: dashed; }
+@media (max-width: 700px) { .wr-irt .irt-a { padding: .4rem 0; } }
+.wr-irt .irt-ex { -webkit-line-clamp: 3; }
+
+/* --- web 0.80 --- Stale Refs: what needs a person wears the warn colour,
+   never the failure colour (studio 0.79, quote-refresh-plan §9.2). */
+.warn, .wr-row small.warn, .wr-card small.warn { color: var(--c-warn, #c98a00); }
+.sr-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.sr-chip { font-size: 11.5px; line-height: 1.5; padding: 0 6px; border-radius: 999px; border: 1px solid var(--c-line, #ddd); }
+.sr-chip.warn { border-color: color-mix(in srgb, var(--c-warn, #c98a00) 55%, transparent);
+  background: color-mix(in srgb, var(--c-warn, #c98a00) 10%, transparent); }
+.sr-outcome { display: block; margin-top: 3px; }
+.sr-latest { padding: 6px 10px; border-radius: var(--radius, 6px); border: 1px solid var(--c-line, #ddd); }
+.sr-latest.warn { border-color: color-mix(in srgb, var(--c-warn, #c98a00) 45%, transparent);
+  background: color-mix(in srgb, var(--c-warn, #c98a00) 10%, transparent); color: inherit; }
+.wr-card.sr-blocked { border-color: color-mix(in srgb, var(--c-warn, #c98a00) 40%, var(--c-line, #ddd)); }
+.sr-pick { margin: 0 .5rem 0 0; inline-size: 1.1rem; block-size: 1.1rem; flex: none; }
+.sr-acts, .sr-bulk { flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.sr-bulk span { align-self: center; font-size: 12.5px; }
+.sr-diff { white-space: pre-wrap; overflow-wrap: anywhere; font: .92rem/1.55 var(--fbody); margin: .3rem 0; }
+.sr-diff ins { background: color-mix(in srgb, var(--c-green, #2e7d32) 24%, transparent); text-decoration: none; }
+.sr-diff del { background: color-mix(in srgb, var(--c-over, #b3261e) 18%, transparent); text-decoration: line-through; }
+.sr-runs summary { cursor: pointer; font-size: 12.5px; line-height: 1.5; }
+.sr-runs ul { margin: .3rem 0 0 1rem; padding: 0; font-size: 12px; line-height: 1.5; }
+.sr-ask { border-width: 2px; }
+/* The 0.34.0 web pass: a word replaced reads as two words (P-diff); a row's
+   title opens its thread (P10). */
+.sr-diff del + ins, .sr-diff ins + del { margin-left: .25em; }
+.sr-title { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+.sr-title:hover { color: var(--c-accent); text-decoration: underline; }
+.sr-latest:focus { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+/* P9 */
+@media (max-width: 700px) {
+  .wr-row input.sr-pick { inline-size: 2rem; block-size: 2rem; }
+  .sr-title, .wr-link, .sr-runs summary { min-height: 2rem; display: inline-flex; align-items: center; }
+  .sr-runs summary { display: list-item; padding: .4rem 0; }
+}
+.wr-link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }

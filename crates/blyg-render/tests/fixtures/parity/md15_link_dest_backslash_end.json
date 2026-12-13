@@ -1,0 +1,12 @@
+{
+  "name": "md15_link_dest_backslash_end",
+  "kind": "fragment",
+  "md": "[d] and [e](/y\\\n) and [g](/z\\\\ )\n\n[d]: /x\\",
+  "html": "<p><a href=\"/x%5C\">d</a> and <a href=\"/y%5C\">e</a> and <a href=\"/z%5C\">g</a></p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

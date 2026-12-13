@@ -45,6 +45,7 @@ fn pick(id: &str, title: &str) -> Pickable {
         id: id.into(),
         title: title.into(),
         excerpt: "excerpt".into(),
+        md: String::new(),
         label: title.into(),
         source: PickSource::Imported,
         kind: Kind::Fragment,

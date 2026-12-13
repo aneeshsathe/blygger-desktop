@@ -11,6 +11,10 @@
 //! /items/{id}/freshness` reports each quote of one thread, probing the
 //! origins. `POST /items/{id}/refresh` republishes the thread's published
 //! words with its quotes re-baked: a new version, the words unchanged.
+//! From studio 0.79 a refresh that a blocked quote stops answers 409 naming
+//! each quote's [`BlockerClass`] (read as `CoreError::QuotesBlocked`); the
+//! daemon that refreshes on a schedule, and the queue it leaves, are
+//! `crate::quote_refresh` and `crate::editorial`.
 //!
 //! Nothing here is a social count: a thread's staleness describes your own
 //! post, and signals are your own private record (never published).
@@ -114,6 +118,104 @@ impl QuoteFreshness {
                 self.reason.as_deref().unwrap_or("unknown")
             ),
             QuoteStatus::Other => format!("v{}", self.baked),
+        }
+    }
+}
+
+/// --- quote refresh --- Why a quote blocks a republish (studio 0.79,
+/// contract 7.6.0; blygger-studio `src/blockers.ts`, quote-refresh-plan
+/// §9.2): each blocked quote has exactly one class. A blocked quote is
+/// editorial work, not a failure, and studio shows it in the warn colour.
+/// The refresh 409, a run's `skipped[].quotes[]` and the editorial queue's
+/// `blockers[]` name it; [`QuoteFreshness::class`] works it out from a
+/// freshness report, as the studio's Stale Refs page does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum BlockerClass {
+    /// The quoted post was withdrawn (and no retained pin holds the passage).
+    SourceWithdrawn,
+    /// The quoted post no longer resolves here.
+    SourceGone,
+    /// The newer version no longer holds the quoted passage.
+    PassageRemoved,
+    /// The quoted id now names more than one post.
+    AmbiguousSource,
+    /// A class this Burrow doesn't know yet (a newer studio).
+    #[serde(other)]
+    Other,
+}
+
+impl BlockerClass {
+    /// Studio's `BLOCKER_LABEL`.
+    pub fn words(self) -> &'static str {
+        match self {
+            BlockerClass::SourceWithdrawn => "source withdrawn",
+            BlockerClass::SourceGone => "source gone",
+            BlockerClass::PassageRemoved => "quoted passage removed",
+            BlockerClass::AmbiguousSource => "ambiguous source",
+            BlockerClass::Other => "needs editing",
+        }
+    }
+}
+
+/// --- quote refresh --- One quote in a thread's way (`{id, origin?,
+/// class}`, and on a refresh 409 its `reason` too).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlockedQuote {
+    /// The quoted post's id.
+    pub id: String,
+    /// Its blyg; absent for your own posts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
+    pub class: BlockerClass,
+    /// The resolver's words (the refresh 409 only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+/// --- quote refresh --- The quotes a refresh 409 names (`details.errors[]`
+/// of `{id, reason, class}`, studio 0.79). `None` when the answer names no
+/// classed quote: a 409 for unpublished edits, or nothing to refresh, keeps
+/// the ordinary refusal.
+pub fn blocked_quotes(body: &serde_json::Value) -> Option<Vec<BlockedQuote>> {
+    let errors = body.get("details")?.get("errors")?.as_array()?;
+    let quotes: Vec<BlockedQuote> = errors
+        .iter()
+        .filter(|e| e.get("class").is_some())
+        .filter_map(|e| serde_json::from_value(e.clone()).ok())
+        .collect();
+    (!quotes.is_empty()).then_some(quotes)
+}
+
+/// "quoted passage removed · source gone": each blocked quote's class,
+/// in order (the refusal's words).
+pub fn blocked_words(quotes: &[BlockedQuote]) -> String {
+    quotes
+        .iter()
+        .map(|q| q.class.words())
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
+impl QuoteFreshness {
+    /// --- quote refresh --- Studio's `blockerClass`: the class of a
+    /// blocking quote, `None` for one that doesn't block. Read from the
+    /// status and the resolver's reason, as the studio reads them.
+    pub fn class(&self) -> Option<BlockerClass> {
+        let reason = self.reason.as_deref().unwrap_or("");
+        match self.status {
+            QuoteStatus::PassageMissing if reason.starts_with("source withdrawn") => {
+                Some(BlockerClass::SourceWithdrawn)
+            }
+            QuoteStatus::PassageMissing => Some(BlockerClass::PassageRemoved),
+            QuoteStatus::Unresolvable if reason.starts_with("ambiguous id") => {
+                Some(BlockerClass::AmbiguousSource)
+            }
+            QuoteStatus::Unresolvable if reason.contains("withdrawn") => {
+                Some(BlockerClass::SourceWithdrawn)
+            }
+            QuoteStatus::Unresolvable => Some(BlockerClass::SourceGone),
+            _ => None,
         }
     }
 }
@@ -348,6 +450,10 @@ pub struct Thumb {
     #[serde(default)]
     pub label: Option<String>,
 }
+
+// Studio 0.80 adds `labelHtml` beside each `label` (thumbs, interactions):
+// the desktop draws the plain label and reads nothing more; the web may
+// draw the HTML (contract-coverage.toml).
 
 /// What an activity-log entry records (`Interaction.kind`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

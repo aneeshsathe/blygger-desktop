@@ -1,5 +1,5 @@
 {
- "source": "linkify-it 5.0.0 test/fixtures/links.txt + not_links.txt, markdown-it 14.1.0 test/fixtures/markdown-it/linkify.txt (MIT, Vitaly Puzrin, Alex Kocharin)",
+ "source": "linkify-it 5.0.0 and 6.1.0 test/fixtures/links.txt + not_links.txt, markdown-it 14.1.0 and 15.0.3 test/fixtures/markdown-it/linkify.txt (MIT, Vitaly Puzrin, Alex Kocharin), then invented cases for linkify-it 6 (CJK and Unicode punctuation, nested pairs, run caps, mail names, IPv6), and markdown-it 15 escapes, titles and reference lines around links",
  "cases": [
   {
    "md": "My http://example.com site",
@@ -435,11 +435,11 @@
   },
   {
    "md": "test.\"foo\".bar@gmail.co.uk!",
-   "html": "<p><a href=\"mailto:test.%22foo%22.bar@gmail.co.uk\">test.&quot;foo&quot;.bar@gmail.co.uk</a>!</p>\n"
+   "html": "<p>test.&quot;foo&quot;.bar@gmail.co.uk!</p>\n"
   },
   {
    "md": "test.\"foo\".bar@gmail.co.uk",
-   "html": "<p><a href=\"mailto:test.%22foo%22.bar@gmail.co.uk\">test.&quot;foo&quot;.bar@gmail.co.uk</a></p>\n"
+   "html": "<p>test.&quot;foo&quot;.bar@gmail.co.uk</p>\n"
   },
   {
    "md": "\"test@example.com\"",
@@ -824,6 +824,318 @@
   {
    "md": "i.org[x[x][xx: htt://a.b://a",
    "html": "<p><a href=\"http://i.org\">i.org</a>[x[x][xx: htt://a.b://a</p>\n"
+  },
+  {
+   "md": "http://[::1]",
+   "html": "<p><a href=\"http://[::1]\">http://[::1]</a></p>\n"
+  },
+  {
+   "md": "http://[::1]:8080/path?query=1",
+   "html": "<p><a href=\"http://[::1]:8080/path?query=1\">http://[::1]:8080/path?query=1</a></p>\n"
+  },
+  {
+   "md": "https://[2001:db8::1]/abc",
+   "html": "<p><a href=\"https://[2001:db8::1]/abc\">https://[2001:db8::1]/abc</a></p>\n"
+  },
+  {
+   "md": "ftp://[::ffff:192.168.1.1]/",
+   "html": "<p><a href=\"ftp://[::ffff:192.168.1.1]/\">ftp://[::ffff:192.168.1.1]/</a></p>\n"
+  },
+  {
+   "md": "//[2001:db8:0:0:0:0:2:1]/abc",
+   "html": "<p><a href=\"//[2001:db8:0:0:0:0:2:1]/abc\">//[2001:db8:0:0:0:0:2:1]/abc</a></p>\n"
+  },
+  {
+   "md": "https://odysee.com/@spacebusters:c9/It's-beginning-to-look...:1",
+   "html": "<p><a href=\"https://odysee.com/@spacebusters:c9/It's-beginning-to-look...:1\">https://odysee.com/@spacebusters:c9/It's-beginning-to-look...:1</a></p>\n"
+  },
+  {
+   "md": "https://latex.codecogs.com/svg.latex?{logReturnWap_{t}}=\\log\\frac{{{wap_{t}}}}{{{wap_{t-1}}}}",
+   "html": "<p><a href=\"https://latex.codecogs.com/svg.latex?%7BlogReturnWap_%7Bt%7D%7D=%5Clog%5Cfrac%7B%7B%7Bwap_%7Bt%7D%7D%7D%7D%7B%7B%7Bwap_%7Bt-1%7D%7D%7D%7D\">https://latex.codecogs.com/svg.latex?{logReturnWap_{t}}=\\log\\frac{{{wap_{t}}}}{{{wap_{t-1}}}}</a></p>\n"
+  },
+  {
+   "md": "http://sv-t-vnl-forge-metrics:5601/?#/dashboard/Logs-Marmotte?_a=(filters:!(),panels:!((col:1,columns:!(message,host,tags),id:Marmotte-logs,row:1,size_x:12,size_y:8,sort:!('@timestamp',asc),type:search)),query:(query_string:(analyze_wildcard:!t,query:'*')),title:'Logs%20Marmotte')&_g=(refreshInterval:(display:'10%20seconds',pause:!f,section:1,value:10000),time:(from:now-15m,mode:quick,to:now))",
+   "html": "<p><a href=\"http://sv-t-vnl-forge-metrics:5601/?#/dashboard/Logs-Marmotte?_a=(filters:!(),panels:!((col:1,columns:!(message,host,tags),id:Marmotte-logs,row:1,size_x:12,size_y:8,sort:!('@timestamp',asc),type:search)),query:(query_string:(analyze_wildcard:!t,query:'*')),title:'Logs%20Marmotte')&amp;_g=(refreshInterval:(display:'10%20seconds',pause:!f,section:1,value:10000),time:(from:now-15m,mode:quick,to:now))\">http://sv-t-vnl-forge-metrics:5601/?#/dashboard/Logs-Marmotte?_a=(filters:!(),panels:!((col:1,columns:!(message,host,tags),id:Marmotte-logs,row:1,size_x:12,size_y:8,sort:!('@timestamp',asc),type:search)),query:(query_string:(analyze_wildcard:!t,query:'*')),title:'Logs Marmotte')&amp;_g=(refreshInterval:(display:'10 seconds',pause:!f,section:1,value:10000),time:(from:now-15m,mode:quick,to:now))</a></p>\n"
+  },
+  {
+   "md": "http://ncase.me/loopy/v1.1/?data=[[[1,198,285,0,%22depression%22,0],[2,531,282,0,%22doing%2520things%22,4],[3,367,115,0,%22de-motivation%22,1],[4,702,116,0,%22fear%2520of%2520mistakes%22,1],[5,860,289,0,%22anxiety%22,0],[6,699,468,0,%22accepting%2520mistakes%22,4],[7,364,473,0,%22feeling%2520good%22,4]],[[2,7,59,1,0],[2,6,-61,1,0],[6,5,-59,-1,0],[5,4,-57,1,0],[4,2,-53,-1,0],[3,2,56,-1,0],[1,3,66,1,0],[7,1,63,-1,0]],[[365,296,%22a%2520possible%250Asystems-level%250Aexplanation%2520for%250Awhy%2520depression%2520%2526%250Aanxiety%2520are%2520not%2520just%250Aco-morbid%252C%2520but%250AMUTUALLY%2520SELF-%250AREINFORCING%22],[695,300,%22CHALLENGE%253A%250A%250Adraw%2520%2526%2520simulate%250Ayour%2520OWN%2520mental%250Afeedback%2520loops%22]],7]",
+   "html": "<p><a href=\"http://ncase.me/loopy/v1.1/?data=%5B%5B%5B1,198,285,0,%22depression%22,0%5D,%5B2,531,282,0,%22doing%2520things%22,4%5D,%5B3,367,115,0,%22de-motivation%22,1%5D,%5B4,702,116,0,%22fear%2520of%2520mistakes%22,1%5D,%5B5,860,289,0,%22anxiety%22,0%5D,%5B6,699,468,0,%22accepting%2520mistakes%22,4%5D,%5B7,364,473,0,%22feeling%2520good%22,4%5D%5D,%5B%5B2,7,59,1,0%5D,%5B2,6,-61,1,0%5D,%5B6,5,-59,-1,0%5D,%5B5,4,-57,1,0%5D,%5B4,2,-53,-1,0%5D,%5B3,2,56,-1,0%5D,%5B1,3,66,1,0%5D,%5B7,1,63,-1,0%5D%5D,%5B%5B365,296,%22a%2520possible%250Asystems-level%250Aexplanation%2520for%250Awhy%2520depression%2520%2526%250Aanxiety%2520are%2520not%2520just%250Aco-morbid%252C%2520but%250AMUTUALLY%2520SELF-%250AREINFORCING%22%5D,%5B695,300,%22CHALLENGE%253A%250A%250Adraw%2520%2526%2520simulate%250Ayour%2520OWN%2520mental%250Afeedback%2520loops%22%5D%5D,7%5D\">http://ncase.me/loopy/v1.1/?data=[[[1,198,285,0,&quot;depression&quot;,0],[2,531,282,0,&quot;doing%2520things&quot;,4],[3,367,115,0,&quot;de-motivation&quot;,1],[4,702,116,0,&quot;fear%2520of%2520mistakes&quot;,1],[5,860,289,0,&quot;anxiety&quot;,0],[6,699,468,0,&quot;accepting%2520mistakes&quot;,4],[7,364,473,0,&quot;feeling%2520good&quot;,4]],[[2,7,59,1,0],[2,6,-61,1,0],[6,5,-59,-1,0],[5,4,-57,1,0],[4,2,-53,-1,0],[3,2,56,-1,0],[1,3,66,1,0],[7,1,63,-1,0]],[[365,296,&quot;a%2520possible%250Asystems-level%250Aexplanation%2520for%250Awhy%2520depression%2520%2526%250Aanxiety%2520are%2520not%2520just%250Aco-morbid%252C%2520but%250AMUTUALLY%2520SELF-%250AREINFORCING&quot;],[695,300,&quot;CHALLENGE%253A%250A%250Adraw%2520%2526%2520simulate%250Ayour%2520OWN%2520mental%250Afeedback%2520loops&quot;]],7]</a></p>\n"
+  },
+  {
+   "md": "mailto:user@[IPv6:::1]",
+   "html": "<p><a href=\"mailto:user@[IPv6:::1]\">mailto:user@[IPv6:::1]</a></p>\n"
+  },
+  {
+   "md": "mailto:user@[IPv6:2001:db8::1]",
+   "html": "<p><a href=\"mailto:user@[IPv6:2001:db8::1]\">mailto:user@[IPv6:2001:db8::1]</a></p>\n"
+  },
+  {
+   "md": "http://[202:NaN]/api",
+   "html": "<p>http://[202:NaN]/api</p>\n"
+  },
+  {
+   "md": "http://[202:NaN/api/v1/node",
+   "html": "<p>http://[202:NaN/api/v1/node</p>\n"
+  },
+  {
+   "md": "http://[2001:db8:::1]/",
+   "html": "<p>http://[2001:db8:::1]/</p>\n"
+  },
+  {
+   "md": "http://[1:2:3:4:5:6:7:8:9]/",
+   "html": "<p>http://[1:2:3:4:5:6:7:8:9]/</p>\n"
+  },
+  {
+   "md": "mailto:user@[::1]",
+   "html": "<p>mailto:user@[::1]</p>\n"
+  },
+  {
+   "md": "mailto:user@[IPv6:202:NaN]",
+   "html": "<p>mailto:user@[IPv6:202:NaN]</p>\n"
+  },
+  {
+   "md": "見てhttps://example.com/パス、次へ",
+   "html": "<p>見て<a href=\"https://example.com/%E3%83%91%E3%82%B9\">https://example.com/パス</a>、次へ</p>\n"
+  },
+  {
+   "md": "リンクhttps://example.com/a。終わり",
+   "html": "<p>リンク<a href=\"https://example.com/a\">https://example.com/a</a>。終わり</p>\n"
+  },
+  {
+   "md": "see https://example.com/a—b and https://example.com/c…",
+   "html": "<p>see <a href=\"https://example.com/a\">https://example.com/a</a>—b and <a href=\"https://example.com/c\">https://example.com/c</a>…</p>\n"
+  },
+  {
+   "md": "https://example.com/«quoted»/x",
+   "html": "<p><a href=\"https://example.com/\">https://example.com/</a>«quoted»/x</p>\n"
+  },
+  {
+   "md": "https://example.com/path¿q",
+   "html": "<p><a href=\"https://example.com/path\">https://example.com/path</a>¿q</p>\n"
+  },
+  {
+   "md": "https://example.com/a\\b\\c",
+   "html": "<p><a href=\"https://example.com/a%5Cb%5Cc\">https://example.com/a\\b\\c</a></p>\n"
+  },
+  {
+   "md": "https://example.com/a*b*",
+   "html": "<p><a href=\"https://example.com/a*b\">https://example.com/a*b</a>*</p>\n"
+  },
+  {
+   "md": "https://example.com/~user/~x~",
+   "html": "<p><a href=\"https://example.com/~user/~x~\">https://example.com/~user/~x~</a></p>\n"
+  },
+  {
+   "md": "https://example.com/a@b/c:d%20e#f&g=h_i",
+   "html": "<p><a href=\"https://example.com/a@b/c:d%20e#f&amp;g=h_i\">https://example.com/a@b/c:d e#f&amp;g=h_i</a></p>\n"
+  },
+  {
+   "md": "https://example.com/((a)(b))/(((c)))/((((d))))/(((((e)))))",
+   "html": "<p><a href=\"https://example.com/((a)(b))/(((c)))/((((d))))/\">https://example.com/((a)(b))/(((c)))/((((d))))/</a>(((((e)))))</p>\n"
+  },
+  {
+   "md": "https://example.com/[a[b]]/{x{y}}",
+   "html": "<p><a href=\"https://example.com/%5Ba%5Bb%5D%5D/%7Bx%7By%7D%7D\">https://example.com/[a[b]]/{x{y}}</a></p>\n"
+  },
+  {
+   "md": "https://example.com/\"qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\"",
+   "html": "<p><a href=\"https://example.com/\">https://example.com/</a>&quot;qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq&quot;</p>\n"
+  },
+  {
+   "md": "https://example.com/'qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq'",
+   "html": "<p><a href=\"https://example.com/'qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\">https://example.com/'qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq</a>'</p>\n"
+  },
+  {
+   "md": "https://example.com/a...:b and https://example.com/x..:/y",
+   "html": "<p><a href=\"https://example.com/a...:b\">https://example.com/a...:b</a> and <a href=\"https://example.com/x..:/y\">https://example.com/x..:/y</a></p>\n"
+  },
+  {
+   "md": "https://example.com/a-------------------------b",
+   "html": "<p><a href=\"https://example.com/a-------------------------b\">https://example.com/a-------------------------b</a></p>\n"
+  },
+  {
+   "md": "https://example.com/a!!!!!!!!!!!!!!!!!!!!!!!!!b",
+   "html": "<p><a href=\"https://example.com/a\">https://example.com/a</a>!!!!!!!!!!!!!!!!!!!!!!!!!b</p>\n"
+  },
+  {
+   "md": "https://example.com/a.........................b",
+   "html": "<p><a href=\"https://example.com/a\">https://example.com/a</a>.........................b</p>\n"
+  },
+  {
+   "md": "https://user:pass@example.com/x and user@example.com",
+   "html": "<p><a href=\"https://user:pass@example.com/x\">https://user:pass@example.com/x</a> and <a href=\"mailto:user@example.com\">user@example.com</a></p>\n"
+  },
+  {
+   "md": "https://user@name@example.com/",
+   "html": "<p><a href=\"https://user@name\">https://user@name</a>@example.com/</p>\n"
+  },
+  {
+   "md": "foo!bar#baz$qux%quux&x'y*z+w/v=u?t^s_r`q{p|o}n~m@example.com",
+   "html": "<p><a href=\"mailto:foo!bar#baz$qux%25quux&amp;x'y*z+w/v=u?t%5Es_r%60q%7Bp%7Co%7Dn~m@example.com\">foo!bar#baz$qux%quux&amp;x'y*z+w/v=u?t^s_r`q{p|o}n~m@example.com</a></p>\n"
+  },
+  {
+   "md": "a..b@example.com and .a@example.com and a.@example.com",
+   "html": "<p>a..b@example.com and .a@example.com and a.@example.com</p>\n"
+  },
+  {
+   "md": "x\"y@example.com",
+   "html": "<p>x&quot;<a href=\"mailto:y@example.com\">y@example.com</a></p>\n"
+  },
+  {
+   "md": "o'reilly@example.com",
+   "html": "<p><a href=\"mailto:o'reilly@example.com\">o'reilly@example.com</a></p>\n"
+  },
+  {
+   "md": "user@sub.sub.sub.sub.sub.example.com",
+   "html": "<p>user@sub.sub.sub.sub.sub.example.com</p>\n"
+  },
+  {
+   "md": "user@a.b.c.d.e.example.com",
+   "html": "<p>user@a.b.c.d.e.example.com</p>\n"
+  },
+  {
+   "md": "user@[IPv6:::1] and user@[::1]",
+   "html": "<p><a href=\"mailto:user@[IPv6:::1]\">user@[IPv6:::1]</a> and user@[::1]</p>\n"
+  },
+  {
+   "md": "https://a.b.c.d.e.f.g.h.i.j.k.l.example.com/",
+   "html": "<p>https://a.b.c.d.e.f.g.h.i.j.k.l.example.com/</p>\n"
+  },
+  {
+   "md": "www.example.com/path, and www.example.org.",
+   "html": "<p><a href=\"http://www.example.com/path\">www.example.com/path</a>, and <a href=\"http://www.example.org\">www.example.org</a>.</p>\n"
+  },
+  {
+   "md": "example.com:8080/x and example.com:99999",
+   "html": "<p>example.com:8080/x and example.com:99999</p>\n"
+  },
+  {
+   "md": "192.168.0.1 and http://192.168.0.1/ and http://999.1.1.1/",
+   "html": "<p>192.168.0.1 and <a href=\"http://192.168.0.1/\">http://192.168.0.1/</a> and <a href=\"http://999.1.1.1/\">http://999.1.1.1/</a></p>\n"
+  },
+  {
+   "md": "see example.com/パス、もっと",
+   "html": "<p>see <a href=\"http://example.com/%E3%83%91%E3%82%B9\">example.com/パス</a>、もっと</p>\n"
+  },
+  {
+   "md": "example.рф and пример.рф and xn--e1afmkfd.xn--p1ai",
+   "html": "<p><a href=\"http://example.xn--p1ai\">example.рф</a> and <a href=\"http://xn--e1afmkfd.xn--p1ai\">пример.рф</a> and <a href=\"http://xn--e1afmkfd.xn--p1ai\">пример.рф</a></p>\n"
+  },
+  {
+   "md": "example.co.uk/a_(b)",
+   "html": "<p><a href=\"http://example.co.uk/a_(b)\">example.co.uk/a_(b)</a></p>\n"
+  },
+  {
+   "md": "Ŝ example.com Ŝ",
+   "html": "<p>Ŝ <a href=\"http://example.com\">example.com</a> Ŝ</p>\n"
+  },
+  {
+   "md": "(example.com) [example.com] {example.com} \"example.com\" 'example.com'",
+   "html": "<p>(<a href=\"http://example.com\">example.com</a>) [<a href=\"http://example.com\">example.com</a>] {<a href=\"http://example.com\">example.com</a>} &quot;<a href=\"http://example.com\">example.com</a>&quot; '<a href=\"http://example.com\">example.com</a>'</p>\n"
+  },
+  {
+   "md": "example.com's page and example.com;x",
+   "html": "<p><a href=\"http://example.com\">example.com</a>'s page and <a href=\"http://example.com\">example.com</a>;x</p>\n"
+  },
+  {
+   "md": "//example.com/a and ://example.com and http:////example.com",
+   "html": "<p><a href=\"//example.com/a\">//example.com/a</a> and ://example.com and http:////example.com</p>\n"
+  },
+  {
+   "md": "mailto:user@example.com?subject=hi and MAILTO:User@Example.COM",
+   "html": "<p><a href=\"mailto:user@example.com\">mailto:user@example.com</a>?subject=hi and <a href=\"MAILTO:User@Example.COM\">MAILTO:User@Example.COM</a></p>\n"
+  },
+  {
+   "md": "ftp://user@example.com:21/pub",
+   "html": "<p><a href=\"ftp://user@example.com:21/pub\">ftp://user@example.com:21/pub</a></p>\n"
+  },
+  {
+   "md": "http://localhost:3000/ and http://localhost/ and localhost:3000",
+   "html": "<p><a href=\"http://localhost:3000/\">http://localhost:3000/</a> and <a href=\"http://localhost/\">http://localhost/</a> and localhost:3000</p>\n"
+  },
+  {
+   "md": "http://example.com#a#b and http://example.com?a?b",
+   "html": "<p><a href=\"http://example.com#a#b\">http://example.com#a#b</a> and <a href=\"http://example.com?a?b\">http://example.com?a?b</a></p>\n"
+  },
+  {
+   "md": "https://example.com/a—",
+   "html": "<p><a href=\"https://example.com/a\">https://example.com/a</a>—</p>\n"
+  },
+  {
+   "md": "https://example.com/a,b;c d",
+   "html": "<p><a href=\"https://example.com/a,b;c\">https://example.com/a,b;c</a> d</p>\n"
+  },
+  {
+   "md": "https://example.com/a、b",
+   "html": "<p><a href=\"https://example.com/a\">https://example.com/a</a>、b</p>\n"
+  },
+  {
+   "md": "https://example.com/a b",
+   "html": "<p><a href=\"https://example.com/a\">https://example.com/a</a> b</p>\n"
+  },
+  {
+   "md": "text https://example.com/a+b=c|d test",
+   "html": "<p>text <a href=\"https://example.com/a+b=c%7Cd\">https://example.com/a+b=c|d</a> test</p>\n"
+  },
+  {
+   "md": "http://[::1]:99999/ and http://[fe80::1%25en0]/",
+   "html": "<p>http://[::1]:99999/ and http://[fe80::1%25en0]/</p>\n"
+  },
+  {
+   "md": "ab@cd.example.com@gh.example.org",
+   "html": "<p><a href=\"mailto:ab@cd.example.com\">ab@cd.example.com</a>@gh.example.org</p>\n"
+  },
+  {
+   "md": "user@example.com.",
+   "html": "<p><a href=\"mailto:user@example.com\">user@example.com</a>.</p>\n"
+  },
+  {
+   "md": "user@example.c",
+   "html": "<p><a href=\"mailto:user@example.c\">user@example.c</a></p>\n"
+  },
+  {
+   "md": "user@mail.localhost",
+   "html": "<p><a href=\"mailto:user@mail.localhost\">user@mail.localhost</a></p>\n"
+  },
+  {
+   "md": "x@y.z.example.com.co",
+   "html": "<p><a href=\"mailto:x@y.z.example.com.co\">x@y.z.example.com.co</a></p>\n"
+  },
+  {
+   "md": "user_name@example-host.example.com",
+   "html": "<p><a href=\"mailto:user_name@example-host.example.com\">user_name@example-host.example.com</a></p>\n"
+  },
+  {
+   "md": "user@-x.example.com and user@x-.example.com",
+   "html": "<p>user@-x.example.com and user@x-.example.com</p>\n"
+  },
+  {
+   "md": "\\ u@example.com and \\ www.example.com",
+   "html": "<p>\\ <a href=\"mailto:u@example.com\">u@example.com</a> and \\ <a href=\"http://www.example.com\">www.example.com</a></p>\n"
+  },
+  {
+   "md": "a\\  \nb and __\\ \n___",
+   "html": "<p>a\\<br>\nb and __\\</p>\n<hr>\n"
+  },
+  {
+   "md": "[r]: /u\\\n[x] next line example.com",
+   "html": "<p>[x] next line <a href=\"http://example.com\">example.com</a></p>\n"
+  },
+  {
+   "md": "[r]\n\n[r]: /u\\ ~~u@example.com",
+   "html": "<p>[r]</p>\n<p>[r]: /u\\ <a href=\"mailto:~~u@example.com\">~~u@example.com</a></p>\n"
+  },
+  {
+   "md": "[a](<u>\"t\") and [b](/u \"\") example.com",
+   "html": "<p>[a](&lt;u&gt;&quot;t&quot;) and <a href=\"/u\">b</a> <a href=\"http://example.com\">example.com</a></p>\n"
+  },
+  {
+   "md": "[c]\n\n[c]: /u \"\"",
+   "html": "<p><a href=\"/u\">c</a></p>\n"
+  },
+  {
+   "md": "[d](/u\n\"t\" ) and \\ ~~example.com",
+   "html": "<p><a href=\"/u\" title=\"t\">d</a> and \\ <a href=\"http://~~example.com\">~~example.com</a></p>\n"
   }
  ]
 }

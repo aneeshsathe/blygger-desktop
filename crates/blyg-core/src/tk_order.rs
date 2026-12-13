@@ -1,19 +1,45 @@
-//! Where a generated scope's disclosure would land after an edit.
+//! Where a generated scope's disclosure would land after an edit, on a
+//! blyg that keeps the records by position.
 //!
-//! The blyg keeps each `[TK]` scope's generation record by **position**: entry
-//! `i` of its cache describes the `i`-th scope of the working copy, as of the
-//! last generate (blygger-studio `model.ts`, `getTkProvenance`; issue #226).
-//! A text edit never realigns it, and since contract 7 a client can't send
-//! the records to put it right. So an edit that puts a scope in front of a
-//! generated one, removes one, or reorders them, hands a disclosure to the
-//! wrong scope: hand-written text publishes marked as generated, and the
-//! model's words publish as plain text.
+//! Before studio 0.79.1 the blyg kept each `[TK]` scope's generation
+//! record by **position**: entry `i` of its cache described the `i`-th
+//! scope of the working copy, as of the last generate (blygger-studio
+//! `model.ts`, `getTkProvenance`; issue #226). A text edit never realigned
+//! it, and since contract 7 a client can't send the records to put it
+//! right. So an edit that put a scope in front of a generated one, removed
+//! one, or reordered them, handed a disclosure to the wrong scope:
+//! hand-written text published marked as generated, and the model's words
+//! published as plain text.
 //!
-//! [`position_shift`] says when that happens, so the editor can warn before
-//! the text is saved. Scopes are matched across the edit as [`crate::tk::remap`]
-//! matches them: in order, by instruction.
+//! Studio 0.79.1 fixed it with no contract change: a record now follows
+//! its scope by what the scope says, its instruction and its output, so
+//! moving scopes moves their records with them. Nothing names the fix, and
+//! no feature may be gated on a version (`tests/it/version_gates.rs`); the
+//! warning is gated instead on [`RECORDS_FOLLOW_CONTENT_OPERATION`], which
+//! arrived in 0.79.0 ([`records_follow_content`]). A blyg that lists it
+//! keeps records with their scopes, and the editor says nothing; one that
+//! doesn't (studio before 0.79) gets the warning. 0.79.0 itself lists the
+//! operation and still kept records by position: the one release the gate
+//! reads wrong, in the quiet direction.
+//!
+//! [`position_shift`] says when an edit would mislabel, so the editor can
+//! warn before the text is saved. Scopes are matched across the edit as
+//! [`crate::tk::remap`] matches them: in order, by instruction.
 
 use crate::tk;
+
+/// The operation whose presence says the blyg keeps generation records with
+/// their scopes, not by position: quote refresh's runs list (studio 0.79,
+/// read scope, so every sign-in that can read the blyg is listed it). See
+/// the module docs for why an operation stands in for the fix.
+pub const RECORDS_FOLLOW_CONTENT_OPERATION: &str = "listRefreshRuns";
+
+/// Whether a blyg whose capabilities are `capabilities` keeps each TK
+/// scope's record with the scope as it moves (studio 0.79.1+): then no edit
+/// mislabels, and the position warning stays quiet.
+pub fn records_follow_content(capabilities: &serde_json::Value) -> bool {
+    crate::api::offers(capabilities, RECORDS_FOLLOW_CONTENT_OPERATION)
+}
 
 /// What an edit would mislabel. Indexes are 0-based positions of scopes in
 /// the new text.

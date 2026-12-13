@@ -144,6 +144,8 @@
 | Highlight: ==the selection== (again: plain) | Edit › Format › Highlight |
 | Task list: make the lines tasks, then tick them, then clear the boxes | Edit › Format › Task List |
 | Table: a skeleton, or selected tab-separated lines made a table | Edit › Format › Table |
+| Blockquote: > before the lines, an ordinary quote (again: one level off; not in code) | Edit › Format › Blockquote |
+| Code block: the selected lines between fences, or an empty block | Edit › Format › Code Block |
 | Image size: small, a third of the width ({width=33%}) | Edit › Format › Image Small |
 | Image size: medium, two thirds ({width=66%}) | Edit › Format › Image Medium |
 | Image size: full width (no size) | Edit › Format › Image Full Width |
@@ -166,7 +168,7 @@
 | AI on your blyg: a model per function, house style, change notes, the change classifier | Blyg › AI on Your Blyg… |
 | Your blyg's dictionary: the words its spellcheck accepts, shared with Studio; add and take out your own | Blyg › Dictionary… |
 | The blyg's public site: theme, typeface, front page, menus, avatar, collection feeds, studio updates and extensions | Blyg › Site… |
-| Stale quotes: your threads whose quoted posts have newer versions; refresh them | Blyg › Stale Quotes… |
+| Stale Refs: your threads whose quoted posts have newer versions, quote refresh and its queue | Blyg › Stale Refs… |
 | Signals: your likes, dislikes and private activity log (never published) | Blyg › Signals… |
 | Copy the link to the post in front of you | Post › Copy Link |
 | Copies elsewhere: where this published post is also posted (no new version) | Post › Copies Elsewhere… |

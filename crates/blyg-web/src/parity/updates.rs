@@ -1,4 +1,5 @@
-//! --- web-parity --- Updates: the studio's Updates tab and Refresh, with
+//! --- web-parity --- Stale Refs (was Updates; studio 0.79 renamed the tab,
+//! `stale_refs.rs` has what it added): the studio's tab and Refresh, with
 //! the desktop's rules (Blyg › Stale Quotes…, `blyg-app/src/upkeep/
 //! stale.rs`, and `blyg_core::upkeep`, shared):
 //!
@@ -90,6 +91,10 @@ struct UpdateRow {
     quotes: Option<Vec<QuoteRow>>,
     probe_error: Option<String>,
     failed: Option<String>,
+    /// --- web 0.80 --- blocking quotes by class, on the backlog, and what
+    /// its last refresh said (`stale_refs.rs`).
+    #[serde(flatten)]
+    extra: super::stale_refs::RowExtra,
 }
 
 #[wasm_bindgen]
@@ -173,6 +178,15 @@ impl Burrow {
                         })
                         .collect()
                 });
+                let line = if sections && t.needs_you() {
+                    report.blockers()
+                } else {
+                    report.line()
+                };
+                // A class the line already says isn't said again as a chip
+                // (the 0.34.0 web pass, P1).
+                let mut extra = self.sr_row_extra(report);
+                extra.classes.retain(|c| !line.contains(c));
                 UpdateRow {
                     sid: t.id.clone(),
                     id: it.as_ref().map(|i| i.local_id.0.clone()),
@@ -180,15 +194,12 @@ impl Burrow {
                         format!("Thread {}", t.id.chars().take(8).collect::<String>())
                     }),
                     needs_you: sections && t.needs_you(),
-                    line: if sections && t.needs_you() {
-                        report.blockers()
-                    } else {
-                        report.line()
-                    },
+                    line,
                     why: why_not(report, it.as_ref()),
                     quotes,
                     probe_error: probed.and_then(|p| p.as_ref().err().cloned()),
                     failed: self.parity.failed.get(&t.id).cloned(),
+                    extra,
                 }
             })
             .collect();

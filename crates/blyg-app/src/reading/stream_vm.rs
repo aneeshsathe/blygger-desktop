@@ -159,7 +159,7 @@ pub fn without_title(blocks: &[Block], title: &str) -> Vec<Block> {
     });
     match first_own.map(|i| (i, &blocks[i])) {
         Some((i, b @ (Block::Para(_) | Block::Heading(..))))
-            if b.plain().trim() == title.trim() =>
+            if blyg_core::reads_as_title(&b.plain(), title) =>
         {
             let mut out = blocks.to_vec();
             out.remove(i);

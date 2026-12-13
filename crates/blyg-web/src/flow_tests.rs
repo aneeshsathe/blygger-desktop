@@ -273,6 +273,58 @@ fn the_rank_waits_for_the_reading_list() {
     );
 }
 
+/// A sync while reading read the blyg's rank twice (flow pass 0.33 and
+/// 0.34: `GET /api/reading?order=pace-layered` and its next page, each ×2,
+/// in sync-reading on WebKit and on draft-revise's "leave"). The hold
+/// began only once the reading list's head had come back moved: a draw
+/// while the head was being read (your posts came in, the list was
+/// scrolled deeper) read the rank, the list installed after it marked
+/// the rank stale, and it was read again. A refresh that may read the
+/// reading list holds the rank from before it reads the head.
+#[test]
+fn the_rank_waits_for_the_reading_lists_head_too() {
+    let live = www("live.js");
+    let once = live
+        .find("async function refreshOnce")
+        .expect("live.js refreshOnce");
+    let body = &live[once..];
+    let hold = body
+        .find("if (plan.reading) S.readingIn = false")
+        .expect("refreshOnce holds the rank when it may read the reading list");
+    let head = body.find("await headMoved(").expect("the head check");
+    assert!(hold < head, "the hold starts before the head is read");
+}
+
+/// Subscribing drew the Feed twice in 40-80 ms (flow pass 0.33 and 0.34:
+/// 25-30 cards removed and put back at subscribe's confirm): the posts
+/// that came in went on top for one draw, then the rank read right after
+/// moved them. While the rank of a list that moved is being read, the
+/// stream keeps what it shows (src/web_feed.rs `wr_rank_plan` `hold`),
+/// for at most `RANK_HOLD_MAX_MS`; another list is drawn at once.
+#[test]
+fn the_stream_keeps_what_it_shows_while_its_rank_is_read() {
+    let wr = www("web-reading.js");
+    assert!(wr.contains("plan.hold"), "rankEnsure takes the plan's hold");
+    assert!(wr.contains("RANK_HOLD_MAX_MS"), "for at most a while");
+    for f in ["desk.js", "phone.js"] {
+        assert!(
+            www(f).contains("if (!rankEnsure("),
+            "{f} draws the stream only when the rank doesn't hold it"
+        );
+    }
+}
+
+/// A list kept deeper for posts that came in above (core.js `keptDepth`)
+/// read the rank again from its first page for those few rows (flow pass:
+/// sync-reading's arrival, `GET /api/reading?order=pace-layered` and its
+/// next page twice). The rank is read as deep as the list was asked for,
+/// not for the cards kept on show.
+#[test]
+fn the_rank_is_not_read_deeper_for_cards_kept_on_show() {
+    assert!(www("desk.js").contains("rankEnsure(Math.max(1, rlimit - rgrown))"));
+    assert!(www("phone.js").contains("rankEnsure(Math.max(1, streamN - sgrown))"));
+}
+
 /// Opening on Reading with nothing held drew the Feed while it filled:
 /// your posts, then the list's first page, then the whole list, then the
 /// rank, each moving cards that were on show (flow pass: 30-50 cards

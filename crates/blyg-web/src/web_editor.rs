@@ -14,7 +14,10 @@
 //! comparison is with the text the editor was given: the post as it
 //! opened, or as the blyg replaced it (`tk_given`), whose generated scopes
 //! are every scope with an output (the web tracks no provenance of its
-//! own: the blyg may hold a record for any of them).
+//! own: the blyg may hold a record for any of them). A blyg whose
+//! capabilities list `blyg_core::tk_order::RECORDS_FOLLOW_CONTENT_OPERATION`
+//! (studio 0.79.1 keeps each record with its scope as it moves) gets no
+//! warning: nothing is mislabelled there.
 
 use blyg_core::Item;
 use blyg_core::tk_order::{generated_flags, position_shift, warning_text};
@@ -63,6 +66,9 @@ impl Burrow {
     /// The open post's warning: a post opened since the last baseline is
     /// its own baseline.
     pub(crate) fn tk_warning(&self, it: &Item) -> Option<String> {
+        if self.can(blyg_core::tk_order::RECORDS_FOLLOW_CONTENT_OPERATION) {
+            return None;
+        }
         let mut slot = self.writing.tk_base.borrow_mut();
         if slot.as_ref().is_none_or(|b| b.id != it.local_id.0) {
             *slot = Some(tk_base(&it.local_id.0, &it.content_md));

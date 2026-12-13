@@ -2841,6 +2841,92 @@ impl Backend for LiveBackend {
         self.e().track(self.e().api.interactions(cursor))
     }
     // --- end upkeep ---
+    // --- quote refresh ---
+
+    fn quote_refresh_served(&self) -> bool {
+        self.engine.noted(crate::sync::quote_refresh::SERVED_META)
+    }
+
+    fn quote_refresh_runnable(&self) -> bool {
+        self.engine.noted(crate::sync::quote_refresh::RUNS_META)
+    }
+
+    fn refresh_runs(&self) -> Result<Option<Vec<crate::quote_refresh::RefreshRun>>> {
+        self.e().track(self.e().api.refresh_runs())
+    }
+
+    /// A run republishes threads on the blyg: the stale-quote list is
+    /// asked again, and a pull brings the new versions here.
+    fn run_quote_refresh(
+        &self,
+        scope: &crate::quote_refresh::RunScope,
+    ) -> Result<crate::quote_refresh::RefreshRun> {
+        let run = self.e().track(self.e().api.run_quote_refresh(scope))?;
+        if run.threads > 0 {
+            let _ = self.stale_quotes();
+            self.send(Msg::Pull);
+        }
+        Ok(run)
+    }
+
+    fn quote_refresh_settings(&self) -> Result<Option<crate::quote_refresh::QuoteRefreshSettings>> {
+        self.e().track(self.e().api.quote_refresh_settings())
+    }
+
+    fn save_quote_refresh_settings(
+        &self,
+        s: &crate::quote_refresh::QuoteRefreshSettings,
+    ) -> Result<crate::quote_refresh::QuoteRefreshSettings> {
+        self.e().track(self.e().api.put_quote_refresh_settings(s))
+    }
+
+    fn editorial_served(&self) -> bool {
+        self.engine
+            .noted(crate::sync::quote_refresh::EDITORIAL_META)
+    }
+
+    fn editorial_queue(&self) -> Result<Option<Vec<crate::editorial::EditorialEntry>>> {
+        self.e().track(self.e().api.editorial_queue())
+    }
+
+    fn dismiss_editorial_entry(&self, id: &str) -> Result<()> {
+        self.e().track(self.e().api.dismiss_editorial_entry(id))
+    }
+
+    /// A notice republishes, a withdrawal withdraws: what succeeded comes
+    /// back with the pull this starts.
+    fn editorial_action(
+        &self,
+        action: crate::editorial::EditorialAction,
+        threads: &[ServerId],
+    ) -> Result<Vec<crate::editorial::ActionResult>> {
+        let results = self
+            .e()
+            .track(self.e().api.editorial_action(action, threads))?;
+        if action != crate::editorial::EditorialAction::Mark
+            && results.iter().any(|r| r.outcome.is_ok())
+        {
+            let _ = self.stale_quotes();
+            self.send(Msg::Pull);
+        }
+        Ok(results)
+    }
+
+    fn in_response_to(
+        &self,
+        sub_id: &SubId,
+        remote_id: &RemoteId,
+    ) -> Option<crate::in_response_to::InResponseTo> {
+        let store = &self.engine.store;
+        let (reply, _) = store.reading_row(sub_id, remote_id)?;
+        store.in_response_to(&reply)
+    }
+
+    fn tk_records_follow_content(&self) -> bool {
+        self.engine
+            .noted(crate::sync::quote_refresh::TK_RECORDS_META)
+    }
+    // --- end quote refresh ---
     // --- changelog display ---
 
     fn changelog_settings(&self) -> Result<Option<crate::changelog::ChangelogSettings>> {

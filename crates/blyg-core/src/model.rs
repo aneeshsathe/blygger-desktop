@@ -1762,6 +1762,89 @@ fn title_as(md: &str, read: bool) -> Option<String> {
         .find(|l| !l.is_empty())
 }
 
+/// --- title marks --- [`plain_title`] as styled runs: struck (`~~a~~`),
+/// raised (`^a^`), lowered (`~a~`) and highlighted (`==a==`) words as
+/// span styles, the marks gone, as studio 0.80 shows a title ("views render
+/// posts as written"). markdown-it's rules decide what is a mark: a strike
+/// or highlight opens before a word and closes after one, raised and
+/// lowered text has no spaces inside (markdown-it-sup/-sub); code keeps
+/// its marks as text, and a formula is one piece. Formulas as their TeX;
+/// [`title_spans_read`] for the text they say. For drawing only: what is
+/// written into a post is [`plain_title`], marks as typed.
+pub fn title_spans(md: &str) -> Option<Vec<blyg_render::Span>> {
+    title_spans_as(md, false)
+}
+
+/// [`title_spans`] with each formula as the text it says, as
+/// [`plain_title_read`].
+pub fn title_spans_read(md: &str) -> Option<Vec<blyg_render::Span>> {
+    title_spans_as(md, true)
+}
+
+fn title_spans_as(md: &str, read: bool) -> Option<Vec<blyg_render::Span>> {
+    #[cfg(any(test, feature = "test-support"))]
+    TITLE_PARSES.with(|n| n.set(n.get() + 1));
+    strip_tk(md)
+        .lines()
+        .filter(|l| !l.trim_start().starts_with('>'))
+        .map(|l| line_chars(l, read, true))
+        .find(|l| !l.is_empty())
+        .map(|chars| runs_of(&chars))
+}
+
+#[cfg(any(test, feature = "test-support"))]
+thread_local! {
+    static TITLE_PARSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Titles parsed into spans on this thread ([`title_spans`],
+/// [`title_spans_read`]): tests count the work a cache in front saves.
+#[cfg(any(test, feature = "test-support"))]
+pub fn title_parses() -> usize {
+    TITLE_PARSES.with(std::cell::Cell::get)
+}
+
+/// Whether a block's text (its marks already styles, as blyg-render's
+/// blocks have them) reads as `title`, which may still show its `~~`, `^`,
+/// `~` and `==` as typed ([`plain_title`]): a view that shows the title
+/// on its own drops the block it came from.
+pub fn reads_as_title(block: &str, title: &str) -> bool {
+    let words = |s: &str| {
+        s.split_whitespace()
+            .flat_map(|w| w.chars().chain([' ']))
+            .filter(|c| !matches!(c, '~' | '^' | '='))
+            .collect::<String>()
+    };
+    words(block) == words(title)
+}
+
+/// A title character's marks (bits).
+const STRIKE: u8 = 1;
+const SUP: u8 = 2;
+const SUB: u8 = 4;
+const MARK: u8 = 8;
+
+/// Characters with their marks as spans, one span a run of one style.
+fn runs_of(chars: &[(char, u8)]) -> Vec<blyg_render::Span> {
+    let mut out: Vec<(String, u8)> = Vec::new();
+    for &(ch, style) in chars {
+        match out.last_mut() {
+            Some((text, s)) if *s == style => text.push(ch),
+            _ => out.push((ch.to_string(), style)),
+        }
+    }
+    out.into_iter()
+        .map(|(text, s)| blyg_render::Span {
+            text,
+            strike: s & STRIKE != 0,
+            sup: s & SUP != 0,
+            sub: s & SUB != 0,
+            mark: s & MARK != 0,
+            ..Default::default()
+        })
+        .collect()
+}
+
 /// All of a post's readable text on one line (TK markup reduced to its
 /// output, Markdown syntax removed, transclusions dropped), for excerpts
 /// and search.
@@ -1787,13 +1870,23 @@ fn text_as(md: &str, read: bool) -> String {
 /// One line as plain text; `read`: formulas as the text they say, else as
 /// their TeX.
 fn plain_line(line: &str, read: bool) -> String {
+    line_chars(line, read, false)
+        .into_iter()
+        .map(|(c, _)| c)
+        .collect()
+}
+
+/// One line's readable characters, whitespace collapsed; `marks`: with the
+/// struck, raised, lowered and highlighted words as marks
+/// ([`title_spans`]), else with those marks as typed.
+fn line_chars(line: &str, read: bool, marks: bool) -> Vec<(char, u8)> {
     let t = line.trim();
     let t = t.trim_start_matches('#').trim_start();
     let t = t
         .strip_prefix("- ")
         .or_else(|| t.strip_prefix("* "))
         .unwrap_or(t);
-    let mut out = String::new();
+    let mut out: Vec<(char, u8)> = Vec::new();
     // A labelled link reads as its label, as upstream's plain text has it
     // (studio 0.47, #70); the label's own Markdown goes like the rest.
     // An unlabelled one is an arrow, as the list has no titles.
@@ -1806,14 +1899,26 @@ fn plain_line(line: &str, read: bool) -> String {
         .into_iter()
         .map(|(a, b, tex)| (t[..a].chars().count(), t[..b].chars().count(), tex))
         .collect();
+    // --- title marks --- the marks open now, and where each one closes
+    // (char index, delimiter length, mark); a link's `](url)` is a "mark"
+    // of no style that is skipped.
+    let mut style = 0u8;
+    let mut closers: Vec<(usize, usize, u8)> = Vec::new();
     let mut i = 0;
     while i < c.len() {
+        if let Some(k) = closers.iter().position(|&(at, ..)| at == i) {
+            let (_, len, mark) = closers.remove(k);
+            style &= !mark;
+            i += len;
+            continue;
+        }
         if let Some((_, end, tex)) = formulas.iter().find(|f| f.0 == i) {
-            if read {
-                out.push_str(&crate::maths_text::tex_text(tex));
+            let text = if read {
+                crate::maths_text::tex_text(tex)
             } else {
-                out.push_str(tex);
-            }
+                tex.clone()
+            };
+            out.extend(text.chars().map(|ch| (ch, style)));
             i = *end;
             continue;
         }
@@ -1833,7 +1938,7 @@ fn plain_line(line: &str, read: bool) -> String {
             && end > i + 2
             && c[i + 2..end].iter().all(char::is_ascii_alphanumeric)
         {
-            out.push('↗');
+            out.push(('↗', style));
             i = end + 2;
             continue;
         }
@@ -1844,9 +1949,34 @@ fn plain_line(line: &str, read: bool) -> String {
             && let Some(close) = find(&c, open + 1, &[']', '('])
             && let Some(paren) = find(&c, close + 2, &[')'])
         {
-            out.extend(&c[open + 1..close]);
-            i = paren + 1;
+            if marks {
+                // The text's own marks are read; `](url)` is skipped.
+                closers.push((close, paren + 1 - close, 0));
+                i = open + 1;
+            } else {
+                out.extend(c[open + 1..close].iter().map(|&ch| (ch, style)));
+                i = paren + 1;
+            }
             continue;
+        }
+        if marks {
+            // Code keeps its marks as text.
+            if c[i] == '`' {
+                let n = c[i..].iter().take_while(|&&ch| ch == '`').count();
+                if let Some(end) = code_end(&c, i + n, n) {
+                    out.extend(c[i + n..end].iter().map(|&ch| (ch, style)));
+                    i = end + n;
+                } else {
+                    i += n;
+                }
+                continue;
+            }
+            if let Some((len, close, mark)) = mark_at(&c, i) {
+                closers.push((close, len, mark));
+                style |= mark;
+                i += len;
+                continue;
+            }
         }
         match c[i] {
             '*' | '`' => {}
@@ -1856,14 +1986,102 @@ fn plain_line(line: &str, read: bool) -> String {
                 let next = c.get(i + 1).copied();
                 let word = |ch: Option<char>| ch.is_some_and(char::is_alphanumeric);
                 if word(prev) && word(next) {
-                    out.push('_');
+                    out.push(('_', style));
                 }
             }
-            ch => out.push(ch),
+            ch => out.push((ch, style)),
         }
         i += 1;
     }
-    out.split_whitespace().collect::<Vec<_>>().join(" ")
+    collapse_whitespace(out)
+}
+
+/// `chars` trimmed, each run of whitespace one space (with the style of
+/// the run's first character).
+fn collapse_whitespace(chars: Vec<(char, u8)>) -> Vec<(char, u8)> {
+    let mut out = Vec::with_capacity(chars.len());
+    let mut space: Option<u8> = None;
+    for (ch, style) in chars {
+        if ch.is_whitespace() {
+            space = space.or(Some(style));
+            continue;
+        }
+        if let Some(s) = space.take()
+            && !out.is_empty()
+        {
+            out.push((' ', s));
+        }
+        out.push((ch, style));
+    }
+    out
+}
+
+/// The index of the run of exactly `n` backticks that closes a code span
+/// whose content starts at `from`.
+fn code_end(c: &[char], from: usize, n: usize) -> Option<usize> {
+    let mut j = from;
+    while j < c.len() {
+        if c[j] == '`' {
+            let run = c[j..].iter().take_while(|&&ch| ch == '`').count();
+            if run == n {
+                return Some(j);
+            }
+            j += run;
+        } else {
+            j += 1;
+        }
+    }
+    None
+}
+
+/// A mark opening at `i`: (delimiter length, where it closes, the mark),
+/// by markdown-it's rules. `~~a~~` and `==a==` open before a non-space and
+/// close after one; `^a^` and `~a~` take no whitespace inside. Code spans
+/// are stepped over when looking for the closer.
+fn mark_at(c: &[char], i: usize) -> Option<(usize, usize, u8)> {
+    let ch = c[i];
+    let next = c.get(i + 1).copied();
+    let space = |ch: Option<char>| ch.is_none_or(char::is_whitespace);
+    // Where the next `pat` starts from `from` that `ok` accepts, code
+    // stepped over.
+    let seek = |from: usize, pat: &[char], ok: &dyn Fn(usize) -> bool| -> Option<usize> {
+        let mut j = from;
+        while j + pat.len() <= c.len() {
+            if c[j] == '`' && !pat.contains(&'`') {
+                let n = c[j..].iter().take_while(|&&ch| ch == '`').count();
+                j = code_end(c, j + n, n).map_or(j + n, |e| e + n);
+                continue;
+            }
+            if c[j..j + pat.len()] == *pat && ok(j) {
+                return Some(j);
+            }
+            j += 1;
+        }
+        None
+    };
+    match (ch, next) {
+        ('~', Some('~')) | ('=', Some('=')) => {
+            let after = c.get(i + 2).copied();
+            if space(after) || after == Some(ch) {
+                return None;
+            }
+            let pat = [ch, ch];
+            let close = seek(i + 3, &pat, &|j| !c[j - 1].is_whitespace())?;
+            Some((2, close, if ch == '~' { STRIKE } else { MARK }))
+        }
+        ('^', _) | ('~', _) => {
+            if space(next) {
+                return None;
+            }
+            let close = (i + 1..c.len()).find(|&j| c[j] == ch || c[j].is_whitespace())?;
+            (c[close] == ch && close > i + 1).then_some((
+                1,
+                close,
+                if ch == '^' { SUP } else { SUB },
+            ))
+        }
+        _ => None,
+    }
 }
 
 /// Index of the first occurrence of `pat` in `c` at or after `from`.
@@ -1964,6 +2182,10 @@ mod title_tests {
         assert_eq!(t("A \\$5 note and $x$"), "A \\$5 note and x");
     }
 }
+
+#[cfg(test)]
+#[path = "title_marks_tests.rs"]
+mod title_marks_tests;
 
 #[cfg(test)]
 mod lineage_tests {

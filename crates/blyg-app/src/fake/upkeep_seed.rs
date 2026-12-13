@@ -30,6 +30,8 @@ use super::State;
 
 /// The sample thread that has a stale quote.
 pub const STALE_THREAD: &str = "01J9K7T";
+/// --- quote refresh --- Its server id (the sample's `{id}ABCDEFGHJKMNPQRS`).
+pub const STALE_THREAD_SID: &str = "01J9K7TABCDEFGHJKMNPQRS";
 
 /// What the fake remembers.
 #[derive(Debug, Default)]
@@ -135,6 +137,12 @@ impl FakeUpkeep {
         if !self.blocked.contains(&id) {
             self.blocked.push(id);
         }
+    }
+
+    /// --- quote refresh --- A notice or a withdrawal took the blocked
+    /// quotes out of `id`.
+    pub fn unblock(&mut self, id: &LocalId) {
+        self.blocked.retain(|b| b != id);
     }
 }
 

@@ -30,7 +30,10 @@ mod agentic_writer_tests;
 pub(crate) mod background; // --- background --- placements and rules (studio 0.61)
 #[cfg(test)]
 mod background_tests;
-mod change_lead; // --- background ---
+mod change_lead;
+pub(crate) mod in_response; // --- in response to --- (studio 0.79)
+#[cfg(test)]
+mod in_response_tests; // --- in response to --- (studio 0.79) // --- background ---
 // --- reader view / changelog --- the author's own page in the reader's
 // slot, and what an opened post shows of its changelog.
 pub(crate) mod changelog_view;

@@ -988,25 +988,32 @@ impl MainView {
         let badge = vm::badge(r);
         let why = self.mention_tags(&key);
         let edited = r.edited_since_read() && r.state != "tombstone";
-        let title = if r.state == "tombstone" && r.pinned_version_retained.is_none() {
+        let withdrawn = r.state == "tombstone" && r.pinned_version_retained.is_none();
+        let title = if withdrawn {
             "(withdrawn)".to_string()
         } else {
             vm::row_title(r)
         };
-        // The search's matches in the title, as the posts list shows them.
-        let highlights: Vec<_> = crate::vm::highlight_ranges(&title, &self.reading.query)
-            .into_iter()
-            .map(|r| {
-                (
-                    r,
+        // --- title marks --- struck, raised and highlighted words drawn,
+        // with the search's matches over them, as the posts list shows them.
+        let drawn = crate::excerpt::styled(
+            &if withdrawn {
+                crate::title_marks::plain(title.clone())
+            } else {
+                crate::title_marks::row(r)
+            },
+            &crate::excerpt::Look {
+                marks: Some((
+                    self.reading.query.clone(),
                     HighlightStyle {
                         color: Some(p.accent),
                         font_weight: Some(FontWeight::SEMIBOLD),
                         ..Default::default()
                     },
-                )
-            })
-            .collect();
+                )),
+                ..crate::excerpt::look(p, self.prefs.list_size(), 1., p.ink)
+            },
+        );
         let when = vm::when_label(r, self.now);
         // --- read/unread --- picked rows (⌘-click, ⇧-click, ⌘A).
         let picked = self.reading.picked.contains(&key);
@@ -1144,7 +1151,7 @@ impl MainView {
                     .text_size(px(self.prefs.list_size()))
                     .line_height(relative(1.35))
                     .truncate()
-                    .child(StyledText::new(title).with_highlights(highlights)),
+                    .child(drawn),
             )
             .into_any_element()
     }
@@ -1300,6 +1307,7 @@ impl MainView {
             // Room for the body: a long diff scrolls here instead.
             .when(!diffing, |d| d.max_h(relative(0.45)))
             .children(self.render_peek_note(o, cx)) // --- browse ---
+            .children(self.render_in_response(item, true, cx)) // --- in response to ---
             .children(self.render_reading_copies(item)) // --- syndication ---
             .when_some(banner, |d, b| {
                 d.child(

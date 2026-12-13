@@ -26,6 +26,11 @@ pub struct Release {
 }
 
 pub const RELEASES: &[Release] = &[
+    // --- 0.34.0 --- studio 0.79/0.80: Stale Refs and quote refresh.
+    Release {
+        version: "0.34.0",
+        first_step: Some("stale-refs"),
+    },
     // --- 0.33.0 --- studio 0.78: the Aa formatting row and the unsubscribe trash.
     Release {
         version: "0.33.0",

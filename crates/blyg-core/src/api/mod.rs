@@ -38,6 +38,7 @@ pub mod lineage; // --- lineage counts --- (studio extension lineage-glyph)
 pub mod media;
 pub mod oauth;
 pub mod public;
+pub mod quote_refresh_api; // --- quote refresh --- runs, settings, the editorial queue (studio 0.79)
 pub mod read_batch; // read batches, conditional children (studio 0.65)
 // --- site ---
 pub mod site;
@@ -94,6 +95,12 @@ pub const CONTRACT_MAJOR_NEWEST: u64 = 7;
 /// The scope a studio grants before it will show this access its private
 /// items (contract 7.0.0, studio 0.73). `owner:read` does not imply it.
 pub const PRIVATE_SCOPE: &str = "owner:private";
+
+/// --- editorial queue --- The scope the editorial queue sits on (contract
+/// 7.6.0, studio 0.79): reading the flags and blocked threads quote refresh
+/// leaves, dismissing entries, and the standard actions. `owner:read` does
+/// not imply it; Burrow asks for it at sign-in (`oauth::OWNER_SCOPES`).
+pub const EDITORIAL_SCOPE: &str = "owner:editorial";
 
 /// --- private items --- What a person is told to tick for
 /// [`PRIVATE_SCOPE`]: the word the studio's consent and Client access
@@ -2259,6 +2266,13 @@ fn read_answer(
             // private item is carried whole, not flattened to a message.
             if let Some(e) = private_refusal(code, &body) {
                 return Err(e);
+            }
+            // --- quote refresh --- a refresh a blocked quote stops names
+            // each quote's class (studio 0.79), carried whole.
+            if code == 409
+                && let Some(quotes) = crate::upkeep::blocked_quotes(&body)
+            {
+                return Err(CoreError::QuotesBlocked { quotes });
             }
             let message = body
                 .get("message")

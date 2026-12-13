@@ -22,6 +22,149 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.34.0] - 2026-12-13
+
+Parity with blygger-studio 0.80.0, on the desktop and the web. Blyg › Stale
+Refs… (was Stale Quotes…) shows your blyg's scheduled quote refresh: its
+runs, Run now, a refresh per row, Refresh All, and a queue of the quotes
+whose source is gone, with a notice, a mark or a withdrawal for each.
+Settings › Housekeeping sets how often it runs and how much a run
+re-bakes. A reply in Reading leads with what it answers, the [[ picker and
+hover cards show a post's opening as written, the editor's Aa row has a
+blockquote and a code-block button, and the preview renders as studio 0.80
+does. Every end-to-end suite passes against studio 0.80.0.
+
+### Added
+- **Core: studio 0.80 (contract 7.7.0) is the target.** blyg-core reads
+  quote refresh's runs list and runs it now (all stale threads, or chosen
+  ones), reads and partly writes its schedule and per-run limit
+  (`quoteRefresh`, `quoteRefreshLimit`, every other setting left as it
+  is), and reads the editorial queue with its dismiss and its notice,
+  mark and withdraw actions (results per thread, in the order sent).
+  Each is asked only where the blyg lists its operation
+  (`crates/blyg-core/src/quote_refresh.rs`, `crates/blyg-core/src/editorial.rs`).
+- **Sign-in: asks for `owner:editorial`** where the blyg offers it, so the
+  editorial queue can be read. A sign-in made before keeps working; the
+  queue is absent there until you sign in again.
+- **Quote refresh: a blocked republish names each quote's class** (source
+  withdrawn, source gone, quoted passage removed, ambiguous source) from
+  studio 0.79's refusal, instead of one sentence.
+- **Reading: "in response to" for a reply**, read from what this Mac holds
+  as the studio reads it from what it holds: the target's heading, its
+  opening when the reply quotes nothing, and where it reads here
+  (`crates/blyg-core/src/in_response_to.rs`). The reading list gains an
+  index for it (schema v26), so labelling a reply costs the target, not
+  the list.
+- **Editor: no TK position warning on a blyg that keeps each record with
+  its scope** (studio 0.79.1+), on the desktop and the web. Older blygs
+  still warn.
+- **Stale Refs, and quote refresh** (studio 0.79). Blyg › Stale Quotes… is now
+  **Blyg › Stale Refs…**. On a studio that runs quote refresh, every row has its
+  own refresh, which republishes that thread or says it needs your judgment;
+  Refresh All says what it will do (threads ready, quotes re-baked, threads
+  needing judgment, threads with unpublished edits left alone) and asks first;
+  and the latest outcome stays at the top. A Quote refresh section shows the
+  schedule, Run now and the last run (a click shows 30, each with its largest
+  gap). Re-baked quotes wait as flags with a before-and-after word diff
+  (Fine, Open the thread), and threads whose quoted source is gone show why in
+  the warn colour and take a notice, a mark for editing or a withdrawal (which
+  asks), one thread or several at once, each saying what happened.
+- **Settings › HOUSEKEEPING** (studio 0.79): how often quote refresh runs (Run
+  now only, every hour, every 6 hours, daily at 07:00, Mondays at 07:00) and how
+  many threads one run may re-bake. Hidden on a studio without it.
+- **A reply in Reading says what it answers** (studio 0.79): "↩ in response to
+  …" on its card and in its full view, with about two lines of what it answers
+  when it quotes none of it. A click opens it. Only the cards on screen ask.
+- **Openings as written** (studio 0.80): the [[ picker's rows and the hover
+  cards on links show a post's opening with its formatting (strike,
+  superscript and subscript, maths, images), leaving out blocks quoted from
+  other posts unless the post is only a quote.
+- The unused `unicode-general-category` dependency is gone from blyg-render.
+- **Editor: a blockquote button and a code-block button on the Aa row**
+  (studio 0.80), on the desktop and the web. Blockquote puts `> ` before each
+  selected line, or the caret's line; pressed on lines that are all quoted, it
+  takes one level off. It's an ordinary quote, not a verified quote of an item:
+  it always leaves a blank line above the quote, so the `>` lines can't attach
+  to a `![[id]]` line above as a partial quote of it, and one below, so the next
+  paragraph doesn't run into it. Inside a code block it's refused, and says
+  why. Code block puts the selected lines between fences (longer ones when the
+  selection holds backticks), or starts an empty block with the caret inside.
+  Each is one undo step, and both are in Edit › Format and the command palette.
+  The transforms are shared by the two apps
+  (`crates/blyg-app/src/app/text_blocks.rs`).
+- **Web: Stale Refs** (was Updates; the screen's name only). A row's
+  Refresh runs quote refresh on that thread and says what it did, kept on
+  the row and at the top; Refresh All says first what it will do and asks;
+  Run now; the schedule and the last 30 runs. Each part is shown only
+  where the blyg lists its operation; an older blyg keeps the one-thread
+  refresh (`crates/blyg-web/src/parity/stale_refs.rs`).
+- **Web: the editorial queue.** Flags with their quote's words before and
+  after as a word diff, and Fine; blocked threads named by class in the
+  warning colour, with notice, mark and withdraw (one at a time), the
+  first two in bulk; notice and withdraw ask first.
+- **Web: Settings › Housekeeping**: how often quote refresh runs and how
+  many threads per run, sent as a partial write.
+- **Web: "↩ in response to …"** on a reply's card and full view, worked out
+  from the copies the browser holds with blyg-core's rule; the target's
+  opening is rendered and passed through the sanitizer. It opens the held
+  copy, or peeks at an unheld one.
+- **Web: excerpts as written** (studio 0.80.0): quoted blocks left out, a
+  quote-only post keeps its quote, struck text and images stay visible.
+- **Web: reply to a selected passage**: the blyg makes the stub
+  (`createItem` `selection`); one it can't match falls back to the whole
+  post with studio's note (`crates/blyg-web/www/stub.js`, oracle
+  `crates/blyg-web/oracles/stub.oracle.mjs`).
+
+### Changed
+- **Titles keep their formatting** (studio 0.80). In the posts list, the
+  Reader's rows, the Stream's headings, hover cards and the [[ picker, a
+  title's `~~struck~~` words are struck, `x^2^` is raised, `H~2~O` lowered
+  and `==noon==` highlighted, instead of showing the marks. A link's or
+  quote's label is still written with the marks as typed. A marked title
+  is no longer shown a second time as the post's first line in the Stream.
+- **Preview: renders as blygger-studio 0.80 does.** The studio moved to
+  markdown-it 15 and linkify-it 6, and Burrow's renderer follows: a
+  `[[id]]` link's label leaves out the quotes a post transcludes and shows
+  `[image: alt]`, `~~struck~~`, `^sup^` and `~sub~` where plain text lost
+  them; a quoted mail name (`"a b"@example.com`) is no longer linked;
+  `_example.com_` is emphasis, not a link; links keep an IPv6 host's
+  brackets; a backslash before a space is a literal backslash; and a code
+  span of only spaces keeps them. `docs/RENDER.md` lists every change.
+
+### Fixed
+- **Web: the 0.34.0 user-testing pass.** On a phone, "↩ in response to" in
+  a reply's full view opens what it answers instead of going back to the
+  list, and the toolbar's ↩ Reply quotes the text you selected. Toasts show
+  above open panels and the settings sheet. A passage stub that falls back to
+  the whole post leaves studio's note showing. A card's title shows its
+  formatting (struck, superscript, subscript, highlight) instead of the
+  marks. A reply's full view names what it answers once, and says "your
+  post" when it is yours (`crates/blyg-web/www/web-reading.js`,
+  `crates/blyg-web/www/stub.js`, `crates/blyg-web/src/read_api.rs`).
+- **Web: Stale Refs.** Run now, Refresh All and the queue's actions leave
+  their outcome at the top of the page, and an action says what it did.
+  **Change** opens Settings at Housekeeping and comes back to Stale Refs.
+  A question keeps your place and focus. A flag whose passage didn't change
+  says so. An off schedule reads as studio's does, and a blocked row names
+  its reason once. Rows open their thread, and tap targets are larger on a
+  phone (`crates/blyg-web/src/parity/stale_refs.rs`,
+  `crates/blyg-web/www/parity.js`).
+- **Web: subscribing no longer redraws the Feed twice.** The new
+  subscription's posts went on top for one draw and pushed the page's last
+  cards off, then the blyg's rank, read right after, put them back. A list
+  that moved now keeps what it shows until its rank is in, for at most
+  1.5 s (`crates/blyg-web/www/web-reading.js` `rankEnsure`,
+  `crates/blyg-web/src/web_feed.rs` `wr_rank_plan`). The same happened
+  when a sync brought posts in. A list drawn again also keeps every card
+  it showed: posts that came in above no longer push the last cards off
+  the page for a frame (`crates/blyg-web/www/core.js` `keptDepth`).
+- **Web: a sync reads the Feed's rank once.** A rank read that started
+  while the sync checked the reading list's head went stale when the list
+  came in, and was read again.
+- **Web: a sync no longer works out every card's excerpt again.** Each
+  excerpt renders the post's Markdown; they are now kept by the text
+  they're made from, so only new or changed posts are worked out.
+
 ## [0.33.0] - 2026-12-11
 
 Parity with blygger-studio 0.78.2, on the desktop and the web. Unsubscribing

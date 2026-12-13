@@ -367,6 +367,39 @@ fn the_row_writes_the_desktops_markdown() {
     assert!(by_units("nonsense", t, 0, 0).unwrap_err().is_empty());
 }
 
+/// --- editor 0.80 --- The blockquote button (studio 0.80) and the code
+/// block button: the desktop's Markdown, studio's refusal, and a place in
+/// the row before the image size.
+#[test]
+fn the_block_buttons_write_the_desktops_markdown() {
+    let t = "![[0123456789abcdefghjkmnpqrs]]\nmy 🐟 words\nnext";
+    let line = t.find("my").unwrap() as u32;
+    assert_eq!(
+        by_units("quote", t, line + 2, line + 2).unwrap(),
+        (
+            "![[0123456789abcdefghjkmnpqrs]]\n\n> my 🐟 words\n\nnext".to_string(),
+            "> my 🐟 words".to_string()
+        )
+    );
+    assert_eq!(
+        by_units("quote", "> a\n> b", 0, 7).unwrap().0,
+        "a\nb",
+        "all quoted: one level off"
+    );
+    assert_eq!(
+        by_units("quote", "```\ncode", 6, 6).unwrap_err(),
+        "A quote cannot go inside a code block."
+    );
+    assert_eq!(
+        by_units("code", "say 🐟", 4, 6).unwrap(),
+        ("say \n\n```\n🐟\n```".to_string(), "🐟".to_string())
+    );
+    let at = |k: &str| KINDS.iter().position(|x| *x == k).unwrap();
+    assert!(
+        at("table") < at("quote") && at("quote") < at("code") && at("code") < at("image-small")
+    );
+}
+
 #[test]
 fn the_row_counts_as_the_browser_does_past_the_basic_plane() {
     // "🐟" is two UTF-16 units and four bytes.
@@ -447,6 +480,46 @@ fn a_scope_typed_before_a_generated_one_is_warned_about_and_nothing_stops() {
     b.edit(&moved, NOW);
     b.tk_given();
     assert!(current(&b)["tk_warning"].is_null());
+}
+
+/// --- tk records --- A blyg that keeps each TK record with its scope
+/// (studio 0.79.1+, told by `listRefreshRuns` in its capabilities) has
+/// nothing to mislabel: the same move says nothing there, and a blyg
+/// without the operation still warns.
+#[test]
+fn a_blyg_whose_records_follow_their_scopes_gets_no_tk_warning() {
+    let generated = "[TK]summarise[=]The model's words.[/TK]";
+    let moved = format!("[TK]opening[=]By hand.[/TK]\n\n{generated}");
+    let caps = |ops: &[&str]| {
+        json!({
+            "contractVersion": "7.7.0",
+            "endpoints": { "publicBase": BASE, "studio": "/studio", "api": "/api",
+                           "issuer": BASE, "mcp": "/mcp", "media": "/media" },
+            "operations": ops,
+            "extensions": [],
+        })
+        .to_string()
+    };
+    let mut b = open_one(generated, "public", 2, false);
+    b.wr_loaded(
+        "capabilities",
+        &caps(&[blyg_core::tk_order::RECORDS_FOLLOW_CONTENT_OPERATION]),
+    );
+    assert!(current(&b)["tk_warning"].is_null(), "as given");
+    b.edit(&moved, NOW);
+    assert!(
+        current(&b)["tk_warning"].is_null(),
+        "records follow content"
+    );
+
+    let mut b = open_one(generated, "public", 2, false);
+    b.wr_loaded("capabilities", &caps(&["listStaleThreads"]));
+    assert!(current(&b)["tk_warning"].is_null(), "as given");
+    b.edit(&moved, NOW);
+    assert!(
+        current(&b)["tk_warning"].is_string(),
+        "a blyg keeping records by position still warns"
+    );
 }
 
 // ------------------------------------------------------------ settings 0.78
@@ -588,7 +661,7 @@ fn run(name: &str, law: impl Fn(&mut Gen) -> Result<(), String>) {
 
 /// Text with what trips offsets: wide characters, breaks, tabs, marks.
 fn text(g: &mut Gen) -> String {
-    const BITS: [&str; 14] = [
+    const BITS: [&str; 17] = [
         "a",
         "word",
         " ",
@@ -603,6 +676,10 @@ fn text(g: &mut Gen) -> String {
         "![cat](m.png)",
         "x2",
         "|",
+        // --- editor 0.80 --- what the block buttons care about.
+        "```",
+        "> ",
+        "![[0123456789abcdefghjkmnpqrs]]",
     ];
     (0..g.below(12))
         .map(|_| BITS[g.below(BITS.len())])

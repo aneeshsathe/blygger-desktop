@@ -338,27 +338,12 @@ fn is_md_whitespace(c: char) -> bool {
 }
 
 /// markdown-it `isMdAsciiPunct(c) || isPunctChar(c)`: ASCII punctuation, or
-/// Unicode general category P or S.
+/// uc.micro's P or S (the studio's Unicode version, `crate::ucmicro`).
 fn is_md_punct(c: char) -> bool {
-    use unicode_general_category::GeneralCategory::*;
-    use unicode_general_category::get_general_category;
     if c.is_ascii() {
         return c.is_ascii_punctuation();
     }
-    matches!(
-        get_general_category(c),
-        ConnectorPunctuation
-            | DashPunctuation
-            | OpenPunctuation
-            | ClosePunctuation
-            | InitialPunctuation
-            | FinalPunctuation
-            | OtherPunctuation
-            | MathSymbol
-            | CurrencySymbol
-            | ModifierSymbol
-            | OtherSymbol
-    )
+    crate::linkify::is_p(c) || crate::linkify::is_s(c)
 }
 
 struct DelimiterRun {

@@ -1,0 +1,12 @@
+{
+  "name": "md15_ref_title_needs_space",
+  "kind": "fragment",
+  "md": "- [ref]: <url>\"open\n  close\"\n\n[ref]\n\n[r2]: /u\n\"t\"\n\n[r2]",
+  "html": "<ul>\n<li>[ref]: &lt;url&gt;&quot;open\nclose&quot;</li>\n</ul>\n<p>[ref]</p>\n<p><a href=\"/u\" title=\"t\">r2</a></p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

@@ -1,0 +1,12 @@
+{
+  "name": "excerpt_marks_plain",
+  "kind": "fragment",
+  "md": "See [[01j9zq3k4m5n6p7q8r9s0t1vx1]], [[01j9zq3k4m5n6p7q8r9s0t1vx2]] and [[01j9zq3k4m5n6p7q8r9s0t1vx5]].",
+  "html": "<p>See <a href=\"/blyg/f/01j9zq3k4m5n6p7q8r9s0t1vx1/\">“~~Gone~~ 10^6^ H~2~O ~~old~~ [image: a kite]”</a>, <a href=\"/blyg/f/01j9zq3k4m5n6p7q8r9s0t1vx2/\">E = mc^2^, ~~not~~ this</a> and <a href=\"/blyg/f/01j9zq3k4m5n6p7q8r9s0t1vx5/\">“[image: kite] x [image] [image] &amp; ~~struck~~”</a>.</p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

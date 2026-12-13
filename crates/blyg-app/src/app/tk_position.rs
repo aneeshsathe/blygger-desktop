@@ -14,6 +14,11 @@
 //! Burrow tracks for it (`Backend::tracked_tk_provenance`), or, with
 //! nothing tracked, every scope with an output: the blyg may hold a
 //! record for any of them.
+//!
+//! Studio 0.79.1 keeps each record with its scope as it moves, so on such
+//! a blyg nothing is mislabelled and the editor says nothing
+//! (`Backend::tk_records_follow_content`, gated on an operation that came
+//! with it: `blyg_core::tk_order::RECORDS_FOLLOW_CONTENT_OPERATION`).
 
 use blyg_core::tk_order::{Shift, position_shift};
 
@@ -32,7 +37,8 @@ impl MainView {
     /// replacing it): the scopes as the blyg keeps their records.
     pub(super) fn tk_rebase(&mut self, text: &str) {
         let base = self.current.as_ref().and_then(|item| {
-            if !text.contains("[TK]") {
+            // A blyg that moves records with their scopes mislabels nothing.
+            if !text.contains("[TK]") || self.backend.tk_records_follow_content() {
                 return None;
             }
             let flags = generated_flags(self.backend.tracked_tk_provenance(&item.local_id), text);

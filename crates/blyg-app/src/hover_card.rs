@@ -104,10 +104,17 @@ pub enum Place {
 pub struct Card {
     pub id: String,
     pub title: String,
+    /// --- title marks --- `title` with its struck, raised, lowered and
+    /// highlighted words as styles, drawn instead of it when there is one
+    /// (`crate::title_marks`).
+    pub title_spans: Option<std::rc::Rc<[blyg_render::Span]>>,
     /// "You · ≡ thread · v3", "Lin · lin.example.org · v2".
     pub meta: String,
     /// The first lines of the post as it is now, when they may be shown.
     pub excerpt: Option<String>,
+    /// --- excerpts as written --- the same opening as the author wrote it
+    /// (`crate::excerpt`), drawn instead of `excerpt` when there is one.
+    pub blocks: Vec<blyg_render::Block>,
     /// Why there's no text, or what to know: withdrawn, a draft, not held.
     pub note: Option<String>,
     pub place: Place,
@@ -222,11 +229,22 @@ pub fn row_card(
             .map(|q| format!("Quoted at v{q}; this is v{}.", r.version));
         (excerpt_of(&r.content_md, &r.content_html), note)
     };
+    let title = super::reading::vm::post_title(r);
+    let blocks = if excerpt.is_some() {
+        crate::excerpt::after_title(
+            crate::excerpt::blocks(&r.content_md, &r.content_html, r.kind),
+            &title,
+        )
+    } else {
+        Vec::new()
+    };
     Card {
         id: r.remote_id.to_string(),
-        title: super::reading::vm::post_title(r),
+        title,
+        title_spans: crate::title_marks::spans(&r.content_md, false),
         meta: meta.join(" · "),
         excerpt,
+        blocks,
         note,
         place: Place::Held {
             origin: r.origin.clone(),
@@ -273,15 +291,23 @@ pub fn own_card(i: &Item, quote: bool) -> Card {
             )
         }
     };
+    let title = i.title();
+    let blocks = if excerpt.is_some() {
+        crate::excerpt::after_title(crate::excerpt::blocks(&i.content_md, "", i.kind), &title)
+    } else {
+        Vec::new()
+    };
     Card {
         id: i
             .server_id
             .as_ref()
             .map(|s| s.0.clone())
             .unwrap_or_default(),
-        title: i.title(),
+        title,
+        title_spans: crate::title_marks::spans(&i.content_md, false),
         meta: meta.join(" · "),
         excerpt,
+        blocks,
         note,
         place: Place::Own(i.local_id.clone()),
         label_it: None,
@@ -307,10 +333,12 @@ pub fn unheld_card(id: &str, origin: Option<&str>, cited: Option<&Cited>, quote:
             Some(h) => format!("A post on {h}"),
             None => "A post not held on this Mac".to_string(),
         },
+        title_spans: None,
         meta,
         excerpt: cited
             .and_then(|c| c.excerpt.clone())
             .filter(|e| !e.trim().is_empty()),
+        blocks: Vec::new(),
         note: Some(match origin {
             Some(_) => "Not held on this Mac. A click opens it from its blyg.".to_string(),
             None => "Not held on this Mac, so it can't be shown or opened from here.".to_string(),
@@ -419,7 +447,13 @@ pub(crate) fn card_body(card: &Card, p: Palette, ui_font: SharedString) -> Div {
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_size(px(13.))
                 .line_clamp(2)
-                .child(card.title.clone()),
+                .map(|d| match &card.title_spans {
+                    Some(t) => d.child(crate::excerpt::styled(
+                        t,
+                        &crate::excerpt::look(p, 13., 2., p.ink),
+                    )),
+                    None => d.child(card.title.clone()),
+                }),
         )
         .when(!card.meta.is_empty(), |d| {
             d.child(
@@ -430,17 +464,30 @@ pub(crate) fn card_body(card: &Card, p: Palette, ui_font: SharedString) -> Div {
                     .child(card.meta.clone()),
             )
         })
-        .when_some(card.excerpt.clone(), |d, e| {
+        // --- excerpts as written --- the opening as the author wrote it.
+        .when(!card.blocks.is_empty(), |d| {
             d.child(
-                div()
+                crate::excerpt::view(&card.blocks, &crate::excerpt::look(p, 12., 4., p.ink))
                     .mt(px(3.))
                     .pl(px(8.))
                     .border_l_2()
-                    .border_color(p.line)
-                    .line_clamp(4)
-                    .child(e),
+                    .border_color(p.line),
             )
         })
+        .when_some(
+            card.excerpt.clone().filter(|_| card.blocks.is_empty()),
+            |d, e| {
+                d.child(
+                    div()
+                        .mt(px(3.))
+                        .pl(px(8.))
+                        .border_l_2()
+                        .border_color(p.line)
+                        .line_clamp(4)
+                        .child(e),
+                )
+            },
+        )
         .when_some(card.note.clone(), |d, n| {
             d.child(
                 div()

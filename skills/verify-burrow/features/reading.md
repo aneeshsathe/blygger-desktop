@@ -33,6 +33,7 @@ Reader are the toggle at the top right. j/k move, ⏎ reads more, / searches.
 | `rd-background-rule-off` | "Parts published with a thread" turned off: a part back in All, open |
 | `rd-linked-from` | Responses with a post's link notices under "Linked from" |
 | `rd-maths` | a post with formulas in the reader |
+| `rd-title-marks`, `rd-stream-title-marks`, `rd-title-marks-posts` | a title's `~~`, `~`, `==` and `^` marks drawn as strike, subscript, highlight and superscript: the Reader's row and post, the Stream's heading, the posts list |
 | `rd-responses-keys` | Responses with the row cursor on the link notice (j ×3); the header lists j/k, h, r, o |
 | `rd-feed`, `rd-raw` | the Reader on the pace-layered Feed (order in the header); Raw |
 | `rd-agentic` | the Agentic feed tab with the sample edition (masthead, sections, cards) |

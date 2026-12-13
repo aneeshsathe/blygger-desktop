@@ -166,6 +166,33 @@ export function arrivedAbove(before, keys, held) {
   return n;
 }
 
+/** How deep a list redrawn is drawn so that no card it showed drops off
+    its end: posts that came in above push the cards below down, and a
+    page cut at the old depth lost its last ones, which the next page put
+    back a frame later (oracles/list-depth.oracle.mjs). `drawn`: the keys
+    on show; `limit`: the depth asked for; `page(n)`: the list's first `n`
+    keys; `grew`: how many more rows the list has than when it was drawn.
+    Each arrival on the page adds one to the depth, looked at again until
+    it holds (or the list ends), and never more than the list grew: a rank
+    read again moves rows into the page without any coming in, and taking
+    those for arrivals deepened the page, which read the rank deeper, which
+    moved more rows in (flow pass: the rank read three times on draft-revise's
+    "leave"). The last call is `page(depth)`. */
+export function keptDepth(drawn, limit, page, grew) {
+  let depth = limit;
+  for (let i = 0; i < 16; i++) {
+    const keys = page(depth);
+    if (!drawn.size || grew <= 0 || keys.length < depth) return depth;
+    let fresh = 0;
+    for (const k of keys) if (!drawn.has(k)) fresh++;
+    const next = limit + Math.min(fresh, grew);
+    if (next <= depth) return depth;
+    depth = next;
+  }
+  page(depth);
+  return depth;
+}
+
 /** Each list's place while another is shown (a source, a lens, an order):
     list id → `{anchor, scrollTop}`. */
 const places = new Map();
@@ -291,10 +318,16 @@ export function onNearEnd(scroller, more) {
 }
 
 // ---------------------------------------------------------------- toast
-let toastT;
+let toastT, toastEl;
+/** While a panel or the sheet is open (body-level layers the desk's and
+    the phone's own toasts sit under), toasts go to `#toast-over`, above
+    them all (the 0.34.0 web pass, I1). */
+const overlayOpen = () => !!document.querySelector('#wr-panel:not([hidden]), #w-sheet:not([hidden])');
 export function toast(html, ms = 2400) {
-  const t = $(isPhone() ? '#p-toast' : '#toast');
+  const t = $(overlayOpen() ? '#toast-over' : isPhone() ? '#p-toast' : '#toast');
   if (!t) return;
+  if (toastEl && toastEl !== t) toastEl.classList.remove('show');
+  toastEl = t;
   t.innerHTML = html; t.classList.add('show');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms);
 }
@@ -787,14 +820,20 @@ export function settle(c) {
 /** A stream row: the card, with "✓ Read" under its left edge and the
     Quote / Reply / Hopper actions under its right. A private post of
     yours (--- private items ---) has Hopper only: a reply or quote would
-    name it in a post, which the blyg refuses. */
+    name it in a post, which the blyg refuses. --- web 0.80 --- A stub
+    leads with what it answers: `irt.excerptHtml` is the target's words
+    rendered and cleaned by `sanitize_at` in Rust, so it may be innerHTML
+    (its links don't open from a card, which is one button); so is
+    `titleHtml`, the title drawn as written where its marks would show
+    (src/read_api.rs `title_html`). */
 export function cardHtml(r) {
   return `<div class="swipewrap">
     ${r.own ? '' : '<div class="bgL" aria-hidden="true">✓ Read</div>'}
     <div class="acts" aria-label="Actions">${r.private ? '' : `<button type="button" data-act="quote" data-key="${esc(r.key)}">❝<small>Quote</small></button><button type="button" data-act="reply" data-key="${esc(r.key)}">↩<small>Reply</small></button>`}<button type="button" data-act="hopper" data-key="${esc(r.key)}">⊕<small>Hopper</small></button></div>
     <div class="card${r.unread ? ' unread' : ''}${r.own ? ' own' : ''}" data-key="${esc(r.key)}" tabindex="0" role="button" aria-label="${esc(r.who)}: ${esc(r.title)}">
       <div class="who">${r.unread ? '<span class="dot" aria-label="unread"></span>' : ''}<b>${esc(r.who)}</b> <span>${esc(r.host)} · ${esc(r.when)}</span>${r.glyph ? `<span class="glyph">${esc(r.glyph)}</span>` : ''}${r.badge && r.badge !== 'new' ? `<span class="badge">${esc(r.badge)}</span>` : ''}${(r.why || []).map((w) => `<span class="badge why">${esc(w)}</span>`).join('')}</div>
-      <div class="ex"><i>${esc(r.title)}</i>${r.excerpt ? ' ' + esc(r.excerpt) : ''}</div>
+      ${r.irt ? `<div class="irt"><span class="irt-h">${esc(r.irt.lead)} <b>${esc(r.irt.label)}</b></span>${r.irt.excerptHtml ? `<div class="irt-ex">${r.irt.excerptHtml}</div>` : ''}</div>` : ''}
+      <div class="ex"><i>${r.titleHtml ?? esc(r.title)}</i>${r.excerpt ? ' ' + esc(r.excerpt) : ''}</div>
       ${r.hoppers.length ? `<div class="hop">⊕ ${r.hoppers.map(esc).join(', ')}</div>` : ''}
     </div></div>`;
 }

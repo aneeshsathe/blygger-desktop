@@ -409,6 +409,18 @@ pub fn row_text(r: &Pickable, kind: PickKind) -> RowText {
     }
 }
 
+/// --- excerpts as written --- A row's opening as the author wrote it
+/// (studio 0.80): the post's own Markdown after its title, quotes left
+/// out (`crate::excerpt`). Empty for a post held only as HTML: the plain
+/// excerpt shows then.
+pub fn row_blocks(r: &Pickable) -> Vec<blyg_render::Block> {
+    let title = match r.title.trim() {
+        "" | "…" => r.label.as_str(),
+        t => t,
+    };
+    crate::excerpt::after_title(crate::excerpt::blocks(&r.md, "", r.kind), title)
+}
+
 /// The result rows: title, what a link shows, excerpt, and where it's from.
 pub fn rows(
     p: Palette,
@@ -436,7 +448,20 @@ pub fn rows(
                 .when(i == sel, |d| d.bg(p.pick()))
                 .when(i != sel, |d| d.hover(|s| s.bg(p.hover())))
                 .on_click(move |_, window, cx| pick(i, window, cx))
-                .child(div().truncate().child(title))
+                // --- title marks --- the title's own words drawn with
+                // their marks as styles; a stand-in (a label) as it is.
+                .child(div().truncate().map(|d| {
+                    match (title == r.title.trim())
+                        .then(|| crate::title_marks::spans(&r.md, true))
+                        .flatten()
+                    {
+                        Some(t) => d.child(crate::excerpt::styled(
+                            &t,
+                            &crate::excerpt::look(p, 13., 1., p.ink),
+                        )),
+                        None => d.child(title),
+                    }
+                }))
                 .children(links_as.map(|l| {
                     div()
                         .text_size(px(11.5))
@@ -446,11 +471,16 @@ pub fn rows(
                         .child(l)
                 }))
                 .children(excerpt.map(|e| {
-                    div()
-                        .text_size(px(11.5))
-                        .text_color(p.muted)
-                        .truncate()
-                        .child(e)
+                    // --- excerpts as written --- as the author wrote it.
+                    let b = row_blocks(r);
+                    if b.is_empty() {
+                        return div()
+                            .text_size(px(11.5))
+                            .text_color(p.muted)
+                            .truncate()
+                            .child(e);
+                    }
+                    crate::excerpt::view(&b, &crate::excerpt::look(p, 11.5, 2., p.muted))
                 }))
                 .child(
                     div()
@@ -787,6 +817,7 @@ mod tests {
                     id: "x".into(),
                     title: title.into(),
                     excerpt: excerpt.into(),
+                    md: String::new(),
                     label: label.into(),
                     source: PickSource::Mine,
                     kind: blyg_core::Kind::Fragment,

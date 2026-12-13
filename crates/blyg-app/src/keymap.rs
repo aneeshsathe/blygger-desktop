@@ -89,8 +89,9 @@ use crate::app::extensions::ShowExtensions;
 use crate::app::shelf::{ShowShelf, ToggleShelf};
 // --- format ---
 use crate::app::format::row::{
-    FormatHighlight, FormatLink, FormatStrike, FormatSubscript, FormatSuperscript, ImageFull,
-    ImageMedium, ImageSmall, InsertTable, TaskList, ToggleFormatRow,
+    FormatBlockquote, FormatHighlight, FormatLink, FormatStrike, FormatSubscript,
+    FormatSuperscript, ImageFull, ImageMedium, ImageSmall, InsertCodeBlock, InsertTable, TaskList,
+    ToggleFormatRow,
 };
 use crate::app::format::{FormatBold, FormatItalic, InsertFormula};
 // --- access-ai ---
@@ -427,6 +428,16 @@ pub fn mac_table() -> Vec<Keybind> {
             InsertTable,
             "Table: a skeleton, or selected tab-separated lines made a table",
             "Edit › Format › Table"
+        ),
+        menu_only!(
+            FormatBlockquote,
+            "Blockquote: > before the lines, an ordinary quote (again: one level off; not in code)",
+            "Edit › Format › Blockquote"
+        ),
+        menu_only!(
+            InsertCodeBlock,
+            "Code block: the selected lines between fences, or an empty block",
+            "Edit › Format › Code Block"
         ),
         menu_only!(
             ImageSmall,
@@ -996,8 +1007,8 @@ pub fn mac_table() -> Vec<Keybind> {
         // neighbours are taken; Windows would read ⌥ chords as AltGr)
         menu_only!(
             ShowStaleQuotes,
-            "Stale quotes: your threads whose quoted posts have newer versions; refresh them",
-            "Blyg › Stale Quotes…"
+            "Stale Refs: your threads whose quoted posts have newer versions, quote refresh and its queue",
+            "Blyg › Stale Refs…"
         ),
         menu_only!(
             ShowSignals,

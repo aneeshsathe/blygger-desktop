@@ -959,9 +959,106 @@ fn strip_nonempty_tags(s: &str) -> String {
     out
 }
 
+/// preview.ts `stripTransclusionQuotes`: every baked quote
+/// (`blockquote.blyg-transclusion…`, with whatever it nests) replaced by a
+/// space, by depth so a quote holding an ordinary blockquote goes whole.
+pub fn strip_transclusion_quotes(html: &str) -> String {
+    static OPEN: OnceLock<Regex> = OnceLock::new();
+    static ANY: OnceLock<Regex> = OnceLock::new();
+    let open = OPEN.get_or_init(|| {
+        Regex::new(r#"(?i)<blockquote\s+class="blyg-transclusion[^"]*"[^>]*>"#).expect("re")
+    });
+    let any =
+        ANY.get_or_init(|| Regex::new(r"(?i)<blockquote\b[^>]*>|</blockquote\s*>").expect("re"));
+    let mut out = String::with_capacity(html.len());
+    let mut cursor = 0;
+    while let Some(m) = open.find_at(html, cursor) {
+        out.push_str(&html[cursor..m.start()]);
+        out.push(' ');
+        let mut depth = 1;
+        let mut end = html.len();
+        for tag in any.find_iter(&html[m.end()..]) {
+            depth += if tag.as_str().starts_with("</") {
+                -1
+            } else {
+                1
+            };
+            if depth == 0 {
+                end = m.end() + tag.end();
+                break;
+            }
+        }
+        cursor = end;
+    }
+    out.push_str(&html[cursor..]);
+    out
+}
+
+/// markdown.ts `markPlain` (studio 0.80.0): formatting that carries meaning
+/// kept visible in plain text, as Markdown spells it: struck text
+/// `~~…~~`, superscript `^…^`, subscript `~…~`, and an image
+/// `[image: alt]` (`[image]` with no alt). A mark around nothing visible is
+/// dropped and its content kept. Emphasis is dropped as before.
+fn mark_plain(html: &str) -> String {
+    static STRUCK: OnceLock<fancy_regex::Regex> = OnceLock::new();
+    static SUP: OnceLock<Regex> = OnceLock::new();
+    static SUB: OnceLock<Regex> = OnceLock::new();
+    static IMG: OnceLock<Regex> = OnceLock::new();
+    static ALT: OnceLock<Regex> = OnceLock::new();
+    static TAG: OnceLock<Regex> = OnceLock::new();
+    // `/<(s|del|strike)\b[^>]*>([\s\S]*?)<\/\1>/gi` (a back-reference).
+    let struck = STRUCK.get_or_init(|| {
+        fancy_regex::Regex::new(r"(?i)<(s|del|strike)\b[^>]*>([\s\S]*?)</\1>").expect("re")
+    });
+    let sup = SUP.get_or_init(|| Regex::new(r"(?i)<(sup)\b[^>]*>([\s\S]*?)</sup>").expect("re"));
+    let sub = SUB.get_or_init(|| Regex::new(r"(?i)<(sub)\b[^>]*>([\s\S]*?)</sub>").expect("re"));
+    let img = IMG.get_or_init(|| Regex::new(r"(?i)<img\b[^>]*>").expect("re"));
+    let alt = ALT.get_or_init(|| Regex::new(r#"(?i)\balt="([^"]*)""#).expect("re"));
+    let tag = TAG.get_or_init(|| Regex::new(r"<[^>]+>").expect("re"));
+    let wrap = |mark: &str, inner: &str| {
+        if is_js_ws_only(&tag.replace_all(inner, "")) {
+            inner.to_string()
+        } else {
+            format!("{mark}{inner}{mark}")
+        }
+    };
+    let mut out = String::with_capacity(html.len());
+    let mut last = 0;
+    for c in struck.captures_iter(html).flatten() {
+        let m = c.get(0).expect("group 0");
+        out.push_str(&html[last..m.start()]);
+        out.push_str(&wrap("~~", c.get(2).map_or("", |g| g.as_str())));
+        last = m.end();
+    }
+    out.push_str(&html[last..]);
+    let out = sup.replace_all(&out, |c: &regex::Captures<'_>| wrap("^", &c[2]));
+    let out = sub.replace_all(&out, |c: &regex::Captures<'_>| wrap("~", &c[2]));
+    img.replace_all(&out, |c: &regex::Captures<'_>| {
+        match alt.captures(&c[0]).map(|a| js_trim(&a[1]).to_string()) {
+            Some(a) if !a.is_empty() => format!(" [image: {a}] "),
+            _ => " [image] ".to_string(),
+        }
+    })
+    .into_owned()
+}
+
+/// `!s.trim()`, JavaScript's trim.
+fn is_js_ws_only(s: &str) -> bool {
+    s.chars().all(is_js_ws)
+}
+
 /// markdown.ts `excerptFromHtml`: the first `n` UTF-16 units, ellipsized.
+/// Since studio 0.80.0 the text is the author's own: a block quoted from
+/// another item is left out, unless the post is only that (then the quote
+/// is kept), and struck, raised and lowered text and images stay visible
+/// (`mark_plain`).
 pub fn excerpt_from_html(html: &str, n: usize) -> String {
-    let text = plain_text_from_html(html);
+    let own = plain_text_from_html(&mark_plain(&strip_transclusion_quotes(html)));
+    let text = if own.is_empty() {
+        plain_text_from_html(&mark_plain(html))
+    } else {
+        own
+    };
     if text.encode_utf16().count() <= n {
         return text;
     }

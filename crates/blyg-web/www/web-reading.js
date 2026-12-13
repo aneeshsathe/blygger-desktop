@@ -201,16 +201,51 @@ async function pages(path, query, limit, want = Infinity) {
 // when the list moved, and as deep as the list shows. One read at a time;
 // a failed one waits a minute.
 let rankBusy = false, rankWait = 0;
+// A list that moved under a rank already drawn keeps what it shows until
+// its rank is in (`plan.hold`, src/web_feed.rs `wr_rank_plan`), for at
+// most RANK_HOLD_MAX_MS: drawn at once, what came in went on top, pushed
+// the page's last cards off, and the rank moved both back a moment later.
+const RANK_HOLD_MAX_MS = 1500;
+let rankHeld = false, rankHoldT = 0;
+function rankLetGo() {
+  clearTimeout(rankHoldT);
+  if (!rankHeld) return false;
+  rankHeld = false;
+  return true;
+}
+/** Read the rank when it's due. True while the stream should keep what
+    it shows (desk.js and phone.js then don't redraw it). */
 export function rankEnsure(need) {
-  if (!S.live || !S.B || rankBusy || Date.now() < rankWait || S.B.is_offline()) return;
-  if (S.readingIn === false) return; // the reading list is being read (live.js)
+  if (!S.live || !S.B || Date.now() < rankWait || S.B.is_offline()) return rankHeld;
+  if (S.readingIn === false) return false; // the reading list is being read (live.js)
+  if (rankBusy) {
+    // The list came in while a rank was being read: that read ranks the
+    // list before (`wr_rank_loaded_at` leaves it stale), so hold what's
+    // shown for the read after it.
+    if (!rankHeld && JSON.parse(S.B.wr_rank_plan(need))?.hold) rankHold();
+    return rankHeld;
+  }
   const plan = JSON.parse(S.B.wr_rank_plan(need));
-  if (!plan) { fillDone(); return; } // the list is in, its rank too: draw it
+  if (!plan) { fillDone(); return false; } // the list is in, its rank too: draw it
   rankBusy = true;
+  if (plan.hold) rankHold();
+  let changed = false;
   pages(plan.path, plan.query, plan.limit, plan.rows).then((got) => {
     if (!got) { rankWait = Date.now() + 60_000; return; }
-    if (JSON.parse(S.B.wr_rank_loaded(got.json, got.complete)).changed) S.render();
-  }).finally(() => { rankBusy = false; fillDone(); });
+    changed = JSON.parse(S.B.wr_rank_loaded_at(got.json, got.complete, plan.gen)).changed;
+  }).finally(() => {
+    rankBusy = false;
+    // What was held is drawn now, ranked, even when the order stood (or
+    // held again, when the list came in during the read).
+    if (rankLetGo() || changed) S.render();
+    fillDone();
+  });
+  return rankHeld;
+}
+function rankHold() {
+  rankHeld = true;
+  clearTimeout(rankHoldT);
+  rankHoldT = setTimeout(() => { if (rankLetGo()) S.render(); }, RANK_HOLD_MAX_MS);
 }
 function rankRefresh() { rankEnsure(100); }
 // --- end reader order ---
@@ -335,6 +370,13 @@ const TITLES = {
   reading: 'Reading', // --- reader view / changelog ---
 };
 
+/** A selector for `el` by its data attributes (a button or a box the
+    redraw draws again), or '' when it has none. */
+export function selOf(el) {
+  const d = Object.entries(el?.dataset ?? {});
+  return d.map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}="${CSS.escape(v)}"]`).join('');
+}
+
 function draw({ focus = false } = {}) {
   if (!screen) return;
   $('#wr-h').textContent = screen.name === 'peek' && screen.view ? screen.view.host : TITLES[screen.name];
@@ -344,8 +386,13 @@ function draw({ focus = false } = {}) {
   // Keep what's typed and the scroll across a redraw.
   const typed = $$('input[name], textarea[name]', b).map((el) => [el.name, el.value, el === document.activeElement, el.selectionStart]);
   const top = b.scrollTop;
+  // Keep the focus too, on what's drawn again (a ticked box, the button
+  // pressed): the 0.34.0 web pass, I6.
+  const active = document.activeElement;
+  const kept = !focus && active && active !== b && b.contains(active) && !active.name ? selOf(active) : '';
   if (b._html !== html) {
     b.innerHTML = html; b._html = html;
+    if (kept) $(kept, b)?.focus({ preventScroll: true });
     for (const [n, val, had, at] of typed) {
       const el = $(`[name="${n}"]`, b);
       if (!el || el.value === val) continue;
@@ -723,12 +770,14 @@ export function opened(key, host) {
         bar.innerHTML = thumbs(JSON.parse(S.B.wr_post_extra(bar.dataset.key)).thumb);
         return;
       }
-      const a = e.target.closest('a[data-wr-id]');
-      if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); peek(a.dataset.wrOrigin, a.dataset.wrId, 'link'); }
+      // A link in the post, or the "in response to" bar's button.
+      const a = e.target.closest('[data-wr-id]');
+      if (a && (a.tagName === 'BUTTON' || (!e.metaKey && !e.ctrlKey && !e.shiftKey))) { e.preventDefault(); peek(a.dataset.wrOrigin, a.dataset.wrId, 'link'); }
     });
   }
   const content = host.querySelector('.item-content');
   if (content) classifyLinks(content);
+  irtBar(key, host); // --- web 0.80 --- in response to
   siteBar(key, host); // --- reader view ---
   changelogBlock(key, host); // --- changelog display ---
   bgBar(key, host); // --- background ---
@@ -854,6 +903,28 @@ function setSiteSub(sub, on) {
   if (on === null) delete m[sub]; else m[sub] = on;
   pref.set('author-site-subs', JSON.stringify(m));
 }
+// ---------------------------------------------------------------- in response to
+/** --- web 0.80 --- A stub's full view leads with what it answers
+    (src/read_api.rs `Irt`): the held copy opens here (`data-goto`), an
+    unheld one on the peek page (`a[data-wr-id]`, above), a cited page in
+    a new tab. `excerptHtml` went through `sanitize_at` in Rust. */
+function irtBar(key, host) {
+  host.querySelector('.wr-irt')?.remove();
+  const i = JSON.parse(S.B.rd_irt(key));
+  if (!i) return;
+  const bar = document.createElement('div');
+  bar.className = 'wr-irt';
+  const label = esc(i.label);
+  // Buttons drawn as links, not links to a bare hash: the phone's router reads
+  // a move to `#` as Back (the 0.34.0 web pass, B1).
+  const link = i.key ? `<button type="button" class="irt-a" data-goto="${esc(i.key)}">${label}</button>`
+    : i.peek ? `<button type="button" class="irt-a" data-wr-origin="${esc(i.peek.origin)}" data-wr-id="${esc(i.peek.id)}">${label}</button>`
+      : i.url && /^https?:\/\//i.test(i.url) ? `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">${label}</a>`
+        : label;
+  bar.innerHTML = `<span class="irt-h">${esc(i.lead)} ${link}</span>${i.excerptHtml ? `<div class="irt-ex">${i.excerptHtml}</div>` : ''}`;
+  host.prepend(bar);
+}
+
 function siteBar(key, host) {
   host.querySelector('.wr-site')?.remove();
   const x = JSON.parse(S.B.wr_post_site(key));

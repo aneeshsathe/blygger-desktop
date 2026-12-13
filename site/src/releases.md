@@ -5,6 +5,62 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.34.0
+
+**Stale Refs, and quote refresh.** On a blyg running studio 0.79 or later,
+your blyg re-bakes stale quotes for you on a schedule, set in **Settings ›
+HOUSEKEEPING**. **Blyg › Stale Refs…** (once Stale Quotes) shows its runs and
+**Run now**; every row has its own refresh, which republishes the thread or
+says it needs your judgment; **Refresh All** says what it will do and asks
+first; and the latest outcome stays at the top. The quotes a run re-baked wait
+as flags with a word diff, and threads whose quoted source is gone take a
+notice, a mark for editing, or a withdrawal, one at a time or several at once.
+See [Stale Refs](writing.md#stale-refs).
+
+**Replies say what they answer.** In Reading, a reply leads with
+"↩ in response to …": the post it answers, by its heading or opening, and
+where it is. When the reply quotes nothing, about two lines of what it
+answers show under it. Click to open it.
+
+**Openings as they were written.** The [[ picker's rows and the hover cards
+on links show a post's opening with its formatting: struck text struck,
+superscripts raised, formulas as their text, images as a placeholder. Blocks
+quoted from other posts are left out, unless the post is only a quote.
+Titles keep their formatting too, in the posts list, Reading's rows and
+headings, hover cards and the picker: `~~struck~~` words struck, `x^2^`
+raised, `H~2~O` lowered and `==noon==` highlighted, with no marks showing.
+
+### Web
+
+The web app catches up with studio 0.79 and 0.80:
+
+- **Stale Refs** (⚙ Blyg › Stale Refs, was Updates). Each row has its own
+  **Refresh**, which says what it did: refreshed, or that the thread needs
+  your judgment. The latest outcome stays at the top. **Refresh All** first
+  says what it will do and asks; **Run now** runs quote refresh as its
+  schedule would, and the last 30 runs are listed under it. A row's title
+  opens its thread.
+- **The editorial queue.** Quotes a run re-baked are flagged with their
+  words before and after, marked word by word; **Fine** takes one off.
+  Threads that need you show why, in the warning colour (source withdrawn,
+  source gone, quoted passage removed, ambiguous source), with **Notice**,
+  **Mark** and **Withdraw…** on each and in bulk for the first two. Notice
+  and Withdraw ask first.
+- **Settings › Housekeeping**: how often quote refresh runs, and how many
+  threads a run re-bakes. Only what you change is sent.
+- **"↩ in response to …"** leads a reply's card and its full view: the post
+  it answers, and, when the reply quotes nothing, that post's opening as
+  written, and "your post" when it is yours. It opens the copy you hold, or
+  the post on its own blyg.
+- **Excerpts as written.** A card's excerpt leaves out what the post quotes
+  from others, unless the post is only a quote, and keeps struck text,
+  superscripts and images visible.
+- **Reply to a passage.** Select text in a post, then **Reply**: your blyg
+  makes a stub quoting just that passage. If it can't match it, the stub
+  quotes the whole post and says so.
+
+Each part shows only where your blyg offers it.
+
 ## Burrow 0.33.0
 
 **Unsubscribed, not gone.** On a blyg running studio 0.78 or later,

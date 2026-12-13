@@ -39,6 +39,13 @@ struct ReadRow {
     unread: bool,
     badge: Option<String>,
     title: String,
+    /// --- web 0.80 fixes --- The title drawn as written, where marks a
+    /// plain title keeps (`~~struck~~`, `^sup^`, `~sub~`, `==mark==`) would
+    /// show raw: a card isn't a plain destination. Rendered here and passed
+    /// through `sanitize_at`, so it may be `innerHTML`. Null when the
+    /// plain title has nothing to draw.
+    #[serde(rename = "titleHtml")]
+    title_html: Option<String>,
     excerpt: String,
     /// The lineage glyph: `↩` a reply, `⑂` a fork, `❝2` quotes two posts.
     glyph: String,
@@ -52,6 +59,8 @@ struct ReadRow {
     /// --- private items --- one of your private posts: no public link,
     /// reply or quote (`parity::notebook`).
     private: bool,
+    /// --- web 0.80 --- a stub's "↩ in response to …", or null.
+    irt: Option<Irt>,
 }
 
 #[derive(Serialize)]
@@ -90,6 +99,39 @@ struct ReadPost {
     own: bool,
     /// --- private items --- one of your private posts.
     private: bool,
+    /// --- web 0.80 --- a stub's "↩ in response to …", or null.
+    irt: Option<Irt>,
+}
+
+/// --- web 0.80 --- What a stub answers (studio 0.79's `inResponseTo`),
+/// worked out from the copies held here with blyg-core's rule
+/// (`blyg_core::in_response_to`, as the desktop does): the web reads its
+/// list from `GET /api/reading/imported`, which doesn't carry it.
+#[derive(Serialize, Clone, Debug)]
+pub struct Irt {
+    /// "↩ in response to Tide tables".
+    text: String,
+    /// What comes before the label: "↩ in response to", or "↩ in response
+    /// to your post" when it answers a post of yours.
+    lead: String,
+    /// The target's heading, an excerpt, "a thread"/"a fragment", or (not
+    /// held here) its id and blyg.
+    label: String,
+    /// The reply quotes its target: the link is enough.
+    quoted: bool,
+    /// The target's opening, only when the reply quotes nothing.
+    excerpt: Option<String>,
+    /// The same opening as written (formatting, formulas and images kept),
+    /// as HTML: the target's Markdown rendered here and passed through
+    /// `sanitize_at`, so it may be `innerHTML`. The page clamps it.
+    #[serde(rename = "excerptHtml")]
+    excerpt_html: Option<String>,
+    /// The held copy's reading key, to open it.
+    key: Option<String>,
+    /// Not held: `{origin, id}` to read it on the peek page.
+    peek: Option<serde_json::Value>,
+    /// A cited web page, when the stub answers one.
+    url: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -107,9 +149,28 @@ struct HopperRow {
     on: bool,
 }
 
-/// The post's text without its markup, for the stream's excerpt: the
-/// published HTML's text after the title line.
+/// A stub the page makes here (`Burrow::reply_to`), not on the blyg.
+const LOCAL: &str = r#"{"local":true}"#;
+
+/// Studio's note when a selected passage can't be matched.
+pub const STUB_UNMATCHED: &str = "That passage could not be matched to the version this node \
+     holds, so the stub quotes the whole post. Choose the passage in the stub editor.";
+
+#[cfg(test)]
+thread_local! {
+    /// How many excerpts were worked out (each renders the post's
+    /// Markdown): counted where the work is done, for the work tests.
+    pub(crate) static EXCERPTS_MADE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The post's text without its markup, for the stream's excerpt: its own
+/// words after the title (studio 0.80.0's rule, `excerpt_from_html`): a
+/// block quoted from another item is left out, unless the post is only
+/// that, and struck, raised and lowered text and images stay visible.
 fn excerpt(r: &ReadingItem, title: &str) -> String {
+    const CHARS: usize = 220;
+    #[cfg(test)]
+    EXCERPTS_MADE.with(|n| n.set(n.get() + 1));
     let md = r.content_md.trim();
     // A thread's title is its first line, `# Title`, and `title` is that
     // line's *plain* text: compare the two the same way, or a heading
@@ -120,20 +181,76 @@ fn excerpt(r: &ReadingItem, title: &str) -> String {
         .next()
         .and_then(blyg_core::plain_title)
         .is_some_and(|l| l == title);
-    let body = md
+    // The published HTML, where its title is a heading (or there is none):
+    // its baked quotes are marked as such. A fragment's title is its first
+    // line, which the Markdown says where it ends.
+    let heading_title = md
+        .lines()
+        .next()
+        .is_some_and(|l| l.trim_start().starts_with('#'));
+    if !r.content_html.trim().is_empty() && (!titled || heading_title) {
+        let html = r.content_html.trim_start();
+        let html = if titled || heading_text(html).is_some_and(|h| h == title) {
+            after_heading(html)
+        } else {
+            html
+        };
+        return blyg_render::excerpt_from_html(html, CHARS);
+    }
+    let body: Vec<&str> = md
         .lines()
         .skip_while(|l| l.trim().is_empty())
         .skip(usize::from(titled))
-        // A quote on its own line is another post, not this one's words.
-        .filter(|l| !l.trim_start().starts_with("![["))
-        .collect::<Vec<_>>()
-        .join("\n");
-    let html = blyg_render::render_markdown(&body);
-    let text = blyg_render::plain_text_from_html(&html);
-    vm::truncate_chars(
-        text.split_whitespace().collect::<Vec<_>>().join(" ").trim(),
-        220,
-    )
+        .collect();
+    // Markdown alone: a quote is its `![[id]]` line and the `>` lines of
+    // its passage under it (someone else's words).
+    let mut own = Vec::new();
+    let mut quoted = Vec::new();
+    let mut in_quote = false;
+    for l in &body {
+        if blyg_core::grammar::directive_ref(l.trim()).is_some() {
+            in_quote = true;
+            continue;
+        }
+        if in_quote && l.trim_start().starts_with('>') {
+            quoted.push(*l);
+            continue;
+        }
+        in_quote = false;
+        own.push(*l);
+    }
+    let text = |lines: &[&str]| {
+        let html = blyg_render::render_markdown(&lines.join("\n"));
+        blyg_render::excerpt_from_html(&html, CHARS)
+    };
+    let mine = text(&own);
+    if mine.is_empty() { text(&quoted) } else { mine }
+}
+
+/// The plain text of an opening `<h1>`–`<h6>`, if the HTML starts with one.
+fn heading_text(html: &str) -> Option<String> {
+    let end = heading_end(html)?;
+    Some(blyg_render::plain_text_from_html(&html[..end]))
+}
+
+/// The HTML after an opening heading (all of it when there's none).
+fn after_heading(html: &str) -> &str {
+    heading_end(html).map_or(html, |e| &html[e..])
+}
+
+fn heading_end(html: &str) -> Option<usize> {
+    let b = html.as_bytes();
+    let opens = b.len() > 3
+        && b[0] == b'<'
+        && b[1].eq_ignore_ascii_case(&b'h')
+        && (b'1'..=b'6').contains(&b[2])
+        && !b[3].is_ascii_alphanumeric();
+    if !opens {
+        return None;
+    }
+    let lower = html.to_ascii_lowercase();
+    let close = lower.find(&format!("</h{}", b[2] as char))?;
+    Some(close + lower[close..].find('>')? + 1)
 }
 
 fn glyph(r: &ReadingItem) -> String {
@@ -163,19 +280,142 @@ fn author(r: &ReadingItem) -> String {
 }
 
 impl Burrow {
-    /// The stream's excerpt for `r`, made once per version.
+    /// The stream's excerpt for `r`, made once per text: kept by a
+    /// fingerprint of what it's made from (the version, the title, the
+    /// Markdown and the HTML), so a list read again works out only the
+    /// rows that are new or changed. Each one renders the post's Markdown,
+    /// which is most of what a cold open spends drawing the stream.
     fn excerpt_of(&self, r: &ReadingItem, title: &str) -> String {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (r.version, title, &r.content_md, &r.content_html).hash(&mut h);
+        let print = h.finish();
         let key = key_of(r);
-        if let Some((v, e)) = self.excerpts.borrow().get(&key)
-            && *v == r.version
+        if let Some((p, e)) = self.excerpts.borrow().get(&key)
+            && *p == print
         {
             return e.clone();
         }
         let e = excerpt(r, title);
-        self.excerpts
-            .borrow_mut()
-            .insert(key, (r.version, e.clone()));
+        self.excerpts.borrow_mut().insert(key, (print, e.clone()));
         e
+    }
+
+    /// `POST /api/items {mode: "response", source, selection?}` for the
+    /// imported post `key`, or [`LOCAL`].
+    fn stub_response(&self, key: &str, selection: Option<&str>) -> String {
+        if !self.is_live() || self.offline || self.is_private_key(key) {
+            return LOCAL.into();
+        }
+        let Some(r) = self.row(key).filter(|r| !blyg_core::own::is_own_row(r)) else {
+            return LOCAL.into();
+        };
+        let mut body = serde_json::json!({
+            "mode": "response",
+            "source": { "subscriptionId": r.subscription_id, "remoteId": r.remote_id },
+        });
+        if let Some(sel) = selection {
+            body["selection"] = sel.into();
+        }
+        json(&serde_json::json!({
+            "req": { "method": "POST", "path": "/api/items", "body": body },
+        }))
+    }
+
+    /// --- web 0.80 --- What stub `r` answers, labelled from the copy held
+    /// here (`blyg_core::in_response_to`); `None` when it isn't a stub.
+    /// Worked out once per change of the rows.
+    pub(crate) fn irt_of(&self, r: &ReadingItem) -> Option<Irt> {
+        r.stub_of.as_ref()?;
+        let key = key_of(r);
+        if let Some(i) = self.irts.borrow().get(&key) {
+            return i.clone();
+        }
+        let i = self.irt_worked_out(r);
+        self.irts.borrow_mut().insert(key, i.clone());
+        i
+    }
+
+    fn irt_worked_out(&self, r: &ReadingItem) -> Option<Irt> {
+        use blyg_core::in_response_to::{Held, describe, quotes_target, target};
+        let mut answer = target(r.stub_of.as_ref()?)?;
+        answer.quoted = quotes_target(r, answer.id.as_deref());
+        let held_row = answer
+            .id
+            .as_deref()
+            .and_then(|id| self.irt_held(answer.origin.as_deref(), id));
+        let held = held_row.map(|h| Held {
+            sub: h.subscription_id.clone(),
+            kind: h.kind,
+            html: h.content_html.clone(),
+            md: h.content_md.clone(),
+        });
+        let a = describe(answer, held);
+        let label = match (&a.label, &a.id, &a.url) {
+            (Some(l), _, _) => l.clone(),
+            (None, Some(id), _) => {
+                let short: String = id.chars().take(8).collect();
+                match &a.origin {
+                    Some(o) => format!("{short}… on {}", rvm::host(o)),
+                    None => format!("{short}… on your blyg"),
+                }
+            }
+            (None, None, Some(url)) => url::Url::parse(url)
+                .ok()
+                .and_then(|u| u.host_str().map(str::to_string))
+                .unwrap_or_else(|| url.clone()),
+            (None, None, None) => return None,
+        };
+        // Someone else's words as HTML: rendered here, then cleaned.
+        let excerpt_html = a.excerpt_md.as_ref().zip(held_row).map(|(md, h)| {
+            crate::studio::sanitize::sanitize_at(&blyg_render::render_markdown(md), &h.origin)
+        });
+        let peek = match (&a.origin, &a.id, held_row) {
+            (Some(o), Some(id), None) => Some(serde_json::json!({ "origin": o, "id": id })),
+            _ => None,
+        };
+        let lead = if held_row.is_some_and(blyg_core::own::is_own_row) {
+            "↩ in response to your post"
+        } else {
+            "↩ in response to"
+        };
+        Some(Irt {
+            text: format!("{lead} {label}"),
+            lead: lead.into(),
+            label,
+            quoted: a.quoted,
+            excerpt: a.excerpt.clone(),
+            excerpt_html,
+            key: held_row.map(key_of),
+            peek,
+            url: a.url.clone(),
+        })
+    }
+
+    /// The held copy of `(origin, id)`: another subscription's post (the
+    /// lowest subscription id first, as the studio picks), else one of your
+    /// own published posts by id. Never a private one.
+    fn irt_held(&self, origin: Option<&str>, id: &str) -> Option<&ReadingItem> {
+        let private = self.private_keys();
+        let usable = |o: &&ReadingItem| rvm::visible(o) && !private.contains(&key_of(o));
+        let imported = origin.and_then(|origin| {
+            let want = post_key(origin, id);
+            self.rd
+                .rows
+                .iter()
+                .filter(|o| !blyg_core::own::is_own_row(o))
+                .filter(|o| post_key(&o.origin, &o.remote_id) == want)
+                .filter(usable)
+                .min_by(|a, b| a.subscription_id.cmp(&b.subscription_id))
+        });
+        imported.or_else(|| {
+            self.rd
+                .rows
+                .iter()
+                .filter(|o| blyg_core::own::is_own_row(o))
+                .filter(|o| o.remote_id.eq_ignore_ascii_case(id))
+                .find(usable)
+        })
     }
 
     pub(crate) fn row(&self, key: &str) -> Option<&ReadingItem> {
@@ -306,6 +546,7 @@ impl Burrow {
     /// again on the next draw.
     pub(crate) fn rows_changed(&mut self) {
         *self.placed.get_mut() = None;
+        self.irts.get_mut().clear(); // --- web 0.80 ---
         self.wr.feed.rows_changed(); // --- reader order ---
     }
 
@@ -457,6 +698,7 @@ impl Burrow {
                     },
                     own: blyg_core::own::is_own_row(r),
                     excerpt: self.excerpt_of(r, &title),
+                    title_html: title_html(r, &title),
                     title,
                     glyph: glyph(r),
                     hoppers: r
@@ -466,6 +708,7 @@ impl Burrow {
                         .map(|h| h.name.clone())
                         .collect(),
                     kind: vm::kind_label(r.kind),
+                    irt: self.irt_of(r),
                     key,
                 }
             })
@@ -517,9 +760,12 @@ impl Burrow {
             (Relation::Quotes, true) => "❝ quotes a passage of",
             (Relation::Quotes, false) => "❝ quotes",
         };
+        let irt = self.irt_of(&r);
         let lineage = r
             .references()
             .into_iter()
+            // The "in response to" bar names what a stub answers: not twice.
+            .filter(|p| !(irt.is_some() && p.relation == Relation::Stubs))
             .map(|p| {
                 let held = self.row_by_post(&p.origin, &p.id);
                 let what = match held {
@@ -586,6 +832,7 @@ impl Burrow {
             web_url: if private { None } else { rvm::web_url(&r) },
             own: blyg_core::own::is_own_row(&r),
             private,
+            irt,
         })
     }
 
@@ -649,6 +896,42 @@ impl Burrow {
         );
         self.open_new(id.clone());
         json(&Outcome::Create { id: id.0 })
+    }
+
+    /// --- web 0.80 --- What the post `key` answers, for its full view:
+    /// the [`Irt`] as JSON, or `null`.
+    pub fn rd_irt(&self, key: &str) -> String {
+        json(&self.row(key).and_then(|r| self.irt_of(r)))
+    }
+
+    /// --- web 0.80 --- Stub on a selected passage, made by the blyg
+    /// (studio 0.80.0): `createItem {mode: "response", source, selection}`,
+    /// so the passage is checked against the snapshot publish will check.
+    /// `{req}`, or `{local: true}` where the stub is made here as before
+    /// (nothing selected, the demo, offline, your own post).
+    pub fn rd_stub_request(&self, key: &str, passage: &str) -> String {
+        let passage = passage.trim();
+        if passage.is_empty() {
+            return LOCAL.into();
+        }
+        self.stub_response(key, Some(passage))
+    }
+
+    /// The fallback when the blyg can't match the passage: the stub on the
+    /// whole post, and studio's words for why. `{req, toast}` or
+    /// `{local: true}`.
+    pub fn rd_stub_whole_request(&self, key: &str) -> String {
+        let r: serde_json::Value =
+            serde_json::from_str(&self.stub_response(key, None)).unwrap_or(serde_json::Value::Null);
+        if r.get("req").is_none() {
+            return LOCAL.into();
+        }
+        json(&serde_json::json!({ "req": r["req"], "toast": STUB_UNMATCHED }))
+    }
+
+    /// The blyg's new stub: into the store and open. `{id}` or `{error}`.
+    pub fn rd_stub_answer(&mut self, status: u16, body: &str) -> String {
+        self.w_fork_answer(status, body)
     }
 
     /// The Markdown a passage of `r` becomes in a thread, when there is one.
@@ -983,4 +1266,30 @@ fn order_indices(rows: &[ReadingItem]) -> Vec<usize> {
         .into_iter()
         .map(|r| (std::ptr::from_ref(r).addr() - base) / size)
         .collect()
+}
+
+/// --- web 0.80 fixes --- A card's title drawn as written (`ReadRow::
+/// title_html`): only where the plain title keeps marks that would read
+/// raw, and only when its line renders as one paragraph; else `None` and
+/// the plain title is shown.
+fn title_html(r: &ReadingItem, title: &str) -> Option<String> {
+    if !title.contains(['~', '^', '=']) {
+        return None;
+    }
+    let md = blyg_core::model::strip_tk(&r.content_md);
+    let line = md
+        .lines()
+        .filter(|l| !l.trim_start().starts_with('>'))
+        .find(|l| blyg_core::plain_title(l).as_deref() == Some(title))?;
+    let t = line.trim().trim_start_matches('#').trim_start();
+    let t = t
+        .strip_prefix("- ")
+        .or_else(|| t.strip_prefix("* "))
+        .unwrap_or(t);
+    let html = blyg_render::render_markdown(t);
+    let inner = html.trim().strip_prefix("<p>")?.strip_suffix("</p>")?;
+    if inner.contains("<p>") {
+        return None;
+    }
+    Some(crate::studio::sanitize::sanitize_at(inner, &r.origin))
 }

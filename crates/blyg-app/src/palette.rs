@@ -142,6 +142,8 @@ pub fn aliases(action: &str) -> &'static [&'static str] {
         "FormatLink" => &["link", "url", "hyperlink"],
         "TaskList" => &["task", "tasks", "todo", "checkbox", "checklist"],
         "InsertTable" => &["table", "grid", "spreadsheet", "columns"],
+        "FormatBlockquote" => &["blockquote", "quote", "indent quote", ">"], // --- editor 0.80 ---
+        "InsertCodeBlock" => &["code block", "code", "fence", "snippet", "pre"],
         "ImageSmall" | "ImageMedium" | "ImageFull" => &["image size", "picture", "width", "resize"],
         "ToggleFormatRow" => &["formatting", "aa", "format buttons", "toolbar"],
         "WriteAgenticEdition" => &["agentic", "digest", "newspaper", "edition"], // --- agentic writer ---

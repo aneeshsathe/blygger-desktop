@@ -457,6 +457,13 @@ enum Guards {
     /// `private_gates_name_operations_the_contract_puts_behind_the_scope`
     /// checks, so it fails if upstream moves the operation back.
     Private,
+    /// --- editorial queue --- Something Burrow reads that contract 7.6.0
+    /// (studio 0.79) puts behind `owner:editorial` alone, which `owner:read`
+    /// does not imply: as with [`Guards::Private`], a sign-in made before
+    /// Burrow asked for the scope isn't listed the operation, and the queue
+    /// is absent with a reason rather than a 403. Checked by
+    /// `editorial_gates_name_operations_the_contract_puts_behind_the_scope`.
+    Editorial,
     /// Something Burrow sends: the operation is the write itself.
     Write,
     /// A request Burrow makes only where an older contract lists it (the
@@ -614,6 +621,43 @@ const GATES: &[Gate] = &[
         constant: "blyg-core/src/syndication.rs::PUT_OPERATION",
         guards: Guards::Write,
         what: "sending a post's copies-elsewhere list",
+    },
+    // --- quote refresh --- studio 0.79 (contract 7.6.0).
+    Gate {
+        constant: "blyg-core/src/quote_refresh.rs::RUNS_OPERATION",
+        guards: Guards::Read,
+        what: "the quote-refresh runs list and its settings (`Api::serves_quote_refresh`)",
+    },
+    Gate {
+        constant: "blyg-core/src/quote_refresh.rs::RUN_OPERATION",
+        guards: Guards::Write,
+        what: "running quote refresh now: a republish (`Api::runs_quote_refresh`)",
+    },
+    Gate {
+        constant: "blyg-core/src/editorial.rs::LIST_OPERATION",
+        guards: Guards::Editorial,
+        what: "reading and showing the editorial queue (`Api::serves_editorial`)",
+    },
+    Gate {
+        constant: "blyg-core/src/editorial.rs::DISMISS_OPERATION",
+        guards: Guards::Write,
+        what: "dismissing an editorial-queue entry",
+    },
+    Gate {
+        constant: "blyg-core/src/editorial.rs::ACTION_OPERATION",
+        guards: Guards::Write,
+        what: "a notice, a mark or a withdrawal from the editorial queue",
+    },
+    // --- tk records --- Studio 0.79.1 keeps each TK record with its
+    // scope, with no contract change; versions may not gate
+    // (version_gates.rs), so the operation that came in 0.79.0 stands in.
+    // A display gate: the position warning shows only where it is absent,
+    // so it must be listed to a read-only sign-in too, or that sign-in
+    // would be warned for nothing.
+    Gate {
+        constant: "blyg-core/src/tk_order.rs::RECORDS_FOLLOW_CONTENT_OPERATION",
+        guards: Guards::Read,
+        what: "the TK position warning, shown only where the blyg keeps records by position",
     },
 ];
 
@@ -921,6 +965,110 @@ fn private_gates_name_operations_the_contract_puts_behind_the_scope() {
         blyg_core::api::PRIVATE_SCOPE,
         wrong.join("\n")
     );
+}
+
+/// --- editorial queue --- A `Guards::Editorial` row names a read the
+/// contract puts behind exactly `owner:editorial`, so it goes stale the
+/// moment upstream moves the operation.
+#[test]
+fn editorial_gates_name_operations_the_contract_puts_behind_the_scope() {
+    let constants = operation_constants(&product_sources());
+    let contract = crate::common::contract::current();
+    let rows: Vec<&Gate> = GATES
+        .iter()
+        .filter(|g| g.guards == Guards::Editorial)
+        .collect();
+    assert!(!rows.is_empty(), "the editorial queue's read is a row");
+    let mut wrong = vec![];
+    for g in rows {
+        for op in constants.get(g.constant).cloned().unwrap_or_default() {
+            let scopes = contract.oauth_scopes(&op);
+            let editorial = scopes
+                .as_ref()
+                .is_some_and(|s| s.iter().all(|s| s == blyg_core::api::EDITORIAL_SCOPE));
+            if !editorial {
+                wrong.push(format!("crates/{}: {op} needs {scopes:?}", g.constant));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "A GATES row says the contract puts this read behind {}, and the vendored contract\n\
+         says otherwise:\n{}",
+        blyg_core::api::EDITORIAL_SCOPE,
+        wrong.join("\n")
+    );
+}
+
+/// --- quote refresh --- The runs list follows `listRefreshRuns` (read
+/// scope), running follows `runQuoteRefresh` (publish scope), and the queue
+/// follows `listEditorialQueue` (`owner:editorial`). A studio before 0.79
+/// lists none of them: nothing is asked, and nothing breaks.
+#[test]
+fn quote_refresh_and_the_queue_follow_their_operations() {
+    use blyg_core::editorial::EditorialAction;
+    use blyg_core::quote_refresh::RunScope;
+    let env = env_at("7.5.0", &[]);
+    let api = Api::new(&env.mock.url, TOKEN);
+    assert!(!api.serves_quote_refresh().unwrap());
+    assert!(!api.runs_quote_refresh().unwrap());
+    assert!(!api.serves_editorial().unwrap());
+    assert_eq!(api.refresh_runs().unwrap(), None);
+    assert_eq!(api.quote_refresh_settings().unwrap(), None);
+    assert_eq!(api.editorial_queue().unwrap(), None);
+    assert!(api.run_quote_refresh(&RunScope::All).is_err());
+    assert!(
+        api.editorial_action(EditorialAction::Mark, &[ServerId("t".into())])
+            .is_err()
+    );
+    assert!(api.dismiss_editorial_entry("e").is_err());
+    {
+        let st = env.mock.state();
+        for route in [
+            "GET /api/quote-refresh/runs",
+            "POST /api/quote-refresh/run",
+            "GET /api/editorial-queue",
+            "POST /api/editorial-queue/actions",
+            "POST /api/editorial-queue/e/dismiss",
+            "PATCH /api/settings",
+        ] {
+            assert_eq!(st.count(route), 0, "{route} was asked");
+        }
+    }
+    // A read-only sign-in on 0.79: the runs, no run, no queue.
+    let env = env_at("7.6.0", &["listRefreshRuns"]);
+    let api = Api::new(&env.mock.url, TOKEN);
+    assert!(api.serves_quote_refresh().unwrap());
+    assert!(!api.runs_quote_refresh().unwrap());
+    assert!(!api.serves_editorial().unwrap());
+    assert!(api.run_quote_refresh(&RunScope::All).is_err());
+    assert_eq!(env.mock.state().count("POST /api/quote-refresh/run"), 0);
+    let env = env_at(
+        "next",
+        &["listRefreshRuns", "runQuoteRefresh", "listEditorialQueue"],
+    );
+    let api = Api::new(&env.mock.url, TOKEN);
+    assert!(api.runs_quote_refresh().unwrap());
+    assert!(api.serves_editorial().unwrap());
+}
+
+/// --- tk records --- The TK position warning is for a blyg that keeps
+/// records by position (before studio 0.79.1). A blyg whose capabilities
+/// list the operation that came with the fix keeps them with their scopes:
+/// no warning, whatever its version says.
+#[test]
+fn tk_records_follow_content_where_list_refresh_runs_is_listed() {
+    use blyg_core::tk_order::{RECORDS_FOLLOW_CONTENT_OPERATION, records_follow_content};
+    let caps = |ops: &[&str]| serde_json::json!({ "contractVersion": "7.5.0", "operations": ops });
+    assert!(records_follow_content(&caps(&[
+        RECORDS_FOLLOW_CONTENT_OPERATION
+    ])));
+    assert!(records_follow_content(&serde_json::json!({
+        "contractVersion": "next", "operations": { "listRefreshRuns": {} } })));
+    assert!(!records_follow_content(&caps(&["listStaleThreads"])));
+    assert!(!records_follow_content(
+        &serde_json::json!({ "contractVersion": "7.7.0" })
+    ));
 }
 
 /// A retired gate names an operation the current contract doesn't have, so

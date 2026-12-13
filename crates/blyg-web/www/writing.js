@@ -115,6 +115,8 @@ export function closeSheet({ refocus = true } = {}) {
   else if (back && back !== document.body && document.contains(back)) back.focus?.({ preventScroll: true });
 }
 W.isOpen = () => !!$('#w-sheet') && !$('#w-sheet').hidden;
+/** --- web 0.80 --- Open your post `id` (a local id) in the editor. */
+W.openOwn = (id) => { S.B.open_from_shelf(id); hook('openEditor'); };
 
 // ---------------------------------------------------------------- the ⋯ menu
 export function openPostMenu() {
@@ -705,16 +707,20 @@ export function withNote(o, text) {
   return o;
 }
 /** live.js asks: the publish request with what the sheet decided. */
+W.openSettings = (o) => openSettings(o); // --- web 0.80 --- from Stale Refs
 W.publishRequest = (o) => S.B.w_publish_request(o.id, o.note ?? '', !!o.ex.generated, !!o.ex.classified, o.ex.category ?? undefined, o.ex.visibility ?? undefined);
 W.publishWarning = (r) => { const w = S.B.constructor.w_publish_warning(r.status, r.body); if (w) setTimeout(() => toast(esc(w), 6000), 5400); };
 
 // ---------------------------------------------------------------- settings
-export async function openSettings() {
+/** `section`: `housekeeping` opens at Housekeeping; `then`: called when
+    the sheet closes, saved or not (Stale Refs' Change comes back to Stale
+    Refs: the 0.34.0 web pass, I5). */
+export async function openSettings({ section, then } = {}) {
   if (live() && !J(S.B.w_settings_form()).known) {
-    if (S.B.is_offline()) { toast('Your blyg’s settings are on the blyg: this needs a connection'); return; }
+    if (S.B.is_offline()) { then?.(); toast('Your blyg’s settings are on the blyg: this needs a connection'); return; }
     const r = await call('GET', '/api/settings');
     if (r.status === 200) S.B.w_set_settings(r.body);
-    else { toast(esc(J(S.B.constructor.api_error(r.status, r.body))?.text || 'Couldn’t read the settings'), 4200); return; }
+    else { then?.(); toast(esc(J(S.B.constructor.api_error(r.status, r.body))?.text || 'Couldn’t read the settings'), 4200); return; }
   }
   const sheet = J(S.B.w_settings_form());
   const f = sheet.form;
@@ -726,6 +732,7 @@ export async function openSettings() {
       ${live() ? '<button type="button" data-x="avatar">Upload…</button>' : ''}<button type="button" data-x="noavatar" ${f.avatarMediaId ? '' : 'hidden'}>Remove</button></div>
     </div>`;
   let avatarId = f.avatarMediaId;
+  const hk = sheet.housekeeping; // --- web 0.80 --- null where quote refresh isn't served
   const tz = (() => { try { return Intl.supportedValuesOf('timeZone'); } catch { return []; } })();
   const text = (k, label, hint = '', type = 'text') => `<label class="w-lbl" for="ws-${k}">${label}${hint ? `<small>${hint}</small>` : ''}</label>
     <input id="ws-${k}" class="w-in" type="${type}" value="${esc(f[k])}" autocomplete="off" ${k === 'timezone' ? 'list="ws-tzs"' : ''}>`;
@@ -750,9 +757,17 @@ export async function openSettings() {
       <label class="w-check"><input type="checkbox" id="ws-highlightGeneratedDefault" ${f.highlightGeneratedDefault ? 'checked' : ''}> Highlight generated text on new posts</label>
       ${opt('changeCategoryInNote')}
     </fieldset>
+    ${hk ? `<fieldset class="w-fs"><legend>Housekeeping</legend>
+      <p class="w-muted">When a post you quoted gets a new version, quote refresh republishes your thread with the new words, as an ordinary version with a generated note, and flags each change on Stale Refs for a second look. A thread with unpublished edits, or whose source was withdrawn, is left for you.</p>
+      <label class="w-lbl" for="ws-quoteRefresh">How often</label>
+      <select id="ws-quoteRefresh" class="w-in" ${section === 'housekeeping' ? 'autofocus' : ''}>${hk.options.map(([v, l]) => `<option value="${esc(v)}" ${hk.schedule === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}${hk.schedule && !hk.options.some(([v]) => v === hk.schedule) ? `<option value="${esc(hk.schedule)}" selected>As set on the blyg</option>` : ''}</select>
+      <label class="w-lbl" for="ws-quoteRefreshLimit">Re-bakes per run</label>
+      <select id="ws-quoteRefreshLimit" class="w-in">${hk.limits.map((n) => `<option value="${n}" ${hk.limit === n ? 'selected' : ''}>${n} threads</option>`).join('')}${hk.limit != null && !hk.limits.includes(hk.limit) ? `<option value="${+hk.limit}" selected>${+hk.limit} threads</option>` : ''}</select>
+    </fieldset>` : ''}
     </form>
     <p class="w-err" id="ws-err" hidden></p>
-    <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no">Cancel</button><button type="button" class="pri" data-x="save">Save</button></div>`, { label: 'Settings' });
+    <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no">Cancel</button><button type="button" class="pri" data-x="save">Save</button></div>`, { label: 'Settings', close: then });
+  if (section === 'housekeeping') $('#ws-quoteRefresh', s)?.closest('fieldset')?.scrollIntoView({ block: 'start' });
   const save = async () => {
     const form = {
       siteTitle: $('#ws-siteTitle').value, authorName: $('#ws-authorName').value, authorBio: $('#ws-authorBio').value,
@@ -766,6 +781,8 @@ export async function openSettings() {
       if (box) form[k] = box.checked;
     }
     if (avatarId !== null && avatarId !== undefined) form.avatarMediaId = avatarId;
+    // --- web 0.80 --- only what changed is sent (src/parity/stale_refs.rs).
+    if (hk) { form.quoteRefresh = $('#ws-quoteRefresh').value; form.quoteRefreshLimit = +$('#ws-quoteRefreshLimit').value; }
     const r = J(S.B.w_settings_save(JSON.stringify(form)));
     const err = $('#ws-err');
     if (r.error) { err.textContent = r.error.text; err.hidden = false; return; }

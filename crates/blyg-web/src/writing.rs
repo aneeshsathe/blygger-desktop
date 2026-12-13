@@ -661,6 +661,8 @@ pub fn settings_patch(cur: &Value, form: &Value) -> Result<serde_json::Map<Strin
     if PICKER_TYPING.contains(&pt.as_str()) && pt != s(cur, "pickerTyping") {
         out.insert("pickerTyping".into(), json!(pt));
     }
+    // --- web 0.80 --- Settings › Housekeeping: only what changed.
+    out.extend(crate::parity::stale_refs::housekeeping_patch(cur, form));
     let links = rvm::parse_links(&s(form, "links")).map_err(|e| format!("Links, {e}"))?;
     let cur_links: Vec<(String, String)> = cur
         .get("authorLinks")
@@ -913,6 +915,11 @@ impl Burrow {
             "live": self.is_live(),
             "known": self.writing.settings.is_some() || !self.is_live(),
             "form": f,
+            // --- web 0.80 --- quote refresh's schedule, where it's served.
+            "housekeeping": crate::parity::stale_refs::housekeeping_form(
+                &s,
+                self.is_live() && self.can(blyg_core::quote_refresh::RUNS_OPERATION),
+            ),
         }))
     }
 
