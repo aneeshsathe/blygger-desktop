@@ -174,24 +174,19 @@ reason = "Burrow answers GET /search itself, locally (crate::pick, which is why 
 # are named by tests (tests/it/studio080.rs, the real-studio
 # tests/it/e2e/studio080.rs, capability_gates.rs).
 #
-# 0.80's HTML twins of an excerpt or a label are the web's to show: the
-# desktop draws its own text from the plain `excerpt`/`label` (GPUI shows no
-# HTML), and the web agent of this wave renders them.
-[[pending]]
-item = "property:InResponseTo.excerptHtml"
-pending = "web 0.80: excerptHtml/labelHtml (blyg-web)"
-[[pending]]
-item = "property:preview/200.scopes[].sources[].excerptHtml"
-pending = "web 0.80: excerptHtml/labelHtml (blyg-web)"
-[[pending]]
-item = "property:search/200.items[].excerptHtml"
-pending = "web 0.80: excerptHtml/labelHtml (blyg-web)"
-[[pending]]
+# 0.80's HTML twins of an excerpt or a label: the desktop draws its own
+# text from the plain `excerpt`/`label` (GPUI shows no HTML). The web's
+# "in response to" carries `excerptHtml` (crates/blyg-web/src/web080_tests.rs),
+# drawn from the copy held in the browser as the desktop works the answer
+# out, and sanitized; the check counts that name for all three
+# `excerptHtml` items. The web searches and picks from what it holds, so it
+# asks neither `search` nor `preview` for theirs.
+[[exempt]]
 item = "property:Interaction.labelHtml"
-pending = "web 0.80: excerptHtml/labelHtml (blyg-web)"
-[[pending]]
+reason = "Burrow reads no interactions list: the desktop draws labels as text, and the web reads thumbs from `GET /api/signals` (no labels), so nothing shows a `labelHtml`"
+[[exempt]]
 item = "property:Thumb.labelHtml"
-pending = "web 0.80: excerptHtml/labelHtml (blyg-web)"
+reason = "Burrow reads no `GET /api/thumbs`: thumbs come from `GET /api/signals` (no labels) on the web and the reading rows on the desktop, so nothing shows a `labelHtml`"
 [[exempt]]
 item = "property:dismissEditorialEntry/200.ok"
 reason = "Burrow reads a dismissal's status: a 2xx dismissed it, a 404 says the entry wasn't open (tests/it/e2e/studio080.rs); the body's constant `ok: true` adds nothing"
