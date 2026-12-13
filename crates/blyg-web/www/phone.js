@@ -22,6 +22,7 @@ import * as Wr from './writing.js';
 import { drawHub, hubUse } from './hub.js';
 import { filterChips, pickFilter } from './parity.js'; // --- web-parity ---
 import { agDraw } from './web-reading.js'; // --- web-agentic ---
+import { call } from './live.js';
 
 const app = $('#phone'), ta = $('#p-ta'), q = $('#p-q'), pv = $('#p-pv');
 let V;
@@ -358,7 +359,20 @@ function openReading(key, { keepOrder = false } = {}) {
   persist();
   show('post');
 }
-function reply(key, passage = '') {
+async function reply(key, passage = '') {
+  // --- web 0.80 --- a selected passage: the blyg makes the stub.
+  if (passage.trim()) {
+    const b = await (await import('./stub.js')).stubOnBlyg(key, passage, { B: S.B, call, note: (t) => toast(esc(t), 6000) });
+    if (b.signIn) { S.live?.signIn(); return; }
+    if (b.error) { toast(esc(b.error), 4800); return; }
+    if (b.id) {
+      q.value = '';
+      openEditor();
+      touched(); persist({ quiet: true });
+      toast('A stub quoting that passage');
+      return;
+    }
+  }
   const o = JSON.parse(S.B.reply_to(key, passage, now()));
   if (o.action !== 'create') return;
   q.value = '';

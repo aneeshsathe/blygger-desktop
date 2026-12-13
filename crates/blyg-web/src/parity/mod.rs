@@ -4,8 +4,9 @@
 //! - **Mark all read** for the chosen Reading source and lens
 //!   (`mark_all.rs`).
 //! - **Status filters** over Posts (`filters.rs`).
-//! - **Updates**: threads whose quotes have newer versions, and Refresh
-//!   (`updates.rs`).
+//! - **Stale Refs** (was Updates): threads whose quotes have newer
+//!   versions, and Refresh (`updates.rs`); quote refresh and the editorial
+//!   queue (`stale_refs.rs`, studio 0.79).
 //! - **Access tokens**: list, make (shown once) and revoke (`access.rs`).
 //! - **Notebook mode** (contract 7): the Private source, Make public, and
 //!   the publish sheet worded from `defaultVisibility` (`notebook.rs`).
@@ -29,6 +30,7 @@ pub mod access;
 pub mod filters;
 pub mod mark_all;
 pub mod notebook; // --- private items --- Notebook mode (contract 7)
+pub mod stale_refs; // --- web 0.80 --- quote refresh and the editorial queue
 pub mod updates;
 
 /// Mark all read in one request (`mark_all.rs`).
@@ -84,6 +86,28 @@ pub(crate) fn offered(answer: &Value) -> HashSet<&'static str> {
             blyg_core::tk_order::RECORDS_FOLLOW_CONTENT_OPERATION,
         ),
     );
+    // --- web 0.80 --- quote refresh and the editorial queue
+    // (`stale_refs.rs`), each part on its own operation.
+    ask(
+        blyg_core::quote_refresh::RUNS_OPERATION,
+        offers(answer, blyg_core::quote_refresh::RUNS_OPERATION),
+    );
+    ask(
+        blyg_core::quote_refresh::RUN_OPERATION,
+        offers(answer, blyg_core::quote_refresh::RUN_OPERATION),
+    );
+    ask(
+        blyg_core::editorial::LIST_OPERATION,
+        offers(answer, blyg_core::editorial::LIST_OPERATION),
+    );
+    ask(
+        blyg_core::editorial::DISMISS_OPERATION,
+        offers(answer, blyg_core::editorial::DISMISS_OPERATION),
+    );
+    ask(
+        blyg_core::editorial::ACTION_OPERATION,
+        offers(answer, blyg_core::editorial::ACTION_OPERATION),
+    );
     // --- web 0.78 --- the unsubscribe trash (`web_trash.rs`).
     ask(
         blyg_core::trash::LIST_OPERATION,
@@ -115,6 +139,9 @@ pub struct Parity {
     pub failed: HashMap<String, String>,
     /// The grants that can act as you (never a token).
     pub access: access::Access,
+    /// --- web 0.80 --- quote refresh's runs, the editorial queue, and
+    /// what each refresh said.
+    pub refs: stale_refs::StaleRefs,
 }
 
 /// An error's words, as the page shows them.
@@ -156,3 +183,6 @@ mod tests;
 
 #[cfg(test)]
 mod notebook_tests;
+
+#[cfg(test)]
+mod stale_refs_tests;

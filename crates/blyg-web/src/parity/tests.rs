@@ -8,10 +8,10 @@ use serde_json::{Value, json};
 use crate::Burrow;
 
 /// 2026-11-06T12:00:00Z
-const NOW: f64 = 1_793_966_400_000.0;
+pub(super) const NOW: f64 = 1_793_966_400_000.0;
 const BASE: &str = "https://blyg.example.com";
 
-fn v(s: String) -> Value {
+pub(super) fn v(s: String) -> Value {
     serde_json::from_str(&s).unwrap()
 }
 
@@ -197,7 +197,7 @@ fn wire(id: &str, rev: u64, md: &str, status: &str, version: u32, dirty: bool) -
 
 /// Your posts: a draft, a public post, a public one with changes, a
 /// withdrawn one.
-fn own(ops: &[&str]) -> Burrow {
+pub(super) fn own(ops: &[&str]) -> Burrow {
     let mut b = live(ops);
     let items = json!([
         wire(
@@ -362,7 +362,7 @@ fn the_open_post_stays_open_when_the_filter_hides_it() {
 
 // ------------------------------------------------------------ updates
 
-fn report(id: &str, stale: u32, blocking: u32, dirty: bool) -> Value {
+pub(super) fn report(id: &str, stale: u32, blocking: u32, dirty: bool) -> Value {
     json!({
         "id": id, "version": 2, "dirty": dirty, "stale": stale, "blocking": blocking,
         "behind": stale * 2,

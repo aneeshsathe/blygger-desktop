@@ -20,6 +20,7 @@ import { drawHub, hubUse } from './hub.js';
 import { KEYS, capsOf, helpHtml } from './keys.js';
 import { filterChips, pickFilter } from './parity.js'; // --- web-parity ---
 import { agDraw } from './web-reading.js'; // --- web-agentic ---
+import { call } from './live.js';
 
 const win = $('#win'), omni = $('#omni'), ed = $('#ed'), list = $('#list'), pv = $('#pv');
 
@@ -381,8 +382,20 @@ function openReading(key, { keepOrder = false } = {}) {
   render();
   stepButtons();
 }
-function readAction(a, key = rcur, passage = '') {
+async function readAction(a, key = rcur, passage = '') {
   if (!key) return;
+  // --- web 0.80 --- a selected passage: the blyg makes the stub.
+  if (a === 'reply' && passage.trim()) {
+    const o = await (await import('./stub.js')).stubOnBlyg(key, passage, { B: S.B, call, note: (t) => toast(esc(t), 6000) });
+    if (o.signIn) { S.live?.signIn(); return; }
+    if (o.error) { toast(esc(o.error), 4800); return; }
+    if (o.id) {
+      toast('A stub quoting that passage');
+      omni.value = '';
+      openSelected(); touched(); persist({ quiet: true });
+      return;
+    }
+  }
   if (a === 'reply' || a === 'quote') {
     const o = JSON.parse(a === 'reply' ? S.B.reply_to(key, passage, now()) : S.B.quote_new(key, passage, now()));
     if (o.action === 'create') {
@@ -529,12 +542,23 @@ export function initDesk() {
     $('#d-moreMenu').hidden = !open;
     $('#d-moreRA').setAttribute('aria-expanded', String(open));
   };
+  // --- web 0.80 --- Reply with text selected in the post quotes just that
+  // passage (studio 0.80.0): read the selection before the press clears it.
+  let picked = '';
+  const selectedPassage = () => {
+    const sel = window.getSelection?.();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return '';
+    return $('#d-post').contains(sel.getRangeAt(0).commonAncestorContainer) ? String(sel).trim() : '';
+  };
+  $('#d-ractions').addEventListener('pointerdown', (e) => { if (e.target.closest('[data-ra="reply"]')) picked = selectedPassage(); });
   $('#d-ractions').addEventListener('click', (e) => {
     if (e.target.closest('#d-moreRA')) { moreMenu($('#d-moreMenu').hidden); return; }
     const b = e.target.closest('[data-ra]');
     if (!b) return;
     moreMenu(false);
-    readAction(b.dataset.ra);
+    const passage = b.dataset.ra === 'reply' ? (picked || selectedPassage()) : '';
+    picked = '';
+    readAction(b.dataset.ra, rcur, passage);
   });
   document.addEventListener('click', (e) => { if (!e.target.closest('#d-ractions .ra-more')) moreMenu(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#d-moreMenu').hidden) { moreMenu(false); $('#d-moreRA').focus(); } });

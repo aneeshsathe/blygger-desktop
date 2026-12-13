@@ -729,6 +729,7 @@ export function opened(key, host) {
   }
   const content = host.querySelector('.item-content');
   if (content) classifyLinks(content);
+  irtBar(key, host); // --- web 0.80 --- in response to
   siteBar(key, host); // --- reader view ---
   changelogBlock(key, host); // --- changelog display ---
   bgBar(key, host); // --- background ---
@@ -854,6 +855,26 @@ function setSiteSub(sub, on) {
   if (on === null) delete m[sub]; else m[sub] = on;
   pref.set('author-site-subs', JSON.stringify(m));
 }
+// ---------------------------------------------------------------- in response to
+/** --- web 0.80 --- A stub's full view leads with what it answers
+    (src/read_api.rs `Irt`): the held copy opens here (`data-goto`), an
+    unheld one on the peek page (`a[data-wr-id]`, above), a cited page in
+    a new tab. `excerptHtml` went through `sanitize_at` in Rust. */
+function irtBar(key, host) {
+  host.querySelector('.wr-irt')?.remove();
+  const i = JSON.parse(S.B.rd_irt(key));
+  if (!i) return;
+  const bar = document.createElement('div');
+  bar.className = 'wr-irt';
+  const label = esc(i.label);
+  const link = i.key ? `<a href="#" data-goto="${esc(i.key)}">${label}</a>`
+    : i.peek ? `<a href="#" data-wr-origin="${esc(i.peek.origin)}" data-wr-id="${esc(i.peek.id)}">${label}</a>`
+      : i.url && /^https?:\/\//i.test(i.url) ? `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">${label}</a>`
+        : label;
+  bar.innerHTML = `<span class="irt-h">↩ in response to ${link}</span>${i.excerptHtml ? `<div class="irt-ex">${i.excerptHtml}</div>` : ''}`;
+  host.prepend(bar);
+}
+
 function siteBar(key, host) {
   host.querySelector('.wr-site')?.remove();
   const x = JSON.parse(S.B.wr_post_site(key));
