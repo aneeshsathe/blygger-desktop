@@ -3,3 +3,10 @@
 # one per line: the function holds exactly that many sizes below the floor.
 # The baseline only shrinks: a fix lowers its line's count (or deletes the
 # line), and new text starts at 10 pt, not with a line here.
+profiles/view.rs render_profile_row 1
+reading/neighbourhood_view.rs render_lineage_map 1
+reading/sources.rs render_source_entry 1
+reading/sources.rs source_avatar 1
+settings_page.rs render_specimen 3
+side.rs render_side_tabs 1
+switcher.rs render_blyg_title 1

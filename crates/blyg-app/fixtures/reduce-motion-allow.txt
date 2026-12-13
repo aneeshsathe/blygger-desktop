@@ -4,3 +4,16 @@
 # holds exactly that many. The baseline only shrinks: a fix lowers its line's
 # count (or deletes the line), and a new animation asks
 # `delight::reduce_motion()`, not for a line here.
+ai/view.rs render_ai_status 1
+app/chrome.rs render_status_bar 2
+app/chrome.rs render_toast 1
+browser/view.rs render_browser_pane 1
+capture.rs render 1
+extensions/reading_slots.rs render_slots_sheet 1
+extensions/sheets.rs render_ext_overlay 1
+notes/drawer.rs render_notes_drawer 1
+onboarding/tutorial.rs render_tutorial 1
+profiles/view.rs render_profile_sheet 1
+reading/mod.rs sheet_frame 1
+sheet/mod.rs render_sheet 1
+site/view.rs render_site_overlay 1
