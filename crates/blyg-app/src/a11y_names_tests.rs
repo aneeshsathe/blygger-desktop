@@ -20,7 +20,7 @@
 //! listeners, so without one VoiceOver can find it and not press it.
 //! Today's violations are the reviewed baseline
 //! `fixtures/a11y-unlabelled-allow.txt` (`hig_scan_tests` explains the
-//! ratchet).
+//! keys, `hig_ratchet_tests` the ratchet).
 //!
 //! What it does not see: the role, the name and the handler must be on one
 //! chain. A role or label set in another statement (`let b =
@@ -31,8 +31,9 @@
 //! the tree; reading the tree is the `ElementSnapshot` form of this oracle,
 //! which waits for the gpui-kit upgrade (`01:A0`).
 
+use crate::hig_ratchet_tests::{Baseline, Measure};
 use crate::hig_scan_tests::{
-    Found, Hit, call_open, close_of, hits_in, open_of, ratchet, scan_crate,
+    Found, Hit, call_open, close_of, findings, hits_in, open_of, scan_crate,
 };
 use crate::key_handlers_tests::is_ident;
 
@@ -223,14 +224,21 @@ fn unnamed_targets(orig: &[char], code: &[char]) -> Vec<Found> {
 #[test]
 fn every_click_target_has_a_role_and_a_name() {
     let hits = scan_crate(unnamed_targets);
-    if let Err(e) = ratchet(&hits, BASELINE, BASELINE_PATH, false) {
-        panic!(
-            "{e}\nA click target has a role and a name (HIG voiceover § Descriptions; \
+    Baseline {
+        oracle: "the click-target names oracle (01 O1)",
+        path: BASELINE_PATH,
+        text: BASELINE,
+        measure: Measure::Count,
+    }
+    .assert(
+        &findings(&hits),
+        &format!(
+            "A click target has a role and a name (HIG voiceover § Descriptions; \
              accessibility § Vision): call `.role(…)` and `.aria_label(…)` on the handler's \
              own chain (or build it with an `a11y::` helper), and lower the function's count \
              in {BASELINE_PATH}."
-        );
-    }
+        ),
+    );
 }
 
 fn scan(file: &str, src: &str) -> Vec<Hit> {

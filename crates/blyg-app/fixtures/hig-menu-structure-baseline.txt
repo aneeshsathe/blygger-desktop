@@ -3,7 +3,7 @@
 # windows lines judge that same tree by Windows' law.
 # Reviewed baseline: it only shrinks. A change that fixes a violation deletes
 # its line (a line that no longer violates fails the test); a new violation
-# isn't added here, it's fixed. How baselines work: src/hig_baseline_tests.rs.
+# isn't added here, it's fixed. How baselines work: src/hig_ratchet_tests.rs.
 
 mac: no File menu
 mac: no Format menu

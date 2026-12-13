@@ -113,18 +113,18 @@ fn violations() -> BTreeMap<String, String> {
 
 /// Fewer sites is better.
 fn score(figure: &str) -> f32 {
-    -super::first_number(figure)
+    -crate::hig_ratchet_tests::first_number(figure)
 }
 
 #[test]
 fn text_is_not_dimmed_where_it_is_drawn() {
-    super::ratchet(
-        "O1 text dimming",
-        BASELINE_PATH,
-        BASELINE,
-        &violations(),
-        score,
-    );
+    crate::hig_ratchet_tests::Baseline {
+        oracle: "O1 text dimming",
+        path: BASELINE_PATH,
+        text: BASELINE,
+        measure: crate::hig_ratchet_tests::Measure::Score(score),
+    }
+    .assert(&crate::hig_ratchet_tests::scored(violations()), "");
 }
 
 /// The instances the scan landed on, as they were: `focus.rs`'s muted hint

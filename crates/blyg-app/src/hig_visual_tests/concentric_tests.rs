@@ -171,13 +171,13 @@ fn violations() -> BTreeMap<String, String> {
 
 #[test]
 fn a_nested_corner_is_no_rounder_than_its_parent_allows() {
-    super::ratchet(
-        "O4 concentric radii",
-        BASELINE_PATH,
-        BASELINE,
-        &violations(),
-        score,
-    );
+    crate::hig_ratchet_tests::Baseline {
+        oracle: "O4 concentric radii",
+        path: BASELINE_PATH,
+        text: BASELINE,
+        measure: crate::hig_ratchet_tests::Measure::Score(score),
+    }
+    .assert(&crate::hig_ratchet_tests::scored(violations()), "");
 }
 
 /// The instance the oracle landed on: the capture panel's clipboard chip,

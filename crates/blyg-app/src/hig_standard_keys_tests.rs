@@ -444,12 +444,13 @@ fn today() -> Vec<String> {
 
 #[test]
 fn standard_keys_do_their_standard_jobs() {
-    crate::hig_baseline_tests::assert_matches(
-        "the standard-keys oracle (02 O2)",
-        BASELINE_PATH,
-        BASELINE,
-        &today(),
-    );
+    crate::hig_ratchet_tests::Baseline {
+        oracle: "the standard-keys oracle (02 O2)",
+        path: BASELINE_PATH,
+        text: BASELINE,
+        measure: crate::hig_ratchet_tests::Measure::Listed,
+    }
+    .assert(&crate::hig_ratchet_tests::keys(today()), "");
 }
 
 /// The `base` keys are carried by the bar's Edit items only because

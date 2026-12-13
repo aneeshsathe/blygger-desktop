@@ -21,7 +21,7 @@
 //! run either way: Reduce Motion replaces movement with fades. Today's
 //! violations are the reviewed baseline `fixtures/reduce-motion-allow.txt`,
 //! keyed by what moves (`repeat`, `left`, `mt`, …; `hig_scan_tests`
-//! explains the ratchet).
+//! explains the keys, `hig_ratchet_tests` the ratchet).
 //!
 //! What it does not prove: that the gated branch is the one that animates
 //! the less (`if reduce_motion() { animate }` passes; the behaviour is
@@ -35,7 +35,8 @@
 //! `01:A12` reads it), so a gated site cuts on Windows only under the
 //! variable. The test's name says so.
 
-use crate::hig_scan_tests::{Found, Hit, call_open, close_of, hits_in, ratchet, scan_crate};
+use crate::hig_ratchet_tests::{Baseline, Measure};
+use crate::hig_scan_tests::{Found, Hit, call_open, close_of, findings, hits_in, scan_crate};
 use crate::key_handlers_tests::is_ident;
 
 const BASELINE: &str = include_str!("../fixtures/reduce-motion-allow.txt");
@@ -312,13 +313,20 @@ fn ungated_motion(_orig: &[char], code: &[char]) -> Vec<Found> {
 #[test]
 fn reduce_motion_cuts_every_move_and_repeat_on_macos() {
     let hits = scan_crate(ungated_motion);
-    if let Err(e) = ratchet(&hits, BASELINE, BASELINE_PATH, true) {
-        panic!(
-            "{e}\nWith Reduce Motion on, nothing moves, resizes or repeats (HIG motion § \
+    Baseline {
+        oracle: "the Reduce Motion oracle (01 O3)",
+        path: BASELINE_PATH,
+        text: BASELINE,
+        measure: Measure::Count,
+    }
+    .assert(
+        &findings(&hits),
+        &format!(
+            "With Reduce Motion on, nothing moves, resizes or repeats (HIG motion § \
              Best practices; accessibility § Cognitive). Ask `delight::reduce_motion()` and \
              cut (or fade) when it is on, and lower the line's count in {BASELINE_PATH} (keyed by what moves)."
-        );
-    }
+        ),
+    );
 }
 
 fn scan(file: &str, src: &str) -> Vec<Hit> {

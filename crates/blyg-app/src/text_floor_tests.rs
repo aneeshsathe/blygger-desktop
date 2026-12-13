@@ -16,7 +16,7 @@
 //! floored its specimen's sizes at 9 with `.max(9.)`). One below 10 is a
 //! violation; today's are the reviewed baseline
 //! `fixtures/text-floor-allow.txt`, keyed by the size (`hig_scan_tests`
-//! explains the ratchet).
+//! explains the keys, `hig_ratchet_tests` the ratchet).
 //!
 //! What it does not see: a size computed at run time (`px(10.5 * k)` with a
 //! `k` below 1, `px(size - 1.)`, `px(body * 0.9)` with `body` floored at 9:
@@ -27,8 +27,9 @@
 //! interface size comes from one type scale (`01:A17`), waits for that
 //! scale: until it exists there is nothing to point a new literal at.
 
+use crate::hig_ratchet_tests::{Baseline, Measure};
 use crate::hig_scan_tests::{
-    Found, Hit, call_open, close_of, hits_in, method_calls, ratchet, scan_crate,
+    Found, Hit, call_open, close_of, findings, hits_in, method_calls, scan_crate,
 };
 use crate::key_handlers_tests::is_ident;
 
@@ -222,13 +223,20 @@ fn small_text(_orig: &[char], code: &[char]) -> Vec<Found> {
 #[test]
 fn interface_text_is_at_least_ten_points() {
     let hits = scan_crate(small_text);
-    if let Err(e) = ratchet(&hits, BASELINE, BASELINE_PATH, true) {
-        panic!(
-            "{e}\nInterface text is at least {FLOOR} pt (HIG accessibility § Vision; \
+    Baseline {
+        oracle: "the text-floor oracle (01 O4)",
+        path: BASELINE_PATH,
+        text: BASELINE,
+        measure: Measure::Count,
+    }
+    .assert(
+        &findings(&hits),
+        &format!(
+            "Interface text is at least {FLOOR} pt (HIG accessibility § Vision; \
              typography § Ensuring legibility). Raise the size (and give it room), and \
              lower the line's count in {BASELINE_PATH} (keyed by the size)."
-        );
-    }
+        ),
+    );
 }
 
 fn scan(file: &str, src: &str) -> Vec<Hit> {

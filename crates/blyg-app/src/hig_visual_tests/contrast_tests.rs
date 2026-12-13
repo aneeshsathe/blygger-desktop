@@ -248,13 +248,13 @@ fn violations() -> BTreeMap<String, String> {
 
 #[test]
 fn text_reads_on_every_surface_of_every_builtin() {
-    super::ratchet(
-        "O1 contrast",
-        BASELINE_PATH,
-        BASELINE,
-        &violations(),
-        super::first_number,
-    );
+    crate::hig_ratchet_tests::Baseline {
+        oracle: "O1 contrast",
+        path: BASELINE_PATH,
+        text: BASELINE,
+        measure: crate::hig_ratchet_tests::Measure::Score(crate::hig_ratchet_tests::first_number),
+    }
+    .assert(&crate::hig_ratchet_tests::scored(violations()), "");
 }
 
 /// The instance the oracle landed on: Paper's muted text, #8a867c on

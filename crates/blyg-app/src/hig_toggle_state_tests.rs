@@ -181,12 +181,13 @@ fn today() -> Vec<String> {
 
 #[test]
 fn toggle_items_show_their_state() {
-    crate::hig_baseline_tests::assert_matches(
-        "the toggle-state oracle (02 O3)",
-        BASELINE_PATH,
-        BASELINE,
-        &today(),
-    );
+    crate::hig_ratchet_tests::Baseline {
+        oracle: "the toggle-state oracle (02 O3)",
+        path: BASELINE_PATH,
+        text: BASELINE,
+        measure: crate::hig_ratchet_tests::Measure::Listed,
+    }
+    .assert(&crate::hig_ratchet_tests::keys(today()), "");
 }
 
 /// A new `Toggle…` in the bar is either a toggle this oracle checks, or

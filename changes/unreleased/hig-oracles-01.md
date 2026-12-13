@@ -11,5 +11,5 @@ section: Development
   sits in a branch `delight::reduce_motion()` chooses
   (`fixtures/reduce-motion-allow.txt`; macOS only reports the setting).
   `text_floor_tests.rs`: no interface text below 10 pt, following a `let`
-  one step (`fixtures/text-floor-allow.txt`). The shared ratchet is
-  `hig_scan_tests.rs`.
+  one step (`fixtures/text-floor-allow.txt`). Every HIG oracle's baseline
+  is held by one shared ratchet, `hig_ratchet_tests.rs`.

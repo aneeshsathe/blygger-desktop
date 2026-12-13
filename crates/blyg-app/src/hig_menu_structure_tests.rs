@@ -22,7 +22,7 @@
 //! platform, `bar` passes it.
 //!
 //! Today's violations are in `fixtures/hig-menu-structure-baseline.txt`
-//! (`hig_baseline_tests.rs` says how a baseline works).
+//! (`hig_ratchet_tests.rs` says how a baseline works).
 
 use gpui_kit::{Menu, MenuItem};
 
@@ -351,12 +351,13 @@ fn today() -> Vec<String> {
 
 #[test]
 fn the_menu_bar_follows_the_hig() {
-    crate::hig_baseline_tests::assert_matches(
-        "the menu-structure oracle (02 O1)",
-        BASELINE_PATH,
-        BASELINE,
-        &today(),
-    );
+    crate::hig_ratchet_tests::Baseline {
+        oracle: "the menu-structure oracle (02 O1)",
+        path: BASELINE_PATH,
+        text: BASELINE,
+        measure: crate::hig_ratchet_tests::Measure::Listed,
+    }
+    .assert(&crate::hig_ratchet_tests::keys(today()), "");
 }
 
 /// The real instance the oracle landed on, held verbatim so it stays

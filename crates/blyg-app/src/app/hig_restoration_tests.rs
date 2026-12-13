@@ -158,12 +158,13 @@ fn a_relaunch_restores_where_you_were(cx: &mut TestAppContext) {
     if !found.is_empty() {
         eprintln!("before quitting: {before:?}\nafter relaunching: {after:?}");
     }
-    crate::hig_baseline_tests::assert_matches(
-        "the restoration oracle (02 O4)",
-        BASELINE_PATH,
-        BASELINE,
-        &found,
-    );
+    crate::hig_ratchet_tests::Baseline {
+        oracle: "the restoration oracle (02 O4)",
+        path: BASELINE_PATH,
+        text: BASELINE,
+        measure: crate::hig_ratchet_tests::Measure::Listed,
+    }
+    .assert(&crate::hig_ratchet_tests::keys(found), "");
 }
 
 /// The real instance the oracle landed on, held verbatim so it stays

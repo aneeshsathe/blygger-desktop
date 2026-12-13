@@ -202,7 +202,13 @@ fn every_measured_click_target_is_at_least_20_pt(cx: &mut TestAppContext) {
         .iter()
         .filter_map(|(k, b)| too_small(b).map(|f| (k.clone(), f)))
         .collect();
-    super::ratchet("O3 hit targets", BASELINE_PATH, BASELINE, &bad, score);
+    crate::hig_ratchet_tests::Baseline {
+        oracle: "O3 hit targets",
+        path: BASELINE_PATH,
+        text: BASELINE,
+        measure: crate::hig_ratchet_tests::Measure::Score(score),
+    }
+    .assert(&crate::hig_ratchet_tests::scored(bad), "");
 }
 
 /// The instance the oracle landed on: the sources pane's folder
