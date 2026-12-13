@@ -62,6 +62,9 @@ standard install, it's `/Applications/Burrow.app/Contents/MacOS/blygger`.
 | `+version` (or `--version`, `-V`) | the version |
 | `+help` (or `--help`, `-h`) | this list |
 
+An argument that starts with `blygger:` (a link to Burrow) opens the app,
+and nothing on that command line runs as an action.
+
 ## Every option
 
 This list is generated from the app's own key table

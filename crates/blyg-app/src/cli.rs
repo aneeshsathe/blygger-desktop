@@ -112,7 +112,8 @@ fn attach_parent_console() {
 const HELP: &str = "\
 Usage: blygger [+action [options]]
 
-With no action, Burrow starts. Actions:
+With no action, Burrow starts. An argument starting with blygger: (a link
+to Burrow) opens the app, and nothing on that command line runs. Actions:
   +show-config            the effective config (only what you changed)
       --default           show the defaults instead
       --docs              include each option's documentation

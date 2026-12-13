@@ -17,6 +17,12 @@
 //!   `+import-opml`. That takes a registration or a launcher that doesn't
 //!   quote `%1`, or a quote in the URL; 04:T3w writes the registration.
 //!   `cli::route` now starts the app whenever an argument is the URL.
+//!   **For 04:T3w:** `cli::route` knows a URL only by an argument that
+//!   *starts* `blygger:`. A registration whose `%1` is badly quoted can
+//!   hand over a leading quote or space (`"blygger://…`, ` blygger://…`),
+//!   and the URL's later pieces as further arguments; the registration
+//!   must quote `%1` as a whole, and whatever reads its argument must
+//!   trim a stray quote or space before recognising the scheme.
 //! - **Services.** "Capture in Burrow" reads the sender's `public.url`
 //!   from its pasteboard (`capture_service.rs`), any string another app
 //!   chose, and `service_quote` puts it in the quote's attribution link
