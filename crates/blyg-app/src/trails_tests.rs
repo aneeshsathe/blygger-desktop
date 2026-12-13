@@ -218,7 +218,7 @@ fn publish_writes_a_thread_draft_and_publishes_nothing(cx: &mut TestAppContext) 
         v.reload_trails(cx);
         v.reading.trails.current = Some(t.id.clone());
     });
-    keys(cx, "alt-cmd-t");
+    keys(cx, "cmd-shift-t");
     assert!(view.read_with(cx, |v, _| v.reading.trails.publish.is_some()));
     keys(cx, "enter");
     let (cur, view_now) = view.read_with(cx, |v, _| (v.current.clone(), v.reading.view));
@@ -255,7 +255,7 @@ fn h_on_the_publish_sheet_makes_a_hopper_of_the_stops(cx: &mut TestAppContext) {
         v.reload_trails(cx);
         v.reading.trails.current = Some(t.id.clone());
     });
-    keys(cx, "alt-cmd-t");
+    keys(cx, "cmd-shift-t");
     keys(cx, "h");
     settle(cx);
     let h = fake

@@ -1,4 +1,4 @@
-//! --- capture --- Clip Page (the pane's "✂ Clip", ⇧⌘C in the pane, Post ›
+//! --- capture --- Clip Page (the pane's "✂ Clip", ⌃⌘K in the pane, Post ›
 //! Clip Page to Draft): the passage selected on the page, else its readable
 //! main content, as Markdown, quoted into the draft with the page's link.
 //!
@@ -661,7 +661,7 @@ impl MainView {
         Some(out_rx)
     }
 
-    /// ✂ Clip / ⇧⌘C / Post › Clip Page to Draft.
+    /// ✂ Clip / ⌃⌘K / Post › Clip Page to Draft.
     pub(crate) fn browser_clip(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // --- onboarding --- the tour's clip step, on its sample page.
         if self.onboarding.tutorial.is_some() {

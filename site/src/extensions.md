@@ -15,7 +15,7 @@ and **Manage extensions…** (what's installed, whether it's on, and what it's
 allowed). Under each extension, Manage says what it's **Allowed**, and what
 it asks for and hasn't got yet: **Waiting for you to allow (Allow…)** while
 it's on, or **Asks to, once you turn it on** while it's off. The same rows are the **Extensions** group of the command palette
-(⇧⌘P), so ⇧⌘P and a few letters of a command's name run it too. Manage is also where you turn one on or off; see
+(⌃⌘P), so ⌃⌘P and a few letters of a command's name run it too. Manage is also where you turn one on or off; see
 [Turning an extension off](#turning-an-extension-off).
 
 The tour (Help › Burrow Tutorial) shows markdown-notes, reading-time and
@@ -35,7 +35,7 @@ no blyg connected, and it never links notes to posts.
   forgets a folder (its notes stay where they are).
 - **Copy into post** puts the selection, or the whole note, into your draft at
   the cursor, as a quote or as it is (you pick).
-- **Save selection to notes**, in the Extensions palette (⇧⌘P), makes a new
+- **Save selection to notes**, in the Extensions palette (⌃⌘P), makes a new
   note from the text you've selected.
 
 It never adds frontmatter to a note (any frontmatter it finds is left as it
@@ -158,7 +158,7 @@ granted on its own: keep only the lines for the sites you post to, and the
 others are never offered. If you leave the `extension-allow` lines out, Burrow
 asks for them the first time it starts cross-post.
 
-Sign in to each site **once, by hand**, in the browser pane: press ⇧⌘P and
+Sign in to each site **once, by hand**, in the browser pane: press ⌃⌘P and
 pick **Open Substack Notes**, **Open Bluesky** or **Open Farcaster** (or View ›
 Open Browser… and type the address). The pane remembers it: on macOS 14 or
 later in its own website data store (on older macOS, sign in before each
@@ -171,7 +171,7 @@ cast.
 
 ### Cross-posting
 
-With a published post open, press ⇧⌘P and pick **Cross-post to Substack
+With a published post open, press ⌃⌘P and pick **Cross-post to Substack
 Notes…**, **Cross-post to Bluesky…** or **Cross-post to Farcaster…**. Every
 run shows **two confirmation sheets**, and no setting skips them:
 
@@ -227,7 +227,7 @@ extension-setting = cross-post farcaster-max-bytes=1024
 
 A post can start its cross-posts by itself when you publish it. In the
 **Publish** sheet (⌘⏎), click the sites under **Then cross-post to** to
-tick them, or, from the keyboard, press ⇧⌘P with the post open and pick **Cross-post automatically to Bluesky: off**
+tick them, or, from the keyboard, press ⌃⌘P with the post open and pick **Cross-post automatically to Bluesky: off**
 (and the same for the other sites) to turn it on. The palette row then reads
 **on**, and choosing it again turns it off. The choice belongs to that post
 alone and is remembered: other posts are unaffected, and it lasts across
@@ -242,7 +242,7 @@ skips that site, and the next one starts. A run that can't start (the site
 is no longer allowed, you're offline, the post has no link) shows its own
 toast saying why, and the next one starts. A run that leaves the page to
 you stops the rest, and its toast says which sites weren't started
-("Not started: …"), so you can run them from ⇧⌘P. That happens when a step
+("Not started: …"), so you can run them from ⌃⌘P. That happens when a step
 fails, the box doesn't take the text, or you stop after Post was clicked,
 and also when a cross-post you started by hand leaves the page to you while
 others wait.

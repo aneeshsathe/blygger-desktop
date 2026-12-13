@@ -2,7 +2,7 @@
 
 An extension is a separate program that Burrow starts and talks to over its
 stdin/stdout. It can add commands to the Extensions palette (Post ›
-Extensions…, and the command palette's Extensions group, ⇧⌘P), offer a
+Extensions…, and the command palette's Extensions group, ⌃⌘P), offer a
 library of documents to the notes panel (the bundled `markdown-notes` is
 one), add a marker or a ⋯ row to each reading entry (the bundled
 `reading-time` and `inspect`), and, with the user's permission, read and
@@ -180,7 +180,7 @@ item, permalink, text}` (10 s) → `{text, note?}`; method-not-found means
 the template's text stands. The user sees and can edit the text, Burrow
 runs the steps up to the first `submit`, shows what the composer now
 holds, and runs `submit` only when the user clicks Post. Only granted
-macros of running extensions are offered (`Host::macros`), as ⇧⌘P rows
+macros of running extensions are offered (`Host::macros`), as ⌃⌘P rows
 titled "<title> ↗ <site title>" (just "<title>" when it names the site), when a published post is open. The
 template's `{{excerpt}}` is the post's opening paragraph (not a heading,
 quote or embed), cut at 280 characters on a word boundary. An error from

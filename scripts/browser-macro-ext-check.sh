@@ -4,7 +4,7 @@
 #   scripts/browser-macro-ext-check.sh [snapshot dir]
 #
 # Like browser-macro-check.sh, but the macro comes from an installed
-# extension, through the ⇧⌘P palette:
+# extension, through the ⌃⌘P palette:
 #
 # 1. serves the fixture site (crates/blyg-app/fixtures/browser) from a
 #    mktemp -d folder on 127.0.0.1 (serve.py: python3, an ephemeral port);
@@ -17,7 +17,7 @@
 #    is the real one (with a template setting, to show it ran);
 # 3. runs the app in fake mode with a scratch config enabling and granting
 #    it, and BLYGGER_DEMO=br-macro-ext (debug builds only): sign in with
-#    the fixture's button, open a published post, choose the macro's ⇧⌘P
+#    the fixture's button, open a published post, choose the macro's ⌃⌘P
 #    row; macro.prepare shapes the text; the Preview and Post sheets
 #    answer themselves; Post;
 # 4. checks the printed lines (#posted holds the prepared text) and the

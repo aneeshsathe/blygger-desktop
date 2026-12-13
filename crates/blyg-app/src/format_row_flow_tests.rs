@@ -216,7 +216,7 @@ fn the_palette_finds_the_rows_actions(cx: &mut TestAppContext) {
         ("image size", "Image"),
         ("formatting", "Formatting Buttons"),
     ] {
-        keys(cx, "cmd-shift-p");
+        keys(cx, "ctrl-cmd-p");
         cx.simulate_input(q);
         cx.run_until_parked();
         let rows = shown(&view, cx);
@@ -324,7 +324,7 @@ fn a_blyg_whose_records_follow_their_scopes_warns_of_nothing(cx: &mut TestAppCon
 }
 
 /// Keyboard-only: the row's actions have no keys of their own, so the
-/// palette is the way in. Select a word, ⇧⌘P, “highlight”, ⏎: the word is
+/// palette is the way in. Select a word, ⌃⌘P, “highlight”, ⏎: the word is
 /// marked, and the editor has the keyboard again for the next keystroke.
 #[gpui_kit::test]
 fn a_rows_action_run_from_the_palette_edits_the_selection(cx: &mut TestAppContext) {
@@ -332,7 +332,7 @@ fn a_rows_action_run_from_the_palette_edits_the_selection(cx: &mut TestAppContex
     open(&view, cx, DRAFT);
     type_over(cx, "mind this");
     select_last(cx, 4);
-    keys(cx, "cmd-shift-p");
+    keys(cx, "ctrl-cmd-p");
     cx.simulate_input("highlight");
     cx.run_until_parked();
     keys(cx, "enter");

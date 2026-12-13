@@ -39,7 +39,7 @@ in use now says so. Light writes `theme`; Dark writes `theme-dark` (its
 light (or a light one while it's dark and `theme-dark` is set) shows it
 anyway, so you always see what you're choosing.
 
-The command palette (⇧⌘P) works the same way: highlighting a `Theme:` or
+The command palette (⌃⌘P) works the same way: highlighting a `Theme:` or
 font row, with ↑/↓ or by typing, shows it at once; ⏎ keeps it and esc puts
 yours back. Its theme rows choose for the slot in use (`theme-dark` while
 macOS is dark and it's set).

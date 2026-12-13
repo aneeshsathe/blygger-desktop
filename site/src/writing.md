@@ -490,7 +490,7 @@ Select some text and press:
 Press bold or italic again on marked text to take the markers off. They're in
 **Edit › Format** too. On Windows the keys are **Alt+B**, **Alt+I** and
 **Alt+M**: Ctrl+B is the Shelf there, as ⌘B is on a Mac, and the first time
-you press it while writing Burrow reminds you. In the command palette (⇧⌘P),
+you press it while writing Burrow reminds you. In the command palette (⌃⌘P),
 “maths”, “latex” or “equation” finds Formula.
 
 The markers are typed into your text as Markdown, so ⌘Z takes them back. How

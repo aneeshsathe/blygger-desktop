@@ -1,4 +1,4 @@
-//! --- palette --- ⇧⌘P, the command palette (Fable's proposal 8): every
+//! --- palette --- ⌃⌘P, the command palette (Fable's proposal 8): every
 //! action by name, from one key.
 //!
 //! It lists the whole keymap table (`keymap::table()`, the one source for
@@ -27,7 +27,7 @@ use crate::app::extensions::RowAction as ExtAction;
 gpui_kit::actions!(
     blygger,
     [
-        /// ⇧⌘P: the command palette.
+        /// ⌃⌘P: the command palette.
         ShowPalette
     ]
 );
@@ -533,7 +533,7 @@ impl MainView {
         out
     }
 
-    /// ⇧⌘P: open the palette, or close it.
+    /// ⌃⌘P: open the palette, or close it.
     pub(crate) fn toggle_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.cmd_palette.open.is_some() {
             return self.close_palette(window, cx);

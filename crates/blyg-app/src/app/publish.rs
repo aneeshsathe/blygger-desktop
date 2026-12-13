@@ -227,7 +227,7 @@ impl MainView {
                             let cross = if !auto.is_empty() {
                                 format!(" · cross-posting to {}", auto.join(", "))
                             } else if v.macro_cross_post_hint() {
-                                crate::keymap::hint(" · ⇧⌘P to cross-post").to_string()
+                                crate::keymap::hint(" · ⌃⌘P to cross-post").to_string()
                             } else {
                                 String::new()
                             };

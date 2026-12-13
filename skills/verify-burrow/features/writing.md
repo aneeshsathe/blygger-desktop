@@ -30,7 +30,7 @@ passage selected through a formula gets "A passage can’t include a
 formula…" instead of "quote only this".
 
 **Cross-post automatically (0.28.0).** With cross-post on and allowed, the
-Publish sheet (⌘⏎) lists "Then cross-post to" with a chip per site; ⇧⌘P
+Publish sheet (⌘⏎) lists "Then cross-post to" with a chip per site; ⌃⌘P
 with the post open has "Cross-post automatically to <site>: on/off". Each
 publish then starts that site's run, which still shows the text and waits
 for Post.
@@ -42,7 +42,7 @@ installed sets; Learn Spelling in the editor's spelling menu adds there too.
 Edit › Format › Formatting Buttons (or, with the toolbar on, **Aa ▾** at
 the editor's top right) opens a row: strike, superscript, subscript,
 highlight, task list, table, image size. None has a key of its own: from
-the keyboard, select the words, ⇧⌘P, type “highlight” (or “strike”,
+the keyboard, select the words, ⌃⌘P, type “highlight” (or “strike”,
 “task”…) and ⏎. A published post with unpublished edits shows Discard in
 the toolbar (a draft shows Delete there). Drop or paste an image over
 2400 px or 5 MB: it goes up shrunk. Type a `[TK]…[/TK]` scope in front of
@@ -75,7 +75,7 @@ suggests adding new ones after the generated ones.
 | `rd-tangle` | the same, published up to the confirm step |
 | `rd-maths-preview` | a draft with formulas in the preview, a broken one in red |
 | `ext-auto-crosspost` | cross-post allowed, a published post edited, ⌘⏎: the Publish sheet's "Then cross-post to" (needs `BURROW_VERIFY_CONFIG` with `extension = cross-post`) |
-| `ext-auto-crosspost-palette` | the same post's ⇧⌘P: "Cross-post automatically to <site>" rows (same config) |
+| `ext-auto-crosspost-palette` | the same post's ⌃⌘P: "Cross-post automatically to <site>" rows (same config) |
 | `aa-dictionary`, `aa-ai` | Blyg › Dictionary… and Blyg › AI on Your Blyg… |
 | `tut-auto-crosspost` | the tour's step on automatic cross-posting |
 | `rd-maths-quote` | a reply to Ada's maths post, a passage selected through a formula |

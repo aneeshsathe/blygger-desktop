@@ -7,7 +7,7 @@
 //!   by hand), each checked by reading the box back.
 //! - `js`: the in-page operations, run through `BrowserSurface::eval_json`.
 //!
-//! This file is the app's side: [`start`] (what the ⇧⌘P palette calls),
+//! This file is the app's side: [`start`] (what the ⌃⌘P palette calls),
 //! the pane as a `Page` ([`UiPage`]), the Preview and Post sheets, the
 //! per-site `min-interval`, the outcome toast and `macro.log`.
 
@@ -167,7 +167,7 @@ impl crate::app::sheet::SheetView for PostSheet {
     }
 }
 
-/// Run `run` in the browser pane: what the ⇧⌘P palette calls for a macro
+/// Run `run` in the browser pane: what the ⌃⌘P palette calls for a macro
 /// (after `Host::macro_entry` re-checked the grant and
 /// `extension/macro.prepare` shaped the text). Shows the Preview sheet
 /// first; nothing is loaded or typed before the user continues.
@@ -1116,7 +1116,7 @@ fn sheet_key(theme: &crate::theme::Theme, k: &'static str, label: &'static str) 
 }
 
 impl MainView {
-    /// The publish toast's " · ⇧⌘P to cross-post": a running extension has
+    /// The publish toast's " · ⌃⌘P to cross-post": a running extension has
     /// a granted macro for a published post.
     pub(crate) fn macro_cross_post_hint(&self) -> bool {
         self.ext.host.as_ref().is_some_and(|h| {

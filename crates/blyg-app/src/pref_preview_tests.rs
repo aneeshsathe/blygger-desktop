@@ -291,7 +291,7 @@ fn resting_on_a_chip_tries_it_and_a_click_keeps_it(cx: &mut TestAppContext) {
 fn the_palette_tries_themes_as_you_move_and_esc_puts_yours_back(cx: &mut TestAppContext) {
     let (view, cx) = setup(cx, "theme = light\n");
     let before = config_text(cx);
-    keys(cx, "cmd-shift-p");
+    keys(cx, "ctrl-cmd-p");
     // Opening it tries nothing.
     assert_eq!(theme_state(&view, cx).0, "light");
     cx.simulate_input("theme: kumiko");
@@ -327,7 +327,7 @@ fn the_palette_tries_themes_as_you_move_and_esc_puts_yours_back(cx: &mut TestApp
     });
     assert_eq!(config_text(cx), before);
     // ⏎ keeps the highlighted theme.
-    keys(cx, "cmd-shift-p");
+    keys(cx, "ctrl-cmd-p");
     cx.simulate_input("theme: kumiko");
     cx.run_until_parked();
     keys(cx, "enter");

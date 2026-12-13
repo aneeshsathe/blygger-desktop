@@ -849,9 +849,7 @@ fn do_step(e: &mut Env, id: &str) {
             v.hover_show(d, cx)
         }),
         // --- flow ---
-        "palette" => {
-            e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-shift-p"))
-        }
+        "palette" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-p")),
         "focus" => e.cx.simulate_keystrokes(&crate::keymap::keys("alt-cmd-f")),
         "serendipity" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-n")),
         // --- tangles ---
@@ -1009,15 +1007,11 @@ fn do_step(e: &mut Env, id: &str) {
             let second = v.ext_libraries().into_iter().nth(1).expect("two folders");
             v.ext_lib_choose(Some(second.library.id), window, cx)
         }),
-        "clip" => {
-            e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-shift-c"))
-        }
+        "clip" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-k")),
         "cross-post" => e.cx.simulate_keystrokes("escape"),
-        // ⇧⌘P: the command palette, with the open post's on/off rows.
-        "auto-crosspost" => {
-            e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-shift-p"))
-        }
-        // The Post menu's item (the palette has ⇧⌘P now).
+        // ⌃⌘P: the command palette, with the open post's on/off rows.
+        "auto-crosspost" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-p")),
+        // The Post menu's item (the palette has ⌃⌘P now).
         "extensions" => e.cx.dispatch_action(crate::app::extensions::ShowExtensions),
         // Manage extensions… is the palette's last row.
         "manage" => e.cx.simulate_keystrokes("up enter"),
@@ -1983,7 +1977,7 @@ fn the_new_steps_show_their_features(cx: &mut TestAppContext) {
     );
 
     // Automatic cross-post: the tour runs a sample cross-post, the
-    // published sample post is open with one site on, and ⇧⌘P lists its
+    // published sample post is open with one site on, and ⌃⌘P lists its
     // on/off rows (user testing, 0.28: the step showed none).
     enter(&mut e, "auto-crosspost");
     wait(&mut e, "the sample cross-post's sites", |e| {
@@ -2036,7 +2030,7 @@ fn the_new_steps_show_their_features(cx: &mut TestAppContext) {
             .read_with(e.cx, |v, _| !v.browser.automation.running())
     );
 
-    // ⇧⌘P, then Manage: Turn off and Forget permissions on the sample.
+    // ⌃⌘P, then Manage: Turn off and Forget permissions on the sample.
     enter(&mut e, "extensions");
     do_step(&mut e, "extensions");
     wait_drawn(&mut e, "extensions", "ext-sheet");
@@ -2580,13 +2574,13 @@ fn the_extensions_tour_teaches_automatic_cross_posting() {
         .find(|s| s.id == "auto-crosspost")
         .expect("a step for automatic cross-posting");
     assert_eq!(step.since, "0.28.0");
-    // A sample post with cross-post rows to show, and ⇧⌘P, which shows
+    // A sample post with cross-post rows to show, and ⌃⌘P, which shows
     // them (the Post menu's Extensions palette had none in the tour).
     assert!(matches!(step.setup, steps::Setup::AutoCrossPost));
     assert_eq!(step.keys, &[steps::Key::Palette]);
     assert_eq!(
         step.key_label.on(crate::platform_text::Platform::Mac),
-        "⇧⌘P"
+        "⌃⌘P"
     );
     let tour = TOURS
         .iter()

@@ -7,7 +7,7 @@
 //!   notices, selecting an item), Reload Config, the publish hook, the
 //!   config lines consent and Settings write, and putting text into the
 //!   draft;
-//! - `sheets`: the ⇧⌘P Extensions palette, the consent sheet and the
+//! - `sheets`: the ⌃⌘P Extensions palette, the consent sheet and the
 //!   Manage extensions sheet;
 //! - `library`: a library (the bundled markdown-notes) in the notes drawer,
 //!   and the quote picker's read-only Notes chip.
@@ -66,7 +66,7 @@ gpui_kit::actions!(
     blygger,
     [
         /// Post › Extensions…: the Extensions palette (its commands, its
-        /// libraries, and "Manage extensions…"). ⇧⌘P's command palette
+        /// libraries, and "Manage extensions…"). ⌃⌘P's command palette
         /// lists the same rows as its Extensions group.
         ShowExtensions
     ]
@@ -1137,7 +1137,7 @@ impl MainView {
 
     /// `BLYGGER_DEMO=ext-…` (snapshots; the config decides what runs):
     /// `ext-consent` (an enabled extension's first start), `ext-palette`
-    /// (⇧⌘P), `ext-manage`, `ext-notes` (the library in the drawer with a
+    /// (⌃⌘P), `ext-manage`, `ext-notes` (the library in the drawer with a
     /// note open: `BLYGGER_DEMO_NOTE`, default the first in the folder).
     pub(crate) fn ext_demo(
         &mut self,

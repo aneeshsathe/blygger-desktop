@@ -93,7 +93,7 @@ pub fn chip_label(site: &str, on: bool) -> String {
 /// "Cross-post automatically to <site>" rows), and what ticking one means.
 pub(crate) fn keys_hint() -> &'static str {
     crate::keymap::hint(
-        "Or ⇧⌘P and type “automatically” to pick one by keyboard. Remembered for this post. \
+        "Or ⌃⌘P and type “automatically” to pick one by keyboard. Remembered for this post. \
          Each one still shows you the text, and posts only when you click Post.",
     )
 }
@@ -309,7 +309,7 @@ impl MainView {
         }
         let rest: Vec<String> = self.ext.auto.queue.drain(..).map(|q| q.3).collect();
         Some(crate::keymap::hint_owned(format!(
-            "Not started: {} (⇧⌘P cross-posts it)",
+            "Not started: {} (⌃⌘P cross-posts it)",
             rest.join(", ")
         )))
     }

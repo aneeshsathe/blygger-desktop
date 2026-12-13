@@ -7,7 +7,6 @@
 mac cmd-.: nothing binds it to Cancel
 mac cmd-?: no menu item carries Help
 mac cmd-b: ShowShelf (Post › Saved…) holds the key of Bold
-mac cmd-shift-c: ClipPage (Post › Clip Page to Draft) holds the key of Show Colors
 mac cmd-e: TogglePreview (View › Preview) holds the key of Use Selection for Find
 mac cmd-e: no menu item carries Use Selection for Find
 mac cmd-f: no menu item carries Find
@@ -23,10 +22,8 @@ mac cmd-i: ShowProfile (Blyg › Profile) holds the key of Italic
 mac cmd-j: ShowLineage (Post › Lineage…) holds the key of Jump to Selection
 mac cmd-m: no menu item carries Minimize
 mac cmd-o: OpenPermalink (Post › Open on the Web) holds the key of Open
-mac cmd-shift-p: ShowPalette (View › Command Palette…) holds the key of Page Setup
 mac cmd-shift-s: ShowSubscriptions (Blyg › Subscriptions) holds the key of Duplicate or Save As
 mac cmd-t: ToggleKind (Post › Fragment ⇄ Thread) holds the key of Show Fonts
-mac alt-cmd-t: PublishTrail (Blyg › Publish Trail…) holds the key of Show or Hide Toolbar
 mac cmd-w: no menu item carries Close Window
 windows ctrl-b: ShowShelf (Post › Saved…) holds the key of Bold
 windows ctrl-f: no menu item carries Find

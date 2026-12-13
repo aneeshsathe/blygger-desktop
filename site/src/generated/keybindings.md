@@ -57,7 +57,7 @@
 | ⌥⌘P | Hopper ›: put this post in one of your hoppers, or take it out (h on the reading screen) | Post › Put in Hopper… |
 | ⌘B | Saved: the posts you keep to hand (1–9 opens one) | Post › Saved… |
 | ⌥⌘B | Save the open post, or remove it from Saved | Post › Save / Remove from Saved |
-| ⌥⌘T | Publish trail…: the current trail as a thread draft (t / ⇧T in Reading add stops) | Blyg › Publish Trail… |
+| ⇧⌘T | Publish trail…: the current trail as a thread draft (t / ⇧T in Reading add stops) | Blyg › Publish Trail… |
 | ⌥⌘K | Quote tray: put this post on it, to quote later (⌘K lists it first; q in Reading) | Post › Put on Quote Tray |
 | ⌥⌘⏎ | Split view: the selected post beside the one you're writing (again: close it) | Post › Open Beside |
 | ⌥⌘[ | Split view: the keyboard to the left post | View › Left Post |
@@ -78,7 +78,7 @@
 | ⇧⌘B | Browser pane: close it, or bring back the last page (none yet: open it to type an address) | View › Show/Hide Browser Pane |
 | ⇧⌘N | Notes pane: open it and move into it, or close it from inside (quotes a selected passage) | View › Notes |
 | ⇧⌘D | Quote the highlighted passage (a page, a post, your notes, or a reply's preview quote) in the draft | Post › Quote Selection in Draft |
-| ⇧⌘P | Command palette: every action, theme, font, blyg, hopper and post, by name | View › Command Palette… |
+| ⌃⌘P | Command palette: every action, theme, font, blyg, hopper and post, by name | View › Command Palette… |
 | ⌥⌘F | Focus mode: the line you're on stays put, the rest steps back (esc leaves) | View › Focus |
 
 ### While typing in the editor or a text field
@@ -104,7 +104,7 @@
 | ⌘] | Browser pane: forward |  |
 | ⌘R | Browser pane: reload (or stop) |  |
 | ⌘L | Browser pane: edit the address |  |
-| ⇧⌘C | Browser pane: clip the page (or the passage selected on it) into the draft | Post › Clip Page to Draft |
+| ⌃⌘K | Browser pane: clip the page (or the passage selected on it) into the draft | Post › Clip Page to Draft |
 
 ### On a browser macro's Preview and Post sheets
 

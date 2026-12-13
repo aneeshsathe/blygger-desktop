@@ -83,7 +83,7 @@ pub struct AppState {
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub blyg_cards: std::collections::BTreeMap<String, BlygCard>,
     // --- flow ---
-    /// The command palette's (⇧⌘P) last commands, newest first (ids such
+    /// The command palette's (⌃⌘P) last commands, newest first (ids such
     /// as `action:Publish`, `theme:cutaway`), shown when its field is empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub palette_recent: Vec<String>,

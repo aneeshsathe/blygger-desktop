@@ -760,7 +760,7 @@ impl SiteSpec {
     }
 }
 
-/// A macro (manifest `[[macros]]`): an ⇧⌘P row that fills in a post on a
+/// A macro (manifest `[[macros]]`): a ⌃⌘P row that fills in a post on a
 /// site and, after the user confirms, submits it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]

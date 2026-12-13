@@ -1596,7 +1596,7 @@ impl MainView {
             "trash" => self.trash_restore_clicked(steps::TRASHED.into(), window, cx),
             "clip" => self.browser_clip(window, cx),
             "cross-post" => self.close_browser(window, cx),
-            // --- ux 0.28 --- ⇧⌘P, the auto cross-post step's key; the Post
+            // --- ux 0.28 --- ⌃⌘P, the auto cross-post step's key; the Post
             // menu's Extensions palette for the extensions step.
             "auto-crosspost" => self.toggle_palette(window, cx),
             "extensions" => self.ext_toggle_palette(window, cx),

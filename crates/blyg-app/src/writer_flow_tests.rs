@@ -209,18 +209,18 @@ fn the_format_keys_bold_italic_and_formula(cx: &mut TestAppContext) {
 
     // Findable: the palette by name.
     keys(cx, "escape");
-    keys(cx, "cmd-shift-p");
+    keys(cx, "ctrl-cmd-p");
     cx.simulate_input("formula");
     cx.run_until_parked();
     let rows = shown(&view, cx);
     eprintln!("UT: palette 'formula' = {rows:?}");
     keys(cx, "escape");
-    keys(cx, "cmd-shift-p");
+    keys(cx, "ctrl-cmd-p");
     cx.simulate_input("bold");
     cx.run_until_parked();
     eprintln!("UT: palette 'bold' = {:?}", shown(&view, cx));
     keys(cx, "escape");
-    keys(cx, "cmd-shift-p");
+    keys(cx, "ctrl-cmd-p");
     cx.simulate_input("maths");
     cx.run_until_parked();
     eprintln!("UT: palette 'maths' = {:?}", shown(&view, cx));
@@ -435,7 +435,7 @@ fn the_palette_finds_formula_by_maths_words(cx: &mut TestAppContext) {
         ("italic", "Italic"),
         ("emphasis", "Italic"),
     ] {
-        keys(cx, "cmd-shift-p");
+        keys(cx, "ctrl-cmd-p");
         cx.simulate_input(q);
         cx.run_until_parked();
         let rows = shown(&view, cx);
