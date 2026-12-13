@@ -365,7 +365,12 @@ impl Burrow {
     /// leaves the rank stale, to be read again, and the stream held.
     /// Taken as fresh, the list was drawn with what came in on top, then
     /// moved a frame later (flow pass: sync-reading on the phone).
-    pub fn wr_rank_loaded_at(&mut self, items_json: &str, complete: bool, generation: f64) -> String {
+    pub fn wr_rank_loaded_at(
+        &mut self,
+        items_json: &str,
+        complete: bool,
+        generation: f64,
+    ) -> String {
         let items: Vec<Value> = serde_json::from_str(items_json).unwrap_or_default();
         let keys = entry_keys(&items);
         let known: HashSet<String> = self.rd.rows.iter().map(crate::read_api::key_of).collect();
