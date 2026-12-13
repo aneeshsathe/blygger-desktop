@@ -1,0 +1,6 @@
+# Animations that move, resize or repeat without asking Reduce Motion: HIG
+# oracle 01 O3, checked by `src/reduce_motion_tests.rs`.
+# `<path from crates/blyg-app/src> <fn> <count>`, one per line: the function
+# holds exactly that many. The baseline only shrinks: a fix lowers its line's
+# count (or deletes the line), and a new animation asks
+# `delight::reduce_motion()`, not for a line here.

@@ -16,6 +16,8 @@
     windows_subsystem = "windows"
 )]
 
+#[cfg(test)]
+mod a11y_names_tests;
 mod about; // --- about ---
 mod ai;
 mod app;
@@ -28,6 +30,8 @@ mod dev_flags;
 mod excerpt; // --- excerpts as written --- (studio 0.80)
 mod fake;
 mod fonts;
+#[cfg(test)]
+mod hig_scan_tests;
 mod image_fit; // --- image resize --- shrink before upload (studio 0.78)
 mod images;
 #[cfg(test)]
@@ -41,10 +45,14 @@ mod ornament; // --- themes ---
 mod platform;
 mod platform_text;
 mod prefs;
+#[cfg(test)]
+mod reduce_motion_tests;
 mod scenes;
 mod settings;
 #[cfg(test)]
 mod test_wait;
+#[cfg(test)]
+mod text_floor_tests;
 mod theme;
 mod theme_ext; // --- themes --- (chrome surfaces: sheets, popovers, fields)
 mod title_marks; // --- title marks --- (studio 0.80)
