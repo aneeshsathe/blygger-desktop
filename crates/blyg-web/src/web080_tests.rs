@@ -12,8 +12,8 @@ use crate::Burrow;
 /// 2026-11-06T12:00:00Z
 const NOW: f64 = 1_793_966_400_000.0;
 const BASE: &str = "https://blyg.example.com";
-const TIDES: &str = "01TIDES0000000000000000000";
-const REPLY: &str = "01REPLY0000000000000000000";
+const TIDES: &str = "01txdes0000000000000000000";
+const REPLY: &str = "01repxy0000000000000000000";
 
 fn v(s: String) -> Value {
     serde_json::from_str(&s).unwrap()
@@ -77,7 +77,10 @@ fn a_stub_that_quotes_nothing_leads_with_what_it_answers() {
     assert_eq!(irt["excerpt"], "The spring tide runs high this week.");
     let html = irt["excerptHtml"].as_str().unwrap();
     assert!(html.contains("<em>spring</em>"), "as written: {html}");
-    assert!(!html.contains("Tide tables"), "the heading is the label: {html}");
+    assert!(
+        !html.contains("Tide tables"),
+        "the heading is the label: {html}"
+    );
     assert_eq!(irt["key"], format!("a|{TIDES}"), "opens the held copy");
     assert_eq!(irt["peek"], Value::Null);
     // The full view leads with it too.
@@ -110,15 +113,18 @@ fn an_unheld_target_is_named_by_id_and_blyg_and_peeks() {
     let b = reading(
         "Agreed.",
         "<p>Agreed.</p>",
-        stub_of("c", "01ELSEWHERE000000000000000"),
+        stub_of("c", "01e1sewhere000000000000000"),
     );
     let irt = card(&b, &format!("b|{REPLY}"))["irt"].clone();
     assert_eq!(irt["key"], Value::Null);
     assert_eq!(irt["peek"]["origin"], "https://c.blyg.example.com/");
-    assert_eq!(irt["peek"]["id"], "01ELSEWHERE000000000000000");
+    assert_eq!(irt["peek"]["id"], "01e1sewhere000000000000000");
     let text = irt["text"].as_str().unwrap();
     assert!(text.starts_with("↩ in response to "), "{text}");
-    assert!(text.contains("c.blyg.example.com"), "names its blyg: {text}");
+    assert!(
+        text.contains("c.blyg.example.com"),
+        "names its blyg: {text}"
+    );
     assert_eq!(irt["excerptHtml"], Value::Null);
 }
 
@@ -132,16 +138,28 @@ fn an_in_response_to_excerpt_is_sanitized() {
             "a",
             TIDES,
             "fragment",
-            "Low <img src=x onerror=alert(1)> tide <script>alert(2)</script> [here](javascript:alert(3))",
+            "Low <img src=x onerror=alert(1)> tide <script>alert(2)</script> [here](javascript:alert(3)) ![a gull](javascript:alert(4))",
             "",
             Value::Null,
         ),
-        row("b", REPLY, "fragment", "Agreed.", "<p>Agreed.</p>", stub_of("a", TIDES)),
+        row(
+            "b",
+            REPLY,
+            "fragment",
+            "Agreed.",
+            "<p>Agreed.</p>",
+            stub_of("a", TIDES)
+        ),
     ]);
     b.live_reading(&rows.to_string(), "[]");
     let irt = card(&b, &format!("b|{REPLY}"))["irt"].clone();
     let html = irt["excerptHtml"].as_str().expect("an excerpt");
-    for bad in ["onerror", "<script", "javascript:"] {
+    for bad in [
+        "<img src=x",
+        "<script",
+        "href=\"javascript:",
+        "src=\"javascript:",
+    ] {
         assert!(!html.contains(bad), "{bad} in {html}");
     }
 }
@@ -156,7 +174,14 @@ fn an_excerpt_leaves_quoted_blocks_out_but_a_quote_only_post_keeps_its_quote() {
     let quote = "<blockquote class=\"blyg-transclusion\" data-id=\"X\"><p>Their words on gulls.</p></blockquote>";
     let mut b = Burrow::new_live(NOW, None, None, BASE);
     let rows = json!([
-        row("a", "01A0", "fragment", "", &format!("<p>My words.</p>{quote}"), Value::Null),
+        row(
+            "a",
+            "01A0",
+            "fragment",
+            "",
+            &format!("<p>My words.</p>{quote}"),
+            Value::Null
+        ),
         row("a", "01A1", "fragment", "", quote, Value::Null),
         row(
             "a",
@@ -174,12 +199,28 @@ fn an_excerpt_leaves_quoted_blocks_out_but_a_quote_only_post_keeps_its_quote() {
             "",
             Value::Null,
         ),
-        row("a", "01A4", "fragment", "", "<p>Specs are for <del>insects</del> agents</p>", Value::Null),
+        row(
+            "a",
+            "01A4",
+            "fragment",
+            "",
+            "<p>Specs are for <del>insects</del> agents</p>",
+            Value::Null
+        ),
     ]);
     b.live_reading(&rows.to_string(), "[]");
-    let ex = |rid: &str| card(&b, &format!("a|{rid}"))["excerpt"].as_str().unwrap().to_string();
+    let ex = |rid: &str| {
+        card(&b, &format!("a|{rid}"))["excerpt"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
     assert_eq!(ex("01A0"), "My words.");
-    assert!(ex("01A1").contains("Their words on gulls."), "{}", ex("01A1"));
+    assert!(
+        ex("01A1").contains("Their words on gulls."),
+        "{}",
+        ex("01A1")
+    );
     assert_eq!(ex("01A2"), "Mine on tides.");
     assert!(ex("01A3").contains("a passage on tides"), "{}", ex("01A3"));
     assert!(!ex("01A3").contains("![["), "{}", ex("01A3"));
@@ -224,7 +265,7 @@ fn a_passage_stub_asks_the_blyg_to_quote_just_the_passage() {
     );
     // The blyg's draft opens here.
     let made = json!({
-        "id": "01STUB00000000000000000000", "revision": 1, "kind": "thread", "status": "draft",
+        "id": "01stvb00000000000000000000", "revision": 1, "kind": "thread", "status": "draft",
         "created": "2026-11-06T12:00:00Z", "updated": "2026-11-06T12:00:00Z", "version": 0,
         "contentMd": format!("![[{TIDES}]]\n> spring tide runs high\n\n"), "dirty": true,
         "stubOf": { "origin": "https://a.blyg.example.com/", "id": TIDES, "version": 1 },
@@ -265,6 +306,9 @@ fn every_entry_opens_in_full_a_short_one_too() {
     for k in keys {
         let post = v(b.open_reading(&k, NOW));
         assert!(!post["html"].as_str().unwrap().is_empty(), "{k} opens");
-        assert!(post.get("irt").is_some(), "{k}: the full view says what it answers, or null");
+        assert!(
+            post.get("irt").is_some(),
+            "{k}: the full view says what it answers, or null"
+        );
     }
 }

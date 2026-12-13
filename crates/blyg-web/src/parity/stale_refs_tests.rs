@@ -92,10 +92,17 @@ fn quote_refresh_shows_its_schedule_and_its_runs_newest_first() {
     assert_eq!(runs.len(), 2);
     let last = runs[0].as_str().unwrap();
     assert!(
-        last.contains("run now · 2 threads re-baked · 3 flags · 1 left for you · largest gap 1.2 s"),
+        last.contains(
+            "run now · 2 threads re-baked · 3 flags · 1 left for you · largest gap 1.2 s"
+        ),
         "{last}"
     );
-    assert!(runs[1].as_str().unwrap().contains("scheduled · 0 threads re-baked"));
+    assert!(
+        runs[1]
+            .as_str()
+            .unwrap()
+            .contains("scheduled · 0 threads re-baked")
+    );
     // No settings read: no schedule line, rather than a guess.
     let b = listed(ALL_OPS);
     assert_eq!(v(b.sr_view(NOW))["schedule"], Value::Null);
@@ -131,10 +138,7 @@ fn a_rows_refresh_runs_that_thread_and_says_what_happened() {
     );
     assert_eq!(out["outcome"]["judgment"], true);
     // The row keeps what its refresh said once the list is back.
-    b.upd_loaded(
-        200,
-        &json!({ "items": [blocked(C)] }).to_string(),
-    );
+    b.upd_loaded(200, &json!({ "items": [blocked(C)] }).to_string());
     let row = &v(b.upd_view())["rows"][0];
     assert_eq!(row["outcome"]["judgment"], true);
     // Unpublished edits.
@@ -145,7 +149,11 @@ fn a_rows_refresh_runs_that_thread_and_says_what_happened() {
         "Needs your judgment: it has unpublished edits. Publish or discard them, then refresh."
     );
     // A refusal is said, not thrown.
-    let out = v(b.sr_ran(P, 403, r#"{"code":"forbidden","message":"insufficient scope"}"#));
+    let out = v(b.sr_ran(
+        P,
+        403,
+        r#"{"code":"forbidden","message":"insufficient scope"}"#,
+    ));
     assert!(out["error"].is_string(), "{out}");
 }
 
@@ -171,7 +179,10 @@ fn refresh_all_asks_first_with_what_it_will_do() {
     ] {
         assert!(text.contains(want), "{want:?} in {text}");
     }
-    assert_eq!(v(b.sr_run_request("all"))["req"]["body"], json!({ "all": true }));
+    assert_eq!(
+        v(b.sr_run_request("all"))["req"]["body"],
+        json!({ "all": true })
+    );
     let skipped = json!([{ "thread": C, "reason": "blocked", "quotes": [] }]);
     let out = v(b.sr_ran("all", 200, &run(2, 3, skipped).to_string()));
     assert_eq!(
@@ -211,9 +222,15 @@ fn the_queue_shows_flags_with_a_word_diff_and_blocked_threads_by_class() {
     assert_eq!(flags[0]["id"], "e1");
     assert_eq!(flags[0]["judged"], "not judged");
     let diff = flags[0]["diff"].as_str().unwrap();
-    assert!(diff.contains("<del>low</del>") || diff.contains("<del>low "), "{diff}");
+    assert!(
+        diff.contains("<del>low</del>") || diff.contains("<del>low "),
+        "{diff}"
+    );
     assert!(diff.contains("<ins>high"), "{diff}");
-    assert!(diff.contains("&lt;b&gt;") && !diff.contains("<b>"), "escaped: {diff}");
+    assert!(
+        diff.contains("&lt;b&gt;") && !diff.contains("<b>"),
+        "escaped: {diff}"
+    );
     // The blocked row: its class, and on the backlog.
     let rows = v(b.upd_view())["rows"].clone();
     let c = rows
@@ -243,7 +260,10 @@ fn editorial_actions_ask_first_for_what_cant_be_undone() {
         "Replace the blocked quotes in 2 threads with notices?"
     );
     let one = v(b.sr_action_request("notice", &json!([C]).to_string()));
-    assert_eq!(one["confirm"]["title"], "Replace the blocked quotes with notices?");
+    assert_eq!(
+        one["confirm"]["title"],
+        "Replace the blocked quotes with notices?"
+    );
     let w = v(b.sr_action_request("withdraw", &json!([C]).to_string()));
     assert_eq!(w["confirm"]["title"], "Withdraw this thread?");
     assert_eq!(w["confirm"]["danger"], true);
@@ -266,7 +286,10 @@ fn editorial_actions_ask_first_for_what_cant_be_undone() {
         .to_string(),
     ));
     assert!(
-        out["error"].as_str().unwrap().contains("saved since it was read"),
+        out["error"]
+            .as_str()
+            .unwrap()
+            .contains("saved since it was read"),
         "{out}"
     );
     assert_eq!(v(b.sr_paths())["queue"], "/api/editorial-queue");
@@ -293,7 +316,10 @@ fn a_flag_dismissed_leaves_the_queue() {
     assert!(v(b.sr_view(NOW))["flags"].as_array().unwrap().is_empty());
     // Not open any more (404): gone here too, nothing to say.
     b.sr_queue_loaded(200, &body.to_string());
-    assert_eq!(v(b.sr_dismissed("e1", 404, r#"{"code":"not_found"}"#))["gone"], true);
+    assert_eq!(
+        v(b.sr_dismissed("e1", 404, r#"{"code":"not_found"}"#))["gone"],
+        true
+    );
     assert!(v(b.sr_view(NOW))["flags"].as_array().unwrap().is_empty());
     // Without the operation: refused here.
     let b = listed(&["listStaleThreads", "listEditorialQueue"]);

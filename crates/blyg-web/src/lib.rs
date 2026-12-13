@@ -361,6 +361,10 @@ pub struct Burrow {
     /// made from: rendering thousands of posts' Markdown on every redraw
     /// was most of a phone's redraw.
     excerpts: std::cell::RefCell<std::collections::HashMap<String, (u32, String)>>,
+    /// --- web 0.80 --- what each stub answers, by its key, worked out once
+    /// per change of the rows (`read_api` `irt_of`): a target imported
+    /// after its reply is labelled from the next change on.
+    irts: std::cell::RefCell<std::collections::HashMap<String, Option<read_api::Irt>>>,
     /// The stream's order (`read_api` `placed`), as indices into the
     /// reading rows, worked out once per change of the rows instead of on
     /// every redraw (one every 30 s, over thousands of posts). Whatever
@@ -442,6 +446,7 @@ impl Burrow {
             nets: Default::default(),
             cond: Default::default(),
             excerpts: Default::default(),
+            irts: Default::default(),
             placed: Default::default(),
             unread_kept: Default::default(),
             // --- web-reading ---

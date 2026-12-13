@@ -1,4 +1,5 @@
-//! --- web-parity --- Updates: the studio's Updates tab and Refresh, with
+//! --- web-parity --- Stale Refs (was Updates; studio 0.79 renamed the tab,
+//! `stale_refs.rs` has what it added): the studio's tab and Refresh, with
 //! the desktop's rules (Blyg › Stale Quotes…, `blyg-app/src/upkeep/
 //! stale.rs`, and `blyg_core::upkeep`, shared):
 //!
@@ -90,6 +91,10 @@ struct UpdateRow {
     quotes: Option<Vec<QuoteRow>>,
     probe_error: Option<String>,
     failed: Option<String>,
+    /// --- web 0.80 --- blocking quotes by class, on the backlog, and what
+    /// its last refresh said (`stale_refs.rs`).
+    #[serde(flatten)]
+    extra: super::stale_refs::RowExtra,
 }
 
 #[wasm_bindgen]
@@ -189,6 +194,7 @@ impl Burrow {
                     quotes,
                     probe_error: probed.and_then(|p| p.as_ref().err().cloned()),
                     failed: self.parity.failed.get(&t.id).cloned(),
+                    extra: self.sr_row_extra(report),
                 }
             })
             .collect();

@@ -923,3 +923,157 @@ fn the_web_trash_restores_and_deletes() {
     let again = act(&mut w, "trash_purge");
     assert_eq!(again["toast"], blyg_core::trash::ALREADY_GONE, "{again}");
 }
+
+// ------------------------------------------------------------ studio 0.80
+
+/// Stale Refs in a browser (studio 0.79/0.80): a thread whose quoted
+/// fragment moved on is refreshed from its row through the request the
+/// page sends, the row says what happened, and the run is listed first
+/// under Quote refresh.
+#[test]
+#[ignore = "needs a local Worker: scripts/e2e-local.sh"]
+fn a_stale_refs_row_refreshes_its_thread() {
+    let url = local("BLYG_E2E_URL");
+    let tok = token("BLYG_E2E_TOKEN");
+    let mut w = Web::start(&url, &tok);
+    let paths = val(w.b.sr_paths());
+    let Some(runs_path) = paths["runs"].as_str().map(str::to_string) else {
+        eprintln!("skipped: this studio has no quote refresh (before 0.79)");
+        return;
+    };
+    let d = tempfile::tempdir().unwrap();
+    let me = backend(d.path(), &url, &tok);
+    let t = tag();
+    let (frag, frag_sid) = publish(
+        &me,
+        &format!("{t} the pier at low water. It smells of salt."),
+    );
+    let thread = me
+        .create_draft(
+            Kind::Thread,
+            &format!("{t} on piers\n\n![[{frag_sid}]]\n> It smells of salt.\n\nIt does."),
+        )
+        .unwrap();
+    me.sync_now().unwrap();
+    me.publish(&thread, None).expect("publish the thread");
+    let thread_sid = sid(&me, &thread);
+    me.save(
+        &frag,
+        &format!("{t} the pier at low water. It smells of salt. Always."),
+    )
+    .unwrap();
+    me.publish(&frag, None).unwrap();
+
+    let r = val(w.b.sr_run_request(&thread_sid));
+    let req = r.get("req").unwrap_or_else(|| panic!("{r}")).clone();
+    assert_eq!(req["body"]["threads"][0], thread_sid.as_str(), "{req}");
+    let (st, body) = send(&url, &tok, &req);
+    let ran = val(w.b.sr_ran(&thread_sid, st, &body));
+    assert!(ran.get("error").is_none(), "{ran}");
+    let said = ran["outcome"]["text"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{ran}"));
+    assert!(!said.is_empty(), "{ran}");
+
+    let (st, body, _) = get(&url, &tok, &runs_path);
+    let n = val(w.b.sr_runs_loaded(st, &body));
+    assert!(n["n"].as_u64().unwrap() >= 1, "{n}");
+    let view = val(w.b.sr_view(now_ms()));
+    assert_eq!(view["canRun"], true, "{view}");
+    assert_eq!(view["outcome"]["text"], said, "the latest outcome on top");
+    assert!(!view["runs"].as_array().unwrap().is_empty(), "{view}");
+}
+
+/// A passage stub in a browser (studio 0.80.0): the blyg makes the stub
+/// from the selection the page sends, quoting just that passage; a
+/// passage it can't match is refused, and the whole post is asked for
+/// instead with studio's note.
+#[test]
+#[ignore = "needs a local Worker: scripts/e2e-local.sh"]
+fn a_passage_stub_quotes_just_the_passage() {
+    let (url_a, url_b) = (local("BLYG_E2E_URL"), local("BLYG_E2E_URL_B"));
+    let tok_a = token("BLYG_E2E_TOKEN");
+    let tok_b = std::env::var("BLYG_E2E_TOKEN_B").unwrap_or_else(|_| tok_a.clone());
+    let probe = Web::start(&url_a, &tok_a);
+    if val(probe.b.sr_paths())["runs"].is_null() {
+        eprintln!("skipped: before studio 0.80 a stub can't take a selection");
+        return;
+    }
+    let (d1, d2) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let me = backend(d1.path(), &url_a, &tok_a);
+    let source = backend(d2.path(), &url_b, &tok_b);
+    let t = tag();
+    let (_, rid) = publish(
+        &source,
+        &format!("{t} the tide ran high this morning. The gulls came in over the wall."),
+    );
+    let sub = me
+        .subscribe(&url_b, Some(&format!("Passage stub {t}")))
+        .unwrap();
+    let _unsub = Unsub(&me, sub.id.clone());
+    wait_until("the post is held", Duration::from_secs(60), || {
+        me.sync_now().unwrap();
+        me.reading().iter().any(|r| r.remote_id == rid)
+    });
+    let mut w = Web::start(&url_a, &tok_a);
+    let key = format!("{}|{}", sub.id, rid);
+    assert!(w.reading().contains(&key), "{key} in Reading");
+
+    let r = val(w
+        .b
+        .rd_stub_request(&key, " The gulls came in over the wall. "));
+    let req = r.get("req").unwrap_or_else(|| panic!("{r}")).clone();
+    assert_eq!(req["body"]["selection"], "The gulls came in over the wall.");
+    let (st, body) = send(&url_a, &tok_a, &req);
+    assert!((200..300).contains(&st), "{st} {body}");
+    let made = val(w.b.rd_stub_answer(st, &body));
+    let id = made["id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{made}"))
+        .to_string();
+    let (st, item, _) = get(&url_a, &tok_a, &format!("/api/items/{id}"));
+    assert_eq!(st, 200, "{item}");
+    let item = val(item);
+    let md = item["contentMd"]
+        .as_str()
+        .or_else(|| item["item"]["contentMd"].as_str())
+        .unwrap_or_else(|| panic!("{item}"))
+        .to_string();
+    assert!(md.contains("> The gulls came in over the wall."), "{md}");
+    assert!(
+        !md.contains(&format!("> {t} the tide")),
+        "just the passage: {md}"
+    );
+    let _ = send(
+        &url_a,
+        &tok_a,
+        &serde_json::json!({ "method": "DELETE", "path": format!("/api/items/{id}") }),
+    );
+
+    // Words the post doesn't hold: refused, then the whole post.
+    let r = val(w.b.rd_stub_request(&key, "Nothing like this is in it."));
+    let (st, body) = send(&url_a, &tok_a, &r["req"]);
+    assert!(
+        !(200..300).contains(&st),
+        "an unmatched passage is refused: {body}"
+    );
+    let whole = val(w.b.rd_stub_whole_request(&key));
+    let toast = whole["toast"].as_str().unwrap_or_default();
+    assert!(
+        toast.contains("quotes the whole post"),
+        "studio's note: {whole}"
+    );
+    assert!(whole["req"]["body"].get("selection").is_none(), "{whole}");
+    let (st, body) = send(&url_a, &tok_a, &whole["req"]);
+    assert!((200..300).contains(&st), "{st} {body}");
+    let made = val(w.b.rd_stub_answer(st, &body));
+    let id = made["id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{made}"))
+        .to_string();
+    let _ = send(
+        &url_a,
+        &tok_a,
+        &serde_json::json!({ "method": "DELETE", "path": format!("/api/items/{id}") }),
+    );
+}

@@ -1,0 +1,34 @@
+[
+  {
+    "id": "no-fallback",
+    "source": "www/stub.js",
+    "find": "  if (r.status < 200 || r.status >= 300) {",
+    "replace": "  if (false) {",
+    "intent": "a refused passage shown as an error, with no stub on the whole post: P2 must reject it",
+    "author": "authored for the web 0.80 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "no-note",
+    "source": "www/stub.js",
+    "find": "    note(w.toast);\n    r = await call",
+    "replace": "    r = await call",
+    "intent": "the fallback made without saying why: P2 must reject it",
+    "author": "authored for the web 0.80 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "fallback-after-401",
+    "source": "www/stub.js",
+    "find": "  if (r.status === 401) return { signIn: true };\n  if (r.status < 200",
+    "replace": "  if (r.status < 200",
+    "intent": "a signed-out answer followed by another request: P3 must reject it",
+    "author": "authored for the web 0.80 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "local-as-made",
+    "source": "www/stub.js",
+    "find": "  if (!o.req) return { local: true };",
+    "replace": "  if (!o.req) return { id: 'local' };",
+    "intent": "a stub made here reported as the blyg's: P3 must reject it",
+    "author": "authored for the web 0.80 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  }
+]
