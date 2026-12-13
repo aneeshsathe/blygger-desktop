@@ -10,18 +10,26 @@
 //! takes the sizes written in it as numbers: a literal that is the whole
 //! value or a branch's value (`px(8.5)`, `px(if a { 11.5 } else { 9.5 })`,
 //! `match` arms, a `.max(…)`), and a SCREAMING_CASE `const NAME: f32 = …`
-//! in the same file used the same way. One below 10 is a violation;
-//! today's are the reviewed baseline `fixtures/text-floor-allow.txt`
-//! (`hig_scan_tests` explains the ratchet).
+//! in the same file used the same way. A lowercase name used as the whole
+//! size (`px(body)`) is followed one step to the nearest `let body = …` in
+//! the same function, whose expression is read the same way (`settings_page.rs`
+//! floored its specimen's sizes at 9 with `.max(9.)`). One below 10 is a
+//! violation; today's are the reviewed baseline
+//! `fixtures/text-floor-allow.txt`, keyed by the size (`hig_scan_tests`
+//! explains the ratchet).
 //!
 //! What it does not see: a size computed at run time (`px(10.5 * k)` with a
-//! `k` below 1, `px(size - 1.)`), a constant from another file, text drawn
+//! `k` below 1, `px(size - 1.)`, `px(body * 0.9)` with `body` floored at 9:
+//! only a name that is the whole size is followed), a `let` that is itself
+//! a name (one step only), a parameter, a constant from another file, text drawn
 //! by `shape_line` or a text run, and the editor's own sizes (the writing
 //! text is the user's choice, 12–32 pt). The law's second half, that every
 //! interface size comes from one type scale (`01:A17`), waits for that
 //! scale: until it exists there is nothing to point a new literal at.
 
-use crate::hig_scan_tests::{Hit, call_open, close_of, hits_in, method_calls, ratchet, scan_crate};
+use crate::hig_scan_tests::{
+    Found, Hit, call_open, close_of, hits_in, method_calls, ratchet, scan_crate,
+};
 use crate::key_handlers_tests::is_ident;
 
 const BASELINE: &str = include_str!("../fixtures/text-floor-allow.txt");
@@ -83,30 +91,36 @@ fn consts(code: &[char]) -> Vec<(String, f32)> {
     out
 }
 
-/// The sizes below the floor written in `.text_size(…)` calls.
-fn small_text(_orig: &[char], code: &[char]) -> Vec<(usize, String)> {
-    let named = consts(code);
+/// A size value in `code[a..b]`: a whole value (see `starts_value`), as
+/// `(position, token, value)`. Numbers and same-file SCREAMING_CASE
+/// constants have a value; a lowercase name has none (`let` resolves it).
+fn values(
+    code: &[char],
+    a: usize,
+    b: usize,
+    named: &[(String, f32)],
+) -> Vec<(usize, String, Option<f32>)> {
     let mut out = Vec::new();
-    for dot in method_calls(code, "text_size") {
-        let open = call_open(code, dot);
-        let close = close_of(code, open);
-        let mut i = open + 1;
-        while i < close {
-            let c = code[i];
-            if !(c.is_ascii_digit() || c.is_alphabetic() || c == '_') || is_ident(code[i - 1]) {
-                i += 1;
-                continue;
+    let mut i = a;
+    while i < b {
+        let c = code[i];
+        if !(c.is_ascii_digit() || c.is_alphabetic() || c == '_')
+            || (i > 0 && is_ident(code[i - 1]))
+        {
+            i += 1;
+            continue;
+        }
+        // A token: a number (`8.5`, `9.`) or a name.
+        let mut e = i;
+        while e < b && (is_ident(code[e]) || (code[e] == '.' && c.is_ascii_digit())) {
+            // `9.max(…)` is not a number: stop at a `.` before a letter.
+            if code[e] == '.' && code.get(e + 1).is_some_and(|n| n.is_alphabetic()) {
+                break;
             }
-            // A token: a number (`8.5`, `9.`) or a name.
-            let mut e = i;
-            while e < close && (is_ident(code[e]) || (code[e] == '.' && c.is_ascii_digit())) {
-                // `9.max(…)` is not a number: stop at a `.` before a letter.
-                if code[e] == '.' && code.get(e + 1).is_some_and(|n| n.is_alphabetic()) {
-                    break;
-                }
-                e += 1;
-            }
-            let token: String = code[i..e].iter().collect();
+            e += 1;
+        }
+        let token: String = code[i..e].iter().collect();
+        if starts_value(code, i) && ends_value(code, e) {
             let value = if c.is_ascii_digit() {
                 token.trim_end_matches("f32").parse::<f32>().ok()
             } else if token
@@ -117,19 +131,88 @@ fn small_text(_orig: &[char], code: &[char]) -> Vec<(usize, String)> {
             } else {
                 None
             };
-            if let Some(v) = value
-                && v < FLOOR
-                && starts_value(code, i)
-                && ends_value(code, e)
-            {
-                let shown = if c.is_ascii_digit() {
-                    format!("{v} pt")
-                } else {
-                    format!("{token} = {v} pt")
-                };
-                out.push((dot, format!("text at {shown}, below the {FLOOR} pt floor")));
+            out.push((i, token, value));
+        }
+        i = e.max(i + 1);
+    }
+    out
+}
+
+/// The expression of the nearest `let name =` (or `let mut name =`) before
+/// `at` in the same function, as a range of `code`.
+fn let_binding(code: &[char], at: usize, name: &str) -> Option<(usize, usize)> {
+    let text: String = code[..at].iter().collect();
+    let fn_start = text
+        .match_indices("fn ")
+        .filter(|(i, _)| text[..*i].chars().next_back().is_none_or(|c| !is_ident(c)))
+        .map(|(i, _)| i)
+        .last()
+        .unwrap_or(0);
+    let body = &text[fn_start..];
+    let mut best = None;
+    for pat in [format!("let {name} ="), format!("let mut {name} =")] {
+        for (i, _) in body.match_indices(&pat) {
+            if body[..i].chars().next_back().is_none_or(|c| !is_ident(c)) {
+                let start = body[..i + pat.len()].chars().count();
+                best = best.max(Some(start));
             }
-            i = e.max(i + 1);
+        }
+    }
+    let a = text[..fn_start].chars().count() + best?;
+    let mut depth = 0i32;
+    let mut e = a;
+    while e < code.len() {
+        match code[e] {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            ';' if depth == 0 => break,
+            _ => {}
+        }
+        e += 1;
+    }
+    Some((a, e))
+}
+
+/// The sizes below the floor written in `.text_size(…)` calls, and in the
+/// `let` a lowercase name used as the whole size was bound by (one step).
+fn small_text(_orig: &[char], code: &[char]) -> Vec<Found> {
+    let named = consts(code);
+    let mut out = Vec::new();
+    for dot in method_calls(code, "text_size") {
+        let open = call_open(code, dot);
+        let close = close_of(code, open);
+        for (_, token, value) in values(code, open + 1, close, &named) {
+            let small = |v: f32, key: String, shown: String| {
+                (v < FLOOR).then(|| Found {
+                    pos: dot,
+                    key,
+                    what: format!("text at {shown}, below the {FLOOR} pt floor"),
+                })
+            };
+            match value {
+                Some(v) if token.starts_with(|c: char| c.is_ascii_digit()) => {
+                    out.extend(small(v, format!("{v}"), format!("{v} pt")));
+                }
+                Some(v) => out.extend(small(
+                    v,
+                    format!("{token}={v}"),
+                    format!("{token} = {v} pt"),
+                )),
+                None => {
+                    let Some((a, b)) = let_binding(code, dot, &token) else {
+                        continue;
+                    };
+                    for (_, inner, v) in values(code, a, b, &named) {
+                        let Some(v) = v else { continue };
+                        let shown = if inner.starts_with(|c: char| c.is_ascii_digit()) {
+                            format!("{token} = {v} pt (its `let`)")
+                        } else {
+                            format!("{token} = {inner} = {v} pt (its `let`)")
+                        };
+                        out.extend(small(v, format!("{token}={v}"), shown));
+                    }
+                }
+            }
         }
     }
     out
@@ -139,11 +222,11 @@ fn small_text(_orig: &[char], code: &[char]) -> Vec<(usize, String)> {
 #[test]
 fn interface_text_is_at_least_ten_points() {
     let hits = scan_crate(small_text);
-    if let Err(e) = ratchet(&hits, BASELINE, BASELINE_PATH) {
+    if let Err(e) = ratchet(&hits, BASELINE, BASELINE_PATH, true) {
         panic!(
             "{e}\nInterface text is at least {FLOOR} pt (HIG accessibility § Vision; \
              typography § Ensuring legibility). Raise the size (and give it room), and \
-             lower the function's count in {BASELINE_PATH}."
+             lower the line's count in {BASELINE_PATH} (keyed by the size)."
         );
     }
 }
@@ -174,6 +257,7 @@ fn the_side_tab_label_at_eight_and_a_half_is_caught() {
     assert_eq!(hits.len(), 1, "{hits:?}");
     assert_eq!(hits[0].func, "render_side_tabs");
     assert!(hits[0].what.contains("8.5 pt"), "{hits:?}");
+    assert_eq!(hits[0].key, "8.5");
     // The same tab at the floor passes.
     let fixed = OLD_SIDE_TAB.replace("px(8.5)", "px(10.)");
     assert_eq!(scan("side.rs", &fixed), vec![]);
@@ -220,4 +304,48 @@ fn f() {
 }
 "#;
     assert_eq!(scan("x.rs", src), vec![]);
+}
+
+/// `settings_page.rs`'s specimen as it was on 2026-12-13: its sizes are
+/// floored at 9 in a `let`, then drawn as the whole size.
+#[test]
+fn a_let_bound_size_floored_at_nine_is_caught() {
+    let src = r#"
+impl MainView {
+    fn render_specimen(&self, cx: &mut Context<Self>) -> AnyElement {
+        // The editor's size, at three quarters: a model of the window.
+        let body = (self.prefs.font_size * 0.75).round().max(9.);
+        let list = (self.prefs.list_size() * 0.8).round().max(9.);
+        let row = div().text_size(px(list));
+        let quote = div().text_size(px((body * 0.9).round()));
+        div().text_size(px(body))
+    }
+    fn other(&self) {
+        div().text_size(px(body))
+    }
+}
+"#;
+    let hits = scan("settings_page.rs", src);
+    let got: Vec<(&str, &str, &str)> = hits
+        .iter()
+        .map(|h| (h.func.as_str(), h.key.as_str(), h.what.as_str()))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            (
+                "render_specimen",
+                "list=9",
+                "text at list = 9 pt (its `let`), below the 10 pt floor"
+            ),
+            (
+                "render_specimen",
+                "body=9",
+                "text at body = 9 pt (its `let`), below the 10 pt floor"
+            ),
+        ],
+        "only the whole-size uses in the function that binds them"
+    );
+    let fixed = src.replace(".max(9.)", ".max(10.)");
+    assert_eq!(scan("settings_page.rs", &fixed), vec![]);
 }

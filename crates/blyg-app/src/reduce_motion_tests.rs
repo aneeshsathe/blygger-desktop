@@ -12,14 +12,19 @@
 //! The check reads every `.with_animation(…)` in blyg-app's non-test
 //! sources. One whose arguments call `.repeat()`, or whose closure sets a
 //! position or a size (`left`, `top`, `mt`, `w`, … in `SPATIAL`), must sit
-//! in a function that asks `reduce_motion()` before it (a gate in `GATES`).
-//! Fades and colour eases (`opacity`, `bg`, `text_color`) may run either
-//! way: Reduce Motion replaces movement with fades. Today's violations are
-//! the reviewed baseline `fixtures/reduce-motion-allow.txt`
-//! (`hig_scan_tests` explains the ratchet).
+//! in a branch a gate chooses: inside an `if`/`else if`/`else` branch whose
+//! chain's condition reads `reduce_motion()` (a call in `GATES`, or a local
+//! of the same function bound directly from one, `let still =
+//! reduce_motion();`), or in a `match` arm whose scrutinee, pattern or guard
+//! does. A gate read elsewhere in the function, or an early `return`, does
+//! not count. Fades and colour eases (`opacity`, `bg`, `text_color`) may
+//! run either way: Reduce Motion replaces movement with fades. Today's
+//! violations are the reviewed baseline `fixtures/reduce-motion-allow.txt`,
+//! keyed by what moves (`repeat`, `left`, `mt`, …; `hig_scan_tests`
+//! explains the ratchet).
 //!
-//! What it does not prove: that the gate's branch is the one that cuts
-//! (only that the function asks before the animation; the behaviour is
+//! What it does not prove: that the gated branch is the one that animates
+//! the less (`if reduce_motion() { animate }` passes; the behaviour is
 //! `delight.rs`'s and the screenshots' to show), motion made some other way
 //! (a timer that moves something, a web view's CSS), or a closure that
 //! moves through a helper it calls.
@@ -30,7 +35,7 @@
 //! `01:A12` reads it), so a gated site cuts on Windows only under the
 //! variable. The test's name says so.
 
-use crate::hig_scan_tests::{Hit, call_open, close_of, hits_in, ratchet, scan_crate};
+use crate::hig_scan_tests::{Found, Hit, call_open, close_of, hits_in, ratchet, scan_crate};
 use crate::key_handlers_tests::is_ident;
 
 const BASELINE: &str = include_str!("../fixtures/reduce-motion-allow.txt");
@@ -74,31 +79,201 @@ fn methods_in(code: &[char], a: usize, b: usize) -> Vec<String> {
     out
 }
 
-/// Whether a gate is called between the start of the `fn` holding `at`
-/// and `at`.
-fn gated(code: &[char], at: usize) -> bool {
-    // The nearest `fn` keyword before `at`: the function the site is in, or
-    // a nested one, which `enclosing_fns` would name too.
-    let text: String = code[..at].iter().collect();
-    let mut start = 0;
-    for (i, _) in text.match_indices("fn ") {
-        let before = text[..i].chars().next_back();
-        if before.is_none_or(|c| !is_ident(c)) {
-            start = i;
-        }
-    }
-    let head: Vec<char> = text[start..].chars().collect();
-    GATES.iter().any(|g| {
-        let pat = format!("{g}(");
-        text[start..].match_indices(&pat).any(|(i, _)| {
-            let at = text[start..][..i].chars().count();
-            at == 0 || !is_ident(head[at - 1])
-        })
+/// The text of `code[a..b]`.
+fn text(code: &[char], a: usize, b: usize) -> String {
+    code[a..b.min(code.len())].iter().collect()
+}
+
+/// Whether `word` occurs whole in `hay`.
+fn has_word(hay: &str, word: &str) -> bool {
+    hay.match_indices(word).any(|(i, _)| {
+        let before = hay[..i].chars().next_back();
+        let after = hay[i + word.len()..].chars().next();
+        before.is_none_or(|c| !is_ident(c)) && after.is_none_or(|c| !is_ident(c))
     })
 }
 
+/// Where the `fn` holding `at` starts: the nearest `fn` keyword before it
+/// (a nested one, which `enclosing_fns` would name too).
+fn fn_start(code: &[char], at: usize) -> usize {
+    (0..at)
+        .rev()
+        .find(|&i| {
+            code[i] == 'f'
+                && code.get(i + 1) == Some(&'n')
+                && code.get(i + 2).is_some_and(|c| c.is_whitespace())
+                && (i == 0 || !is_ident(code[i - 1]))
+        })
+        .unwrap_or(0)
+}
+
+/// Locals of the function holding `at`, bound before it directly from a
+/// gate: `let still = crate::app::delight::reduce_motion();` (a `!` allowed).
+fn gate_locals(code: &[char], at: usize) -> Vec<String> {
+    let body = text(code, fn_start(code, at), at);
+    let mut out = Vec::new();
+    for stmt in body.split([';', '{', '}']) {
+        let Some(rest) = stmt.trim_start().strip_prefix("let ") else {
+            continue;
+        };
+        let rest = rest.trim_start().strip_prefix("mut ").unwrap_or(rest);
+        let Some((name, expr)) = rest.split_once('=') else {
+            continue;
+        };
+        let path = expr.trim().trim_start_matches('!').trim();
+        let Some(path) = path.strip_suffix("()") else {
+            continue;
+        };
+        let last = path.rsplit("::").next().unwrap_or("").trim();
+        if GATES.contains(&last) && name.trim().chars().all(is_ident) {
+            out.push(name.trim().to_string());
+        }
+    }
+    out
+}
+
+/// Whether `code[a..b]` reads a gate: calls one, or names a local bound
+/// from one.
+fn reads_gate(code: &[char], a: usize, b: usize, locals: &[String]) -> bool {
+    let t = text(code, a, b);
+    GATES.iter().any(|g| {
+        t.match_indices(&format!("{g}("))
+            .any(|(i, _)| t[..i].chars().next_back().is_none_or(|c| !is_ident(c)))
+    }) || locals.iter().any(|l| has_word(&t, l))
+}
+
+/// The keyword that heads the block opening at `open`, if it is `if` or
+/// `match`: walks back over the condition (brackets balanced) to the start
+/// of the statement. Returns the keyword and where it starts.
+fn head_keyword(code: &[char], open: usize) -> Option<(&'static str, usize)> {
+    let mut depth = 0i32;
+    let mut i = open;
+    while i > 0 {
+        i -= 1;
+        match code[i] {
+            ')' | ']' => depth += 1,
+            '}' if depth > 0 => depth += 1,
+            '(' | '[' | '{' if depth > 0 => depth -= 1,
+            '}' | '(' | '[' | '{' | ';' | ',' => return None,
+            c if depth == 0 && is_ident(c) && (i == 0 || !is_ident(code[i - 1])) => {
+                let mut e = i;
+                while e < open && is_ident(code[e]) {
+                    e += 1;
+                }
+                match text(code, i, e).as_str() {
+                    "if" => return Some(("if", i)),
+                    "match" => return Some(("match", i)),
+                    "let" | "fn" | "return" | "else" => return None,
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The identifier ending just before `at` (whitespace skipped), and where
+/// it starts.
+fn word_before(code: &[char], at: usize) -> (String, usize) {
+    let mut e = at;
+    while e > 0 && code[e - 1].is_whitespace() {
+        e -= 1;
+    }
+    let mut a = e;
+    while a > 0 && is_ident(code[a - 1]) {
+        a -= 1;
+    }
+    (text(code, a, e), a)
+}
+
+/// Whether the `{` at `open` is a branch of an `if … else` chain one of
+/// whose conditions, up to this branch, reads a gate.
+fn if_branch_reads(code: &[char], open: usize, locals: &[String]) -> bool {
+    let (word, at) = word_before(code, open);
+    if word == "else" {
+        let mut e = at;
+        while e > 0 && code[e - 1].is_whitespace() {
+            e -= 1;
+        }
+        return e > 0
+            && code[e - 1] == '}'
+            && if_branch_reads(code, crate::hig_scan_tests::open_of(code, e - 1), locals);
+    }
+    let Some(("if", kw)) = head_keyword(code, open) else {
+        return false;
+    };
+    if reads_gate(code, kw + 2, open, locals) {
+        return true;
+    }
+    // `else if`: the earlier branches' conditions count too.
+    let (word, at) = word_before(code, kw);
+    if word != "else" {
+        return false;
+    }
+    let mut e = at;
+    while e > 0 && code[e - 1].is_whitespace() {
+        e -= 1;
+    }
+    e > 0
+        && code[e - 1] == '}'
+        && if_branch_reads(code, crate::hig_scan_tests::open_of(code, e - 1), locals)
+}
+
+/// Whether the `{` at `open` is a `match` whose scrutinee reads a gate, or
+/// whose arm holding `at` has a pattern or guard that does.
+fn match_arm_reads(code: &[char], open: usize, at: usize, locals: &[String]) -> bool {
+    let Some(("match", kw)) = head_keyword(code, open) else {
+        return false;
+    };
+    if reads_gate(code, kw + 5, open, locals) {
+        return true;
+    }
+    // The arm: after the last `,` or braced arm at the block's own depth.
+    let mut depth = 0i32;
+    let mut arm = open + 1;
+    for i in open + 1..at {
+        match code[i] {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => {
+                depth -= 1;
+                if depth == 0 && code[i] == '}' {
+                    arm = i + 1;
+                }
+            }
+            ',' if depth == 0 => arm = i + 1,
+            _ => {}
+        }
+    }
+    let arrow = (arm..at).find(|&i| code[i] == '=' && code.get(i + 1) == Some(&'>'));
+    arrow.is_some_and(|arrow| reads_gate(code, arm, arrow, locals))
+}
+
+/// Whether the animation at `at` sits in a branch chosen by a gate: inside
+/// an `if`/`else` branch whose condition reads one, or a `match` arm whose
+/// scrutinee, pattern or guard does.
+fn gated(code: &[char], at: usize) -> bool {
+    let locals = gate_locals(code, at);
+    let mut depth = 0i32;
+    let mut i = at;
+    while i > 0 {
+        i -= 1;
+        match code[i] {
+            ')' | ']' | '}' => depth += 1,
+            '(' | '[' | '{' if depth > 0 => depth -= 1,
+            '{' => {
+                if if_branch_reads(code, i, &locals) || match_arm_reads(code, i, at, &locals) {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
 /// The ungated animations that move, resize or repeat.
-fn ungated_motion(_orig: &[char], code: &[char]) -> Vec<(usize, String)> {
+fn ungated_motion(_orig: &[char], code: &[char]) -> Vec<Found> {
     let mut out = Vec::new();
     for dot in crate::hig_scan_tests::method_calls(code, "with_animation") {
         let open = call_open(code, dot);
@@ -110,6 +285,7 @@ fn ungated_motion(_orig: &[char], code: &[char]) -> Vec<(usize, String)> {
             .map(String::as_str)
             .filter(|m| SPATIAL.contains(m))
             .collect();
+        moves.sort_unstable();
         moves.dedup();
         if !(repeats || !moves.is_empty()) || gated(code, dot) {
             continue;
@@ -122,7 +298,13 @@ fn ungated_motion(_orig: &[char], code: &[char]) -> Vec<(usize, String)> {
             ),
             _ => format!("moves ({}), with no Reduce Motion gate", moves.join(", ")),
         };
-        out.push((dot, what));
+        let mut key: Vec<&str> = repeats.then_some("repeat").into_iter().collect();
+        key.extend(moves);
+        out.push(Found {
+            pos: dot,
+            key: key.join("+"),
+            what,
+        });
     }
     out
 }
@@ -132,11 +314,11 @@ fn ungated_motion(_orig: &[char], code: &[char]) -> Vec<(usize, String)> {
 #[test]
 fn reduce_motion_cuts_every_move_and_repeat_on_macos() {
     let hits = scan_crate(ungated_motion);
-    if let Err(e) = ratchet(&hits, BASELINE, BASELINE_PATH) {
+    if let Err(e) = ratchet(&hits, BASELINE, BASELINE_PATH, true) {
         panic!(
             "{e}\nWith Reduce Motion on, nothing moves, resizes or repeats (HIG motion § \
              Best practices; accessibility § Cognitive). Ask `delight::reduce_motion()` and \
-             cut (or fade) when it is on, and lower the function's count in {BASELINE_PATH}."
+             cut (or fade) when it is on, and lower the line's count in {BASELINE_PATH} (keyed by what moves)."
         );
     }
 }
@@ -198,15 +380,74 @@ fn the_syncing_pulse_and_the_error_shake_are_caught() {
             ),
         ]
     );
-    // Asked first, both pass.
-    let gated = OLD_STATUS_BAR.replace(
+    assert_eq!(
+        hits.iter().map(|h| h.key.as_str()).collect::<Vec<_>>(),
+        ["repeat", "left"]
+    );
+    // Gating the pulse alone leaves the shake caught: a gate read earlier in
+    // the function does not cover an animation outside its branch.
+    let pulse_only = OLD_STATUS_BAR.replace(
         "let dot_el = if dot == vm::SyncDot::Busy {",
         "let still = crate::app::delight::reduce_motion();\n        let dot_el = if dot == vm::SyncDot::Busy && !still {",
     );
-    assert_eq!(scan("app/chrome.rs", &gated), vec![]);
+    let hits = scan("app/chrome.rs", &pulse_only);
+    assert_eq!(
+        hits.iter().map(|h| h.key.as_str()).collect::<Vec<_>>(),
+        ["left"],
+        "{hits:?}"
+    );
+    // Both in gated branches: both pass.
+    let both = pulse_only.replace(
+        "if self.shake_gen > 0 {",
+        "if self.shake_gen > 0 && !still {",
+    );
+    assert_eq!(scan("app/chrome.rs", &both), vec![]);
 }
 
-/// `notes/drawer.rs`'s slide, as it was: the drawer's width animates.
+#[test]
+fn a_gate_must_choose_the_branch() {
+    let src = r#"
+fn early_return() {
+    if reduce_motion() { return el; }
+    el.with_animation("a", Animation::new(d), |d, t| d.top(px(t)))
+}
+fn other_branch_of_an_unrelated_if() {
+    let still = reduce_motion();
+    if ready { el.with_animation("b", Animation::new(d), |d, t| d.mt(px(t))) } else { el }
+}
+fn else_if_chain() {
+    if reduce_motion() { el } else if big { el.with_animation("c", a, |d, t| d.w(px(t))) } else { el }
+}
+fn match_on_the_gate() {
+    match crate::app::delight::reduce_motion() {
+        true => el,
+        false => el.with_animation("d", a, |d, t| d.h(px(t))),
+    }
+}
+fn guarded_arm() {
+    match &settle {
+        Some((sid, g)) if sid == id && !reduce_motion() => div().with_animation(("e", g), a, |d, t| d.top(px(t))),
+        _ => el,
+    }
+}
+fn unguarded_arm() {
+    match &settle {
+        Some(x) if !reduce_motion() => el,
+        _ => div().with_animation("f", a, |d, t| d.top(px(t))),
+    }
+}
+"#;
+    let funcs: Vec<String> = scan("x.rs", src).into_iter().map(|h| h.func).collect();
+    assert_eq!(
+        funcs,
+        [
+            "early_return",
+            "other_branch_of_an_unrelated_if",
+            "unguarded_arm"
+        ]
+    );
+}
+
 #[test]
 fn the_notes_slide_is_caught() {
     let src = r#"

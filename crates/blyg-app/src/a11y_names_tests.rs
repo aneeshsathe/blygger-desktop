@@ -10,22 +10,30 @@
 //! The check reads every `.on_click(…)` and `.on_mouse_down(…)` in
 //! blyg-app's non-test sources and walks out to the whole method chain the
 //! handler is on (`div().id(…)…on_click(…)…`). The chain passes when it
-//! is built by an `a11y::` helper, or when it calls `.role(…)` and has a
-//! name: `.aria_label(…)` or a literal text child with a letter in it
-//! (`.child("Publish")`; "×" names nothing). Today's violations are the
-//! reviewed baseline `fixtures/a11y-unlabelled-allow.txt` (`hig_scan_tests`
-//! explains the ratchet).
+//! is built by an `a11y::` helper, or when it calls `.role(…)` (not
+//! `Role::GenericContainer`, which GPUI leaves out of the tree) and
+//! `.aria_label(…)` (not `""`). A text child is not a name: in the locked
+//! GPUI a `&str` child has no role and never enters the tree, and
+//! AccessKit names a button only from Label or Image descendants. A chain
+//! with only `.on_mouse_down(…)` also needs `.on_click(…)` or
+//! `.on_a11y_action(…)`: GPUI gives a node its Click action only for click
+//! listeners, so without one VoiceOver can find it and not press it.
+//! Today's violations are the reviewed baseline
+//! `fixtures/a11y-unlabelled-allow.txt` (`hig_scan_tests` explains the
+//! ratchet).
 //!
 //! What it does not see: the role, the name and the handler must be on one
 //! chain. A role or label set in another statement (`let b =
 //! div().role(…); b.on_click(…)`), or on the other side of a closure
 //! (`.when(x, |d| d.role(…))`, `.map(|d| d.on_click(…))`), counts as
-//! missing. A handler on a gpui-kit widget counts like any other.
-//! It reads the source, not the tree: whether AccessKit takes a text
-//! child as the name is the job of the `ElementSnapshot` form of this
-//! oracle, which waits for the gpui-kit upgrade (`01:A0`).
+//! missing. A handler on a gpui-kit widget counts like any other. A label
+//! that is an expression is taken as non-empty. It reads the source, not
+//! the tree; reading the tree is the `ElementSnapshot` form of this oracle,
+//! which waits for the gpui-kit upgrade (`01:A0`).
 
-use crate::hig_scan_tests::{Hit, call_open, close_of, hits_in, open_of, ratchet, scan_crate};
+use crate::hig_scan_tests::{
+    Found, Hit, call_open, close_of, hits_in, open_of, ratchet, scan_crate,
+};
 use crate::key_handlers_tests::is_ident;
 
 const BASELINE: &str = include_str!("../fixtures/a11y-unlabelled-allow.txt");
@@ -140,15 +148,14 @@ fn chain_calls(code: &[char], start: usize) -> Vec<(String, usize, usize)> {
     out
 }
 
-/// A string literal argument with a letter in it, as the original reads.
-fn text_child(orig: &[char], open: usize, close: usize) -> bool {
-    let arg: String = orig[open + 1..close].iter().collect();
-    let arg = arg.trim();
-    arg.starts_with('"') && arg.chars().any(char::is_alphabetic)
+/// The argument of a call, as the original reads, whitespace collapsed.
+fn arg(orig: &[char], open: usize, close: usize) -> String {
+    let a: String = orig[open + 1..close].iter().collect();
+    a.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The click targets with no role, or with a role and no name.
-fn unnamed_targets(orig: &[char], code: &[char]) -> Vec<(usize, String)> {
+/// The click targets that miss a role, a name or a press action.
+fn unnamed_targets(orig: &[char], code: &[char]) -> Vec<Found> {
     let mut sites: Vec<usize> = HANDLERS
         .iter()
         .flat_map(|h| crate::hig_scan_tests::method_calls(code, h))
@@ -164,29 +171,50 @@ fn unnamed_targets(orig: &[char], code: &[char]) -> Vec<(usize, String)> {
             continue;
         }
         let calls = chain_calls(code, start);
-        let has = |name: &str| calls.iter().any(|(n, _, _)| n == name);
-        let named = has("aria_label")
-            || calls
+        let any = |name: &str, ok: &dyn Fn(&str) -> bool| {
+            calls
                 .iter()
-                .any(|(n, o, c)| n == "child" && text_child(orig, *o, *c));
-        if has("role") && named {
+                .any(|(n, o, c)| n == name && ok(&arg(orig, *o, *c)))
+        };
+        // GPUI drops `GenericContainer` from the tree (gpui-pre's div.rs
+        // `a11y_role`), so it is no role.
+        let role = any("role", &|a| !a.contains("GenericContainer"));
+        // A text child is not a name: a `&str` element has no role and never
+        // enters the tree, and AccessKit names a button from its Label or
+        // Image descendants only.
+        let named = any("aria_label", &|a| {
+            !(a.starts_with('"')
+                && a.trim_matches(|c| c == '"' || char::is_whitespace(c))
+                    .is_empty())
+        });
+        let handler: String = code[dot + 1..call_open(code, dot)].iter().collect();
+        let handler = handler.trim();
+        // GPUI gives a node the Click action only for click listeners.
+        let pressable =
+            handler == "on_click" || any("on_click", &|_| true) || any("on_a11y_action", &|_| true);
+        let mut lacks = Vec::new();
+        if !role {
+            lacks.push("no role");
+        }
+        if !named {
+            lacks.push("no name");
+        }
+        if !pressable {
+            lacks.push("no press action");
+        }
+        if lacks.is_empty() {
             continue;
         }
         let id = calls
             .iter()
             .find(|(n, _, _)| n == "id")
-            .map(|(_, o, c)| {
-                let arg: String = orig[o + 1..*c].iter().collect();
-                format!("{} ", arg.split_whitespace().collect::<Vec<_>>().join(" "))
-            })
+            .map(|(_, o, c)| format!("{} ", arg(orig, *o, *c)))
             .unwrap_or_default();
-        let handler: String = code[dot + 1..call_open(code, dot)].iter().collect();
-        let lack = match (has("role"), named) {
-            (false, false) => "no role and no name",
-            (false, true) => "no role",
-            _ => "no name",
-        };
-        out.push((dot, format!("{id}.{}: {lack}", handler.trim())));
+        out.push(Found {
+            pos: dot,
+            key: String::new(),
+            what: format!("{id}.{handler}: {}", lacks.join(", ")),
+        });
     }
     out
 }
@@ -195,7 +223,7 @@ fn unnamed_targets(orig: &[char], code: &[char]) -> Vec<(usize, String)> {
 #[test]
 fn every_click_target_has_a_role_and_a_name() {
     let hits = scan_crate(unnamed_targets);
-    if let Err(e) = ratchet(&hits, BASELINE, BASELINE_PATH) {
+    if let Err(e) = ratchet(&hits, BASELINE, BASELINE_PATH, false) {
         panic!(
             "{e}\nA click target has a role and a name (HIG voiceover § Descriptions; \
              accessibility § Vision): call `.role(…)` and `.aria_label(…)` on the handler's \
@@ -260,10 +288,7 @@ fn the_bare_split_close_is_caught() {
     let hits = scan("split.rs", OLD_SPLIT_HEADER);
     assert_eq!(hits.len(), 1, "{hits:?}");
     assert_eq!(hits[0].func, "split_header");
-    assert_eq!(
-        hits[0].what,
-        r#""split-close" .on_click: no role and no name"#
-    );
+    assert_eq!(hits[0].what, r#""split-close" .on_click: no role, no name"#);
     // A role alone names nothing: "×" is not a name.
     let role = OLD_SPLIT_HEADER.replace(
         ".child(\"×\")",
@@ -287,10 +312,10 @@ fn the_bare_split_close_is_caught() {
 }
 
 #[test]
-fn text_children_helpers_and_chains_in_closures() {
+fn text_children_name_nothing_and_helpers_and_closures() {
     let src = r#"
 fn f(cx: &mut App) {
-    // A role and a worded text child pass.
+    // A worded text child is still no name to AccessKit.
     let a = div().id("pub").role(Role::Button).child("Publish").on_click(go);
     // An a11y helper passes.
     let b = crate::a11y::button("close", "Close").on_click(go);
@@ -309,15 +334,16 @@ fn f(cx: &mut App) {
     assert_eq!(
         what,
         [
-            ".on_click: no role and no name",
-            r#""arm" .on_mouse_down: no role and no name"#,
+            r#""pub" .on_click: no name"#,
+            ".on_click: no role, no name",
+            r#""arm" .on_mouse_down: no role, no name, no press action"#,
         ]
     );
     let lines: Vec<usize> = scan("x.rs", src).into_iter().map(|h| h.line).collect();
     assert_eq!(
         lines,
-        [10, 13],
-        "the closure's handler (line 10) and the arm's (13)"
+        [4, 10, 13],
+        "the text child (line 4), the closure's handler (10) and the arm's (13)"
     );
 }
 
@@ -334,6 +360,36 @@ fn f() {
             .into_iter()
             .map(|h| h.what)
             .collect::<Vec<_>>(),
-        [".on_click: no role and no name"]
+        [".on_click: no role, no name"]
+    );
+}
+
+#[test]
+fn a_dropped_role_an_empty_label_and_a_mouse_down_alone_fall_short() {
+    let src = r#"
+fn f() {
+    let a = div().role(Role::GenericContainer).aria_label("Row").on_click(go);
+    let b = div().role(Role::Button).aria_label("").on_click(go);
+    let c = div().role(Role::Button).aria_label("Tab").on_mouse_down(MouseButton::Left, go);
+    let d = div()
+        .role(Role::Button)
+        .aria_label(label)
+        .on_mouse_down(MouseButton::Left, keep_focus)
+        .on_click(go);
+    let e = div()
+        .role(Role::Button)
+        .aria_label("Tab")
+        .on_mouse_down(MouseButton::Left, go)
+        .on_a11y_action(Action::Click, go);
+}
+"#;
+    let what: Vec<String> = scan("x.rs", src).into_iter().map(|h| h.what).collect();
+    assert_eq!(
+        what,
+        [
+            ".on_click: no role",
+            ".on_click: no name",
+            ".on_mouse_down: no press action",
+        ]
     );
 }
