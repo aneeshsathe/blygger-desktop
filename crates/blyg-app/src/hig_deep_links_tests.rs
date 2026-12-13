@@ -302,8 +302,11 @@ fn services_law_of(
 fn one_link(line: &str) -> Result<(), String> {
     let rest = line.strip_prefix("> — [").ok_or("doesn't start `> — [`")?;
     let b = rest.as_bytes();
+    // A `]` is escaped by an odd run of backslashes before it: `\\]`
+    // is an escaped backslash, then the title's end.
+    let escaped = |i: usize| b[..i].iter().rev().take_while(|&&c| c == b'\\').count() % 2 == 1;
     let end = (0..b.len().saturating_sub(1))
-        .find(|&i| b[i] == b']' && b[i + 1] == b'(' && (i == 0 || b[i - 1] != b'\\'))
+        .find(|&i| b[i] == b']' && b[i + 1] == b'(' && !escaped(i))
         .ok_or("has no `](`")?;
     let d = rest[end + 2..]
         .strip_suffix(')')
@@ -617,6 +620,18 @@ fn the_breakouts_are_caught() {
         );
         assert_eq!(services_law("Scarcity.", url), Ok(()));
     }
+}
+
+/// The instance the property found at integration: an address whose
+/// host is a backslash. Its title is `\\` (an escaped backslash), so the
+/// `]` after it ends the title; a checker that read any backslash before
+/// a `]` as escaping it found no link.
+#[test]
+fn an_escaped_backslash_ends_the_title() {
+    assert_eq!(one_link("> — [\\\\](https://\\:)"), Ok(()));
+    assert_eq!(services_law("!", "https://\\:"), Ok(()));
+    // A `]` after one backslash is escaped, and the line has no link.
+    assert_eq!(one_link("> — [a\\](b)"), Err("has no `](`".into()));
 }
 
 /// The provider at 0.34.0 passes as a listed entry; a URL handler that
