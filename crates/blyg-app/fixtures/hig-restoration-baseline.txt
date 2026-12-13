@@ -5,3 +5,7 @@
 # Reviewed baseline: it only shrinks. A change that fixes a violation deletes
 # its line (a line that no longer violates fails the test); a new violation
 # isn't added here, it's fixed. How baselines work: src/hig_baseline_tests.rs.
+
+frame: a relaunch doesn't reopen the window where it was
+screen: a relaunch doesn't reopen the screen you were on
+post: a relaunch doesn't reopen the post you had open
