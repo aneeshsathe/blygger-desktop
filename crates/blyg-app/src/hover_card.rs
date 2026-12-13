@@ -104,6 +104,10 @@ pub enum Place {
 pub struct Card {
     pub id: String,
     pub title: String,
+    /// --- title marks --- `title` with its struck, raised, lowered and
+    /// highlighted words as styles, drawn instead of it when there is one
+    /// (`crate::title_marks`).
+    pub title_spans: Option<std::rc::Rc<[blyg_render::Span]>>,
     /// "You · ≡ thread · v3", "Lin · lin.example.org · v2".
     pub meta: String,
     /// The first lines of the post as it is now, when they may be shown.
@@ -237,6 +241,7 @@ pub fn row_card(
     Card {
         id: r.remote_id.to_string(),
         title,
+        title_spans: crate::title_marks::spans(&r.content_md, false),
         meta: meta.join(" · "),
         excerpt,
         blocks,
@@ -299,6 +304,7 @@ pub fn own_card(i: &Item, quote: bool) -> Card {
             .map(|s| s.0.clone())
             .unwrap_or_default(),
         title,
+        title_spans: crate::title_marks::spans(&i.content_md, false),
         meta: meta.join(" · "),
         excerpt,
         blocks,
@@ -327,6 +333,7 @@ pub fn unheld_card(id: &str, origin: Option<&str>, cited: Option<&Cited>, quote:
             Some(h) => format!("A post on {h}"),
             None => "A post not held on this Mac".to_string(),
         },
+        title_spans: None,
         meta,
         excerpt: cited
             .and_then(|c| c.excerpt.clone())
@@ -440,7 +447,13 @@ pub(crate) fn card_body(card: &Card, p: Palette, ui_font: SharedString) -> Div {
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_size(px(13.))
                 .line_clamp(2)
-                .child(card.title.clone()),
+                .map(|d| match &card.title_spans {
+                    Some(t) => d.child(crate::excerpt::styled(
+                        t,
+                        &crate::excerpt::look(p, 13., 2., p.ink),
+                    )),
+                    None => d.child(card.title.clone()),
+                }),
         )
         .when(!card.meta.is_empty(), |d| {
             d.child(

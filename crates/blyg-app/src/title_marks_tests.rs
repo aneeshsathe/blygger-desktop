@@ -97,7 +97,7 @@ fn a_reader_rows_title_draws_its_marks(cx: &mut TestAppContext) {
         .into_iter()
         .find(|r| r.remote_id == ADA_MARKS)
         .expect("the marks sample");
-    assert_marks_drawn(&rvm::row_title_spans(&r));
+    assert_marks_drawn(&crate::title_marks::row(&r));
     // A quote of it is written with the marks as typed.
     assert!(rvm::quote_label(&r).contains("~~tide~~"));
 }
@@ -111,7 +111,7 @@ fn a_posts_list_title_draws_its_marks(cx: &mut TestAppContext) {
         .into_iter()
         .find(|i| i.content_md.starts_with(OWN_MARKS))
         .expect("the own marks sample");
-    assert_marks_drawn(&crate::vm::item_title_spans(&item));
+    assert_marks_drawn(&crate::title_marks::item(&item));
     // Its label, as a link to it writes it, keeps the marks as typed.
     assert!(crate::vm::item_title(&item).contains("~~tide~~"));
 }

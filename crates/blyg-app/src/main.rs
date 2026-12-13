@@ -47,6 +47,7 @@ mod settings;
 mod test_wait;
 mod theme;
 mod theme_ext; // --- themes --- (chrome surfaces: sheets, popovers, fields)
+mod title_marks; // --- title marks --- (studio 0.80)
 mod update;
 mod vm;
 #[cfg(test)]
@@ -63,10 +64,10 @@ mod image_fit_tests;
 #[cfg(test)]
 mod settings_0_78_tests;
 #[cfg(test)]
-mod title_marks_tests;
-#[cfg(test)]
 #[path = "app/text_blocks_tests.rs"]
 mod text_blocks_tests;
+#[cfg(test)]
+mod title_marks_tests;
 #[cfg(test)]
 #[path = "app/tk_position_tests.rs"]
 mod tk_position_tests;

@@ -867,6 +867,7 @@ impl MainView {
         Card {
             id: s.id.clone(),
             title: s.title.clone(),
+            title_spans: None,
             meta: format!("{} · {}", s.who, kind_word(s.kind)),
             excerpt: clip_excerpt(text),
             blocks: Vec::new(),

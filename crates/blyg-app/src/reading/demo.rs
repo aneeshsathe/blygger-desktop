@@ -381,6 +381,23 @@ impl MainView {
             (Scene::RdNewFolder, 1) => self.open_folder_sheet(None, None, window, cx),
             // --- maths --- Ada's post with formulas, in the reader (the
             // WebView: MathML redrawn from each formula's TeX).
+            // --- title marks --- Ada's thread, newest, its title's marks
+            // drawn; the Stream shows it first; your draft heads the posts.
+            (Scene::RdTitleMarks | Scene::RdStreamTitleMarks, 0) => {
+                if let Some(f) = &self.fake {
+                    f.add_title_marks_sample();
+                }
+                self.show_view(View::Reading, window, cx)
+            }
+            (Scene::RdTitleMarks, 1) => {
+                open(self, crate::fake::title_marks_seed::ADA_MARKS, window, cx)
+            }
+            (Scene::RdTitleMarksPosts, 0) => {
+                if let Some(f) = &self.fake {
+                    f.add_title_marks_sample();
+                }
+                self.show_view(View::Posts, window, cx)
+            }
             (Scene::RdMaths, 0) => self.show_view(View::Reading, window, cx),
             (Scene::RdMaths, 1) => open(self, crate::fake::maths_seed::ADA_MATHS, window, cx),
             // Reply to Ada's maths post, then select her first paragraph,

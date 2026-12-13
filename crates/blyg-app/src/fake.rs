@@ -48,6 +48,8 @@ pub mod background_seed;
 pub mod maths_seed;
 // --- render --- studio 0.64.1 provenance, lazy quotes, comments
 pub mod render_seed;
+// --- title marks --- (studio 0.80)
+pub mod title_marks_seed;
 
 // The fake's `Backend` answers, one file per feature: inherent
 // `impl FakeBackend` methods named as the trait's (build_forwarding.rs).
