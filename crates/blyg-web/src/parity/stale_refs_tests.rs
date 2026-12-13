@@ -472,3 +472,24 @@ fn a_blocked_rows_reason_is_said_once() {
     assert_eq!(rows[0]["line"], "quoted passage removed");
     assert_eq!(rows[0]["classes"], json!([]), "said in the line already");
 }
+
+/// P4: a flag's title is the thread's as the rows name it (the blyg's
+/// queue quotes a heading-less one, “like this”), so one thread reads the
+/// same everywhere on the page.
+#[test]
+fn a_flag_is_titled_as_its_row_is() {
+    let mut b = listed(ALL_OPS);
+    let body = json!({ "entries": [
+        { "id": "e1", "kind": "flag", "thread": C, "title": "“Quoted by the queue.”", "created": "2026-11-06T11:00:01Z",
+          "quote": { "id": "q1", "oldText": "a", "newText": "b", "label": "same-meaning" } },
+    ]});
+    b.sr_queue_loaded(200, &body.to_string());
+    let row = v(b.upd_view())["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["sid"] == C)
+        .unwrap()["title"]
+        .clone();
+    assert_eq!(v(b.sr_view(NOW))["flags"][0]["title"], row);
+}
