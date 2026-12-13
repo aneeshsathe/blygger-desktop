@@ -212,8 +212,8 @@ fn a_list_read_again_works_out_only_the_new_excerpts() {
     assert_eq!(made() - first, 1, "one row came in: one excerpt worked out");
     // A row whose text changed is worked out again, whatever its version.
     let mut changed: Value = serde_json::from_str(&rows(21)).unwrap();
-    changed[0]["contentMd"] = json!("Invented note a1, rewritten");
-    changed[0]["contentHtml"] = json!("<p>Invented note a1, rewritten</p>");
+    changed[0]["contentMd"] = json!("Invented note a1\n\nA rewritten line.");
+    changed[0]["contentHtml"] = json!("<p>Invented note a1</p>\n<p>A rewritten line.</p>");
     b.live_reading(&changed.to_string(), "[]");
     let page = v(b.reading_page(NOW, "", false, 100));
     assert_eq!(made() - first, 2, "the changed row's excerpt is new");

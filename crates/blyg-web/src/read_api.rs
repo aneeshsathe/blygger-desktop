@@ -270,18 +270,24 @@ fn author(r: &ReadingItem) -> String {
 }
 
 impl Burrow {
-    /// The stream's excerpt for `r`, made once per version.
+    /// The stream's excerpt for `r`, made once per text: kept by a
+    /// fingerprint of what it's made from (the version, the title, the
+    /// Markdown and the HTML), so a list read again works out only the
+    /// rows that are new or changed. Each one renders the post's Markdown,
+    /// which is most of what a cold open spends drawing the stream.
     fn excerpt_of(&self, r: &ReadingItem, title: &str) -> String {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (r.version, title, &r.content_md, &r.content_html).hash(&mut h);
+        let print = h.finish();
         let key = key_of(r);
-        if let Some((v, e)) = self.excerpts.borrow().get(&key)
-            && *v == r.version
+        if let Some((p, e)) = self.excerpts.borrow().get(&key)
+            && *p == print
         {
             return e.clone();
         }
         let e = excerpt(r, title);
-        self.excerpts
-            .borrow_mut()
-            .insert(key, (r.version, e.clone()));
+        self.excerpts.borrow_mut().insert(key, (print, e.clone()));
         e
     }
 

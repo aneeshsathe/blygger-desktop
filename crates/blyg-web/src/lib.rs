@@ -357,10 +357,11 @@ pub struct Burrow {
     /// path's last body and ETag, and whether the counters are gone.
     /// Not persisted: a load asks its first refresh unconditionally.
     cond: live::Conditional,
-    /// Each reading row's stream excerpt, by key, for the version it was
-    /// made from: rendering thousands of posts' Markdown on every redraw
-    /// was most of a phone's redraw.
-    excerpts: std::cell::RefCell<std::collections::HashMap<String, (u32, String)>>,
+    /// Each reading row's stream excerpt, by key, with a fingerprint of
+    /// the text it was made from (`read_api` `excerpt_of`): rendering
+    /// thousands of posts' Markdown on every redraw was most of a phone's
+    /// redraw.
+    excerpts: std::cell::RefCell<std::collections::HashMap<String, (u64, String)>>,
     /// --- web 0.80 --- what each stub answers, by its key, worked out once
     /// per change of the rows (`read_api` `irt_of`): a target imported
     /// after its reply is labelled from the next change on.

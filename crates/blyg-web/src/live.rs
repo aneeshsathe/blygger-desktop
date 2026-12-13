@@ -747,7 +747,11 @@ impl Burrow {
         // been sent yet stay on top (`overlay_reading`).
         self.store.read.clear();
         self.store.hopped.clear();
-        self.excerpts.borrow_mut().clear();
+        // Excerpts are kept by their text (`excerpt_of`): only the rows
+        // that went are dropped. Working them all out again cost a cold
+        // open ~80 ms, and every sync that moved the list as much.
+        let held: HashSet<String> = self.rd.rows.iter().map(crate::read_api::key_of).collect();
+        self.excerpts.borrow_mut().retain(|k, _| held.contains(k));
         self.reading_dirty = true;
         self.overlay_reading();
         // --- new notice --- what came in since this browser last looked.
