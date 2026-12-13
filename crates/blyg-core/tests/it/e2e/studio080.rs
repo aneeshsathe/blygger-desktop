@@ -103,8 +103,11 @@ fn run_now_refreshes_a_thread_and_flags_its_quote() {
     assert_eq!(flag.run_id.as_deref(), Some(run.id.as_str()));
     let q = flag.quote.as_ref().expect("a flag's quote");
     assert!(q.id.eq_ignore_ascii_case(&frag_sid), "{q:?}");
-    assert_ne!(q.old_text, q.new_text, "{q:?}");
-    assert!(q.new_text.contains("Freshly"), "{q:?}");
+    // A partial quote's flag holds the passage, before and after: here
+    // the passage stayed as it was while the source around it moved on.
+    assert_eq!(q.old_text, "It is painted green.", "{q:?}");
+    assert_eq!(q.new_text, q.old_text, "{q:?}");
+    assert_eq!(q.origin, None, "your own fragment: no origin");
     let (_, raw) = owner("GET", &e2e().url, "/api/editorial-queue", None);
     let entry = raw["entries"]
         .as_array()
@@ -335,7 +338,7 @@ fn in_response_to_reads_as_the_studio_reads_it() {
     let (st, raw) = owner(
         "GET",
         &e.url,
-        &format!("/api/reading?sub={}&limit=100", sub.id),
+        &format!("/api/reading?sub={}&limit=50", sub.id),
         None,
     );
     assert_eq!(st, 200, "{raw}");
@@ -346,7 +349,7 @@ fn in_response_to_reads_as_the_studio_reads_it() {
     for (rid, quoted) in replies.iter().zip([true, false]) {
         let theirs = entries
             .iter()
-            .find(|x| x["key"].as_str().is_some_and(|k| k.ends_with(rid.as_str())))
+            .find(|x| x["imported"]["remoteId"] == rid.as_str())
             .unwrap_or_else(|| panic!("{rid} in {raw}"))["inResponseTo"]
             .clone();
         let ours = me
