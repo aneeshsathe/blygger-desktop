@@ -186,6 +186,47 @@ fn the_list_that_moved_waits_for_its_rank() {
     assert_eq!(b.wr_rank_plan(3), "null", "and then nothing is held");
 }
 
+/// Opening on Reading spent ~190 ms of a 200-290 ms long task in
+/// `reading_page`, ~160 of it working out excerpts (each renders the
+/// post's Markdown, linkify and all), and a sync that read the list again
+/// worked every shown excerpt out again: the install threw the excerpts
+/// away, though each is kept by its row's version. A list read again works
+/// out only the excerpts of rows that are new or changed.
+#[test]
+fn a_list_read_again_works_out_only_the_new_excerpts() {
+    let made = || crate::read_api::EXCERPTS_MADE.with(std::cell::Cell::get);
+    let mut b = live();
+    let rows = |n: u32| {
+        Value::Array(
+            (1..=n)
+                .map(|i| row("a", &format!("a{i}"), &format!("2026-10-{:02}T09:00:00Z", i)))
+                .collect(),
+        )
+        .to_string()
+    };
+    b.live_reading(&rows(20), "[]");
+    let _ = b.reading_page(NOW, "", false, 100);
+    let first = made();
+    b.live_reading(&rows(21), "[]");
+    let _ = b.reading_page(NOW, "", false, 100);
+    assert_eq!(made() - first, 1, "one row came in: one excerpt worked out");
+    // A row whose text changed is worked out again, whatever its version.
+    let mut changed: Value = serde_json::from_str(&rows(21)).unwrap();
+    changed[0]["contentMd"] = json!("Invented note a1, rewritten");
+    changed[0]["contentHtml"] = json!("<p>Invented note a1, rewritten</p>");
+    b.live_reading(&changed.to_string(), "[]");
+    let page = v(b.reading_page(NOW, "", false, 100));
+    assert_eq!(made() - first, 2, "the changed row's excerpt is new");
+    assert!(
+        page["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["excerpt"].as_str().unwrap_or("").contains("rewritten")),
+        "and shown"
+    );
+}
+
 #[test]
 fn rows_below_the_pages_read_follow_them() {
     let mut b = live();

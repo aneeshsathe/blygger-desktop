@@ -146,12 +146,21 @@ const LOCAL: &str = r#"{"local":true}"#;
 pub const STUB_UNMATCHED: &str = "That passage could not be matched to the version this node \
      holds, so the stub quotes the whole post. Choose the passage in the stub editor.";
 
+#[cfg(test)]
+thread_local! {
+    /// How many excerpts were worked out (each renders the post's
+    /// Markdown): counted where the work is done, for the work tests.
+    pub(crate) static EXCERPTS_MADE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// The post's text without its markup, for the stream's excerpt: its own
 /// words after the title (studio 0.80.0's rule, `excerpt_from_html`): a
 /// block quoted from another item is left out, unless the post is only
 /// that, and struck, raised and lowered text and images stay visible.
 fn excerpt(r: &ReadingItem, title: &str) -> String {
     const CHARS: usize = 220;
+    #[cfg(test)]
+    EXCERPTS_MADE.with(|n| n.set(n.get() + 1));
     let md = r.content_md.trim();
     // A thread's title is its first line, `# Title`, and `title` is that
     // line's *plain* text: compare the two the same way, or a heading
