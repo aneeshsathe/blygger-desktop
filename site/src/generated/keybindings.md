@@ -104,7 +104,7 @@
 | ⌘] | Browser pane: forward |  |
 | ⌘R | Browser pane: reload (or stop) |  |
 | ⌘L | Browser pane: edit the address |  |
-| ⇧⌘X | Browser pane: clip the page (or the passage selected on it) into the draft | Post › Clip Page to Draft |
+| ⌃⌘K | Browser pane: clip the page (or the passage selected on it) into the draft | Post › Clip Page to Draft |
 
 ### On a browser macro's Preview and Post sheets
 

@@ -67,7 +67,7 @@ pub enum Key {
     LineageRing,
     /// ⌘N (New Post): an empty editor.
     NewPost,
-    /// ✂ Clip or ⇧⌘X in the browser pane.
+    /// ✂ Clip or ⌃⌘K in the browser pane.
     Clip,
     /// The ⌃⌘P Extensions palette is open.
     ExtPalette,
@@ -1896,11 +1896,11 @@ pub const STEPS: &[Step] = &[
         since: "0.10.0",
         title: ui_text("✂ Clip a page into your draft"),
         caption: ui_text(
-            "⇧⌘X, or ✂ Clip in the pane's bar, quotes the page (or the passage you \
+            "⌃⌘K, or ✂ Clip in the pane's bar, quotes the page (or the passage you \
                   selected on it) in your draft, with its title and link. Clip the sample.",
         ),
         keys: &[Key::Clip],
-        key_label: ui_text("⇧⌘X"),
+        key_label: ui_text("⌃⌘K"),
         region: Region::BrowserChrome,
         button: None,
         setup: Setup::Browser,

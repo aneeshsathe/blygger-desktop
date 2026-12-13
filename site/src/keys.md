@@ -9,9 +9,13 @@ is Redo there. Ctrl+Alt is AltGr on Windows, which types a character on many
 layouts, so the ⌥⌘ keys that would type one move: focus mode Ctrl+Shift+F,
 shelving Ctrl+Shift+A, a change note Ctrl+Shift+E, Quote into a thread
 Ctrl+Shift+Q, Link post Ctrl+Shift+I, the quote tray Ctrl+Shift+T, Nearby
-Ctrl+Shift+U, Stream and Reader Alt+1 and Alt+2, the sources pane Alt+S; the
-blyg switcher is Ctrl+Shift+L and the blygs Ctrl+Shift+1…9. Discard changes
-has no key: use Menu › Post › Discard Changes… or the toolbar.
+Ctrl+Shift+U, Stream and Reader Alt+1 and Alt+2, the sources pane Alt+S, the
+Agentic feed's edition Ctrl+Shift+J; Regenerate (⇧⌘E) is Ctrl+Shift+X; the
+blyg switcher is Ctrl+Shift+L and the blygs Ctrl+Shift+1…9. Three keys a Mac
+gives other jobs stay as they were on Windows: the command palette (⌃⌘P) is
+Ctrl+Shift+P, Publish Trail (⇧⌘T) Ctrl+Alt+T, and Clip Page (⌃⌘K)
+Ctrl+Shift+C. Discard changes has no key: use Menu › Post › Discard
+Changes… or the toolbar.
 The app's tooltips, menu and `+list-keybinds` show the Windows
 keys.
 

@@ -1240,10 +1240,12 @@ pub fn mac_table() -> Vec<Keybind> {
             "Browser pane: edit the address",
             None
         ),
-        // --- capture --- (⇧⌘X: the page cut out, ✂. Not ⇧⌘C, the HIG's Show
-        // Colors. Ctrl+Shift+C on Windows, see WINDOWS_OVERRIDES)
+        // --- capture --- (⌃⌘K: clipping quotes the page in your draft, and K
+        // is the quote keys' letter: ⌘K Quote, ⌥⌘K the tray. Not ⇧⌘C, the
+        // HIG's Show Colors, nor ⇧⌘X, strikethrough's usual key elsewhere.
+        // Ctrl+Shift+C on Windows, see WINDOWS_OVERRIDES)
         kb!(
-            "cmd-shift-x",
+            "ctrl-cmd-k",
             Browser,
             ClipPage,
             "Browser pane: clip the page (or the passage selected on it) into the draft",
@@ -1548,10 +1550,10 @@ const WINDOWS_OVERRIDES: &[(&str, &str)] = &[
     // --- palette --- --- trails --- --- capture --- The Mac keys left ⇧⌘P,
     // ⌥⌘T and ⇧⌘C, which the HIG reserves on a Mac; Windows reserves none of
     // them, so it keeps them. ⌃⌘P would fold into Ctrl+P (Print), ⇧⌘T into
-    // Ctrl+Shift+T (the tray), ⇧⌘X into Ctrl+Shift+X (Regenerate).
+    // Ctrl+Shift+T (the tray), ⌃⌘K into Ctrl+K (Quote).
     ("ctrl-cmd-p", "ctrl-shift-p"),
     ("cmd-shift-t", "ctrl-alt-t"),
-    ("cmd-shift-x", "ctrl-shift-c"),
+    ("ctrl-cmd-k", "ctrl-shift-c"),
     // BLYGGER_FAKE's two (Polish ó and ć): function keys type nothing.
     ("ctrl-alt-cmd-o", "ctrl-shift-f11"),
     ("ctrl-alt-cmd-c", "ctrl-shift-f12"),
@@ -1559,8 +1561,8 @@ const WINDOWS_OVERRIDES: &[(&str, &str)] = &[
 
 /// The pure part of `platform_key`.
 pub fn respell_for_windows(key: &str) -> String {
-    // In any modifier order: a hint's ⇧⌘X reads as `shift-cmd-x`, the
-    // table's row as `cmd-shift-x`.
+    // In any modifier order: a hint's ⇧⌘E reads as `shift-cmd-e`, the
+    // table's row as `cmd-shift-e`.
     let n = normalize(key);
     if let Some((_, win)) = WINDOWS_OVERRIDES
         .iter()
@@ -2557,8 +2559,8 @@ mod tests {
         assert_eq!(respell_for_windows("cmd-l"), "ctrl-l");
         assert_eq!(respell_for_windows("cmd-shift-,"), "ctrl-shift-,");
         assert_eq!(respell_for_windows("ctrl-alt-cmd-t"), "ctrl-alt-t");
-        // An override holds in a hint's modifier order too (⇧⌘X).
-        assert_eq!(respell_for_windows("shift-cmd-x"), "ctrl-shift-c");
+        // An override holds in a hint's modifier order too (⇧⌘E).
+        assert_eq!(respell_for_windows("shift-cmd-e"), "ctrl-shift-x");
         assert_eq!(respell_for_windows("cmd--"), "ctrl--");
         assert_eq!(respell_for_windows("cmd-shift--"), "ctrl-shift--");
         assert_eq!(respell_for_windows("alt-up"), "alt-up");

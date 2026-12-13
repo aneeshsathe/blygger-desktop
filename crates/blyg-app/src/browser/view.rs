@@ -31,7 +31,7 @@ gpui_kit::actions!(
         BrowserForward,
         BrowserReload,
         BrowserAddress,
-        /// --- capture --- ⇧⌘X / Post › Clip Page to Draft / "✂ Clip".
+        /// --- capture --- ⌃⌘K / Post › Clip Page to Draft / "✂ Clip".
         ClipPage
     ]
 );
@@ -1545,7 +1545,7 @@ impl MainView {
                     "browser-clip",
                     "✂ Clip",
                     has_page || tour_page,
-                    crate::keymap::hint("Clip the page (or the passage selected on it) into your draft, with its link  ⇧⌘X"),
+                    crate::keymap::hint("Clip the page (or the passage selected on it) into your draft, with its link  ⌃⌘K"),
                 )
                 .on_mouse_down(MouseButton::Left, keep_selection())
                 .on_click(cx.listener(|this, _, window, cx| this.browser_clip(window, cx))),
