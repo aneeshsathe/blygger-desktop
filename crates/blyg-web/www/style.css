@@ -108,6 +108,10 @@ kbd{font:500 .74rem Inter,system-ui,sans-serif;display:inline-block;min-width:1.
    covered Publish and the editor bar, the next thing you reach for. */
 .toast{position:absolute;left:50%;top:44px;translate:-50% 0;background:var(--c-toast);color:var(--c-toast-ink);font:12.5px/1.45 Inter,system-ui,sans-serif;padding:9px 12px;border-radius:var(--radius);opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;max-width:min(80%,420px);z-index:6}
 .toast.show{opacity:1;transform:none}
+/* Above the reading panel (60) and the writing sheet (70-72), under the
+   sign-in (1000): a toast said while one is open (core.js `toast`). */
+.toast-over{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));translate:-50% 0;background:var(--c-toast);color:var(--c-toast-ink);font:13px/1.45 Inter,-apple-system,system-ui,sans-serif;padding:9px 12px;border-radius:var(--radius,8px);opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;max-width:min(92vw,460px);text-align:center;z-index:200;box-shadow:0 8px 24px -8px rgba(0,0,0,.4)}
+.toast-over.show{opacity:.96;transform:none}
 .toast small{opacity:.75}
 .toast a{color:#9cc8ff;text-decoration:underline}
 .edbar .pri.idle{opacity:.45;filter:saturate(.3)}

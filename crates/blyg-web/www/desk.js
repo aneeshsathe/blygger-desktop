@@ -386,11 +386,13 @@ async function readAction(a, key = rcur, passage = '') {
   if (!key) return;
   // --- web 0.80 --- a selected passage: the blyg makes the stub.
   if (a === 'reply' && passage.trim()) {
-    const o = await (await import('./stub.js')).stubOnBlyg(key, passage, { B: S.B, call, note: (t) => toast(esc(t), 6000) });
+    const { stubOnBlyg, stubSaid } = await import('./stub.js');
+    const o = await stubOnBlyg(key, passage, { B: S.B, call, note: (t) => toast(esc(t), 6000) });
     if (o.signIn) { S.live?.signIn(); return; }
     if (o.error) { toast(esc(o.error), 4800); return; }
     if (o.id) {
-      toast('A stub quoting that passage');
+      const said = stubSaid(o);
+      if (said) toast(esc(said));
       omni.value = '';
       openSelected(); touched(); persist({ quiet: true });
       return;

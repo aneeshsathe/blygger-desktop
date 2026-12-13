@@ -291,10 +291,16 @@ export function onNearEnd(scroller, more) {
 }
 
 // ---------------------------------------------------------------- toast
-let toastT;
+let toastT, toastEl;
+/** While a panel or the sheet is open (body-level layers the desk's and
+    the phone's own toasts sit under), toasts go to `#toast-over`, above
+    them all (the 0.34.0 web pass, I1). */
+const overlayOpen = () => !!document.querySelector('#wr-panel:not([hidden]), #w-sheet:not([hidden])');
 export function toast(html, ms = 2400) {
-  const t = $(isPhone() ? '#p-toast' : '#toast');
+  const t = $(overlayOpen() ? '#toast-over' : isPhone() ? '#p-toast' : '#toast');
   if (!t) return;
+  if (toastEl && toastEl !== t) toastEl.classList.remove('show');
+  toastEl = t;
   t.innerHTML = html; t.classList.add('show');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms);
 }
@@ -790,15 +796,17 @@ export function settle(c) {
     name it in a post, which the blyg refuses. --- web 0.80 --- A stub
     leads with what it answers: `irt.excerptHtml` is the target's words
     rendered and cleaned by `sanitize_at` in Rust, so it may be innerHTML
-    (its links don't open from a card, which is one button). */
+    (its links don't open from a card, which is one button); so is
+    `titleHtml`, the title drawn as written where its marks would show
+    (src/read_api.rs `title_html`). */
 export function cardHtml(r) {
   return `<div class="swipewrap">
     ${r.own ? '' : '<div class="bgL" aria-hidden="true">✓ Read</div>'}
     <div class="acts" aria-label="Actions">${r.private ? '' : `<button type="button" data-act="quote" data-key="${esc(r.key)}">❝<small>Quote</small></button><button type="button" data-act="reply" data-key="${esc(r.key)}">↩<small>Reply</small></button>`}<button type="button" data-act="hopper" data-key="${esc(r.key)}">⊕<small>Hopper</small></button></div>
     <div class="card${r.unread ? ' unread' : ''}${r.own ? ' own' : ''}" data-key="${esc(r.key)}" tabindex="0" role="button" aria-label="${esc(r.who)}: ${esc(r.title)}">
       <div class="who">${r.unread ? '<span class="dot" aria-label="unread"></span>' : ''}<b>${esc(r.who)}</b> <span>${esc(r.host)} · ${esc(r.when)}</span>${r.glyph ? `<span class="glyph">${esc(r.glyph)}</span>` : ''}${r.badge && r.badge !== 'new' ? `<span class="badge">${esc(r.badge)}</span>` : ''}${(r.why || []).map((w) => `<span class="badge why">${esc(w)}</span>`).join('')}</div>
-      ${r.irt ? `<div class="irt"><span class="irt-h">↩ in response to <b>${esc(r.irt.label)}</b></span>${r.irt.excerptHtml ? `<div class="irt-ex">${r.irt.excerptHtml}</div>` : ''}</div>` : ''}
-      <div class="ex"><i>${esc(r.title)}</i>${r.excerpt ? ' ' + esc(r.excerpt) : ''}</div>
+      ${r.irt ? `<div class="irt"><span class="irt-h">${esc(r.irt.lead)} <b>${esc(r.irt.label)}</b></span>${r.irt.excerptHtml ? `<div class="irt-ex">${r.irt.excerptHtml}</div>` : ''}</div>` : ''}
+      <div class="ex"><i>${r.titleHtml ?? esc(r.title)}</i>${r.excerpt ? ' ' + esc(r.excerpt) : ''}</div>
       ${r.hoppers.length ? `<div class="hop">⊕ ${r.hoppers.map(esc).join(', ')}</div>` : ''}
     </div></div>`;
 }

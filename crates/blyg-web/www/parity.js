@@ -19,7 +19,7 @@
 
 import { $, S, esc, now, persist, persistReading, toast, copyText } from './core.js';
 import { call, refresh } from './live.js';
-import { wrExtend, wrScreen, wrRedraw, ensure, closePanel } from './web-reading.js';
+import { wrExtend, wrScreen, wrRedraw, ensure, closePanel, go, selOf } from './web-reading.js';
 
 const loadingP = '<p class="wr-muted">Reading it from the blyg…</p>';
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -121,6 +121,25 @@ async function updProbe(sid) {
   if (r.status === 401) S.live?.signIn();
   wrRedraw();
 }
+/** --- the 0.34.0 web pass, I6 --- A question is asked at the page's top;
+    where the press was (the sheet's place, the button) is kept and given
+    back once it's answered, whatever the answer. */
+function srAsk(s, ask, from) {
+  s.ask = { ...ask, from: { top: body()?.scrollTop ?? 0, sel: from ? selOf(from) : '' } };
+  wrRedraw();
+  const b = body();
+  if (!b) return;
+  b.scrollTop = 0;
+  $('[data-sr-yes]', b)?.focus({ preventScroll: true });
+}
+function srReturn(from) {
+  const b = body();
+  if (!from || !b) return;
+  b.scrollTop = from.top;
+  // The button pressed, else (its row gone) the outcome at the top.
+  const el = (from.sel && $(from.sel, b)) || $('.sr-latest', b);
+  el?.focus({ preventScroll: true });
+}
 /** A question asked in place before something that can't be undone. */
 const askCard = (a) => `<div class="wr-card sr-ask${a.danger ? ' bad' : ''}" role="alertdialog" aria-label="${esc(a.title)}"><div class="wr-l"><b>${esc(a.title)}</b><small>${esc(a.body)}</small></div>
   <div class="wr-acts"><button type="button" class="wr-btn ${a.danger ? 'danger' : 'pri'}" data-sr-yes autofocus>${esc(a.ok)}</button><button type="button" class="wr-btn" data-sr-no>Cancel</button></div></div>`;
@@ -159,7 +178,7 @@ function updatesScreen() {
       <button type="button" class="wr-btn danger" data-sr-act="withdraw" data-sr-sid="${esc(t.sid)}" ${busy}>Withdraw…</button></div>`;
   const rows = v.rows.map((t, i) => `${heading(t, i)}<div class="wr-card${t.failed ? ' bad' : ''}${t.needsYou ? ' sr-blocked' : ''}" data-stale-row="${esc(t.sid)}"><div class="wr-row">
       ${t.needsYou && sr.canAct ? `<input type="checkbox" class="sr-pick" data-sr-pick="${esc(t.sid)}" aria-label="Select ${esc(t.title)}" ${s.sel.has(t.sid) ? 'checked' : ''}>` : `<span class="wr-ico" aria-hidden="true">${t.needsYou ? '!' : '↻'}</span>`}
-      <div class="wr-l"><b>${esc(t.title)}</b><small${t.needsYou ? ' class="warn"' : ''}>${esc(t.line)}</small>
+      <div class="wr-l">${t.id ? `<button type="button" class="sr-title" data-sr-open="${esc(t.id)}" title="Open the thread">${esc(t.title)}</button>` : `<b>${esc(t.title)}</b>`}<small${t.needsYou ? ' class="warn"' : ''}>${esc(t.line)}</small>
       ${t.classes?.length || t.marked ? `<span class="sr-chips">${(t.classes || []).map((c) => `<span class="sr-chip warn">${esc(c)}</span>`).join('')}${t.marked ? '<span class="sr-chip">on the editing backlog</span>' : ''}</span>` : ''}
       ${!sr.canRun && t.why ? `<small class="wr-muted">${esc(t.why)}</small>` : ''}${t.failed ? `<small class="bad">${esc(t.failed)}</small>` : ''}${outcome(t.outcome)}</div>
       ${v.canProbe ? `<button type="button" class="wr-btn" data-upd-probe="${esc(t.sid)}" aria-expanded="${s.open === t.sid}">${s.open === t.sid ? '▴' : 'Quotes'}</button>` : ''}
@@ -177,14 +196,14 @@ function updatesScreen() {
       ${sr.runsError ? `<p class="bad">${esc(sr.runsError)}</p>` : ''}
       ${sr.runs.length ? `<details class="sr-runs"><summary>Last run: ${esc(sr.runs[0])}</summary><ul>${sr.runs.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></details>` : ''}
     </section>` : '';
-  const latest = sr.outcome ? `<p class="sr-latest${sr.outcome.judgment ? ' warn' : ''}" role="status"><b>${esc(sr.outcome.title)}</b>: ${esc(sr.outcome.text)}</p>` : '';
+  const latest = sr.outcome ? `<p class="sr-latest${sr.outcome.judgment ? ' warn' : ''}" role="status" tabindex="-1"><b>${esc(sr.outcome.title)}</b>: ${esc(sr.outcome.text)}</p>` : '';
   // The flags: a quote re-baked whose source's words changed, word by word.
   // `diff` is escaped HTML from src/writing.rs `diff_html` (its own <del>
   // and <ins> only), so it may be innerHTML.
   const flags = sr.flags.length ? `<section class="sr-flags"><h3 class="wr-h">Flagged, for a second look</h3>
       <p class="wr-muted">These quotes were re-baked and their source's words changed. Rewrite your own words around one if they no longer fit, or mark it fine.</p>
-      ${sr.flags.map((f) => `<div class="wr-card sr-flag"><div class="wr-row"><div class="wr-l"><b>${esc(f.title)}</b><span class="sr-chip warn">${esc(f.judged)}</span></div></div>
-        <p class="sr-diff">${f.diff}</p>
+      ${sr.flags.map((f) => `<div class="wr-card sr-flag"><div class="wr-row"><div class="wr-l"><b>${esc(f.title)}</b> <span class="sr-chip warn">${esc(f.judged)}</span></div></div>
+        ${f.unchanged ? `<p class="wr-muted sr-same">${esc(f.unchanged)}</p>` : ''}<p class="sr-diff">${f.diff}</p>
         <div class="wr-acts">${sr.canDismiss ? `<button type="button" class="wr-btn" data-sr-fine="${esc(f.id)}" ${busy}>Fine</button>` : ''}${f.open ? `<button type="button" class="wr-btn" data-sr-open="${esc(f.open)}">Open the thread</button>` : ''}</div></div>`).join('')}
     </section>` : '';
   const legacyAll = !sr.canRun && v.rows.length && v.canRefresh ? `<label class="wr-field">Version note <input name="updnote" autocomplete="off" value="${esc(v.note)}"></label>
@@ -218,15 +237,15 @@ async function srRun(scope) {
   } finally { s.busy = false; srAfter(); }
 }
 /** Notice, mark or withdraw for `sids`, asked first where it says so. */
-async function srAct(action, sids, asked = false) {
+async function srAct(action, sids, asked = false, from = null) {
   const s = wrScreen();
   const o = JSON.parse(S.B.sr_action_request(action, JSON.stringify(sids)));
   if (o.error) { toast(esc(o.error), 4200); return; }
-  if (o.confirm && !asked) { s.ask = { ...o.confirm, then: () => srAct(action, sids, true) }; wrRedraw(); return; }
+  if (o.confirm && !asked) { srAsk(s, { ...o.confirm, then: () => srAct(action, sids, true) }, from); return; }
   s.busy = true; wrRedraw();
   try {
     const r = await call(o.req.method, o.req.path, o.req.body);
-    const out = JSON.parse(S.B.sr_acted(r.status, r.body));
+    const out = JSON.parse(S.B.sr_acted(action, r.status, r.body));
     if (out.error) said(out); else toast(esc(out.toast));
     s.sel?.clear();
   } finally { s.busy = false; srAfter(); }
@@ -348,24 +367,24 @@ wrExtend({
     }
     if (d.updRefresh) { await refreshMany([d.updRefresh]); return true; }
     // --- web 0.80 --- Stale Refs
-    if ('srYes' in d) { const a = s.ask; s.ask = null; await a?.then(); return true; }
-    if ('srNo' in d) { s.ask = null; wrRedraw(); return true; }
+    if ('srYes' in d) { const a = s.ask; s.ask = null; await a?.then(); srReturn(a?.from); return true; }
+    if ('srNo' in d) { const from = s.ask?.from; s.ask = null; wrRedraw(); srReturn(from); return true; }
     if (d.srRow) { await srRun(d.srRow); return true; }
     if ('srNow' in d) { await srRun('now'); return true; }
     if ('srAll' in d) {
       const a = JSON.parse(S.B.sr_all_prompt());
-      s.ask = { title: a.title, body: a.body, ok: 'Refresh all', danger: false, then: () => srRun('all') };
-      wrRedraw();
+      srAsk(s, { title: a.title, body: a.body, ok: 'Refresh all', danger: false, then: () => srRun('all') }, t);
       return true;
     }
     if (d.srAct) {
       const sids = 'srBulk' in d ? JSON.parse(S.B.upd_view()).rows.filter((t) => t.needsYou && s.sel?.has(t.sid)).map((t) => t.sid) : [d.srSid];
-      await srAct(d.srAct, sids);
+      await srAct(d.srAct, sids, false, t);
       return true;
     }
     if (d.srFine) { await srFine(d.srFine); return true; }
     if (d.srOpen) { closePanel(); S.writing?.openOwn(d.srOpen); return true; }
-    if ('srSettings' in d) { closePanel(); S.writing?.openSettings(); return true; }
+    // Settings at Housekeeping; closed, saved or not, back here (I5).
+    if ('srSettings' in d) { closePanel(); S.writing?.openSettings({ section: 'housekeeping', then: () => go('updates') }); return true; }
     if ('updAll' in d) {
       const v = JSON.parse(S.B.upd_view());
       await refreshMany(v.rows.filter((r) => !r.why).map((r) => r.sid));
