@@ -288,7 +288,11 @@ pub fn in_fence(text: &str, at: usize) -> bool {
         let (depth, rest) = unquote_all(line);
         if blank(rest) {
             after_blank = true;
-            if depth == 0 && item.is_some_and(|(_, d)| d > 0) {
+            // Blank only after its `>` markers: a line at another quote
+            // depth than the item's (a bare `>` under `- item`, or a blank
+            // line after a quoted item) ends the item, as a line of words
+            // there does below.
+            if item.is_some_and(|(_, d)| d != depth) {
                 item = None;
             }
             continue;
