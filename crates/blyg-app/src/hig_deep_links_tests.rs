@@ -354,6 +354,38 @@ fn a_services_address_stays_in_its_link() {
     }
 }
 
+/// An address that would leave its link is left out: the quote arrives
+/// alone, as it does with no address at all.
+#[test]
+fn an_address_that_would_leave_its_link_is_left_out() {
+    let text = "Scarcity with a schedule.";
+    for url in [
+        BREAKOUT_URL,
+        SAME_LINE_URL,
+        "https://a.example/x [y](z:w)",
+        "https://a.example/\tx",
+        "https://a.example/<b>",
+        "https://a.example/\u{0}",
+    ] {
+        assert_eq!(
+            service_quote(text, Some(url)),
+            service_quote(text, None),
+            "{url:?}"
+        );
+    }
+    // A plain address, or one with parentheses, is kept.
+    for url in [
+        "https://shop.example.com/p(1)",
+        "  https://a.example/b?q=1#f\n",
+    ] {
+        assert_ne!(
+            service_quote(text, Some(url)),
+            service_quote(text, None),
+            "{url:?}"
+        );
+    }
+}
+
 proptest! {
     #[test]
     fn a_services_capture_never_panics_or_spills(
