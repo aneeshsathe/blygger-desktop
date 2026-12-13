@@ -12,3 +12,12 @@
 # function that gains or loses a write fails until reviewed again. A
 # function not listed fails; so does a line whose function no longer
 # writes without provenance.
+
+undisclosed blyg-app/src/ai/view.rs ai_accept_proofread splice_editor=1,save=1 | proofread's fixes are applied as a plain edit (splice_editor, Backend::save), so a published post never says AI touched it; 04:T7 writes them with provenance
+
+not-ai-text blyg-app/src/ai/view.rs ai_run splice_editor=1 | ⌘G's "Fill a gap here" inserts an empty [TK][/TK] at the caret; the generated text comes later through ai_done → ai_write
+not-ai-text blyg-app/src/ai/view.rs ai_reply_to create_stub=1 | creates the reply's stub (the quote of the post being answered); the drafted reply comes later through Done::Reply → ai_write
+not-ai-text blyg-app/src/ai/view.rs ai_demo_step splice_editor=1 | demo and tour scenes type sample text (a TK instruction, filler to shorten) into a fake draft
+not-ai-text blyg-app/src/ai/checkpoint.rs checkpoint_demo splice_editor=1 | a demo scene types a TK instruction into a fake draft; the fill is the blyg's, with its own provenance
+not-ai-text blyg-app/src/nearby/mod.rs nearby_link splice_editor=1 | inserts a link to a post the user picked from the Nearby drawer (embeddings find it; no text is generated)
+not-ai-text blyg-app/src/nearby/mod.rs nearby_quote splice_editor=1 | inserts a quote the user picked from the Nearby drawer, verbatim from its source

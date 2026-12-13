@@ -5,3 +5,6 @@
 #   <finding id> | <why it is still open>
 #
 # The URL scheme (04:T3 for macOS, 04:T3w for Windows) isn't built yet.
+undeclared url-scheme blygger | 04:T3 adds CFBundleURLTypes with the blygger scheme to packaging/Info.plist.in
+unhandled url-scheme blygger | 04:T3 adds the one on_open_urls handler, routing through deeplink::parse (O2)
+windows-unregistered url-scheme blygger | 04:T3w registers the scheme on Windows and forwards the URL to the running instance; Windows may follow macOS (the HIG plan's Decisions)
