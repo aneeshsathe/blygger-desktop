@@ -91,6 +91,11 @@ pub struct Pickable {
     pub title: String,
     /// Plain text, at most [`EXCERPT_CHARS`].
     pub excerpt: String,
+    /// --- excerpts as written --- The post's opening as Markdown (at most
+    /// [`EXCERPT_MD_CHARS`], whole paragraphs where they fit), for a
+    /// picker that draws the author's own formatting (studio 0.80). Empty
+    /// for a post held only as HTML: show [`Pickable::excerpt`] then.
+    pub md: String,
     /// What the picker writes as the label ([`pick_label`]): the text a bare
     /// `[[id]]` to this post shows (studio 0.47's search-hit `label`, see
     /// [`link_label`]), except that a post with no heading is labelled with
@@ -199,6 +204,29 @@ pub fn pick_label(title: Option<&str>, shows: String) -> String {
 }
 
 /// The first [`EXCERPT_CHARS`] characters of the plain text, `…` when cut.
+/// --- excerpts as written --- The longest Markdown opening a row carries.
+pub const EXCERPT_MD_CHARS: usize = 1200;
+
+/// --- excerpts as written --- A post's Markdown opening for a row to draw:
+/// whole paragraphs while they fit under [`EXCERPT_MD_CHARS`] (at least the
+/// first, clipped). The reader leaves quotes out and clamps by height.
+pub fn excerpt_md(md: &str) -> String {
+    let mut out = String::new();
+    for para in md.split("\n\n") {
+        if !out.is_empty() && out.len() + para.len() > EXCERPT_MD_CHARS {
+            break;
+        }
+        if !out.is_empty() {
+            out.push_str("\n\n");
+        }
+        out.push_str(para);
+        if out.len() >= EXCERPT_MD_CHARS {
+            break;
+        }
+    }
+    crate::text::clip(&out, EXCERPT_MD_CHARS).into_owned()
+}
+
 pub fn excerpt(md: &str) -> String {
     // Shown, never written: formulas as the text they say.
     let t = crate::model::plain_text_read(md);
@@ -223,6 +251,7 @@ pub fn mine(it: &Item, q: &PickQuery, words: &[String]) -> Option<Pickable> {
         id: sid.0.clone(),
         title: crate::model::plain_title_read(&it.content_md).unwrap_or_else(|| "Untitled".into()),
         excerpt: excerpt(&it.content_md),
+        md: excerpt_md(&it.content_md),
         label: pick_label(
             crate::model::plain_title(&it.content_md).as_deref(),
             link_label_md(&it.content_md, it.kind),
@@ -253,6 +282,7 @@ pub fn notebook(it: &Item, q: &PickQuery, words: &[String]) -> Option<Pickable> 
         id: sid.0.clone(),
         title: crate::model::plain_title_read(&it.content_md).unwrap_or_else(|| "Untitled".into()),
         excerpt: excerpt(&it.content_md),
+        md: excerpt_md(&it.content_md),
         label: pick_label(
             crate::model::plain_title(&it.content_md).as_deref(),
             link_label_md(&it.content_md, it.kind),
@@ -288,6 +318,7 @@ pub fn imported(r: &ReadingItem, blyg: bool, q: &PickQuery, words: &[String]) ->
         id: r.remote_id.to_string(),
         title: crate::model::plain_title_read(&r.content_md).unwrap_or_else(|| "…".into()),
         excerpt: excerpt(&r.content_md),
+        md: excerpt_md(&r.content_md),
         label: pick_label(
             crate::model::plain_title(&r.content_md).as_deref(),
             if r.content_html.trim().is_empty() {

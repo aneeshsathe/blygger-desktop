@@ -56,7 +56,7 @@ mod windows_keys_tests;
 #[path = "app/format_text_tests.rs"]
 mod format_text_tests;
 #[cfg(test)]
-mod excerpt_tests;
+mod excerpt_tests; // --- excerpts as written --- (studio 0.80)
 #[cfg(test)]
 mod image_fit_tests;
 #[cfg(test)]

@@ -266,6 +266,7 @@ mod unit_tests {
 #[path = "tests.rs"]
 mod ui_tests;
 
+// --- quote refresh --- Stale Refs and Settings › HOUSEKEEPING (studio 0.79).
 #[cfg(test)]
 mod housekeeping_tests;
 #[cfg(test)]

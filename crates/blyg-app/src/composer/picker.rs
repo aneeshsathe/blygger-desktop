@@ -787,6 +787,7 @@ mod tests {
                     id: "x".into(),
                     title: title.into(),
                     excerpt: excerpt.into(),
+                    md: String::new(),
                     label: label.into(),
                     source: PickSource::Mine,
                     kind: blyg_core::Kind::Fragment,

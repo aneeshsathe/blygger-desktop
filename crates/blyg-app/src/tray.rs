@@ -138,6 +138,7 @@ pub fn tray_first(items: &[TrayEntry], found: Vec<Pickable>, query: &str) -> Vec
                 id: e.id.clone(),
                 title: format!("{GLYPH} {}", e.title),
                 excerpt: held.map(|p| p.excerpt.clone()).unwrap_or_default(),
+                md: held.map(|p| p.md.clone()).unwrap_or_default(),
                 label: e.label.clone(),
                 source: held.map_or(blyg_core::PickSource::Imported, |p| p.source),
                 kind: held.map_or(Kind::Thread, |p| p.kind),
