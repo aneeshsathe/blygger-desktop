@@ -24,12 +24,12 @@
 //!   its line, and as the link's destination, holding no whitespace,
 //!   control character, `<` or `>` (a `<…>` destination ends at the first
 //!   `>`, `vm::link_destination`). Otherwise the sender's own Markdown
-//!   lands in your note, outside the quote and unseen. **It does today**:
-//!   `service_quote` refuses a non-web scheme but keeps a web address
-//!   verbatim. A newline ends the line (proptest's smallest case:
-//!   `"https://\n!"`), and `https://a.example/(>) [Read more](…)` closes
+//!   lands in your note, outside the quote and unseen. At 0.34.0 it did:
+//!   `service_quote` refused a non-web scheme but kept a web address
+//!   verbatim. A newline ended the line (proptest's smallest case:
+//!   `"https://\n!"`), and `https://a.example/(>) [Read more](…)` closed
 //!   the destination early on the same line, leaving a second, live link.
-//!   Debt `services-url-escapes-its-link`.
+//!   `service_quote` now leaves such an address out.
 //!
 //! The scan, over blyg-app's product sources:
 //!

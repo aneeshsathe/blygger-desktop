@@ -23,10 +23,19 @@ pub const CLIP_FRESH: Duration = Duration::from_secs(10);
 /// The Markdown the panel opens with for `text` selected at `url`: a
 /// blockquote, the address under it (`> — [host](url)`). `None` for an
 /// empty selection.
+///
+/// The address is whatever string the sending app chose. One holding
+/// whitespace, a control character, `<` or `>` is left out (the quote
+/// arrives alone): any of them can end the link's destination or its line
+/// early and leave the rest of the address in the note as Markdown. A
+/// real web address has none of them unencoded.
 pub fn service_quote(text: &str, url: Option<&str>) -> Option<String> {
-    let url = url
-        .map(str::trim)
-        .filter(|u| u.starts_with("https://") || u.starts_with("http://"));
+    let url = url.map(str::trim).filter(|u| {
+        (u.starts_with("https://") || u.starts_with("http://"))
+            && !u
+                .chars()
+                .any(|c| c.is_whitespace() || c.is_control() || c == '<' || c == '>')
+    });
     let title = url
         .and_then(crate::vm::url_host)
         .map(|h| h.strip_prefix("www.").unwrap_or(&h).to_string())
