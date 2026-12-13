@@ -237,6 +237,10 @@ async function refreshOnce() {
   let readWhole = plan.reading === true;
   let headMovedNow = false; // the head just read moved: install whatever the pages say
   headPage = null;
+  // The Feed's rank waits from here, not only once the head came back
+  // moved: read while the head is read, a list that moved makes it stale
+  // and it's read twice. `refresh` lets it go when the run ends.
+  if (plan.reading) S.readingIn = false;
   if (plan.reading === 'head') {
     const head = await headMoved('/api/reading/imported');
     if (head.error && head.error.code !== 'not-found') fail(head);

@@ -315,10 +315,15 @@ impl Burrow {
 #[wasm_bindgen]
 impl Burrow {
     /// Whether the blyg's rank should be read now, for a list showing
-    /// `need` rows: `{path, query, limit, rows}` (read pages until `rows`
-    /// are in, or the list ends), or `null`. Due when the Feed is
+    /// `need` rows: `{path, query, limit, rows, hold}` (read pages until
+    /// `rows` are in, or the list ends), or `null`. Due when the Feed is
     /// pace-layered on a blyg that keeps the order, and the rank is
     /// missing, older than the reading list, or shorter than the list.
+    /// `hold`: the list moved under a rank already drawn, so the stream
+    /// keeps what it shows until this read is in (web-reading.js
+    /// `rankEnsure`): drawn at once, what came in went on top and pushed
+    /// the page's last cards off, and the rank moved both back a moment
+    /// later (flow pass: 25-30 cards at subscribe's confirm).
     pub fn wr_rank_plan(&self, need: usize) -> String {
         let f = &self.wr.feed;
         if !self.is_live() || !f.kept_on_blyg || f.order() != ReaderOrder::PaceLayered {
@@ -337,6 +342,7 @@ impl Burrow {
             "query": "order=pace-layered",
             "limit": RANK_PAGE,
             "rows": rows,
+            "hold": f.rank_stale && have > 0,
         }))
     }
 

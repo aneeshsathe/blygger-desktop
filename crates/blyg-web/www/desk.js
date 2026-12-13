@@ -159,16 +159,18 @@ function renderReading() {
   const R = JSON.parse(S.B.reading_page(now(), rq, false, view === 'reading' ? rlimit : 0));
   $('#d-unread').textContent = R.unread ? String(R.unread) : '';
   if (view !== 'reading') return;
-  rkeys = R.rows.map((r) => r.key);
-  rmore = R.total > R.rows.length;
-  stepButtons();
   const host = $('#d-stream');
-  if (agDraw(host, (k) => openReading(k))) { deskSources(); return; } // --- web-agentic --- the edition
-  rankEnsure(rlimit); // --- reader order --- the blyg's rank, as deep as shown
-  drawList(host, orderBarHtml(JSON.parse(S.B.wr_order_control())) + (R.rows.length && !S.readingFill
-    ? R.rows.map(cardHtml).join('') + moreLine(R.total - R.rows.length)
-    : R.loading || S.readingFill ? LOADING_HTML
-    : `<div class="empty">${esc(R.empty || 'Nothing matches.')}</div>`), listId());
+  const shown = () => { rkeys = R.rows.map((r) => r.key); rmore = R.total > R.rows.length; stepButtons(); };
+  if (agDraw(host, (k) => openReading(k))) { shown(); deskSources(); return; } // --- web-agentic --- the edition
+  // --- reader order --- the blyg's rank, as deep as shown; a list that
+  // moved keeps what it shows until its rank is in (web-reading.js).
+  if (!rankEnsure(rlimit) || host._listId !== listId()) {
+    shown();
+    drawList(host, orderBarHtml(JSON.parse(S.B.wr_order_control())) + (R.rows.length && !S.readingFill
+      ? R.rows.map(cardHtml).join('') + moreLine(R.total - R.rows.length)
+      : R.loading || S.readingFill ? LOADING_HTML
+      : `<div class="empty">${esc(R.empty || 'Nothing matches.')}</div>`), listId());
+  }
   host.querySelector('.card.cur')?.classList.remove('cur');
   if (rcur) host.querySelector(`.card[data-key="${CSS.escape(rcur)}"]`)?.classList.add('cur');
   deskSources(); // --- web-reading --- the sources pane --- end web-reading ---
