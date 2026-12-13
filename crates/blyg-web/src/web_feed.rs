@@ -118,6 +118,9 @@ pub struct WebFeed {
     pub(crate) ranked: Option<Ranked>,
     /// The reading list was read again since the rank was.
     pub(crate) rank_stale: bool,
+    /// How many times the reading list came in: a rank read is fresh only
+    /// if no list came in after it was planned (`wr_rank_loaded_at`).
+    rank_gen: u32,
 }
 
 impl Default for WebFeed {
@@ -128,6 +131,7 @@ impl Default for WebFeed {
             kept_on_blyg: false,
             ranked: None,
             rank_stale: false,
+            rank_gen: 0,
         }
     }
 }
@@ -281,6 +285,7 @@ impl Burrow {
     /// for what came in (until then, arrivals go on top).
     pub(crate) fn rank_stale(&mut self) {
         self.wr.feed.rank_stale = true;
+        self.wr.feed.rank_gen = self.wr.feed.rank_gen.wrapping_add(1);
     }
 
     /// The Background lens was read (`order=pace-layered` when the Feed is
@@ -343,6 +348,7 @@ impl Burrow {
             "limit": RANK_PAGE,
             "rows": rows,
             "hold": f.rank_stale && have > 0,
+            "gen": f.rank_gen,
         }))
     }
 
@@ -350,6 +356,16 @@ impl Burrow {
     /// entries, a JSON array, top first); `complete`: they reached the
     /// list's end. Returns `{changed}`: whether the order it gives moved.
     pub fn wr_rank_loaded(&mut self, items_json: &str, complete: bool) -> String {
+        let generation = self.wr.feed.rank_gen;
+        self.wr_rank_loaded_at(items_json, complete, f64::from(generation))
+    }
+
+    /// [`Self::wr_rank_loaded`] for a read planned when the list was the
+    /// plan's `gen`: a list that came in since (the read was under way)
+    /// leaves the rank stale, to be read again, and the stream held.
+    /// Taken as fresh, the list was drawn with what came in on top, then
+    /// moved a frame later (flow pass: sync-reading on the phone).
+    pub fn wr_rank_loaded_at(&mut self, items_json: &str, complete: bool, generation: f64) -> String {
         let items: Vec<Value> = serde_json::from_str(items_json).unwrap_or_default();
         let keys = entry_keys(&items);
         let known: HashSet<String> = self.rd.rows.iter().map(crate::read_api::key_of).collect();
@@ -368,7 +384,9 @@ impl Burrow {
         };
         let changed = self.wr.feed.ranked.as_ref() != Some(&next);
         self.wr.feed.ranked = Some(next);
-        self.wr.feed.rank_stale = false;
+        // A small count, sent through the page as a number.
+        let asked = generation as u32;
+        self.wr.feed.rank_stale = asked != self.wr.feed.rank_gen;
         self.reading_dirty = true;
         json(&json!({ "changed": changed }))
     }

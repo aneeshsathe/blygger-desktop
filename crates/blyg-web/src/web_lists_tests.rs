@@ -242,13 +242,13 @@ fn a_rank_read_from_before_the_list_came_in_is_read_again() {
         "[]",
     );
     let plan = v(b.wr_rank_plan(4));
-    let gen = plan["gen"].as_f64().expect("the plan says which list it ranks");
+    let asked = plan["gen"].as_f64().expect("the plan says which list it ranks");
     // The list comes in again while that read is under way.
     b.live_reading(
         &json!([row("a", "a1", &at(1)), row("b", "b1", &at(2)), row("a", "a2", &at(3)), row("b", "b2", &at(4)), row("c", "c1", &at(5))]).to_string(),
         "[]",
     );
-    b.wr_rank_loaded_at(&entries(&["a|a1", "b|b2", "a|a2", "b|b1"]), true, gen);
+    b.wr_rank_loaded_at(&entries(&["a|a1", "b|b2", "a|a2", "b|b1"]), true, asked);
     let again = v(b.wr_rank_plan(5));
     assert_eq!(again["hold"], true, "read before c1 came in: not its rank");
     b.wr_rank_loaded_at(&entries(&["a|a1", "c|c1", "b|b2", "a|a2", "b|b1"]), true, again["gen"].as_f64().unwrap());
