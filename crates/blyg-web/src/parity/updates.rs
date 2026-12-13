@@ -178,6 +178,15 @@ impl Burrow {
                         })
                         .collect()
                 });
+                let line = if sections && t.needs_you() {
+                    report.blockers()
+                } else {
+                    report.line()
+                };
+                // A class the line already says isn't said again as a chip
+                // (the 0.34.0 web pass, P1).
+                let mut extra = self.sr_row_extra(report);
+                extra.classes.retain(|c| !line.contains(c));
                 UpdateRow {
                     sid: t.id.clone(),
                     id: it.as_ref().map(|i| i.local_id.0.clone()),
@@ -185,16 +194,12 @@ impl Burrow {
                         format!("Thread {}", t.id.chars().take(8).collect::<String>())
                     }),
                     needs_you: sections && t.needs_you(),
-                    line: if sections && t.needs_you() {
-                        report.blockers()
-                    } else {
-                        report.line()
-                    },
+                    line,
                     why: why_not(report, it.as_ref()),
                     quotes,
                     probe_error: probed.and_then(|p| p.as_ref().err().cloned()),
                     failed: self.parity.failed.get(&t.id).cloned(),
-                    extra: self.sr_row_extra(report),
+                    extra,
                 }
             })
             .collect();

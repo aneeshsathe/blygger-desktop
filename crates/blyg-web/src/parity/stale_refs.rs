@@ -236,19 +236,37 @@ pub fn run_line(run: &RefreshRun, now: chrono::DateTime<chrono::Utc>) -> String 
     parts.join(" · ")
 }
 
-/// "Daily at 07:00, up to 25 threads a run".
+/// "Daily at 07:00, up to 25 threads a run"; off, in studio's words
+/// (`FREQUENCY_LABEL.manual`), "Off: runs only when you press Run now".
 pub fn schedule_line(s: &QuoteRefreshSettings) -> String {
+    let how = match s.schedule.unwrap_or(Schedule::Manual) {
+        Schedule::Manual => "Off: runs only when you press Run now",
+        other => other.label(),
+    };
     format!(
-        "{}, up to {} threads a run",
-        s.schedule.unwrap_or(Schedule::Manual).label(),
+        "{how}, up to {} threads a run",
         s.limit.unwrap_or(blyg_core::quote_refresh::DEFAULT_LIMIT)
     )
 }
 
+/// What an editorial action did, said of the threads it was done to.
+fn acted_words(action: EditorialAction) -> &'static str {
+    match action {
+        EditorialAction::Notice => "Blocked quotes replaced with notices, and republished.",
+        EditorialAction::Mark => "Marked for editing (on the editing backlog).",
+        EditorialAction::Withdraw => "Withdrawn; its page now says so.",
+    }
+}
+
+/// A flagged quote whose words are the same (a partial quote whose passage
+/// held while the post around it changed): the diff would show nothing.
+pub const UNCHANGED: &str = "The passage is unchanged; the post around it changed.";
+
 /// A flag's judgement, in studio's words.
 pub fn judgement(label: &str) -> String {
     match label {
-        "not-judged" => "not judged".into(),
+        // Studio says "not judged"; plainer here (the 0.34.0 web pass, P4).
+        "not-judged" => "meaning not checked".into(),
         "same-meaning" => "same meaning".into(),
         "meaning-changed" => "meaning changed".into(),
         "reversed" => "reversed".into(),
@@ -311,6 +329,8 @@ struct Flag {
     /// The quote's words before and after, as escaped HTML with `<del>` and
     /// `<ins>` (`writing::diff_html`).
     diff: String,
+    /// [`UNCHANGED`] when the words before and after are the same.
+    unchanged: Option<&'static str>,
 }
 
 /// What `upd_view` adds to a row: its blocking quotes' classes, whether
@@ -478,6 +498,11 @@ impl Burrow {
                     .as_ref()
                     .map(|q| crate::writing::diff_html(&q.old_text, &q.new_text))
                     .unwrap_or_default(),
+                unchanged: e
+                    .quote
+                    .as_ref()
+                    .filter(|q| same_words(&q.old_text, &q.new_text))
+                    .map(|_| UNCHANGED),
             })
             .collect();
         let queue_error = match &self.parity.refs.queue {
@@ -560,9 +585,24 @@ impl Burrow {
             }
         };
         self.sr_forget();
+        // Run now and Refresh All are kept at the top too, as a row's
+        // refresh is (the 0.34.0 web pass, I1: a toast can be missed).
+        let ran = |title: &str, text: String| Latest {
+            title: title.into(),
+            text,
+            judgment: false,
+        };
         match scope {
-            "now" => json(&json!({ "toast": run_now_toast(&run) })),
-            "all" => json(&json!({ "toast": all_toast(&run) })),
+            "now" => {
+                let t = run_now_toast(&run);
+                self.parity.refs.latest = Some(ran("Run now", t.clone()));
+                json(&json!({ "toast": t }))
+            }
+            "all" => {
+                let t = all_toast(&run);
+                self.parity.refs.latest = Some(ran("Refresh All", t.clone()));
+                json(&json!({ "toast": t }))
+            }
             sid => {
                 let said = row_outcome(&run);
                 self.parity.refs.latest = Some(Latest {
@@ -607,10 +647,11 @@ impl Burrow {
         }))
     }
 
-    /// The action's answer: `{toast}`, or `{error}` naming each refusal
-    /// (one result per thread, in order). The list and the queue are read
-    /// again.
-    pub fn sr_acted(&mut self, status: u16, body: &str) -> String {
+    /// The answer to `action` (`notice`, `mark`, `withdraw`): `{toast}`
+    /// saying what was done (also kept at the top of the page), or
+    /// `{error}` naming each refusal (one result per thread, in order). The
+    /// list and the queue are read again.
+    pub fn sr_acted(&mut self, action: &str, status: u16, body: &str) -> String {
         let results = match api::read(status, body, None) {
             Ok(v) => match parse_results(&v) {
                 Some(r) => r,
@@ -629,7 +670,21 @@ impl Burrow {
             })
             .collect();
         if refused.is_empty() {
-            json(&json!({ "toast": format!("Done for {}", plural_s(results.len(), "thread")) }))
+            let title = match results.as_slice() {
+                [one] => self.sr_title(&one.thread.0),
+                many => plural_s(many.len(), "thread"),
+            };
+            let text = action_of(action)
+                .map(acted_words)
+                .unwrap_or("Done.")
+                .to_string();
+            let toast = format!("{title}: {text}");
+            self.parity.refs.latest = Some(Latest {
+                title,
+                text,
+                judgment: false,
+            });
+            json(&json!({ "toast": toast }))
         } else {
             error(&refused.join(" · "))
         }
@@ -698,4 +753,9 @@ pub(crate) fn housekeeping_patch(cur: &Value, form: &Value) -> serde_json::Map<S
         Value::Object(m) => m,
         _ => serde_json::Map::new(),
     }
+}
+
+/// The same words, spacing aside.
+fn same_words(a: &str, b: &str) -> bool {
+    a.split_whitespace().eq(b.split_whitespace())
 }

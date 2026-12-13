@@ -35,7 +35,8 @@ The web app catches up with studio 0.79 and 0.80:
   **Refresh**, which says what it did: refreshed, or that the thread needs
   your judgment. The latest outcome stays at the top. **Refresh All** first
   says what it will do and asks; **Run now** runs quote refresh as its
-  schedule would, and the last 30 runs are listed under it.
+  schedule would, and the last 30 runs are listed under it. A row's title
+  opens its thread.
 - **The editorial queue.** Quotes a run re-baked are flagged with their
   words before and after, marked word by word; **Fine** takes one off.
   Threads that need you show why, in the warning colour (source withdrawn,
@@ -46,7 +47,8 @@ The web app catches up with studio 0.79 and 0.80:
   threads a run re-bakes. Only what you change is sent.
 - **"↩ in response to …"** leads a reply's card and its full view: the post
   it answers, and, when the reply quotes nothing, that post's opening as
-  written. It opens the copy you hold, or the post on its own blyg.
+  written, and "your post" when it is yours. It opens the copy you hold, or
+  the post on its own blyg.
 - **Excerpts as written.** A card's excerpt leaves out what the post quotes
   from others, unless the post is only a quote, and keeps struck text,
   superscripts and images visible.

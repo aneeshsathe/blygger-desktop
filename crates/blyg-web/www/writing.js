@@ -707,17 +707,20 @@ export function withNote(o, text) {
   return o;
 }
 /** live.js asks: the publish request with what the sheet decided. */
-W.openSettings = () => openSettings(); // --- web 0.80 --- from Stale Refs
+W.openSettings = (o) => openSettings(o); // --- web 0.80 --- from Stale Refs
 W.publishRequest = (o) => S.B.w_publish_request(o.id, o.note ?? '', !!o.ex.generated, !!o.ex.classified, o.ex.category ?? undefined, o.ex.visibility ?? undefined);
 W.publishWarning = (r) => { const w = S.B.constructor.w_publish_warning(r.status, r.body); if (w) setTimeout(() => toast(esc(w), 6000), 5400); };
 
 // ---------------------------------------------------------------- settings
-export async function openSettings() {
+/** `section`: `housekeeping` opens at Housekeeping; `then`: called when
+    the sheet closes, saved or not (Stale Refs' Change comes back to Stale
+    Refs: the 0.34.0 web pass, I5). */
+export async function openSettings({ section, then } = {}) {
   if (live() && !J(S.B.w_settings_form()).known) {
-    if (S.B.is_offline()) { toast('Your blyg’s settings are on the blyg: this needs a connection'); return; }
+    if (S.B.is_offline()) { then?.(); toast('Your blyg’s settings are on the blyg: this needs a connection'); return; }
     const r = await call('GET', '/api/settings');
     if (r.status === 200) S.B.w_set_settings(r.body);
-    else { toast(esc(J(S.B.constructor.api_error(r.status, r.body))?.text || 'Couldn’t read the settings'), 4200); return; }
+    else { then?.(); toast(esc(J(S.B.constructor.api_error(r.status, r.body))?.text || 'Couldn’t read the settings'), 4200); return; }
   }
   const sheet = J(S.B.w_settings_form());
   const f = sheet.form;
@@ -757,13 +760,14 @@ export async function openSettings() {
     ${hk ? `<fieldset class="w-fs"><legend>Housekeeping</legend>
       <p class="w-muted">When a post you quoted gets a new version, quote refresh republishes your thread with the new words, as an ordinary version with a generated note, and flags each change on Stale Refs for a second look. A thread with unpublished edits, or whose source was withdrawn, is left for you.</p>
       <label class="w-lbl" for="ws-quoteRefresh">How often</label>
-      <select id="ws-quoteRefresh" class="w-in">${hk.options.map(([v, l]) => `<option value="${esc(v)}" ${hk.schedule === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}${hk.schedule && !hk.options.some(([v]) => v === hk.schedule) ? `<option value="${esc(hk.schedule)}" selected>As set on the blyg</option>` : ''}</select>
+      <select id="ws-quoteRefresh" class="w-in" ${section === 'housekeeping' ? 'autofocus' : ''}>${hk.options.map(([v, l]) => `<option value="${esc(v)}" ${hk.schedule === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}${hk.schedule && !hk.options.some(([v]) => v === hk.schedule) ? `<option value="${esc(hk.schedule)}" selected>As set on the blyg</option>` : ''}</select>
       <label class="w-lbl" for="ws-quoteRefreshLimit">Re-bakes per run</label>
       <select id="ws-quoteRefreshLimit" class="w-in">${hk.limits.map((n) => `<option value="${n}" ${hk.limit === n ? 'selected' : ''}>${n} threads</option>`).join('')}${hk.limit != null && !hk.limits.includes(hk.limit) ? `<option value="${+hk.limit}" selected>${+hk.limit} threads</option>` : ''}</select>
     </fieldset>` : ''}
     </form>
     <p class="w-err" id="ws-err" hidden></p>
-    <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no">Cancel</button><button type="button" class="pri" data-x="save">Save</button></div>`, { label: 'Settings' });
+    <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no">Cancel</button><button type="button" class="pri" data-x="save">Save</button></div>`, { label: 'Settings', close: then });
+  if (section === 'housekeeping') $('#ws-quoteRefresh', s)?.closest('fieldset')?.scrollIntoView({ block: 'start' });
   const save = async () => {
     const form = {
       siteTitle: $('#ws-siteTitle').value, authorName: $('#ws-authorName').value, authorBio: $('#ws-authorBio').value,

@@ -39,6 +39,13 @@ struct ReadRow {
     unread: bool,
     badge: Option<String>,
     title: String,
+    /// --- web 0.80 fixes --- The title drawn as written, where marks a
+    /// plain title keeps (`~~struck~~`, `^sup^`, `~sub~`, `==mark==`) would
+    /// show raw: a card isn't a plain destination. Rendered here and passed
+    /// through `sanitize_at`, so it may be `innerHTML`. Null when the
+    /// plain title has nothing to draw.
+    #[serde(rename = "titleHtml")]
+    title_html: Option<String>,
     excerpt: String,
     /// The lineage glyph: `↩` a reply, `⑂` a fork, `❝2` quotes two posts.
     glyph: String,
@@ -104,6 +111,9 @@ struct ReadPost {
 pub struct Irt {
     /// "↩ in response to Tide tables".
     text: String,
+    /// What comes before the label: "↩ in response to", or "↩ in response
+    /// to your post" when it answers a post of yours.
+    lead: String,
     /// The target's heading, an excerpt, "a thread"/"a fragment", or (not
     /// held here) its id and blyg.
     label: String,
@@ -349,8 +359,14 @@ impl Burrow {
             (Some(o), Some(id), None) => Some(serde_json::json!({ "origin": o, "id": id })),
             _ => None,
         };
+        let lead = if held_row.is_some_and(blyg_core::own::is_own_row) {
+            "↩ in response to your post"
+        } else {
+            "↩ in response to"
+        };
         Some(Irt {
-            text: format!("↩ in response to {label}"),
+            text: format!("{lead} {label}"),
+            lead: lead.into(),
             label,
             quoted: a.quoted,
             excerpt: a.excerpt.clone(),
@@ -667,6 +683,7 @@ impl Burrow {
                     },
                     own: blyg_core::own::is_own_row(r),
                     excerpt: self.excerpt_of(r, &title),
+                    title_html: title_html(r, &title),
                     title,
                     glyph: glyph(r),
                     hoppers: r
@@ -728,9 +745,12 @@ impl Burrow {
             (Relation::Quotes, true) => "❝ quotes a passage of",
             (Relation::Quotes, false) => "❝ quotes",
         };
+        let irt = self.irt_of(&r);
         let lineage = r
             .references()
             .into_iter()
+            // The "in response to" bar names what a stub answers: not twice.
+            .filter(|p| !(irt.is_some() && p.relation == Relation::Stubs))
             .map(|p| {
                 let held = self.row_by_post(&p.origin, &p.id);
                 let what = match held {
@@ -797,7 +817,7 @@ impl Burrow {
             web_url: if private { None } else { rvm::web_url(&r) },
             own: blyg_core::own::is_own_row(&r),
             private,
-            irt: self.irt_of(&r),
+            irt,
         })
     }
 
@@ -1231,4 +1251,30 @@ fn order_indices(rows: &[ReadingItem]) -> Vec<usize> {
         .into_iter()
         .map(|r| (std::ptr::from_ref(r).addr() - base) / size)
         .collect()
+}
+
+/// --- web 0.80 fixes --- A card's title drawn as written (`ReadRow::
+/// title_html`): only where the plain title keeps marks that would read
+/// raw, and only when its line renders as one paragraph; else `None` and
+/// the plain title is shown.
+fn title_html(r: &ReadingItem, title: &str) -> Option<String> {
+    if !title.contains(['~', '^', '=']) {
+        return None;
+    }
+    let md = blyg_core::model::strip_tk(&r.content_md);
+    let line = md
+        .lines()
+        .filter(|l| !l.trim_start().starts_with('>'))
+        .find(|l| blyg_core::plain_title(l).as_deref() == Some(title))?;
+    let t = line.trim().trim_start_matches('#').trim_start();
+    let t = t
+        .strip_prefix("- ")
+        .or_else(|| t.strip_prefix("* "))
+        .unwrap_or(t);
+    let html = blyg_render::render_markdown(t);
+    let inner = html.trim().strip_prefix("<p>")?.strip_suffix("</p>")?;
+    if inner.contains("<p>") {
+        return None;
+    }
+    Some(crate::studio::sanitize::sanitize_at(inner, &r.origin))
 }

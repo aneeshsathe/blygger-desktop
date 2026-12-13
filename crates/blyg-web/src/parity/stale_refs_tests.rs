@@ -391,9 +391,12 @@ fn every_run_and_action_leaves_its_outcome_on_the_page() {
     assert_eq!(top["text"], "Re-baked 3 quotes in 2 threads.");
 
     for (action, words) in [
-        ("mark", "Marked for editing: it's on the editing backlog."),
-        ("notice", "Blocked quotes replaced with notices, and republished."),
-        ("withdraw", "Withdrawn: its page now says so."),
+        ("mark", "Marked for editing (on the editing backlog)."),
+        (
+            "notice",
+            "Blocked quotes replaced with notices, and republished.",
+        ),
+        ("withdraw", "Withdrawn; its page now says so."),
     ] {
         let ok = v(b.sr_acted(
             action,
@@ -405,14 +408,21 @@ fn every_run_and_action_leaves_its_outcome_on_the_page() {
         assert!(!toast.contains("Done for"), "{toast}");
         let top = v(b.sr_view(NOW))["outcome"].clone();
         assert_eq!(top["text"], words, "{action}");
-        assert_eq!(top["title"], "Thread c0000000");
+        assert_eq!(
+            top["title"], "Sample changed thread on gulls",
+            "the thread's title"
+        );
     }
     let many = v(b.sr_acted(
         "mark",
         200,
-        &json!({ "results": [{ "thread": C, "ok": true }, { "thread": P, "ok": true }] }).to_string(),
+        &json!({ "results": [{ "thread": C, "ok": true }, { "thread": P, "ok": true }] })
+            .to_string(),
     ));
-    assert!(many["toast"].as_str().unwrap().starts_with("2 threads: "), "{many}");
+    assert!(
+        many["toast"].as_str().unwrap().starts_with("2 threads: "),
+        "{many}"
+    );
 }
 
 /// P2: studio's words for a schedule that's off.

@@ -362,14 +362,16 @@ function openReading(key, { keepOrder = false } = {}) {
 async function reply(key, passage = '') {
   // --- web 0.80 --- a selected passage: the blyg makes the stub.
   if (passage.trim()) {
-    const b = await (await import('./stub.js')).stubOnBlyg(key, passage, { B: S.B, call, note: (t) => toast(esc(t), 6000) });
+    const { stubOnBlyg, stubSaid } = await import('./stub.js');
+    const b = await stubOnBlyg(key, passage, { B: S.B, call, note: (t) => toast(esc(t), 6000) });
     if (b.signIn) { S.live?.signIn(); return; }
     if (b.error) { toast(esc(b.error), 4800); return; }
     if (b.id) {
       q.value = '';
       openEditor();
       touched(); persist({ quiet: true });
-      toast('A stub quoting that passage');
+      const said = stubSaid(b);
+      if (said) toast(esc(said));
       return;
     }
   }
@@ -607,12 +609,22 @@ export function initPhone() {
     const b = e.target.closest('[data-pa]'); if (!b || !readKey) return;
     const a = b.dataset.pa;
     if (a === 'quote') quote(readKey);
-    else if (a === 'reply') reply(readKey);
+    else if (a === 'reply') { const passage = picked || selectedPassage(); picked = ''; reply(readKey, passage); }
     else if (a === 'hopper') hopperSheet(readKey);
     else if (a === 'shelf') { outcome(S.B.toggle_reading_shelf(readKey)); shelfButton($('#p-shelfRA'), readKey); persist(); } // --- shelf sync ---
     else if (a === 'link') copyText(S.B.link_markup(readKey)).then((ok) => toast(ok ? 'Link copied · paste it into a post' : 'Couldn’t reach the clipboard'));
     else if (a === 'unread') { outcome(S.B.set_read(readKey, false)); persist(); renderStream(); }
   };
+  // --- web 0.80 --- Reply with text selected in the post quotes just that
+  // passage, as on the desk: read the selection before the press clears it
+  // (the 0.34.0 web pass, I3).
+  let picked = '';
+  const selectedPassage = () => {
+    const sel = window.getSelection?.();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return '';
+    return $('#p-postBody').contains(sel.getRangeAt(0).commonAncestorContainer) ? String(sel).trim() : '';
+  };
+  $('#p-pacts').addEventListener('pointerdown', (e) => { if (e.target.closest('[data-pa="reply"]')) picked = selectedPassage(); });
   $('#p-pacts').addEventListener('click', postAction);
   $('#p-pmore').addEventListener('click', postAction);
   $('#p-smaller').addEventListener('click', () => textSize(-0.1));

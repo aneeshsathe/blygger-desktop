@@ -335,6 +335,13 @@ const TITLES = {
   reading: 'Reading', // --- reader view / changelog ---
 };
 
+/** A selector for `el` by its data attributes (a button or a box the
+    redraw draws again), or '' when it has none. */
+export function selOf(el) {
+  const d = Object.entries(el?.dataset ?? {});
+  return d.map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}="${CSS.escape(v)}"]`).join('');
+}
+
 function draw({ focus = false } = {}) {
   if (!screen) return;
   $('#wr-h').textContent = screen.name === 'peek' && screen.view ? screen.view.host : TITLES[screen.name];
@@ -344,8 +351,13 @@ function draw({ focus = false } = {}) {
   // Keep what's typed and the scroll across a redraw.
   const typed = $$('input[name], textarea[name]', b).map((el) => [el.name, el.value, el === document.activeElement, el.selectionStart]);
   const top = b.scrollTop;
+  // Keep the focus too, on what's drawn again (a ticked box, the button
+  // pressed): the 0.34.0 web pass, I6.
+  const active = document.activeElement;
+  const kept = !focus && active && active !== b && b.contains(active) && !active.name ? selOf(active) : '';
   if (b._html !== html) {
     b.innerHTML = html; b._html = html;
+    if (kept) $(kept, b)?.focus({ preventScroll: true });
     for (const [n, val, had, at] of typed) {
       const el = $(`[name="${n}"]`, b);
       if (!el || el.value === val) continue;
@@ -723,8 +735,9 @@ export function opened(key, host) {
         bar.innerHTML = thumbs(JSON.parse(S.B.wr_post_extra(bar.dataset.key)).thumb);
         return;
       }
-      const a = e.target.closest('a[data-wr-id]');
-      if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); peek(a.dataset.wrOrigin, a.dataset.wrId, 'link'); }
+      // A link in the post, or the "in response to" bar's button.
+      const a = e.target.closest('[data-wr-id]');
+      if (a && (a.tagName === 'BUTTON' || (!e.metaKey && !e.ctrlKey && !e.shiftKey))) { e.preventDefault(); peek(a.dataset.wrOrigin, a.dataset.wrId, 'link'); }
     });
   }
   const content = host.querySelector('.item-content');
@@ -867,11 +880,13 @@ function irtBar(key, host) {
   const bar = document.createElement('div');
   bar.className = 'wr-irt';
   const label = esc(i.label);
-  const link = i.key ? `<a href="#" data-goto="${esc(i.key)}">${label}</a>`
-    : i.peek ? `<a href="#" data-wr-origin="${esc(i.peek.origin)}" data-wr-id="${esc(i.peek.id)}">${label}</a>`
+  // Buttons drawn as links, not links to a bare hash: the phone's router reads
+  // a move to `#` as Back (the 0.34.0 web pass, B1).
+  const link = i.key ? `<button type="button" class="irt-a" data-goto="${esc(i.key)}">${label}</button>`
+    : i.peek ? `<button type="button" class="irt-a" data-wr-origin="${esc(i.peek.origin)}" data-wr-id="${esc(i.peek.id)}">${label}</button>`
       : i.url && /^https?:\/\//i.test(i.url) ? `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">${label}</a>`
         : label;
-  bar.innerHTML = `<span class="irt-h">↩ in response to ${link}</span>${i.excerptHtml ? `<div class="irt-ex">${i.excerptHtml}</div>` : ''}`;
+  bar.innerHTML = `<span class="irt-h">${esc(i.lead)} ${link}</span>${i.excerptHtml ? `<div class="irt-ex">${i.excerptHtml}</div>` : ''}`;
   host.prepend(bar);
 }
 

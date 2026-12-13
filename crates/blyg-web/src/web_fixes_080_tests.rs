@@ -78,7 +78,13 @@ fn z_index(css: &str, sel: &str) -> i64 {
 /// held copy and the peek page open from buttons drawn as links.
 #[test]
 fn no_link_in_the_page_points_at_a_bare_hash() {
-    for name in ["web-reading.js", "core.js", "desk.js", "phone.js", "index.html"] {
+    for name in [
+        "web-reading.js",
+        "core.js",
+        "desk.js",
+        "phone.js",
+        "index.html",
+    ] {
         let src = www(name);
         assert!(!src.contains("href=\"#\""), "{name} links to #");
     }
@@ -98,7 +104,9 @@ fn no_link_in_the_page_points_at_a_bare_hash() {
 #[test]
 fn a_toast_shows_above_every_panel() {
     let html = www("index.html");
-    let over = html.find("id=\"toast-over\"").expect("a toast above panels");
+    let over = html
+        .find("id=\"toast-over\"")
+        .expect("a toast above panels");
     let phone_end = html.find("id=\"p-loading\"").unwrap();
     assert!(
         over > phone_end,
@@ -183,8 +191,8 @@ fn a_cards_drawn_title_is_sanitized() {
     );
     let c = card(&b, &format!("a|{TIDES}"));
     if let Some(html) = c["titleHtml"].as_str() {
-        assert!(!html.contains("onerror"), "{html}");
-        assert!(!html.contains("javascript:"), "{html}");
+        assert!(!html.contains("<img"), "{html}");
+        assert!(!html.contains("href=\"javascript"), "{html}");
     }
 }
 
@@ -206,12 +214,23 @@ fn a_replys_full_view_names_what_it_answers_once_and_says_your_post() {
     );
     let target = json!({ "origin": format!("{BASE}/"), "id": TIDES, "version": 1 });
     b.live_reading(
-        &json!([row("b", REPLY, "fragment", "Agreed.", "<p>Agreed.</p>", target)]).to_string(),
+        &json!([row(
+            "b",
+            REPLY,
+            "fragment",
+            "Agreed.",
+            "<p>Agreed.</p>",
+            target
+        )])
+        .to_string(),
         "[]",
     );
     let key = format!("b|{REPLY}");
     let irt = card(&b, &key)["irt"].clone();
-    assert_eq!(irt["text"], "↩ in response to your post Tide tables", "{irt}");
+    assert_eq!(
+        irt["text"], "↩ in response to your post Tide tables",
+        "{irt}"
+    );
     assert_eq!(irt["lead"], "↩ in response to your post");
     let post = v(b.open_reading(&key, NOW));
     assert_eq!(post["irt"]["lead"], "↩ in response to your post");
@@ -230,7 +249,14 @@ fn a_replys_full_view_names_what_it_answers_once_and_says_your_post() {
     let theirs = json!({ "origin": "https://a.blyg.example.com/", "id": TIDES, "version": 1 });
     b.live_reading(
         &json!([
-            row("a", TIDES, "thread", "# Tide tables\n\nHigh.", "<h1>Tide tables</h1><p>High.</p>", Value::Null),
+            row(
+                "a",
+                TIDES,
+                "thread",
+                "# Tide tables\n\nHigh.",
+                "<h1>Tide tables</h1><p>High.</p>",
+                Value::Null
+            ),
             row("b", REPLY, "fragment", "Agreed.", "<p>Agreed.</p>", theirs),
         ])
         .to_string(),
@@ -270,8 +296,11 @@ fn change_opens_housekeeping_and_comes_back_to_stale_refs() {
 fn stale_refs_keeps_its_place_and_focus_around_a_question() {
     let parity = www("parity.js");
     assert!(parity.contains("function srReturn("), "a way back");
+    // Any redraw of the panel (a ticked box, the list read again after an
+    // action) draws the focused control again focused.
+    let wr = www("web-reading.js");
     assert!(
-        parity.contains("[data-sr-pick=\""),
+        wr.contains("if (kept) $(kept, b)?.focus("),
         "focus returns to the box ticked"
     );
 }

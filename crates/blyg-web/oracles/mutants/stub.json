@@ -10,16 +10,16 @@
   {
     "id": "no-note",
     "source": "www/stub.js",
-    "find": "    note(w.toast);\n    r = await call",
-    "replace": "    r = await call",
+    "find": "    note(w.toast);\n    whole = true;\n    r = await call",
+    "replace": "    whole = true;\n    r = await call",
     "intent": "the fallback made without saying why: P2 must reject it",
     "author": "authored for the web 0.80 port: the oracle's own author, so a weak set (authored.mjs says why)"
   },
   {
     "id": "fallback-after-401",
     "source": "www/stub.js",
-    "find": "  if (r.status === 401) return { signIn: true };\n  if (r.status < 200",
-    "replace": "  if (r.status < 200",
+    "find": "  if (r.status === 401) return { signIn: true };\n  let whole = false;\n  if (r.status < 200",
+    "replace": "  let whole = false;\n  if (r.status < 200",
     "intent": "a signed-out answer followed by another request: P3 must reject it",
     "author": "authored for the web 0.80 port: the oracle's own author, so a weak set (authored.mjs says why)"
   },
@@ -30,5 +30,21 @@
     "replace": "  if (!o.req) return { id: 'local' };",
     "intent": "a stub made here reported as the blyg's: P3 must reject it",
     "author": "authored for the web 0.80 port: the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "fallback-said-as-matched",
+    "source": "www/stub.js",
+    "find": "  if (!o.id || o.whole) return null;",
+    "replace": "  if (!o.id) return null;",
+    "intent": "the fallback's note covered by “A stub quoting that passage”: P4 must reject it",
+    "author": "authored for the 0.34.0 web pass (I2): the oracle's own author, so a weak set (authored.mjs says why)"
+  },
+  {
+    "id": "whole-dropped",
+    "source": "www/stub.js",
+    "find": "  return { id: a.id, whole };",
+    "replace": "  return { id: a.id };",
+    "intent": "a fallback reported as a matched passage: P4 must reject it",
+    "author": "authored for the 0.34.0 web pass (I2): the oracle's own author, so a weak set (authored.mjs says why)"
   }
 ]
