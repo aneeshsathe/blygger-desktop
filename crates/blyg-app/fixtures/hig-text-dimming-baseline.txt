@@ -1,0 +1,7 @@
+# O1 text dimming: colours dimmed where text is drawn (`.text_color(x.opacity(..))`
+# or `.text_color(x).opacity(..)`), outside theme.rs, as of the oracle's
+# landing (`crates/blyg-app/src/hig_visual_tests/text_dimming_tests.rs`). Move
+# each into a palette token the contrast oracle measures.
+# Lines only go. A better figure fails until its line is updated; a worse
+# one fails and is fixed in the code, never by lowering the line.
+# `<file under src> | <colour> | <count> site(s)`

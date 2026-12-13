@@ -1,0 +1,7 @@
+# O1 contrast: text/ground pairs in the built-in themes under 4.5:1 today
+# (`crates/blyg-app/src/hig_visual_tests/contrast_tests.rs`). HIG plan 03, M-A
+# retunes these. Pairs the old theme.rs test held also keep its floor
+# (3:1 or 4.5:1), which no line here can lower.
+# Lines only go. A better figure fails until its line is updated; a worse
+# one fails and is fixed in the code, never by lowering the line.
+# `<theme> | <pair> | <ratio, rounded down> < <minimum>`

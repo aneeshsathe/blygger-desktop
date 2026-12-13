@@ -1,0 +1,6 @@
+# O4 concentric radii, for the listed nestings: corners rounder than
+# max(R − d, 0) today (`crates/blyg-app/src/hig_visual_tests/concentric_tests.rs`).
+# HIG plan 03, L-A fixes these.
+# Lines only go. A better figure fails until its line is updated; a worse
+# one fails and is fixed in the code, never by lowering the line.
+# `<theme> | <nesting> | r <child> > <bound> (R <parent>, d ≥ <least inset>)`
