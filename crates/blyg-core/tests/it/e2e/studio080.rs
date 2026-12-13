@@ -335,13 +335,48 @@ fn in_response_to_reads_as_the_studio_reads_it() {
     let want: Vec<&str> = replies.iter().map(String::as_str).collect();
     sync_until_held(&me, &want);
 
-    let (st, raw) = owner(
-        "GET",
-        &e.url,
-        &format!("/api/reading?sub={}&limit=50", sub.id),
-        None,
-    );
-    assert_eq!(st, 200, "{raw}");
+    // Burrow holding both replies (its sync reads `/reading/imported`) is not
+    // the studio's `/api/reading` listing them: that list can trail an import
+    // by a moment: under load, one run in three saw only the second reply. Wait
+    // for the studio's own list to name both before comparing, and if it never
+    // does, print both studio lists: that is evidence for a studio issue.
+    let read = || {
+        let (st, raw) = owner(
+            "GET",
+            &e.url,
+            &format!("/api/reading?sub={}&limit=50", sub.id),
+            None,
+        );
+        assert_eq!(st, 200, "{raw}");
+        raw
+    };
+    let lists_all = |raw: &Value| {
+        let rows = raw["entries"]
+            .as_array()
+            .or_else(|| raw["items"].as_array())
+            .cloned()
+            .unwrap_or_default();
+        replies.iter().all(|rid| {
+            rows.iter()
+                .any(|x| x["imported"]["remoteId"] == rid.as_str())
+        })
+    };
+    if !wait::poll_until(Duration::from_secs(10), Duration::from_millis(100), || {
+        lists_all(&read())
+    }) {
+        let (_, all) = owner("GET", &e.url, "/api/reading?limit=50", None);
+        let (_, imp) = owner(
+            "GET",
+            &e.url,
+            &format!("/api/reading/imported?sub={}&limit=50", sub.id),
+            None,
+        );
+        panic!(
+            "the studio's reading list never named both replies {replies:?} within 10 s \
+             (Burrow held both). Studio /api/reading: {all}\nStudio /api/reading/imported: {imp}"
+        );
+    }
+    let raw = read();
     let entries = raw["entries"]
         .as_array()
         .or_else(|| raw["items"].as_array())
