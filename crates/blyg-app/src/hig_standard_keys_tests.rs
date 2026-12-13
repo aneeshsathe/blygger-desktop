@@ -616,7 +616,7 @@ fn a_standard_key_on_its_standard_item_passes() {
 /// The three commands moved off reserved keys (the HIG plan's Decisions,
 /// 2026-12-13): ⇧⌘P was Page Setup's, ⌥⌘T Show/Hide Toolbar's, ⇧⌘C Show
 /// Colors'. On a Mac the palette is ⌃⌘P, Publish Trail ⇧⌘T and Clip Page
-/// ⇧⌘X; Windows reserves none of the old keys, so it keeps Ctrl+Shift+P,
+/// ⌃⌘K (not ⇧⌘X, strikethrough's usual key elsewhere); Windows reserves none of the old keys, so it keeps Ctrl+Shift+P,
 /// Ctrl+Alt+T and Ctrl+Shift+C.
 #[test]
 fn palette_trail_and_clip_left_the_reserved_keys() {
@@ -630,7 +630,7 @@ fn palette_trail_and_clip_left_the_reserved_keys() {
     for (action, mac, windows) in [
         ("ShowPalette", "cmd-ctrl-p", "ctrl-shift-p"),
         ("PublishTrail", "cmd-shift-t", "alt-ctrl-t"),
-        ("ClipPage", "cmd-shift-x", "ctrl-shift-c"),
+        ("ClipPage", "cmd-ctrl-k", "ctrl-shift-c"),
     ] {
         assert_eq!(
             key(Platform::Mac, action),
