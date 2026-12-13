@@ -43,7 +43,15 @@ pub enum Route<'a> {
 /// spellings of `+version` and `+help`, and any other `--option` before an
 /// action is refused: none of them starts the app, which would open the
 /// user's database and Keychain.
+///
+/// A command line holding a `blygger:` URL anywhere starts the app and runs
+/// nothing else: the URL came from outside (a link the OS hands over), and
+/// a registration that leaves `%1` unquoted, or a quote inside the URL,
+/// splits it into arguments that would otherwise read as `+actions`.
 pub fn route(args: &[String]) -> Route<'_> {
+    if args.iter().any(|a| is_scheme_url(a)) {
+        return Route::App;
+    }
     let Some(at) = args
         .iter()
         .position(|a| a.starts_with('+') || a.starts_with("--") || a == "-h" || a == "-V")
@@ -56,6 +64,12 @@ pub fn route(args: &[String]) -> Route<'_> {
         "--help" | "-h" => Route::Action("+help", rest),
         first => Route::Action(first, rest),
     }
+}
+
+/// Whether `arg` is a `blygger:` URL (the scheme is case-insensitive).
+fn is_scheme_url(arg: &str) -> bool {
+    arg.get(..8)
+        .is_some_and(|s| s.eq_ignore_ascii_case("blygger:"))
 }
 
 /// `None` when the arguments don't name a `+action` (launch the app).

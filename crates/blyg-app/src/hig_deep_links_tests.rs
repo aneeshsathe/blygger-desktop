@@ -11,12 +11,12 @@
 //!   (`blygger.exe "<url>"`), and `cli::route` reads argv first. Whenever
 //!   an argument is a `blygger:` URL, the command line must start the app
 //!   and never run a `+action` (several write: `+import-opml`,
-//!   `+copy-theme`). **It doesn't today**: `cli::route` runs the first
-//!   `+action` it finds after the URL, so a URL split into several
-//!   arguments (`blygger://capture?text=a +import-opml feeds.opml`) runs
+//!   `+copy-theme`). At 0.34.0 it didn't: `cli::route` ran the first
+//!   `+action` it found after the URL, so a URL split into several
+//!   arguments (`blygger://capture?text=a +import-opml feeds.opml`) ran
 //!   `+import-opml`. That takes a registration or a launcher that doesn't
 //!   quote `%1`, or a quote in the URL; 04:T3w writes the registration.
-//!   Debt `argv-url-runs-an-action`.
+//!   `cli::route` now starts the app whenever an argument is the URL.
 //! - **Services.** "Capture in Burrow" reads the sender's `public.url`
 //!   from its pasteboard (`capture_service.rs`), any string another app
 //!   chose, and `service_quote` puts it in the quote's attribution link
