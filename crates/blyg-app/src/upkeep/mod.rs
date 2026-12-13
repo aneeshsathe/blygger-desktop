@@ -265,3 +265,8 @@ mod unit_tests {
 #[cfg(test)]
 #[path = "tests.rs"]
 mod ui_tests;
+
+#[cfg(test)]
+mod housekeeping_tests;
+#[cfg(test)]
+mod stale_refs_tests;

@@ -56,6 +56,8 @@ mod windows_keys_tests;
 #[path = "app/format_text_tests.rs"]
 mod format_text_tests;
 #[cfg(test)]
+mod excerpt_tests;
+#[cfg(test)]
 mod image_fit_tests;
 #[cfg(test)]
 mod settings_0_78_tests;
