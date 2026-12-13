@@ -263,6 +263,9 @@ pub fn in_fence(text: &str, at: usize) -> bool {
     // The current list item's content column, and the quote depth it's in.
     let mut item: Option<(usize, usize)> = None;
     let mut after_blank = false;
+    // Whether the last line left a paragraph open: only then can a line
+    // not indented to the item's content continue it (lazily).
+    let mut para = false;
     let mut last_closed = false;
     for line in prefix.split('\n') {
         let line = line.strip_suffix('\r').unwrap_or(line);
@@ -277,6 +280,7 @@ pub fn in_fence(text: &str, at: usize) -> bool {
                     last_closed = true;
                 }
                 after_blank = false;
+                para = false;
                 continue;
             }
             // The fence's quote or list item ended on this line.
@@ -286,12 +290,24 @@ pub fn in_fence(text: &str, at: usize) -> bool {
             }
         }
         let (depth, rest) = unquote_all(line);
+        // A quote opened inside the item: its `>` is indented to the
+        // item's content column (at the item's own quote depth), so the
+        // item goes on. (A fence inside that quote isn't modelled.)
+        if let Some((c, d)) = item
+            && depth > d
+            && unquote_to(line, d).is_some_and(|r| indent_of(r) >= c)
+        {
+            after_blank = false;
+            para = !blank(rest);
+            continue;
+        }
         if blank(rest) {
             after_blank = true;
+            para = false;
             // Blank only after its `>` markers: a line at another quote
-            // depth than the item's (a bare `>` under `- item`, or a blank
-            // line after a quoted item) ends the item, as a line of words
-            // there does below.
+            // depth than the item's, not indented into it (a bare `>`
+            // under `- item`, or a blank line after a quoted item), ends
+            // the item, as a line of words there does below.
             if item.is_some_and(|(_, d)| d != depth) {
                 item = None;
             }
@@ -306,7 +322,7 @@ pub fn in_fence(text: &str, at: usize) -> bool {
         if let Some((c, _)) = item {
             if indent >= c {
                 column = c;
-            } else if after_blank || opener(rest.trim_start_matches(' ')).is_some() {
+            } else if after_blank || !para || opener(rest.trim_start_matches(' ')).is_some() {
                 item = None;
             }
         }
@@ -323,14 +339,18 @@ pub fn in_fence(text: &str, at: usize) -> bool {
                 depth,
                 column,
             });
+            para = false;
             continue;
         }
+        para = true;
         if let Some(width) = list_marker(body) {
             let c = column + lead + width;
             item = Some((c, depth));
             let inner = &body[width.min(body.len())..];
+            para = !blank(inner);
             // `- ```` opens a fence in the new item.
             if let Some(fence) = opener(inner) {
+                para = false;
                 open = Some(Open {
                     fence,
                     depth,
