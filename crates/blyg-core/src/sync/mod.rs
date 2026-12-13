@@ -10,6 +10,7 @@
 mod background; // --- background --- the studio's Background lens and choices
 mod churn; // a list that changes under every walk sits pulls out
 pub(crate) mod newer; // --- newer contract --- syncing on, removing nothing
+pub(crate) mod quote_refresh; // --- quote refresh --- what the blyg lists, noted
 mod shelf; // --- shelf sync --- the studio's synced shelf
 mod syndication; // --- syndication --- copies elsewhere, written in place
 mod trash; // --- trash --- the unsubscribe trash (studio 0.78)
@@ -925,6 +926,7 @@ impl Engine {
         self.note_background_served(); // --- background ---
         self.note_shelf_served(); // --- shelf sync ---
         self.note_trash_served(); // --- trash ---
+        self.note_quote_refresh_served(); // --- quote refresh ---
         {
             let mut st = self.state();
             st.compatible = true;

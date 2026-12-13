@@ -45,6 +45,7 @@ mod save_if_base;
 mod scratch;
 mod shell_scripts;
 mod studio071;
+mod studio080; // studio 0.79-0.80: quote refresh, the editorial queue, in response to
 mod sync;
 mod syndication_contract;
 mod test_first_script;

@@ -2,12 +2,16 @@
 //! client-recorded provenance extension (docs/SPEC.md § Client-recorded
 //! provenance).
 //!
-//! The Worker keys provenance by scope **position**: entry `i` of the cache
-//! describes the `i`-th `[TK]…[/TK]` scope of the working copy. So whenever
-//! the set of scopes changes, the text and the whole provenance array must be
-//! pushed together (`PUT /api/items/:id/tk-provenance`), never a plain
-//! `PUT /api/items/:id`, or disclosure lands on the wrong span. `remap`
-//! carries per-scope provenance across an edit.
+//! The Worker keyed provenance by scope **position** until studio 0.79.1:
+//! entry `i` of the cache described the `i`-th `[TK]…[/TK]` scope of the
+//! working copy, so whenever the set of scopes changed, the text and the
+//! whole provenance array had to be pushed together (`PUT
+//! /api/items/:id/tk-provenance`, before contract 7), or disclosure landed
+//! on the wrong span. From 0.79.1 a record follows its scope by what the
+//! scope says (its instruction and its output; #226), and the editor's
+//! position warning is quiet on such a blyg (`crate::tk_order`). `remap`
+//! still carries the per-scope provenance Burrow tracks itself across an
+//! edit, the same way.
 
 use crate::model::{ProvenanceSource, ScopeProvenance};
 

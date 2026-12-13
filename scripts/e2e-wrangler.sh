@@ -127,9 +127,12 @@ mint_token() {
   #     anything.
   #   - reading:state (studio 0.39+; the name is provisional, see
   #     READ_STATE_SCOPE in crates/blyg-core/src/api/oauth.rs).
+  #   - owner:editorial (studio 0.79+, contract 7.6.0): the editorial queue
+  #     quote refresh leaves; without it the queue's tests skip.
   local owner='"owner:read","owner:draft","owner:publish","owner:manage"'
   local ask
-  for ask in "$owner,\"reading:state\",\"owner:private\"" \
+  for ask in "$owner,\"reading:state\",\"owner:private\",\"owner:editorial\"" \
+             "$owner,\"reading:state\",\"owner:private\"" \
              "$owner,\"reading:state\"" \
              "$owner"; do
     out="$(curl -sS -b "$jar" -H 'content-type: application/json' -w '\n%{http_code}' \

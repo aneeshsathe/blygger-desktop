@@ -36,6 +36,8 @@ pub mod studio071_seed;
 pub mod contacts_seed;
 // --- upkeep --- stale quotes, signals and activity log
 pub mod upkeep_seed;
+// --- quote refresh --- runs, settings, the editorial queue (studio 0.79)
+pub mod quote_refresh_seed;
 // --- discover --- the sample blygger.com directory
 pub mod discover_seed;
 // --- tangle --- `![[+ …]]` answered as studio 0.63 does
@@ -61,6 +63,7 @@ mod nearby;
 mod posts;
 mod private; // --- private items ---
 mod profiles;
+mod quote_refresh; // --- quote refresh ---
 mod reader_order;
 mod reading;
 mod render;
@@ -298,6 +301,8 @@ struct State {
     private: private::Notebook,
     // --- trash --- the unsubscribe trash (studio 0.78), newest first.
     trash: trash::Bin,
+    // --- quote refresh --- runs, settings and the queue (studio 0.79).
+    quote_refresh: quote_refresh_seed::Seed,
 }
 
 pub struct FakeBackend {
@@ -520,6 +525,7 @@ impl FakeBackend {
                 upkeep: Default::default(),                 // --- upkeep ---
                 private,                                    // --- private items ---
                 trash: Default::default(),                  // --- trash ---
+                quote_refresh: Default::default(),          // --- quote refresh ---
             })),
             generation: Arc::new(AtomicU64::new(0)),
             shelf_state_calls: Arc::new(AtomicU64::new(0)), // --- shelf sync ---

@@ -8,7 +8,7 @@ the studio's private API contracts 5.x, 6.x and 7.x (`blyg_core::api::CONTRACT_M
 changes wait until the studio is updated, and Burrow says so once, with a status-bar
 notice. On a newer contract sync goes on but removes nothing held here ("Contract
 guard" below). `docs/SERVER.md` has the
-details. **Contract vendored**: blygger-studio v0.78.2 (contract 7.5.0),
+details. **Contract vendored**: blygger-studio v0.80.0 (contract 7.7.0),
 so a 7.x blyg syncs and prunes as one Burrow knows. **Features synced to** v0.78.2
 (contract 7.5.0): studio 0.72-0.75's Notebook mode is Burrow 0.30.0
 ("The notebook" below), and its Agentic driver Burrow 0.31.0 ("Who writes the feed"
@@ -676,7 +676,7 @@ carrying the instruction in a comment to self beside it is Burrow 0.30.0.
 The authoritative contract is upstream blygger-studio's OpenAPI document
 (`openapi.json`, contract 5.0.0 from studio v0.49.12, vendored as
 `crates/blyg-core/tests/fixtures/openapi.json`, and the test mock checks all traffic
-against it). The newest studio's contract (7.5.0, studio v0.78.2) is vendored as
+against it). The newest studio's contract (7.7.0, studio v0.80.0) is vendored as
 `openapi-current.json` beside it, and the e2e checks a real studio's answers against that. Its route guide is `docs/api.md` in https://github.com/blygger/blygger-studio.
 The key points:
 

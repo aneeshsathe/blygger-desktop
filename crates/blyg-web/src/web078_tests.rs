@@ -482,6 +482,46 @@ fn a_scope_typed_before_a_generated_one_is_warned_about_and_nothing_stops() {
     assert!(current(&b)["tk_warning"].is_null());
 }
 
+/// --- tk records --- A blyg that keeps each TK record with its scope
+/// (studio 0.79.1+, told by `listRefreshRuns` in its capabilities) has
+/// nothing to mislabel: the same move says nothing there, and a blyg
+/// without the operation still warns.
+#[test]
+fn a_blyg_whose_records_follow_their_scopes_gets_no_tk_warning() {
+    let generated = "[TK]summarise[=]The model's words.[/TK]";
+    let moved = format!("[TK]opening[=]By hand.[/TK]\n\n{generated}");
+    let caps = |ops: &[&str]| {
+        json!({
+            "contractVersion": "7.7.0",
+            "endpoints": { "publicBase": BASE, "studio": "/studio", "api": "/api",
+                           "issuer": BASE, "mcp": "/mcp", "media": "/media" },
+            "operations": ops,
+            "extensions": [],
+        })
+        .to_string()
+    };
+    let mut b = open_one(generated, "public", 2, false);
+    b.wr_loaded(
+        "capabilities",
+        &caps(&[blyg_core::tk_order::RECORDS_FOLLOW_CONTENT_OPERATION]),
+    );
+    assert!(current(&b)["tk_warning"].is_null(), "as given");
+    b.edit(&moved, NOW);
+    assert!(
+        current(&b)["tk_warning"].is_null(),
+        "records follow content"
+    );
+
+    let mut b = open_one(generated, "public", 2, false);
+    b.wr_loaded("capabilities", &caps(&["listStaleThreads"]));
+    assert!(current(&b)["tk_warning"].is_null(), "as given");
+    b.edit(&moved, NOW);
+    assert!(
+        current(&b)["tk_warning"].is_string(),
+        "a blyg keeping records by position still warns"
+    );
+}
+
 // ------------------------------------------------------------ settings 0.78
 
 #[test]

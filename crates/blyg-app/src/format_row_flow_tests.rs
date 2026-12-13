@@ -297,6 +297,32 @@ fn a_scope_in_front_of_a_generated_one_is_warned_about(cx: &mut TestAppContext) 
     assert!(editor_text(&view, cx).ends_with(" more"));
 }
 
+/// --- tk records --- On a blyg that keeps each TK record with its scope
+/// (studio 0.79.1+, `Backend::tk_records_follow_content`), the same move
+/// mislabels nothing, so nothing is said.
+#[gpui_kit::test]
+fn a_blyg_whose_records_follow_their_scopes_warns_of_nothing(cx: &mut TestAppContext) {
+    let (view, fake, cx) = setup(cx);
+    fake.set_tk_records_follow_content(true);
+    let id = LocalId(DRAFT.into());
+    fake.save(&id, "[TK]summarise[=]The model's words.[/TK]")
+        .unwrap();
+    view.update_in(cx, |v, window, cx| {
+        v.current = None;
+        v.open(&id, window, cx)
+    });
+    cx.run_until_parked();
+    type_over(
+        cx,
+        "[TK]opening[=]By hand.[/TK]\n\n[TK]summarise[=]The model's words.[/TK]",
+    );
+    assert_eq!(
+        view.read_with(cx, |v, cx| v.tk_position_warning(cx)),
+        None,
+        "records follow content: nothing to warn of"
+    );
+}
+
 /// Keyboard-only: the row's actions have no keys of their own, so the
 /// palette is the way in. Select a word, ⇧⌘P, “highlight”, ⏎: the word is
 /// marked, and the editor has the keyboard again for the next keystroke.
