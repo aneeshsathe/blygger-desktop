@@ -1007,8 +1007,8 @@ pub fn mac_table() -> Vec<Keybind> {
         // neighbours are taken; Windows would read ⌥ chords as AltGr)
         menu_only!(
             ShowStaleQuotes,
-            "Stale quotes: your threads whose quoted posts have newer versions; refresh them",
-            "Blyg › Stale Quotes…"
+            "Stale Refs: your threads whose quoted posts have newer versions, quote refresh and its queue",
+            "Blyg › Stale Refs…"
         ),
         menu_only!(
             ShowSignals,

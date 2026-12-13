@@ -103,7 +103,9 @@ fn housekeeping_saves_one_setting_at_a_time(cx: &mut TestAppContext) {
         })
     );
     drawn(cx, "qr-schedule-weekly");
-    view.update(cx, |v, cx| v.housekeeping_choose_schedule(Schedule::Weekly, cx));
+    view.update(cx, |v, cx| {
+        v.housekeeping_choose_schedule(Schedule::Weekly, cx)
+    });
     cx.run_until_parked();
     assert_eq!(
         stored(&fake),

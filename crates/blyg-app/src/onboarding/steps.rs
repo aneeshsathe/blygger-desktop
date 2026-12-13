@@ -129,7 +129,7 @@ pub enum Key {
     SiteSheet,
     /// Blyg › Contacts… is open.
     ContactsSheet,
-    /// Blyg › Stale Quotes… is open.
+    /// Blyg › Stale Refs… is open.
     StaleQuotes,
     /// Blyg › Client Access… is open.
     ClientAccess,
@@ -2051,11 +2051,11 @@ pub const STEPS: &[Step] = &[
         title: ui_text("Quotes that fell behind"),
         caption: ui_text(
             "When a post you quoted gets a new version, your thread shows ↻ in the \
-                  list. Blyg › Stale Quotes… lists those threads and refreshes their \
+                  list. Blyg › Stale Refs… lists those threads and refreshes their \
                   quotes: a new version of your thread, with a note you can edit.",
         ),
         keys: &[Key::StaleQuotes],
-        key_label: ui_text("Blyg › Stale Quotes…"),
+        key_label: ui_text("Blyg › Stale Refs…"),
         region: Region::Whole,
         button: None,
         setup: Setup::Posts,
@@ -2074,7 +2074,28 @@ pub const STEPS: &[Step] = &[
                   below are the ones a refresh can fix on its own.",
         ),
         keys: &[Key::StaleQuotes],
-        key_label: ui_text("Blyg › Stale Quotes…"),
+        key_label: ui_text("Blyg › Stale Refs…"),
+        region: Region::Whole,
+        button: None,
+        setup: Setup::Posts,
+        pause_ms: 1600,
+        settle: false,
+        stay: true,
+    },
+    // --- 0.34.0 --- studio 0.79's quote refresh and editorial queue.
+    Step {
+        id: "stale-refs",
+        since: "0.34.0",
+        title: ui_text("Stale Refs, refreshed for you"),
+        caption: ui_text(
+            "On a studio of 0.79 or later your blyg re-bakes stale quotes on a schedule \
+                  (Settings › Housekeeping). Blyg › Stale Refs… shows its runs and Run now; \
+                  each row has its own refresh, and Refresh All says what it will do before \
+                  it asks. Quotes whose source is gone wait for you, with a notice, a mark \
+                  or a withdrawal.",
+        ),
+        keys: &[Key::StaleQuotes],
+        key_label: ui_text("Blyg › Stale Refs…"),
         region: Region::Whole,
         button: None,
         setup: Setup::Posts,
@@ -2350,6 +2371,7 @@ pub const TOURS: &[Tour] = &[
             "contacts-book",
             "stale-quotes",
             "stale-needs-you",
+            "stale-refs",
             "client-access",
         ],
     },

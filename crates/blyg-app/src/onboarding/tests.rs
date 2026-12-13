@@ -861,7 +861,7 @@ fn do_step(e: &mut Env, id: &str) {
         "contacts-book" => {
             e.cx.dispatch_action(crate::app::reading::contacts::ShowContacts)
         }
-        "stale-quotes" | "stale-needs-you" => {
+        "stale-quotes" | "stale-needs-you" | "stale-refs" => {
             e.cx.dispatch_action(crate::app::upkeep::ShowStaleQuotes)
         }
         "client-access" => e.cx.dispatch_action(crate::app::access::ShowClientAccess),

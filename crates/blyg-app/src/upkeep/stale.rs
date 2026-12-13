@@ -1,4 +1,5 @@
-//! --- upkeep --- Blyg › Stale Quotes…: Studio's Updates tab and Refresh.
+//! --- upkeep --- Blyg › Stale Refs… (*Stale Quotes* before studio 0.79
+//! renamed it): Studio's Stale Refs tab and Refresh.
 //!
 //! The sheet lists your published threads whose quoted posts have newer
 //! versions, stalest first (the blyg's order: the versions missed, then
@@ -16,13 +17,25 @@
 //! status), then **Needs you** (threads a republish would fail on, each
 //! saying why), then **Stale now** (the rest, stalest first). Without one
 //! (an older studio, or just after a refresh here) it is one list.
+//!
+//! --- quote refresh --- On a blyg that runs studio 0.79's quote refresh,
+//! every row's refresh is one run of it for that thread
+//! (`RunScope::Threads`): it republishes the thread with a generated note
+//! and says so, or says the thread needs your judgment (a blocked quote
+//! puts it on your queue; unpublished edits leave it alone). Refresh All
+//! first says what it will do and asks, then runs once for every thread.
+//! The latest outcome stays at the top. Below the list: quote refresh's
+//! schedule, Run now and its runs, and the editorial queue's flags; the
+//! blocked threads take the standard actions (`housekeeping.rs`). A blyg
+//! without it keeps the per-thread refresh with a version note.
 
 use std::collections::HashMap;
 
 use blyg_core::upkeep::{QuoteFreshness, Refreshed, StaleSummary, ThreadFreshness};
 
 use super::*;
-use blyg_core::RemoteId;
+use blyg_core::quote_refresh::RunScope;
+use blyg_core::{RemoteId, ServerId};
 
 /// The note a refresh publishes with, unless you type another (Studio's).
 pub const DEFAULT_NOTE: &str = "refreshed quoted snapshots";
@@ -56,6 +69,43 @@ pub(crate) struct StaleSheet {
     pub done: HashMap<String, Result<Refreshed, String>>,
     /// A refresh is running.
     pub busy: bool,
+    /// --- quote refresh --- what the latest refresh did, kept at the top.
+    pub outcome: Option<refs::Outcome>,
+    /// What each row's own refresh said, by server id (lowercase).
+    pub said: HashMap<String, refs::Outcome>,
+    /// The question the sheet is asking (⏎ yes, esc no).
+    pub confirm: Option<Confirm>,
+    /// Quote refresh's runs and the editorial queue.
+    pub hk: super::housekeeping::Panel,
+}
+
+/// --- quote refresh --- What the sheet asks before it does it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Confirm {
+    /// Refresh All: what it will do, from the counts on the sheet.
+    RefreshAll { title: String, body: String },
+    /// Replace the blocked quotes in these threads with notices.
+    Notice(Vec<ServerId>),
+    /// Withdraw this thread (permanent).
+    Withdraw(ServerId),
+}
+
+impl Confirm {
+    /// The question and what saying yes does.
+    pub fn words(&self) -> (String, String, &'static str) {
+        match self {
+            Confirm::RefreshAll { title, body } => (title.clone(), body.clone(), "Refresh All"),
+            Confirm::Notice(t) => {
+                let (title, body) = refs::notice_prompt(t.len());
+                (title, body, "Replace and republish")
+            }
+            Confirm::Withdraw(_) => (
+                refs::WITHDRAW_TITLE.into(),
+                refs::WITHDRAW_BODY.into(),
+                "Withdraw",
+            ),
+        }
+    }
 }
 
 impl crate::app::sheet::SheetView for StaleSheet {
@@ -165,8 +215,15 @@ impl MainView {
             probed: HashMap::new(),
             done: HashMap::new(),
             busy: false,
+            outcome: None,
+            said: HashMap::new(),
+            confirm: None,
+            hk: Default::default(),
         });
         self.reload_stale_sheet(cx);
+        // --- quote refresh --- the runs, the queue and the schedule.
+        self.refs_load(cx);
+        self.housekeeping_refresh(cx);
         cx.notify();
     }
 
@@ -198,7 +255,7 @@ impl MainView {
     }
 
     /// Ask the blyg for the list again (`GET /freshness`).
-    fn reload_stale_sheet(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn reload_stale_sheet(&mut self, cx: &mut Context<Self>) {
         let backend = self.backend.clone();
         // The summary is kept with the list, by the same ask.
         let task = cx.background_spawn(async move {
@@ -268,14 +325,41 @@ impl MainView {
         let Some(row) = s.list.ready().and_then(|l| l.get(s.sel)).cloned() else {
             return;
         };
+        self.refresh_row(row, window, cx);
+    }
+
+    /// A row's own refresh: one run of quote refresh for that thread where
+    /// the blyg runs it (it says what happened, blocked or not), else the
+    /// per-thread refresh with the version note.
+    fn refresh_row(&mut self, row: Row, window: &mut Window, cx: &mut Context<Self>) {
+        if self.backend.quote_refresh_runnable() {
+            return self.run_refresh(
+                RunScope::Threads(vec![ServerId(row.report.id.clone())]),
+                Some(row.title.clone()),
+                cx,
+            );
+        }
         if let Some(why) = why_not(&row) {
             return self.show_toast("Can't refresh this one", Some(why.into()), cx);
         }
         self.run_refreshes(vec![row], window, cx);
     }
 
-    /// ⇧⏎: refresh every thread that can be, one after another.
+    /// ⇧⏎: Refresh All. Where the blyg runs quote refresh, it says what it
+    /// will do and asks (⏎ runs it once for every thread); else it
+    /// refreshes every thread that can be, one after another.
     pub(crate) fn refresh_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.backend.quote_refresh_runnable() {
+            let Some(s) = self.stale_sheet() else { return };
+            let Some(list) = s.list.ready() else { return };
+            if !list.iter().any(|r| r.report.blocking == 0) {
+                return self.show_toast("Nothing here can be refreshed now", None, cx);
+            }
+            let reports: Vec<&ThreadFreshness> = list.iter().map(|r| &r.report).collect();
+            let (title, body) = refs::refresh_all_prompt(&reports);
+            s.confirm = Some(Confirm::RefreshAll { title, body });
+            return cx.notify();
+        }
         let Some(s) = self.stale_sheet() else { return };
         let rows: Vec<Row> = s
             .list
@@ -341,6 +425,64 @@ impl MainView {
         cx.notify();
     }
 
+    /// --- quote refresh --- One run now: a row's (`title` names it) or
+    /// Refresh All's. Its outcome goes to the top of the sheet (and a
+    /// row's beside the row); the list, runs and queue are read again.
+    fn run_refresh(&mut self, scope: RunScope, title: Option<String>, cx: &mut Context<Self>) {
+        let Some(s) = self.stale_sheet() else { return };
+        if s.busy {
+            return;
+        }
+        s.busy = true;
+        let row_sid = match &scope {
+            RunScope::Threads(t) => t.first().map(|t| t.0.to_ascii_lowercase()),
+            _ => None,
+        };
+        let backend = self.backend.clone();
+        let task = cx.background_spawn(async move { backend.run_quote_refresh(&scope) });
+        cx.spawn(async move |this, cx| {
+            let r = task.await;
+            let _ = this.update(cx, |v, cx| {
+                let out = match (&r, &title) {
+                    (Ok(run), Some(t)) => refs::row_outcome(t, run),
+                    (Ok(run), None) => refs::all_outcome(run),
+                    (Err(e), t) => refs::Outcome {
+                        title: t.clone().unwrap_or_else(|| "Refresh All".into()),
+                        text: format!("Could not refresh: {e}"),
+                        judgment: false,
+                    },
+                };
+                if let Some(s) = v.stale_sheet() {
+                    s.busy = false;
+                    if let Some(sid) = row_sid {
+                        s.said.insert(sid, out.clone());
+                    }
+                    s.outcome = Some(out);
+                }
+                v.refs_after_change(cx);
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// ⏎ on the sheet's question: do what it asked about.
+    pub(crate) fn stale_confirm(&mut self, cx: &mut Context<Self>) {
+        let Some(c) = self.stale_sheet().and_then(|s| s.confirm.take()) else {
+            return;
+        };
+        match c {
+            Confirm::RefreshAll { .. } => self.run_refresh(RunScope::All, None, cx),
+            Confirm::Notice(t) => {
+                self.refs_do_act(blyg_core::editorial::EditorialAction::Notice, t, cx)
+            }
+            Confirm::Withdraw(t) => {
+                self.refs_do_act(blyg_core::editorial::EditorialAction::Withdraw, vec![t], cx)
+            }
+        }
+        cx.notify();
+    }
+
     /// Open the highlighted thread in the editor.
     fn open_stale(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(s) = self.stale_sheet() else { return };
@@ -363,6 +505,18 @@ impl MainView {
     fn stale_sheet_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let Some(s) = self.stale_sheet() else { return };
         let n = s.list.ready().map_or(0, Vec::len);
+        // --- quote refresh --- a question up: ⏎ yes, esc no.
+        if s.confirm.is_some() {
+            match ev.keystroke.key.as_str() {
+                "escape" => {
+                    s.confirm = None;
+                    cx.notify();
+                }
+                "enter" => self.stale_confirm(cx),
+                _ => return,
+            }
+            return cx.stop_propagation();
+        }
         match ev.keystroke.key.as_str() {
             "escape" => self.close_sheet(window, cx),
             "up" => {
@@ -393,6 +547,8 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> (f32, AnyElement) {
         let p = self.palette;
+        // --- quote refresh --- the blyg runs it: rows refresh through it.
+        let daemon = self.backend.quote_refresh_runnable();
         let mut body = div()
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
@@ -411,7 +567,7 @@ impl MainView {
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_size(px(13.))
-                            .child(format!("{} Stale quotes", super::STALE_GLYPH)),
+                            .child(format!("{} {}", super::STALE_GLYPH, refs::TITLE)),
                     )
                     .child(
                         self.upkeep_chip("stale-check", "Check again", true)
@@ -427,11 +583,13 @@ impl MainView {
                     .text_size(px(12.))
                     .line_height(relative(1.45))
                     .text_color(p.muted)
-                    .child(
+                    .child(if daemon {
+                        refs::NOTE
+                    } else {
                         "Your threads whose quoted posts have newer versions, stalest first. \
                          A refresh republishes the same words with the quotes brought up to \
-                         date: a new version. Let small drift wait and refresh in batches.",
-                    ),
+                         date: a new version. Let small drift wait and refresh in batches."
+                    }),
             );
         // Studio 0.77's counts: every quote of your public threads, by status.
         if let Some(summary) = &s.summary {
@@ -444,6 +602,31 @@ impl MainView {
                     .text_color(p.ink)
                     .child(summary.line()),
             );
+        }
+        // --- quote refresh --- the latest outcome, kept at the top.
+        if let Some(o) = &s.outcome {
+            body = body.child(
+                div()
+                    .id("refs-outcome")
+                    .debug_selector(|| "refs-outcome".into())
+                    .mb(px(6.))
+                    .px(px(8.))
+                    .py(px(5.))
+                    .rounded(px(6.))
+                    .bg(p.sel.opacity(0.5))
+                    .text_size(px(12.))
+                    .line_height(relative(1.45))
+                    .text_color(if o.judgment { p.warn } else { p.ink })
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(format!("{}:", o.title)),
+                    )
+                    .child(o.text.clone()),
+            );
+        }
+        if let Some(c) = &s.confirm {
+            body = body.child(self.render_refs_confirm(c, cx));
         }
         let list = match &s.list {
             Fetch::Loading => self.upkeep_note("Checking quotes…"),
@@ -464,21 +647,30 @@ impl MainView {
                     let needs_you = row.report.needs_you();
                     let first = i == 0 || rows[i - 1].report.needs_you() != needs_you;
                     if sections && first {
-                        list = list.child(self.render_stale_heading(needs_you));
+                        list = list.child(self.render_stale_heading(needs_you, daemon, s));
+                        if needs_you {
+                            list = list.children(self.render_refs_bulk(s, cx));
+                        }
                     }
-                    list = list.child(self.render_stale_row(s, i, row, cx));
+                    list = list.child(self.render_stale_row(s, i, row, daemon, cx));
                 }
                 list.into_any_element()
             }
         };
         body = body.child(list);
+        // --- quote refresh --- the daemon's part, then the flags.
+        body = body
+            .children(self.render_refs_quote_refresh(s, cx))
+            .children(self.render_refs_flags(s, cx));
         let any = s
             .list
             .ready()
             .is_some_and(|l| l.iter().any(|r| why_not(r).is_none()));
         body = body
             .child(div().my(px(8.)).h(px(1.)).bg(p.line))
-            .child(
+            // A run writes its own note: the field is for the per-thread
+            // refresh of a blyg without quote refresh.
+            .when(!daemon, |d| d.child(
                 div()
                     .flex()
                     .items_center()
@@ -507,7 +699,7 @@ impl MainView {
                                 })),
                         )
                     }),
-            )
+            ))
             .child(
                 div()
                     .mt(px(8.))
@@ -515,6 +707,8 @@ impl MainView {
                     .text_color(p.muted)
                     .child(if s.busy {
                         "Refreshing…"
+                    } else if s.confirm.is_some() {
+                        crate::keymap::hint("⏎ yes · esc no")
                     } else {
                         crate::keymap::hint(
                             "↑/↓ choose · ⏎ refresh · ⇧⏎ refresh all · o open · r check again · esc",
@@ -525,7 +719,8 @@ impl MainView {
     }
 
     /// "Needs you" (with why it matters) or "Stale now", over its rows.
-    fn render_stale_heading(&self, needs_you: bool) -> AnyElement {
+    fn render_stale_heading(&self, needs_you: bool, daemon: bool, s: &StaleSheet) -> AnyElement {
+        let editorial = s.hk.queue.is_some();
         let p = self.palette;
         let (id, title) = if needs_you {
             ("stale-needs-you", "Needs you")
@@ -546,14 +741,14 @@ impl MainView {
                     .text_color(p.muted)
                     .child(title),
             )
-            .when(needs_you, |d| {
-                d.child(
-                    div()
-                        .text_size(px(11.5))
-                        .text_color(p.muted)
-                        .child(NEEDS_YOU_HINT),
-                )
-            })
+            .child(div().text_size(px(11.5)).text_color(p.muted).child(
+                match (needs_you, editorial, daemon) {
+                    (true, true, _) => refs::NEEDS_YOU_EDITORIAL,
+                    (true, false, _) => NEEDS_YOU_HINT,
+                    (false, _, true) => refs::STALE_NOW_HINT,
+                    (false, _, false) => "",
+                },
+            ))
             .into_any_element()
     }
 
@@ -562,6 +757,7 @@ impl MainView {
         s: &StaleSheet,
         i: usize,
         row: &Row,
+        daemon: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = self.palette;
@@ -594,10 +790,33 @@ impl MainView {
             }))
             .child(
                 div()
-                    .truncate()
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(ink)
-                    .child(row.title.clone()),
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(ink)
+                            .child(row.title.clone()),
+                    )
+                    // --- quote refresh --- every row has its own refresh.
+                    .when(daemon, |d| {
+                        let r = row.clone();
+                        d.child(
+                            self.upkeep_chip(format!("stale-row-refresh-{i}"), "refresh", !s.busy)
+                                .debug_selector(move || format!("stale-row-refresh-{i}"))
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    cx.stop_propagation();
+                                    if let Some(s) = this.stale_sheet() {
+                                        s.sel = i;
+                                    }
+                                    this.refresh_row(r.clone(), window, cx)
+                                })),
+                        )
+                    }),
             )
             .child(div().text_size(px(11.5)).text_color(muted).child(format!(
                 "v{} · {}",
@@ -614,6 +833,19 @@ impl MainView {
                 Ok(r) => format!("Refreshed: {}", r.words()),
                 Err(e) => format!("Couldn't refresh: {e}"),
             }));
+        }
+        // --- quote refresh --- what this row's refresh said, and a blocked
+        // thread's classes and actions (editorial work, the warn colour).
+        if let Some(o) = s.said.get(&sid.to_ascii_lowercase()) {
+            el = el.child(
+                div()
+                    .text_size(px(11.5))
+                    .text_color(if o.judgment { p.warn } else { muted })
+                    .child(o.text.clone()),
+            );
+        }
+        if row.report.needs_you() && (daemon || s.hk.queue.is_some()) {
+            el = el.child(self.render_refs_blocked(s, i, row, cx));
         }
         if !selected {
             return el.into_any_element();
@@ -679,7 +911,8 @@ impl MainView {
             .flex()
             .flex_wrap()
             .gap(px(6.))
-            .child(match why_not(row) {
+            .child(match why_not(row).filter(|_| !daemon) {
+                None if daemon => div().into_any_element(),
                 None => self
                     .upkeep_chip(
                         "stale-refresh",

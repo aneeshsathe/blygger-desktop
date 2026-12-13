@@ -25,6 +25,7 @@ mod cli;
 mod composer; // --- composer --- (@-mentions and spellcheck)
 mod connection;
 mod dev_flags;
+mod excerpt; // --- excerpts as written --- (studio 0.80)
 mod fake;
 mod fonts;
 mod image_fit; // --- image resize --- shrink before upload (studio 0.78)
@@ -53,10 +54,10 @@ mod windows_keys_tests;
 // --- format row --- the formatting row's laws, the TK position law,
 // image resizing and studio 0.78's settings.
 #[cfg(test)]
+mod excerpt_tests; // --- excerpts as written --- (studio 0.80)
+#[cfg(test)]
 #[path = "app/format_text_tests.rs"]
 mod format_text_tests;
-#[cfg(test)]
-mod excerpt_tests; // --- excerpts as written --- (studio 0.80)
 #[cfg(test)]
 mod image_fit_tests;
 #[cfg(test)]
@@ -596,7 +597,7 @@ fn menus_with(spellcheck: bool, blygs: &[app::switcher::Entry]) -> Vec<Menu> {
                 MenuItem::action("Dictionary…", app::server_ai::dictionary::ShowDictionary),
                 MenuItem::action("Site…", app::site::ShowSite), // --- site ---
                 // --- upkeep ---
-                MenuItem::action("Stale Quotes…", app::upkeep::ShowStaleQuotes),
+                MenuItem::action("Stale Refs…", app::upkeep::ShowStaleQuotes),
                 MenuItem::action("Signals…", app::upkeep::ShowSignals),
                 // --- profiles ---
                 MenuItem::separator(),

@@ -110,7 +110,8 @@ fn a_reply_says_what_it_answers(cx: &mut TestAppContext) {
         "↩ in response to … on the card"
     );
     assert!(
-        cx.debug_bounds(sel(format!("irt-excerpt-{REPLY}"))).is_some(),
+        cx.debug_bounds(sel(format!("irt-excerpt-{REPLY}")))
+            .is_some(),
         "the target's opening, since the reply quotes nothing"
     );
     let line = view.read_with(cx, |v, _| {
@@ -146,12 +147,14 @@ fn a_reply_that_quotes_keeps_just_the_link(cx: &mut TestAppContext) {
     let (_view, fake, cx) = setup(cx);
     const REPLY: &str = "01k2rue0rep1y0000000000002";
     let mut r = reply_to_friction(&fake, REPLY);
-    r.content_html =
-        "<blockquote><p>The slow part</p></blockquote><p>Yes.</p>".into();
+    r.content_html = "<blockquote><p>The slow part</p></blockquote><p>Yes.</p>".into();
     fake.with_reading(|rows| rows.push(r));
     open_reading(cx);
     assert!(cx.debug_bounds(sel(format!("irt-{REPLY}"))).is_some());
-    assert!(cx.debug_bounds(sel(format!("irt-excerpt-{REPLY}"))).is_none());
+    assert!(
+        cx.debug_bounds(sel(format!("irt-excerpt-{REPLY}")))
+            .is_none()
+    );
 }
 
 /// Work: a card asks the backend when it is first drawn and never again;

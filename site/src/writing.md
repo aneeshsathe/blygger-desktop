@@ -12,7 +12,7 @@ comes back to the omnibar from anywhere, and so does esc from the editor.
 |---|---|
 | `is:orphan` | published posts, a week old or more, that nothing points at yet: no post you read quotes or replies to it, no verified mention, and none of your own posts links to it |
 | `is:draft` / `is:stale` | drafts / drafts untouched for a month |
-| `is:stale-quote` | threads that quote an older version of a post (see [Stale quotes](#stale-quotes)) |
+| `is:stale-quote` | threads that quote an older version of a post (see [Stale Refs](#stale-refs)) |
 | `is:leaf` | posts that quote nothing (no `![[id]]`, reply or fork) |
 | `has:tk` | posts with a `[TK]` not generated yet |
 | `links:<id or host>` | posts that link to that post (the first characters of its id do) or to that site |
@@ -271,23 +271,55 @@ Click it again (**Hide changes**) to go back.
 **Copy Link** (Post › Copy Link) puts the open post's address on the
 clipboard; in Reading, the open post's.
 
-### Stale quotes
+### Stale Refs
 
 A thread keeps each quote at the version it had when you published. When a
 quoted post gets a newer version, your thread's quote is *stale*: its row in
 Posts gets a quiet ↻, and `is:stale-quote` lists such threads (the loose-ends
-line says how many). **Blyg › Stale Quotes…** lists them, stalest first,
+line says how many). **Blyg › Stale Refs…** (called Stale Quotes before
+studio 0.79) lists them, stalest first,
 with what changed in each quote ("v1 → v3 at its blyg"). On a studio from
 0.77 it opens with a line of counts, every quote in your published threads
 by status ("12 threads, 9 quotes: 7 current · 1 refreshable · 1 passage
 removed"), then **Needs you**, the threads a republish would fail on, each
-saying why ("quoted passage removed"), then **Stale now**, the rest. **Refresh** (⏎)
-republishes the thread with its quotes brought up to date: a new version with
-the same words, and the note you type (or "refreshed quoted snapshots").
-**Refresh all** (⇧⏎) does every thread that can be. A thread with unpublished
-edits waits until you publish or discard them, and one whose quoted passage
-is gone from the new version needs editing first; the sheet says which. You
-don't need to refresh each time: let small drift wait and refresh in batches.
+saying why ("quoted passage removed"), then **Stale now**, the rest.
+
+**On a studio from 0.79, your blyg refreshes quotes for you.** Its *quote
+refresh* republishes stale threads on a schedule, each as an ordinary version
+with a generated note ("Quotes refreshed: 2"). **Settings › HOUSEKEEPING**
+sets how often (Run now only, every hour, every 6 hours, daily at 07:00, or
+Mondays at 07:00, in your blyg's timezone) and how many threads a run may
+re-bake (10 to 250). In Stale Refs:
+
+- **Every row has its own refresh.** It republishes that thread and says so,
+  or says the thread needs your judgment: a quote whose source is gone moves
+  it to your queue, and unpublished edits leave it alone. ⏎ is the
+  highlighted row's refresh.
+- **Refresh All** (⇧⏎) first says what it will do (the threads ready and the
+  stale quotes they re-bake, the threads that need you, the ones with
+  unpublished edits left alone) and asks; ⏎ runs it, esc doesn't.
+- The latest outcome stays at the top of the sheet.
+- **Quote refresh** shows the schedule, **Run now** (one run as the schedule
+  would) and the last run; click it for the last 30, each with its largest
+  gap between two publishes.
+- **Flagged, for a second look**: each quote a run re-baked, its words before
+  and after as a word diff. **Fine** dismisses it; **Open the thread** opens
+  it.
+- Under **Needs you**, each blocked thread names why in the warn colour
+  (source withdrawn, source gone, quoted passage removed, ambiguous source):
+  editorial work, not a failure. **Notice** replaces each blocked quote with
+  a one-line notice and republishes, **Mark** puts the thread on your
+  editing backlog, and **Withdraw…** withdraws it (one at a time, and it
+  asks). Pick several to send notices or marks in one go; each thread says
+  what happened to it.
+
+On an older studio, **Refresh** (⏎) republishes the thread with its quotes
+brought up to date: a new version with the same words, and the note you type
+(or "refreshed quoted snapshots"). **Refresh all** (⇧⏎) does every thread that
+can be. A thread with unpublished edits waits until you publish or discard
+them, and one whose quoted passage is gone from the new version needs editing
+first; the sheet says which. You don't need to refresh each time: let small
+drift wait and refresh in batches.
 
 ### Discard changes
 

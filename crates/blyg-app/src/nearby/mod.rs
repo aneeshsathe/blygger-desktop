@@ -869,6 +869,7 @@ impl MainView {
             title: s.title.clone(),
             meta: format!("{} · {}", s.who, kind_word(s.kind)),
             excerpt: clip_excerpt(text),
+            blocks: Vec::new(),
             note: None,
             place: match s.key.strip_prefix("own:") {
                 Some(local) => Place::Own(LocalId(local.to_string())),

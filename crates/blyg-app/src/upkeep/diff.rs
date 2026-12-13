@@ -129,43 +129,13 @@ impl MainView {
             Fetch::Ready(runs) if runs.iter().all(|(op, _)| *op == DiffOp::Same) => {
                 self.upkeep_note("The same words: this version changed nothing in the text.")
             }
-            Fetch::Ready(runs) => {
-                let text: String = runs.iter().map(|(_, s)| s.as_str()).collect();
-                let mut hl = Vec::new();
-                let mut at = 0;
-                for (op, s) in runs {
-                    let r = at..at + s.len();
-                    at += s.len();
-                    match op {
-                        DiffOp::Insert => hl.push((
-                            r,
-                            HighlightStyle {
-                                background_color: Some(p.ins_bg),
-                                ..Default::default()
-                            },
-                        )),
-                        DiffOp::Delete => hl.push((
-                            r,
-                            HighlightStyle {
-                                background_color: Some(p.del_bg),
-                                strikethrough: Some(StrikethroughStyle {
-                                    thickness: px(1.),
-                                    color: Some(p.over),
-                                }),
-                                ..Default::default()
-                            },
-                        )),
-                        DiffOp::Same => {}
-                    }
-                }
-                div()
-                    .debug_selector(|| "own-diff-text".into())
-                    .font_family(body_font.clone())
-                    .text_size(px(size))
-                    .line_height(relative(1.6))
-                    .child(StyledText::new(text).with_highlights(hl))
-                    .into_any_element()
-            }
+            Fetch::Ready(runs) => div()
+                .debug_selector(|| "own-diff-text".into())
+                .font_family(body_font.clone())
+                .text_size(px(size))
+                .line_height(relative(1.6))
+                .child(diff_text(runs, p))
+                .into_any_element(),
         };
         Some(
             div()
@@ -180,6 +150,40 @@ impl MainView {
                 .into_any_element(),
         )
     }
+}
+
+/// A word diff as one run of text: what came in shaded green, what went
+/// struck through (⌘Y's diff, and Stale Refs' flags).
+pub(crate) fn diff_text(runs: &vm::DiffRuns, p: crate::theme::Palette) -> StyledText {
+    let text: String = runs.iter().map(|(_, s)| s.as_str()).collect();
+    let mut hl = Vec::new();
+    let mut at = 0;
+    for (op, s) in runs {
+        let r = at..at + s.len();
+        at += s.len();
+        match op {
+            DiffOp::Insert => hl.push((
+                r,
+                HighlightStyle {
+                    background_color: Some(p.ins_bg),
+                    ..Default::default()
+                },
+            )),
+            DiffOp::Delete => hl.push((
+                r,
+                HighlightStyle {
+                    background_color: Some(p.del_bg),
+                    strikethrough: Some(StrikethroughStyle {
+                        thickness: px(1.),
+                        color: Some(p.over),
+                    }),
+                    ..Default::default()
+                },
+            )),
+            DiffOp::Same => {}
+        }
+    }
+    StyledText::new(text).with_highlights(hl)
 }
 
 #[cfg(test)]

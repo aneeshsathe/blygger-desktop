@@ -40,6 +40,13 @@ pub struct Seed {
     pub marked: HashSet<LocalId>,
     /// Tests: the blyg keeps TK records with their scopes (studio 0.79.1+).
     pub tk_records_follow_content: bool,
+    /// Quote refresh is offered (a blyg before studio 0.79 answers no).
+    pub served: bool,
+    /// The editorial queue is offered to this sign-in (`owner:editorial`).
+    pub editorial: bool,
+    /// How many times "in response to" has been asked (a test counts it
+    /// where it is answered).
+    pub irt_calls: u64,
     seq: u32,
 }
 
@@ -75,6 +82,9 @@ impl Default for Seed {
             dismissed: HashSet::new(),
             marked: HashSet::new(),
             tk_records_follow_content: false,
+            served: true,
+            editorial: true,
+            irt_calls: 0,
             seq: 2,
         }
     }

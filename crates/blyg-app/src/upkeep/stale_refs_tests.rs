@@ -84,10 +84,6 @@ fn sheet<T>(
     })
 }
 
-fn sel(sel: &str) -> &'static str {
-    Box::leak(sel.to_string().into_boxed_str())
-}
-
 fn run(threads: u32, quotes: u32) -> RefreshRun {
     RefreshRun {
         id: "r".into(),
@@ -109,7 +105,11 @@ fn run(threads: u32, quotes: u32) -> RefreshRun {
 #[test]
 fn the_sheet_is_called_stale_refs() {
     assert_eq!(refs::TITLE, "Stale Refs");
-    assert!(refs::NOTE.contains("Settings › Housekeeping"), "{}", refs::NOTE);
+    assert!(
+        refs::NOTE.contains("Settings › Housekeeping"),
+        "{}",
+        refs::NOTE
+    );
 }
 
 /// Studio's `rowOutcome`, word for word.
@@ -146,7 +146,11 @@ fn a_rows_refresh_says_what_it_did() {
     );
     let mut held = run(0, 0);
     held.deferred.push(ServerId("t".into()));
-    assert!(refs::row_outcome("Tides", &held).text.starts_with("Held back"));
+    assert!(
+        refs::row_outcome("Tides", &held)
+            .text
+            .starts_with("Held back")
+    );
     assert_eq!(
         refs::row_outcome("Tides", &run(0, 0)).text,
         "Nothing to refresh: its quotes are current now."
@@ -166,7 +170,12 @@ fn refresh_all_says_what_it_will_do() {
         blocking,
         behind: stale,
     };
-    let rows = [t(2, 0, false), t(1, 0, false), t(0, 2, false), t(1, 0, true)];
+    let rows = [
+        t(2, 0, false),
+        t(1, 0, false),
+        t(0, 2, false),
+        t(1, 0, true),
+    ];
     let refs_: Vec<&ThreadFreshness> = rows.iter().collect();
     let (title, body) = refs::refresh_all_prompt(&refs_);
     assert_eq!(title, "Refresh 2 threads?");
@@ -209,7 +218,10 @@ fn the_schedule_reads_in_a_line() {
         schedule: Some(Schedule::Daily),
         limit: Some(25),
     };
-    assert_eq!(refs::schedule_line(&s), "Daily at 07:00, up to 25 threads a run");
+    assert_eq!(
+        refs::schedule_line(&s),
+        "Daily at 07:00, up to 25 threads a run"
+    );
     let off = QuoteRefreshSettings {
         schedule: Some(Schedule::Manual),
         limit: Some(10),
@@ -263,10 +275,19 @@ fn a_rows_refresh_republishes_and_the_outcome_stays_on_top(cx: &mut TestAppConte
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(fake.item(&id(STALE)).unwrap().version, before + 1);
-    let note = fake.versions(&id(STALE)).unwrap().last().unwrap().note.clone();
+    let note = fake
+        .versions(&id(STALE))
+        .unwrap()
+        .last()
+        .unwrap()
+        .note
+        .clone();
     assert_eq!(note.as_deref(), Some("Quotes refreshed: 1"));
     let out = sheet(&view, cx, |s| s.outcome.clone()).expect("the outcome is kept");
-    assert!(out.text.starts_with("Refreshed: 1 quote re-baked"), "{out:?}");
+    assert!(
+        out.text.starts_with("Refreshed: 1 quote re-baked"),
+        "{out:?}"
+    );
     assert!(!out.judgment);
     assert!(cx.debug_bounds("refs-outcome").is_some(), "on top");
     // The run is listed with the others.
@@ -289,7 +310,11 @@ fn a_blocked_rows_refresh_says_it_needs_your_judgment(cx: &mut TestAppContext) {
     let at = cx.debug_bounds("stale-row-refresh-0").unwrap().center();
     cx.simulate_click(at, gpui_kit::Modifiers::none());
     cx.run_until_parked();
-    assert_eq!(fake.item(&id(BLOCKED)).unwrap().version, v, "not republished");
+    assert_eq!(
+        fake.item(&id(BLOCKED)).unwrap().version,
+        v,
+        "not republished"
+    );
     let out = sheet(&view, cx, |s| s.outcome.clone()).unwrap();
     assert!(out.judgment);
     assert!(out.text.contains("Moved to your queue"), "{out:?}");
@@ -323,7 +348,10 @@ fn refresh_all_asks_first_then_runs(cx: &mut TestAppContext) {
     // esc: no.
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
-    assert!(sheet(&view, cx, |s| s.confirm.is_none()), "esc closes the question only");
+    assert!(
+        sheet(&view, cx, |s| s.confirm.is_none()),
+        "esc closes the question only"
+    );
     cx.simulate_keystrokes("shift-enter");
     cx.run_until_parked();
     cx.simulate_keystrokes("enter");
@@ -332,7 +360,10 @@ fn refresh_all_asks_first_then_runs(cx: &mut TestAppContext) {
     assert_eq!(fake.item(&other).unwrap().version, v2 + 1);
     let out = sheet(&view, cx, |s| s.outcome.clone()).unwrap();
     assert_eq!(out.title, "Refresh All");
-    assert!(out.text.starts_with("Re-baked 2 quotes in 2 threads."), "{out:?}");
+    assert!(
+        out.text.starts_with("Re-baked 2 quotes in 2 threads."),
+        "{out:?}"
+    );
     assert!(out.text.contains("1 need your judgment."), "{out:?}");
 }
 
@@ -414,15 +445,17 @@ fn blocked_threads_take_notices_marks_and_a_withdrawal(cx: &mut TestAppContext) 
         sheet(&view, cx, |s| s.confirm.clone()),
         Some(Confirm::Notice(_))
     ));
-    assert_eq!(fake.item(&id(BLOCKED)).unwrap().version, v, "not before yes");
+    assert_eq!(
+        fake.item(&id(BLOCKED)).unwrap().version,
+        v,
+        "not before yes"
+    );
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(fake.item(&id(BLOCKED)).unwrap().version, v + 1);
     let acted = sheet(&view, cx, |s| s.hk.acted.clone());
     assert!(
-        acted
-            .values()
-            .all(|w| w.starts_with("Notice in place")),
+        acted.values().all(|w| w.starts_with("Notice in place")),
         "{acted:?}"
     );
     // A withdrawal: one thread, and it asks.
@@ -464,7 +497,13 @@ fn without_quote_refresh_the_sheet_is_the_stale_list(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(fake.item(&id(STALE)).unwrap().version, before + 1);
-    let note = fake.versions(&id(STALE)).unwrap().last().unwrap().note.clone();
+    let note = fake
+        .versions(&id(STALE))
+        .unwrap()
+        .last()
+        .unwrap()
+        .note
+        .clone();
     assert_eq!(note.as_deref(), Some(super::stale::DEFAULT_NOTE));
     // The server id is still the sample's.
     assert_eq!(STALE_SID.len(), 23);

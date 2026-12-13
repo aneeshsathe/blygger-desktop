@@ -30,7 +30,11 @@ fn text(b: &[Block]) -> String {
 fn struck_text_stays_struck() {
     let b = blocks("Specs are for ~~insects~~ agents", "", Kind::Fragment);
     let s = spans(&b);
-    let struck: Vec<&str> = s.iter().filter(|s| s.strike).map(|s| s.text.as_str()).collect();
+    let struck: Vec<&str> = s
+        .iter()
+        .filter(|s| s.strike)
+        .map(|s| s.text.as_str())
+        .collect();
     assert_eq!(struck, ["insects"], "{s:?}");
 }
 
@@ -53,9 +57,14 @@ fn a_formula_reads_once_as_its_text() {
 
 #[test]
 fn an_image_only_post_keeps_its_image() {
-    let b = blocks("![Seed packets on a sill](https://blyg.example.com/m/a.jpg)", "", Kind::Fragment);
+    let b = blocks(
+        "![Seed packets on a sill](https://blyg.example.com/m/a.jpg)",
+        "",
+        Kind::Fragment,
+    );
     assert!(
-        b.iter().any(|b| matches!(b, Block::Image { alt, .. } if alt == "Seed packets on a sill")),
+        b.iter()
+            .any(|b| matches!(b, Block::Image { alt, .. } if alt == "Seed packets on a sill")),
         "{b:?}"
     );
 }
@@ -126,7 +135,10 @@ fn picker_rows_render_as_written() {
     };
     let b = crate::composer::picker::row_blocks(&p);
     assert!(spans(&b).iter().any(|s| s.strike && s.text == "insects"));
-    assert!(!text(&b).contains("Garden beds"), "the title isn't said twice");
+    assert!(
+        !text(&b).contains("Garden beds"),
+        "the title isn't said twice"
+    );
 }
 
 /// A hover card's excerpt: the post's own words as written.

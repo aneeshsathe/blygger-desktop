@@ -1,10 +1,13 @@
 //! --- upkeep --- Studio's maintenance surfaces, in Burrow (blygger-studio
 //! 0.56's Updates tab, Refresh, Signals page and "see the change"):
 //!
-//! - **Stale quotes** (Blyg › Stale Quotes…, `stale.rs`): your threads whose
-//!   quoted posts have newer versions, stalest first, each with what changed
-//!   per quote; refresh one, or all at once. A quiet ↻ marks such a thread in
-//!   the posts list, and `is:stale-quote` (a loose end) lists them.
+//! - **Stale Refs** (Blyg › Stale Refs…, `stale.rs`; *Stale Quotes* before
+//!   studio 0.79 renamed it): your threads whose quoted posts have newer
+//!   versions, stalest first, each with what changed per quote; refresh
+//!   one, or all at once. A quiet ↻ marks such a thread in the posts list,
+//!   and `is:stale-quote` (a loose end) lists them. Studio 0.79's quote
+//!   refresh and editorial queue (`housekeeping.rs`, words in `refs.rs`)
+//!   join it there, and Settings › HOUSEKEEPING sets its schedule.
 //! - **Signals** (Blyg › Signals…, `signals.rs`): your likes, dislikes and
 //!   private activity log. Never published, and never a count.
 //! - **The change between versions** (⌘Y, `diff.rs`): a word diff of a
@@ -22,6 +25,8 @@ use crate::scenes::Scene;
 
 pub(crate) mod alt;
 pub(crate) mod diff;
+pub(crate) mod housekeeping; // --- quote refresh ---
+pub(crate) mod refs; // --- quote refresh ---
 pub(crate) mod signals;
 pub(crate) mod stale;
 
@@ -37,7 +42,7 @@ pub const STALE_GLYPH: &str = "↻";
 
 /// Its tooltip.
 pub const STALE_TIP: &str =
-    "A quote in this thread has a newer version · Blyg › Stale Quotes… refreshes it";
+    "A quote in this thread has a newer version · Blyg › Stale Refs… refreshes it";
 
 /// Something asked of the blyg for a sheet.
 #[derive(Debug, Clone, PartialEq)]
@@ -71,6 +76,9 @@ pub(crate) struct Upkeep {
     pub stale_ids: HashSet<String>,
     /// ⌘Y's word diff, when one is shown.
     pub diff: Option<diff::VersionDiff>,
+    /// --- quote refresh --- the blyg's schedule and per-run limit
+    /// (`Unavailable`: it doesn't run quote refresh).
+    pub housekeeping: reading::Load<blyg_core::quote_refresh::QuoteRefreshSettings>,
 }
 
 /// The link for "Copy Link": your post's permalink, or a reading post's page.
@@ -101,6 +109,21 @@ impl MainView {
                     f.add_blocked_quote(&LocalId("01J9E8B".into()));
                 }
             }
+            // --- quote refresh --- a blocked row's refresh: it needs you.
+            (Scene::UpkeepStaleRefs, 0) => {
+                if let Some(f) = &self.fake {
+                    f.add_blocked_quote(&LocalId("01J9E8B".into()));
+                }
+            }
+            (Scene::UpkeepStaleRefs, 1) => self.toggle_stale_sheet(window, cx),
+            (Scene::UpkeepStaleRefs, 2) => {
+                if let Some(s) = self.sheet.get_mut::<StaleSheet>() {
+                    s.hk.runs_open = true;
+                }
+                self.refresh_selected(window, cx);
+            }
+            (Scene::UpkeepHousekeeping, 0) => self.open_settings(&super::OpenSettings, window, cx),
+            (Scene::UpkeepHousekeeping, 2) => self.housekeeping_scroll_into_view(window, cx),
             (Scene::UpkeepSignals, 1) => self.toggle_signals_sheet(window, cx),
             (Scene::UpkeepActivity, 1) => self.toggle_signals_sheet(window, cx),
             (Scene::UpkeepActivity, 2) => self.signals_tab(signals::Tab::Activity, cx),

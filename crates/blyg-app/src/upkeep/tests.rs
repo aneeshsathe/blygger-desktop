@@ -126,7 +126,8 @@ fn the_stale_sheet_says_what_changed_and_refreshes(cx: &mut TestAppContext) {
         );
     });
     assert!(cx.debug_bounds("stale-row-0").is_some());
-    assert!(cx.debug_bounds("stale-refresh").is_some());
+    // --- quote refresh --- every row has its own refresh (studio 0.79).
+    assert!(cx.debug_bounds("stale-row-refresh-0").is_some());
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     let item = fake.item(&id(STALE)).unwrap();
