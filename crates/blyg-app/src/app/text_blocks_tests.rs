@@ -139,6 +139,19 @@ fn a_quote_never_attaches_to_a_transclusion_above_it() {
     );
 }
 
+/// markdown-it agrees: a `>` line ends a list item, so the fence after it
+/// is the top level's (seed 0x18f0f0b329a07a18's smallest case).
+#[test]
+fn a_quote_line_ends_the_list_item_above_it() {
+    for (t, at) in [
+        ("- item\n>\n  ```\nx", 16),
+        ("- ```\n- item\n>\n  ```\n```js", 22),
+    ] {
+        assert!(markdown_it_in_fence(t, at), "{t:?} at {at}");
+        assert!(in_fence(t, at), "{t:?} at {at}");
+    }
+}
+
 #[test]
 fn the_quote_is_refused_in_code_blocks_and_says_why() {
     assert_eq!(QUOTE_IN_CODE, "A quote cannot go inside a code block.");
@@ -152,6 +165,10 @@ fn the_quote_is_refused_in_code_blocks_and_says_why() {
         "````\n```\nstill code|",
         // An empty line under a list item's fence is still the item's.
         "- ```\n  code\n|",
+        // A `>` line ends the list item above it, so the indented fence
+        // after it is a top-level one, and `|` is inside it.
+        "- item\n>\n  ```\nx|",
+        "- ```\n- item\n>\n  ```\n`|``js",
     ] {
         assert_eq!(apply(t, blockquote_edit), "∅", "{t:?}");
     }
@@ -171,7 +188,7 @@ fn the_quote_is_refused_in_code_blocks_and_says_why() {
 // ------------------------------------------------------------ the harness
 
 /// Seeds every run replays. Add a failing run's seed here.
-const FIXED_SEEDS: &[u64] = &[1, 2, 3, 0x0080_0000];
+const FIXED_SEEDS: &[u64] = &[1, 2, 3, 0x0080_0000, 0x18f0_f0b3_29a0_7a18];
 
 fn fresh_seed() -> u64 {
     std::time::SystemTime::now()
