@@ -166,6 +166,28 @@ export function arrivedAbove(before, keys, held) {
   return n;
 }
 
+/** How deep a list redrawn is drawn so that no card it showed drops off
+    its end: posts that came in above push the cards below down, and a
+    page cut at the old depth lost its last ones, which the next page put
+    back a frame later (oracles/list-depth.oracle.mjs). `drawn`: the keys
+    on show; `limit`: the depth asked for; `page(n)`: the list's first `n`
+    keys. Each arrival on the page adds one to the depth, looked at again
+    until it holds (or the list ends); the last call is `page(depth)`. */
+export function keptDepth(drawn, limit, page) {
+  let depth = limit;
+  for (let i = 0; i < 16; i++) {
+    const keys = page(depth);
+    if (!drawn.size || keys.length < depth) return depth;
+    let fresh = 0;
+    for (const k of keys) if (!drawn.has(k)) fresh++;
+    const next = limit + fresh;
+    if (next <= depth) return depth;
+    depth = next;
+  }
+  page(depth);
+  return depth;
+}
+
 /** Each list's place while another is shown (a source, a lens, an order):
     list id → `{anchor, scrollTop}`. */
 const places = new Map();

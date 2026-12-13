@@ -9,7 +9,7 @@ import {
   finishPublish, conflictBanner,
   showPreview, editorBar, runTool, renderPicks, insertPick, renderPost, holdSentences,
   swipeCards, swipePosts, arrive, cardHtml, draw, drawMore, onNearEnd, settle,
-  shelfNote, shelfButton, publishState, keepPlace, drawList, placeDepth, orderBarHtml,
+  shelfNote, shelfButton, publishState, keepPlace, drawList, placeDepth, orderBarHtml, keptDepth,
 } from './core.js';
 import { setOffline, resetData, LOADING_HTML } from './desk.js';
 import { KEYS } from './keys.js';
@@ -164,7 +164,8 @@ function renderStream() {
   const reading = pview === 'read';
   // A list come back to draws at least as deep as it was left.
   if (reading) streamN = Math.max(streamN, placeDepth(listId()));
-  const R = JSON.parse(S.B.reading_page(now(), $('#p-rq').value, unreadOnly, reading ? streamN : 0));
+  let asked = reading ? streamN : 0;
+  let R = JSON.parse(S.B.reading_page(now(), $('#p-rq').value, unreadOnly, asked));
   const u = $('#p-unreadOnly');
   u.textContent = `● ${R.unread} unread`;
   u.setAttribute('aria-pressed', String(unreadOnly));
@@ -176,6 +177,14 @@ function renderStream() {
   // --- reader order --- the blyg's rank, as deep as shown; a list that
   // moved keeps what it shows until its rank is in (web-reading.js).
   if (!rankEnsure(streamN) || $('#p-stream')._listId !== listId()) {
+    // The same list drawn again keeps every card it showed: what came in
+    // above deepens the page (core.js `keptDepth`).
+    if ($('#p-stream')._listId === listId()) {
+      streamN = keptDepth(new Set(streamKeys()), streamN, (n) => {
+        if (n !== asked) { R = JSON.parse(S.B.reading_page(now(), $('#p-rq').value, unreadOnly, n)); asked = n; }
+        return R.rows.map((r) => r.key);
+      });
+    }
     streamShown = R.rows.length;
     drawList($('#p-stream'), orderBarHtml(JSON.parse(S.B.wr_order_control())) + (R.rows.length && !S.readingFill
       ? R.rows.map(cardHtml).join('') + streamMore(R.total - R.rows.length)
