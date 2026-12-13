@@ -1,5 +1,5 @@
 {
- "source": "linkify-it 5.0.0 and 6.1.0 test/fixtures/links.txt + not_links.txt, markdown-it 14.1.0 and 15.0.3 test/fixtures/markdown-it/linkify.txt (MIT, Vitaly Puzrin, Alex Kocharin), then invented cases for linkify-it 6 (CJK and Unicode punctuation, nested pairs, run caps, mail names, IPv6)",
+ "source": "linkify-it 5.0.0 and 6.1.0 test/fixtures/links.txt + not_links.txt, markdown-it 14.1.0 and 15.0.3 test/fixtures/markdown-it/linkify.txt (MIT, Vitaly Puzrin, Alex Kocharin), then invented cases for linkify-it 6 (CJK and Unicode punctuation, nested pairs, run caps, mail names, IPv6), and markdown-it 15 escapes, titles and reference lines around links",
  "cases": [
   {
    "md": "My http://example.com site",
@@ -1082,8 +1082,8 @@
    "html": "<p>http://[::1]:99999/ and http://[fe80::1%25en0]/</p>\n"
   },
   {
-   "md": "ab@cd.ef@gh.ij",
-   "html": "<p><a href=\"mailto:ab@cd.ef\">ab@cd.ef</a>@gh.ij</p>\n"
+   "md": "ab@cd.example.com@gh.example.org",
+   "html": "<p><a href=\"mailto:ab@cd.example.com\">ab@cd.example.com</a>@gh.example.org</p>\n"
   },
   {
    "md": "user@example.com.",
@@ -1094,20 +1094,48 @@
    "html": "<p><a href=\"mailto:user@example.c\">user@example.c</a></p>\n"
   },
   {
-   "md": "user@localhost.localdomain",
-   "html": "<p><a href=\"mailto:user@localhost.localdomain\">user@localhost.localdomain</a></p>\n"
+   "md": "user@mail.localhost",
+   "html": "<p><a href=\"mailto:user@mail.localhost\">user@mail.localhost</a></p>\n"
   },
   {
-   "md": "x@y.z.co",
-   "html": "<p><a href=\"mailto:x@y.z.co\">x@y.z.co</a></p>\n"
+   "md": "x@y.z.example.com.co",
+   "html": "<p><a href=\"mailto:x@y.z.example.com.co\">x@y.z.example.com.co</a></p>\n"
   },
   {
-   "md": "user_name@example-host.com",
-   "html": "<p><a href=\"mailto:user_name@example-host.com\">user_name@example-host.com</a></p>\n"
+   "md": "user_name@example-host.example.com",
+   "html": "<p><a href=\"mailto:user_name@example-host.example.com\">user_name@example-host.example.com</a></p>\n"
   },
   {
-   "md": "user@-example.com and user@example-.com",
-   "html": "<p>user@-example.com and user@example-.com</p>\n"
+   "md": "user@-x.example.com and user@x-.example.com",
+   "html": "<p>user@-x.example.com and user@x-.example.com</p>\n"
+  },
+  {
+   "md": "\\ u@example.com and \\ www.example.com",
+   "html": "<p>\\ <a href=\"mailto:u@example.com\">u@example.com</a> and \\ <a href=\"http://www.example.com\">www.example.com</a></p>\n"
+  },
+  {
+   "md": "a\\  \nb and __\\ \n___",
+   "html": "<p>a\\<br>\nb and __\\</p>\n<hr>\n"
+  },
+  {
+   "md": "[r]: /u\\\n[x] next line example.com",
+   "html": "<p>[x] next line <a href=\"http://example.com\">example.com</a></p>\n"
+  },
+  {
+   "md": "[r]\n\n[r]: /u\\ ~~u@example.com",
+   "html": "<p>[r]</p>\n<p>[r]: /u\\ <a href=\"mailto:~~u@example.com\">~~u@example.com</a></p>\n"
+  },
+  {
+   "md": "[a](<u>\"t\") and [b](/u \"\") example.com",
+   "html": "<p>[a](&lt;u&gt;&quot;t&quot;) and <a href=\"/u\">b</a> <a href=\"http://example.com\">example.com</a></p>\n"
+  },
+  {
+   "md": "[c]\n\n[c]: /u \"\"",
+   "html": "<p><a href=\"/u\">c</a></p>\n"
+  },
+  {
+   "md": "[d](/u\n\"t\" ) and \\ ~~example.com",
+   "html": "<p><a href=\"/u\" title=\"t\">d</a> and \\ <a href=\"http://~~example.com\">~~example.com</a></p>\n"
   }
  ]
 }

@@ -39,10 +39,7 @@ fn an_excerpt_leaves_quoted_blocks_out() {
          <p>still quoted</p>\n</blockquote>\n<p>After.</p>\n"
     );
     assert_eq!(excerpt_from_html(&html, 60), "Before. After.");
-    assert_eq!(
-        anchor_label(&html).as_deref(),
-        Some("“Before. After.”")
-    );
+    assert_eq!(anchor_label(&html).as_deref(), Some("“Before. After.”"));
 }
 
 #[test]
@@ -57,7 +54,10 @@ fn a_post_that_is_only_a_quote_keeps_it() {
 #[test]
 fn a_heading_label_keeps_its_superscript() {
     let html = "<h1>E = mc<sup>2</sup>, <s>not</s> <em>this</em></h1>\n<p>Body.</p>\n";
-    assert_eq!(link_label(html, ItemKind::Fragment), "E = mc^2^, ~~not~~ this");
+    assert_eq!(
+        link_label(html, ItemKind::Fragment),
+        "E = mc^2^, ~~not~~ this"
+    );
 }
 
 #[test]
@@ -74,7 +74,9 @@ fn linkify_6_quoted_mail_names_are_not_links() {
 fn linkify_6_unicode_punctuation_ends_a_link() {
     assert_eq!(
         render_markdown("見てhttps://example.com/パス、次"),
-        p("見て<a href=\"https://example.com/%E3%83%91%E3%82%B9\">https://example.com/パス</a>、次")
+        p(
+            "見て<a href=\"https://example.com/%E3%83%91%E3%82%B9\">https://example.com/パス</a>、次"
+        )
     );
 }
 
@@ -103,7 +105,10 @@ fn markdown_it_15_code_span_after_an_unclosed_label() {
 #[test]
 fn markdown_it_15_backslash_before_a_space_in_a_destination() {
     // markdown-it 15.0.0 (#1188): the backslash is literal, the space ends it.
-    assert_eq!(render_markdown("[a](/url\\ )"), p("<a href=\"/url%5C\">a</a>"));
+    assert_eq!(
+        render_markdown("[a](/url\\ )"),
+        p("<a href=\"/url%5C\">a</a>")
+    );
 }
 
 #[test]

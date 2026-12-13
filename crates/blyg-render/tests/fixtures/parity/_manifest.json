@@ -3,9 +3,9 @@
   "studio": "0.80.0",
   "markdown_it": "15.0.3",
   "linkify_it": "6.1.0",
-  "cases": 349,
+  "cases": 350,
   "commonmark_examples": 652,
-  "linkify_vectors": 277,
+  "linkify_vectors": 284,
   "media_cases": 4,
   "grammar_texts": 49
 }

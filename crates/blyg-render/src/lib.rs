@@ -17,9 +17,12 @@
 
 #![forbid(unsafe_code)]
 
+mod code_span;
 mod comments; // --- comments --- `/* … */` notes to self
 mod embeds;
 mod emph;
+mod escape;
+mod full_link;
 mod grammar;
 mod handles; // --- contacts --- `@handle` → h-card
 mod linemap;
@@ -29,12 +32,14 @@ mod markdown;
 pub mod math;
 mod native;
 mod punycode;
+mod references;
 mod sanitize;
 mod shell;
 pub mod stub_quote;
 pub mod tangle; // --- tangle --- `![[+ …]]` / `[[+ …]]` (studio 0.63)
 mod tk;
 mod transclusion;
+mod ucmicro;
 mod util;
 
 pub use embeds::{embed_css, preview_script, youtube_facade_html, youtube_id};

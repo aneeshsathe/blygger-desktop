@@ -1,5 +1,5 @@
 {
- "source": "linkify-it 5.0.0 and 6.1.0 test/fixtures/links.txt + not_links.txt, markdown-it 14.1.0 and 15.0.3 test/fixtures/markdown-it/linkify.txt (MIT, Vitaly Puzrin, Alex Kocharin), then invented cases for linkify-it 6 (CJK and Unicode punctuation, nested pairs, run caps, mail names, IPv6)",
+ "source": "linkify-it 5.0.0 and 6.1.0 test/fixtures/links.txt + not_links.txt, markdown-it 14.1.0 and 15.0.3 test/fixtures/markdown-it/linkify.txt (MIT, Vitaly Puzrin, Alex Kocharin), then invented cases for linkify-it 6 (CJK and Unicode punctuation, nested pairs, run caps, mail names, IPv6), and markdown-it 15 escapes, titles and reference lines around links",
  "inputs": [
   "My http://example.com site",
   "http://example.com",
@@ -271,12 +271,19 @@
   "https://example.com/a b",
   "text https://example.com/a+b=c|d test",
   "http://[::1]:99999/ and http://[fe80::1%25en0]/",
-  "ab@cd.ef@gh.ij",
+  "ab@cd.example.com@gh.example.org",
   "user@example.com.",
   "user@example.c",
-  "user@localhost.localdomain",
-  "x@y.z.co",
-  "user_name@example-host.com",
-  "user@-example.com and user@example-.com"
+  "user@mail.localhost",
+  "x@y.z.example.com.co",
+  "user_name@example-host.example.com",
+  "user@-x.example.com and user@x-.example.com",
+  "\\ u@example.com and \\ www.example.com",
+  "a\\  \nb and __\\ \n___",
+  "[r]: /u\\\n[x] next line example.com",
+  "[r]\n\n[r]: /u\\ ~~u@example.com",
+  "[a](<u>\"t\") and [b](/u \"\") example.com",
+  "[c]\n\n[c]: /u \"\"",
+  "[d](/u\n\"t\" ) and \\ ~~example.com"
  ]
 }

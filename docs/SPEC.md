@@ -14,7 +14,7 @@ so a 7.x blyg syncs and prunes as one Burrow knows. **Features synced to** v0.78
 ("The notebook" below), and its Agentic driver Burrow 0.31.0 ("Who writes the feed"
 below); the web app has both since Burrow 0.31.1, all but Discover (its directory is
 off the blyg's origin). Studio 0.77's Updates page (counts, needs you, stale now) is on
-the desktop and the web app since Burrow 0.32.0 ("Upkeep" below), and studio 0.78's unsubscribe trash, formatting row, image shrinking, TK position warning and Site settings since Burrow 0.33.0 ("The unsubscribe trash" below). Rendering matches v0.78's (`docs/RENDER.md`).
+the desktop and the web app since Burrow 0.32.0 ("Upkeep" below), and studio 0.78's unsubscribe trash, formatting row, image shrinking, TK position warning and Site settings since Burrow 0.33.0 ("The unsubscribe trash" below). Rendering matches v0.80's (`docs/RENDER.md`).
 Protocol: blygger-spec 0.4 r23 (f5817bd, `docs/CONFORMANCE.md`). The floor stays `MIN_STUDIO` (0.49.12): every newer
 feature is asked for only when the blyg's capabilities or answers offer it. Goal: **zero
 friction between a thought and a published post.** The feel target is
