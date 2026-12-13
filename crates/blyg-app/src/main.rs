@@ -63,6 +63,8 @@ mod image_fit_tests;
 #[cfg(test)]
 mod settings_0_78_tests;
 #[cfg(test)]
+mod title_marks_tests;
+#[cfg(test)]
 #[path = "app/text_blocks_tests.rs"]
 mod text_blocks_tests;
 #[cfg(test)]

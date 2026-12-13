@@ -1966,6 +1966,10 @@ mod title_tests {
 }
 
 #[cfg(test)]
+#[path = "title_marks_tests.rs"]
+mod title_marks_tests;
+
+#[cfg(test)]
 mod lineage_tests {
     use super::*;
     use crate::profile::Relation;
