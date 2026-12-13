@@ -66,27 +66,13 @@ pub mod studio;
 /// The native app's reading view-model, compiled unchanged.
 pub mod reading;
 
-/// `crate::app::notes::link`, which the reading view-model calls: a copy of
-/// `crates/blyg-app/src/notes/mod.rs` `link` (that module also holds the
-/// notes drawer, which needs GPUI).
+/// `crate::app::notes::link`, which the reading view-model calls: the
+/// native app's `notes` module also holds the notes drawer, which needs
+/// GPUI, so this forwards to the one shared `vm::markdown_link`.
 pub mod app {
     pub mod notes {
-        use crate::vm;
-
-        /// `[title](url)`: brackets in the title escaped, newlines folded, a
-        /// destination with parentheses wrapped in `<…>`.
         pub fn link(title: &str, url: &str) -> String {
-            let t: String = title
-                .split_whitespace()
-                .collect::<Vec<_>>()
-                .join(" ")
-                .replace('\\', "\\\\");
-            let t = if t.is_empty() { url.to_string() } else { t };
-            format!(
-                "[{}]({})",
-                vm::escape_link_text(&t),
-                vm::link_destination(url.trim())
-            )
+            crate::vm::markdown_link(title, url)
         }
     }
 }

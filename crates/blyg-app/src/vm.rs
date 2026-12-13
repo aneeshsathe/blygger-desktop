@@ -1146,6 +1146,25 @@ pub fn escape_link_text(text: &str) -> String {
     text.replace('[', "\\[").replace(']', "\\]")
 }
 
+/// `[title](url)`: backslashes, brackets and backticks in the title
+/// escaped, whitespace (newlines too) folded, a destination with
+/// parentheses wrapped in `<…>` ([`escape_link_text`],
+/// [`link_destination`]). An empty title shows the URL, escaped the same
+/// way. A backtick is escaped because a code span outranks the link: one
+/// in the title pairs with one in the address, and the address after it
+/// becomes Markdown. The quotes' source lines in both front ends
+/// (`notes::link`, blyg-web's `app::notes::link`).
+pub fn markdown_link(title: &str, url: &str) -> String {
+    let t: String = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    let t = if t.is_empty() { url.trim() } else { &t };
+    let t = t.replace('\\', "\\\\");
+    format!(
+        "[{}]({})",
+        escape_link_text(&t).replace('`', "\\`"),
+        link_destination(url.trim())
+    )
+}
+
 /// A link destination for `(…)`: wrapped in `<…>` when it has parentheses.
 pub fn link_destination(url: &str) -> String {
     if url.contains(['(', ')']) {

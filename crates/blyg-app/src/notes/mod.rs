@@ -76,21 +76,9 @@ pub const MAX_QUOTE: usize = 4000;
 
 // ------------------------------------------------------------ formatting
 
-/// `[title](url)`: brackets in the title escaped, newlines folded, a
-/// destination with parentheses wrapped in `<…>` (`vm::escape_link_text`,
-/// `vm::link_destination`). An empty title shows the URL.
+/// `[title](url)`, [`vm::markdown_link`] (blyg-web calls the same one).
 pub fn link(title: &str, url: &str) -> String {
-    let t: String = title
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .replace('\\', "\\\\");
-    let t = if t.is_empty() { url.to_string() } else { t };
-    format!(
-        "[{}]({})",
-        vm::escape_link_text(&t),
-        vm::link_destination(url.trim())
-    )
+    vm::markdown_link(title, url)
 }
 
 /// Every line of `text` as a `>` quote (blank lines stay in the quote).
