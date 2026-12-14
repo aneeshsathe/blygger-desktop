@@ -137,6 +137,9 @@ blyg-core = { path = "../blyg-core", features = ["test-support"] }
 tempfile = "3"
 proptest = "1.11"
 gpui-kit = { version = "=0.6.6", default-features = false, features = ["test-support"] }
+# The side tab test measures its labels in the real chrome fonts (GPUI's test
+# text system gives every letter the same width). Already in the tree.
+ttf-parser = "0.25"
 
 [lints]
 workspace = true

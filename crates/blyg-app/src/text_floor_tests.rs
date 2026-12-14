@@ -14,14 +14,20 @@
 //! size (`px(body)`) is followed one step to the nearest `let body = …` in
 //! the same function, whose expression is read the same way (`settings_page.rs`
 //! floored its specimen's sizes at 9 with `.max(9.)`). One below 10 is a
-//! violation; today's are the reviewed baseline
+//! violation. So is a size computed by shrinking another (a literal factor
+//! below 1, `* 0.8`, or any division, `* 15.0 / 19.0`) with no `.max(…)`
+//! floor in the expression, in the call or in the `let` it follows: the
+//! switcher's initial at `size * 0.55` was 9 pt on a 16 pt avatar, and a
+//! quoted post at `font_size * 15 / 19` was 9 pt at the smallest font size.
+//! Today's violations are the reviewed baseline
 //! `fixtures/text-floor-allow.txt`, keyed by the size (`hig_scan_tests`
 //! explains the keys, `hig_ratchet_tests` the ratchet).
 //!
-//! What it does not see: a size computed at run time (`px(10.5 * k)` with a
-//! `k` below 1, `px(size - 1.)`, `px(body * 0.9)` with `body` floored at 9:
-//! only a name that is the whole size is followed), a `let` that is itself
-//! a name (one step only), a parameter, a constant from another file, text drawn
+//! What it does not see: a size shrunk by a name or an offset rather than a
+//! literal factor or a division (`px(10.5 * k)` with a `k` below 1,
+//! `px(size - 1.)`), whether a `.max(…)` floor is at least 10 when it floors a
+//! name rather than a number, a `let` that is itself a name (one step only), a
+//! parameter, a constant from another file, text drawn
 //! by `shape_line` or a text run, and the editor's own sizes (the writing
 //! text is the user's choice, 12–32 pt). The law's second half, that every
 //! interface size comes from one type scale (`01:A17`), waits for that
@@ -174,6 +180,31 @@ fn let_binding(code: &[char], at: usize, name: &str) -> Option<(usize, usize)> {
     Some((a, e))
 }
 
+/// `code[a..b]` (spaces and a `px(…)` around it dropped), when it shrinks
+/// a size (a literal factor below 1 after a `*`, or any `/`) and has no
+/// `.max(…)` to floor it.
+fn unfloored_shrink(code: &[char], a: usize, b: usize) -> Option<String> {
+    let e: String = code[a..b].iter().filter(|c| !c.is_whitespace()).collect();
+    if e.contains(".max(") {
+        return None;
+    }
+    // `px(…)` is the unit, not the size: drop it from the key.
+    let e = match e.strip_prefix("px(").and_then(|r| r.strip_suffix(')')) {
+        Some(inner) => inner.to_string(),
+        None => e,
+    };
+    let factor_below_one = e.match_indices('*').any(|(i, _)| {
+        let n: String = e[i + 1..]
+            .chars()
+            .take_while(|c| c.is_ascii_digit() || *c == '.')
+            .collect();
+        n.trim_end_matches('.')
+            .parse::<f32>()
+            .is_ok_and(|v| v < 1.0)
+    });
+    (factor_below_one || e.contains('/')).then_some(e)
+}
+
 /// The sizes below the floor written in `.text_size(…)` calls, and in the
 /// `let` a lowercase name used as the whole size was bound by (one step).
 fn small_text(_orig: &[char], code: &[char]) -> Vec<Found> {
@@ -182,6 +213,14 @@ fn small_text(_orig: &[char], code: &[char]) -> Vec<Found> {
     for dot in method_calls(code, "text_size") {
         let open = call_open(code, dot);
         let close = close_of(code, open);
+        let unfloored = |e: String, key: String| Found {
+            pos: dot,
+            key,
+            what: format!("text at `{e}`, a shrunk size with no `.max({FLOOR}.)` floor"),
+        };
+        if let Some(e) = unfloored_shrink(code, open + 1, close) {
+            out.push(unfloored(e.clone(), e));
+        }
         for (_, token, value) in values(code, open + 1, close, &named) {
             let small = |v: f32, key: String, shown: String| {
                 (v < FLOOR).then(|| Found {
@@ -203,6 +242,9 @@ fn small_text(_orig: &[char], code: &[char]) -> Vec<Found> {
                     let Some((a, b)) = let_binding(code, dot, &token) else {
                         continue;
                     };
+                    if let Some(e) = unfloored_shrink(code, a, b) {
+                        out.push(unfloored(format!("{token} = {e}"), format!("{token}={e}")));
+                    }
                     for (_, inner, v) in values(code, a, b, &named) {
                         let Some(v) = v else { continue };
                         let shown = if inner.starts_with(|c: char| c.is_ascii_digit()) {
@@ -301,8 +343,9 @@ fn f() {
 fn factors_offsets_comparisons_and_comments_are_not_sizes() {
     let src = r#"
 fn f() {
-    a.text_size(px(lsize * 0.8));
-    a.text_size(px((body * 0.9).round()));
+    a.text_size(px(lsize * 1.2));
+    a.text_size(px((body * 0.9).round().max(10.)));
+    a.text_size(px(10.5 * k));
     a.text_size(px(size - 1.));
     a.text_size(px(if i == 0 { 11.5 } else { 10.5 }));
     a.text_size(px(10.));
@@ -348,12 +391,70 @@ impl MainView {
             ),
             (
                 "render_specimen",
+                "(body*0.9).round()",
+                "text at `(body*0.9).round()`, a shrunk size with no `.max(10.)` floor"
+            ),
+            (
+                "render_specimen",
                 "body=9",
                 "text at body = 9 pt (its `let`), below the 10 pt floor"
             ),
         ],
-        "only the whole-size uses in the function that binds them"
+        "only the whole-size uses in the function that binds them, and the \
+         quote's shrink of `body`, which no floor holds"
     );
-    let fixed = src.replace(".max(9.)", ".max(10.)");
+    let fixed = src
+        .replace(".max(9.)", ".max(10.)")
+        .replace("(body * 0.9).round()", "(body * 0.9).round().max(10.)");
     assert_eq!(scan("settings_page.rs", &fixed), vec![]);
+}
+
+/// Three sizes as they were on 2026-12-13, each a shrink with no floor:
+/// the switcher's avatar initial (9 pt on its 16 pt avatar), the Saved
+/// glyph (8.8 pt at list size 11), a quoted post (9 pt at font size 12).
+const OLD_SHRINKS: &str = r#"
+fn avatar(size: f32) -> AnyElement {
+    div().size(px(size)).text_size(px((size * 0.55).round()))
+}
+impl MainView {
+    fn render_row(&self) {
+        let lsize = self.prefs.list_size();
+        d.child(div().text_size(px(lsize * 0.8)))
+    }
+    fn render_quote(&self) {
+        div().text_size(px((self.prefs.font_size * 15.0 / 19.0).round()))
+    }
+    fn render_let(&self) {
+        let small = self.prefs.font_size / 2.;
+        div().text_size(px(small))
+    }
+}
+"#;
+
+#[test]
+fn a_shrunk_size_without_a_floor_is_caught() {
+    let hits = scan("x.rs", OLD_SHRINKS);
+    let got: Vec<(&str, &str)> = hits
+        .iter()
+        .map(|h| (h.func.as_str(), h.key.as_str()))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("avatar", "(size*0.55).round()"),
+            ("render_row", "lsize*0.8"),
+            ("render_quote", "(self.prefs.font_size*15.0/19.0).round()"),
+            ("render_let", "small=self.prefs.font_size/2."),
+        ],
+        "{hits:?}"
+    );
+    assert!(hits[0].what.contains("no `.max(10.)` floor"), "{hits:?}");
+    // Floored at 10, each passes.
+    let fixed = OLD_SHRINKS
+        .replace("(size * 0.55).round()", "(size * 0.55).round().max(10.)")
+        .replace("lsize * 0.8", "(lsize * 0.8).max(10.)")
+        .replace("15.0 / 19.0).round()", "15.0 / 19.0).round().max(10.)")
+        .replace("/ 2.;", "/ 2.).max(10.);")
+        .replace("let small = self", "let small = (self");
+    assert_eq!(scan("x.rs", &fixed), vec![]);
 }
