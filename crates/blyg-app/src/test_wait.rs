@@ -4,9 +4,14 @@
 //!
 //! The GPUI tests mix a fake clock (`run_until_parked`, `advance_clock`) with
 //! real threads (the fake backend's, off-thread store reads). Animations
-//! follow the fake clock (GPUI's executor clock), so the waits here step it
-//! as they let real time pass: an animation moves only while a test waits. Fixed sleeps and counted retry loops pass on an
-//! idle machine and fail under load (the notes drawer, the pacing and reading
+//! follow the fake clock (GPUI's executor clock), so [`settle`] and [`still`]
+//! step it as they let real time pass: an animation moves only while a test
+//! waits there. [`until`] and [`poll`] don't move it. Stepping the clock also
+//! fires the app's own timers on it, so a test that asserts something hasn't
+//! happened yet, after [`settle`] or [`still`], against a timer shorter than
+//! the wait can flake: wait with [`until`] there, or move the clock itself.
+//! Fixed sleeps and counted retry loops pass on an idle machine and fail
+//! under load (the notes drawer, the pacing and reading
 //! perf tests, and clicks on sliding elements all did). So a test waits for
 //! what it is about, with a deadline long enough for a loaded machine:
 //!

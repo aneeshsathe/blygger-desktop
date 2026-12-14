@@ -2238,7 +2238,7 @@ pub const RESERVED: &[(&str, &str, Option<&str>)] = &[
 pub const KEYLESS_BUTTONS: &[&str] = &["Withdraw"];
 
 /// Named keys the native menu does turn into their key equivalent
-/// (gpui-pre-macos `key_to_native`), unlike "enter".
+/// (gpui-pre-macos `key_to_menu_equivalent`), unlike "enter".
 #[cfg(all(test, not(target_os = "windows")))]
 pub const NATIVE_MENU_KEYS: &[&str] = &["backspace"];
 
