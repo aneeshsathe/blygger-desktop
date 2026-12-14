@@ -179,7 +179,18 @@ pub fn exec(action: &str, args: &[&str], load: &mut dyn FnMut() -> ConfigStore) 
         "+scenes" => o.stdout = crate::scenes::Scene::all().join("\n") + "\n",
         // Development (not in +help): the toolbar's buttons and the names
         // the window's AX tree should give them (`burrow-verify.sh ax`).
-        "+toolbar" => o.stdout = crate::app::toolbar::ax_expectations(),
+        // With show-buttons = false no toolbar is drawn: refuse, rather
+        // than list buttons the window can't have.
+        "+toolbar" => {
+            if load().config().show_buttons() {
+                o.stdout = crate::app::toolbar::ax_expectations();
+            } else {
+                o.stderr =
+                    "blygger +toolbar: show-buttons = false, so the window draws no toolbar\n"
+                        .into();
+                o.code = 1;
+            }
+        }
         "+list-keybinds" => o.stdout = crate::keymap::list(),
         // `run` serves a bundled extension before it gets here; what's left
         // is a missing or unknown name.

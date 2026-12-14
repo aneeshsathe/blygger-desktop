@@ -325,15 +325,25 @@ pub fn buttons(f: &Facts, capture_hotkey: &str) -> Vec<Button> {
     out
 }
 
+/// The `AXIdentifier` (GPUI's `.accessibility_id`, AccessKit's author id;
+/// UIA's `AutomationId` on Windows) a toolbar button is to carry:
+/// `toolbar.<Action>`, e.g. `toolbar.Publish`. `burrow-verify.sh ax`
+/// looks each button up by it (HIG plan 01, O2), so the `a11y::icon_button`
+/// work (A1) must set exactly this on each button it draws here.
+pub fn ax_id(action: &str) -> String {
+    format!("toolbar.{action}")
+}
+
 /// `blygger +toolbar` (development, not in `+help`): what the running
 /// window's accessibility tree should name, for `burrow-verify.sh ax` (HIG
 /// plan 01, O2). One tab-separated row per toolbar button: the action, when
 /// it shows (`always`; `one-of`: the Delete/Withdraw slot, one of which
-/// shows; `if-shown`: only with changes to discard, as `visible` says), and
-/// the names it may go by, `|`-separated: its label, the label the blyg's
-/// settings can give Publish, and its tooltip's names.
+/// shows; `if-shown`: only with changes to discard, as `visible` says), its
+/// `ax_id`, and the names it may go by, `|`-separated: its label, every
+/// label `publish_button` can give Publish, and its tooltip's names.
 pub fn ax_expectations() -> String {
-    let mut out = String::from("# action\tpresence\tnames\n");
+    use blyg_core::Visibility;
+    let mut out = String::from("# action\tpresence\tidentifier\tnames\n");
     for action in keymap::TOOLBAR.iter().flat_map(|g| g.iter()) {
         let Some(k) = keymap::button_row(action) else {
             continue;
@@ -345,7 +355,21 @@ pub fn ax_expectations() -> String {
         };
         let mut names: Vec<&str> = k.button.into_iter().collect();
         if *action == "Publish" {
-            names.extend(["Add version", "Publish publicly"]);
+            for default in [Visibility::Public, Visibility::Private] {
+                for status in [
+                    Status::Draft,
+                    Status::Scratch,
+                    Status::Public,
+                    Status::Private,
+                    Status::Withdrawn,
+                ] {
+                    for version in [0, 1] {
+                        names.push(crate::app::reading::private::publish_button(
+                            default, status, version,
+                        ));
+                    }
+                }
+            }
         }
         for new_note in [NewNote::Draft, NewNote::Scratch] {
             names.push(tip_label(&k, new_note));
@@ -357,7 +381,11 @@ pub fn ax_expectations() -> String {
                 true
             }
         });
-        out.push_str(&format!("{action}\t{presence}\t{}\n", names.join("|")));
+        out.push_str(&format!(
+            "{action}\t{presence}\t{}\t{}\n",
+            ax_id(action),
+            names.join("|")
+        ));
     }
     out
 }

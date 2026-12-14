@@ -3,100 +3,183 @@
 
     axcheck.py [--scene NAME] <dump.jsonl> <toolbar.tsv>
 
-The law: the window exposes the toolbar's buttons by name (each `always`
-row of `blygger +toolbar`, and one of the `one-of` rows), and no element
-with a press action (AXPress) has an empty title and an empty description
-(AppKit's traffic lights aside: VoiceOver names them by their subrole).
-A dump with no window fails too: then nothing was checked.
+The law, in one window (the standard window that holds the most of them):
+every `always` row of `blygger +toolbar`, and one of the `one-of` rows, is
+an element carrying the row's identifier (`toolbar.<Action>`), named by one
+of the row's names, with a press action unless it says it's disabled. An
+`if-shown` row is checked only when its identifier is present. And no
+actionable element (a press action, or a button-like role) is nameless.
 
-A button counts as named when an element with a press action, or a button
-role, has a title or description equal to one of the row's names (case and
-a trailing "…" aside), or starting with it and a space ("Publish ⌘⏎").
+A name is the title, the description, or a title element (`titled_by`), and
+it must hold a letter or digit ("×" names nothing). It matches a row's name
+exactly, case aside, once a trailing "…" and a trailing key ("⌘⏎",
+"Ctrl+Enter") are dropped: "New folder" is not "New".
 
-Prints a summary, one line per violation, and `ax: PASS` or `ax: FAIL`.
-Exit 0 on PASS, 1 on FAIL, 2 on bad input. Standard library only.
+AppKit's traffic lights (AXButton with a window-button subrole, a direct
+child of the window) are left out of the nameless rule: VoiceOver names
+them by subrole. The same subrole anywhere else is not exempt.
+
+Exit 0 PASS, 1 FAIL, 2 inconclusive or bad input: a dump not settled,
+capped, with AX errors, or whose element count disagrees with its header
+is no evidence either way, nor is a toolbar list with an unknown presence
+or no `always` rows. Standard library only.
 """
 
 import json
+import re
 import sys
 from collections import Counter
 
-# AppKit's own title-bar buttons (the traffic lights) carry no title or
-# description: VoiceOver names them from the subrole ("close button"). They
-# aren't Burrow's elements, so the press-target rule leaves them out.
 WINDOW_BUTTONS = {"AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"}
-BUTTON_ROLES = {"AXButton", "AXCheckBox", "AXRadioButton", "AXMenuButton", "AXPopUpButton"}
+ACTIONABLE_ROLES = {
+    "AXButton", "AXLink", "AXMenuItem", "AXMenuButton", "AXCheckBox", "AXRadioButton",
+    "AXPopUpButton", "AXDisclosureTriangle", "AXIncrementor", "AXSlider", "AXTab",
+}
+PRESENCES = {"always", "one-of", "if-shown"}
+KEY_SUFFIX = re.compile(r"\s+(?:[⌘⌥⇧⌃][^\s]*|[⏎⌫⇥⎋]|(?:ctrl|alt|shift|win)\+\S+)$", re.I)
+
+
+class Inconclusive(Exception):
+    pass
 
 
 def norm(s):
-    return s.strip().rstrip("…").strip().casefold()
+    s = s.strip()
+    while True:
+        t = KEY_SUFFIX.sub("", s).rstrip("…").strip()
+        if t == s:
+            return s.casefold()
+        s = t
 
 
-def names_match(text, names):
-    t = norm(text)
-    return bool(t) and any(t == n or t.startswith(n + " ") for n in names)
+def has_name(e):
+    return any(re.search(r"\w", e.get(k, "") or "") for k in ("title", "description")) or bool(
+        e.get("titled_by"))
+
+
+def element_names(e):
+    return {norm(e.get(k, "") or "") for k in ("title", "description")
+            if re.search(r"\w", e.get(k, "") or "")}
 
 
 def load(dump_path, toolbar_path):
     meta, elements = None, []
     with open(dump_path, encoding="utf-8") as f:
         for line in f:
-            if not line.strip():
-                continue
-            o = json.loads(line)
-            if o.get("meta"):
-                meta = o
-            else:
-                elements.append(o)
+            if line.strip():
+                o = json.loads(line)
+                if o.get("meta"):
+                    meta = o
+                else:
+                    elements.append(o)
     rows = []
     with open(toolbar_path, encoding="utf-8") as f:
         for line in f:
             line = line.rstrip("\n")
             if not line or line.startswith("#"):
                 continue
-            action, presence, names = line.split("\t")
-            rows.append((action, presence, [n for n in names.split("|") if n]))
+            parts = line.split("\t")
+            if len(parts) != 4:
+                raise Inconclusive(f"toolbar list: expected 4 columns, got {parts!r}")
+            action, presence, ident, names = parts
+            if presence not in PRESENCES:
+                raise Inconclusive(f"toolbar list: unknown presence {presence!r} for {action}")
+            rows.append((action, presence, ident, [n for n in names.split("|") if n]))
+    if not any(r[1] == "always" for r in rows):
+        raise Inconclusive("toolbar list: no `always` rows, so nothing to check")
     return meta, elements, rows
 
 
+def trust(meta, elements):
+    """Raises Inconclusive when the dump can't be read either way."""
+    if meta is None:
+        raise Inconclusive("no header line in the dump")
+    if meta.get("windows", 0) == 0:
+        return  # a FAIL, below: the app had no window to read
+    why = []
+    if not meta.get("settled"):
+        why.append("not settled: " + meta.get("unsettled", f"after {meta.get('reads')} reads"))
+    if meta.get("capped"):
+        why.append("capped: the tree was cut off")
+    if meta.get("errors"):
+        why.append(f"{meta['errors']} AX error(s) {meta.get('error_codes')}")
+    if meta.get("nodes") != len(elements):
+        why.append(f"the header says {meta.get('nodes')} element(s), the dump has {len(elements)}")
+    if why:
+        raise Inconclusive("; ".join(why))
+
+
+def toolbar_violations(win_elements, rows):
+    bad = []
+    by_id = {}
+    for e in win_elements:
+        if e.get("identifier"):
+            by_id.setdefault(e["identifier"], []).append(e)
+
+    def check(row):
+        found = by_id.get(row[2], [])
+        if not found:
+            return f"no element with identifier {row[2]} ({row[0]})"
+        want = {norm(n) for n in row[3]}
+        for e in found:
+            if not element_names(e) & want:
+                continue
+            if not e.get("press") and e.get("enabled") is not False:
+                return f"{row[2]} is named but has no press action and doesn't say it's disabled"
+            return None
+        got = sorted({e.get("title") or e.get("description") or "" for e in found})
+        return f"{row[2]} isn't named {' | '.join(row[3])} (it has {got})"
+
+    for row in rows:
+        if row[1] == "always" or (row[1] == "if-shown" and row[2] in by_id):
+            why = check(row)
+            if why:
+                bad.append("toolbar: " + why)
+    slot = [r for r in rows if r[1] == "one-of"]
+    if slot:
+        whys = [check(r) for r in slot]
+        if all(whys):
+            bad.append("toolbar: none of the slot " + ", ".join(r[2] for r in slot)
+                       + " is there: " + "; ".join(whys))
+    return bad
+
+
 def check(meta, elements, rows):
-    """Returns (summary lines, violation lines)."""
+    """Returns (summary lines, violation lines); raises Inconclusive."""
+    trust(meta, elements)
     summary, bad = [], []
-    windows = (meta or {}).get("windows", 0)
+    windows = meta.get("windows", 0)
     press = [e for e in elements if e.get("press")]
     roles = Counter(e.get("role") or "(none)" for e in elements)
-    summary.append(
-        f"{windows} window(s), {len(elements)} element(s), {len(press)} with a press action"
-        + (f"; settled after {meta.get('reads')} read(s)" if meta and meta.get("settled") else
-           f"; NOT settled after {(meta or {}).get('reads', 0)} read(s)")
-        + ("; capped" if meta and meta.get("capped") else "")
-    )
+    summary.append(f"{windows} window(s), {len(elements)} element(s), {len(press)} with a press "
+                   f"action; settled after {meta.get('reads')} read(s)")
     summary.append("roles: " + (", ".join(f"{r} {n}" for r, n in roles.most_common()) or "none"))
-    if meta is None or windows == 0:
+    if windows == 0:
         bad.append("no window in the dump: nothing to check (is the app on screen?)")
         return summary, bad
 
-    candidates = [e for e in elements if e.get("press") or e.get("role") in BUTTON_ROLES]
+    tops = {e["window"]: e for e in elements if e.get("depth") == 0}
+    standard = [w for w, e in tops.items() if e.get("subrole") == "AXStandardWindow"] or list(tops)
+    best = None
+    for w in standard:
+        v = toolbar_violations([e for e in elements if e.get("window") == w], rows)
+        if best is None or len(v) < len(best[1]):
+            best = (w, v)
+    w, tv = best
+    summary.append(f"toolbar checked in window {w} ({tops[w].get('title') or 'untitled'})")
+    bad += tv
 
-    def named(row):
-        ns = [norm(n) for n in row[2]]
-        return any(names_match(e.get("title", ""), ns) or names_match(e.get("description", ""), ns)
-                   for e in candidates)
-
-    for row in rows:
-        if row[1] == "always" and not named(row):
-            bad.append(f"toolbar button not exposed by name: {row[0]} ({' | '.join(row[2])})")
-    slot = [r for r in rows if r[1] == "one-of"]
-    if slot and not any(named(r) for r in slot):
-        bad.append("toolbar button not exposed by name: one of "
-                   + ", ".join(f"{r[0]} ({' | '.join(r[2])})" for r in slot))
-    for e in press:
-        if e.get("subrole") in WINDOW_BUTTONS:
+    for e in elements:
+        actionable = e.get("press") or e.get("role") in ACTIONABLE_ROLES
+        if not actionable or has_name(e):
             continue
-        if not e.get("title", "").strip() and not e.get("description", "").strip():
-            bad.append(f"press target with no name: {e.get('path')} {e.get('role')}"
-                       f"{'/' + e['subrole'] if e.get('subrole') else ''}"
-                       f" identifier={e.get('identifier') or '-'}")
+        if (e.get("role") == "AXButton" and e.get("subrole") in WINDOW_BUTTONS
+                and e.get("depth") == 1):
+            continue
+        bad.append(f"nameless actionable element: window {e.get('window')} {e.get('path')} "
+                   f"{e.get('role')}{'/' + e['subrole'] if e.get('subrole') else ''}"
+                   f" press={'yes' if e.get('press') else 'no'}"
+                   f" identifier={e.get('identifier') or '-'}")
     return summary, bad
 
 
@@ -105,15 +188,18 @@ def main(argv):
     if len(argv) > 1 and argv[0] == "--scene":
         scene, argv = argv[1], argv[2:]
     if len(argv) != 2:
-        print(__doc__.strip().splitlines()[2].strip(), file=sys.stderr)
+        print("usage: axcheck.py [--scene NAME] <dump.jsonl> <toolbar.tsv>", file=sys.stderr)
         return 2
+    head = f"ax: scene {scene}: " if scene else "ax: "
     try:
         meta, elements, rows = load(*argv)
+        summary, bad = check(meta, elements, rows)
+    except Inconclusive as e:
+        print(f"{head}INCONCLUSIVE: {e}")
+        return 2
     except (OSError, ValueError) as e:
         print(f"axcheck: {e}", file=sys.stderr)
         return 2
-    summary, bad = check(meta, elements, rows)
-    head = f"ax: scene {scene}: " if scene else "ax: "
     print(head + summary[0])
     for s in summary[1:]:
         print("ax: " + s)

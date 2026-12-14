@@ -171,14 +171,24 @@ that keeps the offending shape verbatim, as `chain_scan.rs` does.
 
 **O2. The running app's AX tree names every actionable element** (the e2e audit).
 - *Law:* for every scene in `Scene::all()`, Burrow's window exposes at least the toolbar's
-  keymap buttons by name, and no AX element with a press action has an empty
-  title or description.
-- *Build:* a new `burrow-verify.sh ax <run dir>` step after the `doctor` step. It is read-only:
-  AXorcist dump, or a small `scripts/verify/axdump.swift` beside `winid.swift`, plus optionally
-  XCUITest `performAccessibilityAudit` (00-resources). It compares against `blygger
-  +list-keybinds`.
-- *Red today:* scene `tb-main`. The window exposes no buttons, because there are 0 roles
-  **[I: certain from the code, not yet run]**.
+  keymap buttons, each by its identifier and an exact name, in one window, and no actionable
+  AX element (a press action or a button-like role) has an empty title, description and
+  title element (AppKit's own title-bar buttons aside).
+- *Build:* `burrow-verify.sh ax <run dir>` (after `doctor`; `ax-all [scene ...]` loops
+  launch, ax, stop over the scenes, every one by default). It is read-only:
+  `scripts/verify/axdump.swift` dumps the tree, `scripts/verify/axcheck.py` checks it against
+  `blygger +toolbar`, a development action listing each toolbar button's presence, its
+  `AXIdentifier` (`toolbar.<Action>`, `toolbar::ax_id`, which the A1 helpers must set with
+  `.accessibility_id`) and its accepted names. A dump that didn't settle, was capped or hit AX
+  errors is inconclusive (exit 2), not a pass. XCUITest `performAccessibilityAudit` is not
+  built (it needs an Xcode test target).
+- *Red today (run 2026-12-13):* `tb-main`, `rd-three-pane` and `settings` expose 7 elements:
+  the window, AppKit's three title-bar buttons (and two groups inside one), and GPUI's view as
+  one `AXGroup` (subrole `AXUnknown`) with no children; `rd-stream` adds one `AXStaticText`. No
+  toolbar button is there. GPUI exposes only elements with an id and a role, and blyg-app sets
+  no `.role(`. From outside, a tree that never activated and an empty one read the same, so the
+  step now calls an empty view inconclusive rather than red **[V for the dumps; I that the
+  tree activated]**.
 - *Constraints:* the terminal needs the TCC Accessibility grant, so this runs locally and not
   on CI **[I]**. Read-only AX calls only (no `AXPerformAction`) keeps to the CLAUDE.md rule
   against synthetic input (Q6).

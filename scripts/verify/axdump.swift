@@ -6,20 +6,27 @@
 //
 // Read-only: it copies attributes and action *names*, and never performs an
 // action or sets an attribute (no AXPerformAction, no AXUIElementSetAttribute
-// Value), so nothing reaches the app as input. The one setter it calls,
+// Value), so nothing reaches the app as input. The only setter it calls,
 // AXUIElementSetMessagingTimeout, is this client's own timeout.
 //
 // GPUI (AccessKit) builds a window's tree lazily, when an AX client first
-// asks for it: so it reads the windows, then waits on a condition (the
-// tree's element count holds for several reads running) within a bounded
-// budget (10 s), and only then walks. It needs the TCC Accessibility grant for the
-// terminal that runs it (System Settings › Privacy & Security ›
-// Accessibility); without it, it exits 3.
+// asks for it, and fills it in on its next frame. So it re-counts the tree
+// until the count holds for STABLE reads running, after MIN_READS, within a
+// bounded budget (10 s). A window whose app view (a depth-1 child other than
+// AppKit's title-bar buttons) has no children doesn't count as settled: an
+// inactive tree and an empty one read the same from outside.
+//
+// It needs the TCC Accessibility grant for the terminal that runs it
+// (System Settings › Privacy & Security › Accessibility); without it, it
+// exits 3.
 //
 // Header line: {"meta":true,"pid":…,"windows":n,"reads":n,"settled":bool,
-// "nodes":n,"capped":bool}. Element lines: {"window":i,"depth":d,"path":
-// "0.2.1","role":…,"subrole":…,"title":…,"description":…,"help":…,
-// "identifier":…,"value":bool,"titled_by":bool,"press":bool,"actions":[…]}.
+// "unsettled":"why, when not settled","nodes":n,"capped":bool,"errors":n,
+// "error_codes":{"-25204":n,…}}. Element lines: {"window":i,"depth":d,
+// "path":"0.2.1","role":…,"subrole":…,"title":…,"description":…,"help":…,
+// "identifier":…,"value":bool,"titled_by":bool,"enabled":bool|null,
+// "press":bool,"actions":[…]}. `errors` counts the AX calls of the final
+// walk that failed for a reason other than "no such attribute or value".
 import ApplicationServices
 import Foundation
 
@@ -30,6 +37,9 @@ let READS = 20  // at most this many settle reads, ...
 let READ_GAP: useconds_t = 500_000  // ... this far apart (10 s in all)
 let MIN_READS = 4
 let STABLE = 3
+let WINDOW_BUTTONS: Set<String> = [
+  "AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton",
+]
 
 func fail(_ msg: String, _ code: Int32 = 2) -> Never {
   FileHandle.standardError.write((msg + "\n").data(using: .utf8)!)
@@ -38,16 +48,31 @@ func fail(_ msg: String, _ code: Int32 = 2) -> Never {
 
 let args = CommandLine.arguments
 if args.count == 2 && args[1] == "--trusted" { exit(AXIsProcessTrusted() ? 0 : 3) }
-guard args.count == 2, let pid = Int32(args[1]) else { fail("usage: axdump <pid> | --trusted") }
+guard args.count == 2, let pid = Int32(args[1]), pid > 0 else {
+  fail("usage: axdump <pid> (a positive process id) | --trusted")
+}
 guard AXIsProcessTrusted() else {
   fail(
     "axdump: this terminal has no Accessibility grant (System Settings › Privacy & Security › Accessibility)",
     3)
 }
 
+// "No such attribute or value" is an answer, not a failure.
+let BENIGN: Set<AXError> = [
+  .success, .noValue, .attributeUnsupported, .actionUnsupported,
+  .parameterizedAttributeUnsupported,
+]
+var counting = false
+var errorCodes: [String: Int] = [:]
+func note(_ e: AXError) {
+  if counting && !BENIGN.contains(e) { errorCodes[String(e.rawValue), default: 0] += 1 }
+}
+
 func attr(_ el: AXUIElement, _ name: String) -> AnyObject? {
   var v: AnyObject?
-  return AXUIElementCopyAttributeValue(el, name as CFString, &v) == .success ? v : nil
+  let e = AXUIElementCopyAttributeValue(el, name as CFString, &v)
+  note(e)
+  return e == .success ? v : nil
 }
 func string(_ el: AXUIElement, _ name: String) -> String {
   (attr(el, name) as? String) ?? ""
@@ -57,20 +82,35 @@ func elements(_ el: AXUIElement, _ name: String) -> [AXUIElement] {
 }
 func actions(_ el: AXUIElement) -> [String] {
   var names: CFArray?
-  guard AXUIElementCopyActionNames(el, &names) == .success else { return [] }
+  let e = AXUIElementCopyActionNames(el, &names)
+  note(e)
+  guard e == .success else { return [] }
   return (names as? [String]) ?? []
 }
 
+AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), TIMEOUT)
 let app = AXUIElementCreateApplication(pid)
 AXUIElementSetMessagingTimeout(app, TIMEOUT)
 
-// Settle: the first read wakes the tree (GPUI then asks for a new frame,
-// whose update fills it in); re-count the whole tree until the count holds
-// for STABLE reads running, after at least MIN_READS (or the budget ends).
+// Settle.
 func count(_ el: AXUIElement, _ depth: Int, _ seen: inout Int) {
   seen += 1
   if seen >= MAX_NODES || depth >= MAX_DEPTH { return }
   for c in elements(el, kAXChildrenAttribute) { count(c, depth + 1, &seen) }
+}
+/// Why the windows don't read as settled yet, or nil.
+func emptyView() -> String? {
+  let windows = elements(app, kAXWindowsAttribute)
+  if windows.isEmpty { return "no window" }
+  for (i, w) in windows.enumerated() {
+    let views = elements(w, kAXChildrenAttribute).filter {
+      !WINDOW_BUTTONS.contains(string($0, kAXSubroleAttribute))
+    }
+    if views.isEmpty || views.allSatisfy({ elements($0, kAXChildrenAttribute).isEmpty }) {
+      return "window \(i)'s app view exposes no elements (an inactive AX tree and an empty one read the same)"
+    }
+  }
+  return nil
 }
 func shape() -> Int {
   var n = 0
@@ -81,16 +121,20 @@ var last = shape()
 var reads = 1
 var same = 0
 var settled = false
+var unsettled = ""
 while reads < READS {
   usleep(READ_GAP)
   let now = shape()
   reads += 1
   same = (now == last && now > 0) ? same + 1 : 0
   last = now
-  if same >= STABLE && reads >= MIN_READS {
+  if same >= STABLE && reads >= MIN_READS && emptyView() == nil {
     settled = true
     break
   }
+}
+if !settled {
+  unsettled = emptyView() ?? "the element count kept changing for \(reads) reads"
 }
 
 var lines: [String] = []
@@ -105,6 +149,7 @@ func walk(_ el: AXUIElement, window: Int, depth: Int, path: String) {
     return
   }
   let acts = actions(el)
+  let enabled: Any = (attr(el, kAXEnabledAttribute) as? Bool).map { $0 as Any } ?? NSNull()
   lines.append(
     json([
       "window": window, "depth": depth, "path": path,
@@ -116,22 +161,29 @@ func walk(_ el: AXUIElement, window: Int, depth: Int, path: String) {
       "identifier": string(el, kAXIdentifierAttribute),
       "value": attr(el, kAXValueAttribute) != nil,
       "titled_by": attr(el, kAXTitleUIElementAttribute) != nil,
+      "enabled": enabled,
       "press": acts.contains(kAXPressAction),
       "actions": acts,
     ]))
+  let children = elements(el, kAXChildrenAttribute)
   if depth >= MAX_DEPTH {
-    capped = true
+    // Capped only when something is left unread.
+    if !children.isEmpty { capped = true }
     return
   }
-  for (i, c) in elements(el, kAXChildrenAttribute).enumerated() {
+  for (i, c) in children.enumerated() {
     walk(c, window: window, depth: depth + 1, path: "\(path).\(i)")
   }
 }
+counting = true
 let windows = elements(app, kAXWindowsAttribute)
 for (i, w) in windows.enumerated() { walk(w, window: i, depth: 0, path: "\(i)") }
-print(
-  json([
-    "meta": true, "pid": Int(pid), "windows": windows.count, "reads": reads,
-    "settled": settled, "nodes": lines.count, "capped": capped,
-  ]))
+counting = false
+var meta: [String: Any] = [
+  "meta": true, "pid": Int(pid), "windows": windows.count, "reads": reads,
+  "settled": settled, "nodes": lines.count, "capped": capped,
+  "errors": errorCodes.values.reduce(0, +), "error_codes": errorCodes,
+]
+if !settled { meta["unsettled"] = unsettled }
+print(json(meta))
 for l in lines { print(l) }

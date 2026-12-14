@@ -9,6 +9,8 @@
 #                                                          start; prints the run dir
 #   scripts/verify/burrow-verify.sh doctor <run dir>       read-only health check
 #   scripts/verify/burrow-verify.sh ax <run dir>           read-only accessibility audit
+#   scripts/verify/burrow-verify.sh ax-all [scene ...]     launch, ax, stop per scene
+#                                                          (default: every scene)
 #   scripts/verify/burrow-verify.sh shot <run dir> [name]  capture the app's window(s)
 #   scripts/verify/burrow-verify.sh stop <run dir>         stop it (by PID), drop its data
 #   scripts/verify/burrow-verify.sh run <scene> [VAR=value ...]
@@ -230,24 +232,69 @@ doctor() {
 }
 
 # HIG plan 01, O2: the running window's accessibility tree names the
-# toolbar's buttons (this build's `blygger +toolbar`) and every element with
-# a press action. Read-only: axdump.swift copies attributes and action
-# names, and never performs an action or sets an attribute, so nothing
-# reaches the app as input. Needs the TCC Accessibility grant for the
-# terminal, so it runs locally, never on CI. Writes ax.jsonl (the dump),
-# ax-toolbar.tsv and ax.txt (the verdict) into the run dir; exit 1 on FAIL.
+# toolbar's buttons (this build's `blygger +toolbar`, with the run's own
+# config) and every actionable element. Read-only: axdump.swift copies
+# attributes and action names, and never performs an action or sets an
+# attribute, so nothing reaches the app as input. Needs the TCC
+# Accessibility grant for the terminal, so it runs locally, never on CI.
+# Writes ax.jsonl (the dump), ax-toolbar.tsv and ax.txt (the verdict) into
+# the run dir. Exit 0 PASS, 1 FAIL, 2 inconclusive or refused.
 ax() {
   load_run "${1:-}"
-  local run="$1" d status=0
-  ours || die "pid $PID isn't the app this run started"
+  local run="$1" d status=0 out real
+  # The run must be one of ours: in the evidence dir, from a debug build.
+  out="$(cd "$OUT" 2>/dev/null && pwd -P)" || die "no evidence dir $OUT"
+  real="$(cd "$run" && pwd -P)"
+  [[ "$real" == "$out"/* ]] || die "refusing $run: not a run dir under $OUT"
+  case "$BIN_STARTED" in
+    /Applications/* | */release/*) die "refusing $BIN_STARTED: debug builds only" ;;
+    */debug/blygger) ;;
+    *) die "refusing $BIN_STARTED: expected a .../debug/blygger build" ;;
+  esac
+  [[ -x "$BIN_STARTED" ]] || die "no binary at $BIN_STARTED"
   d="$(swift_bin axdump)" || die "can't build the AX dumper"
+  ours || die "pid $PID isn't the app this run started"
   "$d" --trusted || die "this terminal has no Accessibility grant (System Settings › Privacy & Security › Accessibility); the ax step only reads, but macOS asks for the grant to read at all"
-  env -u BLYGGER_DEMO "$BIN_STARTED" +toolbar >"$run/ax-toolbar.tsv" || die "$BIN_STARTED +toolbar failed"
+  env -u BLYGGER_DEMO BLYGGER_FAKE=1 BLYGGER_CONFIG="$run/config/config" BLYGGER_DATA_DIR="$run/data" \
+    "$BIN_STARTED" +toolbar >"$run/ax-toolbar.tsv" || die "$BIN_STARTED +toolbar refused (see above): nothing to check"
+  ours || die "pid $PID isn't the app this run started"
   "$d" "$PID" >"$run/ax.jsonl" || die "axdump failed on pid $PID"
+  # The PID might have been recycled while the dump ran.
+  ours || die "pid $PID stopped being the app during the dump; $run/ax.jsonl is not evidence"
   python3 "$HERE/axcheck.py" --scene "$SCENE" "$run/ax.jsonl" "$run/ax-toolbar.tsv" >"$run/ax.txt" || status=$?
   cat "$run/ax.txt"
   echo "ax: dump in $run/ax.jsonl"
   ((status == 0)) || exit "$status"
+}
+
+# ax over many scenes (default: every one), one at a time: launch, ax,
+# stop. Prints one verdict line per scene and a tally; exit 1 if any
+# FAILed, else 2 if any was inconclusive or didn't launch, else 0.
+ax_all() {
+  local scene run code worst=0 pass=0 fail=0 other=0
+  local -a list
+  if (($#)); then list=("$@"); else
+    while IFS= read -r scene; do list+=("$scene"); done < <(scenes)
+  fi
+  for scene in "${list[@]}"; do
+    if ! run="$(launch "$scene")"; then
+      echo "ERROR        $scene (didn't launch)"
+      other=$((other + 1))
+      continue
+    fi
+    code=0
+    (ax "$run") >"$run/ax-step.txt" 2>&1 || code=$?
+    stop "$run" >/dev/null
+    case "$code" in
+      0) echo "PASS         $scene"; pass=$((pass + 1)) ;;
+      1) echo "FAIL         $scene ($(grep -c '^FAIL ' "$run/ax-step.txt") violation(s); $run/ax.txt)"; fail=$((fail + 1)) ;;
+      *) echo "INCONCLUSIVE $scene ($(grep -m1 -E 'INCONCLUSIVE|burrow-verify:' "$run/ax-step.txt"))"; other=$((other + 1)) ;;
+    esac
+  done
+  echo "ax-all: $pass PASS, $fail FAIL, $other inconclusive or not launched, of ${#list[@]}"
+  ((fail == 0)) || worst=1
+  ((worst != 0 || other == 0)) || worst=2
+  return "$worst"
 }
 
 shot() {
@@ -379,51 +426,124 @@ ax_selftest() {
   local dir tsv
   dir="$(mktemp -d)"
   tsv="$dir/toolbar.tsv"
-  env -u BLYGGER_DEMO "$BIN" +toolbar >"$tsv"
-  if grep -q $'^Publish\talways\tPublish|' "$tsv"; then echo "ok: the toolbar list names Publish"; else
+  : >"$dir/config"
+  env -u BLYGGER_DEMO BLYGGER_FAKE=1 BLYGGER_CONFIG="$dir/config" "$BIN" +toolbar >"$tsv"
+  if grep -q $'^Publish\talways\ttoolbar.Publish\tPublish|' "$tsv"; then echo "ok: the toolbar list names Publish"; else
     echo "FAIL: the toolbar list has no Publish row: $(cat "$tsv")"
     fails=$((fails + 1))
   fi
-  local meta='{"meta":true,"pid":1,"windows":1,"reads":2,"settled":true,"nodes":3,"capped":false}'
-  local win='{"window":0,"depth":0,"path":"0","role":"AXWindow","subrole":"AXStandardWindow","title":"Burrow","description":"","press":false}'
-  # split.rs's bare "×": a press target whose only text is a child.
-  local bare='{"window":0,"depth":1,"path":"0.0","role":"AXButton","subrole":"","title":"","description":"","press":true,"identifier":"split-close"}'
-  # A button per row the law asks for: every `always`, and the slot's first.
-  local named
-  named="$(awk -F'\t' '!/^#/ && ($2 == "always" || ($2 == "one-of" && !slot++)) {
-      split($3, n, "|"); i++
-      printf "{\"window\":0,\"depth\":1,\"path\":\"0.%d\",\"role\":\"AXButton\",\"title\":\"\",\"description\":\"%s\",\"press\":true}\n", i, n[1]
-    }' "$tsv")"
-  ax_case() { # name, expected status, dump lines...
-    local what="$1" want="$2" got=0
-    shift 2
-    printf '%s\n' "$@" >"$dir/dump.jsonl"
-    python3 "$HERE/axcheck.py" "$dir/dump.jsonl" "$tsv" >"$dir/out.txt" 2>&1 || got=$?
-    if [[ "$got" == "$want" ]]; then echo "ok: axcheck $what"; else
-      echo "FAIL: axcheck $what: exit $got, wanted $want"
+  echo "show-buttons = false" >"$dir/config-off"
+  if env -u BLYGGER_DEMO BLYGGER_FAKE=1 BLYGGER_CONFIG="$dir/config-off" "$BIN" +toolbar >/dev/null 2>"$dir/err" ||
+    ! grep -q "show-buttons = false" "$dir/err"; then
+    echo "FAIL: +toolbar listed buttons with show-buttons = false"
+    fails=$((fails + 1))
+  else echo "ok: +toolbar refused show-buttons = false"; fi
+
+  # Canned dumps. el <window> <depth> <path> <role> <subrole> <identifier> <title> <press> [extra json]
+  el() {
+    printf '{"window":%s,"depth":%s,"path":"%s","role":"%s","subrole":"%s","identifier":"%s","title":"%s","description":"","press":%s%s}\n' \
+      "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "${9:-}"
+  }
+  win() { el "$1" 0 "$1" AXWindow AXStandardWindow "" Burrow false; }
+  # A button per row the law asks for (every `always`, the slot's first),
+  # in window $1, named by its first name; rows matching $2 are left out.
+  buttons() {
+    awk -F'\t' -v w="$1" -v skip="${2:-^$}" '!/^#/ && $1 !~ skip && ($2 == "always" || ($2 == "one-of" && !slot++)) {
+      split($4, n, "|"); i++
+      printf "{\"window\":%s,\"depth\":2,\"path\":\"%s.0.%d\",\"role\":\"AXButton\",\"subrole\":\"\",\"identifier\":\"%s\",\"title\":\"%s\",\"description\":\"\",\"press\":true}\n", w, w, i, $3, n[1]
+    }' "$tsv"
+  }
+  meta() { # meta <windows> [extra json]
+    printf '{"meta":true,"pid":1,"windows":%s,"reads":5,"settled":true,"capped":false,"errors":0,"nodes":NODES%s}\n' "$1" "${2:-}"
+  }
+  # Writes the dump, fixing the header's node count unless told not to.
+  dump() {
+    local body n
+    body="$(cat)"
+    n="$(grep -vc '"meta":true' <<<"$body" || true)"
+    if [[ "${1:-}" == wrong-count ]]; then n=$((n + 1)); fi
+    sed "s/NODES/$n/" <<<"$body" >"$dir/dump.jsonl"
+  }
+  ax_case() { # what, expected status, [grep for in the output]; the dump on stdin
+    local what="$1" want="$2" pat="${3:-}" got=0
+    python3 "$HERE/axcheck.py" "$dir/dump.jsonl" "${tsv_case:-$tsv}" >"$dir/out.txt" 2>&1 || got=$?
+    if [[ "$got" == "$want" ]] && { [[ -z "$pat" ]] || grep -q -- "$pat" "$dir/out.txt"; }; then
+      echo "ok: axcheck $what"
+    else
+      echo "FAIL: axcheck $what: exit $got, wanted $want${pat:+ and '$pat'}"
       cat "$dir/out.txt"
       fails=$((fails + 1))
     fi
   }
-  ax_case "failed a window with no toolbar buttons" 1 "$meta" "$win"
-  ax_case "failed an unnamed press target" 1 "$meta" "$win" "$named" "$bare"
-  if ! grep -q "press target with no name: 0.0 AXButton identifier=split-close" "$dir/out.txt"; then
-    echo "FAIL: axcheck didn't name the bare press target"
-    fails=$((fails + 1))
-  fi
-  # AppKit's traffic lights: no title or description, named by subrole.
-  local close='{"window":0,"depth":1,"path":"0.9","role":"AXButton","subrole":"AXCloseButton","title":"","description":"","press":true}'
-  ax_case "passed a named window" 0 "$meta" "$win" "$named" "$close"
-  ax_case "failed a dump with no window" 1 '{"meta":true,"pid":1,"windows":0,"reads":12,"settled":false,"nodes":0,"capped":false}'
-  # Refusals: not a run dir, and a run whose PID isn't the app it started.
-  expect_fail 'ax /nonexistent'
+  local close
+  close="$(el 0 1 0.9 AXButton AXCloseButton "" "" true)"
+  { meta 1; win 0; } | dump
+  ax_case "failed a window with no toolbar buttons" 1 "no element with identifier toolbar.NewDraft"
+  { meta 1; win 0; buttons 0; el 0 1 0.0 AXButton "" split-close "" true; } | dump
+  ax_case "failed an unnamed press target" 1 "nameless actionable element: window 0 0.0 AXButton press=yes identifier=split-close"
+  { meta 1; win 0; buttons 0; echo "$close"; } | dump
+  ax_case "passed a named window" 0
+  { meta 0; } | dump
+  ax_case "failed a dump with no window" 1 "no window in the dump"
+  { meta 1; win 0; buttons 0 '^NewDraft$'; el 0 2 0.0.99 AXButton "" toolbar.NewDraft "New folder" true; } | dump
+  ax_case "failed a near-miss name" 1 "toolbar.NewDraft isn't named"
+  { meta 1; win 0; buttons 0 '^NewDraft$'; el 0 2 0.0.99 AXButton "" toolbar.Other "New" true; } | dump
+  ax_case "failed a right name with the wrong identifier" 1 "no element with identifier toolbar.NewDraft"
+  { meta 1; win 0; buttons 0 '^(DeleteDraft|Withdraw)$'; } | dump
+  ax_case "failed a one-of slot with neither present" 1 "none of the slot"
+  { meta 1; win 0; buttons 0; } | dump
+  ax_case "passed without an absent if-shown button" 0
+  { meta 2; win 0; win 1; buttons 1; } | dump
+  ax_case "passed a second window holding the toolbar" 0 "toolbar checked in window 1"
+  { meta 2; win 0; win 1; buttons 0 '^(NewDraft|Publish)$'; buttons 1 '^(MakeDraft|ViewWrite|ViewSplit|ViewStudio|ShowVersions|AiGenerate|ShowCapture|DeleteDraft|Withdraw)$'; } | dump
+  ax_case "failed a toolbar split across two windows" 1 "no element with identifier"
+  { meta 1; win 0; buttons 0; el 0 3 0.0.5 AXButton AXCloseButton "" "" true; } | dump
+  ax_case "failed a window-button subrole away from the title bar" 1 "nameless actionable element: window 0 0.0.5 AXButton/AXCloseButton"
+  { meta 1; win 0; buttons 0; el 0 2 0.0.7 AXButton "" "" "" false; } | dump
+  ax_case "failed a nameless button with no press action" 1 "0.0.7 AXButton press=no"
+  { meta 1; win 0; buttons 0 '^Publish$'; el 0 2 0.0.8 AXButton "" toolbar.Publish "Publish" false; } | dump
+  ax_case "failed a toolbar button with no press action" 1 "toolbar.Publish is named but has no press action"
+  { meta 1; win 0; buttons 0; el 0 2 0.0.6 AXButton "" "" "×" true; } | dump
+  ax_case "failed a name with no letter or digit" 1 "0.0.6 AXButton press=yes"
+  { meta 1; win 0; buttons 0; el 0 2 0.0.6 AXButton "" "" "" true ',"titled_by":true'; } | dump
+  ax_case "passed a button named by its title element" 0
+  { meta 1 ',"settled":false,"unsettled":"window 0'"'"'s app view exposes no elements"'; win 0; } | dump
+  ax_case "called a not-settled dump inconclusive" 2 "INCONCLUSIVE: not settled"
+  { meta 1 ',"capped":true'; win 0; buttons 0; } | dump
+  ax_case "called a capped dump inconclusive" 2 "INCONCLUSIVE: capped"
+  { meta 1 ',"errors":2,"error_codes":{"-25204":2}'; win 0; buttons 0; } | dump
+  ax_case "called a dump with AX errors inconclusive" 2 "INCONCLUSIVE: 2 AX error"
+  { meta 1; win 0; buttons 0; } | dump wrong-count
+  ax_case "called a dump whose count disagrees inconclusive" 2 "INCONCLUSIVE: the header says"
+  { meta 1; win 0; buttons 0; } | dump
+  sed 's/\talways\t/\tsometimes\t/' "$tsv" >"$dir/odd.tsv"
+  tsv_case="$dir/odd.tsv" ax_case "refused a toolbar list with an unknown presence" 2 "unknown presence"
+  grep -v $'\talways\t' "$tsv" >"$dir/none.tsv"
+  tsv_case="$dir/none.tsv" ax_case "refused a toolbar list with no always rows" 2 "no \`always\` rows"
+
+  # Refusals, each by its own message.
+  refuses() { # what, expected stderr text, command...
+    local what="$1" pat="$2"
+    shift 2
+    if ("$@") >/dev/null 2>"$dir/err"; then
+      echo "FAIL: ax ran $what"
+      fails=$((fails + 1))
+    elif grep -q -- "$pat" "$dir/err"; then echo "ok: refused ax $what"; else
+      echo "FAIL: ax $what: refused, but not with '$pat': $(cat "$dir/err")"
+      fails=$((fails + 1))
+    fi
+  }
+  refuses "on a missing run dir" "not a run dir" ax /nonexistent
   mkdir -p "$dir/run"
   printf 'PID=%s\nBIN_STARTED=%q\nSCENE=tb-main\n' "$$" "$BIN" >"$dir/run/run.env"
-  if (ax "$dir/run") >/dev/null 2>&1; then
-    echo "FAIL: ax ran on a run whose app isn't ours"
-    fails=$((fails + 1))
-  else echo "ok: refused ax on a run whose app isn't ours"; fi
-  rm -rf "$dir"
+  refuses "on a run outside the evidence dir" "not a run dir under" ax "$dir/run"
+  local own="$OUT/selftest-$$"
+  mkdir -p "$own"
+  printf 'PID=%s\nBIN_STARTED=%q\nSCENE=tb-main\n' "$$" "/bin/sh" >"$own/run.env"
+  refuses "on a run whose binary isn't a debug build" "expected a .../debug/blygger build" ax "$own"
+  printf 'PID=%s\nBIN_STARTED=%q\nSCENE=tb-main\n' "$$" "$BIN" >"$own/run.env"
+  refuses "on a run whose app isn't ours" "isn't the app this run started" ax "$own"
+  rm -rf "$own" "$dir"
 }
 
 cmd="${1:-}"
@@ -433,9 +553,10 @@ case "$cmd" in
   launch) launch "$@" ;;
   doctor) doctor "$@" ;;
   ax) ax "$@" ;;
+  ax-all) ax_all "$@" ;;
   shot) shot "$@" ;;
   stop) stop "$@" ;;
   run) run_all "$@" ;;
   selftest) selftest ;;
-  *) sed -n '4,17p' "$0" >&2; exit 2 ;;
+  *) sed -n '4,19p' "$0" >&2; exit 2 ;;
 esac
