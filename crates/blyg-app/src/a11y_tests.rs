@@ -77,6 +77,9 @@ fn action_button_says_its_key_as_each_platform_spells_it() {
             .keyboard_shortcut()
             .map(str::to_string)
     };
+    // A Windows build binds and spells only Windows keys (`keymap::glyphs`
+    // is per-platform there), so the Mac spelling is checked on macOS.
+    #[cfg(not(target_os = "windows"))]
     spelled_as(Platform::Mac, || {
         assert_eq!(keys("ToggleNotes").as_deref(), Some("⇧⌘N"));
         assert_eq!(keys("Publish").as_deref(), Some("⌘⏎"));
