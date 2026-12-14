@@ -840,6 +840,11 @@ impl MainView {
             selected,
         )
         .in_set(ix, count)
+        // --- a11y images --- the unread dot's meaning (A8).
+        .when_some(
+            crate::ax_marks::read_state(unread, edited, tombstone),
+            |d, w| d.aria_description(w),
+        )
         .keyboard_cursor(selected)
         .relative()
         .w_full()

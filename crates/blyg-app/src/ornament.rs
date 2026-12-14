@@ -6,6 +6,14 @@
 //! Rules every ornament keeps: low contrast, deterministic (no flicker from
 //! frame to frame), cheap (one path per colour, capped counts), and never
 //! behind body text. The editor's ornaments are clipped to its margins.
+//!
+//! --- a11y images --- (HIG 01:A8) An ornament means nothing, so it stays
+//! out of the accessibility tree: GPUI leaves out an element without both
+//! an id and a role, and no ornament here sets a role (a marker's glyph is
+//! plain text, which makes no node). The one exception shows data: the
+//! status sparklines are [`crate::a11y::image`]s said in words
+//! (`ax_marks::activity`). A mark that means something (unread, saved,
+//! published) is said by its row (`ax_marks`), not by the ornament.
 
 use blyg_core::config::theme::{Border, Kind, Ornament, Slot};
 use gpui_kit::*;
@@ -1203,10 +1211,12 @@ pub fn status(t: &Theme, data: StatusData, chrome_font: &'static str) -> Option<
         Kind::TideSparkline => {
             let line = col(&o, 0, p.accent, 1.0);
             let buoy = solid(&o, 1, p.bg);
+            let described = crate::ax_marks::activity(&data.activity);
             let values = data.activity;
             Some(
-                div()
-                    .id("tide-sparkline")
+                // --- a11y images --- a chart: said in words (HIG 01:A8).
+                crate::a11y::image("status.activity", described)
+                    .debug_selector(|| "tide-sparkline".into())
                     .w(px(120.))
                     .h(px(14.))
                     .flex_none()
@@ -1240,8 +1250,9 @@ pub fn status(t: &Theme, data: StatusData, chrome_font: &'static str) -> Option<
         Kind::BlockSparkline => {
             let c = solid(&o, 0, p.accent);
             Some(
-                div()
-                    .id("block-sparkline")
+                // --- a11y images --- a chart: said in words (HIG 01:A8).
+                crate::a11y::image("status.activity", crate::ax_marks::activity(&data.activity))
+                    .debug_selector(|| "block-sparkline".into())
                     .font_family(chrome_font)
                     .text_color(c)
                     .child(block_strip(&data.activity))

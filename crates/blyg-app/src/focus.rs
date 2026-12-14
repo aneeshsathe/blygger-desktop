@@ -372,12 +372,14 @@ impl MainView {
                     .debug_selector(|| "focus-meter".into())
                     .child(meter_label(n)),
             )
+            // --- a11y images --- the sync state as a shape, not colour
+            // alone (A16), and in words for a screen reader (A8): the
+            // status bar that says it is folded away.
             .child(
-                div()
-                    .id("focus-dot")
-                    .size(px(6.))
-                    .rounded_full()
-                    .bg(dot_color)
+                crate::a11y::image("focus.sync", sync_text.clone())
+                    .debug_selector(|| "focus-dot".into())
+                    .text_color(dot_color)
+                    .child(crate::ax_marks::sync_shape(dot))
                     .tooltip(move |_, cx| cx.new(|_| reading::Tip(sync_text.clone())).into()),
             )
             // The hairline itself, along the bottom: the session's words.

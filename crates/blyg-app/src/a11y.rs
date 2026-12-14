@@ -333,10 +333,6 @@ pub fn dialog(id: impl Into<ElementId>, title: impl Into<SharedString>) -> State
 
 /// An image or chart, described in words (data: a blank one reads
 /// [`UNTITLED`]).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the images and charts (HIG 01:A8)")
-)]
 pub fn image(id: impl Into<ElementId>, description: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::Image, data_name(description))
 }

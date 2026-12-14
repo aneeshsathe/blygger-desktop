@@ -246,6 +246,14 @@ impl MainView {
             selected,
         )
         .in_set(ix, self.list.results().len())
+        // --- a11y images --- its status and the marks beside its title (A8).
+        .aria_description(crate::ax_marks::post_row(
+            item.status,
+            pub_tip.as_ref(),
+            self.list.is_on_shelf(&item.local_id),
+            crate::vm::has_unpublished_edits(item),
+            self.has_stale_quote(item),
+        ))
         .py(px(6.))
         .text_color(p.ink)
         .when(shelf_end, |d| {

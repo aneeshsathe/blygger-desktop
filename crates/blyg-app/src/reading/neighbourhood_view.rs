@@ -315,6 +315,14 @@ impl MainView {
                         ),
                         n.title.clone(),
                     )
+                    // --- a11y images --- who wrote it, and a post two
+                    // steps out (drawn dashed) says so (A8).
+                    .aria_description(match (n.own, n.hop) {
+                        (true, 2) => "you · two steps out".to_string(),
+                        (true, _) => "you".to_string(),
+                        (false, 2) => format!("{} · two steps out", n.who),
+                        (false, _) => n.who.clone(),
+                    })
                     .absolute()
                     .left(px(x - width / 2.))
                     .top(px(y - r))
@@ -362,18 +370,22 @@ impl MainView {
                     continue;
                 }
                 labels.push(
-                    div()
-                        .absolute()
-                        .top(px(y))
-                        .when(is_left, |d| d.left(px(4.)))
-                        .when(!is_left, |d| d.right(px(4.)))
-                        .px(px(5.))
-                        .rounded(px(6.))
-                        .bg(p.sel)
-                        .text_size(px(10.))
-                        .text_color(p.muted)
-                        .child(format!("+{n}"))
-                        .into_any_element(),
+                    // --- a11y images --- how many the map leaves out (A8).
+                    crate::a11y::image(
+                        ("lineage.map-more", row * 2 + usize::from(!is_left)),
+                        format!("{n} more not shown"),
+                    )
+                    .absolute()
+                    .top(px(y))
+                    .when(is_left, |d| d.left(px(4.)))
+                    .when(!is_left, |d| d.right(px(4.)))
+                    .px(px(5.))
+                    .rounded(px(6.))
+                    .bg(p.sel)
+                    .text_size(px(10.))
+                    .text_color(p.muted)
+                    .child(format!("+{n}"))
+                    .into_any_element(),
                 );
             }
         }

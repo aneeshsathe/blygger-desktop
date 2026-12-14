@@ -1038,6 +1038,11 @@ impl MainView {
         // cursor while the list holds the keys (HIG 01:A3).
         crate::a11y::row(super::ax_post("reading.row", &key), title.clone(), selected)
             .in_set(ix, count)
+            // --- a11y images --- the unread bar's meaning (A8).
+            .when_some(
+                crate::ax_marks::read_state(r.is_unread(), edited, withdrawn),
+                |d, w| d.aria_description(w),
+            )
             .keyboard_cursor(selected && focused)
             .debug_selector(move || format!("reading-row-{ix}"))
             .px(px(14.))

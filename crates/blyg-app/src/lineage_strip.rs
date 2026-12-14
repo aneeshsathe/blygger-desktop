@@ -504,8 +504,13 @@ impl MainView {
                 this.lineage_strip.open = !this.lineage_strip.open;
                 cx.notify();
             }))
+            // --- a11y images --- the glyph's kinds and counts in words (A8).
             .when(!strip.glyph.is_empty(), |d| {
-                d.child(super::reading::lineage::glyph_painter(strip.glyph, &p))
+                d.child(
+                    crate::a11y::image("lineage.strip-glyph", strip.glyph.words())
+                        .flex_none()
+                        .child(super::reading::lineage::glyph_painter(strip.glyph, &p)),
+                )
             })
             .child(
                 div()
@@ -532,7 +537,14 @@ impl MainView {
             );
         let column = |title: &'static str, entries: &[Entry], key: &'static str| {
             let more = entries.len().saturating_sub(LIST_MAX);
-            div()
+            // --- a11y images --- a column is a group named by its title
+            // (the title itself is plain text, which makes no node).
+            let group = match key {
+                "up" => "lineage.list-draws-on",
+                "down" => "lineage.list-drawn-on-by",
+                _ => "lineage.list-links-to",
+            };
+            crate::a11y::group(group, title)
                 .flex_1()
                 .min_w_0()
                 .flex()

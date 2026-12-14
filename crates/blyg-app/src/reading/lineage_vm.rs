@@ -155,8 +155,25 @@ impl Glyph {
         format!("{} · {}", self.up.total(), self.down.total())
     }
 
-    /// The tooltip: the counts by kind, each side in words.
+    /// The tooltip: the counts by kind, each side in words, then the key.
     pub fn tip(&self) -> String {
+        let mut lines = self.sides();
+        lines.push(crate::keymap::hint("⌘J or a click: see who").into());
+        lines.join("\n")
+    }
+
+    /// --- a11y images --- (HIG 01:A8) What the glyph shows, in words, for
+    /// a screen reader: the tooltip's sides on one line, without the key.
+    pub fn words(&self) -> String {
+        let sides = self.sides();
+        if sides.is_empty() {
+            return "No lineage".into();
+        }
+        sides.join("; ")
+    }
+
+    /// Each side's counts by kind in words (none for an empty side).
+    fn sides(&self) -> Vec<String> {
         let mut lines = Vec::new();
         let u = self.up.words();
         if !u.is_empty() {
@@ -171,8 +188,7 @@ impl Glyph {
                 d.join(", ")
             ));
         }
-        lines.push(crate::keymap::hint("⌘J or a click: see who").into());
-        lines.join("\n")
+        lines
     }
 }
 
