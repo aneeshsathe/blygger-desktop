@@ -178,6 +178,7 @@ impl MainView {
                         crate::a11y::list("posts.list", "Posts")
                             // --- tab order --- a stop of its own: ↑/↓ and ⏎.
                             .track_focus(&self.tab.list)
+                            .map(|d| crate::a11y::focus_ring(d, &p))
                             .on_key_down(cx.listener(Self::posts_list_key))
                             .size_full()
                             .child(

@@ -1308,6 +1308,7 @@ impl MainView {
                             .clone()
                             .tab_stop(self.reading.opened.is_some()),
                     )
+                    .map(|d| crate::a11y::focus_ring(d, &p))
                     .flex_1()
                     .min_w_0()
                     .min_h_0()
@@ -1445,6 +1446,7 @@ impl MainView {
         crate::a11y::tree("sources.tree", "Sources")
             .debug_selector(|| "sources-pane".into())
             .track_focus(&self.tab.sources) // --- tab order ---
+            .map(|d| crate::a11y::focus_ring(d, &p))
             .w(px(self.reading.sources_w))
             .flex_none()
             .h_full()

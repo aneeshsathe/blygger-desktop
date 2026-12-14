@@ -1184,6 +1184,7 @@ impl MainView {
                         .clone()
                         .tab_stop(!self.reader_has_panes()),
                 )
+                .map(|d| crate::a11y::focus_ring(d, &self.palette.on_page()))
                 .on_action(cx.listener(Self::on_pick_all)) // --- read/unread ---
                 .on_key_down(cx.listener(Self::reading_key_down))
                 .flex_1()

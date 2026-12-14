@@ -871,6 +871,7 @@ impl MainView {
         let list = crate::a11y::group("reading.list-pane", "Posts to read")
             .debug_selector(|| "reader-list-pane".into())
             .track_focus(&self.tab.reading_list) // --- tab order ---
+            .map(|d| crate::a11y::focus_ring(d, &p))
             .w(relative(if self.reading.sources_open { 0.3 } else { 0.38 }))
             .flex_none()
             .h_full()

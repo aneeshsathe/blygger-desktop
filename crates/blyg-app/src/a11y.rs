@@ -704,3 +704,38 @@ pub fn row_with_state(
 ) -> Stateful<Div> {
     row(id, stated_name(state, title), selected)
 }
+
+// --- tab order --- the keyboard focus ring (HIG 01:A9, R9).
+
+/// The focus ring's width, in points.
+pub const RING_W: f32 = 2.;
+
+/// The focus ring's colour on a palette's ground: the accent, unless it
+/// reads under 3:1 there (a focus indicator's floor, WCAG 2.2 1.4.11),
+/// then the ground's own ink. Only existing tokens: no theme is retuned.
+pub fn ring_colour(p: &crate::theme::Palette) -> gpui_kit::Hsla {
+    if crate::theme::contrast(p.accent, p.bg) >= 3.0 {
+        p.accent
+    } else {
+        p.ink
+    }
+}
+
+/// The keyboard focus ring on a pane or control that tracks a focus
+/// handle: drawn only while it has the focus *from the keyboard*
+/// (`focus_visible`: a click doesn't show it), in [`ring_colour`] on `p`'s
+/// ground. It's an inset shadow, so nothing moves when it shows and no
+/// parent's clip hides it. A text field has its own caret and border, and
+/// a list row its own highlight: this is for what has neither.
+pub fn focus_ring<E: gpui_kit::InteractiveElement>(el: E, p: &crate::theme::Palette) -> E {
+    let ring = ring_colour(p);
+    el.focus_visible(move |s| {
+        s.shadow(vec![gpui_kit::BoxShadow {
+            color: ring,
+            offset: gpui_kit::point(gpui_kit::px(0.), gpui_kit::px(0.)),
+            blur_radius: gpui_kit::px(0.),
+            spread_radius: gpui_kit::px(RING_W),
+            inset: true,
+        }])
+    })
+}
