@@ -417,7 +417,8 @@ fn a_profile_is_a_named_dialog(cx: &mut TestAppContext) {
     assert_eq!(ax(&t, "pf.close")["label"], "Close");
     assert_eq!(ax(&t, "pf.refresh")["label"], "Refresh");
     assert_eq!(ax(&t, "pf.tabs")["role"], "TabList");
-    let tabs = ax_with_role(&t, "Tab");
+    // The profile's own tabs (the window's view switcher is tabs too).
+    let tabs = ax_under(&t, "pf.tabs", "Tab");
     assert!(
         tabs.iter().filter(|(_, a)| a["selected"] == true).count() == 1,
         "one tab open: {tabs:?}"
