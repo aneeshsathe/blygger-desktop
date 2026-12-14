@@ -167,6 +167,39 @@ mod ui {
         );
     }
 
+    /// Each side tab's label, at the 10 pt text floor (HIG 01 O4, 03:M-B),
+    /// fits inside its tab on one line: past the 2 pt accent edge, within
+    /// the bar. At
+    /// 34 pt the bar held "Nearby" only at 8.5 pt.
+    #[gpui_kit::test]
+    fn the_side_tab_labels_fit_their_column(cx: &mut TestAppContext) {
+        let (view, _fake, cx) = setup(cx);
+        view.update_in(cx, |v, window, cx| {
+            v.open(&LocalId("01J9QK3".into()), window, cx)
+        });
+        settle(cx);
+        for (id, label_id) in [
+            ("side-tab-notes", "side-tab-notes-label"),
+            ("side-tab-nearby", "side-tab-nearby-label"),
+        ] {
+            let tab = cx.debug_bounds(id).unwrap_or_else(|| panic!("{id}"));
+            let label = cx
+                .debug_bounds(label_id)
+                .unwrap_or_else(|| panic!("{label_id}"));
+            assert!(
+                label.left() >= tab.left() + px(2.) && label.right() <= tab.right(),
+                "{id}'s label {label:?} overflows its tab {tab:?}"
+            );
+            // On one line: a word too wide for the bar wraps mid-word
+            // ("Nearb|y") rather than overflowing, which the bounds above
+            // can't see. Two lines at 10 pt are over 20 pt tall.
+            assert!(
+                label.size.height < px(20.),
+                "{id}'s label {label:?} wraps in its tab {tab:?}"
+            );
+        }
+    }
+
     /// Focus mode hides the tab bar; leaving it brings the bar back.
     #[gpui_kit::test]
     fn focus_mode_hides_the_tab_bar(cx: &mut TestAppContext) {
