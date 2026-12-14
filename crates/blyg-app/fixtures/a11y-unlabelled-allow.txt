@@ -5,5 +5,4 @@
 # `.on_mouse_down` alone) a press action. The baseline only shrinks: a fix lowers
 # its line's count (or deletes the line), and a new target needs its role and
 # name, not a line here.
-reading/site_view.rs render_site_pane | 6
 reading/stream.rs render_spans | 1

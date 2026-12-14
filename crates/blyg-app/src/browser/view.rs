@@ -336,21 +336,10 @@ impl Browser {
 
 // ---------------------------------------------------------------- the chrome
 
-/// One of the chrome's buttons (←, →, ↻, 🛡, ↗, …), shared by the pane and
-/// the author's-site view docked in the reading pane.
-pub(crate) fn chrome_button(
-    p: &Palette,
-    id: &'static str,
-    label: &'static str,
-    enabled: bool,
-    tip: impl Into<SharedString>,
-) -> Stateful<Div> {
-    chrome_style(div().id(id), p, id, label, enabled, tip)
-}
-
-/// [`chrome_button`]'s look on a control its call site built
-/// (`a11y::button(..).map(|d| chrome_style(d, ..))`): one that can't be
-/// used now is greyed and says it's disabled.
+/// The look of one of the chrome's buttons (←, →, ↻, 🛡, ↗, …), shared by
+/// the pane and the author's-site view docked in the reading pane, on a
+/// control its call site built (`a11y::button(..).map(|d| chrome_style(d,
+/// ..))`): one that can't be used now is greyed and says it's disabled.
 pub(crate) fn chrome_style(
     d: Stateful<Div>,
     p: &Palette,
@@ -424,14 +413,18 @@ pub(crate) fn chrome_address_style(
 
 /// The chrome's bar, with the load's progress along its foot.
 pub(crate) fn chrome_bar(p: &Palette, id: &'static str, pg: &PageState) -> Stateful<Div> {
+    chrome_bar_style(div().id(id), p, pg)
+}
+
+/// [`chrome_bar`]'s look on an element its call site built (the site
+/// view's `a11y::toolbar`, which takes a mouse-down of its own).
+pub(crate) fn chrome_bar_style(d: Stateful<Div>, p: &Palette, pg: &PageState) -> Stateful<Div> {
     let progress = if pg.loading {
         pg.progress.clamp(0.05, 1.0)
     } else {
         0.0
     };
-    div()
-        .id(id)
-        .relative()
+    d.relative()
         .flex_none()
         .h(px(CHROME_H))
         .px(px(8.))

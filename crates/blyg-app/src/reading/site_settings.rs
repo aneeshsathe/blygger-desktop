@@ -29,19 +29,37 @@ impl MainView {
                 s
             })
         };
-        let title = input("Site title", "site.title", "Site title", window, cx);
-        let name = input("Your name (optional)", "site.author", "Author", window, cx);
-        let bio = input("A line about you (optional)", "site.bio", "Bio", window, cx);
+        let title = input(
+            "Site title",
+            "blyg-settings.title",
+            "Site title",
+            window,
+            cx,
+        );
+        let name = input(
+            "Your name (optional)",
+            "blyg-settings.author",
+            "Author",
+            window,
+            cx,
+        );
+        let bio = input(
+            "A line about you (optional)",
+            "blyg-settings.bio",
+            "Bio",
+            window,
+            cx,
+        );
         let timezone = input(
             "UTC (e.g. Europe/Lisbon)",
-            "site.timezone",
+            "blyg-settings.timezone",
             "Time zone",
             window,
             cx,
         );
         let links = cx.new(|cx| {
             let mut s = TextareaState::new(window, cx).soft_wrap(true);
-            crate::a11y::text_field(&mut s, "site.links", "Links, one per line");
+            crate::a11y::text_field(&mut s, "blyg-settings.links", "Links, one per line");
             s
         });
         for i in [&title, &name, &bio, &timezone] {
@@ -269,7 +287,7 @@ impl MainView {
                 .child(s)
         };
         // --- ux 0.29 --- in a short window the fields scroll and Save stays.
-        let frame = crate::a11y::sheet_body("site.body")
+        let frame = crate::a11y::sheet_body("blyg-settings.body")
             .min_h_0()
             .flex()
             .flex_col()
@@ -291,7 +309,7 @@ impl MainView {
             // --- site --- the rest of the public site is in Blyg › Site….
             .child(
                 crate::a11y::link(
-                    "site.more",
+                    "blyg-settings.more",
                     "Theme, front page, menus, avatar and more: Blyg › Site…",
                 )
                 .cursor_pointer()
@@ -385,7 +403,7 @@ impl MainView {
             )
             .when_some(accept, |d, on| {
                 d.child(
-                    crate::a11y::checkbox("site.accept-mentions", "Accept mentions", on)
+                    crate::a11y::checkbox("blyg-settings.accept-mentions", "Accept mentions", on)
                         .mt(px(12.))
                         .flex()
                         .gap(px(8.))
@@ -415,7 +433,7 @@ impl MainView {
             .when_some(responses, |d, on| {
                 d.child(
                     crate::a11y::checkbox(
-                        "site.responses-default",
+                        "blyg-settings.responses-default",
                         "Show responses by default",
                         on,
                     )
@@ -441,7 +459,7 @@ impl MainView {
             .when_some(highlight, |d, on| {
                 d.child(
                     crate::a11y::checkbox(
-                        "site.highlight-default",
+                        "blyg-settings.highlight-default",
                         "Highlight generated text by default",
                         on,
                     )
@@ -470,7 +488,7 @@ impl MainView {
                     let on = now == t;
                     // --- a11y --- one toggle per choice, the chosen on.
                     crate::a11y::toggle(
-                        SharedString::from(format!("site.picker-{}", t.as_str())),
+                        SharedString::from(format!("blyg-settings.picker-{}", t.as_str())),
                         label,
                         on,
                     )
@@ -507,7 +525,7 @@ impl MainView {
                     .gap(px(14.))
                     .text_color(p.muted)
                     .child(
-                        crate::a11y::button("site.save", "Save")
+                        crate::a11y::button("blyg-settings.save", "Save")
                             .map(|d| self.chip_on(d, "Save"))
                             .debug_selector(|| "site-save".into())
                             .on_click(cx.listener(|this, _, window, cx| {
