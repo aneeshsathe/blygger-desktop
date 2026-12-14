@@ -5,16 +5,17 @@
 # own window as evidence. macOS only. See skills/verify-burrow/SKILL.md.
 #
 #   scripts/verify/burrow-verify.sh scenes                 list demo scenes
-#   scripts/verify/burrow-verify.sh launch <scene> [VAR=value ...]
+#   scripts/verify/burrow-verify.sh launch [--bundle [--register]] <scene> [VAR=value ...]
 #                                                          start; prints the run dir
 #   scripts/verify/burrow-verify.sh doctor <run dir>       read-only health check
 #   scripts/verify/burrow-verify.sh ax <run dir>           read-only accessibility audit
+#   scripts/verify/burrow-verify.sh menu <run dir>         read-only menu-bar dump
 #   scripts/verify/burrow-verify.sh ax-all [scene ...]     launch, ax, stop per scene
 #                                                          (default: every scene)
 #   scripts/verify/burrow-verify.sh shot <run dir> [name]  capture the app's window(s)
 #   scripts/verify/burrow-verify.sh stop <run dir>         stop it (by PID), drop its data
-#   scripts/verify/burrow-verify.sh run <scene> [VAR=value ...]
-#                                                          launch, doctor, shot, stop
+#   scripts/verify/burrow-verify.sh run [--bundle [--register]] <scene> [VAR=value ...]
+#                                                          launch, doctor, (menu,) shot, stop
 #   scripts/verify/burrow-verify.sh selftest               the script's own checks
 #
 # Safety, always: fake mode (sample data, an in-memory token store, never a
@@ -24,6 +25,14 @@
 # OS as keystrokes or clicks: a scene drives the app from inside
 # (BLYGGER_DEMO). Only the PID this script started is ever signalled, and
 # only the windows that PID owns are captured.
+#
+# --bundle wraps the debug binary in a throwaway "Burrow Verify.app" inside
+# the run dir (Info.plist from packaging/Info.plist.in, bundle ID the real
+# one plus .verify, never the real one; ad-hoc signed) and runs the binary
+# inside it directly, so it is a bundled app with this script's PID and
+# environment. --register also registers that bundle with LaunchServices,
+# so its Services and URL schemes are offered system-wide for the run; stop
+# unregisters and deletes every bundle it made.
 #
 # Evidence, always: no launch or shot while the screen is locked
 # (IOConsoleLocked), and a shot that is one flat colour is renamed
@@ -62,12 +71,86 @@ scenes() {
 
 # Refuse anything but a debug build of this repo's app.
 check_bin() {
-  [[ -x "$BIN" ]] || die "no binary at $BIN (cargo build -p blyg-app, or set BLYGGER_BIN)"
   case "$BIN" in
-    /Applications/* | */release/*) die "refusing $BIN: debug builds only" ;;
+    /Applications/* | */release/* | *.app/Contents/*) die "refusing $BIN: debug builds only" ;;
     */debug/blygger) ;;
     *) die "refusing $BIN: expected a .../debug/blygger build" ;;
   esac
+  [[ -x "$BIN" ]] || die "no binary at $BIN (cargo build -p blyg-app, or set BLYGGER_BIN)"
+}
+
+# packaging/config.env's value for a key (plain KEY=value lines; read, not
+# sourced, so its names don't land in this script).
+pkg() { sed -n "s/^$1=//p" "$ROOT/packaging/config.env" | head -1; }
+
+VERIFY_SUFFIX=.verify
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+
+# A throwaway bundle's ID is the real one plus .verify, and never the real
+# one: LaunchServices, the Keychain, preferences and saved window state all
+# key on it, so the real app's would be shared with the run.
+check_bundle_id() {
+  local real
+  real="$(pkg BUNDLE_ID)"
+  [[ -n "$real" ]] || die "no BUNDLE_ID in packaging/config.env"
+  [[ "$1" != "$real" ]] || die "refusing bundle id $1: it is the real app's"
+  [[ "$1" == "$real$VERIFY_SUFFIX" ]] || die "refusing bundle id $1: expected $real$VERIFY_SUFFIX"
+}
+
+# Builds "<APP_NAME> Verify.app" in $1 around a copy of the debug binary and
+# prints its path. The Info.plist is packaging/Info.plist.in, filled as
+# scripts/bundle.sh fills it, but with the .verify ID and its own name (so
+# its Services item reads "Capture in Burrow Verify"). Ad-hoc signed
+# (codesign -s -), never through scripts/sign.sh, which notarizes when the
+# release credentials are set. Callers check the status (`die` in $(...)).
+make_bundle() {
+  local dir="$1" real_name name exe id app version
+  check_bin
+  real_name="$(pkg APP_NAME)"
+  name="$real_name Verify"
+  exe="$(pkg BINARY_NAME)"
+  id="$(pkg BUNDLE_ID)$VERIFY_SUFFIX"
+  check_bundle_id "$id"
+  [[ -n "$real_name" && -n "$exe" ]] || die "packaging/config.env has no APP_NAME or BINARY_NAME"
+  app="$dir/$name.app"
+  rm -rf "$app"
+  mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+  # A clone on APFS (no bytes copied), else a copy; never a link: signing
+  # writes into the binary, and the debug build must stay as cargo made it.
+  cp -c "$BIN" "$app/Contents/MacOS/$exe" 2>/dev/null || cp "$BIN" "$app/Contents/MacOS/$exe"
+  version="$("$BIN" --version | awk '{ print $NF }')"
+  [[ -n "$version" ]] || die "$BIN --version printed nothing"
+  sed -e "s/@APP_NAME@/$name/g" \
+    -e "s/@BINARY_NAME@/$exe/g" \
+    -e "s/@BUNDLE_ID@/$id/g" \
+    -e "s/@VERSION@/$version/g" \
+    -e "s/@BUILD@/$version/g" \
+    -e "s/@APP_CATEGORY@/$(pkg APP_CATEGORY)/g" \
+    -e "s/@MACOS_MIN@/$(pkg MACOS_MIN)/g" \
+    "$ROOT/packaging/Info.plist.in" >"$app/Contents/Info.plist"
+  ! grep -q '@[A-Z_]*@' "$app/Contents/Info.plist" || die "unfilled placeholder in $app/Contents/Info.plist"
+  plutil -lint -s "$app/Contents/Info.plist" >&2 || die "$app/Contents/Info.plist isn't a valid plist"
+  # Read back what was written: the ID the system will see.
+  check_bundle_id "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")"
+  printf 'APPL????' >"$app/Contents/PkgInfo"
+  if [[ -f "$ROOT/packaging/Burrow.icns" ]]; then
+    cp "$ROOT/packaging/Burrow.icns" "$app/Contents/Resources/$name.icns"
+  fi
+  codesign --force --sign - --timestamp=none "$app" >/dev/null 2>"$dir/codesign.err" ||
+    die "codesign failed: $(cat "$dir/codesign.err")"
+  rm -f "$dir/codesign.err"
+  echo "$app"
+}
+
+# Takes a bundle this script made back out of LaunchServices (whether
+# --register put it there or the app's own check-in did). Only a .app under
+# the evidence dir.
+unregister_bundle() {
+  local app="$1" out real
+  out="$(cd "$OUT" 2>/dev/null && pwd -P)" || die "no evidence dir $OUT"
+  real="$(cd "$app" 2>/dev/null && pwd -P)" || die "no bundle at $app"
+  [[ "$real" == "$out"/*.app ]] || die "refusing to unregister $app: not a bundle under $OUT"
+  "$LSREGISTER" -u "$real" >/dev/null 2>&1 || true
 }
 
 # Variables a caller may not override: they keep the run off real data.
@@ -140,8 +223,29 @@ check_not_blank() {
 load_run() {
   local run="${1:-}"
   [[ -n "$run" && -f "$run/run.env" ]] || die "not a run dir: '$run'"
+  # A run dir from before --bundle has none of these.
+  SOURCE_BIN="" BUNDLE="" VERIFY_ID="" REGISTERED=0
   # shellcheck disable=SC1091,SC2153
   source "$run/run.env"
+}
+
+# The run is one of ours: in the evidence dir, started from a debug build
+# (as itself, or as the bundle this script made of it inside the run dir).
+check_run() {
+  local run="$1" out real
+  out="$(cd "$OUT" 2>/dev/null && pwd -P)" || die "no evidence dir $OUT"
+  real="$(cd "$run" && pwd -P)"
+  [[ "$real" == "$out"/* ]] || die "refusing $run: not a run dir under $OUT"
+  case "${SOURCE_BIN:-$BIN_STARTED}" in
+    /Applications/* | */release/*) die "refusing ${SOURCE_BIN:-$BIN_STARTED}: debug builds only" ;;
+    */debug/blygger) ;;
+    *) die "refusing ${SOURCE_BIN:-$BIN_STARTED}: expected a .../debug/blygger build" ;;
+  esac
+  if [[ -n "$BUNDLE" ]]; then
+    check_bundle_id "$VERIFY_ID"
+    [[ "$BIN_STARTED" == "$run/"*.app/Contents/MacOS/* ]] || die "refusing $BIN_STARTED: not the bundle this run made"
+  fi
+  [[ -x "${SOURCE_BIN:-$BIN_STARTED}" ]] || die "no binary at ${SOURCE_BIN:-$BIN_STARTED}"
 }
 
 alive() { kill -0 "$1" 2>/dev/null; }
@@ -152,8 +256,18 @@ ours() {
 }
 
 launch() {
+  local bundle=0 register=0
+  while [[ "${1:-}" == -* ]]; do
+    case "$1" in
+      --bundle) bundle=1 ;;
+      --register) register=1 ;;
+      *) die "unknown launch option '$1' (--bundle, --register)" ;;
+    esac
+    shift
+  done
+  ((bundle || !register)) || die "--register needs --bundle"
   local scene="${1:-}"
-  [[ -n "$scene" ]] || die "usage: launch <scene> [VAR=value ...]"
+  [[ -n "$scene" ]] || die "usage: launch [--bundle [--register]] <scene> [VAR=value ...]"
   shift
   [[ "$(uname)" == Darwin ]] || die "macOS only (window capture uses screencapture)"
   check_bin
@@ -170,6 +284,18 @@ launch() {
   else
     : >"$run/config/config"
   fi
+  # What runs: the debug binary, or the same bytes inside a throwaway bundle.
+  local exe="$BIN" app="" id=""
+  if ((bundle)); then
+    app="$(make_bundle "$run")" || die "can't build the bundle in $run"
+    id="$(pkg BUNDLE_ID)$VERIFY_SUFFIX"
+    exe="$app/Contents/MacOS/$(pkg BINARY_NAME)"
+    # Evidence of what the system was told, kept after stop deletes the bundle.
+    cp "$app/Contents/Info.plist" "$run/bundle-Info.plist"
+    if ((register)); then
+      "$LSREGISTER" -f "$app" || die "lsregister refused $app"
+    fi
+  fi
   env -u BLYGGER_TEST_TOKEN \
     BLYGGER_FAKE=1 \
     BLYGGER_NO_ACTIVATE=1 \
@@ -181,11 +307,15 @@ launch() {
     BLYGGER_EXTENSIONS_DIR="$run/config/extensions" \
     BLYGGER_DEMO="$scene" \
     "$@" \
-    "$BIN" >"$run/app.log" 2>&1 &
+    "$exe" >"$run/app.log" 2>&1 &
   local pid=$!
   {
     echo "PID=$pid"
-    echo "BIN_STARTED=$(printf %q "$BIN")"
+    echo "BIN_STARTED=$(printf %q "$exe")"
+    echo "SOURCE_BIN=$(printf %q "$BIN")"
+    echo "BUNDLE=$(printf %q "$app")"
+    echo "VERIFY_ID=$id"
+    echo "REGISTERED=$register"
     echo "SCENE=$scene"
     echo "STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     printf 'EXTRA=%q\n' "$*"
@@ -194,7 +324,8 @@ launch() {
   # and the app owns an on-screen window.
   local deadline=$((SECONDS + WAIT))
   until grep -q "blygger: demo $scene ready" "$run/app.log"; do
-    alive "$pid" || { tail -20 "$run/app.log" >&2; die "the app exited before '$scene' was ready ($run)"; }
+    # stop as well: it unregisters and deletes a bundle, if this run made one.
+    alive "$pid" || { tail -20 "$run/app.log" >&2; stop "$run" >/dev/null; die "the app exited before '$scene' was ready ($run)"; }
     ((SECONDS < deadline)) || { stop "$run" >/dev/null; die "'$scene' not ready after ${WAIT}s ($run/app.log)"; }
     sleep 0.25
   done
@@ -213,10 +344,17 @@ doctor() {
   local run="$1" ok=1
   report() { printf '%-8s %s\n' "$1" "$2"; [[ "$1" == ok ]] || ok=0; }
   if ours; then report ok "pid $PID is $BIN_STARTED"; else report FAIL "pid $PID isn't running $BIN_STARTED"; fi
-  case "$BIN_STARTED" in
+  case "${SOURCE_BIN:-$BIN_STARTED}" in
     */debug/blygger) report ok "debug build" ;;
     *) report FAIL "not a debug build" ;;
   esac
+  if [[ -n "$BUNDLE" ]]; then
+    if (check_bundle_id "$VERIFY_ID") 2>/dev/null && [[ "$BIN_STARTED" == "$run/"*.app/Contents/MacOS/* ]]; then
+      report ok "bundle $VERIFY_ID in the run dir"
+    else
+      report FAIL "bundle $BUNDLE ($VERIFY_ID) isn't a throwaway one"
+    fi
+  fi
   if grep -q "blygger: demo $SCENE ready" "$run/app.log"; then report ok "scene $SCENE played"; else report FAIL "scene $SCENE not ready"; fi
   if grep -q "panicked" "$run/app.log"; then report FAIL "a panic in app.log"; else report ok "no panic in app.log"; fi
   local ids w
@@ -241,22 +379,13 @@ doctor() {
 # the run dir. Exit 0 PASS, 1 FAIL, 2 inconclusive or refused.
 ax() {
   load_run "${1:-}"
-  local run="$1" d status=0 out real
-  # The run must be one of ours: in the evidence dir, from a debug build.
-  out="$(cd "$OUT" 2>/dev/null && pwd -P)" || die "no evidence dir $OUT"
-  real="$(cd "$run" && pwd -P)"
-  [[ "$real" == "$out"/* ]] || die "refusing $run: not a run dir under $OUT"
-  case "$BIN_STARTED" in
-    /Applications/* | */release/*) die "refusing $BIN_STARTED: debug builds only" ;;
-    */debug/blygger) ;;
-    *) die "refusing $BIN_STARTED: expected a .../debug/blygger build" ;;
-  esac
-  [[ -x "$BIN_STARTED" ]] || die "no binary at $BIN_STARTED"
+  local run="$1" d status=0
+  check_run "$run"
   d="$(swift_bin axdump)" || die "can't build the AX dumper"
   ours || die "pid $PID isn't the app this run started"
   "$d" --trusted || die "this terminal has no Accessibility grant (System Settings › Privacy & Security › Accessibility); the ax step only reads, but macOS asks for the grant to read at all"
   env -u BLYGGER_DEMO BLYGGER_FAKE=1 BLYGGER_CONFIG="$run/config/config" BLYGGER_DATA_DIR="$run/data" \
-    "$BIN_STARTED" +toolbar >"$run/ax-toolbar.tsv" || die "$BIN_STARTED +toolbar refused (see above): nothing to check"
+    "${SOURCE_BIN:-$BIN_STARTED}" +toolbar >"$run/ax-toolbar.tsv" || die "${SOURCE_BIN:-$BIN_STARTED} +toolbar refused (see above): nothing to check"
   ours || die "pid $PID isn't the app this run started"
   "$d" "$PID" >"$run/ax.jsonl" || die "axdump failed on pid $PID"
   # The PID might have been recycled while the dump ran.
@@ -265,6 +394,75 @@ ax() {
   cat "$run/ax.txt"
   echo "ax: dump in $run/ax.jsonl"
   ((status == 0)) || exit "$status"
+}
+
+# The run's app's menu bar through AX, read-only (`axdump --menu`: titles,
+# key equivalents, marks, enabled state; nothing is opened or pressed), for
+# HIG plan 04's menu checks. Writes menu.jsonl and menu.txt into the run
+# dir. Needs the same Accessibility grant as ax. Exit 0, or 2 when there's
+# no menu bar to read or the read can't be trusted.
+menu() {
+  load_run "${1:-}"
+  local run="$1" d status=0
+  check_run "$run"
+  d="$(swift_bin axdump)" || die "can't build the AX dumper"
+  ours || die "pid $PID isn't the app this run started"
+  "$d" --trusted || die "this terminal has no Accessibility grant (System Settings › Privacy & Security › Accessibility); the menu step only reads, but macOS asks for the grant to read at all"
+  "$d" --menu "$PID" >"$run/menu.jsonl" || die "axdump --menu failed on pid $PID"
+  ours || die "pid $PID stopped being the app during the dump; $run/menu.jsonl is not evidence"
+  menu_text "$run/menu.jsonl" >"$run/menu.txt" || status=$?
+  cat "$run/menu.txt"
+  echo "menu: dump in $run/menu.jsonl"
+  ((status == 0)) || exit "$status"
+}
+
+# menu.jsonl as an indented outline: one line per item, its key (⌃⌥⇧⌘ and
+# the character), its mark, › for a submenu, [disabled]; "-----" for a
+# separator. Exit 2 when there's no menu bar or the read was capped or hit
+# AX errors.
+menu_text() {
+  python3 - "$1" <<'PY'
+import json, sys
+
+rows = [json.loads(l) for l in open(sys.argv[1], encoding="utf-8") if l.strip()]
+if not rows or not rows[0].get("meta") or not rows[0].get("menu"):
+    print("INCONCLUSIVE: not a menu dump (no header)")
+    sys.exit(2)
+meta, items = rows[0], rows[1:]
+MODS = [(4, "⌃"), (2, "⌥"), (1, "⇧")]
+for it in items:
+    title = it.get("title", "")
+    line = "  " * it.get("depth", 0)
+    if not title and not it.get("submenu"):
+        print(line + "-----")
+        continue
+    if it.get("mark"):
+        line += it["mark"] + " "
+    line += title or "(untitled)"
+    key = it.get("cmd_char") or ""
+    if not key and it.get("cmd_virtual_key") is not None:
+        key = "key#%d" % it["cmd_virtual_key"]
+    if key:
+        m = it.get("cmd_modifiers") or 0
+        line += "  " + "".join(s for b, s in MODS if m & b) + ("" if m & 8 else "⌘") + key
+    if it.get("submenu"):
+        line += " ›"
+    if it.get("enabled") is False:
+        line += "  [disabled]"
+    print(line)
+menus = meta.get("menus", [])
+print("menu: %d menus (%s), %d items" % (len(menus), ", ".join(menus), len(items)))
+why = []
+if not menus:
+    why.append("no menu bar")
+if meta.get("capped"):
+    why.append("capped")
+if meta.get("errors"):
+    why.append("%d AX error(s)" % meta["errors"])
+if why:
+    print("INCONCLUSIVE: " + "; ".join(why))
+    sys.exit(2)
+PY
 }
 
 # ax over many scenes (default: every one), one at a time: launch, ax,
@@ -340,9 +538,24 @@ stop() {
     while alive "$PID" && ((SECONDS < deadline)); do sleep 0.2; done
     alive "$PID" && kill -9 "$PID"
   fi
+  if [[ -n "$BUNDLE" && -d "$BUNDLE" ]]; then
+    unregister_bundle "$BUNDLE"
+    rm -rf "$BUNDLE"
+    # Services read LaunchServices' list: drop the run's item from it.
+    ((REGISTERED == 0)) || /System/Library/CoreServices/pbs -update >/dev/null 2>&1 || true
+    forget_verify_id
+  fi
   # The throwaway data goes; the evidence (app.log, shots/, run.env) stays.
   rm -rf "$run/data" "$run/config"
   echo "stopped; evidence in $run"
+}
+
+# What macOS keeps per bundle ID outside the run dir (preferences, saved
+# window state), for the .verify ID only: never the real app's.
+forget_verify_id() {
+  (check_bundle_id "$VERIFY_ID") 2>/dev/null || return 0
+  defaults delete "$VERIFY_ID" >/dev/null 2>&1 || true
+  rm -rf "$HOME/Library/Saved Application State/$VERIFY_ID.savedState"
 }
 
 run_all() {
@@ -351,6 +564,11 @@ run_all() {
   # Subshells: a refusal in doctor or shot (die exits) must still reach stop,
   # or the app is left on screen holding the screen lock.
   (doctor "$run") || status=$?
+  # A bundled run is for its menus and Info.plist: dump the menu bar too.
+  # Without the Accessibility grant that's a note, not a failure.
+  if grep -q '^BUNDLE=.' "$run/run.env"; then
+    (menu "$run") || echo "burrow-verify: no menu dump (see above)" >&2
+  fi
   (shot "$run") || status=$?
   stop "$run"
   return "$status"
@@ -426,7 +644,110 @@ selftest() {
     fails=$((fails + 1))
   fi
   ax_selftest
+  bundle_selftest
   ((fails == 0)) || exit 1
+}
+
+# The throwaway bundle (built for real from $BIN, in a temp dir, never
+# launched or registered), its refusals, and the menu step's reader over a
+# canned dump. Bumps the caller's `fails`.
+bundle_selftest() {
+  local dir app real
+  dir="$(mktemp -d)"
+  # shellcheck disable=SC2064 # paths fixed now
+  trap "rm -rf '$dir'" EXIT
+  real="$(pkg BUNDLE_ID)"
+  said() { # what, expected stderr text, command...
+    local what="$1" pat="$2"
+    shift 2
+    if ("$@") >/dev/null 2>"$dir/err"; then
+      echo "FAIL: allowed: $what"
+      fails=$((fails + 1))
+    elif grep -q -- "$pat" "$dir/err"; then echo "ok: refused $what"; else
+      echo "FAIL: $what: refused, but not with '$pat': $(cat "$dir/err")"
+      fails=$((fails + 1))
+    fi
+  }
+  with_bin() { # binary, command... (in said's subshell, so BIN comes back)
+    BIN="$1"
+    shift
+    "$@"
+  }
+  said "the real bundle id" "it is the real app's" check_bundle_id "$real"
+  said "a bundle id without the .verify suffix" "expected $real$VERIFY_SUFFIX" check_bundle_id "$real.other"
+  if (check_bundle_id "$real$VERIFY_SUFFIX") 2>/dev/null; then echo "ok: allowed the .verify bundle id"; else
+    echo "FAIL: the .verify bundle id was refused"
+    fails=$((fails + 1))
+  fi
+  said "to bundle a non-debug binary" "expected a .../debug/blygger build" with_bin /bin/sh make_bundle "$dir"
+  said "to bundle an installed app's binary" "debug builds only" \
+    with_bin "/Applications/$(pkg APP_NAME).app/Contents/MacOS/$(pkg BINARY_NAME)" make_bundle "$dir"
+  said "launch --bundle with no scene" "usage: launch" launch --bundle
+  said "an unknown launch option" "unknown launch option" launch --frobnicate tb-main
+  mkdir -p "$dir/X.app"
+  said "to unregister a bundle outside the evidence dir" "not a bundle under" unregister_bundle "$dir/X.app"
+
+  if ! app="$(make_bundle "$dir" 2>"$dir/err")"; then
+    echo "FAIL: couldn't build the bundle: $(cat "$dir/err")"
+    fails=$((fails + 1))
+  else
+    local id name
+    id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")"
+    name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$app/Contents/Info.plist")"
+    if [[ "$id" == "$real$VERIFY_SUFFIX" ]]; then echo "ok: the bundle's Info.plist has the .verify id"; else
+      echo "FAIL: the bundle's id is $id"
+      fails=$((fails + 1))
+    fi
+    if [[ -n "$name" && "$name" != "$(pkg APP_NAME)" && "$(basename "$app")" != "$(pkg APP_NAME).app" ]]; then
+      echo "ok: the bundle's name isn't the real app's"
+    else
+      echo "FAIL: the bundle is named $name ($app)"
+      fails=$((fails + 1))
+    fi
+    if codesign --verify --strict "$app" 2>/dev/null && grep -q '^Signature=adhoc' <<<"$(codesign -dv "$app" 2>&1)"; then
+      echo "ok: the bundle is ad-hoc signed"
+    else
+      echo "FAIL: the bundle isn't ad-hoc signed: $(codesign -dv "$app" 2>&1)"
+      fails=$((fails + 1))
+    fi
+    if grep -q "^blygger " <<<"$("$app/Contents/MacOS/$(pkg BINARY_NAME)" --version)"; then
+      echo "ok: the bundled binary runs (--version)"
+    else
+      echo "FAIL: the bundled binary didn't print its version"
+      fails=$((fails + 1))
+    fi
+  fi
+
+  # The menu reader over a canned dump.
+  cat >"$dir/menu.jsonl" <<'JSON'
+{"meta":true,"menu":true,"pid":1,"menus":["Apple","Burrow","File"],"items":7,"capped":false,"errors":0,"error_codes":{}}
+{"depth":0,"path":["Burrow"],"role":"AXMenuBarItem","title":"Burrow","submenu":true,"enabled":true,"cmd_char":"","cmd_modifiers":null,"cmd_virtual_key":null,"mark":""}
+{"depth":1,"path":["Burrow","About Burrow"],"role":"AXMenuItem","title":"About Burrow","submenu":false,"enabled":true,"cmd_char":"","cmd_modifiers":null,"cmd_virtual_key":null,"mark":""}
+{"depth":1,"path":["Burrow",""],"role":"AXMenuItem","title":"","submenu":false,"enabled":false,"cmd_char":"","cmd_modifiers":null,"cmd_virtual_key":null,"mark":""}
+{"depth":1,"path":["Burrow","Quit Burrow"],"role":"AXMenuItem","title":"Quit Burrow","submenu":false,"enabled":true,"cmd_char":"Q","cmd_modifiers":0,"cmd_virtual_key":null,"mark":""}
+{"depth":0,"path":["File"],"role":"AXMenuBarItem","title":"File","submenu":true,"enabled":true,"cmd_char":"","cmd_modifiers":null,"cmd_virtual_key":null,"mark":""}
+{"depth":1,"path":["File","Save As…"],"role":"AXMenuItem","title":"Save As…","submenu":false,"enabled":false,"cmd_char":"S","cmd_modifiers":1,"cmd_virtual_key":null,"mark":""}
+{"depth":1,"path":["File","Focus Mode"],"role":"AXMenuItem","title":"Focus Mode","submenu":false,"enabled":true,"cmd_char":"F","cmd_modifiers":6,"cmd_virtual_key":null,"mark":"✓"}
+JSON
+  menu_text "$dir/menu.jsonl" >"$dir/menu.txt" 2>&1 || true
+  if grep -qx 'Burrow ›' "$dir/menu.txt" && grep -qx '  Quit Burrow  ⌘Q' "$dir/menu.txt" &&
+    grep -qx '  -----' "$dir/menu.txt" && grep -qx '  Save As…  ⇧⌘S  \[disabled\]' "$dir/menu.txt" &&
+    grep -qx '  ✓ Focus Mode  ⌃⌥⌘F' "$dir/menu.txt" && grep -q '^menu: 3 menus' "$dir/menu.txt"; then
+    echo "ok: menu text renders a canned menu dump"
+  else
+    echo "FAIL: menu text: $(cat "$dir/menu.txt")"
+    fails=$((fails + 1))
+  fi
+  said "menu on a missing run dir" "not a run dir" menu /nonexistent
+  local d
+  if d="$(swift_bin axdump)"; then
+    said "axdump --menu without a pid" "usage: axdump" "$d" --menu
+  else
+    echo "FAIL: can't build the AX dumper"
+    fails=$((fails + 1))
+  fi
+  rm -rf "$dir"
+  trap - EXIT
 }
 
 # The ax step's checker over canned dumps (no app, no AX calls), and its
@@ -575,10 +896,11 @@ case "$cmd" in
   launch) launch "$@" ;;
   doctor) doctor "$@" ;;
   ax) ax "$@" ;;
+  menu) menu "$@" ;;
   ax-all) ax_all "$@" ;;
   shot) shot "$@" ;;
   stop) stop "$@" ;;
   run) run_all "$@" ;;
   selftest) selftest ;;
-  *) sed -n '4,19p' "$0" >&2; exit 2 ;;
+  *) sed -n '4,20p' "$0" >&2; exit 2 ;;
 esac
