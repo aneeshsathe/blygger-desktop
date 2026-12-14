@@ -505,7 +505,7 @@ blyg connect.
 **A notice that waits has two ways out, and says both.** This one and the two below
 stay up until they're dismissed (`guards.sticky_toast`), and they spend the toast's
 second line on their own body, so they never carried
-`show_toast_until_dismissed`'s "Click to dismiss". The toast draws
+the old sticky toast's "Click to dismiss". The toast draws
 `app::chrome::STICKY_DISMISS` ("Click or press esc to dismiss") under whatever a
 sticky toast holds, and `escape` is bound to `DismissToast` in the main window and in
 its text fields (`keymap::OUTRANKS_INPUT`): `MainView::dismiss_toast` clears the card,

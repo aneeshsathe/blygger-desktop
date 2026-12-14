@@ -109,7 +109,7 @@ fn the_no_disclosure_notice_uses_no_gap_vocabulary() {
 
 /// A sticky notice says how to get rid of it, and names a key as well as
 /// the click: these three use the toast's second line for their own body,
-/// so they never reached `show_toast_until_dismissed`'s "Click to
+/// so they never carried the old sticky toast's "Click to
 /// dismiss", and nothing cleared them from the keyboard at all (user
 /// testing, 0.29.2).
 #[test]

@@ -243,11 +243,7 @@ impl MainView {
         // --- a11y images --- the marks beside its title start its name;
         // its status (long when published) is its description (A8).
         let shelved = self.list.is_on_shelf(&item.local_id);
-        let state = crate::ax_marks::post_state(
-            shelved,
-            crate::vm::has_unpublished_edits(item),
-            self.has_stale_quote(item),
-        );
+        let state = self.posts_row_state(item);
         let el = crate::a11y::row_with_state(
             crate::a11y::keyed("posts.row", id.0.clone()),
             name,
@@ -393,5 +389,26 @@ impl MainView {
         )
         .map(|cell| crate::ornament::row_wrap(&self.theme, cell));
         self.delight_row(el, &settle_id) // --- delight ---
+    }
+}
+
+impl MainView {
+    /// A Posts row's marks as the state its name starts with
+    /// (`ax_marks::post_state`): the row and the cursor's announcement
+    /// (HIG 01:A7) say it alike.
+    pub(super) fn posts_row_state(&self, item: &Item) -> Option<&'static str> {
+        crate::ax_marks::post_state(
+            self.list.is_on_shelf(&item.local_id),
+            crate::vm::has_unpublished_edits(item),
+            self.has_stale_quote(item),
+        )
+    }
+
+    /// A Posts row's name, as the row says it: its state, then its title
+    /// as drawn without the marks.
+    pub(super) fn posts_row_name(&self, item: &Item) -> SharedString {
+        let spans = crate::title_marks::item(item);
+        let title: String = spans.iter().map(|s| s.text.as_str()).collect();
+        crate::a11y::stated_name(self.posts_row_state(item), title)
     }
 }
