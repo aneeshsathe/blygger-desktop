@@ -3,6 +3,10 @@
 
 use super::*;
 
+#[cfg(test)]
+#[path = "window_menu_tests.rs"]
+mod window_menu_tests;
+
 gpui_kit::actions!(blygger, [DismissToast]);
 
 /// The room between a toast and the bar under it.
