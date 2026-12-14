@@ -38,7 +38,15 @@ fn the_posts_list_names_its_rows_and_says_which_is_selected(cx: &mut TestAppCont
             .expect("a row says where it is") as usize
             - 1;
         assert_eq!(r["size_of_set"], titles.len(), "{r}");
-        assert_eq!(r["label"], titles[at].as_str(), "row {at}");
+        // Its title, after its marks when it has some (HIG 01:A8).
+        let title = titles[at].as_str();
+        assert!(
+            r["label"] == title
+                || r["label"]
+                    .as_str()
+                    .is_some_and(|l| l.ends_with(&format!(": {title}"))),
+            "row {at}: {r}"
+        );
         assert_eq!(r["selected"], at == selected, "row {at}");
         assert!(ax_pressable(r), "a row can be pressed: {r}");
     }

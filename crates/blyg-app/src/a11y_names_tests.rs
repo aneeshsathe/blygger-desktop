@@ -175,6 +175,7 @@ pub(crate) const CONTROLS: &[&str] = &[
     "disclosure",
     "link",
     "row",
+    "row_with_state",
     "tab",
     "tree_item",
     "menu_item",

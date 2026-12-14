@@ -74,6 +74,10 @@
 //! - [`disclosure`]: macOS doesn't publish `expanded`, so a disclosure
 //!   says its state in its description too.
 //! - [`row`]: macOS doesn't publish position or set size ("3 of 20").
+//! - A description (`aria_description`) is `AXHelp` on macOS, a hint
+//!   VoiceOver reads after a delay (often unheard), and `FullDescription`
+//!   on Windows, which Narrator doesn't read by default. So a row's state
+//!   goes in its name ([`row_with_state`]), not its description.
 //! - [`heading`]: no `AXHeading` role and no level on macOS.
 //! - [`dialog`]: `AXWindow` with the `AXDialog` subrole; modal only through
 //!   [`Ax::modal`], which it sets.
@@ -346,10 +350,6 @@ pub fn dialog(id: impl Into<ElementId>, title: impl Into<SharedString>) -> State
 
 /// An image or chart, described in words (data: a blank one reads
 /// [`UNTITLED`]).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the images and charts (HIG 01:A8)")
-)]
 pub fn image(id: impl Into<ElementId>, description: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::Image, data_name(description))
 }
@@ -692,6 +692,32 @@ pub fn radio(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool)
 /// The [`radio`] buttons of one choice, named for what they choose.
 pub fn radio_group(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::RadioGroup, label)
+}
+
+// --- images ---
+
+/// A name that carries a state before the title: "Unread: Tide tables"
+/// (HIG 01:A8). The title alone without a state; a blank title reads
+/// [`UNTITLED`]. Formats only when there's a state. Public so whatever
+/// else says a row (an announcement of the cursor's post) says it alike.
+pub fn stated_name(state: Option<&str>, title: impl Into<SharedString>) -> SharedString {
+    let title = data_name(title);
+    match state {
+        Some(state) => format!("{state}: {title}").into(),
+        None => title,
+    }
+}
+
+/// A [`row`] whose name carries its state ([`stated_name`]): what an
+/// unread bar or a saved mark shows, said first, where a screen reader
+/// reads it at once.
+pub fn row_with_state(
+    id: impl Into<ElementId>,
+    title: impl Into<SharedString>,
+    state: Option<&str>,
+    selected: bool,
+) -> Stateful<Div> {
+    row(id, stated_name(state, title), selected)
 }
 
 // --- announce wave (HIG 01:A7) ---
