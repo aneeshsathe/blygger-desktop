@@ -137,3 +137,14 @@ fn the_scan_catches_both_shapes() {
     assert_eq!(dimmed(upkeep), ["p.muted then .opacity(..)"]);
     assert!(dimmed(".text_color(p.muted).child(x)").is_empty());
 }
+
+/// A test module in its own file (`#[cfg(test)] mod tests;`, as
+/// `about/mod.rs` declares above its code) is no cut: cutting at any
+/// `mod tests` hid seven files from the scan.
+#[test]
+fn a_test_module_in_its_own_file_hides_nothing() {
+    let about = "#[cfg(test)]\nmod tests;\n\nfn f() { div().text_color(p.muted.opacity(0.8)) }\n";
+    assert_eq!(dimmed(product(about)), ["p.muted.opacity(0.8)"]);
+    let inline = "fn f() {}\n#[cfg(test)]\nmod tests {\n    x.text_color(p.ink.opacity(0.5))\n}\n";
+    assert!(dimmed(product(inline)).is_empty());
+}
