@@ -1,0 +1,591 @@
+//! The accessibility primitives (HIG plan 01:A1): how a hand-built control
+//! says what it is, what it's called and which key does what it does, to
+//! VoiceOver, Voice Control, Switch Control and Full Keyboard Access on a
+//! Mac and to Narrator on Windows (AccessKit, through GPUI).
+//!
+//! # Shape: constructors that start the chain
+//!
+//! Each control is a constructor, `a11y::button(id, label)`, that replaces
+//! the `div().id(id)` a call site starts with, and returns the same
+//! `Stateful<Div>`, so styling, children and handlers chain on as before:
+//!
+//! ```ignore
+//! a11y::button("split.close", "Close the split")
+//!     .flex_none()
+//!     .child("×")
+//!     .on_click(cx.listener(|this, _, window, cx| this.close_split(window, cx)))
+//! ```
+//!
+//! Why constructors rather than an extension trait on `Div`:
+//! - GPUI puts an element in the accessibility tree only when it has both
+//!   an `.id()` and a `.role()` (`window/a11y.rs` in gpui-pre). A
+//!   constructor sets both, so neither can be forgotten.
+//! - The name is a required argument. A developer's label (a button's, a
+//!   container's) is checked in debug builds: it needs a letter or a digit
+//!   ("×" names nothing, nor does an emoji alone). A name that can come
+//!   from data (a post's title, a folder's, a profile's: [`row`], [`tab`],
+//!   [`menu_item`], [`disclosure`], [`heading`], [`dialog`], …) is never
+//!   checked; a blank one reads "Untitled".
+//! - The O1 oracle (`a11y_names_tests.rs`) reads the source, one method
+//!   chain at a time, and accepts a click target whose chain is rooted at
+//!   one of the *control* constructors listed in `CONTROLS` there (also
+//!   through one same-file `let` closure or `fn` that returns such a
+//!   chain). Containers ([`list`], [`group`], [`dialog`] …) and
+//!   [`decorative`] are not click targets: a click on one is refused (a
+//!   mouse-down alone, to swallow or focus, is allowed). The oracle knows
+//!   a constructor by its `a11y::` path, so call them as `a11y::button(..)`
+//!   (or `crate::a11y::…`), never imported bare (`use crate::a11y::button`).
+//! - A styled builder that already exists (`toolbar::button_element`)
+//!   takes the element to style, and the call site starts the chain here:
+//!   `a11y::action_button(..).map(|d| button_element(d, ..)).on_click(..)`.
+//!
+//! # Identifiers
+//!
+//! The element id is also the AX identifier (`accessibility_id`:
+//! `AXIdentifier` on macOS, UIA `AutomationId` on Windows), which an
+//! outside audit (`burrow-verify`'s AX dump) finds a control by. One
+//! convention: `area.thing` (`toolbar.Publish`, `side.notes`), and for one
+//! of many, `(area.thing, <entity id>)`, which reads `area.thing-<id>`. Key
+//! a row by its entity (a post's id), never by its index: an index names a
+//! different post after the list changes. The id must be a name (a
+//! `&str`, a `(name, number)` or a named child), checked in debug builds.
+//! O1 refuses a literal id without a dot. The tree JSON doesn't carry the
+//! AX identifier, so uniqueness isn't checked: GPUI's own ids are unique
+//! per parent, and the convention keeps the AX ones unique per window.
+//!
+//! # Flags GPUI has no setter for
+//!
+//! Disabled, modal, live, hidden and multiselectable reach the element's
+//! own AccessKit node through `a11y_synthetic_children` ([`Ax`],
+//! [`A11y::ax`]). GPUI keeps **one** closure per element there, and its
+//! slot is private, so a second call replaces the first: give an element
+//! all its flags in one [`Ax`]. [`dialog`] ([`Ax::modal`]) and [`status`]
+//! ([`Ax::live`]) use the slot themselves.
+//!
+//! # What reaches each screen reader (accesskit_macos 0.27.3)
+//!
+//! The tree holds everything the helpers set; the macOS adapter publishes
+//! less:
+//! - `keyboard_shortcut` isn't published on macOS or Windows, so screen
+//!   readers don't announce keys. Say a key in the description if it must
+//!   be heard.
+//! - [`toggle`] reads as a toggle button: `AXCheckBox` role with the
+//!   `AXToggle` subrole.
+//! - [`disclosure`]: macOS doesn't publish `expanded`, so a disclosure
+//!   says its state in its description too.
+//! - [`row`]: macOS doesn't publish position or set size ("3 of 20").
+//! - [`heading`]: no `AXHeading` role and no level on macOS.
+//! - [`dialog`]: `AXWindow` with the `AXDialog` subrole; modal only through
+//!   [`Ax::modal`], which it sets.
+//!
+//! # Testing
+//!
+//! gpui-pre 0.3.16 can switch a test window's accessibility on
+//! (`VisualTestContext::simulate_accessibility_activation`), after which
+//! `Window::debug_a11y_tree_json` holds the whole tree a screen reader would
+//! read: role, label, shortcut, toggled, expanded, selected, position and
+//! actions for every node, and which node holds the accessibility focus.
+//! So the helpers don't wrap elements in gpui-base's `.test_support()`: it
+//! changes the element's type in test builds, and the tree says more. The
+//! AX identifier and the [`Ax`] flags aren't in that JSON; tests read them
+//! off the built element (`Element::write_a11y_info`) and [`Ax::apply`].
+//!
+//! # Hit targets
+//!
+//! [`HitTarget::min_hit_target`] grows a small glyph control's clickable
+//! box to the 20×20 pt macOS minimum (HIG *accessibility § Mobility*)
+//! without changing what is drawn or where its neighbours go (HIG
+//! *gestures § macOS*: make the target bigger, not the control).
+
+use gpui_kit::accesskit::{Live, Node, Orientation, Toggled};
+use gpui_kit::{
+    Div, ElementId, InteractiveElement, Role, SharedString, Stateful, StatefulInteractiveElement,
+    Styled, div, px,
+};
+
+/// The macOS minimum for a click target, in points (one GPUI pixel).
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "for the hit targets (HIG 01:A13)")
+)]
+pub const MIN_HIT: f32 = 20.;
+
+/// What a blank name from data reads.
+pub const UNTITLED: &str = "Untitled";
+
+/// Whether a developer's label names something: it has a letter or a
+/// digit. Not blank, not only punctuation or symbols ("×", "≈", "…"), and
+/// not an emoji alone: a control's label is words. (`a11y_names_tests`
+/// applies the same rule to literal labels.)
+pub fn names_something(name: &str) -> bool {
+    name.chars().any(char::is_alphanumeric)
+}
+
+/// A name from data: as it is, or [`UNTITLED`] when blank.
+fn data_name(name: impl Into<SharedString>) -> SharedString {
+    let name = name.into();
+    if name.trim().is_empty() {
+        UNTITLED.into()
+    } else {
+        name
+    }
+}
+
+/// An element in the tree: an id (also its AX identifier), a role and a
+/// name. Every helper starts here.
+fn node(id: impl Into<ElementId>, role: Role, name: SharedString) -> Stateful<Div> {
+    let id = id.into();
+    debug_assert!(
+        matches!(
+            id,
+            ElementId::Name(_) | ElementId::NamedInteger(..) | ElementId::NamedChild(..)
+        ),
+        "a11y: {id:?} is no name for an AX identifier (use \"area.thing\" or (\"area.thing\", id))"
+    );
+    let ax_id = id.to_string();
+    div()
+        .id(id)
+        .role(role)
+        .aria_label(name)
+        .accessibility_id(ax_id)
+}
+
+/// [`node`] for a control, whose label a developer wrote: checked.
+fn control(id: impl Into<ElementId>, role: Role, label: impl Into<SharedString>) -> Stateful<Div> {
+    let label = label.into();
+    debug_assert!(
+        names_something(&label),
+        "a11y: the label {label:?} names nothing (it needs a letter, a digit or an emoji)"
+    );
+    node(id, role, label)
+}
+
+fn toggled(on: bool) -> Toggled {
+    if on { Toggled::True } else { Toggled::False }
+}
+
+// --- Controls (click targets; O1 accepts these as a chain's root) ---
+
+/// A push button.
+pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    control(id, Role::Button, label)
+}
+
+/// A button that does a keymap action (a toolbar button): a [`button`]
+/// that also says the action's key, as this platform spells it. `action`
+/// is the keymap row's action name (`"Publish"`). The label is its name
+/// even when only the icon shows.
+pub fn action_button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    action: &str,
+) -> Stateful<Div> {
+    button(id, label).shortcut_of(action)
+}
+
+/// A button that stays on or off (a drawer's tab, a view's button).
+pub fn toggle(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool) -> Stateful<Div> {
+    control(id, Role::Button, label).aria_toggled(toggled(on))
+}
+
+/// A checkbox in a form or a settings row.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "for the settings rows (HIG 01:A6)")
+)]
+pub fn checkbox(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    checked: bool,
+) -> Stateful<Div> {
+    control(id, Role::CheckBox, label).aria_toggled(toggled(checked))
+}
+
+/// A switch: a setting that takes effect at once.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "for the settings rows (HIG 01:A6)")
+)]
+pub fn switch(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool) -> Stateful<Div> {
+    control(id, Role::Switch, label).aria_toggled(toggled(on))
+}
+
+/// A disclosure control (a folder's triangle): expanded or collapsed. Named
+/// by data (a folder's name). macOS doesn't publish `expanded`, so the
+/// state is in the description too.
+#[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
+pub fn disclosure(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    expanded: bool,
+) -> Stateful<Div> {
+    node(id, Role::DisclosureTriangle, data_name(label))
+        .aria_expanded(expanded)
+        .aria_description(if expanded { "expanded" } else { "collapsed" })
+}
+
+/// A link: it goes somewhere (a post, a blyg, a web page).
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "for the reading area (HIG 01:A6)")
+)]
+pub fn link(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
+    node(id, Role::Link, data_name(text))
+}
+
+/// A row of a [`list`], named by its title (data: never checked; blank
+/// reads [`UNTITLED`]). Say where it is with [`A11y::in_set`]; only the
+/// list that holds the keyboard marks its cursor ([`A11y::keyboard_cursor`]).
+/// Key it by its entity, `("posts.row", post_id)`, not by its index.
+#[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
+pub fn row(
+    id: impl Into<ElementId>,
+    title: impl Into<SharedString>,
+    selected: bool,
+) -> Stateful<Div> {
+    node(id, Role::ListBoxOption, data_name(title)).aria_selected(selected)
+}
+
+/// A tab of a [`tab_list`], named by data (a profile's, a vault's name).
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "for the view switcher (HIG 01:A2)")
+)]
+pub fn tab(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    selected: bool,
+) -> Stateful<Div> {
+    node(id, Role::Tab, data_name(label)).aria_selected(selected)
+}
+
+/// An item of a [`tree`] (the sources sidebar): `level` counts from 1;
+/// `expanded` is `None` for a leaf. Named by data.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "for the sources sidebar (HIG 01:A3)")
+)]
+pub fn tree_item(
+    id: impl Into<ElementId>,
+    name: impl Into<SharedString>,
+    selected: bool,
+    level: usize,
+    expanded: Option<bool>,
+) -> Stateful<Div> {
+    debug_assert!(level >= 1, "a11y: tree levels count from 1");
+    let item = node(id, Role::TreeItem, data_name(name))
+        .aria_selected(selected)
+        .aria_level(level);
+    match expanded {
+        Some(e) => item.aria_expanded(e),
+        None => item,
+    }
+}
+
+/// An item of a [`menu`], named by data (a trail's, a folder's name).
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "for the popover menus (HIG 01:A4)")
+)]
+pub fn menu_item(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    node(id, Role::MenuItem, data_name(label))
+}
+
+/// A draggable divider between panes, `Vertical` for one that runs top
+/// to bottom. Offer a press (`on_a11y_action(Click, ..)`) only if it does
+/// something without a drag, as a double-click does.
+pub fn splitter(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    orientation: Orientation,
+) -> Stateful<Div> {
+    control(id, Role::Splitter, label).aria_orientation(orientation)
+}
+
+// --- Containers and content (not click targets) ---
+
+/// A list whose rows can be selected (the posts list, the reading list):
+/// a list box, so its [`row`]s' selection is the list's.
+#[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
+pub fn list(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    control(id, Role::ListBox, label)
+}
+
+/// A row of [`tab`]s.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "for the view switcher (HIG 01:A2)")
+)]
+pub fn tab_list(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    control(id, Role::TabList, label)
+}
+
+/// A tree of [`tree_item`]s (the sources sidebar).
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "for the sources sidebar (HIG 01:A3)")
+)]
+pub fn tree(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    control(id, Role::Tree, label)
+}
+
+/// A popover menu of [`menu_item`]s.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "for the popover menus (HIG 01:A4)")
+)]
+pub fn menu(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    control(id, Role::Menu, label)
+}
+
+/// A named group of controls.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "for the area PRs (HIG 01:A2–A6)")
+)]
+pub fn group(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    control(id, Role::Group, label)
+}
+
+/// A toolbar: a row of buttons.
+pub fn toolbar(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    control(id, Role::Toolbar, label)
+}
+
+/// A heading, `level` 1 for a screen's title, 2 for its sections, and so
+/// on. Named by data. macOS publishes neither the role nor the level.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "for the area PRs (HIG 01:A2–A6)")
+)]
+pub fn heading(
+    id: impl Into<ElementId>,
+    text: impl Into<SharedString>,
+    level: usize,
+) -> Stateful<Div> {
+    debug_assert!((1..=6).contains(&level), "a11y: heading level {level}");
+    node(id, Role::Heading, data_name(text)).aria_level(level)
+}
+
+/// A sheet or dialog, named by its title (data), and modal. It uses the
+/// element's one [`Ax`]: don't call [`A11y::ax`] on it again.
+#[cfg_attr(not(test), expect(dead_code, reason = "for the sheets (HIG 01:A4)"))]
+pub fn dialog(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Stateful<Div> {
+    node(id, Role::Dialog, data_name(title)).ax(Ax::default().modal())
+}
+
+/// An image or chart, described in words (data: a blank one reads
+/// [`UNTITLED`]).
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "for the images and charts (HIG 01:A8)")
+)]
+pub fn image(id: impl Into<ElementId>, description: impl Into<SharedString>) -> Stateful<Div> {
+    node(id, Role::Image, data_name(description))
+}
+
+/// Text whose changes a screen reader announces (the sync state), a polite
+/// live region. It uses the element's one [`Ax`].
+#[cfg_attr(not(test), expect(dead_code, reason = "for announcements (HIG 01:A7)"))]
+pub fn status(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
+    node(id, Role::Status, data_name(text)).ax(Ax::default().live(Live::Polite))
+}
+
+/// An element that is only decoration (an ornament, a separator, a glyph
+/// beside a label that already names it). It has no id and no role, which
+/// is how GPUI leaves an element out of the tree. To hide a subtree whose
+/// children have roles, use [`Ax::hidden`] on an element that is in it.
+#[cfg_attr(not(test), expect(dead_code, reason = "for the ornaments (HIG 01:A8)"))]
+pub fn decorative() -> Div {
+    div()
+}
+
+/// The key `action` has on this platform, as it is spelled here; `None`
+/// when it has none here (`keymap::WINDOWS_KEYLESS`, or a row with no key).
+/// An action the keymap doesn't know is a bug: debug builds panic.
+pub fn shortcut(action: &str) -> Option<String> {
+    use crate::platform_text::Platform;
+    use std::collections::{HashMap, HashSet};
+    use std::sync::OnceLock;
+    static KNOWN: OnceLock<HashSet<&'static str>> = OnceLock::new();
+    debug_assert!(
+        KNOWN
+            .get_or_init(|| crate::keymap::mac_table()
+                .iter()
+                .map(|k| k.action)
+                .collect())
+            .contains(action),
+        "a11y: no keymap row for {action:?}"
+    );
+    let p = Platform::spelling();
+    if crate::keymap::keyless_on(action, p) {
+        return None;
+    }
+    // Each spelling's keys, read from the keymap once (the table is built
+    // per call, and every toolbar button asks on every frame).
+    static SPELLED: [OnceLock<HashMap<&'static str, String>>; 2] =
+        [OnceLock::new(), OnceLock::new()];
+    let keys = SPELLED[usize::from(p == Platform::Windows)].get_or_init(|| {
+        let mut m = HashMap::new();
+        for k in crate::keymap::table() {
+            if !k.key.is_empty() {
+                m.entry(k.action)
+                    .or_insert_with(|| crate::keymap::glyphs(k.key));
+            }
+        }
+        m
+    });
+    keys.get(action).cloned()
+}
+
+/// The flags GPUI has no setter for, written into the element's own
+/// AccessKit node. All of an element's flags go in one `Ax` (see the
+/// module docs).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Ax {
+    disabled: bool,
+    modal: bool,
+    hidden: bool,
+    multiselectable: bool,
+    live: Option<Live>,
+}
+
+impl Ax {
+    /// Can't be used now (say why in the description).
+    pub fn disabled(mut self, on: bool) -> Self {
+        self.disabled = on;
+        self
+    }
+    /// Keeps assistive technology inside it (a sheet).
+    pub fn modal(mut self) -> Self {
+        self.modal = true;
+        self
+    }
+    /// Left out, with its subtree.
+    #[cfg_attr(not(test), expect(dead_code, reason = "for the ornaments (HIG 01:A8)"))]
+    pub fn hidden(mut self) -> Self {
+        self.hidden = true;
+        self
+    }
+    /// A list where more than one row can be selected.
+    #[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
+    pub fn multiselectable(mut self) -> Self {
+        self.multiselectable = true;
+        self
+    }
+    /// Its changes are announced.
+    pub fn live(mut self, live: Live) -> Self {
+        self.live = Some(live);
+        self
+    }
+    /// Writes the flags into `node`.
+    pub fn apply(self, node: &mut Node) {
+        if self.disabled {
+            node.set_disabled();
+        }
+        if self.modal {
+            node.set_modal();
+        }
+        if self.hidden {
+            node.set_hidden();
+        }
+        if self.multiselectable {
+            node.set_multiselectable();
+        }
+        if let Some(live) = self.live {
+            node.set_live(live);
+        }
+    }
+}
+
+/// What the helpers add to an element they built.
+pub trait A11y: StatefulInteractiveElement + Sized {
+    /// Says the key that does what this control does: `action`'s key in
+    /// the keymap (see [`shortcut`]). Nothing when it has none here.
+    fn shortcut_of(self, action: &str) -> Self {
+        match shortcut(action) {
+            Some(keys) => self.aria_keyshortcuts(keys),
+            None => self,
+        }
+    }
+
+    /// The element's flags. GPUI keeps one per element: a second call
+    /// replaces the first, so pass them all at once.
+    fn ax(self, ax: Ax) -> Self {
+        if ax == Ax::default() {
+            return self;
+        }
+        self.a11y_synthetic_children(move |b| ax.apply(b.parent_node()))
+    }
+
+    /// `ax(Ax::default().disabled(on))`: the element's only flag. (Not
+    /// `disabled`, which gpui-kit's widgets have.)
+    fn ax_disabled(self, on: bool) -> Self {
+        self.ax(Ax::default().disabled(on))
+    }
+
+    /// Where a row, a tab or a tree item is: `index` counts from 0, as
+    /// list code does; `count` is the whole set, not only what's drawn.
+    #[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
+    fn in_set(self, index: usize, count: usize) -> Self {
+        debug_assert!(index < count, "a11y: item {index} of a set of {count}");
+        self.aria_position_in_set(index + 1).aria_size_of_set(count)
+    }
+
+    /// The keyboard's place in a list (its cursor row), set only by the
+    /// list that holds the keyboard. It becomes the accessibility focus
+    /// while a strict ancestor holds the keyboard focus, and that ancestor
+    /// needs an id and a role (it must be in the tree). One per frame:
+    /// GPUI panics in debug builds when two claim it. (Named so, not
+    /// `cursor`, which is `Styled`'s pointer.)
+    #[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
+    fn keyboard_cursor(self, on: bool) -> Self {
+        if on {
+            self.aria_active_descendant()
+        } else {
+            self
+        }
+    }
+}
+
+impl<E: StatefulInteractiveElement> A11y for E {}
+
+/// A click target at least [`MIN_HIT`] points each way.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "for the hit targets (HIG 01:A13)")
+)]
+pub trait HitTarget: Styled + InteractiveElement + Sized {
+    /// For a glyph control drawn `w`×`h` points: its box becomes at least
+    /// 20×20, centred on the glyph, and negative margins give back the
+    /// extra, so nothing moves.
+    ///
+    /// - `w`×`h` must be the control's natural size (what it lays out at
+    ///   without this), or its neighbours shift. Call it last among its
+    ///   sizes: it sets the width and height.
+    /// - Its background, hover and border grow with it, so it's for
+    ///   controls without a ground of their own (a glyph, a "×").
+    /// - An `overflow_hidden` ancestor clips the grown box back.
+    /// - Where the box overlaps a neighbour, it blocks the clicks for the
+    ///   hitboxes painted before it (GPUI otherwise fires every hovered
+    ///   hitbox's click). A neighbour painted after it takes the overlap
+    ///   only if it blocks too: give each small control in a row this.
+    /// - The block covers its ancestors too (`block_mouse_except_scroll`):
+    ///   while the pointer is over it, every ancestor reads as not hovered,
+    ///   so their hover ground, tooltip and `on_hover` go off. HIG 01:A13
+    ///   checks this where it's applied.
+    fn min_hit_target(self, w: f32, h: f32) -> Self {
+        let (tw, th) = (w.max(MIN_HIT), h.max(MIN_HIT));
+        self.flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .w(px(tw))
+            .h(px(th))
+            .mx(px(-(tw - w) / 2.))
+            .my(px(-(th - h) / 2.))
+            .block_mouse_except_scroll()
+    }
+}
+
+impl<E: Styled + InteractiveElement> HitTarget for E {}

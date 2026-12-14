@@ -25,6 +25,7 @@ use gpui_kit::base::input::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::a11y::A11y;
 use crate::app::scratch::{KeepCapture, MakeDraft};
 use crate::app::{MainView, Publish};
 use crate::composer::{Assist, AssistKey}; // --- composer ---
@@ -503,23 +504,33 @@ impl Render for CaptureView {
                 .into_iter()
                 .map(|b| {
                     let make = b.new_action;
-                    crate::app::toolbar::button_element(
-                        format!("cap-{}", b.action).into(),
-                        b.icon,
-                        Some(b.label),
-                        Some(b.key),
-                        b.tooltip,
-                        b.reason.map(str::to_string),
-                        false,
-                        &p,
-                        theme.chrome_font(&self.prefs),
-                    )
-                    .when(b.reason.is_none(), |d| {
-                        d.on_click(move |_, window, cx| {
-                            cx.stop_propagation();
-                            window.dispatch_action(make(), cx);
+                    let enabled = b.reason.is_none();
+                    let font = theme.chrome_font(&self.prefs);
+                    // A disabled button says why, and its click does nothing
+                    // (it passes on, as before).
+                    crate::a11y::action_button(format!("capture.{}", b.action), b.label, b.action)
+                        .ax_disabled(!enabled)
+                        .when_some(b.reason, |d, why| d.aria_description(why))
+                        .map(|d| {
+                            crate::app::toolbar::button_element(
+                                d,
+                                format!("cap-{}", b.action).into(),
+                                b.icon,
+                                Some(b.label),
+                                Some(b.key),
+                                b.tooltip,
+                                b.reason.map(str::to_string),
+                                false,
+                                &p,
+                                font,
+                            )
                         })
-                    })
+                        .on_click(move |_, window, cx| {
+                            if enabled {
+                                cx.stop_propagation();
+                                window.dispatch_action(make(), cx);
+                            }
+                        })
                 });
             div().flex().items_center().gap(px(2.)).children(row)
         });

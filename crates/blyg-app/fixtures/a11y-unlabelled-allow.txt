@@ -26,7 +26,6 @@ browser/automation/mod.rs render_macro_status | 1
 browser/view.rs render_browser_chrome | 14
 browser/view.rs render_browser_pane | 1
 capture.rs clip_chip | 1
-capture.rs render | 1
 composer/assist.rs render_mentions | 2
 composer/assist.rs render_menu | 2
 composer/assist.rs render_picker | 1
@@ -146,8 +145,6 @@ settings_page.rs render_settings_rows | 3
 sheet/connect.rs render | 1
 sheet/publish.rs render | 1
 shelf.rs render_shelf_sheet | 1
-side.rs edge_handle | 1
-side.rs render_side_tabs | 3
 site/mod.rs render_studio_update_notice | 1
 site/view.rs site_appearance | 1
 site/view.rs site_body | 2
@@ -169,7 +166,6 @@ syndication_ui.rs render_copies_sheet | 3
 syndication_ui.rs render_record_copy | 1
 syndication_ui.rs syndication_chip | 1
 toolbar.rs render_buttons_setting | 2
-toolbar.rs render_toolbar | 1
 trails.rs render_trails_bar | 3
 tray.rs render_tray | 2
 update/view.rs render_update_notice | 2

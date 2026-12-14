@@ -21,6 +21,7 @@ use blyg_core::{Item, Status};
 use super::reading::View as Screen;
 use super::studio::ViewMode;
 use super::*;
+use crate::a11y::A11y;
 use crate::keymap::{self, Keybind};
 use crate::scenes::Scene;
 
@@ -67,6 +68,10 @@ const ICON_GAP: f32 = 4.;
 const BUTTON_GAP: f32 = 1.;
 /// A hairline between groups, with its margins.
 const SEPARATOR: f32 = 9.;
+
+/// The buttons that are on or off (`rule`'s `active`): the views, and
+/// Versions while its list shows. The rest are push buttons.
+pub const TOGGLES: &[&str] = &["ViewWrite", "ViewSplit", "ViewStudio", "ShowVersions"];
 
 /// One button as drawn: what it does, and whether (and why not) it can.
 #[derive(Debug, Clone)]
@@ -422,13 +427,15 @@ pub fn icon_color(p: &Palette, enabled: bool, _active: bool) -> Hsla {
 }
 
 /// One quiet button: icon, and a label unless `icons_only`. Shared with the
-/// quick-capture row.
+/// quick-capture row. It styles `el` (an `a11y::` control, which carries
+/// the id, role and name); `selector` is its debug selector for tests.
 #[expect(
     clippy::too_many_arguments,
     reason = "one argument per field it fills; a struct would only rename them"
 )]
 pub fn button_element(
-    id: SharedString,
+    el: Stateful<Div>,
+    selector: SharedString,
     icon: &'static str,
     label: Option<&'static str>,
     key_hint: Option<String>,
@@ -452,9 +459,7 @@ pub fn button_element(
     let icon_ink = icon_color(p, enabled, active);
     let pad = if label.is_some() { PAD_LABEL } else { PAD_ICON };
     let tip = (tooltip, reason);
-    div()
-        .id(id.clone())
-        .debug_selector(move || id.to_string())
+    el.debug_selector(move || selector.to_string())
         .h(px(22.))
         .px(px(pad))
         .flex()
@@ -650,8 +655,7 @@ impl MainView {
     ) -> Option<AnyElement> {
         let (fit, buttons) = fitted?;
         let p = self.palette.on_bar(); // --- themes --- on the title bar
-        let mut row = div()
-            .id("toolbar")
+        let mut row = crate::a11y::toolbar("toolbar.row", "Toolbar")
             .debug_selector(|| "toolbar".into())
             .absolute()
             .top_0()
@@ -674,21 +678,38 @@ impl MainView {
             }
             last_group = Some(b.group);
             let action = b.action;
-            let el = button_element(
-                format!("tb-{action}").into(),
-                b.icon,
-                fit.labels().then_some(b.label),
-                None,
-                b.tooltip.clone(),
-                b.reason.clone(),
-                b.active,
-                &p,
-                self.theme.chrome_font(&self.prefs),
-            )
-            .on_click(cx.listener(move |this, _, window, cx| {
-                cx.stop_propagation();
-                this.toolbar_click(action, window, cx);
-            }));
+            let font = self.theme.chrome_font(&self.prefs);
+            // Named even when only the icon shows; a disabled button is
+            // marked disabled and says why.
+            // A view's button is a toggle, on while that view shows.
+            let el = crate::a11y::action_button(format!("toolbar.{action}"), b.label, action)
+                .when(TOGGLES.contains(&action), |d| {
+                    d.aria_toggled(if b.active {
+                        gpui_kit::accesskit::Toggled::True
+                    } else {
+                        gpui_kit::accesskit::Toggled::False
+                    })
+                })
+                .ax_disabled(!b.enabled())
+                .when_some(b.reason.clone(), |d, why| d.aria_description(why))
+                .map(|d| {
+                    button_element(
+                        d,
+                        format!("tb-{action}").into(),
+                        b.icon,
+                        fit.labels().then_some(b.label),
+                        None,
+                        b.tooltip.clone(),
+                        b.reason.clone(),
+                        b.active,
+                        &p,
+                        font,
+                    )
+                })
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.toolbar_click(action, window, cx);
+                }));
             row = row.child(el);
         }
         Some(row.into_any_element())
