@@ -1176,7 +1176,7 @@ pub fn markdown_link(title: &str, url: &str) -> String {
 /// start on (brackets, backslash, backtick, `<`, emphasis, `~sub~`,
 /// `^sup^`, `==mark==`, `$math$`, `&entities;`). The user's own link text
 /// keeps its Markdown ([`escape_link_text`]).
-fn escape_outside_title(title: &str) -> String {
+pub fn escape_outside_title(title: &str) -> String {
     let mut out = String::with_capacity(title.len() + 8);
     for c in title.chars() {
         if matches!(

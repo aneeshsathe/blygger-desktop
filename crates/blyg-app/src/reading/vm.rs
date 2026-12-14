@@ -670,11 +670,14 @@ pub fn pill_strings(p: &Pill) -> Vec<String> {
 /// "Quote" on a feed item, which can't be transcluded: its title, then the
 /// item's page as the source link, `> — [host](link)`. The link is the
 /// feed's, written as anything from outside is ([`crate::app::notes::link`]);
-/// without one, the host alone.
+/// without one, the host alone, escaped the same way.
 pub fn feed_quote(title: &str, host: &str, link: Option<&str>) -> String {
     match link {
         Some(u) => format!("> {title}\n>\n> — {}", crate::app::notes::link(host, u)),
-        None => format!("> {title}\n>\n> — {host}"),
+        None => format!(
+            "> {title}\n>\n> — {}",
+            crate::vm::escape_outside_title(host)
+        ),
     }
 }
 
