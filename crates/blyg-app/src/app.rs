@@ -421,7 +421,7 @@ impl MainView {
         }));
         // Back in front: the keyboard a WebView held or dropped, a rule changed on the web.
         subs.push(cx.observe_window_activation(window, |this, window, cx| {
-            if window.is_window_active() {
+            if this.follow_activation(window, cx) {
                 this.studio.reclaim_keyboard();
                 this.browser.reclaim_lost_keyboard(); // --- browser ---
                 this.count_read_on_front(cx); // --- studio 0.71 --- chosen on the web

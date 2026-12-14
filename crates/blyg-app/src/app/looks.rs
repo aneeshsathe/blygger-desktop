@@ -200,8 +200,11 @@ impl MainView {
         crate::fonts::ensure(self.prefs.writing().bundled, cx);
         crate::fonts::ensure(self.prefs.ui().bundled, cx);
         crate::fonts::ensure(theme.font_chrome.and_then(|f| f.bundled), cx);
-        self.palette = theme.palette;
+        // The WebViews keep the theme's own colours; the window's chrome
+        // goes quiet while it is behind (`chrome.rs`, HIG 03:M-G).
         crate::theme::set_reader_theme(&theme, self.prefs.writing());
+        let theme = Self::frame_theme(theme, window);
+        self.palette = theme.palette;
         self.theme = theme;
     }
 

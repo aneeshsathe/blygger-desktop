@@ -195,6 +195,21 @@ impl MainView {
         cx.notify();
     }
 
+    /// The theme this window draws in (HIG 03:M-G): the resolved one in
+    /// front, its unemphasized palette behind (`theme_inactive.rs`), so
+    /// every surface that reads `palette` or `theme` follows.
+    pub(super) fn frame_theme(theme: Arc<Theme>, window: &Window) -> Arc<Theme> {
+        crate::theme_inactive::for_window(theme, window.is_window_active())
+    }
+
+    /// The window came to the front or went behind: redraw in the theme's
+    /// own or its quiet palette. Whether it's now in front.
+    pub(super) fn follow_activation(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
+        self.apply_theme(window, cx);
+        cx.notify();
+        window.is_window_active()
+    }
+
     pub(super) fn render_titlebar(
         &self,
         ui_font: &SharedString,
