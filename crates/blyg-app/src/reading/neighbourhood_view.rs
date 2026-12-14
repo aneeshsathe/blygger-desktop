@@ -309,7 +309,10 @@ impl MainView {
                 labels.push(
                     // --- a11y --- a post on the map: a link, named by its title.
                     crate::a11y::link(
-                        super::ax_key("lineage.map-node", format_args!("{}{}", n.origin, n.id)),
+                        crate::a11y::keyed(
+                            "lineage.map-node",
+                            format_args!("{}{}", n.origin, n.id),
+                        ),
                         n.title.clone(),
                     )
                     .absolute()

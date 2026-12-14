@@ -508,7 +508,7 @@ impl MainView {
                 };
                 row(
                     i,
-                    super::ax_key("hoppers.pick", &h.id),
+                    crate::a11y::keyed("hoppers.pick", &h.id),
                     i == *sel,
                     h.name.clone().into(),
                     Some(held),
@@ -664,7 +664,7 @@ impl MainView {
         };
         let input = cx.new(|cx| {
             let mut s = InputState::new(window, cx).placeholder(placeholder);
-            super::name_field(&mut s, "hoppers.name", caption, false);
+            crate::a11y::text_field(&mut s, "hoppers.name", caption);
             s.set_value(current, window, cx);
             s
         });

@@ -172,6 +172,8 @@ impl MainView {
             cx.new(|cx| InputState::new(window, cx).placeholder("https://… the copy's address"));
         let version =
             cx.new(|cx| InputState::new(window, cx).placeholder(format!("v{}", item.version)));
+        crate::a11y::text_field_in(&url, "copies.address", "The copy's address", cx); // HIG 01:A5
+        crate::a11y::text_field_in(&version, "copies.version", "Version", cx);
         for input in [&url, &version] {
             let sub = cx.subscribe_in(input, window, |this, _, ev, window, cx| {
                 if let InputEvent::PressEnter { .. } = ev {
@@ -309,7 +311,7 @@ impl MainView {
         cx.notify();
     }
 
-    /// A chip that's a button (HIG 01:A6), with `upkeep_chip`'s look.
+    /// A chip that's a button (HIG 01:A6), with the upkeep chips' look (`upkeep_chip_style`).
     fn copies_chip(&self, id: ElementId, label: impl Into<SharedString>) -> Stateful<Div> {
         let p = self.palette;
         let label = label.into();
@@ -332,8 +334,6 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> (f32, AnyElement) {
         let p = self.palette;
-        crate::a11y::name_field(&s.url, "The copy's address", cx); // HIG 01:A5
-        crate::a11y::name_field(&s.version, "Version", cx);
         let rows = s.entries.iter().map(|e| {
             let (edit_url, remove_url) = (e.url.clone(), e.url.clone());
             let editing = s.editing.as_deref() == Some(e.url.as_str());

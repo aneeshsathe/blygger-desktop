@@ -817,7 +817,7 @@ impl MainView {
             .unwrap_or_default();
         let input = cx.new(|cx| {
             let mut s = InputState::new(window, cx).placeholder("A name of your own");
-            super::name_field(&mut s, "sources.sub-name", "Subscription name", false);
+            crate::a11y::text_field(&mut s, "sources.sub-name", "Subscription name");
             s.set_value(current, window, cx);
             s
         });
@@ -979,7 +979,7 @@ impl MainView {
             .unwrap_or_default();
         let input = cx.new(|cx| {
             let mut s = InputState::new(window, cx).placeholder("Folder name");
-            super::name_field(&mut s, "sources.folder-name", "Folder name", false);
+            crate::a11y::text_field(&mut s, "sources.folder-name", "Folder name");
             s.set_value(current, window, cx);
             s
         });
@@ -1519,7 +1519,7 @@ impl MainView {
         match e {
             Entry::Heading(h) => {
                 let unfile = h == "Subscriptions";
-                crate::a11y::heading(super::ax_key("sources.heading", h), h, 2)
+                crate::a11y::heading(crate::a11y::keyed("sources.heading", h), h, 2)
                     .px(px(14.))
                     .pt(px(12.))
                     .pb(px(3.))
@@ -1539,7 +1539,7 @@ impl MainView {
             Entry::Smart { smart, unread } => {
                 let src = Source::Smart(smart);
                 row(
-                    super::ax_key("sources.smart", smart.label()),
+                    crate::a11y::keyed("sources.smart", smart.label()),
                     self.smart_label(smart).into(),
                     1,
                     None,
@@ -1632,7 +1632,7 @@ impl MainView {
             Entry::Trail(t) => {
                 let id = t.id.clone();
                 row(
-                    super::ax_key("sources.trail", &t.id),
+                    crate::a11y::keyed("sources.trail", &t.id),
                     t.name.clone().into(),
                     1,
                     None,
@@ -1655,7 +1655,7 @@ impl MainView {
             Entry::Hopper(h) => {
                 let (id1, id2) = (h.id.clone(), h.id.clone());
                 row(
-                    super::ax_key("sources.hopper", &h.id),
+                    crate::a11y::keyed("sources.hopper", &h.id),
                     h.name.clone().into(),
                     1,
                     None,
@@ -1722,7 +1722,7 @@ impl MainView {
                 let hl = p.accent.opacity(0.22);
                 let id6 = folder.id.clone();
                 row(
-                    super::ax_key("sources.folder", &folder.id),
+                    crate::a11y::keyed("sources.folder", &folder.id),
                     folder.name.clone().into(),
                     1,
                     Some(expanded),
@@ -1749,7 +1749,7 @@ impl MainView {
                     // --- a11y --- the folder's triangle: a disclosure,
                     // with a 20-point target (HIG 01:A3, A13).
                     crate::a11y::disclosure(
-                        super::ax_key("sources.disclose", &folder.id),
+                        crate::a11y::keyed("sources.disclose", &folder.id),
                         folder.name.clone(),
                         expanded,
                     )
@@ -1825,7 +1825,7 @@ impl MainView {
                 let here = self.reading.filed.get(&sub.id).cloned();
                 let hl = p.accent.opacity(0.22);
                 row(
-                    super::ax_key("sources.sub", &sub.id),
+                    crate::a11y::keyed("sources.sub", &sub.id),
                     name.clone().into(),
                     if filed { 2 } else { 1 },
                     None,
@@ -1932,44 +1932,47 @@ impl MainView {
                 let key = menu_key(&cmd);
                 // --- a11y --- a menu item, named by its label, checked
                 // when it is (HIG 01:A4).
-                crate::a11y::menu_item(super::ax_key("sources.menu-item", &label), label.clone())
-                    .when(checked, |d| {
-                        d.aria_toggled(gpui_kit::accesskit::Toggled::True)
-                    })
-                    .when_some(key.clone(), |d, k| d.aria_keyshortcuts(k))
-                    .debug_selector(move || format!("src-menu-{i}"))
-                    .px(px(10.))
-                    .py(px(4.))
-                    .rounded(px(self.theme.corner(5.)))
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .cursor_pointer()
-                    .hover(|s| s.bg(p.accent).text_color(p.bg))
-                    .child(
+                crate::a11y::menu_item(
+                    crate::a11y::keyed("sources.menu-item", &label),
+                    label.clone(),
+                )
+                .when(checked, |d| {
+                    d.aria_toggled(gpui_kit::accesskit::Toggled::True)
+                })
+                .when_some(key.clone(), |d, k| d.aria_keyshortcuts(k))
+                .debug_selector(move || format!("src-menu-{i}"))
+                .px(px(10.))
+                .py(px(4.))
+                .rounded(px(self.theme.corner(5.)))
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .cursor_pointer()
+                .hover(|s| s.bg(p.accent).text_color(p.bg))
+                .child(
+                    div()
+                        .w(px(10.))
+                        .flex_none()
+                        .child(if checked { "✓" } else { "" }),
+                )
+                .child(div().flex_1().child(label))
+                // The key that does the same, right-aligned, as a menu
+                // bar shows it: dimmed, in the row's own colour, so it
+                // follows the hover highlight.
+                .when_some(key, |d, key| {
+                    d.child(
                         div()
-                            .w(px(10.))
                             .flex_none()
-                            .child(if checked { "✓" } else { "" }),
+                            .pl(px(16.))
+                            .text_size(px(11.5))
+                            .opacity(0.6)
+                            .child(key),
                     )
-                    .child(div().flex_1().child(label))
-                    // The key that does the same, right-aligned, as a menu
-                    // bar shows it: dimmed, in the row's own colour, so it
-                    // follows the hover highlight.
-                    .when_some(key, |d, key| {
-                        d.child(
-                            div()
-                                .flex_none()
-                                .pl(px(16.))
-                                .text_size(px(11.5))
-                                .opacity(0.6)
-                                .child(key),
-                        )
-                    })
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.run_menu_cmd(cmd.clone(), window, cx)
-                    }))
-                    .into_any_element()
+                })
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.run_menu_cmd(cmd.clone(), window, cx)
+                }))
+                .into_any_element()
             });
         let menu = crate::a11y::menu("sources.menu", self.menu_name())
             .occlude()

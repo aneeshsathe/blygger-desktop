@@ -334,6 +334,11 @@ impl MainView {
             }
         };
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+        let name = match &ask {
+            Ask::Why { .. } => "Why this stop is here",
+            Ask::Name { .. } => "The new trail's name",
+        };
+        crate::a11y::text_field_in(&input, "trails.field", name, cx); // HIG 01:A5
         if let Ask::Why { index } = &ask
             && let Some(s) = self.reading.trails.current_stops().get(*index)
             && !s.why.is_empty()
@@ -715,15 +720,6 @@ impl MainView {
             return None;
         }
         let p = self.palette.on_page();
-        if let Some(f) = trails.field.as_ref() {
-            // HIG 01:A5
-            let name = if naming {
-                "The new trail's name"
-            } else {
-                "Why this stop is here"
-            };
-            crate::a11y::name_field(&f.input, name, cx);
-        }
         let stops = trails.current_stops();
         let here = self
             .reading

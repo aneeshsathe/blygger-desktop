@@ -64,16 +64,6 @@ impl SheetView for ConnectSheet {
             busy,
             waiting,
         } = self;
-        crate::a11y::name_field(url, "Blyg address", cx); // HIG 01:A5
-        crate::a11y::name_field(
-            token,
-            if *way == ConnectWay::Password {
-                "Studio password"
-            } else {
-                "API token"
-            },
-            cx,
-        );
         Shown::from({
             let way = *way;
             let waiting = waiting.is_some();

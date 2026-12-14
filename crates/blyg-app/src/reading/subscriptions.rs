@@ -18,7 +18,7 @@ impl MainView {
         let input = cx.new(|cx| {
             let mut s =
                 InputState::new(window, cx).placeholder("A blyg or feed address, e.g. https://…");
-            super::name_field(&mut s, "subscribe.address", "Blyg or feed address", false);
+            crate::a11y::text_field(&mut s, "subscribe.address", "Blyg or feed address");
             s
         });
         let sub = cx.subscribe_in(&input, window, |this, _, ev, window, cx| match ev {
@@ -214,7 +214,7 @@ impl MainView {
             // --- a11y --- a row named by the subscription, where it is,
             // the selected one the keyboard's (HIG 01:A3).
             crate::a11y::row(
-                super::ax_key("subscriptions.row", &s.id),
+                crate::a11y::keyed("subscriptions.row", &s.id),
                 s.title.clone(),
                 selected,
             )
@@ -310,7 +310,7 @@ impl MainView {
             // --- reader folders --- choose its folder.
             .child(
                 crate::a11y::button(
-                    super::ax_key("subscriptions.folder", &s.id),
+                    crate::a11y::keyed("subscriptions.folder", &s.id),
                     format!("Folder: {}", folder.as_deref().unwrap_or("none")),
                 )
                 .map(|d| self.chip_on(d, format!("{} ▾", folder.as_deref().unwrap_or("No folder"))))
@@ -342,7 +342,7 @@ impl MainView {
             )
             .child(
                 crate::a11y::checkbox(
-                    super::ax_key("subscriptions.blogroll", &s.id),
+                    crate::a11y::keyed("subscriptions.blogroll", &s.id),
                     "Blogroll",
                     blogroll,
                 )
@@ -367,7 +367,7 @@ impl MainView {
             )
             .child(
                 crate::a11y::button(
-                    super::ax_key("subscriptions.pause", &s.id),
+                    crate::a11y::keyed("subscriptions.pause", &s.id),
                     if paused { "Resume" } else { "Pause" },
                 )
                 .map(|d| self.chip_on(d, if paused { "Resume" } else { "Pause" }))
@@ -377,7 +377,7 @@ impl MainView {
             )
             .child(
                 crate::a11y::button(
-                    super::ax_key("subscriptions.unsubscribe", &s.id),
+                    crate::a11y::keyed("subscriptions.unsubscribe", &s.id),
                     super::trash::unsubscribe_label(confirming, self.trash_kept()),
                 )
                 .map(|d| {

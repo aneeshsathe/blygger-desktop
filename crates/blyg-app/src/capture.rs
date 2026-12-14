@@ -325,6 +325,7 @@ impl CaptureView {
                 .soft_wrap(true)
                 .placeholder("What's on your mind…")
         });
+        crate::a11y::text_field_in(&editor, "capture.editor", "Quick capture", cx); // HIG 01:A5
         editor.update(cx, |s, cx| s.focus(window, cx));
         let assist = {
             let (editor, backend) = (editor.clone(), backend.clone());
@@ -463,7 +464,6 @@ impl Render for CaptureView {
         let body_font: SharedString = self.prefs.writing().family.into();
         let ui_font: SharedString = self.prefs.ui().family.into();
         let assist_font = self.prefs.ui().family;
-        crate::a11y::name_field(&self.editor, "Quick capture", cx); // HIG 01:A5
         self.assist.update(cx, |a, _| {
             a.set_palette(p); // --- composer ---
             a.set_ui_font(assist_font);

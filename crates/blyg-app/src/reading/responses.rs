@@ -214,7 +214,7 @@ impl MainView {
                     let (o, rid, v, url) = (r.origin.clone(), r.id.clone(), r.version, r.url);
                     // --- a11y --- each response is a link to it.
                     crate::a11y::link(
-                        super::ax_key(
+                        crate::a11y::keyed(
                             "reading.response",
                             format_args!(
                                 "{}{}",

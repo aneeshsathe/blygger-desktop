@@ -175,6 +175,9 @@ impl MainView {
         let name = cx.new(|cx| {
             InputState::new(window, cx).placeholder("A name for the token, e.g. “Feed checker”")
         });
+        // HIG 01:A5 (the password is masked: never its value).
+        crate::a11y::text_field_in(&password, "access.password", "Studio password", cx);
+        crate::a11y::text_field_in(&name, "access.token-name", "Token name", cx);
         self._subs.push(
             cx.subscribe_in(&password, window, |this, _, ev, window, cx| {
                 if let InputEvent::PressEnter { .. } = ev {
@@ -630,8 +633,6 @@ impl MainView {
             .base_url()
             .map(|u| super::reading::vm::host(&u))
             .unwrap_or_else(|| "your blyg".into());
-        crate::a11y::name_field(&s.password, "Studio password", cx); // HIG 01:A5
-        crate::a11y::name_field(&s.name, "Token name", cx);
         // The body holds the keyboard: a strict ancestor of the rows in the
         // tree, so the cursor row is the accessibility focus.
         let mut body = crate::a11y::group("access.body", "Choices")

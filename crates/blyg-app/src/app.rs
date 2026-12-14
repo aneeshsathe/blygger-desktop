@@ -399,8 +399,8 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let omni = cx.new(|cx| InputState::new(window, cx).placeholder("Search or start writing…"));
-        let editor = cx.new(|cx| TextareaState::new(window, cx).soft_wrap(true));
+        let omni = Self::new_omnibar(window, cx);
+        let editor = Self::new_editor(window, cx);
         let mut prefs = prefs;
         let theme = crate::theme::resolve(&prefs, window.appearance(), cx);
         prefs.adopt_theme_fonts(&theme);

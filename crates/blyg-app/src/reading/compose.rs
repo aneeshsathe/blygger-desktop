@@ -282,7 +282,7 @@ impl MainView {
                 .auto_grow(1, MAX_ROWS)
                 .soft_wrap(true)
                 .placeholder(PLACEHOLDER.get());
-            super::name_field(&mut s, "compose.field", "Write a post", true);
+            crate::a11y::text_field(&mut s, "compose.field", "Write a post");
             s
         });
         let kept = load_draft(self.reading.compose.data_dir.as_deref());

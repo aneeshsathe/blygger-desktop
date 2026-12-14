@@ -46,7 +46,6 @@ impl SheetView for PublishSheet {
             choice,
             ..
         } = self;
-        crate::a11y::name_field(note, "Note for this version", cx); // HIG 01:A5
         Shown::from((
             460.,
             div()

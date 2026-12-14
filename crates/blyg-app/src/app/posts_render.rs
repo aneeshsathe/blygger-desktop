@@ -9,6 +9,13 @@ const EMPTY_CONNECT: crate::platform_text::Text =
     crate::platform_text::ui_text("⏎ Connect your blyg…");
 
 impl MainView {
+    /// The omnibar's field, named for a screen reader (HIG 01:A5).
+    pub(super) fn new_omnibar(window: &mut Window, cx: &mut Context<Self>) -> Entity<InputState> {
+        let omni = cx.new(|cx| InputState::new(window, cx).placeholder("Search or start writing…"));
+        crate::a11y::text_field_in(&omni, "omnibar.field", "Search or start writing", cx);
+        omni
+    }
+
     pub(super) fn render_omnibar(
         &self,
         ui_font: &SharedString,
@@ -21,7 +28,6 @@ impl MainView {
         } else {
             String::new()
         };
-        crate::a11y::name_field(&self.omni, "Search or start writing", cx);
         div()
             .id("omnibar")
             .map(|d| self.omnibar_quote_drop(d, cx)) // --- tray ---

@@ -6,6 +6,13 @@
 use super::*;
 
 impl MainView {
+    /// The post's editor, named for a screen reader (HIG 01:A5).
+    pub(super) fn new_editor(window: &mut Window, cx: &mut Context<Self>) -> Entity<TextareaState> {
+        let editor = cx.new(|cx| TextareaState::new(window, cx).soft_wrap(true));
+        crate::a11y::text_field_in(&editor, "editor.post", "Post", cx);
+        editor
+    }
+
     pub(super) fn set_editor_text(
         &mut self,
         text: &str,
@@ -284,7 +291,6 @@ impl MainView {
         let inset = if harbour.is_some() { 10. } else { 0. };
         let margins = crate::ornament::editor_margins(&self.theme, f32::from(side_pad) - inset);
         let band = crate::ornament::divider(&self.theme);
-        crate::a11y::name_field(&self.editor, "Post", cx); // HIG 01:A5
         let p = self.palette;
         let radius = self.theme.radius;
         let paper = div()

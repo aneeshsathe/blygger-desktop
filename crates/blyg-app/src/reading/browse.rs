@@ -840,9 +840,10 @@ impl MainView {
                 } else {
                     crate::a11y::link(
                         match t.stack.get(i) {
-                            Some(s) => {
-                                super::ax_key("browse.crumb", format_args!("{}{}", s.origin, s.id))
-                            }
+                            Some(s) => crate::a11y::keyed(
+                                "browse.crumb",
+                                format_args!("{}{}", s.origin, s.id),
+                            ),
                             None => ("browse.crumb", i).into(),
                         },
                         c.clone(),

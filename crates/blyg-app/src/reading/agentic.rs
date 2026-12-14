@@ -1078,7 +1078,7 @@ impl MainView {
         };
         // --- a11y --- a card opens its post: a link named by its headline.
         let mut d = crate::a11y::link(
-            super::ax_key("agentic.card", format_args!("{}-{}", id.0, id.1)),
+            crate::a11y::keyed("agentic.card", format_args!("{}-{}", id.0, id.1)),
             c.headline.clone(),
         )
         // macOS doesn't say a link's selected state: words instead.
@@ -1170,7 +1170,7 @@ impl MainView {
             let oc = self.agentic_card(si, *oi, o);
             d = d.child(
                 crate::a11y::link(
-                    super::ax_key("agentic.also", format_args!("{}-{}-{i}", id.0, id.1)),
+                    crate::a11y::keyed("agentic.also", format_args!("{}-{}-{i}", id.0, id.1)),
                     oc.headline.clone(),
                 )
                 .pl(px(10.))

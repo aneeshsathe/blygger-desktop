@@ -588,49 +588,30 @@ pub fn sheet_body(id: impl Into<ElementId>) -> Stateful<Div> {
 //   under it would then claim at once, and GPUI panics in debug builds
 //   when two rows claim the focus in one frame.
 
-/// The id of one of many, keyed by an entity whose id is text (a post's
-/// local id, a blyg's address): `("area.thing", key)`, which reads
-/// `area.thing-<key>` as the AX identifier.
-pub fn keyed(name: &'static str, key: impl Into<SharedString>) -> ElementId {
+/// The id of one of many, keyed by its entity (a post's local id, a
+/// blyg's address, a folder's id): `("area.thing", key)`, which reads
+/// `area.thing-<key>` as the AX identifier. Never key by a place in a list.
+pub fn keyed(name: &'static str, key: impl std::fmt::Display) -> ElementId {
     ElementId::NamedChild(
         std::sync::Arc::new(ElementId::Name(name.into())),
-        key.into(),
+        SharedString::from(key.to_string()),
     )
-}
-
-/// Names a text field (HIG 01:A5) by its visible caption or what it's for:
-/// a text field (`TextInput`), or for a multi-line one a
-/// `MultilineTextInput`. gpui-base puts a field in the tree only once it
-/// has these; call it where the field is drawn (it's cheap: no notify).
-pub fn name_field<M: gpui_kit::base::input::InputModeKind>(
-    field: &gpui_kit::Entity<gpui_kit::base::input::InputBaseState<M>>,
-    name: &'static str,
-    cx: &mut gpui_kit::App,
-) {
-    debug_assert!(
-        names_something(name),
-        "a11y: the field name {name:?} names nothing"
-    );
-    let role = if M::MULTI_LINE {
-        Role::MultilineTextInput
-    } else {
-        Role::TextInput
-    };
-    field.update(cx, |s, _| {
-        s.set_accessibility(
-            gpui_kit::base::input::InputAccessibility::new(Some(role))
-                .with_label(Some(name.into())),
-        )
-    });
 }
 
 // --- panels wave ---
 
 /// Names a text field (HIG 01:A5) on the editor's own node: its role (a
 /// one-line or a multi-line text input), its label (the visible caption,
-/// or what the field is for) and its AX id (`area.thing`). Call it where
-/// the field's state is made. A masked field (a key, a token) never gives
-/// its value.
+/// or what the field is for), its placeholder and its AX id
+/// (`area.thing`). The one helper for fields: gpui-base puts a field in
+/// the tree only once it has these.
+///
+/// Call it once, where the field's state is made (in the `cx.new` closure,
+/// or [`text_field_in`] just after), and after `.masked(..)` and
+/// `.placeholder(..)`: it reads both then. A field masked at that moment (a
+/// key, a token, a password) never gives its value (`value_exposed(false)`),
+/// even after its eye shows it in the clear. A field whose caption changes
+/// (the Connect sheet's token or password) is named again when it does.
 pub fn text_field<M: gpui_kit::base::input::InputModeKind>(
     state: &mut gpui_kit::base::input::InputBaseState<M>,
     id: &str,
@@ -658,6 +639,18 @@ pub fn text_field<M: gpui_kit::base::input::InputModeKind>(
             .with_accessibility_id(Some(SharedString::from(id.to_string())))
             .with_value_exposed(!masked),
     );
+}
+
+/// [`text_field`] on a field whose state was made elsewhere (`cx.new(..)`
+/// just above): the same, through its entity. Cheap (no notify), but call
+/// it where the field is made, not where it's drawn.
+pub fn text_field_in<M: gpui_kit::base::input::InputModeKind>(
+    field: &gpui_kit::Entity<gpui_kit::base::input::InputBaseState<M>>,
+    id: &str,
+    label: impl Into<SharedString>,
+    cx: &mut gpui_kit::App,
+) {
+    field.update(cx, |s, _| text_field(s, id, label));
 }
 
 /// A radio button: one of a [`radio_group`]'s choices (a theme, an order),

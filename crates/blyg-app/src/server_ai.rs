@@ -275,6 +275,17 @@ impl MainView {
         let other = cx.new(|cx| {
             InputState::new(window, cx).placeholder("a model id, e.g. claude-sonnet-5-5")
         });
+        // HIG 01:A5
+        crate::a11y::text_field_in(&other, "server_ai.model", "Model id", cx);
+        crate::a11y::text_field_in(&style, "server_ai.style", "House style", cx);
+        crate::a11y::text_field_in(&feed, "server_ai.feed", "Agentic feed prompt", cx);
+        crate::a11y::text_field_in(
+            &instruction,
+            "server_ai.instruction",
+            "Routing instruction",
+            cx,
+        );
+        crate::a11y::text_field_in(&agentic_title, "server_ai.tab-name", "Tab name", cx);
         self._subs
             .push(cx.subscribe_in(&other, window, |this, _, ev, window, cx| {
                 if let InputEvent::PressEnter { .. } = ev {
@@ -562,11 +573,6 @@ impl MainView {
                 .text_color(p.muted)
                 .child(t)
         };
-        crate::a11y::name_field(&s.other, "Model id", cx); // HIG 01:A5
-        crate::a11y::name_field(&s.style, "House style", cx);
-        crate::a11y::name_field(&s.feed, "Agentic feed prompt", cx);
-        crate::a11y::name_field(&s.instruction, "Routing instruction", cx);
-        crate::a11y::name_field(&s.agentic_title, "Tab name", cx);
         let mut body =
             crate::a11y::group("server_ai.body", "Choices")
                 .track_focus(&s.focus)

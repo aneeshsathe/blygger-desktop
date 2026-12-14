@@ -221,6 +221,7 @@ impl MainView {
                 .default_value(current)
                 .placeholder("ctrl+alt+B")
         });
+        crate::a11y::text_field_in(&hotkey, "settings.hotkey", "Quick capture hotkey", cx); // HIG 01:A5
         let sub = cx.subscribe_in(&hotkey, window, |this, input, ev, window, cx| {
             if let InputEvent::PressEnter { .. } = ev {
                 let text = input.read(cx).value().to_string();

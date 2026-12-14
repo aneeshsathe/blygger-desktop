@@ -146,7 +146,7 @@ impl MainView {
                 )
                 .when(trash.writes, |d| {
                     d.child(
-                        crate::a11y::button(super::ax_key("trash.restore", &t.id), "Restore")
+                        crate::a11y::button(crate::a11y::keyed("trash.restore", &t.id), "Restore")
                             .map(|d| self.chip_on(d, "Restore"))
                             .debug_selector(move || format!("trash-restore-{i}"))
                             .on_click(cx.listener(move |this, _, window, cx| {
@@ -159,7 +159,7 @@ impl MainView {
                         } else {
                             "Delete now"
                         };
-                        crate::a11y::button(super::ax_key("trash.purge", &t.id), label)
+                        crate::a11y::button(crate::a11y::keyed("trash.purge", &t.id), label)
                             .map(|d| self.chip_on(d, label))
                             .debug_selector(move || format!("trash-purge-{i}"))
                             .when(confirming, |d| d.border_color(p.over).text_color(p.over))

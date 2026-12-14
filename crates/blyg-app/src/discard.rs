@@ -103,6 +103,7 @@ impl MainView {
                     InputState::new(window, cx)
                         .placeholder("Note (optional), e.g. “no longer accurate”")
                 });
+                crate::a11y::text_field_in(&note, "withdraw.note", "Why it's withdrawn", cx); // HIG 01:A5
                 let sub = cx.subscribe_in(&note, window, |this, note, ev, window, cx| {
                     if let InputEvent::PressEnter { .. } = ev {
                         let text = note.read(cx).value().to_string();
@@ -483,7 +484,6 @@ impl SheetView for WithdrawSheet {
     fn render(&self, _: &MainView, kit: &Kit, cx: &mut Context<MainView>) -> Shown {
         let p = kit.p;
         let WithdrawSheet { title, note, .. } = self;
-        crate::a11y::name_field(note, "Why it's withdrawn", cx); // HIG 01:A5
         Shown::from({
             let note = note.clone();
             (

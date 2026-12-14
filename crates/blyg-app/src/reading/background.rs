@@ -691,7 +691,7 @@ impl MainView {
         let toggle_key = key.clone();
         // --- a11y --- a disclosure: the parts listed or folded away.
         let toggle = crate::a11y::disclosure(
-            super::ax_key(
+            crate::a11y::keyed(
                 "background.burst",
                 format_args!("{}-{}-{}", key.0, key.1, if open { "open" } else { "card" }),
             ),

@@ -231,16 +231,10 @@ impl View {
     }
 }
 
-/// --- a11y --- (HIG 01:A3) The id, and AX identifier, of one of many,
-/// keyed by its entity: `area.thing-<key>` (a post's key, a folder's id),
-/// never its place in a list.
-pub(crate) fn ax_key(name: &'static str, key: impl std::fmt::Display) -> ElementId {
-    (ElementId::from(name), SharedString::from(key.to_string())).into()
-}
-
-/// [`ax_key`] for a post: its subscription and remote id.
+/// --- a11y --- (HIG 01:A3) [`crate::a11y::keyed`] for a post: its
+/// subscription and remote id.
 pub(crate) fn ax_post(name: &'static str, key: &Key) -> ElementId {
-    ax_key(name, format_args!("{}-{}", key.0, key.1))
+    crate::a11y::keyed(name, format_args!("{}-{}", key.0, key.1))
 }
 
 /// --- a11y --- (HIG 01:A3) What a screen reader's `action` on `d` does:
@@ -257,27 +251,6 @@ pub(crate) fn on_ax<E: StatefulInteractiveElement>(
     d.on_a11y_action(action, move |_, window, cx| {
         view.update(cx, |this, cx| f(this, window, cx)).ok();
     })
-}
-
-/// --- a11y --- (HIG 01:A5) Names a text field for a screen reader, by its
-/// visible caption (or what it's for, where its placeholder is the only
-/// caption), with its AX identifier `area.thing`. Without it the field's
-/// editor has no role, and isn't in the tree at all.
-pub(crate) fn name_field<M: gpui_kit::base::input::InputModeKind>(
-    s: &mut gpui_kit::base::input::InputBaseState<M>,
-    id: &'static str,
-    label: &'static str,
-    multiline: bool,
-) {
-    s.set_accessibility(
-        gpui_kit::base::input::InputAccessibility::new(Some(if multiline {
-            Role::MultilineTextInput
-        } else {
-            Role::TextInput
-        }))
-        .with_label(Some(label.into()))
-        .with_accessibility_id(Some(id.into())),
-    );
 }
 
 /// Something fetched from the server on demand.

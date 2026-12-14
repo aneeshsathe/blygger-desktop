@@ -340,7 +340,6 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> Div {
         let p = self.palette;
-        crate::a11y::name_field(hotkey, "Quick capture hotkey", cx); // HIG 01:A5
         // The look of a chip the caller made (`a11y::checkbox`, `button`).
         let chip =
             |d: Stateful<Div>, label: SharedString, on: bool, family: Option<&'static str>| {

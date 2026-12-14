@@ -74,7 +74,7 @@ impl MainView {
         };
         let input = cx.new(|cx| {
             let mut s = InputState::new(window, cx).placeholder(placeholder);
-            super::name_field(&mut s, "quote.search", caption, false);
+            crate::a11y::text_field(&mut s, "quote.search", caption);
             s
         });
         let sub = cx.subscribe_in(&input, window, |this, _, ev, window, cx| match ev {

@@ -269,6 +269,7 @@ impl MainView {
             return;
         };
         let editor = cx.new(|cx| TextareaState::new(window, cx).soft_wrap(true));
+        crate::a11y::text_field_in(&editor, "split.editor", "The post beside", cx); // HIG 01:A5
         self.split.loading = true;
         let text = item.content_md.clone();
         editor.update(cx, |s, cx| {
@@ -372,7 +373,6 @@ impl MainView {
             } => {
                 let chars = editor.read(cx).value().chars().count();
                 let status = own_status(item, chars, error.as_deref());
-                crate::a11y::name_field(editor, "The post beside", cx); // HIG 01:A5
                 div()
                     .size_full()
                     .flex()

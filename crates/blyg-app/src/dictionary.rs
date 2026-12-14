@@ -238,6 +238,7 @@ impl MainView {
         let add = cx.new(|cx| {
             InputState::new(window, cx).placeholder(crate::keymap::hint("Add a word, then ⏎"))
         });
+        crate::a11y::text_field_in(&add, "dictionary.add", "Add a word", cx); // HIG 01:A5
         self._subs
             .push(cx.subscribe_in(&add, window, |this, _, ev, window, cx| {
                 if let InputEvent::PressEnter { .. } = ev {
@@ -429,7 +430,6 @@ impl MainView {
                 .line_height(relative(1.45))
                 .child(t)
         };
-        crate::a11y::name_field(&s.add, "Add a word", cx); // HIG 01:A5
         // The body holds the keyboard (when the field doesn't): a strict
         // ancestor of the words, so the chosen one is the focus.
         let mut body = crate::a11y::group("dictionary.body", "Choices")

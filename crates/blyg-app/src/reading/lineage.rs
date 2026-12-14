@@ -1552,7 +1552,7 @@ impl MainView {
         let tip = glyph.tip();
         let (origin, id) = (r.origin.clone(), r.remote_id.clone());
         let painter = glyph_painter(glyph, &p);
-        let ax_id = super::ax_key("lineage.glyph", format_args!("{origin}-{id}"));
+        let ax_id = crate::a11y::keyed("lineage.glyph", format_args!("{origin}-{id}"));
         Some(
             crate::a11y::button(ax_id, "Lineage")
                 .shortcut_of("ShowLineage")

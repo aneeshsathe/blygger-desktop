@@ -771,10 +771,10 @@ impl MainView {
         // keyboard's (HIG 01:A3).
         let ax_id = match &e.peer {
             blyg_core::lineage::Peer::Post { origin, id } => {
-                super::ax_key("catchup.entry", format_args!("{origin}{id}"))
+                crate::a11y::keyed("catchup.entry", format_args!("{origin}{id}"))
             }
             blyg_core::lineage::Peer::Url(u) | blyg_core::lineage::Peer::Bare(u) => {
-                super::ax_key("catchup.entry", u)
+                crate::a11y::keyed("catchup.entry", u)
             }
         };
         crate::a11y::row(ax_id, name.clone(), selected)

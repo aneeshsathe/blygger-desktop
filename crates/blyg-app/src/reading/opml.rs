@@ -458,7 +458,7 @@ impl MainView {
             };
             list = list.child(
                 crate::a11y::checkbox(
-                    super::ax_key("opml.row", &r.feed.xml_url),
+                    crate::a11y::keyed("opml.row", &r.feed.xml_url),
                     // A checkbox's name is checked for words; a feed with
                     // none in its title goes by its address, and one with
                     // neither by what it is.

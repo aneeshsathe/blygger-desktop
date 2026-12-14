@@ -77,19 +77,22 @@ impl MainView {
                 .shadow_lg()
                 .children(pm.entries.iter().map(|(label, date, ix)| {
                     let ix = *ix;
-                    crate::a11y::menu_item(super::ax_key("versions.entry", label), label.clone())
-                        .px(px(8.))
-                        .py(px(5.))
-                        .rounded(px(self.theme.corner(6.)))
-                        .flex()
-                        .justify_between()
-                        .gap(px(10.))
-                        .cursor_pointer()
-                        .hover(|s| s.bg(p.sel))
-                        .text_color(p.ink)
-                        .child(label.clone())
-                        .child(div().text_color(p.muted).child(date.clone()))
-                        .on_click(cx.listener(move |this, _, _, cx| this.select_version(ix, cx)))
+                    crate::a11y::menu_item(
+                        crate::a11y::keyed("versions.entry", label),
+                        label.clone(),
+                    )
+                    .px(px(8.))
+                    .py(px(5.))
+                    .rounded(px(self.theme.corner(6.)))
+                    .flex()
+                    .justify_between()
+                    .gap(px(10.))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(p.sel))
+                    .text_color(p.ink)
+                    .child(label.clone())
+                    .child(div().text_color(p.muted).child(date.clone()))
+                    .on_click(cx.listener(move |this, _, _, cx| this.select_version(ix, cx)))
                 }))
         });
         Some(
@@ -238,7 +241,7 @@ impl MainView {
         }
         let input = cx.new(|cx| {
             let mut s = InputState::new(window, cx).placeholder("type pin");
-            super::name_field(&mut s, "versions.pin-confirm", "Type pin to confirm", false);
+            crate::a11y::text_field(&mut s, "versions.pin-confirm", "Type pin to confirm");
             s
         });
         let sub = cx.subscribe_in(&input, window, |this, _, ev, window, cx| {

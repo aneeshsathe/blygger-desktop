@@ -947,7 +947,7 @@ impl MainView {
                     // the post when there's one to open, as links; the
                     // name opens the profile.
                     let part = |which: &str, text: SharedString| -> AnyElement {
-                        let id = super::ax_key(
+                        let id = crate::a11y::keyed(
                             "stream.lineage",
                             format_args!("{}-{}-{}-{which}", key.0, key.1, l.id),
                         );
@@ -974,7 +974,7 @@ impl MainView {
                         .child(part("lead", l.lead.into()))
                         .child(
                             crate::a11y::link(
-                                super::ax_key(
+                                crate::a11y::keyed(
                                     "stream.lineage",
                                     format_args!("{}-{}-{}", key.0, key.1, l.id),
                                 ),
@@ -1573,7 +1573,7 @@ impl MainView {
         let (q_origin, q_id) = (origin.clone(), id.to_string());
         // --- a11y --- the box opens the original; the name, the profile.
         crate::a11y::link(
-            super::ax_key("stream.quote", format_args!("{origin}{id}")),
+            crate::a11y::keyed("stream.quote", format_args!("{origin}{id}")),
             format!("Quoted from {name}"),
         )
         .aria_description("Open the original")

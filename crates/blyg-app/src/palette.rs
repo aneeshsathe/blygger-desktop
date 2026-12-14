@@ -556,6 +556,7 @@ impl MainView {
         let before = window.focused(cx);
         let input = cx
             .new(|cx| InputState::new(window, cx).placeholder("Type a command, a theme, a post…"));
+        crate::a11y::text_field_in(&input, "palette.field", "Search commands", cx); // HIG 01:A5
         let sub = cx.subscribe_in(
             &input,
             window,
@@ -732,7 +733,6 @@ impl MainView {
         let p = self.palette;
         let theme = &*self.theme;
         o.input.update(cx, |s, _| s.set_editor_style(p.field()));
-        crate::a11y::name_field(&o.input, "Search commands", cx);
         let shown_n = o.shown.len();
         let mut last_group = "";
         let recent_n = if o.input.read(cx).value().trim().is_empty() {

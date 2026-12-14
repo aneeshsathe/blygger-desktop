@@ -337,7 +337,7 @@ impl MainView {
                                 // named by the post (HIG 01:A3).
                                 let heading = format!("On “{title}”");
                                 let ax_id = match &id {
-                                    Some(id) => super::ax_key("responses.group", &id.0),
+                                    Some(id) => crate::a11y::keyed("responses.group", &id.0),
                                     None => ("responses.group", gi).into(),
                                 };
                                 crate::a11y::list(ax_id, heading.clone())
@@ -354,7 +354,7 @@ impl MainView {
                                                 // Your post, in Posts: a link,
                                                 // and looks it on hover.
                                                 Some(id) => crate::a11y::link(
-                                                    super::ax_key("responses.post", &id.0),
+                                                    crate::a11y::keyed("responses.post", &id.0),
                                                     heading.clone(),
                                                 )
                                                 .flex_1()
@@ -416,7 +416,7 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = self.palette.on_page();
-        crate::a11y::group(super::ax_key("responses.on-page", &id.0), ON_PAGE)
+        crate::a11y::group(crate::a11y::keyed("responses.on-page", &id.0), ON_PAGE)
             .debug_selector(move || format!("responses-{gi}"))
             .flex()
             .flex_none()
@@ -437,7 +437,7 @@ impl MainView {
                         let id = id.clone();
                         // --- a11y --- one toggle per choice, the chosen on.
                         crate::a11y::toggle(
-                            super::ax_key("responses.on-page", format_args!("{}-{i}", id.0)),
+                            crate::a11y::keyed("responses.on-page", format_args!("{}-{i}", id.0)),
                             label.clone(),
                             chosen,
                         )
@@ -512,7 +512,7 @@ impl MainView {
         // --- a11y --- a row named by who responded and how; the j/k
         // cursor is the keyboard's (HIG 01:A3).
         crate::a11y::row(
-            super::ax_key("responses.row", &r.id),
+            crate::a11y::keyed("responses.row", &r.id),
             said.clone(),
             selected,
         )
@@ -541,7 +541,7 @@ impl MainView {
         )
         // Who and how: the post that mentioned yours, in the reader.
         .child(
-            crate::a11y::link(super::ax_key("responses.open", &r.id), said)
+            crate::a11y::link(crate::a11y::keyed("responses.open", &r.id), said)
                 .flex()
                 .gap(px(8.))
                 .cursor_pointer()
@@ -561,33 +561,39 @@ impl MainView {
                 .flex()
                 .gap(px(6.))
                 .child(
-                    crate::a11y::link(super::ax_key("responses.profile", &r.id), r.origin.clone())
-                        .aria_description("Profile")
-                        .min_w_0()
-                        .truncate()
-                        .text_color(p.muted)
-                        .cursor_pointer()
-                        .border_b_1()
-                        .border_dashed()
-                        .border_color(p.muted.opacity(0.5))
-                        .hover(|s| s.text_color(p.accent_text()))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.open_profile(profile_of.clone(), window, cx)
-                        }))
-                        .child(r.origin),
+                    crate::a11y::link(
+                        crate::a11y::keyed("responses.profile", &r.id),
+                        r.origin.clone(),
+                    )
+                    .aria_description("Profile")
+                    .min_w_0()
+                    .truncate()
+                    .text_color(p.muted)
+                    .cursor_pointer()
+                    .border_b_1()
+                    .border_dashed()
+                    .border_color(p.muted.opacity(0.5))
+                    .hover(|s| s.text_color(p.accent_text()))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.open_profile(profile_of.clone(), window, cx)
+                    }))
+                    .child(r.origin),
                 )
                 .child(
-                    crate::a11y::link(super::ax_key("responses.page", &r.id), "Open in browser")
-                        .flex_none()
-                        .text_color(p.muted)
-                        .cursor_pointer()
-                        .hover(|s| s.text_color(p.accent_text()))
-                        // Its page, where links go (the browser pane,
-                        // or the default browser).
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.open_link(source.clone(), window, cx)
-                        }))
-                        .child("↗"),
+                    crate::a11y::link(
+                        crate::a11y::keyed("responses.page", &r.id),
+                        "Open in browser",
+                    )
+                    .flex_none()
+                    .text_color(p.muted)
+                    .cursor_pointer()
+                    .hover(|s| s.text_color(p.accent_text()))
+                    // Its page, where links go (the browser pane,
+                    // or the default browser).
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.open_link(source.clone(), window, cx)
+                    }))
+                    .child("↗"),
                 ),
         )
         // --- end profiles ---
@@ -595,7 +601,7 @@ impl MainView {
         .children(self.mention_reply_chip(&r.id, cx)) // --- contacts --- Reply
         .child(
             crate::a11y::button(
-                super::ax_key("responses.hide", &r.id),
+                crate::a11y::keyed("responses.hide", &r.id),
                 if hidden { "Unhide" } else { "Hide" },
             )
             .map(|d| self.chip_on(d, if hidden { "Unhide" } else { "Hide" }))

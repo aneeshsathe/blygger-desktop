@@ -19,6 +19,9 @@ impl MainView {
                 .masked(true)
                 .placeholder("API token")
         });
+        // HIG 01:A5 (the token is masked: never its value).
+        crate::a11y::text_field_in(&url, "connect.address", "Blyg address", cx);
+        crate::a11y::text_field_in(&token, "connect.token", "API token", cx);
         let t2 = token.clone();
         self._subs.push(
             cx.subscribe_in(&url, window, move |this, _, ev, window, cx| {
@@ -102,6 +105,8 @@ impl MainView {
                     token.update(cx, |s, cx| {
                         s.set_value("", window, cx);
                         s.set_placeholder(hint, window, cx);
+                        // Named by the way: still masked, so still no value.
+                        crate::a11y::text_field(s, "connect.token", hint);
                         s.focus(window, cx);
                     });
                 }

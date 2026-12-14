@@ -423,7 +423,7 @@ impl MainView {
                         let level = b.activity.level.map(|l| l.label());
                         list = list.child(
                             crate::a11y::row(
-                                super::ax_key("discover.row", &b.origin),
+                                crate::a11y::keyed("discover.row", &b.origin),
                                 b.title.clone(),
                                 selected,
                             )
@@ -535,7 +535,7 @@ impl MainView {
                             )
                             .child(
                                 crate::a11y::link(
-                                    super::ax_key("discover.open", &b.origin),
+                                    crate::a11y::keyed("discover.open", &b.origin),
                                     "Open in browser",
                                 )
                                 .map(|d| self.chip_on(d, "open ↗"))
@@ -545,7 +545,7 @@ impl MainView {
                             .when(can_subscribe, |d| {
                                 d.child(
                                     crate::a11y::button(
-                                        super::ax_key("discover.subscribe", &b.origin),
+                                        crate::a11y::keyed("discover.subscribe", &b.origin),
                                         "Subscribe",
                                     )
                                     .ax_disabled(busy)

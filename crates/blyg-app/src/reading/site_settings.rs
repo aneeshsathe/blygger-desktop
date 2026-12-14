@@ -25,7 +25,7 @@ impl MainView {
                      cx: &mut Context<Self>| {
             cx.new(|cx| {
                 let mut s = InputState::new(window, cx).placeholder(ph);
-                super::name_field(&mut s, id, caption, false);
+                crate::a11y::text_field(&mut s, id, caption);
                 s
             })
         };
@@ -41,7 +41,7 @@ impl MainView {
         );
         let links = cx.new(|cx| {
             let mut s = TextareaState::new(window, cx).soft_wrap(true);
-            super::name_field(&mut s, "site.links", "Links, one per line", true);
+            crate::a11y::text_field(&mut s, "site.links", "Links, one per line");
             s
         });
         for i in [&title, &name, &bio, &timezone] {

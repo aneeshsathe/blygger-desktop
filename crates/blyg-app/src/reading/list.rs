@@ -100,7 +100,7 @@ impl MainView {
         let input = cx.new(|cx| {
             let mut s = InputState::new(window, cx)
                 .placeholder(crate::keymap::hint("Search your reading…  (⌘F or /)"));
-            super::name_field(&mut s, "reading.search", "Search reading", false);
+            crate::a11y::text_field(&mut s, "reading.search", "Search reading");
             s
         });
         let sub = cx.subscribe_in(&input, window, |this, input, ev, window, cx| match ev {
