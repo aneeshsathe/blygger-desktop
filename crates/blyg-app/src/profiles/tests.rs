@@ -78,11 +78,9 @@ fn setup(cx: &mut TestAppContext) -> Setup<'_> {
 use crate::test_wait::settle_drawn as settle;
 
 fn click(cx: &mut VisualTestContext, selector: &'static str) {
-    let b = cx
-        .debug_bounds(selector)
-        .unwrap_or_else(|| panic!("{selector} isn't on screen"));
-    // Near the left edge: the sheet may still be sliding in (test clocks
-    // don't run animations out), so its right edge can be past the window.
+    // Once the sheet has slid in (animations follow the test's clock,
+    // which `still` steps).
+    let b = crate::test_wait::still(cx, selector);
     let at = gpui_kit::point(b.origin.x + gpui_kit::px(4.), b.center().y);
     cx.simulate_click(at, Modifiers::none());
     settle(cx);

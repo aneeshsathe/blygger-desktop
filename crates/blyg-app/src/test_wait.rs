@@ -3,8 +3,9 @@
 //! and names this module.
 //!
 //! The GPUI tests mix a fake clock (`run_until_parked`, `advance_clock`) with
-//! real threads (the fake backend's, off-thread store reads) and animations
-//! that follow the wall clock. Fixed sleeps and counted retry loops pass on an
+//! real threads (the fake backend's, off-thread store reads). Animations
+//! follow the fake clock (GPUI's executor clock), so the waits here step it
+//! as they let real time pass: an animation moves only while a test waits. Fixed sleeps and counted retry loops pass on an
 //! idle machine and fail under load (the notes drawer, the pacing and reading
 //! perf tests, and clicks on sliding elements all did). So a test waits for
 //! what it is about, with a deadline long enough for a loaded machine:
@@ -31,11 +32,14 @@ const POLL: Duration = Duration::from_millis(2);
 const FRAME: Duration = Duration::from_millis(16);
 
 /// Let work already started on other threads land: twenty rounds of running
-/// the foreground tasks, each followed by a moment for real threads.
+/// the foreground tasks, each followed by a moment for real threads and the
+/// same moment on the executor's clock (so animations move as they did when
+/// they read the wall clock).
 pub fn settle(cx: &mut VisualTestContext) {
     for _ in 0..20 {
         cx.run_until_parked();
         pause(POLL);
+        cx.executor().advance_clock(POLL);
     }
 }
 
@@ -123,6 +127,10 @@ fn rest(
         );
         last = Some(now);
         pause(FRAME);
+        // Animations run on the executor's clock, which a test's only
+        // moves when told: a frame apart on both clocks, or a sliding
+        // sheet reads as still at its first frame.
+        cx.executor().advance_clock(FRAME);
     }
 }
 

@@ -167,7 +167,7 @@ fn the_page_takes_the_reading_pane_with_the_browser_chrome(cx: &mut TestAppConte
         "down to the pane's foot"
     );
     // The chrome's ← goes back in the page's own history.
-    let back = cx.debug_bounds("site-back").unwrap();
+    let back = crate::test_wait::still(cx, "site-back");
     cx.simulate_click(back.center(), gpui_kit::Modifiers::none());
     settle(cx);
     assert_eq!(log.borrow().backs, 0, "nothing to go back to yet: disabled");
@@ -175,7 +175,7 @@ fn the_page_takes_the_reading_pane_with_the_browser_chrome(cx: &mut TestAppConte
         v.reading.site.page.can_back = true;
         cx.notify()
     });
-    settle(cx);
+    let back = crate::test_wait::still(cx, "site-back");
     cx.simulate_click(back.center(), gpui_kit::Modifiers::none());
     settle(cx);
     assert_eq!(log.borrow().backs, 1);
