@@ -6,10 +6,11 @@
 //!
 //! Words say the state, not the look ("Unread", not "accent bar"). The
 //! Posts and Reading lists draw thousands of rows, so a row's words are a
-//! `&'static str`, or a string the row already built: nothing is formatted
-//! for a row with no marks. Where they go: a row's description
-//! (`aria_description`), or [`crate::a11y::image`] for a picture that
-//! stands alone. Ornaments, which mean nothing, stay out of the tree
+//! `&'static str`: nothing is formatted for a row with no marks. Where they
+//! go: a row's state starts its name (`a11y::row_with_state`: a
+//! description is a delayed hint on macOS and unread by default on
+//! Windows); a Posts row's status, which is long, is its description; a
+//! picture that stands alone is a [`crate::a11y::image`]. Ornaments, which mean nothing, stay out of the tree
 //! (`ornament.rs`: no id and role, [`crate::a11y::decorative`]).
 
 use blyg_core::Status;
@@ -51,49 +52,69 @@ pub fn status_words(status: Status) -> &'static str {
     }
 }
 
-/// A Posts row's description: its status (`published`, the row's own
-/// published tip, when it has one), then its marks. A row with no marks
-/// reuses the tip or a static word: nothing is formatted.
-pub fn post_row(
-    status: Status,
-    published: Option<&SharedString>,
-    saved: bool,
-    edits: bool,
-    stale: bool,
-) -> SharedString {
-    let head: SharedString = match published {
-        Some(tip) => tip.clone(),
-        None => status_words(status).into(),
-    };
-    if !(saved || edits || stale) {
-        return head;
-    }
-    let mut s = String::with_capacity(head.len() + 48);
-    s.push_str(&head);
-    for (on, word) in [
-        (saved, "Saved"),
-        (edits, "Unpublished edits"),
-        (stale, "Has a stale quote"),
-    ] {
-        if on {
-            s.push_str(" · ");
-            s.push_str(word);
-        }
-    }
-    s.into()
+/// A Posts row's marks beside its title, as the state its name starts
+/// with (`a11y::row_with_state`): saved, unpublished edits, a stale quote.
+/// `None` with none. Every combination is a static string.
+pub fn post_state(saved: bool, edits: bool, stale: bool) -> Option<&'static str> {
+    Some(match (saved, edits, stale) {
+        (false, false, false) => return None,
+        (true, false, false) => "Saved",
+        (false, true, false) => "Unpublished edits",
+        (false, false, true) => "Has a stale quote",
+        (true, true, false) => "Saved, unpublished edits",
+        (true, false, true) => "Saved, has a stale quote",
+        (false, true, true) => "Unpublished edits, has a stale quote",
+        (true, true, true) => "Saved, unpublished edits, has a stale quote",
+    })
 }
 
-/// Focus mode's sync dot as a shape (HIG 01:A16), one per state, so two
-/// states that differ only in colour can still be told apart: synced is
-/// filled, saved on this Mac half filled, syncing dotted, offline or
-/// unavailable hollow, an error a cross.
-pub fn sync_shape(dot: SyncDot) -> &'static str {
+/// A Posts row's description: its status, as `published` (the row's own
+/// published tip) or a static word. Nothing is formatted.
+pub fn post_description(status: Status, published: Option<&SharedString>) -> SharedString {
+    match published {
+        Some(tip) => tip.clone(),
+        None => status_words(status).into(),
+    }
+}
+
+/// The shape focus mode's sync dot is drawn as (HIG 01:A16): one per
+/// state, so two states that differ only in colour can still be told
+/// apart. Drawn from boxes and borders (`focus.rs`), needing no font.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DotShape {
+    /// Synced: a filled circle.
+    Filled,
+    /// Saved on this Mac, not yet synced: a ring with a dot in it.
+    Centre,
+    /// Syncing or publishing: a dashed ring.
+    Dashed,
+    /// Offline or unavailable: a hollow ring.
+    Ring,
+    /// A sync error: a filled square.
+    Square,
+}
+
+impl DotShape {
+    /// Its debug selector (tests find the drawn shape by it).
+    pub fn selector(self) -> &'static str {
+        match self {
+            DotShape::Filled => "focus-dot-filled",
+            DotShape::Centre => "focus-dot-centre",
+            DotShape::Dashed => "focus-dot-dashed",
+            DotShape::Ring => "focus-dot-ring",
+            DotShape::Square => "focus-dot-square",
+        }
+    }
+}
+
+/// The shape for a sync state.
+pub fn sync_shape(dot: SyncDot) -> DotShape {
     match dot {
-        SyncDot::Green => "●",
-        SyncDot::Amber => "◐",
-        SyncDot::Busy => "◌",
-        SyncDot::Grey => "○",
-        SyncDot::Red => "✕",
+        SyncDot::Green => DotShape::Filled,
+        SyncDot::Amber => DotShape::Centre,
+        SyncDot::Busy => DotShape::Dashed,
+        SyncDot::Grey => DotShape::Ring,
+        SyncDot::Red => DotShape::Square,
     }
 }
 

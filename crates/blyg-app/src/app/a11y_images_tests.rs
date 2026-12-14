@@ -100,7 +100,7 @@ fn every_sync_state_has_its_own_shape() {
     ];
     let shapes: Vec<&str> = dots
         .iter()
-        .map(|d| ax_marks::sync_shape(*d).name())
+        .map(|d| ax_marks::sync_shape(*d).selector())
         .collect();
     let mut unique = shapes.clone();
     unique.sort();
@@ -148,7 +148,8 @@ fn the_lineage_glyph_is_said_in_words() {
     // The tooltip says the same, then the key; the words have no key.
     assert!(!g.words().contains('J'), "{}", g.words());
     assert!(
-        g.tip()
+        g.tip_and_words()
+            .0
             .starts_with("Draws on 1: 1 reply\n3 known here draw on it")
     );
 }
@@ -436,12 +437,10 @@ mod windows {
         assert!(d.contains("in the last 14 days"), "{theme}: {d:?}");
         for n in nodes(&t) {
             let id = n["element_id"].as_str().unwrap_or_default();
-            for ornament in ["empty-art"] {
-                assert!(
-                    !id.contains(ornament),
-                    "{theme}: an ornament in the tree: {n}"
-                );
-            }
+            assert!(
+                !id.contains("empty-art"),
+                "{theme}: an ornament in the tree: {n}"
+            );
         }
     }
 
@@ -480,7 +479,7 @@ mod windows {
         });
         let b = cx
             .debug_bounds(shape.selector())
-            .unwrap_or_else(|| panic!("no {} shape drawn", shape.name()));
+            .unwrap_or_else(|| panic!("no {shape:?} shape drawn"));
         assert_eq!(b.size.width, b.size.height, "{b:?}");
         assert!(b.size.width >= px(6.) && b.size.width <= px(8.), "{b:?}");
     }

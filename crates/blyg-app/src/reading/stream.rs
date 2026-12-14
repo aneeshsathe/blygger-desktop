@@ -834,17 +834,14 @@ impl MainView {
         let k_click = key.clone();
         // --- a11y --- a row named by its post, where it is; the selected
         // one is the keyboard's (HIG 01:A3).
-        crate::a11y::row(
+        // --- a11y images --- the unread dot's meaning starts the name (A8).
+        crate::a11y::row_with_state(
             super::ax_post("stream.post", &key),
             vm::post_title(r),
+            crate::ax_marks::read_state(unread, edited, tombstone),
             selected,
         )
         .in_set(ix, count)
-        // --- a11y images --- the unread dot's meaning (A8).
-        .when_some(
-            crate::ax_marks::read_state(unread, edited, tombstone),
-            |d, w| d.aria_description(w),
-        )
         .keyboard_cursor(selected)
         .relative()
         .w_full()

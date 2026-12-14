@@ -489,7 +489,15 @@ impl MainView {
         let p = self.palette;
         let open = self.lineage_strip.open;
         let chrome = self.theme.chrome_font(&self.prefs);
-        let line = crate::a11y::disclosure("lineage.strip", strip.line(), open)
+        // --- a11y images --- the glyph's kinds and counts join the line's
+        // name (A8): a disclosure is a leaf to VoiceOver, so a node inside
+        // it would be out of reach, and the drawing itself is decoration.
+        let name = if strip.glyph.is_empty() {
+            strip.line()
+        } else {
+            format!("{} · {}", strip.line(), strip.glyph.words())
+        };
+        let line = crate::a11y::disclosure("lineage.strip", name, open)
             .debug_selector(|| "lineage-strip".into())
             .relative()
             .child(self.toast_floor_probe()) // --- ux 0.29 ---
@@ -504,10 +512,9 @@ impl MainView {
                 this.lineage_strip.open = !this.lineage_strip.open;
                 cx.notify();
             }))
-            // --- a11y images --- the glyph's kinds and counts in words (A8).
             .when(!strip.glyph.is_empty(), |d| {
                 d.child(
-                    crate::a11y::image("lineage.strip-glyph", strip.glyph.words())
+                    crate::a11y::decorative()
                         .flex_none()
                         .child(super::reading::lineage::glyph_painter(strip.glyph, &p)),
                 )

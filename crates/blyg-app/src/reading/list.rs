@@ -1036,159 +1036,166 @@ impl MainView {
         let menu_key = key.clone();
         // --- a11y --- a row named by its post, where it is, and the
         // cursor while the list holds the keys (HIG 01:A3).
-        crate::a11y::row(super::ax_post("reading.row", &key), title.clone(), selected)
-            .in_set(ix, count)
-            // --- a11y images --- the unread bar's meaning (A8).
-            .when_some(
-                crate::ax_marks::read_state(r.is_unread(), edited, withdrawn),
-                |d, w| d.aria_description(w),
-            )
-            .keyboard_cursor(selected && focused)
-            .debug_selector(move || format!("reading-row-{ix}"))
-            .px(px(14.))
-            .py(px(7.))
-            .relative()
-            .rule_b(&p)
-            .cursor_pointer()
-            .when(selected, |d| d.bg(sel_bg))
-            .when(picked, |d| d.bg(p.accent.opacity(0.22)))
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                    cx.stop_propagation();
-                    this.open_post_menu(menu_key.clone(), e.position, cx)
-                }),
-            )
-            // --- themes --- the theme's selected-row shape (lit cell,
-            // outline, lantern…) on the page's selected ground.
-            .map(|d| crate::ornament::page_row(&self.theme, d, selected && focused && shaped))
-            // --- tray --- picked up, it's a quote to drop in a post.
-            .when_some(self.row_quote_drag(r, title.clone()), |d, q| {
-                crate::app::tray::draggable(d, q)
-            })
-            .when(r.is_unread() || edited, |d| {
-                // Unread / edited: an accent bar on the left, as in the mock.
-                d.child(
-                    div()
-                        .absolute()
-                        .left_0()
-                        .top_0()
-                        .bottom_0()
-                        .w(px(3.))
-                        .bg(p.accent),
-                )
-            })
-            // A screen reader's press opens the post, as a click does.
-            .map(|d| {
-                let key = key.clone();
-                super::on_ax(
-                    d,
-                    gpui_kit::accesskit::Action::Click,
-                    cx,
-                    move |this, window, cx| {
-                        window.focus(&this.reading.focus, cx);
-                        this.set_pane(super::sources_vm::Pane::List, cx);
-                        this.open_reading(key.clone(), window, cx)
-                    },
-                )
-            })
-            .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
-                window.focus(&this.reading.focus, cx);
-                this.set_pane(super::sources_vm::Pane::List, cx);
-                // --- read/unread --- ⌘ / ⇧ pick instead of opening.
-                if this.pick_click(&key, e.modifiers(), cx) {
-                    return;
-                }
-                this.open_reading(key.clone(), window, cx)
-            }))
-            .child(
+        // --- a11y images --- the unread bar's meaning starts the name
+        // (A8); a withdrawn post whose title says so isn't told twice.
+        let state = crate::ax_marks::read_state(
+            r.is_unread(),
+            edited,
+            r.state == "tombstone" && !withdrawn,
+        );
+        crate::a11y::row_with_state(
+            super::ax_post("reading.row", &key),
+            title.clone(),
+            state,
+            selected,
+        )
+        .in_set(ix, count)
+        .keyboard_cursor(selected && focused)
+        .debug_selector(move || format!("reading-row-{ix}"))
+        .px(px(14.))
+        .py(px(7.))
+        .relative()
+        .rule_b(&p)
+        .cursor_pointer()
+        .when(selected, |d| d.bg(sel_bg))
+        .when(picked, |d| d.bg(p.accent.opacity(0.22)))
+        .on_mouse_down(
+            MouseButton::Right,
+            cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                cx.stop_propagation();
+                this.open_post_menu(menu_key.clone(), e.position, cx)
+            }),
+        )
+        // --- themes --- the theme's selected-row shape (lit cell,
+        // outline, lantern…) on the page's selected ground.
+        .map(|d| crate::ornament::page_row(&self.theme, d, selected && focused && shaped))
+        // --- tray --- picked up, it's a quote to drop in a post.
+        .when_some(self.row_quote_drag(r, title.clone()), |d, q| {
+            crate::app::tray::draggable(d, q)
+        })
+        .when(r.is_unread() || edited, |d| {
+            // Unread / edited: an accent bar on the left, as in the mock.
+            d.child(
                 div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .font_family(self.chrome())
-                    .text_size(px(11.))
-                    .text_color(p.muted)
-                    // The source gives way first in a narrow list.
-                    .child(div().min_w_0().truncate().child(if r.version > 1 {
-                        format!(
-                            "{} · v{}",
-                            vm::source_line(r, &self.reading.subs),
-                            r.version
-                        )
+                    .absolute()
+                    .left_0()
+                    .top_0()
+                    .bottom_0()
+                    .w(px(3.))
+                    .bg(p.accent),
+            )
+        })
+        // A screen reader's press opens the post, as a click does.
+        .map(|d| {
+            let key = key.clone();
+            super::on_ax(
+                d,
+                gpui_kit::accesskit::Action::Click,
+                cx,
+                move |this, window, cx| {
+                    window.focus(&this.reading.focus, cx);
+                    this.set_pane(super::sources_vm::Pane::List, cx);
+                    this.open_reading(key.clone(), window, cx)
+                },
+            )
+        })
+        .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
+            window.focus(&this.reading.focus, cx);
+            this.set_pane(super::sources_vm::Pane::List, cx);
+            // --- read/unread --- ⌘ / ⇧ pick instead of opening.
+            if this.pick_click(&key, e.modifiers(), cx) {
+                return;
+            }
+            this.open_reading(key.clone(), window, cx)
+        }))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .font_family(self.chrome())
+                .text_size(px(11.))
+                .text_color(p.muted)
+                // The source gives way first in a narrow list.
+                .child(div().min_w_0().truncate().child(if r.version > 1 {
+                    format!(
+                        "{} · v{}",
+                        vm::source_line(r, &self.reading.subs),
+                        r.version
+                    )
+                } else {
+                    vm::source_line(r, &self.reading.subs)
+                }))
+                .when_some(badge, |d, b| {
+                    // --- themes --- badges that read on the row and
+                    // on the selected ground alike.
+                    let (fg, bg): (Hsla, Hsla) = if edited {
+                        (p.edited, p.edited_bg)
+                    } else if b == "new" {
+                        p.badge()
                     } else {
-                        vm::source_line(r, &self.reading.subs)
-                    }))
-                    .when_some(badge, |d, b| {
-                        // --- themes --- badges that read on the row and
-                        // on the selected ground alike.
-                        let (fg, bg): (Hsla, Hsla) = if edited {
-                            (p.edited, p.edited_bg)
-                        } else if b == "new" {
-                            p.badge()
-                        } else {
-                            p.quiet_badge()
-                        };
-                        d.child(
-                            div()
-                                .px(px(6.))
-                                .rounded_full()
-                                .text_size(px(10.5))
-                                .text_color(fg)
-                                .bg(bg)
-                                .child(b),
-                        )
-                    })
-                    // --- private items --- only you can see this one.
-                    .children(private)
-                    // --- contacts --- in the Mentions feed: why it's
-                    // there ("named you", "quoted you"…).
-                    // One tag, the strongest reason, kept whole: in a narrow
-                    // list the source line gives way, never the tag or the time.
-                    .children(why.into_iter().take(1).map(|t| {
-                        let (fg, bg) = p.quiet_badge();
+                        p.quiet_badge()
+                    };
+                    d.child(
                         div()
-                            .flex_none()
-                            .whitespace_nowrap()
                             .px(px(6.))
                             .rounded_full()
                             .text_size(px(10.5))
                             .text_color(fg)
                             .bg(bg)
-                            .child(t)
-                    }))
-                    // --- background --- why it's in Background, and a
-                    // thread's "+N parts" (listed when it's open).
-                    .children(self.render_background_why(r))
-                    .children(parts)
-                    // --- lineage --- which kinds, and how many.
-                    .children(self.render_lineage_glyph(r, cx))
-                    .child(div().flex_1())
-                    // --- studio 0.71 --- the date opens the post (the row
-                    // does): it looks it, as in the Stream.
-                    .child(
-                        div()
-                            .id("reading-row-date")
-                            .debug_selector(move || format!("reading-row-date-{ix}"))
-                            .flex_none()
-                            .whitespace_nowrap()
-                            .hover(|s| s.text_color(p.accent_text()).underline())
-                            .tooltip(|_, cx| {
-                                cx.new(|_| super::Tip(super::stream::OPEN_ENTRY.into()))
-                                    .into()
-                            })
-                            .child(when),
-                    ),
-            )
-            .child(
-                div()
-                    .mt(px(2.))
-                    .text_size(px(self.prefs.list_size()))
-                    .line_height(relative(1.35))
-                    .truncate()
-                    .child(drawn),
-            )
-            .into_any_element()
+                            .child(b),
+                    )
+                })
+                // --- private items --- only you can see this one.
+                .children(private)
+                // --- contacts --- in the Mentions feed: why it's
+                // there ("named you", "quoted you"…).
+                // One tag, the strongest reason, kept whole: in a narrow
+                // list the source line gives way, never the tag or the time.
+                .children(why.into_iter().take(1).map(|t| {
+                    let (fg, bg) = p.quiet_badge();
+                    div()
+                        .flex_none()
+                        .whitespace_nowrap()
+                        .px(px(6.))
+                        .rounded_full()
+                        .text_size(px(10.5))
+                        .text_color(fg)
+                        .bg(bg)
+                        .child(t)
+                }))
+                // --- background --- why it's in Background, and a
+                // thread's "+N parts" (listed when it's open).
+                .children(self.render_background_why(r))
+                .children(parts)
+                // --- lineage --- which kinds, and how many.
+                .children(self.render_lineage_glyph(r, cx))
+                .child(div().flex_1())
+                // --- studio 0.71 --- the date opens the post (the row
+                // does): it looks it, as in the Stream.
+                .child(
+                    div()
+                        .id("reading-row-date")
+                        .debug_selector(move || format!("reading-row-date-{ix}"))
+                        .flex_none()
+                        .whitespace_nowrap()
+                        .hover(|s| s.text_color(p.accent_text()).underline())
+                        .tooltip(|_, cx| {
+                            cx.new(|_| super::Tip(super::stream::OPEN_ENTRY.into()))
+                                .into()
+                        })
+                        .child(when),
+                ),
+        )
+        .child(
+            div()
+                .mt(px(2.))
+                .text_size(px(self.prefs.list_size()))
+                .line_height(relative(1.35))
+                .truncate()
+                .child(drawn),
+        )
+        .into_any_element()
     }
 
     /// The open post, with the browsing history pane beside it when shown.
