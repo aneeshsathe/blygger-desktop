@@ -126,9 +126,8 @@ use crate::app::browser::automation::{MacroCancel, MacroContinue, MacroPost};
 use crate::app::chrome::DismissToast; // --- private items --- (sticky notices)
 use crate::app::command_palette::ShowPalette;
 use crate::app::focus::ToggleFocus;
-// --- tab order ---
-use crate::app::quiet::ToggleQuietWriting;
-use crate::app::tab_order::{FocusNext, FocusPrevious}; // --- quiet ---
+use crate::app::quiet::ToggleQuietWriting; // --- quiet ---
+use crate::app::tab_order::{FocusNext, FocusPrevious}; // --- tab order ---
 
 pub const MAIN: &str = crate::app::CONTEXT;
 /// Our own inputs inside the main window (deeper than gpui-base's `Input`).
@@ -2556,6 +2555,33 @@ mod tests {
                     k.key
                 );
             }
+        }
+    }
+
+    /// --- tab order --- The keys that yield to gpui-base's `Input` are the
+    /// focus walk and nothing else: in `Main` only (a `MainInput` row would
+    /// out-rank the editor's own ⇥ and take it from the post).
+    #[test]
+    fn the_keys_that_yield_to_inputs_are_the_focus_walk() {
+        for key in YIELDS_TO_INPUT {
+            let rows: Vec<_> = live().into_iter().filter(|k| k.key == *key).collect();
+            let want = if *key == "tab" {
+                "FocusNext"
+            } else {
+                "FocusPrevious"
+            };
+            let scopes: Vec<_> = rows.iter().map(|k| (k.action, k.scope)).collect();
+            assert_eq!(rows.len(), 1, "{key}: {scopes:?}");
+            assert_eq!(rows[0].action, want, "{key}");
+            assert!(rows[0].scope == Scope::Main, "{key}: {:?}", rows[0].scope);
+        }
+        for key in YIELDS_TO_INPUT {
+            assert!(
+                !live()
+                    .iter()
+                    .any(|k| k.key == *key && k.scope == Scope::MainInput),
+                "{key} has a MainInput row"
+            );
         }
     }
 

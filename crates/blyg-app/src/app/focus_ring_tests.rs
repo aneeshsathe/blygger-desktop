@@ -35,3 +35,32 @@ fn the_ring_reads_on_every_ground_of_every_builtin_theme() {
     }
     assert!(bad.is_empty(), "rings under {RING}:1: {bad:#?}");
 }
+
+/// The Posts list and the sources pane draw their ring over the sidebar's
+/// ornament (`ornament::sidebar_ground`), not only its plain ground: the
+/// ring reads at 3:1 on each of the ornament's colours too, laid over the
+/// sidebar at the ornament's opacity. (A painted pattern can mix its
+/// colours further; each colour alone is what is measured.)
+#[test]
+fn the_ring_reads_on_the_sidebars_ornament() {
+    use blyg_core::config::theme::Slot;
+    let t = builtins();
+    let mut bad = Vec::new();
+    for id in t.registry.ids() {
+        let th = t.get(&id);
+        let side = th.palette.on_side();
+        let ring = crate::a11y::ring_colour(&side);
+        for slot in [Slot::SidebarGround, Slot::SidebarTop] {
+            let o = th.slot(slot);
+            let alpha = o.opacity.unwrap_or(1.0);
+            for c in &o.colors {
+                let g = crate::theme::mix(side.bg, crate::theme::hsla(*c), alpha);
+                let r = contrast(ring, g);
+                if r < RING {
+                    bad.push(format!("{id} | {slot:?} {c:?}: {r:.2}"));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "rings under {RING}:1: {bad:#?}");
+}
