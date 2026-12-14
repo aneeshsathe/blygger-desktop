@@ -9,6 +9,9 @@ pub(crate) mod reduce_motion_sites_tests;
 #[cfg(test)]
 #[path = "window_menu_tests.rs"]
 mod window_menu_tests;
+#[cfg(test)]
+#[path = "a11y_core_tests.rs"]
+mod a11y_core_tests;
 
 gpui_kit::actions!(blygger, [DismissToast]);
 
