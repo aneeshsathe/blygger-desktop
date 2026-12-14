@@ -30,7 +30,10 @@ fn menus_match_the_keymap_table() {
         let table = crate::keymap::table_for(p);
         let mut shown = Vec::new();
         for (path, action) in actions(&bar(p)) {
-            if path.matches(" › ").count() == 1 && path.starts_with("Edit › ") {
+            // Blyg › Switch To lists the signed-in blygs, not table rows.
+            if (path.matches(" › ").count() == 1 && path.starts_with("Edit › "))
+                || path.starts_with("Blyg › Switch To › ")
+            {
                 continue;
             }
             assert!(
@@ -145,7 +148,12 @@ fn the_dock_menu_offers_what_the_bar_does() {
         .collect();
     assert_eq!(
         labels,
-        ["New Post", "Quick Capture", "Reading", "Check All Feeds Now"]
+        [
+            "New Post",
+            "Quick Capture",
+            "Reading",
+            "Check All Feeds Now"
+        ]
     );
     let in_bar = actions(&bar(Platform::Mac));
     for (path, action) in &items {

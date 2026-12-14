@@ -1382,7 +1382,7 @@ pub fn mac_table() -> Vec<Keybind> {
 fn platform_keys(rows: Vec<Keybind>) -> Vec<Keybind> {
     #[cfg(target_os = "windows")]
     {
-        let mut rows = drop_windows_keys(rows);
+        let mut rows = drop_windows_keys(drop_mac_only(rows));
         for k in &mut rows {
             k.key = platform_key(k.key);
             k.menu_key = k.menu_key.map(platform_key);
@@ -1394,8 +1394,7 @@ fn platform_keys(rows: Vec<Keybind>) -> Vec<Keybind> {
 }
 
 /// The table as `p` binds it, on any platform: the tests check the
-/// Windows keys on macOS too.
-#[cfg(test)]
+/// Windows keys on macOS too, and `+list-menus` prints either.
 pub fn table_for(p: crate::platform_text::Platform) -> Vec<Keybind> {
     use crate::platform_text::Platform;
     match p {
@@ -1408,7 +1407,7 @@ pub fn table_for(p: crate::platform_text::Platform) -> Vec<Keybind> {
                     Box::leak(respell_for_windows(k).into_boxed_str())
                 }
             };
-            let mut rows = drop_windows_keys(mac_table());
+            let mut rows = drop_windows_keys(drop_mac_only(mac_table()));
             for k in &mut rows {
                 k.key = spell(k.key);
                 k.menu_key = k.menu_key.map(spell);
@@ -1441,11 +1440,14 @@ pub fn keyless_on(action: &str, p: crate::platform_text::Platform) -> bool {
     p == crate::platform_text::Platform::Windows && WINDOWS_KEYLESS.contains(&action)
 }
 
+/// The table without the rows of the Mac's own menu items
+/// (`menu_bar::MAC_ONLY_ACTIONS`): Windows has neither the items nor keys.
+fn drop_mac_only(mut rows: Vec<Keybind>) -> Vec<Keybind> {
+    rows.retain(|k| !crate::menu_bar::MAC_ONLY_ACTIONS.contains(&k.action));
+    rows
+}
+
 /// The `WINDOWS_KEYLESS` rows without their key: menu (and button) only.
-#[cfg_attr(
-    not(any(target_os = "windows", test)),
-    expect(dead_code, reason = "Windows key spelling (and its tests)")
-)]
 fn drop_windows_keys(mut rows: Vec<Keybind>) -> Vec<Keybind> {
     for k in &mut rows {
         if WINDOWS_KEYLESS.contains(&k.action) {
@@ -1991,14 +1993,7 @@ pub fn glyphs(key: &str) -> String {
 }
 
 /// `⌘⇧,` for `cmd-shift-,` on every platform (the documentation site's
-/// shortcut reference describes the macOS app).
-#[cfg_attr(
-    all(target_os = "windows", not(test)),
-    expect(
-        dead_code,
-        reason = "the macOS spelling: Windows uses it in tests only"
-    )
-)]
+/// shortcut reference describes the macOS app; `+list-menus mac` too).
 pub fn mac_glyphs(key: &str) -> String {
     if key.is_empty() {
         return "—".into();

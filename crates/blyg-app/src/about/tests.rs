@@ -44,7 +44,10 @@ fn both_menus_have_about_blygger() {
         );
     }
     // The standard place: first in the app menu.
-    let app = crate::menu_bar::bar(crate::platform_text::Platform::HERE, &Default::default()).into_iter().next().expect("app menu");
+    let app = crate::menu_bar::bar(crate::platform_text::Platform::HERE, &Default::default())
+        .into_iter()
+        .next()
+        .expect("app menu");
     assert!(matches!(
         &app.items[0],
         gpui_kit::MenuItem::Action { name, .. } if name == "About Burrow"
