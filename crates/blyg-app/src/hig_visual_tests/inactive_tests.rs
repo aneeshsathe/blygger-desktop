@@ -1,122 +1,288 @@
-//! 03:M-G, the palette half: what [`Palette::unemphasized`] changes in
-//! every built-in theme (HIG *color*, *windows*: an inactive window is
-//! subdued, its selection unemphasized). That its text still reads is the
-//! contrast oracle's job (`contrast_tests.rs` measures each theme's
-//! inactive palette beside its own); the window half, that deactivating
-//! the main window swaps the palette in and reactivating swaps it out, is
-//! `app/inactive_window_tests.rs`.
+//! 03:M-G, the palette half: what an inactive window's quiet theme
+//! (`theme_inactive::quiet`, [`Palette::unemphasized`]) changes, in every
+//! built-in theme and in generated themes of the user's own (HIG *color*,
+//! *windows*: an inactive window is subdued, its selection unemphasized).
+//!
+//! The laws: the selection, the sidebar's accent marks and the title-bar
+//! ink go quiet; links keep their colour; no selection ground ends further
+//! from the surface it sits on than the theme's own; every text pair the
+//! contrast oracle lists that reads in a theme's own palette still reads in
+//! its quiet one. `contrast_tests.rs` also holds each built-in's quiet
+//! palette to every pair outright; the window half (the main window swaps
+//! the quiet palette in and out) is `app/inactive_window_tests.rs`.
 
-use crate::theme::{Palette, builtins, contrast};
+use gpui_kit::Hsla;
+use proptest::prelude::*;
 
-/// Every built-in theme's palette, by id.
-fn every_builtin() -> Vec<(String, Palette)> {
+use super::contrast_tests::{measure, over, pairs, user_themes, washes};
+use crate::theme::{Palette, Theme, builtins, contrast};
+use crate::theme_inactive::quiet;
+
+/// Themes whose title-bar ink can't be muted at all: Paper's is already its
+/// muted grey (5.13:1), and any lighter no longer reads on the active view
+/// tab's ground, which the oracle holds 1.1:1 from the bar. Shrink only:
+/// `papers_title_ink_is_refused_its_first_step` fails once it isn't.
+const TITLE_INK_EXEMPT: &[&str] = &["light"];
+
+/// Every built-in theme, by id.
+fn every_builtin() -> Vec<(String, std::sync::Arc<Theme>)> {
     let t = builtins();
     t.registry
         .ids()
         .into_iter()
         .map(|id| {
-            let p = t.get(&id).palette;
-            (id, p)
+            let th = t.get(&id);
+            (id, th)
         })
         .collect()
 }
 
-/// The selected row goes quiet: greyer than the theme's own, drawn toward
-/// the page (or the sidebar, for a row in the sidebar's own shade), and
-/// still standing apart from the sidebar it sits on.
+/// HSL saturation, for the "lost most of its colour" laws.
+fn saturation(c: Hsla) -> f32 {
+    c.s
+}
+
+/// The grounds a selection draws, each with the surface it sits on, laid
+/// over that surface (a translucent `sel` is drawn over the sidebar).
+fn selection_grounds(p: &Palette) -> Vec<(&'static str, Hsla, Hsla)> {
+    let bar = p.on_bar();
+    let raised = p.raised();
+    let side = p.on_side();
+    vec![
+        ("selected row on the sidebar", over(p.sel, p.side), p.side),
+        ("selected row on the page", over(p.page_sel(), p.bg), p.bg),
+        ("chosen menu row", over(p.pick(), raised), raised),
+        ("active title-bar button", over(bar.sel, p.bar), p.bar),
+        (
+            "focused sources row",
+            over(side.focus_wash(), p.side),
+            p.side,
+        ),
+    ]
+}
+
+/// What went wrong between a theme's own palette and its quiet one: a
+/// selection ground further from its surface, a text pair that read and
+/// no longer does.
+fn regressions(id: &str, own: &Theme, quiet: &Theme) -> Vec<String> {
+    let mut bad = Vec::new();
+    let (p, u) = (own.palette, quiet.palette);
+    for ((what, was, under), (_, now, under_now)) in
+        selection_grounds(&p).into_iter().zip(selection_grounds(&u))
+    {
+        let (was, now) = (contrast(was, under), contrast(now, under_now));
+        if now > was + 0.01 {
+            bad.push(format!("{id}: {what} went further from its surface ({was:.3} → {now:.3})"));
+        }
+    }
+    let quiet_pairs = pairs(&u, washes(quiet));
+    for pr in pairs(&p, washes(own)) {
+        let min = pr.need.min();
+        if measure(&pr) < min {
+            continue; // the theme's own doesn't read either: the oracle's job
+        }
+        let Some(q) = quiet_pairs.iter().find(|q| q.what == pr.what) else {
+            bad.push(format!("{id}: no quiet pair {}", pr.what));
+            continue;
+        };
+        if measure(q) < min {
+            bad.push(format!(
+                "{id}: {} read at {:.2} and reads at {:.2} when inactive",
+                pr.what,
+                measure(&pr),
+                measure(q)
+            ));
+        }
+    }
+    bad
+}
+
+/// The selected row goes quiet: greyer than the theme's own, and no
+/// further from the sidebar it sits on (`regressions` holds the other
+/// grounds).
 #[test]
 fn the_selection_is_unemphasized_in_every_builtin() {
     let mut bad = Vec::new();
-    for (id, p) in every_builtin() {
-        let u = p.unemphasized();
+    for (id, th) in every_builtin() {
+        let (p, u) = (th.palette, quiet(&th).palette);
         if u.sel == p.sel {
             bad.push(format!("{id}: sel unchanged"));
         }
-        if p.sel.s > 0.02 && u.sel.s > p.sel.s * 0.5 + 0.01 {
+        if saturation(p.sel) > 0.02 && saturation(u.sel) > saturation(p.sel) * 0.5 + 0.01 {
             bad.push(format!(
                 "{id}: sel saturation {:.2} → {:.2}",
-                p.sel.s, u.sel.s
-            ));
-        }
-        // Toward the page, or the sidebar for a row in the sidebar's shade.
-        let toward = if contrast(p.sel, p.bg) <= contrast(p.sel, p.side) {
-            p.bg
-        } else {
-            p.side
-        };
-        let (was, now) = (contrast(p.sel, toward), contrast(u.sel, toward));
-        if now > was + 0.05 {
-            bad.push(format!(
-                "{id}: sel moved away from its ground ({was:.2} → {now:.2})"
-            ));
-        }
-        let (was, now) = (contrast(p.sel, p.side), contrast(u.sel, p.side));
-        if now + 0.01 < was.min(1.08) {
-            bad.push(format!(
-                "{id}: sel no longer stands apart from the sidebar ({now:.2})"
+                saturation(p.sel),
+                saturation(u.sel)
             ));
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// The accent marks lose most of their colour, the page's and the
-/// sidebar's.
+/// No selection ground of a built-in ends further from its surface, and
+/// every text pair still reads (Shola's page selection went louder when its
+/// quiet `sel` fell under `page_sel`'s threshold and switched branch).
 #[test]
-fn the_accents_are_desaturated_in_every_builtin() {
+fn no_builtin_gets_louder_or_harder_to_read_when_inactive() {
     let mut bad = Vec::new();
-    for (id, p) in every_builtin() {
-        let u = p.unemphasized();
-        for (what, was, now) in [
-            ("accent", p.accent, u.accent),
-            ("side accent", p.side_accent, u.side_accent),
-        ] {
-            if was.s > 0.1 && now.s > was.s * 0.5 {
-                bad.push(format!(
-                    "{id}: {what} saturation {:.2} → {:.2}",
-                    was.s, now.s
-                ));
-            }
+    for (id, th) in every_builtin() {
+        bad.extend(regressions(&id, &th, &quiet(&th)));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Links keep their colour: the HIG's *color* page unemphasizes selection,
+/// not links, and grey links are hard to find in a window someone reads
+/// beside the active one. The sidebar's accent marks go quiet.
+#[test]
+fn links_keep_their_colour_and_the_sidebar_marks_go_quiet() {
+    let mut bad = Vec::new();
+    for (id, th) in every_builtin() {
+        let (p, u) = (th.palette, quiet(&th).palette);
+        if u.accent != p.accent {
+            bad.push(format!("{id}: the page accent (links) changed"));
+        }
+        let (was, now) = (saturation(p.side_accent), saturation(u.side_accent));
+        if was > 0.1 && now > was * 0.5 {
+            bad.push(format!("{id}: side accent saturation {was:.2} → {now:.2}"));
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// The title-bar ink is muted: less contrast on the bar wherever the
-/// theme's own ink has room above the text floor, and never more. Paper's
-/// (5.13:1) has none: its title ink is already its muted grey, and any
-/// lighter would no longer read on the active view tab's ground, which the
-/// oracle holds at 1.1:1 from the bar.
+/// The title-bar ink is muted, by at least a tenth of its contrast on the
+/// bar, in every built-in but the named exemptions.
 #[test]
 fn the_title_bar_ink_is_muted_in_every_builtin() {
     let mut bad = Vec::new();
-    for (id, p) in every_builtin() {
-        let u = p.unemphasized();
+    for (id, th) in every_builtin() {
+        let (p, u) = (th.palette, quiet(&th).palette);
         let (was, now) = (contrast(p.bar_ink, p.bar), contrast(u.bar_ink, p.bar));
-        let room = was > 5.5;
-        if (room && now >= was - 0.01) || now > was + 0.01 {
+        let exempt = TITLE_INK_EXEMPT.contains(&id.as_str());
+        if (!exempt && now > was * 0.9) || now > was + 0.01 {
             bad.push(format!("{id}: title-bar ink {was:.2} → {now:.2}"));
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// The quiet palette changes nothing else: the page, its ink, the bars'
-/// grounds and the status colours are the theme's own.
+/// The exemption is real: Paper's first, smallest mute step is refused.
+#[test]
+fn papers_title_ink_is_refused_its_first_step() {
+    for id in TITLE_INK_EXEMPT {
+        let p = builtins().get(id).palette;
+        assert_eq!(
+            p.title_ink_at(0.05),
+            None,
+            "{id}'s title ink can be muted now: drop it from TITLE_INK_EXEMPT"
+        );
+    }
+}
+
+/// The quiet palette changes nothing else: the page, its ink, links, the
+/// bars' grounds and the status colours are the theme's own.
 #[test]
 fn the_rest_of_the_palette_is_the_themes_own() {
-    for (id, p) in every_builtin() {
-        let u = p.unemphasized();
+    for (id, th) in every_builtin() {
+        let (p, u) = (th.palette, quiet(&th).palette);
         let restored = Palette {
             sel: p.sel,
             sel_ink: p.sel_ink,
             sel_muted: p.sel_muted,
             text_selection: p.text_selection,
-            accent: p.accent,
             side_accent: p.side_accent,
             bar_ink: p.bar_ink,
             ..u
         };
         assert_eq!(restored, p, "{id}");
+    }
+}
+
+/// A translucent `sel` (`#rrggbbaa`, THEMES.md) stays quiet: it was drawn
+/// louder and its text unreadable when the mix moved its alpha toward the
+/// opaque page.
+#[test]
+fn a_translucent_selection_stays_quiet() {
+    let files = [
+        ("faint-sel-light", "base = light\ncolor-sel = #00000010\n"),
+        ("faint-sel-dark", "base = dark\ncolor-sel = #ffffff14\n"),
+    ];
+    let themes = user_themes(&files);
+    let mut bad = Vec::new();
+    for (id, _) in files {
+        let th = themes.get(id);
+        assert_eq!(th.id, id);
+        let q = quiet(&th);
+        let (p, u) = (th.palette, q.palette);
+        let (was, now) = (
+            contrast(over(p.sel, p.side), p.side),
+            contrast(over(u.sel, p.side), p.side),
+        );
+        if now > was + 0.01 {
+            bad.push(format!("{id}: the row went louder ({was:.2} → {now:.2})"));
+        }
+        let ink = contrast(u.sel_ink, over(u.sel, p.side));
+        if ink < 4.5 {
+            bad.push(format!("{id}: selected-row ink at {ink:.2}"));
+        }
+        bad.extend(regressions(id, &th, &q));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// `#rrggbb` (or `#rrggbbaa`) for a theme file.
+fn hex(rgb: u32, alpha: Option<u8>) -> String {
+    match alpha {
+        Some(a) => format!("#{:06x}{a:02x}", rgb & 0xff_ffff),
+        None => format!("#{:06x}", rgb & 0xff_ffff),
+    }
+}
+
+/// A theme file of the user's own: a light or dark base, and any of a page,
+/// ink, muted, accent, selected row (sometimes translucent), title bar and
+/// its ink, and a sidebar of its own with its text.
+fn user_theme_file() -> impl Strategy<Value = String> {
+    let colour = any::<u32>();
+    (
+        any::<bool>(),
+        prop::collection::vec(proptest::option::weighted(0.6, colour), 10),
+        proptest::option::weighted(0.2, 0x08u8..0xc0),
+    )
+        .prop_map(|(dark, cs, sel_alpha)| {
+            let keys = [
+                "bg",
+                "ink",
+                "muted",
+                "accent",
+                "sel",
+                "bar",
+                "bar-ink",
+                "side",
+                "side-ink",
+                "side-accent",
+            ];
+            let mut text = format!("base = {}\n", if dark { "dark" } else { "light" });
+            for (key, c) in keys.iter().zip(cs) {
+                if let Some(c) = c {
+                    let alpha = if *key == "sel" { sel_alpha } else { None };
+                    text.push_str(&format!("color-{key} = {}\n", hex(c, alpha)));
+                }
+            }
+            text
+        })
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(96))]
+
+    /// A theme of the user's own: what read still reads when the window is
+    /// behind, and no selection ground ends further from its surface.
+    #[test]
+    fn a_user_theme_stays_readable_and_no_louder_when_inactive(text in user_theme_file()) {
+        let themes = user_themes(&[("mine", &text)]);
+        let th = themes.get("mine");
+        prop_assume!(th.id == "mine");
+        let bad = regressions("mine", &th, &quiet(&th));
+        prop_assert!(bad.is_empty(), "{}\n{}", text, bad.join("\n"));
     }
 }

@@ -31,7 +31,7 @@
 //! Increase Contrast, which Burrow doesn't read yet: 03:M-D adds the
 //! variant palette and runs these pairs over it at its own threshold,
 //! beside `violations`. An inactive window's palette
-//! (`Palette::unemphasized`, 03:M-G) is measured beside each theme's own,
+//! (`theme_inactive::quiet`, 03:M-G) is measured beside each theme's own,
 //! as `<theme> (inactive)`, and must hold every pair with no baseline.
 //!
 //! Misses are a shrink-only baseline (empty since 03:M-A). The pairs the
@@ -54,7 +54,7 @@ const TEXT: f32 = 4.5;
 const LARGE: f32 = 3.0;
 
 #[derive(Clone, Copy)]
-enum Need {
+pub(super) enum Need {
     /// Text below 18 pt and not bold.
     Text,
     /// Text at 18 pt or larger, or bold.
@@ -64,7 +64,7 @@ enum Need {
 }
 
 impl Need {
-    fn min(self) -> f32 {
+    pub(super) fn min(self) -> f32 {
         match self {
             Need::Text => TEXT,
             Need::Large => LARGE,
@@ -73,11 +73,11 @@ impl Need {
     }
 }
 
-struct Pair {
-    what: String,
-    fg: Hsla,
-    bg: Hsla,
-    need: Need,
+pub(super) struct Pair {
+    pub(super) what: String,
+    pub(super) fg: Hsla,
+    pub(super) bg: Hsla,
+    pub(super) need: Need,
     /// The old test's minimum for this pair: a floor the baseline can't
     /// lower. `None` for pairs it didn't hold.
     floor: Option<f32>,
@@ -85,13 +85,13 @@ struct Pair {
 
 /// A translucent `c` laid over an opaque `ground`. (`Hsla::opacity`
 /// scales alpha rather than setting it, so the opaque `c` is built here.)
-fn over(c: Hsla, ground: Hsla) -> Hsla {
+pub(super) fn over(c: Hsla, ground: Hsla) -> Hsla {
     mix(ground, Hsla { a: 1.0, ..c }, c.a)
 }
 
 /// The pairs a palette draws. `focus_wash`: the theme draws the focused
 /// Sources row as an accent wash (it has no `row.selected` ornament).
-fn pairs(p: &Palette, focus_wash: bool) -> Vec<Pair> {
+pub(super) fn pairs(p: &Palette, focus_wash: bool) -> Vec<Pair> {
     use Need::*;
     let side = p.on_side();
     let sel = p.on_sel();
@@ -283,12 +283,12 @@ fn pairs(p: &Palette, focus_wash: bool) -> Vec<Pair> {
 }
 
 /// Whether a theme draws the focused Sources row as an accent wash.
-fn washes(t: &crate::theme::Theme) -> bool {
+pub(super) fn washes(t: &crate::theme::Theme) -> bool {
     !t.has(blyg_core::config::theme::Slot::RowSelected)
 }
 
 /// The contrast a pair is drawn at.
-fn measure(pr: &Pair) -> f32 {
+pub(super) fn measure(pr: &Pair) -> f32 {
     contrast(over(pr.fg, pr.bg), pr.bg)
 }
 
@@ -305,7 +305,10 @@ fn violations() -> BTreeMap<String, String> {
         // pairs, with no baseline of its own.
         let looks = [
             (theme.clone(), th.palette),
-            (format!("{theme} (inactive)"), th.palette.unemphasized()),
+            (
+                format!("{theme} (inactive)"),
+                crate::theme_inactive::quiet(&th).palette,
+            ),
         ];
         for (id, p) in looks {
             for pr in pairs(&p, washes(&th)) {
@@ -391,7 +394,7 @@ fn a_pair_is_held_to_its_size_class() {
 }
 
 /// User themes, from their files, as the app loads them.
-fn user_themes(files: &[(&str, &str)]) -> crate::theme::Themes {
+pub(super) fn user_themes(files: &[(&str, &str)]) -> crate::theme::Themes {
     let mut r = blyg_core::config::theme::Registry::builtin();
     for (id, text) in files {
         r.add_user(id, text, std::path::Path::new(id));
