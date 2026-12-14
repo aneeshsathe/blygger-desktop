@@ -26,6 +26,7 @@ mod a11y_tests;
 mod about; // --- about ---
 mod ai;
 mod app;
+mod ax_marks; // HIG 01:A8: the marks and small pictures in words
 mod capture;
 mod capture_service; // --- capture --- Services (macOS), clipboard chip (Windows)
 mod cli;

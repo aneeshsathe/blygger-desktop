@@ -2,6 +2,10 @@
 //! settled), re-reading the list after a change, and moving the selection.
 //! The omnibar, list and rows are drawn in `posts_render.rs`.
 
+#[cfg(test)]
+#[path = "a11y_images_tests.rs"]
+mod a11y_images_tests;
+
 use super::*;
 
 // --- precise changes --- The one place that decides whether a core event

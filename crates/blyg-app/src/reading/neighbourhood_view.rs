@@ -43,6 +43,18 @@ fn kind_noun(rel: Relation) -> &'static str {
     }
 }
 
+/// How a node on the map relates to the centre, in words: the side
+/// panel's line, and a node's description (HIG 01:A8). `row` is the
+/// map's row (1 above the centre, 3 below, 0 and 4 two hops out).
+fn how(row: usize, relation: Option<Relation>, partial: bool) -> String {
+    match (row, relation) {
+        (_, None) => "the centre".to_string(),
+        (1, Some(r)) => format!("the centre {} it", lineage_vm_words(r, partial, true)),
+        (3, Some(r)) => lineage_vm_words(r, partial, false).to_string(),
+        (_, Some(r)) => format!("two hops out: {} of a neighbour", kind_noun(r)),
+    }
+}
+
 impl MainView {
     /// The map around the open sheet's centre, from what the sheet shows
     /// one hop out and what this Mac holds two hops out.
@@ -315,6 +327,16 @@ impl MainView {
                         ),
                         n.title.clone(),
                     )
+                    // --- a11y images --- who wrote it and how it's
+                    // related, as the side panel says it (A8).
+                    .aria_description({
+                        let how = how(row, n.relation, n.partial);
+                        match (n.own, n.who.is_empty()) {
+                            (true, _) => format!("you · {how}"),
+                            (false, true) => how,
+                            (false, false) => format!("{} · {how}", n.who),
+                        }
+                    })
                     .absolute()
                     .left(px(x - width / 2.))
                     .top(px(y - r))
@@ -362,18 +384,22 @@ impl MainView {
                     continue;
                 }
                 labels.push(
-                    div()
-                        .absolute()
-                        .top(px(y))
-                        .when(is_left, |d| d.left(px(4.)))
-                        .when(!is_left, |d| d.right(px(4.)))
-                        .px(px(5.))
-                        .rounded(px(6.))
-                        .bg(p.sel)
-                        .text_size(px(10.))
-                        .text_color(p.muted)
-                        .child(format!("+{n}"))
-                        .into_any_element(),
+                    // --- a11y images --- how many the map leaves out (A8).
+                    crate::a11y::image(
+                        ("lineage.map-more", row * 2 + usize::from(!is_left)),
+                        format!("{n} more not shown"),
+                    )
+                    .absolute()
+                    .top(px(y))
+                    .when(is_left, |d| d.left(px(4.)))
+                    .when(!is_left, |d| d.right(px(4.)))
+                    .px(px(5.))
+                    .rounded(px(6.))
+                    .bg(p.sel)
+                    .text_size(px(10.))
+                    .text_color(p.muted)
+                    .child(format!("+{n}"))
+                    .into_any_element(),
                 );
             }
         }
@@ -411,12 +437,7 @@ impl MainView {
         let Some(n) = node else {
             return side.into_any_element();
         };
-        let how = match (m.sel.row, n.relation) {
-            (_, None) => "the centre".to_string(),
-            (1, Some(r)) => format!("the centre {} it", lineage_vm_words(r, n.partial, true)),
-            (3, Some(r)) => lineage_vm_words(r, n.partial, false).to_string(),
-            (_, Some(r)) => format!("two hops out: {} of a neighbour", kind_noun(r)),
-        };
+        let how = how(m.sel.row, n.relation, n.partial);
         let swatch = |rel: Relation, what: &'static str| {
             div()
                 .flex()

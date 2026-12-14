@@ -240,12 +240,25 @@ impl MainView {
         // Keyed by the post, not its place (HIG 01:A3). The keyboard is in
         // the omnibar, which is no ancestor of the list, so no row claims
         // the accessibility focus (`a11y.rs`, core wave).
-        let el = crate::a11y::row(
+        // --- a11y images --- the marks beside its title start its name;
+        // its status (long when published) is its description (A8).
+        let shelved = self.list.is_on_shelf(&item.local_id);
+        let state = crate::ax_marks::post_state(
+            shelved,
+            crate::vm::has_unpublished_edits(item),
+            self.has_stale_quote(item),
+        );
+        let el = crate::a11y::row_with_state(
             crate::a11y::keyed("posts.row", id.0.clone()),
             name,
+            state,
             selected,
         )
         .in_set(ix, self.list.results().len())
+        .aria_description(crate::ax_marks::post_description(
+            item.status,
+            pub_tip.as_ref(),
+        ))
         .py(px(6.))
         .text_color(p.ink)
         .when(shelf_end, |d| {
@@ -269,7 +282,7 @@ impl MainView {
                 .items_center()
                 .gap(px(5.))
                 // --- shelf --- a post kept to hand.
-                .when(self.list.is_on_shelf(&item.local_id), |d| {
+                .when(shelved, |d| {
                     d.child(
                         div()
                             .id(("row-shelf", ix))

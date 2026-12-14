@@ -24,6 +24,15 @@ use crate::fake::reading_seed::*;
 use crate::fake::{FakeBackend, Timing};
 use crate::test_wait::settle;
 
+/// A row's name is its title, after its state when it has one ("Unread:
+/// …", HIG 01:A8).
+fn names(label: &Value, title: &str) -> bool {
+    label == title
+        || label
+            .as_str()
+            .is_some_and(|l| l.ends_with(&format!(": {title}")))
+}
+
 /// The main window on the reading sample, in `mode`.
 fn setup(cx: &mut TestAppContext, mode: ReadMode) -> (Entity<MainView>, &mut VisualTestContext) {
     let (view, cx) = ax_main_window_with(
@@ -69,12 +78,12 @@ fn the_reader_list_is_a_list_of_rows_named_by_their_posts(cx: &mut TestAppContex
     for r in &rows {
         let pos = r["position_in_set"].as_u64().expect("a position") as usize;
         assert_eq!(r["size_of_set"], titles.len(), "{r}");
-        assert_eq!(r["label"], titles[pos - 1], "{r}");
+        assert!(names(&r["label"], &titles[pos - 1]), "{r}");
         assert_eq!(r["selected"], pos - 1 == sel, "{r}");
         assert!(ax_pressable(r), "a row can be pressed: {r}");
     }
     let cursor = t["active_descendant_focus"].as_str().expect("a cursor row");
-    assert_eq!(t["nodes"][cursor]["aria"]["label"], titles[sel]);
+    assert!(names(&t["nodes"][cursor]["aria"]["label"], &titles[sel]));
     assert_eq!(t["nodes"][cursor]["aria"]["role"], "ListBoxOption");
 
     // ← gives the sources pane the keys: its selected source is the
@@ -172,12 +181,12 @@ fn the_stream_is_a_list_of_posts(cx: &mut TestAppContext) {
     for r in &rows {
         let pos = r["position_in_set"].as_u64().expect("a position") as usize;
         assert_eq!(r["size_of_set"], titles.len(), "{r}");
-        assert_eq!(r["label"], titles[pos - 1], "{r}");
+        assert!(names(&r["label"], &titles[pos - 1]), "{r}");
     }
     let cursor = t["active_descendant_focus"]
         .as_str()
         .expect("a cursor post");
-    assert_eq!(t["nodes"][cursor]["aria"]["label"], titles[sel]);
+    assert!(names(&t["nodes"][cursor]["aria"]["label"], &titles[sel]));
     // The header's Stream | Reader pair are one choice: radios, Stream on.
     ax_one_chosen_radio(&t, "reading.mode");
     assert_eq!(ax_named(&t, "RadioButton", "Stream").1["toggled"], "True");
