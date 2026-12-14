@@ -21,6 +21,7 @@ use blyg_core::{Item, Status};
 use super::reading::View as Screen;
 use super::studio::ViewMode;
 use super::*;
+use crate::a11y::A11y;
 use crate::keymap::{self, Keybind};
 use crate::scenes::Scene;
 
@@ -67,6 +68,10 @@ const ICON_GAP: f32 = 4.;
 const BUTTON_GAP: f32 = 1.;
 /// A hairline between groups, with its margins.
 const SEPARATOR: f32 = 9.;
+
+/// The buttons that are on or off (`rule`'s `active`): the views, and
+/// Versions while its list shows. The rest are push buttons.
+pub const TOGGLES: &[&str] = &["ViewWrite", "ViewSplit", "ViewStudio", "ShowVersions"];
 
 /// One button as drawn: what it does, and whether (and why not) it can.
 #[derive(Debug, Clone)]
@@ -650,8 +655,7 @@ impl MainView {
     ) -> Option<AnyElement> {
         let (fit, buttons) = fitted?;
         let p = self.palette.on_bar(); // --- themes --- on the title bar
-        let mut row = div()
-            .id("toolbar")
+        let mut row = crate::a11y::toolbar("toolbar.row", "Toolbar")
             .debug_selector(|| "toolbar".into())
             .absolute()
             .top_0()
@@ -677,7 +681,16 @@ impl MainView {
             let font = self.theme.chrome_font(&self.prefs);
             // Named even when only the icon shows; a disabled button says
             // why (GPUI has no disabled state to set).
-            let el = crate::a11y::icon_button(format!("toolbar.{action}"), b.label, action)
+            // A view's button is a toggle, on while that view shows.
+            let el = crate::a11y::action_button(format!("toolbar.{action}"), b.label, action)
+                .when(TOGGLES.contains(&action), |d| {
+                    d.aria_toggled(if b.active {
+                        gpui_kit::accesskit::Toggled::True
+                    } else {
+                        gpui_kit::accesskit::Toggled::False
+                    })
+                })
+                .disabled(!b.enabled())
                 .when_some(b.reason.clone(), |d, why| d.aria_description(why))
                 .map(|d| {
                     button_element(

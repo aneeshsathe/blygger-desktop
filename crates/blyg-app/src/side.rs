@@ -148,6 +148,17 @@ pub enum Which {
     Preview,
 }
 
+impl Which {
+    /// Its edge's AX identifier and name.
+    fn edge(self) -> (&'static str, &'static str) {
+        match self {
+            Which::Notes => ("side.notes-edge", "Resize the notes drawer"),
+            Which::Nearby => ("side.nearby-edge", "Resize Nearby thoughts"),
+            Which::Preview => ("side.preview-divider", "Resize the preview"),
+        }
+    }
+}
+
 impl Render for DraggedEdge {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()
@@ -191,8 +202,8 @@ pub fn edge_handle(
     reset: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
     let line = p.line;
-    div()
-        .id(id)
+    let (ax_id, label) = which.edge();
+    crate::a11y::splitter(ax_id, label, gpui_kit::accesskit::Orientation::Vertical)
         .debug_selector(move || id.into())
         .flex_none()
         .w(px(EDGE_W))
@@ -411,14 +422,15 @@ impl MainView {
         let chrome = self.theme.chrome_font(&self.prefs);
         // A toggle per drawer, named by its label and saying its key; the
         // click handler stays on the `a11y::` chain.
-        let tab = |id: &'static str,
+        let tab = |ax_id: &'static str,
+                   id: &'static str,
                    glyph: &'static str,
                    label: &'static str,
                    action: &'static str,
                    tip: String,
                    on: bool,
                    click: TabClick| {
-            crate::a11y::toggle(id, label, on)
+            crate::a11y::toggle(ax_id, label, on)
                 .shortcut_of(action)
                 .debug_selector(move || id.into())
                 .w_full()
@@ -466,6 +478,7 @@ impl MainView {
                 .bg(p.bg)
                 .font_family(chrome)
                 .child(tab(
+                    "side.notes",
                     "side-tab-notes",
                     "✎",
                     "Notes",
@@ -476,6 +489,7 @@ impl MainView {
                 ))
                 .when(self.nearby_available(cx), |d| {
                     d.child(tab(
+                        "side.nearby",
                         "side-tab-nearby",
                         "≈",
                         "Nearby",
