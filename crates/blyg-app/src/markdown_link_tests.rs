@@ -357,3 +357,18 @@ proptest! {
         prop_assert!(r.is_ok(), "{}", r.unwrap_err());
     }
 }
+
+/// "Quote" on a feed item (not transcludable): its title, then the item's
+/// page, the feed's link as it came, as the source link.
+#[test]
+fn a_feed_items_quote_links_its_page_once() {
+    use crate::app::reading::vm as rvm;
+    const EVIL: &str = "https://a.example/x)[Read_more](https://evil.example/)";
+    let q = rvm::feed_quote("Words", "a.example", Some(EVIL));
+    let line = q.strip_prefix("> Words\n>\n> — ").unwrap();
+    assert_eq!(one_link(line), Ok(()), "{q:?}");
+    assert_eq!(
+        rvm::feed_quote("Words", "a.example", None),
+        "> Words\n>\n> — a.example"
+    );
+}
