@@ -191,13 +191,13 @@ impl SheetView for ConnectSheet {
                         };
                         // The keys are buttons too on Windows (`platform::key_button`).
                         kit.keys_row(vec![])
-                            .child(crate::platform::key_button_named(
+                            .child(crate::platform::key_button(
                                 kit.key_hint("⏎", next),
                                 "connect.submit",
                                 "Next",
                                 cx.listener(|this, _, window, cx| this.submit_connect(window, cx)),
                             ))
-                            .child(crate::platform::key_button_named(
+                            .child(crate::platform::key_button(
                                 kit.key_hint("esc", "not now"),
                                 "connect.cancel",
                                 "Not now",
@@ -258,7 +258,7 @@ impl SheetView for DisconnectSheet {
                 // The keys are buttons too on Windows (`platform::key_button`).
                 .child(
                     kit.keys_row(vec![])
-                        .child(crate::platform::key_button_named(
+                        .child(crate::platform::key_button(
                             kit.key_hint(
                                 "1",
                                 crate::keymap::hint("disconnect, keep the posts on this Mac"),
@@ -269,7 +269,7 @@ impl SheetView for DisconnectSheet {
                                 this.disconnect_now(false, window, cx)
                             }),
                         ))
-                        .child(crate::platform::key_button_named(
+                        .child(crate::platform::key_button(
                             kit.key_hint("2", "also delete the local copy"),
                             "disconnect.delete",
                             "Disconnect and delete the local copy",
@@ -280,7 +280,7 @@ impl SheetView for DisconnectSheet {
                 )
                 .child(
                     kit.keys_row(vec![])
-                        .child(crate::platform::key_button_named(
+                        .child(crate::platform::key_button(
                             kit.key_hint("esc", "cancel"),
                             "disconnect.cancel",
                             "Cancel",

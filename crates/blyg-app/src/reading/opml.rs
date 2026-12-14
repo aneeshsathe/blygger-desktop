@@ -557,14 +557,16 @@ impl MainView {
                             .gap(px(5.))
                             .child(self.kbd("⏎"))
                             .child(format!("import {n}")),
-                        "opml-import",
+                        "opml.import",
+                        "Import",
                         cx.listener(|this, _, _, cx| this.opml_start(None, cx)),
                     )
                     .when(n > 0, |d| d.text_color(p.accent_text()))
                     .into_any_element(),
                     crate::platform::key_button(
                         self.key_hint("esc", "cancel"),
-                        "opml-cancel",
+                        "opml.cancel",
+                        "Cancel",
                         cx.listener(|this, _, window, cx| this.close_reading_sheet(window, cx)),
                     )
                     .into_any_element(),
@@ -592,7 +594,8 @@ impl MainView {
                 vec![
                     crate::platform::key_button(
                         self.key_hint("esc", "stop"),
-                        "opml-stop",
+                        "opml.stop",
+                        "Stop",
                         cx.listener(|this, _, _, cx| this.opml_cancel(cx)),
                     )
                     .into_any_element(),
@@ -602,7 +605,8 @@ impl MainView {
                 let mut keys = vec![
                     crate::platform::key_button(
                         self.key_hint("⏎", "done"),
-                        "opml-done",
+                        "opml.done",
+                        "Done",
                         cx.listener(|this, _, window, cx| this.close_reading_sheet(window, cx)),
                     )
                     .into_any_element(),

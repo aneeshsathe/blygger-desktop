@@ -617,7 +617,8 @@ impl MainView {
         keys.push(
             crate::platform::key_button(
                 self.key_hint("esc", "close"),
-                "discover-close",
+                "discover.close",
+                "Close",
                 cx.listener(|this, _, window, cx| this.close_reading_sheet(window, cx)),
             )
             .into_any_element(),

@@ -98,7 +98,7 @@ impl SheetView for PublishSheet {
                 .child(
                     kit.keys_row(
                         [
-                            Some(div().child(crate::platform::key_button_named(
+                            Some(div().child(crate::platform::key_button(
                                 kit.key_hint("⏎", choice.verb),
                                 "publish.confirm",
                                 sentence_case(choice.verb),
@@ -150,7 +150,7 @@ impl SheetView for PublishSheet {
                                     ),
                                 )
                             }),
-                            Some(div().child(crate::platform::key_button_named(
+                            Some(div().child(crate::platform::key_button(
                                 kit.key_hint("esc", "cancel"),
                                 "publish.cancel",
                                 "Cancel",
@@ -301,13 +301,13 @@ impl SheetView for TangleSheet {
                 )
                 .child(
                     kit.keys_row(vec![])
-                        .child(crate::platform::key_button_named(
+                        .child(crate::platform::key_button(
                             kit.key_hint("⏎", "publish all"),
                             "tangle.publish-all",
                             "Publish all",
                             cx.listener(|this, _, window, cx| this.publish_tangled(window, cx)),
                         ))
-                        .child(crate::platform::key_button_named(
+                        .child(crate::platform::key_button(
                             kit.key_hint("esc", "cancel"),
                             "tangle.cancel",
                             "Cancel",
@@ -349,7 +349,7 @@ impl SheetView for HeldLabelsSheet {
                 )
                 .child(
                     kit.keys_row(vec![])
-                        .child(crate::platform::key_button_named(
+                        .child(crate::platform::key_button(
                             kit.key_hint("⏎", server_notice::HELD_FIX),
                             "held.fix",
                             server_notice::HELD_FIX,
@@ -357,7 +357,7 @@ impl SheetView for HeldLabelsSheet {
                                 this.publish_without_labels(window, cx)
                             }),
                         ))
-                        .child(crate::platform::key_button_named(
+                        .child(crate::platform::key_button(
                             kit.key_hint("esc", "cancel"),
                             "held.cancel",
                             "Cancel",

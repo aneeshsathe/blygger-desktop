@@ -139,7 +139,7 @@ impl SheetView for ConflictSheet {
                     )
                     .child(
                         kit.keys_row(vec![])
-                            .child(crate::platform::key_button_named(
+                            .child(crate::platform::key_button(
                                 kit.key_hint("1", "keep mine"),
                                 "conflict.keep-mine",
                                 "Keep mine",
@@ -147,7 +147,7 @@ impl SheetView for ConflictSheet {
                                     this.resolve(Resolution::KeepMine, window, cx)
                                 }),
                             ))
-                            .child(crate::platform::key_button_named(
+                            .child(crate::platform::key_button(
                                 kit.key_hint("2", "take server's"),
                                 "conflict.take-server",
                                 "Take the server's",
@@ -155,7 +155,7 @@ impl SheetView for ConflictSheet {
                                     this.resolve(Resolution::TakeServer, window, cx)
                                 }),
                             ))
-                            .child(crate::platform::key_button_named(
+                            .child(crate::platform::key_button(
                                 kit.key_hint("3", "keep both"),
                                 "conflict.keep-both",
                                 "Keep both",

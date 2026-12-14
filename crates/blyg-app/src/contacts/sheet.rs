@@ -297,13 +297,19 @@ impl MainView {
                 self.keys_row(vec![])
                     .child(crate::platform::key_button(
                         self.key_hint("⏎", save),
-                        "contact-save",
+                        "contacts.save",
+                        if save == "save" {
+                            "Save"
+                        } else {
+                            "Add contact"
+                        },
                         cx.listener(|this, _, window, cx| this.save_contact(window, cx)),
                     ))
                     .child(self.key_hint("tab", "next field"))
                     .child(crate::platform::key_button(
                         self.key_hint("esc", cancel),
-                        "contact-cancel",
+                        "contacts.cancel",
+                        if s.offer.is_some() { "Not now" } else { "Back" },
                         cx.listener(|this, _, window, cx| this.cancel_contact_form(window, cx)),
                     )),
             )

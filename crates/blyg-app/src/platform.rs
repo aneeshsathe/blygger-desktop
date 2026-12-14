@@ -87,25 +87,12 @@ pub fn menu_panel(
     }
 }
 
-/// A sheet's key hint (`⏎ connect`, `esc cancel`) that is also a button on
-/// Windows, where people reach for the mouse in a sheet. On macOS the keys
-/// alone drive sheets, so it renders and behaves as the plain hint. Its
-/// name on Windows is its id's words; [`key_button_named`] names it.
+/// A sheet's key hint (`⏎ connect`, `esc cancel`) that is also a button
+/// named for what it does (HIG 01:A6; `id` is its `area.thing`). On
+/// Windows, where people reach for the mouse in a sheet, a click runs it;
+/// on macOS the keys alone drive sheets, so it renders and behaves as the
+/// plain hint, and only a screen reader's press runs it.
 pub fn key_button(
-    hint: gpui_kit::Div,
-    id: impl Into<gpui_kit::ElementId>,
-    on_click: impl Fn(&gpui_kit::ClickEvent, &mut gpui_kit::Window, &mut gpui_kit::App) + 'static,
-) -> gpui_kit::Stateful<gpui_kit::Div> {
-    let id = id.into();
-    let name = id.to_string().replace(['-', '.', '_'], " ");
-    key_button_named(hint, id, name, on_click)
-}
-
-/// [`key_button`] with a name for a screen reader (HIG 01:A6): a button
-/// that says what it does on both platforms. On Windows a click runs it;
-/// on macOS only a screen reader's press does (a click on a key hint does
-/// nothing there, as before).
-pub fn key_button_named(
     hint: gpui_kit::Div,
     id: impl Into<gpui_kit::ElementId>,
     name: impl Into<gpui_kit::SharedString>,

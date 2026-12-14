@@ -536,7 +536,8 @@ impl SheetView for TkCheckpointSheet {
                         .child(crate::platform::key_button(
                             kit.key_hint("⏎", "generate anyway")
                                 .debug_selector(|| "tk-checkpoint-generate".into()),
-                            "tk-checkpoint-generate",
+                            "tk.checkpoint-generate",
+                            "Generate anyway",
                             cx.listener(|this, _, window, cx| {
                                 this.tk_checkpoint_generate(window, cx)
                             }),
@@ -544,13 +545,15 @@ impl SheetView for TkCheckpointSheet {
                         .child(crate::platform::key_button(
                             kit.key_hint("d", "details")
                                 .debug_selector(|| "tk-checkpoint-details-key".into()),
-                            "tk-checkpoint-details-key",
+                            "tk.checkpoint-details-key",
+                            "Details",
                             cx.listener(|this, _, _, cx| this.tk_checkpoint_details(cx)),
                         ))
                         .child(crate::platform::key_button(
                             kit.key_hint("esc", "cancel")
                                 .debug_selector(|| "tk-checkpoint-cancel".into()),
-                            "tk-checkpoint-cancel",
+                            "tk.checkpoint-cancel",
+                            "Cancel",
                             cx.listener(|this, _, window, cx| {
                                 this.tk_checkpoint_cancel(window, cx)
                             }),

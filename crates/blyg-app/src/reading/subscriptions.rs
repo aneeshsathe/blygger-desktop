@@ -499,7 +499,7 @@ impl MainView {
                 d.child(div().mt(px(6.)).text_color(p.muted).child("Checking…"))
             })
             .children(preview)
-            // The keys are buttons too on Windows (`platform::key_button`).
+            // The keys are buttons too (`platform::key_button`).
             .child(
                 self.keys_row(vec![])
                     .child(crate::platform::key_button(
@@ -511,12 +511,18 @@ impl MainView {
                                 "preview"
                             },
                         ),
-                        "subscribe-enter",
+                        "subscribe.enter",
+                        if previewed.is_some() {
+                            "Subscribe"
+                        } else {
+                            "Preview"
+                        },
                         cx.listener(|this, _, window, cx| this.subscribe_enter(window, cx)),
                     ))
                     .child(crate::platform::key_button(
                         self.key_hint("esc", "cancel"),
-                        "subscribe-cancel",
+                        "subscribe.cancel",
+                        "Cancel",
                         cx.listener(|this, _, window, cx| this.close_reading_sheet(window, cx)),
                     )),
             )
