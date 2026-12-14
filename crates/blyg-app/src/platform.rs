@@ -89,17 +89,41 @@ pub fn menu_panel(
 
 /// A sheet's key hint (`⏎ connect`, `esc cancel`) that is also a button on
 /// Windows, where people reach for the mouse in a sheet. On macOS the keys
-/// alone drive sheets, so it renders and behaves as the plain hint.
+/// alone drive sheets, so it renders and behaves as the plain hint. Its
+/// name on Windows is its id's words; [`key_button_named`] names it.
 pub fn key_button(
     hint: gpui_kit::Div,
     id: impl Into<gpui_kit::ElementId>,
     on_click: impl Fn(&gpui_kit::ClickEvent, &mut gpui_kit::Window, &mut gpui_kit::App) + 'static,
 ) -> gpui_kit::Stateful<gpui_kit::Div> {
-    use gpui_kit::prelude::FluentBuilder as _;
-    use gpui_kit::{InteractiveElement as _, StatefulInteractiveElement as _, Styled as _};
-    hint.id(id).when(cfg!(target_os = "windows"), |d| {
-        d.cursor_pointer().on_click(on_click)
-    })
+    let id = id.into();
+    let name = id.to_string().replace(['-', '.', '_'], " ");
+    key_button_named(hint, id, name, on_click)
+}
+
+/// [`key_button`] with a name for a screen reader (HIG 01:A6): a button
+/// that says what it does on both platforms. On Windows a click runs it;
+/// on macOS only a screen reader's press does (a click on a key hint does
+/// nothing there, as before).
+pub fn key_button_named(
+    hint: gpui_kit::Div,
+    id: impl Into<gpui_kit::ElementId>,
+    name: impl Into<gpui_kit::SharedString>,
+    on_click: impl Fn(&gpui_kit::ClickEvent, &mut gpui_kit::Window, &mut gpui_kit::App) + 'static,
+) -> gpui_kit::Stateful<gpui_kit::Div> {
+    use gpui_kit::{ParentElement as _, StatefulInteractiveElement as _, Styled as _};
+    if cfg!(target_os = "windows") {
+        crate::a11y::button(id, name)
+            .cursor_pointer()
+            .child(hint)
+            .on_click(on_click)
+    } else {
+        crate::a11y::button(id, name)
+            .child(hint)
+            .on_a11y_action(gpui_kit::accesskit::Action::Click, move |_, window, cx| {
+                on_click(&gpui_kit::ClickEvent::default(), window, cx)
+            })
+    }
 }
 
 /// --- browser --- (link modifier, alt) held right now, for a link just

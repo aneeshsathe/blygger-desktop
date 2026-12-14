@@ -463,6 +463,7 @@ impl Render for CaptureView {
         let body_font: SharedString = self.prefs.writing().family.into();
         let ui_font: SharedString = self.prefs.ui().family.into();
         let assist_font = self.prefs.ui().family;
+        crate::a11y::name_field(&self.editor, "Quick capture", cx); // HIG 01:A5
         self.assist.update(cx, |a, _| {
             a.set_palette(p); // --- composer ---
             a.set_ui_font(assist_font);
@@ -723,8 +724,7 @@ impl CaptureView {
     fn clip_chip(&self, p: &crate::theme::Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.clip.as_ref()?;
         Some(
-            div()
-                .id("cap-clip")
+            crate::a11y::button("capture.clip", "Quote the clipboard")
                 .debug_selector(|| "cap-clip".into())
                 .px(px(7.))
                 .py(px(1.))

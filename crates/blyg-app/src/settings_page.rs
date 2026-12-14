@@ -253,8 +253,7 @@ impl MainView {
                     .child("toggle"),
             )
             .child(
-                div()
-                    .id("settings-close")
+                crate::a11y::button("settings.close", "Close Settings")
                     .debug_selector(|| "settings-close".into())
                     .flex_none()
                     .flex()
@@ -267,8 +266,7 @@ impl MainView {
                     .child("close")
                     .on_click(cx.listener(|this, _, window, cx| this.close_sheet(window, cx))),
             );
-        div()
-            .id("settings-page")
+        crate::a11y::dialog("settings.dialog", "Settings")
             .debug_selector(|| "settings-page".into())
             .occlude()
             .absolute()
@@ -342,11 +340,11 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> Div {
         let p = self.palette;
+        crate::a11y::name_field(hotkey, "Quick capture hotkey", cx); // HIG 01:A5
+        // The look of a chip the caller made (`a11y::checkbox`, `button`).
         let chip =
-            |id: SharedString, label: SharedString, on: bool, family: Option<&'static str>| {
-                div()
-                    .id(id)
-                    .px(px(10.))
+            |d: Stateful<Div>, label: SharedString, on: bool, family: Option<&'static str>| {
+                d.px(px(10.))
                     .py(px(3.))
                     .map(|d| crate::theme_ext::chip(d, &self.theme, on))
                     .cursor_pointer()
@@ -359,12 +357,13 @@ impl MainView {
         let appearance = self.render_appearance(cx);
         let layouts = LayoutPref::ALL.iter().map(|l| {
             let l = *l;
-            chip(
-                format!("ly{}", l.value()).into(),
-                l.label().into(),
-                self.prefs.layout == l,
-                None,
+            let on = self.prefs.layout == l;
+            crate::a11y::checkbox(
+                ElementId::Name(format!("settings.layout-{}", l.value()).into()),
+                format!("Layout: {}", l.label()),
+                on,
             )
+            .map(|d| chip(d, l.label().into(), on, None))
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.prefs.layout = l;
                 this.apply_prefs(window, cx);
@@ -433,18 +432,21 @@ impl MainView {
                     .child(
                         chips()
                             .child(
-                                chip("open-config".into(), "Open config file".into(), false, None)
+                                crate::a11y::button("settings.open-config", "Open config file")
+                                    .map(|d| chip(d, "Open config file".into(), false, None))
                                     .on_click(
                                         cx.listener(|this, _, _, cx| this.open_config_file_now(cx)),
                                     ),
                             )
                             .child(
-                                chip(
-                                    "reload-config".into(),
-                                    crate::keymap::hint("Reload  ⌘⇧,").into(),
-                                    false,
-                                    None,
+                                crate::a11y::action_button(
+                                    "settings.reload-config",
+                                    "Reload the config file",
+                                    "ReloadConfig",
                                 )
+                                .map(|d| {
+                                    chip(d, crate::keymap::hint("Reload  ⌘⇧,").into(), false, None)
+                                })
                                 .on_click(cx.listener(
                                     |this, _, window, cx| {
                                         this.reload_config(&ReloadConfig, window, cx)
@@ -460,6 +462,18 @@ impl MainView {
             ))
             // --- help ---
             .child(self.render_help_settings(cx))
+    }
+}
+
+/// A preview row's name, before its option's in a chip's name.
+fn row_name(r: Row) -> &'static str {
+    match r {
+        Row::WritingFont => "Writing font",
+        Row::UiFont => "Interface font",
+        Row::Size => "Text size",
+        Row::Theme => "Theme",
+        Row::CountRead => "Count as read",
+        Row::Background => "Background",
     }
 }
 
@@ -515,6 +529,8 @@ impl MainView {
         for f in crate::prefs::WRITING_FONTS {
             crate::fonts::ensure(f.bundled, cx);
         }
+        // A chip that tries an option on hover and keeps it on a click: a
+        // checkbox named "<row>: <option>" (HIG 01:A6).
         let pick_chip = |row: Row,
                          pick: Pick,
                          id: String,
@@ -522,13 +538,13 @@ impl MainView {
                          on: bool,
                          family: Option<&'static str>,
                          swatch: Option<AnyElement>| {
+            let name = format!("{}: {label}", row_name(row));
             let focused = cursor
                 .as_ref()
                 .is_some_and(|(r, c)| *r == row && *c == pick);
             let sel = id.clone();
             let hover_pick = pick.clone();
-            div()
-                .id(SharedString::from(id))
+            crate::a11y::checkbox(ElementId::Name(format!("settings.{id}").into()), name, on)
                 .debug_selector(move || sel.clone())
                 .px(px(10.))
                 .py(px(3.))
@@ -581,9 +597,8 @@ impl MainView {
         // --- size --- ± keep a step from what's shown; ←/→ try one.
         let shown = self.prefs.font_size;
         let size_focused = matches!(cursor, Some((Row::Size, _)));
-        let step_chip = |id: &'static str, label: &'static str, to: f32| {
-            div()
-                .id(id)
+        let step_chip = |id: &'static str, name: &'static str, label: &'static str, to: f32| {
+            crate::a11y::button(ElementId::Name(format!("settings.{id}").into()), name)
                 .debug_selector(move || id.into())
                 .px(px(10.))
                 .py(px(3.))
@@ -596,7 +611,7 @@ impl MainView {
                 }))
         };
         let size = chips()
-            .child(step_chip("sz-", "−", shown - 1.))
+            .child(step_chip("sz-", "Smaller text", "−", shown - 1.))
             .child(
                 div()
                     .debug_selector(|| "sz-value".into())
@@ -609,7 +624,7 @@ impl MainView {
                     .when(shown != kept.font_size, |d| d.text_color(p.accent_text()))
                     .child(format!("{} px", shown)),
             )
-            .child(step_chip("sz+", "+", shown + 1.))
+            .child(step_chip("sz+", "Larger text", "+", shown + 1.))
             .child(
                 div()
                     .ml(px(8.))
@@ -634,18 +649,26 @@ impl MainView {
                 (true, true) => "☾ Dark · in use",
                 (true, false) => "☾ Dark",
             };
-            div()
-                .id(id)
-                .debug_selector(move || id.into())
-                .px(px(10.))
-                .py(px(3.))
-                .map(|d| crate::theme_ext::chip(d, &self.theme, dark == slot_dark))
-                .cursor_pointer()
-                .hover(|s| s.border_color(p.accent).bg(p.hover()))
-                .child(label)
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.set_theme_slot(slot_dark, window, cx)
-                }))
+            crate::a11y::checkbox(
+                ElementId::Name(format!("settings.{id}").into()),
+                if slot_dark {
+                    "Theme for dark mode"
+                } else {
+                    "Theme for light mode"
+                },
+                dark == slot_dark,
+            )
+            .when(now, |d| d.aria_description("in use"))
+            .debug_selector(move || id.into())
+            .px(px(10.))
+            .py(px(3.))
+            .map(|d| crate::theme_ext::chip(d, &self.theme, dark == slot_dark))
+            .cursor_pointer()
+            .hover(|s| s.border_color(p.accent).bg(p.hover()))
+            .child(label)
+            .on_click(
+                cx.listener(move |this, _, window, cx| this.set_theme_slot(slot_dark, window, cx)),
+            )
         };
         let slot_note = if dark {
             format!(

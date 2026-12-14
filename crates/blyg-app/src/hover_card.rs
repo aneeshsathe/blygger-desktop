@@ -772,8 +772,7 @@ impl MainView {
         let font = SharedString::from(self.theme.chrome_font(&self.prefs));
         let card = &shown.card;
         let chip = |id: &'static str, label: String| {
-            div()
-                .id(id)
+            crate::a11y::button(id, label.clone())
                 .px(px(7.))
                 .py(px(1.))
                 .rounded(px(5.))
@@ -790,14 +789,6 @@ impl MainView {
             _ => "⌘-click opens it in Reading",
         });
         let body = card_body(card, p, font)
-            .id("hover-card")
-            .debug_selector(|| "hover-card".into())
-            .occlude()
-            .on_mouse_down(MouseButton::Left, |_, window, cx| {
-                // Keep the editor's caret where it was.
-                window.prevent_default();
-                cx.stop_propagation();
-            })
             .child(
                 div()
                     .mt(px(4.))
@@ -806,13 +797,13 @@ impl MainView {
                     .gap(px(6.))
                     .when_some(card.label_it.clone(), |row, label| {
                         row.child(
-                            chip("hover-card-label", format!("label it “{label}”")).on_click(
+                            chip("hover.label-it", format!("label it “{label}”")).on_click(
                                 cx.listener(|this, _, window, cx| this.hover_label_it(window, cx)),
                             ),
                         )
                     })
                     .when(card.opens(), |row| {
-                        row.child(chip("hover-card-open", "open".into()).on_click(cx.listener(
+                        row.child(chip("hover.open", "open".into()).on_click(cx.listener(
                             move |this, _, window, cx| this.hover_follow(&d, window, cx),
                         )))
                     }),
@@ -825,6 +816,17 @@ impl MainView {
                         .child(open_label),
                 )
             });
+        // A group around the card, so the mouse-down that keeps the caret
+        // is on an element in the tree.
+        let body = crate::a11y::group("hover.card", "Link preview")
+            .debug_selector(|| "hover-card".into())
+            .occlude()
+            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                // Keep the editor's caret where it was.
+                window.prevent_default();
+                cx.stop_propagation();
+            })
+            .child(body);
         Some(
             deferred(
                 anchored()

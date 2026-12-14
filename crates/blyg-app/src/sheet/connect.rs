@@ -64,6 +64,16 @@ impl SheetView for ConnectSheet {
             busy,
             waiting,
         } = self;
+        crate::a11y::name_field(url, "Blyg address", cx); // HIG 01:A5
+        crate::a11y::name_field(
+            token,
+            if *way == ConnectWay::Password {
+                "Studio password"
+            } else {
+                "API token"
+            },
+            cx,
+        );
         Shown::from({
             let way = *way;
             let waiting = waiting.is_some();
@@ -71,8 +81,7 @@ impl SheetView for ConnectSheet {
             // chosen one in ink.
             let choice = |id: &'static str, text: &'static str, pick: ConnectWay| {
                 let on = way == pick;
-                div()
-                    .id(id)
+                crate::a11y::toggle(ElementId::Name(id.replacen('-', ".", 1).into()), text, on)
                     .debug_selector(move || id.into())
                     .cursor_pointer()
                     .text_color(if on { p.ink } else { p.muted })
@@ -192,14 +201,16 @@ impl SheetView for ConnectSheet {
                         };
                         // The keys are buttons too on Windows (`platform::key_button`).
                         kit.keys_row(vec![])
-                            .child(crate::platform::key_button(
+                            .child(crate::platform::key_button_named(
                                 kit.key_hint("⏎", next),
-                                "connect-submit",
+                                "connect.submit",
+                                "Next",
                                 cx.listener(|this, _, window, cx| this.submit_connect(window, cx)),
                             ))
-                            .child(crate::platform::key_button(
+                            .child(crate::platform::key_button_named(
                                 kit.key_hint("esc", "not now"),
-                                "connect-cancel",
+                                "connect.cancel",
+                                "Not now",
                                 cx.listener(|this, _, window, cx| this.close_sheet(window, cx)),
                             ))
                     })
@@ -217,13 +228,26 @@ impl SheetView for ConnectSheet {
     }
 }
 
+/// What disconnecting does, under the Disconnect sheet's question.
+const DISCONNECT_NOTE: &str = "The password or owner token is removed from your Keychain and the \
+                               address from your config file. Nothing changes on the blyg itself.";
+
 impl SheetView for DisconnectSheet {
+    fn title(&self) -> Option<SharedString> {
+        Some(format!("Disconnect from {}?", self.host).into())
+    }
+
+    fn description(&self) -> Option<SharedString> {
+        Some(crate::keymap::hint(DISCONNECT_NOTE).to_string().into())
+    }
+
     fn render(&self, _: &MainView, kit: &Kit, cx: &mut Context<MainView>) -> Shown {
         let p = kit.p;
         let DisconnectSheet { host, focus } = self;
         Shown::from((
             460.,
-            div()
+            // Holds the keyboard (the dialog says what it asks).
+            crate::a11y::group("sheet.body", "Choices")
                 .track_focus(focus)
                 .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                     match ev.keystroke.key.as_str() {
@@ -235,38 +259,44 @@ impl SheetView for DisconnectSheet {
                     cx.stop_propagation();
                 }))
                 .child(kit.heading(format!("Disconnect from {host}?")))
-                .child(div().text_color(p.muted).line_height(relative(1.45)).child(
-                    crate::keymap::hint(
-                        "The password or owner token is removed from your Keychain and the \
-                             address from your config file. Nothing changes on the blyg itself.",
-                    ),
-                ))
+                .child(
+                    div()
+                        .text_color(p.muted)
+                        .line_height(relative(1.45))
+                        .child(crate::keymap::hint(DISCONNECT_NOTE)),
+                )
                 // The keys are buttons too on Windows (`platform::key_button`).
                 .child(
                     kit.keys_row(vec![])
-                        .child(crate::platform::key_button(
+                        .child(crate::platform::key_button_named(
                             kit.key_hint(
                                 "1",
                                 crate::keymap::hint("disconnect, keep the posts on this Mac"),
                             ),
-                            "disconnect-keep",
+                            "disconnect.keep",
+                            "Disconnect, keep the posts on this computer",
                             cx.listener(|this, _, window, cx| {
                                 this.disconnect_now(false, window, cx)
                             }),
                         ))
-                        .child(crate::platform::key_button(
+                        .child(crate::platform::key_button_named(
                             kit.key_hint("2", "also delete the local copy"),
-                            "disconnect-delete",
+                            "disconnect.delete",
+                            "Disconnect and delete the local copy",
                             cx.listener(|this, _, window, cx| {
                                 this.disconnect_now(true, window, cx)
                             }),
                         )),
                 )
-                .child(kit.keys_row(vec![]).child(crate::platform::key_button(
-                    kit.key_hint("esc", "cancel"),
-                    "disconnect-cancel",
-                    cx.listener(|this, _, window, cx| this.close_sheet(window, cx)),
-                )))
+                .child(
+                    kit.keys_row(vec![])
+                        .child(crate::platform::key_button_named(
+                            kit.key_hint("esc", "cancel"),
+                            "disconnect.cancel",
+                            "Cancel",
+                            cx.listener(|this, _, window, cx| this.close_sheet(window, cx)),
+                        )),
+                )
                 .into_any_element(),
         ))
     }

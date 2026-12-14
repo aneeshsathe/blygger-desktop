@@ -719,9 +719,9 @@ impl MainView {
     pub(crate) fn render_buttons_setting(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette;
         let theme = &*self.theme;
+        // A choice of two: each chip is a checkbox, on when chosen.
         let chip = |id: &'static str, label: &'static str, on: bool| {
-            div()
-                .id(id)
+            crate::a11y::checkbox(ElementId::Name(format!("settings.{id}").into()), label, on)
                 .debug_selector(move || id.into())
                 .px(px(10.))
                 .py(px(3.))

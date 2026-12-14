@@ -2,6 +2,7 @@
 //! selection behind them live in `posts.rs`.
 
 use super::*;
+use crate::a11y::A11y as _;
 
 /// The empty list's connect half (`EMPTY_SAMPLE` in app.rs is the other).
 const EMPTY_CONNECT: crate::platform_text::Text =
@@ -20,6 +21,7 @@ impl MainView {
         } else {
             String::new()
         };
+        crate::a11y::name_field(&self.omni, "Search or start writing", cx);
         div()
             .id("omnibar")
             .map(|d| self.omnibar_quote_drop(d, cx)) // --- tray ---
@@ -30,7 +32,12 @@ impl MainView {
             .gap(px(8.))
             .px(px(14.))
             .rule_b(&p)
-            .child(div().text_size(px(16.)).text_color(p.muted).child("⌕"))
+            .child(
+                crate::a11y::decorative()
+                    .text_size(px(16.))
+                    .text_color(p.muted)
+                    .child("⌕"),
+            )
             .child(
                 div()
                     .flex_1()
@@ -104,8 +111,7 @@ impl MainView {
                             .text_size(px(lsize))
                             .text_color(p.muted)
                             .child(
-                                div()
-                                    .id("empty-connect")
+                                crate::a11y::link("posts.empty-connect", EMPTY_CONNECT.get())
                                     .debug_selector(|| "empty-connect".into())
                                     .cursor_pointer()
                                     .text_color(p.ink)
@@ -117,8 +123,7 @@ impl MainView {
                             )
                             .child("·")
                             .child(
-                                div()
-                                    .id("empty-sample")
+                                crate::a11y::link("posts.empty-sample", EMPTY_SAMPLE)
                                     .debug_selector(|| "empty-sample".into())
                                     .cursor_pointer()
                                     .hover(|s| s.underline())
@@ -164,20 +169,24 @@ impl MainView {
                 div().w_full().flex_1().min_h_0().child(
                     // --- delight --- the list crossfades on a blyg switch.
                     self.delight_list(
-                        uniform_list(
-                            "items",
-                            count,
-                            cx.processor(
-                                move |this, range: std::ops::Range<usize>, _window, cx| {
-                                    range
-                                        .map(|ix| this.render_row(ix, lsize, cx))
-                                        .collect::<Vec<_>>()
-                                },
-                            ),
-                        )
-                        .track_scroll(&self.list_scroll)
-                        .size_full()
-                        .into_any_element(),
+                        crate::a11y::list("posts.list", "Posts")
+                            .size_full()
+                            .child(
+                                uniform_list(
+                                    "items",
+                                    count,
+                                    cx.processor(
+                                        move |this, range: std::ops::Range<usize>, _window, cx| {
+                                            range
+                                                .map(|ix| this.render_row(ix, lsize, cx))
+                                                .collect::<Vec<_>>()
+                                        },
+                                    ),
+                                )
+                                .track_scroll(&self.list_scroll)
+                                .size_full(),
+                            )
+                            .into_any_element(),
                     ),
                 ),
             )
@@ -196,8 +205,11 @@ impl MainView {
         let chrome = self.theme.chrome_font(&self.prefs);
         // --- title marks --- struck, raised and highlighted words drawn,
         // with the search's matches over them.
+        let spans = crate::title_marks::item(item);
+        // The row's name: its title as drawn, without the marks.
+        let name: String = spans.iter().map(|s| s.text.as_str()).collect();
         let title = crate::excerpt::styled(
-            &crate::title_marks::item(item),
+            &spans,
             &crate::excerpt::Look {
                 marks: Some((
                     self.list.query().to_string(),
@@ -215,11 +227,22 @@ impl MainView {
         let held = self.labels_held(&item.content_md);
         let pub_tip: Option<SharedString> = pill_pub.then(|| vm::published_tip(item).into());
         let id = item.local_id.clone();
-        let row = div().id(("row", ix)).py(px(6.)).text_color(p.ink);
         // --- shelf --- a hairline under the last shelved row (absolute, so
         // every row keeps the one height `uniform_list` needs).
         let shelf_end = ix + 1 == self.list.shelf_len() && ix + 1 < self.list.results().len();
-        let row = row.when(shelf_end, |d| {
+        let settle_id = item.local_id.clone(); // --- delight ---
+        // Keyed by the post, not its place (HIG 01:A3). The keyboard is in
+        // the omnibar, which is no ancestor of the list, so no row claims
+        // the accessibility focus (`a11y.rs`, core wave).
+        let el = crate::a11y::row(
+            crate::a11y::keyed("posts.row", id.0.clone()),
+            name,
+            selected,
+        )
+        .in_set(ix, self.list.results().len())
+        .py(px(6.))
+        .text_color(p.ink)
+        .when(shelf_end, |d| {
             d.relative().child(
                 div()
                     .absolute()
@@ -229,128 +252,127 @@ impl MainView {
                     .h(px(1.))
                     .bg(self.palette.side_line),
             )
-        });
-        let settle_id = item.local_id.clone(); // --- delight ---
-        let el = crate::ornament::row(&self.theme, row, selected)
-            .on_click(cx.listener(move |this, _, window, cx| this.open(&id, window, cx)))
-            .child(
-                div()
-                    .text_size(px(lsize))
-                    .line_height(relative(1.35))
-                    .flex()
-                    .items_center()
-                    .gap(px(5.))
-                    // --- shelf --- a post kept to hand.
-                    .when(self.list.is_on_shelf(&item.local_id), |d| {
-                        d.child(
-                            div()
-                                .id(("row-shelf", ix))
-                                .flex_none()
-                                .text_size(px((lsize * 0.8).max(10.)))
-                                .tooltip(|_, cx| {
-                                    cx.new(|_| {
-                                        reading::Tip(
-                                            crate::keymap::hint(
-                                                "Saved · ⌘B opens Saved · ⌥⌘B removes it",
-                                            )
-                                            .into(),
-                                        )
-                                    })
-                                    .into()
-                                })
-                                .child(shelf::GLYPH),
-                        )
-                    })
-                    .child(div().min_w_0().flex_1().truncate().child(title)),
-            )
-            .child(
-                div()
-                    .mt(px(2.))
-                    .flex()
-                    .items_center()
-                    .gap(px(7.))
-                    .font_family(chrome)
-                    .text_size(px(11.))
-                    .text_color(p.muted)
-                    // Unpublished edits in their own colour (`color-edited`)
-                    // and slot (`marker.edited`, Fortress's Δ), so they don't
-                    // read as unread (`marker.new`, the accent dot).
-                    .when_some(vm::edits_tip(item), |d, tip| {
-                        let tip = format!("Unpublished edits: {tip}");
-                        d.child(
-                            div()
-                                .id(("row-edited", ix))
-                                .tooltip(move |_, cx| cx.new(|_| reading::Tip(tip.clone())).into())
-                                .child(
-                                    crate::ornament::marker(
-                                        &self.theme,
-                                        blyg_core::config::theme::Slot::MarkerEdited,
-                                        p.edited,
-                                        chrome,
-                                    )
-                                    .unwrap_or_else(|| {
-                                        div()
-                                            .size(px(6.))
-                                            .rounded_full()
-                                            .bg(p.edited)
-                                            .into_any_element()
-                                    }),
-                                ),
-                        )
-                    })
-                    .child(vm::kind_label(item.kind))
-                    .children(self.upkeep_row_marker(item, ix, p.muted)) // --- upkeep ---
-                    .child(
+        })
+        .map(|row| crate::ornament::row(&self.theme, row, selected))
+        .on_click(cx.listener(move |this, _, window, cx| this.open(&id, window, cx)))
+        .child(
+            div()
+                .text_size(px(lsize))
+                .line_height(relative(1.35))
+                .flex()
+                .items_center()
+                .gap(px(5.))
+                // --- shelf --- a post kept to hand.
+                .when(self.list.is_on_shelf(&item.local_id), |d| {
+                    d.child(
                         div()
-                            .id(("row-pill", ix))
-                            .px(px(6.))
-                            .rounded(px(self.theme.chip_radius))
-                            .border_1()
-                            .line_height(px(15.))
-                            .border_color(if pill_pub { p.accent } else { p.line })
-                            .when_some(pub_tip.clone().filter(|_| !held), |d, tip| {
-                                d.text_color(p.accent_text()).tooltip(move |_, cx| {
+                            .id(("row-shelf", ix))
+                            .flex_none()
+                            .text_size(px((lsize * 0.8).max(10.)))
+                            .tooltip(|_, cx| {
+                                cx.new(|_| {
+                                    reading::Tip(
+                                        crate::keymap::hint(
+                                            "Saved · ⌘B opens Saved · ⌥⌘B removes it",
+                                        )
+                                        .into(),
+                                    )
+                                })
+                                .into()
+                            })
+                            .child(shelf::GLYPH),
+                    )
+                })
+                .child(div().min_w_0().flex_1().truncate().child(title)),
+        )
+        .child(
+            div()
+                .mt(px(2.))
+                .flex()
+                .items_center()
+                .gap(px(7.))
+                .font_family(chrome)
+                .text_size(px(11.))
+                .text_color(p.muted)
+                // Unpublished edits in their own colour (`color-edited`)
+                // and slot (`marker.edited`, Fortress's Δ), so they don't
+                // read as unread (`marker.new`, the accent dot).
+                .when_some(vm::edits_tip(item), |d, tip| {
+                    let tip = format!("Unpublished edits: {tip}");
+                    d.child(
+                        div()
+                            .id(("row-edited", ix))
+                            .tooltip(move |_, cx| cx.new(|_| reading::Tip(tip.clone())).into())
+                            .child(
+                                crate::ornament::marker(
+                                    &self.theme,
+                                    blyg_core::config::theme::Slot::MarkerEdited,
+                                    p.edited,
+                                    chrome,
+                                )
+                                .unwrap_or_else(|| {
+                                    div()
+                                        .size(px(6.))
+                                        .rounded_full()
+                                        .bg(p.edited)
+                                        .into_any_element()
+                                }),
+                            ),
+                    )
+                })
+                .child(vm::kind_label(item.kind))
+                .children(self.upkeep_row_marker(item, ix, p.muted)) // --- upkeep ---
+                .child(
+                    div()
+                        .id(("row-pill", ix))
+                        .px(px(6.))
+                        .rounded(px(self.theme.chip_radius))
+                        .border_1()
+                        .line_height(px(15.))
+                        .border_color(if pill_pub { p.accent } else { p.line })
+                        .when_some(pub_tip.clone().filter(|_| !held), |d, tip| {
+                            d.text_color(p.accent_text()).tooltip(move |_, cx| {
+                                cx.new(|_| reading::Tip(tip.to_string())).into()
+                            })
+                        })
+                        .when(pill_pub, |d| d.text_color(p.accent_text()))
+                        .child(pill_text)
+                        // Below studio 0.47: this post waits for its labels.
+                        .when(held, |d| {
+                            let (bg, ink) = self.palette.tip();
+                            d.tooltip(move |_, cx| {
+                                cx.new(|_| toolbar::ButtonTip {
+                                    text: crate::keymap::hint(server_notice::HELD_TIP).into(),
+                                    reason: None,
+                                    bg,
+                                    ink,
+                                    font: chrome,
+                                })
+                                .into()
+                            })
+                        }),
+                )
+                .when_some(pub_tip, |d, tip| {
+                    d.children(
+                        crate::ornament::marker(
+                            &self.theme,
+                            blyg_core::config::theme::Slot::MarkerPinned,
+                            p.accent,
+                            chrome,
+                        )
+                        .map(|m| {
+                            div()
+                                .id(("row-published", ix))
+                                .tooltip(move |_, cx| {
                                     cx.new(|_| reading::Tip(tip.to_string())).into()
                                 })
-                            })
-                            .when(pill_pub, |d| d.text_color(p.accent_text()))
-                            .child(pill_text)
-                            // Below studio 0.47: this post waits for its labels.
-                            .when(held, |d| {
-                                let (bg, ink) = self.palette.tip();
-                                d.tooltip(move |_, cx| {
-                                    cx.new(|_| toolbar::ButtonTip {
-                                        text: crate::keymap::hint(server_notice::HELD_TIP).into(),
-                                        reason: None,
-                                        bg,
-                                        ink,
-                                        font: chrome,
-                                    })
-                                    .into()
-                                })
-                            }),
+                                .child(m)
+                        }),
                     )
-                    .when_some(pub_tip, |d, tip| {
-                        d.children(
-                            crate::ornament::marker(
-                                &self.theme,
-                                blyg_core::config::theme::Slot::MarkerPinned,
-                                p.accent,
-                                chrome,
-                            )
-                            .map(|m| {
-                                div()
-                                    .id(("row-published", ix))
-                                    .tooltip(move |_, cx| {
-                                        cx.new(|_| reading::Tip(tip.to_string())).into()
-                                    })
-                                    .child(m)
-                            }),
-                        )
-                    })
-                    .child(vm::relative_time(&item.updated, self.now)),
-            )
-            .map(|cell| crate::ornament::row_wrap(&self.theme, cell));
+                })
+                .child(vm::relative_time(&item.updated, self.now)),
+        )
+        .map(|cell| crate::ornament::row_wrap(&self.theme, cell));
         self.delight_row(el, &settle_id) // --- delight ---
     }
 }

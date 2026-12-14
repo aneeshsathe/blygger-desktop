@@ -29,6 +29,14 @@ pub(crate) struct HeldLabelsSheet {
 }
 
 impl SheetView for PublishSheet {
+    fn title(&self) -> Option<SharedString> {
+        Some(self.choice.heading.clone().into())
+    }
+
+    fn description(&self) -> Option<SharedString> {
+        self.choice.note.map(SharedString::from)
+    }
+
     fn render(&self, v: &MainView, kit: &Kit, cx: &mut Context<MainView>) -> Shown {
         let p = kit.p;
         let PublishSheet {
@@ -38,6 +46,7 @@ impl SheetView for PublishSheet {
             choice,
             ..
         } = self;
+        crate::a11y::name_field(note, "Note for this version", cx); // HIG 01:A5
         Shown::from((
             460.,
             div()
@@ -90,17 +99,45 @@ impl SheetView for PublishSheet {
                 .child(
                     kit.keys_row(
                         [
-                            Some(kit.key_hint("⏎", choice.verb)),
+                            Some(div().child(crate::platform::key_button_named(
+                                kit.key_hint("⏎", choice.verb),
+                                "publish.confirm",
+                                sentence_case(choice.verb),
+                                cx.listener(|this, _, window, cx| {
+                                    let Some(s) = this.sheet.get::<PublishSheet>() else {
+                                        return;
+                                    };
+                                    let text = s.note.read(cx).value().to_string();
+                                    this.do_publish(text, window, cx);
+                                }),
+                            ))),
                             // --- private items --- the other choice on a blyg
                             // that publishes publicly by default, kept to
                             // yourself: ⇧⏎ in the note field, or a click.
                             choice.offers_private.then(|| {
+                                let view = cx.entity().downgrade();
                                 div().child(
-                                    kit.key_hint(
-                                        crate::keymap::hint("⇧⏎"),
+                                    crate::a11y::button(
+                                        "publish.privately",
                                         crate::app::reading::private::PUBLISH_PRIVATELY,
                                     )
-                                    .id("publish-privately")
+                                    .map(|d| {
+                                        kit.key_button(
+                                            d,
+                                            crate::keymap::hint("⇧⏎"),
+                                            crate::app::reading::private::PUBLISH_PRIVATELY,
+                                        )
+                                    })
+                                    // A screen reader's press: the mouse-down's work.
+                                    .on_a11y_action(
+                                        gpui_kit::accesskit::Action::Click,
+                                        move |_, window, cx| {
+                                            view.update(cx, |this, cx| {
+                                                this.publish_privately(window, cx)
+                                            })
+                                            .ok();
+                                        },
+                                    )
                                     .debug_selector(|| "publish-privately".into())
                                     .text_color(p.accent_text())
                                     .cursor_pointer()
@@ -114,7 +151,12 @@ impl SheetView for PublishSheet {
                                     ),
                                 )
                             }),
-                            Some(kit.key_hint("esc", "cancel")),
+                            Some(div().child(crate::platform::key_button_named(
+                                kit.key_hint("esc", "cancel"),
+                                "publish.cancel",
+                                "Cancel",
+                                cx.listener(|this, _, window, cx| this.close_sheet(window, cx)),
+                            ))),
                         ]
                         .into_iter()
                         .flatten()
@@ -186,6 +228,21 @@ pub(crate) const TANGLE_REPEAT: &str = "⚠ You just published these as new item
 pub(crate) const TANGLE_HINT: &str = "Each new item is a thread of its own, published first: this thread quotes each ![[+ …]] and links each [[+ …]]. To change one later, open that item.";
 
 impl SheetView for TangleSheet {
+    fn title(&self) -> Option<SharedString> {
+        Some(tangle_heading(self.count).into())
+    }
+
+    fn description(&self) -> Option<SharedString> {
+        Some(
+            if self.repeat {
+                TANGLE_REPEAT
+            } else {
+                TANGLE_HINT
+            }
+            .into(),
+        )
+    }
+
     fn render(&self, _: &MainView, kit: &Kit, cx: &mut Context<MainView>) -> Shown {
         let p = kit.p;
         let TangleSheet {
@@ -197,8 +254,8 @@ impl SheetView for TangleSheet {
         } = self;
         Shown::from((
             460.,
-            div()
-                .id("tangle-confirm")
+            // Holds the keyboard (the dialog says what it asks).
+            crate::a11y::group("tangle.confirm", "Choices")
                 .debug_selector(|| "tangle-confirm".into())
                 .track_focus(focus)
                 .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
@@ -245,14 +302,16 @@ impl SheetView for TangleSheet {
                 )
                 .child(
                     kit.keys_row(vec![])
-                        .child(crate::platform::key_button(
+                        .child(crate::platform::key_button_named(
                             kit.key_hint("⏎", "publish all"),
-                            "tangle-publish-all",
+                            "tangle.publish-all",
+                            "Publish all",
                             cx.listener(|this, _, window, cx| this.publish_tangled(window, cx)),
                         ))
-                        .child(crate::platform::key_button(
+                        .child(crate::platform::key_button_named(
                             kit.key_hint("esc", "cancel"),
-                            "tangle-cancel",
+                            "tangle.cancel",
+                            "Cancel",
                             cx.listener(|this, _, window, cx| this.close_sheet(window, cx)),
                         )),
                 )
@@ -262,12 +321,17 @@ impl SheetView for TangleSheet {
 }
 
 impl SheetView for HeldLabelsSheet {
+    fn description(&self) -> Option<SharedString> {
+        Some(crate::keymap::hint(server_notice::HELD_SHEET).into())
+    }
+
     fn render(&self, _: &MainView, kit: &Kit, cx: &mut Context<MainView>) -> Shown {
         let p = kit.p;
         let HeldLabelsSheet { focus, .. } = self;
         Shown::from((
             460.,
-            div()
+            // Holds the keyboard (the dialog says what it asks).
+            crate::a11y::group("sheet.body", "Choices")
                 .track_focus(focus)
                 .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                     match ev.keystroke.key.as_str() {
@@ -286,21 +350,32 @@ impl SheetView for HeldLabelsSheet {
                 )
                 .child(
                     kit.keys_row(vec![])
-                        .child(crate::platform::key_button(
+                        .child(crate::platform::key_button_named(
                             kit.key_hint("⏎", server_notice::HELD_FIX),
-                            "held-fix",
+                            "held.fix",
+                            server_notice::HELD_FIX,
                             cx.listener(|this, _, window, cx| {
                                 this.publish_without_labels(window, cx)
                             }),
                         ))
-                        .child(crate::platform::key_button(
+                        .child(crate::platform::key_button_named(
                             kit.key_hint("esc", "cancel"),
-                            "held-cancel",
+                            "held.cancel",
+                            "Cancel",
                             cx.listener(|this, _, window, cx| this.close_sheet(window, cx)),
                         )),
                 )
                 .into_any_element(),
         ))
+    }
+}
+
+/// "add version" → "Add version": a key's words as a button's name.
+fn sentence_case(s: &str) -> String {
+    let mut c = s.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().chain(c).collect(),
+        None => String::new(),
     }
 }
 

@@ -338,7 +338,6 @@ pub fn image(id: impl Into<ElementId>, description: impl Into<SharedString>) -> 
 
 /// Text whose changes a screen reader announces (the sync state), a polite
 /// live region. It uses the element's one [`Ax`].
-#[cfg_attr(not(test), expect(dead_code, reason = "for announcements (HIG 01:A7)"))]
 pub fn status(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::Status, data_name(text)).ax(Ax::default().live(Live::Polite))
 }
@@ -573,4 +572,59 @@ pub fn sheet_body(id: impl Into<ElementId>) -> Stateful<Div> {
     let id = id.into();
     let ax_id = id.to_string();
     div().id(id).role(Role::Group).accessibility_id(ax_id)
+}
+
+// --- core wave ---
+//
+// Where the keyboard is, for a list's cursor (`A11y::keyboard_cursor`):
+// GPUI makes a row the accessibility focus only while a *strict ancestor*
+// of it holds the keyboard focus and is in the tree (an id and a role).
+// - A list that takes the keys itself (the switcher) tracks its focus
+//   handle on an `a11y::list` (or a `group` around it), and its cursor row
+//   claims `keyboard_cursor(true)` unconditionally: GPUI ignores the claim
+//   while that handle isn't focused.
+// - A list driven from a text field (the Posts list from the omnibar, the
+//   palette's rows from its field) has no such ancestor: the field holds
+//   the keyboard, and a field is no ancestor of the list. GPUI 0.3.16 has
+//   no field-to-row relation (`aria-activedescendant` across the tree), so
+//   those lists mark only `selected`, and a screen reader follows the
+//   field. Don't give the window's root (`div().id("blygger")`, which
+//   holds the keyboard when no field does) a role to fix this: every list
+//   under it would then claim at once, and GPUI panics in debug builds
+//   when two rows claim the focus in one frame.
+
+/// The id of one of many, keyed by an entity whose id is text (a post's
+/// local id, a blyg's address): `("area.thing", key)`, which reads
+/// `area.thing-<key>` as the AX identifier.
+pub fn keyed(name: &'static str, key: impl Into<SharedString>) -> ElementId {
+    ElementId::NamedChild(
+        std::sync::Arc::new(ElementId::Name(name.into())),
+        key.into(),
+    )
+}
+
+/// Names a text field (HIG 01:A5) by its visible caption or what it's for:
+/// a text field (`TextInput`), or for a multi-line one a
+/// `MultilineTextInput`. gpui-base puts a field in the tree only once it
+/// has these; call it where the field is drawn (it's cheap: no notify).
+pub fn name_field<M: gpui_kit::base::input::InputModeKind>(
+    field: &gpui_kit::Entity<gpui_kit::base::input::InputBaseState<M>>,
+    name: &'static str,
+    cx: &mut gpui_kit::App,
+) {
+    debug_assert!(
+        names_something(name),
+        "a11y: the field name {name:?} names nothing"
+    );
+    let role = if M::MULTI_LINE {
+        Role::MultilineTextInput
+    } else {
+        Role::TextInput
+    };
+    field.update(cx, |s, _| {
+        s.set_accessibility(
+            gpui_kit::base::input::InputAccessibility::new(Some(role))
+                .with_label(Some(name.into())),
+        )
+    });
 }

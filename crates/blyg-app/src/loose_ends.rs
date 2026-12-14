@@ -80,20 +80,23 @@ impl MainView {
                 row = row.child("·");
             }
             row = row.child(
-                div()
-                    .id(SharedString::from(format!("loose-{query}")))
-                    .debug_selector(move || format!("loose-{query}"))
-                    .cursor_pointer()
-                    .hover(|s| s.text_color(p.ink))
-                    .tooltip(move |_, cx| {
-                        cx.new(|_| crate::app::reading::Tip(Summary::tip(query).into()))
-                            .into()
-                    })
-                    .child(words)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.set_query_text(query, window, cx);
-                        this.omni.update(cx, |s, cx| s.focus(window, cx));
-                    })),
+                crate::a11y::button(
+                    ElementId::Name(format!("loose.{query}").into()),
+                    words.clone(),
+                )
+                .aria_description(Summary::tip(query))
+                .debug_selector(move || format!("loose-{query}"))
+                .cursor_pointer()
+                .hover(|s| s.text_color(p.ink))
+                .tooltip(move |_, cx| {
+                    cx.new(|_| crate::app::reading::Tip(Summary::tip(query).into()))
+                        .into()
+                })
+                .child(words)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.set_query_text(query, window, cx);
+                    this.omni.update(cx, |s, cx| s.focus(window, cx));
+                })),
             );
         }
         Some(row.into_any_element())
