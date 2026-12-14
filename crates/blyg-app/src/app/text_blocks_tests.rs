@@ -183,6 +183,33 @@ fn a_line_continues_an_item_lazily_only_after_a_paragraph() {
     assert!(!in_fence(t, t.len()), "{t:?}");
 }
 
+/// A fence opened in a quote inside a list item (the `>` indented to the
+/// item's content) is code until the quote or the item ends, as
+/// markdown-it reads it (an expert review's case).
+#[test]
+fn a_fence_in_a_quote_in_a_list_item_is_code() {
+    for (t, fenced) in [
+        ("- item\n  text\n  > ```", true),
+        ("- item\n  > ```", true),
+        ("- item\n  > ~~~\n  > code", true),
+        ("- item\n  > ```\n  >", true),
+        ("- item\n\n  > ```\n  > code", true),
+        ("1. item\n   > ```\n   > code", true),
+        ("- item\n  > ```\n  > code\n  > ```", true),
+        ("- item\n  > ```\n  > code\n  > ```\n  > after", false),
+        ("- item\n  > ```\n  code", false),
+        ("- item\n  > ```\nx", false),
+        ("- item\n  > ```\n> code", false),
+    ] {
+        assert_eq!(
+            markdown_it_in_fence(t, t.len()),
+            fenced,
+            "markdown-it: {t:?}"
+        );
+        assert_eq!(in_fence(t, t.len()), fenced, "{t:?}");
+    }
+}
+
 #[test]
 fn the_quote_is_refused_in_code_blocks_and_says_why() {
     assert_eq!(QUOTE_IN_CODE, "A quote cannot go inside a code block.");
@@ -291,7 +318,7 @@ fn lines_and_selection(
 /// no code spans, no line indented four or more past its container.
 const FENCE_LINES: &[&str] = &[
     "```", "````", "~~~", "```js", "text", "", "> ```", "> text", ">", "> > ```", "- ```",
-    "- item", "  ```", "  text", "1. ```", "   ```", "  >", "  > text",
+    "- item", "  ```", "  text", "1. ```", "   ```", "  >", "  > text", "  > ```", "  > ~~~",
 ];
 
 /// Prose with quotes, a transclusion, fences, list items and wide
