@@ -26,6 +26,7 @@ use super::mention::{self, Candidate};
 use super::picker::{self, Filters, PickKind};
 use super::spell::{self, SpellEngine};
 use super::{SpellService, spellcheck_enabled};
+use crate::a11y::A11y as _;
 use crate::theme::Palette;
 use crate::vm;
 
@@ -953,12 +954,13 @@ impl Assist {
         });
     }
 
-    fn popup_card(&self) -> Div {
+    /// A popup's look on the container the caller made (`a11y::list`,
+    /// `menu`, `group`), so it's in the tree with its role and name.
+    fn popup_card<E: Styled>(&self, e: E) -> E {
         let p = self.palette;
         // --- themes --- raised on dark themes, with an edge and a shadow
         // that show there; the chosen row is `pick()`, never a dark `sel`.
-        div()
-            .bg(p.raised())
+        e.bg(p.raised())
             .border_1()
             .border_color(p.edge())
             .rounded(px(8.))
@@ -988,36 +990,42 @@ impl Assist {
         let m = self.mention.as_ref()?;
         let pos = self.anchor_below(m.at, cx)?;
         let p = self.palette;
+        let n = m.shown.len();
+        // The keyboard is in the editor, no ancestor of the rows: the
+        // chosen row is only selected (`a11y.rs`, core wave).
         let rows = m.shown.iter().enumerate().map(|(i, c)| {
-            div()
-                .id(("mention", i))
-                .px(px(8.))
-                .py(px(4.))
-                .rounded(px(5.))
-                .cursor_pointer()
-                .when(i == m.sel, |d| d.bg(p.pick()))
-                .when(i != m.sel, |d| d.hover(|s| s.bg(p.hover())))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.pick_mention(i, window, cx);
-                    cx.notify();
-                }))
-                .child(div().truncate().child(c.label().to_string()))
-                .child(
-                    div()
-                        .text_size(px(11.))
-                        .text_color(p.muted)
-                        .truncate()
-                        .child(match &c.handle {
-                            // --- contacts --- what the blyg will publish.
-                            Some(h) => format!("@{h} → {} · {}", c.host, c.why),
-                            None => format!("{} · {}", c.host, c.why),
-                        }),
-                )
+            crate::a11y::row(
+                crate::a11y::keyed("mention.row", c.url.clone()),
+                c.label().to_string(),
+                i == m.sel,
+            )
+            .in_set(i, n)
+            .px(px(8.))
+            .py(px(4.))
+            .rounded(px(5.))
+            .cursor_pointer()
+            .when(i == m.sel, |d| d.bg(p.pick()))
+            .when(i != m.sel, |d| d.hover(|s| s.bg(p.hover())))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.pick_mention(i, window, cx);
+                cx.notify();
+            }))
+            .child(div().truncate().child(c.label().to_string()))
+            .child(
+                div()
+                    .text_size(px(11.))
+                    .text_color(p.muted)
+                    .truncate()
+                    .child(match &c.handle {
+                        // --- contacts --- what the blyg will publish.
+                        Some(h) => format!("@{h} → {} · {}", c.host, c.why),
+                        None => format!("{} · {}", c.host, c.why),
+                    }),
+            )
         });
         let empty = m.all.is_some() && m.shown.is_empty();
-        let card = self
-            .popup_card()
-            .id("mention-popup")
+        let card = crate::a11y::list("mention.popup", "Blygs to mention")
+            .map(|d| self.popup_card(d))
             .w(px(300.))
             .on_mouse_down(MouseButton::Left, |_, window, cx| {
                 // Keep the editor focused (and the popup open) on a click.
@@ -1089,9 +1097,8 @@ impl Assist {
         let filters = Filters::get(cx);
         let empty = pk.ext.tab.is_none() && pk.searched && pk.rows.is_empty();
         let tab_row = pk.ext.row(p, on_tab);
-        let card = self
-            .popup_card()
-            .id("picker-popup")
+        let card = crate::a11y::group("picker.popup", pk.kind.heading())
+            .map(|d| self.popup_card(d))
             .w(px(440.))
             .on_mouse_down(MouseButton::Left, |_, window, cx| {
                 // Keep the editor focused (and the picker open) on a click.
@@ -1126,8 +1133,7 @@ impl Assist {
                     }),
             )
             .child(
-                div()
-                    .id("picker-rows")
+                crate::a11y::list("picker.rows", pk.kind.heading())
                     .max_h(px(300.))
                     .overflow_y_scroll()
                     .track_scroll(&pk.scroll)
@@ -1187,9 +1193,8 @@ impl Assist {
             .iter()
             .filter(|i| matches!(i, MenuItem::Replace(_)))
             .count();
-        let mut card = self
-            .popup_card()
-            .id("spell-menu")
+        let mut card = crate::a11y::menu("spell.menu", "Spelling")
+            .map(|d| self.popup_card(d))
             .min_w(px(180.))
             .on_mouse_down(MouseButton::Left, |_, window, cx| {
                 window.prevent_default();
@@ -1214,8 +1219,7 @@ impl Assist {
                 card = card.child(div().my(px(3.)).h(px(1.)).bg(p.edge()));
             }
             card = card.child(
-                div()
-                    .id(("spell", i))
+                crate::a11y::menu_item(("spell.item", i), item_label(item).to_string())
                     .px(px(8.))
                     .py(px(3.))
                     .rounded(px(5.))

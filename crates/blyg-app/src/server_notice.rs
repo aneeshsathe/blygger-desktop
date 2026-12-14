@@ -198,8 +198,7 @@ impl MainView {
                 )
                 .child("·")
                 .child(
-                    div()
-                        .id("server-notice-link")
+                    crate::a11y::link("status.server-help", OUTDATED_LINK)
                         .cursor_pointer()
                         .text_color(link)
                         .hover(|s| s.underline())

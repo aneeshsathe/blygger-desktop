@@ -410,6 +410,10 @@ pub(crate) struct DiscardChangesSheet {
 }
 
 impl SheetView for DeleteDraftSheet {
+    fn title(&self) -> Option<SharedString> {
+        Some(format!("Delete this {}?", self.noun).into())
+    }
+
     fn render(&self, _: &MainView, kit: &Kit, cx: &mut Context<MainView>) -> Shown {
         let p = kit.p;
         let DeleteDraftSheet {
@@ -417,7 +421,7 @@ impl SheetView for DeleteDraftSheet {
         } = self;
         Shown::from((
             440.,
-            div()
+            crate::a11y::group("sheet.body", self.title().unwrap_or_default())
                 .track_focus(focus)
                 .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                     match ev.keystroke.key.as_str() {
@@ -438,8 +442,8 @@ impl SheetView for DeleteDraftSheet {
                 .child(
                     kit.keys_row(vec![])
                         .child(
-                            kit.key_hint("⏎", "delete")
-                                .id("sheet-delete")
+                            crate::a11y::button("sheet.delete", "Delete")
+                                .map(|d| kit.key_button(d, "⏎", "delete"))
                                 .debug_selector(|| "sheet-delete".into())
                                 .cursor_pointer()
                                 .text_color(p.over_text())
@@ -448,8 +452,8 @@ impl SheetView for DeleteDraftSheet {
                                 })),
                         )
                         .child(
-                            kit.key_hint("esc", "cancel")
-                                .id("sheet-cancel")
+                            crate::a11y::button("sheet.cancel", "Cancel")
+                                .map(|d| kit.key_button(d, "esc", "cancel"))
                                 .debug_selector(|| "sheet-cancel".into())
                                 .cursor_pointer()
                                 .on_click(
@@ -463,9 +467,14 @@ impl SheetView for DeleteDraftSheet {
 }
 
 impl SheetView for WithdrawSheet {
+    fn title(&self) -> Option<SharedString> {
+        Some(format!("Withdraw “{}”?", self.title).into())
+    }
+
     fn render(&self, _: &MainView, kit: &Kit, cx: &mut Context<MainView>) -> Shown {
         let p = kit.p;
         let WithdrawSheet { title, note, .. } = self;
+        crate::a11y::name_field(note, "Why it's withdrawn", cx); // HIG 01:A5
         Shown::from({
             let note = note.clone();
             (
@@ -489,8 +498,8 @@ impl SheetView for WithdrawSheet {
                     .child(
                         kit.keys_row(vec![])
                             .child(
-                                kit.key_hint("⏎", "withdraw")
-                                    .id("sheet-withdraw")
+                                crate::a11y::button("sheet.withdraw", "Withdraw")
+                                    .map(|d| kit.key_button(d, "⏎", "withdraw"))
                                     .debug_selector(|| "sheet-withdraw".into())
                                     .cursor_pointer()
                                     .text_color(p.over_text())
@@ -500,8 +509,8 @@ impl SheetView for WithdrawSheet {
                                     })),
                             )
                             .child(
-                                kit.key_hint("esc", "cancel")
-                                    .id("sheet-cancel")
+                                crate::a11y::button("sheet.cancel", "Cancel")
+                                    .map(|d| kit.key_button(d, "esc", "cancel"))
                                     .debug_selector(|| "sheet-cancel".into())
                                     .cursor_pointer()
                                     .on_click(cx.listener(|this, _, window, cx| {
@@ -520,6 +529,10 @@ impl SheetView for WithdrawSheet {
 }
 
 impl SheetView for DiscardChangesSheet {
+    fn title(&self) -> Option<SharedString> {
+        Some(format!("Discard unpublished changes to “{}”?", self.title).into())
+    }
+
     fn render(&self, _: &MainView, kit: &Kit, cx: &mut Context<MainView>) -> Shown {
         let p = kit.p;
         let DiscardChangesSheet {
@@ -530,7 +543,7 @@ impl SheetView for DiscardChangesSheet {
         } = self;
         Shown::from((
             440.,
-            div()
+            crate::a11y::group("sheet.body", self.title().unwrap_or_default())
                 .track_focus(focus)
                 .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                     match ev.keystroke.key.as_str() {
@@ -554,8 +567,8 @@ impl SheetView for DiscardChangesSheet {
                 .child(
                     kit.keys_row(vec![])
                         .child(
-                            kit.key_hint("⏎", "discard changes")
-                                .id("sheet-discard")
+                            crate::a11y::button("sheet.discard", "Discard changes")
+                                .map(|d| kit.key_button(d, "⏎", "discard changes"))
                                 .debug_selector(|| "sheet-discard".into())
                                 .cursor_pointer()
                                 .text_color(p.over_text())
@@ -564,8 +577,8 @@ impl SheetView for DiscardChangesSheet {
                                 })),
                         )
                         .child(
-                            kit.key_hint("esc", "keep them")
-                                .id("sheet-cancel")
+                            crate::a11y::button("sheet.cancel", "Keep them")
+                                .map(|d| kit.key_button(d, "esc", "keep them"))
                                 .debug_selector(|| "sheet-cancel".into())
                                 .cursor_pointer()
                                 .on_click(

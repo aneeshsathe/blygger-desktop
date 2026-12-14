@@ -496,8 +496,8 @@ impl MainView {
         let theme = &*self.theme;
         let muted = c.held.is_some();
         let key = |k: &'static str, label: &'static str| {
-            div()
-                .id(SharedString::from(format!("seren-{k}")))
+            crate::a11y::button(ElementId::Name(format!("serendipity.{k}").into()), label)
+                .aria_keyshortcuts(k)
                 .debug_selector(move || format!("seren-{k}"))
                 .flex()
                 .items_center()
@@ -515,8 +515,7 @@ impl MainView {
                     this.serendipity_act(k, window, cx);
                 }))
         };
-        let el = div()
-            .id("serendipity")
+        let el = crate::a11y::group("serendipity.card", "An older post")
             .debug_selector(|| "serendipity".into())
             .absolute()
             .top(px(84.))
@@ -603,15 +602,23 @@ impl MainView {
         let p = self.palette;
         let theme = &*self.theme;
         let chip = |id: &'static str, label: &'static str, on: bool| {
-            div()
-                .id(id)
-                .debug_selector(move || id.into())
-                .px(px(10.))
-                .py(px(3.))
-                .map(|d| crate::theme_ext::chip(d, theme, on))
-                .cursor_pointer()
-                .hover(|s| s.border_color(p.accent).bg(p.hover()))
-                .child(label)
+            let group = if id.starts_with("seren") {
+                "Serendipity"
+            } else {
+                "Sounds"
+            };
+            crate::a11y::checkbox(
+                ElementId::Name(format!("settings.{id}").into()),
+                format!("{group}: {label}"),
+                on,
+            )
+            .debug_selector(move || id.into())
+            .px(px(10.))
+            .py(px(3.))
+            .map(|d| crate::theme_ext::chip(d, theme, on))
+            .cursor_pointer()
+            .hover(|s| s.border_color(p.accent).bg(p.hover()))
+            .child(label)
         };
         let row =
             |label: &'static str, content: Div| crate::app::settings_page::row(&p, label, content);

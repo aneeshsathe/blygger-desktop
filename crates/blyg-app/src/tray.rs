@@ -32,6 +32,7 @@ use gpui_kit::base::input::RopeExt as _;
 
 use super::reading::{View, vm as rvm};
 use super::*;
+use crate::a11y::A11y as _;
 use crate::composer::picker::PickKind;
 
 gpui_kit::actions!(blygger, [AddToTray]);
@@ -672,6 +673,7 @@ impl MainView {
         let focus = self.tray.focus.clone()?;
         let p = self.palette.on_status();
         let sel = self.tray.sel;
+        let n = self.tray.items.len();
         let chips = self.tray.items.iter().enumerate().map(|(i, e)| {
             let on = sel == Some(i);
             let id = e.id.clone();
@@ -680,45 +682,53 @@ impl MainView {
                 "{} · ⏎ places it · ⌫ drops it · or drag it into a post",
                 e.label
             ));
+            // The strip holds the keyboard: the chosen chip is the focus.
             draggable(
-                div()
-                    .id(("tray-chip", i))
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .gap(px(4.))
-                    .px(px(7.))
-                    .py(px(1.))
-                    .rounded(px(self.theme.corner(6.)))
-                    .border_1()
-                    .border_color(if on { p.accent } else { p.line })
-                    .cursor_pointer()
-                    .child(crate::vm::truncate_chars(&e.title, 30))
-                    .child(
-                        div()
-                            .id(("tray-x", i))
-                            .text_color(p.muted)
-                            .hover(|h| h.text_color(p.ink))
-                            .child("×")
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                cx.stop_propagation();
-                                this.tray.remove(&id);
-                                cx.notify();
-                            })),
+                crate::a11y::row(
+                    crate::a11y::keyed("tray.chip", e.id.clone()),
+                    e.title.clone(),
+                    on,
+                )
+                .in_set(i, n)
+                .keyboard_cursor(on)
+                .aria_description(e.label.clone())
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .px(px(7.))
+                .py(px(1.))
+                .rounded(px(self.theme.corner(6.)))
+                .border_1()
+                .border_color(if on { p.accent } else { p.line })
+                .cursor_pointer()
+                .child(crate::vm::truncate_chars(&e.title, 30))
+                .child(
+                    crate::a11y::button(
+                        crate::a11y::keyed("tray.drop", e.id.clone()),
+                        format!("Drop “{}” from the tray", e.title),
                     )
-                    .tooltip(move |_, cx| cx.new(|_| super::reading::Tip(tip.clone())).into())
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.tray.sel = Some(i);
-                        window.focus(&f, cx);
+                    .text_color(p.muted)
+                    .hover(|h| h.text_color(p.ink))
+                    .child("×")
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.tray.remove(&id);
                         cx.notify();
                     })),
+                )
+                .tooltip(move |_, cx| cx.new(|_| super::reading::Tip(tip.clone())).into())
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.tray.sel = Some(i);
+                    window.focus(&f, cx);
+                    cx.notify();
+                })),
                 DraggedQuote::entry(e, true),
             )
         });
         let hl = p.accent.opacity(0.12);
         Some(
-            div()
-                .id("quote-tray")
+            crate::a11y::group("tray.strip", "Quote tray")
                 .track_focus(&focus)
                 .on_key_down(cx.listener(Self::tray_key))
                 .flex_none()
@@ -743,8 +753,7 @@ impl MainView {
                         .child(format!("{GLYPH} tray")),
                 )
                 .child(
-                    div()
-                        .id("tray-chips")
+                    crate::a11y::list("tray.list", "Quote tray")
                         .flex_1()
                         .min_w_0()
                         .flex()

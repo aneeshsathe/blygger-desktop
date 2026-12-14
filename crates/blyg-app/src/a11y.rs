@@ -189,10 +189,6 @@ pub fn toggle(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool
 }
 
 /// A checkbox in a form or a settings row.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the settings rows (HIG 01:A6)")
-)]
 pub fn checkbox(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -213,7 +209,6 @@ pub fn switch(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool
 /// A disclosure control (a folder's triangle): expanded or collapsed. Named
 /// by data (a folder's name). macOS doesn't publish `expanded`, so the
 /// state is in the description too.
-#[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
 pub fn disclosure(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -225,10 +220,6 @@ pub fn disclosure(
 }
 
 /// A link: it goes somewhere (a post, a blyg, a web page).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the reading area (HIG 01:A6)")
-)]
 pub fn link(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::Link, data_name(text))
 }
@@ -237,7 +228,6 @@ pub fn link(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful
 /// reads [`UNTITLED`]). Say where it is with [`A11y::in_set`]; only the
 /// list that holds the keyboard marks its cursor ([`A11y::keyboard_cursor`]).
 /// Key it by its entity, `("posts.row", post_id)`, not by its index.
-#[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
 pub fn row(
     id: impl Into<ElementId>,
     title: impl Into<SharedString>,
@@ -247,10 +237,6 @@ pub fn row(
 }
 
 /// A tab of a [`tab_list`], named by data (a profile's, a vault's name).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the view switcher (HIG 01:A2)")
-)]
 pub fn tab(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -283,10 +269,6 @@ pub fn tree_item(
 }
 
 /// An item of a [`menu`], named by data (a trail's, a folder's name).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the popover menus (HIG 01:A4)")
-)]
 pub fn menu_item(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::MenuItem, data_name(label))
 }
@@ -306,7 +288,6 @@ pub fn splitter(
 
 /// A list whose rows can be selected (the posts list, the reading list):
 /// a list box, so its [`row`]s' selection is the list's.
-#[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
 pub fn list(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::ListBox, label)
 }
@@ -330,19 +311,11 @@ pub fn tree(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Statefu
 }
 
 /// A popover menu of [`menu_item`]s.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the popover menus (HIG 01:A4)")
-)]
 pub fn menu(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::Menu, label)
 }
 
 /// A named group of controls.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the area PRs (HIG 01:A2–A6)")
-)]
 pub fn group(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::Group, label)
 }
@@ -369,7 +342,6 @@ pub fn heading(
 
 /// A sheet or dialog, named by its title (data), and modal. It uses the
 /// element's one [`Ax`]: don't call [`A11y::ax`] on it again.
-#[cfg_attr(not(test), expect(dead_code, reason = "for the sheets (HIG 01:A4)"))]
 pub fn dialog(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::Dialog, data_name(title)).ax(Ax::default().modal())
 }
@@ -386,7 +358,6 @@ pub fn image(id: impl Into<ElementId>, description: impl Into<SharedString>) -> 
 
 /// Text whose changes a screen reader announces (the sync state), a polite
 /// live region. It uses the element's one [`Ax`].
-#[cfg_attr(not(test), expect(dead_code, reason = "for announcements (HIG 01:A7)"))]
 pub fn status(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::Status, data_name(text)).ax(Ax::default().live(Live::Polite))
 }
@@ -395,7 +366,6 @@ pub fn status(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Statef
 /// beside a label that already names it). It has no id and no role, which
 /// is how GPUI leaves an element out of the tree. To hide a subtree whose
 /// children have roles, use [`Ax::hidden`] on an element that is in it.
-#[cfg_attr(not(test), expect(dead_code, reason = "for the ornaments (HIG 01:A8)"))]
 pub fn decorative() -> Div {
     div()
 }
@@ -526,7 +496,6 @@ pub trait A11y: StatefulInteractiveElement + Sized {
 
     /// Where a row, a tab or a tree item is: `index` counts from 0, as
     /// list code does; `count` is the whole set, not only what's drawn.
-    #[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
     fn in_set(self, index: usize, count: usize) -> Self {
         debug_assert!(index < count, "a11y: item {index} of a set of {count}");
         self.aria_position_in_set(index + 1).aria_size_of_set(count)
@@ -538,7 +507,6 @@ pub trait A11y: StatefulInteractiveElement + Sized {
     /// needs an id and a role (it must be in the tree). One per frame:
     /// GPUI panics in debug builds when two claim it. (Named so, not
     /// `cursor`, which is `Styled`'s pointer.)
-    #[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
     fn keyboard_cursor(self, on: bool) -> Self {
         if on {
             self.aria_active_descendant()
@@ -589,3 +557,58 @@ pub trait HitTarget: Styled + InteractiveElement + Sized {
 }
 
 impl<E: Styled + InteractiveElement> HitTarget for E {}
+
+// --- core wave ---
+//
+// Where the keyboard is, for a list's cursor (`A11y::keyboard_cursor`):
+// GPUI makes a row the accessibility focus only while a *strict ancestor*
+// of it holds the keyboard focus and is in the tree (an id and a role).
+// - A list that takes the keys itself (the switcher) tracks its focus
+//   handle on an `a11y::list` (or a `group` around it), and its cursor row
+//   claims `keyboard_cursor(true)` unconditionally: GPUI ignores the claim
+//   while that handle isn't focused.
+// - A list driven from a text field (the Posts list from the omnibar, the
+//   palette's rows from its field) has no such ancestor: the field holds
+//   the keyboard, and a field is no ancestor of the list. GPUI 0.3.16 has
+//   no field-to-row relation (`aria-activedescendant` across the tree), so
+//   those lists mark only `selected`, and a screen reader follows the
+//   field. Don't give the window's root (`div().id("blygger")`, which
+//   holds the keyboard when no field does) a role to fix this: every list
+//   under it would then claim at once, and GPUI panics in debug builds
+//   when two rows claim the focus in one frame.
+
+/// The id of one of many, keyed by an entity whose id is text (a post's
+/// local id, a blyg's address): `("area.thing", key)`, which reads
+/// `area.thing-<key>` as the AX identifier.
+pub fn keyed(name: &'static str, key: impl Into<SharedString>) -> ElementId {
+    ElementId::NamedChild(
+        std::sync::Arc::new(ElementId::Name(name.into())),
+        key.into(),
+    )
+}
+
+/// Names a text field (HIG 01:A5) by its visible caption or what it's for:
+/// a text field (`TextInput`), or for a multi-line one a
+/// `MultilineTextInput`. gpui-base puts a field in the tree only once it
+/// has these; call it where the field is drawn (it's cheap: no notify).
+pub fn name_field<M: gpui_kit::base::input::InputModeKind>(
+    field: &gpui_kit::Entity<gpui_kit::base::input::InputBaseState<M>>,
+    name: &'static str,
+    cx: &mut gpui_kit::App,
+) {
+    debug_assert!(
+        names_something(name),
+        "a11y: the field name {name:?} names nothing"
+    );
+    let role = if M::MULTI_LINE {
+        Role::MultilineTextInput
+    } else {
+        Role::TextInput
+    };
+    field.update(cx, |s, _| {
+        s.set_accessibility(
+            gpui_kit::base::input::InputAccessibility::new(Some(role))
+                .with_label(Some(name.into())),
+        )
+    });
+}

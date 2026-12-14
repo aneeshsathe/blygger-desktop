@@ -22,6 +22,7 @@
 use std::path::Path;
 
 use super::*;
+use crate::a11y::A11y as _;
 use crate::app::extensions::RowAction as ExtAction;
 
 gpui_kit::actions!(
@@ -731,6 +732,8 @@ impl MainView {
         let p = self.palette;
         let theme = &*self.theme;
         o.input.update(cx, |s, _| s.set_editor_style(p.field()));
+        crate::a11y::name_field(&o.input, "Search commands", cx);
+        let shown_n = o.shown.len();
         let mut last_group = "";
         let recent_n = if o.input.read(cx).value().trim().is_empty() {
             self.cmd_palette
@@ -764,63 +767,78 @@ impl MainView {
                 last_group = group;
                 let dim = e.disabled.is_some();
                 let tip = e.disabled.clone();
-                let row = div()
-                    .id(("palette-row", n))
-                    .debug_selector(move || format!("palette-row-{n}"))
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .px(px(8.))
-                    .py(px(4.))
-                    .rounded(px(6.))
-                    .cursor_pointer()
-                    .when(on, |d| d.bg(p.pick()))
-                    .when(!on, |d| d.hover(|s| s.bg(p.hover())))
-                    .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
-                        let keep = crate::keymap::secondary_held(&ev.modifiers(), cx);
-                        if let Some(e) = this
-                            .cmd_palette
-                            .open
-                            .as_ref()
-                            .and_then(|o| o.shown.get(n).map(|&i| o.entries[i].clone()))
-                        {
-                            this.palette_run(e, keep, window, cx);
-                        }
-                    }))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(
-                                div()
-                                    .truncate()
-                                    .when(dim, |d| d.text_color(p.muted))
-                                    .child(e.label.clone()),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(11.))
-                                    .text_color(p.muted)
-                                    .truncate()
-                                    .child(match &e.disabled {
-                                        Some(why) => why.clone(),
-                                        None => e.detail.clone(),
-                                    }),
-                            ),
-                    )
-                    .children(e.key.clone().map(|k| {
-                        crate::theme_ext::kbd(div(), theme)
-                            .flex_none()
-                            .px(px(6.))
-                            .py(px(1.))
-                            .text_size(px(11.))
-                            .when(dim, |d| d.opacity(0.6))
-                            .child(k)
-                    }))
-                    .when_some(tip, |d, tip| {
-                        d.tooltip(move |_, cx| cx.new(|_| reading::Tip(tip.clone())).into())
-                    })
-                    .into_any_element();
+                // The keyboard is in the field, no ancestor of the rows, so
+                // the highlighted row is only selected (`a11y.rs`, core wave).
+                let row = crate::a11y::row(
+                    crate::a11y::keyed("palette.row", e.id.clone()),
+                    e.label.clone(),
+                    on,
+                )
+                .in_set(n, shown_n)
+                .ax_disabled(dim)
+                .when_some(
+                    e.disabled
+                        .clone()
+                        .or_else(|| Some(e.detail.clone()))
+                        .filter(|d| !d.is_empty()),
+                    |d, why| d.aria_description(why),
+                )
+                .when_some(e.key.clone(), |d, k| d.aria_keyshortcuts(k))
+                .debug_selector(move || format!("palette-row-{n}"))
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .px(px(8.))
+                .py(px(4.))
+                .rounded(px(6.))
+                .cursor_pointer()
+                .when(on, |d| d.bg(p.pick()))
+                .when(!on, |d| d.hover(|s| s.bg(p.hover())))
+                .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
+                    let keep = crate::keymap::secondary_held(&ev.modifiers(), cx);
+                    if let Some(e) = this
+                        .cmd_palette
+                        .open
+                        .as_ref()
+                        .and_then(|o| o.shown.get(n).map(|&i| o.entries[i].clone()))
+                    {
+                        this.palette_run(e, keep, window, cx);
+                    }
+                }))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .truncate()
+                                .when(dim, |d| d.text_color(p.muted))
+                                .child(e.label.clone()),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(11.))
+                                .text_color(p.muted)
+                                .truncate()
+                                .child(match &e.disabled {
+                                    Some(why) => why.clone(),
+                                    None => e.detail.clone(),
+                                }),
+                        ),
+                )
+                .children(e.key.clone().map(|k| {
+                    crate::theme_ext::kbd(div(), theme)
+                        .flex_none()
+                        .px(px(6.))
+                        .py(px(1.))
+                        .text_size(px(11.))
+                        .when(dim, |d| d.opacity(0.6))
+                        .child(k)
+                }))
+                .when_some(tip, |d, tip| {
+                    d.tooltip(move |_, cx| cx.new(|_| reading::Tip(tip.clone())).into())
+                })
+                .into_any_element();
                 heading.into_iter().chain([row])
             })
             .collect();
@@ -839,8 +857,7 @@ impl MainView {
                 .child(kbd(k))
                 .child(l)
         };
-        let card = div()
-            .id("palette")
+        let card = crate::a11y::dialog("palette.dialog", "Command palette")
             .debug_selector(|| "palette".into())
             .occlude()
             .w(px(560.))
@@ -882,8 +899,7 @@ impl MainView {
                     .child(gpui_kit::base::input::Input::new(&o.input)),
             )
             .child(
-                div()
-                    .id("palette-rows")
+                crate::a11y::list("palette.list", "Commands")
                     .max_h(px(380.))
                     .overflow_y_scroll()
                     .flex()

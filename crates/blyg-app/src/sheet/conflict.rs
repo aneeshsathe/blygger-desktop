@@ -115,7 +115,7 @@ impl SheetView for ConflictSheet {
             };
             (
                 560.,
-                div()
+                crate::a11y::group("sheet.body", "This post was also edited elsewhere")
                     .track_focus(focus)
                     .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                         match ev.keystroke.key.as_str() {

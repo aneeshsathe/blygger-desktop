@@ -27,6 +27,7 @@ use blyg_core::config::blygs;
 use blyg_core::state::{AppState, BlygCard};
 
 use super::*;
+use crate::a11y::A11y as _;
 
 gpui_kit::actions!(
     blygger,
@@ -88,6 +89,21 @@ impl crate::app::sheet::SheetView for BlygSheet {
         cx: &mut Context<crate::app::MainView>,
     ) -> crate::app::sheet::Shown {
         v.render_blyg_sheet(self, cx).into()
+    }
+
+    fn title(&self) -> Option<SharedString> {
+        Some(self.heading().into())
+    }
+}
+
+impl BlygSheet {
+    /// What its heading says, and a screen reader calls the sheet.
+    fn heading(&self) -> &'static str {
+        if self.manage {
+            "Manage blygs"
+        } else {
+            "Switch blyg"
+        }
     }
 }
 
@@ -413,39 +429,44 @@ impl MainView {
         let many = crate::settings::known_blygs(cx).len() > 1;
         let tip = crate::keymap::action_glyphs("ShowBlygSwitcher").unwrap_or_default();
         Some(
-            div()
-                .id("blyg-switcher")
-                .debug_selector(|| "blyg-switcher".into())
-                .flex()
-                .items_center()
-                .gap(px(6.))
-                .px(px(8.))
-                .py(px(2.))
-                .rounded(px(5.))
-                .cursor_pointer()
-                .font_family(ui_font.clone())
-                .font_weight(FontWeight::MEDIUM)
-                .text_size(px(12.))
-                .text_color(self.palette.bar_ink)
-                .when(plate, |d| d.bg(self.palette.bar))
-                .when(open, |d| d.bg(p.sel))
-                .hover(|s| s.bg(p.sel))
-                .child(avatar(card.avatar.as_deref(), &host, 16., &self.palette))
-                .child(format!("Burrow — {host}"))
-                .child(div().text_size(px(10.)).text_color(p.muted).child(if many {
-                    "▾"
-                } else {
-                    "▿"
-                }))
-                .tooltip(move |_, cx| {
-                    cx.new(|_| reading::Tip(format!("Switch blyg · {tip}")))
-                        .into()
-                })
-                .on_click(cx.listener(|this, _, window, cx| {
-                    cx.stop_propagation();
-                    this.toggle_blyg_switcher(false, window, cx)
-                }))
-                .into_any_element(),
+            crate::a11y::action_button(
+                "titlebar.switcher",
+                format!("Burrow — {host}"),
+                "ShowBlygSwitcher",
+            )
+            .aria_description("Switch blyg")
+            .debug_selector(|| "blyg-switcher".into())
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .px(px(8.))
+            .py(px(2.))
+            .rounded(px(5.))
+            .cursor_pointer()
+            .font_family(ui_font.clone())
+            .font_weight(FontWeight::MEDIUM)
+            .text_size(px(12.))
+            .text_color(self.palette.bar_ink)
+            .when(plate, |d| d.bg(self.palette.bar))
+            .when(open, |d| d.bg(p.sel))
+            .hover(|s| s.bg(p.sel))
+            .child(avatar(card.avatar.as_deref(), &host, 16., &self.palette))
+            .child(format!("Burrow — {host}"))
+            .child(
+                crate::a11y::decorative()
+                    .text_size(px(10.))
+                    .text_color(p.muted)
+                    .child(if many { "▾" } else { "▿" }),
+            )
+            .tooltip(move |_, cx| {
+                cx.new(|_| reading::Tip(format!("Switch blyg · {tip}")))
+                    .into()
+            })
+            .on_click(cx.listener(|this, _, window, cx| {
+                cx.stop_propagation();
+                this.toggle_blyg_switcher(false, window, cx)
+            }))
+            .into_any_element(),
         )
     }
 
@@ -570,7 +591,9 @@ impl MainView {
                 .text_size(px(10.5))
                 .child(k)
         };
-        let mut body = div()
+        // The sheet's body holds the keyboard: a strict ancestor of the
+        // rows in the tree, so the cursor row is the accessibility focus.
+        let mut body = crate::a11y::group("switcher.body", s.heading())
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 this.blyg_sheet_key(ev, window, cx)
@@ -588,11 +611,7 @@ impl MainView {
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_size(px(13.))
-                            .child(if s.manage {
-                                "Manage blygs"
-                            } else {
-                                "Switch blyg"
-                            }),
+                            .child(s.heading()),
                     )
                     .child(div().text_size(px(11.)).text_color(p.muted).child(
                         match s.entries.len() {
@@ -629,33 +648,40 @@ impl MainView {
                         .gap(px(14.))
                         .text_color(p.muted)
                         .child(
-                            div()
-                                .id("blyg-signout-keep")
-                                .cursor_pointer()
-                                .flex()
-                                .gap(px(5.))
-                                .child(kbd("1".into()))
-                                .child(crate::keymap::hint("sign out, keep its posts on this Mac"))
-                                .on_click(cx.listener(move |this, _, window, cx| {
+                            crate::a11y::button(
+                                "switcher.signout-keep",
+                                "Sign out, keep its posts on this Mac",
+                            )
+                            .cursor_pointer()
+                            .flex()
+                            .gap(px(5.))
+                            .child(kbd("1".into()))
+                            .child(crate::keymap::hint("sign out, keep its posts on this Mac"))
+                            .on_click(cx.listener(
+                                move |this, _, window, cx| {
                                     this.sign_out_blyg(url.clone(), false, window, cx)
-                                })),
+                                },
+                            )),
                         )
                         .child(
-                            div()
-                                .id("blyg-signout-delete")
-                                .cursor_pointer()
-                                .flex()
-                                .gap(px(5.))
-                                .text_color(p.over_text())
-                                .child(kbd("2".into()))
-                                .child("also delete the local copy")
-                                .on_click(cx.listener(move |this, _, window, cx| {
+                            crate::a11y::button(
+                                "switcher.signout-delete",
+                                "Sign out and delete the local copy",
+                            )
+                            .cursor_pointer()
+                            .flex()
+                            .gap(px(5.))
+                            .text_color(p.over_text())
+                            .child(kbd("2".into()))
+                            .child("also delete the local copy")
+                            .on_click(cx.listener(
+                                move |this, _, window, cx| {
                                     this.sign_out_blyg(u2.clone(), true, window, cx)
-                                })),
+                                },
+                            )),
                         )
                         .child(
-                            div()
-                                .id("blyg-signout-cancel")
+                            crate::a11y::button("switcher.signout-cancel", "Cancel")
                                 .cursor_pointer()
                                 .flex()
                                 .gap(px(5.))
@@ -671,83 +697,95 @@ impl MainView {
                 );
             return (420., body.into_any_element());
         }
+        let n = s.entries.len();
+        let mut rows = Vec::with_capacity(n);
         for (i, e) in s.entries.iter().enumerate() {
             let url = e.url.clone();
             let manage = s.manage;
             let selected = i == s.sel;
-            body = body.child(
-                div()
-                    .id(SharedString::from(format!("blyg-row-{i}")))
-                    .debug_selector(move || format!("blyg-row-{i}"))
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .px(px(8.))
-                    .py(px(6.))
-                    .rounded(px(6.))
-                    .cursor_pointer()
-                    .when(selected, |d| d.bg(p.sel))
-                    .hover(|d| d.bg(p.sel))
-                    .child(avatar(e.avatar.as_deref(), &e.host, 26., &p))
-                    .child(
+            rows.push(
+                crate::a11y::row(
+                    crate::a11y::keyed("switcher.row", e.url.clone()),
+                    if manage {
+                        format!("{}: sign out…", e.label())
+                    } else {
+                        e.label().to_string()
+                    },
+                    selected,
+                )
+                .in_set(i, n)
+                .keyboard_cursor(selected)
+                .aria_description(e.host.clone())
+                .debug_selector(move || format!("blyg-row-{i}"))
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .px(px(8.))
+                .py(px(6.))
+                .rounded(px(6.))
+                .cursor_pointer()
+                .when(selected, |d| d.bg(p.sel))
+                .hover(|d| d.bg(p.sel))
+                .child(avatar(e.avatar.as_deref(), &e.host, 26., &p))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .truncate()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(if selected { p.sel_ink } else { p.ink })
+                                .child(e.label().to_string()),
+                        )
+                        .child(
+                            div()
+                                .truncate()
+                                .text_size(px(11.))
+                                .text_color(if selected { p.sel_muted } else { p.muted })
+                                .child(if e.active {
+                                    format!("{} · writing here now", e.host)
+                                } else {
+                                    e.host.clone()
+                                }),
+                        ),
+                )
+                .when(e.active && !manage, |d| {
+                    d.child(
                         div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .flex_col()
-                            .child(
-                                div()
-                                    .truncate()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(if selected { p.sel_ink } else { p.ink })
-                                    .child(e.label().to_string()),
-                            )
-                            .child(
-                                div()
-                                    .truncate()
-                                    .text_size(px(11.))
-                                    .text_color(if selected { p.sel_muted } else { p.muted })
-                                    .child(if e.active {
-                                        format!("{} · writing here now", e.host)
-                                    } else {
-                                        e.host.clone()
-                                    }),
-                            ),
+                            .text_color(p.accent_text())
+                            .text_size(px(12.))
+                            .child("✓"),
                     )
-                    .when(e.active && !manage, |d| {
-                        d.child(
-                            div()
-                                .text_color(p.accent_text())
-                                .text_size(px(12.))
-                                .child("✓"),
-                        )
-                    })
-                    .when(!manage, |d| d.children(shortcut(i).map(kbd)))
-                    .when(manage, |d| {
-                        d.child(
-                            div()
-                                .text_size(px(11.5))
-                                .text_color(p.over_text())
-                                .child("Sign out…"),
-                        )
-                    })
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        if manage {
-                            if let Some(s) = this.sheet.get_mut::<BlygSheet>() {
-                                s.sel = i;
-                                s.confirm = Some(i);
-                            }
-                            cx.notify();
-                        } else {
-                            this.switch_blyg(url.clone(), window, cx)
+                })
+                .when(!manage, |d| d.children(shortcut(i).map(kbd)))
+                .when(manage, |d| {
+                    d.child(
+                        div()
+                            .text_size(px(11.5))
+                            .text_color(p.over_text())
+                            .child("Sign out…"),
+                    )
+                })
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if manage {
+                        if let Some(s) = this.sheet.get_mut::<BlygSheet>() {
+                            s.sel = i;
+                            s.confirm = Some(i);
                         }
-                    })),
+                        cx.notify();
+                    } else {
+                        this.switch_blyg(url.clone(), window, cx)
+                    }
+                })),
             );
         }
-        let action = |id: &'static str, k: &'static str, label: &'static str| {
-            div()
-                .id(id)
-                .debug_selector(move || id.into())
+        body = body.child(crate::a11y::list("switcher.list", "Blygs").children(rows));
+        // The look of a key button the caller made (`a11y::button`).
+        let action = |d: Stateful<Div>, sel: &'static str, k: &'static str, label: &'static str| {
+            d.debug_selector(move || sel.into())
                 .flex()
                 .items_center()
                 .gap(px(6.))
@@ -765,15 +803,23 @@ impl MainView {
                 .gap(px(4.))
                 .text_color(p.muted)
                 .child(
-                    action("blyg-add", "A", "Add a blyg…")
+                    crate::a11y::button("switcher.add", "Add a blyg…")
+                        .map(|d| action(d, "blyg-add", "A", "Add a blyg…"))
                         .on_click(cx.listener(|this, _, window, cx| this.add_blyg(window, cx))),
                 )
                 .child(
-                    action(
-                        "blyg-manage",
-                        "M",
+                    crate::a11y::button(
+                        "switcher.manage",
                         if s.manage { "Done" } else { "Manage…" },
                     )
+                    .map(|d| {
+                        action(
+                            d,
+                            "blyg-manage",
+                            "M",
+                            if s.manage { "Done" } else { "Manage…" },
+                        )
+                    })
                     .on_click(cx.listener(|this, _, _, cx| {
                         if let Some(s) = this.sheet.get_mut::<BlygSheet>() {
                             s.manage = !s.manage;
@@ -784,7 +830,8 @@ impl MainView {
                 )
                 .child(div().flex_1())
                 .child(
-                    action("blyg-close", "esc", "close")
+                    crate::a11y::button("switcher.close", "Close")
+                        .map(|d| action(d, "blyg-close", "esc", "close"))
                         .on_click(cx.listener(|this, _, window, cx| this.close_sheet(window, cx))),
                 ),
         );

@@ -480,8 +480,7 @@ impl MainView {
         let p = self.palette;
         let open = self.lineage_strip.open;
         let chrome = self.theme.chrome_font(&self.prefs);
-        let line = div()
-            .id("lineage-strip")
+        let line = crate::a11y::disclosure("lineage.strip", strip.line(), open)
             .debug_selector(|| "lineage-strip".into())
             .relative()
             .child(self.toast_floor_probe()) // --- ux 0.29 ---
@@ -537,7 +536,7 @@ impl MainView {
                         .text_color(p.muted)
                         .child(title),
                 )
-                .children(entries.iter().take(LIST_MAX).enumerate().map(|(i, e)| {
+                .children(entries.iter().take(LIST_MAX).map(|e| {
                     let rel = e.relation;
                     let words = match rel {
                         Some(r) => lineage_vm::relation_words(r, e.partial, key == "up"),
@@ -567,8 +566,13 @@ impl MainView {
                         }),
                         from_tray: false,
                     };
-                    div()
-                        .id((key, i))
+                    let ax = match key {
+                        "up" => "lineage.up",
+                        "down" => "lineage.down",
+                        _ => "lineage.link",
+                    };
+                    crate::a11y::link(crate::a11y::keyed(ax, e.id.clone()), e.title.clone())
+                        .aria_description(sub.clone())
                         .map(|d| crate::app::tray::draggable(d, drag))
                         .flex()
                         .items_center()

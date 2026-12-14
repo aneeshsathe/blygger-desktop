@@ -31,6 +31,7 @@ use blyg_core::access_ai::{AiFunction, AiModels, ServerAiSettings};
 use blyg_core::agentic::{Driver, Frequency};
 
 use super::*;
+use crate::a11y::A11y as _;
 
 gpui_kit::actions!(
     blygger,
@@ -561,8 +562,13 @@ impl MainView {
                 .text_color(p.muted)
                 .child(t)
         };
+        crate::a11y::name_field(&s.other, "Model id", cx); // HIG 01:A5
+        crate::a11y::name_field(&s.style, "House style", cx);
+        crate::a11y::name_field(&s.feed, "Agentic feed prompt", cx);
+        crate::a11y::name_field(&s.instruction, "Routing instruction", cx);
+        crate::a11y::name_field(&s.agentic_title, "Tab name", cx);
         let mut body =
-            div()
+            crate::a11y::group("server_ai.body", "AI on your blyg")
                 .track_focus(&s.focus)
                 .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                     this.server_ai_key(ev, window, cx)
@@ -664,10 +670,22 @@ impl MainView {
                 },
             ));
         }
+        // The rows shown, for where each is in the list.
+        let shown: Vec<usize> = ROWS
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| row_shown(**r, &s.settings))
+            .map(|(i, _)| i)
+            .collect();
         let row = |i: usize, label: &'static str, value: String, enabled: bool| {
             let selected = i == s.sel;
-            div()
-                .id(SharedString::from(format!("server-ai-row-{i}")))
+            // The body holds the keyboard: the chosen row is the focus.
+            crate::a11y::row(("server_ai.row", i), format!("{label}: {value}"), selected)
+                .when_some(shown.iter().position(|&x| x == i), |d, at| {
+                    d.in_set(at, shown.len())
+                })
+                .keyboard_cursor(selected)
+                .ax_disabled(!enabled)
                 .debug_selector(move || format!("server-ai-row-{i}"))
                 .flex()
                 .items_center()
@@ -739,8 +757,7 @@ impl MainView {
         };
         let helps = s.settings.helpers();
         let judging = s.settings.judging();
-        let mut rows = div()
-            .id("server-ai-rows")
+        let mut rows = crate::a11y::list("server_ai.rows", "AI on your blyg")
             .flex_1()
             .min_h_0()
             .max_h(px(470.))
@@ -938,8 +955,8 @@ impl MainView {
                 .text_size(px(11.5))
                 .text_color(p.muted)
                 .child(
-                    crate::theme_ext::chip(div(), theme, true)
-                        .id("server-ai-save")
+                    crate::a11y::action_button("server_ai.save", "Save", "Publish")
+                        .map(|d| crate::theme_ext::chip(d, theme, true))
                         .debug_selector(|| "server-ai-save".into())
                         .px(px(10.))
                         .cursor_pointer()

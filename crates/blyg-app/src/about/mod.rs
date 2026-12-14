@@ -339,9 +339,10 @@ impl Render for AboutView {
                 ))
                 .child(title)
         };
+        // `about-x` is the debug selector; `about.x` the AX identifier.
+        let ax_id = |id: &'static str| ElementId::Name(id.replacen('-', ".", 1).into());
         let link = |id: &'static str, s: &'static str| {
-            div()
-                .id(id)
+            crate::a11y::link(ax_id(id), s)
                 .debug_selector(move || id.to_string())
                 .cursor_pointer()
                 .text_color(crate::theme_ext::readable(
@@ -353,8 +354,7 @@ impl Render for AboutView {
                 .child(s)
         };
         let button = |id: &'static str, s: SharedString| {
-            div()
-                .id(id)
+            crate::a11y::button(ax_id(id), s.clone())
                 .debug_selector(move || id.to_string())
                 .px(px(10.))
                 .py(px(3.))
@@ -390,6 +390,7 @@ impl Render for AboutView {
                         .when_some(path, |d, path| {
                             d.child(
                                 link(id, "Reveal in Finder")
+                                    .aria_label(format!("Reveal {l} in Finder"))
                                     .text_size(px(11.))
                                     .on_click(move |_, _, _| reveal(&path)),
                             )
@@ -465,8 +466,8 @@ impl Render for AboutView {
         });
 
         let version = b.version;
-        div()
-            .id("about")
+        // Its own window, not a sheet over one: a group, not a modal dialog.
+        crate::a11y::group("about.window", "About Burrow")
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             .on_action(cx.listener(|_, _: &CloseAbout, window, _| {
@@ -540,16 +541,18 @@ impl Render for AboutView {
                                     crate::app::server_notice::OUTDATED_ABOUT,
                                 )))
                                 .child(
-                                    div()
-                                        .id("about-server-help")
-                                        .mt(px(3.))
-                                        .cursor_pointer()
-                                        .text_color(p.accent_text())
-                                        .hover(|s| s.underline())
-                                        .child(crate::app::server_notice::OUTDATED_LINK)
-                                        .on_click(|_, _, cx| {
-                                            cx.open_url(crate::app::server_notice::SERVER_HELP_URL)
-                                        }),
+                                    crate::a11y::link(
+                                        "about.server-help",
+                                        crate::app::server_notice::OUTDATED_LINK,
+                                    )
+                                    .mt(px(3.))
+                                    .cursor_pointer()
+                                    .text_color(p.accent_text())
+                                    .hover(|s| s.underline())
+                                    .child(crate::app::server_notice::OUTDATED_LINK)
+                                    .on_click(|_, _, cx| {
+                                        cx.open_url(crate::app::server_notice::SERVER_HELP_URL)
+                                    }),
                                 ),
                         )
                     })

@@ -429,7 +429,10 @@ impl MainView {
                 .line_height(relative(1.45))
                 .child(t)
         };
-        let mut body = div()
+        crate::a11y::name_field(&s.add, "Add a word", cx); // HIG 01:A5
+        // The body holds the keyboard (when the field doesn't): a strict
+        // ancestor of the words, so the chosen one is the focus.
+        let mut body = crate::a11y::group("dictionary.body", "Your blyg's dictionary")
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 this.dictionary_key(ev, window, cx)
@@ -492,8 +495,8 @@ impl MainView {
             body.child(muted(READ_ONLY_NOTE.into()))
         };
         let words = d.owner_words();
-        let mut list = div()
-            .id("dictionary-words")
+        let n = words.len();
+        let mut list = crate::a11y::list("dictionary.words", "Your words")
             .max_h(px(300.))
             .overflow_y_scroll()
             .flex()
@@ -504,34 +507,41 @@ impl MainView {
         for (i, w) in words.iter().enumerate() {
             let selected = i == s.sel;
             list = list.child(
-                div()
-                    .id(SharedString::from(format!("dictionary-word-{i}")))
-                    .flex()
-                    .items_center()
-                    .px(px(8.))
-                    .py(px(3.))
-                    .rounded(px(5.))
-                    .when(selected, |d| d.bg(p.sel))
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_size(px(13.))
-                            .text_color(if selected { p.sel_ink } else { p.ink })
-                            .child(w.clone()),
-                    )
-                    .when(writable, |row| {
-                        row.child(
-                            div()
-                                .id(SharedString::from(format!("dictionary-remove-{i}")))
-                                .px(px(6.))
-                                .cursor_pointer()
-                                .text_color(if selected { p.sel_muted } else { p.muted })
-                                .child("×")
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.dictionary_remove(i, window, cx)
-                                })),
+                crate::a11y::row(
+                    crate::a11y::keyed("dictionary.word", w.clone()),
+                    w.clone(),
+                    selected,
+                )
+                .in_set(i, n)
+                .keyboard_cursor(selected)
+                .flex()
+                .items_center()
+                .px(px(8.))
+                .py(px(3.))
+                .rounded(px(5.))
+                .when(selected, |d| d.bg(p.sel))
+                .child(
+                    div()
+                        .flex_1()
+                        .text_size(px(13.))
+                        .text_color(if selected { p.sel_ink } else { p.ink })
+                        .child(w.clone()),
+                )
+                .when(writable, |row| {
+                    row.child(
+                        crate::a11y::button(
+                            crate::a11y::keyed("dictionary.remove", w.clone()),
+                            format!("Take out “{w}”"),
                         )
-                    }),
+                        .px(px(6.))
+                        .cursor_pointer()
+                        .text_color(if selected { p.sel_muted } else { p.muted })
+                        .child("×")
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| this.dictionary_remove(i, window, cx),
+                        )),
+                    )
+                }),
             );
         }
         body = body

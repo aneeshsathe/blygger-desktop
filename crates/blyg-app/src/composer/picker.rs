@@ -18,6 +18,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::text::{in_code_fence, in_inline_code};
+use crate::a11y::A11y as _;
 use crate::theme::Palette;
 
 /// What the picker inserts.
@@ -285,10 +286,28 @@ pub type OnFilters = Rc<dyn Fn(Filters, &mut Window, &mut App)>;
 /// Picks row `i`.
 pub type OnPick = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
+/// `pick-x` (a debug selector's text) as an AX identifier, `picker.x`.
+fn ax_id(id: &str) -> ElementId {
+    ElementId::Name(id.replacen("pick-", "picker.", 1).into())
+}
+
+/// A filter that's on or off.
 fn chip(p: Palette, id: SharedString, label: String, on: bool) -> Stateful<Div> {
-    div()
-        .id(id)
-        .px(px(7.))
+    crate::a11y::checkbox(ax_id(&id), label.clone(), on).map(|d| chip_look(d, p, label, on))
+}
+
+/// A chip that steps a setting on (the sort, the source).
+fn chip_button(p: Palette, id: SharedString, label: String) -> Stateful<Div> {
+    crate::a11y::button(ax_id(&id), label.clone()).map(|d| chip_look(d, p, label, false))
+}
+
+/// A tab of the tab row, named by its source (data).
+fn tab_chip(p: Palette, id: SharedString, label: String, on: bool) -> Stateful<Div> {
+    crate::a11y::tab(ax_id(&id), label.clone(), on).map(|d| chip_look(d, p, label, on))
+}
+
+fn chip_look(d: Stateful<Div>, p: Palette, label: String, on: bool) -> Stateful<Div> {
+    d.px(px(7.))
         .py(px(1.))
         .rounded(px(5.))
         .border_1()
@@ -348,7 +367,8 @@ pub fn filter_row(p: Palette, f: &Filters, subs: &[(SubId, String)], set: OnFilt
         };
         let set = set.clone();
         row = row.child(
-            chip(p, "pick-sub".into(), label, at.is_some())
+            chip_button(p, "pick-sub".into(), label)
+                .aria_description("steps through the subscriptions")
                 .on_click(move |_, window, cx| set(next.clone(), window, cx)),
         );
     }
@@ -361,7 +381,7 @@ pub fn filter_row(p: Palette, f: &Filters, subs: &[(SubId, String)], set: OnFilt
         ..f.clone()
     };
     row.child(div().flex_1()).child(
-        chip(p, "pick-sort".into(), format!("{label} ⇅"), false)
+        chip_button(p, "pick-sort".into(), format!("{label} ⇅"))
             .on_click(move |_, window, cx| set(next.clone(), window, cx)),
     )
 }
@@ -430,6 +450,7 @@ pub fn rows(
     pick: OnPick,
 ) -> Vec<AnyElement> {
     let now = chrono::Utc::now();
+    let count = rows.len();
     rows.iter()
         .enumerate()
         .map(|(i, r)| {
@@ -439,57 +460,63 @@ pub fn rows(
                 links_as,
                 excerpt,
             } = row_text(r, kind);
-            div()
-                .id(("pick-row", i))
-                .px(px(8.))
-                .py(px(4.))
-                .rounded(px(5.))
-                .cursor_pointer()
-                .when(i == sel, |d| d.bg(p.pick()))
-                .when(i != sel, |d| d.hover(|s| s.bg(p.hover())))
-                .on_click(move |_, window, cx| pick(i, window, cx))
-                // --- title marks --- the title's own words drawn with
-                // their marks as styles; a stand-in (a label) as it is.
-                .child(div().truncate().map(|d| {
-                    match (title == r.title.trim())
-                        .then(|| crate::title_marks::spans(&r.md, true))
-                        .flatten()
-                    {
-                        Some(t) => d.child(crate::excerpt::styled(
-                            &t,
-                            &crate::excerpt::look(p, 13., 1., p.ink),
-                        )),
-                        None => d.child(title),
-                    }
-                }))
-                .children(links_as.map(|l| {
-                    div()
+            // The keyboard is in the editor: the chosen row is only
+            // selected (`a11y.rs`, core wave).
+            crate::a11y::row(
+                crate::a11y::keyed("picker.row", r.id.clone()),
+                title.clone(),
+                i == sel,
+            )
+            .in_set(i, count)
+            .px(px(8.))
+            .py(px(4.))
+            .rounded(px(5.))
+            .cursor_pointer()
+            .when(i == sel, |d| d.bg(p.pick()))
+            .when(i != sel, |d| d.hover(|s| s.bg(p.hover())))
+            .on_click(move |_, window, cx| pick(i, window, cx))
+            // --- title marks --- the title's own words drawn with
+            // their marks as styles; a stand-in (a label) as it is.
+            .child(div().truncate().map(|d| {
+                match (title == r.title.trim())
+                    .then(|| crate::title_marks::spans(&r.md, true))
+                    .flatten()
+                {
+                    Some(t) => d.child(crate::excerpt::styled(
+                        &t,
+                        &crate::excerpt::look(p, 13., 1., p.ink),
+                    )),
+                    None => d.child(title),
+                }
+            }))
+            .children(links_as.map(|l| {
+                div()
+                    .text_size(px(11.5))
+                    .text_color(p.muted)
+                    .italic()
+                    .truncate()
+                    .child(l)
+            }))
+            .children(excerpt.map(|e| {
+                // --- excerpts as written --- as the author wrote it.
+                let b = row_blocks(r);
+                if b.is_empty() {
+                    return div()
                         .text_size(px(11.5))
                         .text_color(p.muted)
-                        .italic()
                         .truncate()
-                        .child(l)
-                }))
-                .children(excerpt.map(|e| {
-                    // --- excerpts as written --- as the author wrote it.
-                    let b = row_blocks(r);
-                    if b.is_empty() {
-                        return div()
-                            .text_size(px(11.5))
-                            .text_color(p.muted)
-                            .truncate()
-                            .child(e);
-                    }
-                    crate::excerpt::view(&b, &crate::excerpt::look(p, 11.5, 2., p.muted))
-                }))
-                .child(
-                    div()
-                        .text_size(px(10.5))
-                        .text_color(p.muted)
-                        .truncate()
-                        .child(meta(r, now)),
-                )
-                .into_any_element()
+                        .child(e);
+                }
+                crate::excerpt::view(&b, &crate::excerpt::look(p, 11.5, 2., p.muted))
+            }))
+            .child(
+                div()
+                    .text_size(px(10.5))
+                    .text_color(p.muted)
+                    .truncate()
+                    .child(meta(r, now)),
+            )
+            .into_any_element()
         })
         .collect()
 }
@@ -643,21 +670,24 @@ pub fn tab_row(p: Palette, tabs: &[PickerTab], on: Option<usize>, set: OnTab) ->
         .items_center()
         .gap(px(5.))
         .text_size(px(11.));
+    let n = tabs.len() + 1;
     let items = set.clone();
     row = row.child(
-        chip(p, "pick-tab-items".into(), "items".into(), on.is_none())
+        tab_chip(p, "pick-tab-items".into(), "items".into(), on.is_none())
+            .in_set(0, n)
             .debug_selector(|| "pick-tab-items".into())
             .on_click(move |_, window, cx| items(None, window, cx)),
     );
     for (i, t) in tabs.iter().enumerate() {
         let set = set.clone();
         row = row.child(
-            chip(
+            tab_chip(
                 p,
                 format!("pick-tab-{i}").into(),
                 t.source.label.clone(),
                 on == Some(i),
             )
+            .in_set(i + 1, n)
             .debug_selector(move || format!("pick-tab-{i}"))
             .on_click(move |_, window, cx| set(Some(i), window, cx)),
         );
@@ -671,24 +701,28 @@ pub fn tab_rows(p: Palette, rows: &[PickerResult], sel: usize, pick: OnPick) -> 
         .enumerate()
         .map(|(i, r)| {
             let pick = pick.clone();
-            div()
-                .id(("pick-ext-row", i))
-                .px(px(8.))
-                .py(px(4.))
-                .rounded(px(5.))
-                .cursor_pointer()
-                .when(i == sel, |d| d.bg(p.pick()))
-                .when(i != sel, |d| d.hover(|s| s.bg(p.hover())))
-                .on_click(move |_, window, cx| pick(i, window, cx))
-                .child(div().truncate().child(r.excerpt.clone()))
-                .children(r.meta.clone().map(|m| {
-                    div()
-                        .text_size(px(10.5))
-                        .text_color(p.muted)
-                        .truncate()
-                        .child(m)
-                }))
-                .into_any_element()
+            crate::a11y::row(
+                crate::a11y::keyed("picker.ext-row", r.id.clone()),
+                r.excerpt.clone(),
+                i == sel,
+            )
+            .in_set(i, rows.len())
+            .px(px(8.))
+            .py(px(4.))
+            .rounded(px(5.))
+            .cursor_pointer()
+            .when(i == sel, |d| d.bg(p.pick()))
+            .when(i != sel, |d| d.hover(|s| s.bg(p.hover())))
+            .on_click(move |_, window, cx| pick(i, window, cx))
+            .child(div().truncate().child(r.excerpt.clone()))
+            .children(r.meta.clone().map(|m| {
+                div()
+                    .text_size(px(10.5))
+                    .text_color(p.muted)
+                    .truncate()
+                    .child(m)
+            }))
+            .into_any_element()
         })
         .collect()
 }
