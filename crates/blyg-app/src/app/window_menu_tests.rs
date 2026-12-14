@@ -341,3 +341,37 @@ fn two_about_requests_in_one_turn_open_one_about(cx: &mut TestAppContext) {
     });
     assert_eq!(abouts, 1);
 }
+
+/// An open whose task was dropped still opens the main window and sets it
+/// up (the window `capture::main_window` names, and the opening guard let
+/// go): the next close and reopen open one main window.
+#[gpui_kit::test]
+fn a_dropped_open_still_opens_and_lets_go(cx: &mut TestAppContext) {
+    let (_, main, _dir) = launch(cx);
+    let vcx = &mut VisualTestContext::from_window(main.into(), cx);
+    vcx.dispatch_action(CloseWindow);
+    vcx.run_until_parked();
+    assert_eq!(mains(cx), 0);
+    cx.update(|cx| {
+        let reopen = cx.global::<crate::menu_bar::Reopen>().0.clone();
+        drop(reopen(cx));
+    });
+    cx.run_until_parked();
+    assert_eq!(mains(cx), 1);
+    let again = cx
+        .update(|cx| crate::capture::main_window(cx))
+        .expect("a main window");
+    assert!(
+        alive(again, cx),
+        "the window opened isn't set up as the main one"
+    );
+    let vcx = &mut VisualTestContext::from_window(again.into(), cx);
+    vcx.dispatch_action(CloseWindow);
+    vcx.run_until_parked();
+    cx.update(|cx| {
+        let reopen = cx.global::<crate::menu_bar::Reopen>().0.clone();
+        reopen(cx).detach();
+    });
+    cx.run_until_parked();
+    assert_eq!(mains(cx), 1, "the next open was blocked");
+}
