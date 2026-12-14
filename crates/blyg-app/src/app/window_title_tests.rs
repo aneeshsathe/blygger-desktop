@@ -208,6 +208,7 @@ fn the_window_is_titled_by_the_open_post_then_by_reading(cx: &mut TestAppContext
     let post = view.read_with(cx, |v, _| {
         crate::vm::item_title(v.current.as_ref().expect("the draft is open"))
     });
+    let post = window_title(View::Posts, Some(&post), None);
     assert_eq!(
         shown(&view, cx),
         spelled(&post, here),
@@ -233,6 +234,8 @@ fn the_window_is_titled_by_the_open_post_then_by_reading(cx: &mut TestAppContext
             crate::app::reading::vm::row_title(&r),
         )
     });
+    // Cut short as the pure title cuts it (a sample's first line is long).
+    let read = window_title(View::Reading, Some(&read), None);
     view.update_in(cx, |v, window, cx| v.open_reading(key, window, cx));
     settle(cx);
     assert_eq!(
