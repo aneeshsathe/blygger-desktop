@@ -5,23 +5,12 @@
 # its line (a line that no longer violates fails the test); a new violation
 # isn't added here, it's fixed. How baselines work: src/hig_ratchet_tests.rs.
 
-mac: no File menu
 mac: no Format menu
-mac: no Window menu
 mac: Post comes before Blyg
 mac: Post comes before View
 mac: Blyg comes before View
 mac: Format is a submenu of Edit, not a menu of the bar
-mac: File › Close Window is missing
 mac: Help › Burrow Help is missing
-mac: Burrow › Services is missing
-mac: Burrow › Hide Burrow is missing
-mac: Burrow › Hide Others is missing
-mac: Burrow › Show All is missing
-mac: View › Enter Full Screen is missing
-mac: Window › Minimize is missing
-mac: Window › Zoom is missing
-mac: Window › Bring All to Front is missing
 windows: no File menu
 windows: no Format menu
 windows: the bar has a Burrow menu, which its order doesn't

@@ -227,16 +227,24 @@ fn main() -> ExitCode {
 
     let state_dir = connection.data_dir.clone(); // --- auto-update ---
 
+    platform::one_full_screen_item(); // before AppKit builds the View menu
     let app = gpui_kit::application();
-    // Dock click with no window open → reopen the main window.
-    {
+    // Open the main window again: a Dock click with none open, or a Dock
+    // menu command after File › Close Window (`menu_bar::Reopen`).
+    let reopen: std::rc::Rc<dyn Fn(&mut App)> = {
         let (b, f) = (backend.clone(), fake.clone());
+        std::rc::Rc::new(move |cx: &mut App| {
+            let prefs = settings::prefs(cx);
+            open_main(b.clone(), f.clone(), prefs, Instant::now(), cx);
+        })
+    };
+    {
+        let reopen = reopen.clone();
         app.on_reopen(move |cx| {
             let alive =
                 capture::main_window(cx).is_some_and(|h| h.update(cx, |_, _, _| ()).is_ok());
             if !alive {
-                let prefs = settings::prefs(cx);
-                open_main(b.clone(), f.clone(), prefs, Instant::now(), cx);
+                reopen(cx);
             }
         });
     }
@@ -279,6 +287,8 @@ fn main() -> ExitCode {
                 eprintln!("blygger: {e}");
             }
         });
+        cx.set_global(menu_bar::Reopen(reopen));
+        menu_bar::init(cx); // Hide, the Window menu, full screen, the Dock menu
         refresh_menus(cx); // --- blyg switcher --- (Blyg › Switch To lists them)
         capture::init(backend.clone(), &prefs, cx);
         capture_service::init(cx); // --- capture ---
@@ -320,6 +330,7 @@ fn open_main(
     }) {
         Ok(handle) => {
             capture::set_main(handle, cx);
+            menu_bar::follow_full_screen(handle, cx);
             if no_activate() {
                 let _ = handle.update(cx, |_, window, _| order_front_regardless(window));
             }
@@ -423,7 +434,8 @@ pub(crate) fn refresh_menus(cx: &mut App) {
     let state = menu_bar::MenuState {
         spellcheck: composer::spellcheck_enabled(cx),
         blygs: &blygs,
-        ..Default::default()
+        full_screen: menu_bar::full_screen(cx),
     };
     cx.set_menus(menu_bar::bar(platform_text::Platform::HERE, &state));
+    platform::give_appkit_the_services_menu();
 }

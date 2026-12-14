@@ -9,7 +9,10 @@
 //! app (`list`). Every item is a row of `keymap::table()`
 //! (`menu_bar_tests::menus_match_the_keymap_table`).
 
-use gpui_kit::{Menu, MenuItem};
+use std::cell::Cell;
+use std::rc::Rc;
+
+use gpui_kit::{Action, App, Global, Menu, MenuItem, SystemMenuType, Window, WindowHandle};
 
 use crate::platform_text::Platform;
 use crate::{about, ai, app, composer, update};
@@ -25,28 +28,70 @@ pub(crate) struct MenuState<'a> {
     pub full_screen: bool,
 }
 
+// The Mac's standard items (the HIG plan's `02:T1`–`T3`).
+gpui_kit::actions!(
+    blygger,
+    [
+        HideApp,
+        HideOthers,
+        ShowAll,
+        CloseWindow,
+        ToggleFullScreen,
+        Minimize,
+        Zoom,
+        BringAllToFront,
+    ]
+);
+
 /// The actions only the Mac's bar and keys have: on Windows the caption
 /// buttons and the system own them. `keymap` leaves their rows out of
 /// Windows' table.
-pub const MAC_ONLY_ACTIONS: &[&str] = &[];
+pub const MAC_ONLY_ACTIONS: &[&str] = &[
+    "HideApp",
+    "HideOthers",
+    "ShowAll",
+    "CloseWindow",
+    "ToggleFullScreen",
+    "Minimize",
+    "Zoom",
+    "BringAllToFront",
+];
 
-/// The Dock menu `p` shows (none on Windows).
+/// The Dock menu `p` shows (`02:T13`): a few commands worth reaching with
+/// Burrow in the back, each also in the bar (HIG *dock-menus*). None on
+/// Windows, where GPUI has no jump list.
 pub(crate) fn dock(p: Platform) -> Vec<MenuItem> {
-    let _ = p;
-    Vec::new()
+    match p {
+        Platform::Mac => vec![
+            MenuItem::action("New Post", app::NewDraft),
+            MenuItem::action("Quick Capture", app::ShowCapture),
+            MenuItem::action("Reading", app::reading::ShowReading),
+            MenuItem::action("Check All Feeds Now", app::reading::sources::CheckFeeds),
+        ],
+        Platform::Windows => Vec::new(),
+    }
 }
 
 /// The bar `p` shows.
+/// The Mac's adds a File menu (Close Window), a Window menu, and the app
+/// menu's and View's system items; Windows' is the tree it always had.
 pub(crate) fn bar(p: Platform, s: &MenuState) -> Vec<Menu> {
-    let _ = p;
-    vec![
-        burrow(p),
+    let mac = p == Platform::Mac;
+    let mut bar = vec![burrow(p)];
+    if mac {
+        bar.push(file());
+    }
+    bar.extend([
         edit(s.spellcheck),
         post(),
         blyg(s.blygs),
         view(p, s.full_screen),
-        help(),
-    ]
+    ]);
+    if mac {
+        bar.push(window());
+    }
+    bar.push(help());
+    bar
 }
 
 fn menu(name: &str, items: Vec<MenuItem>) -> Menu {
@@ -58,25 +103,32 @@ fn menu(name: &str, items: Vec<MenuItem>) -> Menu {
 }
 
 fn burrow(p: Platform) -> Menu {
-    let _ = p;
-    menu(
-        "Burrow",
-        vec![
-            // --- about --- (also in Help)
-            MenuItem::action("About Burrow", about::ShowAbout),
+    let mut items = vec![
+        // --- about --- (also in Help)
+        MenuItem::action("About Burrow", about::ShowAbout),
+        MenuItem::separator(),
+        MenuItem::action("Settings…", app::OpenSettings),
+        MenuItem::action("Check for Updates…", update::CheckForUpdates), // --- auto-update ---
+        MenuItem::action("Open Config File", app::OpenConfigFile),
+        MenuItem::action("Reload Config", app::ReloadConfig),
+        MenuItem::action("Quick Capture", app::ShowCapture),
+        MenuItem::separator(),
+        MenuItem::action("Connect…", app::switcher::ConnectBlyg),
+        MenuItem::action("Disconnect…", app::Disconnect),
+        MenuItem::separator(),
+    ];
+    if p == Platform::Mac {
+        items.extend([
+            MenuItem::os_submenu("Services", SystemMenuType::Services),
             MenuItem::separator(),
-            MenuItem::action("Settings…", app::OpenSettings),
-            MenuItem::action("Check for Updates…", update::CheckForUpdates), // --- auto-update ---
-            MenuItem::action("Open Config File", app::OpenConfigFile),
-            MenuItem::action("Reload Config", app::ReloadConfig),
-            MenuItem::action("Quick Capture", app::ShowCapture),
+            MenuItem::action("Hide Burrow", HideApp),
+            MenuItem::action("Hide Others", HideOthers),
+            MenuItem::action("Show All", ShowAll),
             MenuItem::separator(),
-            MenuItem::action("Connect…", app::switcher::ConnectBlyg),
-            MenuItem::action("Disconnect…", app::Disconnect),
-            MenuItem::separator(),
-            MenuItem::action("Quit Burrow", app::Quit),
-        ],
-    )
+        ]);
+    }
+    items.push(MenuItem::action("Quit Burrow", app::Quit));
+    menu("Burrow", items)
 }
 
 fn edit(spellcheck: bool) -> Menu {
@@ -270,36 +322,46 @@ fn blyg(blygs: &[app::switcher::Entry]) -> Menu {
 }
 
 fn view(p: Platform, full_screen: bool) -> Menu {
-    let _ = (p, full_screen);
-    menu(
-        "View",
-        vec![
-            // --- full editor ---
-            MenuItem::action("Write", app::studio::ViewWrite),
-            MenuItem::action("List + Editor + Preview", app::studio::ViewSplit),
-            MenuItem::action("Full Editor", app::studio::ViewStudio),
-            MenuItem::action("Preview", app::TogglePreview),
-            MenuItem::action("Focus", app::focus::ToggleFocus), // --- focus ---
-            MenuItem::action("Quiet Writing", app::quiet::ToggleQuietWriting), // --- quiet ---
+    let mut items = vec![
+        // --- full editor ---
+        MenuItem::action("Write", app::studio::ViewWrite),
+        MenuItem::action("List + Editor + Preview", app::studio::ViewSplit),
+        MenuItem::action("Full Editor", app::studio::ViewStudio),
+        MenuItem::action("Preview", app::TogglePreview),
+        MenuItem::action("Focus", app::focus::ToggleFocus), // --- focus ---
+        MenuItem::action("Quiet Writing", app::quiet::ToggleQuietWriting), // --- quiet ---
+        MenuItem::separator(),
+        // --- palette ---
+        MenuItem::action("Command Palette…", app::command_palette::ShowPalette),
+        MenuItem::action("Nearby Thoughts", app::nearby::ToggleNearby), // --- nearby ---
+        MenuItem::separator(),
+        MenuItem::action("Bigger", app::FontBigger),
+        MenuItem::action("Smaller", app::FontSmaller),
+        MenuItem::action("Actual Size", app::FontReset),
+        // --- split ---
+        MenuItem::separator(),
+        MenuItem::action("Left Post", app::split::FocusLeftPost),
+        MenuItem::action("Right Post", app::split::FocusRightPost),
+        // --- browser ---
+        MenuItem::separator(),
+        MenuItem::action("Open Browser…", app::browser::OpenBrowser),
+        MenuItem::action("Show/Hide Browser Pane", app::browser::ToggleBrowser),
+        MenuItem::action("Notes", app::notes::ToggleNotes), // --- notes ---
+    ];
+    if p == Platform::Mac {
+        // The HIG's place for it: last in View. Its label says what
+        // choosing it does.
+        let label = if full_screen {
+            "Exit Full Screen"
+        } else {
+            "Enter Full Screen"
+        };
+        items.extend([
             MenuItem::separator(),
-            // --- palette ---
-            MenuItem::action("Command Palette…", app::command_palette::ShowPalette),
-            MenuItem::action("Nearby Thoughts", app::nearby::ToggleNearby), // --- nearby ---
-            MenuItem::separator(),
-            MenuItem::action("Bigger", app::FontBigger),
-            MenuItem::action("Smaller", app::FontSmaller),
-            MenuItem::action("Actual Size", app::FontReset),
-            // --- split ---
-            MenuItem::separator(),
-            MenuItem::action("Left Post", app::split::FocusLeftPost),
-            MenuItem::action("Right Post", app::split::FocusRightPost),
-            // --- browser ---
-            MenuItem::separator(),
-            MenuItem::action("Open Browser…", app::browser::OpenBrowser),
-            MenuItem::action("Show/Hide Browser Pane", app::browser::ToggleBrowser),
-            MenuItem::action("Notes", app::notes::ToggleNotes), // --- notes ---
-        ],
-    )
+            MenuItem::action(label, ToggleFullScreen),
+        ]);
+    }
+    menu("View", items)
 }
 
 /// --- onboarding ---
@@ -370,4 +432,163 @@ pub fn list(p: Platform) -> String {
         walk(&mut out, 1, "Dock", &dock, &|_| None);
     }
     out
+}
+
+/// The Mac's File menu: for now only Close Window (`02:T2`); New Post,
+/// Quick Capture and the OPML items move here with the menu restructure
+/// (`02:T7`).
+fn file() -> Menu {
+    menu("File", vec![MenuItem::action("Close Window", CloseWindow)])
+}
+
+/// The Mac's Window menu. GPUI makes a menu called Window the app's
+/// `windowsMenu`, so AppKit lists the open windows below these.
+fn window() -> Menu {
+    menu(
+        "Window",
+        vec![
+            MenuItem::action("Minimize", Minimize),
+            MenuItem::action("Zoom", Zoom),
+            MenuItem::separator(),
+            MenuItem::action("Bring All to Front", BringAllToFront),
+        ],
+    )
+}
+
+/// Registers what the Mac's own items do, and the Dock menu.
+pub(crate) fn init(cx: &mut App) {
+    cx.on_action(|_: &HideApp, cx| cx.hide());
+    cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
+    cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
+    cx.on_action(|_: &BringAllToFront, _| crate::platform::bring_all_to_front());
+    cx.on_action(|_: &Minimize, cx| in_front(cx, |w| w.minimize_window()));
+    cx.on_action(|_: &Zoom, cx| in_front(cx, |w| w.zoom_window()));
+    cx.on_action(|_: &ToggleFullScreen, cx| in_front(cx, |w| w.toggle_fullscreen()));
+    cx.on_action(|_: &CloseWindow, cx| close_main(cx));
+    // The Dock menu's commands, when no window took them: Burrow in the
+    // back, or its window closed.
+    to_main::<app::NewDraft>(cx);
+    to_main::<app::reading::ShowReading>(cx);
+    to_main::<app::reading::sources::CheckFeeds>(cx);
+    let dock = dock(Platform::HERE);
+    if !dock.is_empty() {
+        cx.set_dock_menu(dock);
+    }
+}
+
+/// Run `f` on the window in front, once the action that asked is done with
+/// it (a global action runs while its window is borrowed).
+fn in_front(cx: &mut App, f: impl FnOnce(&mut Window) + 'static) {
+    let Some(w) = cx.active_window() else {
+        return;
+    };
+    cx.defer(move |cx| {
+        let _ = w.update(cx, |_, window, _| f(window));
+    });
+}
+
+/// File › Close Window (⌘W): the main window only. The About window has its
+/// own ⌘W, and Quick Capture keeps what's typed in it until esc. Closing is
+/// safe: every edit is already saved, and the Dock icon opens it again
+/// (`on_reopen`).
+fn close_main(cx: &mut App) {
+    let (Some(main), Some(front)) = (crate::capture::main_window(cx), cx.active_window()) else {
+        return;
+    };
+    if main.window_id() != front.window_id() {
+        return;
+    }
+    cx.defer(move |cx| {
+        let _ = main.update(cx, |_, window, _| window.remove_window());
+    });
+}
+
+/// Opens the main window again (`open_main`), for the Dock menu's
+/// commands after File › Close Window. `main.rs` sets it.
+pub(crate) struct Reopen(pub Rc<dyn Fn(&mut App)>);
+
+impl Global for Reopen {}
+
+thread_local! {
+    /// Set while `to_main` hands an action to the main window, so an action
+    /// that window doesn't take falls through to nothing, not back here.
+    static HANDING: Cell<bool> = const { Cell::new(false) };
+}
+
+/// `A`, when no window took it, goes to the main window: opened again if
+/// it was closed, brought forward, and run there. One the main window was
+/// offered already (it's in front) and didn't take stays untaken.
+fn to_main<A: Action + Clone>(cx: &mut App) {
+    cx.on_action(|a: &A, cx| {
+        if HANDING.with(Cell::get) {
+            return;
+        }
+        let main = crate::capture::main_window(cx);
+        if let (Some(m), Some(front)) = (main, cx.active_window())
+            && m.window_id() == front.window_id()
+        {
+            return;
+        }
+        let action = a.boxed_clone();
+        cx.defer(move |cx| hand_to_main(action, cx));
+    });
+}
+
+fn hand_to_main(action: Box<dyn Action>, cx: &mut App) {
+    let alive = |cx: &mut App| {
+        crate::capture::main_window(cx).filter(|h| h.update(cx, |_, _, _| ()).is_ok())
+    };
+    let reopened = alive(cx).is_none();
+    if reopened && let Some(r) = cx.try_global::<Reopen>().map(|r| r.0.clone()) {
+        r(cx);
+    }
+    let Some(main) = alive(cx) else {
+        return;
+    };
+    cx.activate(true);
+    let _ = main.update(cx, |_, window, cx| {
+        window.activate_window();
+        let run = move |window: &mut Window, cx: &mut App| {
+            HANDING.with(|h| h.set(true));
+            window.dispatch_action(action, cx);
+            HANDING.with(|h| h.set(false));
+        };
+        if reopened {
+            // A new window has drawn nothing yet, so nothing in it would
+            // take the action: after its first frame.
+            window.on_next_frame(run);
+        } else {
+            run(window, cx);
+        }
+    });
+}
+
+/// Whether the main window is full screen, as View › Enter/Exit Full Screen
+/// last heard.
+#[derive(Default)]
+struct FullScreen(bool);
+
+impl Global for FullScreen {}
+
+pub(crate) fn full_screen(cx: &App) -> bool {
+    cx.try_global::<FullScreen>().is_some_and(|f| f.0)
+}
+
+/// Keep View › Enter/Exit Full Screen in step with the main window: going
+/// in or out of full screen resizes it.
+pub(crate) fn follow_full_screen(main: WindowHandle<crate::app::MainView>, cx: &mut App) {
+    let _ = main.update(cx, |_, window, cx| {
+        heard_full_screen(window.is_fullscreen(), cx);
+        cx.observe_window_bounds(window, |_, window, cx| {
+            heard_full_screen(window.is_fullscreen(), cx)
+        })
+        .detach();
+    });
+}
+
+fn heard_full_screen(on: bool, cx: &mut App) {
+    if full_screen(cx) != on {
+        cx.set_global(FullScreen(on));
+        cx.defer(crate::refresh_menus);
+    }
 }

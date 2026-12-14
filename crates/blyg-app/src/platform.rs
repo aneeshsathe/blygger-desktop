@@ -141,6 +141,110 @@ pub fn menu_open(cx: &gpui_kit::App) -> bool {
     }
 }
 
+/// Window › Bring All to Front: AppKit's `arrangeInFront:`, which GPUI has
+/// no call for. Nothing elsewhere (Windows has no such item).
+#[cfg(target_os = "macos")]
+#[expect(unsafe_code, reason = "Cocoa FFI: NSApplication's arrangeInFront:")]
+pub fn bring_all_to_front() {
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send};
+    // SAFETY: plain AppKit calls on the main thread (a GPUI action), with a
+    // nil check; arrangeInFront: takes any sender, nil included.
+    unsafe {
+        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        if !app.is_null() {
+            let _: () = msg_send![app, arrangeInFront: std::ptr::null_mut::<AnyObject>()];
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn bring_all_to_front() {}
+
+/// AppKit adds an Enter Full Screen item of its own to a menu called View,
+/// and ours (View › Enter Full Screen, `menu_bar`) would show twice. The
+/// default `NSFullScreenMenuItemEverywhere = NO` stops it. It's registered,
+/// not saved, so a `defaults write` still wins. Before the app starts.
+#[cfg(target_os = "macos")]
+#[expect(unsafe_code, reason = "Cocoa FFI: NSUserDefaults' registerDefaults:")]
+pub fn one_full_screen_item() {
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send};
+    // SAFETY: Foundation calls with nil checks; the C string is static and
+    // NUL-terminated, and the objects are autoreleased by their makers.
+    unsafe {
+        let key: *mut AnyObject = msg_send![
+            class!(NSString),
+            stringWithUTF8String: c"NSFullScreenMenuItemEverywhere".as_ptr()
+        ];
+        let no: *mut AnyObject = msg_send![class!(NSNumber), numberWithBool: false];
+        if key.is_null() || no.is_null() {
+            return;
+        }
+        let dict: *mut AnyObject =
+            msg_send![class!(NSDictionary), dictionaryWithObject: no, forKey: key];
+        let defaults: *mut AnyObject = msg_send![class!(NSUserDefaults), standardUserDefaults];
+        if !dict.is_null() && !defaults.is_null() {
+            let _: () = msg_send![defaults, registerDefaults: dict];
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn one_full_screen_item() {}
+
+/// Burrow › Services: GPUI hands `setServicesMenu:` the Services *item*
+/// (gpui-pre-macos `create_menu_item`, `SystemMenuType::Services`), where
+/// AppKit wants the menu it fills. Give AppKit that item's submenu, after
+/// each `set_menus`. Nothing elsewhere.
+#[cfg(target_os = "macos")]
+#[expect(
+    unsafe_code,
+    reason = "Cocoa FFI: NSApplication's setServicesMenu: with the right object"
+)]
+pub fn give_appkit_the_services_menu() {
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send};
+    // SAFETY: AppKit calls on the main thread, each result nil-checked, and
+    // the index checked against the count (itemAtIndex: raises past it).
+    unsafe {
+        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        if app.is_null() {
+            return;
+        }
+        let bar: *mut AnyObject = msg_send![app, mainMenu];
+        if bar.is_null() {
+            return;
+        }
+        let count: isize = msg_send![bar, numberOfItems];
+        if count < 1 {
+            return;
+        }
+        let app_item: *mut AnyObject = msg_send![bar, itemAtIndex: 0isize];
+        let app_menu: *mut AnyObject = if app_item.is_null() {
+            return;
+        } else {
+            msg_send![app_item, submenu]
+        };
+        let title: *mut AnyObject =
+            msg_send![class!(NSString), stringWithUTF8String: c"Services".as_ptr()];
+        if app_menu.is_null() || title.is_null() {
+            return;
+        }
+        let item: *mut AnyObject = msg_send![app_menu, itemWithTitle: title];
+        if item.is_null() {
+            return;
+        }
+        let services: *mut AnyObject = msg_send![item, submenu];
+        if !services.is_null() {
+            let _: () = msg_send![app, setServicesMenu: services];
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn give_appkit_the_services_menu() {}
+
 /// Off macOS the taskbar and window icon is embedded in the executable.
 #[cfg(not(target_os = "macos"))]
 pub fn set_dock_icon_unless_bundled() {}

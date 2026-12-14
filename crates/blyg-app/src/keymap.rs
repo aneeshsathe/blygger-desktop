@@ -23,6 +23,9 @@ use gpui_kit::{
 };
 
 use crate::app::ShowCapture; // --- buttons ---
+use crate::menu_bar::{
+    BringAllToFront, CloseWindow, HideApp, HideOthers, Minimize, ShowAll, ToggleFullScreen, Zoom,
+};
 
 use crate::ai::{AiGenerate, AiShorten}; // --- AI ---
 
@@ -511,6 +514,54 @@ pub fn mac_table() -> Vec<Keybind> {
             None
         ),
         kb!("cmd-q", Global, Quit, "Quit", Some("Burrow › Quit Burrow")),
+        // The Mac's standard items (`menu_bar::MAC_ONLY_ACTIONS`: Windows'
+        // table leaves them out, and its caption buttons do the window's).
+        kb!(
+            "cmd-h",
+            Global,
+            HideApp,
+            "Hide Burrow",
+            Some("Burrow › Hide Burrow")
+        ),
+        kb!(
+            "alt-cmd-h",
+            Global,
+            HideOthers,
+            "Hide the other apps",
+            Some("Burrow › Hide Others")
+        ),
+        menu_only!(ShowAll, "Show every hidden app", "Burrow › Show All"),
+        kb!(
+            "cmd-w",
+            Main,
+            CloseWindow,
+            "Close the main window (the Dock icon opens it again)",
+            Some("File › Close Window")
+        ),
+        kb!(
+            "ctrl-cmd-f",
+            Global,
+            ToggleFullScreen,
+            "Full screen on/off",
+            Some("View › Enter Full Screen")
+        ),
+        kb!(
+            "cmd-m",
+            Global,
+            Minimize,
+            "Minimize the window into the Dock",
+            Some("Window › Minimize")
+        ),
+        menu_only!(
+            Zoom,
+            "Zoom the window (as large as it goes, and back)",
+            "Window › Zoom"
+        ),
+        menu_only!(
+            BringAllToFront,
+            "Bring all of Burrow's windows to the front",
+            "Window › Bring All to Front"
+        ),
         kb!(
             "ctrl-alt-cmd-o",
             Main,
@@ -2159,15 +2210,17 @@ pub const WINDOWS_RESERVED: &[(&str, &str, Option<&str>)] = &[
 ];
 
 /// macOS shortcuts the system (or every Mac app) owns. An entry's action is
-/// the only one of ours allowed on that key (⌘Q is our Quit).
+/// one of ours allowed on that key (⌘Q is our Quit); a key's entries list
+/// all of them (⌘W closes the About window and the main window).
 #[cfg(all(test, not(target_os = "windows")))]
 pub const RESERVED: &[(&str, &str, Option<&str>)] = &[
     ("cmd-q", "Quit", Some("Quit")),
     // The About window's own close.
     ("cmd-w", "Close window", Some("CloseAbout")),
-    ("cmd-h", "Hide app", None),
-    ("cmd-alt-h", "Hide others", None),
-    ("cmd-m", "Minimize", None),
+    ("cmd-w", "Close window", Some("CloseWindow")),
+    ("cmd-h", "Hide app", Some("HideApp")),
+    ("cmd-alt-h", "Hide others", Some("HideOthers")),
+    ("cmd-m", "Minimize", Some("Minimize")),
     ("cmd-tab", "App switcher", None),
     ("cmd-shift-tab", "App switcher", None),
     ("cmd-`", "Cycle windows", None),
@@ -2175,7 +2228,7 @@ pub const RESERVED: &[(&str, &str, Option<&str>)] = &[
     ("ctrl-cmd-space", "Emoji & symbols", None),
     ("cmd-alt-escape", "Force quit", None),
     ("ctrl-cmd-q", "Lock screen", None),
-    ("ctrl-cmd-f", "Full screen", None),
+    ("ctrl-cmd-f", "Full screen", Some("ToggleFullScreen")),
     ("cmd-shift-3", "Screenshot", None),
     ("cmd-shift-4", "Screenshot", None),
     ("cmd-shift-5", "Screenshot", None),
@@ -2504,13 +2557,13 @@ mod tests {
     #[test]
     fn no_reserved_macos_shortcuts() {
         for k in live() {
-            if let Some((_, what, allowed)) = RESERVED
+            let entries: Vec<_> = RESERVED
                 .iter()
-                .find(|(r, _, _)| normalize(r) == normalize(k.key))
-            {
-                assert_eq!(
-                    Some(k.action),
-                    *allowed,
+                .filter(|(r, _, _)| normalize(r) == normalize(k.key))
+                .collect();
+            if let Some((_, what, _)) = entries.first() {
+                assert!(
+                    entries.iter().any(|(_, _, a)| *a == Some(k.action)),
                     "{} is macOS's {what}; don't bind {} to it",
                     k.key,
                     k.action

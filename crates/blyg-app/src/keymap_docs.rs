@@ -66,6 +66,8 @@ fn render() -> String {
             // `keymap::WINDOWS_KEYLESS`: bound on macOS only.
             let label = if WINDOWS_KEYLESS.contains(&k.action) {
                 format!("{} (no key on Windows, where it would be AltGr+Z)", k.label)
+            } else if crate::menu_bar::MAC_ONLY_ACTIONS.contains(&k.action) {
+                format!("{} (macOS only)", k.label)
             } else {
                 k.label.to_string()
             };
@@ -84,9 +86,14 @@ fn render() -> String {
     if !menu_only.is_empty() {
         out.push_str("\n### In the menus, without a key\n\n| What it does | Menu |\n|---|---|\n");
         for k in menu_only {
+            let label = if crate::menu_bar::MAC_ONLY_ACTIONS.contains(&k.action) {
+                format!("{} (macOS only)", k.label)
+            } else {
+                k.label.to_string()
+            };
             out.push_str(&format!(
                 "| {} | {} |\n",
-                cell(k.label),
+                cell(&label),
                 cell(k.menu.unwrap_or(""))
             ));
         }
