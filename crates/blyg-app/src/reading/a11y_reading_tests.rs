@@ -391,3 +391,195 @@ fn the_sources_menu_is_a_menu_of_named_items(cx: &mut TestAppContext) {
     assert_eq!(got, labels);
     assert!(items.iter().all(|a| has_click(a)));
 }
+
+/// The element id of the node `key` names.
+fn element_id(t: &Value, key: &str) -> String {
+    t["nodes"][key]["element_id"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// The triangle's 20-point box only pads the glyph: a right-click there
+/// opens the folder's menu, and a folder dragged from one triangle and
+/// dropped on another lands where the row would take it (review of
+/// HIG 01:A13: `min_hit_target`'s mouse block un-hovered the row).
+#[gpui_kit::test]
+fn the_folder_triangle_passes_right_clicks_and_drops_to_its_row(cx: &mut TestAppContext) {
+    let (view, cx) = setup(cx, ReadMode::Reader);
+    let friends = crate::test_wait::still(cx, "src-disclose-fld-friends").center();
+    cx.simulate_mouse_down(friends, gpui_kit::MouseButton::Right, Modifiers::none());
+    cx.simulate_mouse_up(friends, gpui_kit::MouseButton::Right, Modifiers::none());
+    settle(cx);
+    let target = view.read_with(cx, |v, _| {
+        v.reading.src_menu.as_ref().map(|m| m.target.clone())
+    });
+    assert!(
+        matches!(&target, Some(super::sources::MenuTarget::Folder(f)) if f == FOLDER_FRIENDS),
+        "a right-click on the triangle opens its folder's menu: {target:?}"
+    );
+    view.update(cx, |v, cx| {
+        v.reading.src_menu = None;
+        cx.notify()
+    });
+    settle(cx);
+
+    let order = |view: &Entity<MainView>, cx: &mut VisualTestContext| {
+        view.read_with(cx, |v, _| {
+            v.reading
+                .folders
+                .iter()
+                .map(|f| f.id.clone())
+                .collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(order(&view, cx), [FOLDER_FRIENDS, FOLDER_GARDENS]);
+    let gardens = crate::test_wait::still(cx, "src-disclose-fld-gardens").center();
+    let friends = crate::test_wait::still(cx, "src-disclose-fld-friends").center();
+    cx.simulate_mouse_down(gardens, gpui_kit::MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(
+        friends,
+        Some(gpui_kit::MouseButton::Left),
+        Modifiers::none(),
+    );
+    cx.simulate_mouse_move(
+        friends,
+        Some(gpui_kit::MouseButton::Left),
+        Modifiers::none(),
+    );
+    cx.simulate_mouse_up(friends, gpui_kit::MouseButton::Left, Modifiers::none());
+    settle(cx);
+    assert_eq!(
+        order(&view, cx),
+        [FOLDER_GARDENS, FOLDER_FRIENDS],
+        "a folder dragged from its triangle and dropped on another's moves"
+    );
+}
+
+/// A folder's tree item says its state in words too, and offers the
+/// press that changes it: Collapse while open, Expand while shut.
+#[gpui_kit::test]
+fn a_folder_item_offers_expand_and_collapse(cx: &mut TestAppContext) {
+    let (view, cx) = setup(cx, ReadMode::Reader);
+    let t = tree(cx);
+    let (_, friends) = named(&t, "TreeItem", "Friends");
+    assert_eq!(friends["description"], "expanded", "{friends}");
+    let acts = friends["on_action"].to_string();
+    assert!(
+        acts.contains("Collapse") && !acts.contains("Expand"),
+        "{acts}"
+    );
+    view.update(cx, |v, cx| {
+        v.reading.collapsed.insert(FOLDER_FRIENDS.into());
+        cx.notify()
+    });
+    settle(cx);
+    let t = tree(cx);
+    let (_, friends) = named(&t, "TreeItem", "Friends");
+    assert_eq!(friends["description"], "collapsed", "{friends}");
+    let acts = friends["on_action"].to_string();
+    assert!(
+        acts.contains("Expand") && !acts.contains("Collapse"),
+        "{acts}"
+    );
+}
+
+/// The hopper picker: a list whose rows keep their hoppers' names (a
+/// toggled state would take the name's place on macOS), say in words
+/// whether the post is in each, are keyed by the hopper, and follow the
+/// keyboard's cursor inside a dialog that holds the focus.
+#[gpui_kit::test]
+fn the_hopper_pickers_rows_are_named_keyed_and_followed(cx: &mut TestAppContext) {
+    use blyg_core::{RemoteId, SubId};
+    let (view, cx) = setup(cx, ReadMode::Reader);
+    view.update_in(cx, |v, window, cx| {
+        v.open_hopper_picker_for(
+            (SubId::from("sub-ada"), RemoteId::from(ADA_FINISHED)),
+            "Finished".into(),
+            window,
+            cx,
+        )
+    });
+    settle(cx);
+    let names: Vec<String> = view.read_with(cx, |v, _| {
+        v.reading.hoppers.iter().map(|h| h.name.clone()).collect()
+    });
+    let slow = view.read_with(cx, |v, _| {
+        v.reading
+            .hoppers
+            .iter()
+            .position(|h| h.id == HOPPER_SLOW)
+            .expect("the slow hopper")
+    });
+    let t = tree(cx);
+    let (list, _) = named(&t, "ListBox", "Hoppers");
+    let rows: Vec<String> = descendants(&t, list)
+        .into_iter()
+        .filter(|k| t["nodes"][k]["aria"]["role"] == "ListBoxOption")
+        .collect();
+    assert_eq!(rows.len(), names.len() + 1, "the hoppers and New Hopper…");
+    for k in &rows {
+        let a = &t["nodes"][k]["aria"];
+        assert!(a.get("toggled").is_none(), "no toggled state: {a}");
+        let pos = a["position_in_set"].as_u64().expect("a position") as usize - 1;
+        if pos < names.len() {
+            assert_eq!(a["label"], names[pos], "{a}");
+            let held = if pos == slow { "in it" } else { "not in it" };
+            assert_eq!(a["description"], held, "{a}");
+        }
+    }
+    let slow_key = rows
+        .iter()
+        .find(|k| t["nodes"][*k]["aria"]["label"] == names[slow])
+        .expect("the slow row");
+    assert!(
+        element_id(&t, slow_key).contains(HOPPER_SLOW),
+        "keyed by the hopper: {}",
+        element_id(&t, slow_key)
+    );
+    let cursor = t["active_descendant_focus"].as_str().expect("a cursor row");
+    assert_eq!(t["nodes"][cursor]["aria"]["position_in_set"], 1);
+    cx.simulate_keystrokes("down");
+    settle(cx);
+    let t = tree(cx);
+    let cursor = t["active_descendant_focus"].as_str().expect("a cursor row");
+    assert_eq!(t["nodes"][cursor]["aria"]["position_in_set"], 2);
+}
+
+/// A confirm sheet: the dialog asks its question in its description, and
+/// the focus it takes is a node inside it.
+#[gpui_kit::test]
+fn a_confirm_sheet_asks_in_its_dialog_and_holds_the_focus(cx: &mut TestAppContext) {
+    let (view, cx) = setup(cx, ReadMode::Reader);
+    view.update_in(cx, |v, window, cx| {
+        v.open_hopper_confirm(
+            HOPPER_SLOW.into(),
+            super::hoppers::Confirm::Delete,
+            window,
+            cx,
+        )
+    });
+    settle(cx);
+    let t = tree(cx);
+    let dialog = with_role(&t, "Dialog");
+    let [(key, a)] = dialog.as_slice() else {
+        panic!("one dialog: {dialog:?}")
+    };
+    assert!(
+        a["label"]
+            .as_str()
+            .is_some_and(|l| l.starts_with("Delete the hopper")),
+        "{a}"
+    );
+    assert!(
+        a["description"]
+            .as_str()
+            .is_some_and(|d| d.contains("only the collection goes")),
+        "the question is in the dialog: {a}"
+    );
+    let focus = t["gpui_focus"].as_str().expect("the focus is in the tree");
+    assert!(
+        descendants(&t, key).iter().any(|k| k == focus),
+        "the focus {focus} is inside the dialog"
+    );
+}
