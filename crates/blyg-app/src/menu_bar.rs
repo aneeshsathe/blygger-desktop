@@ -9,10 +9,9 @@
 //! app (`list`). Every item is a row of `keymap::table()`
 //! (`menu_bar_tests::menus_match_the_keymap_table`).
 
-use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui_kit::{Action, App, Global, Menu, MenuItem, SystemMenuType, Window, WindowHandle};
+use gpui_kit::{Action, App, Focusable as _, Global, Menu, MenuItem, SystemMenuType, WindowHandle};
 
 use crate::platform_text::Platform;
 use crate::{about, ai, app, composer, update};
@@ -42,6 +41,10 @@ gpui_kit::actions!(
         BringAllToFront,
     ]
 );
+
+/// The system's Services submenu of the Burrow menu, by its title
+/// (`platform::give_appkit_the_services_menu` finds it by this).
+pub const SERVICES: &str = "Services";
 
 /// The actions only the Mac's bar and keys have: on Windows the caption
 /// buttons and the system own them. `keymap` leaves their rows out of
@@ -119,7 +122,7 @@ fn burrow(p: Platform) -> Menu {
     ];
     if p == Platform::Mac {
         items.extend([
-            MenuItem::os_submenu("Services", SystemMenuType::Services),
+            MenuItem::os_submenu(SERVICES, SystemMenuType::Services),
             MenuItem::separator(),
             MenuItem::action("Hide Burrow", HideApp),
             MenuItem::action("Hide Others", HideOthers),
@@ -455,52 +458,27 @@ fn window() -> Menu {
     )
 }
 
-/// Registers what the Mac's own items do, and the Dock menu.
+/// Registers what the Mac's app-wide items do, and the Dock menu. The
+/// window items (Close Window, Minimize, Zoom, full screen) are the main
+/// window's own actions (`MainView::window_actions`), so the menu greys them
+/// out where the window in front can't take them.
 pub(crate) fn init(cx: &mut App) {
     cx.on_action(|_: &HideApp, cx| cx.hide());
     cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
     cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
     cx.on_action(|_: &BringAllToFront, _| crate::platform::bring_all_to_front());
-    cx.on_action(|_: &Minimize, cx| in_front(cx, |w| w.minimize_window()));
-    cx.on_action(|_: &Zoom, cx| in_front(cx, |w| w.zoom_window()));
-    cx.on_action(|_: &ToggleFullScreen, cx| in_front(cx, |w| w.toggle_fullscreen()));
-    cx.on_action(|_: &CloseWindow, cx| close_main(cx));
     // The Dock menu's commands, when no window took them: Burrow in the
-    // back, or its window closed.
-    to_main::<app::NewDraft>(cx);
-    to_main::<app::reading::ShowReading>(cx);
-    to_main::<app::reading::sources::CheckFeeds>(cx);
+    // back, or its window closed. macOS only: Windows has no Dock menu,
+    // and its handling of these actions stays as it was.
+    if Platform::HERE == Platform::Mac {
+        to_main::<app::NewDraft>(cx);
+        to_main::<app::reading::ShowReading>(cx);
+        to_main::<app::reading::sources::CheckFeeds>(cx);
+    }
     let dock = dock(Platform::HERE);
     if !dock.is_empty() {
         cx.set_dock_menu(dock);
     }
-}
-
-/// Run `f` on the window in front, once the action that asked is done with
-/// it (a global action runs while its window is borrowed).
-fn in_front(cx: &mut App, f: impl FnOnce(&mut Window) + 'static) {
-    let Some(w) = cx.active_window() else {
-        return;
-    };
-    cx.defer(move |cx| {
-        let _ = w.update(cx, |_, window, _| f(window));
-    });
-}
-
-/// File › Close Window (⌘W): the main window only. The About window has its
-/// own ⌘W, and Quick Capture keeps what's typed in it until esc. Closing is
-/// safe: every edit is already saved, and the Dock icon opens it again
-/// (`on_reopen`).
-fn close_main(cx: &mut App) {
-    let (Some(main), Some(front)) = (crate::capture::main_window(cx), cx.active_window()) else {
-        return;
-    };
-    if main.window_id() != front.window_id() {
-        return;
-    }
-    cx.defer(move |cx| {
-        let _ = main.update(cx, |_, window, _| window.remove_window());
-    });
 }
 
 /// Opens the main window again (`open_main`), for the Dock menu's
@@ -509,20 +487,12 @@ pub(crate) struct Reopen(pub Rc<dyn Fn(&mut App)>);
 
 impl Global for Reopen {}
 
-thread_local! {
-    /// Set while `to_main` hands an action to the main window, so an action
-    /// that window doesn't take falls through to nothing, not back here.
-    static HANDING: Cell<bool> = const { Cell::new(false) };
-}
-
 /// `A`, when no window took it, goes to the main window: opened again if
-/// it was closed, brought forward, and run there. One the main window was
-/// offered already (it's in front) and didn't take stays untaken.
-fn to_main<A: Action + Clone>(cx: &mut App) {
+/// it was closed, brought forward (out of the Dock if minimized), and run
+/// there if the main window takes it. One the main window was offered
+/// already (it's in front) stays untaken.
+pub(crate) fn to_main<A: Action + Clone>(cx: &mut App) {
     cx.on_action(|a: &A, cx| {
-        if HANDING.with(Cell::get) {
-            return;
-        }
         let main = crate::capture::main_window(cx);
         if let (Some(m), Some(front)) = (main, cx.active_window())
             && m.window_id() == front.window_id()
@@ -546,19 +516,21 @@ fn hand_to_main(action: Box<dyn Action>, cx: &mut App) {
         return;
     };
     cx.activate(true);
-    let _ = main.update(cx, |_, window, cx| {
+    let _ = main.update(cx, |view, window, cx| {
+        crate::platform::deminiaturize(window);
         window.activate_window();
-        let run = move |window: &mut Window, cx: &mut App| {
-            HANDING.with(|h| h.set(true));
+        // Only an action the main window takes: `dispatch_action` runs
+        // later, and one it doesn't take would come back to `to_main`. A
+        // window just opened may have its focus on something it hasn't
+        // drawn yet, so ask its root, and start the action there.
+        if window.is_action_available(&*action, cx) {
             window.dispatch_action(action, cx);
-            HANDING.with(|h| h.set(false));
-        };
-        if reopened {
-            // A new window has drawn nothing yet, so nothing in it would
-            // take the action: after its first frame.
-            window.on_next_frame(run);
         } else {
-            run(window, cx);
+            let root = view.focus_handle(cx);
+            if window.is_action_available_in(&*action, &root) {
+                window.focus(&root, cx);
+                window.dispatch_action(action, cx);
+            }
         }
     });
 }
@@ -574,8 +546,24 @@ pub(crate) fn full_screen(cx: &App) -> bool {
     cx.try_global::<FullScreen>().is_some_and(|f| f.0)
 }
 
+/// How many times the menu bar was built (`crate::refresh_menus`).
+#[derive(Default)]
+struct Builds(usize);
+
+impl Global for Builds {}
+
+pub(crate) fn built(cx: &mut App) {
+    cx.default_global::<Builds>().0 += 1;
+}
+
+#[cfg(test)]
+pub(crate) fn builds(cx: &App) -> usize {
+    cx.try_global::<Builds>().map_or(0, |b| b.0)
+}
+
 /// Keep View › Enter/Exit Full Screen in step with the main window: going
-/// in or out of full screen resizes it.
+/// in or out of full screen resizes it, coming back to it may find it
+/// changed, and closing it ends it.
 pub(crate) fn follow_full_screen(main: WindowHandle<crate::app::MainView>, cx: &mut App) {
     let _ = main.update(cx, |_, window, cx| {
         heard_full_screen(window.is_fullscreen(), cx);
@@ -583,7 +571,17 @@ pub(crate) fn follow_full_screen(main: WindowHandle<crate::app::MainView>, cx: &
             heard_full_screen(window.is_fullscreen(), cx)
         })
         .detach();
+        cx.observe_window_activation(window, |_, window, cx| {
+            heard_full_screen(window.is_fullscreen(), cx)
+        })
+        .detach();
+        cx.on_release(|_, cx| heard_full_screen(false, cx)).detach();
     });
+}
+
+/// The main window is closing (File › Close Window).
+pub(crate) fn main_closed(cx: &mut App) {
+    heard_full_screen(false, cx);
 }
 
 fn heard_full_screen(on: bool, cx: &mut App) {

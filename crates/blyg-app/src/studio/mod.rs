@@ -840,6 +840,18 @@ impl MainView {
         cx.notify();
     }
 
+    /// View › Write, List + Editor + Preview and Full Editor, on the main
+    /// window's root (`app.rs`).
+    pub(in crate::app) fn studio_view_actions(
+        &self,
+        d: Stateful<Div>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        d.on_action(cx.listener(Self::view_write))
+            .on_action(cx.listener(Self::view_split))
+            .on_action(cx.listener(Self::view_studio))
+    }
+
     pub(super) fn view_write(&mut self, _: &ViewWrite, _: &mut Window, cx: &mut Context<Self>) {
         self.studio_set_view(ViewMode::Write, cx);
     }

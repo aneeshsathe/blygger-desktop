@@ -437,5 +437,6 @@ pub(crate) fn refresh_menus(cx: &mut App) {
         full_screen: menu_bar::full_screen(cx),
     };
     cx.set_menus(menu_bar::bar(platform_text::Platform::HERE, &state));
+    menu_bar::built(cx);
     platform::give_appkit_the_services_menu();
 }

@@ -531,11 +531,12 @@ pub fn mac_table() -> Vec<Keybind> {
             Some("Burrow › Hide Others")
         ),
         menu_only!(ShowAll, "Show every hidden app", "Burrow › Show All"),
+        // Global so Quick Capture's panel gets it too (it keeps the note).
         kb!(
             "cmd-w",
-            Main,
+            Global,
             CloseWindow,
-            "Close the main window (the Dock icon opens it again)",
+            "Close the main window (the Dock icon opens it again); in quick capture, keep the note",
             Some("File › Close Window")
         ),
         kb!(

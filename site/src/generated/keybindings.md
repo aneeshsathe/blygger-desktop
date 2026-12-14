@@ -11,6 +11,7 @@
 | ⌘Q | Quit | Burrow › Quit Burrow |
 | ⌘H | Hide Burrow (macOS only) | Burrow › Hide Burrow |
 | ⌥⌘H | Hide the other apps (macOS only) | Burrow › Hide Others |
+| ⌘W | Close the main window (the Dock icon opens it again); in quick capture, keep the note (macOS only) | File › Close Window |
 | ⌃⌘F | Full screen on/off (macOS only) | View › Enter Full Screen |
 | ⌘M | Minimize the window into the Dock (macOS only) | Window › Minimize |
 | ⌘D | Make draft (a scratch note → a draft on the blyg) | Post › Make Draft |
@@ -31,7 +32,6 @@
 | ⌘+ | Bigger text |  |
 | ⌘- | Smaller text | View › Smaller |
 | ⌘0 | Actual size | View › Actual Size |
-| ⌘W | Close the main window (the Dock icon opens it again) (macOS only) | File › Close Window |
 | ⌘1 | Write: list + editor | View › Write |
 | ⌘2 | List + editor + preview | View › List + Editor + Preview |
 | ⌘3 | Full editor: editor + preview | View › Full Editor |

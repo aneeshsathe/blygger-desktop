@@ -8,10 +8,10 @@ use std::time::Instant;
 
 use blyg_core::config::MemoryTokenStore;
 use blyg_core::{Backend, ConfigStore};
-use tempfile::TempDir;
 use gpui_kit::{
     Action, AnyWindowHandle, App, TestAppContext, VisualTestContext, WindowHandle, px, size,
 };
+use tempfile::TempDir;
 
 use crate::app::{MainView, Mode};
 use crate::connection::{Connection, SwitchBackend};
@@ -93,7 +93,10 @@ fn close_window_closes_the_main_window(cx: &mut TestAppContext) {
     let vcx = &mut VisualTestContext::from_window(main.into(), cx);
     vcx.dispatch_action(CloseWindow);
     vcx.run_until_parked();
-    assert!(!alive(main, cx), "File › Close Window left the main window open");
+    assert!(
+        !alive(main, cx),
+        "File › Close Window left the main window open"
+    );
 }
 
 /// Choosing Close Window with About in front reaches About, which doesn't
@@ -125,7 +128,12 @@ fn the_window_items_are_the_main_windows(cx: &mut TestAppContext) {
         assert!(offers(main, a, cx), "main doesn't offer {}", a.name());
     }
     let about = about(cx);
-    for a in [&Minimize as &dyn Action, &Zoom, &ToggleFullScreen, &CloseWindow] {
+    for a in [
+        &Minimize as &dyn Action,
+        &Zoom,
+        &ToggleFullScreen,
+        &CloseWindow,
+    ] {
         assert!(!offers(about, a, cx), "About offers {}", a.name());
     }
 }
@@ -187,7 +195,9 @@ fn the_capture_panel_keeps_the_window_keys(cx: &mut TestAppContext) {
 }
 
 /// A Dock command after File › Close Window opens the main window again
-/// and runs there: New Post leaves it editing a new post.
+/// and runs there: New Post leaves it editing a new post. (The test
+/// platform keeps a closed window as the active one, so the command is sent
+/// from About.)
 #[gpui_kit::test]
 fn a_dock_command_reopens_the_main_window_and_runs(cx: &mut TestAppContext) {
     let (_, main, _dir) = launch(cx);
@@ -195,13 +205,20 @@ fn a_dock_command_reopens_the_main_window_and_runs(cx: &mut TestAppContext) {
     vcx.dispatch_action(CloseWindow);
     vcx.run_until_parked();
     assert!(!alive(main, cx));
-    cx.update(|cx| cx.dispatch_action(&crate::app::NewDraft));
-    cx.run_until_parked();
+    // The command reaches the window in front (About here; on a Mac with no
+    // window, the app), which doesn't take it.
+    let about = about(cx);
+    let vcx = &mut VisualTestContext::from_window(about, cx);
+    vcx.dispatch_action(crate::app::NewDraft);
+    vcx.run_until_parked();
     let again = cx
         .update(|cx| crate::capture::main_window(cx))
         .expect("a main window");
     assert_ne!(again, main, "no new main window");
-    assert!(alive(again, cx), "the Dock's New Post didn't reopen the window");
+    assert!(
+        alive(again, cx),
+        "the Dock's New Post didn't reopen the window"
+    );
     assert_eq!(
         again.update(cx, |v, _, _| v.mode).unwrap(),
         Mode::Edit,

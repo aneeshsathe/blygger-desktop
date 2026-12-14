@@ -203,6 +203,10 @@ pub fn one_full_screen_item() {}
     reason = "Cocoa FFI: NSApplication's setServicesMenu: with the right object"
 )]
 pub fn give_appkit_the_services_menu() {
+    // Tests run off the main thread, where AppKit mustn't be touched.
+    if cfg!(test) {
+        return;
+    }
     use objc2::runtime::AnyObject;
     use objc2::{class, msg_send};
     // SAFETY: AppKit calls on the main thread, each result nil-checked, and
@@ -226,8 +230,11 @@ pub fn give_appkit_the_services_menu() {
         } else {
             msg_send![app_item, submenu]
         };
+        let Ok(name) = std::ffi::CString::new(crate::menu_bar::SERVICES) else {
+            return;
+        };
         let title: *mut AnyObject =
-            msg_send![class!(NSString), stringWithUTF8String: c"Services".as_ptr()];
+            msg_send![class!(NSString), stringWithUTF8String: name.as_ptr()];
         if app_menu.is_null() || title.is_null() {
             return;
         }
@@ -244,6 +251,40 @@ pub fn give_appkit_the_services_menu() {
 
 #[cfg(not(target_os = "macos"))]
 pub fn give_appkit_the_services_menu() {}
+
+/// Take `window` out of the Dock if it's minimized (a Dock menu command
+/// for it). GPUI's `activate_window` only orders it front.
+#[cfg(target_os = "macos")]
+#[expect(unsafe_code, reason = "Cocoa FFI: NSWindow's deminiaturize:")]
+pub fn deminiaturize(window: &gpui_kit::Window) {
+    use objc2::msg_send;
+    use objc2::runtime::AnyObject;
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    if cfg!(test) {
+        return;
+    }
+    let Ok(handle) = HasWindowHandle::window_handle(window) else {
+        return;
+    };
+    if let RawWindowHandle::AppKit(h) = handle.as_raw() {
+        let view = h.ns_view.as_ptr() as *mut AnyObject;
+        // SAFETY: ns_view is a live NSView owned by this window; we're on
+        // the main thread (GPUI's foreground executor); nil-checked.
+        unsafe {
+            let ns_window: *mut AnyObject = msg_send![view, window];
+            if ns_window.is_null() {
+                return;
+            }
+            let minimized: bool = msg_send![ns_window, isMiniaturized];
+            if minimized {
+                let _: () = msg_send![ns_window, deminiaturize: std::ptr::null_mut::<AnyObject>()];
+            }
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn deminiaturize(_window: &gpui_kit::Window) {}
 
 /// Off macOS the taskbar and window icon is embedded in the executable.
 #[cfg(not(target_os = "macos"))]
