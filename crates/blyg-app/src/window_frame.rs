@@ -211,8 +211,8 @@ pub(crate) fn data_dir(cx: &App) -> Option<PathBuf> {
 /// Watches one window's frame and writes it to `state.json`.
 pub(crate) struct FrameKeeper {
     data_dir: PathBuf,
-    /// The frame as it is now.
-    latest: WindowFrame,
+    /// The frame as it is now (none while the window is on no display).
+    latest: Option<WindowFrame>,
     /// The frame `state.json` holds, as this keeper last wrote or found it.
     written: Option<WindowFrame>,
     /// The write waiting for a move or resize to pause.
@@ -225,19 +225,24 @@ pub(crate) struct FrameKeeper {
 /// The main window's keeper, held for as long as the app runs (a window
 /// reopened from the Dock replaces it).
 struct Kept {
-    _keeper: Entity<FrameKeeper>,
+    keeper: Entity<FrameKeeper>,
 }
 
 impl Global for Kept {}
 
 /// Keep `window`'s frame in the `state.json` in `data_dir`: written once a
-/// move or resize pauses, and when the app quits.
+/// move or resize pauses, and when the app quits. A keeper already
+/// watching a window (one closed and reopened from the Dock) writes its
+/// last frame first, so a pause it was waiting out isn't lost.
 pub(crate) fn keep(window: AnyWindowHandle, data_dir: PathBuf, cx: &mut App) {
+    if let Some(old) = cx.try_global::<Kept>().map(|k| k.keeper.clone()) {
+        old.update(cx, |old, _| old.write());
+    }
     let keeper = window.update(cx, |_, window, cx| {
         cx.new(|cx| FrameKeeper::new(data_dir, window, cx))
     });
     match keeper {
-        Ok(keeper) => cx.set_global(Kept { _keeper: keeper }),
+        Ok(keeper) => cx.set_global(Kept { keeper }),
         Err(e) => eprintln!("blygger: can't keep the window's frame: {e}"),
     }
 }
@@ -246,14 +251,19 @@ pub(crate) fn keep(window: AnyWindowHandle, data_dir: PathBuf, cx: &mut App) {
 #[cfg(test)]
 pub(crate) fn writes(cx: &App) -> usize {
     cx.try_global::<Kept>()
-        .map_or(0, |k| k._keeper.read(cx).writes)
+        .map_or(0, |k| k.keeper.read(cx).writes)
 }
 
 impl FrameKeeper {
     fn new(data_dir: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let subs = vec![
             cx.observe_window_bounds(window, |this, window, cx| {
-                this.latest = frame_now(window, cx);
+                // No display (macOS gives a made-up frame then): keep the
+                // last real frame.
+                let Some(frame) = frame_now(window, cx) else {
+                    return;
+                };
+                this.latest = Some(frame);
                 this.pending = Some(cx.spawn(async move |this, cx| {
                     cx.background_executor().timer(SAVE_AFTER).await;
                     let _ = this.update(cx, |this, _| this.write());
@@ -278,10 +288,12 @@ impl FrameKeeper {
     /// Write the frame, unless `state.json` already has it.
     fn write(&mut self) {
         self.pending = None;
-        if self.written.as_ref() == Some(&self.latest) {
+        let Some(frame) = self.latest.clone() else {
+            return;
+        };
+        if self.written.as_ref() == Some(&frame) {
             return;
         }
-        let frame = self.latest.clone();
         self.writes += 1;
         match AppState::update(&self.data_dir, |s| s.window_frame = Some(frame.clone())) {
             Ok(_) => self.written = Some(frame),
@@ -290,11 +302,9 @@ impl FrameKeeper {
     }
 }
 
-/// `window`'s frame and display now.
-fn frame_now(window: &Window, cx: &App) -> WindowFrame {
-    let display = window
-        .display(cx)
-        .and_then(|d| d.uuid().ok())
-        .map(|u| u.to_string());
-    frame_of(window.window_bounds(), display)
+/// `window`'s frame and display now, or `None` while it's on no display.
+fn frame_now(window: &Window, cx: &App) -> Option<WindowFrame> {
+    let display = window.display(cx)?;
+    let uuid = display.uuid().ok().map(|u| u.to_string());
+    Some(frame_of(window.window_bounds(), uuid))
 }
