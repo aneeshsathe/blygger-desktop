@@ -661,3 +661,57 @@ fn toolbar_icons_read_on_the_bar_in_every_theme() {
         bad.join("\n")
     );
 }
+
+/// HIG plan 01, O2: `burrow-verify.sh ax` checks the running window's AX
+/// tree for the toolbar's buttons by name, reading this build's
+/// `blygger +toolbar` (`ax_expectations`). Every button is listed once, with
+/// the names it may go by and when it shows, and that "when" agrees with
+/// `visible` for no post, a draft and a published post.
+#[test]
+fn the_ax_expectations_name_every_button_and_say_when_it_shows() {
+    let out = super::ax_expectations();
+    let rows: Vec<Vec<&str>> = out
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| l.split('\t').collect())
+        .collect();
+    let all: Vec<&str> = crate::keymap::TOOLBAR
+        .iter()
+        .flat_map(|g| g.iter().copied())
+        .collect();
+    assert_eq!(
+        rows.iter().map(|r| r[0]).collect::<Vec<_>>(),
+        all,
+        "one row per toolbar button, in order:\n{out}"
+    );
+    let draft = item("01J9QK3");
+    let public = item("01J9PX1");
+    let states = [facts(None), facts(Some(&draft)), facts(Some(&public))];
+    for r in &rows {
+        assert_eq!(r.len(), 3, "action, presence, names: {r:?}");
+        let names: Vec<&str> = r[2].split('|').collect();
+        assert!(names.iter().all(|n| !n.is_empty()), "{r:?}");
+        let label = crate::keymap::button_row(r[0])
+            .and_then(|k| k.button)
+            .unwrap();
+        assert!(names.contains(&label), "{r:?} lacks its label {label}");
+        match r[1] {
+            "always" => assert!(states.iter().all(|f| visible(r[0], f)), "{r:?}"),
+            "one-of" | "if-shown" => {}
+            other => panic!("unknown presence {other} in {r:?}"),
+        }
+    }
+    // The Delete/Withdraw slot: exactly one of its buttons shows.
+    for f in &states {
+        let shown = rows
+            .iter()
+            .filter(|r| r[1] == "one-of" && visible(r[0], f))
+            .count();
+        assert_eq!(shown, 1, "{out}");
+    }
+    let publish = rows.iter().find(|r| r[0] == "Publish").unwrap();
+    assert!(
+        publish[2].split('|').any(|n| n == "Add version"),
+        "{publish:?}"
+    );
+}

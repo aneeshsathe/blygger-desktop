@@ -56,3 +56,36 @@ fn the_verify_script_refuses_a_locked_screen_and_a_blank_shot() {
         );
     }
 }
+
+/// HIG plan 01, O2: `burrow-verify.sh ax <run dir>` dumps the running app's
+/// accessibility tree (read-only: `scripts/verify/axdump.swift`) and checks
+/// it with `scripts/verify/axcheck.py`. The selftest feeds the checker canned
+/// dumps: a window with no named toolbar buttons and a bare press target
+/// (the `split-close` "×") fails, a named one passes; and `ax` refuses a
+/// directory that isn't a run's.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_verify_script_checks_the_ax_tree() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let out = std::process::Command::new("bash")
+        .arg(root.join("scripts/verify/burrow-verify.sh"))
+        .arg("selftest")
+        .env("BLYGGER_BIN", env!("CARGO_BIN_EXE_blygger"))
+        .output()
+        .expect("run bash");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    for line in [
+        "ok: axcheck failed a window with no toolbar buttons",
+        "ok: axcheck failed an unnamed press target",
+        "ok: axcheck passed a named window",
+        "ok: axcheck failed a dump with no window",
+        "ok: refused ax load_run /nonexistent",
+        "ok: the toolbar list names Publish",
+    ] {
+        assert!(
+            stdout.contains(line),
+            "missing '{line}':\n{stdout}{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+}
