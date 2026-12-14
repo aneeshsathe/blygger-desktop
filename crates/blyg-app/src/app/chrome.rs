@@ -2,7 +2,6 @@
 //! status bar and toasts.
 
 use super::*;
-use crate::a11y::A11y as _;
 
 #[cfg(test)]
 #[path = "a11y_core_tests.rs"]
@@ -25,7 +24,7 @@ const TOAST_GAP: f32 = 8.;
 /// --- private items --- Every sticky toast's last line: the two ways out
 /// of one. The notices in `server_notice.rs` use the toast's second line
 /// for their own body, so they never reached
-/// [`MainView::show_toast_until_dismissed`]'s version of this, and the
+/// the sticky toast's version of this, and the
 /// card said nothing about how to get rid of it — nor was there a key that
 /// could, so a keyboard-only user couldn't (user testing, 0.29.2). The
 /// toast draws it itself now, so no caller has to spend `sub` on it.
@@ -39,15 +38,37 @@ impl MainView {
         sub: Option<SharedString>,
         cx: &mut Context<Self>,
     ) {
+        self.show_toast_with(text, sub, false, crate::a11y::Priority::Polite, cx);
+    }
+
+    /// Every toast: shown, and said once to a screen reader at `priority`
+    /// (HIG 01:A7; the toast isn't a live region, so it's said once). A
+    /// `sticky` one stays until it's dismissed (or another replaces it):
+    /// its own lines are free for the caller, as the toast draws
+    /// [`STICKY_DISMISS`] under whatever it holds, and says it too.
+    pub(super) fn show_toast_with(
+        &mut self,
+        text: impl Into<SharedString>,
+        sub: Option<SharedString>,
+        sticky: bool,
+        priority: crate::a11y::Priority,
+        cx: &mut Context<Self>,
+    ) {
         self.toast_seq += 1;
         let id = self.toast_seq;
         let ms = if sub.is_some() { 3200 } else { 2600 };
+        let text = text.into();
+        let said = toast_said(&text, sub.as_deref(), sticky);
         self.toast = Some(Toast {
             id,
-            text: text.into(),
+            text,
             sub,
             leaving: false,
         });
+        if sticky {
+            self.studio.guards.sticky_toast = Some(id);
+        }
+        crate::a11y::announce(said, priority, cx);
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor()
@@ -77,29 +98,14 @@ impl MainView {
         .detach();
     }
 
-    /// A toast that stays until it's dismissed (or another replaces it).
-    /// Its own line is free for the caller: the toast draws
-    /// [`STICKY_DISMISS`] under whatever it holds.
-    pub(super) fn show_toast_until_dismissed(
-        &mut self,
-        text: impl Into<SharedString>,
-        cx: &mut Context<Self>,
-    ) {
-        self.show_toast(text, None, cx);
-        self.studio.guards.sticky_toast = Some(self.toast_seq);
-    }
-
-    /// [`MainView::show_toast_until_dismissed`] with a second line: a
-    /// refusal that says both what happened and what to do
-    /// (`reading::private::refusal`).
-    pub(super) fn show_notice_until_dismissed(
-        &mut self,
-        text: impl Into<SharedString>,
-        sub: impl Into<SharedString>,
-        cx: &mut Context<Self>,
-    ) {
-        self.show_toast(text, Some(sub.into()), cx);
-        self.studio.guards.sticky_toast = Some(self.toast_seq);
+    /// The sync state changed to `new`: news (offline, failing, the blyg
+    /// down) is said once as it starts, and once as it ends, never at each
+    /// change of its count (HIG 01:A7). The status bar shows it all.
+    pub(super) fn sync_changed(&mut self, new: blyg_core::SyncStatus, cx: &mut Context<Self>) {
+        let old = std::mem::replace(&mut self.sync, new);
+        if let Some(said) = sync_said(old, new) {
+            crate::a11y::announce(said, crate::a11y::Priority::Polite, cx);
+        }
     }
 
     /// The Mac's window items, the main window's own (`menu_bar`): only a
@@ -512,7 +518,11 @@ impl MainView {
         // The floor is what the bars recorded last frame; they record it
         // again as they paint.
         let floor = self.studio.guards.toast_floor.take();
-        let t = self.toast.as_ref()?;
+        // Off macOS, announcements speak through a live node drawn here.
+        let region = crate::a11y::announcer_region(cx);
+        let Some(t) = self.toast.as_ref() else {
+            return region;
+        };
         let p = self.palette;
         let leaving = t.leaving;
         let sticky = self.studio.guards.sticky_toast == Some(t.id);
@@ -522,10 +532,9 @@ impl MainView {
             Some(sub) => sentences(&[t.text.as_ref(), sub.as_ref()]),
             None => t.text.to_string(),
         };
+        // Said as it came (`show_toast_with`): neither is a live region.
         let el = if sticky {
-            // Announced as it comes, like the passing toast's status.
             crate::a11y::button("toast.dismiss", sentences(&[said.as_str(), "Dismiss"]))
-                .ax(crate::a11y::Ax::default().live(gpui_kit::accesskit::Live::Polite))
                 .cursor_pointer()
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.studio.guards.sticky_toast = None;
@@ -581,6 +590,7 @@ impl MainView {
             .items_end();
         Some(
             holder
+                .children(region)
                 .child({
                     let id = ElementId::NamedInteger(
                         "toast".into(),
@@ -639,6 +649,29 @@ pub(crate) fn shake_offset(t: f32) -> f32 {
         }
     }
     0.0
+}
+
+/// What a toast says to a screen reader: its lines, and for one that
+/// waits, how to dismiss it.
+pub(crate) fn toast_said(text: &str, sub: Option<&str>, sticky: bool) -> String {
+    let dismiss = if sticky { STICKY_DISMISS } else { "" };
+    sentences(&[text, sub.unwrap_or(""), dismiss])
+}
+
+/// Which news kind a sync state is (`vm::sync_is_news`), so a count that
+/// ticks while offline isn't news again.
+fn news_kind(s: blyg_core::SyncStatus) -> Option<std::mem::Discriminant<blyg_core::SyncStatus>> {
+    vm::sync_is_news(s).then(|| std::mem::discriminant(&s))
+}
+
+/// What a sync change says, if anything: news as it starts (its status
+/// text), and that it's over as it ends.
+pub(crate) fn sync_said(old: blyg_core::SyncStatus, new: blyg_core::SyncStatus) -> Option<String> {
+    match (news_kind(old), news_kind(new)) {
+        (o, Some(n)) if o != Some(n) => Some(vm::sync_label(new, false).0),
+        (Some(_), None) => Some("Sync resumed".into()),
+        _ => None,
+    }
 }
 
 /// Sentences one after another, each ended once: `["Saved.", "Dismiss"]`

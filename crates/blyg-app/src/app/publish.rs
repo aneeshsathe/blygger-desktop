@@ -263,9 +263,13 @@ impl MainView {
                             focus,
                         });
                     }
-                    Err(CoreError::Offline) => {
-                        v.show_toast("Offline. Publish again when you're back online.", None, cx)
-                    }
+                    Err(CoreError::Offline) => v.show_toast_with(
+                        "Offline. Publish again when you're back online.",
+                        None,
+                        false,
+                        crate::a11y::Priority::Assertive,
+                        cx,
+                    ),
                     // --- conflicts --- refused for a conflict: the sheet
                     // again, not a toast with no way out (issue #52).
                     Err(_) if v.reopen_conflict(&id, window, cx) => {}
@@ -281,23 +285,20 @@ impl MainView {
 
     /// A publish the blyg refused: say why.
     /// A long one (a formula and its reason) stays until it's dismissed.
+    /// Said at once to a screen reader (assertive, HIG 01:A7): what the
+    /// writer meant to happen didn't.
     pub(crate) fn publish_failed(&mut self, e: &CoreError, cx: &mut Context<Self>) {
+        let urgent = crate::a11y::Priority::Assertive;
         // --- private items --- the notebook's refusals are worded for a
         // person, and say what to do (`reading::private::refusal`); none of
         // them offers "publish publicly instead".
         if let Some((head, sub)) = crate::app::reading::private::refusal(e) {
-            match sub {
-                Some(s) => self.show_notice_until_dismissed(head, s, cx),
-                None => self.show_toast_until_dismissed(head, cx),
-            }
+            self.show_toast_with(head, sub.map(Into::into), true, urgent, cx);
             return;
         }
         let text = format!("Publish failed: {e}");
-        if text.chars().count() > LONG_TOAST {
-            self.show_toast_until_dismissed(text, cx);
-        } else {
-            self.show_toast(text, None, cx);
-        }
+        let long = text.chars().count() > LONG_TOAST;
+        self.show_toast_with(text, None, long, urgent, cx);
     }
 
     /// --- tangle --- The confirm step's `⏎` (publish all): the same publish

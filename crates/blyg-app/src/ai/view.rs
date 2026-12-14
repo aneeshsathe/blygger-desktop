@@ -1010,6 +1010,13 @@ impl MainView {
                 };
                 let end = new.len() - (old.len() - at.min(old.len()));
                 self.ai_write(&item, &old, new, scopes, Some(end), window, cx);
+                // No toast: the text appears at the caret, which a screen
+                // reader doesn't read out (HIG 01:A7).
+                crate::a11y::announce(
+                    format!("Continued with {}", out.model),
+                    crate::a11y::Priority::Polite,
+                    cx,
+                );
             }
             Done::Outline { out } => self.ai_new_draft(
                 Kind::Thread,

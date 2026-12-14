@@ -59,8 +59,8 @@
 //! own AccessKit node through `a11y_synthetic_children` ([`Ax`],
 //! [`A11y::ax`]). GPUI keeps **one** closure per element there, and its
 //! slot is private, so a second call replaces the first: give an element
-//! all its flags in one [`Ax`]. [`dialog`] ([`Ax::modal`]) and [`status`]
-//! ([`Ax::live`]) use the slot themselves.
+//! all its flags in one [`Ax`]. [`dialog`] ([`Ax::modal`]) uses the slot
+//! itself.
 //!
 //! # What reaches each screen reader (accesskit_macos 0.27.3)
 //!
@@ -77,6 +77,19 @@
 //! - [`heading`]: no `AXHeading` role and no level on macOS.
 //! - [`dialog`]: `AXWindow` with the `AXDialog` subrole; modal only through
 //!   [`Ax::modal`], which it sets.
+//! - Live regions ([`Ax::live`]) are announced on both platforms, and
+//!   from the same tree changes: when a live node with a name is added,
+//!   when its name changes, or when it becomes live. macOS
+//!   (accesskit_macos 0.27.3 `event.rs`) posts
+//!   `NSAccessibilityAnnouncementRequestedNotification` on the window with
+//!   the node's label, at `NSAccessibilityPriorityMedium` for polite and
+//!   `High` for assertive; Windows (accesskit_windows 0.35.3 `adapter.rs`)
+//!   raises UIA `LiveRegionChanged` on the node, and Narrator reads its
+//!   name. So a live node speaks at *every* name change (a count that ticks
+//!   speaks each tick), never for the same name twice in a row, and only
+//!   while the window's tree is being built (a screen reader is on). That
+//!   is why the toasts and the sync state aren't live regions: their news
+//!   is said once through [`announce`] (see *Announcements* below).
 //!
 //! # Testing
 //!
@@ -341,10 +354,12 @@ pub fn image(id: impl Into<ElementId>, description: impl Into<SharedString>) -> 
     node(id, Role::Image, data_name(description))
 }
 
-/// Text whose changes a screen reader announces (the sync state), a polite
-/// live region. It uses the element's one [`Ax`].
+/// Text that says a state (the sync state, a toast), read where it is.
+/// Not a live region: what's news in it is said once, through
+/// [`announce`], by the code that changes it (a live region would speak at
+/// every change of its text: see the module docs).
 pub fn status(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
-    node(id, Role::Status, data_name(text)).ax(Ax::default().live(Live::Polite))
+    node(id, Role::Status, data_name(text))
 }
 
 /// An element that is only decoration (an ornament, a separator, a glyph
@@ -677,6 +692,336 @@ pub fn radio(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool)
 /// The [`radio`] buttons of one choice, named for what they choose.
 pub fn radio_group(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::RadioGroup, label)
+}
+
+// --- announce wave (HIG 01:A7) ---
+//
+// # Announcements
+//
+// What a screen reader should hear without the focus moving there: a
+// toast, the sync state turning to news, the publish result, an AI helper
+// done or failed, and a field-driven list's cursor and count.
+// [`announce`] says one message at a priority:
+// - **macOS**: `NSAccessibilityAnnouncementRequestedNotification` on the
+//   main window, with the text and `NSAccessibilityPriorityMedium` (polite)
+//   or `High` (assertive): what accesskit_macos posts for a live region,
+//   without a node to keep (`platform::announce`).
+// - **Windows**: an offscreen live status node, one per message (a new
+//   node is announced as it's added, so the same words twice are said
+//   twice), drawn with the toasts ([`announcer_region`]). Not
+//   `UiaRaiseNotificationEvent`: blyg-app has no `windows` crate with the
+//   UIA features, and the AccessKit adapter's providers aren't reachable to
+//   raise it on.
+// - **Tests**: nothing is said unless a test installs a recorder
+//   ([`set_sink`]); every call goes through one [`Sink`].
+//
+// It never floods: the same words again within [`COALESCE`] are dropped,
+// and a list's count waits [`COUNT_PAUSE`] for typing to stop
+// ([`FieldList`]). Anything that already speaks (a live region: the
+// tutorial's card) isn't announced again. Say polite unless it's urgent: a
+// failure that loses what the writer meant to happen (a publish that
+// failed) is assertive.
+
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+/// How urgent an announcement is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Priority {
+    /// Said when the screen reader is next quiet.
+    Polite,
+    /// Said at once, interrupting.
+    Assertive,
+}
+
+impl Priority {
+    /// The live setting a region says it with.
+    pub fn live(self) -> Live {
+        match self {
+            Priority::Polite => Live::Polite,
+            Priority::Assertive => Live::Assertive,
+        }
+    }
+}
+
+/// One announcement.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Said {
+    pub text: String,
+    pub priority: Priority,
+}
+
+/// Where announcements go: the platform, or a test's recorder.
+pub trait Sink: 'static {
+    fn say(&mut self, said: &Said);
+    /// The live region this sink speaks through, if it uses one: its
+    /// number (a new one per message) and what it says.
+    fn region(&self) -> Option<(u64, &Said)> {
+        None
+    }
+}
+
+/// The same words again within this are dropped.
+pub const COALESCE: Duration = Duration::from_millis(1500);
+/// How long a list's count waits for typing to stop.
+pub const COUNT_PAUSE: Duration = Duration::from_millis(500);
+
+/// The app's one announcer (a GPUI global).
+struct Announcer {
+    sink: Box<dyn Sink>,
+    /// The last words said, and when (the executor's clock).
+    last: Option<(String, Instant)>,
+    /// A delayed announcement per key, by its generation.
+    pending: HashMap<&'static str, u64>,
+    generation: u64,
+    /// Each field-driven list's count as last said (or as it opened).
+    counts: HashMap<&'static str, usize>,
+}
+
+impl gpui_kit::Global for Announcer {}
+
+impl Default for Announcer {
+    fn default() -> Self {
+        Announcer {
+            sink: default_sink(),
+            last: None,
+            pending: HashMap::new(),
+            generation: 0,
+            counts: HashMap::new(),
+        }
+    }
+}
+
+fn default_sink() -> Box<dyn Sink> {
+    #[cfg(test)]
+    return Box::new(Silent);
+    #[cfg(all(not(test), target_os = "macos"))]
+    return Box::new(MacAnnouncement);
+    #[cfg(all(not(test), not(target_os = "macos")))]
+    return Box::new(LiveRegion::default());
+}
+
+/// Tests: says nothing until a test installs its own sink.
+#[cfg(test)]
+struct Silent;
+
+#[cfg(test)]
+impl Sink for Silent {
+    fn say(&mut self, _: &Said) {}
+}
+
+/// macOS: AppKit's announcement request.
+#[cfg(all(not(test), target_os = "macos"))]
+struct MacAnnouncement;
+
+#[cfg(all(not(test), target_os = "macos"))]
+impl Sink for MacAnnouncement {
+    fn say(&mut self, said: &Said) {
+        crate::platform::announce(&said.text, said.priority == Priority::Assertive);
+    }
+}
+
+/// Off macOS: an offscreen live node per message ([`announcer_region`]).
+#[derive(Default)]
+#[cfg_attr(
+    all(not(test), target_os = "macos"),
+    expect(dead_code, reason = "Windows' announcements (macOS asks AppKit)")
+)]
+pub struct LiveRegion {
+    current: Option<(u64, Said)>,
+}
+
+impl Sink for LiveRegion {
+    fn say(&mut self, said: &Said) {
+        let n = self.current.as_ref().map_or(0, |(n, _)| n + 1);
+        self.current = Some((n, said.clone()));
+    }
+    fn region(&self) -> Option<(u64, &Said)> {
+        self.current.as_ref().map(|(n, s)| (*n, s))
+    }
+}
+
+/// Tests: send every announcement to `sink` from now on.
+#[cfg(test)]
+pub fn set_sink(sink: impl Sink, cx: &mut gpui_kit::App) {
+    cx.default_global::<Announcer>().sink = Box::new(sink);
+}
+
+/// Say `text` once, at `priority`, to whatever screen reader is running.
+/// For news with no element of its own to change, or whose element the
+/// focus isn't near. The same words within [`COALESCE`] are dropped; a
+/// blank or a glyph alone says nothing.
+pub fn announce(text: impl Into<String>, priority: Priority, cx: &mut gpui_kit::App) {
+    let text = text.into();
+    let text = text.trim();
+    if !names_something(text) {
+        return;
+    }
+    let now = cx.background_executor().now();
+    let a = cx.default_global::<Announcer>();
+    if let Some((last, at)) = &a.last
+        && last == text
+        && now.saturating_duration_since(*at) < COALESCE
+    {
+        return;
+    }
+    a.last = Some((text.to_string(), now));
+    a.sink.say(&Said {
+        text: text.to_string(),
+        priority,
+    });
+    if a.sink.region().is_some() {
+        cx.refresh_windows();
+    }
+}
+
+/// Run `then` after `delay` unless another delayed call for `key` comes
+/// first, or [`cancel`] does.
+fn after(
+    key: &'static str,
+    delay: Duration,
+    cx: &mut gpui_kit::App,
+    then: impl FnOnce(&mut gpui_kit::App) + 'static,
+) {
+    let a = cx.default_global::<Announcer>();
+    a.generation += 1;
+    let generation = a.generation;
+    a.pending.insert(key, generation);
+    cx.spawn(async move |cx: &mut gpui_kit::AsyncApp| {
+        cx.background_executor().timer(delay).await;
+        cx.update(|cx| {
+            let a = cx.default_global::<Announcer>();
+            if a.pending.get(key) == Some(&generation) {
+                a.pending.remove(key);
+                then(cx);
+            }
+        });
+    })
+    .detach();
+}
+
+/// Drop `key`'s delayed announcement, if one waits.
+pub fn cancel(key: &'static str, cx: &mut gpui_kit::App) {
+    cx.default_global::<Announcer>().pending.remove(key);
+}
+
+/// The live node off-macOS announcements speak through, to draw anywhere
+/// in the main window (with the toasts); `None` on macOS and in tests.
+pub fn announcer_region(cx: &gpui_kit::App) -> Option<gpui_kit::AnyElement> {
+    use gpui_kit::IntoElement as _;
+    let (n, said) = cx.try_global::<Announcer>()?.sink.region()?;
+    Some(
+        node(
+            keyed("a11y.announce", n),
+            Role::Status,
+            said.text.clone().into(),
+        )
+        .ax(Ax::default().live(said.priority.live()))
+        .absolute()
+        .top_0()
+        .left_0()
+        .size(px(1.))
+        .overflow_hidden()
+        .into_any_element(),
+    )
+}
+
+/// A list driven from a text field (the Posts list from the omnibar, the
+/// palette, the mention popup, the link picker). GPUI can't relate the
+/// field to the row it highlights (`aria-activedescendant`; see the core
+/// wave above), so a screen reader following the field hears nothing as
+/// ↑/↓ move: this says the row, and what typing did to the count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FieldList {
+    key: &'static str,
+    one: &'static str,
+    many: &'static str,
+}
+
+impl FieldList {
+    pub const POSTS: FieldList = FieldList {
+        key: "posts",
+        one: "post",
+        many: "posts",
+    };
+    pub const PALETTE: FieldList = FieldList {
+        key: "palette",
+        one: "command",
+        many: "commands",
+    };
+    pub const MENTIONS: FieldList = FieldList {
+        key: "mentions",
+        one: "match",
+        many: "matches",
+    };
+    pub const PICKER: FieldList = FieldList {
+        key: "picker",
+        one: "match",
+        many: "matches",
+    };
+
+    /// "12 posts", "1 post", "No posts".
+    pub fn count_text(self, n: usize) -> String {
+        match n {
+            0 => format!("No {}", self.many),
+            1 => format!("1 {}", self.one),
+            n => format!("{n} {}", self.many),
+        }
+    }
+
+    /// The list opened with `count` rows: that is what it says, so nothing
+    /// is announced until typing changes it.
+    pub fn opened(self, count: usize, cx: &mut gpui_kit::App) {
+        cancel(self.key, cx);
+        cx.default_global::<Announcer>()
+            .counts
+            .insert(self.key, count);
+    }
+
+    /// The cursor moved by ↑/↓ to row `index` (from 0) of `count`, titled
+    /// `title`: "<title>, 3 of 20", politely. Only for a cursor the keys
+    /// moved, never for one typing reset. A count still waiting is dropped:
+    /// this says the count too.
+    pub fn cursor(
+        self,
+        title: impl Into<SharedString>,
+        index: usize,
+        count: usize,
+        cx: &mut gpui_kit::App,
+    ) {
+        cancel(self.key, cx);
+        cx.default_global::<Announcer>()
+            .counts
+            .insert(self.key, count);
+        let title = data_name(title);
+        announce(
+            format!("{title}, {} of {count}", index + 1),
+            Priority::Polite,
+            cx,
+        );
+    }
+
+    /// Typing changed what the list shows to `count` rows: "12 posts",
+    /// politely, once typing has paused for [`COUNT_PAUSE`], and only if
+    /// it differs from the count last said.
+    pub fn count(self, count: usize, cx: &mut gpui_kit::App) {
+        if cx.default_global::<Announcer>().counts.get(self.key) == Some(&count) {
+            cancel(self.key, cx);
+            return;
+        }
+        after(self.key, COUNT_PAUSE, cx, move |cx| {
+            cx.default_global::<Announcer>()
+                .counts
+                .insert(self.key, count);
+            announce(self.count_text(count), Priority::Polite, cx);
+        });
+    }
+
+    /// The list closed: nothing it waited to say is said.
+    pub fn closed(self, cx: &mut gpui_kit::App) {
+        cancel(self.key, cx);
+        cx.default_global::<Announcer>().counts.remove(self.key);
+    }
 }
 
 #[cfg(test)]

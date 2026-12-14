@@ -171,6 +171,10 @@ impl MainView {
         if self.list.move_selection(delta).is_some() || resumed {
             if let Some(ix) = self.list.selected_index() {
                 self.list_scroll.scroll_to_item(ix, ScrollStrategy::Nearest);
+                // The keyboard stays in the omnibar: say the row (HIG 01:A7).
+                let title = crate::vm::item_title(&self.list.results()[ix]);
+                let n = self.list.results().len();
+                crate::a11y::FieldList::POSTS.cursor(title, ix, n, cx);
             }
             self.load_selected(window, cx);
         }
@@ -275,7 +279,12 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let typed = q != self.list.query();
         self.list.set_query(q, results);
+        if typed {
+            // What the typing found, once it pauses (HIG 01:A7).
+            crate::a11y::FieldList::POSTS.count(self.list.results().len(), cx);
+        }
         self.list_scroll.scroll_to_item(0, ScrollStrategy::Top);
         self.mode = Mode::Search;
         self.load_selected(window, cx);

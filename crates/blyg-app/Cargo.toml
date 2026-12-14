@@ -113,7 +113,13 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
 block2 = "0.6"
 
 # --- spellcheck --- (the system spell checker: NSSpellChecker)
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSSpellChecker"] }
+# --- announce --- NSAccessibilityPostNotificationWithUserInfo and its keys
+# (HIG 01:A7, `platform::announce`).
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "std",
+    "NSSpellChecker",
+    "NSAccessibilityConstants",
+] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 # --- browser --- The WebView2 events wry doesn't pass on (which navigation

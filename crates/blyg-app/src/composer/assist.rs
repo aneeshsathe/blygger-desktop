@@ -83,6 +83,24 @@ impl PickerPopup {
             None => self.rows.len(),
         }
     }
+
+    /// Row `i`'s name, as its row is named in the tree.
+    fn title(&self, i: usize) -> String {
+        match self.ext.on_ext() {
+            Some(_) => self
+                .ext
+                .rows
+                .rows()
+                .get(i)
+                .map(|r| r.excerpt.to_string())
+                .unwrap_or_default(),
+            None => self
+                .rows
+                .get(i)
+                .map(|r| picker::row_text(r, self.kind).title)
+                .unwrap_or_default(),
+        }
+    }
 }
 
 enum MenuItem {
@@ -318,6 +336,9 @@ impl Assist {
                         m.shown = mention::filter(all, q);
                         if m.shown.is_empty() && q.contains(char::is_whitespace) {
                             self.mention = None;
+                        } else {
+                            // What the typing found, once it pauses (HIG 01:A7).
+                            crate::a11y::FieldList::MENTIONS.count(m.shown.len(), cx);
                         }
                     }
                 }
@@ -382,8 +403,15 @@ impl Assist {
                         return false;
                     }
                 }
-                AssistKey::Up => pk.sel = pk.sel.saturating_sub(1),
-                AssistKey::Down => pk.sel = (pk.sel + 1).min(n - 1),
+                AssistKey::Up | AssistKey::Down => {
+                    pk.sel = match key {
+                        AssistKey::Up => pk.sel.saturating_sub(1),
+                        _ => (pk.sel + 1).min(n - 1),
+                    };
+                    // The keyboard stays in the editor: say the row (HIG 01:A7).
+                    let title = pk.title(pk.sel);
+                    crate::a11y::FieldList::PICKER.cursor(title, pk.sel, n, cx);
+                }
                 AssistKey::Enter | AssistKey::Tab => {
                     let sel = pk.sel;
                     self.pick_row(sel, window, cx);
@@ -412,8 +440,15 @@ impl Assist {
                     return false;
                 }
             }
-            AssistKey::Up => m.sel = m.sel.saturating_sub(1),
-            AssistKey::Down => m.sel = (m.sel + 1).min(n - 1),
+            AssistKey::Up | AssistKey::Down => {
+                m.sel = match key {
+                    AssistKey::Up => m.sel.saturating_sub(1),
+                    _ => (m.sel + 1).min(n - 1),
+                };
+                // The keyboard stays in the editor: say the row (HIG 01:A7).
+                let title = m.shown[m.sel].label().to_string();
+                crate::a11y::FieldList::MENTIONS.cursor(title, m.sel, n, cx);
+            }
             AssistKey::Enter | AssistKey::Tab => {
                 let sel = m.sel;
                 self.pick_mention(sel, window, cx);
@@ -436,6 +471,7 @@ impl Assist {
     ) {
         self.mention = None;
         self.menu = None;
+        crate::a11y::FieldList::PICKER.closed(cx); // a new picker's count is news
         let subs = picker::blyg_subs(&self.backend.subscriptions());
         let ext = picker::TabState::open(self.ext_host.as_ref(), kind, cx);
         self.picker = Some(PickerPopup {
@@ -486,6 +522,7 @@ impl Assist {
                     if let Some(pk) = a.picker.as_mut() {
                         pk.ext.rows = picker::TabRows::of(found, &ext);
                         pk.sel = pk.sel.min(pk.len().saturating_sub(1));
+                        crate::a11y::FieldList::PICKER.count(pk.len(), cx);
                         cx.notify();
                     }
                 });
@@ -506,6 +543,8 @@ impl Assist {
                     pk.rows = rows;
                     pk.searched = true;
                     pk.sel = pk.sel.min(pk.rows.len().saturating_sub(1));
+                    // What the typing found, once it pauses (HIG 01:A7).
+                    crate::a11y::FieldList::PICKER.count(pk.rows.len(), cx);
                     cx.notify();
                 }
             });
@@ -575,6 +614,7 @@ impl Assist {
     // ------------------------------------------------------------ mentions
 
     fn open_mentions(&mut self, at: usize, cx: &mut Context<Self>) {
+        crate::a11y::FieldList::MENTIONS.closed(cx); // a new popup's count is news
         self.mention = Some(MentionPopup {
             at,
             all: None,
@@ -623,6 +663,7 @@ impl Assist {
                 if let Some(m) = a.mention.as_mut().filter(|m| m.at == at) {
                     m.shown = mention::filter(&all, &m.query);
                     m.all = Some(all);
+                    crate::a11y::FieldList::MENTIONS.count(m.shown.len(), cx);
                     cx.notify();
                 }
             });
