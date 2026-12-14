@@ -503,8 +503,10 @@ impl Render for CaptureView {
                 .into_iter()
                 .map(|b| {
                     let make = b.new_action;
+                    let id: gpui_kit::SharedString = format!("cap-{}", b.action).into();
                     crate::app::toolbar::button_element(
-                        format!("cap-{}", b.action).into(),
+                        div().id(id.clone()),
+                        id,
                         b.icon,
                         Some(b.label),
                         Some(b.key),

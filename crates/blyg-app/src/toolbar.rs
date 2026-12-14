@@ -422,13 +422,15 @@ pub fn icon_color(p: &Palette, enabled: bool, _active: bool) -> Hsla {
 }
 
 /// One quiet button: icon, and a label unless `icons_only`. Shared with the
-/// quick-capture row.
+/// quick-capture row. It styles `el` (an `a11y::` control, which carries
+/// the id, role and name); `selector` is its debug selector for tests.
 #[expect(
     clippy::too_many_arguments,
     reason = "one argument per field it fills; a struct would only rename them"
 )]
 pub fn button_element(
-    id: SharedString,
+    el: Stateful<Div>,
+    selector: SharedString,
     icon: &'static str,
     label: Option<&'static str>,
     key_hint: Option<String>,
@@ -452,9 +454,7 @@ pub fn button_element(
     let icon_ink = icon_color(p, enabled, active);
     let pad = if label.is_some() { PAD_LABEL } else { PAD_ICON };
     let tip = (tooltip, reason);
-    div()
-        .id(id.clone())
-        .debug_selector(move || id.to_string())
+    el.debug_selector(move || selector.to_string())
         .h(px(22.))
         .px(px(pad))
         .flex()
@@ -674,21 +674,29 @@ impl MainView {
             }
             last_group = Some(b.group);
             let action = b.action;
-            let el = button_element(
-                format!("tb-{action}").into(),
-                b.icon,
-                fit.labels().then_some(b.label),
-                None,
-                b.tooltip.clone(),
-                b.reason.clone(),
-                b.active,
-                &p,
-                self.theme.chrome_font(&self.prefs),
-            )
-            .on_click(cx.listener(move |this, _, window, cx| {
-                cx.stop_propagation();
-                this.toolbar_click(action, window, cx);
-            }));
+            let font = self.theme.chrome_font(&self.prefs);
+            // Named even when only the icon shows; a disabled button says
+            // why (GPUI has no disabled state to set).
+            let el = crate::a11y::icon_button(format!("toolbar.{action}"), b.label, action)
+                .when_some(b.reason.clone(), |d, why| d.aria_description(why))
+                .map(|d| {
+                    button_element(
+                        d,
+                        format!("tb-{action}").into(),
+                        b.icon,
+                        fit.labels().then_some(b.label),
+                        None,
+                        b.tooltip.clone(),
+                        b.reason.clone(),
+                        b.active,
+                        &p,
+                        font,
+                    )
+                })
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.toolbar_click(action, window, cx);
+                }));
             row = row.child(el);
         }
         Some(row.into_any_element())
