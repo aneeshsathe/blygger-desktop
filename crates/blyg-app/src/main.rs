@@ -18,6 +18,8 @@
 
 mod a11y; // HIG 01:A1: roles, names and keys for hand-built controls
 #[cfg(test)]
+mod a11y_display_tests;
+#[cfg(test)]
 mod a11y_names_tests;
 #[cfg(test)]
 mod a11y_support_tests;
