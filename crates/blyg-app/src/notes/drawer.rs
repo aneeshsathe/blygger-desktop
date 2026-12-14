@@ -12,6 +12,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{CONTEXT, PostRef, SLIDE_MS, TITLE};
+use crate::a11y::A11y as _;
 use crate::app::scratch::MakeDraft;
 use crate::app::{MainView, Publish, TITLEBAR_H};
 use crate::composer::AssistKey;
@@ -279,9 +280,11 @@ impl MainView {
         }
         if self.notes.editor.is_none() {
             let editor = cx.new(|cx| {
-                TextareaState::new(window, cx)
+                let mut s = TextareaState::new(window, cx)
                     .soft_wrap(true)
-                    .placeholder("Notes as you read…")
+                    .placeholder("Notes as you read…");
+                crate::a11y::text_field(&mut s, "notes.text", "Notes");
+                s
             });
             // --- composer --- @-mentions and spellcheck, as in quick capture.
             let assist = {
@@ -807,22 +810,22 @@ impl MainView {
         let text = editor.read(cx).value().to_string();
         let title = blyg_core::plain_title(&text).unwrap_or_else(|| TITLE.to_string());
         let theme = &*self.theme;
-        let chip = |id: &'static str, label: &'static str, tip: &'static str| {
-            div()
-                .id(id)
-                .flex_none()
-                .px(px(7.))
-                .h(px(22.))
-                .flex()
-                .items_center()
-                .map(|d| crate::theme_ext::chip(d, theme, false))
-                .text_size(px(11.5))
-                .text_color(p.ink)
-                .cursor_pointer()
-                .hover(|s| s.bg(p.hover()))
-                .tooltip(move |_, cx| cx.new(|_| crate::app::reading::Tip(tip.into())).into())
-                .child(label)
-        };
+        let chip =
+            |id: &'static str, name: &'static str, label: &'static str, tip: &'static str| {
+                crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), name)
+                    .flex_none()
+                    .px(px(7.))
+                    .h(px(22.))
+                    .flex()
+                    .items_center()
+                    .map(|d| crate::theme_ext::chip(d, theme, false))
+                    .text_size(px(11.5))
+                    .text_color(p.ink)
+                    .cursor_pointer()
+                    .hover(|s| s.bg(p.hover()))
+                    .tooltip(move |_, cx| cx.new(|_| crate::app::reading::Tip(tip.into())).into())
+                    .child(label)
+            };
         let header = div()
             .id("notes-header")
             .relative()
@@ -861,7 +864,8 @@ impl MainView {
                             .child("scratch"),
                     )
                     .child(
-                        chip("notes-menu", "⋯", "More: a new notes page")
+                        chip("notes-menu", "More", "⋯", "More: a new notes page")
+                            .aria_expanded(n.menu)
                             .border_color(transparent_black())
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.notes.menu = !this.notes.menu;
@@ -877,6 +881,7 @@ impl MainView {
                     .child(
                         chip(
                             "notes-draft",
+                            "Make a draft",
                             crate::keymap::hint("⌘D → draft"),
                             "Make these notes a draft on your blyg (the drawer starts a new page)",
                         )
@@ -887,6 +892,7 @@ impl MainView {
                     .child(
                         chip(
                             "notes-open-editor",
+                            "Open in editor",
                             "Open in editor",
                             "Edit these notes in the Posts editor",
                         )
@@ -906,8 +912,7 @@ impl MainView {
             )
             .when(n.menu, |d| {
                 d.child(
-                    div()
-                        .id("notes-menu-pop")
+                    crate::a11y::menu("notes.menu-pop", "More")
                         .absolute()
                         .top(px(34.))
                         .right(px(10.))
@@ -916,8 +921,7 @@ impl MainView {
                         .map(|d| crate::theme_ext::popover(d, theme))
                         .text_size(px(12.5))
                         .child(
-                            div()
-                                .id("notes-menu-new")
+                            crate::a11y::menu_item("notes.menu-new", "New notes page")
                                 .px(px(10.))
                                 .py(px(5.))
                                 .cursor_pointer()
@@ -928,8 +932,7 @@ impl MainView {
                                 })),
                         )
                         .child(
-                            div()
-                                .id("notes-menu-editor")
+                            crate::a11y::menu_item("notes.menu-editor", "Open in editor")
                                 .px(px(10.))
                                 .py(px(5.))
                                 .cursor_pointer()
@@ -957,21 +960,25 @@ impl MainView {
                     ));
                 }
                 d.child(
-                    div()
-                        .id("notes-quote-selection")
-                        .debug_selector(|| "notes-quote-selection".into())
-                        .cursor_pointer()
-                        .text_color(p.accent_text())
-                        .hover(|s| s.underline())
-                        .child(QUOTE_HINT.get())
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            if let Some((sel, source)) = this.notes_selected_passage(cx) {
-                                this.quote_into_draft(sel, source, window, cx);
-                            }
-                        })),
+                    crate::a11y::button(
+                        "notes.quote-selection",
+                        "Quote the selection into the draft",
+                    )
+                    .debug_selector(|| "notes-quote-selection".into())
+                    .cursor_pointer()
+                    .text_color(p.accent_text())
+                    .hover(|s| s.underline())
+                    .child(QUOTE_HINT.get())
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        if let Some((sel, source)) = this.notes_selected_passage(cx) {
+                            this.quote_into_draft(sel, source, window, cx);
+                        }
+                    })),
                 )
             });
-        let notes_body = div()
+        // A press in the page around the text puts the keyboard in it. Not
+        // a control: the field inside is named, and this adds nothing.
+        let notes_body = crate::a11y::decorative()
             .id("notes-body")
             .flex_1()
             .min_h_0()
@@ -979,11 +986,14 @@ impl MainView {
             .font_family(body_font)
             .text_size(px((self.prefs.font_size - 2.).max(12.)))
             .line_height(relative(1.5))
-            .on_click(cx.listener(|this, _, window, cx| {
-                if let Some(e) = this.notes.editor.clone() {
-                    e.update(cx, |s, cx| s.focus(window, cx));
-                }
-            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    if let Some(e) = this.notes.editor.clone() {
+                        e.update(cx, |s, cx| s.focus(window, cx));
+                    }
+                }),
+            )
             .child(Textarea::new(&editor))
             .child(assist);
         // --- extensions --- "Reading notes | Notes" when a library runs.
@@ -1013,8 +1023,8 @@ impl MainView {
                 ),
             })
             .child(
-                div()
-                    .id("notes-close")
+                crate::a11y::button("notes.close", "Close the notes")
+                    .shortcut_of("ToggleNotes")
                     .debug_selector(|| "notes-close".into())
                     .flex_none()
                     .px(px(4.))
@@ -1033,8 +1043,7 @@ impl MainView {
                     .on_click(cx.listener(|this, _, window, cx| this.close_notes(window, cx))),
             );
         let w = n.dock_w;
-        let inner = div()
-            .id("notes-drawer")
+        let inner = crate::a11y::group("notes.drawer", "Notes")
             .debug_selector(|| "notes-drawer".into())
             .key_context(CONTEXT)
             .track_focus(&focus)

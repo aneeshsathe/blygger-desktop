@@ -18,6 +18,8 @@
 //! - **Lineage** (⌘J): a post's neighbours one step each way, walkable, with
 //!   the reader's actions on a ring (`lineage.rs`, model in `lineage_vm.rs`).
 
+#[cfg(test)]
+mod a11y_reading_tests;
 // --- agentic feed --- studio 0.69's edition in the Agentic feed tab.
 pub(crate) mod agentic;
 #[cfg(test)]
@@ -165,6 +167,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{MainView, TITLEBAR_H};
+use crate::a11y::A11y as _;
 use crate::theme::Rule;
 use vm::Key; // --- themes --- dividers
 
@@ -208,6 +211,16 @@ impl View {
         }
     }
 
+    /// The keymap action that shows it.
+    pub fn action(self) -> &'static str {
+        match self {
+            View::Posts => "FocusSearch",
+            View::Reading => "ShowReading",
+            View::Mentions => "ShowMentions",
+            View::Subscriptions => "ShowSubscriptions",
+        }
+    }
+
     pub fn key(self) -> &'static str {
         match self {
             View::Posts => crate::keymap::hint("⌘L"),
@@ -216,6 +229,28 @@ impl View {
             View::Subscriptions => crate::keymap::hint("⇧⌘S"),
         }
     }
+}
+
+/// --- a11y --- (HIG 01:A3) [`crate::a11y::keyed`] for a post: its
+/// subscription and remote id.
+pub(crate) fn ax_post(name: &'static str, key: &Key) -> ElementId {
+    crate::a11y::keyed(name, format_args!("{}-{}", key.0, key.1))
+}
+
+/// --- a11y --- (HIG 01:A3) What a screen reader's `action` on `d` does:
+/// `f` on the view. A row's press does the row's own thing this way; GPUI's
+/// fallback is a click at the row's centre, which can land on a link or a
+/// quote inside it, or off a list scrolled half out of view.
+pub(crate) fn on_ax<E: StatefulInteractiveElement>(
+    d: E,
+    action: gpui_kit::accesskit::Action,
+    cx: &Context<MainView>,
+    f: impl Fn(&mut MainView, &mut Window, &mut Context<MainView>) + 'static,
+) -> E {
+    let view = cx.entity().downgrade();
+    d.on_a11y_action(action, move |_, window, cx| {
+        view.update(cx, |this, cx| f(this, window, cx)).ok();
+    })
 }
 
 /// Something fetched from the server on demand.
@@ -1066,40 +1101,48 @@ impl MainView {
     pub(super) fn render_view_switcher(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette.on_bar(); // --- themes --- on the title bar
         let now = self.now;
-        let tabs = View::ALL.iter().map(|&v| {
+        let tabs = View::ALL.iter().enumerate().map(|(i, &v)| {
             let on = self.reading.view == v;
             let dot = match v {
                 View::Reading => self.reading.rows.iter().any(|r| r.is_unread()),
                 View::Mentions => self.reading.has_new_mentions(now),
                 _ => false,
             };
-            div()
-                .id(SharedString::from(format!("view-{}", v.label())))
-                .px(px(9.))
-                .py(px(2.))
-                .rounded_full()
-                .cursor_pointer()
-                .flex()
-                .items_center()
-                .gap(px(4.))
-                .when(on, |d| d.bg(p.sel).text_color(p.ink))
-                .when(!on, |d| d.hover(|s| s.text_color(p.ink)))
-                .child(v.label())
-                .when(dot, |d| {
-                    d.child(div().size(px(5.)).rounded_full().bg(p.accent))
-                })
-                .tooltip(move |_, cx| {
-                    cx.new(|_| Tip(format!("{} · {}", v.label(), v.key())))
-                        .into()
-                })
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    if this.reading.view == v {
-                        return;
-                    }
-                    this.show_view(v, window, cx)
-                }))
+            // --- a11y --- a tab of the views, saying its key (HIG 01:A2).
+            crate::a11y::tab(
+                SharedString::from(format!("view.{}", v.label().to_lowercase())),
+                v.label(),
+                on,
+            )
+            .in_set(i, View::ALL.len())
+            .shortcut_of(v.action())
+            .when(dot, |d| d.aria_description("new"))
+            .debug_selector(move || format!("view-tab-{}", v.label()))
+            .px(px(9.))
+            .py(px(2.))
+            .rounded_full()
+            .cursor_pointer()
+            .flex()
+            .items_center()
+            .gap(px(4.))
+            .when(on, |d| d.bg(p.sel).text_color(p.ink))
+            .when(!on, |d| d.hover(|s| s.text_color(p.ink)))
+            .child(v.label())
+            .when(dot, |d| {
+                d.child(div().size(px(5.)).rounded_full().bg(p.accent))
+            })
+            .tooltip(move |_, cx| {
+                cx.new(|_| Tip(format!("{} · {}", v.label(), v.key())))
+                    .into()
+            })
+            .on_click(cx.listener(move |this, _, window, cx| {
+                if this.reading.view == v {
+                    return;
+                }
+                this.show_view(v, window, cx)
+            }))
         });
-        div()
+        crate::a11y::tab_list("view.switcher", "Views")
             .absolute()
             .top_0()
             .right(px(12.))
@@ -1128,8 +1171,9 @@ impl MainView {
             View::Subscriptions => self.render_subscriptions_screen(cx),
         };
         Some(
-            div()
-                .id("reading-body")
+            // --- a11y --- in the tree, so the list holding the keys can
+            // say its cursor row (`A11y::keyboard_cursor`).
+            crate::a11y::group("reading.body", self.reading.view.label())
                 .key_context(CONTEXT)
                 .track_focus(&self.reading.focus)
                 .on_action(cx.listener(Self::on_pick_all)) // --- read/unread ---
@@ -1340,6 +1384,7 @@ impl MainView {
     /// Hook: this module's sheets (drawn over everything).
     pub(super) fn render_reading_sheet(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let sheet = self.reading.sheet.as_ref()?;
+        let (title, about) = self.reading_sheet_name(sheet);
         let (width, content) = match sheet {
             RSheet::Pin { .. } | RSheet::Restore { .. } => {
                 (460., self.render_version_sheet(sheet, cx))
@@ -1356,12 +1401,91 @@ impl MainView {
             // --- hoppers ---
             RSheet::HopperPick { .. } => (420., self.render_hopper_pick(sheet, cx)),
             RSheet::HopperName { .. } => (440., self.render_hopper_name_sheet(sheet, cx)),
-            RSheet::HopperConfirm { .. } => (460., self.render_hopper_confirm(sheet, cx)),
-            RSheet::MarkAll(m) => (440., self.render_mark_all(m, cx)), // --- mark all read ---
+            // The confirm sheets: their words as their dialog says them,
+            // worded once.
+            RSheet::HopperConfirm { .. } => {
+                let words = (
+                    title.to_string(),
+                    about.clone().unwrap_or_default().to_string(),
+                );
+                (460., self.render_hopper_confirm(sheet, words, cx))
+            }
+            // --- mark all read ---
+            RSheet::MarkAll(m) => {
+                let words = (
+                    title.to_string(),
+                    about.clone().unwrap_or_default().to_string(),
+                );
+                (440., self.render_mark_all(m, words, cx))
+            }
             // --- private items ---
-            RSheet::RaisePublic { .. } => (480., self.render_raise_private(sheet, cx)),
+            RSheet::RaisePublic { .. } => {
+                let question = about.clone().unwrap_or_default().to_string();
+                (480., self.render_raise_private(sheet, question, cx))
+            }
         };
-        Some(self.sheet_frame(width, content, cx))
+        Some(self.sheet_frame(width, title, about, content, cx))
+    }
+
+    /// --- a11y --- (HIG 01:A4) What a sheet's dialog is called: its
+    /// heading, or what it is for where the heading is a long question.
+    /// A confirm sheet's question goes in its description.
+    fn reading_sheet_name(&self, sheet: &RSheet) -> (SharedString, Option<SharedString>) {
+        let ask = |(q, about): (String, String)| (q.into(), Some(about.into()));
+        let title: SharedString = match sheet {
+            RSheet::Pin { version, .. } => {
+                return (
+                    format!("Pin v{version} forever?").into(),
+                    Some(format!("{} {}", versions::PIN_NOTE, versions::PIN_FINAL).into()),
+                );
+            }
+            RSheet::Restore { version, next, .. } => {
+                return (
+                    format!("Restore v{version}?").into(),
+                    Some(versions::restore_note(*next).into()),
+                );
+            }
+            RSheet::HopperConfirm { id, what, .. } => {
+                return ask(self.hopper_confirm_words(id, *what));
+            }
+            RSheet::MarkAll(m) => {
+                return ask(marks::mark_all_question(m.keys.len(), &m.what, &m.query));
+            }
+            RSheet::RaisePublic { title, hoppers, .. } => {
+                // Until the collections are known, the question asks
+                // without naming any: one spelling of it, and "no public
+                // hopper" would be a claim the read hasn't come back with
+                // yet.
+                let known = hoppers.ready().map(Vec::as_slice).unwrap_or(&[]);
+                return ask((private::RAISE.into(), private::raise_question(title, known)));
+            }
+            RSheet::Subscribe { .. } => "Subscribe".into(),
+            RSheet::Site { .. } => "Site settings".into(),
+            RSheet::Quote { kind, .. } => kind.heading().into(),
+            RSheet::Lineage(_) => "Lineage".into(),
+            RSheet::CatchUp(_) => "Catch up".into(),
+            RSheet::Folder { rename, .. } => if rename.is_some() {
+                "Rename Folder"
+            } else {
+                "New Folder"
+            }
+            .into(),
+            RSheet::SubName { .. } => "Rename Subscription".into(),
+            RSheet::Opml(s) => match s.phase {
+                opml::Phase::Done(_) => "Import finished".into(),
+                _ => format!("Import subscriptions from {}", s.file).into(),
+            },
+            RSheet::Discover(_) => "Discover blygs".into(),
+            RSheet::HopperPick { .. } => "Hopper".into(),
+            RSheet::HopperName { what, .. } => match what {
+                hoppers::NameFor::New { .. } => "New Hopper".into(),
+                hoppers::NameFor::Rename(_) => "Rename Hopper".into(),
+                hoppers::NameFor::Describe(id) => {
+                    format!("Describe “{}”", self.hopper_name(id)).into()
+                }
+            },
+        };
+        (title, None)
     }
 
     pub(super) fn close_reading_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1384,7 +1508,14 @@ impl MainView {
     // ------------------------------------------------------------ shared UI
 
     /// The same drop-from-the-title-bar frame the main sheets use.
-    fn sheet_frame(&self, width: f32, content: AnyElement, cx: &mut Context<Self>) -> AnyElement {
+    fn sheet_frame(
+        &self,
+        width: f32,
+        title: SharedString,
+        about: Option<SharedString>,
+        content: AnyElement,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let p = self.palette.on_page();
         let gen_ = self.reading.sheet_gen;
         div()
@@ -1404,8 +1535,9 @@ impl MainView {
                 d.pl(px(inset)).pr(px(14.))
             })
             .child(crate::app::delight::sheet_in(
-                div()
-                    .id("reading-sheet")
+                // --- a11y --- a modal dialog named by its title (HIG 01:A4).
+                crate::a11y::dialog("reading.sheet", title)
+                    .when_some(about, |d, about| d.aria_description(about))
                     .debug_selector(|| "reading-sheet".into())
                     .occlude()
                     .w(px(width))
@@ -1504,8 +1636,18 @@ impl MainView {
     }
 
     fn key_hint(&self, k: &'static str, label: &'static str) -> Div {
-        div()
-            .flex()
+        self.key_hint_on(div(), k, label)
+    }
+
+    /// [`Self::key_hint`]'s look on an element the caller started, so a
+    /// key hint that acts can be an `a11y::` control.
+    fn key_hint_on<E: Styled + ParentElement>(
+        &self,
+        d: E,
+        k: &'static str,
+        label: &'static str,
+    ) -> E {
+        d.flex()
             .items_center()
             .gap(px(5.))
             .child(self.kbd(k))
@@ -1544,10 +1686,14 @@ impl MainView {
 
     /// A small bordered action chip (`Quote`, `Reply`, …).
     fn chip(&self, id: impl Into<SharedString>, label: impl Into<SharedString>) -> Stateful<Div> {
+        self.chip_on(div().id(ElementId::Name(id.into())), label)
+    }
+
+    /// [`Self::chip`]'s look on an element the caller started, so a chip
+    /// can be an `a11y::` control: `a11y::button(..).map(|d| self.chip_on(d, ..))`.
+    fn chip_on(&self, d: Stateful<Div>, label: impl Into<SharedString>) -> Stateful<Div> {
         let p = self.palette.on_page();
-        div()
-            .id(ElementId::Name(id.into()))
-            .px(px(8.))
+        d.px(px(8.))
             .py(px(3.))
             // --- themes --- `chip.radius` and `chip.border`.
             .rounded(px(self.theme.chip_radius))
@@ -1561,16 +1707,12 @@ impl MainView {
             .child(label.into())
     }
 
-    /// A chip that can't be clicked now: greyed, dashed, its tooltip says why.
-    fn chip_disabled(
-        &self,
-        id: impl Into<SharedString>,
-        label: impl Into<SharedString>,
-    ) -> Stateful<Div> {
+    /// A chip that can't be clicked now, on an element the caller started
+    /// (an `a11y::` control marked disabled): greyed, dashed, its tooltip
+    /// says why.
+    fn chip_disabled_on(&self, d: Stateful<Div>, label: impl Into<SharedString>) -> Stateful<Div> {
         let p = self.palette.on_page();
-        div()
-            .id(ElementId::Name(id.into()))
-            .px(px(8.))
+        d.px(px(8.))
             .py(px(3.))
             .rounded(px(self.theme.chip_radius))
             .border_1()

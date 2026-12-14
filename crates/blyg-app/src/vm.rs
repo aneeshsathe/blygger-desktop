@@ -801,6 +801,15 @@ pub enum SyncDot {
     Red,
 }
 
+/// Whether the sync state is news a screen reader should announce: it's
+/// offline or failing. Saving and syncing come and go at every autosave.
+pub fn sync_is_news(status: SyncStatus) -> bool {
+    matches!(
+        status,
+        SyncStatus::Offline { .. } | SyncStatus::Error | SyncStatus::Unavailable { .. }
+    )
+}
+
 pub fn sync_label(status: SyncStatus, publishing: bool) -> (String, SyncDot) {
     if publishing {
         return ("publishing…".into(), SyncDot::Busy);

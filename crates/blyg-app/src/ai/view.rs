@@ -20,6 +20,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{MainView, TITLEBAR_H};
+use crate::a11y::A11y as _;
 use crate::ai::generate::{self, Under};
 use crate::ai::palette::{self, Action};
 use crate::ai::settings as ais;
@@ -1234,15 +1235,18 @@ impl MainView {
             _ => "default",
         };
         let opt = |m: M, label: &'static str| {
-            div()
-                .id(SharedString::from(format!("ai-hl-{}", m.as_str())))
-                .px(px(9.))
-                .py(px(2.))
-                .map(|d| crate::theme_ext::chip(d, &self.theme, m == mode))
-                .cursor_pointer()
-                .text_size(px(12.))
-                .child(label)
-                .on_click(cx.listener(move |this, _, _, cx| this.ai_set_highlight(m, cx)))
+            crate::a11y::radio(
+                SharedString::from(format!("ai.hl-{}", m.as_str())),
+                label,
+                m == mode,
+            )
+            .px(px(9.))
+            .py(px(2.))
+            .map(|d| crate::theme_ext::chip(d, &self.theme, m == mode))
+            .cursor_pointer()
+            .text_size(px(12.))
+            .child(label)
+            .on_click(cx.listener(move |this, _, _, cx| this.ai_set_highlight(m, cx)))
         };
         Some(
             div()
@@ -1260,9 +1264,15 @@ impl MainView {
                         .text_color(p.muted)
                         .child("Highlight generated text on its page"),
                 )
-                .child(opt(M::Default, default_label))
-                .child(opt(M::Show, "on"))
-                .child(opt(M::Hide, "off"))
+                .child(
+                    crate::a11y::radio_group("ai.hl", "Highlight generated text on its page")
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(opt(M::Default, default_label))
+                        .child(opt(M::Show, "on"))
+                        .child(opt(M::Hide, "off")),
+                )
                 .into_any_element(),
         )
     }
@@ -1361,30 +1371,52 @@ impl MainView {
 
     pub(super) fn ai_open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sheet.close();
-        let input =
-            |masked: bool, ph: &'static str, window: &mut Window, cx: &mut Context<Self>| {
-                cx.new(|cx| InputState::new(window, cx).masked(masked).placeholder(ph))
-            };
+        let input = |masked: bool,
+                     ph: &'static str,
+                     (id, label): (&'static str, &'static str),
+                     window: &mut Window,
+                     cx: &mut Context<Self>| {
+            cx.new(|cx| {
+                let mut s = InputState::new(window, cx).masked(masked).placeholder(ph);
+                crate::a11y::text_field(&mut s, id, label);
+                s
+            })
+        };
         let anthropic_key = input(
             true,
             crate::keymap::hint("Paste an Anthropic API key, then ⏎"),
+            ("ai.key-anthropic", "Anthropic API key"),
             window,
             cx,
         );
         let openai_key = input(
             true,
             crate::keymap::hint("Paste an OpenAI API key, then ⏎"),
+            ("ai.key-openai", "OpenAI API key"),
             window,
             cx,
         );
-        let cf_account = input(false, "Cloudflare account ID", window, cx);
+        let cf_account = input(
+            false,
+            "Cloudflare account ID",
+            ("ai.cf-account", "Cloudflare account ID"),
+            window,
+            cx,
+        );
         let cf_token = input(
             true,
             crate::keymap::hint("Workers AI API token, then ⏎"),
+            ("ai.cf-token", "Workers AI API token"),
             window,
             cx,
         );
-        let model = input(false, "the provider's default", window, cx);
+        let model = input(
+            false,
+            "the provider's default",
+            ("ai.model", "Model"),
+            window,
+            cx,
+        );
         let subscribe = |e: &Entity<InputState>,
                          f: fn(&mut MainView, &mut Window, &mut Context<MainView>),
                          window: &mut Window,
@@ -1644,6 +1676,13 @@ impl MainView {
     ) -> Option<AnyElement> {
         let overlay = self.ai.overlay.as_ref()?;
         let p = self.palette;
+        let title: SharedString = match overlay {
+            Overlay::Palette { .. } => "AI helpers".into(),
+            Overlay::Shorten { .. } => "Shorten".into(),
+            Overlay::Proofread { .. } => "Proofread".into(),
+            Overlay::PublishWarning { .. } => "This will publish without AI disclosure".into(),
+            Overlay::Settings(_) => "Settings › AI".into(),
+        };
         let (width, content): (f32, AnyElement) = match overlay {
             Overlay::Palette {
                 entries,
@@ -1667,7 +1706,9 @@ impl MainView {
                 };
                 (
                     620.,
-                    div()
+                    // The focus holder is in the dialog, named: the
+                    // accessibility focus stays inside it.
+                    crate::a11y::group("ai.shorten", head.clone())
                         .track_focus(focus)
                         .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                             match ev.keystroke.key.as_str() {
@@ -1719,7 +1760,7 @@ impl MainView {
                 });
                 (
                     520.,
-                    div()
+                    crate::a11y::group("ai.proofread", "Suggestions")
                         .track_focus(focus)
                         .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                             match ev.keystroke.key.as_str() {
@@ -1750,7 +1791,7 @@ impl MainView {
             }
             Overlay::PublishWarning { focus } => (
                 460.,
-                div()
+                crate::a11y::group("ai.publish-warning", "Generated text without disclosure")
                     .track_focus(focus)
                     .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                         match ev.keystroke.key.as_str() {
@@ -1773,9 +1814,10 @@ impl MainView {
                             .flex()
                             .gap(px(8.))
                             .child(
-                                chip(
+                                named_chip(
                                     &self.theme,
                                     "ai-warn-cancel",
+                                    "Cancel",
                                     crate::keymap::hint("Cancel  ⏎"),
                                     true,
                                 )
@@ -1784,10 +1826,16 @@ impl MainView {
                                 ),
                             )
                             .child(
-                                chip(&self.theme, "ai-warn-publish", "Publish anyway  P", false)
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.ai_publish_anyway(window, cx)
-                                    })),
+                                named_chip(
+                                    &self.theme,
+                                    "ai-warn-publish",
+                                    "Publish anyway",
+                                    "Publish anyway  P",
+                                    false,
+                                )
+                                .on_click(cx.listener(
+                                    |this, _, window, cx| this.ai_publish_anyway(window, cx),
+                                )),
                             ),
                     )
                     .into_any_element(),
@@ -1813,8 +1861,7 @@ impl MainView {
                         .flex()
                         .flex_col()
                         .child(
-                            div()
-                                .id("ai-sheet")
+                            crate::a11y::dialog("ai.sheet", title)
                                 .occlude()
                                 .min_h_0()
                                 .track_scroll(&self.ai.scroll)
@@ -1844,12 +1891,16 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = self.palette;
+        let n = entries.len();
         let rows = entries.iter().enumerate().map(|(i, e)| {
             let on = i == selected;
             let action = e.action;
             let enabled = e.enabled();
-            div()
-                .id(("ai-pal", i))
+            crate::a11y::row(("ai.palette-row", i), e.label, on)
+                .in_set(i, n)
+                .keyboard_cursor(on)
+                .ax_disabled(!enabled)
+                .when_some(e.disabled, |d, why| d.aria_description(why))
                 .flex()
                 .items_center()
                 .gap(px(10.))
@@ -1881,7 +1932,9 @@ impl MainView {
                 )
                 .children(e.key.map(|k| div().text_color(p.muted).child(k)))
         });
-        div()
+        // The group holds the keyboard: the list's cursor row is the
+        // accessibility focus (`A11y::keyboard_cursor`).
+        crate::a11y::group("ai.palette", "Helper palette")
             .track_focus(focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 if this.ai_palette_key(ev.keystroke.key.as_str(), window, cx) {
@@ -1889,7 +1942,12 @@ impl MainView {
                 }
             }))
             .child(heading("AI helpers".into()))
-            .child(div().flex().flex_col().children(rows))
+            .child(
+                crate::a11y::list("ai.palette-list", "Helpers")
+                    .flex()
+                    .flex_col()
+                    .children(rows),
+            )
             .child(div().mt(px(8.)).text_size(px(11.5)).text_color(p.muted).child(
                 crate::keymap::hint("Inside [TK]instruction[/TK], ⌘G fills it. Generated text is disclosed when published."),
             ))
@@ -1995,26 +2053,30 @@ impl MainView {
                 controls = match kind {
                     ProviderKind::AnthropicApi => controls
                         .child(input_box("ai-key-anthropic", &s.anthropic_key))
-                        .children(save_chip(&self.theme, "ai-save-anthropic").map(|c| {
-                            c.on_click(cx.listener(|this, _, window, cx| {
+                        .children(save_chip(
+                            &self.theme,
+                            "ai-save-anthropic",
+                            cx.listener(|this, _, window, cx| {
                                 this.ai_save_key(ProviderKind::AnthropicApi, window, cx)
-                            }))
-                        })),
+                            }),
+                        )),
                     ProviderKind::OpenaiApi => controls
                         .child(input_box("ai-key-openai", &s.openai_key))
-                        .children(save_chip(&self.theme, "ai-save-openai").map(|c| {
-                            c.on_click(cx.listener(|this, _, window, cx| {
+                        .children(save_chip(
+                            &self.theme,
+                            "ai-save-openai",
+                            cx.listener(|this, _, window, cx| {
                                 this.ai_save_key(ProviderKind::OpenaiApi, window, cx)
-                            }))
-                        })),
+                            }),
+                        )),
                     ProviderKind::CloudflareWorkersAi => controls
                         .child(input_box("ai-cf-account", &s.cf_account))
                         .child(input_box("ai-cf-token", &s.cf_token))
-                        .children(save_chip(&self.theme, "ai-save-cloudflare").map(|c| {
-                            c.on_click(cx.listener(|this, _, window, cx| {
-                                this.ai_save_cloudflare(window, cx)
-                            }))
-                        })),
+                        .children(save_chip(
+                            &self.theme,
+                            "ai-save-cloudflare",
+                            cx.listener(|this, _, window, cx| this.ai_save_cloudflare(window, cx)),
+                        )),
                     ProviderKind::ChatgptAccount => {
                         if s.chatgpt_running.is_some() {
                             controls
@@ -2059,9 +2121,10 @@ impl MainView {
             }
             if ready && !row.is_default {
                 controls = controls.child(
-                    chip(
+                    named_chip(
                         &self.theme,
                         format!("ai-use-{name}"),
+                        "Use for generating",
                         crate::keymap::hint("Use for ⌘G"),
                         false,
                     )
@@ -2119,7 +2182,7 @@ impl MainView {
                 .child(controls)
         });
         let default = s.rows.iter().find(|r| r.is_default).map(|r| r.kind);
-        div()
+        crate::a11y::group("ai.settings", "AI providers")
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 if ev.keystroke.key == "escape" {
@@ -2158,11 +2221,11 @@ impl MainView {
                             }),
                     )
                     .child(input_box("ai-model", &s.model))
-                    .children(save_chip(&self.theme, "ai-save-model").map(|c| {
-                        c.on_click(
-                            cx.listener(|this, _, window, cx| this.ai_save_model(window, cx)),
-                        )
-                    })),
+                    .children(save_chip(
+                        &self.theme,
+                        "ai-save-model",
+                        cx.listener(|this, _, window, cx| this.ai_save_model(window, cx)),
+                    )),
             )
             .when_some(s.message.clone(), |d, (m, is_err)| {
                 d.child(
@@ -2190,8 +2253,16 @@ impl MainView {
 }
 
 /// Windows: a Save button beside a field, which macOS saves with ⏎ alone.
-fn save_chip(t: &crate::theme::Theme, id: &'static str) -> Option<Stateful<Div>> {
-    cfg!(target_os = "windows").then(|| chip(t, id, "Save", false))
+fn save_chip(
+    t: &crate::theme::Theme,
+    id: &'static str,
+    save: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Option<Stateful<Div>> {
+    cfg!(target_os = "windows").then(|| {
+        crate::a11y::button(ax_id(id), "Save")
+            .map(|d| chip_style(d, t, "Save", false))
+            .on_click(save)
+    })
 }
 
 /// `BLYGGER_TIMING`: print what AI did (automation; never any secret).
@@ -2217,16 +2288,40 @@ fn heading(s: String) -> Div {
         .child(s)
 }
 
+/// A chip's AX id: `ai-save-model` reads `ai.save-model`.
+fn ax_id(id: impl Into<SharedString>) -> SharedString {
+    id.into().replacen('-', ".", 1).into()
+}
+
+/// A button chip named by its label.
 fn chip(
     t: &crate::theme::Theme,
     id: impl Into<SharedString>,
     label: &'static str,
     primary: bool,
 ) -> Stateful<Div> {
+    crate::a11y::button(ax_id(id), label).map(|d| chip_style(d, t, label, primary))
+}
+
+/// A button chip whose label says its key too: named without it.
+fn named_chip(
+    t: &crate::theme::Theme,
+    id: impl Into<SharedString>,
+    name: &'static str,
+    label: &'static str,
+    primary: bool,
+) -> Stateful<Div> {
+    crate::a11y::button(ax_id(id), name).map(|d| chip_style(d, t, label, primary))
+}
+
+fn chip_style(
+    d: Stateful<Div>,
+    t: &crate::theme::Theme,
+    label: &'static str,
+    primary: bool,
+) -> Stateful<Div> {
     let p = t.palette;
-    div()
-        .id(ElementId::Name(id.into()))
-        .px(px(10.))
+    d.px(px(10.))
         .py(px(3.))
         .map(|d| crate::theme_ext::chip(d, t, primary))
         .cursor_pointer()

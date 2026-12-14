@@ -26,6 +26,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::Launch;
+use crate::a11y::A11y as _;
 use crate::app::reading::Tip;
 use crate::app::{MainView, TITLEBAR_H};
 use crate::scenes::Scene;
@@ -254,8 +255,7 @@ impl MainView {
         let p = self.palette.on_page();
         let item = r.clone();
         Some(
-            div()
-                .id("slot-more")
+            crate::a11y::button("slot.more", "More, from extensions")
                 .debug_selector(|| "slot-more".into())
                 .px(px(8.))
                 .py(px(3.))
@@ -466,8 +466,7 @@ impl MainView {
                 .justify_center()
                 .items_start()
                 .child(crate::app::delight::sheet_in(
-                    div()
-                        .id("slot-sheet")
+                    crate::a11y::dialog("slot.sheet", slots_title(s))
                         .debug_selector(|| "slot-sheet".into())
                         .track_focus(&s.focus)
                         .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
@@ -510,60 +509,73 @@ impl MainView {
 
     fn render_slots_rows(&self, s: &SlotSheet, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette;
+        let n = s.rows.len();
         div()
             .flex()
             .flex_col()
             .child(Self::slot_heading("More"))
             .child(self.slots_subject(s))
-            .children(s.rows.iter().enumerate().map(|(i, (ext, a))| {
-                let on = i == s.selected;
-                div()
-                    .id(("slot-row", i))
-                    .debug_selector(move || format!("slot-row-{i}"))
+            .child(
+                crate::a11y::list("slot.rows", "Actions")
                     .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .px(px(8.))
-                    .py(px(6.))
-                    .rounded(px(self.theme.corner(6.)))
-                    .cursor_pointer()
-                    .when(on, |d| d.bg(p.sel))
-                    .hover(|d| d.bg(p.sel))
-                    .on_click(cx.listener(move |this, _, _, cx| this.slots_choose(i, cx)))
-                    .child(
-                        div()
-                            .w(px(28.))
-                            .flex_none()
-                            .font_family(mono())
-                            .text_size(px(12.))
-                            .text_color(p.muted)
-                            .child(a.icon.clone().unwrap_or_default()),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
+                    .flex_col()
+                    .children(s.rows.iter().enumerate().map(|(i, (ext, a))| {
+                        let on = i == s.selected;
+                        // Keyed by place: an action's id is its extension's,
+                        // and two nodes with one id are a GPUI panic.
+                        crate::a11y::row(("slot.row", i), a.title.clone(), on)
+                            .in_set(i, n)
+                            .keyboard_cursor(on)
+                            .debug_selector(move || format!("slot-row-{i}"))
                             .flex()
-                            .flex_col()
-                            .child(div().font_weight(FontWeight::MEDIUM).child(a.title.clone()))
-                            .when(!a.detail.is_empty(), |d| {
-                                d.child(
-                                    div()
-                                        .text_size(px(12.))
-                                        .text_color(p.muted)
-                                        .child(a.detail.clone()),
-                                )
-                            }),
-                    )
-                    .when(i < 9, |d| d.child(self.slot_kbd(DIGITS[i])))
-                    .child(
-                        div()
-                            .flex_none()
-                            .text_size(px(11.5))
-                            .text_color(p.muted)
-                            .child(ext.clone()),
-                    )
-            }))
+                            .items_center()
+                            .gap(px(10.))
+                            .px(px(8.))
+                            .py(px(6.))
+                            .rounded(px(self.theme.corner(6.)))
+                            .cursor_pointer()
+                            .when(on, |d| d.bg(p.sel))
+                            .hover(|d| d.bg(p.sel))
+                            .on_click(cx.listener(move |this, _, _, cx| this.slots_choose(i, cx)))
+                            .child(
+                                div()
+                                    .w(px(28.))
+                                    .flex_none()
+                                    .font_family(mono())
+                                    .text_size(px(12.))
+                                    .text_color(p.muted)
+                                    .child(a.icon.clone().unwrap_or_default()),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .flex()
+                                    .flex_col()
+                                    .child(
+                                        div()
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .child(a.title.clone()),
+                                    )
+                                    .when(!a.detail.is_empty(), |d| {
+                                        d.child(
+                                            div()
+                                                .text_size(px(12.))
+                                                .text_color(p.muted)
+                                                .child(a.detail.clone()),
+                                        )
+                                    }),
+                            )
+                            .when(i < 9, |d| d.child(self.slot_kbd(DIGITS[i])))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .text_size(px(11.5))
+                                    .text_color(p.muted)
+                                    .child(ext.clone()),
+                            )
+                    })),
+            )
             .child(
                 self.slot_keys_row()
                     .child(self.slot_key_hint("↑↓", "choose"))
@@ -690,8 +702,7 @@ impl MainView {
                     .items_center()
                     .when(copyable, |d| {
                         d.child(
-                            div()
-                                .id("slot-copy")
+                            crate::a11y::button("slot.copy", sheet.copy_label())
                                 .debug_selector(|| "slot-copy".into())
                                 .px(px(8.))
                                 .py(px(3.))
@@ -712,6 +723,17 @@ impl MainView {
                     .child(self.slot_key_hint("esc", "close")),
             )
             .into_any_element()
+    }
+}
+
+/// The ⋯ sheet's title, as its heading says it.
+fn slots_title(s: &SlotSheet) -> String {
+    let row = |n: usize| s.rows.get(n).map(|r| r.1.title.clone()).unwrap_or_default();
+    match &s.phase {
+        Phase::Choose => "More".into(),
+        Phase::Loading(n) | Phase::Failed(n, _) => row(*n),
+        Phase::Shown(n, sheet) if sheet.title.trim().is_empty() => row(*n),
+        Phase::Shown(_, sheet) => sheet.title.clone(),
     }
 }
 

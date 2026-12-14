@@ -31,6 +31,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{Load, View};
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::scenes::Scene;
 use crate::theme::Rule;
@@ -802,16 +803,18 @@ impl MainView {
             .text_size(px(11.5))
             .text_color(p.muted)
             .child(
-                div()
-                    .id("trail-back")
+                // --- a11y --- a button, disabled at the walk's start.
+                crate::a11y::button("browse.back", "Back")
+                    .ax_disabled(!back)
                     .debug_selector(|| "trail-back".into())
                     .px(px(6.))
                     .rounded(px(self.theme.corner(5.)))
-                    .when(back, |d| {
-                        button(d).on_click(
-                            cx.listener(|this, _, window, cx| this.reader_back(window, cx)),
-                        )
-                    })
+                    .when(back, button)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        if back {
+                            this.reader_back(window, cx)
+                        }
+                    }))
                     .when(!back, |d| d.opacity(0.45))
                     .child("‹ back")
                     .tooltip(|_, cx| {
@@ -825,15 +828,31 @@ impl MainView {
                     }),
             )
             .children(crumbs.into_iter().enumerate().map(|(i, c)| {
-                let el = div()
-                    .id(("trail-crumb", i))
+                // --- a11y --- an earlier step is a link back to it.
+                let el = if i == last {
+                    div()
+                        .id(("trail-crumb", i))
+                        .max_w(px(180.))
+                        .truncate()
+                        .child(c)
+                        .text_color(p.ink)
+                        .font_weight(FontWeight::MEDIUM)
+                } else {
+                    crate::a11y::link(
+                        match t.stack.get(i) {
+                            Some(s) => crate::a11y::keyed(
+                                "browse.crumb",
+                                format_args!("{}{}", s.origin, s.id),
+                            ),
+                            None => ("browse.crumb", i).into(),
+                        },
+                        c.clone(),
+                    )
                     .max_w(px(180.))
                     .truncate()
-                    .child(c);
-                let el = if i == last {
-                    el.text_color(p.ink).font_weight(FontWeight::MEDIUM)
-                } else {
-                    link(el).on_click(
+                    .child(c)
+                    .map(link)
+                    .on_click(
                         cx.listener(move |this, _, window, cx| this.browse_jump(i, window, cx)),
                     )
                 };
@@ -847,21 +866,25 @@ impl MainView {
             }))
             .child(div().flex_1())
             .child(
-                div()
-                    .id("trail-history")
-                    .debug_selector(|| "trail-history".into())
-                    .px(px(6.))
-                    .rounded(px(self.theme.corner(5.)))
-                    .map(button)
-                    .when(self.reading.browse.history_open, |d| {
-                        d.text_color(p.accent_text())
-                    })
-                    .child("history")
-                    .tooltip(|_, cx| {
-                        cx.new(|_| super::Tip(crate::keymap::hint("Browsing history · ⇧⌘H").into()))
-                            .into()
-                    })
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_browse_history(cx))),
+                crate::a11y::toggle(
+                    "browse.history",
+                    "History",
+                    self.reading.browse.history_open,
+                )
+                .shortcut_of("ToggleBrowseHistory")
+                .debug_selector(|| "trail-history".into())
+                .px(px(6.))
+                .rounded(px(self.theme.corner(5.)))
+                .map(button)
+                .when(self.reading.browse.history_open, |d| {
+                    d.text_color(p.accent_text())
+                })
+                .child("history")
+                .tooltip(|_, cx| {
+                    cx.new(|_| super::Tip(crate::keymap::hint("Browsing history · ⇧⌘H").into()))
+                        .into()
+                })
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_browse_history(cx))),
             )
             .into_any_element()
     }
@@ -911,8 +934,7 @@ impl MainView {
                     )
                     .child("—")
                     .child(
-                        div()
-                            .id("peek-subscribe")
+                        crate::a11y::button("browse.peek-subscribe", "Subscribe")
                             .debug_selector(|| "peek-subscribe".into())
                             .cursor_pointer()
                             .text_color(p.accent_text())
@@ -962,9 +984,9 @@ impl MainView {
     fn render_history_pane(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette.on_page();
         let b = &self.reading.browse;
+        // --- a11y --- each step is a link to its post.
         let row = |id: ElementId, depth: usize, lead: &'static str, text: String| {
-            div()
-                .id(id)
+            crate::a11y::link(id, text.clone())
                 .flex()
                 .gap(px(5.))
                 .py(px(2.))
@@ -972,7 +994,12 @@ impl MainView {
                 .cursor_pointer()
                 .text_color(p.ink)
                 .hover(|s| s.text_color(p.accent_text()))
-                .child(div().flex_none().text_color(p.muted).child(lead))
+                .child(
+                    crate::a11y::decorative()
+                        .flex_none()
+                        .text_color(p.muted)
+                        .child(lead),
+                )
                 .child(div().min_w_0().truncate().child(text))
         };
         let heading = |s: &'static str| {
@@ -990,14 +1017,15 @@ impl MainView {
             div()
                 .child(heading("This walk"))
                 .children(stack.iter().enumerate().map(|(i, s)| {
-                    let el = row(ElementId::from(("browse-here", i)), i, "↳", s.label());
-                    if i == here {
-                        el.font_weight(FontWeight::MEDIUM)
-                    } else {
-                        el.on_click(
-                            cx.listener(move |this, _, window, cx| this.browse_jump(i, window, cx)),
-                        )
-                    }
+                    row(ElementId::from(("browse.here", i)), i, "↳", s.label())
+                        .when(i == here, |d| {
+                            d.font_weight(FontWeight::MEDIUM).aria_description("here")
+                        })
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            if i != here {
+                                this.browse_jump(i, window, cx)
+                            }
+                        }))
                 }))
         });
         let earlier: AnyElement = match &b.history {
@@ -1028,7 +1056,7 @@ impl MainView {
                             };
                             let (o, i) = (s.origin.clone(), s.remote_id.clone());
                             row(
-                                ElementId::from(("browse-step", s.id as usize)),
+                                ElementId::from(("browse.step", s.id as usize)),
                                 r.depth,
                                 lead,
                                 label(s.title.as_deref().unwrap_or(""), &s.remote_id),
@@ -1065,8 +1093,7 @@ impl MainView {
                 .into_any_element(),
         };
         let has_rows = matches!(&b.history, Load::Ready(s) if !s.is_empty());
-        div()
-            .id("browse-history")
+        crate::a11y::group("browse.history-pane", HISTORY_TITLE)
             .debug_selector(|| "browse-history".into())
             .w(px(HISTORY_W))
             .flex_none()
@@ -1096,8 +1123,7 @@ impl MainView {
                                     .child(HISTORY_TITLE),
                             )
                             .child(
-                                div()
-                                    .id("browse-history-close")
+                                crate::a11y::button("browse.history-close", "Close the history")
                                     .cursor_pointer()
                                     .text_color(p.muted)
                                     .hover(|s| s.text_color(p.ink))
@@ -1131,20 +1157,17 @@ impl MainView {
             )
             .when(has_rows, |d| {
                 let confirm = b.clear_confirm;
-                d.child(
-                    div().flex_none().px(px(14.)).py(px(10.)).rule_t(&p).child(
-                        self.chip(
-                            "browse-clear",
-                            if confirm {
-                                "click again to clear"
-                            } else {
-                                "clear history"
-                            },
-                        )
+                d.child(div().flex_none().px(px(14.)).py(px(10.)).rule_t(&p).child({
+                    let label = if confirm {
+                        "click again to clear"
+                    } else {
+                        "clear history"
+                    };
+                    crate::a11y::button("browse.clear", label)
+                        .map(|d| self.chip_on(d, label))
                         .when(confirm, |d| d.border_color(p.over).text_color(p.over))
-                        .on_click(cx.listener(|this, _, _, cx| this.clear_browse_history(cx))),
-                    ),
-                )
+                        .on_click(cx.listener(|this, _, _, cx| this.clear_browse_history(cx)))
+                }))
             })
             .into_any_element()
     }

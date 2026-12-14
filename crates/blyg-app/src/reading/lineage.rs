@@ -15,6 +15,7 @@ use gpui_kit::*;
 
 use super::lineage_vm::{self, Act, Glyph, Mark, Model, Sel};
 use super::{RSheet, vm};
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Palette;
 
@@ -667,7 +668,11 @@ impl MainView {
         true
     }
 
-    pub(super) fn lineage_sheet_keys(&self, d: Div, cx: &mut Context<Self>) -> Div {
+    pub(super) fn lineage_sheet_keys<E: InteractiveElement>(
+        &self,
+        d: E,
+        cx: &mut Context<Self>,
+    ) -> E {
         d.on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
             let k = &ev.keystroke;
             if k.modifiers.platform || k.modifiers.control || k.modifiers.alt {
@@ -737,7 +742,7 @@ impl MainView {
                 .child(self.render_lineage_stage(s, cx))
                 .child(self.render_lineage_side(s)),
         };
-        div()
+        crate::a11y::sheet_body("lineage.body")
             .track_focus(&s.focus)
             .map(|d| self.lineage_sheet_keys(d, cx))
             .child(head)
@@ -919,8 +924,14 @@ impl MainView {
                     rel: Option<Relation>,
                     selected: bool,
                     ghost: bool| {
-            div()
-                .id(id)
+            // --- a11y --- a post on the map: a link to it, named by its
+            // title, saying who and how (HIG 01:A6).
+            crate::a11y::link(id, title.clone())
+                .aria_description(sub.clone())
+                // The map's cursor, the accessibility focus while the
+                // sheet has the keys (macOS doesn't say a link's
+                // selected state).
+                .keyboard_cursor(selected && !ghost)
                 .absolute()
                 .left(px(x))
                 .top(px(y))
@@ -980,7 +991,7 @@ impl MainView {
             );
             cards.push(
                 card(
-                    ("lineage-up", i),
+                    ("lineage.up", i),
                     x,
                     w,
                     UP_Y,
@@ -1007,7 +1018,7 @@ impl MainView {
             );
             cards.push(
                 card(
-                    ("lineage-down", i),
+                    ("lineage.down", i),
                     x,
                     w,
                     DOWN_Y,
@@ -1028,7 +1039,7 @@ impl MainView {
             let (x, w) = down_pos[down_pos.len() - 1];
             cards.push(
                 card(
-                    ("lineage-ghost", 0),
+                    ("lineage.ghost", 0),
                     x,
                     w,
                     DOWN_Y,
@@ -1077,8 +1088,9 @@ impl MainView {
                 .child(text)
         };
         let c = &m.centre;
-        let hex_text = div()
-            .id("lineage-centre")
+        let hex_text = crate::a11y::link("lineage.centre", c.title.clone())
+            .aria_description(c.who.clone())
+            .keyboard_cursor(s.sel == Sel::Centre)
             .absolute()
             .left(px(CX - HEX_R * 0.82))
             .top(px(CY - 26.))
@@ -1147,8 +1159,8 @@ impl MainView {
                     let on = s.act == Some(*a);
                     let off = self.lineage_unavailable(s, *a).is_some();
                     let act = *a;
-                    div()
-                        .id(("lineage-wedge", a.angle() as usize))
+                    crate::a11y::button(("lineage.wedge", a.angle() as usize), a.label())
+                        .when(off, |d| d.aria_description("not available here"))
                         .absolute()
                         .left(px(lx - 40.))
                         .top(px(ly - 15.))
@@ -1540,9 +1552,11 @@ impl MainView {
         let tip = glyph.tip();
         let (origin, id) = (r.origin.clone(), r.remote_id.clone());
         let painter = glyph_painter(glyph, &p);
+        let ax_id = crate::a11y::keyed("lineage.glyph", format_args!("{origin}-{id}"));
         Some(
-            div()
-                .id("lineage-glyph")
+            crate::a11y::button(ax_id, "Lineage")
+                .shortcut_of("ShowLineage")
+                .aria_description(tip.clone())
                 .debug_selector(|| "lineage-glyph".into())
                 .flex()
                 .items_center()

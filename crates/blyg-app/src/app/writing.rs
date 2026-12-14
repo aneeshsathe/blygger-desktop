@@ -6,6 +6,28 @@
 use super::*;
 
 impl MainView {
+    /// The post's editor, named for a screen reader (HIG 01:A5).
+    pub(super) fn new_editor(window: &mut Window, cx: &mut Context<Self>) -> Entity<TextareaState> {
+        let editor = cx.new(|cx| TextareaState::new(window, cx).soft_wrap(true));
+        crate::a11y::text_field_in(&editor, "editor.post", "Post", cx);
+        editor
+    }
+
+    /// Sets the editor's placeholder, and names the field again so a
+    /// screen reader hears the new one (`a11y::text_field` reads it once).
+    pub(crate) fn set_editor_placeholder(
+        &self,
+        placeholder: impl Into<SharedString>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let placeholder = placeholder.into();
+        self.editor.update(cx, |s, cx| {
+            s.set_placeholder(placeholder, window, cx);
+            crate::a11y::text_field(s, "editor.post", "Post");
+        });
+    }
+
     pub(super) fn set_editor_text(
         &mut self,
         text: &str,
@@ -31,8 +53,7 @@ impl MainView {
                 "⏎ creates a new {}: “{q}”",
                 scratch::new_note_noun(self.prefs.new_note)
             ));
-            self.editor
-                .update(cx, |s, cx| s.set_placeholder(ph, window, cx));
+            self.set_editor_placeholder(ph, window, cx);
         } else {
             self.current = self.list.selected_item().cloned();
             let text = self
@@ -41,8 +62,7 @@ impl MainView {
                 .map(|i| i.content_md.clone())
                 .unwrap_or_default();
             self.set_editor_text(&text, window, cx);
-            self.editor
-                .update(cx, |s, cx| s.set_placeholder("", window, cx));
+            self.set_editor_placeholder("", window, cx);
         }
         self.refresh_preview(true, cx);
         cx.notify();

@@ -2,7 +2,11 @@
 //! status bar and toasts.
 
 use super::*;
+use crate::a11y::A11y as _;
 
+#[cfg(test)]
+#[path = "a11y_core_tests.rs"]
+mod a11y_core_tests;
 #[cfg(test)]
 #[path = "reduce_motion_sites_tests.rs"]
 pub(crate) mod reduce_motion_sites_tests;
@@ -239,8 +243,7 @@ impl MainView {
                         }),
                 )
                 .child(
-                    div()
-                        .id("open-config")
+                    crate::a11y::button("problems.open", "Open the config file")
                         .flex_none()
                         .cursor_pointer()
                         .hover(|s| s.text_color(p.ink))
@@ -248,8 +251,7 @@ impl MainView {
                         .child("Open"),
                 )
                 .child(
-                    div()
-                        .id("dismiss-problems")
+                    crate::a11y::button("problems.dismiss", "Dismiss the config problems")
                         .flex_none()
                         .cursor_pointer()
                         .hover(|s| s.text_color(p.ink))
@@ -268,6 +270,7 @@ impl MainView {
         let chrome = self.theme.chrome_font(&self.prefs);
         let disconnected =
             crate::connection::mode(cx) == Some(crate::connection::Mode::Disconnected);
+        let news = !disconnected && !self.loading && vm::sync_is_news(self.sync);
         let (sync_text, dot) = if disconnected {
             ("not connected".to_string(), vm::SyncDot::Grey)
         } else if self.loading && !self.publishing {
@@ -332,14 +335,15 @@ impl MainView {
             .text_color(p.muted)
             .when_some(item, |d, item| {
                 d.child(
-                    div()
-                        .id("kind")
-                        .cursor_pointer()
-                        .hover(|s| s.text_color(p.ink))
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.toggle_kind_now(window, cx)),
-                        )
-                        .child(vm::kind_label(item.kind)),
+                    crate::a11y::action_button(
+                        "status.kind",
+                        format!("Kind: {}", vm::kind_label(item.kind)),
+                        "ToggleKind",
+                    )
+                    .cursor_pointer()
+                    .hover(|s| s.text_color(p.ink))
+                    .on_click(cx.listener(|this, _, window, cx| this.toggle_kind_now(window, cx)))
+                    .child(vm::kind_label(item.kind)),
                 )
                 // --- delight --- the counter's colour eases.
                 .child(
@@ -373,35 +377,41 @@ impl MainView {
             .children(self.render_macro_status(cx)) // --- browser macros ---
             .children(self.render_update_notice(cx)) // --- auto-update ---
             .children(self.render_ai_status()) // --- AI ---
+            // The dot's colour is said in words: the sync text names it, a
+            // status a screen reader announces as it changes (HIG 01:A2).
+            // Not connected: a button that opens Connect.
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .child(dot_el)
-                    .child(sync_text)
-                    // Not connected: a click opens Connect.
-                    .id("sync-status")
-                    .when(disconnected, |d| {
-                        d.debug_selector(|| "sync-status-connect".into())
-                            .cursor_pointer()
-                            .hover(|s| s.text_color(p.ink).underline())
-                            .tooltip(|_, cx| {
-                                cx.new(|_| reading::Tip("Connect your blyg…".into())).into()
-                            })
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                if !this.sheet.is_open() {
-                                    this.open_connect(window, cx)
-                                }
-                            }))
-                    }),
+                if disconnected {
+                    crate::a11y::button("status.sync", "Not connected: connect your blyg")
+                        .debug_selector(|| "sync-status-connect".into())
+                        .cursor_pointer()
+                        .hover(|s| s.text_color(p.ink).underline())
+                        .tooltip(|_, cx| {
+                            cx.new(|_| reading::Tip("Connect your blyg…".into())).into()
+                        })
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            if !this.sheet.is_open() {
+                                this.open_connect(window, cx)
+                            }
+                        }))
+                } else if news {
+                    crate::a11y::status("status.sync", sync_text.clone())
+                } else {
+                    // Not announced: "syncing… synced" at every autosave
+                    // would talk over the typing.
+                    crate::a11y::group("status.sync", sync_text.clone())
+                }
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .child(dot_el)
+                .child(sync_text),
             )
             // --- conflicts --- an item still in conflict says so, and a
             // click shows the resolve sheet again (issue #52).
             .children(item.filter(|i| i.conflict).map(|i| {
                 let id = i.local_id.clone();
-                div()
-                    .id("conflict-marker")
+                crate::a11y::button("status.conflict", "Sync conflict: resolve…")
                     .text_color(p.over)
                     .cursor_pointer()
                     .hover(|d| d.underline())
@@ -503,41 +513,51 @@ impl MainView {
         let p = self.palette;
         let leaving = t.leaving;
         let sticky = self.studio.guards.sticky_toast == Some(t.id);
-        let el = div()
-            .id("toast")
-            .debug_selector(|| "toast".into())
-            .when(sticky, |d| {
-                d.cursor_pointer().on_click(cx.listener(|this, _, _, cx| {
+        // A toast is a status a screen reader announces; one that waits
+        // to be dismissed is a button that dismisses it (HIG 01:A2).
+        let said = match &t.sub {
+            Some(sub) => sentences(&[t.text.as_ref(), sub.as_ref()]),
+            None => t.text.to_string(),
+        };
+        let el = if sticky {
+            // Announced as it comes, like the passing toast's status.
+            crate::a11y::button("toast.dismiss", sentences(&[said.as_str(), "Dismiss"]))
+                .ax(crate::a11y::Ax::default().live(gpui_kit::accesskit::Live::Polite))
+                .cursor_pointer()
+                .on_click(cx.listener(|this, _, _, cx| {
                     this.studio.guards.sticky_toast = None;
                     this.toast = None;
                     cx.notify();
                 }))
-            })
-            .max_w(px(420.))
-            .px(px(12.))
-            .py(px(9.))
-            .rounded(px(self.theme.toast_radius))
-            .bg(p.toast)
-            .text_color(p.toast_ink)
-            .map(|d| crate::ornament::border(d, self.theme.toast_border, p.toast_ink.opacity(0.4)))
-            .font_family(self.theme.chrome_font(&self.prefs))
-            .text_size(px(12.5))
-            .shadow_md()
-            .child(t.text.clone())
-            .when_some(t.sub.clone(), |d, sub| {
-                d.child(div().opacity(0.7).child(sub))
-            })
-            // --- private items --- A notice that waits says how to end it.
-            .when(sticky, |d| {
-                d.child(
-                    div()
-                        .id("toast-dismiss")
-                        .debug_selector(|| "toast-dismiss".into())
-                        .mt(px(3.))
-                        .opacity(0.55)
-                        .child(STICKY_DISMISS),
-                )
-            });
+        } else {
+            crate::a11y::status("toast.status", said)
+        }
+        .debug_selector(|| "toast".into())
+        .max_w(px(420.))
+        .px(px(12.))
+        .py(px(9.))
+        .rounded(px(self.theme.toast_radius))
+        .bg(p.toast)
+        .text_color(p.toast_ink)
+        .map(|d| crate::ornament::border(d, self.theme.toast_border, p.toast_ink.opacity(0.4)))
+        .font_family(self.theme.chrome_font(&self.prefs))
+        .text_size(px(12.5))
+        .shadow_md()
+        .child(t.text.clone())
+        .when_some(t.sub.clone(), |d, sub| {
+            d.child(div().opacity(0.7).child(sub))
+        })
+        // --- private items --- A notice that waits says how to end it.
+        .when(sticky, |d| {
+            d.child(
+                div()
+                    .id("toast-dismiss")
+                    .debug_selector(|| "toast-dismiss".into())
+                    .mt(px(3.))
+                    .opacity(0.55)
+                    .child(STICKY_DISMISS),
+            )
+        });
         // --- ux 0.29 --- The toast sits in a box from the window's top
         // down to the highest bar it must stay above (or the status bar),
         // and left of the native preview: it wraps there instead of
@@ -616,4 +636,20 @@ pub(crate) fn shake_offset(t: f32) -> f32 {
         }
     }
     0.0
+}
+
+/// Sentences one after another, each ended once: `["Saved.", "Dismiss"]`
+/// reads "Saved. Dismiss", not "Saved.. Dismiss".
+fn sentences(parts: &[&str]) -> String {
+    let mut out = String::new();
+    for p in parts.iter().map(|p| p.trim()).filter(|p| !p.is_empty()) {
+        if !out.is_empty() {
+            if !out.ends_with(['.', '!', '?', '…']) {
+                out.push('.');
+            }
+            out.push(' ');
+        }
+        out.push_str(p);
+    }
+    out
 }

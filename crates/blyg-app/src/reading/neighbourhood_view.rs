@@ -307,48 +307,51 @@ impl MainView {
                 let sel = MapSel { row, ix: k };
                 let width = if i == 0 { 150. } else { LABEL_W };
                 labels.push(
-                    div()
-                        .id(("lineage-map-node", i))
-                        .absolute()
-                        .left(px(x - width / 2.))
-                        .top(px(y - r))
-                        .w(px(width))
-                        .h(px(2. * r + 26.))
-                        .flex()
-                        .flex_col()
-                        .items_center()
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.lineage_map_click(sel, window, cx)
-                        }))
-                        .child(div().h(px(2. * r + 1.)).flex_none())
-                        .child(
-                            div()
-                                .max_w_full()
-                                .truncate()
-                                .text_size(px(if i == 0 { 11.5 } else { 10.5 }))
-                                .when(i == 0 || selected == Some(i), |d| {
-                                    d.font_weight(FontWeight::SEMIBOLD)
-                                })
-                                .text_color(if n.hop == 2 { p.muted } else { p.ink })
-                                .child(neighbourhood::short(
-                                    &n.title,
-                                    if i == 0 { 24 } else { 15 },
-                                )),
-                        )
-                        .child(
-                            div()
-                                .max_w_full()
-                                .truncate()
-                                .text_size(px(10.))
-                                .text_color(p.muted)
-                                .child(if n.own {
-                                    "you".to_string()
-                                } else {
-                                    n.who.clone()
-                                }),
-                        )
-                        .into_any_element(),
+                    // --- a11y --- a post on the map: a link, named by its title.
+                    crate::a11y::link(
+                        crate::a11y::keyed(
+                            "lineage.map-node",
+                            format_args!("{}{}", n.origin, n.id),
+                        ),
+                        n.title.clone(),
+                    )
+                    .absolute()
+                    .left(px(x - width / 2.))
+                    .top(px(y - r))
+                    .w(px(width))
+                    .h(px(2. * r + 26.))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.lineage_map_click(sel, window, cx)
+                    }))
+                    .child(div().h(px(2. * r + 1.)).flex_none())
+                    .child(
+                        div()
+                            .max_w_full()
+                            .truncate()
+                            .text_size(px(if i == 0 { 11.5 } else { 10.5 }))
+                            .when(i == 0 || selected == Some(i), |d| {
+                                d.font_weight(FontWeight::SEMIBOLD)
+                            })
+                            .text_color(if n.hop == 2 { p.muted } else { p.ink })
+                            .child(neighbourhood::short(&n.title, if i == 0 { 24 } else { 15 })),
+                    )
+                    .child(
+                        div()
+                            .max_w_full()
+                            .truncate()
+                            .text_size(px(10.))
+                            .text_color(p.muted)
+                            .child(if n.own {
+                                "you".to_string()
+                            } else {
+                                n.who.clone()
+                            }),
+                    )
+                    .into_any_element(),
                 );
             }
         }

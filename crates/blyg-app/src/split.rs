@@ -269,6 +269,7 @@ impl MainView {
             return;
         };
         let editor = cx.new(|cx| TextareaState::new(window, cx).soft_wrap(true));
+        crate::a11y::text_field_in(&editor, "split.editor", "The post beside", cx); // HIG 01:A5
         self.split.loading = true;
         let text = item.content_md.clone();
         editor.update(cx, |s, cx| {
@@ -470,24 +471,37 @@ impl MainView {
                     .flex()
                     .child(left),
             )
-            .child(
-                div()
-                    .id("split-divider")
-                    .flex_none()
-                    .w(px(5.))
-                    .h_full()
-                    .cursor_col_resize()
-                    .bg(p.line)
-                    // --- side --- a double-click centres it.
-                    .on_click(cx.listener(|this, e: &ClickEvent, _, cx| {
-                        if e.click_count() == 2 {
-                            this.split.left = 0.5;
-                            this.split.save_width();
-                            cx.notify();
-                        }
-                    }))
-                    .on_drag(DraggedDivider, |_, _, _, cx| cx.new(|_| DraggedDivider)),
-            )
+            .child({
+                let view = cx.entity().downgrade();
+                crate::a11y::splitter(
+                    "split.divider",
+                    "Resize the split",
+                    gpui_kit::accesskit::Orientation::Vertical,
+                )
+                .flex_none()
+                .w(px(5.))
+                .h_full()
+                .cursor_col_resize()
+                .bg(p.line)
+                // --- side --- a double-click centres it.
+                .on_click(cx.listener(|this, e: &ClickEvent, _, cx| {
+                    if e.click_count() == 2 {
+                        this.split.left = 0.5;
+                        this.split.save_width();
+                        cx.notify();
+                    }
+                }))
+                // A screen reader's press does what a double-click does.
+                .on_a11y_action(gpui_kit::accesskit::Action::Click, move |_, _, cx| {
+                    view.update(cx, |this, cx| {
+                        this.split.left = 0.5;
+                        this.split.save_width();
+                        cx.notify();
+                    })
+                    .ok();
+                })
+                .on_drag(DraggedDivider, |_, _, _, cx| cx.new(|_| DraggedDivider))
+            })
             .child(div().flex_1().min_w_0().h_full().child(right))
             .into_any_element()
     }
@@ -518,8 +532,7 @@ impl MainView {
                     .child(crate::keymap::hint("⌥⌘[ ⌥⌘] switch sides")),
             )
             .child(
-                div()
-                    .id("split-close")
+                crate::a11y::action_button("split.close", "Close the split", "OpenBeside")
                     .flex_none()
                     .cursor_pointer()
                     .hover(|h| h.text_color(p.ink))

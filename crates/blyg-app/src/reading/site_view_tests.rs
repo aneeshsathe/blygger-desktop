@@ -274,3 +274,40 @@ fn a_subscription_can_say_never_and_no_page_falls_back(cx: &mut TestAppContext) 
         assert!(v.reader_doc().is_some());
     });
 }
+
+/// The docked chrome in the tree (HIG 01:A2): a toolbar named for the
+/// page, its glyph buttons named in words, the shield a toggle. (Back's
+/// disabled flag isn't in the tree's JSON; the test above checks its
+/// guard: a click with nothing to go back to does nothing.)
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn the_docked_chrome_is_a_named_toolbar(cx: &mut TestAppContext) {
+    use crate::a11y_support_tests::{ax, ax_pressable, ax_tree, ax_under};
+    let (_view, _, cx, _log) = setup(cx, "open-posts-on-site = true\n");
+    cx.simulate_keystrokes(&crate::keymap::keys("cmd-r"));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("down");
+    settle(cx);
+    let t = ax_tree(cx);
+    let bar = ax(&t, "site-view.chrome");
+    assert_eq!(
+        (&bar["role"], &bar["label"]),
+        (&"Toolbar".into(), &"The post's page".into())
+    );
+    let buttons = ax_under(&t, "site-view.chrome", "Button");
+    let names: Vec<&str> = buttons
+        .iter()
+        .filter_map(|(_, b)| b["label"].as_str())
+        .collect();
+    // ↻ is Stop while the page loads.
+    for name in ["Back", "Forward", "Reload|Stop", "Open in default browser"] {
+        let (_, b) = buttons
+            .iter()
+            .find(|(_, b)| name.split('|').any(|n| b["label"] == n))
+            .unwrap_or_else(|| panic!("{name}: {names:?}"));
+        assert!(ax_pressable(b), "{name}");
+    }
+    let shield = ax(&t, "site-view.shield");
+    assert_eq!(shield["label"], "Content blocking");
+    assert!(shield["toggled"].is_string(), "a toggle: {shield}");
+}

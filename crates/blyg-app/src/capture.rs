@@ -325,6 +325,7 @@ impl CaptureView {
                 .soft_wrap(true)
                 .placeholder("What's on your mind…")
         });
+        crate::a11y::text_field_in(&editor, "capture.editor", "Quick capture", cx); // HIG 01:A5
         editor.update(cx, |s, cx| s.focus(window, cx));
         let assist = {
             let (editor, backend) = (editor.clone(), backend.clone());
@@ -723,8 +724,7 @@ impl CaptureView {
     fn clip_chip(&self, p: &crate::theme::Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.clip.as_ref()?;
         Some(
-            div()
-                .id("cap-clip")
+            crate::a11y::button("capture.clip", "Quote the clipboard")
                 .debug_selector(|| "cap-clip".into())
                 .px(px(7.))
                 .py(px(1.))

@@ -22,6 +22,7 @@
 use std::path::Path;
 
 use super::*;
+use crate::a11y::A11y as _;
 use crate::app::extensions::RowAction as ExtAction;
 
 gpui_kit::actions!(
@@ -555,6 +556,7 @@ impl MainView {
         let before = window.focused(cx);
         let input = cx
             .new(|cx| InputState::new(window, cx).placeholder("Type a command, a theme, a post…"));
+        crate::a11y::text_field_in(&input, "palette.field", "Search commands", cx); // HIG 01:A5
         let sub = cx.subscribe_in(
             &input,
             window,
@@ -731,6 +733,7 @@ impl MainView {
         let p = self.palette;
         let theme = &*self.theme;
         o.input.update(cx, |s, _| s.set_editor_style(p.field()));
+        let shown_n = o.shown.len();
         let mut last_group = "";
         let recent_n = if o.input.read(cx).value().trim().is_empty() {
             self.cmd_palette
@@ -764,8 +767,21 @@ impl MainView {
                 last_group = group;
                 let dim = e.disabled.is_some();
                 let tip = e.disabled.clone();
-                let row = div()
-                    .id(("palette-row", n))
+                // The keyboard is in the field, no ancestor of the rows, so
+                // the highlighted row is only selected (`a11y.rs`, core wave).
+                // Keyed by place: two entries can share an id (two blygs
+                // on one host, an extension's command and macro).
+                let row = crate::a11y::row(("palette.row", n), e.label.clone(), on)
+                    .in_set(n, shown_n)
+                    .ax_disabled(dim)
+                    .when_some(
+                        e.disabled
+                            .clone()
+                            .or_else(|| Some(e.detail.clone()))
+                            .filter(|d| !d.is_empty()),
+                        |d, why| d.aria_description(why),
+                    )
+                    .when_some(e.key.clone(), |d, k| d.aria_keyshortcuts(k))
                     .debug_selector(move || format!("palette-row-{n}"))
                     .flex()
                     .items_center()
@@ -839,8 +855,7 @@ impl MainView {
                 .child(kbd(k))
                 .child(l)
         };
-        let card = div()
-            .id("palette")
+        let card = crate::a11y::dialog("palette.dialog", "Command palette")
             .debug_selector(|| "palette".into())
             .occlude()
             .w(px(560.))
@@ -882,8 +897,7 @@ impl MainView {
                     .child(gpui_kit::base::input::Input::new(&o.input)),
             )
             .child(
-                div()
-                    .id("palette-rows")
+                crate::a11y::list("palette.list", "Commands")
                     .max_h(px(380.))
                     .overflow_y_scroll()
                     .flex()

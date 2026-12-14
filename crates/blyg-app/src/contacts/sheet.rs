@@ -6,6 +6,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{ContactsSheet, Form, NOT_SERVED};
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 
 /// What the sheet says about handles (Studio's address-book hint).
@@ -20,15 +21,13 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> (f32, AnyElement) {
         let p = self.palette.on_page();
-        let heading = match (&s.offer, &s.form) {
-            (Some(o), _) => o.heading.clone(),
-            (None, Some(f)) if f.editing.is_some() => "Edit contact".into(),
-            (None, Some(_)) => "Add a contact".into(),
-            (None, None) => "Contacts".into(),
-        };
+        let heading = s.heading();
         let mut body =
-            div()
-                .id("contacts-sheet")
+            // The group holds the keyboard for the form's keys; the search
+            // field inside has it while the list shows, so the cursor row is
+            // marked selected only (the field stays the accessibility focus).
+            // The host's dialog says the title (`SheetView::title`).
+            crate::a11y::sheet_body("contacts.sheet")
                 .track_focus(&s.focus)
                 .capture_action(cx.listener(|this, _: &Escape, window, cx| {
                     cx.stop_propagation();
@@ -77,7 +76,8 @@ impl MainView {
                             .child(self.input_box(Input::new(&s.search).into_any_element(), false)),
                     )
                     .child(
-                        self.chip("contact-add", "+ Add contact")
+                        crate::a11y::button("contact.add", "Add contact")
+                            .child(self.chip("contact-add", "+ Add contact"))
                             .debug_selector(|| "contact-add".into())
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.new_contact(window, cx)),
@@ -88,129 +88,156 @@ impl MainView {
             body = body.child(div().mt(px(6.)).text_color(p.over).child(e.clone()));
         }
         let shown = s.shown(cx);
-        let rows =
-            div()
-                .id("contacts-list")
-                .mt(px(8.))
-                .max_h(px(360.))
-                .overflow_y_scroll()
-                .flex()
-                .flex_col()
-                .when(shown.is_empty(), |d| {
-                    d.child(div().py(px(10.)).text_color(p.muted).child(
-                    if s.book.is_empty() {
-                        if s.served.is_none() {
-                            "Loading your contacts…"
-                        } else {
-                            "No contacts yet. + Add contact, or Post › Add Author to Contacts… \
-                             on a post you're reading."
-                        }
-                    } else {
-                        "No contact matches."
-                    },
-                ))
-                })
-                .children(shown.into_iter().enumerate().map(|(i, c)| {
-                    let selected = i == s.sel;
-                    let (edit, check, remove) = (c.id.clone(), c.id.clone(), c.id.clone());
-                    let confirming = s.confirm_remove.as_deref() == Some(c.id.as_str());
-                    let checking = s.checking.as_deref() == Some(c.id.as_str());
-                    let checked = c.checked_ids().len();
-                    let open = c.origin.clone();
+        let n = shown.len();
+        let rows = crate::a11y::list("contacts.list", "People")
+            .mt(px(8.))
+            .max_h(px(360.))
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .when(shown.is_empty(), |d| {
+                d.child(
                     div()
-                        .id(SharedString::from(format!("contact-{i}")))
-                        .debug_selector(move || format!("contact-row-{i}"))
+                        .py(px(10.))
+                        .text_color(p.muted)
+                        .child(if s.book.is_empty() {
+                            if s.served.is_none() {
+                                "Loading your contacts…"
+                            } else {
+                                "No contacts yet. + Add contact, or Post › Add Author to Contacts… \
+                             on a post you're reading."
+                            }
+                        } else {
+                            "No contact matches."
+                        }),
+                )
+            })
+            .children(shown.into_iter().enumerate().map(|(i, c)| {
+                let selected = i == s.sel;
+                let (edit, check, remove) = (c.id.clone(), c.id.clone(), c.id.clone());
+                let confirming = s.confirm_remove.as_deref() == Some(c.id.as_str());
+                let checking = s.checking.as_deref() == Some(c.id.as_str());
+                let checked = c.checked_ids().len();
+                let open = c.origin.clone();
+                crate::a11y::row(
+                    SharedString::from(format!("contact.row-{}", c.id)),
+                    format!("@{} {}", c.handle, c.display_name()),
+                    selected,
+                )
+                .in_set(i, n)
+                .debug_selector(move || format!("contact-row-{i}"))
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .px(px(8.))
+                .py(px(6.))
+                .rounded(px(6.))
+                .when(selected, |d| d.bg(p.sel))
+                .hover(|d| d.bg(p.sel))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
                         .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .px(px(8.))
-                        .py(px(6.))
-                        .rounded(px(6.))
-                        .when(selected, |d| d.bg(p.sel))
-                        .hover(|d| d.bg(p.sel))
+                        .flex_col()
                         .child(
                             div()
-                                .flex_1()
-                                .min_w_0()
                                 .flex()
-                                .flex_col()
+                                .gap(px(6.))
+                                .items_baseline()
                                 .child(
                                     div()
-                                        .flex()
-                                        .gap(px(6.))
-                                        .items_baseline()
-                                        .child(
-                                            div()
-                                                .font_weight(FontWeight::SEMIBOLD)
-                                                .text_color(p.accent_text())
-                                                .child(format!("@{}", c.handle)),
-                                        )
-                                        .child(
-                                            div()
-                                                .truncate()
-                                                .font_weight(FontWeight::MEDIUM)
-                                                .child(c.display_name().to_string()),
-                                        ),
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(p.accent_text())
+                                        .child(format!("@{}", c.handle)),
                                 )
                                 .child(
                                     div()
-                                        .id(SharedString::from(format!("contact-url-{i}")))
                                         .truncate()
-                                        .text_size(px(11.5))
-                                        .text_color(p.muted)
-                                        .cursor_pointer()
-                                        .hover(|d| d.text_color(p.accent_text()))
-                                        .on_click(move |_, _, cx| cx.open_url(&open))
-                                        .child(match checked {
-                                            0 => c.origin.clone(),
-                                            1 => format!("{} · 1 checked address", c.origin),
-                                            n => format!("{} · {n} checked addresses", c.origin),
-                                        }),
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .child(c.display_name().to_string()),
                                 ),
                         )
-                        .child(self.chip(format!("contact-edit-{i}"), "Edit").on_click(
-                            cx.listener(move |this, _, window, cx| {
-                                this.edit_contact(edit.clone(), window, cx)
+                        .child(
+                            crate::a11y::link(
+                                SharedString::from(format!("contact.url-{i}")),
+                                c.origin.clone(),
+                            )
+                            .truncate()
+                            .text_size(px(11.5))
+                            .text_color(p.muted)
+                            .cursor_pointer()
+                            .hover(|d| d.text_color(p.accent_text()))
+                            .on_click(move |_, _, cx| cx.open_url(&open))
+                            .child(match checked {
+                                0 => c.origin.clone(),
+                                1 => format!("{} · 1 checked address", c.origin),
+                                n => format!("{} · {n} checked addresses", c.origin),
                             }),
-                        ))
-                        .child(
-                            self.chip(
-                                format!("contact-check-{i}"),
-                                if checking {
-                                    "Checking…"
-                                } else {
-                                    "Check page"
-                                },
-                            )
-                            .tooltip(|_, cx| {
-                                cx.new(|_| {
-                                    crate::app::reading::Tip(
-                                        "Your blyg reads their page for the other addresses it \
+                        ),
+                )
+                .child(
+                    crate::a11y::button(
+                        SharedString::from(format!("contact.edit-{i}")),
+                        format!("Edit @{}", c.handle),
+                    )
+                    .child(self.chip(format!("contact-edit-{i}"), "Edit"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.edit_contact(edit.clone(), window, cx)
+                    })),
+                )
+                .child(
+                    crate::a11y::button(
+                        SharedString::from(format!("contact.check-{i}")),
+                        format!("Check @{}'s page", c.handle),
+                    )
+                    .child(self.chip(
+                        format!("contact-check-{i}"),
+                        if checking {
+                            "Checking…"
+                        } else {
+                            "Check page"
+                        },
+                    ))
+                    .tooltip(|_, cx| {
+                        cx.new(|_| {
+                            crate::app::reading::Tip(
+                                "Your blyg reads their page for the other addresses it \
                                      lists as theirs (rel=\"me\"); those go in the link"
-                                            .into(),
-                                    )
-                                })
-                                .into()
-                            })
-                            .on_click(cx.listener(
-                                move |this, _, _, cx| this.check_contact(check.clone(), cx),
-                            )),
-                        )
-                        .child(
-                            self.chip(
-                                format!("contact-remove-{i}"),
-                                if confirming {
-                                    "Remove? click again"
-                                } else {
-                                    "Remove"
-                                },
+                                    .into(),
                             )
-                            .when(confirming, |d| d.border_color(p.over).text_color(p.over))
-                            .on_click(cx.listener(
-                                move |this, _, _, cx| this.remove_contact(remove.clone(), cx),
-                            )),
+                        })
+                        .into()
+                    })
+                    .on_click(
+                        cx.listener(move |this, _, _, cx| this.check_contact(check.clone(), cx)),
+                    ),
+                )
+                .child(
+                    crate::a11y::button(
+                        SharedString::from(format!("contact.remove-{i}")),
+                        if confirming {
+                            format!("Remove @{}? Press again to remove", c.handle)
+                        } else {
+                            format!("Remove @{}", c.handle)
+                        },
+                    )
+                    .child(
+                        self.chip(
+                            format!("contact-remove-{i}"),
+                            if confirming {
+                                "Remove? click again"
+                            } else {
+                                "Remove"
+                            },
                         )
-                }));
+                        .when(confirming, |d| d.border_color(p.over).text_color(p.over)),
+                    )
+                    .on_click(
+                        cx.listener(move |this, _, _, cx| this.remove_contact(remove.clone(), cx)),
+                    ),
+                )
+            }));
         body = body.child(rows).child(self.keys_row(vec![
             self.key_hint("↑↓", "move"),
             self.key_hint("⏎", "edit"),
@@ -266,13 +293,19 @@ impl MainView {
                 self.keys_row(vec![])
                     .child(crate::platform::key_button(
                         self.key_hint("⏎", save),
-                        "contact-save",
+                        "contacts.save",
+                        if save == "save" {
+                            "Save"
+                        } else {
+                            "Add contact"
+                        },
                         cx.listener(|this, _, window, cx| this.save_contact(window, cx)),
                     ))
                     .child(self.key_hint("tab", "next field"))
                     .child(crate::platform::key_button(
                         self.key_hint("esc", cancel),
-                        "contact-cancel",
+                        "contacts.cancel",
+                        if s.offer.is_some() { "Not now" } else { "Back" },
                         cx.listener(|this, _, window, cx| this.cancel_contact_form(window, cx)),
                     )),
             )

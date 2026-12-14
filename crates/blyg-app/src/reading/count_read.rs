@@ -437,24 +437,25 @@ impl MainView {
         let rows = MarkRead::ALL.into_iter().map(|m| {
             let on = now == m;
             let id = format!("count-read-{}", m.as_str());
-            let chip = div()
-                .id(SharedString::from(id.clone()))
-                .debug_selector(move || id.clone())
-                .flex_none()
-                .px(px(10.))
-                .py(px(3.))
-                .flex()
-                .items_center()
-                .gap(px(5.))
-                .map(|d| crate::theme_ext::chip(d, theme, on))
-                .when(focused == Some(m), |d| {
-                    d.bg(p.bg).shadow(crate::app::settings_page::focus_ring(&p))
-                })
-                .cursor_pointer()
-                .hover(|s| s.border_color(p.accent).bg(p.hover()))
-                .child(if on { "●" } else { "○" })
-                .child(m.label())
-                .on_click(cx.listener(move |this, _, _, cx| this.set_count_read(m, cx)));
+            // --- a11y --- one radio per choice, the chosen on.
+            let chip =
+                crate::a11y::radio(SharedString::from(format!("settings.{id}")), m.label(), on)
+                    .debug_selector(move || id.clone())
+                    .flex_none()
+                    .px(px(10.))
+                    .py(px(3.))
+                    .flex()
+                    .items_center()
+                    .gap(px(5.))
+                    .map(|d| crate::theme_ext::chip(d, theme, on))
+                    .when(focused == Some(m), |d| {
+                        d.bg(p.bg).shadow(crate::app::settings_page::focus_ring(&p))
+                    })
+                    .cursor_pointer()
+                    .hover(|s| s.border_color(p.accent).bg(p.hover()))
+                    .child(if on { "●" } else { "○" })
+                    .child(m.label())
+                    .on_click(cx.listener(move |this, _, _, cx| this.set_count_read(m, cx)));
             let chip = if focused == Some(m) {
                 self.settings_focused_chip("count-read-focused", chip)
             } else {
@@ -479,7 +480,13 @@ impl MainView {
                         .text_color(p.muted)
                         .child(COUNT_READ),
                 )
-                .children(rows)
+                .child(
+                    crate::a11y::radio_group("settings.count-read", "Count an entry as read")
+                        .flex()
+                        .flex_col()
+                        .gap(px(6.))
+                        .children(rows),
+                )
                 .child(crate::app::settings_page::note(&p, SAVED_ON_BLYG))
                 .into_any_element(),
         )

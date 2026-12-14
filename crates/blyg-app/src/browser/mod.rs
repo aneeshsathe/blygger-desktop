@@ -52,7 +52,9 @@ pub use view::{
 };
 // --- reader view --- the chrome, docked in the reading pane for a post's
 // own page (`reading::site_view`).
-pub(crate) use view::{chrome_address, chrome_bar, chrome_button};
+// --- a11y --- the looks, for a control its call site built
+// (`a11y::button(..).map(|d| chrome_style(d, ..))`).
+pub(crate) use view::{chrome_address, chrome_bar_style, chrome_style};
 // --- ux 0.29 --- the slide-over's fit (tested in `reading`'s layout tests).
 #[cfg(test)]
 pub(crate) use view::{SLIDE_MIN_PX, SLIDE_WIDTH, slide_left_edge};

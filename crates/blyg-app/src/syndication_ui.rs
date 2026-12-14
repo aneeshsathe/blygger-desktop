@@ -23,6 +23,7 @@ use blyg_core::syndication::{self as synd, SyndicationEntry};
 use blyg_core::{ReadingItem, Status};
 
 use super::*;
+use crate::a11y::A11y as _;
 
 gpui_kit::actions!(
     blygger,
@@ -171,6 +172,8 @@ impl MainView {
             cx.new(|cx| InputState::new(window, cx).placeholder("https://… the copy's address"));
         let version =
             cx.new(|cx| InputState::new(window, cx).placeholder(format!("v{}", item.version)));
+        crate::a11y::text_field_in(&url, "copies.address", "The copy's address", cx); // HIG 01:A5
+        crate::a11y::text_field_in(&version, "copies.version", "Version", cx);
         for input in [&url, &version] {
             let sub = cx.subscribe_in(input, window, |this, _, ev, window, cx| {
                 if let InputEvent::PressEnter { .. } = ev {
@@ -308,13 +311,30 @@ impl MainView {
         cx.notify();
     }
 
+    /// A chip that's a button (HIG 01:A6), with the upkeep chips' look (`upkeep_chip_style`).
+    fn copies_chip(&self, id: ElementId, label: impl Into<SharedString>) -> Stateful<Div> {
+        let p = self.palette;
+        let label = label.into();
+        crate::a11y::button(id, label.clone())
+            .map(|d| crate::theme_ext::chip(d, &self.theme, false))
+            .flex_none()
+            .px(px(8.))
+            .py(px(2.))
+            .text_size(px(11.5))
+            .font_weight(FontWeight::MEDIUM)
+            .cursor_pointer()
+            .text_color(p.ink)
+            .hover(|s| s.border_color(p.accent))
+            .child(label)
+    }
+
     pub(crate) fn render_copies_sheet(
         &self,
         s: &CopiesSheet,
         cx: &mut Context<Self>,
     ) -> (f32, AnyElement) {
         let p = self.palette;
-        let rows = s.entries.iter().enumerate().map(|(i, e)| {
+        let rows = s.entries.iter().map(|e| {
             let (edit_url, remove_url) = (e.url.clone(), e.url.clone());
             let editing = s.editing.as_deref() == Some(e.url.as_str());
             div()
@@ -348,13 +368,15 @@ impl MainView {
                         .child(format!("v{}", e.version)),
                 )
                 .child(
-                    self.upkeep_chip(format!("copy-edit-{i}"), "Edit", true)
+                    self.copies_chip(crate::a11y::keyed("copies.edit", e.url.clone()), "Edit")
+                        .aria_description(e.url.clone())
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.copies_edit(&edit_url, window, cx)
                         })),
                 )
                 .child(
-                    self.upkeep_chip(format!("copy-remove-{i}"), "Remove", true)
+                    self.copies_chip(crate::a11y::keyed("copies.remove", e.url.clone()), "Remove")
+                        .aria_description(e.url.clone())
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.copies_remove(&remove_url, window, cx)
                         })),
@@ -424,10 +446,9 @@ impl MainView {
                         gpui_kit::base::input::Input::new(&s.version).into_any_element(),
                     )))
                     .child(
-                        self.upkeep_chip(
-                            "copy-commit",
+                        self.copies_chip(
+                            "copies.commit".into(),
                             if s.editing.is_some() { "Save" } else { "Add" },
-                            true,
                         )
                         .on_click(
                             cx.listener(|this, _, window, cx| this.copies_commit(window, cx)),
@@ -476,7 +497,7 @@ impl MainView {
         };
         let id = id.clone();
         Some(
-            self.upkeep_chip("own-copies", label, true)
+            self.copies_chip("copies.open".into(), label)
                 .on_click(
                     cx.listener(move |this, _, window, cx| {
                         this.show_copies(id.clone(), window, cx)
@@ -531,21 +552,24 @@ impl MainView {
                 .tooltip(|_, cx| cx.new(|_| reading::Tip(ALSO_AT_TIP.to_string())).into())
                 .child(ALSO_AT)
                 .children(links.into_iter().enumerate().map(move |(i, (host, url))| {
-                    div()
-                        .id(ElementId::Name(format!("{id}-{i}").into()))
-                        .debug_selector(move || format!("{id}-{i}"))
-                        .cursor_pointer()
-                        .text_color(p.ink)
-                        .hover(|s| s.text_color(p.accent_text()))
-                        .on_click(move |_, _, cx| {
-                            cx.stop_propagation();
-                            cx.open_url(&url)
-                        })
-                        .child(if i + 1 < n {
-                            format!("{host} ↗,")
-                        } else {
-                            format!("{host} ↗")
-                        })
+                    crate::a11y::link(
+                        ElementId::Name(format!("{}.{i}", id.replacen('-', ".", 1)).into()),
+                        host.clone(),
+                    )
+                    .aria_description(url.clone())
+                    .debug_selector(move || format!("{id}-{i}"))
+                    .cursor_pointer()
+                    .text_color(p.ink)
+                    .hover(|s| s.text_color(p.accent_text()))
+                    .on_click(move |_, _, cx| {
+                        cx.stop_propagation();
+                        cx.open_url(&url)
+                    })
+                    .child(if i + 1 < n {
+                        format!("{host} ↗,")
+                    } else {
+                        format!("{host} ↗")
+                    })
                 })),
         )
     }
@@ -602,8 +626,9 @@ impl MainView {
         };
         let ok = check.is_ok();
         Some(
-            div()
-                .id("browser-record-copy")
+            crate::a11y::button("browser.record-copy", "Record copy")
+                .ax_disabled(!ok)
+                .aria_description(tip.clone())
                 .flex_none()
                 .px(px(8.))
                 .py(px(2.))

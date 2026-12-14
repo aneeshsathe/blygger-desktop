@@ -278,8 +278,7 @@ impl MainView {
         }
         let p = self.palette;
         let link = |id: String, label: String, open: read::Open, cx: &mut Context<Self>| {
-            div()
-                .id(SharedString::from(id))
+            crate::a11y::link(SharedString::from(id.replacen('-', ".", 1)), label.clone())
                 .text_color(p.accent_text())
                 .cursor_pointer()
                 .hover(|s| s.underline())
@@ -475,6 +474,11 @@ impl MainView {
 }
 
 impl SheetView for TkCheckpointSheet {
+    /// The question is the dialog's title (said once: the body is unnamed).
+    fn title(&self) -> Option<SharedString> {
+        Some(heading(&self.checkpoint).into())
+    }
+
     fn render(&self, _: &MainView, kit: &Kit, cx: &mut Context<MainView>) -> Shown {
         let p = kit.p;
         let c = &self.checkpoint;
@@ -496,8 +500,7 @@ impl SheetView for TkCheckpointSheet {
         });
         Shown::from((
             480.,
-            div()
-                .id("tk-checkpoint")
+            crate::a11y::sheet_body("tk.checkpoint")
                 .debug_selector(|| "tk-checkpoint".into())
                 .track_focus(&self.focus)
                 .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
@@ -518,8 +521,7 @@ impl SheetView for TkCheckpointSheet {
                         .child(hint(c)),
                 )
                 .child(
-                    div()
-                        .id("tk-checkpoint-details")
+                    crate::a11y::disclosure("tk.checkpoint-details", "Details", self.details)
                         .debug_selector(|| "tk-checkpoint-details".into())
                         .mt(px(8.))
                         .cursor_pointer()
@@ -539,7 +541,8 @@ impl SheetView for TkCheckpointSheet {
                         .child(crate::platform::key_button(
                             kit.key_hint("⏎", "generate anyway")
                                 .debug_selector(|| "tk-checkpoint-generate".into()),
-                            "tk-checkpoint-generate",
+                            "tk.checkpoint-generate",
+                            "Generate anyway",
                             cx.listener(|this, _, window, cx| {
                                 this.tk_checkpoint_generate(window, cx)
                             }),
@@ -547,13 +550,15 @@ impl SheetView for TkCheckpointSheet {
                         .child(crate::platform::key_button(
                             kit.key_hint("d", "details")
                                 .debug_selector(|| "tk-checkpoint-details-key".into()),
-                            "tk-checkpoint-details-key",
+                            "tk.checkpoint-details-key",
+                            "Details",
                             cx.listener(|this, _, _, cx| this.tk_checkpoint_details(cx)),
                         ))
                         .child(crate::platform::key_button(
                             kit.key_hint("esc", "cancel")
                                 .debug_selector(|| "tk-checkpoint-cancel".into()),
-                            "tk-checkpoint-cancel",
+                            "tk.checkpoint-cancel",
+                            "Cancel",
                             cx.listener(|this, _, window, cx| {
                                 this.tk_checkpoint_cancel(window, cx)
                             }),

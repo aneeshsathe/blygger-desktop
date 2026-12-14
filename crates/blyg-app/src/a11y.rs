@@ -95,7 +95,16 @@
 //! [`HitTarget::min_hit_target`] grows a small glyph control's clickable
 //! box to the 20×20 pt macOS minimum (HIG *accessibility § Mobility*)
 //! without changing what is drawn or where its neighbours go (HIG
-//! *gestures § macOS*: make the target bigger, not the control).
+//! *gestures § macOS*: make the target bigger, not the control). Which
+//! one:
+//! - [`HitTarget::min_hit_target`] by default: the padded box blocks the
+//!   mouse for what's painted under it, so it alone takes a click where
+//!   it overlaps a neighbour. The block un-hovers its ancestors too.
+//! - [`PadHitTarget::pad_hit_target`] for a glyph inside a row that needs
+//!   the pointer itself while it's over the glyph (its hover, right-click,
+//!   drag or drop: the sources pane's folder triangle). Same size, no
+//!   block: the glyph's click must stop propagation, and an overlapping
+//!   neighbour's click runs too.
 
 use gpui_kit::accesskit::{Live, Node, Orientation, Toggled};
 use gpui_kit::{
@@ -104,10 +113,6 @@ use gpui_kit::{
 };
 
 /// The macOS minimum for a click target, in points (one GPUI pixel).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the hit targets (HIG 01:A13)")
-)]
 pub const MIN_HIT: f32 = 20.;
 
 /// What a blank name from data reads.
@@ -155,7 +160,7 @@ fn control(id: impl Into<ElementId>, role: Role, label: impl Into<SharedString>)
     let label = label.into();
     debug_assert!(
         names_something(&label),
-        "a11y: the label {label:?} names nothing (it needs a letter, a digit or an emoji)"
+        "a11y: the label {label:?} names nothing (it needs a letter or a digit: a glyph or an emoji alone names nothing)"
     );
     node(id, role, label)
 }
@@ -189,10 +194,6 @@ pub fn toggle(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool
 }
 
 /// A checkbox in a form or a settings row.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the settings rows (HIG 01:A6)")
-)]
 pub fn checkbox(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -202,10 +203,6 @@ pub fn checkbox(
 }
 
 /// A switch: a setting that takes effect at once.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the settings rows (HIG 01:A6)")
-)]
 pub fn switch(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool) -> Stateful<Div> {
     control(id, Role::Switch, label).aria_toggled(toggled(on))
 }
@@ -213,7 +210,6 @@ pub fn switch(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool
 /// A disclosure control (a folder's triangle): expanded or collapsed. Named
 /// by data (a folder's name). macOS doesn't publish `expanded`, so the
 /// state is in the description too.
-#[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
 pub fn disclosure(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -225,10 +221,6 @@ pub fn disclosure(
 }
 
 /// A link: it goes somewhere (a post, a blyg, a web page).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the reading area (HIG 01:A6)")
-)]
 pub fn link(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::Link, data_name(text))
 }
@@ -237,7 +229,6 @@ pub fn link(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful
 /// reads [`UNTITLED`]). Say where it is with [`A11y::in_set`]; only the
 /// list that holds the keyboard marks its cursor ([`A11y::keyboard_cursor`]).
 /// Key it by its entity, `("posts.row", post_id)`, not by its index.
-#[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
 pub fn row(
     id: impl Into<ElementId>,
     title: impl Into<SharedString>,
@@ -247,10 +238,6 @@ pub fn row(
 }
 
 /// A tab of a [`tab_list`], named by data (a profile's, a vault's name).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the view switcher (HIG 01:A2)")
-)]
 pub fn tab(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -261,10 +248,6 @@ pub fn tab(
 
 /// An item of a [`tree`] (the sources sidebar): `level` counts from 1;
 /// `expanded` is `None` for a leaf. Named by data.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the sources sidebar (HIG 01:A3)")
-)]
 pub fn tree_item(
     id: impl Into<ElementId>,
     name: impl Into<SharedString>,
@@ -283,10 +266,6 @@ pub fn tree_item(
 }
 
 /// An item of a [`menu`], named by data (a trail's, a folder's name).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the popover menus (HIG 01:A4)")
-)]
 pub fn menu_item(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::MenuItem, data_name(label))
 }
@@ -306,43 +285,26 @@ pub fn splitter(
 
 /// A list whose rows can be selected (the posts list, the reading list):
 /// a list box, so its [`row`]s' selection is the list's.
-#[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
 pub fn list(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::ListBox, label)
 }
 
 /// A row of [`tab`]s.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the view switcher (HIG 01:A2)")
-)]
 pub fn tab_list(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::TabList, label)
 }
 
 /// A tree of [`tree_item`]s (the sources sidebar).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the sources sidebar (HIG 01:A3)")
-)]
 pub fn tree(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::Tree, label)
 }
 
 /// A popover menu of [`menu_item`]s.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the popover menus (HIG 01:A4)")
-)]
 pub fn menu(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::Menu, label)
 }
 
 /// A named group of controls.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the area PRs (HIG 01:A2–A6)")
-)]
 pub fn group(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::Group, label)
 }
@@ -354,10 +316,6 @@ pub fn toolbar(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stat
 
 /// A heading, `level` 1 for a screen's title, 2 for its sections, and so
 /// on. Named by data. macOS publishes neither the role nor the level.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the area PRs (HIG 01:A2–A6)")
-)]
 pub fn heading(
     id: impl Into<ElementId>,
     text: impl Into<SharedString>,
@@ -369,7 +327,6 @@ pub fn heading(
 
 /// A sheet or dialog, named by its title (data), and modal. It uses the
 /// element's one [`Ax`]: don't call [`A11y::ax`] on it again.
-#[cfg_attr(not(test), expect(dead_code, reason = "for the sheets (HIG 01:A4)"))]
 pub fn dialog(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::Dialog, data_name(title)).ax(Ax::default().modal())
 }
@@ -386,7 +343,6 @@ pub fn image(id: impl Into<ElementId>, description: impl Into<SharedString>) -> 
 
 /// Text whose changes a screen reader announces (the sync state), a polite
 /// live region. It uses the element's one [`Ax`].
-#[cfg_attr(not(test), expect(dead_code, reason = "for announcements (HIG 01:A7)"))]
 pub fn status(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::Status, data_name(text)).ax(Ax::default().live(Live::Polite))
 }
@@ -395,7 +351,6 @@ pub fn status(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Statef
 /// beside a label that already names it). It has no id and no role, which
 /// is how GPUI leaves an element out of the tree. To hide a subtree whose
 /// children have roles, use [`Ax::hidden`] on an element that is in it.
-#[cfg_attr(not(test), expect(dead_code, reason = "for the ornaments (HIG 01:A8)"))]
 pub fn decorative() -> Div {
     div()
 }
@@ -462,7 +417,6 @@ impl Ax {
         self
     }
     /// Left out, with its subtree.
-    #[cfg_attr(not(test), expect(dead_code, reason = "for the ornaments (HIG 01:A8)"))]
     pub fn hidden(mut self) -> Self {
         self.hidden = true;
         self
@@ -526,7 +480,6 @@ pub trait A11y: StatefulInteractiveElement + Sized {
 
     /// Where a row, a tab or a tree item is: `index` counts from 0, as
     /// list code does; `count` is the whole set, not only what's drawn.
-    #[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
     fn in_set(self, index: usize, count: usize) -> Self {
         debug_assert!(index < count, "a11y: item {index} of a set of {count}");
         self.aria_position_in_set(index + 1).aria_size_of_set(count)
@@ -538,7 +491,6 @@ pub trait A11y: StatefulInteractiveElement + Sized {
     /// needs an id and a role (it must be in the tree). One per frame:
     /// GPUI panics in debug builds when two claim it. (Named so, not
     /// `cursor`, which is `Styled`'s pointer.)
-    #[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
     fn keyboard_cursor(self, on: bool) -> Self {
         if on {
             self.aria_active_descendant()
@@ -572,8 +524,10 @@ pub trait HitTarget: Styled + InteractiveElement + Sized {
     ///   only if it blocks too: give each small control in a row this.
     /// - The block covers its ancestors too (`block_mouse_except_scroll`):
     ///   while the pointer is over it, every ancestor reads as not hovered,
-    ///   so their hover ground, tooltip and `on_hover` go off. HIG 01:A13
-    ///   checks this where it's applied.
+    ///   so their hover ground, tooltip and `on_hover` go off, and their
+    ///   right-click, drag and drop don't reach them. HIG 01:A13 checks this
+    ///   where it's applied; where the parent needs them, use
+    ///   [`PadHitTarget::pad_hit_target`].
     fn min_hit_target(self, w: f32, h: f32) -> Self {
         let (tw, th) = (w.max(MIN_HIT), h.max(MIN_HIT));
         self.flex_none()
@@ -589,3 +543,138 @@ pub trait HitTarget: Styled + InteractiveElement + Sized {
 }
 
 impl<E: Styled + InteractiveElement> HitTarget for E {}
+
+// --- reading wave ---
+
+/// A click target at least [`MIN_HIT`] points each way that still lets its
+/// ancestors see the pointer. Use [`HitTarget::min_hit_target`] unless the
+/// parent needs the pointer (see the module docs, *Hit targets*).
+pub trait PadHitTarget: Styled + Sized {
+    /// [`HitTarget::min_hit_target`]'s size and margins without its mouse
+    /// block: for a glyph inside a row that has its own right-click, drop
+    /// target, drag or hover (the sources pane's folder triangle). The row
+    /// stays hovered over the padded box, so those still reach it; the
+    /// glyph's own click must stop propagation, or the row's click runs too.
+    /// Without the block, a neighbour the box overlaps takes the click as
+    /// well: leave room, or use `min_hit_target` there.
+    fn pad_hit_target(self, w: f32, h: f32) -> Self {
+        let (tw, th) = (w.max(MIN_HIT), h.max(MIN_HIT));
+        self.flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .w(px(tw))
+            .h(px(th))
+            .mx(px(-(tw - w) / 2.))
+            .my(px(-(th - h) / 2.))
+    }
+}
+
+impl<E: Styled> PadHitTarget for E {}
+
+/// A sheet's keyboard root inside its [`dialog`]: a group with an id and a
+/// role, so the focus it takes is a node in the tree and a list's cursor
+/// row inside it can be the accessibility focus. No name of its own: the
+/// dialog around it has the sheet's title, and a second one would be said
+/// twice.
+pub fn sheet_body(id: impl Into<ElementId>) -> Stateful<Div> {
+    let id = id.into();
+    let ax_id = id.to_string();
+    div().id(id).role(Role::Group).accessibility_id(ax_id)
+}
+
+// --- core wave ---
+//
+// Where the keyboard is, for a list's cursor (`A11y::keyboard_cursor`):
+// GPUI makes a row the accessibility focus only while a *strict ancestor*
+// of it holds the keyboard focus and is in the tree (an id and a role).
+// - A list that takes the keys itself (the switcher) tracks its focus
+//   handle on an `a11y::list` (or a `group` around it), and its cursor row
+//   claims `keyboard_cursor(true)` unconditionally: GPUI ignores the claim
+//   while that handle isn't focused.
+// - A list driven from a text field (the Posts list from the omnibar, the
+//   palette's rows from its field) has no such ancestor: the field holds
+//   the keyboard, and a field is no ancestor of the list. GPUI 0.3.16 has
+//   no field-to-row relation (`aria-activedescendant` across the tree), so
+//   those lists mark only `selected`, and a screen reader follows the
+//   field. Don't give the window's root (`div().id("blygger")`, which
+//   holds the keyboard when no field does) a role to fix this: every list
+//   under it would then claim at once, and GPUI panics in debug builds
+//   when two rows claim the focus in one frame.
+
+/// The id of one of many, keyed by its entity (a post's local id, a
+/// blyg's address, a folder's id): `("area.thing", key)`, which reads
+/// `area.thing-<key>` as the AX identifier. Never key by a place in a list.
+pub fn keyed(name: &'static str, key: impl std::fmt::Display) -> ElementId {
+    ElementId::NamedChild(
+        std::sync::Arc::new(ElementId::Name(name.into())),
+        SharedString::from(key.to_string()),
+    )
+}
+
+// --- panels wave ---
+
+/// Names a text field (HIG 01:A5) on the editor's own node: its role (a
+/// one-line or a multi-line text input), its label (the visible caption,
+/// or what the field is for), its placeholder and its AX id
+/// (`area.thing`). The one helper for fields: gpui-base puts a field in
+/// the tree only once it has these.
+///
+/// Call it once, where the field's state is made (in the `cx.new` closure,
+/// or [`text_field_in`] just after), and after `.masked(..)` and
+/// `.placeholder(..)`: it reads both then. A field masked at that moment (a
+/// key, a token, a password) never gives its value (`value_exposed(false)`),
+/// even after its eye shows it in the clear. A field whose caption or
+/// placeholder changes (the Connect sheet's token, the post's editor) is
+/// named again when it does.
+pub fn text_field<M: gpui_kit::base::input::InputModeKind>(
+    state: &mut gpui_kit::base::input::InputBaseState<M>,
+    id: &str,
+    label: impl Into<SharedString>,
+) {
+    let label = label.into();
+    debug_assert!(
+        names_something(&label),
+        "a11y: the field label {label:?} names nothing"
+    );
+    let role = if state.is_multi_line() {
+        Role::MultilineTextInput
+    } else {
+        Role::TextInput
+    };
+    let presentation = state.presentation();
+    // Set once, here: a field masked now (a key, a token) stays unread even
+    // after its eye shows it in the clear.
+    let masked = presentation.is_masked();
+    let placeholder = Some(presentation.placeholder().clone()).filter(|p| !p.is_empty());
+    state.set_accessibility(
+        gpui_kit::base::input::InputAccessibility::new(Some(role))
+            .with_label(Some(label))
+            .with_placeholder(placeholder)
+            .with_accessibility_id(Some(SharedString::from(id.to_string())))
+            .with_value_exposed(!masked),
+    );
+}
+
+/// [`text_field`] on a field whose state was made elsewhere (`cx.new(..)`
+/// just above): the same, through its entity. Cheap (no notify), but call
+/// it where the field is made, not where it's drawn.
+pub fn text_field_in<M: gpui_kit::base::input::InputModeKind>(
+    field: &gpui_kit::Entity<gpui_kit::base::input::InputBaseState<M>>,
+    id: &str,
+    label: impl Into<SharedString>,
+    cx: &mut gpui_kit::App,
+) {
+    field.update(cx, |s, _| text_field(s, id, label));
+}
+
+/// A radio button: one of a [`radio_group`]'s choices (a theme, an order),
+/// chosen or not.
+pub fn radio(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool) -> Stateful<Div> {
+    control(id, Role::RadioButton, label).aria_toggled(toggled(on))
+}
+
+/// The [`radio`] buttons of one choice, named for what they choose.
+pub fn radio_group(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    control(id, Role::RadioGroup, label)
+}

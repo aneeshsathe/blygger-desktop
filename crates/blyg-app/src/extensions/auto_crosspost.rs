@@ -404,8 +404,7 @@ impl MainView {
         }
         let chosen = self.auto_chosen_now(id, cx);
         let p = self.palette;
-        let mut row = div()
-            .id("auto-crosspost")
+        let mut row = crate::a11y::group("auto-crosspost.sites", "Then cross-post to")
             .mt(px(10.))
             .flex()
             .flex_wrap()
@@ -417,21 +416,26 @@ impl MainView {
             let on = chosen.contains(&macro_key(&m.ext, &m.spec.id));
             let (pid, ext, macro_id) = (id.clone(), m.ext.clone(), m.spec.id.clone());
             row = row.child(
-                div()
-                    .id(SharedString::from(format!("auto-crosspost-{n}")))
-                    .debug_selector(move || format!("auto-crosspost-{n}"))
-                    .px(px(8.))
-                    .py(px(2.))
-                    .rounded(px(self.theme.chip_radius))
-                    .border_1()
-                    .border_color(if on { p.accent } else { p.line })
-                    .when(on, |d| d.text_color(p.accent_text()))
-                    .cursor_pointer()
-                    .hover(|s| s.border_color(p.accent))
-                    .child(chip_label(&m.site.title, on))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.toggle_auto_crosspost(&pid, &ext, &macro_id, cx)
-                    })),
+                // Keyed by place: a macro's id is its extension's, and two
+                // nodes with one id are a GPUI panic.
+                crate::a11y::toggle(
+                    ("auto-crosspost.site", n),
+                    format!("Cross-post to {}", m.site.title),
+                    on,
+                )
+                .debug_selector(move || format!("auto-crosspost-{n}"))
+                .px(px(8.))
+                .py(px(2.))
+                .rounded(px(self.theme.chip_radius))
+                .border_1()
+                .border_color(if on { p.accent } else { p.line })
+                .when(on, |d| d.text_color(p.accent_text()))
+                .cursor_pointer()
+                .hover(|s| s.border_color(p.accent))
+                .child(chip_label(&m.site.title, on))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.toggle_auto_crosspost(&pid, &ext, &macro_id, cx)
+                })),
             );
         }
         Some(

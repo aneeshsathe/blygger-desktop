@@ -34,6 +34,7 @@ use std::collections::HashMap;
 use blyg_core::upkeep::{QuoteFreshness, Refreshed, StaleSummary, ThreadFreshness};
 
 use super::*;
+use crate::a11y::A11y as _;
 use blyg_core::quote_refresh::RunScope;
 use blyg_core::{RemoteId, ServerId};
 
@@ -117,6 +118,10 @@ impl crate::app::sheet::SheetView for StaleSheet {
     ) -> crate::app::sheet::Shown {
         v.render_stale_sheet(self, cx).into()
     }
+
+    fn title(&self) -> Option<SharedString> {
+        Some(refs::TITLE.into())
+    }
 }
 
 /// The rows for `list`: `own(sid)` finds your post by its server id, and
@@ -186,9 +191,11 @@ impl MainView {
             return self.close_sheet(window, cx);
         }
         let note = cx.new(|cx| {
-            InputState::new(window, cx)
+            let mut s = InputState::new(window, cx)
                 .default_value(DEFAULT_NOTE)
-                .placeholder("version note")
+                .placeholder("version note");
+            crate::a11y::text_field(&mut s, "stale.note", "Version note");
+            s
         });
         let sub = cx.subscribe_in(&note, window, |this, _, ev, window, cx| {
             if let InputEvent::PressEnter { .. } = ev {
@@ -549,7 +556,9 @@ impl MainView {
         let p = self.palette;
         // --- quote refresh --- the blyg runs it: rows refresh through it.
         let daemon = self.backend.quote_refresh_runnable();
-        let mut body = div()
+        // The group holds the keyboard: the list's cursor row is the
+        // accessibility focus (`A11y::keyboard_cursor`).
+        let mut body = crate::a11y::sheet_body("stale.sheet")
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 this.stale_sheet_key(ev, window, cx)
@@ -570,7 +579,8 @@ impl MainView {
                             .child(format!("{} {}", super::STALE_GLYPH, refs::TITLE)),
                     )
                     .child(
-                        self.upkeep_chip("stale-check", "Check again", true)
+                        crate::a11y::button("stale.check", "Check again")
+                            .map(|d| self.upkeep_chip_style(d, "Check again", true))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.reload_stale_sheet(cx);
                                 cx.notify();
@@ -636,8 +646,7 @@ impl MainView {
                 self.upkeep_note("Nothing is stale right now.")
             }
             Fetch::Ready(rows) => {
-                let mut list = div()
-                    .id("stale-list")
+                let mut list = crate::a11y::list("stale.list", "Threads")
                     .max_h(px(380.))
                     .overflow_y_scroll()
                     .flex()
@@ -693,7 +702,7 @@ impl MainView {
                     )
                     .when(any, |d| {
                         d.child(
-                            self.upkeep_chip("stale-refresh-all", "Refresh all", !s.busy)
+                            crate::a11y::button("stale.refresh-all", "Refresh all").map(|d| self.upkeep_chip_style(d, "Refresh all", !s.busy))
                                 .debug_selector(|| "stale-refresh-all".into())
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.refresh_all(window, cx)
@@ -770,65 +779,77 @@ impl MainView {
         };
         let sid = row.report.id.clone();
         let done = s.done.get(&sid);
-        let mut el = div()
-            .id(SharedString::from(format!("stale-row-{i}")))
-            .debug_selector(move || format!("stale-row-{i}"))
-            .flex()
-            .flex_col()
-            .gap(px(2.))
-            .px(px(8.))
-            .py(px(6.))
-            .rounded(px(6.))
-            .cursor_pointer()
-            .when(selected, |d| d.bg(p.sel))
-            .hover(|d| d.bg(p.sel))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                if let Some(s) = this.stale_sheet() {
-                    s.sel = i;
-                }
-                this.probe_selected(cx);
-                cx.notify();
-            }))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(ink)
-                            .child(row.title.clone()),
-                    )
-                    // --- quote refresh --- every row has its own refresh.
-                    .when(daemon, |d| {
-                        let r = row.clone();
-                        d.child(
-                            self.upkeep_chip(format!("stale-row-refresh-{i}"), "refresh", !s.busy)
-                                .debug_selector(move || format!("stale-row-refresh-{i}"))
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    cx.stop_propagation();
-                                    if let Some(s) = this.stale_sheet() {
-                                        s.sel = i;
-                                    }
-                                    this.refresh_row(r.clone(), window, cx)
-                                })),
+        let count = s.list.ready().map_or(i + 1, |l| l.len());
+        let mut el = crate::a11y::row(
+            SharedString::from(format!("stale.row-{}", row.report.id)),
+            row.title.clone(),
+            selected,
+        )
+        .in_set(i, count)
+        .keyboard_cursor(selected)
+        .debug_selector(move || format!("stale-row-{i}"))
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .px(px(8.))
+        .py(px(6.))
+        .rounded(px(6.))
+        .cursor_pointer()
+        .when(selected, |d| d.bg(p.sel))
+        .hover(|d| d.bg(p.sel))
+        .on_click(cx.listener(move |this, _, _, cx| {
+            if let Some(s) = this.stale_sheet() {
+                s.sel = i;
+            }
+            this.probe_selected(cx);
+            cx.notify();
+        }))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(ink)
+                        .child(row.title.clone()),
+                )
+                // --- quote refresh --- every row has its own refresh.
+                .when(daemon, |d| {
+                    let r = row.clone();
+                    d.child(
+                        crate::a11y::button(
+                            SharedString::from(format!("stale.row-refresh-{i}")),
+                            format!("Refresh: {}", r.title),
                         )
-                    }),
-            )
-            .child(div().text_size(px(11.5)).text_color(muted).child(format!(
-                "v{} · {}",
-                row.report.version,
-                // Under needs you, why a republish would fail (studio 0.77).
-                if s.summary.is_some() && row.report.needs_you() {
-                    row.report.blockers()
-                } else {
-                    row.report.line()
-                }
-            )));
+                        .map(|d| self.upkeep_chip_style(d, "refresh", !s.busy))
+                        .debug_selector(move || format!("stale-row-refresh-{i}"))
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| {
+                                cx.stop_propagation();
+                                if let Some(s) = this.stale_sheet() {
+                                    s.sel = i;
+                                }
+                                this.refresh_row(r.clone(), window, cx)
+                            },
+                        )),
+                    )
+                }),
+        )
+        .child(div().text_size(px(11.5)).text_color(muted).child(format!(
+            "v{} · {}",
+            row.report.version,
+            // Under needs you, why a republish would fail (studio 0.77).
+            if s.summary.is_some() && row.report.needs_you() {
+                row.report.blockers()
+            } else {
+                row.report.line()
+            }
+        )));
         if let Some(r) = done {
             el = el.child(div().text_size(px(11.5)).text_color(muted).child(match r {
                 Ok(r) => format!("Refreshed: {}", r.words()),
@@ -914,18 +935,23 @@ impl MainView {
             .gap(px(6.))
             .child(match why_not(row).filter(|_| !daemon) {
                 None if daemon => div().into_any_element(),
-                None => self
-                    .upkeep_chip(
-                        "stale-refresh",
+                None => crate::a11y::button(
+                    "stale.refresh",
+                    format!("Refresh → v{}", row.report.version + 1),
+                )
+                .map(|d| {
+                    self.upkeep_chip_style(
+                        d,
                         format!("Refresh → v{}", row.report.version + 1),
                         !s.busy,
                     )
-                    .debug_selector(|| "stale-refresh".into())
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        cx.stop_propagation();
-                        this.refresh_selected(window, cx)
-                    }))
-                    .into_any_element(),
+                })
+                .debug_selector(|| "stale-refresh".into())
+                .on_click(cx.listener(|this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.refresh_selected(window, cx)
+                }))
+                .into_any_element(),
                 Some(why) => div()
                     .text_size(px(11.5))
                     .text_color(muted)
@@ -934,7 +960,8 @@ impl MainView {
             })
             .when(row.id.is_some(), |d| {
                 d.child(
-                    self.upkeep_chip("stale-open", "Open", true)
+                    crate::a11y::button("stale.open", "Open")
+                        .map(|d| self.upkeep_chip_style(d, "Open", true))
                         .on_click(cx.listener(|this, _, window, cx| {
                             cx.stop_propagation();
                             this.open_stale(window, cx)
