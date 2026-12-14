@@ -82,13 +82,19 @@ pub fn open(cx: &mut App) {
         app_id: Some(blyg_core::config::APP_ID.into()),
         ..Default::default()
     };
-    match cx.open_window(opts, |window, cx| cx.new(|cx| AboutView::new(window, cx))) {
-        Ok(h) => {
-            let _ = h.update(cx, |_, window, _| activate(window));
-            cx.default_global::<AboutGlobal>().window = Some(h);
-        }
-        Err(e) => eprintln!("blygger: couldn't open the About window: {e}"),
-    }
+    // GPUI opens it on the event loop's next turn.
+    let opening = cx.open_window(opts, |window, cx| cx.new(|cx| AboutView::new(window, cx)));
+    cx.spawn(async move |cx| {
+        let opened = opening.await;
+        cx.update(|cx| match opened {
+            Ok(h) => {
+                let _ = h.update(cx, |_, window, _| activate(window));
+                cx.default_global::<AboutGlobal>().window = Some(h);
+            }
+            Err(e) => eprintln!("blygger: couldn't open the About window: {e}"),
+        });
+    })
+    .detach();
 }
 
 fn activate(window: &mut Window) {

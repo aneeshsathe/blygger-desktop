@@ -185,19 +185,25 @@ fn open(cx: &mut App) {
         window_background: WindowBackgroundAppearance::Transparent,
         ..Default::default()
     };
-    match cx.open_window(opts, |window, cx| {
+    // GPUI opens it on the event loop's next turn.
+    let opening = cx.open_window(opts, move |window, cx| {
         cx.new(|cx| CaptureView::new(backend, prefs, window, cx))
-    }) {
-        Ok(handle) => {
-            if crate::no_activate() {
-                let _ = handle.update(cx, |_, window, _| crate::order_front_regardless(window));
-            } else {
-                let _ = handle.update(cx, |_, window, _| window.activate_window());
+    });
+    cx.spawn(async move |cx| {
+        let opened = opening.await;
+        cx.update(|cx| match opened {
+            Ok(handle) => {
+                if crate::no_activate() {
+                    let _ = handle.update(cx, |_, window, _| crate::order_front_regardless(window));
+                } else {
+                    let _ = handle.update(cx, |_, window, _| window.activate_window());
+                }
+                cx.global_mut::<CaptureGlobal>().window = Some(handle);
             }
-            cx.global_mut::<CaptureGlobal>().window = Some(handle);
-        }
-        Err(e) => eprintln!("blygger: couldn't open quick capture: {e}"),
-    }
+            Err(e) => eprintln!("blygger: couldn't open quick capture: {e}"),
+        });
+    })
+    .detach();
 }
 
 fn refresh_main(cx: &mut App) {

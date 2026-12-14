@@ -236,11 +236,11 @@ fn main() -> ExitCode {
     let app = gpui_kit::application();
     // Open the main window again: a Dock click with none open, or a Dock
     // menu command after File › Close Window (`menu_bar::Reopen`).
-    let reopen: std::rc::Rc<dyn Fn(&mut App)> = {
+    let reopen: menu_bar::OpenMain = {
         let (b, f) = (backend.clone(), fake.clone());
         std::rc::Rc::new(move |cx: &mut App| {
             let prefs = settings::prefs(cx);
-            open_main(b.clone(), f.clone(), prefs, Instant::now(), cx);
+            open_main(b.clone(), f.clone(), prefs, Instant::now(), cx)
         })
     };
     {
@@ -249,7 +249,7 @@ fn main() -> ExitCode {
             let alive =
                 capture::main_window(cx).is_some_and(|h| h.update(cx, |_, _, _| ()).is_ok());
             if !alive {
-                reopen(cx);
+                reopen(cx).detach();
             }
         });
     }
@@ -301,7 +301,7 @@ fn main() -> ExitCode {
         update::init(state_dir, cx);
         about::init(cx); // --- about ---
 
-        open_main(backend.clone(), fake.clone(), prefs.clone(), launched, cx);
+        open_main(backend.clone(), fake.clone(), prefs.clone(), launched, cx).detach();
         // Polite activation in automation: don't steal focus from the user.
         cx.activate(!no_activate());
     });
@@ -332,18 +332,30 @@ fn main_window_options(
     }
 }
 
+/// Opens the main window. GPUI opens a window on the next turn of the
+/// event loop, so this hands back the task that does it and then sets the
+/// window up: await it to act on the window, or detach it.
 fn open_main(
     backend: Arc<dyn Backend>,
     fake: Option<Arc<FakeBackend>>,
     prefs: Prefs,
     launched: Instant,
     cx: &mut App,
-) {
+) -> Task<()> {
     let title = vm::window_title(settings::blyg_url(cx).as_deref());
     let opts = main_window_options(window_frame::opening(cx), title, !no_activate());
-    match cx.open_window(opts, |window, cx| {
+    let opening = cx.open_window(opts, move |window, cx| {
         cx.new(|cx| MainView::new(backend, fake, prefs, launched, window, cx))
-    }) {
+    });
+    cx.spawn(async move |cx| {
+        let opened = opening.await;
+        cx.update(|cx| main_opened(opened, cx));
+    })
+}
+
+/// What `open_main` does once the window is open.
+fn main_opened(opened: Result<WindowHandle<MainView>, impl std::fmt::Display>, cx: &mut App) {
+    match opened {
         Ok(handle) => {
             capture::set_main(handle, cx);
             menu_bar::follow_full_screen(handle, cx);

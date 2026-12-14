@@ -11,7 +11,9 @@
 
 use std::rc::Rc;
 
-use gpui_kit::{Action, App, Focusable as _, Global, Menu, MenuItem, SystemMenuType, WindowHandle};
+use gpui_kit::{
+    Action, App, Focusable as _, Global, Menu, MenuItem, SystemMenuType, Task, WindowHandle,
+};
 
 use crate::platform_text::Platform;
 use crate::{about, ai, app, composer, update};
@@ -482,8 +484,12 @@ pub(crate) fn init(cx: &mut App) {
 }
 
 /// Opens the main window again (`open_main`), for the Dock menu's
-/// commands after File › Close Window. `main.rs` sets it.
-pub(crate) struct Reopen(pub Rc<dyn Fn(&mut App)>);
+/// commands after File › Close Window. `main.rs` sets it. The window opens
+/// on the event loop's next turn: the task finishes once it has.
+pub(crate) struct Reopen(pub OpenMain);
+
+/// Opens the main window; the task finishes once it's open.
+pub(crate) type OpenMain = Rc<dyn Fn(&mut App) -> Task<()>>;
 
 impl Global for Reopen {}
 
@@ -505,14 +511,28 @@ pub(crate) fn to_main<A: Action + Clone>(cx: &mut App) {
 }
 
 fn hand_to_main(action: Box<dyn Action>, cx: &mut App) {
-    let alive = |cx: &mut App| {
-        crate::capture::main_window(cx).filter(|h| h.update(cx, |_, _, _| ()).is_ok())
-    };
-    let reopened = alive(cx).is_none();
-    if reopened && let Some(r) = cx.try_global::<Reopen>().map(|r| r.0.clone()) {
-        r(cx);
+    let closed = main_alive(cx).is_none();
+    if closed && let Some(r) = cx.try_global::<Reopen>().map(|r| r.0.clone()) {
+        // Run it once the window it opens again is open.
+        let reopened = r(cx);
+        cx.spawn(async move |cx| {
+            reopened.await;
+            cx.update(|cx| run_in_main(action, cx));
+        })
+        .detach();
+        return;
     }
-    let Some(main) = alive(cx) else {
+    run_in_main(action, cx);
+}
+
+/// The main window, if it's open.
+fn main_alive(cx: &mut App) -> Option<WindowHandle<crate::app::MainView>> {
+    crate::capture::main_window(cx).filter(|h| h.update(cx, |_, _, _| ()).is_ok())
+}
+
+/// Bring the main window forward and run `action` there, if it takes it.
+fn run_in_main(action: Box<dyn Action>, cx: &mut App) {
+    let Some(main) = main_alive(cx) else {
         return;
     };
     cx.activate(true);
@@ -527,7 +547,7 @@ fn hand_to_main(action: Box<dyn Action>, cx: &mut App) {
             window.dispatch_action(action, cx);
         } else {
             let root = view.focus_handle(cx);
-            if window.is_action_available_in(&*action, &root) {
+            if window.is_action_available_in(&*action, &root, cx) {
                 window.focus(&root, cx);
                 window.dispatch_action(action, cx);
             }

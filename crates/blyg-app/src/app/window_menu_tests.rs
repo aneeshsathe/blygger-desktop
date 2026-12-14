@@ -56,7 +56,7 @@ fn launch(cx: &mut TestAppContext) -> (Arc<FakeBackend>, WindowHandle<MainView>,
             },
         )));
         crate::menu_bar::init(cx);
-        crate::open_main(backend, Some(f), prefs, Instant::now(), cx);
+        crate::open_main(backend, Some(f), prefs, Instant::now(), cx).detach();
     });
     cx.run_until_parked();
     let main = cx
