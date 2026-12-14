@@ -182,13 +182,15 @@ that keeps the offending shape verbatim, as `chain_scan.rs` does.
   `.accessibility_id`) and its accepted names. A dump that didn't settle, was capped or hit AX
   errors is inconclusive (exit 2), not a pass. XCUITest `performAccessibilityAudit` is not
   built (it needs an Xcode test target).
-- *Red today (run 2026-12-13):* `tb-main`, `rd-three-pane` and `settings` expose 7 elements:
-  the window, AppKit's three title-bar buttons (and two groups inside one), and GPUI's view as
-  one `AXGroup` (subrole `AXUnknown`) with no children; `rd-stream` adds one `AXStaticText`. No
+- *Today (run 2026-12-13): inconclusive, not red, until the main window's view exposes at
+  least one element.* `tb-main`, `rd-three-pane` and `settings` expose 7 elements: the window,
+  AppKit's three title-bar buttons (and two groups inside one), and GPUI's view as one
+  `AXGroup` (subrole `AXUnknown`) with no children; `rd-stream` adds one `AXStaticText`. No
   toolbar button is there. GPUI exposes only elements with an id and a role, and blyg-app sets
-  no `.role(`. From outside, a tree that never activated and an empty one read the same, so the
-  step now calls an empty view inconclusive rather than red **[V for the dumps; I that the
-  tree activated]**.
+  no `.role(`. From outside, a tree that never activated and an empty one read the same, so an
+  empty view in the window the toolbar is checked in is inconclusive (an empty view in another
+  window is a warning) **[V for the dumps; I that the tree activated]**. Once A1 gives the main
+  view an element, the step can say red or green.
 - *Constraints:* the terminal needs the TCC Accessibility grant, so this runs locally and not
   on CI **[I]**. Read-only AX calls only (no `AXPerformAction`) keeps to the CLAUDE.md rule
   against synthetic input (Q6).

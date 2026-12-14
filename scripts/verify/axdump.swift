@@ -12,9 +12,10 @@
 // GPUI (AccessKit) builds a window's tree lazily, when an AX client first
 // asks for it, and fills it in on its next frame. So it re-counts the tree
 // until the count holds for STABLE reads running, after MIN_READS, within a
-// bounded budget (10 s). A window whose app view (a depth-1 child other than
-// AppKit's title-bar buttons) has no children doesn't count as settled: an
-// inactive tree and an empty one read the same from outside.
+// bounded budget (10 s), and until at least one window's app view (its
+// children other than AppKit's title-bar buttons) has elements: an inactive
+// tree and an empty one read the same from outside. `empty_views` lists the
+// windows whose view is still empty; the checker decides what that means.
 //
 // It needs the TCC Accessibility grant for the terminal that runs it
 // (System Settings › Privacy & Security › Accessibility); without it, it
@@ -22,9 +23,9 @@
 //
 // Header line: {"meta":true,"pid":…,"windows":n,"reads":n,"settled":bool,
 // "unsettled":"why, when not settled","nodes":n,"capped":bool,"errors":n,
-// "error_codes":{"-25204":n,…}}. Element lines: {"window":i,"depth":d,
+// "error_codes":{"-25204":n,…},"empty_views":[i,…]}. Element lines: {"window":i,"depth":d,
 // "path":"0.2.1","role":…,"subrole":…,"title":…,"description":…,"help":…,
-// "identifier":…,"value":bool,"titled_by":bool,"enabled":bool|null,
+// "identifier":…,"value":bool,"titled_by":"its title element's text","enabled":bool|null,
 // "press":bool,"actions":[…]}. `errors` counts the AX calls of the final
 // walk that failed for a reason other than "no such attribute or value".
 import ApplicationServices
@@ -98,19 +99,22 @@ func count(_ el: AXUIElement, _ depth: Int, _ seen: inout Int) {
   if seen >= MAX_NODES || depth >= MAX_DEPTH { return }
   for c in elements(el, kAXChildrenAttribute) { count(c, depth + 1, &seen) }
 }
-/// Why the windows don't read as settled yet, or nil.
-func emptyView() -> String? {
-  let windows = elements(app, kAXWindowsAttribute)
-  if windows.isEmpty { return "no window" }
-  for (i, w) in windows.enumerated() {
+/// The windows whose app view (the children other than AppKit's title-bar
+/// buttons) exposes no elements: an inactive AX tree and an empty one read
+/// the same from outside.
+func emptyViews() -> [Int] {
+  elements(app, kAXWindowsAttribute).enumerated().compactMap { (i, w) in
     let views = elements(w, kAXChildrenAttribute).filter {
       !WINDOW_BUTTONS.contains(string($0, kAXSubroleAttribute))
     }
-    if views.isEmpty || views.allSatisfy({ elements($0, kAXChildrenAttribute).isEmpty }) {
-      return "window \(i)'s app view exposes no elements (an inactive AX tree and an empty one read the same)"
-    }
+    let empty = views.isEmpty || views.allSatisfy { elements($0, kAXChildrenAttribute).isEmpty }
+    return empty ? i : nil
   }
-  return nil
+}
+/// Some window's app view has elements.
+func someView() -> Bool {
+  let n = elements(app, kAXWindowsAttribute).count
+  return n > emptyViews().count
 }
 func shape() -> Int {
   var n = 0
@@ -128,13 +132,18 @@ while reads < READS {
   reads += 1
   same = (now == last && now > 0) ? same + 1 : 0
   last = now
-  if same >= STABLE && reads >= MIN_READS && emptyView() == nil {
+  if same >= STABLE && reads >= MIN_READS && someView() {
     settled = true
     break
   }
 }
 if !settled {
-  unsettled = emptyView() ?? "the element count kept changing for \(reads) reads"
+  unsettled =
+    elements(app, kAXWindowsAttribute).isEmpty
+    ? "no window"
+    : !someView()
+      ? "no window's app view exposes elements (an inactive AX tree and an empty one read the same)"
+      : "the element count kept changing for \(reads) reads"
 }
 
 var lines: [String] = []
@@ -142,6 +151,14 @@ var capped = false
 func json(_ o: Any) -> String {
   let d = try! JSONSerialization.data(withJSONObject: o, options: [.sortedKeys])
   return String(data: d, encoding: .utf8)!
+}
+/// The text of the element's title element (AXTitleUIElement), or "".
+func titledBy(_ el: AXUIElement) -> String {
+  guard let t = attr(el, kAXTitleUIElementAttribute), CFGetTypeID(t) == AXUIElementGetTypeID()
+  else { return "" }
+  let te = t as! AXUIElement
+  let v = (attr(te, kAXValueAttribute) as? String) ?? ""
+  return v.isEmpty ? string(te, kAXTitleAttribute) : v
 }
 func walk(_ el: AXUIElement, window: Int, depth: Int, path: String) {
   if lines.count >= MAX_NODES {
@@ -160,7 +177,7 @@ func walk(_ el: AXUIElement, window: Int, depth: Int, path: String) {
       "help": string(el, kAXHelpAttribute),
       "identifier": string(el, kAXIdentifierAttribute),
       "value": attr(el, kAXValueAttribute) != nil,
-      "titled_by": attr(el, kAXTitleUIElementAttribute) != nil,
+      "titled_by": titledBy(el),
       "enabled": enabled,
       "press": acts.contains(kAXPressAction),
       "actions": acts,
@@ -177,12 +194,14 @@ func walk(_ el: AXUIElement, window: Int, depth: Int, path: String) {
 }
 counting = true
 let windows = elements(app, kAXWindowsAttribute)
+let empty = emptyViews()
 for (i, w) in windows.enumerated() { walk(w, window: i, depth: 0, path: "\(i)") }
 counting = false
 var meta: [String: Any] = [
   "meta": true, "pid": Int(pid), "windows": windows.count, "reads": reads,
   "settled": settled, "nodes": lines.count, "capped": capped,
   "errors": errorCodes.values.reduce(0, +), "error_codes": errorCodes,
+  "empty_views": empty,
 ]
 if !settled { meta["unsettled"] = unsettled }
 print(json(meta))

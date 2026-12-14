@@ -271,26 +271,35 @@ ax() {
 # stop. Prints one verdict line per scene and a tally; exit 1 if any
 # FAILed, else 2 if any was inconclusive or didn't launch, else 0.
 ax_all() {
-  local scene run code worst=0 pass=0 fail=0 other=0
+  local scene code worst=0 pass=0 fail=0 other=0
   local -a list
+  # Ctrl-C (or a TERM) stops the app this loop started, by its PID, through
+  # stop; an app still inside launch is stopped by launch's own deadline
+  # only, so interrupt between scenes where you can.
+  ax_all_run=""
+  trap 'if [[ -n "$ax_all_run" ]]; then stop "$ax_all_run" >/dev/null 2>&1; fi; echo "ax-all: interrupted" >&2; exit 130' INT TERM
   if (($#)); then list=("$@"); else
     while IFS= read -r scene; do list+=("$scene"); done < <(scenes)
   fi
   for scene in "${list[@]}"; do
-    if ! run="$(launch "$scene")"; then
+    if ! ax_all_run="$(launch "$scene")"; then
+      ax_all_run=""
       echo "ERROR        $scene (didn't launch)"
       other=$((other + 1))
       continue
     fi
+    local run="$ax_all_run"
     code=0
     (ax "$run") >"$run/ax-step.txt" 2>&1 || code=$?
     stop "$run" >/dev/null
+    ax_all_run=""
     case "$code" in
       0) echo "PASS         $scene"; pass=$((pass + 1)) ;;
       1) echo "FAIL         $scene ($(grep -c '^FAIL ' "$run/ax-step.txt") violation(s); $run/ax.txt)"; fail=$((fail + 1)) ;;
       *) echo "INCONCLUSIVE $scene ($(grep -m1 -E 'INCONCLUSIVE|burrow-verify:' "$run/ax-step.txt"))"; other=$((other + 1)) ;;
     esac
   done
+  trap - INT TERM
   echo "ax-all: $pass PASS, $fail FAIL, $other inconclusive or not launched, of ${#list[@]}"
   ((fail == 0)) || worst=1
   ((worst != 0 || other == 0)) || worst=2
@@ -425,6 +434,10 @@ selftest() {
 ax_selftest() {
   local dir tsv
   dir="$(mktemp -d)"
+  # A refusal or failure part-way still cleans up (paths fixed now: the
+  # trap runs after this function's locals are gone).
+  # shellcheck disable=SC2064
+  trap "rm -rf '$dir' '$OUT/selftest-$$'" EXIT
   tsv="$dir/toolbar.tsv"
   : >"$dir/config"
   env -u BLYGGER_DEMO BLYGGER_FAKE=1 BLYGGER_CONFIG="$dir/config" "$BIN" +toolbar >"$tsv"
@@ -505,8 +518,16 @@ ax_selftest() {
   ax_case "failed a toolbar button with no press action" 1 "toolbar.Publish is named but has no press action"
   { meta 1; win 0; buttons 0; el 0 2 0.0.6 AXButton "" "" "×" true; } | dump
   ax_case "failed a name with no letter or digit" 1 "0.0.6 AXButton press=yes"
-  { meta 1; win 0; buttons 0; el 0 2 0.0.6 AXButton "" "" "" true ',"titled_by":true'; } | dump
+  { meta 1; win 0; buttons 0; el 0 2 0.0.6 AXButton "" "" "" true ',"titled_by":"Close split"'; } | dump
   ax_case "passed a button named by its title element" 0
+  { meta 1; win 0; buttons 0; el 0 2 0.0.6 AXButton "" "" "" true ',"titled_by":""'; } | dump
+  ax_case "didn't take an empty title element as a name" 1 "0.0.6 AXButton press=yes"
+  { meta 2 ',"empty_views":[1]'; win 0; win 1; buttons 0 '^NewDraft$'; } | dump
+  ax_case "failed a main window beside an empty second window" 1 "warning: window 1"
+  { meta 1 ',"empty_views":[0]'; win 0; } | dump
+  ax_case "called an empty toolbar window inconclusive" 2 "INCONCLUSIVE: window 0 (Burrow), the one the toolbar"
+  { meta 0 ',"errors":1,"error_codes":{"-25204":1}'; } | dump
+  ax_case "called a dump with AX errors and no window inconclusive" 2 "INCONCLUSIVE: 1 AX error"
   { meta 1 ',"settled":false,"unsettled":"window 0'"'"'s app view exposes no elements"'; win 0; } | dump
   ax_case "called a not-settled dump inconclusive" 2 "INCONCLUSIVE: not settled"
   { meta 1 ',"capped":true'; win 0; buttons 0; } | dump
@@ -544,6 +565,7 @@ ax_selftest() {
   printf 'PID=%s\nBIN_STARTED=%q\nSCENE=tb-main\n' "$$" "$BIN" >"$own/run.env"
   refuses "on a run whose app isn't ours" "isn't the app this run started" ax "$own"
   rm -rf "$own" "$dir"
+  trap - EXIT
 }
 
 cmd="${1:-}"

@@ -53,7 +53,8 @@ scripts/verify/burrow-verify.sh ax-all [scene ...]  # launch, ax, stop per scene
 
 Read-only: HIG plan 01's oracle O2. `ax` checks one run, so one scene;
 `ax-all` walks the scenes you name, or every scene in `scenes` (about
-15 s each, so the whole list takes hours), and prints a verdict per scene.
+15 s each, so the whole list takes hours), and prints a verdict per scene;
+Ctrl-C between scenes stops the app it started.
 `scripts/verify/axdump.swift` reads the run's app's accessibility tree (what
 VoiceOver gets) as JSON lines into `<run dir>/ax.jsonl`;
 `scripts/verify/axcheck.py` checks it and writes `<run dir>/ax.txt`.
@@ -62,7 +63,7 @@ The law, in one window: each toolbar button the build's `blygger +toolbar`
 lists (read with the run's config; it refuses when `show-buttons = false`) is
 an element whose `AXIdentifier` is `toolbar.<Action>` (`toolbar::ax_id`, e.g.
 `toolbar.Publish`; set it with GPUI's `.accessibility_id`), named exactly by
-one of the row's names (title, description or title element; a trailing "…"
+one of the row's names (title, description or a title element's text; a trailing "…"
 or key aside, so "New folder" is not "New"), with a press action unless it
 says it's disabled. Every row marked `always` must be there, and one of the
 Delete/Withdraw slot. And no actionable element (a press action, or a
@@ -74,9 +75,12 @@ Exit 0 `PASS`, 1 `FAIL` (one line per violation), 2 `INCONCLUSIVE` or
 refused. A dump that didn't settle, was capped, hit AX errors, or whose count
 disagrees with its header is inconclusive, not a pass. GPUI builds the tree
 when an AX client first asks, so the dumper re-reads (bounded, 10 s) until
-the element count holds for three reads *and* each window's app view has
-children: from outside, a tree that never activated and one with nothing in
-it read the same, so an empty view is inconclusive.
+the element count holds for three reads *and* some window's app view has
+children. From outside, a tree that never activated and one with nothing in
+it read the same, so an empty view in the window the toolbar is checked in
+is inconclusive; an empty view in another window (Quick capture, About) is a
+warning line, and doesn't hide the main window's failures. AX errors make a
+dump inconclusive first, since a hung app also reads as having no window.
 
 It only copies attributes and action names: never `AXPerformAction`, never an
 attribute setter, so nothing reaches the app as input. macOS still asks for the

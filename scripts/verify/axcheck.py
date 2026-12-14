@@ -10,8 +10,8 @@ of the row's names, with a press action unless it says it's disabled. An
 `if-shown` row is checked only when its identifier is present. And no
 actionable element (a press action, or a button-like role) is nameless.
 
-A name is the title, the description, or a title element (`titled_by`), and
-it must hold a letter or digit ("×" names nothing). It matches a row's name
+A name is the title, the description, or a title element's text
+(`titled_by`), and it must hold a letter or digit ("×" names nothing). It matches a row's name
 exactly, case aside, once a trailing "…" and a trailing key ("⌘⏎",
 "Ctrl+Enter") are dropped: "New folder" is not "New".
 
@@ -20,8 +20,10 @@ child of the window) are left out of the nameless rule: VoiceOver names
 them by subrole. The same subrole anywhere else is not exempt.
 
 Exit 0 PASS, 1 FAIL, 2 inconclusive or bad input: a dump not settled,
-capped, with AX errors, or whose element count disagrees with its header
-is no evidence either way, nor is a toolbar list with an unknown presence
+capped, with AX errors (checked first: a hung app reads as no window), whose
+element count disagrees with its header, or whose toolbar window's app view
+is empty (`empty_views`) is no evidence either way; another empty window is
+only a warning, nor is a toolbar list with an unknown presence
 or no `always` rows. Standard library only.
 """
 
@@ -53,8 +55,10 @@ def norm(s):
 
 
 def has_name(e):
-    return any(re.search(r"\w", e.get(k, "") or "") for k in ("title", "description")) or bool(
-        e.get("titled_by"))
+    # titled_by is the title element's text (older dumps wrote a bool: no name).
+    tb = e.get("titled_by")
+    return any(re.search(r"\w", e.get(k, "") or "") for k in ("title", "description")) or (
+        isinstance(tb, str) and bool(re.search(r"\w", tb)))
 
 
 def element_names(e):
@@ -94,6 +98,9 @@ def trust(meta, elements):
     """Raises Inconclusive when the dump can't be read either way."""
     if meta is None:
         raise Inconclusive("no header line in the dump")
+    if meta.get("errors"):
+        # First: a hung app times out on AXWindows too, and reads as no window.
+        raise Inconclusive(f"{meta['errors']} AX error(s) {meta.get('error_codes')}")
     if meta.get("windows", 0) == 0:
         return  # a FAIL, below: the app had no window to read
     why = []
@@ -101,8 +108,6 @@ def trust(meta, elements):
         why.append("not settled: " + meta.get("unsettled", f"after {meta.get('reads')} reads"))
     if meta.get("capped"):
         why.append("capped: the tree was cut off")
-    if meta.get("errors"):
-        why.append(f"{meta['errors']} AX error(s) {meta.get('error_codes')}")
     if meta.get("nodes") != len(elements):
         why.append(f"the header says {meta.get('nodes')} element(s), the dump has {len(elements)}")
     if why:
@@ -165,8 +170,18 @@ def check(meta, elements, rows):
         v = toolbar_violations([e for e in elements if e.get("window") == w], rows)
         if best is None or len(v) < len(best[1]):
             best = (w, v)
+    if best is None:
+        raise Inconclusive(f"the header says {windows} window(s), but the dump has no window element")
     w, tv = best
+    empty = set(meta.get("empty_views", []))
+    if w in empty:
+        raise Inconclusive(f"window {w} ({tops[w].get('title') or 'untitled'}), the one the toolbar "
+                           "is checked in, has an app view exposing no elements: an inactive AX "
+                           "tree and an empty one read the same")
     summary.append(f"toolbar checked in window {w} ({tops[w].get('title') or 'untitled'})")
+    for e in sorted(empty - {w}):
+        summary.append(f"warning: window {e} ({tops.get(e, {}).get('title') or 'untitled'}) "
+                       "has an app view exposing no elements; nothing in it was checked")
     bad += tv
 
     for e in elements:
