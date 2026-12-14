@@ -432,7 +432,7 @@ impl MainView {
                 .hover(|s| s.bg(p.sel))
                 .child(avatar(card.avatar.as_deref(), &host, 16., &self.palette))
                 .child(format!("Burrow — {host}"))
-                .child(div().text_size(px(9.)).text_color(p.muted).child(if many {
+                .child(div().text_size(px(10.)).text_color(p.muted).child(if many {
                     "▾"
                 } else {
                     "▿"
