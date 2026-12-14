@@ -88,6 +88,24 @@ fn with_role<'a>(t: &'a Value, role: &str) -> Vec<(&'a String, &'a Value)> {
         .collect()
 }
 
+/// The nodes under the element with GPUI id `id` with this role.
+fn under<'a>(t: &'a Value, id: impl Into<ElementId>, role: &str) -> Vec<(String, &'a Value)> {
+    let id = id.into();
+    let mut todo = vec![key_of(t, id.clone()).unwrap_or_else(|| panic!("no node for {id}"))];
+    let mut out = Vec::new();
+    while let Some(k) = todo.pop() {
+        let n = &t["nodes"][&k];
+        if n["aria"]["role"] == role {
+            out.push((k.clone(), &n["aria"]));
+        }
+        for c in n["children"].as_array().into_iter().flatten() {
+            todo.push(c.as_str().expect("a child's key").to_string());
+        }
+    }
+    out.sort_by_key(|(_, a)| a["position_in_set"].as_u64());
+    out
+}
+
 fn has_click(a: &Value) -> bool {
     a["on_action"]
         .as_array()
@@ -122,7 +140,7 @@ fn the_posts_list_names_its_rows_and_says_which_is_selected(cx: &mut TestAppCont
     let list = aria(&t, "posts.list");
     assert_eq!(list["role"], "ListBox");
     assert_eq!(list["label"], "Posts");
-    let rows = with_role(&t, "ListBoxOption");
+    let rows = under(&t, "posts.list", "ListBoxOption");
     assert!(!rows.is_empty(), "the drawn rows are in the tree");
     for (_, r) in &rows {
         let at = r["position_in_set"]
@@ -185,9 +203,9 @@ fn the_switcher_is_a_dialog_with_a_list_and_esc_closes_it(cx: &mut TestAppContex
         "{dialogs:?}"
     );
     assert_eq!(aria(&t, "switcher.list")["role"], "ListBox");
-    let rows = with_role(&t, "ListBoxOption");
+    let rows = under(&t, "switcher.list", "ListBoxOption");
     assert_eq!(rows.len(), 1, "one blyg: {rows:?}");
-    let (key, row) = rows[0];
+    let (key, row) = &rows[0];
     assert_eq!(row["selected"], true);
     assert_eq!(row["size_of_set"], 1);
     assert_eq!(t["active_descendant_focus"].as_str(), Some(key.as_str()));
@@ -231,7 +249,7 @@ fn the_palette_is_a_dialog_with_a_named_field_and_a_list(cx: &mut TestAppContext
             .any(|(_, f)| f["label"] == "Search commands"),
     );
     assert_eq!(aria(&t, "palette.list")["role"], "ListBox");
-    let rows = with_role(&t, "ListBoxOption");
+    let rows = under(&t, "palette.list", "ListBoxOption");
     assert!(rows.len() > 3, "{rows:?}");
     let selected: Vec<_> = rows.iter().filter(|(_, r)| r["selected"] == true).collect();
     assert_eq!(selected.len(), 1, "{selected:?}");
