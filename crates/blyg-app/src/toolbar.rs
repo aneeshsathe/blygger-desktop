@@ -325,6 +325,43 @@ pub fn buttons(f: &Facts, capture_hotkey: &str) -> Vec<Button> {
     out
 }
 
+/// `blygger +toolbar` (development, not in `+help`): what the running
+/// window's accessibility tree should name, for `burrow-verify.sh ax` (HIG
+/// plan 01, O2). One tab-separated row per toolbar button: the action, when
+/// it shows (`always`; `one-of`: the Delete/Withdraw slot, one of which
+/// shows; `if-shown`: only with changes to discard, as `visible` says), and
+/// the names it may go by, `|`-separated: its label, the label the blyg's
+/// settings can give Publish, and its tooltip's names.
+pub fn ax_expectations() -> String {
+    let mut out = String::from("# action\tpresence\tnames\n");
+    for action in keymap::TOOLBAR.iter().flat_map(|g| g.iter()) {
+        let Some(k) = keymap::button_row(action) else {
+            continue;
+        };
+        let presence = match *action {
+            "DeleteDraft" | "Withdraw" => "one-of",
+            "DiscardChanges" => "if-shown",
+            _ => "always",
+        };
+        let mut names: Vec<&str> = k.button.into_iter().collect();
+        if *action == "Publish" {
+            names.extend(["Add version", "Publish publicly"]);
+        }
+        for new_note in [NewNote::Draft, NewNote::Scratch] {
+            names.push(tip_label(&k, new_note));
+        }
+        let mut seen = Vec::new();
+        names.retain(|n| {
+            !seen.contains(n) && {
+                seen.push(*n);
+                true
+            }
+        });
+        out.push_str(&format!("{action}\t{presence}\t{}\n", names.join("|")));
+    }
+    out
+}
+
 /// How the row fits the title bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Fit {

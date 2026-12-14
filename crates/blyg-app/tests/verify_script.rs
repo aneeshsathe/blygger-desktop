@@ -79,7 +79,8 @@ fn the_verify_script_checks_the_ax_tree() {
         "ok: axcheck failed an unnamed press target",
         "ok: axcheck passed a named window",
         "ok: axcheck failed a dump with no window",
-        "ok: refused ax load_run /nonexistent",
+        "ok: refused ax /nonexistent",
+        "ok: refused ax on a run whose app isn't ours",
         "ok: the toolbar list names Publish",
     ] {
         assert!(

@@ -8,6 +8,7 @@
 #   scripts/verify/burrow-verify.sh launch <scene> [VAR=value ...]
 #                                                          start; prints the run dir
 #   scripts/verify/burrow-verify.sh doctor <run dir>       read-only health check
+#   scripts/verify/burrow-verify.sh ax <run dir>           read-only accessibility audit
 #   scripts/verify/burrow-verify.sh shot <run dir> [name]  capture the app's window(s)
 #   scripts/verify/burrow-verify.sh stop <run dir>         stop it (by PID), drop its data
 #   scripts/verify/burrow-verify.sh run <scene> [VAR=value ...]
@@ -228,6 +229,27 @@ doctor() {
   ((ok)) || exit 1
 }
 
+# HIG plan 01, O2: the running window's accessibility tree names the
+# toolbar's buttons (this build's `blygger +toolbar`) and every element with
+# a press action. Read-only: axdump.swift copies attributes and action
+# names, and never performs an action or sets an attribute, so nothing
+# reaches the app as input. Needs the TCC Accessibility grant for the
+# terminal, so it runs locally, never on CI. Writes ax.jsonl (the dump),
+# ax-toolbar.tsv and ax.txt (the verdict) into the run dir; exit 1 on FAIL.
+ax() {
+  load_run "${1:-}"
+  local run="$1" d status=0
+  ours || die "pid $PID isn't the app this run started"
+  d="$(swift_bin axdump)" || die "can't build the AX dumper"
+  "$d" --trusted || die "this terminal has no Accessibility grant (System Settings › Privacy & Security › Accessibility); the ax step only reads, but macOS asks for the grant to read at all"
+  env -u BLYGGER_DEMO "$BIN_STARTED" +toolbar >"$run/ax-toolbar.tsv" || die "$BIN_STARTED +toolbar failed"
+  "$d" "$PID" >"$run/ax.jsonl" || die "axdump failed on pid $PID"
+  python3 "$HERE/axcheck.py" --scene "$SCENE" "$run/ax.jsonl" "$run/ax-toolbar.tsv" >"$run/ax.txt" || status=$?
+  cat "$run/ax.txt"
+  echo "ax: dump in $run/ax.jsonl"
+  ((status == 0)) || exit "$status"
+}
+
 shot() {
   load_run "${1:-}"
   local run="$1" name="${2:-$SCENE}" id n=0 blank=0 png w
@@ -347,7 +369,61 @@ selftest() {
     echo "FAIL: BLYGGER_THEME refused"
     fails=$((fails + 1))
   fi
+  ax_selftest
   ((fails == 0)) || exit 1
+}
+
+# The ax step's checker over canned dumps (no app, no AX calls), and its
+# refusals. Bumps the caller's `fails`.
+ax_selftest() {
+  local dir tsv
+  dir="$(mktemp -d)"
+  tsv="$dir/toolbar.tsv"
+  env -u BLYGGER_DEMO "$BIN" +toolbar >"$tsv"
+  if grep -q $'^Publish\talways\tPublish|' "$tsv"; then echo "ok: the toolbar list names Publish"; else
+    echo "FAIL: the toolbar list has no Publish row: $(cat "$tsv")"
+    fails=$((fails + 1))
+  fi
+  local meta='{"meta":true,"pid":1,"windows":1,"reads":2,"settled":true,"nodes":3,"capped":false}'
+  local win='{"window":0,"depth":0,"path":"0","role":"AXWindow","subrole":"AXStandardWindow","title":"Burrow","description":"","press":false}'
+  # split.rs's bare "×": a press target whose only text is a child.
+  local bare='{"window":0,"depth":1,"path":"0.0","role":"AXButton","subrole":"","title":"","description":"","press":true,"identifier":"split-close"}'
+  # A button per row the law asks for: every `always`, and the slot's first.
+  local named
+  named="$(awk -F'\t' '!/^#/ && ($2 == "always" || ($2 == "one-of" && !slot++)) {
+      split($3, n, "|"); i++
+      printf "{\"window\":0,\"depth\":1,\"path\":\"0.%d\",\"role\":\"AXButton\",\"title\":\"\",\"description\":\"%s\",\"press\":true}\n", i, n[1]
+    }' "$tsv")"
+  ax_case() { # name, expected status, dump lines...
+    local what="$1" want="$2" got=0
+    shift 2
+    printf '%s\n' "$@" >"$dir/dump.jsonl"
+    python3 "$HERE/axcheck.py" "$dir/dump.jsonl" "$tsv" >"$dir/out.txt" 2>&1 || got=$?
+    if [[ "$got" == "$want" ]]; then echo "ok: axcheck $what"; else
+      echo "FAIL: axcheck $what: exit $got, wanted $want"
+      cat "$dir/out.txt"
+      fails=$((fails + 1))
+    fi
+  }
+  ax_case "failed a window with no toolbar buttons" 1 "$meta" "$win"
+  ax_case "failed an unnamed press target" 1 "$meta" "$win" "$named" "$bare"
+  if ! grep -q "press target with no name: 0.0 AXButton identifier=split-close" "$dir/out.txt"; then
+    echo "FAIL: axcheck didn't name the bare press target"
+    fails=$((fails + 1))
+  fi
+  # AppKit's traffic lights: no title or description, named by subrole.
+  local close='{"window":0,"depth":1,"path":"0.9","role":"AXButton","subrole":"AXCloseButton","title":"","description":"","press":true}'
+  ax_case "passed a named window" 0 "$meta" "$win" "$named" "$close"
+  ax_case "failed a dump with no window" 1 '{"meta":true,"pid":1,"windows":0,"reads":12,"settled":false,"nodes":0,"capped":false}'
+  # Refusals: not a run dir, and a run whose PID isn't the app it started.
+  expect_fail 'ax /nonexistent'
+  mkdir -p "$dir/run"
+  printf 'PID=%s\nBIN_STARTED=%q\nSCENE=tb-main\n' "$$" "$BIN" >"$dir/run/run.env"
+  if (ax "$dir/run") >/dev/null 2>&1; then
+    echo "FAIL: ax ran on a run whose app isn't ours"
+    fails=$((fails + 1))
+  else echo "ok: refused ax on a run whose app isn't ours"; fi
+  rm -rf "$dir"
 }
 
 cmd="${1:-}"
@@ -356,9 +432,10 @@ case "$cmd" in
   scenes) scenes ;;
   launch) launch "$@" ;;
   doctor) doctor "$@" ;;
+  ax) ax "$@" ;;
   shot) shot "$@" ;;
   stop) stop "$@" ;;
   run) run_all "$@" ;;
   selftest) selftest ;;
-  *) sed -n '4,16p' "$0" >&2; exit 2 ;;
+  *) sed -n '4,17p' "$0" >&2; exit 2 ;;
 esac

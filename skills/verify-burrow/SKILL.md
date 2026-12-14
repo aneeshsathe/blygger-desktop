@@ -44,6 +44,33 @@ debug build, that the scene played, that `app.log` has no panic, that the app
 owns a window, and that its data dir is the run's throwaway one. Exit 1 on any
 `FAIL`: fix that before reading anything into a screenshot.
 
+## Accessibility audit
+
+```sh
+scripts/verify/burrow-verify.sh ax <run dir>
+```
+
+Read-only, after `doctor`: HIG plan 01's oracle O2. `scripts/verify/axdump.swift`
+reads the run's app's accessibility tree (what VoiceOver gets) as JSON lines
+into `<run dir>/ax.jsonl`; `scripts/verify/axcheck.py` checks it and writes
+`<run dir>/ax.txt`. The law: the window names the toolbar's buttons (the build's
+`blygger +toolbar`: each button's names and when it shows), and no element with
+a press action has an empty title and an empty description (AppKit's own
+traffic lights aside: VoiceOver names them by subrole). Exit 1 on `FAIL`,
+with one line per violation and a count of the roles it saw.
+
+It only copies attributes and action names: never `AXPerformAction`, never an
+attribute setter, so nothing reaches the app as input. macOS still asks for the
+Accessibility grant (System Settings › Privacy & Security › Accessibility) for
+the terminal that runs it, so the step runs locally and never on CI; without
+the grant it exits 2 and says so. GPUI builds the tree when an AX client first
+asks, so the dumper re-reads (bounded, 10 s) until the tree's element count
+holds for three reads, and the header line says whether they did (`settled`).
+
+Today it is red on every scene (Burrow names next to nothing yet); see
+`docs/hig-plan/01-accessibility-input.md` (O2, A1) for the work that turns it
+green. Don't weaken the law to pass a scene.
+
 ## Drive
 
 A scene is the driver: `BLYGGER_DEMO=<scene>` calls the same methods the keys
@@ -104,7 +131,9 @@ under the feature's Gotchas; never weaken the journey to make it pass.
 
 - `crates/blyg-app/tests/verify_script.rs` runs `burrow-verify.sh selftest`
   (the scene list and the refusals, a locked screen and a blank shot among
-  them) in `cargo test` on macOS.
+  them, and the `ax` checker over canned dumps) in `cargo test` on macOS.
+  The live `ax` step itself needs the Accessibility grant, so no test runs
+  it.
 - `scenes.rs`'s tests fail on a feature file naming a scene that doesn't
   exist, so renaming a scene means updating the feature files with it.
 - Those checks prove the names, not that each feature still renders.
