@@ -678,3 +678,7 @@ pub fn radio(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool)
 pub fn radio_group(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::RadioGroup, label)
 }
+
+#[cfg(test)]
+#[path = "a11y_announce_tests.rs"]
+pub(crate) mod announce_tests;

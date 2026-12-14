@@ -249,7 +249,13 @@ fn a_toast_is_a_status_and_a_sticky_one_a_dismiss_button(cx: &mut TestAppContext
     assert_eq!(s["label"], "Copied the link");
 
     view.update(cx, |v, cx| {
-        v.show_notice_until_dismissed("Couldn't publish.", "Try again later.", cx)
+        v.show_toast_with(
+            "Couldn't publish.",
+            Some("Try again later.".into()),
+            true,
+            crate::a11y::Priority::Polite,
+            cx,
+        )
     });
     let t = ax_tree(cx);
     let b = ax(&t, "toast.dismiss");
@@ -258,9 +264,10 @@ fn a_toast_is_a_status_and_a_sticky_one_a_dismiss_button(cx: &mut TestAppContext
     assert!(ax_pressable(b));
 }
 
-/// Only news is announced: the sync state speaks (a status, a polite
-/// live region) when it's offline or failing, and is a plain named group at
-/// every autosave's "syncing… synced", so it doesn't talk over typing.
+/// Only news is a status: the sync state is one when it's offline or
+/// failing (and is said once as that starts, `announce_tests.rs`), and a
+/// plain named group at every autosave's "syncing… synced", so it doesn't
+/// talk over typing.
 #[gpui_kit::test]
 fn the_sync_state_is_announced_only_when_its_news(cx: &mut TestAppContext) {
     use blyg_core::SyncStatus;

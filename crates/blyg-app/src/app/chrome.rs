@@ -8,6 +8,9 @@ use crate::a11y::A11y as _;
 #[path = "a11y_core_tests.rs"]
 mod a11y_core_tests;
 #[cfg(test)]
+#[path = "announce_tests.rs"]
+mod announce_tests;
+#[cfg(test)]
 #[path = "reduce_motion_sites_tests.rs"]
 pub(crate) mod reduce_motion_sites_tests;
 #[cfg(test)]

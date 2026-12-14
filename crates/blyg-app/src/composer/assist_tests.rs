@@ -748,3 +748,58 @@ fn a_real_right_click_opens_the_spelling_menu(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(view.read_with(cx, |v, cx| v.assist.read(cx).menu_open()));
 }
+
+// ------------------------------------------------------------ announcements (HIG 01:A7)
+
+/// The mention popup is driven from the editor, which keeps the keyboard:
+/// ↓ says the row it reached, and typing says how many are left once it
+/// pauses.
+#[gpui_kit::test]
+fn the_mention_popup_says_its_row_and_its_count(cx: &mut TestAppContext) {
+    use crate::a11y::announce_tests::{Recorder, polite};
+    let (view, _, cx) = setup(cx);
+    open_at_end(&view, DRAFT_THREAD, cx);
+    let r = cx.update(|_, cx| Recorder::install(cx));
+    cx.simulate_input("@");
+    cx.run_until_parked();
+    let all = labels(&view, cx).expect("`@` opens the popup");
+    r.clear();
+    cx.simulate_keystrokes("down");
+    cx.run_until_parked();
+    assert_eq!(
+        r.said(),
+        [polite(&format!("{}, 2 of {}", all[1], all.len()))]
+    );
+    r.clear();
+    cx.simulate_input("ad");
+    cx.run_until_parked();
+    assert!(r.said().is_empty(), "said while typing: {:?}", r.texts());
+    cx.executor().advance_clock(crate::a11y::COUNT_PAUSE);
+    cx.run_until_parked();
+    assert_eq!(r.said(), [polite("1 match")]);
+}
+
+/// The link picker, the same way: ↓ says the row and where it is.
+#[gpui_kit::test]
+fn the_link_picker_says_its_row(cx: &mut TestAppContext) {
+    use crate::a11y::announce_tests::Recorder;
+    let (view, _, cx) = setup_with(
+        "# test config\nblyg-url = https://blyg.example.com\nbracket-picker = on\n",
+        cx,
+    );
+    open_at_end(&view, DRAFT_THREAD, cx);
+    let r = cx.update(|_, cx| Recorder::install(cx));
+    type_keys(&view, "see [[", cx);
+    crate::test_wait::settle(cx);
+    assert!(picker_up(&view, cx));
+    r.clear();
+    cx.simulate_keystrokes("down");
+    cx.run_until_parked();
+    let said = r.said();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert_eq!(said[0].priority, crate::a11y::Priority::Polite);
+    assert!(
+        said[0].text.contains(", 2 of ") && !said[0].text.starts_with("Untitled"),
+        "{said:?}"
+    );
+}
