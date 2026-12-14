@@ -122,6 +122,29 @@ pub struct AppState {
     /// as last chosen (unset: newest).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pick_sort: Option<crate::pick::PickSort>,
+    /// --- window frame --- The main window's frame when it last moved or
+    /// resized, or when the app quit: the next launch opens it there.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub window_frame: Option<WindowFrame>,
+}
+
+/// --- window frame --- Where the main window was: its frame in points, in
+/// the global coordinates every display shares (GPUI's), the restore frame
+/// when it was maximized or full screen.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WindowFrame {
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+    /// The display it was on (the platform's stable display id), so the
+    /// frame reopens there while that display is connected.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub display: Option<String>,
+    /// It was maximized (zoomed): it reopens maximized, over this frame.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub maximized: bool,
 }
 
 /// --- tray --- A post waiting in the quote tray: what the picker writes

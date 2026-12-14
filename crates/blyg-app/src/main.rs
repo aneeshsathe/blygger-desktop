@@ -70,10 +70,11 @@ mod theme_ext; // --- themes --- (chrome surfaces: sheets, popovers, fields)
 mod title_marks; // --- title marks --- (studio 0.80)
 mod update;
 mod vm;
-#[cfg(test)]
-mod windows_keys_tests;
+mod window_frame; // --- window frame --- the main window reopens where it was
 #[cfg(test)]
 mod window_frame_tests;
+#[cfg(test)]
+mod windows_keys_tests;
 // --- format row --- the formatting row's laws, the TK position law,
 // image resizing and studio 0.78's settings.
 #[cfg(test)]
@@ -299,9 +300,8 @@ fn open_main(
     launched: Instant,
     cx: &mut App,
 ) {
-    let bounds = Bounds::centered(None, size(px(1100.), px(720.)), cx);
     let opts = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        window_bounds: Some(window_frame::opening_bounds(cx)),
         titlebar: Some(TitlebarOptions {
             title: Some(vm::window_title(settings::blyg_url(cx).as_deref()).into()),
             // Windows keeps its own title bar: GPUI draws no caption buttons
@@ -319,6 +319,9 @@ fn open_main(
     }) {
         Ok(handle) => {
             capture::set_main(handle, cx);
+            if let Some(dir) = window_frame::data_dir(cx) {
+                window_frame::keep(handle.into(), dir, cx);
+            }
             if no_activate() {
                 let _ = handle.update(cx, |_, window, _| order_front_regardless(window));
             }
