@@ -25,6 +25,7 @@ use gpui_kit::*;
 
 use super::RSheet;
 use super::lineage::rel_color;
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 
 gpui_kit::actions!(
@@ -498,36 +499,38 @@ impl MainView {
     pub(super) fn render_catch_up_sheet(&self, s: &Sheet, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette.on_page();
         let n = s.convo.entries.len();
-        let head =
-            div()
-                .flex()
-                .items_center()
-                .gap(px(10.))
-                .mb(px(8.))
-                .text_size(px(11.5))
-                .text_color(p.muted)
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .text_color(p.ink)
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(format!(
-                            "Catch up · {n} post{} · {}",
-                            if n == 1 { "" } else { "s" },
-                            catchup::span_words(&s.convo)
-                        )),
-                )
-                .child(
-                    self.chip(
-                        "catchup-whole",
-                        if s.whole {
-                            "✓ Whole conversation"
-                        } else {
-                            "Whole conversation"
-                        },
-                    )
+        let head = div()
+            .flex()
+            .items_center()
+            .gap(px(10.))
+            .mb(px(8.))
+            .text_size(px(11.5))
+            .text_color(p.muted)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_color(p.ink)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(format!(
+                        "Catch up · {n} post{} · {}",
+                        if n == 1 { "" } else { "s" },
+                        catchup::span_words(&s.convo)
+                    )),
+            )
+            .child(
+                crate::a11y::toggle("catchup.whole", "Whole conversation", s.whole)
+                    .map(|d| {
+                        self.chip_on(
+                            d,
+                            if s.whole {
+                                "✓ Whole conversation"
+                            } else {
+                                "Whole conversation"
+                            },
+                        )
+                    })
                     .when(s.whole, |d| {
                         d.border_color(p.accent).text_color(p.accent_text())
                     })
@@ -541,10 +544,14 @@ impl MainView {
                         .into()
                     })
                     .on_click(cx.listener(|this, _, _, cx| this.catch_up_toggle_whole(cx))),
-                )
-                .child(self.chip("catchup-summarize", "Summarize (s)").on_click(
-                    cx.listener(|this, _, window, cx| this.catch_up_summarize(window, cx)),
-                ));
+            )
+            .child(
+                crate::a11y::button("catchup.summarize", "Summarize")
+                    .map(|d| self.chip_on(d, "Summarize (s)"))
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.catch_up_summarize(window, cx)),
+                    ),
+            );
         let keys = div()
             .mt(px(8.))
             .text_size(px(11.))
@@ -562,16 +569,24 @@ impl MainView {
                 .child("This post draws on nothing known here: there's no conversation before it.")
                 .into_any_element()
         } else {
-            list(
-                s.list.clone(),
-                cx.processor(|this, ix: usize, _, cx| this.render_catch_up_entry(ix, cx)),
-            )
-            .w_full()
-            .h(px(LIST_H))
-            .into_any_element()
+            // --- a11y --- a list box of the conversation's posts.
+            crate::a11y::list("catchup.list", "Conversation")
+                .w_full()
+                .h(px(LIST_H))
+                .flex()
+                .flex_col()
+                .child(
+                    list(
+                        s.list.clone(),
+                        cx.processor(|this, ix: usize, _, cx| this.render_catch_up_entry(ix, cx)),
+                    )
+                    .w_full()
+                    .h(px(LIST_H)),
+                )
+                .into_any_element()
         };
-        div()
-            .id("catchup-sheet")
+        // In the tree, so the list's cursor row can be the keyboard's.
+        crate::a11y::sheet_body("catchup.body")
             .debug_selector(|| "catchup-sheet".into())
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
@@ -637,12 +652,14 @@ impl MainView {
                         .text_color(p.muted)
                         .child(div().flex_1().min_w_0().child(foot))
                         .when(setup, |d| {
-                            d.child(self.chip("catchup-ai-settings", "Settings › AI").on_click(
-                                cx.listener(|this, _, window, cx| {
-                                    this.close_reading_sheet(window, cx);
-                                    this.ai_open_settings(window, cx);
-                                }),
-                            ))
+                            d.child(
+                                crate::a11y::button("catchup.ai-settings", "Settings › AI")
+                                    .map(|d| self.chip_on(d, "Settings › AI"))
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.close_reading_sheet(window, cx);
+                                        this.ai_open_settings(window, cx);
+                                    })),
+                            )
                         }),
                 )
                 .into_any_element(),
@@ -668,6 +685,7 @@ impl MainView {
         if let Some(d) = date {
             meta.push(d);
         }
+        let name = meta.join(" · ");
         let chip = div()
             .px(px(6.))
             .rounded_full()
@@ -686,7 +704,7 @@ impl MainView {
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.ink)
-                    .child(meta.join(" · ")),
+                    .child(name.clone()),
             )
             .child(chip)
             .when(e.side, |d| {
@@ -748,8 +766,20 @@ impl MainView {
                 None => "A post that names no blyg: it can't be found".into(),
             })],
         };
-        div()
-            .id(("catchup-entry", ix))
+        let count = s.convo.entries.len();
+        // --- a11y --- a row named by who and when, the j/k one the
+        // keyboard's (HIG 01:A3).
+        let ax_id = match &e.peer {
+            blyg_core::lineage::Peer::Post { origin, id } => {
+                super::ax_key("catchup.entry", format_args!("{origin}{id}"))
+            }
+            blyg_core::lineage::Peer::Url(u) | blyg_core::lineage::Peer::Bare(u) => {
+                super::ax_key("catchup.entry", u)
+            }
+        };
+        crate::a11y::row(ax_id, name.clone(), selected)
+            .in_set(ix, count)
+            .keyboard_cursor(selected)
             .debug_selector(move || format!("catchup-entry-{ix}"))
             .pl(px(INDENT * max.saturating_sub(e.depth) as f32))
             .pb(px(8.))

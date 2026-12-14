@@ -210,33 +210,41 @@ impl MainView {
                         .text_color(p.muted)
                         .child("↩ Responses"),
                 )
-                .children(rows.into_iter().enumerate().map(|(i, r)| {
+                .children(rows.into_iter().map(|r| {
                     let (o, rid, v, url) = (r.origin.clone(), r.id.clone(), r.version, r.url);
-                    div()
-                        .id(("response", i))
-                        .flex()
-                        .gap(px(6.))
-                        .py(px(2.))
-                        .cursor_pointer()
-                        .hover(|s| s.text_color(p.accent_text()))
-                        .child(
-                            div()
-                                .text_color(p.ink)
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(r.who),
-                        )
-                        .child(
-                            div()
-                                .text_color(p.muted)
-                                .child(format!("· {} · {}", r.what, r.when)),
-                        )
-                        .on_click(cx.listener(move |this, _, window, cx| match (&rid, &url) {
-                            (Some(id), _) => {
-                                this.open_original(o.clone(), id.clone(), v, window, cx)
-                            }
-                            (None, Some(u)) => cx.open_url(u),
-                            _ => {}
-                        }))
+                    // --- a11y --- each response is a link to it.
+                    crate::a11y::link(
+                        super::ax_key(
+                            "reading.response",
+                            format_args!(
+                                "{}{}",
+                                o,
+                                rid.as_deref().or(url.as_deref()).unwrap_or_default()
+                            ),
+                        ),
+                        format!("{} {}", r.who, r.what),
+                    )
+                    .flex()
+                    .gap(px(6.))
+                    .py(px(2.))
+                    .cursor_pointer()
+                    .hover(|s| s.text_color(p.accent_text()))
+                    .child(
+                        div()
+                            .text_color(p.ink)
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(r.who),
+                    )
+                    .child(
+                        div()
+                            .text_color(p.muted)
+                            .child(format!("· {} · {}", r.what, r.when)),
+                    )
+                    .on_click(cx.listener(move |this, _, window, cx| match (&rid, &url) {
+                        (Some(id), _) => this.open_original(o.clone(), id.clone(), v, window, cx),
+                        (None, Some(u)) => cx.open_url(u),
+                        _ => {}
+                    }))
                 }))
                 .into_any_element(),
         )

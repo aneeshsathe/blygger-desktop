@@ -19,6 +19,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::RSheet;
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 
 gpui_kit::actions!(blygger, [ImportOpml, ExportOpml]);
@@ -421,8 +422,9 @@ impl MainView {
         let p = self.palette.on_page();
         let theme = &*self.theme;
         let running = matches!(s.phase, Phase::Running { .. });
-        let mut list = div()
-            .id("opml-list")
+        let count = s.rows.len();
+        // --- a11y --- a list of the feeds, each a checkbox (HIG 01:A3).
+        let mut list = crate::a11y::list("opml.list", "Feeds in the file")
             .debug_selector(|| "opml-list".into())
             .flex()
             .flex_col()
@@ -455,65 +457,78 @@ impl MainView {
                 None => None,
             };
             list = list.child(
-                div()
-                    .id(("opml-row", i))
-                    .debug_selector(move || format!("opml-row-{i}"))
-                    .flex()
-                    .items_start()
-                    .gap(px(8.))
-                    .px(px(4.))
-                    .py(px(3.))
-                    .rounded(px(5.))
-                    .when(selected, |d| d.bg(p.sel))
-                    .when(!running, |d| d.cursor_pointer())
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if let Some(s) = this.opml_sheet()
-                            && s.phase == Phase::Preview
-                        {
-                            s.toggle(i);
-                            s.sel = i;
-                            cx.notify();
-                        }
-                    }))
-                    .child(
+                crate::a11y::checkbox(
+                    super::ax_key("opml.row", &r.feed.xml_url),
+                    // A checkbox's name is checked for words; a feed with
+                    // none in its title goes by its address, and one with
+                    // neither by what it is.
+                    [&r.feed.title, &r.feed.xml_url]
+                        .into_iter()
+                        .find(|s| crate::a11y::names_something(s))
+                        .cloned()
+                        .unwrap_or_else(|| "Untitled feed".into()),
+                    on,
+                )
+                .in_set(i, count)
+                .keyboard_cursor(selected)
+                .ax_disabled(running)
+                .debug_selector(move || format!("opml-row-{i}"))
+                .flex()
+                .items_start()
+                .gap(px(8.))
+                .px(px(4.))
+                .py(px(3.))
+                .rounded(px(5.))
+                .when(selected, |d| d.bg(p.sel))
+                .when(!running, |d| d.cursor_pointer())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(s) = this.opml_sheet()
+                        && s.phase == Phase::Preview
+                    {
+                        s.toggle(i);
+                        s.sel = i;
+                        cx.notify();
+                    }
+                }))
+                .child(
+                    div()
+                        .flex_none()
+                        .mt(px(1.))
+                        .size(px(15.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .map(|d| crate::theme_ext::chip(d, theme, on))
+                        .text_size(px(11.))
+                        .when(on, |d| d.bg(p.pick()))
+                        .child(if on { "✓" } else { "" }),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .when(!on, |d| d.text_color(p.muted))
+                        .child(div().truncate().child(r.feed.title.clone()))
+                        .child(
+                            div()
+                                .text_size(px(11.))
+                                .text_color(p.muted)
+                                .truncate()
+                                .child(r.feed.xml_url.clone()),
+                        )
+                        .when_some(status, |d, (text, color)| {
+                            d.child(div().text_size(px(11.5)).text_color(color).child(text))
+                        }),
+                )
+                .when(i < 9, |d| {
+                    d.child(
                         div()
                             .flex_none()
-                            .mt(px(1.))
-                            .size(px(15.))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .map(|d| crate::theme_ext::chip(d, theme, on))
-                            .text_size(px(11.))
-                            .when(on, |d| d.bg(p.pick()))
-                            .child(if on { "✓" } else { "" }),
+                            .text_size(px(10.5))
+                            .text_color(p.muted)
+                            .child(format!("{}", i + 1)),
                     )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .when(!on, |d| d.text_color(p.muted))
-                            .child(div().truncate().child(r.feed.title.clone()))
-                            .child(
-                                div()
-                                    .text_size(px(11.))
-                                    .text_color(p.muted)
-                                    .truncate()
-                                    .child(r.feed.xml_url.clone()),
-                            )
-                            .when_some(status, |d, (text, color)| {
-                                d.child(div().text_size(px(11.5)).text_color(color).child(text))
-                            }),
-                    )
-                    .when(i < 9, |d| {
-                        d.child(
-                            div()
-                                .flex_none()
-                                .text_size(px(10.5))
-                                .text_color(p.muted)
-                                .child(format!("{}", i + 1)),
-                        )
-                    }),
+                }),
             );
         }
         let n = s.ticked();
@@ -594,8 +609,8 @@ impl MainView {
                 ];
                 if !sum.failed.is_empty() {
                     keys.push(
-                        self.key_hint("r", "retry failed")
-                            .id("opml-retry")
+                        crate::a11y::button("opml.retry", "Retry failed")
+                            .map(|d| self.key_hint_on(d, "r", "retry failed"))
                             .debug_selector(|| "opml-retry".into())
                             .cursor_pointer()
                             .text_color(p.accent_text())
@@ -614,7 +629,8 @@ impl MainView {
             Phase::Done(_) => "Import finished".to_string(),
             _ => format!("Import subscriptions from {}", s.file),
         };
-        div()
+        // In the tree, so the list's cursor row can be the keyboard's.
+        crate::a11y::sheet_body("opml.body")
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 if this.opml_key(ev, window, cx) {

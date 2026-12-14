@@ -9,6 +9,7 @@ use gpui_kit::*;
 
 use super::vm::{self, Pill};
 use super::{Load, OwnVersions, RSheet, View};
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Rule; // --- themes --- dividers
 
@@ -34,27 +35,35 @@ impl MainView {
             _ => return None,
         };
         let pin_color: Hsla = p.notice;
+        // --- a11y --- the arrows are buttons, greyed ones disabled.
         let arrow = |id: &'static str, glyph: &'static str, enabled: bool, delta: isize| {
-            div()
-                .id(id)
-                .w(px(22.))
-                .h(px(20.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded_full()
-                .text_color(p.ink)
-                .when(!enabled, |d| d.opacity(0.25))
-                .when(enabled, |d| {
-                    d.cursor_pointer()
-                        .hover(|s| s.bg(p.sel))
-                        .on_click(cx.listener(move |this, _, _, cx| this.step_version(delta, cx)))
-                })
-                .child(glyph)
+            crate::a11y::button(
+                id,
+                if delta < 0 {
+                    "Older version"
+                } else {
+                    "Newer version"
+                },
+            )
+            .ax_disabled(!enabled)
+            .w(px(22.))
+            .h(px(20.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_full()
+            .text_color(p.ink)
+            .when(!enabled, |d| d.opacity(0.25))
+            .when(enabled, |d| d.cursor_pointer().hover(|s| s.bg(p.sel)))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if enabled {
+                    this.step_version(delta, cx)
+                }
+            }))
+            .child(glyph)
         };
         let dropdown = o.dropdown.then(|| {
-            div()
-                .id("pill-dropdown")
+            crate::a11y::menu("versions.menu", "Versions")
                 .occlude()
                 .absolute()
                 .top(px(22.))
@@ -68,8 +77,7 @@ impl MainView {
                 .shadow_lg()
                 .children(pm.entries.iter().map(|(label, date, ix)| {
                     let ix = *ix;
-                    div()
-                        .id(("pill-entry", ix))
+                    crate::a11y::menu_item(super::ax_key("versions.entry", label), label.clone())
                         .px(px(8.))
                         .py(px(5.))
                         .rounded(px(self.theme.corner(6.)))
@@ -95,10 +103,11 @@ impl MainView {
                 .border_color(p.line)
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_size(px(11.))
-                .child(arrow("pill-older", "‹", pm.can_older, -1))
+                .child(arrow("versions.older", "‹", pm.can_older, -1))
                 .child(
-                    div()
-                        .id("pill-label")
+                    crate::a11y::button("versions.pill", format!("Version {}", pm.label))
+                        .shortcut_of("ShowVersions")
+                        .aria_expanded(o.dropdown)
                         .relative()
                         .px(px(8.))
                         .cursor_pointer()
@@ -112,7 +121,7 @@ impl MainView {
                         .child(pm.label.clone())
                         .children(dropdown.map(|d| deferred(d).with_priority(1))),
                 )
-                .child(arrow("pill-newer", "›", pm.can_newer, 1))
+                .child(arrow("versions.newer", "›", pm.can_newer, 1))
                 .into_any_element(),
         )
     }
@@ -227,7 +236,11 @@ impl MainView {
         if v.pinned || v.endcap {
             return;
         }
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("type pin"));
+        let input = cx.new(|cx| {
+            let mut s = InputState::new(window, cx).placeholder("type pin");
+            super::name_field(&mut s, "versions.pin-confirm", "Type pin to confirm", false);
+            s
+        });
         let sub = cx.subscribe_in(&input, window, |this, _, ev, window, cx| {
             if let InputEvent::PressEnter { .. } = ev {
                 this.confirm_pin(window, cx);
@@ -361,89 +374,105 @@ impl MainView {
                     let dirty = crate::vm::has_unpublished_edits(item);
                     (v.version, vm::own_actions(v, item.version, dirty))
                 });
+                let n = rows.len();
                 div()
                     .flex()
                     .flex_col()
-                    .children(rows.into_iter().map(|r| {
-                        let v = r.version;
-                        let on = Some(v) == sel;
-                        let pinned = r.badge == "📌";
-                        div()
-                            .id(("own-v", v as usize))
+                    // --- a11y --- a list of the versions (HIG 01:A3).
+                    .child(
+                        crate::a11y::list("versions.own-list", "Versions")
                             .flex()
-                            .gap(px(8.))
-                            .p(px(8.))
-                            .rounded(px(self.theme.radius))
-                            .cursor_pointer()
-                            .when(on, |d| d.bg(p.sel).border_l_2().border_color(p.accent))
-                            .hover(|s| s.bg(p.sel))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Some(own) = this.reading.own.as_mut() {
-                                    own.sel = Some(v);
-                                }
-                                cx.notify();
-                            }))
-                            .child(
-                                div()
-                                    .w(px(30.))
-                                    .flex_none()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(p.muted)
-                                    .child(format!("v{v}")),
-                            )
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .child(div().italic().truncate().child(r.note))
-                                    .child(
-                                        div().text_size(px(11.)).text_color(p.muted).child(r.when),
-                                    ),
-                            )
-                            .when(!r.badge.is_empty(), |d| {
-                                d.child(
+                            .flex_col()
+                            .children(rows.into_iter().enumerate().map(|(i, r)| {
+                                let v = r.version;
+                                let on = Some(v) == sel;
+                                let pinned = r.badge == "📌";
+                                crate::a11y::row(
+                                    ("versions.own", v as usize),
+                                    format!("Version {v}"),
+                                    on,
+                                )
+                                .in_set(i, n)
+                                .flex()
+                                .gap(px(8.))
+                                .p(px(8.))
+                                .rounded(px(self.theme.radius))
+                                .cursor_pointer()
+                                .when(on, |d| d.bg(p.sel).border_l_2().border_color(p.accent))
+                                .hover(|s| s.bg(p.sel))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if let Some(own) = this.reading.own.as_mut() {
+                                        own.sel = Some(v);
+                                    }
+                                    cx.notify();
+                                }))
+                                .child(
                                     div()
+                                        .w(px(30.))
                                         .flex_none()
-                                        .px(px(6.))
-                                        .h(px(16.))
-                                        .rounded_full()
-                                        .border_1()
-                                        .text_size(px(10.5))
-                                        .border_color(if r.badge == "📌" {
-                                            pin_color
-                                        } else {
-                                            p.accent
-                                        })
-                                        .text_color(if r.badge == "📌" {
-                                            pin_color
-                                        } else {
-                                            p.accent
-                                        })
-                                        .child(r.badge),
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(p.muted)
+                                        .child(format!("v{v}")),
                                 )
-                            })
-                            // --- themes --- `marker.pinned` beside a pin, as
-                            // on the posts list (Fortress's ☼).
-                            .when(pinned, |d| {
-                                d.children(
-                                    crate::ornament::marker(
-                                        &self.theme,
-                                        blyg_core::config::theme::Slot::MarkerPinned,
-                                        p.accent,
-                                        self.chrome(),
-                                    )
-                                    .map(|m| {
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .child(div().italic().truncate().child(r.note))
+                                        .child(
+                                            div()
+                                                .text_size(px(11.))
+                                                .text_color(p.muted)
+                                                .child(r.when),
+                                        ),
+                                )
+                                .when(!r.badge.is_empty(), |d| {
+                                    d.child(
                                         div()
-                                            .id(("own-v-pin", v as usize))
-                                            .tooltip(|_, cx| {
-                                                cx.new(|_| super::Tip(crate::vm::PINNED_TIP.into()))
-                                                    .into()
+                                            .flex_none()
+                                            .px(px(6.))
+                                            .h(px(16.))
+                                            .rounded_full()
+                                            .border_1()
+                                            .text_size(px(10.5))
+                                            .border_color(if r.badge == "📌" {
+                                                pin_color
+                                            } else {
+                                                p.accent
                                             })
-                                            .child(m)
-                                    }),
-                                )
-                            })
-                    }))
+                                            .text_color(if r.badge == "📌" {
+                                                pin_color
+                                            } else {
+                                                p.accent
+                                            })
+                                            .child(r.badge),
+                                    )
+                                })
+                                // --- themes --- `marker.pinned` beside a pin, as
+                                // on the posts list (Fortress's ☼).
+                                .when(pinned, |d| {
+                                    d.children(
+                                        crate::ornament::marker(
+                                            &self.theme,
+                                            blyg_core::config::theme::Slot::MarkerPinned,
+                                            p.accent,
+                                            self.chrome(),
+                                        )
+                                        .map(|m| {
+                                            div()
+                                                .id(("own-v-pin", v as usize))
+                                                .tooltip(|_, cx| {
+                                                    cx.new(|_| {
+                                                        super::Tip(crate::vm::PINNED_TIP.into())
+                                                    })
+                                                    .into()
+                                                })
+                                                .child(m)
+                                        }),
+                                    )
+                                })
+                            })),
+                    )
                     .when_some(actions, |d, (v, a)| {
                         d.child(
                             div()
@@ -463,16 +492,19 @@ impl MainView {
                                             .text_size(px(11.5))
                                             .child(act.label(v))
                                             .into_any_element(),
-                                        vm::OwnAction::Pin => self
-                                            .chip("own-pin", act.label(v))
-                                            .on_click(cx.listener(|this, _, window, cx| {
-                                                this.ask_pin(window, cx)
-                                            }))
-                                            .into_any_element(),
+                                        vm::OwnAction::Pin => {
+                                            crate::a11y::button("versions.own-pin", act.label(v))
+                                                .map(|d| self.chip_on(d, act.label(v)))
+                                                .on_click(cx.listener(|this, _, window, cx| {
+                                                    this.ask_pin(window, cx)
+                                                }))
+                                                .into_any_element()
+                                        }
                                         // --- own fork ---
                                         vm::OwnAction::Fork => {
                                             let tip = act.tip(v);
-                                            self.chip("own-fork", act.label(v))
+                                            crate::a11y::button("versions.own-fork", act.label(v))
+                                                .map(|d| self.chip_on(d, act.label(v)))
                                                 .tooltip(move |_, cx| {
                                                     cx.new(|_| super::Tip(tip.clone())).into()
                                                 })
@@ -485,26 +517,35 @@ impl MainView {
                                         }
                                         vm::OwnAction::ForkNeedsPin => {
                                             let tip = act.tip(v);
-                                            self.chip_disabled("own-fork", act.label(v))
+                                            crate::a11y::button("versions.own-fork", act.label(v))
+                                                .ax_disabled(true)
+                                                .aria_description(tip.clone())
+                                                .map(|d| self.chip_disabled_on(d, act.label(v)))
                                                 .tooltip(move |_, cx| {
                                                     cx.new(|_| super::Tip(tip.clone())).into()
                                                 })
                                                 .into_any_element()
                                         }
-                                        vm::OwnAction::Restore => self
-                                            .chip("own-restore", act.label(v))
-                                            .on_click(cx.listener(|this, _, window, cx| {
-                                                this.ask_restore(window, cx)
-                                            }))
-                                            .into_any_element(),
+                                        vm::OwnAction::Restore => crate::a11y::button(
+                                            "versions.own-restore",
+                                            act.label(v),
+                                        )
+                                        .map(|d| self.chip_on(d, act.label(v)))
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.ask_restore(window, cx)
+                                        }))
+                                        .into_any_element(),
                                         // --- discard changes --- the current
                                         // version, while the post has edits.
-                                        vm::OwnAction::Discard => self
-                                            .chip("own-discard", act.label(v))
-                                            .on_click(cx.listener(|this, _, window, cx| {
-                                                this.ask_restore(window, cx)
-                                            }))
-                                            .into_any_element(),
+                                        vm::OwnAction::Discard => crate::a11y::button(
+                                            "versions.own-discard",
+                                            act.label(v),
+                                        )
+                                        .map(|d| self.chip_on(d, act.label(v)))
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.ask_restore(window, cx)
+                                        }))
+                                        .into_any_element(),
                                     }
                                 }))
                                 // --- upkeep --- "Changes from vN": a word diff.
@@ -694,17 +735,14 @@ impl MainView {
                     div()
                         .line_height(relative(1.45))
                         .text_color(p.muted)
-                        .child(
-                            "This version will be served forever, at a permanent address, even \
-                             if you edit or withdraw the post later. Others can quote and fork it.",
-                        ),
+                        .child(PIN_NOTE),
                 )
                 .child(
                     div()
                         .mt(px(6.))
                         .mb(px(10.))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child("You can't undo this."),
+                        .child(PIN_FINAL),
                 )
                 .child(self.input_box(
                     gpui_kit::base::input::Input::new(input).into_any_element(),
@@ -717,7 +755,10 @@ impl MainView {
                     d.child(div().mt(px(6.)).text_color(p.muted).child("Pinning…"))
                 })
                 .child(self.keys_row(vec![
-                    self.key_hint(crate::keymap::hint("pin ⏎"), crate::keymap::hint("type pin, then ⏎ to confirm")),
+                    self.key_hint(
+                        crate::keymap::hint("pin ⏎"),
+                        crate::keymap::hint("type pin, then ⏎ to confirm"),
+                    ),
                     self.key_hint("esc", "cancel"),
                 ]))
                 .into_any_element(),
@@ -727,7 +768,7 @@ impl MainView {
                 dirty,
                 focus,
                 ..
-            } => div()
+            } => crate::a11y::sheet_body("versions.restore-body")
                 .track_focus(focus)
                 .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                     match ev.keystroke.key.as_str() {
@@ -742,10 +783,7 @@ impl MainView {
                     div()
                         .line_height(relative(1.45))
                         .text_color(p.muted)
-                        .child(crate::keymap::hint_owned(format!(
-                            "Its text goes back into the editor. Nothing is published until you \
-                             press ⌘⏎, and then it publishes as v{next}. Versions never go backwards."
-                        ))),
+                        .child(restore_note(*next)),
                 )
                 .when(*dirty, |d| {
                     d.child(
@@ -763,4 +801,18 @@ impl MainView {
             _ => div().into_any_element(),
         }
     }
+}
+
+/// What pinning a version means (the Pin sheet's words, and its dialog's).
+pub(super) const PIN_NOTE: &str = "This version will be served forever, at a permanent address, even \
+     if you edit or withdraw the post later. Others can quote and fork it.";
+pub(super) const PIN_FINAL: &str = "You can't undo this.";
+
+/// What restoring a version does (the Restore sheet's words, and its
+/// dialog's).
+pub(super) fn restore_note(next: u32) -> String {
+    crate::keymap::hint_owned(format!(
+        "Its text goes back into the editor. Nothing is published until you \
+         press ⌘⏎, and then it publishes as v{next}. Versions never go backwards."
+    ))
 }

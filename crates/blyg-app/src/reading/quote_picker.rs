@@ -68,7 +68,15 @@ impl MainView {
             PickKind::Quote => "Quote… (your posts and your reading)",
             PickKind::Link => "Link to… (your posts and your reading)",
         };
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+        let caption = match kind {
+            PickKind::Quote => "Search for a post to quote",
+            PickKind::Link => "Search for a post to link to",
+        };
+        let input = cx.new(|cx| {
+            let mut s = InputState::new(window, cx).placeholder(placeholder);
+            super::name_field(&mut s, "quote.search", caption, false);
+            s
+        });
         let sub = cx.subscribe_in(&input, window, |this, _, ev, window, cx| match ev {
             InputEvent::PressEnter { .. } => this.pick_quote(window, cx),
             InputEvent::Change => {

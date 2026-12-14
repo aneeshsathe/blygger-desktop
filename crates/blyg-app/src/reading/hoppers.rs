@@ -34,6 +34,7 @@ use gpui_kit::*;
 use super::sources::MenuCmd;
 use super::vm::{self, Key};
 use super::{RSheet, View};
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 
 gpui_kit::actions!(blygger, [NewHopper, HopperPicker]);
@@ -369,7 +370,7 @@ impl MainView {
         ]
     }
 
-    fn hopper_name(&self, id: &str) -> String {
+    pub(super) fn hopper_name(&self, id: &str) -> String {
         self.reading
             .hoppers
             .iter()
@@ -463,9 +464,22 @@ impl MainView {
             return div().into_any_element();
         };
         let members = self.backend.hopper_members();
-        let row = |i: usize, sel: bool| {
-            div()
-                .id(("hopper-pick", i))
+        let n = self.reading.hoppers.len() + 1;
+        // --- a11y --- a list of the hoppers (and "New Hopper…"), each
+        // named, keyed by the hopper, saying in words whether the posts are
+        // in it (a toggled state would take the name's place on macOS); the
+        // highlighted one the keyboard's.
+        let row = |i: usize, key: ElementId, sel: bool, name: SharedString, held: Option<Held>| {
+            crate::a11y::row(key, name, sel)
+                .in_set(i, n)
+                .keyboard_cursor(sel)
+                .when_some(held, |d, h| {
+                    d.aria_description(match h {
+                        Held::All => "in it",
+                        Held::Some => "some of them",
+                        Held::None => "not in it",
+                    })
+                })
                 .debug_selector(move || format!("hopper-pick-{i}"))
                 .px(px(8.))
                 .py(px(5.))
@@ -480,90 +494,108 @@ impl MainView {
                     this.pick_hopper_row(i, window, cx);
                 }))
         };
-        let mut rows: Vec<AnyElement> =
-            self.reading
-                .hoppers
-                .iter()
-                .enumerate()
-                .map(|(i, h)| {
-                    let mark = match held_by(&members, keys, &h.id) {
-                        Held::All => "✓",
-                        Held::Some => "–",
-                        Held::None => "",
-                    };
-                    row(i, i == *sel)
-                        .child(
-                            div()
-                                .w(px(14.))
-                                .flex_none()
-                                .text_color(p.accent_text())
-                                .child(mark),
-                        )
-                        .child(
-                            svg()
-                                .data(ICON_HOPPER)
-                                .size(px(14.))
-                                .flex_none()
-                                .text_color(p.muted),
-                        )
-                        .child(div().flex_1().min_w_0().truncate().child(h.name.clone()))
-                        .when(h.public, |d| {
-                            d.child(div().text_size(px(11.)).text_color(p.muted).child("public"))
-                        })
-                        .child(
-                            div()
-                                .flex_none()
-                                .text_size(px(11.))
-                                .text_color(p.muted)
-                                .child(match h.count {
-                                    1 => "1 post".to_string(),
-                                    n => format!("{n} posts"),
-                                }),
-                        )
-                        // Its number key, as a key cap.
-                        .child(div().w(px(18.)).flex_none().flex().justify_center().when(
-                            i < 9,
-                            |d| {
-                                d.child(
-                                    div()
-                                        .px(px(4.))
-                                        .rounded(px(self.theme.corner(3.)))
-                                        .border_1()
-                                        .border_color(p.muted.opacity(0.4))
-                                        .text_size(px(10.))
-                                        .text_color(p.muted)
-                                        .child((i + 1).to_string()),
-                                )
-                            },
-                        ))
-                        .into_any_element()
-                })
-                .collect();
-        let new_ix = self.reading.hoppers.len();
-        rows.push(
-            row(new_ix, new_ix == *sel)
-                .child(div().w(px(14.)).flex_none())
+        let mut rows: Vec<AnyElement> = self
+            .reading
+            .hoppers
+            .iter()
+            .enumerate()
+            .map(|(i, h)| {
+                let held = held_by(&members, keys, &h.id);
+                let mark = match held {
+                    Held::All => "✓",
+                    Held::Some => "–",
+                    Held::None => "",
+                };
+                row(
+                    i,
+                    super::ax_key("hoppers.pick", &h.id),
+                    i == *sel,
+                    h.name.clone().into(),
+                    Some(held),
+                )
                 .child(
                     div()
-                        .flex_1()
+                        .w(px(14.))
+                        .flex_none()
                         .text_color(p.accent_text())
-                        .child("New Hopper…"),
+                        .child(mark),
                 )
                 .child(
-                    div().w(px(18.)).flex_none().flex().justify_center().child(
-                        div()
-                            .px(px(4.))
-                            .rounded(px(self.theme.corner(3.)))
-                            .border_1()
-                            .border_color(p.muted.opacity(0.4))
-                            .text_size(px(10.))
-                            .text_color(p.muted)
-                            .child("n"),
-                    ),
+                    svg()
+                        .data(ICON_HOPPER)
+                        .size(px(14.))
+                        .flex_none()
+                        .text_color(p.muted),
                 )
-                .into_any_element(),
+                .child(div().flex_1().min_w_0().truncate().child(h.name.clone()))
+                .when(h.public, |d| {
+                    d.child(div().text_size(px(11.)).text_color(p.muted).child("public"))
+                })
+                .child(
+                    div()
+                        .flex_none()
+                        .text_size(px(11.))
+                        .text_color(p.muted)
+                        .child(match h.count {
+                            1 => "1 post".to_string(),
+                            n => format!("{n} posts"),
+                        }),
+                )
+                // Its number key, as a key cap.
+                .child(
+                    div()
+                        .w(px(18.))
+                        .flex_none()
+                        .flex()
+                        .justify_center()
+                        .when(i < 9, |d| {
+                            d.child(
+                                div()
+                                    .px(px(4.))
+                                    .rounded(px(self.theme.corner(3.)))
+                                    .border_1()
+                                    .border_color(p.muted.opacity(0.4))
+                                    .text_size(px(10.))
+                                    .text_color(p.muted)
+                                    .child((i + 1).to_string()),
+                            )
+                        }),
+                )
+                .into_any_element()
+            })
+            .collect();
+        let new_ix = self.reading.hoppers.len();
+        rows.push(
+            row(
+                new_ix,
+                "hoppers.pick-new".into(),
+                new_ix == *sel,
+                "New Hopper…".into(),
+                None,
+            )
+            .child(div().w(px(14.)).flex_none())
+            .child(
+                div()
+                    .flex_1()
+                    .text_color(p.accent_text())
+                    .child("New Hopper…"),
+            )
+            .child(
+                div().w(px(18.)).flex_none().flex().justify_center().child(
+                    div()
+                        .px(px(4.))
+                        .rounded(px(self.theme.corner(3.)))
+                        .border_1()
+                        .border_color(p.muted.opacity(0.4))
+                        .text_size(px(10.))
+                        .text_color(p.muted)
+                        .child("n"),
+                ),
+            )
+            .into_any_element(),
         );
-        div()
+        // In the tree, so the list's cursor row can be the keyboard's.
+        crate::a11y::sheet_body("hoppers.pick-body")
             .track_focus(focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 this.hopper_pick_key(ev, window, cx)
@@ -589,8 +621,7 @@ impl MainView {
                 )
             })
             .child(
-                div()
-                    .id("hopper-pick-rows")
+                crate::a11y::list("hoppers.pick-list", "Hoppers")
                     .flex()
                     .flex_col()
                     .children(rows),
@@ -626,8 +657,14 @@ impl MainView {
                 "One line about it (empty clears it)",
             ),
         };
+        let caption = if matches!(what, NameFor::Describe(_)) {
+            "Description"
+        } else {
+            "Hopper name"
+        };
         let input = cx.new(|cx| {
             let mut s = InputState::new(window, cx).placeholder(placeholder);
+            super::name_field(&mut s, "hoppers.name", caption, false);
             s.set_value(current, window, cx);
             s
         });
@@ -973,25 +1010,12 @@ impl MainView {
         .detach();
     }
 
-    pub(super) fn render_hopper_confirm(
-        &self,
-        sheet: &RSheet,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let p = self.palette.on_page();
-        let RSheet::HopperConfirm {
-            id,
-            what,
-            error,
-            busy,
-            focus,
-        } = sheet
-        else {
-            return div().into_any_element();
-        };
-        let h = self.reading.hoppers.iter().find(|h| &h.id == id);
+    /// --- a11y --- A hopper confirm's question and its words: drawn in the
+    /// sheet, and said by its dialog.
+    pub(super) fn hopper_confirm_words(&self, id: &str, what: Confirm) -> (String, String) {
+        let h = self.reading.hoppers.iter().find(|h| h.id == id);
         let name = h.map(|h| h.name.clone()).unwrap_or_default();
-        let (heading, body, verb): (String, String, &'static str) = match what {
+        match what {
             Confirm::Public => {
                 let at = h
                     .and_then(|h| h.slug.clone())
@@ -1003,7 +1027,6 @@ impl MainView {
                 (
                     format!("Make “{name}” public?"),
                     format!("{PUBLIC_NOTE}{at}"),
-                    "make public",
                 )
             }
             Confirm::Delete => {
@@ -1020,11 +1043,33 @@ impl MainView {
                          This can't be undone.",
                         if n == 1 { "" } else { "s" }
                     ),
-                    "delete",
                 )
             }
+        }
+    }
+
+    pub(super) fn render_hopper_confirm(
+        &self,
+        sheet: &RSheet,
+        (heading, body): (String, String),
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let p = self.palette.on_page();
+        let RSheet::HopperConfirm {
+            what,
+            error,
+            busy,
+            focus,
+            ..
+        } = sheet
+        else {
+            return div().into_any_element();
         };
-        div()
+        let verb = match what {
+            Confirm::Public => "make public",
+            Confirm::Delete => "delete",
+        };
+        crate::a11y::sheet_body("hoppers.confirm-body")
             .track_focus(focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 match ev.keystroke.key.as_str() {

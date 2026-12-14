@@ -17,14 +17,33 @@ impl MainView {
             self.close_reading_sheet(window, cx);
             return;
         }
-        let input = |ph: &'static str, window: &mut Window, cx: &mut Context<Self>| {
-            cx.new(|cx| InputState::new(window, cx).placeholder(ph))
+        // --- a11y --- each field named by its caption (HIG 01:A5).
+        let input = |ph: &'static str,
+                     id: &'static str,
+                     caption: &'static str,
+                     window: &mut Window,
+                     cx: &mut Context<Self>| {
+            cx.new(|cx| {
+                let mut s = InputState::new(window, cx).placeholder(ph);
+                super::name_field(&mut s, id, caption, false);
+                s
+            })
         };
-        let title = input("Site title", window, cx);
-        let name = input("Your name (optional)", window, cx);
-        let bio = input("A line about you (optional)", window, cx);
-        let timezone = input("UTC (e.g. Europe/Lisbon)", window, cx);
-        let links = cx.new(|cx| TextareaState::new(window, cx).soft_wrap(true));
+        let title = input("Site title", "site.title", "Site title", window, cx);
+        let name = input("Your name (optional)", "site.author", "Author", window, cx);
+        let bio = input("A line about you (optional)", "site.bio", "Bio", window, cx);
+        let timezone = input(
+            "UTC (e.g. Europe/Lisbon)",
+            "site.timezone",
+            "Time zone",
+            window,
+            cx,
+        );
+        let links = cx.new(|cx| {
+            let mut s = TextareaState::new(window, cx).soft_wrap(true);
+            super::name_field(&mut s, "site.links", "Links, one per line", true);
+            s
+        });
         for i in [&title, &name, &bio, &timezone] {
             let sub = cx.subscribe_in(i, window, |this, _, ev, window, cx| {
                 if let InputEvent::PressEnter { .. } = ev {
@@ -250,7 +269,7 @@ impl MainView {
                 .child(s)
         };
         // --- ux 0.29 --- in a short window the fields scroll and Save stays.
-        let frame = div()
+        let frame = crate::a11y::sheet_body("site.body")
             .min_h_0()
             .flex()
             .flex_col()
@@ -271,16 +290,18 @@ impl MainView {
             )))
             // --- site --- the rest of the public site is in Blyg › Site….
             .child(
-                div()
-                    .id("site-settings-more")
-                    .cursor_pointer()
-                    .text_color(p.accent_text())
-                    .hover(|d| d.underline())
-                    .child("Theme, front page, menus, avatar and more: Blyg › Site…")
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.close_reading_sheet(window, cx);
-                        this.open_site(window, cx);
-                    })),
+                crate::a11y::link(
+                    "site.more",
+                    "Theme, front page, menus, avatar and more: Blyg › Site…",
+                )
+                .cursor_pointer()
+                .text_color(p.accent_text())
+                .hover(|d| d.underline())
+                .child("Theme, front page, menus, avatar and more: Blyg › Site…")
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.close_reading_sheet(window, cx);
+                    this.open_site(window, cx);
+                })),
             );
         match load {
             Load::Unavailable => {
@@ -364,8 +385,7 @@ impl MainView {
             )
             .when_some(accept, |d, on| {
                 d.child(
-                    div()
-                        .id("site-accept-mentions")
+                    crate::a11y::checkbox("site.accept-mentions", "Accept mentions", on)
                         .mt(px(12.))
                         .flex()
                         .gap(px(8.))
@@ -394,8 +414,11 @@ impl MainView {
             })
             .when_some(responses, |d, on| {
                 d.child(
-                    div()
-                        .id("site-responses-default")
+                    crate::a11y::checkbox(
+                        "site.responses-default",
+                        "Show responses by default",
+                        on,
+                    )
                         .mt(px(12.))
                         .flex()
                         .gap(px(8.))
@@ -417,8 +440,11 @@ impl MainView {
             })
             .when_some(highlight, |d, on| {
                 d.child(
-                    div()
-                        .id("site-highlight-default")
+                    crate::a11y::checkbox(
+                        "site.highlight-default",
+                        "Highlight generated text by default",
+                        on,
+                    )
                         .mt(px(12.))
                         .flex()
                         .gap(px(8.))
@@ -442,8 +468,12 @@ impl MainView {
                 use blyg_core::PickerTyping as T;
                 let opt = |t: T, label: &'static str| {
                     let on = now == t;
-                    div()
-                        .id(SharedString::from(format!("site-picker-{}", t.as_str())))
+                    // --- a11y --- one toggle per choice, the chosen on.
+                    crate::a11y::toggle(
+                        SharedString::from(format!("site.picker-{}", t.as_str())),
+                        label,
+                        on,
+                    )
                         .flex()
                         .gap(px(6.))
                         .cursor_pointer()
@@ -477,7 +507,8 @@ impl MainView {
                     .gap(px(14.))
                     .text_color(p.muted)
                     .child(
-                        self.chip("site-save", "Save")
+                        crate::a11y::button("site.save", "Save")
+                            .map(|d| self.chip_on(d, "Save"))
                             .debug_selector(|| "site-save".into())
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.save_site_settings(window, cx)

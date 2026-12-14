@@ -162,9 +162,9 @@ impl MainView {
         let p = self.palette.on_page();
         let corner = self.theme.corner(5.);
         // `group`: the control's name, for the label's selector (tests).
+        // --- a11y --- each segment a toggle, the chosen one on.
         let seg = |group: &'static str, id: String, label: &'static str, on: bool| {
-            div()
-                .id(SharedString::from(id.clone()))
+            crate::a11y::toggle(SharedString::from(id.replacen('-', ".", 1)), label, on)
                 .debug_selector(move || id.clone())
                 .px(px(9.))
                 .py(px(2.))
@@ -180,9 +180,8 @@ impl MainView {
                         .child(label),
                 )
         };
-        let group = |id: &'static str| {
-            div()
-                .id(id)
+        let group = |id: &'static str, name: &'static str| {
+            crate::a11y::group(id, name)
                 .flex()
                 .p(px(2.))
                 .gap(px(2.))
@@ -198,7 +197,7 @@ impl MainView {
             .text_size(px(11.5))
             .font_weight(FontWeight::MEDIUM);
         if kinds {
-            row = row.child(group("feed-kinds").children(KINDS.map(|s| {
+            row = row.child(group("feed.kinds", "Kinds").children(KINDS.map(|s| {
                 seg(
                     "feed-kind",
                     format!("feed-kind-{}", kind_label(s).to_lowercase()),
@@ -212,18 +211,20 @@ impl MainView {
         }
         if order {
             let now = self.reading.feed.order;
-            row = row.child(group("feed-order").children(ReaderOrder::ALL.map(|o| {
-                // The studio's words, as Settings › READER ORDER says them.
-                let label = order_label(o);
-                seg(
-                    "feed-order",
-                    format!("feed-order-{}", o.as_str()),
-                    label,
-                    now == o,
-                )
-                .tooltip(move |_, cx| cx.new(|_| super::Tip(o.hint().to_string())).into())
-                .on_click(cx.listener(move |this, _, _, cx| this.set_reader_order(o, cx)))
-            })));
+            row = row.child(
+                group("feed.order", "Order").children(ReaderOrder::ALL.map(|o| {
+                    // The studio's words, as Settings › READER ORDER says them.
+                    let label = order_label(o);
+                    seg(
+                        "feed-order",
+                        format!("feed-order-{}", o.as_str()),
+                        label,
+                        now == o,
+                    )
+                    .tooltip(move |_, cx| cx.new(|_| super::Tip(o.hint().to_string())).into())
+                    .on_click(cx.listener(move |this, _, _, cx| this.set_reader_order(o, cx)))
+                })),
+            );
         }
         Some(row.into_any_element())
     }
@@ -246,27 +247,29 @@ impl MainView {
                     .items_center()
                     .gap(px(6.))
                     .child(
-                        div()
-                            .id(SharedString::from(id.clone()))
-                            .debug_selector(move || id.clone())
-                            .flex_none()
-                            .px(px(10.))
-                            .py(px(3.))
-                            .flex()
-                            .items_center()
-                            .gap(px(5.))
-                            .map(|d| crate::theme_ext::chip(d, theme, on))
-                            .cursor_pointer()
-                            .hover(|s| s.border_color(p.accent).bg(p.hover()))
-                            .child(if on { "●" } else { "○" })
-                            .child(
-                                div()
-                                    .debug_selector(move || format!("reader-order-label-{label}"))
-                                    .child(label),
-                            )
-                            .on_click(
-                                cx.listener(move |this, _, _, cx| this.set_reader_order(o, cx)),
-                            ),
+                        // --- a11y --- one toggle per order, the chosen on.
+                        crate::a11y::toggle(
+                            SharedString::from(format!("settings.{id}")),
+                            label,
+                            on,
+                        )
+                        .debug_selector(move || id.clone())
+                        .flex_none()
+                        .px(px(10.))
+                        .py(px(3.))
+                        .flex()
+                        .items_center()
+                        .gap(px(5.))
+                        .map(|d| crate::theme_ext::chip(d, theme, on))
+                        .cursor_pointer()
+                        .hover(|s| s.border_color(p.accent).bg(p.hover()))
+                        .child(if on { "●" } else { "○" })
+                        .child(
+                            div()
+                                .debug_selector(move || format!("reader-order-label-{label}"))
+                                .child(label),
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| this.set_reader_order(o, cx))),
                     )
                     .child(crate::app::settings_page::side_note(&p, o.hint())),
             );

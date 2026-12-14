@@ -317,9 +317,9 @@ impl MainView {
     pub(crate) fn render_reader_view_settings(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette;
         let theme = &*self.theme;
+        // --- a11y --- each choice a toggle, the chosen one on.
         let chip = |id: SharedString, label: &'static str, on: bool| {
-            div()
-                .id(id.clone())
+            crate::a11y::toggle(SharedString::from(format!("settings.{id}")), label, on)
                 .debug_selector(move || id.to_string())
                 .px(px(10.))
                 .py(px(3.))

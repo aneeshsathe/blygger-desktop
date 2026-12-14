@@ -31,6 +31,7 @@ use blyg_core::config::Change;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 
 gpui_kit::actions!(
@@ -406,8 +407,8 @@ impl MainView {
                 )
                 .when_some(action, |d, label| {
                     d.child(
-                        div()
-                            .id(id)
+                        crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), label)
+                            .shortcut_of("WriteAgenticEdition")
                             .debug_selector(move || id.into())
                             .flex_none()
                             .px(px(8.))
@@ -443,16 +444,20 @@ impl MainView {
             }
             None => (false, None, 3.0, Vec::new()),
         };
+        // --- a11y --- each choice a toggle, the chosen one on.
         let chip = |id: SharedString, label: String, sel: bool| {
-            div()
-                .id(id.clone())
-                .debug_selector(move || id.to_string())
-                .px(px(10.))
-                .py(px(3.))
-                .map(|d| crate::theme_ext::chip(d, theme, sel))
-                .cursor_pointer()
-                .hover(|s| s.border_color(p.accent).bg(p.hover()))
-                .child(label)
+            crate::a11y::toggle(
+                SharedString::from(format!("settings.{id}")),
+                label.clone(),
+                sel,
+            )
+            .debug_selector(move || id.to_string())
+            .px(px(10.))
+            .py(px(3.))
+            .map(|d| crate::theme_ext::chip(d, theme, sel))
+            .cursor_pointer()
+            .hover(|s| s.border_color(p.accent).bg(p.hover()))
+            .child(label)
         };
         let set = |key: &'static str, v: String| {
             cx.listener(move |this: &mut Self, _: &ClickEvent, _, cx| {

@@ -342,11 +342,15 @@ impl MainView {
         }
     }
 
-    pub(super) fn render_mark_all(&self, m: &MarkAll, cx: &mut Context<Self>) -> AnyElement {
+    /// `question`: [`mark_all_question`]'s, asked once by the sheet's frame.
+    pub(super) fn render_mark_all(
+        &self,
+        m: &MarkAll,
+        (heading, body): (String, String),
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let p = self.palette.on_page();
-        let (heading, body) = mark_all_question(m.keys.len(), &m.what, &m.query);
-        div()
-            .id("mark-all-sheet")
+        crate::a11y::sheet_body("marks.body")
             .debug_selector(|| "mark-all-sheet".into())
             .track_focus(&m.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {

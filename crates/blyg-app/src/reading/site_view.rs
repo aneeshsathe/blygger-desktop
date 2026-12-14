@@ -813,9 +813,9 @@ impl MainView {
         }
         page_url(&o.item)?;
         let on = matches!(shows, Shows::Site(_)) && embeddable();
+        // --- a11y --- a pair of toggles, the one shown on.
         let seg = |id: &'static str, label: &'static str, active: bool| {
-            div()
-                .id(id)
+            crate::a11y::toggle(SharedString::from(format!("reading.{id}")), label, active)
                 .debug_selector(move || id.into())
                 .px(px(7.))
                 .py(px(1.))

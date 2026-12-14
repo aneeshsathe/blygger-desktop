@@ -4,5 +4,3 @@
 # Lines only go. A better figure fails until its line is updated; a worse
 # one fails and is fixed in the code, never by lowering the line.
 # `<scene> | <debug selector> | <width>×<height> pt`
-reader | src-disclose-fld-friends | 10.0×16.0 pt
-reader | src-disclose-fld-gardens | 10.0×16.0 pt
