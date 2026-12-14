@@ -158,3 +158,7 @@ mod tests {
         )));
     }
 }
+
+#[cfg(test)]
+#[path = "verify_bundle_tests.rs"]
+mod verify_bundle_tests;

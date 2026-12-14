@@ -149,3 +149,30 @@ fn the_verify_script_builds_a_throwaway_bundle() {
         "ok: refused axdump --menu without a pid",
     ]);
 }
+
+/// The bundle stays fake when LaunchServices starts it without the script
+/// (Services, a Dock recent, reopen at login, a double-click): its
+/// Info.plist's `LSEnvironment` forces fake mode and the run's own data,
+/// config and extensions dirs, and a bundle without them is refused. Two
+/// bundled runs never live at once (they share the `.verify` ID); a dead
+/// run's bundle is swept; `stop` finds the bundle in the run dir itself and
+/// cleans the `.verify` ID's files (never the real ID's); run dirs are
+/// compared resolved; the menu outline shows glyph keys (↩).
+#[cfg(target_os = "macos")]
+#[test]
+fn the_verify_script_keeps_its_bundle_fake_outside_it() {
+    has_lines(&[
+        "ok: the bundle's LSEnvironment forces fake mode and the run's own dirs",
+        "ok: refused a bundle whose LSEnvironment has no BLYGGER_FAKE",
+        "ok: refused launch --bundle beside a live bundled run",
+        "ok: swept a dead run's bundle",
+        "ok: kept a live run's bundle while sweeping",
+        "ok: stop cleaned a bundle its run.env doesn't name",
+        "ok: forgot the .verify ID's files and kept the real ID's",
+        "ok: a run.env with an empty BUNDLE isn't a bundled run",
+        "ok: check_run took a relative bundled run dir with a trailing slash",
+        "ok: refused ax on a run whose binary is inside an app bundle",
+        "ok: sed replacements keep / & and \\ literal",
+        "ok: menu text shows a glyph key",
+    ]);
+}
