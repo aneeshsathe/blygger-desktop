@@ -18,6 +18,8 @@
 
 #[cfg(test)]
 mod a11y_names_tests;
+#[cfg(test)]
+mod a11y_tests;
 mod about; // --- about ---
 mod ai;
 mod app;
