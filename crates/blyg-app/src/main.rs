@@ -132,6 +132,17 @@ fn main() -> ExitCode {
         eprintln!("blygger: {e}");
         return ExitCode::from(2);
     }
+    // A `.verify` bundle (burrow-verify.sh --bundle) started without the
+    // script's fake mode and data dir would run on the real data.
+    #[cfg(target_os = "macos")]
+    if let Some(e) = platform::verify_bundle_refusal(
+        platform::main_bundle_id().as_deref(),
+        flags.fake.on,
+        flags.data_dir_override,
+    ) {
+        eprintln!("blygger: {e}");
+        return ExitCode::from(2);
+    }
     let launched = Instant::now();
 
     let files = ConfigFiles::discover();

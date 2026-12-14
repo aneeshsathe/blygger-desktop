@@ -84,7 +84,49 @@ check_bin() {
 pkg() { sed -n "s/^$1=//p" "$ROOT/packaging/config.env" | head -1; }
 
 VERIFY_SUFFIX=.verify
+# The system tools the bundle steps call, and where macOS keeps per-app
+# files. Set here, not from the environment; the selftest swaps them inside
+# its own subshells so it never registers, unregisters or deletes for real.
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+PBS=/System/Library/CoreServices/pbs
+DEFAULTS=defaults
+LIBRARY="$HOME/Library"
+
+warn() { echo "burrow-verify: $*" >&2; }
+
+# A directory's resolved path (symlinks, `..` and trailing slashes gone),
+# or failure when it doesn't exist.
+real_dir() { (cd "$1" 2>/dev/null && pwd -P); }
+
+# The text, escaped to stand for itself on the right of a sed s/// command.
+sed_escape() { printf '%s' "$1" | sed -e 's|[\/&]|\\&|g'; }
+
+# The variables every run is given (launch's environment, and a bundle's
+# LSEnvironment for when LaunchServices starts it without this script):
+# fake mode, the run's own data, config and extensions dirs, no updates, no
+# activation. One KEY=value per line.
+forced_env() {
+  local run="$1"
+  printf '%s\n' BLYGGER_FAKE=1 BLYGGER_NO_ACTIVATE=1 BLYGGER_NO_UPDATE=1 \
+    BLYGGER_NO_BLOCKLIST_DOWNLOAD=1 BLYGGER_BROWSER_EPHEMERAL=1 \
+    "BLYGGER_DATA_DIR=$run/data" "BLYGGER_CONFIG=$run/config/config" \
+    "BLYGGER_EXTENSIONS_DIR=$run/config/extensions"
+}
+
+# A bundle's Info.plist ($1) has an LSEnvironment holding forced_env for
+# run dir $2, every key with its value, or this refuses it.
+check_bundle_env() {
+  local bad
+  bad="$(python3 -c '
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    got = plistlib.load(f).get("LSEnvironment", {})
+want = dict(l.split("=", 1) for l in sys.stdin.read().splitlines() if l)
+bad = [k for k, v in want.items() if got.get(k) != v]
+print(" ".join(bad))
+sys.exit(1 if bad else 0)
+' "$1" < <(forced_env "$2"))" || die "refusing $1: its LSEnvironment lacks or changes ${bad:-?} (a bundle LaunchServices starts must be fake)"
+}
 
 # A throwaway bundle's ID is the real one plus .verify, and never the real
 # one: LaunchServices, the Keychain, preferences and saved window state all
@@ -97,10 +139,14 @@ check_bundle_id() {
   [[ "$1" == "$real$VERIFY_SUFFIX" ]] || die "refusing bundle id $1: expected $real$VERIFY_SUFFIX"
 }
 
-# Builds "<APP_NAME> Verify.app" in $1 around a copy of the debug binary and
-# prints its path. The Info.plist is packaging/Info.plist.in, filled as
-# scripts/bundle.sh fills it, but with the .verify ID and its own name (so
-# its Services item reads "Capture in Burrow Verify"). Ad-hoc signed
+# Builds "<APP_NAME> Verify.app" in run dir $1 around a copy of the debug
+# binary and prints its path. The Info.plist is packaging/Info.plist.in,
+# filled as scripts/bundle.sh fills it, but with the .verify ID and its own
+# name (so its Services item reads "Capture in Burrow Verify"), and an
+# LSEnvironment of forced_env: started by LaunchServices instead of this
+# script (a Services pick, a Dock recent, reopen at login, a double-click),
+# it is still fake and on the run's own dirs, and the app itself refuses a
+# .verify bundle without them (platform::verify_bundle_refusal). Ad-hoc signed
 # (codesign -s -), never through scripts/sign.sh, which notarizes when the
 # release credentials are set. Callers check the status (`die` in $(...)).
 make_bundle() {
@@ -112,6 +158,7 @@ make_bundle() {
   id="$(pkg BUNDLE_ID)$VERIFY_SUFFIX"
   check_bundle_id "$id"
   [[ -n "$real_name" && -n "$exe" ]] || die "packaging/config.env has no APP_NAME or BINARY_NAME"
+  [[ "$real_name$exe" != */* ]] || die "APP_NAME or BINARY_NAME has a /: not a file name"
   app="$dir/$name.app"
   rm -rf "$app"
   mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
@@ -120,21 +167,32 @@ make_bundle() {
   cp -c "$BIN" "$app/Contents/MacOS/$exe" 2>/dev/null || cp "$BIN" "$app/Contents/MacOS/$exe"
   version="$("$BIN" --version | awk '{ print $NF }')"
   [[ -n "$version" ]] || die "$BIN --version printed nothing"
-  sed -e "s/@APP_NAME@/$name/g" \
-    -e "s/@BINARY_NAME@/$exe/g" \
-    -e "s/@BUNDLE_ID@/$id/g" \
-    -e "s/@VERSION@/$version/g" \
-    -e "s/@BUILD@/$version/g" \
-    -e "s/@APP_CATEGORY@/$(pkg APP_CATEGORY)/g" \
-    -e "s/@MACOS_MIN@/$(pkg MACOS_MIN)/g" \
+  sed -e "s/@APP_NAME@/$(sed_escape "$name")/g" \
+    -e "s/@BINARY_NAME@/$(sed_escape "$exe")/g" \
+    -e "s/@BUNDLE_ID@/$(sed_escape "$id")/g" \
+    -e "s/@VERSION@/$(sed_escape "$version")/g" \
+    -e "s/@BUILD@/$(sed_escape "$version")/g" \
+    -e "s/@APP_CATEGORY@/$(sed_escape "$(pkg APP_CATEGORY)")/g" \
+    -e "s/@MACOS_MIN@/$(sed_escape "$(pkg MACOS_MIN)")/g" \
     "$ROOT/packaging/Info.plist.in" >"$app/Contents/Info.plist"
   ! grep -q '@[A-Z_]*@' "$app/Contents/Info.plist" || die "unfilled placeholder in $app/Contents/Info.plist"
   plutil -lint -s "$app/Contents/Info.plist" >&2 || die "$app/Contents/Info.plist isn't a valid plist"
   # Read back what was written: the ID the system will see.
   check_bundle_id "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")"
+  # LSEnvironment, through plistlib so any run path stays one string.
+  python3 -c '
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    d = plistlib.load(f)
+d["LSEnvironment"] = dict(l.split("=", 1) for l in sys.stdin.read().splitlines() if l)
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump(d, f)
+' "$app/Contents/Info.plist" < <(forced_env "$dir") || die "can't write LSEnvironment into $app"
+  check_bundle_env "$app/Contents/Info.plist" "$dir"
   printf 'APPL????' >"$app/Contents/PkgInfo"
-  if [[ -f "$ROOT/packaging/Burrow.icns" ]]; then
-    cp "$ROOT/packaging/Burrow.icns" "$app/Contents/Resources/$name.icns"
+  # The icon scripts/bundle.sh ships (packaging/<APP_NAME>.icns), if built.
+  if [[ -f "$ROOT/packaging/$real_name.icns" ]]; then
+    cp "$ROOT/packaging/$real_name.icns" "$app/Contents/Resources/$name.icns"
   fi
   codesign --force --sign - --timestamp=none "$app" >/dev/null 2>"$dir/codesign.err" ||
     die "codesign failed: $(cat "$dir/codesign.err")"
@@ -147,10 +205,38 @@ make_bundle() {
 # the evidence dir.
 unregister_bundle() {
   local app="$1" out real
-  out="$(cd "$OUT" 2>/dev/null && pwd -P)" || die "no evidence dir $OUT"
-  real="$(cd "$app" 2>/dev/null && pwd -P)" || die "no bundle at $app"
+  out="$(real_dir "$OUT")" || die "no evidence dir $OUT"
+  real="$(real_dir "$app")" || die "no bundle at $app"
   [[ "$real" == "$out"/*.app ]] || die "refusing to unregister $app: not a bundle under $OUT"
   "$LSREGISTER" -u "$real" >/dev/null 2>&1 || true
+}
+
+# Unregisters and deletes a bundle under the evidence dir; a refusal is a
+# warning, and the bundle is then left where it is.
+drop_bundle() {
+  if (unregister_bundle "$1"); then rm -rf "$1"; else warn "left $1 in place"; fi
+}
+
+# Before a bundled launch: every bundle under the evidence dir whose run's
+# app is gone (a crash, a killed script) is unregistered and deleted. A
+# bundled run whose app is still live is refused: both would be the same
+# .verify ID to LaunchServices and macOS's per-app files.
+sweep_bundles() {
+  local env dir app live=""
+  for env in "$OUT"/*/run.env; do
+    [[ -f "$env" ]] || continue
+    dir="${env%/run.env}"
+    if (load_run "$dir" && ours) 2>/dev/null; then
+      for app in "$dir"/*.app; do [[ -d "$app" ]] && live="$dir"; done
+      continue
+    fi
+    for app in "$dir"/*.app; do
+      [[ -d "$app" ]] || continue
+      warn "sweeping $app (its run's app is gone)"
+      drop_bundle "$app"
+    done
+  done
+  [[ -z "$live" ]] || die "refusing --bundle: $live is a live bundled run, and two would share the $VERIFY_SUFFIX ID; stop it first"
 }
 
 # Variables a caller may not override: they keep the run off real data.
@@ -224,7 +310,7 @@ load_run() {
   local run="${1:-}"
   [[ -n "$run" && -f "$run/run.env" ]] || die "not a run dir: '$run'"
   # A run dir from before --bundle has none of these.
-  SOURCE_BIN="" BUNDLE="" VERIFY_ID="" REGISTERED=0
+  SOURCE_BIN="" BUNDLE="" BUNDLED=0 VERIFY_ID=""
   # shellcheck disable=SC1091,SC2153
   source "$run/run.env"
 }
@@ -233,20 +319,30 @@ load_run() {
 # (as itself, or as the bundle this script made of it inside the run dir).
 check_run() {
   local run="$1" out real
-  out="$(cd "$OUT" 2>/dev/null && pwd -P)" || die "no evidence dir $OUT"
-  real="$(cd "$run" && pwd -P)"
+  out="$(real_dir "$OUT")" || die "no evidence dir $OUT"
+  real="$(real_dir "$run")" || die "no run dir $run"
   [[ "$real" == "$out"/* ]] || die "refusing $run: not a run dir under $OUT"
   case "${SOURCE_BIN:-$BIN_STARTED}" in
-    /Applications/* | */release/*) die "refusing ${SOURCE_BIN:-$BIN_STARTED}: debug builds only" ;;
+    /Applications/* | */release/* | *.app/Contents/*) die "refusing ${SOURCE_BIN:-$BIN_STARTED}: debug builds only" ;;
     */debug/blygger) ;;
     *) die "refusing ${SOURCE_BIN:-$BIN_STARTED}: expected a .../debug/blygger build" ;;
   esac
-  if [[ -n "$BUNDLE" ]]; then
+  if [[ "$BUNDLED" == 1 ]]; then
     check_bundle_id "$VERIFY_ID"
-    [[ "$BIN_STARTED" == "$run/"*.app/Contents/MacOS/* ]] || die "refusing $BIN_STARTED: not the bundle this run made"
+    in_run_bundle "$real" || die "refusing $BIN_STARTED: not the bundle this run made"
   fi
   [[ -x "${SOURCE_BIN:-$BIN_STARTED}" ]] || die "no binary at ${SOURCE_BIN:-$BIN_STARTED}"
 }
+
+# Is BIN_STARTED inside a bundle in the (resolved) run dir $1?
+in_run_bundle() {
+  local d
+  d="$(real_dir "$(dirname "$BIN_STARTED")")" || return 1
+  [[ "$d" == "$1/"*.app/Contents/MacOS ]]
+}
+
+# Was this run (its run.env) a bundled one?
+is_bundled_run() { (load_run "$1" && [[ "$BUNDLED" == 1 ]]); }
 
 alive() { kill -0 "$1" 2>/dev/null; }
 
@@ -269,6 +365,7 @@ launch() {
   local scene="${1:-}"
   [[ -n "$scene" ]] || die "usage: launch [--bundle [--register]] <scene> [VAR=value ...]"
   shift
+  ((bundle == 0)) || sweep_bundles
   [[ "$(uname)" == Darwin ]] || die "macOS only (window capture uses screencapture)"
   check_bin
   check_unlocked
@@ -293,18 +390,15 @@ launch() {
     # Evidence of what the system was told, kept after stop deletes the bundle.
     cp "$app/Contents/Info.plist" "$run/bundle-Info.plist"
     if ((register)); then
-      "$LSREGISTER" -f "$app" || die "lsregister refused $app"
+      # Quiet: launch's stdout is the run dir.
+      "$LSREGISTER" -f "$app" >/dev/null 2>&1 || { drop_bundle "$app"; die "lsregister refused $app"; }
     fi
   fi
+  local -a forced=()
+  local line
+  while IFS= read -r line; do forced+=("$line"); done < <(forced_env "$run")
   env -u BLYGGER_TEST_TOKEN \
-    BLYGGER_FAKE=1 \
-    BLYGGER_NO_ACTIVATE=1 \
-    BLYGGER_NO_UPDATE=1 \
-    BLYGGER_NO_BLOCKLIST_DOWNLOAD=1 \
-    BLYGGER_BROWSER_EPHEMERAL=1 \
-    BLYGGER_DATA_DIR="$run/data" \
-    BLYGGER_CONFIG="$run/config/config" \
-    BLYGGER_EXTENSIONS_DIR="$run/config/extensions" \
+    "${forced[@]}" \
     BLYGGER_DEMO="$scene" \
     "$@" \
     "$exe" >"$run/app.log" 2>&1 &
@@ -314,6 +408,7 @@ launch() {
     echo "BIN_STARTED=$(printf %q "$exe")"
     echo "SOURCE_BIN=$(printf %q "$BIN")"
     echo "BUNDLE=$(printf %q "$app")"
+    echo "BUNDLED=$bundle"
     echo "VERIFY_ID=$id"
     echo "REGISTERED=$register"
     echo "SCENE=$scene"
@@ -341,18 +436,24 @@ launch() {
 
 doctor() {
   load_run "${1:-}"
-  local run="$1" ok=1
+  local run="$1" ok=1 real
+  real="$(real_dir "$run")"
   report() { printf '%-8s %s\n' "$1" "$2"; [[ "$1" == ok ]] || ok=0; }
   if ours; then report ok "pid $PID is $BIN_STARTED"; else report FAIL "pid $PID isn't running $BIN_STARTED"; fi
   case "${SOURCE_BIN:-$BIN_STARTED}" in
     */debug/blygger) report ok "debug build" ;;
     *) report FAIL "not a debug build" ;;
   esac
-  if [[ -n "$BUNDLE" ]]; then
-    if (check_bundle_id "$VERIFY_ID") 2>/dev/null && [[ "$BIN_STARTED" == "$run/"*.app/Contents/MacOS/* ]]; then
+  if [[ "$BUNDLED" == 1 ]]; then
+    if (check_bundle_id "$VERIFY_ID") 2>/dev/null && in_run_bundle "$real"; then
       report ok "bundle $VERIFY_ID in the run dir"
     else
       report FAIL "bundle $BUNDLE ($VERIFY_ID) isn't a throwaway one"
+    fi
+    if (check_bundle_env "$(dirname "$BIN_STARTED")/../Info.plist" "$run") 2>/dev/null; then
+      report ok "bundle's LSEnvironment is fake and the run's"
+    else
+      report FAIL "bundle's LSEnvironment isn't fake mode on the run's dirs"
     fi
   fi
   if grep -q "blygger: demo $SCENE ready" "$run/app.log"; then report ok "scene $SCENE played"; else report FAIL "scene $SCENE not ready"; fi
@@ -361,7 +462,7 @@ doctor() {
   w="$(winid_bin)" || die "can't build the window lister"
   ids="$("$w" "$PID" | tr '\n' ' ')"
   if [[ -n "$ids" ]]; then report ok "windows: $ids"; else report FAIL "no on-screen window"; fi
-  if [[ -d "$run/data" ]] && [[ "$(cd "$run/data" && pwd)" == "$run/data" ]]; then
+  if [[ -n "$real" && "$(real_dir "$run/data")" == "$real/data" ]]; then
     report ok "data dir $run/data (throwaway)"
   else
     report FAIL "data dir missing"
@@ -430,6 +531,12 @@ if not rows or not rows[0].get("meta") or not rows[0].get("menu"):
     sys.exit(2)
 meta, items = rows[0], rows[1:]
 MODS = [(4, "⌃"), (2, "⌥"), (1, "⇧")]
+# AX's kAXMenuItemCmdGlyphAttribute values (Carbon's kMenu…Glyph): keys
+# with no character of their own.
+GLYPHS = {2: "⇥", 4: "⌤", 9: "␣", 10: "⌦", 11: "↩", 23: "⌫", 27: "⎋",
+          98: "⇞", 100: "←", 101: "→", 102: "↖", 104: "↑", 105: "↘",
+          106: "↓", 107: "⇟"}
+GLYPHS.update({111 + i: "F%d" % (i + 1) for i in range(12)})
 for it in items:
     title = it.get("title", "")
     line = "  " * it.get("depth", 0)
@@ -440,6 +547,9 @@ for it in items:
         line += it["mark"] + " "
     line += title or "(untitled)"
     key = it.get("cmd_char") or ""
+    glyph = it.get("cmd_glyph") or 0
+    if glyph and (not key or not key.isprintable() or key.isspace()):
+        key = GLYPHS.get(glyph, "glyph#%d" % glyph)
     if not key and it.get("cmd_virtual_key") is not None:
         key = "key#%d" % it["cmd_virtual_key"]
     if key:
@@ -452,6 +562,7 @@ for it in items:
     print(line)
 menus = meta.get("menus", [])
 print("menu: %d menus (%s), %d items" % (len(menus), ", ".join(menus), len(items)))
+print("note: [disabled] is AppKit's last validation; a menu never opened may be stale")
 why = []
 if not menus:
     why.append("no menu bar")
@@ -531,18 +642,31 @@ shot() {
 
 stop() {
   load_run "${1:-}"
-  local run="$1"
+  local run="$1" out real app bundled="$BUNDLED"
   if ours; then
     kill "$PID"
     local deadline=$((SECONDS + 10))
     while alive "$PID" && ((SECONDS < deadline)); do sleep 0.2; done
     alive "$PID" && kill -9 "$PID"
   fi
-  if [[ -n "$BUNDLE" && -d "$BUNDLE" ]]; then
-    unregister_bundle "$BUNDLE"
-    rm -rf "$BUNDLE"
-    # Services read LaunchServices' list: drop the run's item from it.
-    ((REGISTERED == 0)) || /System/Library/CoreServices/pbs -update >/dev/null 2>&1 || true
+  # The bundles are whatever .app the run dir holds (not what run.env
+  # says), and only in a run dir under the evidence dir. Each step warns
+  # and goes on: a half-done stop leaves a registered debug app behind.
+  out="$(real_dir "$OUT")" || out=""
+  real="$(real_dir "$run")" || real=""
+  if [[ -n "$out" && -n "$real" && "$real" == "$out"/* ]]; then
+    for app in "$real"/*.app; do
+      [[ -d "$app" ]] || continue
+      bundled=1
+      drop_bundle "$app"
+    done
+  elif [[ "$bundled" == 1 ]]; then
+    warn "$run isn't under $OUT: its bundle was left alone"
+  fi
+  if [[ "$bundled" == 1 ]]; then
+    # The app's own check-in registers the bundle even without --register,
+    # so Services are always refreshed after it goes.
+    "$PBS" -update >/dev/null 2>&1 || warn "pbs -update failed"
     forget_verify_id
   fi
   # The throwaway data goes; the evidence (app.log, shots/, run.env) stays.
@@ -553,24 +677,32 @@ stop() {
 # What macOS keeps per bundle ID outside the run dir (preferences, saved
 # window state), for the .verify ID only: never the real app's.
 forget_verify_id() {
-  (check_bundle_id "$VERIFY_ID") 2>/dev/null || return 0
-  defaults delete "$VERIFY_ID" >/dev/null 2>&1 || true
-  rm -rf "$HOME/Library/Saved Application State/$VERIFY_ID.savedState"
+  local id
+  id="$(pkg BUNDLE_ID)$VERIFY_SUFFIX"
+  (check_bundle_id "$id") 2>/dev/null || return 0
+  "$DEFAULTS" delete "$id" >/dev/null 2>&1 || true
+  rm -rf "$LIBRARY/Saved Application State/$id.savedState" \
+    "$LIBRARY/Caches/$id" "$LIBRARY/WebKit/$id" \
+    "$LIBRARY/HTTPStorages/$id" "$LIBRARY/HTTPStorages/$id.binarycookies"
 }
 
 run_all() {
   local run status=0
   run="$(launch "$@")"
+  # Ctrl-C (or a TERM) from here on still stops the app and drops its bundle.
+  # shellcheck disable=SC2064 # the run dir is fixed now
+  trap "stop '$run' >/dev/null 2>&1; echo 'run: interrupted' >&2; exit 130" INT TERM
   # Subshells: a refusal in doctor or shot (die exits) must still reach stop,
   # or the app is left on screen holding the screen lock.
   (doctor "$run") || status=$?
   # A bundled run is for its menus and Info.plist: dump the menu bar too.
   # Without the Accessibility grant that's a note, not a failure.
-  if grep -q '^BUNDLE=.' "$run/run.env"; then
-    (menu "$run") || echo "burrow-verify: no menu dump (see above)" >&2
+  if is_bundled_run "$run"; then
+    (menu "$run") || warn "no menu dump (see above)"
   fi
   (shot "$run") || status=$?
   stop "$run"
+  trap - INT TERM
   return "$status"
 }
 
@@ -716,6 +848,19 @@ bundle_selftest() {
       echo "FAIL: the bundled binary didn't print its version"
       fails=$((fails + 1))
     fi
+    # Read back with PlistBuddy, apart from check_bundle_env.
+    local pl="$app/Contents/Info.plist" k v env_ok=1
+    for k in BLYGGER_FAKE=1 BLYGGER_NO_UPDATE=1 BLYGGER_NO_ACTIVATE=1 "BLYGGER_DATA_DIR=$dir/data" \
+      "BLYGGER_CONFIG=$dir/config/config" "BLYGGER_EXTENSIONS_DIR=$dir/config/extensions"; do
+      v="$(/usr/libexec/PlistBuddy -c "Print :LSEnvironment:${k%%=*}" "$pl" 2>/dev/null)" || v="(none)"
+      [[ "$v" == "${k#*=}" ]] || { env_ok=0; echo "FAIL: LSEnvironment ${k%%=*} is $v"; }
+    done
+    if ((env_ok)); then echo "ok: the bundle's LSEnvironment forces fake mode and the run's own dirs"; else
+      fails=$((fails + 1))
+    fi
+    cp "$pl" "$dir/nofake.plist"
+    /usr/libexec/PlistBuddy -c "Delete :LSEnvironment:BLYGGER_FAKE" "$dir/nofake.plist"
+    said "a bundle whose LSEnvironment has no BLYGGER_FAKE" "BLYGGER_FAKE" check_bundle_env "$dir/nofake.plist" "$dir"
   fi
 
   # The menu reader over a canned dump.
@@ -728,6 +873,7 @@ bundle_selftest() {
 {"depth":0,"path":["File"],"role":"AXMenuBarItem","title":"File","submenu":true,"enabled":true,"cmd_char":"","cmd_modifiers":null,"cmd_virtual_key":null,"mark":""}
 {"depth":1,"path":["File","Save As…"],"role":"AXMenuItem","title":"Save As…","submenu":false,"enabled":false,"cmd_char":"S","cmd_modifiers":1,"cmd_virtual_key":null,"mark":""}
 {"depth":1,"path":["File","Focus Mode"],"role":"AXMenuItem","title":"Focus Mode","submenu":false,"enabled":true,"cmd_char":"F","cmd_modifiers":6,"cmd_virtual_key":null,"mark":"✓"}
+{"depth":1,"path":["File","Send"],"role":"AXMenuItem","title":"Send","submenu":false,"enabled":true,"cmd_char":"","cmd_glyph":11,"cmd_modifiers":0,"cmd_virtual_key":null,"mark":""}
 JSON
   menu_text "$dir/menu.jsonl" >"$dir/menu.txt" 2>&1 || true
   if grep -qx 'Burrow ›' "$dir/menu.txt" && grep -qx '  Quit Burrow  ⌘Q' "$dir/menu.txt" &&
@@ -738,6 +884,11 @@ JSON
     echo "FAIL: menu text: $(cat "$dir/menu.txt")"
     fails=$((fails + 1))
   fi
+  if grep -qx '  Send  ⌘↩' "$dir/menu.txt"; then echo "ok: menu text shows a glyph key"; else
+    echo "FAIL: menu text: no glyph key: $(cat "$dir/menu.txt")"
+    fails=$((fails + 1))
+  fi
+  bundle_safety_selftest
   said "menu on a missing run dir" "not a run dir" menu /nonexistent
   local d
   if d="$(swift_bin axdump)"; then
@@ -748,6 +899,91 @@ JSON
   fi
   rm -rf "$dir"
   trap - EXIT
+}
+
+# The bundle steps that would register, unregister or delete for real, each
+# in a subshell with its own evidence dir and the system tools swapped for
+# `true`: the stale-bundle sweep and the live-run refusal, stop finding a
+# bundle run.env doesn't name, forgetting the .verify ID's files, the
+# BUNDLED test, resolved run dirs, and sed escaping. Uses bundle_selftest's
+# `said` and `dir`, and bumps `fails`.
+bundle_safety_selftest() {
+  local out="$dir/out" dead real
+  real="$(pkg BUNDLE_ID)"
+  mkdir -p "$out"
+  true &
+  dead=$!
+  wait "$dead" || true
+  # run_dir <name> <pid> <bin started> [extra run.env lines]: a run dir in $out
+  run_dir() {
+    mkdir -p "$out/$1/Burrow Verify.app/Contents/MacOS" "$out/$1/data"
+    printf 'PID=%s\nBIN_STARTED=%q\nSCENE=tb-main\n%s' "$2" "$3" "${4:-}" >"$out/$1/run.env"
+  }
+  local me
+  me="$(ps -p $$ -o comm=)"
+  run_dir live $$ "$me" $'BUNDLED=1\n'
+  run_dir dead "$dead" "$BIN" $'BUNDLED=1\n'
+  (
+    OUT="$out" LSREGISTER=true PBS=true DEFAULTS=true LIBRARY="$dir/lib"
+    sweep_bundles
+  ) >/dev/null 2>&1 || true
+  if [[ ! -e "$out/dead/Burrow Verify.app" ]]; then echo "ok: swept a dead run's bundle"; else
+    echo "FAIL: a dead run's bundle is still there"
+    fails=$((fails + 1))
+  fi
+  if [[ -d "$out/live/Burrow Verify.app" ]]; then echo "ok: kept a live run's bundle while sweeping"; else
+    echo "FAIL: swept a live run's bundle"
+    fails=$((fails + 1))
+  fi
+  in_out() { OUT="$out" LSREGISTER=true PBS=true DEFAULTS=true LIBRARY="$dir/lib" "$@"; }
+  said "launch --bundle beside a live bundled run" "is a live bundled run" in_out launch --bundle tb-main
+  rm -rf "$out/live"
+
+  # stop: the run.env names no bundle, the run dir holds one.
+  run_dir quiet "$dead" "$BIN" "BUNDLE=''"$'\n'
+  (in_out stop "$out/quiet") >/dev/null 2>&1 || true
+  if [[ ! -e "$out/quiet/Burrow Verify.app" && ! -e "$out/quiet/data" ]]; then
+    echo "ok: stop cleaned a bundle its run.env doesn't name"
+  else
+    echo "FAIL: stop left $(ls "$out/quiet")"
+    fails=$((fails + 1))
+  fi
+  if is_bundled_run "$out/quiet"; then
+    echo "FAIL: BUNDLE='' read as a bundled run"
+    fails=$((fails + 1))
+  else echo "ok: a run.env with an empty BUNDLE isn't a bundled run"; fi
+
+  # forget_verify_id: the .verify ID's files go, the real ID's stay.
+  local lib="$dir/lib" id="$real$VERIFY_SUFFIX"
+  mkdir -p "$lib/Caches/$id" "$lib/WebKit/$id" "$lib/HTTPStorages/$id" \
+    "$lib/Saved Application State/$id.savedState" "$lib/Caches/$real" "$lib/WebKit/$real"
+  (in_out forget_verify_id) >/dev/null 2>&1 || true
+  if [[ ! -e "$lib/Caches/$id" && ! -e "$lib/WebKit/$id" && ! -e "$lib/HTTPStorages/$id" &&
+    ! -e "$lib/Saved Application State/$id.savedState" && -d "$lib/Caches/$real" && -d "$lib/WebKit/$real" ]]; then
+    echo "ok: forgot the .verify ID's files and kept the real ID's"
+  else
+    echo "FAIL: forget_verify_id: $(find "$lib" -mindepth 2 -maxdepth 2)"
+    fails=$((fails + 1))
+  fi
+
+  # check_run on a relative run dir with a trailing slash.
+  run_dir rel "$dead" "$out/rel/Burrow Verify.app/Contents/MacOS/blygger" \
+    "SOURCE_BIN=$(printf %q "$BIN")"$'\n'"BUNDLED=1"$'\n'"VERIFY_ID=$id"$'\n'
+  if (cd "$out" && OUT="$out" && load_run "rel/" && check_run "rel/") >/dev/null 2>"$dir/err"; then
+    echo "ok: check_run took a relative bundled run dir with a trailing slash"
+  else
+    echo "FAIL: check_run refused a relative run dir: $(cat "$dir/err")"
+    fails=$((fails + 1))
+  fi
+  run_dir inapp "$dead" "$dir/X.app/Contents/debug/blygger"
+  said "ax on a run whose binary is inside an app bundle" "debug builds only" in_out ax "$out/inapp"
+
+  local esc
+  esc="$(printf 'X\n' | sed "s/X/$(sed_escape 'a/b&c\d')/")"
+  if [[ "$esc" == 'a/b&c\d' ]]; then echo "ok: sed replacements keep / & and \ literal"; else
+    echo "FAIL: sed_escape gave $esc"
+    fails=$((fails + 1))
+  fi
 }
 
 # The ax step's checker over canned dumps (no app, no AX calls), and its

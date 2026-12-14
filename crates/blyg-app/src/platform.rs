@@ -17,6 +17,61 @@ pub fn is_bundled(exe: &std::path::Path) -> bool {
     exe.to_string_lossy().contains(".app/Contents/MacOS/")
 }
 
+/// The bundle-ID suffix of `scripts/verify/burrow-verify.sh --bundle`'s
+/// throwaway app.
+const VERIFY_SUFFIX: &str = ".verify";
+
+/// Why a `.verify` bundle may not start, if it may not. That bundle is a
+/// debug build LaunchServices can start by itself (a Services pick, a Dock
+/// recent, reopen at login), without the script's environment, and the data
+/// dir, config and Keychain service would then be the real app's. Its
+/// Info.plist's `LSEnvironment` sets fake mode and its own data dir; this is
+/// the check behind it. The real app and a bare binary are never refused.
+#[cfg_attr(
+    all(not(target_os = "macos"), not(test)),
+    expect(dead_code, reason = "the macOS app uses it, and tests")
+)]
+pub fn verify_bundle_refusal(
+    bundle_id: Option<&str>,
+    fake: bool,
+    own_data_dir: bool,
+) -> Option<String> {
+    let id = bundle_id.filter(|id| id.ends_with(VERIFY_SUFFIX))?;
+    let mut missing = Vec::new();
+    if !fake {
+        missing.push("BLYGGER_FAKE=1");
+    }
+    if !own_data_dir {
+        missing.push("BLYGGER_DATA_DIR");
+    }
+    (!missing.is_empty()).then(|| {
+        format!(
+            "refusing to start: {id} is a verification bundle, and it runs only with {} \
+             (scripts/verify/burrow-verify.sh sets them), never on the real data",
+            missing.join(" and ")
+        )
+    })
+}
+
+/// The main bundle's `CFBundleIdentifier`, if this process runs from a
+/// bundle that has one.
+#[cfg(target_os = "macos")]
+#[expect(unsafe_code, reason = "Cocoa FFI: NSBundle's identifier")]
+pub fn main_bundle_id() -> Option<String> {
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send};
+    // SAFETY: NSBundle.mainBundle and its bundleIdentifier (an NSString or
+    // nil) are thread-safe reads; the NSString is only borrowed for the copy.
+    unsafe {
+        let bundle: *mut AnyObject = msg_send![class!(NSBundle), mainBundle];
+        if bundle.is_null() {
+            return None;
+        }
+        let id: *const objc2_foundation::NSString = msg_send![bundle, bundleIdentifier];
+        id.as_ref().map(|s| s.to_string())
+    }
+}
+
 /// A bare `cargo run` binary has no bundle, so the Dock shows a generic
 /// icon. Give it ours. Launched from Burrow.app, the bundle's .icns is
 /// already in use and this does nothing.

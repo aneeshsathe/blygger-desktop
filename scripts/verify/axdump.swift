@@ -36,8 +36,11 @@
 // "error_codes":{…}}. Item lines: {"depth":d,"path":["File","New Draft"],
 // "role":…,"title":…,"identifier":…,"enabled":bool|null,"cmd_char":"N",
 // "cmd_modifiers":n|null (AX's bits: 1 shift, 2 option, 4 control, 8 no
-// command),"cmd_virtual_key":n|null,"mark":"✓","submenu":bool}. A separator
-// is an item with an empty title.
+// command),"cmd_virtual_key":n|null,"cmd_glyph":n|null (a key with no
+// character: ↩ ⌫ arrows ⎋ F-keys, Carbon's kMenu…Glyph numbers),"mark":"✓",
+// "submenu":bool}. A separator is an item with an empty title. "enabled" is
+// what AppKit last validated: it validates a menu's items when the menu
+// opens, so a menu never opened may report a stale state.
 import ApplicationServices
 import Foundation
 
@@ -140,6 +143,7 @@ if menuMode {
           "cmd_char": string(c, kAXMenuItemCmdCharAttribute),
           "cmd_modifiers": optional(attr(c, kAXMenuItemCmdModifiersAttribute) as? Int),
           "cmd_virtual_key": optional(attr(c, kAXMenuItemCmdVirtualKeyAttribute) as? Int),
+          "cmd_glyph": optional(attr(c, kAXMenuItemCmdGlyphAttribute) as? Int),
           "mark": string(c, kAXMenuItemMarkCharAttribute),
           "submenu": !children.isEmpty,
         ]))

@@ -111,33 +111,54 @@ as `scripts/bundle.sh` does, and signs it ad-hoc (`codesign -s -`, never
 bundle ID is the real one plus `.verify` (`org.blygger.desktop.verify`) and
 its name is `Burrow Verify`: the script refuses the real ID, so
 LaunchServices, preferences and saved window state never mix with the
-installed app's. The same refusals hold (a debug build only, fake mode and
-the throwaway data dir and config forced), and `<run dir>/bundle-Info.plist`
-keeps what the system was told.
+installed app's. The same refusals hold (a debug build only, fake mode and the throwaway data
+dir and config forced), and `<run dir>/bundle-Info.plist` keeps what the
+system was told.
+
+The bundle stays fake when the script isn't the one starting it.
+LaunchServices can start it by itself: a Services pick, a Dock recent, reopen
+at login, a Finder double-click, a URL scheme it declares. The data dir,
+config and Keychain service are then the real app's, since they're constants.
+So its Info.plist carries an `LSEnvironment` with the same variables `launch`
+forces (`BLYGGER_FAKE=1`, the run's own data, config and extensions dirs, no
+updates, no activation), and the app refuses to start from a bundle whose ID
+ends `.verify` without fake mode and its own data dir
+(`platform::verify_bundle_refusal`). Only one bundled run lives at a time,
+since they'd share the `.verify` ID: `launch --bundle` refuses while another
+is live under `BURROW_VERIFY_OUT`, and first unregisters and deletes the
+bundles of runs whose app is gone.
 
 The script runs the binary inside the bundle directly, not through `open`.
 That keeps the bundle's identity (macOS takes the main bundle from the
-executable's path, so the plist, ID, name and icon all apply), keeps the PID
-the script signals, passes the environment, and nothing activates the app.
-What it doesn't do is register the bundle with LaunchServices, and system-wide
-features read only registered bundles: the Services menu (built by `pbs`) and
-URL-scheme routing. `launch --bundle --register <scene>` registers it
-(`lsregister -f`) for those checks; for the run, other apps' Services menus
-show "Capture in Burrow Verify", and a scheme the bundle declares may route to
-it rather than the installed app. `open -g` would also register it and
-launch it unfocused, but the script would lose the PID and the environment,
-so it isn't used. `stop` always unregisters the bundle (`lsregister -u`, a
-bundle under `BURROW_VERIFY_OUT` only), refreshes Services after
-`--register`, deletes the bundle, and drops the `.verify` ID's preferences
-and saved state.
+executable's path, so the plist, ID, name and icon all apply). It also keeps
+the PID the script signals, passes the environment, and nothing activates the
+app. `open -g` would launch it unfocused too, but the script would lose the
+PID and the environment, so it isn't used. Expect LaunchServices to know the
+bundle anyway: a GUI app checks in with it when it starts, which very likely
+registers the bundle. The Services menu (built by `pbs`) and URL-scheme
+routing may still not offer it until it's registered properly, so
+`launch --bundle --register <scene>` registers it (`lsregister -f`) for those
+checks. For the run, other apps' Services menus then show "Capture in Burrow
+Verify", and a scheme the bundle declares may route to it rather than the
+installed app.
+
+`stop` (and Ctrl-C during `run`) cleans up whatever `.app` the run dir holds,
+not what `run.env` names, and only under `BURROW_VERIFY_OUT`. It unregisters
+it (`lsregister -u`), deletes it, refreshes Services (`pbs -update`), and drops
+the `.verify` ID's files: preferences, saved state, and its `Caches`, `WebKit`
+and `HTTPStorages` folders. Never the real ID's. A step that's refused warns,
+and the rest goes on.
 
 `menu` reads the run's app's menu bar through AX (`axdump.swift --menu`:
-titles, key equivalents, check marks, enabled state; it opens and presses
-nothing) into `<run dir>/menu.jsonl` and an outline in `<run dir>/menu.txt`.
-It needs the Accessibility grant, as `ax` does, and works on a bundled or
-bare run; `run --bundle` includes it (a missing grant is a note there, not a
-failure). Exit 2 when there's no menu bar or the read was capped or hit AX
-errors. `ax` works on a bundled run too.
+titles, key equivalents and glyph keys such as ↩ ⌫ arrows and F-keys, check
+marks, enabled state; it opens and presses nothing) into
+`<run dir>/menu.jsonl`, with an outline in `<run dir>/menu.txt`. The enabled
+state is AppKit's last validation, which runs when a menu opens, so a menu
+nobody opened may show it stale. `menu` needs the Accessibility grant, as `ax`
+does, and works on a bundled or bare run. `run --bundle` includes it (a
+missing grant is a note there, not a failure). It exits 2 when there's no
+menu bar, or the read was capped or hit AX errors. `ax` works on a bundled
+run too.
 
 ## Drive
 
