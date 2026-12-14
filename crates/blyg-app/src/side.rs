@@ -203,6 +203,8 @@ pub fn edge_handle(
 ) -> Stateful<Div> {
     let line = p.line;
     let (ax_id, label) = which.edge();
+    let reset = std::rc::Rc::new(reset);
+    let press = reset.clone();
     crate::a11y::splitter(ax_id, label, gpui_kit::accesskit::Orientation::Vertical)
         .debug_selector(move || id.into())
         .flex_none()
@@ -214,6 +216,16 @@ pub fn edge_handle(
             if e.click_count() == 2 {
                 reset(e, window, cx);
             }
+        })
+        // A screen reader's press does what a double-click does; without
+        // this, GPUI's press is a single click at the centre, which does
+        // nothing here.
+        .on_a11y_action(gpui_kit::accesskit::Action::Click, move |_, window, cx| {
+            press(
+                &ClickEvent::Keyboard(gpui_kit::KeyboardClickEvent::default()),
+                window,
+                cx,
+            )
         })
         .on_drag(DraggedEdge(which), |d, _, _, cx| cx.new(|_| d.clone()))
 }

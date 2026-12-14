@@ -20,17 +20,21 @@
 //! - GPUI puts an element in the accessibility tree only when it has both
 //!   an `.id()` and a `.role()` (`window/a11y.rs` in gpui-pre). A
 //!   constructor sets both, so neither can be forgotten.
-//! - The name is a required argument. A developer's label (a control's) is
-//!   checked in debug builds: it may not be blank or only punctuation and
-//!   symbols ("×" names nothing; an emoji does). A name that comes from
-//!   data (a post's title: [`row`], [`heading`], [`dialog`], …) is never
+//! - The name is a required argument. A developer's label (a button's, a
+//!   container's) is checked in debug builds: it needs a letter or a digit
+//!   ("×" names nothing, nor does an emoji alone). A name that can come
+//!   from data (a post's title, a folder's, a profile's: [`row`], [`tab`],
+//!   [`menu_item`], [`disclosure`], [`heading`], [`dialog`], …) is never
 //!   checked; a blank one reads "Untitled".
 //! - The O1 oracle (`a11y_names_tests.rs`) reads the source, one method
 //!   chain at a time, and accepts a click target whose chain is rooted at
 //!   one of the *control* constructors listed in `CONTROLS` there (also
 //!   through one same-file `let` closure or `fn` that returns such a
 //!   chain). Containers ([`list`], [`group`], [`dialog`] …) and
-//!   [`decorative`] are not click targets and don't pass.
+//!   [`decorative`] are not click targets: a click on one is refused (a
+//!   mouse-down alone, to swallow or focus, is allowed). The oracle knows
+//!   a constructor by its `a11y::` path, so call them as `a11y::button(..)`
+//!   (or `crate::a11y::…`), never imported bare (`use crate::a11y::button`).
 //! - A styled builder that already exists (`toolbar::button_element`)
 //!   takes the element to style, and the call site starts the chain here:
 //!   `a11y::action_button(..).map(|d| button_element(d, ..)).on_click(..)`.
@@ -109,17 +113,12 @@ pub const MIN_HIT: f32 = 20.;
 /// What a blank name from data reads.
 pub const UNTITLED: &str = "Untitled";
 
-/// Whether a developer's label names something: not blank, and not only
-/// punctuation and symbols ("×", "≈", "…"). A letter, a digit or an emoji
-/// will do. (`a11y_names_tests` applies the same rule to literal labels.)
+/// Whether a developer's label names something: it has a letter or a
+/// digit. Not blank, not only punctuation or symbols ("×", "≈", "…"), and
+/// not an emoji alone: a control's label is words. (`a11y_names_tests`
+/// applies the same rule to literal labels.)
 pub fn names_something(name: &str) -> bool {
-    name.chars().any(|c| c.is_alphanumeric() || is_emoji(c))
-}
-
-/// Pictographs a screen reader reads by name (🌊 "water wave"), unlike the
-/// symbols and dingbats used as glyphs on Burrow's buttons (× ≈ ✎ ❦).
-fn is_emoji(c: char) -> bool {
-    matches!(c as u32, 0x1F000..=0x1FAFF | 0x2600..=0x26FF)
+    name.chars().any(char::is_alphanumeric)
 }
 
 /// A name from data: as it is, or [`UNTITLED`] when blank.
@@ -211,15 +210,16 @@ pub fn switch(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool
     control(id, Role::Switch, label).aria_toggled(toggled(on))
 }
 
-/// A disclosure control (a section's triangle): expanded or collapsed.
-/// macOS doesn't publish `expanded`, so the state is in the description too.
+/// A disclosure control (a folder's triangle): expanded or collapsed. Named
+/// by data (a folder's name). macOS doesn't publish `expanded`, so the
+/// state is in the description too.
 #[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
 pub fn disclosure(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     expanded: bool,
 ) -> Stateful<Div> {
-    control(id, Role::DisclosureTriangle, label)
+    node(id, Role::DisclosureTriangle, data_name(label))
         .aria_expanded(expanded)
         .aria_description(if expanded { "expanded" } else { "collapsed" })
 }
@@ -246,7 +246,7 @@ pub fn row(
     node(id, Role::ListBoxOption, data_name(title)).aria_selected(selected)
 }
 
-/// A tab of a [`tab_list`].
+/// A tab of a [`tab_list`], named by data (a profile's, a vault's name).
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "for the view switcher (HIG 01:A2)")
@@ -256,7 +256,7 @@ pub fn tab(
     label: impl Into<SharedString>,
     selected: bool,
 ) -> Stateful<Div> {
-    control(id, Role::Tab, label).aria_selected(selected)
+    node(id, Role::Tab, data_name(label)).aria_selected(selected)
 }
 
 /// An item of a [`tree`] (the sources sidebar): `level` counts from 1;
@@ -282,17 +282,18 @@ pub fn tree_item(
     }
 }
 
-/// An item of a [`menu`].
+/// An item of a [`menu`], named by data (a trail's, a folder's name).
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "for the popover menus (HIG 01:A4)")
 )]
 pub fn menu_item(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
-    control(id, Role::MenuItem, label)
+    node(id, Role::MenuItem, data_name(label))
 }
 
 /// A draggable divider between panes, `Vertical` for one that runs top
-/// to bottom.
+/// to bottom. Offer a press (`on_a11y_action(Click, ..)`) only if it does
+/// something without a drag, as a double-click does.
 pub fn splitter(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -403,16 +404,38 @@ pub fn decorative() -> Div {
 /// when it has none here (`keymap::WINDOWS_KEYLESS`, or a row with no key).
 /// An action the keymap doesn't know is a bug: debug builds panic.
 pub fn shortcut(action: &str) -> Option<String> {
+    use crate::platform_text::Platform;
+    use std::collections::{HashMap, HashSet};
+    use std::sync::OnceLock;
+    static KNOWN: OnceLock<HashSet<&'static str>> = OnceLock::new();
     debug_assert!(
-        crate::keymap::mac_table()
-            .iter()
-            .any(|k| k.action == action),
+        KNOWN
+            .get_or_init(|| crate::keymap::mac_table()
+                .iter()
+                .map(|k| k.action)
+                .collect())
+            .contains(action),
         "a11y: no keymap row for {action:?}"
     );
-    if crate::keymap::keyless_on(action, crate::platform_text::Platform::spelling()) {
+    let p = Platform::spelling();
+    if crate::keymap::keyless_on(action, p) {
         return None;
     }
-    crate::keymap::action_glyphs(action)
+    // Each spelling's keys, read from the keymap once (the table is built
+    // per call, and every toolbar button asks on every frame).
+    static SPELLED: [OnceLock<HashMap<&'static str, String>>; 2] =
+        [OnceLock::new(), OnceLock::new()];
+    let keys = SPELLED[usize::from(p == Platform::Windows)].get_or_init(|| {
+        let mut m = HashMap::new();
+        for k in crate::keymap::table() {
+            if !k.key.is_empty() {
+                m.entry(k.action)
+                    .or_insert_with(|| crate::keymap::glyphs(k.key));
+            }
+        }
+        m
+    });
+    keys.get(action).cloned()
 }
 
 /// The flags GPUI has no setter for, written into the element's own
@@ -495,8 +518,9 @@ pub trait A11y: StatefulInteractiveElement + Sized {
         self.a11y_synthetic_children(move |b| ax.apply(b.parent_node()))
     }
 
-    /// `ax(Ax::default().disabled(on))`: the element's only flag.
-    fn disabled(self, on: bool) -> Self {
+    /// `ax(Ax::default().disabled(on))`: the element's only flag. (Not
+    /// `disabled`, which gpui-kit's widgets have.)
+    fn ax_disabled(self, on: bool) -> Self {
         self.ax(Ax::default().disabled(on))
     }
 
@@ -546,6 +570,10 @@ pub trait HitTarget: Styled + InteractiveElement + Sized {
     ///   hitboxes painted before it (GPUI otherwise fires every hovered
     ///   hitbox's click). A neighbour painted after it takes the overlap
     ///   only if it blocks too: give each small control in a row this.
+    /// - The block covers its ancestors too (`block_mouse_except_scroll`):
+    ///   while the pointer is over it, every ancestor reads as not hovered,
+    ///   so their hover ground, tooltip and `on_hover` go off. HIG 01:A13
+    ///   checks this where it's applied.
     fn min_hit_target(self, w: f32, h: f32) -> Self {
         let (tw, th) = (w.max(MIN_HIT), h.max(MIN_HIT));
         self.flex_none()

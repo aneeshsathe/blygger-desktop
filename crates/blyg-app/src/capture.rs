@@ -509,7 +509,7 @@ impl Render for CaptureView {
                     // A disabled button says why, and its click does nothing
                     // (it passes on, as before).
                     crate::a11y::action_button(format!("capture.{}", b.action), b.label, b.action)
-                        .disabled(!enabled)
+                        .ax_disabled(!enabled)
                         .when_some(b.reason, |d, why| d.aria_description(why))
                         .map(|d| {
                             crate::app::toolbar::button_element(

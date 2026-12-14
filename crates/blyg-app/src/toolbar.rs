@@ -679,8 +679,8 @@ impl MainView {
             last_group = Some(b.group);
             let action = b.action;
             let font = self.theme.chrome_font(&self.prefs);
-            // Named even when only the icon shows; a disabled button says
-            // why (GPUI has no disabled state to set).
+            // Named even when only the icon shows; a disabled button is
+            // marked disabled and says why.
             // A view's button is a toggle, on while that view shows.
             let el = crate::a11y::action_button(format!("toolbar.{action}"), b.label, action)
                 .when(TOGGLES.contains(&action), |d| {
@@ -690,7 +690,7 @@ impl MainView {
                         gpui_kit::accesskit::Toggled::False
                     })
                 })
-                .disabled(!b.enabled())
+                .ax_disabled(!b.enabled())
                 .when_some(b.reason.clone(), |d, why| d.aria_description(why))
                 .map(|d| {
                     button_element(
