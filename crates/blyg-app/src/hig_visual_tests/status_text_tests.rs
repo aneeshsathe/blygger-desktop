@@ -10,10 +10,17 @@
 //! A scan of blyg-app's non-test sources: an argument of `.text_color(…)`
 //! that reads one of the four raw fields is a violation; one wrapped in
 //! `on_status_text(` or `readable(` is not. No baseline: none is left.
-//! Limits: it reads text, so a status colour bound to a variable first
-//! (`let colour = p.amber;` … `.text_color(colour)`) isn't seen; those
-//! sites (Discover's, OPML's and Sent's row states, the extension slots'
-//! failure) were moved to the helpers by hand.
+//! Limits: it reads `.text_color(…)`'s argument as text, so it doesn't see
+//! four ways a raw status colour can still reach text:
+//! - a colour bound to a `let` or passed as a function argument first
+//!   (`let colour = p.amber;` … `.text_color(colour)`); Discover's, OPML's
+//!   and Sent's row states and the extension slots' failure were moved to
+//!   the helpers by hand;
+//! - a helper's return value (a function that hands back `p.warn`);
+//! - a `HighlightStyle`'s `color`, which styles text without
+//!   `.text_color`;
+//! - any argument containing `readable(`, which is taken on trust whatever
+//!   ground it reads against.
 
 use std::path::Path;
 

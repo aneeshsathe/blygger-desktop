@@ -647,7 +647,7 @@ impl MainView {
                     .px(px(8.))
                     .py(px(6.))
                     .rounded(px(6.))
-                    .bg(p.sel.opacity(0.4))
+                    .bg(p.page_sel())
                     .child(
                         div()
                             .flex()

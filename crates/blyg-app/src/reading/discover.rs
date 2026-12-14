@@ -404,6 +404,8 @@ impl MainView {
                         .max_h(px(380.))
                         .overflow_y_scroll()
                         .track_scroll(&s.scroll);
+                    // Read once, not per row.
+                    let (over, green) = (p.over_text(), p.green_text());
                     for (i, b) in shown.iter().enumerate() {
                         let followed = s.followed(b);
                         let state = s.rows.get(&b.origin);
@@ -411,11 +413,9 @@ impl MainView {
                         let selected = i == s.sel;
                         let status: Option<(String, Hsla)> = match state {
                             Some(RowState::Working) => Some(("adding…".into(), p.muted)),
-                            Some(RowState::Added) => Some(("added".into(), p.green_text())),
+                            Some(RowState::Added) => Some(("added".into(), green)),
                             Some(RowState::Exists) => Some(("subscribed".into(), p.muted)),
-                            Some(RowState::Failed(r)) => {
-                                Some((format!("failed: {r}"), p.over_text()))
-                            }
+                            Some(RowState::Failed(r)) => Some((format!("failed: {r}"), over)),
                             None if followed => Some(("subscribed".into(), p.muted)),
                             None => None,
                         };

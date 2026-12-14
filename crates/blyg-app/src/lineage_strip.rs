@@ -499,7 +499,7 @@ impl MainView {
             .h(px(26.))
             .px(px(14.))
             .cursor_pointer()
-            .hover(|s| s.bg(p.sel.opacity(0.5)))
+            .hover(|s| s.bg(p.hover()))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.lineage_strip.open = !this.lineage_strip.open;
                 cx.notify();

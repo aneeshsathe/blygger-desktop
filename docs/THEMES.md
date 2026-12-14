@@ -185,7 +185,8 @@ Colours are `#rgb`, `#rrggbb` or `#rrggbbaa`.
 | `color-quote-bg`, `color-quote-rule` | a quote box | `sel`, `accent` |
 | `color-toast`, `color-toast-ink` | a toast | `ink`, `bg` |
 
-When the title bar or status bar is dark, the buttons and tabs on it take
+When body text doesn't read on the title bar or status bar (a dark bar,
+or a mid-tone one like Cutaway's meadow), the buttons and tabs on it take
 their colour from `color-bar-ink` and `color-status-ink`.
 
 Sheets, menus, popups, fields and chips are drawn from the same colours, and
@@ -197,7 +198,9 @@ reach 4.5:1 on its ground:
 - `color-over`, `color-warn`, `color-amber` and `color-green`, on every
   ground of the page they can sit on (the page, a panel, a selected row, a
   menu's hovered and chosen rows), and on `color-status` in the status bar;
-- the labels on a dark title or status bar;
+- the labels on a title or status bar that body text doesn't read on
+  (Konkan's near-black bar, Cutaway's mid-green one, Shola's laterite status
+  bar);
 - the "new" badge's accent, on its own wash.
 
 The status colours themselves stay as the theme sets them for the marks

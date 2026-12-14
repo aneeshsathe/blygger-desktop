@@ -623,7 +623,7 @@ impl MainView {
                     .px(px(8.))
                     .py(px(5.))
                     .rounded(px(6.))
-                    .bg(p.sel.opacity(0.5))
+                    .bg(p.page_sel())
                     .text_size(px(12.))
                     .line_height(relative(1.45))
                     .text_color(if o.judgment { p.warn_text() } else { p.ink })

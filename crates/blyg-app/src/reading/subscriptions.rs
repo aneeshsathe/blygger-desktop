@@ -196,6 +196,8 @@ impl MainView {
             "following is private to this blyg · esc back".into(),
             vec![discover, import, export, add],
         );
+        // Read once, not per row.
+        let over = p.over_text();
         let n = self.reading.subs.len();
         let rows = self.reading.subs.iter().enumerate().map(|(i, s)| {
             let paused = s.status == "paused";
@@ -275,7 +277,7 @@ impl MainView {
                                 d.child(
                                     div()
                                         .text_size(px(10.5))
-                                        .text_color(p.over_text())
+                                        .text_color(over)
                                         .child("having trouble fetching"),
                                 )
                             }),
@@ -294,7 +296,7 @@ impl MainView {
                             .debug_selector(move || format!("sub-poll-{i}"))
                             .text_size(px(11.))
                             .truncate()
-                            .text_color(if bad { p.over_text() } else { p.muted })
+                            .text_color(if bad { over } else { p.muted })
                             .child(line)
                     })
                     // --- trash --- the same blyg under two addresses
@@ -387,9 +389,7 @@ impl MainView {
                     )
                 })
                 .debug_selector(move || format!("unsub-{i}"))
-                .when(confirming, |d| {
-                    d.border_color(p.over).text_color(p.over_text())
-                })
+                .when(confirming, |d| d.border_color(p.over).text_color(over))
                 .on_click(
                     cx.listener(move |this, _, _, cx| this.unsubscribe_clicked(id3.clone(), cx)),
                 ),
