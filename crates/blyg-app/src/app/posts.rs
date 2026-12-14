@@ -181,7 +181,7 @@ impl MainView {
             if let Some(ix) = self.list.selected_index() {
                 self.list_scroll.scroll_to_item(ix, ScrollStrategy::Nearest);
                 // The keyboard stays in the omnibar: say the row (HIG 01:A7).
-                let title = crate::vm::item_title(&self.list.results()[ix]);
+                let title = self.posts_row_name(&self.list.results()[ix]);
                 let n = self.list.results().len();
                 crate::a11y::FieldList::POSTS.cursor(title, ix, n, cx);
             }
