@@ -71,7 +71,7 @@ impl SheetView for ConnectSheet {
             // chosen one in ink.
             let choice = |id: &'static str, text: &'static str, pick: ConnectWay| {
                 let on = way == pick;
-                crate::a11y::toggle(ElementId::Name(id.replacen('-', ".", 1).into()), text, on)
+                crate::a11y::radio(ElementId::Name(id.replacen('-', ".", 1).into()), text, on)
                     .debug_selector(move || id.into())
                     .cursor_pointer()
                     .text_color(if on { p.ink } else { p.muted })
@@ -138,7 +138,7 @@ impl SheetView for ConnectSheet {
                     .child(label("BLYG ADDRESS"))
                     .child(kit.input_box(gpui_kit::base::input::Input::new(url).into_any_element()))
                     .child(
-                        div()
+                        crate::a11y::radio_group("connect.ways", "Sign in with")
                             .mt(px(10.))
                             .flex()
                             .gap(px(6.))
@@ -278,15 +278,12 @@ impl SheetView for DisconnectSheet {
                             }),
                         )),
                 )
-                .child(
-                    kit.keys_row(vec![])
-                        .child(crate::platform::key_button(
-                            kit.key_hint("esc", "cancel"),
-                            "disconnect.cancel",
-                            "Cancel",
-                            cx.listener(|this, _, window, cx| this.close_sheet(window, cx)),
-                        )),
-                )
+                .child(kit.keys_row(vec![]).child(crate::platform::key_button(
+                    kit.key_hint("esc", "cancel"),
+                    "disconnect.cancel",
+                    "Cancel",
+                    cx.listener(|this, _, window, cx| this.close_sheet(window, cx)),
+                )))
                 .into_any_element(),
         ))
     }

@@ -719,9 +719,9 @@ impl MainView {
     pub(crate) fn render_buttons_setting(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette;
         let theme = &*self.theme;
-        // A choice of two: each chip is a checkbox, on when chosen.
+        // A choice of two: each chip is a radio, on when chosen.
         let chip = |id: &'static str, label: &'static str, on: bool| {
-            crate::a11y::checkbox(ElementId::Name(format!("settings.{id}").into()), label, on)
+            crate::a11y::radio(ElementId::Name(format!("settings.{id}").into()), label, on)
                 .debug_selector(move || id.into())
                 .px(px(10.))
                 .py(px(3.))
@@ -734,7 +734,7 @@ impl MainView {
         crate::app::settings_page::row(
             &p,
             "BUTTONS",
-            crate::app::settings_page::chips()
+            crate::app::settings_page::radios("settings.buttons", "Toolbar buttons")
                 .child(
                     chip("show-buttons-on", "Show toolbar buttons", on).on_click(
                         cx.listener(|this, _, window, cx| this.set_show_buttons(true, window, cx)),

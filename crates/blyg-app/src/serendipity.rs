@@ -607,7 +607,7 @@ impl MainView {
             } else {
                 "Sounds"
             };
-            crate::a11y::checkbox(
+            crate::a11y::radio(
                 ElementId::Name(format!("settings.{id}").into()),
                 format!("{group}: {label}"),
                 on,
@@ -644,7 +644,10 @@ impl MainView {
                     .flex()
                     .flex_col()
                     .gap(px(6.))
-                    .child(div().flex().flex_wrap().gap(px(6.)).children(seren))
+                    .child(
+                        crate::app::settings_page::radios("settings.serendipity", "Serendipity")
+                            .children(seren),
+                    )
                     .child(note(crate::keymap::hint(
                         "⌘N's empty editor shows an older post: q quote, l link, o open, r another",
                     ))),
@@ -656,10 +659,7 @@ impl MainView {
                     .flex_col()
                     .gap(px(6.))
                     .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .gap(px(6.))
+                        crate::app::settings_page::radios("settings.sounds", "Sounds")
                             .child(
                                 chip("sounds-off", "Off", !sounds).on_click(
                                     cx.listener(|this, _, _, cx| this.set_sounds(false, cx)),

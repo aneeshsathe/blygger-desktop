@@ -888,7 +888,7 @@ impl MainView {
                     };
                 let radio = |r: TokenResource, label: &'static str| {
                     let on = *resource == r;
-                    crate::a11y::checkbox(
+                    crate::a11y::radio(
                         ElementId::Name(format!("access.res-{}", r.as_str()).into()),
                         format!("For {label}"),
                         on,
@@ -914,7 +914,7 @@ impl MainView {
                     .child(field(gpui_kit::base::input::Input::new(&s.name).into_any_element()))
                     .child(label("FOR"))
                     .child(
-                        div()
+                        crate::a11y::radio_group("access.resource", "What the token is for")
                             .flex()
                             .gap(px(16.))
                             .child(radio(TokenResource::Api, "the REST API"))

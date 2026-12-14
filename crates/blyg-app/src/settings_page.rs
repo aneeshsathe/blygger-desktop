@@ -105,6 +105,16 @@ pub(crate) fn chips() -> Div {
     div().flex().flex_wrap().items_center().gap(px(6.))
 }
 
+/// [`chips`] that are one choice (HIG 01:A6): a radio group named for what
+/// it chooses, its chips `a11y::radio`s.
+pub(crate) fn radios(id: &'static str, label: &'static str) -> Stateful<Div> {
+    crate::a11y::radio_group(id, label)
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap(px(6.))
+}
+
 impl MainView {
     /// `BLYGGER_DEMO=settings-full` (fake mode, screenshots): Settings open,
     /// with the blyg's changelog choices shown as a studio 0.58 has them.
@@ -340,7 +350,7 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> Div {
         let p = self.palette;
-        // The look of a chip the caller made (`a11y::checkbox`, `button`).
+        // The look of a chip the caller made (`a11y::radio`, `button`).
         let chip =
             |d: Stateful<Div>, label: SharedString, on: bool, family: Option<&'static str>| {
                 d.px(px(10.))
@@ -357,9 +367,9 @@ impl MainView {
         let layouts = LayoutPref::ALL.iter().map(|l| {
             let l = *l;
             let on = self.prefs.layout == l;
-            crate::a11y::checkbox(
+            crate::a11y::radio(
                 ElementId::Name(format!("settings.layout-{}", l.value()).into()),
-                format!("Layout: {}", l.label()),
+                l.label(),
                 on,
             )
             .map(|d| chip(d, l.label().into(), on, None))
@@ -375,7 +385,11 @@ impl MainView {
             .flex_col()
             // --- preview --- the fonts, size and theme, with the specimen.
             .child(appearance)
-            .child(row(&p, "LAYOUT", chips().children(layouts)))
+            .child(row(
+                &p,
+                "LAYOUT",
+                radios("settings.layout", "Layout").children(layouts),
+            ))
             .child(self.render_quiet_setting(cx)) // --- quiet ---
             .child(self.render_buttons_setting(cx)) // --- buttons ---
             .child(self.render_flow_settings(cx)) // --- flow ---
@@ -529,7 +543,7 @@ impl MainView {
             crate::fonts::ensure(f.bundled, cx);
         }
         // A chip that tries an option on hover and keeps it on a click: a
-        // checkbox named "<row>: <option>" (HIG 01:A6).
+        // radio named "<row>: <option>" in its row's group (HIG 01:A6).
         let pick_chip = |row: Row,
                          pick: Pick,
                          id: String,
@@ -543,7 +557,7 @@ impl MainView {
                 .is_some_and(|(r, c)| *r == row && *c == pick);
             let sel = id.clone();
             let hover_pick = pick.clone();
-            crate::a11y::checkbox(ElementId::Name(format!("settings.{id}").into()), name, on)
+            crate::a11y::radio(ElementId::Name(format!("settings.{id}").into()), name, on)
                 .debug_selector(move || sel.clone())
                 .px(px(10.))
                 .py(px(3.))
@@ -648,7 +662,7 @@ impl MainView {
                 (true, true) => "☾ Dark · in use",
                 (true, false) => "☾ Dark",
             };
-            crate::a11y::checkbox(
+            crate::a11y::radio(
                 ElementId::Name(format!("settings.{id}").into()),
                 if slot_dark {
                     "Theme for dark mode"
@@ -717,7 +731,7 @@ impl MainView {
             )
         };
         let groups = crate::theme::themes(cx).grouped();
-        let themes = div()
+        let themes = crate::a11y::radio_group("settings.theme", "Theme")
             .flex()
             .flex_col()
             .gap(px(6.))
@@ -767,8 +781,11 @@ impl MainView {
                             .text_color(p.muted)
                             .child("For"),
                     )
-                    .child(slot_chip(false))
-                    .child(slot_chip(true)),
+                    .child(
+                        radios("settings.theme-slot", "Theme for")
+                            .child(slot_chip(false))
+                            .child(slot_chip(true)),
+                    ),
             )
             .child(note(&p, slot_note))
             .child(themes);
@@ -793,8 +810,16 @@ impl MainView {
                     .child(specimen)
                     .child(keys),
             ))
-            .child(row(&p, "WRITING FONT", chips().children(writing)))
-            .child(row(&p, "INTERFACE FONT", chips().children(ui)))
+            .child(row(
+                &p,
+                "WRITING FONT",
+                radios("settings.writing-font", "Writing font").children(writing),
+            ))
+            .child(row(
+                &p,
+                "INTERFACE FONT",
+                radios("settings.ui-font", "Interface font").children(ui),
+            ))
             .child(row(&p, "SIZE", size))
             .child(row(&p, "THEME", theme))
             .into_any_element()

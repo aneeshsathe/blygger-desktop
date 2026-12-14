@@ -291,9 +291,9 @@ fn ax_id(id: &str) -> ElementId {
     ElementId::Name(id.replacen("pick-", "picker.", 1).into())
 }
 
-/// A filter that's on or off.
+/// One of a choice's chips (the source): a radio, on when chosen.
 fn chip(p: Palette, id: SharedString, label: String, on: bool) -> Stateful<Div> {
-    crate::a11y::checkbox(ax_id(&id), label.clone(), on).map(|d| chip_look(d, p, label, on))
+    crate::a11y::radio(ax_id(&id), label.clone(), on).map(|d| chip_look(d, p, label, on))
 }
 
 /// A chip that steps a setting on (the sort, the source): named in words
@@ -335,6 +335,10 @@ pub fn filter_row(p: Palette, f: &Filters, subs: &[(SubId, String)], set: OnFilt
         .items_center()
         .gap(px(5.))
         .text_size(px(11.));
+    let mut sources = crate::a11y::radio_group("picker.source", "Source")
+        .flex()
+        .items_center()
+        .gap(px(5.));
     for (src, label) in [
         (PickSource::All, "all"),
         (PickSource::Mine, "mine"),
@@ -345,7 +349,7 @@ pub fn filter_row(p: Palette, f: &Filters, subs: &[(SubId, String)], set: OnFilt
             source: src,
             ..f.clone()
         };
-        row = row.child(
+        sources = sources.child(
             chip(
                 p,
                 format!("pick-src-{}", src.as_str()).into(),
@@ -355,6 +359,7 @@ pub fn filter_row(p: Palette, f: &Filters, subs: &[(SubId, String)], set: OnFilt
             .on_click(move |_, window, cx| set(next.clone(), window, cx)),
         );
     }
+    row = row.child(sources);
     if f.source == PickSource::Imported && !subs.is_empty() {
         let at = f
             .sub
