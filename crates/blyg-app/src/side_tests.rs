@@ -104,6 +104,9 @@ mod ui {
 
     use std::borrow::Cow;
 
+    use skrifa::MetadataProvider;
+    use skrifa::instance::{LocationRef, Size};
+
     use crate::app::side::PREVIEW_DEFAULT;
     use crate::app::studio::ViewMode;
     use crate::app::trails_tests::{settle, setup};
@@ -203,15 +206,16 @@ mod ui {
                 Cow::Owned(std::fs::read(path).unwrap_or_else(|e| panic!("{path}: {e}")))
             }
         };
-        let face = ttf_parser::Face::parse(&data, 0).expect("a font");
-        let units: f32 = text
-            .chars()
+        // Face 0: Menlo is a collection (`.ttc`), the others single fonts.
+        let font = skrifa::FontRef::from_index(&data, 0).expect("a font");
+        let charmap = font.charmap();
+        let metrics = font.glyph_metrics(Size::new(pt), LocationRef::default());
+        text.chars()
             .map(|c| {
-                let g = face.glyph_index(c).expect("a glyph");
-                f32::from(face.glyph_hor_advance(g).expect("an advance"))
+                let g = charmap.map(c).expect("a glyph");
+                metrics.advance_width(g).expect("an advance")
             })
-            .sum();
-        units * pt / f32::from(face.units_per_em())
+            .sum()
     }
 
     /// Each side tab's label, at the 10 pt text floor (HIG 01 O4, 03:M-B),
