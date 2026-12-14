@@ -342,3 +342,29 @@ fn quitting_writes_the_frame_the_drag_left(cx: &mut TestAppContext) {
         Some((810., 560.))
     );
 }
+
+/// Closing the window and opening it again from the Dock before the pause
+/// is up: the new window's keeper takes over, and the old one's frame is
+/// still written.
+#[gpui_kit::test]
+fn a_window_reopened_mid_pause_keeps_the_old_frame(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().expect("a data folder");
+    let first = cx.add_window(|_, _| Blank);
+    let path = dir.path().to_path_buf();
+    cx.update(|cx| window_frame::keep(first.into(), path.clone(), cx));
+    {
+        let vcx = &mut VisualTestContext::from_window(first.into(), cx);
+        vcx.simulate_resize(size(px(820.), px(570.)));
+        vcx.run_until_parked();
+    }
+    assert_eq!(saved_frame(dir.path()), None);
+
+    let second = cx.add_window(|_, _| Blank);
+    cx.update(|cx| window_frame::keep(second.into(), path, cx));
+    cx.run_until_parked();
+    assert_eq!(
+        saved_frame(dir.path()).map(|f| (f.width, f.height)),
+        Some((820., 570.)),
+        "the first window's last frame is written when the second takes over"
+    );
+}
