@@ -486,8 +486,8 @@ impl MainView {
                 use blyg_core::PickerTyping as T;
                 let opt = |t: T, label: &'static str| {
                     let on = now == t;
-                    // --- a11y --- one toggle per choice, the chosen on.
-                    crate::a11y::toggle(
+                    // --- a11y --- one radio per choice, the chosen on.
+                    crate::a11y::radio(
                         SharedString::from(format!("blyg-settings.picker-{}", t.as_str())),
                         label,
                         on,
@@ -501,7 +501,10 @@ impl MainView {
                 };
                 d.child(label("[[ PICKER · where you type to search"))
                     .child(
-                        div()
+                        crate::a11y::radio_group(
+                            "blyg-settings.picker",
+                            "Where you type to search in the picker",
+                        )
                             .flex()
                             .gap(px(16.))
                             .child(opt(T::Auto, "automatic (the editor)"))

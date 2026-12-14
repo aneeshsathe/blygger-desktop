@@ -437,9 +437,9 @@ impl MainView {
         let rows = MarkRead::ALL.into_iter().map(|m| {
             let on = now == m;
             let id = format!("count-read-{}", m.as_str());
-            // --- a11y --- one toggle per choice, the chosen on.
+            // --- a11y --- one radio per choice, the chosen on.
             let chip =
-                crate::a11y::toggle(SharedString::from(format!("settings.{id}")), m.label(), on)
+                crate::a11y::radio(SharedString::from(format!("settings.{id}")), m.label(), on)
                     .debug_selector(move || id.clone())
                     .flex_none()
                     .px(px(10.))
@@ -480,7 +480,13 @@ impl MainView {
                         .text_color(p.muted)
                         .child(COUNT_READ),
                 )
-                .children(rows)
+                .child(
+                    crate::a11y::radio_group("settings.count-read", "Count an entry as read")
+                        .flex()
+                        .flex_col()
+                        .gap(px(6.))
+                        .children(rows),
+                )
                 .child(crate::app::settings_page::note(&p, SAVED_ON_BLYG))
                 .into_any_element(),
         )

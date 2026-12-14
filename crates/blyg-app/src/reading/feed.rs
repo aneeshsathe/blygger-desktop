@@ -162,9 +162,9 @@ impl MainView {
         let p = self.palette.on_page();
         let corner = self.theme.corner(5.);
         // `group`: the control's name, for the label's selector (tests).
-        // --- a11y --- each segment a toggle, the chosen one on.
+        // --- a11y --- each segment a radio, the chosen one on.
         let seg = |group: &'static str, id: String, label: &'static str, on: bool| {
-            crate::a11y::toggle(SharedString::from(id.replacen('-', ".", 1)), label, on)
+            crate::a11y::radio(SharedString::from(id.replacen('-', ".", 1)), label, on)
                 .debug_selector(move || id.clone())
                 .px(px(9.))
                 .py(px(2.))
@@ -181,7 +181,7 @@ impl MainView {
                 )
         };
         let group = |id: &'static str, name: &'static str| {
-            crate::a11y::group(id, name)
+            crate::a11y::radio_group(id, name)
                 .flex()
                 .p(px(2.))
                 .gap(px(2.))
@@ -234,7 +234,10 @@ impl MainView {
         let p = self.palette;
         let theme = &*self.theme;
         let now = self.reading.feed.order;
-        let mut col = div().flex().flex_col().gap(px(6.));
+        let mut col = crate::a11y::radio_group("settings.reader-order", "Reader order")
+            .flex()
+            .flex_col()
+            .gap(px(6.));
         // The reading header's words, in its order (`ReaderOrder::label`,
         // the studio's): one name for each order wherever it's chosen.
         for o in ReaderOrder::ALL {
@@ -247,39 +250,42 @@ impl MainView {
                     .items_center()
                     .gap(px(6.))
                     .child(
-                        // --- a11y --- one toggle per order, the chosen on.
-                        crate::a11y::toggle(
-                            SharedString::from(format!("settings.{id}")),
-                            label,
-                            on,
-                        )
-                        .debug_selector(move || id.clone())
-                        .flex_none()
-                        .px(px(10.))
-                        .py(px(3.))
-                        .flex()
-                        .items_center()
-                        .gap(px(5.))
-                        .map(|d| crate::theme_ext::chip(d, theme, on))
-                        .cursor_pointer()
-                        .hover(|s| s.border_color(p.accent).bg(p.hover()))
-                        .child(if on { "●" } else { "○" })
-                        .child(
-                            div()
-                                .debug_selector(move || format!("reader-order-label-{label}"))
-                                .child(label),
-                        )
-                        .on_click(cx.listener(move |this, _, _, cx| this.set_reader_order(o, cx))),
+                        // --- a11y --- one radio per order, the chosen on.
+                        crate::a11y::radio(SharedString::from(format!("settings.{id}")), label, on)
+                            .debug_selector(move || id.clone())
+                            .flex_none()
+                            .px(px(10.))
+                            .py(px(3.))
+                            .flex()
+                            .items_center()
+                            .gap(px(5.))
+                            .map(|d| crate::theme_ext::chip(d, theme, on))
+                            .cursor_pointer()
+                            .hover(|s| s.border_color(p.accent).bg(p.hover()))
+                            .child(if on { "●" } else { "○" })
+                            .child(
+                                div()
+                                    .debug_selector(move || format!("reader-order-label-{label}"))
+                                    .child(label),
+                            )
+                            .on_click(
+                                cx.listener(move |this, _, _, cx| this.set_reader_order(o, cx)),
+                            ),
                     )
                     .child(crate::app::settings_page::side_note(&p, o.hint())),
             );
         }
-        col.child(crate::app::settings_page::note(
-            &p,
-            "The Feed's order, also chosen in the reading header. Hoppers, Saved, trails \
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .child(col)
+            .child(crate::app::settings_page::note(
+                &p,
+                "The Feed's order, also chosen in the reading header. Hoppers, Saved, trails \
              and Raw keep their own order. Saved on your blyg when it keeps the setting \
              (blygger-studio 0.68 or later), else on this computer.",
-        ))
-        .into_any_element()
+            ))
+            .into_any_element()
     }
 }

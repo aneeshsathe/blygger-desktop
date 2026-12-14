@@ -326,8 +326,8 @@ impl MainView {
         let p = self.palette.on_page();
         let seg = |m: ReadMode| {
             let on = self.reading.mode == m;
-            // --- a11y --- a toggle with its key (HIG 01:A2).
-            crate::a11y::toggle(
+            // --- a11y --- a radio with its key (HIG 01:A2).
+            crate::a11y::radio(
                 SharedString::from(format!("reading.mode-{}", m.as_str())),
                 m.label(),
                 on,
@@ -352,7 +352,7 @@ impl MainView {
             })
             .on_click(cx.listener(move |this, _, window, cx| this.set_read_mode(m, window, cx)))
         };
-        crate::a11y::group("reading.mode", "Read as")
+        crate::a11y::radio_group("reading.mode", "Read as")
             .flex()
             .p(px(2.))
             .gap(px(2.))

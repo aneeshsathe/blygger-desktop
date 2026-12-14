@@ -411,10 +411,24 @@ fn settings_choices_of_one_are_radio_groups(cx: &mut TestAppContext) {
         "settings.sounds",
         "settings.reader-order",
         "settings.author-site",
-        "settings.agentic-writer-provider",
     ] {
         ax_one_chosen_radio(&t, group);
     }
+    // The Agentic feed's providers: a radio group, one per enabled
+    // provider (here only the writing default), the chosen one on.
+    assert_eq!(
+        ax(&t, "settings.agentic-writer-provider")["role"],
+        "RadioGroup"
+    );
+    let providers = ax_under(&t, "settings.agentic-writer-provider", "RadioButton");
+    assert_eq!(
+        providers
+            .iter()
+            .filter(|(_, r)| r["toggled"] == "True")
+            .count(),
+        1,
+        "{providers:?}"
+    );
     let ids: Vec<String> = ax_element_ids(&t)
         .into_iter()
         .filter(|id| id.contains("settings."))
@@ -438,4 +452,18 @@ fn the_connect_sheets_ways_are_radios(cx: &mut TestAppContext) {
         .find(|(_, r)| r["label"] == "API token")
         .expect("the token way");
     assert_eq!(token.1["toggled"], "False", "{}", token.1);
+    let at = crate::test_wait::still(cx, "connect-by-token").center();
+    cx.simulate_click(at, Modifiers::none());
+    crate::test_wait::settle(cx);
+    let t = ax_tree(cx);
+    ax_one_chosen_radio(&t, "connect.ways");
+    let token = ax_under(&t, "connect.ways", "RadioButton")
+        .into_iter()
+        .find(|(_, r)| r["label"] == "API token")
+        .expect("the token way");
+    assert_eq!(
+        token.1["toggled"], "True",
+        "pressed, it's the way: {}",
+        token.1
+    );
 }

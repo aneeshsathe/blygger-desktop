@@ -317,9 +317,9 @@ impl MainView {
     pub(crate) fn render_reader_view_settings(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette;
         let theme = &*self.theme;
-        // --- a11y --- each choice a toggle, the chosen one on.
+        // --- a11y --- each choice a radio in its group, the chosen one on.
         let chip = |id: SharedString, label: &'static str, on: bool| {
-            crate::a11y::toggle(SharedString::from(format!("settings.{id}")), label, on)
+            crate::a11y::radio(SharedString::from(format!("settings.{id}")), label, on)
                 .debug_selector(move || id.to_string())
                 .px(px(10.))
                 .py(px(3.))
@@ -328,7 +328,7 @@ impl MainView {
                 .hover(|s| s.border_color(p.accent).bg(p.hover()))
                 .child(label)
         };
-        use crate::app::settings_page::{chips, note, row};
+        use crate::app::settings_page::{note, radios, row};
         let on = self.prefs.author_site;
         let site_row = row(
             &p,
@@ -338,7 +338,7 @@ impl MainView {
                     .flex_col()
                     .gap(px(4.))
                     .child(
-                        chips()
+                        radios("settings.author-site", "Open posts in")
                             .child(chip("author-site-off".into(), "Burrow's reader", !on).on_click(
                                 cx.listener(|this, _, window, cx| {
                                     this.set_author_site(false, window, cx)
@@ -364,22 +364,27 @@ impl MainView {
             Load::Ready(s) => {
                 let line = |reader: bool, title: &'static str| {
                     let cur = if reader { s.reader } else { s.page }.unwrap_or_default();
-                    chips()
-                        .child(div().text_size(px(11.)).text_color(p.muted).child(title))
-                        .children(ChangelogDisplay::ALL.into_iter().map(|d| {
-                            let id = format!(
-                                "changelog-{}-{}",
-                                if reader { "reader" } else { "page" },
-                                d.as_str()
-                            );
-                            chip(id.into(), d.label(), cur == d)
-                                .tooltip(move |_, cx| {
-                                    cx.new(|_| super::Tip(d.hint().into())).into()
-                                })
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.save_changelog_display(reader, d, cx)
-                                }))
-                        }))
+                    radios(
+                        if reader {
+                            "settings.changelog-reader"
+                        } else {
+                            "settings.changelog-page"
+                        },
+                        title,
+                    )
+                    .child(div().text_size(px(11.)).text_color(p.muted).child(title))
+                    .children(ChangelogDisplay::ALL.into_iter().map(|d| {
+                        let id = format!(
+                            "changelog-{}-{}",
+                            if reader { "reader" } else { "page" },
+                            d.as_str()
+                        );
+                        chip(id.into(), d.label(), cur == d)
+                            .tooltip(move |_, cx| cx.new(|_| super::Tip(d.hint().into())).into())
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.save_changelog_display(reader, d, cx)
+                            }))
+                    }))
                 };
                 div()
                     .flex()

@@ -416,7 +416,7 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = self.palette.on_page();
-        crate::a11y::group(crate::a11y::keyed("responses.on-page", &id.0), ON_PAGE)
+        crate::a11y::radio_group(crate::a11y::keyed("responses.on-page", &id.0), ON_PAGE)
             .debug_selector(move || format!("responses-{gi}"))
             .flex()
             .flex_none()
@@ -435,8 +435,8 @@ impl MainView {
                     .enumerate()
                     .map(|(i, (label, mode, chosen))| {
                         let id = id.clone();
-                        // --- a11y --- one toggle per choice, the chosen on.
-                        crate::a11y::toggle(
+                        // --- a11y --- one radio per choice, the chosen on.
+                        crate::a11y::radio(
                             crate::a11y::keyed("responses.on-page", format_args!("{}-{i}", id.0)),
                             label.clone(),
                             chosen,

@@ -299,10 +299,11 @@ fn the_docked_chrome_is_a_named_toolbar(cx: &mut TestAppContext) {
         .iter()
         .filter_map(|(_, b)| b["label"].as_str())
         .collect();
-    for name in ["Back", "Forward", "Reload", "Open in default browser"] {
+    // ↻ is Stop while the page loads.
+    for name in ["Back", "Forward", "Reload|Stop", "Open in default browser"] {
         let (_, b) = buttons
             .iter()
-            .find(|(_, b)| b["label"] == name)
+            .find(|(_, b)| name.split('|').any(|n| b["label"] == n))
             .unwrap_or_else(|| panic!("{name}: {names:?}"));
         assert!(ax_pressable(b), "{name}");
     }

@@ -696,7 +696,7 @@ impl MainView {
                       tip: &'static str| {
             crate::a11y::button(id, name).map(|d| chrome_style(d, &p, sel, label, enabled, tip))
         };
-        let chrome = crate::a11y::toolbar("site.chrome", "The post's page")
+        let chrome = crate::a11y::toolbar("site-view.chrome", "The post's page")
             .map(|d| chrome_bar_style(d, &p, pg))
             .when(stream, |d| d.pr(px(64.)))
             // Clicks on the chrome take the keyboard back from the page.
@@ -711,13 +711,20 @@ impl MainView {
                     .map(|t| div().flex_none().mr(px(6.)).child(t)),
             )
             .child(
-                button("site-back", "site.back", "Back", "←", pg.can_back, "Back")
-                    .on_click(cx.listener(|this, _, _, cx| this.site_nav(Nav::Back, cx))),
+                button(
+                    "site-back",
+                    "site-view.back",
+                    "Back",
+                    "←",
+                    pg.can_back,
+                    "Back",
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.site_nav(Nav::Back, cx))),
             )
             .child(
                 button(
                     "site-forward",
-                    "site.forward",
+                    "site-view.forward",
                     "Forward",
                     "→",
                     pg.can_forward,
@@ -728,7 +735,7 @@ impl MainView {
             .child(
                 button(
                     "site-reload",
-                    "site.reload",
+                    "site-view.reload",
                     if pg.loading { "Stop" } else { "Reload" },
                     if pg.loading { "✕" } else { "↻" },
                     has_page,
@@ -748,7 +755,7 @@ impl MainView {
             }))
             .child(div().w(px(4.)))
             .child(
-                crate::a11y::toggle("site.shield", "Content blocking", shield_on)
+                crate::a11y::toggle("site-view.shield", "Content blocking", shield_on)
                     .map(|d| {
                         chrome_style(
                             d,
@@ -773,7 +780,7 @@ impl MainView {
             .child(
                 button(
                     "site-open-browser",
-                    "site.open-browser",
+                    "site-view.open-browser",
                     "Open in default browser",
                     "↗",
                     has_page,
@@ -837,9 +844,9 @@ impl MainView {
         }
         page_url(&o.item)?;
         let on = matches!(shows, Shows::Site(_)) && embeddable();
-        // --- a11y --- a pair of toggles, the one shown on.
+        // --- a11y --- a pair of radios, the one shown on.
         let seg = |id: &'static str, label: &'static str, active: bool| {
-            crate::a11y::toggle(SharedString::from(format!("reading.{id}")), label, active)
+            crate::a11y::radio(SharedString::from(format!("reading.{id}")), label, active)
                 .debug_selector(move || id.into())
                 .px(px(7.))
                 .py(px(1.))
@@ -850,7 +857,7 @@ impl MainView {
                 .child(label)
         };
         Some(
-            div()
+            crate::a11y::radio_group("reading.site-shows", "Show the post in")
                 .flex()
                 .items_center()
                 .gap(px(2.))
