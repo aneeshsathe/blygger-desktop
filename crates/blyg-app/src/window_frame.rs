@@ -11,7 +11,7 @@
 //! bounds. Which screen and post the window shows is not restored here (the
 //! HIG plan's Q4).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use blyg_core::state::{AppState, WindowFrame};
@@ -96,17 +96,22 @@ fn screens(cx: &App) -> Vec<Screen> {
 }
 
 /// What `state.json` keeps of a window's bounds (its restore frame when
-/// maximized or full screen) on `display`.
-pub(crate) fn frame_of(bounds: WindowBounds, display: Option<String>) -> WindowFrame {
+/// maximized or full screen) on `display`. `None` for a frame that isn't
+/// finite: JSON writes NaN as `null`, which doesn't load, and the whole
+/// state would be lost with it.
+pub(crate) fn frame_of(bounds: WindowBounds, display: Option<String>) -> Option<WindowFrame> {
     let b = bounds.get_bounds();
-    WindowFrame {
+    let finite = [b.origin.x, b.origin.y, b.size.width, b.size.height]
+        .into_iter()
+        .all(|p| f32::from(p).is_finite());
+    finite.then(|| WindowFrame {
         x: b.origin.x.into(),
         y: b.origin.y.into(),
         width: b.size.width.into(),
         height: b.size.height.into(),
         display,
         maximized: matches!(bounds, WindowBounds::Maximized(_)),
-    }
+    })
 }
 
 /// Where a saved frame reopens among the connected `screens` (the main one
@@ -189,9 +194,17 @@ fn fit(frame: Bounds<Pixels>, area: Bounds<Pixels>) -> Bounds<Pixels> {
 /// Where `open_main` opens the main window: the frame saved in `state.json`
 /// (in the app's data dir), placed on a connected display, else centred at
 /// the first-launch size on the main display.
-pub(crate) fn opening(cx: &App) -> Opening {
-    data_dir(cx)
-        .and_then(|d| AppState::load(&d).window_frame)
+pub(crate) fn opening(cx: &mut App) -> Opening {
+    let dir = data_dir(cx);
+    opening_from(dir.as_deref(), cx)
+}
+
+/// [`opening`] with the data dir given. A keeper still watching a closed
+/// window writes its last frame first, so a window reopened from the Dock
+/// within [`SAVE_AFTER`] opens where the old one was left.
+pub(crate) fn opening_from(dir: Option<&Path>, cx: &mut App) -> Opening {
+    flush(cx);
+    dir.and_then(|d| AppState::load(d).window_frame)
         .and_then(|saved| restore_bounds(&saved, &screens(cx), COORDS))
         .unwrap_or_else(|| {
             let (w, h) = FIRST_SIZE;
@@ -235,15 +248,20 @@ impl Global for Kept {}
 /// watching a window (one closed and reopened from the Dock) writes its
 /// last frame first, so a pause it was waiting out isn't lost.
 pub(crate) fn keep(window: AnyWindowHandle, data_dir: PathBuf, cx: &mut App) {
-    if let Some(old) = cx.try_global::<Kept>().map(|k| k.keeper.clone()) {
-        old.update(cx, |old, _| old.write());
-    }
+    flush(cx);
     let keeper = window.update(cx, |_, window, cx| {
         cx.new(|cx| FrameKeeper::new(data_dir, window, cx))
     });
     match keeper {
         Ok(keeper) => cx.set_global(Kept { keeper }),
         Err(e) => eprintln!("blygger: can't keep the window's frame: {e}"),
+    }
+}
+
+/// Write the kept window's frame now, if it has one `state.json` lacks.
+fn flush(cx: &mut App) {
+    if let Some(keeper) = cx.try_global::<Kept>().map(|k| k.keeper.clone()) {
+        keeper.update(cx, |keeper, _| keeper.write());
     }
 }
 
@@ -302,9 +320,10 @@ impl FrameKeeper {
     }
 }
 
-/// `window`'s frame and display now, or `None` while it's on no display.
+/// `window`'s frame and display now, or `None` while it's on no display
+/// (or its frame isn't finite).
 fn frame_now(window: &Window, cx: &App) -> Option<WindowFrame> {
     let display = window.display(cx)?;
     let uuid = display.uuid().ok().map(|u| u.to_string());
-    Some(frame_of(window.window_bounds(), uuid))
+    frame_of(window.window_bounds(), uuid)
 }

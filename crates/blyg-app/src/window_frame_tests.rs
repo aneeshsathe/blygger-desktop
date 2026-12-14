@@ -5,8 +5,8 @@
 
 use blyg_core::state::{AppState, WindowFrame};
 use gpui_kit::{
-    AppContext, Bounds, Context, DisplayId, IntoElement, Pixels, Render, TestAppContext, VisualTestContext,
-    Window, WindowBounds, div, point, px, size,
+    AppContext, Bounds, Context, DisplayId, IntoElement, Pixels, Render, TestAppContext,
+    VisualTestContext, Window, WindowBounds, div, point, px, size,
 };
 
 use crate::window_frame::{self, Coords, Opening, Screen};
