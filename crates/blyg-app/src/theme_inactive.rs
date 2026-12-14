@@ -99,12 +99,8 @@ impl Palette {
         // The title-bar ink: drawn toward the bar, as far as it still reads
         // there and on the active button's ground (which the bar derives
         // from it), and that ground still shows.
-        p.bar_ink = quietest(BAR_INK_TOWARD_BAR, |t| {
-            let mut c = p;
-            c.bar_ink = readable(mix(self.bar_ink, self.bar, t), self.bar, TEXT);
-            (c.grounds_apart(self) && c.bar_buttons_read()).then_some(c.bar_ink)
-        })
-        .unwrap_or(self.bar_ink);
+        p.bar_ink = quietest(BAR_INK_TOWARD_BAR, |t| self.title_ink_step(&p, t))
+            .unwrap_or(self.bar_ink);
 
         // The accents, greyed, then made to read wherever they are text:
         // links on the page, the reader's paper and quote boxes, a selected
@@ -123,6 +119,20 @@ impl Palette {
         }
         p.side_accent = reads_on(grey(self.side_accent, ACCENT_SATURATION), &mut side_grounds);
         p
+    }
+
+    /// The title-bar ink drawn `t` of the way toward the bar, on `p` (this
+    /// palette part-quieted), if the bar still works with it.
+    fn title_ink_step(&self, p: &Palette, t: f32) -> Option<Hsla> {
+        let mut c = *p;
+        c.bar_ink = readable(mix(self.bar_ink, self.bar, t), self.bar, TEXT);
+        (c.grounds_apart(self) && c.bar_buttons_read()).then_some(c.bar_ink)
+    }
+
+    /// The title-bar ink drawn `t` of the way toward the bar in this
+    /// palette's quiet version, or `None` when the bar refuses that step.
+    pub(crate) fn title_ink_at(&self, t: f32) -> Option<Hsla> {
+        self.title_ink_step(&self.unemphasized(), t)
     }
 
     /// The grounds that must stand apart still do, at least as well as the
@@ -174,14 +184,20 @@ fn quietest<T>(most: f32, mut try_at: impl FnMut(f32) -> Option<T>) -> Option<T>
     (1..=steps).rev().find_map(|i| try_at(i as f32 * 0.05))
 }
 
+/// `theme` as an inactive window draws it: its palette
+/// [unemphasized](Palette::unemphasized), so the ornaments that read the
+/// theme's palette go quiet with the rest.
+pub fn quiet(theme: &Theme) -> Theme {
+    let mut quiet = theme.clone();
+    quiet.palette = theme.palette.unemphasized();
+    quiet
+}
+
 /// `theme` as a window draws it: its own when the window is `active`, else
-/// with its palette [unemphasized](Palette::unemphasized), so the ornaments
-/// that read the theme's palette go quiet with the rest.
+/// [`quiet`].
 pub fn for_window(theme: Arc<Theme>, active: bool) -> Arc<Theme> {
     if active {
         return theme;
     }
-    let mut quiet = (*theme).clone();
-    quiet.palette = theme.palette.unemphasized();
-    Arc::new(quiet)
+    Arc::new(quiet(&theme))
 }
