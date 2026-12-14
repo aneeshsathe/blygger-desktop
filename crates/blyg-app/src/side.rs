@@ -29,8 +29,12 @@ use std::path::PathBuf;
 use super::*;
 use crate::scenes::Scene;
 
-/// The tab bar's width.
-pub const TAB_BAR_W: f32 = 34.;
+/// The tab bar's width: room for the longest label ("Nearby") at
+/// [`TAB_LABEL_PT`] past the 2 pt accent edge (34 held it only at 8.5 pt).
+pub const TAB_BAR_W: f32 = 40.;
+
+/// A side tab's label size: the 10 pt text floor (HIG 01 O4).
+const TAB_LABEL_PT: f32 = 10.;
 
 /// A drawer's draggable left edge (or a divider), in points.
 pub const EDGE_W: f32 = 5.;
@@ -423,7 +427,15 @@ impl MainView {
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                     .tooltip(move |_, cx| cx.new(|_| crate::app::reading::Tip(tip.clone())).into())
                     .child(div().text_size(px(14.)).line_height(px(16.)).child(glyph))
-                    .child(div().text_size(px(8.5)).child(label))
+                    .child(
+                        div()
+                            .debug_selector(move || format!("{id}-label"))
+                            .text_size(px(TAB_LABEL_PT))
+                            // A font too wide for the bar overflows (which the
+                            // side tab test sees) rather than breaking the word.
+                            .whitespace_nowrap()
+                            .child(label),
+                    )
             };
         let notes_tip = format!("Notes · {}", crate::keymap::hint("⇧⌘N"));
         let nearby_tip = format!("Nearby thoughts · {}", crate::keymap::hint("⌥⌘U"));

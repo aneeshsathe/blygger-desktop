@@ -102,9 +102,15 @@ mod ui {
     use blyg_core::LocalId;
     use gpui_kit::{Modifiers, MouseButton, TestAppContext, point, px, size};
 
+    use std::borrow::Cow;
+
+    use skrifa::MetadataProvider;
+    use skrifa::instance::{LocationRef, Size};
+
     use crate::app::side::PREVIEW_DEFAULT;
     use crate::app::studio::ViewMode;
     use crate::app::trails_tests::{settle, setup};
+    use crate::prefs::FontChoice;
 
     /// ⌘E's preview beside the editor: the divider between them drags (the
     /// editor keeps its minimum), and a double-click centres it.
@@ -165,6 +171,95 @@ mod ui {
             view.read_with(cx, |v, _| v.side.preview_left),
             PREVIEW_DEFAULT
         );
+    }
+
+    /// The chrome fonts a side tab's label is drawn in: Inter (the default,
+    /// and whenever the user picks an interface font) and each built-in
+    /// theme's `font-chrome` (fortress: Menlo, Consolas on Windows;
+    /// portolan: ET Book).
+    fn chrome_fonts() -> Vec<FontChoice> {
+        let themes = crate::theme::builtins();
+        let mut out = vec![crate::prefs::UI_FONTS[0]];
+        for id in themes.registry.ids() {
+            if let Some(f) = themes.get(&id).font_chrome
+                && !out.iter().any(|o| o.family == f.family)
+            {
+                out.push(f);
+            }
+        }
+        out
+    }
+
+    /// `text`'s width in `font` at `pt`, from the font file's own advances.
+    /// GPUI's test text system gives every letter 0.6 em whatever the font
+    /// (loading the shipped fonts, as `fonts::ensure` does, changes nothing
+    /// there), so the window's layout can't tell Menlo from Inter.
+    fn real_width(font: FontChoice, text: &str, pt: f32) -> f32 {
+        let data: Cow<'static, [u8]> = match font.bundled {
+            Some(b) => Cow::Borrowed(b.files()[0]),
+            None => {
+                let path = match font.family {
+                    "Menlo" => "/System/Library/Fonts/Menlo.ttc",
+                    "Consolas" => r"C:\Windows\Fonts\consola.ttf",
+                    other => panic!("a theme's chrome font, {other}: name its file here"),
+                };
+                Cow::Owned(std::fs::read(path).unwrap_or_else(|e| panic!("{path}: {e}")))
+            }
+        };
+        // Face 0: Menlo is a collection (`.ttc`), the others single fonts.
+        let font = skrifa::FontRef::from_index(&data, 0).expect("a font");
+        let charmap = font.charmap();
+        let metrics = font.glyph_metrics(Size::new(pt), LocationRef::default());
+        text.chars()
+            .map(|c| {
+                let g = charmap.map(c).expect("a glyph");
+                metrics.advance_width(g).expect("an advance")
+            })
+            .sum()
+    }
+
+    /// Each side tab's label, at the 10 pt text floor (HIG 01 O4, 03:M-B),
+    /// fits inside its tab on one line, past the 2 pt accent edge, in every
+    /// chrome font. At 34 pt the bar held "Nearby" only at 8.5 pt.
+    #[gpui_kit::test]
+    fn the_side_tab_labels_fit_their_column(cx: &mut TestAppContext) {
+        let (view, _fake, cx) = setup(cx);
+        view.update_in(cx, |v, window, cx| {
+            v.open(&LocalId("01J9QK3".into()), window, cx)
+        });
+        settle(cx);
+        let fonts = chrome_fonts();
+        assert!(fonts.len() >= 3, "Inter, Menlo and ET Book: {fonts:?}");
+        for (id, label_id, text) in [
+            ("side-tab-notes", "side-tab-notes-label", "Notes"),
+            ("side-tab-nearby", "side-tab-nearby-label", "Nearby"),
+        ] {
+            let tab = cx.debug_bounds(id).unwrap_or_else(|| panic!("{id}"));
+            let label = cx
+                .debug_bounds(label_id)
+                .unwrap_or_else(|| panic!("{label_id}"));
+            assert!(
+                label.left() >= tab.left() + px(2.) && label.right() <= tab.right(),
+                "{id}'s label {label:?} overflows its tab {tab:?}"
+            );
+            // On one line: a word too wide for the bar wraps mid-word
+            // ("Nearb|y") rather than overflowing, which the bounds above
+            // can't see. Two lines at 10 pt are over 20 pt tall.
+            assert!(
+                label.size.height < px(20.),
+                "{id}'s label {label:?} wraps in its tab {tab:?}"
+            );
+            // The same room, against each chrome font's real letters.
+            let room = f32::from(tab.size.width) - 2.;
+            for f in &fonts {
+                let w = real_width(*f, text, 10.);
+                assert!(
+                    w <= room,
+                    "{text} in {} at 10 pt is {w:.2} pt, past the {room} pt {id} holds",
+                    f.family
+                );
+            }
+        }
     }
 
     /// Focus mode hides the tab bar; leaving it brings the bar back.
