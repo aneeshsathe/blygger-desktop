@@ -1165,7 +1165,9 @@ impl MainView {
                     };
                     crate::a11y::button("browse.clear", label)
                         .map(|d| self.chip_on(d, label))
-                        .when(confirm, |d| d.border_color(p.over).text_color(p.over))
+                        .when(confirm, |d| {
+                            d.border_color(p.over).text_color(p.over_text())
+                        })
                         .on_click(cx.listener(|this, _, _, cx| this.clear_browse_history(cx)))
                 }))
             })

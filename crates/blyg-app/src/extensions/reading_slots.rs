@@ -451,7 +451,7 @@ impl MainView {
         let content = match &s.phase {
             Phase::Choose => self.render_slots_rows(s, cx),
             Phase::Loading(n) => self.render_slots_status(s, *n, "…", p.muted),
-            Phase::Failed(n, m) => self.render_slots_status(s, *n, m, p.warn),
+            Phase::Failed(n, m) => self.render_slots_status(s, *n, m, p.warn_text()),
             Phase::Shown(n, sheet) => self.render_slots_shown(s, *n, sheet, cx),
         };
         let gen_ = self.ext.slots.sheet_gen;

@@ -369,7 +369,7 @@ impl MainView {
                     div()
                         .mt(px(4.))
                         .text_size(px(12.))
-                        .text_color(p.amber)
+                        .text_color(p.amber_text())
                         .child(e),
                 )
             })
@@ -711,7 +711,7 @@ impl MainView {
                         .child(gpui_kit::base::input::Input::new(input)),
                 )
                 .when_some(error, |d, e| {
-                    d.child(div().mt(px(6.)).text_color(p.over).child(e))
+                    d.child(div().mt(px(6.)).text_color(p.over_text()).child(e))
                 })
                 .child(
                     div()

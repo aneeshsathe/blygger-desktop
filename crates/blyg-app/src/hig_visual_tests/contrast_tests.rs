@@ -1,29 +1,41 @@
 //! O1, contrast: the text/ground pairs listed in [`pairs`] read, in every
 //! built-in theme.
 //!
-//! The law (HIG `accessibility § Vision`, the WCAG AA table; the plan's
-//! "Muted text" decision): text below 18 pt and not bold is at least 4.5:1,
-//! muted text included (dates, hints, counts and labels are 9.5–12 pt).
-//! Large or bold text may be 3:1, but no pair listed here is drawn that
-//! way. Grounds that must stand apart (a selected row, an active button, a
-//! swatch's edge) keep their own minimums.
+//! The law is the HIG's contrast table (`accessibility § Vision`; the
+//! plan's "Muted text" decision), by size class: text below 18 pt and not
+//! bold ([`Need::Text`]) is at least 4.5:1, muted text included (dates,
+//! hints, counts and labels are 9.5–12 pt); text at 18 pt or larger, or
+//! bold at any size ([`Need::Large`]), is at least 3:1. That is the HIG's
+//! table, not WCAG's, whose large text is 18 pt or 14 pt bold: a bold
+//! label under 14 pt passes here at 3:1 and would need 4.5:1 under WCAG.
+//! Each pair names the class it is drawn in; every pair listed today is
+//! small regular text, so all are `Text` (a pair drawn large or bold takes
+//! `Large`, never a lower hand-written minimum). Grounds that must stand
+//! apart (a selected row, an active button, a swatch's edge) keep their
+//! own minimums.
 //!
 //! What it covers: the palette's text tokens on the grounds they are drawn
-//! on, the derived palettes (`on_side`, `on_sel`, `on_bar`, `on_status`,
-//! `page_sel`, `panel`, `well`, the badges), and the status colours drawn
-//! raw as text on the page (`over`, `warn`, `amber`, `green`) or as marks
-//! behind ink (`ins`, `del`). A translucent foreground is laid over its
-//! ground before measuring; every ground must be opaque. What it doesn't:
-//! a colour dimmed where it is drawn (`text_dimming_tests.rs` keeps those from
-//! growing), text on a ground a theme can't name (a WebView page, an
-//! image), and Increase Contrast, which Burrow doesn't read yet: 03:M-D
-//! adds the variant palette and runs these pairs over it at its own
-//! threshold, beside `violations`.
+//! on, the derived palettes and grounds (`on_side`, `on_sel`, `on_bar`,
+//! `on_status`, `page_sel`, `panel`, `well`, `pick`, `hover`,
+//! `focus_wash`, the badges), the status colours as text through their
+//! helpers (`over_text`, `warn_text`, `amber_text`, `green_text`) on every
+//! page ground (`status_text_tests.rs` keeps the raw tokens out of
+//! `.text_color`), and the status colours as marks behind ink (`ins`,
+//! `del`). The reader's page for Paper and Ink is the fallback stylesheet,
+//! not the palette; `the_plain_readers_colours_are_the_palettes` holds the
+//! two to the same colours, so the reader pairs measure what's drawn. A
+//! translucent foreground is laid over its ground before measuring; every
+//! ground must be opaque. What it doesn't: a colour dimmed where it is
+//! drawn (`text_dimming_tests.rs` keeps those from growing), text on a
+//! ground a theme can't name (a blyg's own stylesheet, an image), and
+//! Increase Contrast, which Burrow doesn't read yet: 03:M-D adds the
+//! variant palette and runs these pairs over it at its own threshold,
+//! beside `violations`.
 //!
-//! Today's misses are a shrink-only baseline. The pairs the old test in
-//! `theme.rs` held (`text_reads_on_every_surface_of_every_builtin`, which
-//! asked muted text and links for 3:1) keep that test's minimum as a hard
-//! floor no baseline line can lower.
+//! Misses are a shrink-only baseline (empty since 03:M-A). The pairs the
+//! old test in `theme.rs` held (`text_reads_on_every_surface_of_every_builtin`,
+//! which asked muted text and links for 3:1) keep that test's minimum as a
+//! hard floor no baseline line can lower.
 
 use std::collections::BTreeMap;
 
@@ -36,11 +48,15 @@ const BASELINE_PATH: &str = "crates/blyg-app/fixtures/hig-contrast-baseline.txt"
 
 /// Text below 18 pt regular (HIG accessibility, WCAG AA).
 const TEXT: f32 = 4.5;
+/// Text at 18 pt or larger, or bold at any size (the HIG's table).
+const LARGE: f32 = 3.0;
 
 #[derive(Clone, Copy)]
 enum Need {
     /// Text below 18 pt and not bold.
     Text,
+    /// Text at 18 pt or larger, or bold.
+    Large,
     /// Two grounds (or a hairline and its ground) that must stand apart.
     Apart(f32),
 }
@@ -49,13 +65,14 @@ impl Need {
     fn min(self) -> f32 {
         match self {
             Need::Text => TEXT,
+            Need::Large => LARGE,
             Need::Apart(m) => m,
         }
     }
 }
 
 struct Pair {
-    what: &'static str,
+    what: String,
     fg: Hsla,
     bg: Hsla,
     need: Need,
@@ -70,7 +87,9 @@ fn over(c: Hsla, ground: Hsla) -> Hsla {
     mix(ground, Hsla { a: 1.0, ..c }, c.a)
 }
 
-fn pairs(p: &Palette) -> Vec<Pair> {
+/// The pairs a palette draws. `focus_wash`: the theme draws the focused
+/// Sources row as an accent wash (it has no `row.selected` ornament).
+fn pairs(p: &Palette, focus_wash: bool) -> Vec<Pair> {
     use Need::*;
     let side = p.on_side();
     let sel = p.on_sel();
@@ -80,15 +99,20 @@ fn pairs(p: &Palette) -> Vec<Pair> {
     let (badge_fg, badge_bg) = p.badge();
     let (side_badge_fg, side_badge_bg) = side.badge();
     let (quiet_fg, quiet_bg) = p.quiet_badge();
-    let pair = |what, fg, bg, need, floor| Pair {
-        what,
+    let (tip_bg, tip_ink) = p.tip();
+    // The title bar's active or hovered button (the view tabs, the blyg
+    // switcher), laid over the bar.
+    let bar_active = over(bar.sel, p.bar);
+    let side_hover = side.hover();
+    let pair = |what: &str, fg, bg, need, floor| Pair {
+        what: what.to_string(),
         fg,
         bg,
         need,
         floor,
     };
     let (held, held_mark) = (Some(4.5), Some(3.0));
-    vec![
+    let mut out = vec![
         pair("page ink", p.ink, p.bg, Text, held),
         // Dates, hints and counts on the page: absent from the old test.
         pair("page muted", p.muted, p.bg, Text, None),
@@ -102,11 +126,24 @@ fn pairs(p: &Palette) -> Vec<Pair> {
             Text,
             None,
         ),
+        // A Sources row under the pointer.
+        pair("sidebar hover ink", side.ink, side_hover, Text, None),
+        pair("sidebar hover muted", side.muted, side_hover, Text, None),
         pair("selected-row ink", sel.ink, sel.bg, Text, held),
         pair("selected-row muted", sel.muted, sel.bg, Text, None),
         pair("selected-row accent", sel.accent, sel.bg, Text, None),
         pair("title-bar ink", bar.ink, p.bar, Text, held),
         pair("title-bar labels", bar.muted, p.bar, Text, held_mark),
+        // The active view tab's label, and the blyg switcher (drawn in
+        // the raw `bar_ink`) open or hovered.
+        pair("title-bar active ink", bar.ink, bar_active, Text, None),
+        pair(
+            "blyg switcher on its active ground",
+            p.bar_ink,
+            bar_active,
+            Text,
+            None,
+        ),
         pair("status-bar ink", st.ink, p.status, Text, held),
         pair("status-bar labels", st.muted, p.status, Text, None),
         pair(
@@ -130,17 +167,15 @@ fn pairs(p: &Palette) -> Vec<Pair> {
         pair("page-selected ink", p.ink, ps, Text, held),
         pair("page-selected muted", p.muted, ps, Text, held_mark),
         pair("page-selected accent", p.accent, ps, Text, held_mark),
+        // Menus, popups and the palette: the chosen and hovered rows.
+        pair("muted on a chosen row", p.muted, p.pick(), Text, None),
+        pair("muted on a hovered row", p.muted, p.hover(), Text, None),
         pair("toggle trough muted", p.muted, p.well(), Text, held_mark),
         pair("links on the page", p.accent, p.bg, Text, held_mark),
-        // The reader's WebView takes `--accent` on `--paper` for links.
+        // The reader's WebView takes `--accent` on `--paper` for links…
         pair("reader links", p.accent, p.editor, Text, None),
-        // Status colours drawn raw as text on the page and in sheets
-        // (`.text_color(p.over)` for errors, `p.warn`, `p.amber`,
-        // `p.green` for "Saved").
-        pair("error text on the page", p.over, p.bg, Text, None),
-        pair("warning text on the page", p.warn, p.bg, Text, None),
-        pair("amber text on the page", p.amber, p.bg, Text, None),
-        pair("green text on the page", p.green, p.bg, Text, None),
+        // …and inside a quote box, on `--quote-bg`.
+        pair("reader links in a quote", p.accent, p.quote_bg, Text, None),
         // Diffs: ink on the insert and delete marks.
         pair(
             "ink on an insert mark",
@@ -176,7 +211,9 @@ fn pairs(p: &Palette) -> Vec<Pair> {
         // Stream quote boxes: the quoted text and the footer.
         pair("quote ink", p.ink, p.quote_bg, Text, held),
         pair("quote footer", p.muted, p.quote_bg, Text, held_mark),
-        pair("toast / tooltip ink", p.toast_ink, p.toast, Text, held),
+        pair("toast ink", p.toast_ink, p.toast, Text, held),
+        // Tooltips draw `tip()`'s ink, made to read on the toast ground.
+        pair("tooltip ink", tip_ink, tip_bg, Text, None),
         pair("reader ink", p.ink, p.editor, Text, held),
         pair("reader muted", p.muted, p.editor, Text, held_mark),
         // Grounds that must show against the surface around them.
@@ -201,7 +238,51 @@ fn pairs(p: &Palette) -> Vec<Pair> {
             Apart(1.5),
             Some(1.5),
         ),
-    ]
+    ];
+    // Status text (errors, warnings, "waiting", "Saved") through its
+    // helper, on every ground of the page a message or a row sits on.
+    let grounds = [
+        ("the page", p.bg),
+        ("a panel", p.panel()),
+        ("a page-selected row", ps),
+        ("a hovered row", p.hover()),
+        ("a chosen row", p.pick()),
+    ];
+    for (name, fg) in [
+        ("error", p.over_text()),
+        ("warning", p.warn_text()),
+        ("amber", p.amber_text()),
+        ("green", p.green_text()),
+    ] {
+        for (on, ground) in grounds {
+            out.push(pair(
+                &format!("{name} text on {on}"),
+                fg,
+                ground,
+                Text,
+                None,
+            ));
+        }
+    }
+    if focus_wash {
+        // The focused Sources row: an accent wash on the sidebar, with
+        // the sidebar's text.
+        let wash = side.focus_wash();
+        out.push(pair("focused sources row ink", side.ink, wash, Text, None));
+        out.push(pair(
+            "focused sources row muted",
+            side.muted,
+            wash,
+            Text,
+            None,
+        ));
+    }
+    out
+}
+
+/// Whether a theme draws the focused Sources row as an accent wash.
+fn washes(t: &crate::theme::Theme) -> bool {
+    !t.has(blyg_core::config::theme::Slot::RowSelected)
 }
 
 /// The contrast a pair is drawn at.
@@ -217,8 +298,8 @@ fn violations() -> BTreeMap<String, String> {
     let mut bad = BTreeMap::new();
     let mut floor_broken = Vec::new();
     for id in t.registry.ids() {
-        let p = t.get(&id).palette;
-        for pr in pairs(&p) {
+        let th = t.get(&id);
+        for pr in pairs(&th.palette, washes(&th)) {
             assert!(
                 pr.bg.a >= 1.0,
                 "{id}: {}'s ground is translucent (alpha {})",
@@ -261,14 +342,14 @@ fn text_reads_on_every_surface_of_every_builtin() {
 /// #fffff8 (3.61:1 rounded down), which the old test passed at its 3:1 bar
 /// (it held muted text on the sidebar, which is Paper's page colour, and
 /// never on the page itself). The values are written out, so this holds
-/// after Paper's muted is retuned (03:M-A).
+/// after Paper's muted was retuned (03:M-A, to #6e6a61).
 #[test]
 fn the_oracle_catches_papers_muted_text() {
     use blyg_core::config::theme::Rgba as CoreRgba;
     let mut p = Palette::light();
     p.muted = crate::theme::hsla(CoreRgba(0x8a867cff));
     p.bg = crate::theme::hsla(CoreRgba(0xfffff8ff));
-    let pr = pairs(&p)
+    let pr = pairs(&p, false)
         .into_iter()
         .find(|pr| pr.what == "page muted")
         .expect("the page-muted pair");
@@ -276,4 +357,117 @@ fn the_oracle_catches_papers_muted_text() {
     assert_eq!(format!("{:.2}", (c * 100.).floor() / 100.), "3.61");
     assert!(c >= 3.0, "the old bar let it through");
     assert!(c < pr.need.min(), "the law lets {c:.2} through");
+}
+
+/// The size classes: 3.61:1 is a miss for small regular text and reads for
+/// large or bold text, and a pair at exactly a class's minimum passes.
+#[test]
+fn a_pair_is_held_to_its_size_class() {
+    use blyg_core::config::theme::Rgba as CoreRgba;
+    let c = |v: u32| crate::theme::hsla(CoreRgba(v));
+    let (muted, page) = (c(0x8a867cff), c(0xfffff8ff));
+    let at = |need| Pair {
+        what: String::new(),
+        fg: muted,
+        bg: page,
+        need,
+        floor: None,
+    };
+    let small = at(Need::Text);
+    let large = at(Need::Large);
+    assert!(measure(&small) < small.need.min(), "small regular text");
+    assert!(measure(&large) >= large.need.min(), "large or bold text");
+    assert_eq!((Need::Text.min(), Need::Large.min()), (4.5, 3.0));
+}
+
+/// User themes, from their files, as the app loads them.
+fn user_themes(files: &[(&str, &str)]) -> crate::theme::Themes {
+    let mut r = blyg_core::config::theme::Registry::builtin();
+    for (id, text) in files {
+        r.add_user(id, text, std::path::Path::new(id));
+    }
+    crate::theme::Themes::new(r)
+}
+
+/// A theme of the user's own gets its secondary text made to read
+/// wherever it is drawn as text (03:M-A: `readable()`, as accent and
+/// status text already were), however faint the file sets it: a pale grey
+/// on a light base, a near-black on a dark one, a sidebar and selected row
+/// of its own, and a dark title and status bar whose ink is set too dark.
+/// Every pair naming muted text or labels is held.
+#[test]
+fn a_user_themes_muted_text_is_made_to_read() {
+    let files = [
+        ("faint-light", "base = light\ncolor-muted = #d8d4ca\n"),
+        ("faint-dark", "base = dark\ncolor-muted = #3a3732\n"),
+        (
+            "faint-side",
+            "base = light\ncolor-side = #2f4a2a\ncolor-side-ink = #e9f1dc\n\
+             color-side-muted = #4a6a44\ncolor-sel = #fff8e8\n\
+             color-sel-ink = #1f2a1c\ncolor-sel-muted = #e8e0cc\n",
+        ),
+        (
+            "faint-chrome",
+            "base = light\ncolor-bar = #26356b\ncolor-bar-ink = #3a4a80\n\
+             color-status = #1a2550\ncolor-status-ink = #2a3560\n",
+        ),
+    ];
+    let themes = user_themes(&files);
+    let mut bad = Vec::new();
+    for (id, _) in files {
+        let t = themes.get(id);
+        assert_eq!(t.id, id, "the user theme resolved");
+        for pr in pairs(&t.palette, washes(&t)) {
+            let secondary = pr.what.contains("muted")
+                || pr.what.contains("labels")
+                || pr.what == "quote footer";
+            if secondary && measure(&pr) < pr.need.min() {
+                bad.push(format!("{id} | {}: {:.2}", pr.what, measure(&pr)));
+            }
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "secondary text under 4.5:1:\n{}",
+        bad.join("\n")
+    );
+}
+
+/// The page wins: a user theme whose muted already reads on its light page
+/// keeps it, though its quote box is dark (muted there would have to go
+/// light, and then the page's dates would vanish).
+#[test]
+fn a_user_themes_passing_muted_is_kept_over_a_dark_quote_box() {
+    let themes = user_themes(&[("dark-quotes", "base = light\ncolor-quote-bg = #2a2622\n")]);
+    let light = builtins().get("light").palette;
+    let t = themes.get("dark-quotes");
+    assert_eq!(t.id, "dark-quotes");
+    assert!(
+        contrast(light.muted, t.palette.bg) >= TEXT,
+        "it reads on the page"
+    );
+    assert_eq!(t.palette.muted, light.muted, "kept as the file left it");
+}
+
+/// The reader's page for Paper and Ink is the fallback stylesheet
+/// (`style_cache::builtin_scheme_css`), not the palette: its colours must
+/// be the palette's, or the reader pairs above measure what isn't drawn.
+#[test]
+fn the_plain_readers_colours_are_the_palettes() {
+    let hex = |c: Hsla| {
+        let r = c.to_rgb();
+        let b = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+        format!("#{:02x}{:02x}{:02x}", b(r.r), b(r.g), b(r.b))
+    };
+    for (dark, p) in [(false, Palette::light()), (true, Palette::dark())] {
+        let css = crate::app::studio::style_cache::builtin_scheme_css(dark);
+        for (var, c) in [
+            ("--paper", p.editor),
+            ("--muted", p.muted),
+            ("--accent", p.accent),
+        ] {
+            let want = format!("{var}: {}", hex(c));
+            assert!(css.contains(&want), "dark {dark}: {want} not in {css}");
+        }
+    }
 }

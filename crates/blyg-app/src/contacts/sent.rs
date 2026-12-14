@@ -248,8 +248,8 @@ impl MainView {
         let p = self.palette.on_page();
         let colour = match o.status.as_str() {
             "sent" => p.accent,
-            "pending" => p.amber,
-            "failed" => p.over,
+            "pending" => p.amber_text(),
+            "failed" => p.over_text(),
             _ => p.muted,
         };
         let (post, target) = (o.item_id.clone(), o.target.clone());
@@ -313,7 +313,7 @@ impl MainView {
                             .child(div().flex_none().child(format!("· {}", sent_detail(o)))),
                     )
                     .when_some(o.last_error.clone(), |d, e| {
-                        d.child(div().text_size(px(11.5)).text_color(p.over).child(e))
+                        d.child(div().text_size(px(11.5)).text_color(p.over_text()).child(e))
                     }),
             )
             .into_any_element()

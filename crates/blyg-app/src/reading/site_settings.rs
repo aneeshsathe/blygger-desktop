@@ -344,7 +344,7 @@ impl MainView {
                     .child(
                         div()
                             .mt(px(12.))
-                            .text_color(p.over)
+                            .text_color(p.over_text())
                             .child(format!("Couldn't load them: {e}")),
                     )
                     .child(self.keys_row(vec![self.key_hint("esc", "close")]))
@@ -515,7 +515,7 @@ impl MainView {
         frame
             .child(fields)
             .when_some(error.clone(), |d, e| {
-                d.child(div().mt(px(6.)).text_color(p.over).child(e))
+                d.child(div().mt(px(6.)).text_color(p.over_text()).child(e))
             })
             .when(*busy, |d| {
                 d.child(div().mt(px(6.)).text_color(p.muted).child("Saving…"))

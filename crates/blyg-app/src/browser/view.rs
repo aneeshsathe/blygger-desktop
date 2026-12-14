@@ -1624,7 +1624,7 @@ impl MainView {
                         true,
                         "Stop the running macro (nothing more is typed or clicked)",
                     )
-                    .text_color(p.warn)
+                    .text_color(p.warn_text())
                     .on_click(cx.listener(|this, _, window, cx| this.macro_stop(window, cx))),
                 )
             })

@@ -964,7 +964,7 @@ impl MainView {
             .child(
                 div()
                     .mb(px(8.))
-                    .text_color(if info.differs { p.warn } else { p.muted })
+                    .text_color(if info.differs { p.warn_text() } else { p.muted })
                     .line_height(relative(1.45))
                     .child(if info.differs {
                         "The box holds something other than the text you previewed. Check it \
@@ -989,7 +989,7 @@ impl MainView {
                     } else {
                         p.panel()
                     })
-                    .text_color(if info.differs { p.warn } else { p.ink })
+                    .text_color(if info.differs { p.warn_text() } else { p.ink })
                     .whitespace_normal()
                     .line_height(relative(1.45))
                     .child(shown),
