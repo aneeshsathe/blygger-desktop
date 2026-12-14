@@ -438,7 +438,7 @@ impl MainView {
                             .flex_col()
                             .gap(px(8.))
                             .font_family(SharedString::from(self.prefs.writing().family))
-                            .text_size(px((self.prefs.font_size * 16.0 / 19.0).round()))
+                            .text_size(px((self.prefs.font_size * 16.0 / 19.0).round().max(10.)))
                             .line_height(relative(1.5))
                             .text_color(p.ink)
                             .children(body),

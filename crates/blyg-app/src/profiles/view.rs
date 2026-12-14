@@ -390,7 +390,7 @@ impl MainView {
                 .rounded(px(4.))
                 .border_1()
                 .border_color(p.line)
-                .text_size(px(9.5))
+                .text_size(px(10.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.muted)
                 .child(t.to_uppercase())

@@ -683,7 +683,7 @@ impl MainView {
         let tombstone = r.state == "tombstone";
         let edited = r.edited_since_read() && !tombstone;
         let unread = (r.is_unread() || edited) && !tombstone;
-        let text_px = (self.prefs.font_size * 16.0 / 19.0).round();
+        let text_px = (self.prefs.font_size * 16.0 / 19.0).round().max(10.);
 
         let name = r
             .author
@@ -1526,7 +1526,7 @@ impl MainView {
             .flex()
             .flex_col()
             .gap(px(6.))
-            .text_size(px((self.prefs.font_size * 15.0 / 19.0).round()))
+            .text_size(px((self.prefs.font_size * 15.0 / 19.0).round().max(10.)))
             .cursor_pointer()
             // --- quote targets --- the quoted text opens the original (at
             // the quoted version); the footer's name, the profile.
