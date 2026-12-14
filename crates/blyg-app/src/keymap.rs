@@ -17,10 +17,7 @@
 //! - `SiteSheet` / `SiteSheetInput`: Blyg › Site…'s sheet, and its fields
 //!   (`SiteSheet > Input`); ⌘⏎ saves there, the same way.
 
-use gpui_kit::{
-    Action, App, DummyKeyboardMapper, KeyBinding, KeyBindingContextPredicate,
-    PlatformKeyboardMapper,
-};
+use gpui_kit::{Action, App, KeyBinding, KeyBindingContextPredicate};
 
 use crate::app::ShowCapture; // --- buttons ---
 use crate::menu_bar::{
@@ -233,8 +230,9 @@ pub struct Keybind {
     pub new_action: Option<fn() -> Box<dyn Action>>,
 }
 
-/// Builds a row's binding: its key, its context, the keyboard mapper.
-type MakeBinding = fn(&str, Option<&str>, &dyn PlatformKeyboardMapper) -> KeyBinding;
+/// Builds a row's binding: its key, its context, and the app (whose
+/// keyboard mapper reads the key).
+type MakeBinding = fn(&str, Option<&str>, &App) -> KeyBinding;
 
 macro_rules! kb {
     ($key:expr, $scope:ident, $action:ident, $label:expr, $menu:expr) => {
@@ -245,7 +243,7 @@ macro_rules! kb {
             label: $label,
             menu: $menu,
             menu_key: None,
-            make: Some(|k, c, m| binding(k, $action, c, m)),
+            make: Some(|k, c, cx| binding(k, $action, c, cx)),
             icon: None,
             button: None,
             new_action: Some(|| Box::new($action)),
@@ -1518,7 +1516,7 @@ fn drop_windows_keys(mut rows: Vec<Keybind>) -> Vec<Keybind> {
 /// sees it, so Ctrl here never clashes with the context menu. Tests that
 /// bind a platform's table (`windows_keys_tests::bind_keys_as`) read its
 /// clicks as that platform does.
-pub fn secondary_held(m: &gpui_kit::Modifiers) -> bool {
+pub fn secondary_held(m: &gpui_kit::Modifiers, cx: &App) -> bool {
     #[cfg(test)]
     if let Some(p) = crate::windows_keys_tests::bound_as() {
         return match p {
@@ -1526,7 +1524,7 @@ pub fn secondary_held(m: &gpui_kit::Modifiers) -> bool {
             crate::platform_text::Platform::Windows => m.control,
         };
     }
-    m.secondary()
+    m.secondary(cx)
 }
 
 /// `cmd-shift-,` → `ctrl-shift-,` (and `ctrl-alt-cmd-t` → `ctrl-alt-t`).
@@ -1907,19 +1905,14 @@ pub fn keys(keystrokes: &str) -> String {
     }
 }
 
-/// One binding, its keys read through `mapper`.
-fn binding<A: Action>(
-    key: &str,
-    action: A,
-    context: Option<&str>,
-    mapper: &dyn PlatformKeyboardMapper,
-) -> KeyBinding {
+/// One binding, its keys read through the platform's keyboard mapper.
+fn binding<A: Action>(key: &str, action: A, context: Option<&str>, cx: &App) -> KeyBinding {
     let predicate = context.map(|c| {
         KeyBindingContextPredicate::parse(c)
             .unwrap_or_else(|e| panic!("context {c}: {e}"))
             .into()
     });
-    KeyBinding::load(key, Box::new(action), predicate, false, None, mapper)
+    KeyBinding::load(key, Box::new(action), predicate, false, None, cx)
         .unwrap_or_else(|e| panic!("key {key}: {e}"))
 }
 
@@ -1931,27 +1924,22 @@ fn binding<A: Action>(
 /// on the current layout, without Shift (Ctrl+Shift+1 is `ctrl-!` on a US
 /// layout, `ctrl-1` on AZERTY), so a plain `ctrl-shift-1` binding never
 /// matches; the mapper spells each binding the way that layout reports it.
-/// macOS reports the key itself, so it keeps the keys as written.
+/// macOS reports the key itself, so it keeps the keys as written: its
+/// mapper changes a key only for key equivalents, which these bindings
+/// don't ask for. `KeyBinding::load` reads the app's mapper itself.
 pub fn bind_keys(cx: &mut App) {
-    // Both arms compile everywhere, so macOS builds check the Windows one.
-    let mapper: std::rc::Rc<dyn PlatformKeyboardMapper> = if cfg!(target_os = "windows") {
-        cx.keyboard_mapper().clone()
-    } else {
-        std::rc::Rc::new(DummyKeyboardMapper)
-    };
-    let mapper = &*mapper;
     let table = table();
     let mut out = Vec::new();
     // Menu-equivalent shims first: the native menu uses the *first* binding
     // of an action when none matches its default context.
     for k in &table {
         if let (Some(mk), Some(make)) = (k.menu_key, k.make) {
-            out.push(make(mk, Some(MENU_ONLY), mapper));
+            out.push(make(mk, Some(MENU_ONLY), cx));
         }
     }
     for k in &table {
         if let Some(make) = k.make {
-            out.push(make(k.key, k.scope.context(), mapper));
+            out.push(make(k.key, k.scope.context(), cx));
         }
     }
     cx.bind_keys(out);
@@ -2481,7 +2469,7 @@ mod tests {
                     })
                     .filter_map(|b| {
                         let ks = b.keystrokes();
-                        (ks.len() == 1).then(|| ks[0].unparse())
+                        (ks.len() == 1).then(|| ks[0].unparse(cx.platform_info().os))
                     })
                     .map(|s| normalize(&s))
                     .collect::<Vec<_>>()
@@ -2768,7 +2756,8 @@ mod tests {
                 // Really bound: the key, in the keymap, runs this action.
                 let bound = km.bindings_for_action(&*built).any(|b| {
                     let ks = b.keystrokes();
-                    ks.len() == 1 && normalize(&ks[0].unparse()) == normalize(k.key)
+                    ks.len() == 1
+                        && normalize(&ks[0].unparse(cx.platform_info().os)) == normalize(k.key)
                 });
                 assert!(
                     bound,

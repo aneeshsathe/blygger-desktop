@@ -142,7 +142,7 @@ fn add_menu(
                     .and_then(|b| {
                         b.keystrokes()
                             .first()
-                            .map(|k| crate::keymap::glyphs(&k.unparse()))
+                            .map(|k| crate::keymap::glyphs(&k.unparse(OperatingSystem::Windows)))
                     })
                     .unwrap_or_default();
                 let run = action.boxed_clone();

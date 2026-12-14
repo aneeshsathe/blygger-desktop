@@ -777,7 +777,7 @@ impl MainView {
                     .when(on, |d| d.bg(p.pick()))
                     .when(!on, |d| d.hover(|s| s.bg(p.hover())))
                     .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
-                        let keep = crate::keymap::secondary_held(&ev.modifiers());
+                        let keep = crate::keymap::secondary_held(&ev.modifiers(), cx);
                         if let Some(e) = this
                             .cmd_palette
                             .open
