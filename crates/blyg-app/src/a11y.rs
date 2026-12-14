@@ -95,7 +95,16 @@
 //! [`HitTarget::min_hit_target`] grows a small glyph control's clickable
 //! box to the 20×20 pt macOS minimum (HIG *accessibility § Mobility*)
 //! without changing what is drawn or where its neighbours go (HIG
-//! *gestures § macOS*: make the target bigger, not the control).
+//! *gestures § macOS*: make the target bigger, not the control). Which
+//! one:
+//! - [`HitTarget::min_hit_target`] by default: the padded box blocks the
+//!   mouse for what's painted under it, so it alone takes a click where
+//!   it overlaps a neighbour. The block un-hovers its ancestors too.
+//! - [`PadHitTarget::pad_hit_target`] for a glyph inside a row that needs
+//!   the pointer itself while it's over the glyph (its hover, right-click,
+//!   drag or drop: the sources pane's folder triangle). Same size, no
+//!   block: the glyph's click must stop propagation, and an overlapping
+//!   neighbour's click runs too.
 
 use gpui_kit::accesskit::{Live, Node, Orientation, Toggled};
 use gpui_kit::{
@@ -515,8 +524,10 @@ pub trait HitTarget: Styled + InteractiveElement + Sized {
     ///   only if it blocks too: give each small control in a row this.
     /// - The block covers its ancestors too (`block_mouse_except_scroll`):
     ///   while the pointer is over it, every ancestor reads as not hovered,
-    ///   so their hover ground, tooltip and `on_hover` go off. HIG 01:A13
-    ///   checks this where it's applied.
+    ///   so their hover ground, tooltip and `on_hover` go off, and their
+    ///   right-click, drag and drop don't reach them. HIG 01:A13 checks this
+    ///   where it's applied; where the parent needs them, use
+    ///   [`PadHitTarget::pad_hit_target`].
     fn min_hit_target(self, w: f32, h: f32) -> Self {
         let (tw, th) = (w.max(MIN_HIT), h.max(MIN_HIT));
         self.flex_none()
@@ -536,13 +547,16 @@ impl<E: Styled + InteractiveElement> HitTarget for E {}
 // --- reading wave ---
 
 /// A click target at least [`MIN_HIT`] points each way that still lets its
-/// ancestors see the pointer.
+/// ancestors see the pointer. Use [`HitTarget::min_hit_target`] unless the
+/// parent needs the pointer (see the module docs, *Hit targets*).
 pub trait PadHitTarget: Styled + Sized {
     /// [`HitTarget::min_hit_target`]'s size and margins without its mouse
     /// block: for a glyph inside a row that has its own right-click, drop
     /// target, drag or hover (the sources pane's folder triangle). The row
     /// stays hovered over the padded box, so those still reach it; the
     /// glyph's own click must stop propagation, or the row's click runs too.
+    /// Without the block, a neighbour the box overlaps takes the click as
+    /// well: leave room, or use `min_hit_target` there.
     fn pad_hit_target(self, w: f32, h: f32) -> Self {
         let (tw, th) = (w.max(MIN_HIT), h.max(MIN_HIT));
         self.flex_none()
