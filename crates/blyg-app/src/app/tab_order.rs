@@ -38,6 +38,10 @@
 //!   none.
 
 use super::*;
+
+#[cfg(test)]
+#[path = "focus_ring_tests.rs"]
+mod focus_ring_tests;
 use crate::app::reading::sources_vm::Pane;
 use crate::app::reading::stream_vm::ReadMode;
 
