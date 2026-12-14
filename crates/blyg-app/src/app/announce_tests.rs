@@ -294,3 +294,43 @@ fn the_live_region_draws_each_message_then_clears_it(cx: &mut TestAppContext) {
         );
     }
 }
+
+/// The Posts cursor says the row's name as the row has it: its state
+/// first (`ax_marks::post_state`), so a post with unpublished edits reads
+/// "Unpublished edits: <title>, n of m" as the arrows reach it.
+#[gpui_kit::test]
+fn the_posts_cursor_says_the_rows_state(cx: &mut TestAppContext) {
+    let (view, r, cx) = window(cx);
+    // 01J9PX1 is published: edit it, so it has unpublished edits.
+    let id = blyg_core::LocalId("01J9PX1".into());
+    view.update_in(cx, |v, window, cx| v.open(&id, window, cx));
+    crate::test_wait::settle(cx);
+    view.update_in(cx, |v, window, cx| {
+        v.editor.update(cx, |s, cx| {
+            let end = s.value().len();
+            s.focus(window, cx);
+            s.set_selected_range(end..end, cx);
+        })
+    });
+    cx.simulate_input(" Nobody noticed.");
+    crate::test_wait::settle(cx);
+    r.clear();
+    let want = view.update_in(cx, |v, window, cx| {
+        let rows = v.list.results();
+        let ix = rows.iter().position(|i| i.local_id == id).expect("listed");
+        let (from, step) = if ix == 0 { (1, -1) } else { (ix - 1, 1) };
+        let item = rows[ix].clone();
+        let n = rows.len();
+        assert!(crate::vm::has_unpublished_edits(&item));
+        let from_id = rows[from].local_id.clone();
+        v.list.select(&from_id);
+        v.move_selection(step, window, cx);
+        assert_eq!(v.list.selected_index(), Some(ix));
+        format!(
+            "Unpublished edits: {}, {} of {n}",
+            crate::vm::item_title(&item),
+            ix + 1
+        )
+    });
+    assert_eq!(r.said(), [polite(&want)]);
+}
