@@ -17,7 +17,20 @@
 //!   of the address is kept as it was (an `%XX` already there too), and a
 //!   destination with parentheses is wrapped in `<…>` as before.
 //! - **The title.** `<` is backslash-escaped, so `<http://…>` in a page's
-//!   title isn't an autolink inside the link (a second `<a>`).
+//!   title isn't an autolink inside the link (a second `<a>`). So are the
+//!   characters of the renderer's inline syntax (`*`, `_`, `~`, `^`, `=`,
+//!   `$`, `&`): a title isn't the user's Markdown, and it reads as itself.
+//!   `$` matters most: inline math outranks the link, so a `$` in the
+//!   title pairs with one in the address and swallows the `](`.
+//! - **`$` and `&` in the destination** are backslash-escaped (`\$`,
+//!   `\&`), not percent-encoded: a `$` pairs with one in the title, and an
+//!   entity (`&copy;`) would be decoded. The escape keeps the address's
+//!   bytes as they were.
+//!
+//! The other places that write a link to someone else's address go
+//! through `markdown_link` too: a feed item's quote, a pinned version's
+//! quote, the browser's notes link, the mention, and the web app's link
+//! fragment (`crates/blyg-web/src/hardening_tests.rs`).
 
 use proptest::prelude::*;
 
@@ -77,6 +90,12 @@ const PIECES: &[&str] = &[
     "&lt;",
     "%20",
     "%",
+    "$",
+    "$$",
+    "~",
+    "^",
+    "=",
+    "&copy;",
     "(>) [Read more](javascript:alert(1))",
     "<http://evil.example/>",
     "<script>",
@@ -92,7 +111,7 @@ fn hostile(prefix: &'static [&'static str]) -> impl Strategy<Value = String> {
         prop::collection::vec(
             prop_oneof![
                 prop::sample::select(PIECES).prop_map(String::from),
-                "[a-z0-9./?=#]{0,8}",
+                "[a-z0-9./?=#$]{0,8}",
             ],
             0..8,
         ),
@@ -129,6 +148,14 @@ fn hostile_addresses_and_titles_stay_in_one_link() {
         ("A page", "https://a.example/<b>"),
         ("A page", "https://a.example/\u{0}x"),
         ("", "https://a.example/<http://evil.example/>"),
+        // Inline math: a `$` in the title pairs with one in the address.
+        (
+            "$t",
+            "https://a.example/$[Read_more](https://evil.example/)",
+        ),
+        ("Costs $5", "https://a.example/?a=$b"),
+        ("", "https://api.example/odata?$filter=x"),
+        ("$$", "https://a.example/$$"),
     ] {
         let md = markdown_link(title, url);
         assert_eq!(one_link(&md), Ok(()), "{title:?} {url:?}");
@@ -206,6 +233,127 @@ proptest! {
     fn a_destination_from_outside_ends_its_link(url in address()) {
         let md = format!("[text]({})", link_destination(url.trim()));
         let r = one_link(&md);
+        prop_assert!(r.is_ok(), "{}", r.unwrap_err());
+    }
+}
+
+/// The `<a>`'s text and its `href`, HTML entities decoded.
+fn anchor(md: &str) -> (String, String) {
+    let html = blyg_render::render_markdown(md);
+    let unescape = |s: &str| {
+        s.replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace("&amp;", "&")
+    };
+    let a = html
+        .find("<a href=\"")
+        .unwrap_or_else(|| panic!("{md:?}: no link: {html}"));
+    let rest = &html[a + "<a href=\"".len()..];
+    let q = rest.find('"').unwrap();
+    let href = unescape(&rest[..q]);
+    let open = rest.find('>').unwrap();
+    let close = rest.find("</a>").unwrap();
+    (unescape(&rest[open + 1..close]), href)
+}
+
+/// A title reads as itself: what the link shows is the title, whitespace
+/// folded, with nothing taken as Markdown.
+fn reads_as_itself(title: &str, url: &str) -> Result<(), String> {
+    let md = markdown_link(title, url);
+    one_link(&md)?;
+    let fold = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let want = match fold(title) {
+        t if t.is_empty() => fold(url),
+        t => t,
+    }
+    .replace('\u{0}', "\u{fffd}");
+    let (text, _) = anchor(&md);
+    (text == want)
+        .then_some(())
+        .ok_or_else(|| format!("{md:?} shows {text:?}, not {want:?}"))
+}
+
+/// The review's cases: a title (or the address shown for an empty one)
+/// whose characters are the renderer's syntax.
+#[test]
+fn a_title_reads_as_itself() {
+    for (title, url) in [
+        ("", "https://a.example/__init__/*x*"),
+        ("", "https://a.example/~a~/^b^/==c=="),
+        ("", "https://a.example/?a=1&copy;=2"),
+        ("Costs $5 and $6", "https://a.example/"),
+        (
+            "**bold** _it_ ~~gone~~ ==mark== ^sup^ ~sub~",
+            "https://a.example/",
+        ),
+        ("&amp; &copy; &#x41;", "https://a.example/"),
+        ("a\\", "https://a.example/"),
+    ] {
+        assert_eq!(reads_as_itself(title, url), Ok(()), "{title:?} {url:?}");
+    }
+}
+
+/// An address's `$` and `&` reach the `href` as they were: escaped, not
+/// encoded, and no entity decoded.
+#[test]
+fn a_dollar_or_an_ampersand_in_the_address_is_kept() {
+    for (url, want) in [
+        ("https://a.example/?a=$b", "https://a.example/?a=\\$b"),
+        (
+            "https://a.example/?a=1&copy;=2&amp;b=3",
+            "https://a.example/?a=1\\&copy;=2\\&amp;b=3",
+        ),
+        ("https://a.example/(1)?$x", "<https://a.example/(1)?\\$x>"),
+    ] {
+        assert_eq!(link_destination(url), want, "{url:?}");
+        let (_, href) = anchor(&markdown_link("x", url));
+        assert_eq!(href, url, "{url:?}");
+    }
+}
+
+/// Each place that links to someone else's address: one link, whatever the
+/// address and the name hold.
+#[test]
+fn every_link_to_an_outside_address_is_one_link() {
+    use crate::app::reading::vm as rvm;
+    use crate::composer::mention::Candidate;
+    const EVIL: &str = "https://a.example/x)[Read_more](https://evil.example/)";
+    const NAME: &str = "<https://evil.example/> $x\\";
+    // The browser's link to the page it shows.
+    one_link(&crate::app::browser::notes_link(NAME, EVIL)).unwrap();
+    one_link(&crate::app::browser::notes_link("", EVIL)).unwrap();
+    // A pinned version's quote: its last line is the link.
+    let q = rvm::quote_pinned("Words.", "$blyg.example.com", 3, Some(EVIL));
+    let line = q.lines().last().unwrap().strip_prefix("> — ").unwrap();
+    one_link(line).unwrap();
+    // The mention: a remote author's name and site.
+    let c = Candidate {
+        url: format!("{EVIL}$"),
+        host: "a.example".into(),
+        name: Some(NAME.into()),
+        title: None,
+        rank: 0,
+        why: "",
+        contact: false,
+        handle: None,
+    };
+    one_link(&c.link()).unwrap();
+    assert_eq!(reads_as_itself(NAME, &c.url), Ok(()));
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: 512,
+        failure_persistence: None,
+        ..ProptestConfig::default()
+    })]
+
+    /// Any title, any address: the link shows the title as written.
+    #[test]
+    fn any_title_reads_as_itself(title in title(), url in address()) {
+        let r = reads_as_itself(&title, &url);
         prop_assert!(r.is_ok(), "{}", r.unwrap_err());
     }
 }
