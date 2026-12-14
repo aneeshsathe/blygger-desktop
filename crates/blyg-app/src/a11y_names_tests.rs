@@ -9,10 +9,15 @@
 //!
 //! The check reads every `.on_click(…)` and `.on_mouse_down(…)` in
 //! blyg-app's non-test sources and walks out to the whole method chain the
-//! handler is on (`div().id(…)…on_click(…)…`). The chain passes when it
-//! is built by an `a11y::` helper, or when it calls `.role(…)` (not
-//! `Role::GenericContainer`, which GPUI leaves out of the tree) and
-//! `.aria_label(…)` (not `""`). A text child is not a name: in the locked
+//! handler is on (`div().id(…)…on_click(…)…`). The chain has a role and
+//! a name when its root is one of the `a11y::` *control* constructors
+//! (`CONTROLS`), directly or through one same-file `let` closure or `fn`
+//! that returns such a chain; then a literal id must be `area.thing` (have
+//! a dot) and a literal label must name something. Any other `a11y::` root
+//! (`decorative`, `list`, `dialog`, …) is refused: it is no control.
+//! Otherwise the chain calls `.role(…)` (not `Role::GenericContainer`,
+//! which GPUI leaves out of the tree) and `.aria_label(…)` (a literal must
+//! name something: not `""`, not "×"). A text child is not a name: in the locked
 //! GPUI a `&str` child has no role and never enters the tree, and
 //! AccessKit names a button only from Label or Image descendants. A chain
 //! with only `.on_mouse_down(…)` also needs `.on_click(…)` or
@@ -155,6 +160,176 @@ fn arg(orig: &[char], open: usize, close: usize) -> String {
     a.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// The `a11y::` constructors that make a click target (a control). The
+/// others (`list`, `group`, `dialog`, `heading`, `decorative`, …) are
+/// containers or content, and a click handler on one is refused.
+pub(crate) const CONTROLS: &[&str] = &[
+    "button",
+    "action_button",
+    "toggle",
+    "checkbox",
+    "switch",
+    "disclosure",
+    "link",
+    "row",
+    "tab",
+    "tree_item",
+    "menu_item",
+    "splitter",
+];
+
+/// A chain rooted at an `a11y::` constructor: which one, and its first two
+/// arguments (the id and the label) as written.
+#[derive(Debug)]
+struct A11yRoot {
+    ctor: String,
+    id: Option<String>,
+    label: Option<String>,
+}
+
+impl A11yRoot {
+    /// A literal id without a dot (the `area.thing` convention), or a
+    /// literal label that names nothing.
+    fn literal_faults(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if let Some(id) = &self.id
+            && let Some(text) = literal(id)
+            && !text.contains('.')
+        {
+            out.push(format!("AX id {id} is not area.thing"));
+        }
+        if let Some(label) = &self.label
+            && literal_names_something(label) == Some(false)
+        {
+            out.push(format!("label {label} names nothing"));
+        }
+        out
+    }
+}
+
+/// The text of a plain string literal, `None` for anything else.
+fn literal(arg: &str) -> Option<&str> {
+    let a = arg.trim();
+    (a.len() >= 2 && a.starts_with('"') && a.ends_with('"')).then(|| &a[1..a.len() - 1])
+}
+
+/// For a literal: whether it names something, by `a11y::names_something`'s
+/// rule. `None` for an expression.
+fn literal_names_something(arg: &str) -> Option<bool> {
+    literal(arg).map(crate::a11y::names_something)
+}
+
+/// The top-level arguments of the call whose `(` is at `open`.
+fn args(orig: &[char], code: &[char], open: usize) -> Vec<String> {
+    let close = close_of(code, open);
+    let mut out = Vec::new();
+    let (mut depth, mut from) = (0i32, open + 1);
+    for i in open + 1..close {
+        match code[i] {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            ',' if depth == 0 => {
+                out.push(orig[from..i].iter().collect::<String>().trim().to_string());
+                from = i + 1;
+            }
+            _ => {}
+        }
+    }
+    let last: String = orig[from..close].iter().collect();
+    if !last.trim().is_empty() {
+        out.push(last.trim().to_string());
+    }
+    out
+}
+
+/// The `a11y::` constructor the chain starting at `start` is rooted at.
+fn a11y_root(orig: &[char], code: &[char], start: usize) -> Option<A11yRoot> {
+    let open = call_open(code, start);
+    let root: String = code[start..open].iter().collect();
+    let segs: Vec<&str> = root.split("::").map(str::trim).collect();
+    let n = segs.len();
+    if n < 2 || segs[n - 2] != "a11y" {
+        return None;
+    }
+    let mut a = args(orig, code, open).into_iter();
+    Some(A11yRoot {
+        ctor: segs[n - 1].to_string(),
+        id: a.next(),
+        label: a.next(),
+    })
+}
+
+/// One level of indirection: `name` is a `let name = |..| …` closure or a
+/// `fn name(..)` in the same file whose returned chain is rooted at an
+/// `a11y::` constructor.
+fn resolve_local(orig: &[char], code: &[char], name: &str) -> Option<A11yRoot> {
+    let text: String = code.iter().collect();
+    let body_start = |at: usize| -> Option<usize> {
+        // From a closure's or fn's head to where its returned expression starts.
+        let mut i = at;
+        let skip = |i: &mut usize| {
+            while *i < code.len() && code[*i].is_whitespace() {
+                *i += 1;
+            }
+        };
+        skip(&mut i);
+        let (body, braced) = if code.get(i) == Some(&'{') {
+            (i, true)
+        } else {
+            (i, false)
+        };
+        if !braced {
+            return Some(body);
+        }
+        // The tail: after the last `;` at the block's top level.
+        let close = close_of(code, body);
+        let (mut depth, mut tail) = (0i32, body + 1);
+        for (k, &c) in code.iter().enumerate().take(close).skip(body + 1) {
+            match c {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => depth -= 1,
+                ';' if depth == 0 => tail = k + 1,
+                _ => {}
+            }
+        }
+        let mut t = tail;
+        skip(&mut t);
+        Some(t)
+    };
+    let find = |pat: &str| -> Vec<usize> {
+        text.match_indices(pat)
+            .map(|(b, _)| text[..b].chars().count() + pat.chars().count())
+            .collect()
+    };
+    let mut starts = Vec::new();
+    for after_eq in find(&format!("let {name} =")) {
+        // `|params|` or `move |params|`, then the body.
+        let rest: String = code[after_eq..].iter().take(8).collect();
+        let mut i = after_eq + (rest.len() - rest.trim_start().len());
+        if code[i..].starts_with(&['m', 'o', 'v', 'e']) {
+            i += 4;
+            while code[i].is_whitespace() {
+                i += 1;
+            }
+        }
+        if code.get(i) != Some(&'|') {
+            continue;
+        }
+        let Some(end) = (i + 1..code.len()).find(|&k| code[k] == '|') else {
+            continue;
+        };
+        starts.extend(body_start(end + 1));
+    }
+    for after in find(&format!("fn {name}(")) {
+        let close = close_of(code, after - 1);
+        let Some(open) = (close..code.len()).find(|&k| code[k] == '{') else {
+            continue;
+        };
+        starts.extend(body_start(open));
+    }
+    starts.into_iter().find_map(|s| a11y_root(orig, code, s))
+}
+
 /// The click targets that miss a role, a name or a press action.
 fn unnamed_targets(orig: &[char], code: &[char]) -> Vec<Found> {
     let mut sites: Vec<usize> = HANDLERS
@@ -165,43 +340,58 @@ fn unnamed_targets(orig: &[char], code: &[char]) -> Vec<Found> {
     let mut out = Vec::new();
     for dot in sites {
         let start = chain_start(code, dot);
-        let root: String = code[start..call_open(code, start).min(dot)]
-            .iter()
-            .collect();
-        if root.split("::").any(|seg| seg.trim() == "a11y") {
-            continue;
-        }
         let calls = chain_calls(code, start);
         let any = |name: &str, ok: &dyn Fn(&str) -> bool| {
             calls
                 .iter()
                 .any(|(n, o, c)| n == name && ok(&arg(orig, *o, *c)))
         };
-        // GPUI drops `GenericContainer` from the tree (gpui-pre's div.rs
-        // `a11y_role`), so it is no role.
-        let role = any("role", &|a| !a.contains("GenericContainer"));
-        // A text child is not a name: a `&str` element has no role and never
-        // enters the tree, and AccessKit names a button from its Label or
-        // Image descendants only.
-        let named = any("aria_label", &|a| {
-            !(a.starts_with('"')
-                && a.trim_matches(|c| c == '"' || char::is_whitespace(c))
-                    .is_empty())
+        let mut lacks = Vec::new();
+        // An `a11y::` constructor at the root, or one a same-file helper
+        // returns (`tab(..).on_click(..)` with `let tab = |..| a11y::toggle(..)…`).
+        let helper = a11y_root(orig, code, start).or_else(|| {
+            let root: String = code[start..call_open(code, start).min(dot)]
+                .iter()
+                .collect();
+            let root = root.trim();
+            root.chars()
+                .all(crate::key_handlers_tests::is_ident)
+                .then(|| resolve_local(orig, code, root))
+                .flatten()
         });
+        let (role, named) = match &helper {
+            Some(h) if CONTROLS.contains(&h.ctor.as_str()) => {
+                lacks.extend(h.literal_faults());
+                (true, true)
+            }
+            Some(h) => {
+                lacks.push(format!("a11y::{} is not a control", h.ctor));
+                (true, true)
+            }
+            None => (
+                // GPUI drops `GenericContainer` from the tree (gpui-pre's
+                // div.rs `a11y_role`), so it is no role.
+                any("role", &|a| !a.contains("GenericContainer")),
+                // A text child is not a name: a `&str` element has no role
+                // and never enters the tree, and AccessKit names a button
+                // from its Label or Image descendants only. A literal label
+                // must name something ("×" doesn't).
+                any("aria_label", &|a| literal_names_something(a) != Some(false)),
+            ),
+        };
         let handler: String = code[dot + 1..call_open(code, dot)].iter().collect();
         let handler = handler.trim();
         // GPUI gives a node the Click action only for click listeners.
         let pressable =
             handler == "on_click" || any("on_click", &|_| true) || any("on_a11y_action", &|_| true);
-        let mut lacks = Vec::new();
         if !role {
-            lacks.push("no role");
+            lacks.push("no role".into());
         }
         if !named {
-            lacks.push("no name");
+            lacks.push("no name".into());
         }
         if !pressable {
-            lacks.push("no press action");
+            lacks.push("no press action".into());
         }
         if lacks.is_empty() {
             continue;
@@ -325,9 +515,10 @@ fn text_children_name_nothing_and_helpers_and_closures() {
 fn f(cx: &mut App) {
     // A worded text child is still no name to AccessKit.
     let a = div().id("pub").role(Role::Button).child("Publish").on_click(go);
-    // An a11y helper passes.
-    let b = crate::a11y::button("close", "Close").on_click(go);
-    let c = a11y::icon_button("x", "Close", "esc").on_mouse_down(MouseButton::Left, go);
+    // An a11y control passes.
+    let b = crate::a11y::button("x.close", "Close").on_click(go);
+    // But it still needs a press action: a mouse-down alone gives none.
+    let c = a11y::action_button("x.esc", "Close", "Esc").on_mouse_down(MouseButton::Left, go);
     // A handler in a closure is a chain of its own: the role outside
     // doesn't reach it.
     let d = div().role(Role::Button).aria_label("Row").map(|d| d.on_click(go));
@@ -343,6 +534,7 @@ fn f(cx: &mut App) {
         what,
         [
             r#""pub" .on_click: no name"#,
+            ".on_mouse_down: no press action",
             ".on_click: no role, no name",
             r#""arm" .on_mouse_down: no role, no name, no press action"#,
         ]
@@ -350,8 +542,73 @@ fn f(cx: &mut App) {
     let lines: Vec<usize> = scan("x.rs", src).into_iter().map(|h| h.line).collect();
     assert_eq!(
         lines,
-        [4, 10, 13],
-        "the text child (line 4), the closure's handler (10) and the arm's (13)"
+        [4, 8, 11, 14],
+        "the text child (line 4), the helper's mouse-down (8), the closure's handler (11) \
+         and the arm's (14)"
+    );
+}
+
+#[test]
+fn only_control_constructors_pass_and_their_literals_are_checked() {
+    let src = r#"
+fn f() {
+    let a = a11y::decorative().id("x.orn").on_click(go);
+    let b = a11y::list("x.list", "Posts").on_click(go);
+    let c = a11y::button("x.close", "×").on_click(go);
+    let d = a11y::button("close", "Close").on_click(go);
+    let e = a11y::row(("posts.row", id), title, true).on_click(go);
+    let f = div().id("y").role(Role::Button).aria_label("×").on_click(go);
+    let g = a11y::toggle(format!("x.{name}"), label, on).on_click(go);
+    let h = a11y::button("x.wave", "🌊").on_click(go);
+}
+"#;
+    let what: Vec<String> = scan("x.rs", src).into_iter().map(|h| h.what).collect();
+    assert_eq!(
+        what,
+        [
+            r#""x.orn" .on_click: a11y::decorative is not a control"#,
+            ".on_click: a11y::list is not a control",
+            r#".on_click: label "×" names nothing"#,
+            r#".on_click: AX id "close" is not area.thing"#,
+            r#""y" .on_click: no name"#,
+        ]
+    );
+}
+
+#[test]
+fn a_local_builder_resolves_one_level() {
+    let src = r#"
+fn f() {
+    let chip = |id: &'static str, label: &'static str| {
+        let x = 1;
+        crate::a11y::button(id, label).px(px(10.))
+    };
+    let plain = |id: &'static str| div().id(id).px(px(10.));
+    let a = chip("x.on", "On").on_click(go);
+    let b = plain("x.off").on_click(go);
+    let c = row_of("x.r").on_click(go);
+    let d = bare("x.b").on_click(go);
+}
+
+fn row_of(id: &'static str) -> Stateful<Div> {
+    a11y::toggle(id, "Row", false).w_full()
+}
+
+fn bare(id: &'static str) -> Stateful<Div> {
+    div().id(id)
+}
+"#;
+    let found: Vec<(usize, String)> = scan("x.rs", src)
+        .into_iter()
+        .map(|h| (h.line, h.what))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (9, ".on_click: no role, no name".to_string()),
+            (11, ".on_click: no role, no name".to_string()),
+        ],
+        "the a11y closure (8) and fn (10) pass; the plain ones don't"
     );
 }
 

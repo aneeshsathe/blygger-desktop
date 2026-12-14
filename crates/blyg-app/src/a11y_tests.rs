@@ -1,12 +1,13 @@
 //! HIG plan 01:A1: the `a11y` helpers give each control the role, name,
 //! state, key and AX identifier a screen reader reads, and 01:A13's hit
-//! area grows a glyph's click box without moving anything.
+//! area grows a glyph's click box without moving anything or firing twice.
 //!
 //! Two ways in: the node a built element writes (`Element::write_a11y_info`,
 //! no window: the only place the AX identifier shows), and the tree a test
 //! window builds once accessibility is switched on
 //! (`simulate_accessibility_activation`, then `debug_a11y_tree_json`), which
-//! is what VoiceOver would be sent.
+//! is what VoiceOver would be sent. The tree names a node's element only in
+//! debug builds, so the window tests are left out of a `--release` run.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -15,13 +16,13 @@ use std::sync::Arc;
 use blyg_core::config::MemoryTokenStore;
 use blyg_core::{Backend, ConfigStore};
 use gpui_kit::{
-    Context, Element, ElementId, Entity, InteractiveElement, IntoElement, Modifiers, ParentElement,
-    Render, Role, StatefulInteractiveElement, Styled, TestAppContext, VisualTestContext, Window,
-    accesskit, div, px, size,
+    Context, Element, ElementId, Entity, FocusHandle, InteractiveElement, IntoElement, Modifiers,
+    ParentElement, Render, Role, StatefulInteractiveElement, Styled, TestAppContext,
+    VisualTestContext, Window, accesskit, div, point, px, size,
 };
 use serde_json::Value;
 
-use crate::a11y::{self, A11y, HitTarget};
+use crate::a11y::{self, A11y, Ax, HitTarget};
 use crate::app::MainView;
 use crate::fake::{FakeBackend, Timing};
 use crate::platform_text::{Platform, spelled_as};
@@ -34,97 +35,190 @@ fn node_of<E: Element>(el: &E) -> accesskit::Node {
     node
 }
 
+/// The literal a platform spells a key as, by the spelling this test runs
+/// in (`scripts/check.sh wording` runs the suite in Windows' spelling).
+fn spelled(mac: &str, windows: &str) -> String {
+    match Platform::spelling() {
+        Platform::Mac => mac.into(),
+        Platform::Windows => windows.into(),
+    }
+}
+
 #[test]
 fn button_has_its_role_name_and_ax_identifier() {
-    let el = a11y::button("split-close", "Close the split");
+    let el = a11y::button("split.close", "Close the split");
     assert_eq!(el.a11y_role(), Some(Role::Button));
     let n = node_of(&el);
     assert_eq!(n.label(), Some("Close the split"));
-    assert_eq!(n.author_id(), Some("split-close"));
+    assert_eq!(n.author_id(), Some("split.close"));
     assert_eq!(n.keyboard_shortcut(), None);
     // No handler yet, so nothing to press: GPUI adds Click with on_click.
     assert!(!n.supports_action(accesskit::Action::Click));
-    let n = node_of(&a11y::button("b", "Go").on_click(|_, _, _| {}));
+    let n = node_of(&a11y::button("x.go", "Go").on_click(|_, _, _| {}));
     assert!(n.supports_action(accesskit::Action::Click));
 }
 
 #[test]
-fn an_element_id_with_a_number_is_its_ax_identifier_too() {
-    let n = node_of(&a11y::button(("post", 3usize), "Open"));
-    assert_eq!(n.author_id(), Some("post-3"));
+fn an_entitys_id_is_its_ax_identifier_too() {
+    let n = node_of(&a11y::row(("posts.row", 3usize), "Open", false));
+    assert_eq!(n.author_id(), Some("posts.row-3"));
 }
 
 #[test]
-fn icon_button_says_its_key_as_each_platform_spells_it() {
+#[should_panic(expected = "no name for an AX identifier")]
+fn a_bare_number_is_no_ax_identifier() {
+    let _ = a11y::button(5usize, "Five");
+}
+
+#[test]
+fn action_button_says_its_key_as_each_platform_spells_it() {
     let keys = |action: &str| {
-        node_of(&a11y::icon_button("toolbar.x", "X", action))
+        node_of(&a11y::action_button("x.b", "X", action))
             .keyboard_shortcut()
             .map(str::to_string)
     };
     spelled_as(Platform::Mac, || {
-        assert_eq!(
-            keys("ToggleNotes"),
-            Some(crate::keymap::mac_glyphs("cmd-shift-n"))
-        );
-        assert_eq!(
-            keys("DiscardChanges"),
-            crate::keymap::action_glyphs("DiscardChanges")
-        );
+        assert_eq!(keys("ToggleNotes").as_deref(), Some("⇧⌘N"));
+        assert_eq!(keys("Publish").as_deref(), Some("⌘⏎"));
+        assert_eq!(keys("DiscardChanges").as_deref(), Some("⌥⌘Z"));
     });
     spelled_as(Platform::Windows, || {
         assert_eq!(keys("ToggleNotes").as_deref(), Some("Ctrl+Shift+N"));
+        assert_eq!(keys("Publish").as_deref(), Some("Ctrl+Enter"));
         // No key on Windows (`keymap::WINDOWS_KEYLESS`): it says none.
         assert_eq!(keys("DiscardChanges"), None);
     });
-    // An action with no row says none, and keeps its name.
-    let n = node_of(&a11y::icon_button("toolbar.y", "Y", "NoSuchAction"));
-    assert_eq!(n.keyboard_shortcut(), None);
-    assert_eq!(n.label(), Some("Y"));
-    assert_eq!(n.role(), Role::Button);
 }
 
 #[test]
-fn toggle_and_disclosure_carry_their_state() {
-    let on = node_of(&a11y::toggle("t", "Notes", true));
+#[should_panic(expected = "no keymap row")]
+fn an_action_the_keymap_doesnt_know_is_a_bug() {
+    let _ = a11y::action_button("x.y", "Y", "NoSuchAction");
+}
+
+#[test]
+fn toggles_checkboxes_switches_and_disclosures_carry_their_state() {
+    let on = node_of(&a11y::toggle("x.t", "Notes", true));
     assert_eq!(on.role(), Role::Button);
     assert_eq!(on.toggled(), Some(accesskit::Toggled::True));
-    let off = node_of(&a11y::toggle("t", "Notes", false));
+    let off = node_of(&a11y::toggle("x.t", "Notes", false));
     assert_eq!(off.toggled(), Some(accesskit::Toggled::False));
+    let c = node_of(&a11y::checkbox("x.c", "Spellcheck", true));
+    assert_eq!(c.role(), Role::CheckBox);
+    assert_eq!(c.toggled(), Some(accesskit::Toggled::True));
+    let s = node_of(&a11y::switch("x.s", "Sync", false));
+    assert_eq!(s.role(), Role::Switch);
+    assert_eq!(s.toggled(), Some(accesskit::Toggled::False));
 
-    let open = node_of(&a11y::disclosure("d", "Friends", true));
+    let open = node_of(&a11y::disclosure("x.d", "Friends", true));
     assert_eq!(open.role(), Role::DisclosureTriangle);
     assert_eq!(open.is_expanded(), Some(true));
-    assert_eq!(open.label(), Some("Friends"));
-    let shut = node_of(&a11y::disclosure("d", "Friends", false));
+    // macOS doesn't publish `expanded`: the description says it.
+    assert_eq!(open.description(), Some("expanded"));
+    let shut = node_of(&a11y::disclosure("x.d", "Friends", false));
     assert_eq!(shut.is_expanded(), Some(false));
+    assert_eq!(shut.description(), Some("collapsed"));
 }
 
 #[test]
-fn list_rows_say_selected_and_where_they_are() {
-    let l = node_of(&a11y::list("posts", "Posts"));
+fn rows_tabs_and_tree_items_say_selected_and_where_they_are() {
+    let l = node_of(&a11y::list("posts.list", "Posts"));
     assert_eq!(l.role(), Role::ListBox);
-    assert_eq!(l.label(), Some("Posts"));
     // Index 2 of 20 is "3 of 20".
-    let r = node_of(&a11y::row(("post", 2usize), "Tide log", true, 2, 20));
+    let r = node_of(&a11y::row(("posts.row", 7usize), "Tide log", true).in_set(2, 20));
     assert_eq!(r.role(), Role::ListBoxOption);
     assert_eq!(r.is_selected(), Some(true));
     assert_eq!(r.position_in_set(), Some(3));
     assert_eq!(r.size_of_set(), Some(20));
-    let r = node_of(&a11y::row(("post", 0usize), "Gauge", false, 0, 20));
-    assert_eq!(r.is_selected(), Some(false));
-    assert_eq!(r.position_in_set(), Some(1));
+    let t = node_of(&a11y::tab("reading.tab-posts", "Posts", false).in_set(0, 4));
+    assert_eq!(t.role(), Role::Tab);
+    assert_eq!(t.is_selected(), Some(false));
+    assert_eq!(t.position_in_set(), Some(1));
+    assert_eq!(
+        node_of(&a11y::tab_list("reading.tabs", "Screens")).role(),
+        Role::TabList
+    );
+    let folder = node_of(&a11y::tree_item(
+        ("sources.folder", 1usize),
+        "Friends",
+        false,
+        1,
+        Some(true),
+    ));
+    assert_eq!(folder.role(), Role::TreeItem);
+    assert_eq!(folder.level(), Some(1));
+    assert_eq!(folder.is_expanded(), Some(true));
+    let leaf = node_of(&a11y::tree_item(
+        ("sources.sub", 2usize),
+        "A blyg",
+        true,
+        2,
+        None,
+    ));
+    assert_eq!(leaf.is_expanded(), None);
+    assert_eq!(leaf.is_selected(), Some(true));
+    assert_eq!(
+        node_of(&a11y::tree("sources.tree", "Sources")).role(),
+        Role::Tree
+    );
 }
 
 #[test]
-fn heading_and_dialog_are_named() {
-    let h = node_of(&a11y::heading("h", "Reading", 2));
-    assert_eq!(h.role(), Role::Heading);
-    assert_eq!(h.label(), Some("Reading"));
-    assert_eq!(h.level(), Some(2));
-    let d = node_of(&a11y::dialog("publish-sheet", "Publish"));
-    assert_eq!(d.role(), Role::Dialog);
-    assert_eq!(d.label(), Some("Publish"));
-    assert_eq!(d.author_id(), Some("publish-sheet"));
+fn the_other_roles() {
+    let cases: Vec<(accesskit::Node, Role, &str)> = vec![
+        (
+            node_of(&a11y::heading("x.h", "Reading", 2)),
+            Role::Heading,
+            "Reading",
+        ),
+        (
+            node_of(&a11y::dialog("x.dlg", "Publish")),
+            Role::Dialog,
+            "Publish",
+        ),
+        (
+            node_of(&a11y::link("x.a", "The tide log")),
+            Role::Link,
+            "The tide log",
+        ),
+        (node_of(&a11y::menu("x.m", "Post")), Role::Menu, "Post"),
+        (
+            node_of(&a11y::menu_item("x.mi", "Copy link")),
+            Role::MenuItem,
+            "Copy link",
+        ),
+        (
+            node_of(&a11y::group("x.g", "Formatting")),
+            Role::Group,
+            "Formatting",
+        ),
+        (
+            node_of(&a11y::toolbar("x.tb", "Toolbar")),
+            Role::Toolbar,
+            "Toolbar",
+        ),
+        (
+            node_of(&a11y::image("x.img", "Lineage: 3 versions")),
+            Role::Image,
+            "Lineage: 3 versions",
+        ),
+        (
+            node_of(&a11y::status("x.st", "Synced")),
+            Role::Status,
+            "Synced",
+        ),
+    ];
+    for (n, role, label) in cases {
+        assert_eq!((n.role(), n.label()), (role, Some(label)));
+    }
+    assert_eq!(node_of(&a11y::heading("x.h", "R", 2)).level(), Some(2));
+    let s = node_of(&a11y::splitter(
+        "x.edge",
+        "Resize the notes drawer",
+        accesskit::Orientation::Vertical,
+    ));
+    assert_eq!(s.role(), Role::Splitter);
+    assert_eq!(s.orientation(), Some(accesskit::Orientation::Vertical));
 }
 
 #[test]
@@ -136,20 +230,71 @@ fn decorative_is_left_out_of_the_tree() {
 }
 
 #[test]
-#[should_panic(expected = "names nothing")]
-fn a_glyph_is_no_name() {
-    let _ = a11y::button("x", "×");
+fn a_developers_label_must_name_something() {
+    assert!(a11y::names_something("Close"));
+    assert!(a11y::names_something("🌊"), "an emoji is read by name");
+    for glyph in ["×", "≈", "✎", "…", "—", "", "   "] {
+        assert!(!a11y::names_something(glyph), "{glyph:?}");
+    }
 }
 
 #[test]
 #[should_panic(expected = "names nothing")]
-fn an_empty_name_is_no_name() {
-    let _ = a11y::toggle("x", "  ", false);
+fn a_glyph_is_no_label() {
+    let _ = a11y::button("x.close", "×");
 }
 
-/// One of each helper, a decorative ornament, and a pressable icon button.
+#[test]
+#[should_panic(expected = "names nothing")]
+fn a_blank_label_is_no_label() {
+    let _ = a11y::toggle("x.t", "  ", false);
+}
+
+#[test]
+fn a_name_from_data_is_never_refused() {
+    // A post's title can be anything, and a blank one is "Untitled".
+    for (title, reads) in [
+        ("", "Untitled"),
+        ("  ", "Untitled"),
+        ("…", "…"),
+        ("🌊", "🌊"),
+    ] {
+        let r = node_of(&a11y::row(("posts.row", 1usize), title, false));
+        assert_eq!(r.label(), Some(reads), "{title:?}");
+        let h = node_of(&a11y::heading("x.h", title, 1));
+        assert_eq!(h.label(), Some(reads));
+        let d = node_of(&a11y::dialog("x.d", title));
+        assert_eq!(d.label(), Some(reads));
+    }
+}
+
+#[test]
+fn ax_writes_every_flag_into_the_node() {
+    let mut n = accesskit::Node::new(Role::Button);
+    Ax::default()
+        .disabled(true)
+        .modal()
+        .hidden()
+        .multiselectable()
+        .live(accesskit::Live::Polite)
+        .apply(&mut n);
+    assert!(n.is_disabled());
+    assert!(n.is_modal());
+    assert!(n.is_hidden());
+    assert!(n.is_multiselectable());
+    assert_eq!(n.live(), Some(accesskit::Live::Polite));
+    let mut plain = accesskit::Node::new(Role::Button);
+    Ax::default().disabled(false).apply(&mut plain);
+    assert!(!plain.is_disabled());
+    assert!(!plain.is_modal());
+    assert_eq!(plain.live(), None);
+}
+
+/// One of each helper, a decorative ornament, a pressable button, and a
+/// focused list whose cursor row is the accessibility focus.
 struct Probe {
     presses: Rc<Cell<u32>>,
+    focus: FocusHandle,
 }
 
 impl Render for Probe {
@@ -161,101 +306,109 @@ impl Render for Probe {
             .flex_col()
             .items_start()
             .child(
-                a11y::icon_button("probe.Publish", "Publish", "Publish")
+                a11y::action_button("probe.Publish", "Publish", "Publish")
                     .debug_selector(|| "probe-publish".into())
                     .w(px(60.))
                     .h(px(22.))
                     .on_click(move |_, _, _| presses.set(presses.get() + 1)),
             )
-            .child(a11y::toggle("probe-toggle", "Notes", true).shortcut_of("ToggleNotes"))
-            .child(a11y::disclosure("probe-disclose", "Friends", false))
+            .child(a11y::toggle("probe.toggle", "Notes", true).shortcut_of("ToggleNotes"))
+            .child(a11y::disclosure("probe.disclose", "Friends", false))
             .child(
-                a11y::list("probe-list", "Posts")
-                    .child(a11y::row(("probe-row", 0usize), "Gauge", false, 0, 2))
-                    .child(a11y::row(("probe-row", 1usize), "Tide log", true, 1, 2)),
+                // Two rows selected, one the cursor: only the cursor claims
+                // the accessibility focus.
+                a11y::list("probe.list", "Posts")
+                    .track_focus(&self.focus)
+                    .child(a11y::row(("probe.row", 10usize), "Gauge", true).in_set(0, 3))
+                    .child(
+                        a11y::row(("probe.row", 11usize), "Tide log", true)
+                            .in_set(1, 3)
+                            .keyboard_cursor(true),
+                    )
+                    .child(a11y::row(("probe.row", 12usize), "", false).in_set(2, 3)),
             )
-            .child(a11y::heading("probe-heading", "Reading", 1))
-            .child(a11y::dialog("probe-dialog", "Publish sheet"))
-            .child(a11y::decorative().id("probe-ornament").child("❦"))
+            .child(a11y::heading("probe.heading", "Reading", 1))
+            .child(a11y::dialog("probe.dialog", "Publish sheet"))
+            .child(a11y::decorative().id("probe.ornament").child("❦"))
     }
 }
 
-/// The tree's nodes, after switching accessibility on and drawing a frame.
-fn tree(cx: &mut VisualTestContext) -> Vec<Value> {
+/// The tree, after switching accessibility on and drawing a frame.
+fn tree(cx: &mut VisualTestContext) -> Value {
     cx.simulate_accessibility_activation();
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     let json = cx
         .update(|window, _| window.debug_a11y_tree_json())
         .expect("accessibility is on, so the window built a tree");
-    let v: Value = serde_json::from_str(&json).expect("the tree is JSON");
-    v["nodes"]
+    serde_json::from_str(&json).expect("the tree is JSON")
+}
+
+/// The key of the node an element with GPUI id `id` made (the tree names
+/// it by the id's `Debug`, in debug builds).
+fn key_of(t: &Value, id: impl Into<ElementId>) -> Option<String> {
+    let id = format!("{:?}", id.into());
+    t["nodes"]
         .as_object()
         .expect("nodes")
-        .values()
-        .cloned()
-        .collect()
-}
-
-/// The node an element with GPUI id `id` made (the tree names it by the
-/// id's `Debug`, in debug builds).
-fn by_id(nodes: &[Value], id: impl Into<ElementId>) -> Option<&Value> {
-    let id = format!("{:?}", id.into());
-    nodes
         .iter()
-        .find(|n| n["element_id"].as_str() == Some(id.as_str()))
+        .find(|(_, n)| n["element_id"].as_str() == Some(id.as_str()))
+        .map(|(k, _)| k.clone())
 }
 
-fn aria(nodes: &[Value], id: impl Into<ElementId>) -> &Value {
+fn aria(t: &Value, id: impl Into<ElementId>) -> &Value {
     let id = id.into();
-    &by_id(nodes, id.clone()).unwrap_or_else(|| panic!("no node for {id} in {nodes:#?}"))["aria"]
+    let key = key_of(t, id.clone()).unwrap_or_else(|| panic!("no node for {id} in {t:#}"));
+    &t["nodes"][key]["aria"]
 }
 
+fn has_click(a: &Value) -> bool {
+    a["on_action"]
+        .as_array()
+        .is_some_and(|v| v.iter().any(|x| x == "Click"))
+}
+
+#[cfg(debug_assertions)]
 #[gpui_kit::test]
 fn the_window_tree_holds_each_helper_as_built(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let presses = Rc::new(Cell::new(0));
     let p2 = presses.clone();
-    let (_view, cx) = cx.add_window_view(move |_, _| Probe { presses: p2 });
+    let (_view, cx) = cx.add_window_view(move |_, cx| Probe {
+        presses: p2,
+        focus: cx.focus_handle(),
+    });
     cx.run_until_parked();
-    let nodes = tree(cx);
+    let t = tree(cx);
 
-    let b = aria(&nodes, "probe.Publish");
+    let b = aria(&t, "probe.Publish");
     assert_eq!(b["role"], "Button");
     assert_eq!(b["label"], "Publish");
-    assert_eq!(
-        b["keyboard_shortcut"].as_str().map(str::to_string),
-        a11y::shortcut("Publish")
-    );
-    assert!(
-        b["on_action"]
-            .as_array()
-            .is_some_and(|a| a.iter().any(|x| x == "Click")),
-        "a pressable button offers Click: {b}"
-    );
+    assert_eq!(b["keyboard_shortcut"], spelled("⌘⏎", "Ctrl+Enter"));
+    assert!(has_click(b), "a pressable button offers Click: {b}");
 
-    let t = aria(&nodes, "probe-toggle");
-    assert_eq!(t["role"], "Button");
-    assert_eq!(t["toggled"], "True");
-    assert_eq!(
-        t["keyboard_shortcut"].as_str().map(str::to_string),
-        crate::keymap::action_glyphs("ToggleNotes")
-    );
-    let d = aria(&nodes, "probe-disclose");
+    let tg = aria(&t, "probe.toggle");
+    assert_eq!(tg["role"], "Button");
+    assert_eq!(tg["toggled"], "True");
+    assert_eq!(tg["keyboard_shortcut"], spelled("⇧⌘N", "Ctrl+Shift+N"));
+    let d = aria(&t, "probe.disclose");
     assert_eq!(d["role"], "DisclosureTriangle");
     assert_eq!(d["expanded"], false);
-    assert_eq!(aria(&nodes, "probe-list")["role"], "ListBox");
-    let r = aria(&nodes, ("probe-row", 1usize));
+    assert_eq!(aria(&t, "probe.list")["role"], "ListBox");
+    let r = aria(&t, ("probe.row", 11usize));
     assert_eq!(r["role"], "ListBoxOption");
     assert_eq!(r["selected"], true);
     assert_eq!(r["position_in_set"], 2);
-    assert_eq!(r["size_of_set"], 2);
-    let h = aria(&nodes, "probe-heading");
+    assert_eq!(r["size_of_set"], 3);
+    assert_eq!(aria(&t, ("probe.row", 12usize))["label"], "Untitled");
+    let h = aria(&t, "probe.heading");
     assert_eq!(h["role"], "Heading");
     assert_eq!(h["level"], 1);
-    assert_eq!(aria(&nodes, "probe-dialog")["role"], "Dialog");
+    assert_eq!(aria(&t, "probe.dialog")["role"], "Dialog");
     // An id is not enough: without a role the ornament is not in the tree.
-    assert!(by_id(&nodes, "probe-ornament").is_none());
+    assert!(key_of(&t, "probe.ornament").is_none());
+    // The list doesn't hold the keyboard: nothing claims the focus.
+    assert_eq!(t["active_descendant_focus"], Value::Null);
 
     // A screen reader's press on a node with no Click handler of its own is
     // a click at the node's centre (gpui-pre `Window::handle_a11y_action`);
@@ -266,59 +419,109 @@ fn the_window_tree_holds_each_helper_as_built(cx: &mut TestAppContext) {
     assert_eq!(presses.get(), 1);
 }
 
-/// Two rows of three glyphs; the middle one is a small control, padded in
-/// the second row only.
-struct HitRows;
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn the_focused_lists_cursor_row_is_the_accessibility_focus(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let focus = cx.update(|cx| cx.focus_handle());
+    let f2 = focus.clone();
+    let (_view, cx) = cx.add_window_view(move |_, _| Probe {
+        presses: Rc::default(),
+        focus: f2,
+    });
+    cx.update(|window, cx| window.focus(&focus, cx));
+    cx.run_until_parked();
+    // Two selected rows, one cursor: no "claimed by multiple nodes" panic.
+    let t = tree(cx);
+    assert_eq!(
+        t["active_descendant_focus"].as_str(),
+        key_of(&t, ("probe.row", 11usize)).as_deref(),
+        "the cursor row, not the other selected one"
+    );
+}
 
-fn hit_row(prefix: &'static str, padded: bool) -> gpui_kit::Div {
-    let sel = |name: &str| -> &'static str { format!("{prefix}-{name}").leak() };
-    let glyph = |s: &'static str| div().debug_selector(move || s.into()).w(px(10.)).h(px(16.));
-    let middle = a11y::button(sel("mid"), "Collapse").child(glyph(sel("glyph")));
-    let middle = if padded {
-        middle.min_hit_target(10., 16.)
-    } else {
-        middle.w(px(10.)).h(px(16.))
-    };
-    let mid = sel("mid");
+/// Two rows: a lone small control, padded, and two padded controls side by
+/// side whose grown boxes overlap. Each counts its clicks.
+struct HitRows {
+    clicks: [Rc<Cell<u32>>; 3],
+}
+
+const GLYPH_W: f32 = 10.;
+const GLYPH_H: f32 = 16.;
+
+fn glyph(sel: &'static str) -> gpui_kit::Div {
     div()
-        .flex()
-        .items_center()
-        .gap(px(4.))
-        .child(glyph(sel("left")))
-        .child(middle.debug_selector(move || mid.into()))
-        .child(glyph(sel("right")))
+        .debug_selector(move || sel.into())
+        .w(px(GLYPH_W))
+        .h(px(GLYPH_H))
+}
+
+fn padded(
+    id: &'static str,
+    glyph_sel: &'static str,
+    clicks: &Rc<Cell<u32>>,
+) -> gpui_kit::Stateful<gpui_kit::Div> {
+    let c = clicks.clone();
+    a11y::button(id, "Collapse")
+        .child(glyph(glyph_sel))
+        .min_hit_target(GLYPH_W, GLYPH_H)
+        .on_click(move |_, _, _| c.set(c.get() + 1))
 }
 
 impl Render for HitRows {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let [a, b, c] = &self.clicks;
         div()
             .p(px(40.))
             .flex()
             .flex_col()
             .items_start()
             .gap(px(40.))
-            .child(hit_row("plain", false))
-            .child(hit_row("padded", true))
+            // Unpadded, for the layout to compare against.
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .child(glyph("plain-left"))
+                    .child(glyph("plain-glyph"))
+                    .child(glyph("plain-right")),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .child(glyph("padded-left"))
+                    .child(
+                        padded("hit.lone", "padded-glyph", a)
+                            .debug_selector(|| "padded-mid".into()),
+                    )
+                    .child(glyph("padded-right")),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(2.))
+                    .child(padded("hit.one", "pair-one", b))
+                    .child(padded("hit.two", "pair-two", c)),
+            )
     }
 }
 
 #[gpui_kit::test]
 fn a_small_glyph_gets_a_twenty_point_target_and_nothing_moves(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
-    let (_view, cx) = cx.add_window_view(|_, _| HitRows);
+    let clicks: [Rc<Cell<u32>>; 3] = Default::default();
+    let c2 = clicks.clone();
+    let (_view, cx) = cx.add_window_view(move |_, _| HitRows { clicks: c2 });
     cx.run_until_parked();
-    let mut at = |s: String| {
-        let s: &'static str = s.leak();
-        cx.debug_bounds(s).unwrap_or_else(|| panic!("{s} drawn"))
-    };
-    let [left, mid, glyph, right] =
-        ["left", "mid", "glyph", "right"].map(|n| at(format!("plain-{n}")));
-    let [l2, mid2, glyph2, r2] =
-        ["left", "mid", "glyph", "right"].map(|n| at(format!("padded-{n}")));
-    assert!(
-        f32::from(mid.size.width) < a11y::MIN_HIT,
-        "too small before"
-    );
+    let mut at = |s: &'static str| cx.debug_bounds(s).unwrap_or_else(|| panic!("{s} drawn"));
+    let [left, glyph, right] = ["plain-left", "plain-glyph", "plain-right"].map(&mut at);
+    let [l2, glyph2, r2, mid2] =
+        ["padded-left", "padded-glyph", "padded-right", "padded-mid"].map(&mut at);
+    let [one, two] = ["pair-one", "pair-two"].map(&mut at);
     assert!(f32::from(mid2.size.width) >= a11y::MIN_HIT, "{mid2:?}");
     assert!(f32::from(mid2.size.height) >= a11y::MIN_HIT, "{mid2:?}");
     // What is drawn, and where its neighbours are, is unchanged: the same
@@ -328,12 +531,23 @@ fn a_small_glyph_gets_a_twenty_point_target_and_nothing_moves(cx: &mut TestAppCo
     };
     assert_eq!(rel(glyph2, l2), rel(glyph, left));
     assert_eq!(rel(r2, l2), rel(right, left));
-    assert_eq!(l2.size, left.size);
     assert_eq!(
         mid2.center(),
         glyph2.center(),
         "the target is centred on it"
     );
+
+    // A click in the grown margin, off the glyph, presses it once.
+    let margin = point(glyph2.left() - px(3.), glyph2.center().y);
+    cx.simulate_click(margin, Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(clicks[0].get(), 1);
+    // A click between two padded neighbours, where their boxes overlap,
+    // presses exactly one of them.
+    let between = point((one.right() + two.left()) / 2., one.center().y);
+    cx.simulate_click(between, Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(clicks[1].get() + clicks[2].get(), 1, "one press, not two");
 }
 
 const CONNECTED: &str = "# test config\nblyg-url = https://blyg.example.com\n";
@@ -369,55 +583,80 @@ fn main_window(cx: &mut TestAppContext) -> (Entity<MainView>, &mut VisualTestCon
 }
 
 /// The first slice (HIG 01:A2): the toolbar's buttons and the side tabs
-/// are in the tree, named, with their keys and AX identifiers.
+/// are in the tree, named, pressable, with their keys, toggled state and
+/// disabled reasons.
+#[cfg(debug_assertions)]
 #[gpui_kit::test]
 fn the_toolbar_and_side_tabs_are_named_in_the_tree(cx: &mut TestAppContext) {
     let (view, cx) = main_window(cx);
     let buttons = view.read_with(cx, |v, cx| v.toolbar_buttons(cx));
     assert!(buttons.len() >= 8, "{buttons:?}");
-    let nodes = tree(cx);
+    let t = tree(cx);
+    assert_eq!(aria(&t, "toolbar.row")["role"], "Toolbar");
     for b in &buttons {
         let id = format!("toolbar.{}", b.action);
-        let a = aria(&nodes, id.clone());
+        let a = aria(&t, id.clone());
         assert_eq!(a["role"], "Button", "{id}");
         assert_eq!(a["label"], b.label, "{id}");
+        assert!(has_click(a), "{id} can be pressed: {a}");
+        // A disabled button says why.
+        assert_eq!(a["description"].as_str(), b.reason.as_deref(), "{id}");
+        // A view's button is a toggle; the others aren't.
+        let toggle = crate::app::toolbar::TOGGLES.contains(&b.action);
         assert_eq!(
-            a["keyboard_shortcut"].as_str().map(str::to_string),
-            a11y::shortcut(b.action),
+            a["toggled"].as_str(),
+            toggle.then_some(if b.active { "True" } else { "False" }),
             "{id}"
         );
-        // A disabled button says why (GPUI has no disabled flag yet).
-        assert_eq!(
-            a["description"].as_str(),
-            b.reason.as_deref(),
-            "{id}'s description is its disabled reason"
-        );
     }
-    let notes = aria(&nodes, "side-tab-notes");
+    let key = |action: &str| aria(&t, format!("toolbar.{action}"))["keyboard_shortcut"].clone();
+    assert_eq!(key("Publish"), spelled("⌘⏎", "Ctrl+Enter"));
+    assert_eq!(key("ViewSplit"), spelled("⌘2", "Ctrl+2"));
+    assert_eq!(key("DeleteDraft"), spelled("⇧⌘⌫", "Ctrl+Shift+Backspace"));
+    // Quick capture's key is the configurable hotkey, not a keymap row.
+    assert_eq!(key("ShowCapture"), Value::Null);
+    assert_eq!(aria(&t, "toolbar.ViewWrite")["toggled"], "True");
+
+    let notes = aria(&t, "side.notes");
     assert_eq!(notes["role"], "Button");
     assert_eq!(notes["label"], "Notes");
     assert_eq!(notes["toggled"], "False");
-    assert_eq!(
-        notes["keyboard_shortcut"].as_str().map(str::to_string),
-        crate::keymap::action_glyphs("ToggleNotes")
-    );
-    let nearby = aria(&nodes, "side-tab-nearby");
+    assert!(has_click(notes));
+    assert_eq!(notes["keyboard_shortcut"], spelled("⇧⌘N", "Ctrl+Shift+N"));
+    let nearby = aria(&t, "side.nearby");
     assert_eq!(nearby["label"], "Nearby");
-    assert_eq!(
-        nearby["keyboard_shortcut"].as_str().map(str::to_string),
-        crate::keymap::action_glyphs("ToggleNearby")
-    );
+    assert!(has_click(nearby));
+    assert_eq!(nearby["keyboard_shortcut"], spelled("⌥⌘U", "Ctrl+Shift+U"));
 }
 
-/// The toolbar's buttons still answer a click where a screen reader's
-/// press lands (their centre), and the side tab opens its drawer.
+/// A press where a screen reader's lands (the tab's centre) opens the
+/// drawer, and the tab then reads as on.
+#[cfg(debug_assertions)]
 #[gpui_kit::test]
 fn a_press_on_a_side_tab_opens_its_drawer(cx: &mut TestAppContext) {
     let (_view, cx) = main_window(cx);
-    assert_eq!(aria(&tree(cx), "side-tab-notes")["toggled"], "False");
+    assert_eq!(aria(&tree(cx), "side.notes")["toggled"], "False");
     let at = crate::test_wait::still(cx, "side-tab-notes").center();
     cx.simulate_click(at, Modifiers::none());
     crate::test_wait::settle(cx);
-    let nodes = tree(cx);
-    assert_eq!(aria(&nodes, "side-tab-notes")["toggled"], "True");
+    assert_eq!(aria(&tree(cx), "side.notes")["toggled"], "True");
+}
+
+/// The drawers' edges and the preview divider are splitters.
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn the_notes_drawers_edge_is_a_splitter(cx: &mut TestAppContext) {
+    let (_view, cx) = main_window(cx);
+    let at = crate::test_wait::still(cx, "side-tab-notes").center();
+    cx.simulate_click(at, Modifiers::none());
+    crate::test_wait::settle(cx);
+    let t = tree(cx);
+    let key = t["nodes"]
+        .as_object()
+        .expect("nodes")
+        .values()
+        .find(|n| n["aria"]["label"] == "Resize the notes drawer")
+        .unwrap_or_else(|| panic!("no notes edge in {t:#}"));
+    assert_eq!(key["aria"]["role"], "Splitter");
+    assert_eq!(key["aria"]["orientation"], "Vertical");
 }
