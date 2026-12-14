@@ -700,7 +700,10 @@ fn outside_urls_enter_only_through_reviewed_routes() {
 
 /// `service_quote` as it builds the attribution at 0.34.0, cut to that:
 /// a web address kept verbatim (only trimmed), wrapped in `<…>` when it
-/// has parentheses (`notes::link`, `vm::link_destination`).
+/// has parentheses (`notes::link`, `vm::link_destination` as they were at
+/// 0.34.0). A frozen copy on purpose, not a call: it is the mutant the
+/// self-tests hold the law to, and today's `vm::link_destination`, which
+/// percent-encodes what would end the link, would make it pass.
 fn service_quote_0_34(text: &str, url: Option<&str>) -> Option<String> {
     let q = format!("> {}", text.trim());
     let url = url
