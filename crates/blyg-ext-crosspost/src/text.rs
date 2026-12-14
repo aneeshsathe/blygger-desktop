@@ -168,28 +168,66 @@ pub fn cut_bytes(s: &str, max: usize) -> String {
     format!("{kept}{ELLIPSIS}")
 }
 
-/// A `[text](url)` at the start of `s`: the text and what follows it.
+/// A `[text](url)` at the start of `s`: the text (backslash escapes
+/// still in it) and what follows it. The text ends at its first unescaped
+/// `]` (an escaped bracket is text: Burrow writes outside titles that
+/// way); a destination wrapped in `<…>` ends at its `>`, not at a `)`
+/// inside it.
 fn link(s: &str) -> Option<(&str, &str)> {
     let inner = s.strip_prefix('[')?;
-    let close = inner.find("](")?;
+    let b = inner.as_bytes();
+    let mut i = 0;
+    let close = loop {
+        match *b.get(i)? {
+            b'\\' => i += 2,
+            b'[' => return None,
+            b']' => break i,
+            _ => i += 1,
+        }
+    };
     let text = &inner[..close];
-    if text.contains(['[', ']']) {
-        return None;
-    }
-    let after = &inner[close + 2..];
-    let end = after.find(')')?;
+    let after = inner[close + 1..].strip_prefix('(')?;
+    let end = match after.strip_prefix('<') {
+        Some(w) => w.find(">)")? + 2,
+        None => after.find(')')?,
+    };
     Some((text, &after[end + 1..]))
+}
+
+/// CommonMark's backslash escapes undone: a backslash before ASCII
+/// punctuation goes, and the character it escapes stays.
+fn unescape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        match chars.peek() {
+            Some(&n) if c == '\\' && n.is_ascii_punctuation() => {
+                out.push(n);
+                chars.next();
+            }
+            _ => out.push(c),
+        }
+    }
+    out
 }
 
 /// A paragraph of Markdown as plain text: `![[id]]` embeds and `![…](…)`
 /// images dropped, `[text](url)` as its text, a labelled `[[id | text]]`
 /// link as its label (studio 0.47), `**`, `__`, `~~` and backticks removed,
-/// whitespace runs as one space.
+/// a backslash escape as the character it escapes (`\_` as `_`), in a
+/// link's text too, whitespace runs as one space.
 pub fn plain(s: &str) -> String {
     let s = &blyg_ext::grammar::with_link_labels(s);
     let mut out = String::with_capacity(s.len());
     let mut rest = s.as_str();
     'scan: while let Some(c) = rest.chars().next() {
+        if let Some(r) = rest.strip_prefix('\\')
+            && let Some(n) = r.chars().next().filter(char::is_ascii_punctuation)
+        {
+            out.push(n);
+            rest = &r[1..];
+            continue;
+        }
         if let Some(r) = rest.strip_prefix("![[")
             && let Some(end) = r.find("]]")
         {
@@ -205,7 +243,7 @@ pub fn plain(s: &str) -> String {
             continue;
         }
         if let Some((text, after)) = link(rest) {
-            out.push_str(text);
+            out.push_str(&unescape(text));
             rest = after;
             continue;
         }
