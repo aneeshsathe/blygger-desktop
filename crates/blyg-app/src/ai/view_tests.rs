@@ -1207,3 +1207,71 @@ fn a_running_jobs_dot_holds_still_under_reduce_motion(cx: &mut TestAppContext) {
     });
     e.view.update(e.cx, |v, _| v.ai.job = None);
 }
+
+// ------------------------------------------------------- accessibility
+
+/// The accessibility tree, after switching accessibility on and drawing a
+/// frame (HIG 01).
+#[cfg(debug_assertions)]
+fn ax_tree(cx: &mut VisualTestContext) -> serde_json::Value {
+    cx.simulate_accessibility_activation();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let json = cx
+        .update(|window, _| window.debug_a11y_tree_json())
+        .expect("accessibility is on, so the window built a tree");
+    serde_json::from_str(&json).expect("the tree is JSON")
+}
+
+/// The key of the node an element with GPUI id `id` made (the tree names
+/// it by the id's `Debug`, in debug builds).
+#[cfg(debug_assertions)]
+fn ax_key(t: &serde_json::Value, id: impl Into<gpui_kit::ElementId>) -> Option<String> {
+    let id = format!("{:?}", id.into());
+    t["nodes"]
+        .as_object()
+        .expect("nodes")
+        .iter()
+        .find(|(_, n)| n["element_id"].as_str() == Some(id.as_str()))
+        .map(|(k, _)| k.clone())
+}
+
+#[cfg(debug_assertions)]
+fn ax(t: &serde_json::Value, id: impl Into<gpui_kit::ElementId>) -> &serde_json::Value {
+    let id = id.into();
+    let key = ax_key(t, id.clone()).unwrap_or_else(|| panic!("no node for {id} in {t:#}"));
+    &t["nodes"][key]["aria"]
+}
+
+/// ⌘G's palette is a modal dialog; its helpers a list whose first row is
+/// the cursor, each said with its place in the list.
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn the_ai_palette_is_a_dialog_with_a_cursor_row(cx: &mut TestAppContext) {
+    let mut e = setup(cx, Some(FakeProvider::replying(&["Fog."])));
+    e.open_with("The harbour was quiet.");
+    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.run_until_parked();
+    let t = ax_tree(e.cx);
+    let d = ax(&t, "ai.sheet");
+    assert_eq!(d["role"], "Dialog");
+    assert_eq!(d["label"], "AI helpers");
+    assert_eq!(ax(&t, "ai.palette-list")["role"], "ListBox");
+    let first = ax(&t, ("ai.palette-row", 0usize));
+    assert_eq!(first["role"], "ListBoxOption");
+    assert_eq!(first["selected"], true);
+    assert_eq!(first["position_in_set"], 1);
+    let n = first["size_of_set"].as_u64().expect("a set size");
+    assert!(n >= 3, "{first}");
+    let second = ax(&t, ("ai.palette-row", 1usize));
+    assert_ne!(second["selected"], true);
+    assert!(
+        second["label"].as_str().is_some_and(|l| !l.is_empty()),
+        "{second}"
+    );
+    assert_eq!(
+        t["active_descendant_focus"].as_str(),
+        ax_key(&t, ("ai.palette-row", 0usize)).as_deref(),
+        "the cursor row"
+    );
+}

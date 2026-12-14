@@ -383,3 +383,89 @@ fn open_profile_by_url(cx: &mut TestAppContext) {
     });
     assert!(stale);
 }
+
+// ------------------------------------------------------- accessibility
+
+/// The accessibility tree, after switching accessibility on and drawing a
+/// frame (HIG 01).
+#[cfg(debug_assertions)]
+fn ax_tree(cx: &mut VisualTestContext) -> serde_json::Value {
+    cx.simulate_accessibility_activation();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let json = cx
+        .update(|window, _| window.debug_a11y_tree_json())
+        .expect("accessibility is on, so the window built a tree");
+    serde_json::from_str(&json).expect("the tree is JSON")
+}
+
+/// The key of the node an element with GPUI id `id` made (the tree names
+/// it by the id's `Debug`, in debug builds).
+#[cfg(debug_assertions)]
+fn ax_key(t: &serde_json::Value, id: impl Into<gpui_kit::ElementId>) -> Option<String> {
+    let id = format!("{:?}", id.into());
+    t["nodes"]
+        .as_object()
+        .expect("nodes")
+        .iter()
+        .find(|(_, n)| n["element_id"].as_str() == Some(id.as_str()))
+        .map(|(k, _)| k.clone())
+}
+
+#[cfg(debug_assertions)]
+fn ax(t: &serde_json::Value, id: impl Into<gpui_kit::ElementId>) -> &serde_json::Value {
+    let id = id.into();
+    let key = ax_key(t, id.clone()).unwrap_or_else(|| panic!("no node for {id} in {t:#}"));
+    &t["nodes"][key]["aria"]
+}
+
+/// The (key, aria) of every node whose role is `role`.
+#[cfg(debug_assertions)]
+fn ax_with_role<'a>(t: &'a serde_json::Value, role: &str) -> Vec<(&'a str, &'a serde_json::Value)> {
+    t["nodes"]
+        .as_object()
+        .expect("nodes")
+        .iter()
+        .filter(|(_, n)| n["aria"]["role"] == role)
+        .map(|(k, n)| (k.as_str(), &n["aria"]))
+        .collect()
+}
+
+#[cfg(debug_assertions)]
+fn ax_pressable(a: &serde_json::Value) -> bool {
+    a["on_action"]
+        .as_array()
+        .is_some_and(|v| v.iter().any(|x| x == "Click"))
+}
+
+/// A profile is a dialog named for whom it shows, its buttons and tabs
+/// named.
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn a_profile_is_a_named_dialog(cx: &mut TestAppContext) {
+    let (view, _, _, cx) = setup(cx);
+    view.update_in(cx, |v, window, cx| v.open_profile(TIDES, window, cx));
+    settle(cx);
+    let name = header(&view, cx).name;
+    let t = ax_tree(cx);
+    let d = ax(&t, "profile.sheet");
+    assert_eq!(d["role"], "Dialog");
+    assert_eq!(d["label"], name.as_str());
+    // The scrim is a named button marked hidden (the tree's JSON doesn't
+    // carry the flag; `a11y_tests` checks `Ax::hidden` on the node).
+    assert_eq!(ax(&t, "pf.scrim")["label"], "Close the profile");
+    let follow = ax(&t, "pf.follow");
+    assert_eq!(
+        (&follow["role"], &follow["label"]),
+        (&"Button".into(), &"Follow".into())
+    );
+    assert!(ax_pressable(follow), "{follow}");
+    assert_eq!(ax(&t, "pf.close")["label"], "Close");
+    assert_eq!(ax(&t, "pf.refresh")["label"], "Refresh");
+    assert_eq!(ax(&t, "pf.tabs")["role"], "TabList");
+    let tabs = ax_with_role(&t, "Tab");
+    assert!(
+        tabs.iter().filter(|(_, a)| a["selected"] == true).count() == 1,
+        "one tab open: {tabs:?}"
+    );
+}

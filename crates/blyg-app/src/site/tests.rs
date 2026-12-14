@@ -264,3 +264,71 @@ fn the_save_key_saves_on_the_mac_key_table(cx: &mut TestAppContext) {
 fn the_save_key_saves_on_the_windows_key_table(cx: &mut TestAppContext) {
     the_save_key_saves_with(Platform::Windows, cx);
 }
+
+// ------------------------------------------------------- accessibility
+
+/// The accessibility tree, after switching accessibility on and drawing a
+/// frame (HIG 01).
+#[cfg(debug_assertions)]
+fn ax_tree(cx: &mut VisualTestContext) -> serde_json::Value {
+    cx.simulate_accessibility_activation();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let json = cx
+        .update(|window, _| window.debug_a11y_tree_json())
+        .expect("accessibility is on, so the window built a tree");
+    serde_json::from_str(&json).expect("the tree is JSON")
+}
+
+/// The key of the node an element with GPUI id `id` made (the tree names
+/// it by the id's `Debug`, in debug builds).
+#[cfg(debug_assertions)]
+fn ax_key(t: &serde_json::Value, id: impl Into<gpui_kit::ElementId>) -> Option<String> {
+    let id = format!("{:?}", id.into());
+    t["nodes"]
+        .as_object()
+        .expect("nodes")
+        .iter()
+        .find(|(_, n)| n["element_id"].as_str() == Some(id.as_str()))
+        .map(|(k, _)| k.clone())
+}
+
+#[cfg(debug_assertions)]
+fn ax(t: &serde_json::Value, id: impl Into<gpui_kit::ElementId>) -> &serde_json::Value {
+    let id = id.into();
+    let key = ax_key(t, id.clone()).unwrap_or_else(|| panic!("no node for {id} in {t:#}"));
+    &t["nodes"][key]["aria"]
+}
+
+#[cfg(debug_assertions)]
+fn ax_pressable(a: &serde_json::Value) -> bool {
+    a["on_action"]
+        .as_array()
+        .is_some_and(|v| v.iter().any(|x| x == "Click"))
+}
+
+/// The Site sheet is a modal dialog, its sections tabs, the open one
+/// selected.
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn the_site_sheet_is_a_dialog_with_section_tabs(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup(cx);
+    open(&view, cx);
+    let t = ax_tree(cx);
+    let d = ax(&t, "site.sheet");
+    assert_eq!(d["role"], "Dialog");
+    assert_eq!(d["label"], "Site");
+    assert_eq!(ax(&t, "site.nav")["role"], "TabList");
+    let open_now = view.read_with(cx, |v, _| v.site.sheet.as_ref().unwrap().section);
+    for (i, s) in Section::ALL.into_iter().enumerate() {
+        let tab = ax(
+            &t,
+            gpui_kit::SharedString::from(format!("site.nav-{}", s.label())),
+        );
+        assert_eq!(tab["role"], "Tab");
+        assert_eq!(tab["label"], s.label());
+        assert_eq!(tab["selected"], s == open_now, "{}", s.label());
+        assert_eq!(tab["position_in_set"], i + 1);
+        assert!(ax_pressable(tab), "{tab}");
+    }
+}

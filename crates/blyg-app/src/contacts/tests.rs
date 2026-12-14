@@ -465,3 +465,99 @@ fn the_preview_renders_a_handle_as_the_contacts_h_card(cx: &mut TestAppContext) 
     );
     let _ = Kind::Fragment;
 }
+
+// ------------------------------------------------------- accessibility
+
+/// The accessibility tree, after switching accessibility on and drawing a
+/// frame (HIG 01).
+#[cfg(debug_assertions)]
+fn ax_tree(cx: &mut VisualTestContext) -> serde_json::Value {
+    cx.simulate_accessibility_activation();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let json = cx
+        .update(|window, _| window.debug_a11y_tree_json())
+        .expect("accessibility is on, so the window built a tree");
+    serde_json::from_str(&json).expect("the tree is JSON")
+}
+
+/// The key of the node an element with GPUI id `id` made (the tree names
+/// it by the id's `Debug`, in debug builds).
+#[cfg(debug_assertions)]
+fn ax_key(t: &serde_json::Value, id: impl Into<gpui_kit::ElementId>) -> Option<String> {
+    let id = format!("{:?}", id.into());
+    t["nodes"]
+        .as_object()
+        .expect("nodes")
+        .iter()
+        .find(|(_, n)| n["element_id"].as_str() == Some(id.as_str()))
+        .map(|(k, _)| k.clone())
+}
+
+#[cfg(debug_assertions)]
+fn ax(t: &serde_json::Value, id: impl Into<gpui_kit::ElementId>) -> &serde_json::Value {
+    let id = id.into();
+    let key = ax_key(t, id.clone()).unwrap_or_else(|| panic!("no node for {id} in {t:#}"));
+    &t["nodes"][key]["aria"]
+}
+
+/// The (key, aria) of every node whose role is `role`.
+#[cfg(debug_assertions)]
+fn ax_with_role<'a>(t: &'a serde_json::Value, role: &str) -> Vec<(&'a str, &'a serde_json::Value)> {
+    t["nodes"]
+        .as_object()
+        .expect("nodes")
+        .iter()
+        .filter(|(_, n)| n["aria"]["role"] == role)
+        .map(|(k, n)| (k.as_str(), &n["aria"]))
+        .collect()
+}
+
+#[cfg(debug_assertions)]
+fn ax_pressable(a: &serde_json::Value) -> bool {
+    a["on_action"]
+        .as_array()
+        .is_some_and(|v| v.iter().any(|x| x == "Click"))
+}
+
+/// The book reads as a named group: its search field and Add are named,
+/// its contacts a list with the cursor row selected.
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn the_contacts_sheet_is_named_for_a_screen_reader(cx: &mut TestAppContext) {
+    let (_view, _, cx) = setup(cx);
+    cx.dispatch_action(ShowContacts);
+    settle(cx);
+    let t = ax_tree(cx);
+    let sheet = ax(&t, "contacts.sheet");
+    assert_eq!(sheet["role"], "Group");
+    assert_eq!(sheet["label"], "Contacts");
+    let fields = ax_with_role(&t, "TextInput");
+    assert!(
+        fields.iter().any(|(_, a)| a["label"] == "Search contacts"),
+        "the search field is named: {fields:?}"
+    );
+    let add = ax(&t, "contact.add");
+    assert_eq!(
+        (&add["role"], &add["label"]),
+        (&"Button".into(), &"Add contact".into())
+    );
+    assert!(ax_pressable(add), "{add}");
+    assert_eq!(ax(&t, "contacts.list")["role"], "ListBox");
+    let rows = ax_with_role(&t, "ListBoxOption");
+    let (_, lin) = rows
+        .iter()
+        .find(|(_, a)| a["label"].as_str().is_some_and(|l| l.starts_with("@lin")))
+        .unwrap_or_else(|| panic!("a row for @lin: {rows:?}"));
+    assert_eq!(lin["selected"], true);
+    assert_eq!(
+        (&lin["position_in_set"], &lin["size_of_set"]),
+        (&1.into(), &1.into())
+    );
+    // The search field holds the keyboard (↑↓ move the cursor row from it),
+    // so the field, not the row, is the accessibility focus.
+    assert_eq!(t["active_descendant_focus"], serde_json::Value::Null);
+    // Its buttons say whose they are.
+    assert_eq!(ax(&t, "contact.edit-0")["label"], "Edit @lin");
+    assert_eq!(ax(&t, "contact.remove-0")["label"], "Remove @lin");
+}
