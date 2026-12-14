@@ -412,7 +412,7 @@ impl MainView {
             .children(item.filter(|i| i.conflict).map(|i| {
                 let id = i.local_id.clone();
                 crate::a11y::button("status.conflict", "Sync conflict: resolve…")
-                    .text_color(p.over)
+                    .text_color(p.over_text())
                     .cursor_pointer()
                     .hover(|d| d.underline())
                     .child("sync conflict · resolve…")

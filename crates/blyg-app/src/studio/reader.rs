@@ -297,7 +297,7 @@ blockquote {{ background: var(--quote-bg, var(--wash)); border-left-color: var(-
 ::selection {{ background: var(--selection, rgba(164, 39, 27, 0.2)); }}
 mark {{ background: var(--mark, rgba(224, 161, 0, 0.3)); color: inherit; border-radius: 2px; }}
 ins {{ background: var(--ins, rgba(58, 166, 85, 0.18)); text-decoration: none; }}
-del {{ background: var(--del, rgba(210, 60, 42, 0.16)); text-decoration-color: var(--over, #d23c2a); }}
+del {{ background: var(--del, rgba(194, 55, 38, 0.16)); text-decoration-color: var(--over, #c23726); }}
 hr {{ border-top-color: var(--rule); }}
 article {{ max-width: 38em; margin: 0; }}
 /* A thread's first line is its title: a heading here, as the stream shows it. */

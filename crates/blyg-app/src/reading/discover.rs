@@ -383,7 +383,7 @@ impl MainView {
             Phase::Failed(msg) => div()
                 .id("discover-error")
                 .debug_selector(|| "discover-error".into())
-                .text_color(p.over)
+                .text_color(p.over_text())
                 .child(msg.clone())
                 .into_any_element(),
             Phase::Ready(visit) => {
@@ -411,9 +411,11 @@ impl MainView {
                         let selected = i == s.sel;
                         let status: Option<(String, Hsla)> = match state {
                             Some(RowState::Working) => Some(("adding…".into(), p.muted)),
-                            Some(RowState::Added) => Some(("added".into(), p.green)),
+                            Some(RowState::Added) => Some(("added".into(), p.green_text())),
                             Some(RowState::Exists) => Some(("subscribed".into(), p.muted)),
-                            Some(RowState::Failed(r)) => Some((format!("failed: {r}"), p.over)),
+                            Some(RowState::Failed(r)) => {
+                                Some((format!("failed: {r}"), p.over_text()))
+                            }
                             None if followed => Some(("subscribed".into(), p.muted)),
                             None => None,
                         };

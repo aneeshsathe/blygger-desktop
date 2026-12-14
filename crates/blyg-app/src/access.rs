@@ -796,7 +796,7 @@ impl MainView {
                             )
                             .text_size(px(11.))
                             .text_color(if selected { p.sel_muted } else { p.muted })
-                            .hover(|d| d.text_color(p.over))
+                            .hover(|d| d.text_color(p.over_text()))
                             .child("Revoke…")
                             .on_click(cx.listener(
                                 move |this, _, window, cx| {

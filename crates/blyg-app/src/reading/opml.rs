@@ -448,10 +448,10 @@ impl MainView {
             let on = r.ticked;
             let selected = i == s.sel && matches!(s.phase, Phase::Preview);
             let status: Option<(String, Hsla)> = match &r.outcome {
-                Some(Outcome::Added { .. }) => Some(("added".into(), p.green)),
+                Some(Outcome::Added { .. }) => Some(("added".into(), p.green_text())),
                 Some(Outcome::AlreadyFollowing) => Some(("already following".into(), p.muted)),
                 Some(Outcome::Failed { kind, reason }) => {
-                    Some((format!("{}: {reason}", kind.label()), p.over))
+                    Some((format!("{}: {reason}", kind.label()), p.over_text()))
                 }
                 None if r.already.is_some() => Some(("already following".into(), p.muted)),
                 None => None,

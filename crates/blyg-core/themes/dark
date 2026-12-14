@@ -5,7 +5,7 @@ base = dark
 
 color-bg = #161513
 color-ink = #e4dfd3
-color-muted = #908b81
+color-muted = #9a9489
 color-line = #2a2824
 color-sel = #26231e
 color-accent = #e0775a
@@ -17,7 +17,7 @@ color-green = #3aa655
 color-amber = #e0a100
 color-grey = #999999
 color-ins = #3aa6552e
-color-del = #d23c2a29
+color-del = #dc5b4b29
 color-shadow = #00000059
 color-edited = #8fb3d9
 color-edited-bg = #1f2e40

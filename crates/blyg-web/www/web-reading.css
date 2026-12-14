@@ -153,9 +153,9 @@ a[data-wr-id] { text-decoration-style: dashed; }
 .item-content tr:last-child td { border-bottom: 0; }
 .item-content pre { overflow-x: auto; max-width: 100%; padding: .6em .75em; border-radius: 6px;
   background: color-mix(in srgb, var(--c-ink, #111) 5%, transparent); scrollbar-width: thin;
-  scrollbar-color: var(--c-muted, #8a867c) transparent; }
+  scrollbar-color: var(--c-muted, #6b665d) transparent; }
 .item-content pre::-webkit-scrollbar { height: 8px; }
-.item-content pre::-webkit-scrollbar-thumb { background: var(--c-muted, #8a867c); border-radius: 4px; }
+.item-content pre::-webkit-scrollbar-thumb { background: var(--c-muted, #6b665d); border-radius: 4px; }
 .item-content pre::-webkit-scrollbar-track { background: transparent; }
 
 /* The Feed's order, on the list's own header (core.js `orderBarHtml`):

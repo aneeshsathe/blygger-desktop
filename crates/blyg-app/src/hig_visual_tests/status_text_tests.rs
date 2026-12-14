@@ -71,9 +71,11 @@ fn raw_status(arg: &str) -> bool {
     })
 }
 
-/// A file's product code: everything before a `#[cfg(test)]` test module.
+/// A file's product code: everything before an inline `#[cfg(test)]` test
+/// module. A test module in its own file (`mod tests;`, as `about/mod.rs`
+/// declares at its top) cuts nothing: cutting there hid the whole file.
 fn product(text: &str) -> &str {
-    let cut = ["#[cfg(test)]\nmod tests", "#[cfg(test)]\nmod test "]
+    let cut = ["#[cfg(test)]\nmod tests {", "#[cfg(test)]\nmod test {"]
         .iter()
         .filter_map(|m| text.find(m))
         .min();
@@ -140,4 +142,14 @@ fn the_scan_catches_raw_status_text() {
     assert!(!raw_status("self.palette.on_status_text(p.warn)"));
     assert!(!raw_status("p.overlay"));
     assert!(!raw_status("p.muted"));
+}
+
+/// `about/mod.rs` declares `#[cfg(test)] mod tests;` above its code: a cut
+/// at any `mod tests` hid its raw warning, which the scan missed.
+#[test]
+fn a_test_module_in_its_own_file_hides_nothing() {
+    let about = "#[cfg(test)]\nmod tests;\n\nfn f() { div().text_color(p.warn) }\n";
+    assert_eq!(text_color_args(product(about)), ["p.warn"]);
+    let inline = "fn f() {}\n#[cfg(test)]\nmod tests {\n    x.text_color(p.warn)\n}\n";
+    assert!(text_color_args(product(inline)).is_empty());
 }

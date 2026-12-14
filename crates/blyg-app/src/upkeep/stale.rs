@@ -626,7 +626,7 @@ impl MainView {
                     .bg(p.sel.opacity(0.5))
                     .text_size(px(12.))
                     .line_height(relative(1.45))
-                    .text_color(if o.judgment { p.warn } else { p.ink })
+                    .text_color(if o.judgment { p.warn_text() } else { p.ink })
                     .child(
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
@@ -862,7 +862,7 @@ impl MainView {
             el = el.child(
                 div()
                     .text_size(px(11.5))
-                    .text_color(if o.judgment { p.warn } else { muted })
+                    .text_color(if o.judgment { p.warn_text() } else { muted })
                     .child(o.text.clone()),
             );
         }

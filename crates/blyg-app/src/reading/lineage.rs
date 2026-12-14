@@ -1388,7 +1388,7 @@ impl MainView {
                 .child(match why {
                     Some(w) => div()
                         .mt(px(8.))
-                        .text_color(p.amber)
+                        .text_color(p.amber_text())
                         .text_size(px(12.))
                         .child(w),
                     None => div()
