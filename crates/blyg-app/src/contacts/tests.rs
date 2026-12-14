@@ -466,59 +466,8 @@ fn the_preview_renders_a_handle_as_the_contacts_h_card(cx: &mut TestAppContext) 
     let _ = Kind::Fragment;
 }
 
-// ------------------------------------------------------- accessibility
-
-/// The accessibility tree, after switching accessibility on and drawing a
-/// frame (HIG 01).
 #[cfg(debug_assertions)]
-fn ax_tree(cx: &mut VisualTestContext) -> serde_json::Value {
-    cx.simulate_accessibility_activation();
-    cx.update(|window, _| window.refresh());
-    cx.run_until_parked();
-    let json = cx
-        .update(|window, _| window.debug_a11y_tree_json())
-        .expect("accessibility is on, so the window built a tree");
-    serde_json::from_str(&json).expect("the tree is JSON")
-}
-
-/// The key of the node an element with GPUI id `id` made (the tree names
-/// it by the id's `Debug`, in debug builds).
-#[cfg(debug_assertions)]
-fn ax_key(t: &serde_json::Value, id: impl Into<gpui_kit::ElementId>) -> Option<String> {
-    let id = format!("{:?}", id.into());
-    t["nodes"]
-        .as_object()
-        .expect("nodes")
-        .iter()
-        .find(|(_, n)| n["element_id"].as_str() == Some(id.as_str()))
-        .map(|(k, _)| k.clone())
-}
-
-#[cfg(debug_assertions)]
-fn ax(t: &serde_json::Value, id: impl Into<gpui_kit::ElementId>) -> &serde_json::Value {
-    let id = id.into();
-    let key = ax_key(t, id.clone()).unwrap_or_else(|| panic!("no node for {id} in {t:#}"));
-    &t["nodes"][key]["aria"]
-}
-
-/// The (key, aria) of every node whose role is `role`.
-#[cfg(debug_assertions)]
-fn ax_with_role<'a>(t: &'a serde_json::Value, role: &str) -> Vec<(&'a str, &'a serde_json::Value)> {
-    t["nodes"]
-        .as_object()
-        .expect("nodes")
-        .iter()
-        .filter(|(_, n)| n["aria"]["role"] == role)
-        .map(|(k, n)| (k.as_str(), &n["aria"]))
-        .collect()
-}
-
-#[cfg(debug_assertions)]
-fn ax_pressable(a: &serde_json::Value) -> bool {
-    a["on_action"]
-        .as_array()
-        .is_some_and(|v| v.iter().any(|x| x == "Click"))
-}
+use crate::a11y_support_tests::*;
 
 /// The book reads as a named group: its search field and Add are named,
 /// its contacts a list with the cursor row selected.

@@ -1208,40 +1208,8 @@ fn a_running_jobs_dot_holds_still_under_reduce_motion(cx: &mut TestAppContext) {
     e.view.update(e.cx, |v, _| v.ai.job = None);
 }
 
-// ------------------------------------------------------- accessibility
-
-/// The accessibility tree, after switching accessibility on and drawing a
-/// frame (HIG 01).
 #[cfg(debug_assertions)]
-fn ax_tree(cx: &mut VisualTestContext) -> serde_json::Value {
-    cx.simulate_accessibility_activation();
-    cx.update(|window, _| window.refresh());
-    cx.run_until_parked();
-    let json = cx
-        .update(|window, _| window.debug_a11y_tree_json())
-        .expect("accessibility is on, so the window built a tree");
-    serde_json::from_str(&json).expect("the tree is JSON")
-}
-
-/// The key of the node an element with GPUI id `id` made (the tree names
-/// it by the id's `Debug`, in debug builds).
-#[cfg(debug_assertions)]
-fn ax_key(t: &serde_json::Value, id: impl Into<gpui_kit::ElementId>) -> Option<String> {
-    let id = format!("{:?}", id.into());
-    t["nodes"]
-        .as_object()
-        .expect("nodes")
-        .iter()
-        .find(|(_, n)| n["element_id"].as_str() == Some(id.as_str()))
-        .map(|(k, _)| k.clone())
-}
-
-#[cfg(debug_assertions)]
-fn ax(t: &serde_json::Value, id: impl Into<gpui_kit::ElementId>) -> &serde_json::Value {
-    let id = id.into();
-    let key = ax_key(t, id.clone()).unwrap_or_else(|| panic!("no node for {id} in {t:#}"));
-    &t["nodes"][key]["aria"]
-}
+use crate::a11y_support_tests::*;
 
 /// ⌘G's palette is a modal dialog; its helpers a list whose first row is
 /// the cursor, each said with its place in the list.
@@ -1274,4 +1242,36 @@ fn the_ai_palette_is_a_dialog_with_a_cursor_row(cx: &mut TestAppContext) {
         ax_key(&t, ("ai.palette-row", 0usize)).as_deref(),
         "the cursor row"
     );
+}
+
+/// Settings › AI holds the keyboard on a named group inside its dialog (so
+/// the accessibility focus stays in it); the key fields are named and a
+/// key typed in one is never read out.
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn ai_settings_hold_focus_in_a_named_group(cx: &mut TestAppContext) {
+    let e = setup(cx, None);
+    e.view
+        .update_in(e.cx, |v, window, cx| v.ai_open_settings(window, cx));
+    e.cx.run_until_parked();
+    let key = e.view.read_with(e.cx, |v, _| match &v.ai.overlay {
+        Some(Overlay::Settings(s)) => s.anthropic_key.clone(),
+        _ => panic!("no settings"),
+    });
+    e.view.update_in(e.cx, |_, window, cx| {
+        key.update(cx, |s, cx| s.set_value(SECRET, window, cx))
+    });
+    let t = ax_tree(e.cx);
+    assert_eq!(ax(&t, "ai.sheet")["label"], "Settings › AI");
+    let g = ax(&t, "ai.settings");
+    assert_eq!(g["role"], "Group");
+    assert_ne!(g["label"], "Settings › AI", "not the dialog's name again");
+    let fields = ax_with_role(&t, "TextInput");
+    assert!(
+        fields
+            .iter()
+            .any(|(_, a)| a["label"] == "Anthropic API key"),
+        "{fields:?}"
+    );
+    assert!(!t.to_string().contains(SECRET), "the key leaked");
 }

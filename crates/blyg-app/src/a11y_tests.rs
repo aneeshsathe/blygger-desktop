@@ -675,3 +675,86 @@ fn the_notes_drawers_edge_is_a_splitter(cx: &mut TestAppContext) {
     // A press does what a double-click does (puts the default width back).
     assert!(has_click(&key["aria"]), "{key}");
 }
+
+// --- panels wave ---
+
+#[test]
+fn a_radio_is_a_toggled_radio_button_in_a_radio_group() {
+    let on = a11y::radio("site.order-newest", "Newest first", true);
+    assert_eq!(on.a11y_role(), Some(Role::RadioButton));
+    let n = node_of(&on);
+    assert_eq!(n.label(), Some("Newest first"));
+    assert_eq!(n.author_id(), Some("site.order-newest"));
+    assert_eq!(n.toggled(), Some(accesskit::Toggled::True));
+    let off = node_of(&a11y::radio("site.order-oldest", "Oldest first", false));
+    assert_eq!(off.toggled(), Some(accesskit::Toggled::False));
+    let g = a11y::radio_group("site.order", "Order of your home page");
+    assert_eq!(g.a11y_role(), Some(Role::RadioGroup));
+    assert_eq!(node_of(&g).label(), Some("Order of your home page"));
+}
+
+/// Two fields: an API key (masked) and a plain one, both named by
+/// `a11y::text_field`.
+struct Fields {
+    key: Entity<gpui_kit::base::input::InputState>,
+    plain: Entity<gpui_kit::base::input::InputState>,
+}
+
+impl Render for Fields {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .child(gpui_kit::base::input::Input::new(&self.key))
+            .child(gpui_kit::base::input::Input::new(&self.plain))
+    }
+}
+
+/// HIG 01:A5: a field is named, with its placeholder; a masked one (a key,
+/// a token) never gives its value, not even once it's shown in the clear.
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn a_masked_field_is_named_and_never_gives_its_value(cx: &mut TestAppContext) {
+    use crate::a11y_support_tests::{ax_tree, ax_with_role};
+    use gpui_kit::base::input::InputState;
+    const SECRET: &str = "sk-test-0000aaaa1111";
+    cx.update(gpui_kit::init);
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let key = cx.new(|cx| {
+            let mut s = InputState::new(window, cx)
+                .masked(true)
+                .placeholder("sk-ant-…");
+            a11y::text_field(&mut s, "x.key", "API key");
+            s
+        });
+        let plain = cx.new(|cx| {
+            let mut s = InputState::new(window, cx);
+            a11y::text_field(&mut s, "x.name", "Display name");
+            s
+        });
+        Fields { key, plain }
+    });
+    view.update_in(cx, |f, window, cx| {
+        f.key.update(cx, |s, cx| s.set_value(SECRET, window, cx));
+        f.plain
+            .update(cx, |s, cx| s.set_value("Lin Okafor", window, cx));
+    });
+    let field = |t: &Value, label: &str| -> Value {
+        ax_with_role(t, "TextInput")
+            .into_iter()
+            .find(|(_, a)| a["label"] == label)
+            .map(|(_, a)| a.clone())
+            .unwrap_or_else(|| panic!("no field {label:?} in {t:#}"))
+    };
+    let t = ax_tree(cx);
+    assert_eq!(field(&t, "API key")["placeholder"], "sk-ant-…");
+    // The check isn't vacuous: a plain field does give its value.
+    assert!(t.to_string().contains("Lin Okafor"), "{t:#}");
+    assert!(!t.to_string().contains(SECRET), "the key leaked: {t:#}");
+    // Shown in the clear on screen, it still isn't read out.
+    view.update_in(cx, |f, window, cx| {
+        f.key.update(cx, |s, cx| s.toggle_masked(window, cx))
+    });
+    let t = ax_tree(cx);
+    let _ = field(&t, "API key");
+    assert!(!t.to_string().contains(SECRET), "the key leaked: {t:#}");
+}
