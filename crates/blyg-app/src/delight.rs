@@ -6,7 +6,7 @@
 //! (amber → green) instead of switching, and still breathes while syncing;
 //! the counter's colour eases as a fragment nears or passes 1000; the list
 //! crossfades when you switch blygs; focus mode's hairline slides in. With
-//! macOS's Reduce Motion on (System Settings › Accessibility › Display),
+//! macOS's Reduce Motion on (System Settings › Accessibility › Motion),
 //! every one of them is a cut. Every other animation that moves, resizes
 //! or repeats asks [`motion`] first and, under Reduce Motion, fades where
 //! it rests, flashes a colour or holds still (HIG 01 O3).
@@ -172,25 +172,27 @@ thread_local! {
 }
 
 /// Tests: Reduce Motion `on` (or off) on this thread, whatever the system
-/// or `BLYGGER_REDUCE_MOTION` say, until the guard drops. The record of
-/// what [`motion`] answered starts empty.
+/// or `BLYGGER_REDUCE_MOTION` say, until the guard drops (which puts back
+/// what was forced before it, if anything). The record of what [`motion`]
+/// answered starts empty.
 #[cfg(test)]
 #[must_use]
 pub(crate) fn force_reduce_motion(on: bool) -> ForcedMotion {
-    FORCED.with(|f| f.set(Some(on)));
+    let before = FORCED.with(|f| f.replace(Some(on)));
     SEEN.with(|s| s.borrow_mut().clear());
-    ForcedMotion
+    ForcedMotion { before }
 }
 
 /// Holds [`force_reduce_motion`]'s setting while it lives.
 #[cfg(test)]
-pub(crate) struct ForcedMotion;
+pub(crate) struct ForcedMotion {
+    before: Option<bool>,
+}
 
 #[cfg(test)]
 impl Drop for ForcedMotion {
     fn drop(&mut self) {
-        FORCED.with(|f| f.set(None));
-        SEEN.with(|s| s.borrow_mut().clear());
+        FORCED.with(|f| f.set(self.before));
     }
 }
 

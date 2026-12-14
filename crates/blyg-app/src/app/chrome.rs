@@ -274,21 +274,22 @@ impl MainView {
         let banner = vm::banner(kind, chars);
 
         let dot_el = div().size(px(7.)).rounded_full().bg(dot_color);
-        // Syncing, the dot breathes; under Reduce Motion it holds still in
-        // the busy colour (its colour still eases in, `delight_dot`).
-        let dot_el = if dot == vm::SyncDot::Busy
-            && delight::motion("sync-pulse") == delight::Motion::Moving
-        {
-            dot_el
-                .with_animation(
-                    "pulse",
-                    Animation::new(Duration::from_millis(1400)).repeat(),
-                    |d, t| {
-                        let tri = 1.0 - (2.0 * t - 1.0).abs();
-                        d.opacity(1.0 - 0.75 * tri)
-                    },
-                )
-                .into_any_element()
+        // Syncing, the dot breathes. Under Reduce Motion it holds still in
+        // the busy colour, which it takes at once (`delight_dot` cuts).
+        let dot_el = if dot == vm::SyncDot::Busy {
+            match delight::motion("sync-pulse") {
+                delight::Motion::Still => self.delight_dot(dot_el, dot_color),
+                delight::Motion::Moving => dot_el
+                    .with_animation(
+                        "pulse",
+                        Animation::new(Duration::from_millis(1400)).repeat(),
+                        |d, t| {
+                            let tri = 1.0 - (2.0 * t - 1.0).abs();
+                            d.opacity(1.0 - 0.75 * tri)
+                        },
+                    )
+                    .into_any_element(),
+            }
         } else {
             self.delight_dot(dot_el, dot_color) // --- delight ---
         };

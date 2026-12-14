@@ -387,17 +387,19 @@ impl Notes {
     /// [`Self::room`] at `now`, part way through a slide.
     pub fn room_at(&self, now: std::time::Instant) -> Pixels {
         let target = f32::from(self.room());
+        // Under Reduce Motion the pane doesn't slide: open, it has its
+        // room at once; fading out, it keeps it for as long as it is drawn
+        // (`closing`, which the drawer's timer ends), so the room and the
+        // pane leave in the same frame.
+        if crate::app::delight::reduce_motion() {
+            return px(if self.closing { self.dock_w } else { target });
+        }
         let Some(at) = self.moved else {
             return px(target);
         };
         let t = now.saturating_duration_since(at).as_secs_f32() * 1000. / SLIDE_MS as f32;
         if t >= 1. {
             return px(target);
-        }
-        // Under Reduce Motion the pane doesn't slide: it holds its width
-        // while it fades in or out (`render_notes_drawer`).
-        if crate::app::delight::reduce_motion() {
-            return px(self.dock_w);
         }
         let eased = 1.0 - (1.0 - t).powi(5); // ease_out_quint, as the drawer
         let w = self.dock_w;

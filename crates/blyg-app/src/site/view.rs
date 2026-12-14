@@ -103,10 +103,9 @@ impl MainView {
                                 )),
                         )
                         .child(body),
-("site-sheet-in", self.site.sheet_gen),
-"site-sheet",
-),
-                )
+                    ("site-sheet-in", self.site.sheet_gen),
+                    "site-sheet",
+                ))
                 .into_any_element(),
         )
     }
