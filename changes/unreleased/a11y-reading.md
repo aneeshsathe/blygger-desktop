@@ -11,5 +11,8 @@ section: Added
   OPML, Site settings, Discover and the rest) are dialogs named by their
   titles, and every text field in them has a name. The sources menu is a
   menu of its commands, and every button, chip and link on these screens
-  says what it does. Checked in tests against the tree GPUI builds, not
-  yet with a screen reader.
+  says what it does; a row's press does what clicking it does, and a
+  folder can be expanded or collapsed from its item. A confirm sheet's
+  dialog carries its question. Not yet in the tree: the results of the
+  Quote and Link pickers. Checked in tests against the tree GPUI builds,
+  not yet with a screen reader.

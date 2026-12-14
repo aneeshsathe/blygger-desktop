@@ -1073,6 +1073,20 @@ impl MainView {
                         .bg(p.accent),
                 )
             })
+            // A screen reader's press opens the post, as a click does.
+            .map(|d| {
+                let key = key.clone();
+                super::on_ax(
+                    d,
+                    gpui_kit::accesskit::Action::Click,
+                    cx,
+                    move |this, window, cx| {
+                        window.focus(&this.reading.focus, cx);
+                        this.set_pane(super::sources_vm::Pane::List, cx);
+                        this.open_reading(key.clone(), window, cx)
+                    },
+                )
+            })
             .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
                 window.focus(&this.reading.focus, cx);
                 this.set_pane(super::sources_vm::Pane::List, cx);

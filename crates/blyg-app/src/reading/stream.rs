@@ -862,6 +862,18 @@ impl MainView {
         .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
             this.stream_post_click(k_click.clone(), post_click_of(ev), window, cx)
         }))
+        // A screen reader's press selects the post, as a click does.
+        .map(|d| {
+            let k = key.clone();
+            super::on_ax(
+                d,
+                gpui_kit::accesskit::Action::Click,
+                cx,
+                move |this, window, cx| {
+                    this.stream_post_click(k.clone(), stream_vm::PostClick::Select, window, cx)
+                },
+            )
+        })
         .when(unread, |d| {
             // Unread: a small dot, never a count (the theme's
             // `marker.new` when it has one).
@@ -1560,51 +1572,54 @@ impl MainView {
         let prof = origin.clone();
         let (q_origin, q_id) = (origin.clone(), id.to_string());
         // --- a11y --- the box opens the original; the name, the profile.
-        crate::a11y::link(("stream.quote", box_id), format!("Quoted from {name}"))
-            .aria_description("Open the original")
-            .flex()
-            .flex_col()
-            .gap(px(6.))
-            .text_size(px((self.prefs.font_size * 15.0 / 19.0).round().max(10.)))
-            .cursor_pointer()
-            // --- quote targets --- the quoted text opens the original (at
-            // the quoted version); the footer's name, the profile.
-            .on_click(cx.listener(move |this, _, window, cx| {
-                cx.stop_propagation();
-                this.open_original(q_origin.clone(), q_id.clone(), version, window, cx);
-            }))
-            // --- hover cards --- what it quotes, before the click.
-            .tooltip(self.hover_card_tip(self.stream_card(post, id, true)))
-            .tooltip_show_delay(crate::app::hover_card::DELAY)
-            .children(quoted)
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(4.))
-                    .font_family(self.chrome())
-                    .text_size(px(11.))
-                    .text_color(p.muted)
-                    .child("quoted from")
-                    .child(
-                        crate::a11y::link(("stream.quote-origin", box_id), name.clone())
-                            .aria_description("Profile")
-                            .text_color(p.ink)
-                            .border_b_1()
-                            .border_dashed()
-                            .border_color(p.muted.opacity(0.6))
-                            .hover(|s| s.text_color(p.accent_text()))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                cx.stop_propagation();
-                                this.open_profile(prof.clone(), window, cx)
-                            }))
-                            .child(name),
-                    )
-                    .when_some(version, |d, v| d.child(format!("· v{v}")))
-                    .child("· open original"),
-            )
-            // --- themes --- the frame (the classic box when unset).
-            .map(|d| crate::ornament::quote_frame(&self.theme, d))
+        crate::a11y::link(
+            super::ax_key("stream.quote", format_args!("{origin}{id}")),
+            format!("Quoted from {name}"),
+        )
+        .aria_description("Open the original")
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .text_size(px((self.prefs.font_size * 15.0 / 19.0).round().max(10.)))
+        .cursor_pointer()
+        // --- quote targets --- the quoted text opens the original (at
+        // the quoted version); the footer's name, the profile.
+        .on_click(cx.listener(move |this, _, window, cx| {
+            cx.stop_propagation();
+            this.open_original(q_origin.clone(), q_id.clone(), version, window, cx);
+        }))
+        // --- hover cards --- what it quotes, before the click.
+        .tooltip(self.hover_card_tip(self.stream_card(post, id, true)))
+        .tooltip_show_delay(crate::app::hover_card::DELAY)
+        .children(quoted)
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .gap(px(4.))
+                .font_family(self.chrome())
+                .text_size(px(11.))
+                .text_color(p.muted)
+                .child("quoted from")
+                .child(
+                    crate::a11y::link(("stream.quote-origin", box_id), name.clone())
+                        .aria_description("Profile")
+                        .text_color(p.ink)
+                        .border_b_1()
+                        .border_dashed()
+                        .border_color(p.muted.opacity(0.6))
+                        .hover(|s| s.text_color(p.accent_text()))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            cx.stop_propagation();
+                            this.open_profile(prof.clone(), window, cx)
+                        }))
+                        .child(name),
+                )
+                .when_some(version, |d, v| d.child(format!("· v{v}")))
+                .child("· open original"),
+        )
+        // --- themes --- the frame (the classic box when unset).
+        .map(|d| crate::ornament::quote_frame(&self.theme, d))
     }
 }
 

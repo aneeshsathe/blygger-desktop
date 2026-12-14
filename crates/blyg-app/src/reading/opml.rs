@@ -458,14 +458,15 @@ impl MainView {
             };
             list = list.child(
                 crate::a11y::checkbox(
-                    ("opml.row", i),
+                    super::ax_key("opml.row", &r.feed.xml_url),
                     // A checkbox's name is checked for words; a feed with
-                    // none in its title goes by its address.
-                    if crate::a11y::names_something(&r.feed.title) {
-                        r.feed.title.clone()
-                    } else {
-                        r.feed.xml_url.clone()
-                    },
+                    // none in its title goes by its address, and one with
+                    // neither by what it is.
+                    [&r.feed.title, &r.feed.xml_url]
+                        .into_iter()
+                        .find(|s| crate::a11y::names_something(s))
+                        .cloned()
+                        .unwrap_or_else(|| "Untitled feed".into()),
                     on,
                 )
                 .in_set(i, count)
@@ -629,7 +630,7 @@ impl MainView {
             _ => format!("Import subscriptions from {}", s.file),
         };
         // In the tree, so the list's cursor row can be the keyboard's.
-        crate::a11y::group("opml.body", heading.clone())
+        crate::a11y::sheet_body("opml.body")
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 if this.opml_key(ev, window, cx) {

@@ -500,6 +500,10 @@ pub trait A11y: StatefulInteractiveElement + Sized {
 impl<E: StatefulInteractiveElement> A11y for E {}
 
 /// A click target at least [`MIN_HIT`] points each way.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "for the hit targets (HIG 01:A13)")
+)]
 pub trait HitTarget: Styled + InteractiveElement + Sized {
     /// For a glyph control drawn `w`×`h` points: its box becomes at least
     /// 20×20, centred on the glyph, and negative margins give back the
@@ -534,3 +538,39 @@ pub trait HitTarget: Styled + InteractiveElement + Sized {
 }
 
 impl<E: Styled + InteractiveElement> HitTarget for E {}
+
+// --- reading wave ---
+
+/// A click target at least [`MIN_HIT`] points each way that still lets its
+/// ancestors see the pointer.
+pub trait PadHitTarget: Styled + Sized {
+    /// [`HitTarget::min_hit_target`]'s size and margins without its mouse
+    /// block: for a glyph inside a row that has its own right-click, drop
+    /// target, drag or hover (the sources pane's folder triangle). The row
+    /// stays hovered over the padded box, so those still reach it; the
+    /// glyph's own click must stop propagation, or the row's click runs too.
+    fn pad_hit_target(self, w: f32, h: f32) -> Self {
+        let (tw, th) = (w.max(MIN_HIT), h.max(MIN_HIT));
+        self.flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .w(px(tw))
+            .h(px(th))
+            .mx(px(-(tw - w) / 2.))
+            .my(px(-(th - h) / 2.))
+    }
+}
+
+impl<E: Styled> PadHitTarget for E {}
+
+/// A sheet's keyboard root inside its [`dialog`]: a group with an id and a
+/// role, so the focus it takes is a node in the tree and a list's cursor
+/// row inside it can be the accessibility focus. No name of its own: the
+/// dialog around it has the sheet's title, and a second one would be said
+/// twice.
+pub fn sheet_body(id: impl Into<ElementId>) -> Stateful<Div> {
+    let id = id.into();
+    let ax_id = id.to_string();
+    div().id(id).role(Role::Group).accessibility_id(ax_id)
+}

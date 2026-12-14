@@ -336,7 +336,11 @@ impl MainView {
                                 // --- a11y --- a post's responses: a list
                                 // named by the post (HIG 01:A3).
                                 let heading = format!("On “{title}”");
-                                crate::a11y::list(("responses.group", gi), heading.clone())
+                                let ax_id = match &id {
+                                    Some(id) => super::ax_key("responses.group", &id.0),
+                                    None => ("responses.group", gi).into(),
+                                };
+                                crate::a11y::list(ax_id, heading.clone())
                                     .px(px(16.))
                                     .pt(px(12.))
                                     .pb(px(6.))
@@ -350,9 +354,7 @@ impl MainView {
                                                 // Your post, in Posts: a link,
                                                 // and looks it on hover.
                                                 Some(id) => crate::a11y::link(
-                                                    SharedString::from(format!(
-                                                        "responses.post-{gi}"
-                                                    )),
+                                                    super::ax_key("responses.post", &id.0),
                                                     heading.clone(),
                                                 )
                                                 .flex_1()
@@ -414,7 +416,7 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = self.palette.on_page();
-        crate::a11y::group(SharedString::from(format!("responses.page-{gi}")), ON_PAGE)
+        crate::a11y::group(super::ax_key("responses.on-page", &id.0), ON_PAGE)
             .debug_selector(move || format!("responses-{gi}"))
             .flex()
             .flex_none()
@@ -435,7 +437,7 @@ impl MainView {
                         let id = id.clone();
                         // --- a11y --- one toggle per choice, the chosen on.
                         crate::a11y::toggle(
-                            format!("responses.page-{gi}-{i}"),
+                            super::ax_key("responses.on-page", format_args!("{}-{i}", id.0)),
                             label.clone(),
                             chosen,
                         )

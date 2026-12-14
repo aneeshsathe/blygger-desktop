@@ -668,7 +668,11 @@ impl MainView {
         true
     }
 
-    pub(super) fn lineage_sheet_keys(&self, d: Div, cx: &mut Context<Self>) -> Div {
+    pub(super) fn lineage_sheet_keys<E: InteractiveElement>(
+        &self,
+        d: E,
+        cx: &mut Context<Self>,
+    ) -> E {
         d.on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
             let k = &ev.keystroke;
             if k.modifiers.platform || k.modifiers.control || k.modifiers.alt {
@@ -738,7 +742,7 @@ impl MainView {
                 .child(self.render_lineage_stage(s, cx))
                 .child(self.render_lineage_side(s)),
         };
-        div()
+        crate::a11y::sheet_body("lineage.body")
             .track_focus(&s.focus)
             .map(|d| self.lineage_sheet_keys(d, cx))
             .child(head)
@@ -924,7 +928,10 @@ impl MainView {
             // title, saying who and how (HIG 01:A6).
             crate::a11y::link(id, title.clone())
                 .aria_description(sub.clone())
-                .aria_selected(selected)
+                // The map's cursor, the accessibility focus while the
+                // sheet has the keys (macOS doesn't say a link's
+                // selected state).
+                .keyboard_cursor(selected && !ghost)
                 .absolute()
                 .left(px(x))
                 .top(px(y))
@@ -1083,6 +1090,7 @@ impl MainView {
         let c = &m.centre;
         let hex_text = crate::a11y::link("lineage.centre", c.title.clone())
             .aria_description(c.who.clone())
+            .keyboard_cursor(s.sel == Sel::Centre)
             .absolute()
             .left(px(CX - HEX_R * 0.82))
             .top(px(CY - 26.))

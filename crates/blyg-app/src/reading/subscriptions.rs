@@ -232,6 +232,18 @@ impl MainView {
                 this.reading.sub_sel = i;
                 cx.notify();
             }))
+            // A screen reader's press selects it, as a click does.
+            .map(|d| {
+                super::on_ax(
+                    d,
+                    gpui_kit::accesskit::Action::Click,
+                    cx,
+                    move |this, _, cx| {
+                        this.reading.sub_sel = i;
+                        cx.notify();
+                    },
+                )
+            })
             .child(
                 div()
                     .flex_1()

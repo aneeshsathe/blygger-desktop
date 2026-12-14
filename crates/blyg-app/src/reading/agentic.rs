@@ -1081,7 +1081,8 @@ impl MainView {
             super::ax_key("agentic.card", format_args!("{}-{}", id.0, id.1)),
             c.headline.clone(),
         )
-        .aria_selected(selected)
+        // macOS doesn't say a link's selected state: words instead.
+        .when(selected, |d| d.aria_description("selected"))
         .px(px(8.))
         .py(px(6.))
         .rounded(px(6.))

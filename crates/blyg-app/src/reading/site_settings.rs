@@ -269,7 +269,7 @@ impl MainView {
                 .child(s)
         };
         // --- ux 0.29 --- in a short window the fields scroll and Save stays.
-        let frame = div()
+        let frame = crate::a11y::sheet_body("site.body")
             .min_h_0()
             .flex()
             .flex_col()

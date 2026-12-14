@@ -586,7 +586,7 @@ impl MainView {
                 .into_any_element()
         };
         // In the tree, so the list's cursor row can be the keyboard's.
-        crate::a11y::group("catchup.body", "Catch up")
+        crate::a11y::sheet_body("catchup.body")
             .debug_selector(|| "catchup-sheet".into())
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
@@ -769,7 +769,15 @@ impl MainView {
         let count = s.convo.entries.len();
         // --- a11y --- a row named by who and when, the j/k one the
         // keyboard's (HIG 01:A3).
-        crate::a11y::row(("catchup.entry", ix), name.clone(), selected)
+        let ax_id = match &e.peer {
+            blyg_core::lineage::Peer::Post { origin, id } => {
+                super::ax_key("catchup.entry", format_args!("{origin}{id}"))
+            }
+            blyg_core::lineage::Peer::Url(u) | blyg_core::lineage::Peer::Bare(u) => {
+                super::ax_key("catchup.entry", u)
+            }
+        };
+        crate::a11y::row(ax_id, name.clone(), selected)
             .in_set(ix, count)
             .keyboard_cursor(selected)
             .debug_selector(move || format!("catchup-entry-{ix}"))

@@ -243,6 +243,22 @@ pub(crate) fn ax_post(name: &'static str, key: &Key) -> ElementId {
     ax_key(name, format_args!("{}-{}", key.0, key.1))
 }
 
+/// --- a11y --- (HIG 01:A3) What a screen reader's `action` on `d` does:
+/// `f` on the view. A row's press does the row's own thing this way; GPUI's
+/// fallback is a click at the row's centre, which can land on a link or a
+/// quote inside it, or off a list scrolled half out of view.
+pub(crate) fn on_ax<E: StatefulInteractiveElement>(
+    d: E,
+    action: gpui_kit::accesskit::Action,
+    cx: &Context<MainView>,
+    f: impl Fn(&mut MainView, &mut Window, &mut Context<MainView>) + 'static,
+) -> E {
+    let view = cx.entity().downgrade();
+    d.on_a11y_action(action, move |_, window, cx| {
+        view.update(cx, |this, cx| f(this, window, cx)).ok();
+    })
+}
+
 /// --- a11y --- (HIG 01:A5) Names a text field for a screen reader, by its
 /// visible caption (or what it's for, where its placeholder is the only
 /// caption), with its AX identifier `area.thing`. Without it the field's
@@ -1395,6 +1411,7 @@ impl MainView {
     /// Hook: this module's sheets (drawn over everything).
     pub(super) fn render_reading_sheet(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let sheet = self.reading.sheet.as_ref()?;
+        let (title, about) = self.reading_sheet_name(sheet);
         let (width, content) = match sheet {
             RSheet::Pin { .. } | RSheet::Restore { .. } => {
                 (460., self.render_version_sheet(sheet, cx))
@@ -1411,21 +1428,64 @@ impl MainView {
             // --- hoppers ---
             RSheet::HopperPick { .. } => (420., self.render_hopper_pick(sheet, cx)),
             RSheet::HopperName { .. } => (440., self.render_hopper_name_sheet(sheet, cx)),
-            RSheet::HopperConfirm { .. } => (460., self.render_hopper_confirm(sheet, cx)),
-            RSheet::MarkAll(m) => (440., self.render_mark_all(m, cx)), // --- mark all read ---
+            // The confirm sheets: their words as their dialog says them,
+            // worded once.
+            RSheet::HopperConfirm { .. } => {
+                let words = (
+                    title.to_string(),
+                    about.clone().unwrap_or_default().to_string(),
+                );
+                (460., self.render_hopper_confirm(sheet, words, cx))
+            }
+            // --- mark all read ---
+            RSheet::MarkAll(m) => {
+                let words = (
+                    title.to_string(),
+                    about.clone().unwrap_or_default().to_string(),
+                );
+                (440., self.render_mark_all(m, words, cx))
+            }
             // --- private items ---
-            RSheet::RaisePublic { .. } => (480., self.render_raise_private(sheet, cx)),
+            RSheet::RaisePublic { .. } => {
+                let question = about.clone().unwrap_or_default().to_string();
+                (480., self.render_raise_private(sheet, question, cx))
+            }
         };
-        let title = self.reading_sheet_title(sheet);
-        Some(self.sheet_frame(width, title, content, cx))
+        Some(self.sheet_frame(width, title, about, content, cx))
     }
 
     /// --- a11y --- (HIG 01:A4) What a sheet's dialog is called: its
     /// heading, or what it is for where the heading is a long question.
-    fn reading_sheet_title(&self, sheet: &RSheet) -> SharedString {
-        match sheet {
-            RSheet::Pin { version, .. } => format!("Pin v{version} forever?").into(),
-            RSheet::Restore { version, .. } => format!("Restore v{version}?").into(),
+    /// A confirm sheet's question goes in its description.
+    fn reading_sheet_name(&self, sheet: &RSheet) -> (SharedString, Option<SharedString>) {
+        let ask = |(q, about): (String, String)| (q.into(), Some(about.into()));
+        let title: SharedString = match sheet {
+            RSheet::Pin { version, .. } => {
+                return (
+                    format!("Pin v{version} forever?").into(),
+                    Some(format!("{} {}", versions::PIN_NOTE, versions::PIN_FINAL).into()),
+                );
+            }
+            RSheet::Restore { version, next, .. } => {
+                return (
+                    format!("Restore v{version}?").into(),
+                    Some(versions::restore_note(*next).into()),
+                );
+            }
+            RSheet::HopperConfirm { id, what, .. } => {
+                return ask(self.hopper_confirm_words(id, *what));
+            }
+            RSheet::MarkAll(m) => {
+                return ask(marks::mark_all_question(m.keys.len(), &m.what, &m.query));
+            }
+            RSheet::RaisePublic { title, hoppers, .. } => {
+                // Until the collections are known, the question asks
+                // without naming any: one spelling of it, and "no public
+                // hopper" would be a claim the read hasn't come back with
+                // yet.
+                let known = hoppers.ready().map(Vec::as_slice).unwrap_or(&[]);
+                return ask((private::RAISE.into(), private::raise_question(title, known)));
+            }
             RSheet::Subscribe { .. } => "Subscribe".into(),
             RSheet::Site { .. } => "Site settings".into(),
             RSheet::Quote { kind, .. } => kind.heading().into(),
@@ -1451,18 +1511,8 @@ impl MainView {
                     format!("Describe “{}”", self.hopper_name(id)).into()
                 }
             },
-            RSheet::HopperConfirm { id, what, .. } => {
-                let name = self.hopper_name(id);
-                match what {
-                    hoppers::Confirm::Public => format!("Make “{name}” public?").into(),
-                    hoppers::Confirm::Delete => format!("Delete the hopper “{name}”?").into(),
-                }
-            }
-            RSheet::MarkAll(m) => marks::mark_all_question(m.keys.len(), &m.what, &m.query)
-                .0
-                .into(),
-            RSheet::RaisePublic { .. } => private::RAISE.into(),
-        }
+        };
+        (title, None)
     }
 
     pub(super) fn close_reading_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1489,6 +1539,7 @@ impl MainView {
         &self,
         width: f32,
         title: SharedString,
+        about: Option<SharedString>,
         content: AnyElement,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -1513,6 +1564,7 @@ impl MainView {
             .child(crate::app::delight::sheet_in(
                 // --- a11y --- a modal dialog named by its title (HIG 01:A4).
                 crate::a11y::dialog("reading.sheet", title)
+                    .when_some(about, |d, about| d.aria_description(about))
                     .debug_selector(|| "reading-sheet".into())
                     .occlude()
                     .w(px(width))

@@ -447,6 +447,24 @@ impl MainView {
                                     cx.notify();
                                 }
                             }))
+                            // A screen reader's press selects it, as a click does.
+                            .map(|d| {
+                                let o = b.origin.clone();
+                                super::on_ax(
+                                    d,
+                                    gpui_kit::accesskit::Action::Click,
+                                    cx,
+                                    move |this, _, cx| {
+                                        if let Some(s) = this.discover_sheet()
+                                            && let Some(i) =
+                                                s.shown().iter().position(|b| b.origin == o)
+                                        {
+                                            s.sel = i;
+                                            cx.notify();
+                                        }
+                                    },
+                                )
+                            })
                             .child(
                                 div()
                                     .flex_1()
@@ -613,7 +631,7 @@ impl MainView {
         };
         let shown_n = s.shown().len();
         // In the tree, so the list's cursor row can be the keyboard's.
-        crate::a11y::group("discover.body", "Discover blygs")
+        crate::a11y::sheet_body("discover.body")
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 if this.discover_key(ev, window, cx) {

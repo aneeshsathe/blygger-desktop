@@ -838,14 +838,22 @@ impl MainView {
                         .text_color(p.ink)
                         .font_weight(FontWeight::MEDIUM)
                 } else {
-                    crate::a11y::link(("browse.crumb", i), c.clone())
-                        .max_w(px(180.))
-                        .truncate()
-                        .child(c)
-                        .map(link)
-                        .on_click(
-                            cx.listener(move |this, _, window, cx| this.browse_jump(i, window, cx)),
-                        )
+                    crate::a11y::link(
+                        match t.stack.get(i) {
+                            Some(s) => {
+                                super::ax_key("browse.crumb", format_args!("{}{}", s.origin, s.id))
+                            }
+                            None => ("browse.crumb", i).into(),
+                        },
+                        c.clone(),
+                    )
+                    .max_w(px(180.))
+                    .truncate()
+                    .child(c)
+                    .map(link)
+                    .on_click(
+                        cx.listener(move |this, _, window, cx| this.browse_jump(i, window, cx)),
+                    )
                 };
                 div()
                     .flex()

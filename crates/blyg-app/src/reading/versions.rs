@@ -77,7 +77,7 @@ impl MainView {
                 .shadow_lg()
                 .children(pm.entries.iter().map(|(label, date, ix)| {
                     let ix = *ix;
-                    crate::a11y::menu_item(("versions.entry", ix), label.clone())
+                    crate::a11y::menu_item(super::ax_key("versions.entry", label), label.clone())
                         .px(px(8.))
                         .py(px(5.))
                         .rounded(px(self.theme.corner(6.)))
@@ -735,17 +735,14 @@ impl MainView {
                     div()
                         .line_height(relative(1.45))
                         .text_color(p.muted)
-                        .child(
-                            "This version will be served forever, at a permanent address, even \
-                             if you edit or withdraw the post later. Others can quote and fork it.",
-                        ),
+                        .child(PIN_NOTE),
                 )
                 .child(
                     div()
                         .mt(px(6.))
                         .mb(px(10.))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child("You can't undo this."),
+                        .child(PIN_FINAL),
                 )
                 .child(self.input_box(
                     gpui_kit::base::input::Input::new(input).into_any_element(),
@@ -758,7 +755,10 @@ impl MainView {
                     d.child(div().mt(px(6.)).text_color(p.muted).child("Pinning…"))
                 })
                 .child(self.keys_row(vec![
-                    self.key_hint(crate::keymap::hint("pin ⏎"), crate::keymap::hint("type pin, then ⏎ to confirm")),
+                    self.key_hint(
+                        crate::keymap::hint("pin ⏎"),
+                        crate::keymap::hint("type pin, then ⏎ to confirm"),
+                    ),
                     self.key_hint("esc", "cancel"),
                 ]))
                 .into_any_element(),
@@ -768,7 +768,7 @@ impl MainView {
                 dirty,
                 focus,
                 ..
-            } => div()
+            } => crate::a11y::sheet_body("versions.restore-body")
                 .track_focus(focus)
                 .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                     match ev.keystroke.key.as_str() {
@@ -783,10 +783,7 @@ impl MainView {
                     div()
                         .line_height(relative(1.45))
                         .text_color(p.muted)
-                        .child(crate::keymap::hint_owned(format!(
-                            "Its text goes back into the editor. Nothing is published until you \
-                             press ⌘⏎, and then it publishes as v{next}. Versions never go backwards."
-                        ))),
+                        .child(restore_note(*next)),
                 )
                 .when(*dirty, |d| {
                     d.child(
@@ -804,4 +801,18 @@ impl MainView {
             _ => div().into_any_element(),
         }
     }
+}
+
+/// What pinning a version means (the Pin sheet's words, and its dialog's).
+pub(super) const PIN_NOTE: &str = "This version will be served forever, at a permanent address, even \
+     if you edit or withdraw the post later. Others can quote and fork it.";
+pub(super) const PIN_FINAL: &str = "You can't undo this.";
+
+/// What restoring a version does (the Restore sheet's words, and its
+/// dialog's).
+pub(super) fn restore_note(next: u32) -> String {
+    crate::keymap::hint_owned(format!(
+        "Its text goes back into the editor. Nothing is published until you \
+         press ⌘⏎, and then it publishes as v{next}. Versions never go backwards."
+    ))
 }

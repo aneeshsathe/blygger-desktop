@@ -25,7 +25,7 @@ use gpui_kit::*;
 use super::sources_vm::{self, Entry, Pane, Smart, Source};
 use super::stream_vm::ReadMode;
 use super::{RSheet, View};
-use crate::a11y::{A11y as _, HitTarget as _};
+use crate::a11y::{A11y as _, PadHitTarget as _};
 use crate::app::MainView;
 use crate::theme::Rule; // --- themes --- dividers
 
@@ -1720,12 +1720,31 @@ impl MainView {
                 };
                 let index = folder.position as usize;
                 let hl = p.accent.opacity(0.22);
+                let id6 = folder.id.clone();
                 row(
                     super::ax_key("sources.folder", &folder.id),
                     folder.name.clone().into(),
                     1,
                     Some(expanded),
                 )
+                // --- a11y --- its state in words too, and the press that
+                // changes it (HIG 01:A3).
+                .aria_description(if expanded { "expanded" } else { "collapsed" })
+                .map(|d| {
+                    use gpui_kit::accesskit::Action;
+                    let action = if expanded {
+                        Action::Collapse
+                    } else {
+                        Action::Expand
+                    };
+                    let id = id6;
+                    super::on_ax(d, action, cx, move |this, _, cx| {
+                        if !this.reading.collapsed.remove(&id) {
+                            this.reading.collapsed.insert(id.clone());
+                        }
+                        cx.notify();
+                    })
+                })
                 .child(
                     // --- a11y --- the folder's triangle: a disclosure,
                     // with a 20-point target (HIG 01:A3, A13).
@@ -1741,7 +1760,9 @@ impl MainView {
                     .text_size(px(10.))
                     .text_color(p.muted)
                     .child(if expanded { "▾" } else { "▸" })
-                    .min_hit_target(10., 16.)
+                    // Padded, not blocking: the row keeps its right-click,
+                    // drag, drops and hover over the padding.
+                    .pad_hit_target(10., 16.)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         if !this.reading.collapsed.remove(&id4) {
@@ -1911,7 +1932,7 @@ impl MainView {
                 let key = menu_key(&cmd);
                 // --- a11y --- a menu item, named by its label, checked
                 // when it is (HIG 01:A4).
-                crate::a11y::menu_item(("sources.menu-item", i), label.clone())
+                crate::a11y::menu_item(super::ax_key("sources.menu-item", &label), label.clone())
                     .when(checked, |d| {
                         d.aria_toggled(gpui_kit::accesskit::Toggled::True)
                     })
