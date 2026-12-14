@@ -72,6 +72,8 @@ mod update;
 mod vm;
 #[cfg(test)]
 mod windows_keys_tests;
+#[cfg(test)]
+mod window_frame_tests;
 // --- format row --- the formatting row's laws, the TK position law,
 // image resizing and studio 0.78's settings.
 #[cfg(test)]
