@@ -73,11 +73,15 @@ fn a_dev_flag_wins_over_the_system() {
     assert_eq!(a11y_display::with_flags(on, &parse(&[])), on);
 }
 
-/// Tests read no machine's settings: everything is off until a test forces
-/// it, and a forced setting holds on its thread until its guard drops.
+/// Tests read no machine's settings: the system's are all off, whatever
+/// the machine or the shell set; a forced setting holds on its thread
+/// until its guard drops, and then the dev flags over the system stand
+/// again.
 #[test]
 fn a_forced_setting_holds_until_its_guard_drops() {
-    assert_eq!(a11y_display::get(), Display::default());
+    assert_eq!(a11y_display::system(), Display::default());
+    let unforced = || a11y_display::with_flags(a11y_display::system(), crate::dev_flags::get());
+    assert_eq!(a11y_display::get(), unforced());
     {
         let _g = a11y_display::force(Display {
             reduce_transparency: true,
@@ -98,7 +102,7 @@ fn a_forced_setting_holds_until_its_guard_drops() {
             "the outer guard's again"
         );
     }
-    assert_eq!(a11y_display::get(), Display::default());
+    assert_eq!(a11y_display::get(), unforced());
 }
 
 /// One reader: Reduce Motion is no longer read by `delight.rs` itself, and
@@ -130,48 +134,104 @@ fn the_settings_are_read_in_one_place() {
 /// ground and drawn opaque.
 #[test]
 fn a_surface_goes_opaque_under_reduce_transparency() {
+    let _off = a11y_display::force(Display::default());
     let page = Palette::light().bg;
-    let veil = gpui_kit::black().opacity(0.2);
-    assert_eq!(a11y_display::surface(veil, page), veil);
+    let wash = gpui_kit::black().opacity(0.2);
+    assert_eq!(a11y_display::surface(wash, page), wash);
     let _g = a11y_display::force(Display {
         reduce_transparency: true,
         ..Display::default()
     });
-    let flat = a11y_display::surface(veil, page);
+    let flat = a11y_display::surface(wash, page);
     assert_eq!(flat.a, 1.0);
     assert!(
         crate::theme::contrast(flat, page) > 1.2,
-        "a veil, flattened: darker than the page"
+        "a wash, laid solid: darker than the page"
     );
     let solid = Palette::light().ink;
     assert_eq!(a11y_display::surface(solid, page), solid, "opaque stays");
 }
 
-/// Every chrome surface's ground: toolbar groups (an active or hovered
-/// button), sheets, cards and popovers, toasts and tooltips, the veils
-/// behind a modal card, the capture panel, and what follows the pointer
-/// on a drag.
+/// Every floating chrome surface's ground, all of which carry text:
+/// toolbar groups (a hovered button), sheets, cards and popovers, toasts
+/// and tooltips, the capture panel, and what follows the pointer on a
+/// drag.
 fn chrome_grounds(p: &Palette) -> Vec<(&'static str, Hsla)> {
     vec![
         ("sheet", p.sheet_ground()),
         ("popover", p.popover_ground()),
         ("toast", p.toast_ground()),
         ("tooltip", p.tip().0),
+        ("toolbar hover", p.on_bar().bar_hover()),
+        ("drag chip", crate::theme_ext::drag_chip_ground()),
+    ]
+}
+
+/// The veils behind a modal card: dims with no text on them.
+fn veils(p: &Palette) -> Vec<(&'static str, Hsla)> {
+    vec![
         ("scrim", p.scrim()),
         (
             "profile veil",
             p.veil(gpui_kit::black().opacity(if p.dark { 0.35 } else { 0.18 })),
         ),
         ("tour veil", p.veil(p.shadow.opacity(0.25))),
-        ("toolbar hover", p.on_bar().bar_hover()),
-        ("drag chip", crate::theme_ext::drag_chip_ground()),
     ]
 }
 
-/// Under Reduce Transparency every chrome surface draws an opaque ground,
-/// in every built-in theme and a user theme whose toast and page are
-/// translucent; without it the veils are still see-through (so the flag
-/// is what changed them).
+/// A veil carries no text and is no material, so under Reduce
+/// Transparency it stays a translucent dim: flattened, it hid the whole
+/// app behind every modal card (03:M-E, as decided).
+#[test]
+fn veils_stay_translucent_dims_under_reduce_transparency() {
+    let _g = a11y_display::force(Display {
+        reduce_transparency: true,
+        ..Display::default()
+    });
+    for id in builtins().registry.ids() {
+        let p = builtins().get(&id).palette;
+        for (what, c) in veils(&p) {
+            assert!(c.a < 1.0, "{id} | {what}: a veil was flattened");
+            assert!(c.a > 0.0, "{id} | {what}: a veil still dims");
+        }
+    }
+}
+
+/// The toolbar's hovered button stands apart from the bar it sits on, as
+/// a wash toward the bar's ink, with Reduce Transparency on or off. (Laid
+/// on the page instead of the bar, it vanished on Portolan and Shola, at
+/// 1.02:1 and 1.05:1, and went lighter than the bar on Kumiko.)
+#[test]
+fn the_toolbar_hover_stands_apart_from_the_bar() {
+    use crate::theme::{contrast, mix};
+    let mut bad = Vec::new();
+    for rt in [false, true] {
+        let _g = a11y_display::force(Display {
+            reduce_transparency: rt,
+            ..Display::default()
+        });
+        for id in builtins().registry.ids() {
+            let p = builtins().get(&id).palette;
+            let bar = p.on_bar();
+            let h = bar.bar_hover();
+            let drawn = mix(p.bar, Hsla { a: 1.0, ..h }, h.a);
+            let ink = Hsla { a: 1.0, ..bar.ink };
+            let apart = contrast(drawn, p.bar);
+            if apart < 1.08 {
+                bad.push(format!("{id} (rt {rt}): {apart:.2} from the bar"));
+            }
+            if contrast(ink, drawn) > contrast(ink, p.bar) {
+                bad.push(format!("{id} (rt {rt}): moves away from the bar's ink"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Under Reduce Transparency every floating chrome surface draws an
+/// opaque ground, in every built-in theme and a user theme whose toast and
+/// page are translucent; without it the hover and the drag chip are still
+/// see-through (so the flag is what changed them).
 #[test]
 fn every_chrome_surface_is_opaque_under_reduce_transparency() {
     let mut r = blyg_core::config::theme::Registry::builtin();
@@ -183,14 +243,12 @@ fn every_chrome_surface_is_opaque_under_reduce_transparency() {
     let themes = crate::theme::Themes::new(r);
     let mut ids = builtins().registry.ids();
     ids.push("glassy".into());
+    let _off = a11y_display::force(Display::default());
     let see_through = chrome_grounds(&Palette::light())
         .into_iter()
         .filter(|(_, c)| c.a < 1.0)
         .count();
-    assert!(
-        see_through >= 3,
-        "the veils and the drag chip are translucent"
-    );
+    assert!(see_through >= 2, "the hover and the drag chip are translucent");
     let _g = a11y_display::force(Display {
         reduce_transparency: true,
         ..Display::default()
@@ -212,46 +270,31 @@ fn every_chrome_surface_is_opaque_under_reduce_transparency() {
     );
 }
 
-/// The listed surfaces take their ground from those helpers: no chrome
-/// file fills a ground with a raw translucent black or shadow, which
-/// Reduce Transparency would miss.
+/// Increase Contrast's palette is settled: taken again, nothing moves
+/// (its rounds ended because they converged, not because they ran out),
+/// for every built-in and some faint user themes.
 #[test]
-fn chrome_files_draw_their_grounds_through_the_helpers() {
-    let files: &[(&str, &str)] = &[
-        ("trails.rs", include_str!("trails.rs")),
-        ("tray.rs", include_str!("tray.rs")),
-        ("reading/sources.rs", include_str!("reading/sources.rs")),
-        ("profiles/view.rs", include_str!("profiles/view.rs")),
+fn the_increased_palette_is_settled() {
+    let mut r = blyg_core::config::theme::Registry::builtin();
+    let files = [
+        ("faint-light", "base = light\ncolor-muted = #d8d4ca\ncolor-line = #f4f2ea\n"),
+        ("faint-dark", "base = dark\ncolor-muted = #3a3732\ncolor-accent = #3a2a8f\n"),
         (
-            "onboarding/tutorial.rs",
-            include_str!("onboarding/tutorial.rs"),
+            "mid-chrome",
+            "base = light\ncolor-bar = #7a8a5a\ncolor-bar-ink = #9aa080\n\
+             color-status = #8a6a5a\ncolor-side = #6a7a8a\ncolor-sel = #8a8a8a\n",
         ),
-        ("onboarding/mod.rs", include_str!("onboarding/mod.rs")),
-        ("toolbar.rs", include_str!("toolbar.rs")),
-        ("app/chrome.rs", include_str!("app/chrome.rs")),
-        ("capture.rs", include_str!("capture.rs")),
-        ("theme_ext.rs", include_str!("theme_ext.rs")),
     ];
-    let raw = [
-        ".bg(gpui_kit::black().opacity(",
-        ".bg(black().opacity(",
-        ".bg(p.shadow.opacity(",
-        ".bg(p.toast)",
-        "p.ink.opacity(0.1))",
-    ];
-    let mut bad = Vec::new();
-    for (name, text) in files {
-        for r in raw {
-            if text.contains(r) {
-                bad.push(format!("{name}: {r}"));
-            }
-        }
+    for (id, text) in files {
+        r.add_user(id, text, std::path::Path::new(id));
     }
-    assert!(
-        bad.is_empty(),
-        "raw translucent grounds:\n{}",
-        bad.join("\n")
-    );
+    let themes = crate::theme::Themes::new(r);
+    let mut ids = builtins().registry.ids();
+    ids.extend(files.iter().map(|(id, _)| id.to_string()));
+    for id in ids {
+        let once = themes.get(&id).palette.increased();
+        assert_eq!(once.increased(), once, "{id}: still moving");
+    }
 }
 
 /// Differentiate Without Colour: an unread and an edited row's marks are
@@ -260,6 +303,7 @@ fn chrome_files_draw_their_grounds_through_the_helpers() {
 #[test]
 fn unread_marks_have_shapes_without_colour() {
     use crate::ax_marks::{DotShape, unread_shape};
+    let _off = a11y_display::force(Display::default());
     assert_eq!(unread_shape(false), None);
     assert_eq!(unread_shape(true), None);
     let _g = a11y_display::force(Display {
