@@ -13,7 +13,7 @@ use gpui_kit::{
 };
 use tempfile::TempDir;
 
-use crate::app::{MainView, Mode};
+use crate::app::MainView;
 use crate::connection::{Connection, SwitchBackend};
 use crate::fake::{FakeBackend, Timing};
 use crate::menu_bar::{CloseWindow, Minimize, ToggleFullScreen, Zoom};
@@ -158,7 +158,9 @@ fn close_window_waits_for_the_sheet(cx: &mut TestAppContext) {
 
 /// Quick Capture's panel takes ⌘W, ⌘M and ⌃⌘F itself, so the menu bar
 /// never gets them for the main window behind it: ⌘W keeps the note, as
-/// esc does, and the others do nothing.
+/// esc does, and the others do nothing. macOS only: on Windows the keys
+/// are the Mac's alone (`menu_bar::MAC_ONLY_ACTIONS`).
+#[cfg(target_os = "macos")]
 #[gpui_kit::test]
 fn the_capture_panel_keeps_the_window_keys(cx: &mut TestAppContext) {
     let (fake, main, _dir) = launch(cx);
@@ -197,7 +199,8 @@ fn the_capture_panel_keeps_the_window_keys(cx: &mut TestAppContext) {
 /// A Dock command after File › Close Window opens the main window again
 /// and runs there: New Post leaves it editing a new post. (The test
 /// platform keeps a closed window as the active one, so the command is sent
-/// from About.)
+/// from About.) macOS only: Windows has no Dock menu (its twin below).
+#[cfg(target_os = "macos")]
 #[gpui_kit::test]
 fn a_dock_command_reopens_the_main_window_and_runs(cx: &mut TestAppContext) {
     let (_, main, _dir) = launch(cx);
@@ -221,9 +224,29 @@ fn a_dock_command_reopens_the_main_window_and_runs(cx: &mut TestAppContext) {
     );
     assert_eq!(
         again.update(cx, |v, _, _| v.mode).unwrap(),
-        Mode::Edit,
+        crate::app::Mode::Edit,
         "New Post didn't run in the reopened window"
     );
+}
+
+/// Windows has no Dock menu, so nothing hands a command over: one the
+/// window in front doesn't take opens no main window (`menu_bar::init`
+/// registers `to_main` on the Mac only).
+#[cfg(target_os = "windows")]
+#[gpui_kit::test]
+fn on_windows_a_command_opens_no_main_window(cx: &mut TestAppContext) {
+    let (_, main, _dir) = launch(cx);
+    let vcx = &mut VisualTestContext::from_window(main.into(), cx);
+    vcx.dispatch_action(CloseWindow);
+    vcx.run_until_parked();
+    assert!(!alive(main, cx));
+    let about = about(cx);
+    let windows = cx.update(|cx| cx.windows().len());
+    let vcx = &mut VisualTestContext::from_window(about, cx);
+    vcx.dispatch_action(crate::app::NewDraft);
+    vcx.run_until_parked();
+    assert_eq!(cx.update(|cx| cx.windows().len()), windows);
+    assert_eq!(cx.update(|cx| crate::capture::main_window(cx)), Some(main));
 }
 
 /// An action handed to the main window that the main window doesn't take
