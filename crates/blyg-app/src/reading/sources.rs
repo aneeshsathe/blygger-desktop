@@ -936,7 +936,7 @@ impl MainView {
                 error.is_some(),
             ))
             .when_some(error.clone(), |d, e| {
-                d.child(div().mt(px(6.)).text_color(p.over).child(e))
+                d.child(div().mt(px(6.)).text_color(p.over_text()).child(e))
             })
             .when(*busy, |d| {
                 d.child(div().mt(px(6.)).text_color(p.muted).child("Renaming…"))
@@ -1095,7 +1095,7 @@ impl MainView {
                 error.is_some(),
             ))
             .when_some(error.clone(), |d, e| {
-                d.child(div().mt(px(6.)).text_color(p.over).child(e))
+                d.child(div().mt(px(6.)).text_color(p.over_text()).child(e))
             })
             .child(self.keys_row(vec![
                 self.key_hint("⏎", if rename.is_some() { "rename" } else { "create" }),
@@ -1490,7 +1490,7 @@ impl MainView {
         let shaped = self.theme.has(blyg_core::config::theme::Slot::RowSelected);
         let wash = focused && !shaped;
         let ps = if wash { p } else { self.palette.on_sel() };
-        let sel_bg = if wash { p.accent.opacity(0.16) } else { ps.bg };
+        let sel_bg = if wash { p.focus_wash() } else { ps.bg };
         let theme = self.theme.clone();
         let count = |n: usize| {
             // A private, reader-local number, muted (never social).
@@ -1518,7 +1518,7 @@ impl MainView {
                 .when(selected && focused && shaped, |d| {
                     crate::ornament::selected_surface(&theme, d, sel_bg)
                 })
-                .when(!selected, |d| d.hover(|s| s.bg(p.sel.opacity(0.6))))
+                .when(!selected, |d| d.hover(|s| s.bg(p.hover())))
         };
         let icon = |bytes: &'static [u8]| {
             svg()

@@ -752,7 +752,7 @@ impl MainView {
                     error.is_some(),
                 ))
                 .when_some(error.clone(), |d, e| {
-                    d.child(div().mt(px(6.)).text_color(p.over).child(e))
+                    d.child(div().mt(px(6.)).text_color(p.over_text()).child(e))
                 })
                 .when(*busy, |d| {
                     d.child(div().mt(px(6.)).text_color(p.muted).child("Pinning…"))
@@ -792,7 +792,7 @@ impl MainView {
                     d.child(
                         div()
                             .mt(px(8.))
-                            .text_color(p.over)
+                            .text_color(p.over_text())
                             .child("Your unpublished edits in the editor will be replaced."),
                     )
                 })

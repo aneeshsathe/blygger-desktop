@@ -647,7 +647,7 @@ impl MainView {
                     .px(px(8.))
                     .py(px(6.))
                     .rounded(px(6.))
-                    .bg(p.sel.opacity(0.4))
+                    .bg(p.page_sel())
                     .child(
                         div()
                             .flex()
@@ -744,7 +744,7 @@ impl MainView {
             el = el.child(
                 div()
                     .text_size(px(11.5))
-                    .text_color(p.warn)
+                    .text_color(p.warn_text())
                     .child(said.clone()),
             );
         }
@@ -965,7 +965,7 @@ pub(crate) fn editorial_chip(p: crate::theme::Palette, label: String) -> Div {
         .px(px(6.))
         .rounded_full()
         .text_size(px(10.5))
-        .text_color(p.warn)
+        .text_color(p.warn_text())
         .border_1()
         .border_color(p.warn.opacity(0.5))
         .child(label)

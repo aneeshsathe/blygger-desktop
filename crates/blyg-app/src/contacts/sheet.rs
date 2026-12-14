@@ -94,7 +94,7 @@ impl MainView {
                     ),
             );
         if let Some(e) = &s.error {
-            body = body.child(div().mt(px(6.)).text_color(p.over).child(e.clone()));
+            body = body.child(div().mt(px(6.)).text_color(p.over_text()).child(e.clone()));
         }
         let shown = s.shown(cx);
         let n = shown.len();
@@ -240,7 +240,9 @@ impl MainView {
                                 "Remove"
                             },
                         )
-                        .when(confirming, |d| d.border_color(p.over).text_color(p.over)),
+                        .when(confirming, |d| {
+                            d.border_color(p.over).text_color(p.over_text())
+                        }),
                     )
                     .on_click(
                         cx.listener(move |this, _, _, cx| this.remove_contact(remove.clone(), cx)),
@@ -293,7 +295,7 @@ impl MainView {
             ))
             .child(field(&f.url))
             .when_some(f.error.clone(), |d, e| {
-                d.child(div().mt(px(6.)).text_color(p.over).child(e))
+                d.child(div().mt(px(6.)).text_color(p.over_text()).child(e))
             })
             .when(f.busy, |d| {
                 d.child(div().mt(px(6.)).text_color(p.muted).child("Saving…"))

@@ -126,7 +126,7 @@ impl MainView {
                 }
             }
             CoreEvent::SyncStatus(s) => {
-                self.sync = s;
+                self.sync_changed(s, cx);
                 cx.notify();
             }
             // --- blyg switcher --- a conflict queued by a blyg switched away

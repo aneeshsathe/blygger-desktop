@@ -137,6 +137,11 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if matches!(ev, InputEvent::PressEnter { .. }) {
+            // Enter acts on what was typed: its count is no news now.
+            self.settle_search(window, cx);
+            crate::a11y::FieldList::POSTS.opened(self.list.results().len(), cx);
+        }
         match ev {
             InputEvent::Change => self.query_typed(window, cx),
             InputEvent::Focus => {
@@ -175,6 +180,10 @@ impl MainView {
         if self.list.move_selection(delta).is_some() || resumed {
             if let Some(ix) = self.list.selected_index() {
                 self.list_scroll.scroll_to_item(ix, ScrollStrategy::Nearest);
+                // The keyboard stays in the omnibar: say the row (HIG 01:A7).
+                let title = self.posts_row_name(&self.list.results()[ix]);
+                let n = self.list.results().len();
+                crate::a11y::FieldList::POSTS.cursor(title, ix, n, cx);
             }
             self.load_selected(window, cx);
         }
@@ -200,10 +209,12 @@ impl MainView {
     }
 
     /// Set the omnibar text programmatically (set_value emits no event).
+    /// Not typing, so the list's count isn't said (HIG 01:A7).
     pub(super) fn set_query_text(&mut self, q: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.omni
             .update(cx, |s, cx| s.set_value(q.to_string(), window, cx));
         self.query_changed(window, cx);
+        crate::a11y::FieldList::POSTS.opened(self.list.results().len(), cx);
     }
 
     /// The omnibar's text was set: search now, on this thread.
@@ -279,7 +290,12 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let typed = q != self.list.query();
         self.list.set_query(q, results);
+        if typed {
+            // What the typing found, once it pauses (HIG 01:A7).
+            crate::a11y::FieldList::POSTS.count(self.list.results().len(), cx);
+        }
         self.list_scroll.scroll_to_item(0, ScrollStrategy::Top);
         self.mode = Mode::Search;
         self.load_selected(window, cx);

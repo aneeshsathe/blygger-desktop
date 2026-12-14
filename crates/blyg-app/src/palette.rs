@@ -569,6 +569,7 @@ impl MainView {
             },
         );
         input.update(cx, |s, cx| s.focus(window, cx));
+        crate::a11y::FieldList::PALETTE.opened(shown.len(), cx);
         self.cmd_palette.seq += 1;
         self.cmd_palette.open = Some(Open {
             input,
@@ -606,6 +607,7 @@ impl MainView {
         let Some(open) = self.cmd_palette.open.take() else {
             return;
         };
+        crate::a11y::FieldList::PALETTE.closed(cx);
         // --- preview --- closing without choosing puts the kept one back.
         self.end_preview_from(crate::app::pref_preview::Origin::Palette, window, cx);
         match open.before {
@@ -621,6 +623,8 @@ impl MainView {
             let q = o.input.read(cx).value().to_string();
             o.shown = filter(&o.entries, &q, &recent);
             o.sel = 0;
+            // What the typing found, once it pauses (HIG 01:A7).
+            crate::a11y::FieldList::PALETTE.count(o.shown.len(), cx);
             cx.notify();
         }
         self.palette_preview_selected(window, cx); // --- preview ---
@@ -636,6 +640,9 @@ impl MainView {
             let n = o.shown.len() as isize;
             if n > 0 {
                 o.sel = (o.sel as isize + delta).rem_euclid(n) as usize;
+                // The keyboard stays in the field: say the row (HIG 01:A7).
+                let label = o.entries[o.shown[o.sel]].label.clone();
+                crate::a11y::FieldList::PALETTE.cursor(label, o.sel, o.shown.len(), cx);
             }
             cx.notify();
         }

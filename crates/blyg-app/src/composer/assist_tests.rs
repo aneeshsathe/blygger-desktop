@@ -748,3 +748,91 @@ fn a_real_right_click_opens_the_spelling_menu(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(view.read_with(cx, |v, cx| v.assist.read(cx).menu_open()));
 }
+
+// ------------------------------------------------------------ announcements (HIG 01:A7)
+
+/// The mention popup is driven from the editor, which keeps the keyboard:
+/// ↓ says the row it reached, and typing says how many are left once it
+/// pauses.
+#[gpui_kit::test]
+fn the_mention_popup_says_its_row_and_its_count(cx: &mut TestAppContext) {
+    use crate::a11y::announce_tests::{Recorder, polite};
+    let (view, _, cx) = setup(cx);
+    open_at_end(&view, DRAFT_THREAD, cx);
+    let r = cx.update(|_, cx| Recorder::install(cx));
+    cx.simulate_input("@");
+    cx.run_until_parked();
+    let all = labels(&view, cx).expect("`@` opens the popup");
+    r.clear();
+    cx.simulate_keystrokes("down");
+    cx.run_until_parked();
+    assert_eq!(
+        r.said(),
+        [polite(&format!("{}, 2 of {}", all[1], all.len()))]
+    );
+    r.clear();
+    cx.simulate_input("ad");
+    cx.run_until_parked();
+    assert!(r.said().is_empty(), "said while typing: {:?}", r.texts());
+    cx.executor().advance_clock(crate::a11y::COUNT_PAUSE);
+    cx.run_until_parked();
+    assert_eq!(r.said(), [polite("1 match")]);
+}
+
+/// The link picker, the same way: ↓ says the row and where it is.
+#[gpui_kit::test]
+fn the_link_picker_says_its_row(cx: &mut TestAppContext) {
+    use crate::a11y::announce_tests::{Recorder, polite};
+    let (view, _, cx) = setup_with(
+        "# test config\nblyg-url = https://blyg.example.com\nbracket-picker = on\n",
+        cx,
+    );
+    open_at_end(&view, DRAFT_THREAD, cx);
+    let r = cx.update(|_, cx| Recorder::install(cx));
+    type_keys(&view, "see [[", cx);
+    crate::test_wait::settle(cx);
+    let titles = view
+        .read_with(cx, |v, cx| v.assist.read(cx).picker_titles())
+        .expect("the picker is up");
+    assert!(titles.len() > 1, "{titles:?}");
+    r.clear();
+    cx.simulate_keystrokes("down");
+    cx.run_until_parked();
+    assert_eq!(
+        r.said(),
+        [polite(&format!("{}, 2 of {}", titles[1], titles.len()))]
+    );
+}
+
+/// A popup closed before typing paused says no count: esc, a pick or the
+/// editor losing the keyboard drops what was waiting.
+#[gpui_kit::test]
+fn a_closed_popup_says_no_waiting_count(cx: &mut TestAppContext) {
+    use crate::a11y::announce_tests::Recorder;
+    let (view, _, cx) = setup_with(
+        "# test config\nblyg-url = https://blyg.example.com\nbracket-picker = on\n",
+        cx,
+    );
+    open_at_end(&view, DRAFT_THREAD, cx);
+    let r = cx.update(|_, cx| Recorder::install(cx));
+    cx.simulate_input("@");
+    cx.run_until_parked();
+    assert!(labels(&view, cx).is_some());
+    cx.simulate_input("ad");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(labels(&view, cx), None);
+    cx.executor().advance_clock(crate::a11y::COUNT_PAUSE * 2);
+    cx.run_until_parked();
+    assert!(r.said().is_empty(), "mentions: {:?}", r.texts());
+    cx.simulate_keystrokes("enter");
+    type_keys(&view, "see [[x", cx);
+    crate::test_wait::settle(cx);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!picker_up(&view, cx));
+    cx.executor().advance_clock(crate::a11y::COUNT_PAUSE * 2);
+    cx.run_until_parked();
+    assert!(r.said().is_empty(), "picker: {:?}", r.texts());
+}

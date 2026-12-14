@@ -1289,3 +1289,38 @@ fn the_checkpoint_says_its_question_once(cx: &mut TestAppContext) {
     let (heading, _, _) = e.checkpoint().unwrap();
     ax_sheet_titled_once(&ax_tree(e.cx), &heading);
 }
+
+/// HIG 01:A7: an AI helper that writes at the caret without a toast says
+/// it's done, once and politely; one with a toast is said by the toast.
+#[gpui_kit::test]
+fn a_helper_done_is_said_once(cx: &mut TestAppContext) {
+    use crate::a11y::announce_tests::{Recorder, polite};
+    let mut e = setup(
+        cx,
+        Some(FakeProvider::replying(&["And then the fog lifted."])),
+    );
+    e.open_with("The harbour was quiet.");
+    let r = e.cx.update(|_, cx| Recorder::install(cx));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.run_until_parked();
+    e.cx.simulate_keystrokes("3"); // continue this thought
+    e.wait_idle();
+    crate::test_wait::settle(e.cx);
+    assert_eq!(r.said(), [polite("Continued with fake-model-1")]);
+    // A gap filled: its toast is what's said.
+    r.clear();
+    e.view.update_in(e.cx, |v, window, cx| {
+        let old = v.editor.read(cx).value().to_string();
+        let tk = "[TK]write something[/TK]";
+        v.splice_editor(&old, tk, Some(6), window, cx); // inside the scope
+    });
+    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.wait_idle();
+    crate::test_wait::settle(e.cx);
+    let said = r.said();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].text.starts_with("Generated with fake-model-1"),
+        "{said:?}"
+    );
+}

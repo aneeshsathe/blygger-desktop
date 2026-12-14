@@ -460,7 +460,7 @@ impl MainView {
                     div()
                         .mt(px(6.))
                         .text_size(px(11.5))
-                        .text_color(p.over)
+                        .text_color(p.over_text())
                         .child(e),
                 )
             })

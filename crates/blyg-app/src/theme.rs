@@ -108,6 +108,32 @@ pub fn contrast(a: Hsla, b: Hsla) -> f32 {
     (hi + 0.05) / (lo + 0.05)
 }
 
+/// The ground of an active or hovered button on a bar (`surface`): a wash
+/// of `ink` as deep as `most`, or shallower, where every one of `texts`
+/// still reads on it and it still stands apart from the bar (1.12:1); when
+/// no wash of ink does both (a cream label on Cutaway's mid-green meadow),
+/// a wash away from the ink, which only raises the labels' contrast.
+fn active_ground(surface: Hsla, ink: Hsla, texts: &[Hsla], most: f32) -> Hsla {
+    let ink = Hsla { a: 1.0, ..ink };
+    let apart = |g: Hsla| contrast(g, surface) >= 1.12;
+    let steps = (most * 100.).round() as u32;
+    for i in (1..=steps).rev() {
+        let g = mix(surface, ink, i as f32 / 100.);
+        if apart(g) && texts.iter().all(|t| contrast(*t, g) >= 4.5) {
+            return g;
+        }
+    }
+    let away = if contrast(gpui_kit::white(), ink) > contrast(gpui_kit::black(), ink) {
+        gpui_kit::white()
+    } else {
+        gpui_kit::black()
+    };
+    (1..=40)
+        .map(|i| mix(surface, away, i as f32 / 100.))
+        .find(|g| apart(*g))
+        .unwrap_or_else(|| mix(surface, away, 0.4))
+}
+
 impl Palette {
     pub fn from_resolved(t: &Resolved) -> Palette {
         let c = |n: &str| hsla(t.color(n));
@@ -194,11 +220,16 @@ impl Palette {
                 ..*self
             };
         }
+        // Labels are the ink a little dimmed, but never below the text
+        // floor: on a mid-tone bar (Cutaway's meadow, Shola's laterite)
+        // 78% of the ink didn't read.
+        let dimmed = mix(surface, Hsla { a: 1.0, ..ink }, 0.78);
+        let muted = crate::theme_ext::readable(dimmed, surface, crate::theme_ext::TEXT);
         Palette {
             bg: surface,
             ink,
-            muted: ink.opacity(0.78),
-            sel: ink.opacity(0.16),
+            muted,
+            sel: active_ground(surface, ink, &[ink, muted], 0.16),
             line: ink.opacity(0.3),
             accent: ink,
             ..*self
@@ -218,9 +249,11 @@ impl Palette {
             };
             // The active button's ground: `sel` when it shows on the bar,
             // else a faint wash of ink (Paper's and Ink's `sel` are nearly
-            // their bar's colour).
+            // their bar's colour), as deep as the labels on it allow (the
+            // blyg switcher's own `bar_ink` among them).
             if contrast(self.sel, self.bar) < 1.15 {
-                p.sel = mix(self.bar, self.ink, if self.dark { 0.14 } else { 0.09 });
+                let most = if self.dark { 0.14 } else { 0.09 };
+                p.sel = active_ground(self.bar, self.ink, &[self.ink, p.muted, self.bar_ink], most);
             }
         }
         p
@@ -231,7 +264,7 @@ impl Palette {
     /// else a faint tint of the page, so a dark title bar never puts
     /// dark text on dark.
     pub fn panel(&self) -> Hsla {
-        if contrast(self.ink, self.bar) >= 4.5 && contrast(self.muted, self.bar) >= 3.0 {
+        if contrast(self.ink, self.bar) >= 4.5 && contrast(self.muted, self.bar) >= 4.5 {
             self.bar
         } else {
             let toward = if self.dark {
@@ -256,7 +289,7 @@ impl Palette {
     /// lantern row (Konkan) would otherwise put dark text on dark.
     pub fn page_sel(&self) -> Hsla {
         let apart = contrast(self.sel, self.bg) >= 1.04;
-        if apart && contrast(self.ink, self.sel) >= 4.5 && contrast(self.muted, self.sel) >= 3.0 {
+        if apart && contrast(self.ink, self.sel) >= 4.5 && contrast(self.muted, self.sel) >= 4.5 {
             return self.sel;
         }
         let toward = if apart { self.sel } else { self.side };
@@ -273,11 +306,64 @@ impl Palette {
     }
 
     /// A small badge's text and ground (`new`, `edited`, `paused`): the
-    /// accent on a wash of it, which reads on every theme (amber on a light
-    /// row did not).
+    /// accent on a wash of it (amber on a light row did not read), the
+    /// accent taken just far enough to read on its own wash.
     pub fn badge(&self) -> (Hsla, Hsla) {
         let ground = mix(self.bg, self.accent, if self.dark { 0.18 } else { 0.12 });
-        (self.accent, ground)
+        let text = crate::theme_ext::readable(self.accent, ground, crate::theme_ext::TEXT);
+        (text, ground)
+    }
+
+    /// A theme of the user's own with its secondary text made to read
+    /// (4.5:1, as dates, hints and labels are small) on the grounds it is
+    /// drawn on: `muted` on the page, the editor's paper, quote boxes, a
+    /// panel, a selected, chosen or hovered row and a toggle's trough;
+    /// `side_muted` on the sidebar, a hovered row there and the focus wash;
+    /// `sel_muted` on the selected row; the title and status bars' ink on
+    /// their bars. The built-ins are tuned to read as they are (the
+    /// contrast oracle holds them), so this runs on user themes alone,
+    /// where it is the same `readable()` adjustment accent and status text
+    /// get.
+    ///
+    /// The page wins: muted is first made to read on the page, and a move
+    /// for another ground is taken only if the page still reads after it
+    /// (a dark quote box on a light page would otherwise pull the page's
+    /// dates light). The derived grounds are measured once muted reads on
+    /// the page: those that depend on muted (`panel`, `page_sel`) only take
+    /// the theme's own colour when muted already reads there.
+    fn with_readable_muted(mut self) -> Palette {
+        use crate::theme_ext::{TEXT, readable};
+        let page_wins = |c: Hsla, page: Hsla, grounds: &[Hsla]| {
+            let mut c = readable(c, page, TEXT);
+            for g in grounds {
+                let moved = readable(c, *g, TEXT);
+                if contrast(moved, page) >= TEXT {
+                    c = moved;
+                }
+            }
+            c
+        };
+        self.bar_ink = readable(self.bar_ink, self.bar, TEXT);
+        self.status_ink = readable(self.status_ink, self.status, TEXT);
+        self.muted = readable(self.muted, self.bg, TEXT);
+        let grounds = [
+            self.quote_bg,
+            self.editor,
+            self.panel(),
+            self.page_sel(),
+            self.well(),
+            self.pick(),
+            self.hover(),
+        ];
+        self.muted = page_wins(self.muted, self.bg, &grounds);
+        let side = self.on_side();
+        self.side_muted = page_wins(
+            self.side_muted,
+            self.side,
+            &[side.hover(), side.focus_wash()],
+        );
+        self.sel_muted = readable(self.sel_muted, self.sel, TEXT);
+        self
     }
 
     /// A recessed ground on the page (a segmented toggle's trough):
@@ -387,7 +473,11 @@ impl Theme {
             name: r.name.clone(),
             family: r.family,
             builtin: r.builtin,
-            palette: Palette::from_resolved(&r),
+            palette: if r.builtin {
+                Palette::from_resolved(&r)
+            } else {
+                Palette::from_resolved(&r).with_readable_muted()
+            },
             radius: r.radius,
             sheet_radius: r.sheet_radius,
             toast_radius: r.toast_radius,

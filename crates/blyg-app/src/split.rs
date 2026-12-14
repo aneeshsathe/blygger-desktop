@@ -397,7 +397,11 @@ impl MainView {
                             .rule_t(&p)
                             .font_family(self.chrome())
                             .text_size(px(11.))
-                            .text_color(if error.is_some() { p.over } else { p.muted })
+                            .text_color(if error.is_some() {
+                                p.over_text()
+                            } else {
+                                p.muted
+                            })
                             .child(status),
                     )
                     .into_any_element()

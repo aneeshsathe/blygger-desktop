@@ -56,7 +56,7 @@ impl MainView {
                 .into_any_element(),
             Load::Failed(e) => div()
                 .mt(px(12.))
-                .text_color(p.over)
+                .text_color(p.over_text())
                 .child(format!("Couldn't load them: {e}"))
                 .into_any_element(),
             Load::Ready => self.site_body(s, p, h, cx),
@@ -176,7 +176,7 @@ impl MainView {
                 ),
             )
             .when_some(s.error.clone(), |d, e| {
-                d.child(div().mt(px(8.)).text_color(p.over).child(e))
+                d.child(div().mt(px(8.)).text_color(p.over_text()).child(e))
             })
             .child(
                 div()
@@ -198,7 +198,7 @@ impl MainView {
                     .child(self.site_key("esc", "close"))
                     .child(div().flex_1())
                     .child(if s.saved && !dirty {
-                        div().text_color(p.green).child("Saved")
+                        div().text_color(p.green_text()).child("Saved")
                     } else if dirty {
                         div().child("Unsaved changes")
                     } else {
@@ -677,7 +677,7 @@ impl MainView {
             .child(div().font_weight(FontWeight::MEDIUM).child("Custom theme"))
             .child(self.site_heading("Name (shown when it's shared)", p))
             .child(self.site_field(Input::new(&s.theme_name).into_any_element(), name_err.is_some(), p))
-            .when_some(name_err, |d, e| d.child(div().text_color(p.over).text_size(px(12.)).child(e)))
+            .when_some(name_err, |d, e| d.child(div().text_color(p.over_text()).text_size(px(12.)).child(e)))
             .child(
                 div()
                     .mt(px(10.))
@@ -756,7 +756,7 @@ impl MainView {
                     div()
                         .mt(px(8.))
                         .text_size(px(12.))
-                        .text_color(p.amber)
+                        .text_color(p.amber_text())
                         .child("Low contrast (WCAG AA asks 4.5:1 for text):")
                         .children(warnings.into_iter().map(|(l, r)| div().child(format!("· {l}: {r:.1}:1")))),
                 )
@@ -930,7 +930,7 @@ impl MainView {
                 d.child(self.site_heading("Posts path", p))
                     .child(self.site_field(Input::new(&s.posts_path).into_any_element(), path_err.is_some(), p))
                     .child(match path_err {
-                        Some(e) => div().mt(px(2.)).text_size(px(12.)).text_color(p.over).child(e),
+                        Some(e) => div().mt(px(2.)).text_size(px(12.)).text_color(p.over_text()).child(e),
                         None => self.site_hint(
                             format!(
                                 "Your latest items are always at /{}/, front page or not, so a link to them survives a change.",
@@ -995,7 +995,7 @@ impl MainView {
                                 crate::a11y::button(SharedString::from(format!("site.remove-{id}")), format!("Remove: {title}"))
                                     .cursor_pointer()
                                     .text_color(p.muted)
-                                    .hover(|d| d.text_color(p.over))
+                                    .hover(|d| d.text_color(p.over_text()))
                                     .child("×")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         let id = id2.clone();
@@ -1182,7 +1182,7 @@ impl MainView {
                         .mt(px(8.))
                         .flex()
                         .gap(px(8.))
-                        .child(div().text_color(if u.behind() { p.amber } else { p.muted }).child(line))
+                        .child(div().text_color(if u.behind() { p.amber_text() } else { p.muted }).child(line))
                         .when(u.behind(), |d| {
                             d.child(
                                 crate::a11y::link("site.release-notes", "Release notes")

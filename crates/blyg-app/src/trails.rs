@@ -685,7 +685,7 @@ impl MainView {
                                 ),
                         )
                         .when_some(s.error.clone(), |d, e| {
-                            d.child(div().mt(px(6.)).text_color(p.over).child(e))
+                            d.child(div().mt(px(6.)).text_color(p.over_text()).child(e))
                         })
                         .child(
                             div()

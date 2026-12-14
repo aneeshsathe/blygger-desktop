@@ -162,7 +162,9 @@ impl MainView {
                         crate::a11y::button(crate::a11y::keyed("trash.purge", &t.id), label)
                             .map(|d| self.chip_on(d, label))
                             .debug_selector(move || format!("trash-purge-{i}"))
-                            .when(confirming, |d| d.border_color(p.over).text_color(p.over))
+                            .when(confirming, |d| {
+                                d.border_color(p.over).text_color(p.over_text())
+                            })
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.trash_purge_clicked(id2.clone(), cx)
                             }))

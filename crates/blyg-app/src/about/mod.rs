@@ -534,7 +534,7 @@ impl Render for AboutView {
                                 .line_height(relative(1.4))
                                 .child(
                                     div()
-                                        .text_color(p.warn)
+                                        .text_color(p.warn_text())
                                         .child(crate::app::server_notice::OUTDATED_TOAST),
                                 )
                                 .child(div().text_color(p.muted).child(crate::keymap::hint(

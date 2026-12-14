@@ -2,8 +2,9 @@
 //! about what Burrow draws, each checked against every built-in theme or a
 //! list of scenes.
 //!
-//! - `contrast_tests`: the listed text/ground pairs read, and text isn't dimmed
-//!   at the call site (O1).
+//! - `contrast_tests`: the listed text/ground pairs read, text isn't dimmed
+//!   at the call site, and status colours reach text only through their
+//!   helpers (O1; `text_dimming_tests`, `status_text_tests`).
 //! - `hit_targets_tests`: every measured click target is at least 20×20 pt (O3).
 //! - `concentric_tests`: a listed nested corner is no rounder than its parent
 //!   allows (O4).
@@ -13,10 +14,11 @@
 //! (`hig_ratchet_tests`, with a `Measure::Score` per oracle). The baseline
 //! only shrinks: a violation not on it fails; a figure worse than its line
 //! fails, with no way out but fixing the code; a better figure, or a line
-//! that now passes, fails until the line is updated or deleted. Each oracle also has a self-test that holds a real
-//! instance it caught.
+//! that now passes, fails until the line is updated or deleted. Each oracle
+//! also has a self-test that holds a real instance it caught.
 
 mod concentric_tests;
 mod contrast_tests;
 mod hit_targets_tests;
+mod status_text_tests;
 mod text_dimming_tests;

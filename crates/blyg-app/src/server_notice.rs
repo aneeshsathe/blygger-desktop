@@ -133,8 +133,8 @@ impl MainView {
     /// up until clicked.
     pub(super) fn server_newer(&mut self, contract: &str, cx: &mut Context<Self>) {
         eprintln!("blygger: the blyg serves contract {contract}, newer than this Burrow knows");
-        self.show_toast(NEWER_TOAST, Some(newer_toast_sub().into()), cx);
-        self.studio.guards.sticky_toast = Some(self.toast_seq);
+        let sub = Some(newer_toast_sub().into());
+        self.show_toast_with(NEWER_TOAST, sub, true, crate::a11y::Priority::Polite, cx);
     }
 
     /// --- private items --- The blyg refused Burrow's AI provenance as a
@@ -143,12 +143,13 @@ impl MainView {
     /// publishing undisclosed generated text is a decision-#37 failure, so
     /// it is not a notice to let scroll past.
     pub(super) fn provenance_unavailable(&mut self, cx: &mut Context<Self>) {
-        self.show_toast(
+        self.show_toast_with(
             NO_DISCLOSURE_TOAST,
             Some(NO_DISCLOSURE_TOAST_SUB.into()),
+            true,
+            crate::a11y::Priority::Polite,
             cx,
         );
-        self.studio.guards.sticky_toast = Some(self.toast_seq);
     }
 
     /// --- private items --- This sign-in hasn't got the permission the
@@ -156,12 +157,13 @@ impl MainView {
     /// until clicked: until it is given, every list Burrow holds stops
     /// converging with the blyg's, which is worth more than a glance.
     pub(super) fn private_items_hidden(&mut self, cx: &mut Context<Self>) {
-        self.show_toast(
+        self.show_toast_with(
             PRIVATE_HIDDEN_TOAST,
             Some(PRIVATE_HIDDEN_TOAST_SUB.into()),
+            true,
+            crate::a11y::Priority::Polite,
             cx,
         );
-        self.studio.guards.sticky_toast = Some(self.toast_seq);
     }
 
     /// Sync just found an outdated server (or a connect did).

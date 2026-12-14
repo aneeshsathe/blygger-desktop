@@ -297,6 +297,80 @@ pub fn deminiaturize(window: &gpui_kit::Window) {
 #[cfg(not(target_os = "macos"))]
 pub fn deminiaturize(_window: &gpui_kit::Window) {}
 
+/// Say `text` to VoiceOver (HIG 01:A7, `a11y::announce`): AppKit's
+/// announcement request, at high priority when `urgent`, else medium (what
+/// accesskit_macos uses for an assertive and a polite live region). Posted
+/// on the main window, else the key window (the capture panel alone up),
+/// else the frontmost visible window (the app inactive), else the app.
+/// Which of these VoiceOver speaks for is unchecked: it needs a live
+/// VoiceOver run. Tests never reach AppKit: their announcements go to a
+/// recorder. `_on_main` is the proof it runs on the main thread.
+#[cfg(all(target_os = "macos", not(test)))]
+#[expect(
+    unsafe_code,
+    reason = "Cocoa FFI: NSAccessibilityPostNotificationWithUserInfo"
+)]
+pub fn announce(_on_main: objc2::MainThreadMarker, text: &str, urgent: bool) {
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send};
+    use objc2_app_kit::{
+        NSAccessibilityAnnouncementKey, NSAccessibilityAnnouncementRequestedNotification,
+        NSAccessibilityPostNotificationWithUserInfo, NSAccessibilityPriorityKey,
+        NSAccessibilityPriorityLevel,
+    };
+    use objc2_foundation::{NSDictionary, NSNumber, NSString};
+    let level = if urgent {
+        NSAccessibilityPriorityLevel::High
+    } else {
+        NSAccessibilityPriorityLevel::Medium
+    };
+    let text = NSString::from_str(text);
+    let level = NSNumber::new_isize(level.0);
+    // SAFETY: AppKit calls on the main thread (`_on_main`), each result
+    // nil-checked, the window index checked against the count; the keys are AppKit's own constant
+    // strings, and the values an NSString and an NSNumber, as the
+    // notification's user info expects.
+    unsafe {
+        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        if app.is_null() {
+            return;
+        }
+        let mut element: *mut AnyObject = msg_send![app, mainWindow];
+        if element.is_null() {
+            element = msg_send![app, keyWindow];
+        }
+        if element.is_null() {
+            let windows: *mut AnyObject = msg_send![app, orderedWindows];
+            let count: usize = if windows.is_null() {
+                0
+            } else {
+                msg_send![windows, count]
+            };
+            for i in 0..count {
+                let w: *mut AnyObject = msg_send![windows, objectAtIndex: i];
+                let visible: bool = !w.is_null() && msg_send![w, isVisible];
+                if visible {
+                    element = w;
+                    break;
+                }
+            }
+        }
+        if element.is_null() {
+            element = app;
+        }
+        let objects: [&AnyObject; 2] = [&text, &level];
+        let info = NSDictionary::<NSString, AnyObject>::from_slices(
+            &[NSAccessibilityAnnouncementKey, NSAccessibilityPriorityKey],
+            &objects,
+        );
+        NSAccessibilityPostNotificationWithUserInfo(
+            &*element,
+            NSAccessibilityAnnouncementRequestedNotification,
+            Some(&info),
+        );
+    }
+}
+
 /// Off macOS the taskbar and window icon is embedded in the executable.
 #[cfg(not(target_os = "macos"))]
 pub fn set_dock_icon_unless_bundled() {}

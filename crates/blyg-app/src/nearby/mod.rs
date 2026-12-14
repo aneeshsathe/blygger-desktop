@@ -1365,8 +1365,8 @@ impl MainView {
             .rounded(px(5.))
             .cursor_pointer()
             .relative()
-            .when(on, |d| d.bg(p.sel))
-            .hover(|d| d.bg(p.sel.opacity(0.6)))
+            .when(on, |d| d.bg(p.page_sel()))
+            .hover(|d| d.bg(p.hover()))
             .on_hover({
                 let id = s.id.clone();
                 cx.listener(move |this, hovered: &bool, _, cx| {
