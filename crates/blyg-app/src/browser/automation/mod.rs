@@ -166,6 +166,10 @@ impl crate::app::sheet::SheetView for PostSheet {
     ) -> crate::app::sheet::Shown {
         v.render_macro_post(self, cx).into()
     }
+
+    fn title(&self) -> Option<SharedString> {
+        Some(format!("Post this to {}?", self.info.site).into())
+    }
 }
 
 /// Run `run` in the browser pane: what the ⌃⌘P palette calls for a macro
@@ -828,7 +832,7 @@ impl MainView {
             .trim_start_matches("https://")
             .trim_start_matches("http://")
             .to_string();
-        let body = crate::a11y::group("macro.preview", "Macro preview")
+        let body = crate::a11y::sheet_body("macro.preview")
             .key_context(SHEET_CONTEXT)
             .on_action(cx.listener(|this, _: &MacroContinue, window, cx| {
                 this.macro_preview_answer(true, window, cx)
@@ -941,7 +945,7 @@ impl MainView {
         } else {
             info.read_back.clone()
         };
-        let body = crate::a11y::group("macro.post-sheet", format!("Post this to {}?", info.site))
+        let body = crate::a11y::sheet_body("macro.post-sheet")
             .key_context(SHEET_CONTEXT)
             .track_focus(&s.focus)
             .on_action(cx.listener(|this, _: &MacroPost, window, cx| {

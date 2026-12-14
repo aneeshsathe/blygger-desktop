@@ -411,7 +411,7 @@ impl MainView {
                 list.into_any_element()
             }
         };
-        let body = crate::a11y::group("signals.sheet", "Signals")
+        let body = crate::a11y::sheet_body("signals.sheet")
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 this.signals_sheet_key(ev, window, cx)

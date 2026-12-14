@@ -474,6 +474,11 @@ impl MainView {
 }
 
 impl SheetView for TkCheckpointSheet {
+    /// The question is the dialog's title (said once: the body is unnamed).
+    fn title(&self) -> Option<SharedString> {
+        Some(heading(&self.checkpoint).into())
+    }
+
     fn render(&self, _: &MainView, kit: &Kit, cx: &mut Context<MainView>) -> Shown {
         let p = kit.p;
         let c = &self.checkpoint;
@@ -495,7 +500,7 @@ impl SheetView for TkCheckpointSheet {
         });
         Shown::from((
             480.,
-            crate::a11y::group("tk.checkpoint", heading(c))
+            crate::a11y::sheet_body("tk.checkpoint")
                 .debug_selector(|| "tk-checkpoint".into())
                 .track_focus(&self.focus)
                 .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {

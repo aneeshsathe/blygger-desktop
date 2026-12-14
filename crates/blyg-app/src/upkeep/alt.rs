@@ -26,7 +26,14 @@ impl crate::app::sheet::SheetView for AltSheet {
     ) -> crate::app::sheet::Shown {
         v.render_alt_sheet(self, cx).into()
     }
+
+    fn title(&self) -> Option<gpui_kit::SharedString> {
+        Some(ALT_TITLE.into())
+    }
 }
+
+/// The sheet's heading, and its dialog's title.
+const ALT_TITLE: &str = "Describe the image";
 
 /// Alt text as Markdown needs it inside `![…]`: one line, brackets escaped.
 pub fn clean_alt(alt: &str) -> String {
@@ -115,7 +122,7 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> (f32, AnyElement) {
         let p = self.palette;
-        let body = crate::a11y::group("alt.sheet", "Describe the image")
+        let body = crate::a11y::sheet_body("alt.sheet")
             .capture_action(cx.listener(|this, _: &Escape, window, cx| {
                 cx.stop_propagation();
                 this.close_sheet(window, cx);
@@ -125,7 +132,7 @@ impl MainView {
                     .mb(px(6.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_size(px(13.))
-                    .child("Describe the image"),
+                    .child(ALT_TITLE),
             )
             .child(
                 div()

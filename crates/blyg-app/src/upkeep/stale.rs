@@ -118,6 +118,10 @@ impl crate::app::sheet::SheetView for StaleSheet {
     ) -> crate::app::sheet::Shown {
         v.render_stale_sheet(self, cx).into()
     }
+
+    fn title(&self) -> Option<SharedString> {
+        Some(refs::TITLE.into())
+    }
 }
 
 /// The rows for `list`: `own(sid)` finds your post by its server id, and
@@ -554,7 +558,7 @@ impl MainView {
         let daemon = self.backend.quote_refresh_runnable();
         // The group holds the keyboard: the list's cursor row is the
         // accessibility focus (`A11y::keyboard_cursor`).
-        let mut body = crate::a11y::group("stale.sheet", refs::TITLE)
+        let mut body = crate::a11y::sheet_body("stale.sheet")
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 this.stale_sheet_key(ev, window, cx)

@@ -21,17 +21,13 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> (f32, AnyElement) {
         let p = self.palette.on_page();
-        let heading = match (&s.offer, &s.form) {
-            (Some(o), _) => o.heading.clone(),
-            (None, Some(f)) if f.editing.is_some() => "Edit contact".into(),
-            (None, Some(_)) => "Add a contact".into(),
-            (None, None) => "Contacts".into(),
-        };
+        let heading = s.heading();
         let mut body =
             // The group holds the keyboard for the form's keys; the search
             // field inside has it while the list shows, so the cursor row is
             // marked selected only (the field stays the accessibility focus).
-            crate::a11y::group("contacts.sheet", heading.clone())
+            // The host's dialog says the title (`SheetView::title`).
+            crate::a11y::sheet_body("contacts.sheet")
                 .track_focus(&s.focus)
                 .capture_action(cx.listener(|this, _: &Escape, window, cx| {
                     cx.stop_propagation();

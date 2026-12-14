@@ -73,6 +73,23 @@ impl crate::app::sheet::SheetView for ContactsSheet {
     ) -> crate::app::sheet::Shown {
         v.render_contacts_sheet(self, cx).into()
     }
+
+    fn title(&self) -> Option<SharedString> {
+        Some(self.heading().into())
+    }
+}
+
+impl ContactsSheet {
+    /// The sheet's heading, which is its dialog's title: the offer's, the
+    /// form's, or the book's.
+    pub(crate) fn heading(&self) -> String {
+        match (&self.offer, &self.form) {
+            (Some(o), _) => o.heading.clone(),
+            (None, Some(f)) if f.editing.is_some() => "Edit contact".into(),
+            (None, Some(_)) => "Add a contact".into(),
+            (None, None) => "Contacts".into(),
+        }
+    }
 }
 
 #[derive(Clone)]
