@@ -5,7 +5,7 @@
 
 use blyg_core::state::{AppState, WindowFrame};
 use gpui_kit::{
-    Bounds, Context, DisplayId, IntoElement, Pixels, Render, TestAppContext, VisualTestContext,
+    AppContext, Bounds, Context, DisplayId, IntoElement, Pixels, Render, TestAppContext, VisualTestContext,
     Window, WindowBounds, div, point, px, size,
 };
 
@@ -73,7 +73,8 @@ fn a_frame_round_trips_through_state_json() {
     let dir = tempfile::tempdir().expect("a data folder");
     // Windows at 125% scaling: logical points can be fractional.
     let bounds = rect(410.4, 180., 900.8, 640.);
-    let saved = window_frame::frame_of(WindowBounds::Windowed(bounds), Some("main".into()));
+    let saved = window_frame::frame_of(WindowBounds::Windowed(bounds), Some("main".into()))
+        .expect("a finite frame");
     assert_eq!(saved, frame(410.4, 180., 900.8, 640., "main"));
     AppState::update(dir.path(), |s| s.window_frame = Some(saved.clone())).expect("saved");
 
@@ -236,7 +237,7 @@ fn a_maximized_window_reopens_maximized() {
     let bounds = rect(300., 200., 900., 640.);
     assert_eq!(
         window_frame::frame_of(WindowBounds::Maximized(bounds), Some("main".into())),
-        saved
+        Some(saved)
     );
 }
 
@@ -343,9 +344,30 @@ fn quitting_writes_the_frame_the_drag_left(cx: &mut TestAppContext) {
     );
 }
 
+/// A frame that isn't finite is never kept: `state.json` would hold a
+/// `null` that doesn't load, and every other field of the state would be
+/// lost with it.
+#[test]
+fn a_frame_that_isnt_finite_is_not_kept() {
+    for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        for bounds in [
+            rect(bad, 0., 900., 640.),
+            rect(0., bad, 900., 640.),
+            rect(0., 0., bad, 640.),
+            rect(0., 0., 900., bad),
+        ] {
+            assert_eq!(
+                window_frame::frame_of(WindowBounds::Windowed(bounds), None),
+                None,
+                "{bounds:?}"
+            );
+        }
+    }
+}
+
 /// Closing the window and opening it again from the Dock before the pause
-/// is up: the new window's keeper takes over, and the old one's frame is
-/// still written.
+/// is up: the old frame is written before the new window reads it, so the
+/// new window opens where the old one was left, and quitting keeps it.
 #[gpui_kit::test]
 fn a_window_reopened_mid_pause_keeps_the_old_frame(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().expect("a data folder");
@@ -359,12 +381,29 @@ fn a_window_reopened_mid_pause_keeps_the_old_frame(cx: &mut TestAppContext) {
     }
     assert_eq!(saved_frame(dir.path()), None);
 
-    let second = cx.add_window(|_, _| Blank);
+    // What open_main does: read where to open, open, keep.
+    let second = cx.update(|cx| {
+        let opening = window_frame::opening_from(Some(&path), cx);
+        let opts = crate::main_window_options(opening, "Burrow".into(), false);
+        cx.open_window(opts, |_, cx| cx.new(|_| Blank))
+            .expect("the window opens")
+    });
     cx.update(|cx| window_frame::keep(second.into(), path, cx));
     cx.run_until_parked();
     assert_eq!(
         saved_frame(dir.path()).map(|f| (f.width, f.height)),
         Some((820., 570.)),
         "the first window's last frame is written when the second takes over"
+    );
+    let reopened = second
+        .update(cx, |_, window, _| window.bounds())
+        .expect("the window is open");
+    assert_eq!(reopened.size, size(px(820.), px(570.)), "it opens there");
+
+    cx.quit();
+    assert_eq!(
+        saved_frame(dir.path()).map(|f| (f.width, f.height)),
+        Some((820., 570.)),
+        "quitting keeps it"
     );
 }
