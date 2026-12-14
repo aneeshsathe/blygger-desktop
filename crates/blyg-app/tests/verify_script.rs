@@ -176,3 +176,18 @@ fn the_verify_script_keeps_its_bundle_fake_outside_it() {
         "ok: menu text shows a glyph key",
     ]);
 }
+
+/// The last review's fixes: doctor checks a relative or trailing-slash run
+/// dir's bundle against its resolved paths, a bundle made in a relative dir
+/// holds absolute paths in its LSEnvironment, and a bundled launch marks its
+/// run as live before the bundle exists, so a concurrent `launch --bundle`
+/// refuses instead of sweeping it.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_verify_script_resolves_bundle_paths_and_marks_a_starting_run() {
+    has_lines(&[
+        "ok: doctor's bundle check took a relative run dir with a trailing slash",
+        "ok: a bundle made in a relative dir holds absolute paths",
+        "ok: a starting bundled run reads as live before its bundle exists",
+    ]);
+}

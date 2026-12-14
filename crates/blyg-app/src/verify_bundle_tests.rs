@@ -40,3 +40,35 @@ fn the_real_app_and_a_bare_binary_are_never_refused() {
         None
     );
 }
+
+/// `blygger +action` from a `.verify` bundle without fake mode reads the
+/// real config and data too, so only the actions that read neither run:
+/// the version, the help text and the scene list. An app start is refused
+/// as before, and in fake mode on its own data dir everything runs.
+#[test]
+fn a_verify_bundle_without_fake_mode_runs_only_harmless_actions() {
+    use super::verify_bundle_refusal_for as refusal;
+    for ok in ["+version", "+help", "+scenes"] {
+        assert_eq!(refusal(Some(ok), Some(VERIFY), false, false), None, "{ok}");
+    }
+    for no in ["+import-opml", "+toolbar", "+validate-config", "+ext"] {
+        let why = refusal(Some(no), Some(VERIFY), false, true).expect(no);
+        assert!(why.contains(no) && why.contains("BLYGGER_FAKE"), "{why}");
+    }
+    assert!(refusal(None, Some(VERIFY), false, true).is_some());
+    assert_eq!(
+        refusal(Some("+import-opml"), Some(VERIFY), true, true),
+        None
+    );
+    assert_eq!(refusal(None, Some(VERIFY), true, true), None);
+    assert_eq!(
+        refusal(
+            Some("+import-opml"),
+            Some("org.blygger.desktop"),
+            false,
+            false
+        ),
+        None
+    );
+    assert_eq!(refusal(None, None, false, false), None);
+}
