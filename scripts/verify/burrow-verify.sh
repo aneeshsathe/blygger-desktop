@@ -522,6 +522,14 @@ ax_selftest() {
   ax_case "passed a button named by its title element" 0
   { meta 1; win 0; buttons 0; el 0 2 0.0.6 AXButton "" "" "" true ',"titled_by":""'; } | dump
   ax_case "didn't take an empty title element as a name" 1 "0.0.6 AXButton press=yes"
+  # AccessKit puts a ListBoxOption's label in AXValue (static text), and
+  # VoiceOver reads it there; a button's value is its state, not its name.
+  { meta 1; win 0; buttons 0; el 0 3 0.0.5.0 AXStaticText "" posts.row-1 "" true ',"value_text":"A post title"'; } | dump
+  ax_case "passed a pressable static text named by its value" 0
+  { meta 1; win 0; buttons 0; el 0 3 0.0.5.0 AXStaticText "" posts.row-1 "" true ',"value_text":""'; } | dump
+  ax_case "failed a pressable static text with no value text" 1 "0.0.5.0 AXStaticText press=yes"
+  { meta 1; win 0; buttons 0; el 0 2 0.0.6 AXButton "" "" "" true ',"value_text":"1"'; } | dump
+  ax_case "didn't take a button's value as its name" 1 "0.0.6 AXButton press=yes"
   { meta 2 ',"empty_views":[1]'; win 0; win 1; buttons 0 '^NewDraft$'; } | dump
   ax_case "failed a main window beside an empty second window" 1 "warning: window 1"
   { meta 1 ',"empty_views":[0]'; win 0; } | dump
