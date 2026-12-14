@@ -178,9 +178,10 @@ fn the_stream_is_a_list_of_posts(cx: &mut TestAppContext) {
         .as_str()
         .expect("a cursor post");
     assert_eq!(t["nodes"][cursor]["aria"]["label"], titles[sel]);
-    // The header's Stream | Reader pair are toggles, Stream on.
-    assert_eq!(ax_named(&t, "Button", "Stream").1["toggled"], "True");
-    assert_eq!(ax_named(&t, "Button", "Reader").1["toggled"], "False");
+    // The header's Stream | Reader pair are one choice: radios, Stream on.
+    ax_one_chosen_radio(&t, "reading.mode");
+    assert_eq!(ax_named(&t, "RadioButton", "Stream").1["toggled"], "True");
+    assert_eq!(ax_named(&t, "RadioButton", "Reader").1["toggled"], "False");
 }
 
 /// The view switcher is a row of tabs, the shown view selected, and a
@@ -478,4 +479,12 @@ fn a_confirm_sheet_asks_in_its_dialog_and_holds_the_focus(cx: &mut TestAppContex
         ax_descendants(&t, key).iter().any(|k| k == focus),
         "the focus {focus} is inside the dialog"
     );
+}
+
+/// The Feed's order in the reading header is one choice: radios.
+#[gpui_kit::test]
+fn the_feeds_order_is_a_radio_group(cx: &mut TestAppContext) {
+    let (_view, cx) = setup(cx, ReadMode::Reader);
+    let t = ax_tree(cx);
+    ax_one_chosen_radio(&t, "feed.order");
 }

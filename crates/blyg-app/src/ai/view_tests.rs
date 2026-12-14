@@ -1275,3 +1275,17 @@ fn ai_settings_hold_focus_in_a_named_group(cx: &mut TestAppContext) {
     );
     assert!(!t.to_string().contains(SECRET), "the key leaked");
 }
+
+/// The checkpoint's question is the dialog's title, said once (HIG 01:A4).
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn the_checkpoint_says_its_question_once(cx: &mut TestAppContext) {
+    let mut e = setup(cx, Some(on_blyg()));
+    e.on_the_blyg(UNREAD);
+    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.wait("the checkpoint", |v| {
+        v.sheet.is::<super::checkpoint::TkCheckpointSheet>()
+    });
+    let (heading, _, _) = e.checkpoint().unwrap();
+    ax_sheet_titled_once(&ax_tree(e.cx), &heading);
+}

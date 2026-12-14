@@ -478,9 +478,12 @@ fn the_contacts_sheet_is_named_for_a_screen_reader(cx: &mut TestAppContext) {
     cx.dispatch_action(ShowContacts);
     settle(cx);
     let t = ax_tree(cx);
+    // The host's dialog has the title; the sheet's body doesn't say it
+    // again.
+    ax_sheet_titled_once(&t, "Contacts");
     let sheet = ax(&t, "contacts.sheet");
     assert_eq!(sheet["role"], "Group");
-    assert_eq!(sheet["label"], "Contacts");
+    assert!(sheet["label"].is_null(), "{sheet}");
     let fields = ax_with_role(&t, "TextInput");
     assert!(
         fields.iter().any(|(_, a)| a["label"] == "Search contacts"),
@@ -509,4 +512,18 @@ fn the_contacts_sheet_is_named_for_a_screen_reader(cx: &mut TestAppContext) {
     // Its buttons say whose they are.
     assert_eq!(ax(&t, "contact.edit-0")["label"], "Edit @lin");
     assert_eq!(ax(&t, "contact.remove-0")["label"], "Remove @lin");
+}
+
+/// The form's title is the dialog's: Add a contact names the dialog, once.
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn the_contact_forms_title_names_the_dialog(cx: &mut TestAppContext) {
+    let (_view, _, cx) = setup(cx);
+    cx.dispatch_action(ShowContacts);
+    settle(cx);
+    let at = crate::test_wait::still(cx, "contact-add").center();
+    cx.simulate_click(at, gpui_kit::Modifiers::none());
+    settle(cx);
+    let t = ax_tree(cx);
+    ax_sheet_titled_once(&t, "Add a contact");
 }

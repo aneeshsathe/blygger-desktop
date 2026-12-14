@@ -207,3 +207,40 @@ pub(crate) fn ax_element_ids(t: &serde_json::Value) -> Vec<String> {
     ids.sort();
     ids
 }
+
+/// A hosted sheet says its title once (HIG 01:A4): the host's dialog
+/// (`sheet.dialog`) is named `title`, and no other node is.
+pub(crate) fn ax_sheet_titled_once(t: &serde_json::Value, title: &str) {
+    assert_eq!(ax(t, "sheet.dialog")["label"], title, "the dialog's title");
+    let named: Vec<&str> = t["nodes"]
+        .as_object()
+        .expect("nodes")
+        .iter()
+        .filter(|(_, n)| n["aria"]["label"] == title)
+        .map(|(k, _)| k.as_str())
+        .collect();
+    assert_eq!(named.len(), 1, "{title:?} is said by {named:?}");
+}
+
+/// The radios of the group with GPUI id `group`: a named radio group
+/// holding at least two pressable radio buttons, exactly one chosen.
+pub(crate) fn ax_one_chosen_radio(t: &serde_json::Value, group: &'static str) {
+    let g = ax(t, group);
+    assert_eq!(g["role"], "RadioGroup", "{group}: {g}");
+    assert!(
+        g["label"]
+            .as_str()
+            .is_some_and(crate::a11y::names_something),
+        "{g}"
+    );
+    let radios = ax_under(t, group, "RadioButton");
+    assert!(radios.len() >= 2, "{group}: {radios:?}");
+    let on = radios
+        .iter()
+        .filter(|(_, r)| r["toggled"] == "True")
+        .count();
+    assert_eq!(on, 1, "{group}: one chosen: {radios:?}");
+    for (_, r) in &radios {
+        assert!(ax_pressable(r), "{r}");
+    }
+}

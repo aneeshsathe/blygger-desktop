@@ -391,29 +391,6 @@ fn the_connect_dialog_has_pressable_named_buttons(cx: &mut TestAppContext) {
     }
 }
 
-/// The radios of the group with GPUI id `group`: a named radio group
-/// holding at least two pressable radio buttons, exactly one chosen.
-fn one_chosen_radio(t: &serde_json::Value, group: &'static str) {
-    let g = ax(t, group);
-    assert_eq!(g["role"], "RadioGroup", "{group}: {g}");
-    assert!(
-        g["label"]
-            .as_str()
-            .is_some_and(crate::a11y::names_something),
-        "{g}"
-    );
-    let radios = ax_under(t, group, "RadioButton");
-    assert!(radios.len() >= 2, "{group}: {radios:?}");
-    let on = radios
-        .iter()
-        .filter(|(_, r)| r["toggled"] == "True")
-        .count();
-    assert_eq!(on, 1, "{group}: one chosen: {radios:?}");
-    for (_, r) in &radios {
-        assert!(ax_pressable(r), "{r}");
-    }
-}
-
 /// Settings' choices of one among several are radio buttons in named
 /// groups, one chosen in each (an on/off option stays a checkbox), and no
 /// two of its controls share an id.
@@ -432,8 +409,11 @@ fn settings_choices_of_one_are_radio_groups(cx: &mut TestAppContext) {
         "settings.quiet-writing",
         "settings.serendipity",
         "settings.sounds",
+        "settings.reader-order",
+        "settings.author-site",
+        "settings.agentic-writer-provider",
     ] {
-        one_chosen_radio(&t, group);
+        ax_one_chosen_radio(&t, group);
     }
     let ids: Vec<String> = ax_element_ids(&t)
         .into_iter()
@@ -452,7 +432,7 @@ fn the_connect_sheets_ways_are_radios(cx: &mut TestAppContext) {
     view.update_in(cx, |v, window, cx| v.open_connect(window, cx));
     crate::test_wait::settle(cx);
     let t = ax_tree(cx);
-    one_chosen_radio(&t, "connect.ways");
+    ax_one_chosen_radio(&t, "connect.ways");
     let token = ax_under(&t, "connect.ways", "RadioButton")
         .into_iter()
         .find(|(_, r)| r["label"] == "API token")
