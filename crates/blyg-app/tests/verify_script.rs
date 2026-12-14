@@ -78,7 +78,9 @@ fn the_verify_script_refuses_a_locked_screen_and_a_blank_shot() {
 /// dumps: the toolbar's buttons must sit in one window, each with its
 /// identifier and an exact name; a bare press target (the `split-close`
 /// "×") fails; a dump it can't trust (not settled, capped, AX errors, a
-/// count that disagrees) is inconclusive, not a pass; and `ax` refuses a run
+/// count that disagrees, an empty view in the window it checks, AX errors
+/// even with no window) is inconclusive, not a pass, while an empty second
+/// window doesn't hide the main window's failures; and `ax` refuses a run
 /// it didn't start, outside the evidence dir, or not a debug build.
 #[cfg(target_os = "macos")]
 #[test]
@@ -105,6 +107,10 @@ fn the_verify_script_checks_the_ax_tree() {
         "ok: axcheck called a capped dump inconclusive",
         "ok: axcheck called a dump with AX errors inconclusive",
         "ok: axcheck called a dump whose count disagrees inconclusive",
+        "ok: axcheck failed a main window beside an empty second window",
+        "ok: axcheck called an empty toolbar window inconclusive",
+        "ok: axcheck called a dump with AX errors and no window inconclusive",
+        "ok: axcheck didn't take an empty title element as a name",
         "ok: axcheck refused a toolbar list with an unknown presence",
         "ok: axcheck refused a toolbar list with no always rows",
         "ok: refused ax on a missing run dir",
