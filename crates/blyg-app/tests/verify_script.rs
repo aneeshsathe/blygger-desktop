@@ -119,3 +119,33 @@ fn the_verify_script_checks_the_ax_tree() {
         "ok: refused ax on a run whose app isn't ours",
     ]);
 }
+
+/// HIG plan 04, T8: `burrow-verify.sh launch --bundle <scene>` wraps the
+/// debug binary in a throwaway `.app` inside the run dir, so Info.plist
+/// features (Services, URL schemes) and the menu bar can be seen. Its bundle
+/// ID is the real one plus `.verify`, never the real one (LaunchServices,
+/// the Keychain and saved state key on it), its name isn't Burrow, it is
+/// ad-hoc signed, and only a `.../debug/blygger` build goes inside. `stop`
+/// unregisters it only inside the evidence dir. The `menu` step's reader
+/// renders a canned menu-bar dump; it refuses a run dir it didn't start.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_verify_script_builds_a_throwaway_bundle() {
+    has_lines(&[
+        "ok: refused the real bundle id",
+        "ok: refused a bundle id without the .verify suffix",
+        "ok: allowed the .verify bundle id",
+        "ok: refused to bundle a non-debug binary",
+        "ok: refused to bundle an installed app's binary",
+        "ok: refused launch --bundle with no scene",
+        "ok: refused an unknown launch option",
+        "ok: the bundle's Info.plist has the .verify id",
+        "ok: the bundle's name isn't the real app's",
+        "ok: the bundle is ad-hoc signed",
+        "ok: the bundled binary runs (--version)",
+        "ok: refused to unregister a bundle outside the evidence dir",
+        "ok: menu text renders a canned menu dump",
+        "ok: refused menu on a missing run dir",
+        "ok: refused axdump --menu without a pid",
+    ]);
+}
