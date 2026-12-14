@@ -260,7 +260,20 @@ struct Open {
 /// doesn't (it isn't a fence). A model of markdown-it's block rules for
 /// fences, quotes and list items, not a parser: other blocks (tables,
 /// HTML, which the studio turns off) can't hold a fence.
+///
+/// Not modelled (the fence law's line sets don't reach them): a list
+/// inside a quote inside a list item (`- item` then `` > - ``` ``),
+/// nested lists (one item is tracked at a time), tabs, and a fence line
+/// indented four or more past the `>` of a quote inside a list item.
 pub fn in_fence(text: &str, at: usize) -> bool {
+    fence_model(text, at, true)
+}
+
+/// [`in_fence`]; `quotes_in_items`: whether a fence may open in a quote
+/// inside a list item (`- item` then `` > ``` ``). Always, but for the
+/// fence law's mutant (`text_blocks_tests.rs`), which is the model as it
+/// was before it saw one.
+pub(crate) fn fence_model(text: &str, at: usize, quotes_in_items: bool) -> bool {
     let prefix = &text[..at];
     let mut open: Option<Open> = None;
     // The current list item's content column, and the quote depth it's in.
@@ -308,7 +321,8 @@ pub fn in_fence(text: &str, at: usize) -> bool {
             after_blank = false;
             let (inner, body) = unquote_all(&r[c..]);
             let lead = indent_of(body);
-            if inner > 0
+            if quotes_in_items
+                && inner > 0
                 && lead <= 3
                 && let Some(fence) = opener(&body[lead..])
             {
