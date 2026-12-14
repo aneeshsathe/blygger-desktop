@@ -218,6 +218,8 @@ fn the_other_roles() {
         accesskit::Orientation::Vertical,
     ));
     assert_eq!(s.role(), Role::Splitter);
+    // No click handler of its own: nothing to press.
+    assert!(!s.supports_action(accesskit::Action::Click));
     assert_eq!(s.orientation(), Some(accesskit::Orientation::Vertical));
 }
 
@@ -232,8 +234,8 @@ fn decorative_is_left_out_of_the_tree() {
 #[test]
 fn a_developers_label_must_name_something() {
     assert!(a11y::names_something("Close"));
-    assert!(a11y::names_something("🌊"), "an emoji is read by name");
-    for glyph in ["×", "≈", "✎", "…", "—", "", "   "] {
+    // A control's label is words; an emoji alone is not one.
+    for glyph in ["×", "≈", "✎", "…", "—", "🌊", "⚙", "★", "✅", "", "   "] {
         assert!(!a11y::names_something(glyph), "{glyph:?}");
     }
 }
@@ -265,6 +267,14 @@ fn a_name_from_data_is_never_refused() {
         assert_eq!(h.label(), Some(reads));
         let d = node_of(&a11y::dialog("x.d", title));
         assert_eq!(d.label(), Some(reads));
+        // Tabs, menu items and disclosures name user-named things too
+        // (profiles, vaults, trails, folders).
+        let t = node_of(&a11y::tab("x.t", title, false));
+        assert_eq!(t.label(), Some(reads));
+        let m = node_of(&a11y::menu_item("x.m", title));
+        assert_eq!(m.label(), Some(reads));
+        let f = node_of(&a11y::disclosure("x.f", title, true));
+        assert_eq!(f.label(), Some(reads));
     }
 }
 
@@ -659,4 +669,6 @@ fn the_notes_drawers_edge_is_a_splitter(cx: &mut TestAppContext) {
         .unwrap_or_else(|| panic!("no notes edge in {t:#}"));
     assert_eq!(key["aria"]["role"], "Splitter");
     assert_eq!(key["aria"]["orientation"], "Vertical");
+    // A press does what a double-click does (puts the default width back).
+    assert!(has_click(&key["aria"]), "{key}");
 }

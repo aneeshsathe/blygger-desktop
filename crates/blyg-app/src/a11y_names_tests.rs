@@ -11,10 +11,13 @@
 //! blyg-app's non-test sources and walks out to the whole method chain the
 //! handler is on (`div().id(…)…on_click(…)…`). The chain has a role and
 //! a name when its root is one of the `a11y::` *control* constructors
-//! (`CONTROLS`), directly or through one same-file `let` closure or `fn`
-//! that returns such a chain; then a literal id must be `area.thing` (have
-//! a dot) and a literal label must name something. Any other `a11y::` root
-//! (`decorative`, `list`, `dialog`, …) is refused: it is no control.
+//! (`CONTROLS`), called by its `a11y::` path, directly or through one
+//! level of local helper (the nearest `let` closure of that name in the
+//! same `fn`, else the file's `fn` or method of that name, every one of
+//! which must return such a chain); then a literal id (or a tuple id's
+//! name) must be `area.thing` and a literal label must have a letter or a
+//! digit. Any other `a11y::` root (`decorative`, `list`, `dialog`, …) is
+//! refused a click (it is no control) but may take a mouse-down alone.
 //! Otherwise the chain calls `.role(…)` (not `Role::GenericContainer`,
 //! which GPUI leaves out of the tree) and `.aria_label(…)` (a literal must
 //! name something: not `""`, not "×"). A text child is not a name: in the locked
@@ -193,8 +196,8 @@ impl A11yRoot {
     fn literal_faults(&self) -> Vec<String> {
         let mut out = Vec::new();
         if let Some(id) = &self.id
-            && let Some(text) = literal(id)
-            && !text.contains('.')
+            && let Some(text) = literal(first_of_tuple(id))
+            && !is_area_thing(text)
         {
             out.push(format!("AX id {id} is not area.thing"));
         }
@@ -205,6 +208,21 @@ impl A11yRoot {
         }
         out
     }
+}
+
+/// `("area.thing", id)`'s first element; any other argument as it is.
+fn first_of_tuple(arg: &str) -> &str {
+    let a = arg.trim();
+    match a.strip_prefix('(') {
+        Some(inner) => inner.split(',').next().unwrap_or("").trim(),
+        None => a,
+    }
+}
+
+/// `area.thing`: text on both sides of a dot.
+fn is_area_thing(id: &str) -> bool {
+    id.split_once('.')
+        .is_some_and(|(area, thing)| !area.is_empty() && !thing.is_empty())
 }
 
 /// The text of a plain string literal, `None` for anything else.
@@ -259,75 +277,138 @@ fn a11y_root(orig: &[char], code: &[char], start: usize) -> Option<A11yRoot> {
     })
 }
 
-/// One level of indirection: `name` is a `let name = |..| …` closure or a
-/// `fn name(..)` in the same file whose returned chain is rooted at an
-/// `a11y::` constructor.
-fn resolve_local(orig: &[char], code: &[char], name: &str) -> Option<A11yRoot> {
-    let text: String = code.iter().collect();
-    let body_start = |at: usize| -> Option<usize> {
-        // From a closure's or fn's head to where its returned expression starts.
-        let mut i = at;
-        let skip = |i: &mut usize| {
-            while *i < code.len() && code[*i].is_whitespace() {
-                *i += 1;
-            }
-        };
-        skip(&mut i);
-        let (body, braced) = if code.get(i) == Some(&'{') {
-            (i, true)
-        } else {
-            (i, false)
-        };
-        if !braced {
-            return Some(body);
+/// Where the returned expression of the closure or fn body starting at
+/// `at` (after `|params|`, or at a `{`) begins: the body itself, or after
+/// the last `;` at a block's top level.
+fn tail_of(code: &[char], at: usize) -> usize {
+    let skip = |mut i: usize| {
+        while i < code.len() && code[i].is_whitespace() {
+            i += 1;
         }
-        // The tail: after the last `;` at the block's top level.
-        let close = close_of(code, body);
-        let (mut depth, mut tail) = (0i32, body + 1);
-        for (k, &c) in code.iter().enumerate().take(close).skip(body + 1) {
-            match c {
-                '(' | '[' | '{' => depth += 1,
-                ')' | ']' | '}' => depth -= 1,
-                ';' if depth == 0 => tail = k + 1,
-                _ => {}
+        i
+    };
+    let body = skip(at);
+    if code.get(body) != Some(&'{') {
+        return body;
+    }
+    let close = close_of(code, body);
+    let (mut depth, mut tail) = (0i32, body + 1);
+    for (k, &c) in code.iter().enumerate().take(close).skip(body + 1) {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            ';' if depth == 0 => tail = k + 1,
+            _ => {}
+        }
+    }
+    skip(tail)
+}
+
+/// Where each match of `pat` in `code` ends, where it stands as whole
+/// words (not inside a longer identifier).
+fn ends_of(code: &[char], pat: &str) -> Vec<usize> {
+    let pat: Vec<char> = pat.chars().collect();
+    let is_ident = crate::key_handlers_tests::is_ident;
+    (0..code.len().saturating_sub(pat.len() - 1))
+        .filter(|&i| code[i..i + pat.len()] == pat[..])
+        .filter(|&i| i == 0 || !is_ident(code[i - 1]))
+        .map(|i| i + pat.len())
+        .collect()
+}
+
+/// The body `{` of the innermost `fn` around `at`.
+fn enclosing_fn_body(code: &[char], at: usize) -> Option<usize> {
+    ends_of(code, "fn ")
+        .into_iter()
+        .filter(|&f| f < at)
+        .filter_map(|f| {
+            let params = (f..code.len()).find(|&k| code[k] == '(')?;
+            let open =
+                (close_of(code, params)..code.len()).find(|&k| code[k] == '{' || code[k] == ';')?;
+            (code[open] == '{' && open < at && close_of(code, open) > at).then_some(open)
+        })
+        .max()
+}
+
+/// The bodies of every `fn name(..)` or `fn name<..>(..)` in the file.
+fn fn_bodies(code: &[char], name: &str) -> Vec<usize> {
+    let mut out = Vec::new();
+    for pat in [format!("fn {name}("), format!("fn {name}<")] {
+        for end in ends_of(code, &pat) {
+            let Some(params) = (end - 1..code.len()).find(|&k| code[k] == '(') else {
+                continue;
+            };
+            let close = close_of(code, params);
+            if let Some(open) = (close..code.len()).find(|&k| code[k] == '{' || code[k] == ';')
+                && code[open] == '{'
+            {
+                out.push(open);
             }
         }
-        let mut t = tail;
-        skip(&mut t);
-        Some(t)
+    }
+    out
+}
+
+/// One level of indirection for a chain whose root `root` (the text before
+/// its first `(`) is a local name at `at`:
+/// - `name`: the nearest `let name = |..| …` before it in its own fn; with
+///   none, the file's `fn name`;
+/// - `self.name` or `Self::name`: the file's `fn name`.
+///
+/// Every `fn name` found must return a chain rooted at an `a11y::`
+/// constructor (methods of the same name in two impls can't be told apart
+/// here), and a closure's own returned chain must be.
+fn resolve_local(orig: &[char], code: &[char], root: &str, at: usize) -> Option<A11yRoot> {
+    let is_ident = crate::key_handlers_tests::is_ident;
+    let (name, method) = match root
+        .strip_prefix("self.")
+        .or_else(|| root.strip_prefix("Self::"))
+    {
+        Some(n) => (n.trim(), true),
+        None => (root, false),
     };
-    let find = |pat: &str| -> Vec<usize> {
-        text.match_indices(pat)
-            .map(|(b, _)| text[..b].chars().count() + pat.chars().count())
-            .collect()
+    if name.is_empty() || !name.chars().all(is_ident) {
+        return None;
+    }
+    let lets = if method {
+        Vec::new()
+    } else {
+        ends_of(code, &format!("let {name} ="))
     };
-    let mut starts = Vec::new();
-    for after_eq in find(&format!("let {name} =")) {
-        // `|params|` or `move |params|`, then the body.
-        let rest: String = code[after_eq..].iter().take(8).collect();
-        let mut i = after_eq + (rest.len() - rest.trim_start().len());
-        if code[i..].starts_with(&['m', 'o', 'v', 'e']) {
-            i += 4;
-            while code[i].is_whitespace() {
+    let fns = fn_bodies(code, name);
+    if lets.is_empty() && fns.is_empty() {
+        return None;
+    }
+    if !method {
+        let from = enclosing_fn_body(code, at).unwrap_or(0);
+        let nearest = lets.into_iter().filter(|&e| e > from && e < at).max();
+        if let Some(after_eq) = nearest {
+            // `|params|` or `move |params|`, then the body.
+            let mut i = after_eq;
+            while code.get(i).is_some_and(|c| c.is_whitespace()) {
                 i += 1;
             }
+            if code[i..].starts_with(&['m', 'o', 'v', 'e']) {
+                i += 4;
+                while code.get(i).is_some_and(|c| c.is_whitespace()) {
+                    i += 1;
+                }
+            }
+            if code.get(i) != Some(&'|') {
+                return None;
+            }
+            let end = (i + 1..code.len()).find(|&k| code[k] == '|')?;
+            return a11y_root(orig, code, tail_of(code, end + 1));
         }
-        if code.get(i) != Some(&'|') {
-            continue;
-        }
-        let Some(end) = (i + 1..code.len()).find(|&k| code[k] == '|') else {
-            continue;
-        };
-        starts.extend(body_start(end + 1));
     }
-    for after in find(&format!("fn {name}(")) {
-        let close = close_of(code, after - 1);
-        let Some(open) = (close..code.len()).find(|&k| code[k] == '{') else {
-            continue;
-        };
-        starts.extend(body_start(open));
+    let roots: Vec<Option<A11yRoot>> = fns
+        .into_iter()
+        .map(|open| a11y_root(orig, code, tail_of(code, open)))
+        .collect();
+    if roots.is_empty() || roots.iter().any(Option::is_none) {
+        return None;
     }
-    starts.into_iter().find_map(|s| a11y_root(orig, code, s))
+    roots.into_iter().next().flatten()
 }
 
 /// The click targets that miss a role, a name or a press action.
@@ -353,17 +434,19 @@ fn unnamed_targets(orig: &[char], code: &[char]) -> Vec<Found> {
             let root: String = code[start..call_open(code, start).min(dot)]
                 .iter()
                 .collect();
-            let root = root.trim();
-            root.chars()
-                .all(crate::key_handlers_tests::is_ident)
-                .then(|| resolve_local(orig, code, root))
-                .flatten()
+            resolve_local(orig, code, root.trim(), start)
         });
+        let handler: String = code[dot + 1..call_open(code, dot)].iter().collect();
+        let handler = handler.trim();
+        let clicks = handler == "on_click" || any("on_click", &|_| true);
         let (role, named) = match &helper {
             Some(h) if CONTROLS.contains(&h.ctor.as_str()) => {
                 lacks.extend(h.literal_faults());
                 (true, true)
             }
+            // A container may take a mouse-down (to swallow it, or to
+            // focus), but a click makes it a control it isn't.
+            Some(_) if !clicks => continue,
             Some(h) => {
                 lacks.push(format!("a11y::{} is not a control", h.ctor));
                 (true, true)
@@ -379,11 +462,8 @@ fn unnamed_targets(orig: &[char], code: &[char]) -> Vec<Found> {
                 any("aria_label", &|a| literal_names_something(a) != Some(false)),
             ),
         };
-        let handler: String = code[dot + 1..call_open(code, dot)].iter().collect();
-        let handler = handler.trim();
         // GPUI gives a node the Click action only for click listeners.
-        let pressable =
-            handler == "on_click" || any("on_click", &|_| true) || any("on_a11y_action", &|_| true);
+        let pressable = clicks || any("on_a11y_action", &|_| true);
         if !role {
             lacks.push("no role".into());
         }
@@ -559,7 +639,6 @@ fn f() {
     let e = a11y::row(("posts.row", id), title, true).on_click(go);
     let f = div().id("y").role(Role::Button).aria_label("×").on_click(go);
     let g = a11y::toggle(format!("x.{name}"), label, on).on_click(go);
-    let h = a11y::button("x.wave", "🌊").on_click(go);
 }
 "#;
     let what: Vec<String> = scan("x.rs", src).into_iter().map(|h| h.what).collect();
@@ -609,6 +688,102 @@ fn bare(id: &'static str) -> Stateful<Div> {
             (11, ".on_click: no role, no name".to_string()),
         ],
         "the a11y closure (8) and fn (10) pass; the plain ones don't"
+    );
+}
+
+#[test]
+fn a_closure_resolves_to_its_own_fns_nearest_let() {
+    let src = r#"
+fn a() {
+    let chip = |id: &'static str| a11y::button(id, "On");
+    let x = chip("x.on").on_click(go);
+}
+
+fn b() {
+    let chip = |id: &'static str| div().id(id);
+    let y = chip("x.off").on_click(go);
+}
+
+fn c() {
+    let chip = |id: &'static str| div().id(id);
+    let chip = |id: &'static str| a11y::button(id, "On");
+    let z = chip("x.on").on_click(go);
+}
+"#;
+    let lines: Vec<usize> = scan("x.rs", src).into_iter().map(|h| h.line).collect();
+    assert_eq!(
+        lines,
+        [9],
+        "fn b's plain chip, not fn a's a11y one, nor c's shadowed one"
+    );
+}
+
+#[test]
+fn methods_and_generic_fns_resolve_too() {
+    let src = r#"
+impl V {
+    fn chip<T: Into<SharedString>>(&self, id: &'static str, label: T) -> Stateful<Div> {
+        a11y::button(id, label).px(px(10.))
+    }
+    fn bare(&self) -> Stateful<Div> {
+        div().id("x.b")
+    }
+    fn render(&self) {
+        let a = self.chip("x.on", "On").on_click(go);
+        let b = Self::chip(self, "x.off", "Off").on_click(go);
+        let c = self.bare().on_click(go);
+    }
+}
+"#;
+    let lines: Vec<usize> = scan("x.rs", src).into_iter().map(|h| h.line).collect();
+    assert_eq!(lines, [12], "only the bare one");
+}
+
+#[test]
+fn the_a11y_path_is_required_and_containers_may_take_a_mouse_down() {
+    let src = r#"
+use crate::a11y::button;
+fn f() {
+    let a = button("x.close", "Close").on_click(go);
+    let b = a11y::dialog("x.sheet", title).on_mouse_down(MouseButton::Left, swallow);
+    let c = a11y::list("x.list", "Posts").on_mouse_down(MouseButton::Left, focus).on_click(go);
+}
+"#;
+    let what: Vec<(usize, String)> = scan("x.rs", src)
+        .into_iter()
+        .map(|h| (h.line, h.what))
+        .collect();
+    assert_eq!(
+        what,
+        [
+            (4, ".on_click: no role, no name".to_string()),
+            (6, ".on_mouse_down: a11y::list is not a control".to_string()),
+            (6, ".on_click: a11y::list is not a control".to_string()),
+        ],
+        "an imported `button` is no `a11y::` root; the dialog's mouse-down passes"
+    );
+}
+
+#[test]
+fn an_ax_id_has_text_on_both_sides_of_a_dot_in_a_tuple_too() {
+    let src = r#"
+fn f() {
+    let a = a11y::row(("row", id), title, true).on_click(go);
+    let b = a11y::row(("posts.row", id), title, true).on_click(go);
+    let c = a11y::button("x.", "Close").on_click(go);
+    let d = a11y::button(".x", "Close").on_click(go);
+    let e = a11y::button("x.wave", "🌊").on_click(go);
+}
+"#;
+    let what: Vec<String> = scan("x.rs", src).into_iter().map(|h| h.what).collect();
+    assert_eq!(
+        what,
+        [
+            r#".on_click: AX id ("row", id) is not area.thing"#,
+            r#".on_click: AX id "x." is not area.thing"#,
+            r#".on_click: AX id ".x" is not area.thing"#,
+            r#".on_click: label "🌊" names nothing"#,
+        ]
     );
 }
 
