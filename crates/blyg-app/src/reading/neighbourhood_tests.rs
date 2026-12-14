@@ -17,6 +17,15 @@ const CONNECTED: &str = "# test config\nblyg-url = https://blyg.example.com\n";
 const ECHO: &str = "01k2ada0ech000000000000001";
 
 fn setup(cx: &mut TestAppContext) -> (Entity<MainView>, Arc<FakeBackend>, &mut VisualTestContext) {
+    setup_with(cx, 1)
+}
+
+/// [`setup`] with `echoes` posts quoting Ada's tide tables (the first is
+/// [`ECHO`]): more than a map row shows, from 8.
+fn setup_with(
+    cx: &mut TestAppContext,
+    echoes: usize,
+) -> (Entity<MainView>, Arc<FakeBackend>, &mut VisualTestContext) {
     let prefs = Prefs::from_config(ConfigStore::in_memory(CONNECTED).config());
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -30,24 +39,34 @@ fn setup(cx: &mut TestAppContext) -> (Entity<MainView>, Arc<FakeBackend>, &mut V
     });
     let fake = Arc::new(FakeBackend::with_timing(Timing::instant()).without_media_cache());
     fake.with_reading(|rows| {
-        let mut echo = rows
+        let tides = rows
             .iter()
             .find(|r| r.remote_id == ADA_TIDES)
             .expect("Ada's tide tables")
             .clone();
-        echo.remote_id = ECHO.into();
-        echo.content_md = "Echoes of the tide tables\n\nThey keep coming back.".into();
-        echo.content_html.clear();
-        echo.stub_of = None;
-        echo.forked_from = None;
-        echo.transclusions = vec![TransclusionRef {
-            id: ADA_TIDES.into(),
-            version: Some(1),
-            origin: Some(ADA.into()),
-            cited: None,
-            selector: None,
-        }];
-        rows.push(echo);
+        for i in 0..echoes {
+            let mut echo = tides.clone();
+            echo.remote_id = if i == 0 {
+                ECHO.into()
+            } else {
+                format!("01k2ada0ech0000000000000{:02}", i + 1).into()
+            };
+            echo.content_md = "Echoes of the tide tables\n\nThey keep coming back.".into();
+            echo.content_html.clear();
+            echo.stub_of = None;
+            echo.forked_from = None;
+            echo.transclusions = vec![TransclusionRef {
+                id: ADA_TIDES.into(),
+                version: Some(1),
+                origin: Some(ADA.into()),
+                cited: None,
+                selector: None,
+            }];
+            if i > 0 {
+                echo.content_md = format!("Echo {i} of the tide tables\n\nAgain.");
+            }
+            rows.push(echo);
+        }
     });
     let backend: Arc<dyn Backend> = fake.clone();
     let f2 = fake.clone();
@@ -164,4 +183,34 @@ fn o_on_the_map_opens_the_highlighted_post_in_the_reader(cx: &mut TestAppContext
         let o = v.reading.opened.as_ref().expect("opened in the reader");
         assert_eq!(o.item.remote_id, ADA_TIDES);
     });
+}
+
+/// HIG 01:A8: the map's drawing in words. A post two hops out says who
+/// wrote it and how it's related (the side panel's words), and a row too
+/// long to show says how many it leaves out, as an image.
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn the_maps_nodes_and_its_more_say_what_the_drawing_shows(cx: &mut TestAppContext) {
+    use crate::a11y_support_tests::{ax_tree, ax_with_role};
+    let (view, _fake, cx) = setup_with(cx, 9);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.), gpui_kit::px(1000.)));
+    sheet_on_the_fork(&view, cx);
+    key(cx, "-");
+    assert!(view.read_with(cx, |v, _| v.lineage_map_open()));
+    let t = ax_tree(cx);
+    let links = ax_with_role(&t, "Link");
+    let far = links
+        .iter()
+        .find(|(_, l)| l["label"].as_str().is_some_and(|s| s.starts_with("Echo")))
+        .unwrap_or_else(|| panic!("an echo on the map: {links:?}"));
+    let d = far.1["description"].as_str().unwrap_or_default();
+    assert!(d.contains("two hops out"), "{d:?}");
+    assert!(!d.starts_with(" · "), "{d:?}");
+    let more = ax_with_role(&t, "Image");
+    assert!(
+        more.iter().any(|(_, i)| i["label"]
+            .as_str()
+            .is_some_and(|s| s.ends_with("more not shown"))),
+        "{more:?}"
+    );
 }
