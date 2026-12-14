@@ -375,7 +375,7 @@ fn ungated_motion(_orig: &[char], code: &[char]) -> Vec<Found> {
 /// Every moving or repeating animation asks Reduce Motion first (which only
 /// macOS reports; see the module's note).
 #[test]
-fn reduce_motion_cuts_every_move_and_repeat_on_macos() {
+fn reduce_motion_cuts_every_move_and_repeat_on_macos_never_reduced_on_windows() {
     let hits = scan_crate(ungated_motion);
     Baseline {
         oracle: "the Reduce Motion oracle (01 O3)",
@@ -591,7 +591,7 @@ fn not_a_gate() {
 }
 
 #[test]
-fn the_motion_gate_counts_and_its_still_arm_must_not_move() {
+fn the_motion_gate_counts_only_its_moving_branch() {
     let src = r#"
 fn gated_by_motion() {
     match crate::app::delight::motion("toast") {
@@ -599,19 +599,43 @@ fn gated_by_motion() {
         Motion::Moving => el.with_animation("b", a, |d, t| d.opacity(t).mb(px(-8.0 * t))).into_any_element(),
     }
 }
-fn braced_arms() {
+fn braced_arms_and_a_turbofish() {
     match delight::motion("shake") {
         delight::Motion::Still => {
-            let from = mix(a, b, 0.35);
+            let from = mix::<A, B>(a, b, 0.35);
             bar.with_animation("c", a, move |d, t| d.bg(mix(from, b, t))).into_any_element()
         }
         delight::Motion::Moving => bar.with_animation("d", a, |d, t| d.left(px(t))).into_any_element(),
     }
 }
-fn pulse_in_an_if() {
-    if busy && delight::motion("sync-pulse") == delight::Motion::Moving {
-        dot.with_animation("e", Animation::new(d).repeat(), |d, t| d.opacity(t))
+fn a_turbofish_comma_in_the_arm() {
+    match motion("x") {
+        Motion::Still => el,
+        Motion::Moving => wrap::<A, B>(el.with_animation("d2", a, |d, t| d.top(px(t)))),
+    }
+}
+fn nested_in_an_unrelated_if() {
+    if busy {
+        match motion("sync-pulse") {
+            Motion::Still => dot.into_any_element(),
+            Motion::Moving => dot.with_animation("e", Animation::new(d).repeat(), |d, t| d.opacity(t)).into_any_element(),
+        }
     } else { dot }
+}
+fn if_moving() {
+    if busy && delight::motion("p") == delight::Motion::Moving {
+        dot.with_animation("e2", Animation::new(d).repeat(), |d, t| d.opacity(t))
+    } else { dot }
+}
+fn if_let_moving() {
+    if let Motion::Moving = motion("q") { el.with_animation("e3", a, |d, t| d.top(px(t))) } else { el }
+}
+fn a_local_bound_to_the_gate() {
+    let m = delight::motion("r");
+    match m {
+        Motion::Still => el,
+        Motion::Moving => el.with_animation("e4", a, |d, t| d.top(px(t))),
+    }
 }
 fn still_arm_that_moves() {
     match motion("sheet") {
@@ -625,35 +649,71 @@ fn still_arm_that_repeats() {
         Motion::Still => el.with_animation("h", Animation::new(d).repeat(), |d, t| d.opacity(t)).into_any_element(),
     }
 }
+fn wildcard_arm() {
+    match motion("s") {
+        Motion::Moving => el,
+        _ => el.with_animation("i", a, |d, t| d.top(px(t))),
+    }
+}
+fn binding_arm() {
+    match motion("s") {
+        m => el.with_animation("j", a, |d, t| d.top(px(t))),
+    }
+}
+fn if_still() {
+    if motion("s") == Motion::Still { el.with_animation("k", a, |d, t| d.top(px(t))) } else { el }
+}
+fn if_let_else() {
+    if let Motion::Moving = motion("s") { el } else { el.with_animation("l", a, |d, t| d.top(px(t))) }
+}
+fn match_on_a_comparison() {
+    match motion("s") == Motion::Still {
+        true => el.with_animation("m", a, |d, t| d.top(px(t))),
+        false => el,
+    }
+}
+fn a_method_named_motion() {
+    match self.motion("s") {
+        Motion::Moving => el.with_animation("n", a, |d, t| d.top(px(t))),
+        _ => el,
+    }
+}
+fn another_modules_motion() {
+    match physics::motion("s") {
+        Motion::Moving => el.with_animation("o", a, |d, t| d.top(px(t))),
+        _ => el,
+    }
+}
 fn not_the_gate() {
     match no_motion("x") {
-        _ => el.with_animation("i", a, |d, t| d.top(px(t))),
+        _ => el.with_animation("p", a, |d, t| d.top(px(t))),
     }
 }
 "#;
     let hits = scan("x.rs", src);
-    let what: Vec<(&str, &str, &str)> = hits
+    let what: Vec<(&str, &str)> = hits
         .iter()
-        .map(|h| (h.func.as_str(), h.key.as_str(), h.what.as_str()))
+        .map(|h| (h.func.as_str(), h.what.as_str()))
         .collect();
-    assert_eq!(
-        what,
-        [
-            (
-                "still_arm_that_moves",
-                "mt",
-                "moves (mt), in Reduce Motion's own arm"
-            ),
-            (
-                "still_arm_that_repeats",
-                "repeat",
-                "repeats, in Reduce Motion's own arm"
-            ),
-            (
-                "not_the_gate",
-                "top",
-                "moves (top), with no Reduce Motion gate"
-            ),
-        ]
-    );
+    let outside = |f: &'static str, m: &str| {
+        (
+            f,
+            format!("{m}, outside the `motion` gate's `Moving` branch"),
+        )
+    };
+    let none = |f: &'static str| (f, "moves (top), with no Reduce Motion gate".to_string());
+    let want = [
+        outside("still_arm_that_moves", "moves (mt)"),
+        outside("still_arm_that_repeats", "repeats"),
+        outside("wildcard_arm", "moves (top)"),
+        outside("binding_arm", "moves (top)"),
+        outside("if_still", "moves (top)"),
+        outside("if_let_else", "moves (top)"),
+        outside("match_on_a_comparison", "moves (top)"),
+        none("a_method_named_motion"),
+        none("another_modules_motion"),
+        none("not_the_gate"),
+    ];
+    let want: Vec<(&str, &str)> = want.iter().map(|(f, w)| (*f, w.as_str())).collect();
+    assert_eq!(what, want);
 }

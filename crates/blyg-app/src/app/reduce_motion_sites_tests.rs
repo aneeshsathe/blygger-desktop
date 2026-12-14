@@ -174,18 +174,33 @@ fn the_notes_pane_fades_instead_of_growing(cx: &mut TestAppContext) {
     site_cuts("notes-drawer", cx, scene(Scene::NotesOpen));
 }
 
-/// The notes pane's room holds its width while it fades out: the layout
-/// beside it doesn't slide either.
+/// The notes pane's room holds its width for as long as the pane is drawn
+/// fading out, however long the frame comes after the slide's time, and
+/// goes in the frame the pane does: the layout beside it doesn't slide
+/// either.
 #[gpui_kit::test]
 fn the_notes_room_holds_while_it_fades(cx: &mut TestAppContext) {
     let (view, cx) = setup(cx);
     let _on = force_reduce_motion(true);
     play(&view, Scene::NotesOpen, cx);
     view.update_in(cx, |v, window, cx| v.close_notes(window, cx));
+    let late = std::time::Duration::from_millis(crate::app::notes::SLIDE_MS * 4);
     view.read_with(cx, |v, cx| {
         let now = cx.background_executor().now();
         assert!(v.notes.closing, "the pane is fading out");
         assert_eq!(v.notes.room_at(now), gpui_kit::px(v.notes.dock_w));
+        assert_eq!(
+            v.notes.room_at(now + late),
+            gpui_kit::px(v.notes.dock_w),
+            "still drawn after the slide's time: its room stays"
+        );
+    });
+    cx.executor().advance_clock(late);
+    cx.run_until_parked();
+    view.read_with(cx, |v, cx| {
+        let now = cx.background_executor().now();
+        assert!(!v.notes.closing, "the pane is gone");
+        assert_eq!(v.notes.room_at(now), gpui_kit::px(0.));
     });
 }
 
@@ -223,4 +238,114 @@ fn a_profile_fades_in_place(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_browser_pane_fades_in_place(cx: &mut TestAppContext) {
     site_cuts("browser-slide", cx, scene(Scene::BrSlide));
+}
+
+/// The site names the sources give `delight::motion("…")` and
+/// `delight::sheet_in(…, "…")`, with the file each is in.
+fn sites_in_sources() -> Vec<(String, String)> {
+    use crate::hig_scan_tests::close_of;
+    use crate::key_handlers_tests::{crate_sources, is_ident, prepare};
+    let literal_at = |orig: &[char], from: usize, to: usize| -> Option<String> {
+        let q = (from..to).find(|&i| orig[i] == '"')?;
+        let e = (q + 1..to).find(|&i| orig[i] == '"')?;
+        Some(orig[q + 1..e].iter().collect())
+    };
+    let mut out = Vec::new();
+    for (file, src) in crate_sources() {
+        let (orig, code) = prepare(&src);
+        let text: String = code.iter().collect();
+        for name in ["motion(", "sheet_in("] {
+            for (b, _) in text.match_indices(name) {
+                // Char positions (the prepared code is char-aligned).
+                let i = text[..b].chars().count();
+                if i > 0 && (is_ident(code[i - 1]) || code[i - 1] == '.') {
+                    continue;
+                }
+                let open = i + name.len() - 1;
+                let close = close_of(&code, open);
+                let site = if name == "motion(" {
+                    // `motion(site)` in `sheet_in` passes its own argument on.
+                    literal_at(&orig, open, close)
+                } else {
+                    // Its last argument.
+                    let last = (open..close).rev().find(|&k| orig[k] == '"');
+                    let first =
+                        last.and_then(|l| (open..l).rev().find(|&k| orig[k] == '"').zip(Some(l)));
+                    first.and_then(|(f, l)| literal_at(&orig, f, l + 1))
+                };
+                let is_def = text[..b].trim_end().ends_with("fn");
+                if let Some(site) = site.filter(|_| !is_def) {
+                    out.push((site, file.clone()));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The site names the tests play: `cuts("…"` and `site_cuts("…"`.
+fn sites_in_tests() -> Vec<String> {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut out = Vec::new();
+    let mut dirs = vec![root];
+    while let Some(d) = dirs.pop() {
+        for e in std::fs::read_dir(&d).expect("read src") {
+            let p = e.expect("entry").path();
+            if p.is_dir() {
+                dirs.push(p);
+                continue;
+            }
+            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            if !(name.ends_with("_tests.rs") || name == "tests.rs") {
+                continue;
+            }
+            let src = std::fs::read_to_string(&p).expect("read");
+            for (i, _) in src.match_indices("cuts(") {
+                let rest = src[i + "cuts(".len()..].trim_start();
+                if let Some(rest) = rest.strip_prefix('"')
+                    && let Some((site, _)) = rest.split_once('"')
+                {
+                    out.push(site.to_string());
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Every site the sources name has one name, and a test above (or in
+/// `ai/view_tests.rs`, `onboarding/tests.rs`) that plays it.
+#[test]
+fn every_motion_site_is_unique_and_played_by_a_test() {
+    let sites = sites_in_sources();
+    assert!(sites.len() >= 14, "the scan finds the sites: {sites:?}");
+    let mut names: Vec<&str> = sites.iter().map(|(s, _)| s.as_str()).collect();
+    names.sort_unstable();
+    let twice: Vec<&&str> = names
+        .windows(2)
+        .filter(|w| w[0] == w[1])
+        .map(|w| &w[0])
+        .collect();
+    assert!(twice.is_empty(), "site names used twice: {twice:?}");
+    let played = sites_in_tests();
+    let unplayed: Vec<&(String, String)> =
+        sites.iter().filter(|(s, _)| !played.contains(s)).collect();
+    assert!(
+        unplayed.is_empty(),
+        "sites no test plays (add a `cuts`/`site_cuts` test): {unplayed:?}"
+    );
+}
+
+/// A forcing that ends puts back the one it was made under.
+#[test]
+fn a_forcing_puts_back_the_one_before_it() {
+    let _outer = force_reduce_motion(true);
+    {
+        let _inner = force_reduce_motion(false);
+        assert!(!crate::app::delight::reduce_motion());
+    }
+    assert!(
+        crate::app::delight::reduce_motion(),
+        "the outer forcing holds again"
+    );
 }
