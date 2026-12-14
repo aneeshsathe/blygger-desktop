@@ -150,7 +150,9 @@ check_bundle_id() {
 # (codesign -s -), never through scripts/sign.sh, which notarizes when the
 # release credentials are set. Callers check the status (`die` in $(...)).
 make_bundle() {
-  local dir="$1" real_name name exe id app version
+  local dir real_name name exe id app version
+  # Resolved: its paths go into LSEnvironment, read from no particular cwd.
+  dir="$(real_dir "${1:-}")" || die "no run dir '${1:-}'"
   check_bin
   real_name="$(pkg APP_NAME)"
   name="$real_name Verify"
@@ -219,14 +221,19 @@ drop_bundle() {
 
 # Before a bundled launch: every bundle under the evidence dir whose run's
 # app is gone (a crash, a killed script) is unregistered and deleted. A
-# bundled run whose app is still live is refused: both would be the same
-# .verify ID to LaunchServices and macOS's per-app files.
+# bundled run that is still live is refused: both would be the same .verify
+# ID to LaunchServices and macOS's per-app files. Live means its PID is
+# still what it started, and it is bundled (BUNDLED=1, or a .app in it); a
+# starting run's marker (write_marker) counts, so a launch that hasn't built
+# its bundle yet isn't swept. $1, if given, is the caller's own run dir.
 sweep_bundles() {
-  local env dir app live=""
+  local except="${1:-}" env dir app live=""
   for env in "$OUT"/*/run.env; do
     [[ -f "$env" ]] || continue
     dir="${env%/run.env}"
+    [[ "$dir" != "$except" ]] || continue
     if (load_run "$dir" && ours) 2>/dev/null; then
+      if is_bundled_run "$dir" 2>/dev/null; then live="$dir"; fi
       for app in "$dir"/*.app; do [[ -d "$app" ]] && live="$dir"; done
       continue
     fi
@@ -237,6 +244,19 @@ sweep_bundles() {
     done
   done
   [[ -z "$live" ]] || die "refusing --bundle: $live is a live bundled run, and two would share the $VERIFY_SUFFIX ID; stop it first"
+}
+
+# A bundled launch's run.env until its app starts: the launching shell's
+# PID, BUNDLED=1 and STARTING=1, so a concurrent sweep sees the run as live
+# while its bundle is built. stop never signals a STARTING run's PID (it is
+# the script, not the app). launch overwrites it with the app's.
+write_marker() {
+  {
+    echo "PID=$$"
+    echo "BIN_STARTED=$(printf %q "$(ps -p $$ -o comm=)")"
+    echo "BUNDLED=1"
+    echo "STARTING=1"
+  } >"$1/run.env"
 }
 
 # Variables a caller may not override: they keep the run off real data.
@@ -310,7 +330,7 @@ load_run() {
   local run="${1:-}"
   [[ -n "$run" && -f "$run/run.env" ]] || die "not a run dir: '$run'"
   # A run dir from before --bundle has none of these.
-  SOURCE_BIN="" BUNDLE="" BUNDLED=0 VERIFY_ID=""
+  SOURCE_BIN="" BUNDLE="" BUNDLED=0 VERIFY_ID="" STARTING=0
   # shellcheck disable=SC1091,SC2153
   source "$run/run.env"
 }
@@ -339,6 +359,14 @@ in_run_bundle() {
   local d
   d="$(real_dir "$(dirname "$BIN_STARTED")")" || return 1
   [[ "$d" == "$1/"*.app/Contents/MacOS ]]
+}
+
+# The loaded run's bundle's LSEnvironment is forced_env for the resolved
+# run dir $1 (the caller may have spelled it relative, or with a slash).
+bundle_env_ok() {
+  local real
+  real="$(real_dir "$1")" || die "no run dir $1"
+  check_bundle_env "$(dirname "$BIN_STARTED")/../Info.plist" "$real"
 }
 
 # Was this run (its run.env) a bundled one?
@@ -372,9 +400,19 @@ launch() {
   scenes | grep -qx -- "$scene" || die "unknown scene '$scene' (see: $0 scenes)"
   local a
   for a in "$@"; do check_assignment "$a"; done
+  # An absolute evidence dir: the run's paths go into the app's environment
+  # and a bundle's LSEnvironment, where a relative one means nothing.
+  mkdir -p "$OUT"
+  OUT="$(real_dir "$OUT")" || die "no evidence dir $OUT"
   local run
   run="$OUT/$(date +%Y%m%d-%H%M%S)-$scene"
   mkdir -p "$run/data" "$run/config" "$run/shots"
+  if ((bundle)); then
+    # Live from now on to any other launch's sweep; then sweep again, past
+    # the window between the first sweep and this marker.
+    write_marker "$run"
+    (sweep_bundles "$run") || { rm -rf "$run"; die "not launching beside another bundled run (above)"; }
+  fi
   if [[ -n "${BURROW_VERIFY_CONFIG:-}" ]]; then
     check_config "$BURROW_VERIFY_CONFIG"
     cp "$BURROW_VERIFY_CONFIG" "$run/config/config"
@@ -450,7 +488,7 @@ doctor() {
     else
       report FAIL "bundle $BUNDLE ($VERIFY_ID) isn't a throwaway one"
     fi
-    if (check_bundle_env "$(dirname "$BIN_STARTED")/../Info.plist" "$run") 2>/dev/null; then
+    if (bundle_env_ok "$run") 2>/dev/null; then
       report ok "bundle's LSEnvironment is fake and the run's"
     else
       report FAIL "bundle's LSEnvironment isn't fake mode on the run's dirs"
@@ -643,7 +681,7 @@ shot() {
 stop() {
   load_run "${1:-}"
   local run="$1" out real app bundled="$BUNDLED"
-  if ours; then
+  if [[ "$STARTING" != 1 ]] && ours; then
     kill "$PID"
     local deadline=$((SECONDS + 10))
     while alive "$PID" && ((SECONDS < deadline)); do sleep 0.2; done
@@ -686,12 +724,20 @@ forget_verify_id() {
     "$LIBRARY/HTTPStorages/$id" "$LIBRARY/HTTPStorages/$id.binarycookies"
 }
 
+# run's interrupt handler: stops the run in run_all_run, if any.
+run_all_run=""
+run_interrupted() {
+  if [[ -n "$run_all_run" ]]; then stop "$run_all_run" >/dev/null 2>&1; fi
+  echo "run: interrupted" >&2
+  exit 130
+}
+
 run_all() {
   local run status=0
   run="$(launch "$@")"
   # Ctrl-C (or a TERM) from here on still stops the app and drops its bundle.
-  # shellcheck disable=SC2064 # the run dir is fixed now
-  trap "stop '$run' >/dev/null 2>&1; echo 'run: interrupted' >&2; exit 130" INT TERM
+  run_all_run="$run"
+  trap run_interrupted INT TERM
   # Subshells: a refusal in doctor or shot (die exits) must still reach stop,
   # or the app is left on screen holding the screen lock.
   (doctor "$run") || status=$?
@@ -703,6 +749,7 @@ run_all() {
   (shot "$run") || status=$?
   stop "$run"
   trap - INT TERM
+  run_all_run=""
   return "$status"
 }
 
@@ -785,7 +832,8 @@ selftest() {
 # canned dump. Bumps the caller's `fails`.
 bundle_selftest() {
   local dir app real
-  dir="$(mktemp -d)"
+  # Resolved (/var is /private/var): make_bundle writes resolved paths.
+  dir="$(real_dir "$(mktemp -d)")"
   # shellcheck disable=SC2064 # paths fixed now
   trap "rm -rf '$dir'" EXIT
   real="$(pkg BUNDLE_ID)"
@@ -977,6 +1025,38 @@ bundle_safety_selftest() {
   fi
   run_dir inapp "$dead" "$dir/X.app/Contents/debug/blygger"
   said "ax on a run whose binary is inside an app bundle" "debug builds only" in_out ax "$out/inapp"
+
+  # A bundle made in a relative dir, and doctor's check of it through a
+  # relative run dir with a trailing slash.
+  mkdir -p "$out/envrun"
+  local app2 v2
+  if app2="$(cd "$out" && make_bundle envrun 2>"$dir/err")"; then
+    v2="$(/usr/libexec/PlistBuddy -c "Print :LSEnvironment:BLYGGER_DATA_DIR" "$app2/Contents/Info.plist")"
+    if [[ "$v2" == /*/envrun/data ]]; then echo "ok: a bundle made in a relative dir holds absolute paths"; else
+      echo "FAIL: a relative-dir bundle's BLYGGER_DATA_DIR is $v2"
+      fails=$((fails + 1))
+    fi
+    printf 'PID=%s\nBIN_STARTED=%q\nBUNDLED=1\n' "$dead" "$app2/Contents/MacOS/$(pkg BINARY_NAME)" >"$out/envrun/run.env"
+    if (cd "$out" && load_run envrun/ && bundle_env_ok envrun/) >/dev/null 2>"$dir/err"; then
+      echo "ok: doctor's bundle check took a relative run dir with a trailing slash"
+    else
+      echo "FAIL: doctor's bundle check: $(cat "$dir/err")"
+      fails=$((fails + 1))
+    fi
+  else
+    echo "FAIL: couldn't build a bundle in a relative dir: $(cat "$dir/err")"
+    fails=$((fails + 1))
+  fi
+  rm -rf "$out/envrun"
+
+  # A starting bundled run (its marker, no bundle yet) is live to a sweep.
+  mkdir -p "$out/starting"
+  write_marker "$out/starting"
+  if (in_out sweep_bundles) >/dev/null 2>"$dir/err" || ! grep -q "is a live bundled run" "$dir/err"; then
+    echo "FAIL: a starting run's marker wasn't live: $(cat "$dir/err")"
+    fails=$((fails + 1))
+  else echo "ok: a starting bundled run reads as live before its bundle exists"; fi
+  rm -rf "$out/starting"
 
   local esc
   esc="$(printf 'X\n' | sed "s/X/$(sed_escape 'a/b&c\d')/")"

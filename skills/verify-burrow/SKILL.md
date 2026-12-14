@@ -122,10 +122,14 @@ config and Keychain service are then the real app's, since they're constants.
 So its Info.plist carries an `LSEnvironment` with the same variables `launch`
 forces (`BLYGGER_FAKE=1`, the run's own data, config and extensions dirs, no
 updates, no activation), and the app refuses to start from a bundle whose ID
-ends `.verify` without fake mode and its own data dir
-(`platform::verify_bundle_refusal`). Only one bundled run lives at a time,
-since they'd share the `.verify` ID: `launch --bundle` refuses while another
-is live under `BURROW_VERIFY_OUT`, and first unregisters and deletes the
+ends `.verify` without fake mode and its own data dir. It refuses every
+`+action` there too, except `--version`, `+help` and `+scenes`, which read no
+config or data (`platform::verify_bundle_refusal_for`). The paths in
+`LSEnvironment` are absolute: a bundled launch resolves the evidence dir
+first. Only one bundled run lives at a time, since they'd share the
+`.verify` ID. `launch --bundle` refuses while another is live under
+`BURROW_VERIFY_OUT`, counting one still building its bundle (its `run.env`
+is a marker until the app starts). It first unregisters and deletes the
 bundles of runs whose app is gone.
 
 The script runs the binary inside the bundle directly, not through `open`.

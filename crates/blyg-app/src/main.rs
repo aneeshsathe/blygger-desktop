@@ -123,23 +123,31 @@ fn main() -> ExitCode {
         }
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // A `.verify` bundle (burrow-verify.sh --bundle) started without the
+    // script's fake mode and data dir would run on the real data: refuse an
+    // app start and every `+action` that reads config or data.
+    #[cfg(target_os = "macos")]
+    {
+        let action = match cli::route(&args) {
+            cli::Route::Action(a, _) => Some(a),
+            cli::Route::App => None,
+        };
+        if let Some(e) = platform::verify_bundle_refusal_for(
+            action,
+            platform::main_bundle_id().as_deref(),
+            flags.fake.on,
+            flags.data_dir_override,
+        ) {
+            eprintln!("blygger: {e}");
+            return ExitCode::from(2);
+        }
+    }
     if let Some(code) = cli::run(&args) {
         return code;
     }
     // Past `--version`, `--help` and every `+action`: this is an app start.
     // Before any window, config or backend work.
     if let Err(e) = dev_flags::refuse_ignored() {
-        eprintln!("blygger: {e}");
-        return ExitCode::from(2);
-    }
-    // A `.verify` bundle (burrow-verify.sh --bundle) started without the
-    // script's fake mode and data dir would run on the real data.
-    #[cfg(target_os = "macos")]
-    if let Some(e) = platform::verify_bundle_refusal(
-        platform::main_bundle_id().as_deref(),
-        flags.fake.on,
-        flags.data_dir_override,
-    ) {
         eprintln!("blygger: {e}");
         return ExitCode::from(2);
     }

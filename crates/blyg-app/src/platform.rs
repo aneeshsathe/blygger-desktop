@@ -53,6 +53,35 @@ pub fn verify_bundle_refusal(
     })
 }
 
+/// The `+actions` a `.verify` bundle runs even without fake mode: they read
+/// no config, data or Keychain.
+const VERIFY_HARMLESS_ACTIONS: &[&str] = &["+version", "+help", "+scenes"];
+
+/// [`verify_bundle_refusal`] for a whole command line: `action` is the
+/// `+action` it routes to (`--version` is `+version`), or `None` for an app
+/// start. An action reads the real config and data as an app start does, so
+/// from a `.verify` bundle without fake mode and its own data dir only the
+/// harmless ones run.
+#[cfg_attr(
+    all(not(target_os = "macos"), not(test)),
+    expect(dead_code, reason = "the macOS app uses it, and tests")
+)]
+pub fn verify_bundle_refusal_for(
+    action: Option<&str>,
+    bundle_id: Option<&str>,
+    fake: bool,
+    own_data_dir: bool,
+) -> Option<String> {
+    if action.is_some_and(|a| VERIFY_HARMLESS_ACTIONS.contains(&a)) {
+        return None;
+    }
+    let why = verify_bundle_refusal(bundle_id, fake, own_data_dir)?;
+    Some(match action {
+        Some(a) => format!("{a}: {why}"),
+        None => why,
+    })
+}
+
 /// The main bundle's `CFBundleIdentifier`, if this process runs from a
 /// bundle that has one.
 #[cfg(target_os = "macos")]
