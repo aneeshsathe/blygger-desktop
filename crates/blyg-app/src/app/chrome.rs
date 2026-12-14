@@ -3,6 +3,10 @@
 
 use super::*;
 
+#[cfg(test)]
+#[path = "reduce_motion_sites_tests.rs"]
+pub(crate) mod reduce_motion_sites_tests;
+
 gpui_kit::actions!(blygger, [DismissToast]);
 
 /// The room between a toast and the bar under it.

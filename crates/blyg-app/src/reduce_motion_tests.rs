@@ -525,3 +525,71 @@ fn not_a_gate() {
     let funcs: Vec<String> = scan("x.rs", src).into_iter().map(|h| h.func).collect();
     assert_eq!(funcs, ["moves", "not_a_gate"]);
 }
+
+#[test]
+fn the_motion_gate_counts_and_its_still_arm_must_not_move() {
+    let src = r#"
+fn gated_by_motion() {
+    match crate::app::delight::motion("toast") {
+        Motion::Still => el.with_animation("a", a, |d, t| d.opacity(t)).into_any_element(),
+        Motion::Moving => el.with_animation("b", a, |d, t| d.opacity(t).mb(px(-8.0 * t))).into_any_element(),
+    }
+}
+fn braced_arms() {
+    match delight::motion("shake") {
+        delight::Motion::Still => {
+            let from = mix(a, b, 0.35);
+            bar.with_animation("c", a, move |d, t| d.bg(mix(from, b, t))).into_any_element()
+        }
+        delight::Motion::Moving => bar.with_animation("d", a, |d, t| d.left(px(t))).into_any_element(),
+    }
+}
+fn pulse_in_an_if() {
+    if busy && delight::motion("sync-pulse") == delight::Motion::Moving {
+        dot.with_animation("e", Animation::new(d).repeat(), |d, t| d.opacity(t))
+    } else { dot }
+}
+fn still_arm_that_moves() {
+    match motion("sheet") {
+        Motion::Still => el.with_animation("f", a, |d, t| d.mt(px(t))).into_any_element(),
+        Motion::Moving => el.with_animation("g", a, |d, t| d.mt(px(t))).into_any_element(),
+    }
+}
+fn still_arm_that_repeats() {
+    match motion("ring") {
+        Motion::Moving => el.into_any_element(),
+        Motion::Still => el.with_animation("h", Animation::new(d).repeat(), |d, t| d.opacity(t)).into_any_element(),
+    }
+}
+fn not_the_gate() {
+    match no_motion("x") {
+        _ => el.with_animation("i", a, |d, t| d.top(px(t))),
+    }
+}
+"#;
+    let hits = scan("x.rs", src);
+    let what: Vec<(&str, &str, &str)> = hits
+        .iter()
+        .map(|h| (h.func.as_str(), h.key.as_str(), h.what.as_str()))
+        .collect();
+    assert_eq!(
+        what,
+        [
+            (
+                "still_arm_that_moves",
+                "mt",
+                "moves (mt), in Reduce Motion's own arm"
+            ),
+            (
+                "still_arm_that_repeats",
+                "repeat",
+                "repeats, in Reduce Motion's own arm"
+            ),
+            (
+                "not_the_gate",
+                "top",
+                "moves (top), with no Reduce Motion gate"
+            ),
+        ]
+    );
+}
