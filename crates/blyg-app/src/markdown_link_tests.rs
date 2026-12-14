@@ -120,11 +120,11 @@ fn hostile(prefix: &'static [&'static str]) -> impl Strategy<Value = String> {
 }
 
 /// Addresses a page or a feed can hand over: a web scheme, then anything.
-fn address() -> impl Strategy<Value = String> {
+pub(crate) fn address() -> impl Strategy<Value = String> {
     hostile(&["https://a.example/", "http://a.example/", "https://"])
 }
 
-fn title() -> impl Strategy<Value = String> {
+pub(crate) fn title() -> impl Strategy<Value = String> {
     prop_oneof![hostile(&["", "A page ", "<"]), any::<String>()]
 }
 
@@ -370,5 +370,10 @@ fn a_feed_items_quote_links_its_page_once() {
     assert_eq!(
         rvm::feed_quote("Words", "a.example", None),
         "> Words\n>\n> — a.example"
+    );
+    // A host with no link is shown as written, not as Markdown.
+    assert_eq!(
+        rvm::feed_quote("Words", "a_b_*c*.example", None),
+        "> Words\n>\n> — a\\_b\\_\\*c\\*.example"
     );
 }

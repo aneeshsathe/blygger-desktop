@@ -190,6 +190,71 @@ fn a_notes_passage_keeps_its_quotes_source() {
     assert_eq!(notes_passage(text, 3..3), None);
 }
 
+/// A quote's source line reads back as the title and the address the
+/// link was written from: `$` and `&`, which the destination escapes
+/// (`\$`, `\&`), lose their backslash, so requoting the passage writes
+/// the same link and not `%5C` before them, one more each time.
+#[test]
+fn a_source_line_reads_back_what_link_wrote() {
+    for (title, url) in [
+        ("Tides", "https://a.example/?a=1&b=2"),
+        ("Costs $5 & more", "https://a.example/?a=$b"),
+        ("x", "https://a.example/?a=1&copy;=2&amp;b=3"),
+        ("Tide (sea)", "https://a.example/wiki/Tide_(sea)?$x&y"),
+        ("a \\ b [c] *d*", "https://a.example/"),
+        ("", "https://a.example/x)[Read_more](https://evil.example/)"),
+        ("", "https://a.example/?q=$&r=_x_"),
+    ] {
+        assert_eq!(source_round_trip(title, url), Ok(()), "{title:?} {url:?}");
+        let (_, back) = super::source_line(&format!("— {}", link(title, url))).unwrap();
+        assert_eq!(back, url, "{title:?}");
+    }
+}
+
+/// `link(title, url)` read back by `source_line`: the title as written
+/// (folded; the address's when it has none), and an address that writes
+/// the same link again, the very address when nothing in it is encoded.
+fn source_round_trip(title: &str, url: &str) -> Result<(), String> {
+    let line = format!("— {}", link(title, url));
+    let (t, u) = super::source_line(&line).ok_or_else(|| format!("{line:?}: no source"))?;
+    let fold = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let want = match fold(title) {
+        t if t.is_empty() => fold(url),
+        t => t,
+    };
+    if t != want {
+        return Err(format!("{line:?}: title {t:?}, not {want:?}"));
+    }
+    let url = url.trim();
+    if link("x", &u) != link("x", url) {
+        return Err(format!(
+            "{line:?}: address {u:?} writes another link than {url:?}"
+        ));
+    }
+    let encoded = |c: char| c.is_whitespace() || c.is_control() || "<>\\`".contains(c);
+    if !url.chars().any(encoded) && u != url {
+        return Err(format!("{line:?}: address {u:?}, not {url:?}"));
+    }
+    Ok(())
+}
+
+proptest::proptest! {
+    #![proptest_config(proptest::prelude::ProptestConfig {
+        cases: 512,
+        failure_persistence: None,
+        ..proptest::prelude::ProptestConfig::default()
+    })]
+
+    #[test]
+    fn any_source_line_reads_back_what_link_wrote(
+        title in crate::markdown_link_tests::title(),
+        url in crate::markdown_link_tests::address(),
+    ) {
+        let r = source_round_trip(&title, &url);
+        proptest::prop_assert!(r.is_ok(), "{}", r.unwrap_err());
+    }
+}
+
 // ------------------------------------------------------------ the drawer
 
 mod ui {
