@@ -228,9 +228,17 @@ impl SheetView for ConnectSheet {
     }
 }
 
+/// What disconnecting does, under the Disconnect sheet's question.
+const DISCONNECT_NOTE: &str = "The password or owner token is removed from your Keychain and the \
+                               address from your config file. Nothing changes on the blyg itself.";
+
 impl SheetView for DisconnectSheet {
     fn title(&self) -> Option<SharedString> {
         Some(format!("Disconnect from {}?", self.host).into())
+    }
+
+    fn description(&self) -> Option<SharedString> {
+        Some(crate::keymap::hint(DISCONNECT_NOTE).to_string().into())
     }
 
     fn render(&self, _: &MainView, kit: &Kit, cx: &mut Context<MainView>) -> Shown {
@@ -238,7 +246,8 @@ impl SheetView for DisconnectSheet {
         let DisconnectSheet { host, focus } = self;
         Shown::from((
             460.,
-            crate::a11y::group("sheet.body", format!("Disconnect from {host}?"))
+            // Holds the keyboard (the dialog says what it asks).
+            crate::a11y::group("sheet.body", "Choices")
                 .track_focus(focus)
                 .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                     match ev.keystroke.key.as_str() {
@@ -250,12 +259,12 @@ impl SheetView for DisconnectSheet {
                     cx.stop_propagation();
                 }))
                 .child(kit.heading(format!("Disconnect from {host}?")))
-                .child(div().text_color(p.muted).line_height(relative(1.45)).child(
-                    crate::keymap::hint(
-                        "The password or owner token is removed from your Keychain and the \
-                             address from your config file. Nothing changes on the blyg itself.",
-                    ),
-                ))
+                .child(
+                    div()
+                        .text_color(p.muted)
+                        .line_height(relative(1.45))
+                        .child(crate::keymap::hint(DISCONNECT_NOTE)),
+                )
                 // The keys are buttons too on Windows (`platform::key_button`).
                 .child(
                     kit.keys_row(vec![])

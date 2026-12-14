@@ -568,7 +568,7 @@ impl MainView {
         crate::a11y::name_field(&s.instruction, "Routing instruction", cx);
         crate::a11y::name_field(&s.agentic_title, "Tab name", cx);
         let mut body =
-            crate::a11y::group("server_ai.body", "AI on your blyg")
+            crate::a11y::group("server_ai.body", "Choices")
                 .track_focus(&s.focus)
                 .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                     this.server_ai_key(ev, window, cx)

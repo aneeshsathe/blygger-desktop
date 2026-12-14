@@ -2,6 +2,7 @@
 //! status bar and toasts.
 
 use super::*;
+use crate::a11y::A11y as _;
 
 #[cfg(test)]
 #[path = "a11y_core_tests.rs"]
@@ -269,6 +270,7 @@ impl MainView {
         let chrome = self.theme.chrome_font(&self.prefs);
         let disconnected =
             crate::connection::mode(cx) == Some(crate::connection::Mode::Disconnected);
+        let news = !disconnected && !self.loading && vm::sync_is_news(self.sync);
         let (sync_text, dot) = if disconnected {
             ("not connected".to_string(), vm::SyncDot::Grey)
         } else if self.loading && !self.publishing {
@@ -392,8 +394,12 @@ impl MainView {
                                 this.open_connect(window, cx)
                             }
                         }))
-                } else {
+                } else if news {
                     crate::a11y::status("status.sync", sync_text.clone())
+                } else {
+                    // Not announced: "syncing… synced" at every autosave
+                    // would talk over the typing.
+                    crate::a11y::group("status.sync", sync_text.clone())
                 }
                 .flex()
                 .items_center()
@@ -510,11 +516,13 @@ impl MainView {
         // A toast is a status a screen reader announces; one that waits
         // to be dismissed is a button that dismisses it (HIG 01:A2).
         let said = match &t.sub {
-            Some(sub) => format!("{}. {sub}", t.text),
+            Some(sub) => sentences(&[t.text.as_ref(), sub.as_ref()]),
             None => t.text.to_string(),
         };
         let el = if sticky {
-            crate::a11y::button("toast.dismiss", format!("{said}. Dismiss"))
+            // Announced as it comes, like the passing toast's status.
+            crate::a11y::button("toast.dismiss", sentences(&[said.as_str(), "Dismiss"]))
+                .ax(crate::a11y::Ax::default().live(gpui_kit::accesskit::Live::Polite))
                 .cursor_pointer()
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.studio.guards.sticky_toast = None;
@@ -628,4 +636,20 @@ pub(crate) fn shake_offset(t: f32) -> f32 {
         }
     }
     0.0
+}
+
+/// Sentences one after another, each ended once: `["Saved.", "Dismiss"]`
+/// reads "Saved. Dismiss", not "Saved.. Dismiss".
+fn sentences(parts: &[&str]) -> String {
+    let mut out = String::new();
+    for p in parts.iter().map(|p| p.trim()).filter(|p| !p.is_empty()) {
+        if !out.is_empty() {
+            if !out.ends_with(['.', '!', '?', '…']) {
+                out.push('.');
+            }
+            out.push(' ');
+        }
+        out.push_str(p);
+    }
+    out
 }

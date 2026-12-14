@@ -283,7 +283,7 @@ fn the_settings_page_is_a_dialog_of_named_checkboxes(cx: &mut TestAppContext) {
     }
 }
 
-/// Every node's element id, to find two alike (GPUI drops a duplicate in a
+/// Every node's element id (GPUI drops a duplicate among siblings in a
 /// release build, and panics in a debug one before a test could look).
 fn element_ids(t: &Value) -> Vec<String> {
     let mut ids: Vec<String> = nodes(t)
@@ -333,10 +333,16 @@ fn two_pages_on_the_lineage_strip_are_two_nodes(cx: &mut TestAppContext) {
         cx.notify();
     });
     let t = tree(cx);
-    let ids = element_ids(&t);
+    // (An element id is unique among its siblings, which is what GPUI
+    // keys a node by: compare the lists' own rows.)
+    let ids: Vec<String> = element_ids(&t)
+        .into_iter()
+        .filter(|id| id.contains("lineage.up") || id.contains("lineage.link"))
+        .collect();
     let mut once = ids.clone();
     once.dedup();
-    assert_eq!(ids, once, "no element id twice");
+    assert_eq!(ids.len(), 4, "two pages and two links: {ids:?}");
+    assert_eq!(ids, once, "no row's id twice");
     let links = with_role(&t, "Link");
     for title in ["A page on news.example", "A page on other.example"] {
         assert!(

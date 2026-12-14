@@ -757,7 +757,7 @@ impl MainView {
             };
             let withdrawn = s.withdrawn;
             crate::a11y::button(
-                crate::a11y::keyed("trails.stop", format!("{i}")),
+                ("trails.stop", i),
                 format!("Stop {}: {label}", i + 1),
             )
             .in_set(i, stops.len())

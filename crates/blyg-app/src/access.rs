@@ -634,7 +634,7 @@ impl MainView {
         crate::a11y::name_field(&s.name, "Token name", cx);
         // The body holds the keyboard: a strict ancestor of the rows in the
         // tree, so the cursor row is the accessibility focus.
-        let mut body = crate::a11y::group("access.body", "Client access")
+        let mut body = crate::a11y::group("access.body", "Choices")
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| this.access_key(ev, window, cx)))
             .capture_action(cx.listener(|this, _: &Escape, window, cx| {

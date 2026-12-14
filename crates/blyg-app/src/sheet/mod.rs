@@ -44,6 +44,12 @@ macro_rules! sheets {
                     $(Sheet::$name(s) => s.title().unwrap_or($title.into()),)*
                 }
             }
+
+            /// What a screen reader reads after the title: a confirm
+            /// sheet's body copy.
+            fn description(&self) -> Option<SharedString> {
+                self.view().description()
+            }
         }
 
         $(
@@ -140,6 +146,11 @@ pub(crate) trait SheetView {
     /// Its title, when it changes with its state (the registry has the
     /// usual one).
     fn title(&self) -> Option<SharedString> {
+        None
+    }
+    /// Its body copy, for a sheet that asks a question (the dialog's
+    /// description, HIG 01:A4).
+    fn description(&self) -> Option<SharedString> {
         None
     }
     /// What ⌘⏎ does; `None`: nothing (it never publishes under a sheet).
@@ -333,6 +344,7 @@ impl MainView {
                 .items_start()
                 .child(crate::app::delight::sheet_in(
                     crate::a11y::dialog("sheet.dialog", sheet.title())
+                        .when_some(sheet.description(), |d, s| d.aria_description(s))
                         .debug_selector(|| "sheet".into())
                         .occlude()
                         .w(px(width))

@@ -432,7 +432,7 @@ impl MainView {
         crate::a11y::name_field(&s.add, "Add a word", cx); // HIG 01:A5
         // The body holds the keyboard (when the field doesn't): a strict
         // ancestor of the words, so the chosen one is the focus.
-        let mut body = crate::a11y::group("dictionary.body", "Your blyg's dictionary")
+        let mut body = crate::a11y::group("dictionary.body", "Choices")
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 this.dictionary_key(ev, window, cx)

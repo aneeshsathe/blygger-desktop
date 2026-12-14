@@ -593,7 +593,7 @@ impl MainView {
         };
         // The sheet's body holds the keyboard: a strict ancestor of the
         // rows in the tree, so the cursor row is the accessibility focus.
-        let mut body = crate::a11y::group("switcher.body", s.heading())
+        let mut body = crate::a11y::group("switcher.body", "Choices")
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 this.blyg_sheet_key(ev, window, cx)
@@ -650,7 +650,7 @@ impl MainView {
                         .child(
                             crate::a11y::button(
                                 "switcher.signout-keep",
-                                "Sign out, keep its posts on this Mac",
+                                "Sign out, keep its posts on this computer",
                             )
                             .cursor_pointer()
                             .flex()
@@ -782,7 +782,13 @@ impl MainView {
                 })),
             );
         }
-        body = body.child(crate::a11y::list("switcher.list", "Blygs").children(rows));
+        body = body.child(
+            crate::a11y::list("switcher.list", "Blygs")
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .children(rows),
+        );
         // The look of a key button the caller made (`a11y::button`).
         let action = |d: Stateful<Div>, sel: &'static str, k: &'static str, label: &'static str| {
             d.debug_selector(move || sel.into())

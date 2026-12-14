@@ -115,7 +115,8 @@ impl SheetView for ConflictSheet {
             };
             (
                 560.,
-                crate::a11y::group("sheet.body", "This post was also edited elsewhere")
+                // Holds the keyboard (the dialog says what it asks).
+                crate::a11y::group("sheet.body", "Choices")
                     .track_focus(focus)
                     .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                         match ev.keystroke.key.as_str() {
@@ -136,11 +137,33 @@ impl SheetView for ConflictSheet {
                             .child(col("ON THIS MAC", "mine", mine))
                             .child(col("ON THE SERVER", "theirs", theirs)),
                     )
-                    .child(kit.keys_row(vec![
-                        kit.key_hint("1", "keep mine"),
-                        kit.key_hint("2", "take server's"),
-                        kit.key_hint("3", "keep both"),
-                    ]))
+                    .child(
+                        kit.keys_row(vec![])
+                            .child(crate::platform::key_button_named(
+                                kit.key_hint("1", "keep mine"),
+                                "conflict.keep-mine",
+                                "Keep mine",
+                                cx.listener(|this, _, window, cx| {
+                                    this.resolve(Resolution::KeepMine, window, cx)
+                                }),
+                            ))
+                            .child(crate::platform::key_button_named(
+                                kit.key_hint("2", "take server's"),
+                                "conflict.take-server",
+                                "Take the server's",
+                                cx.listener(|this, _, window, cx| {
+                                    this.resolve(Resolution::TakeServer, window, cx)
+                                }),
+                            ))
+                            .child(crate::platform::key_button_named(
+                                kit.key_hint("3", "keep both"),
+                                "conflict.keep-both",
+                                "Keep both",
+                                cx.listener(|this, _, window, cx| {
+                                    this.resolve(Resolution::KeepBoth, window, cx)
+                                }),
+                            )),
+                    )
                     .into_any_element(),
             )
         })

@@ -236,9 +236,10 @@ impl MainView {
                 .text_size(px(10.5))
                 .child(k)
         };
-        // The list holds the keyboard itself: its cursor row is the focus.
+        // The body holds the keyboard, a strict ancestor of the list: its
+        // cursor row is the focus (as in the switcher).
         let n = s.posts.len();
-        let mut body = crate::a11y::list("shelf.list", "Saved")
+        let mut body = crate::a11y::group("shelf.body", "Choices")
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 this.shelf_sheet_key(ev, window, cx)
@@ -291,10 +292,11 @@ impl MainView {
                     )),
             );
         }
+        let mut rows = Vec::new();
         for (i, item) in s.posts.iter().enumerate() {
             let selected = i == s.sel;
             let id = item.local_id.clone();
-            body = body.child(
+            rows.push(
                 crate::a11y::row(
                     crate::a11y::keyed("shelf.row", id.0.clone()),
                     vm::item_title(item),
@@ -342,6 +344,15 @@ impl MainView {
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.open_from_shelf(id.clone(), window, cx)
                 })),
+            );
+        }
+        if !rows.is_empty() {
+            body = body.child(
+                crate::a11y::list("shelf.list", "Saved posts")
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.))
+                    .children(rows),
             );
         }
         let hints = if s.posts.is_empty() {

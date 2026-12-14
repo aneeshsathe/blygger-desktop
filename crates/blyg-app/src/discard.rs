@@ -414,6 +414,10 @@ impl SheetView for DeleteDraftSheet {
         Some(format!("Delete this {}?", self.noun).into())
     }
 
+    fn description(&self) -> Option<SharedString> {
+        Some(format!("“{}”. {DELETE_NOTE}", self.title).into())
+    }
+
     fn render(&self, _: &MainView, kit: &Kit, cx: &mut Context<MainView>) -> Shown {
         let p = kit.p;
         let DeleteDraftSheet {
@@ -421,7 +425,8 @@ impl SheetView for DeleteDraftSheet {
         } = self;
         Shown::from((
             440.,
-            crate::a11y::group("sheet.body", self.title().unwrap_or_default())
+            // Holds the keyboard (the dialog says what it asks).
+            crate::a11y::group("sheet.body", "Choices")
                 .track_focus(focus)
                 .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                     match ev.keystroke.key.as_str() {
@@ -469,6 +474,10 @@ impl SheetView for DeleteDraftSheet {
 impl SheetView for WithdrawSheet {
     fn title(&self) -> Option<SharedString> {
         Some(format!("Withdraw “{}”?", self.title).into())
+    }
+
+    fn description(&self) -> Option<SharedString> {
+        Some(WITHDRAW_NOTE.into())
     }
 
     fn render(&self, _: &MainView, kit: &Kit, cx: &mut Context<MainView>) -> Shown {
@@ -533,6 +542,16 @@ impl SheetView for DiscardChangesSheet {
         Some(format!("Discard unpublished changes to “{}”?", self.title).into())
     }
 
+    fn description(&self) -> Option<SharedString> {
+        Some(
+            format!(
+                "The editor goes back to v{} as published. {DISCARD_NOTE}",
+                self.version
+            )
+            .into(),
+        )
+    }
+
     fn render(&self, _: &MainView, kit: &Kit, cx: &mut Context<MainView>) -> Shown {
         let p = kit.p;
         let DiscardChangesSheet {
@@ -543,7 +562,8 @@ impl SheetView for DiscardChangesSheet {
         } = self;
         Shown::from((
             440.,
-            crate::a11y::group("sheet.body", self.title().unwrap_or_default())
+            // Holds the keyboard (the dialog says what it asks).
+            crate::a11y::group("sheet.body", "Choices")
                 .track_focus(focus)
                 .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                     match ev.keystroke.key.as_str() {

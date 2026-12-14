@@ -33,6 +33,10 @@ impl SheetView for PublishSheet {
         Some(self.choice.heading.clone().into())
     }
 
+    fn description(&self) -> Option<SharedString> {
+        self.choice.note.map(SharedString::from)
+    }
+
     fn render(&self, v: &MainView, kit: &Kit, cx: &mut Context<MainView>) -> Shown {
         let p = kit.p;
         let PublishSheet {
@@ -95,7 +99,18 @@ impl SheetView for PublishSheet {
                 .child(
                     kit.keys_row(
                         [
-                            Some(kit.key_hint("⏎", choice.verb)),
+                            Some(div().child(crate::platform::key_button_named(
+                                kit.key_hint("⏎", choice.verb),
+                                "publish.confirm",
+                                sentence_case(choice.verb),
+                                cx.listener(|this, _, window, cx| {
+                                    let Some(s) = this.sheet.get::<PublishSheet>() else {
+                                        return;
+                                    };
+                                    let text = s.note.read(cx).value().to_string();
+                                    this.do_publish(text, window, cx);
+                                }),
+                            ))),
                             // --- private items --- the other choice on a blyg
                             // that publishes publicly by default, kept to
                             // yourself: ⇧⏎ in the note field, or a click.
@@ -136,7 +151,12 @@ impl SheetView for PublishSheet {
                                     ),
                                 )
                             }),
-                            Some(kit.key_hint("esc", "cancel")),
+                            Some(div().child(crate::platform::key_button_named(
+                                kit.key_hint("esc", "cancel"),
+                                "publish.cancel",
+                                "Cancel",
+                                cx.listener(|this, _, window, cx| this.close_sheet(window, cx)),
+                            ))),
                         ]
                         .into_iter()
                         .flatten()
@@ -212,6 +232,17 @@ impl SheetView for TangleSheet {
         Some(tangle_heading(self.count).into())
     }
 
+    fn description(&self) -> Option<SharedString> {
+        Some(
+            if self.repeat {
+                TANGLE_REPEAT
+            } else {
+                TANGLE_HINT
+            }
+            .into(),
+        )
+    }
+
     fn render(&self, _: &MainView, kit: &Kit, cx: &mut Context<MainView>) -> Shown {
         let p = kit.p;
         let TangleSheet {
@@ -223,7 +254,8 @@ impl SheetView for TangleSheet {
         } = self;
         Shown::from((
             460.,
-            crate::a11y::group("tangle.confirm", tangle_heading(*count))
+            // Holds the keyboard (the dialog says what it asks).
+            crate::a11y::group("tangle.confirm", "Choices")
                 .debug_selector(|| "tangle-confirm".into())
                 .track_focus(focus)
                 .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
@@ -289,12 +321,17 @@ impl SheetView for TangleSheet {
 }
 
 impl SheetView for HeldLabelsSheet {
+    fn description(&self) -> Option<SharedString> {
+        Some(crate::keymap::hint(server_notice::HELD_SHEET).into())
+    }
+
     fn render(&self, _: &MainView, kit: &Kit, cx: &mut Context<MainView>) -> Shown {
         let p = kit.p;
         let HeldLabelsSheet { focus, .. } = self;
         Shown::from((
             460.,
-            crate::a11y::group("sheet.body", "Labelled links")
+            // Holds the keyboard (the dialog says what it asks).
+            crate::a11y::group("sheet.body", "Choices")
                 .track_focus(focus)
                 .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                     match ev.keystroke.key.as_str() {
@@ -330,6 +367,15 @@ impl SheetView for HeldLabelsSheet {
                 )
                 .into_any_element(),
         ))
+    }
+}
+
+/// "add version" → "Add version": a key's words as a button's name.
+fn sentence_case(s: &str) -> String {
+    let mut c = s.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().chain(c).collect(),
+        None => String::new(),
     }
 }
 

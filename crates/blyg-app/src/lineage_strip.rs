@@ -431,6 +431,15 @@ impl MainView {
             .map(|(_, s)| s.clone())
     }
 
+    /// Show `strip` for the open post, as if built (tests: a strip the
+    /// sample data doesn't make).
+    #[cfg(test)]
+    pub(crate) fn lineage_strip_pin(&self, strip: Strip, cx: &App) {
+        if let Some((key, ..)) = self.lineage_strip_key(cx) {
+            *self.lineage_strip.cache.borrow_mut() = Some((key, Rc::new(strip)));
+        }
+    }
+
     /// Open `e`: your post in the editor, anyone else's in Reading.
     fn lineage_strip_open(&mut self, e: Entry, window: &mut Window, cx: &mut Context<Self>) {
         if e.origin.is_empty() {
@@ -536,7 +545,7 @@ impl MainView {
                         .text_color(p.muted)
                         .child(title),
                 )
-                .children(entries.iter().take(LIST_MAX).map(|e| {
+                .children(entries.iter().take(LIST_MAX).enumerate().map(|(i, e)| {
                     let rel = e.relation;
                     let words = match rel {
                         Some(r) => lineage_vm::relation_words(r, e.partial, key == "up"),
@@ -571,7 +580,9 @@ impl MainView {
                         "down" => "lineage.down",
                         _ => "lineage.link",
                     };
-                    crate::a11y::link(crate::a11y::keyed(ax, e.id.clone()), e.title.clone())
+                    // Keyed by place: a page has no id, and an id can
+                    // repeat across blygs.
+                    crate::a11y::link((ax, i), e.title.clone())
                         .aria_description(sub.clone())
                         .map(|d| crate::app::tray::draggable(d, drag))
                         .flex()

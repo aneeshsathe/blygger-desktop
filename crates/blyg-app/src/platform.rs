@@ -101,26 +101,28 @@ pub fn key_button(
     key_button_named(hint, id, name, on_click)
 }
 
-/// [`key_button`] with a name for a screen reader (HIG 01:A6): on Windows
-/// a button that says what it does; on macOS the plain hint (no click, so
-/// no control).
+/// [`key_button`] with a name for a screen reader (HIG 01:A6): a button
+/// that says what it does on both platforms. On Windows a click runs it;
+/// on macOS only a screen reader's press does (a click on a key hint does
+/// nothing there, as before).
 pub fn key_button_named(
     hint: gpui_kit::Div,
     id: impl Into<gpui_kit::ElementId>,
     name: impl Into<gpui_kit::SharedString>,
     on_click: impl Fn(&gpui_kit::ClickEvent, &mut gpui_kit::Window, &mut gpui_kit::App) + 'static,
 ) -> gpui_kit::Stateful<gpui_kit::Div> {
-    use gpui_kit::{
-        InteractiveElement as _, ParentElement as _, StatefulInteractiveElement as _, Styled as _,
-    };
+    use gpui_kit::{ParentElement as _, StatefulInteractiveElement as _, Styled as _};
     if cfg!(target_os = "windows") {
         crate::a11y::button(id, name)
             .cursor_pointer()
             .child(hint)
             .on_click(on_click)
     } else {
-        let _ = (name, on_click);
-        hint.id(id)
+        crate::a11y::button(id, name)
+            .child(hint)
+            .on_a11y_action(gpui_kit::accesskit::Action::Click, move |_, window, cx| {
+                on_click(&gpui_kit::ClickEvent::default(), window, cx)
+            })
     }
 }
 

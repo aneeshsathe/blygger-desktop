@@ -296,9 +296,16 @@ fn chip(p: Palette, id: SharedString, label: String, on: bool) -> Stateful<Div> 
     crate::a11y::checkbox(ax_id(&id), label.clone(), on).map(|d| chip_look(d, p, label, on))
 }
 
-/// A chip that steps a setting on (the sort, the source).
-fn chip_button(p: Palette, id: SharedString, label: String) -> Stateful<Div> {
-    crate::a11y::button(ax_id(&id), label.clone()).map(|d| chip_look(d, p, label, false))
+/// A chip that steps a setting on (the sort, the source): named in words
+/// (`name`, no glyph), drawn as `label`, accented while `on`.
+fn chip_button(
+    p: Palette,
+    id: SharedString,
+    name: String,
+    label: String,
+    on: bool,
+) -> Stateful<Div> {
+    crate::a11y::button(ax_id(&id), name).map(|d| chip_look(d, p, label, on))
 }
 
 /// A tab of the tab row, named by its source (data).
@@ -353,10 +360,11 @@ pub fn filter_row(p: Palette, f: &Filters, subs: &[(SubId, String)], set: OnFilt
             .sub
             .as_ref()
             .and_then(|s| subs.iter().position(|(id, _)| id == s));
-        let label = match at {
-            Some(i) => format!("from {} ▸", subs[i].1),
-            None => "from every source ▸".into(),
+        let name = match at {
+            Some(i) => format!("from {}", subs[i].1),
+            None => "from every source".into(),
         };
+        let label = format!("{name} ▸");
         let next_sub = match at {
             None => Some(subs[0].0.clone()),
             Some(i) => subs.get(i + 1).map(|(id, _)| id.clone()),
@@ -367,7 +375,7 @@ pub fn filter_row(p: Palette, f: &Filters, subs: &[(SubId, String)], set: OnFilt
         };
         let set = set.clone();
         row = row.child(
-            chip_button(p, "pick-sub".into(), label)
+            chip_button(p, "pick-sub".into(), name, label, at.is_some())
                 .aria_description("steps through the subscriptions")
                 .on_click(move |_, window, cx| set(next.clone(), window, cx)),
         );
@@ -381,8 +389,14 @@ pub fn filter_row(p: Palette, f: &Filters, subs: &[(SubId, String)], set: OnFilt
         ..f.clone()
     };
     row.child(div().flex_1()).child(
-        chip_button(p, "pick-sort".into(), format!("{label} ⇅"))
-            .on_click(move |_, window, cx| set(next.clone(), window, cx)),
+        chip_button(
+            p,
+            "pick-sort".into(),
+            label.to_string(),
+            format!("{label} ⇅"),
+            false,
+        )
+        .on_click(move |_, window, cx| set(next.clone(), window, cx)),
     )
 }
 
