@@ -278,8 +278,7 @@ impl MainView {
         }
         let p = self.palette;
         let link = |id: String, label: String, open: read::Open, cx: &mut Context<Self>| {
-            div()
-                .id(SharedString::from(id))
+            crate::a11y::link(SharedString::from(id.replacen('-', ".", 1)), label.clone())
                 .text_color(p.accent_text())
                 .cursor_pointer()
                 .hover(|s| s.underline())
@@ -496,8 +495,7 @@ impl SheetView for TkCheckpointSheet {
         });
         Shown::from((
             480.,
-            div()
-                .id("tk-checkpoint")
+            crate::a11y::group("tk.checkpoint", heading(c))
                 .debug_selector(|| "tk-checkpoint".into())
                 .track_focus(&self.focus)
                 .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
@@ -518,8 +516,7 @@ impl SheetView for TkCheckpointSheet {
                         .child(hint(c)),
                 )
                 .child(
-                    div()
-                        .id("tk-checkpoint-details")
+                    crate::a11y::disclosure("tk.checkpoint-details", "Details", self.details)
                         .debug_selector(|| "tk-checkpoint-details".into())
                         .mt(px(8.))
                         .cursor_pointer()

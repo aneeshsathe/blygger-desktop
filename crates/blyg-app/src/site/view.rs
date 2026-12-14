@@ -7,6 +7,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{Load, Pick, Section, Sheet};
+use crate::a11y::A11y as _;
 use crate::app::{MainView, TITLEBAR_H};
 use crate::theme::Palette;
 
@@ -69,8 +70,7 @@ impl MainView {
                 .flex()
                 .justify_center()
                 .child(crate::app::delight::sheet_in(
-                    div()
-                        .id("site-sheet")
+                    crate::a11y::dialog("site.sheet", "Site")
                         .key_context(super::SHEET_CONTEXT)
                         .occlude()
                         .track_focus(&s.focus)
@@ -111,7 +111,12 @@ impl MainView {
     }
 
     fn site_body(&self, s: &Sheet, p: Palette, h: Pixels, cx: &mut Context<Self>) -> AnyElement {
-        let nav = div()
+        let shown: Vec<Section> = Section::ALL
+            .into_iter()
+            .filter(|x| x.shown(&s.form))
+            .collect();
+        let n = shown.len();
+        let nav = crate::a11y::tab_list("site.nav", "Site sections")
             .flex_none()
             .w(px(128.))
             .flex()
@@ -120,31 +125,30 @@ impl MainView {
             .pr(px(10.))
             .border_r_1()
             .border_color(p.line)
-            .children(
-                Section::ALL
-                    .into_iter()
-                    .filter(|x| x.shown(&s.form))
-                    .map(|x| {
-                        let on = s.section == x;
-                        div()
-                            .id(SharedString::from(format!("site-nav-{}", x.label())))
-                            .px(px(8.))
-                            .py(px(4.))
-                            .rounded(px(self.theme.corner(5.)))
-                            .cursor_pointer()
-                            .when(on, |d| d.bg(p.sel).font_weight(FontWeight::MEDIUM))
-                            .text_color(if on { p.ink } else { p.muted })
-                            .hover(|d| d.text_color(p.ink))
-                            .child(x.label())
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Some(s) = this.site.sheet.as_mut() {
-                                    s.section = x;
-                                    s.picking = None;
-                                }
-                                cx.notify();
-                            }))
-                    }),
-            );
+            .children(shown.into_iter().enumerate().map(|(i, x)| {
+                let on = s.section == x;
+                crate::a11y::tab(
+                    SharedString::from(format!("site.nav-{}", x.label())),
+                    x.label(),
+                    on,
+                )
+                .in_set(i, n)
+                .px(px(8.))
+                .py(px(4.))
+                .rounded(px(self.theme.corner(5.)))
+                .cursor_pointer()
+                .when(on, |d| d.bg(p.sel).font_weight(FontWeight::MEDIUM))
+                .text_color(if on { p.ink } else { p.muted })
+                .hover(|d| d.text_color(p.ink))
+                .child(x.label())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(s) = this.site.sheet.as_mut() {
+                        s.section = x;
+                        s.picking = None;
+                    }
+                    cx.notify();
+                }))
+            }));
         let section = match s.section {
             Section::Appearance => self.site_appearance(s, p, cx),
             Section::HomePage => self.site_home(s, p, cx),
@@ -223,8 +227,8 @@ impl MainView {
         label: impl Into<SharedString>,
         p: Palette,
     ) -> Stateful<Div> {
-        div()
-            .id(id)
+        let label = label.into();
+        crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), label.clone())
             .px(px(10.))
             .py(px(3.))
             .rounded(px(self.theme.chip_radius))
@@ -235,7 +239,7 @@ impl MainView {
             .font_weight(FontWeight::MEDIUM)
             .text_color(p.ink)
             .hover(|s| s.border_color(p.accent))
-            .child(label.into())
+            .child(label)
     }
 
     fn site_key(&self, k: &'static str, label: &'static str) -> Div {
@@ -300,8 +304,7 @@ impl MainView {
         f: fn(&mut SiteConfig),
     ) -> Stateful<Div> {
         let p = self.palette.on_page();
-        div()
-            .id(id)
+        crate::a11y::checkbox(SharedString::from(id.replacen('-', ".", 1)), label, on)
             .mt(px(8.))
             .flex()
             .gap(px(8.))
@@ -325,13 +328,18 @@ impl MainView {
         on: bool,
         label: impl Into<SharedString>,
     ) -> Stateful<Div> {
-        div()
-            .id(id)
-            .flex()
-            .gap(px(6.))
-            .cursor_pointer()
-            .child(if on { "◉" } else { "○" })
-            .child(label.into())
+        // A radio button: a toggle (O1 knows no radio constructor yet).
+        let label = label.into();
+        crate::a11y::toggle(
+            SharedString::from(id.replacen('-', ".", 1)),
+            label.clone(),
+            on,
+        )
+        .flex()
+        .gap(px(6.))
+        .cursor_pointer()
+        .child(if on { "◉" } else { "○" })
+        .child(label)
     }
 
     // ------------------------------------------------------------ Appearance
@@ -430,67 +438,68 @@ impl MainView {
         };
         let d = dark.as_ref();
         let id_owned = id.to_string();
-        div()
-            .id(SharedString::from(format!("site-theme-{id}")))
-            .w(px(76.))
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(3.))
-            .cursor_pointer()
-            .child(
-                div()
-                    .w(px(72.))
-                    .h(px(48.))
-                    .rounded(px(5.))
-                    .border_2()
-                    .border_color(if on { p.accent } else { p.line })
-                    .overflow_hidden()
-                    .relative()
-                    .child(half(&light.page, d.map(|t| t.page.as_str())))
-                    .child(
-                        div()
-                            .absolute()
-                            .top(px(8.))
-                            .left(px(12.))
-                            .w(px(44.))
-                            .h(px(30.))
-                            .rounded(px(2.))
-                            .overflow_hidden()
-                            .child(half(&light.paper, d.map(|t| t.paper.as_str())))
-                            .child(
-                                div()
-                                    .absolute()
-                                    .top(px(8.))
-                                    .left(px(6.))
-                                    .w(px(30.))
-                                    .h(px(3.))
-                                    .bg(hex(&light.ink)),
-                            )
-                            .child(
-                                div()
-                                    .absolute()
-                                    .top(px(16.))
-                                    .left(px(6.))
-                                    .w(px(18.))
-                                    .h(px(3.))
-                                    .bg(hex(&light.pencil)),
-                            ),
-                    ),
-            )
-            .child(
-                div()
-                    .text_size(px(11.))
-                    .text_color(if on { p.ink } else { p.muted })
-                    .truncate()
-                    .max_w(px(76.))
-                    .child(label.to_string()),
-            )
-            .on_click(
-                cx.listener(move |this, _, window, cx| {
-                    this.site_choose_theme(&id_owned, window, cx)
-                }),
-            )
+        crate::a11y::toggle(
+            SharedString::from(format!("site.theme-{id}")),
+            format!("Theme {label}"),
+            on,
+        )
+        .w(px(76.))
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(px(3.))
+        .cursor_pointer()
+        .child(
+            div()
+                .w(px(72.))
+                .h(px(48.))
+                .rounded(px(5.))
+                .border_2()
+                .border_color(if on { p.accent } else { p.line })
+                .overflow_hidden()
+                .relative()
+                .child(half(&light.page, d.map(|t| t.page.as_str())))
+                .child(
+                    div()
+                        .absolute()
+                        .top(px(8.))
+                        .left(px(12.))
+                        .w(px(44.))
+                        .h(px(30.))
+                        .rounded(px(2.))
+                        .overflow_hidden()
+                        .child(half(&light.paper, d.map(|t| t.paper.as_str())))
+                        .child(
+                            div()
+                                .absolute()
+                                .top(px(8.))
+                                .left(px(6.))
+                                .w(px(30.))
+                                .h(px(3.))
+                                .bg(hex(&light.ink)),
+                        )
+                        .child(
+                            div()
+                                .absolute()
+                                .top(px(16.))
+                                .left(px(6.))
+                                .w(px(18.))
+                                .h(px(3.))
+                                .bg(hex(&light.pencil)),
+                        ),
+                ),
+        )
+        .child(
+            div()
+                .text_size(px(11.))
+                .text_color(if on { p.ink } else { p.muted })
+                .truncate()
+                .max_w(px(76.))
+                .child(label.to_string()),
+        )
+        .on_click(
+            cx.listener(move |this, _, window, cx| this.site_choose_theme(&id_owned, window, cx)),
+        )
     }
 
     fn site_appearance(&self, s: &Sheet, p: Palette, cx: &mut Context<Self>) -> AnyElement {
@@ -576,8 +585,7 @@ impl MainView {
                         div().mt(px(6.)).flex().flex_wrap().gap(px(8.)).children(site::FONTS.iter().map(|fo| {
                             let on = font == fo.id;
                             let id = fo.id;
-                            div()
-                                .id(SharedString::from(format!("site-font-{id}")))
+                            crate::a11y::toggle(SharedString::from(format!("site.font-{id}")), fo.label, on)
                                 .w(px(140.))
                                 .px(px(8.))
                                 .py(px(6.))
@@ -615,8 +623,7 @@ impl MainView {
         let warnings = site::contrast_warnings(&t);
         let name_err = site::theme_name_error(s.theme_name.read(cx).value().as_ref());
         let tab = |id: &'static str, label: &'static str, on: bool, dark: bool| {
-            div()
-                .id(id)
+            crate::a11y::tab(SharedString::from(id.replacen('-', ".", 1)), label, on)
                 .px(px(8.))
                 .py(px(2.))
                 .rounded(px(4.))
@@ -693,8 +700,11 @@ impl MainView {
             .children(rows)
             .when(!has_dark, |d| {
                 d.child(
-                    div()
-                        .id("site-palette-dark")
+                    crate::a11y::checkbox(
+                        "site.palette-dark",
+                        "A dark palette (pins the page's colour scheme to dark)",
+                        dark_flag,
+                    )
                         .mt(px(8.))
                         .flex()
                         .gap(px(8.))
@@ -722,8 +732,10 @@ impl MainView {
                     .child("Start from:")
                     .children(site::PRESETS.iter().map(|pr| {
                         let id = pr.id;
-                        div()
-                            .id(SharedString::from(format!("site-from-{id}")))
+                        crate::a11y::button(
+                            SharedString::from(format!("site.from-{id}")),
+                            format!("Start from {}", pr.label),
+                        )
                             .cursor_pointer()
                             .text_color(p.accent_text())
                             .hover(|d| d.underline())
@@ -773,8 +785,7 @@ impl MainView {
             .child(self.site_field(Input::new(&s.thread_q).into_any_element(), false, p))
             .children(threads.into_iter().map(|(id, title)| {
                 let id2 = id.clone();
-                div()
-                    .id(SharedString::from(format!("site-pick-{id}")))
+                crate::a11y::button(SharedString::from(format!("site.pick-{id}")), title.clone())
                     .mt(px(3.))
                     .px(px(6.))
                     .py(px(2.))
@@ -796,8 +807,7 @@ impl MainView {
                 )
             })
             .child(
-                div()
-                    .id("site-pick-cancel")
+                crate::a11y::button("site.pick-cancel", "Cancel")
                     .mt(px(4.))
                     .cursor_pointer()
                     .text_color(p.muted)
@@ -935,31 +945,31 @@ impl MainView {
                 d.child(self.site_heading("Threads, listed first", p))
                     .children(threads.into_iter().enumerate().map(|(i, id)| {
                         let id2 = id.clone();
+                        let title = self.site_title_of(&id);
                         div()
                             .mt(px(3.))
                             .flex()
                             .items_center()
                             .gap(px(8.))
-                            .child(div().flex_1().min_w_0().truncate().child(self.site_title_of(&id)))
+                            .child(div().flex_1().min_w_0().truncate().child(title.clone()))
                             .child(
-                                div()
-                                    .id(SharedString::from(format!("site-up-{i}")))
+                                crate::a11y::button(SharedString::from(format!("site.up-{id}")), format!("Move up: {title}"))
+                                    .ax_disabled(i == 0)
                                     .cursor_pointer()
                                     .text_color(if i == 0 { p.line } else { p.muted })
                                     .child("↑")
                                     .on_click(cx.listener(move |this, _, _, cx| this.site_move_thread(i, -1, cx))),
                             )
                             .child(
-                                div()
-                                    .id(SharedString::from(format!("site-down-{i}")))
+                                crate::a11y::button(SharedString::from(format!("site.down-{id}")), format!("Move down: {title}"))
+                                    .ax_disabled(i + 1 == n)
                                     .cursor_pointer()
                                     .text_color(if i + 1 == n { p.line } else { p.muted })
                                     .child("↓")
                                     .on_click(cx.listener(move |this, _, _, cx| this.site_move_thread(i, 1, cx))),
                             )
                             .child(
-                                div()
-                                    .id(SharedString::from(format!("site-remove-{i}")))
+                                crate::a11y::button(SharedString::from(format!("site.remove-{id}")), format!("Remove: {title}"))
                                     .cursor_pointer()
                                     .text_color(p.muted)
                                     .hover(|d| d.text_color(p.over))
@@ -1152,8 +1162,7 @@ impl MainView {
                         .child(div().text_color(if u.behind() { p.amber } else { p.muted }).child(line))
                         .when(u.behind(), |d| {
                             d.child(
-                                div()
-                                    .id("site-release-notes")
+                                crate::a11y::link("site.release-notes", "Release notes")
                                     .cursor_pointer()
                                     .text_color(p.accent_text())
                                     .hover(|d| d.underline())
@@ -1190,8 +1199,13 @@ impl MainView {
                 let checked = on.contains(&e.name);
                 let name = e.name.clone();
                 let compiled = e.compiled;
-                div()
-                    .id(SharedString::from(format!("site-ext-{}", e.name)))
+                crate::a11y::checkbox(
+                    SharedString::from(format!("site.ext-{}", e.name)),
+                    format!("{label} extension"),
+                    checked,
+                )
+                .ax_disabled(!compiled)
+                .when(!compiled, |d| d.aria_description("not in this build"))
                     .mt(px(8.))
                     .flex()
                     .gap(px(8.))
@@ -1205,8 +1219,11 @@ impl MainView {
                             .child(if compiled { label.to_string() } else { format!("{label} · not in this build") })
                             .when(!desc.is_empty(), |d| d.child(self.site_hint(desc, p))),
                     )
-                    .when(compiled, |d| {
-                        d.on_click(cx.listener(move |this, _, _, cx| {
+                    // Only an extension in this build can be turned on.
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                            if !compiled {
+                                return;
+                            }
                             let name = name.clone();
                             this.site_edit(cx, |s| {
                                 let list = s.form.extensions.get_or_insert_with(Vec::new);
@@ -1218,7 +1235,6 @@ impl MainView {
                                 }
                             })
                         }))
-                    })
             }))
             .into_any_element()
     }

@@ -65,7 +65,10 @@ impl MainView {
             return;
         }
         let input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("e.g. a tide pool at dusk, two crabs")
+            let mut s =
+                InputState::new(window, cx).placeholder("e.g. a tide pool at dusk, two crabs");
+            crate::a11y::text_field(&mut s, "alt.text", "Alt text");
+            s
         });
         let sub = cx.subscribe_in(&input, window, |this, _, ev, window, cx| {
             if let InputEvent::PressEnter { .. } = ev {
@@ -112,7 +115,7 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> (f32, AnyElement) {
         let p = self.palette;
-        let body = div()
+        let body = crate::a11y::group("alt.sheet", "Describe the image")
             .capture_action(cx.listener(|this, _: &Escape, window, cx| {
                 cx.stop_propagation();
                 this.close_sheet(window, cx);

@@ -138,13 +138,20 @@ impl MainView {
         [(false, "Received"), (true, "Sent")]
             .into_iter()
             .map(|(side, label)| {
-                self.chip(format!("mentions-side-{label}"), label)
-                    .debug_selector(move || format!("mentions-side-{label}"))
-                    .when(side == sent, |d| {
-                        d.border_color(p.accent).text_color(p.accent_text())
-                    })
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_mentions_side(side, cx)))
-                    .into_any_element()
+                crate::a11y::toggle(
+                    SharedString::from(format!("mentions.side-{label}")),
+                    label,
+                    side == sent,
+                )
+                .child(
+                    self.chip(format!("mentions-side-{label}"), label)
+                        .when(side == sent, |d| {
+                            d.border_color(p.accent).text_color(p.accent_text())
+                        }),
+                )
+                .debug_selector(move || format!("mentions-side-{label}"))
+                .on_click(cx.listener(move |this, _, _, cx| this.set_mentions_side(side, cx)))
+                .into_any_element()
             })
             .collect()
     }
@@ -263,16 +270,18 @@ impl MainView {
                     .flex_1()
                     .min_w_0()
                     .child(
-                        div()
-                            .id(SharedString::from(format!("sent-post-{i}")))
-                            .truncate()
-                            .font_weight(FontWeight::MEDIUM)
-                            .cursor_pointer()
-                            .hover(|d| d.text_color(p.accent_text()))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.open_own_post(&post, window, cx)
-                            }))
-                            .child(self.sent_post_label(o)),
+                        crate::a11y::link(
+                            SharedString::from(format!("sent.post-{i}")),
+                            self.sent_post_label(o),
+                        )
+                        .truncate()
+                        .font_weight(FontWeight::MEDIUM)
+                        .cursor_pointer()
+                        .hover(|d| d.text_color(p.accent_text()))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.open_own_post(&post, window, cx)
+                        }))
+                        .child(self.sent_post_label(o)),
                     )
                     .child(
                         div()
@@ -281,14 +290,16 @@ impl MainView {
                             .text_size(px(11.5))
                             .text_color(p.muted)
                             .child(
-                                div()
-                                    .id(SharedString::from(format!("sent-target-{i}")))
-                                    .min_w_0()
-                                    .truncate()
-                                    .cursor_pointer()
-                                    .hover(|d| d.text_color(p.accent_text()))
-                                    .on_click(move |_, _, cx| cx.open_url(&target))
-                                    .child(format!("→ {}", o.target)),
+                                crate::a11y::link(
+                                    SharedString::from(format!("sent.target-{i}")),
+                                    o.target.clone(),
+                                )
+                                .min_w_0()
+                                .truncate()
+                                .cursor_pointer()
+                                .hover(|d| d.text_color(p.accent_text()))
+                                .on_click(move |_, _, cx| cx.open_url(&target))
+                                .child(format!("→ {}", o.target)),
                             )
                             .child(div().flex_none().child(format!("· {}", sent_detail(o)))),
                     )
@@ -314,10 +325,14 @@ impl MainView {
             .clone();
         let busy = self.contacts.sent.replying.as_deref() == Some(mention_id);
         Some(
-            self.chip(
+            crate::a11y::button(
+                SharedString::from(format!("mentions.reply-{mention_id}")),
+                "Reply",
+            )
+            .child(self.chip(
                 format!("reply-{mention_id}"),
                 if busy { "Looking…" } else { "Reply" },
-            )
+            ))
             .tooltip(|_, cx| {
                 cx.new(|_| {
                     super::super::Tip("Reply to their post (when your blyg holds it)".into())

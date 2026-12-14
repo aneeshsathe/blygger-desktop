@@ -8,6 +8,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{Ask, Notice, ShowExtensions};
+use crate::a11y::A11y as _;
 use crate::app::{MainView, TITLEBAR_H};
 
 /// What a palette row does.
@@ -507,20 +508,22 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let overlay = self.ext.overlay.as_ref()?;
-        let (width, content) = match overlay {
+        let (width, title) = match overlay {
+            Overlay::Palette { .. } => (440., "Extensions".to_string()),
+            Overlay::Consent { name, .. } => (500., format!("{name} wants permission")),
+            Overlay::Manage { .. } => (540., "Manage extensions".to_string()),
+        };
+        let content = match overlay {
             Overlay::Palette {
                 rows,
                 selected,
                 focus,
                 scroll,
-            } => (
-                440.,
-                self.render_ext_palette(rows, *selected, focus, scroll, cx),
-            ),
+            } => self.render_ext_palette(rows, *selected, focus, scroll, cx),
             Overlay::Consent {
                 name, caps, focus, ..
-            } => (500., self.render_consent(name, caps, focus, cx)),
-            Overlay::Manage { focus } => (540., self.render_manage(focus, cx)),
+            } => self.render_consent(name, caps, focus, cx),
+            Overlay::Manage { focus } => self.render_manage(focus, cx),
         };
         let gen_ = self.ext.overlay_gen;
         Some(
@@ -534,8 +537,7 @@ impl MainView {
                 .justify_center()
                 .items_start()
                 .child(crate::app::delight::sheet_in(
-                    div()
-                        .id("ext-sheet")
+                    crate::a11y::dialog("ext.sheet", title)
                         .debug_selector(|| "ext-sheet".into())
                         .occlude()
                         .w(px(width))
@@ -573,8 +575,17 @@ impl MainView {
     }
 
     fn ext_key_hint(&self, k: &'static str, label: &'static str) -> Div {
-        div()
-            .flex()
+        self.ext_key_hint_in(div(), k, label)
+    }
+
+    /// [`Self::ext_key_hint`] drawn in `d` (a button the call site built).
+    fn ext_key_hint_in<E: Styled + ParentElement>(
+        &self,
+        d: E,
+        k: &'static str,
+        label: &'static str,
+    ) -> E {
+        d.flex()
             .items_center()
             .gap(px(5.))
             .child(self.ext_kbd(k))
@@ -610,8 +621,9 @@ impl MainView {
         let list = rows.iter().enumerate().map(|(i, r)| {
             let on = i == selected;
             let last = r.action == RowAction::Manage;
-            div()
-                .id(("ext-pal", i))
+            crate::a11y::row(("ext.palette-row", i), r.label.clone(), on)
+                .in_set(i, rows.len())
+                .keyboard_cursor(on)
                 .debug_selector(move || format!("ext-pal-{i}"))
                 .flex()
                 .items_center()
@@ -653,7 +665,9 @@ impl MainView {
                 }))
         });
         let empty = rows.len() == 1;
-        div()
+        // The group holds the keyboard, so the list's cursor row is the
+        // accessibility focus (`A11y::keyboard_cursor`).
+        crate::a11y::group("ext.palette", "Extensions")
             .flex()
             .flex_col()
             .min_h_0()
@@ -665,8 +679,7 @@ impl MainView {
             }))
             .child(Self::ext_heading("Extensions").flex_none())
             .child(
-                div()
-                    .id("ext-pal-list")
+                crate::a11y::list("ext.palette-list", "Extension commands")
                     .debug_selector(|| "ext-pal-list".into())
                     .flex_shrink(1.)
                     .min_h_0()
@@ -713,46 +726,49 @@ impl MainView {
         let theme = &*self.theme;
         let rows = caps.iter().enumerate().map(|(i, (c, on))| {
             let on = *on;
-            div()
-                .id(("ext-cap", i))
-                .debug_selector(move || format!("ext-cap-{i}"))
-                .flex()
-                .items_start()
-                .gap(px(8.))
-                .py(px(4.))
-                .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| this.ext_toggle_cap(i, cx)))
-                .child(
-                    div()
-                        .flex_none()
-                        .mt(px(1.))
-                        .size(px(15.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .map(|d| crate::theme_ext::chip(d, theme, on))
-                        .text_size(px(11.))
-                        .when(on, |d| d.bg(p.pick()))
-                        .child(if on { "✓" } else { "" }),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .line_height(relative(1.4))
-                        .when(!on, |d| d.text_color(p.muted))
-                        .child(super::words::cap_words(c, self.ext_tour_dir())),
-                )
-                .child(
-                    div()
-                        .flex_none()
-                        .text_size(px(10.5))
-                        .text_color(p.muted)
-                        .child(format!("{}", i + 1)),
-                )
+            crate::a11y::checkbox(
+                ("ext.cap", i),
+                super::words::cap_words(c, self.ext_tour_dir()),
+                on,
+            )
+            .debug_selector(move || format!("ext-cap-{i}"))
+            .flex()
+            .items_start()
+            .gap(px(8.))
+            .py(px(4.))
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _, _, cx| this.ext_toggle_cap(i, cx)))
+            .child(
+                div()
+                    .flex_none()
+                    .mt(px(1.))
+                    .size(px(15.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .map(|d| crate::theme_ext::chip(d, theme, on))
+                    .text_size(px(11.))
+                    .when(on, |d| d.bg(p.pick()))
+                    .child(if on { "✓" } else { "" }),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .line_height(relative(1.4))
+                    .when(!on, |d| d.text_color(p.muted))
+                    .child(super::words::cap_words(c, self.ext_tour_dir())),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .text_size(px(10.5))
+                    .text_color(p.muted)
+                    .child(format!("{}", i + 1)),
+            )
         });
         let none = caps.iter().all(|c| !c.1);
-        div()
+        crate::a11y::group("ext.consent", "Permissions")
             .track_focus(focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 let k = ev.keystroke.key.as_str();
@@ -782,8 +798,10 @@ impl MainView {
             .child(
                 self.ext_keys_row()
                     .child(
-                        self.ext_key_hint("⏎", if none { "not now" } else { "allow" })
-                            .id("ext-allow")
+                        crate::a11y::button("ext.allow", if none { "Not now" } else { "Allow" })
+                            .map(|d| {
+                                self.ext_key_hint_in(d, "⏎", if none { "not now" } else { "allow" })
+                            })
                             .debug_selector(|| "ext-allow".into())
                             .cursor_pointer()
                             .when(!none, |d| d.text_color(p.accent_text()))
@@ -792,8 +810,8 @@ impl MainView {
                             ),
                     )
                     .child(
-                        self.ext_key_hint("esc", "not now")
-                            .id("ext-not-now")
+                        crate::a11y::button("ext.not-now", "Not now")
+                            .map(|d| self.ext_key_hint_in(d, "esc", "not now"))
                             .debug_selector(|| "ext-not-now".into())
                             .cursor_pointer()
                             .on_click(
@@ -801,8 +819,8 @@ impl MainView {
                             ),
                     )
                     .child(
-                        self.ext_key_hint(crate::keymap::hint("⌘⌫"), "turn off")
-                            .id("ext-turn-off")
+                        crate::a11y::button("ext.turn-off", "Turn off")
+                            .map(|d| self.ext_key_hint_in(d, crate::keymap::hint("⌘⌫"), "turn off"))
                             .debug_selector(|| "ext-turn-off".into())
                             .cursor_pointer()
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -821,19 +839,6 @@ impl MainView {
             Some(h) => (h.status(), h.diagnostics()),
             None => (vec![], vec![]),
         };
-        let chip = |id: String, label: &'static str| {
-            div()
-                .id(SharedString::from(id.clone()))
-                .debug_selector(move || id.clone())
-                .flex_none()
-                .px(px(8.))
-                .py(px(1.))
-                .map(|d| crate::theme_ext::chip(d, theme, false))
-                .text_size(px(11.5))
-                .cursor_pointer()
-                .hover(|s| s.bg(p.hover()))
-                .child(label)
-        };
         let caps_line = |text: String| {
             div()
                 .text_size(px(11.5))
@@ -844,7 +849,7 @@ impl MainView {
         let tour_dir = self.ext_tour_dir();
         let cards = status.into_iter().map(|s| {
             let (word, good) = state_word(&s.state);
-            let actions = self.ext_manage_actions(&s, &chip, cx);
+            let actions = self.ext_manage_actions(&s, cx);
             div()
                 .py(px(8.))
                 .border_b_1()
@@ -913,7 +918,7 @@ impl MainView {
                     )
                 })
         });
-        div()
+        crate::a11y::group("ext.manage", "Extensions")
             .track_focus(focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 if matches!(ev.keystroke.key.as_str(), "escape" | "enter") {
@@ -948,8 +953,8 @@ impl MainView {
             )
             .child(
                 self.ext_keys_row().child(
-                    self.ext_key_hint("esc", "close")
-                        .id("ext-manage-close")
+                    crate::a11y::button("ext.manage-close", "Close")
+                        .map(|d| self.ext_key_hint_in(d, "esc", "close"))
                         .cursor_pointer()
                         .on_click(cx.listener(|this, _, window, cx| this.ext_close(window, cx))),
                 ),
@@ -963,40 +968,56 @@ impl MainView {
     fn ext_manage_actions(
         &self,
         s: &blyg_ext::ExtensionStatus,
-        chip: &dyn Fn(String, &'static str) -> Stateful<Div>,
         cx: &Context<Self>,
     ) -> Vec<Stateful<Div>> {
         let mut actions = vec![];
         let n = s.name.clone();
         if !s.enabled {
-            actions.push(chip(format!("ext-on-{n}"), "Turn on").on_click(
+            actions.push(self.ext_chip(format!("ext-on-{n}"), "Turn on").on_click(
                 cx.listener(move |this, _, window, cx| this.ext_turn_on(&n, window, cx)),
             ));
         } else {
             if !s.missing.is_empty() {
                 let n = n.clone();
-                actions.push(
-                    chip(format!("ext-allow-{n}"), "Allow…").on_click(cx.listener(
-                        move |this, _, window, cx| {
-                            this.ext.overlay = None;
-                            this.ext_ask_again(&n, window, cx);
-                        },
-                    )),
-                );
+                actions.push(self.ext_chip(format!("ext-allow-{n}"), "Allow…").on_click(
+                    cx.listener(move |this, _, window, cx| {
+                        this.ext.overlay = None;
+                        this.ext_ask_again(&n, window, cx);
+                    }),
+                ));
             }
-            actions.push(chip(format!("ext-off-{n}"), "Turn off").on_click(
+            actions.push(self.ext_chip(format!("ext-off-{n}"), "Turn off").on_click(
                 cx.listener(move |this, _, window, cx| this.ext_turn_off(&n, false, window, cx)),
             ));
         }
         if !s.granted.is_empty() {
             let n = s.name.clone();
             actions.push(
-                chip(format!("ext-forget-{n}"), "Forget permissions").on_click(
-                    cx.listener(move |this, _, window, cx| this.ext_turn_off(&n, true, window, cx)),
-                ),
+                self.ext_chip(format!("ext-forget-{n}"), "Forget permissions")
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.ext_turn_off(&n, true, window, cx)
+                    })),
             );
         }
         actions
+    }
+}
+
+impl MainView {
+    /// A Manage card's button. Its debug selector is `id`; its AX id
+    /// reads `ext.<rest>` (`ext-on-x` is `ext.on-x`).
+    fn ext_chip(&self, id: String, label: &'static str) -> Stateful<Div> {
+        let p = self.palette;
+        crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), label)
+            .debug_selector(move || id.clone())
+            .flex_none()
+            .px(px(8.))
+            .py(px(1.))
+            .map(|d| crate::theme_ext::chip(d, &self.theme, false))
+            .text_size(px(11.5))
+            .cursor_pointer()
+            .hover(|s| s.bg(p.hover()))
+            .child(label)
     }
 }
 
@@ -1055,18 +1076,20 @@ impl MainView {
                             .child(v.path.clone()),
                     )
                     .child(
-                        div()
-                            .id(("ext-vault-remove", i))
-                            .debug_selector(move || format!("ext-vault-remove-{i}"))
-                            .flex_none()
-                            .text_size(px(11.5))
-                            .text_color(p.muted)
-                            .cursor_pointer()
-                            .hover(|s| s.underline().text_color(p.ink))
-                            .child("Remove")
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.ext_remove_vault(&key, window, cx)
-                            })),
+                        crate::a11y::button(
+                            SharedString::from(format!("ext.vault-remove-{}", v.key)),
+                            format!("Remove {}", v.title),
+                        )
+                        .debug_selector(move || format!("ext-vault-remove-{i}"))
+                        .flex_none()
+                        .text_size(px(11.5))
+                        .text_color(p.muted)
+                        .cursor_pointer()
+                        .hover(|s| s.underline().text_color(p.ink))
+                        .child("Remove")
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| this.ext_remove_vault(&key, window, cx),
+                        )),
                     )
                     .into_any_element()
             })
@@ -1081,8 +1104,7 @@ impl MainView {
                 .children(rows)
                 .child(
                     div().flex().child(
-                        div()
-                            .id("ext-vault")
+                        crate::a11y::button("ext.vault-add", "Add folder…")
                             .debug_selector(|| "ext-vault".into())
                             .px(px(10.))
                             .py(px(3.))

@@ -189,10 +189,6 @@ pub fn toggle(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool
 }
 
 /// A checkbox in a form or a settings row.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the settings rows (HIG 01:A6)")
-)]
 pub fn checkbox(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -202,10 +198,6 @@ pub fn checkbox(
 }
 
 /// A switch: a setting that takes effect at once.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the settings rows (HIG 01:A6)")
-)]
 pub fn switch(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool) -> Stateful<Div> {
     control(id, Role::Switch, label).aria_toggled(toggled(on))
 }
@@ -213,7 +205,6 @@ pub fn switch(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool
 /// A disclosure control (a folder's triangle): expanded or collapsed. Named
 /// by data (a folder's name). macOS doesn't publish `expanded`, so the
 /// state is in the description too.
-#[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
 pub fn disclosure(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -225,10 +216,6 @@ pub fn disclosure(
 }
 
 /// A link: it goes somewhere (a post, a blyg, a web page).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the reading area (HIG 01:A6)")
-)]
 pub fn link(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::Link, data_name(text))
 }
@@ -237,7 +224,6 @@ pub fn link(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful
 /// reads [`UNTITLED`]). Say where it is with [`A11y::in_set`]; only the
 /// list that holds the keyboard marks its cursor ([`A11y::keyboard_cursor`]).
 /// Key it by its entity, `("posts.row", post_id)`, not by its index.
-#[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
 pub fn row(
     id: impl Into<ElementId>,
     title: impl Into<SharedString>,
@@ -247,10 +233,6 @@ pub fn row(
 }
 
 /// A tab of a [`tab_list`], named by data (a profile's, a vault's name).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the view switcher (HIG 01:A2)")
-)]
 pub fn tab(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -283,10 +265,6 @@ pub fn tree_item(
 }
 
 /// An item of a [`menu`], named by data (a trail's, a folder's name).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the popover menus (HIG 01:A4)")
-)]
 pub fn menu_item(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::MenuItem, data_name(label))
 }
@@ -306,16 +284,11 @@ pub fn splitter(
 
 /// A list whose rows can be selected (the posts list, the reading list):
 /// a list box, so its [`row`]s' selection is the list's.
-#[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
 pub fn list(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::ListBox, label)
 }
 
 /// A row of [`tab`]s.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the view switcher (HIG 01:A2)")
-)]
 pub fn tab_list(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::TabList, label)
 }
@@ -330,19 +303,11 @@ pub fn tree(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Statefu
 }
 
 /// A popover menu of [`menu_item`]s.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the popover menus (HIG 01:A4)")
-)]
 pub fn menu(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::Menu, label)
 }
 
 /// A named group of controls.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the area PRs (HIG 01:A2–A6)")
-)]
 pub fn group(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::Group, label)
 }
@@ -369,7 +334,6 @@ pub fn heading(
 
 /// A sheet or dialog, named by its title (data), and modal. It uses the
 /// element's one [`Ax`]: don't call [`A11y::ax`] on it again.
-#[cfg_attr(not(test), expect(dead_code, reason = "for the sheets (HIG 01:A4)"))]
 pub fn dialog(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::Dialog, data_name(title)).ax(Ax::default().modal())
 }
@@ -395,7 +359,6 @@ pub fn status(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Statef
 /// beside a label that already names it). It has no id and no role, which
 /// is how GPUI leaves an element out of the tree. To hide a subtree whose
 /// children have roles, use [`Ax::hidden`] on an element that is in it.
-#[cfg_attr(not(test), expect(dead_code, reason = "for the ornaments (HIG 01:A8)"))]
 pub fn decorative() -> Div {
     div()
 }
@@ -462,7 +425,6 @@ impl Ax {
         self
     }
     /// Left out, with its subtree.
-    #[cfg_attr(not(test), expect(dead_code, reason = "for the ornaments (HIG 01:A8)"))]
     pub fn hidden(mut self) -> Self {
         self.hidden = true;
         self
@@ -526,7 +488,6 @@ pub trait A11y: StatefulInteractiveElement + Sized {
 
     /// Where a row, a tab or a tree item is: `index` counts from 0, as
     /// list code does; `count` is the whole set, not only what's drawn.
-    #[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
     fn in_set(self, index: usize, count: usize) -> Self {
         debug_assert!(index < count, "a11y: item {index} of a set of {count}");
         self.aria_position_in_set(index + 1).aria_size_of_set(count)
@@ -538,7 +499,6 @@ pub trait A11y: StatefulInteractiveElement + Sized {
     /// needs an id and a role (it must be in the tree). One per frame:
     /// GPUI panics in debug builds when two claim it. (Named so, not
     /// `cursor`, which is `Styled`'s pointer.)
-    #[cfg_attr(not(test), expect(dead_code, reason = "for the lists (HIG 01:A3)"))]
     fn keyboard_cursor(self, on: bool) -> Self {
         if on {
             self.aria_active_descendant()
@@ -589,3 +549,34 @@ pub trait HitTarget: Styled + InteractiveElement + Sized {
 }
 
 impl<E: Styled + InteractiveElement> HitTarget for E {}
+
+// --- panels wave ---
+
+/// Names a text field (HIG 01:A5) on the editor's own node: its role (a
+/// one-line or a multi-line text input), its label (the visible caption,
+/// or what the field is for) and its AX id (`area.thing`). Call it where
+/// the field's state is made. A masked field (a key, a token) never gives
+/// its value.
+pub fn text_field<M: gpui_kit::base::input::InputModeKind>(
+    state: &mut gpui_kit::base::input::InputBaseState<M>,
+    id: &str,
+    label: impl Into<SharedString>,
+) {
+    let label = label.into();
+    debug_assert!(
+        names_something(&label),
+        "a11y: the field label {label:?} names nothing"
+    );
+    let role = if state.is_multi_line() {
+        Role::MultilineTextInput
+    } else {
+        Role::TextInput
+    };
+    let masked = state.presentation().is_masked();
+    state.set_accessibility(
+        gpui_kit::base::input::InputAccessibility::new(Some(role))
+            .with_label(Some(label))
+            .with_accessibility_id(Some(SharedString::from(id.to_string())))
+            .with_value_exposed(!masked),
+    );
+}

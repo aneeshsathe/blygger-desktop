@@ -2099,9 +2099,8 @@ impl MainView {
                 .text_size(px(12.))
                 .child(k)
         };
-        let link = |id: &'static str, label: String| {
-            div()
-                .id(id)
+        let link = |id: &'static str, name: &'static str, label: String| {
+            crate::a11y::button(id, name)
                 .flex()
                 .items_center()
                 .gap(px(5.))
@@ -2150,8 +2149,8 @@ impl MainView {
                 .into_any_element()
         };
 
-        let card = div()
-            .id("tutorial-card")
+        // Not modal: the tour is walked in the window around it.
+        let card = crate::a11y::group("tutorial.card", title.clone())
             .debug_selector(|| "tutorial-card".into())
             .occlude()
             .absolute()
@@ -2203,8 +2202,7 @@ impl MainView {
                         }
                     )))
                     .child(
-                        div()
-                            .id("tutorial-end")
+                        crate::a11y::button("tutorial.end", "End tour")
                             .flex_none()
                             .whitespace_nowrap()
                             .cursor_pointer()
@@ -2251,7 +2249,7 @@ impl MainView {
                     .flex()
                     .flex_col()
                     .gap(px(8.))
-                    .child(self.render_tutorial_checkbox("tutorial-on-launch", cx))
+                    .child(self.render_tutorial_checkbox("tutorial.on-launch", cx))
                     .child(
                         div()
                             .flex()
@@ -2263,7 +2261,8 @@ impl MainView {
                             .when(pos > 0 && !end_card, |d| {
                                 d.child(
                                     link(
-                                        "tutorial-back",
+                                        "tutorial.back",
+                                        "Back",
                                         crate::keymap::hint("‹ Back  ⌥⌘←").into(),
                                     )
                                     .on_click(cx.listener(
@@ -2274,16 +2273,21 @@ impl MainView {
                             // An end card: another tour, or done.
                             .when(end_card, |d| {
                                 d.child(
-                                    link("tutorial-tours", "‹ Back to the tours".into())
-                                        .debug_selector(|| "tutorial-tours".into())
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.tour_chooser(window, cx)
-                                        })),
+                                    link(
+                                        "tutorial.tours",
+                                        "Back to the tours",
+                                        "‹ Back to the tours".into(),
+                                    )
+                                    .debug_selector(|| "tutorial-tours".into())
+                                    .on_click(cx.listener(
+                                        |this, _, window, cx| this.tour_chooser(window, cx),
+                                    )),
                                 )
                             })
                             .child(
                                 link(
-                                    "tutorial-next",
+                                    "tutorial.next",
+                                    if last { "Done" } else { "Next" },
                                     if last {
                                         crate::keymap::hint("Done  ⌥⌘→").into()
                                     } else {
@@ -2372,9 +2376,8 @@ impl MainView {
         // newest entry, for a patch release), on the docs site.
         let notes = crate::update::release_notes_url(&super::whats_new::running_version());
         let has_new_step = t.news.iter().any(|r| r.first_step.is_some());
-        let button = |id: &'static str, label: &'static str, strong: bool| {
-            div()
-                .id(id)
+        let button = |id: &'static str, name: &'static str, label: &'static str, strong: bool| {
+            crate::a11y::button(id, name)
                 .px(px(11.))
                 .py(px(5.))
                 .rounded_full()
@@ -2385,8 +2388,7 @@ impl MainView {
                 .hover(|s| s.border_color(p.accent))
                 .child(label)
         };
-        let card = div()
-            .id("whats-new")
+        let card = crate::a11y::dialog("whats.new", format!("What's new in Burrow {version}"))
             .track_focus(&self.onboarding.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 match ev.keystroke.key.as_str() {
@@ -2430,8 +2432,7 @@ impl MainView {
                     }),
             )
             .child(
-                div()
-                    .id("whats-new-notes")
+                crate::a11y::link("whats.new-notes", "Read the release notes")
                     .mt(px(8.))
                     .cursor_pointer()
                     .text_color(p.accent_text())
@@ -2450,18 +2451,28 @@ impl MainView {
                     .gap(px(8.))
                     .text_size(px(12.))
                     .child(
-                        button("whats-new-skip", "Skip tutorial  esc", false).on_click(
+                        button(
+                            "whats.new-skip",
+                            "Skip tutorial",
+                            "Skip tutorial  esc",
+                            false,
+                        )
+                        .on_click(
                             cx.listener(|this, _, window, cx| this.finish_tutorial(window, cx)),
                         ),
                     )
                     .child(div().flex_1())
-                    .child(button("whats-new-tour", "Choose a tour…", false).on_click(
-                        cx.listener(|this, _, window, cx| this.whats_new_go(false, window, cx)),
-                    ))
+                    .child(
+                        button("whats.new-tour", "Choose a tour…", "Choose a tour…", false)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.whats_new_go(false, window, cx)
+                            })),
+                    )
                     .when(has_new_step, |d| {
                         d.child(
                             button(
-                                "whats-new-start",
+                                "whats.new-start",
+                                "Show me what's new",
                                 crate::keymap::hint("Show me what's new  ⏎"),
                                 true,
                             )
@@ -2542,8 +2553,7 @@ impl MainView {
                    ticked: bool,
                    primary: bool| {
             let count = tour.steps.len();
-            div()
-                .id(SharedString::from(id.clone()))
+            crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), tour.title)
                 .debug_selector(move || id)
                 .flex()
                 .items_center()
@@ -2662,8 +2672,7 @@ impl MainView {
     /// or an end card's "Back to the tours".
     fn render_tour_chooser(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette;
-        let card = div()
-            .id("tour-chooser")
+        let card = crate::a11y::dialog("tour.chooser", "Take a tour")
             .debug_selector(|| "tour-chooser".into())
             .track_focus(&self.onboarding.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
@@ -2717,8 +2726,7 @@ impl MainView {
                     .items_center()
                     .text_size(px(12.))
                     .child(
-                        div()
-                            .id("tour-skip")
+                        crate::a11y::button("tour.skip", "Skip")
                             .px(px(11.))
                             .py(px(5.))
                             .rounded_full()

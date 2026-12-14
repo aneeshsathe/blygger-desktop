@@ -8,6 +8,7 @@
 use blyg_core::upkeep::{Interaction, Page, Thumb, row_label};
 
 use super::*;
+use crate::a11y::A11y as _;
 
 /// The sheet's three lists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -318,29 +319,33 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> (f32, AnyElement) {
         let p = self.palette;
-        let tabs = div().flex().gap(px(6.)).children(Tab::ALL.map(|t| {
-            let on = t == s.tab;
-            crate::theme_ext::chip(
-                div().id(SharedString::from(format!("signals-tab-{t:?}"))),
-                &self.theme,
-                on,
-            )
-            .debug_selector(move || format!("signals-tab-{t:?}"))
-            .px(px(10.))
-            .py(px(3.))
-            .text_size(px(12.))
-            .cursor_pointer()
-            .when(!on, |d| d.text_color(p.muted))
-            .child(t.label())
-            .on_click(cx.listener(move |this, _, _, cx| this.signals_tab(t, cx)))
-        }));
+        let tabs = crate::a11y::tab_list("signals.tabs", "Signals")
+            .flex()
+            .gap(px(6.))
+            .children(Tab::ALL.into_iter().enumerate().map(|(i, t)| {
+                let on = t == s.tab;
+                crate::a11y::tab(
+                    SharedString::from(format!("signals.tab-{t:?}")),
+                    t.label(),
+                    on,
+                )
+                .in_set(i, Tab::ALL.len())
+                .map(|d| crate::theme_ext::chip(d, &self.theme, on))
+                .debug_selector(move || format!("signals-tab-{t:?}"))
+                .px(px(10.))
+                .py(px(3.))
+                .text_size(px(12.))
+                .cursor_pointer()
+                .when(!on, |d| d.text_color(p.muted))
+                .child(t.label())
+                .on_click(cx.listener(move |this, _, _, cx| this.signals_tab(t, cx)))
+            }));
         let list: AnyElement = match s.list(s.tab) {
             None | Some(Fetch::Loading) => self.upkeep_note("Loading…"),
             Some(Fetch::Failed(e)) => self.upkeep_note(format!("Couldn't load your signals: {e}")),
             Some(Fetch::Ready(l)) if l.rows.is_empty() => self.upkeep_note(s.tab.empty()),
             Some(Fetch::Ready(l)) => {
-                let mut list = div()
-                    .id("signals-list")
+                let mut list = crate::a11y::list("signals.list", s.tab.label())
                     .max_h(px(380.))
                     .overflow_y_scroll()
                     .flex()
@@ -356,41 +361,49 @@ impl MainView {
                     sub.push(blyg_core::upkeep::host(&r.origin));
                     sub.push(crate::vm::relative_time(&r.at, self.now));
                     list = list.child(
-                        div()
-                            .id(SharedString::from(format!("signal-row-{i}")))
-                            .debug_selector(move || format!("signal-row-{i}"))
-                            .px(px(8.))
-                            .py(px(5.))
-                            .rounded(px(6.))
-                            .cursor_pointer()
-                            .when(selected, |d| d.bg(p.sel))
-                            .hover(|d| d.bg(p.sel))
-                            .child(
-                                div()
-                                    .truncate()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(if selected { p.sel_ink } else { p.ink })
-                                    .child(r.label.clone()),
-                            )
-                            .child(
-                                div()
-                                    .truncate()
-                                    .text_size(px(11.5))
-                                    .text_color(muted)
-                                    .child(sub.join(" · ")),
-                            )
-                            .on_click(cx.listener(move |this, _, window, cx| {
+                        crate::a11y::row(
+                            SharedString::from(format!("signals.row-{i}")),
+                            r.label.clone(),
+                            selected,
+                        )
+                        .in_set(i, l.rows.len())
+                        .keyboard_cursor(selected)
+                        .debug_selector(move || format!("signal-row-{i}"))
+                        .px(px(8.))
+                        .py(px(5.))
+                        .rounded(px(6.))
+                        .cursor_pointer()
+                        .when(selected, |d| d.bg(p.sel))
+                        .hover(|d| d.bg(p.sel))
+                        .child(
+                            div()
+                                .truncate()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(if selected { p.sel_ink } else { p.ink })
+                                .child(r.label.clone()),
+                        )
+                        .child(
+                            div()
+                                .truncate()
+                                .text_size(px(11.5))
+                                .text_color(muted)
+                                .child(sub.join(" · ")),
+                        )
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| {
                                 if let Some(s) = this.signals_sheet() {
                                     s.sel = i;
                                 }
                                 this.open_signal(window, cx)
-                            })),
+                            },
+                        )),
                     );
                 }
                 if l.next.is_some() {
                     list = list.child(
                         div().pt(px(6.)).child(
-                            self.upkeep_chip("signals-more", "Load more", !s.more)
+                            crate::a11y::button("signals.more", "Load more")
+                                .map(|d| self.upkeep_chip_style(d, "Load more", !s.more))
                                 .on_click(cx.listener(|this, _, _, cx| this.signals_more(cx))),
                         ),
                     );
@@ -398,7 +411,7 @@ impl MainView {
                 list.into_any_element()
             }
         };
-        let body = div()
+        let body = crate::a11y::group("signals.sheet", "Signals")
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 this.signals_sheet_key(ev, window, cx)

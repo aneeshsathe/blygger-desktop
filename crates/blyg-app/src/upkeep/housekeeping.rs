@@ -360,15 +360,18 @@ impl MainView {
         let theme = &*self.theme;
         let chip = |id: String, label: String, on: bool| {
             let sel = id.clone();
-            div()
-                .id(SharedString::from(id))
-                .debug_selector(move || sel.clone())
-                .px(px(10.))
-                .py(px(3.))
-                .map(|d| crate::theme_ext::chip(d, theme, on))
-                .cursor_pointer()
-                .hover(|s| s.border_color(p.accent).bg(p.hover()))
-                .child(label)
+            crate::a11y::toggle(
+                SharedString::from(id.replacen('-', ".", 1)),
+                label.clone(),
+                on,
+            )
+            .debug_selector(move || sel.clone())
+            .px(px(10.))
+            .py(px(3.))
+            .map(|d| crate::theme_ext::chip(d, theme, on))
+            .cursor_pointer()
+            .hover(|s| s.border_color(p.accent).bg(p.hover()))
+            .child(label)
         };
         let muted = |s: String| {
             div()
@@ -503,20 +506,26 @@ impl MainView {
                     .flex_wrap()
                     .gap(px(6.))
                     .child(
-                        self.upkeep_chip(
-                            "refs-refresh-all",
-                            if s.busy || s.hk.busy {
-                                "Refreshing…"
-                            } else {
-                                "Refresh All"
-                            },
-                            any && !s.busy && !s.hk.busy,
-                        )
-                        .debug_selector(|| "refs-refresh-all".into())
-                        .on_click(cx.listener(|this, _, window, cx| this.refresh_all(window, cx))),
+                        crate::a11y::button("refs.refresh-all", "Refresh All")
+                            .map(|d| {
+                                self.upkeep_chip_style(
+                                    d,
+                                    if s.busy || s.hk.busy {
+                                        "Refreshing…"
+                                    } else {
+                                        "Refresh All"
+                                    },
+                                    any && !s.busy && !s.hk.busy,
+                                )
+                            })
+                            .debug_selector(|| "refs-refresh-all".into())
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.refresh_all(window, cx)),
+                            ),
                     )
                     .child(
-                        self.upkeep_chip("refs-run-now", "Run now", !s.hk.busy)
+                        crate::a11y::button("refs.run-now", "Run now")
+                            .map(|d| self.upkeep_chip_style(d, "Run now", !s.hk.busy))
                             .debug_selector(|| "refs-run-now".into())
                             .tooltip(|_, cx| {
                                 cx.new(|_| {
@@ -539,24 +548,27 @@ impl MainView {
             Fetch::Ready(l) => {
                 let open = s.hk.runs_open;
                 el = el.child(
-                    div()
-                        .id("refs-last-run")
-                        .debug_selector(|| "refs-last-run".into())
-                        .cursor_pointer()
-                        .text_size(px(11.5))
-                        .text_color(p.ink)
-                        .hover(|d| d.text_color(p.accent_text()))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            if let Some(s) = this.refs_sheet() {
-                                s.hk.runs_open = !s.hk.runs_open;
-                            }
-                            cx.notify();
-                        }))
-                        .child(format!(
-                            "{} Last run: {}",
-                            if open { "▾" } else { "▸" },
-                            refs::run_line(&l[0])
-                        )),
+                    crate::a11y::disclosure(
+                        "refs.last-run",
+                        format!("Last run: {}", refs::run_line(&l[0])),
+                        open,
+                    )
+                    .debug_selector(|| "refs-last-run".into())
+                    .cursor_pointer()
+                    .text_size(px(11.5))
+                    .text_color(p.ink)
+                    .hover(|d| d.text_color(p.accent_text()))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if let Some(s) = this.refs_sheet() {
+                            s.hk.runs_open = !s.hk.runs_open;
+                        }
+                        cx.notify();
+                    }))
+                    .child(format!(
+                        "{} Last run: {}",
+                        if open { "▾" } else { "▸" },
+                        refs::run_line(&l[0])
+                    )),
                 );
                 if open {
                     el = el.child(
@@ -657,17 +669,21 @@ impl MainView {
                             .flex()
                             .gap(px(6.))
                             .child(
-                                self.upkeep_chip(format!("refs-flag-fine-{i}"), "Fine", true)
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.refs_dismiss(id.clone(), cx)
-                                    })),
+                                crate::a11y::button(
+                                    SharedString::from(format!("refs.flag-fine-{i}")),
+                                    "Fine",
+                                )
+                                .map(|d| self.upkeep_chip_style(d, "Fine", true))
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| this.refs_dismiss(id.clone(), cx),
+                                )),
                             )
                             .child(
-                                self.upkeep_chip(
-                                    format!("refs-flag-open-{i}"),
+                                crate::a11y::button(
+                                    SharedString::from(format!("refs.flag-open-{i}")),
                                     "Open the thread",
-                                    true,
                                 )
+                                .map(|d| self.upkeep_chip_style(d, "Open the thread", true))
                                 .on_click(cx.listener(
                                     move |this, _, window, cx| {
                                         this.refs_open_thread(&sid, window, cx)
@@ -745,18 +761,22 @@ impl MainView {
                 .flex_wrap()
                 .gap(px(6.))
                 .child(
-                    self.upkeep_chip(
-                        format!("refs-pick-{i}"),
-                        if picked { "☑ picked" } else { "☐ pick" },
-                        true,
+                    crate::a11y::checkbox(
+                        SharedString::from(format!("refs.pick-{i}")),
+                        "Pick",
+                        picked,
                     )
+                    .map(|d| {
+                        self.upkeep_chip_style(d, if picked { "☑ picked" } else { "☐ pick" }, true)
+                    })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         this.refs_toggle_pick(pick_sid.clone(), cx)
                     })),
                 )
                 .child(
-                    self.upkeep_chip(format!("refs-notice-{i}"), "Notice", !s.hk.busy)
+                    crate::a11y::button(SharedString::from(format!("refs.notice-{i}")), "Notice")
+                        .map(|d| self.upkeep_chip_style(d, "Notice", !s.hk.busy))
                         .tooltip(|_, cx| {
                             cx.new(|_| {
                                 reading::Tip(
@@ -773,7 +793,8 @@ impl MainView {
                 )
                 .when(!marked, |d| {
                     d.child(
-                        self.upkeep_chip(format!("refs-mark-{i}"), "Mark", !s.hk.busy)
+                        crate::a11y::button(SharedString::from(format!("refs.mark-{i}")), "Mark")
+                            .map(|d| self.upkeep_chip_style(d, "Mark", !s.hk.busy))
                             .tooltip(|_, cx| {
                                 cx.new(|_| reading::Tip("Mark for editing".into())).into()
                             })
@@ -784,11 +805,15 @@ impl MainView {
                     )
                 })
                 .child(
-                    self.upkeep_chip(format!("refs-withdraw-{i}"), "Withdraw…", !s.hk.busy)
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            cx.stop_propagation();
-                            this.refs_act(EditorialAction::Withdraw, vec![t3.clone()], window, cx)
-                        })),
+                    crate::a11y::button(
+                        SharedString::from(format!("refs.withdraw-{i}")),
+                        "Withdraw…",
+                    )
+                    .map(|d| self.upkeep_chip_style(d, "Withdraw…", !s.hk.busy))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.refs_act(EditorialAction::Withdraw, vec![t3.clone()], window, cx)
+                    })),
                 ),
         )
         .into_any_element()
@@ -819,13 +844,15 @@ impl MainView {
                 .text_color(p.muted)
                 .child(format!("{} picked", threads.len()))
                 .child(
-                    self.upkeep_chip("refs-bulk-notice", "Replace with notices", !s.hk.busy)
+                    crate::a11y::button("refs.bulk-notice", "Replace with notices")
+                        .map(|d| self.upkeep_chip_style(d, "Replace with notices", !s.hk.busy))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.refs_act(EditorialAction::Notice, threads.clone(), window, cx)
                         })),
                 )
                 .child(
-                    self.upkeep_chip("refs-bulk-mark", "Mark for editing", !s.hk.busy)
+                    crate::a11y::button("refs.bulk-mark", "Mark for editing")
+                        .map(|d| self.upkeep_chip_style(d, "Mark for editing", !s.hk.busy))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.refs_act(EditorialAction::Mark, t2.clone(), window, cx)
                         })),
@@ -866,16 +893,20 @@ impl MainView {
                     .flex()
                     .gap(px(6.))
                     .child(
-                        self.upkeep_chip(
-                            "refs-confirm-yes",
-                            crate::keymap::hint_owned(format!("{yes} ⏎")),
-                            true,
-                        )
-                        .debug_selector(|| "refs-confirm-yes".into())
-                        .on_click(cx.listener(|this, _, _, cx| this.stale_confirm(cx))),
+                        crate::a11y::button("refs.confirm-yes", yes)
+                            .map(|d| {
+                                self.upkeep_chip_style(
+                                    d,
+                                    crate::keymap::hint_owned(format!("{yes} ⏎")),
+                                    true,
+                                )
+                            })
+                            .debug_selector(|| "refs-confirm-yes".into())
+                            .on_click(cx.listener(|this, _, _, cx| this.stale_confirm(cx))),
                     )
                     .child(
-                        self.upkeep_chip("refs-confirm-no", "Cancel esc", true)
+                        crate::a11y::button("refs.confirm-no", "Cancel")
+                            .map(|d| self.upkeep_chip_style(d, "Cancel esc", true))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if let Some(s) = this.refs_sheet() {
                                     s.confirm = None;

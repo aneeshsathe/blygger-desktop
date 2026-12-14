@@ -42,6 +42,7 @@ use blyg_embed::{Embedder, StaticModel};
 
 use self::engine::{Ask, Corpus, Doc, Index, Progress, Suggestion};
 use super::*;
+use crate::a11y::A11y as _;
 use crate::composer::picker::{self, PickKind};
 
 gpui_kit::actions!(
@@ -1211,15 +1212,18 @@ impl MainView {
             None => ("on".into(), "none".into(), false),
         };
         let chip = |id: &'static str, label: String, on: bool| {
-            div()
-                .id(id)
-                .debug_selector(move || id.into())
-                .px(px(10.))
-                .py(px(3.))
-                .map(|d| crate::theme_ext::chip(d, theme, on))
-                .cursor_pointer()
-                .hover(|s| s.border_color(p.accent).bg(p.hover()))
-                .child(label)
+            crate::a11y::toggle(
+                SharedString::from(id.replacen('-', ".", 1)),
+                label.clone(),
+                on,
+            )
+            .debug_selector(move || id.into())
+            .px(px(10.))
+            .py(px(3.))
+            .map(|d| crate::theme_ext::chip(d, theme, on))
+            .cursor_pointer()
+            .hover(|s| s.border_color(p.accent).bg(p.hover()))
+            .child(label)
         };
         let set = |key: &'static str, v: &'static str| {
             cx.listener(move |this: &mut Self, _: &ClickEvent, _, cx| {
@@ -1312,53 +1316,60 @@ impl MainView {
         let chrome = self.theme.chrome_font(&self.prefs);
         let sel = self.nearby.sel;
         let semantic = self.nearby.embedder.is_some();
+        let n = self.nearby.rows.len();
+        // The editor keeps the keyboard (⌥↑↓ pick from it), so no row is
+        // the accessibility focus.
         let rows = self.nearby.rows.iter().enumerate().map(|(i, s)| {
             let on = i == sel;
             let sub = format!("{} · {}", s.who, vm::kind_label(s.kind));
-            div()
-                .id(("nearby-row", i))
-                .debug_selector(move || format!("nearby-row-{i}"))
-                .flex()
-                .flex_col()
-                .gap(px(1.))
-                .px(px(8.))
-                .py(px(5.))
-                .rounded(px(5.))
-                .cursor_pointer()
-                .relative()
-                .when(on, |d| d.bg(p.sel))
-                .hover(|d| d.bg(p.sel.opacity(0.6)))
-                .on_hover({
-                    let id = s.id.clone();
-                    cx.listener(move |this, hovered: &bool, _, cx| {
-                        this.nearby_hover(id.clone(), *hovered, cx)
-                    })
+            crate::a11y::row(
+                SharedString::from(format!("nearby.row-{}", s.id)),
+                s.title.clone(),
+                on,
+            )
+            .in_set(i, n)
+            .debug_selector(move || format!("nearby-row-{i}"))
+            .flex()
+            .flex_col()
+            .gap(px(1.))
+            .px(px(8.))
+            .py(px(5.))
+            .rounded(px(5.))
+            .cursor_pointer()
+            .relative()
+            .when(on, |d| d.bg(p.sel))
+            .hover(|d| d.bg(p.sel.opacity(0.6)))
+            .on_hover({
+                let id = s.id.clone();
+                cx.listener(move |this, hovered: &bool, _, cx| {
+                    this.nearby_hover(id.clone(), *hovered, cx)
                 })
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.nearby.sel = i;
-                    // The keys act from the editor: keep it (or put it back)
-                    // in charge of the keyboard.
-                    this.editor.update(cx, |e, cx| e.focus(window, cx));
-                    cx.notify();
-                }))
-                .children(self.render_nearby_card(s))
-                .child(
-                    div()
-                        .truncate()
-                        .text_color(p.ink)
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(s.title.clone()),
-                )
-                .child(div().truncate().text_size(px(10.5)).child(sub))
-                .child(
-                    div()
-                        .text_size(px(10.5))
-                        .line_height(px(14.))
-                        .max_h(px(28.))
-                        .overflow_hidden()
-                        .when(!s.semantic, |d| d.text_color(p.accent_text()))
-                        .child(s.why.clone()),
-                )
+            })
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.nearby.sel = i;
+                // The keys act from the editor: keep it (or put it back)
+                // in charge of the keyboard.
+                this.editor.update(cx, |e, cx| e.focus(window, cx));
+                cx.notify();
+            }))
+            .children(self.render_nearby_card(s))
+            .child(
+                div()
+                    .truncate()
+                    .text_color(p.ink)
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(s.title.clone()),
+            )
+            .child(div().truncate().text_size(px(10.5)).child(sub))
+            .child(
+                div()
+                    .text_size(px(10.5))
+                    .line_height(px(14.))
+                    .max_h(px(28.))
+                    .overflow_hidden()
+                    .when(!s.semantic, |d| d.text_color(p.accent_text()))
+                    .child(s.why.clone()),
+            )
         });
         let nothing_held = self.nearby.para.is_some()
             && self.nearby.corpus.own.is_empty()
@@ -1380,8 +1391,7 @@ impl MainView {
                 })
         });
         Some(
-            div()
-                .id("nearby-rail")
+            crate::a11y::group("nearby.rail", "Nearby")
                 .debug_selector(|| "nearby-rail".into())
                 .relative()
                 .flex_none()
@@ -1420,8 +1430,7 @@ impl MainView {
                                         .child("NEARBY"),
                                 )
                                 .child(
-                                    div()
-                                        .id("nearby-close")
+                                    crate::a11y::button("nearby.close", "Close Nearby")
                                         .debug_selector(|| "nearby-close".into())
                                         .px(px(4.))
                                         .cursor_pointer()
@@ -1439,8 +1448,7 @@ impl MainView {
                         ),
                 )
                 .child(
-                    div()
-                        .id("nearby-rows")
+                    crate::a11y::list("nearby.rows", "Nearby posts")
                         .flex_1()
                         .min_h_0()
                         .overflow_y_scroll()
