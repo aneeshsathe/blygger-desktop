@@ -1382,13 +1382,19 @@ impl MainView {
                             return d.into_any_element();
                         }
                         let w = f32::from(b.viewport_w - self.side_room()) * SLIDE_WIDTH;
-                        d.with_animation(
-                            ElementId::NamedInteger("browser-slide".into(), b.shown),
-                            Animation::new(Duration::from_millis(180))
-                                .with_easing(ease_out_quint()),
-                            move |d, t| d.right(px(-(1.0 - t) * w)),
-                        )
-                        .into_any_element()
+                        let id = ElementId::NamedInteger("browser-slide".into(), b.shown);
+                        let anim = Animation::new(Duration::from_millis(180))
+                            .with_easing(ease_out_quint());
+                        match crate::app::delight::motion("browser-slide") {
+                            // Under Reduce Motion it is in place at once and
+                            // fades in (the page's own view appears there).
+                            crate::app::delight::Motion::Still => d
+                                .with_animation(id, anim, |d, t| d.opacity(t))
+                                .into_any_element(),
+                            crate::app::delight::Motion::Moving => d
+                                .with_animation(id, anim, move |d, t| d.right(px(-(1.0 - t) * w)))
+                                .into_any_element(),
+                        }
                     }),
                 cx,
             ),

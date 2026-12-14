@@ -291,21 +291,28 @@ impl MainView {
                 .gap(px(6.))
                 // --- themes --- on the status bar's own ground.
                 .text_color(p.on_status_text(p.accent))
-                .child(
-                    div()
+                .child({
+                    let dot = div()
                         .size(px(7.))
                         .rounded_full()
                         .bg(crate::theme_ext::readable(
                             p.accent,
                             p.status,
                             crate::theme_ext::MARK,
-                        ))
-                        .with_animation(
-                            "ai-pulse",
-                            Animation::new(std::time::Duration::from_millis(1100)).repeat(),
-                            |d, t| d.opacity(1.0 - 0.75 * (1.0 - (2.0 * t - 1.0).abs())),
-                        ),
-                )
+                        ));
+                    match crate::app::delight::motion("ai-pulse") {
+                        // Under Reduce Motion the dot holds still; the
+                        // words beside it say the job is running.
+                        crate::app::delight::Motion::Still => dot.into_any_element(),
+                        crate::app::delight::Motion::Moving => dot
+                            .with_animation(
+                                "ai-pulse",
+                                Animation::new(std::time::Duration::from_millis(1100)).repeat(),
+                                |d, t| d.opacity(1.0 - 0.75 * (1.0 - (2.0 * t - 1.0).abs())),
+                            )
+                            .into_any_element(),
+                    }
+                })
                 .child(format!(
                     "{}… ({}) · esc cancels",
                     job.verb,

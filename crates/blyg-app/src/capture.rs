@@ -639,11 +639,17 @@ impl Render for CaptureView {
                 )
             });
 
-        div().size_full().child(card).with_animation(
-            "qc-in",
-            Animation::new(Duration::from_millis(180)).with_easing(ease_out_quint()),
-            |d, t| d.opacity(t).mt(px(-12.0 * (1.0 - t))),
-        )
+        let panel = div().size_full().child(card);
+        let anim = Animation::new(Duration::from_millis(180)).with_easing(ease_out_quint());
+        match crate::app::delight::motion("capture") {
+            // Under Reduce Motion the panel fades in where it rests.
+            crate::app::delight::Motion::Still => panel
+                .with_animation("qc-in", anim, |d, t| d.opacity(t))
+                .into_any_element(),
+            crate::app::delight::Motion::Moving => panel
+                .with_animation("qc-in", anim, |d, t| d.opacity(t).mt(px(-12.0 * (1.0 - t))))
+                .into_any_element(),
+        }
     }
 }
 

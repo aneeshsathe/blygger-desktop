@@ -1119,31 +1119,33 @@ impl MainView {
         );
         // Docked: a column that opens (and closes) by growing from the
         // right; the layout to its left follows.
-        Some(
-            div()
-                .id("notes-dock")
-                .flex_none()
-                .h_full()
-                .overflow_hidden()
-                .flex()
-                .flex_row()
-                .justify_end()
-                .w(px(w))
-                .child(edge)
-                .child(inner)
-                .with_animation(
-                    ElementId::NamedInteger(
-                        if closing { "notes-out" } else { "notes-in" }.into(),
-                        n.shown,
-                    ),
-                    Animation::new(Duration::from_millis(SLIDE_MS)).with_easing(ease_out_quint()),
-                    move |d, t| {
-                        let v = if closing { 1.0 - t } else { t };
-                        d.w(px(v * w))
-                    },
-                )
+        let dock = div()
+            .id("notes-dock")
+            .flex_none()
+            .h_full()
+            .overflow_hidden()
+            .flex()
+            .flex_row()
+            .justify_end()
+            .w(px(w))
+            .child(edge)
+            .child(inner);
+        let id = ElementId::NamedInteger(
+            if closing { "notes-out" } else { "notes-in" }.into(),
+            n.shown,
+        );
+        let anim = Animation::new(Duration::from_millis(SLIDE_MS)).with_easing(ease_out_quint());
+        let v = move |t: f32| if closing { 1.0 - t } else { t };
+        Some(match crate::app::delight::motion("notes-drawer") {
+            // Under Reduce Motion it takes its whole width at once and
+            // fades in (or out) there (`Notes::room_at` holds the room).
+            crate::app::delight::Motion::Still => dock
+                .with_animation(id, anim, move |d, t| d.opacity(v(t)))
                 .into_any_element(),
-        )
+            crate::app::delight::Motion::Moving => dock
+                .with_animation(id, anim, move |d, t| d.w(px(v(t) * w)))
+                .into_any_element(),
+        })
     }
 
     /// The tab bar's Notes tab: open the pane without taking the keyboard

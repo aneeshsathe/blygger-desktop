@@ -1188,3 +1188,22 @@ fn a_post_held_here_is_listed_by_its_title(cx: &mut TestAppContext) {
     let entry = crate::ai::read::post(&far, None, true);
     assert_eq!(entry.what, "drew on a post on kit.blyg.example.com");
 }
+
+/// HIG 01 O3: with Reduce Motion on, a running job's dot holds still
+/// instead of breathing (`app/reduce_motion_sites_tests.rs`).
+#[gpui_kit::test]
+fn a_running_jobs_dot_holds_still_under_reduce_motion(cx: &mut TestAppContext) {
+    let e = setup(cx, None);
+    crate::app::chrome::reduce_motion_sites_tests::cuts("ai-pulse", &e.view, e.cx, |view, cx| {
+        view.update(cx, |v, cx| {
+            v.ai.job = Some(super::Job {
+                id: 999,
+                provider: blyg_ai::ProviderKind::BlygServer,
+                cancel: Default::default(),
+                verb: "generating",
+            });
+            cx.notify();
+        })
+    });
+    e.view.update(e.cx, |v, _| v.ai.job = None);
+}

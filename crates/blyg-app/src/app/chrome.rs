@@ -4,6 +4,9 @@
 use super::*;
 
 #[cfg(test)]
+#[path = "reduce_motion_sites_tests.rs"]
+pub(crate) mod reduce_motion_sites_tests;
+#[cfg(test)]
 #[path = "window_menu_tests.rs"]
 mod window_menu_tests;
 
@@ -292,17 +295,22 @@ impl MainView {
         let banner = vm::banner(kind, chars);
 
         let dot_el = div().size(px(7.)).rounded_full().bg(dot_color);
+        // Syncing, the dot breathes. Under Reduce Motion it holds still in
+        // the busy colour, which it takes at once (`delight_dot` cuts).
         let dot_el = if dot == vm::SyncDot::Busy {
-            dot_el
-                .with_animation(
-                    "pulse",
-                    Animation::new(Duration::from_millis(1400)).repeat(),
-                    |d, t| {
-                        let tri = 1.0 - (2.0 * t - 1.0).abs();
-                        d.opacity(1.0 - 0.75 * tri)
-                    },
-                )
-                .into_any_element()
+            match delight::motion("sync-pulse") {
+                delight::Motion::Still => self.delight_dot(dot_el, dot_color),
+                delight::Motion::Moving => dot_el
+                    .with_animation(
+                        "pulse",
+                        Animation::new(Duration::from_millis(1400)).repeat(),
+                        |d, t| {
+                            let tri = 1.0 - (2.0 * t - 1.0).abs();
+                            d.opacity(1.0 - 0.75 * tri)
+                        },
+                    )
+                    .into_any_element(),
+            }
         } else {
             self.delight_dot(dot_el, dot_color) // --- delight ---
         };
@@ -441,15 +449,26 @@ impl MainView {
                 chrome,
             ));
 
-        if self.shake_gen > 0 {
-            bar.with_animation(
-                ("shake", self.shake_gen),
-                Animation::new(Duration::from_millis(350)),
-                |d, t| d.left(px(shake_offset(t))),
-            )
-            .into_any_element()
-        } else {
-            bar.into_any_element()
+        if self.shake_gen == 0 {
+            return bar.into_any_element();
+        }
+        let anim = Animation::new(Duration::from_millis(350));
+        match delight::motion("shake") {
+            // Under Reduce Motion the refusal is a flash: the bar's ground
+            // starts tinted with the over-limit colour and eases back.
+            delight::Motion::Still => {
+                let (ground, over) = (self.palette.status, self.palette.over);
+                let from = delight::mix(ground, over, 0.35);
+                bar.with_animation(("shake", self.shake_gen), anim, move |d, t| {
+                    d.bg(delight::mix(from, ground, t))
+                })
+                .into_any_element()
+            }
+            delight::Motion::Moving => bar
+                .with_animation(("shake", self.shake_gen), anim, |d, t| {
+                    d.left(px(shake_offset(t)))
+                })
+                .into_any_element(),
         }
     }
 
@@ -539,14 +558,26 @@ impl MainView {
             .items_end();
         Some(
             holder
-                .child(el.with_animation(
-                    ElementId::NamedInteger("toast".into(), (t.id * 2 + leaving as usize) as u64),
-                    Animation::new(Duration::from_millis(200)).with_easing(ease_out_quint()),
-                    move |d, t| {
-                        let v = if leaving { 1.0 - t } else { t };
-                        d.opacity(v).mb(px(-8.0 * (1.0 - v)))
-                    },
-                ))
+                .child({
+                    let id = ElementId::NamedInteger(
+                        "toast".into(),
+                        (t.id * 2 + leaving as usize) as u64,
+                    );
+                    let anim =
+                        Animation::new(Duration::from_millis(200)).with_easing(ease_out_quint());
+                    let v = move |t: f32| if leaving { 1.0 - t } else { t };
+                    match delight::motion("toast") {
+                        // Under Reduce Motion it fades where it rests.
+                        delight::Motion::Still => el
+                            .with_animation(id, anim, move |d, t| d.opacity(v(t)))
+                            .into_any_element(),
+                        delight::Motion::Moving => el
+                            .with_animation(id, anim, move |d, t| {
+                                d.opacity(v(t)).mb(px(-8.0 * (1.0 - v(t))))
+                            })
+                            .into_any_element(),
+                    }
+                })
                 .into_any_element(),
         )
     }

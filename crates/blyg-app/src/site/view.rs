@@ -68,7 +68,7 @@ impl MainView {
                 .right_0()
                 .flex()
                 .justify_center()
-                .child(
+                .child(crate::app::delight::sheet_in(
                     div()
                         .id("site-sheet")
                         .key_context(super::SHEET_CONTEXT)
@@ -102,14 +102,10 @@ impl MainView {
                                     "How your blyg's public pages look and what they list. Saved to the blyg on Save.",
                                 )),
                         )
-                        .child(body)
-                        .with_animation(
-                            ("site-sheet-in", self.site.sheet_gen),
-                            Animation::new(std::time::Duration::from_millis(220))
-                                .with_easing(ease_out_quint()),
-                            |d, t| d.mt(px(-240.0 * (1.0 - t))).opacity(t.min(1.0) * 0.4 + 0.6),
-                        ),
-                )
+                        .child(body),
+                    ("site-sheet-in", self.site.sheet_gen),
+                    "site-sheet",
+                ))
                 .into_any_element(),
         )
     }
