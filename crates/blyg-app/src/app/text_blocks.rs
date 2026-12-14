@@ -241,13 +241,16 @@ fn list_marker(line: &str) -> Option<usize> {
     Some(marker + spaces)
 }
 
-/// Where an open fence lives: its quote depth and its list item's content
-/// column (none at the top level).
+/// Where an open fence lives: its quote depth, its list item's content
+/// column (none at the top level), and the depth of a quote inside that
+/// item holding it (`- item` then `` > ``` ``; 0 when the fence is the
+/// item's own).
 #[derive(Debug, Clone, Copy)]
 struct Open {
     fence: Fence,
     depth: usize,
     column: usize,
+    inner: usize,
 }
 
 /// Whether the caret at `at` is in a fenced code block: studio's `inFence`,
@@ -257,7 +260,20 @@ struct Open {
 /// doesn't (it isn't a fence). A model of markdown-it's block rules for
 /// fences, quotes and list items, not a parser: other blocks (tables,
 /// HTML, which the studio turns off) can't hold a fence.
+///
+/// Not modelled (the fence law's line sets don't reach them): a list
+/// inside a quote inside a list item (`- item` then `` > - ``` ``),
+/// nested lists (one item is tracked at a time), tabs, and a fence line
+/// indented four or more past the `>` of a quote inside a list item.
 pub fn in_fence(text: &str, at: usize) -> bool {
+    fence_model(text, at, true)
+}
+
+/// [`in_fence`]; `quotes_in_items`: whether a fence may open in a quote
+/// inside a list item (`- item` then `` > ``` ``). Always, but for the
+/// fence law's mutant (`text_blocks_tests.rs`), which is the model as it
+/// was before it saw one.
+pub(crate) fn fence_model(text: &str, at: usize, quotes_in_items: bool) -> bool {
     let prefix = &text[..at];
     let mut open: Option<Open> = None;
     // The current list item's content column, and the quote depth it's in.
@@ -271,10 +287,13 @@ pub fn in_fence(text: &str, at: usize) -> bool {
         let line = line.strip_suffix('\r').unwrap_or(line);
         last_closed = false;
         if let Some(o) = open {
-            let inside =
-                unquote_to(line, o.depth).filter(|rest| blank(rest) || indent_of(rest) >= o.column);
+            // A quote inside the item ends at a line without its `>`s
+            // (a blank line too), and its fence with it.
+            let inside = unquote_to(line, o.depth)
+                .filter(|rest| blank(rest) || indent_of(rest) >= o.column)
+                .map(|rest| rest.get(o.column..).unwrap_or(""))
+                .and_then(|rest| unquote_to(rest, o.inner));
             if let Some(rest) = inside {
-                let rest = rest.get(o.column..).unwrap_or("");
                 if indent_of(rest) <= 3 && closes(rest.trim_start_matches(' '), o.fence) {
                     open = None;
                     last_closed = true;
@@ -283,21 +302,39 @@ pub fn in_fence(text: &str, at: usize) -> bool {
                 para = false;
                 continue;
             }
-            // The fence's quote or list item ended on this line.
+            // The fence's quote or list item ended on this line. (A quote
+            // inside the item can end with the item going on: the lines
+            // below say.)
             open = None;
-            if o.column > 0 {
+            if o.column > 0 && o.inner == 0 {
                 item = None;
             }
         }
         let (depth, rest) = unquote_all(line);
         // A quote opened inside the item: its `>` is indented to the
         // item's content column (at the item's own quote depth), so the
-        // item goes on. (A fence inside that quote isn't modelled.)
+        // item goes on, and a fence may open inside that quote.
         if let Some((c, d)) = item
             && depth > d
-            && unquote_to(line, d).is_some_and(|r| indent_of(r) >= c)
+            && let Some(r) = unquote_to(line, d).filter(|r| indent_of(r) >= c)
         {
             after_blank = false;
+            let (inner, body) = unquote_all(&r[c..]);
+            let lead = indent_of(body);
+            if quotes_in_items
+                && inner > 0
+                && lead <= 3
+                && let Some(fence) = opener(&body[lead..])
+            {
+                open = Some(Open {
+                    fence,
+                    depth: d,
+                    column: c,
+                    inner,
+                });
+                para = false;
+                continue;
+            }
             para = !blank(rest);
             continue;
         }
@@ -338,6 +375,7 @@ pub fn in_fence(text: &str, at: usize) -> bool {
                 fence,
                 depth,
                 column,
+                inner: 0,
             });
             para = false;
             continue;
@@ -355,6 +393,7 @@ pub fn in_fence(text: &str, at: usize) -> bool {
                     fence,
                     depth,
                     column: c,
+                    inner: 0,
                 });
             }
         }

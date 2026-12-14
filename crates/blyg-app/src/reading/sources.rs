@@ -1707,7 +1707,7 @@ impl MainView {
                             })
                             .w(px(10.))
                             .flex_none()
-                            .text_size(px(9.))
+                            .text_size(px(10.))
                             .text_color(p.muted)
                             .child(if expanded { "▾" } else { "▸" })
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -1842,7 +1842,7 @@ impl MainView {
             .flex()
             .items_center()
             .justify_center()
-            .text_size(px(9.))
+            .text_size(px(10.))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(p.muted)
             .child(sources_vm::letter(&sub.title, &sub.origin))

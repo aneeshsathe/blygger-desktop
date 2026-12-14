@@ -52,6 +52,8 @@ mod keymap;
 #[cfg(test)]
 mod keymap_docs;
 #[cfg(test)]
+mod markdown_link_tests;
+#[cfg(test)]
 mod never_rename_tests;
 mod ornament; // --- themes ---
 mod platform;

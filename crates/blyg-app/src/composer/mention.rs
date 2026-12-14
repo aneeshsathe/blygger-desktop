@@ -51,17 +51,15 @@ impl Candidate {
             .unwrap_or(&self.host)
     }
 
-    /// `[label](url)`, escaped like a pasted link; `@handle` for a
-    /// contact the blyg will rewrite to an h-card link.
+    /// `[label](url)`, the label (a remote author's or site's name) and
+    /// the address escaped as anything from outside is
+    /// ([`vm::markdown_link`]); `@handle` for a contact the blyg will
+    /// rewrite to an h-card link.
     pub fn link(&self) -> String {
         if let Some(h) = &self.handle {
             return format!("@{h}");
         }
-        format!(
-            "[{}]({})",
-            vm::escape_link_text(self.label()),
-            vm::link_destination(&self.url)
-        )
+        vm::markdown_link(self.label(), &self.url)
     }
 }
 

@@ -792,8 +792,8 @@ impl MainView {
         let writing = self.prefs.writing().family;
         let ui = self.prefs.ui().family;
         // The editor's size, at three quarters: a model of the window.
-        let body = (self.prefs.font_size * 0.75).round().max(9.);
-        let list = (self.prefs.list_size() * 0.8).round().max(9.);
+        let body = (self.prefs.font_size * 0.75).round().max(10.);
+        let list = (self.prefs.list_size() * 0.8).round().max(10.);
         let side = p.on_side();
         let sel = p.on_sel();
         let status = p.on_status();
@@ -845,7 +845,7 @@ impl MainView {
             .child(
                 div()
                     .font_family(chrome)
-                    .text_size(px(9.5))
+                    .text_size(px(10.))
                     .text_color(rp.muted)
                     .child(meta),
             );
@@ -904,13 +904,13 @@ impl MainView {
             t,
             div()
                 .id("spec-quote")
-                .text_size(px((body * 0.9).round()))
+                .text_size(px((body * 0.9).round().max(10.)))
                 .child("Every burrow has two doors.")
                 .child(
                     div()
                         .pt(px(2.))
                         .font_family(chrome)
-                        .text_size(px(9.5))
+                        .text_size(px(10.))
                         .text_color(p.muted)
                         .child("— rue.example.org"),
                 ),
@@ -971,7 +971,7 @@ impl MainView {
             .border_t_1()
             .border_color(p.status_line)
             .font_family(chrome)
-            .text_size(px(9.5))
+            .text_size(px(10.))
             .text_color(status.muted)
             .child("Thread")
             .child("1,204")

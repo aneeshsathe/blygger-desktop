@@ -282,7 +282,7 @@ fn toasts_sit_above_the_footers(cx: &mut TestAppContext) {
 #[test]
 fn a_toast_ends_left_of_the_native_view() {
     use crate::app::studio::toast_right_of;
-    // A 1100 px window, the tab bar (34) right of a preview from 667 to 1066.
+    // A 1100 px window, the tab bar (40) right of a preview from 667 to 1060.
     assert_eq!(toast_right_of(px(1100.), px(667.)), px(1100. - 667. + 14.));
 }
 
