@@ -383,3 +383,43 @@ fn open_profile_by_url(cx: &mut TestAppContext) {
     });
     assert!(stale);
 }
+
+#[cfg(debug_assertions)]
+use crate::a11y_support_tests::*;
+
+/// A profile is a dialog named for whom it shows, its buttons and tabs
+/// named, the scrim behind it left out.
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn a_profile_is_a_named_dialog(cx: &mut TestAppContext) {
+    let (view, _, _, cx) = setup(cx);
+    view.update_in(cx, |v, window, cx| v.open_profile(TIDES, window, cx));
+    settle(cx);
+    let name = header(&view, cx).name;
+    let t = ax_tree(cx);
+    let d = ax(&t, "profile.sheet");
+    assert_eq!(d["role"], "Dialog");
+    assert_eq!(d["label"], name.as_str());
+    // The dimmed page behind it closes it on a click; a screen reader
+    // has esc and Close, so it is left out (the tree's JSON doesn't carry
+    // the flag: the node the scrim writes does).
+    assert_eq!(ax(&t, "pf.scrim")["label"], "Close the profile");
+    let mut scrim = ax_node_of(&super::view::profile_scrim());
+    assert_eq!(scrim.label(), Some("Close the profile"));
+    super::view::scrim_ax().apply(&mut scrim);
+    assert!(scrim.is_hidden());
+    let follow = ax(&t, "pf.follow");
+    assert_eq!(
+        (&follow["role"], &follow["label"]),
+        (&"Button".into(), &"Follow".into())
+    );
+    assert!(ax_pressable(follow), "{follow}");
+    assert_eq!(ax(&t, "pf.close")["label"], "Close");
+    assert_eq!(ax(&t, "pf.refresh")["label"], "Refresh");
+    assert_eq!(ax(&t, "pf.tabs")["role"], "TabList");
+    let tabs = ax_with_role(&t, "Tab");
+    assert!(
+        tabs.iter().filter(|(_, a)| a["selected"] == true).count() == 1,
+        "one tab open: {tabs:?}"
+    );
+}

@@ -179,6 +179,7 @@ pub(crate) const CONTROLS: &[&str] = &[
     "tree_item",
     "menu_item",
     "splitter",
+    "radio",
 ];
 
 /// A chain rooted at an `a11y::` constructor: which one, and its first two
@@ -652,6 +653,18 @@ fn f() {
             r#""y" .on_click: no name"#,
         ]
     );
+}
+
+#[test]
+fn a_radio_is_a_control() {
+    let src = r#"
+fn f() {
+    let a = a11y::radio(("site.order", i), title, on).on_click(go);
+    let b = a11y::radio_group("site.order", "Order").on_click(go);
+}
+"#;
+    let what: Vec<String> = scan("x.rs", src).into_iter().map(|h| h.what).collect();
+    assert_eq!(what, [".on_click: a11y::radio_group is not a control"]);
 }
 
 #[test]

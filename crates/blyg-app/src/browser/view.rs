@@ -17,6 +17,7 @@ use gpui_kit::*;
 
 use super::surface::{self, BrowserEvent, BrowserSurface, PageState};
 use super::{OpenMode, rules_handle};
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Palette;
 use crate::theme::Rule; // --- themes --- dividers
@@ -344,10 +345,23 @@ pub(crate) fn chrome_button(
     enabled: bool,
     tip: impl Into<SharedString>,
 ) -> Stateful<Div> {
+    chrome_style(div().id(id), p, id, label, enabled, tip)
+}
+
+/// [`chrome_button`]'s look on a control its call site built
+/// (`a11y::button(..).map(|d| chrome_style(d, ..))`): one that can't be
+/// used now is greyed and says it's disabled.
+pub(crate) fn chrome_style(
+    d: Stateful<Div>,
+    p: &Palette,
+    id: &'static str,
+    label: &'static str,
+    enabled: bool,
+    tip: impl Into<SharedString>,
+) -> Stateful<Div> {
     let tip: SharedString = tip.into();
-    div()
-        .id(id)
-        .debug_selector(move || id.into()) // --- notes --- (tests)
+    d.debug_selector(move || id.into()) // --- notes --- (tests)
+        .ax_disabled(!enabled)
         .flex_none()
         .px(px(7.))
         .h(px(24.))
@@ -363,11 +377,20 @@ pub(crate) fn chrome_button(
 
 /// The address: the page's title (else its address) and its host.
 pub(crate) fn chrome_address(p: &Palette, id: &'static str, pg: &PageState) -> Stateful<Div> {
-    let host = super::host_of(&pg.url).unwrap_or_default();
     let label = super::display_label(&pg.title, &pg.url);
-    div()
-        .id(id)
-        .debug_selector(move || id.into())
+    chrome_address_style(div().id(id), p, id, pg, label)
+}
+
+/// [`chrome_address`]'s look on a control its call site built.
+pub(crate) fn chrome_address_style(
+    d: Stateful<Div>,
+    p: &Palette,
+    id: &'static str,
+    pg: &PageState,
+    label: String,
+) -> Stateful<Div> {
+    let host = super::host_of(&pg.url).unwrap_or_default();
+    d.debug_selector(move || id.into())
         .flex_1()
         .min_w_0()
         .h(px(26.))
@@ -642,7 +665,11 @@ impl MainView {
         }
         self.browser_watch_selection(cx); // --- selection ---
         if self.browser.address.is_none() {
-            let input = cx.new(|cx| InputState::new(window, cx).placeholder("Address"));
+            let input = cx.new(|cx| {
+                let mut s = InputState::new(window, cx).placeholder("Address");
+                crate::a11y::text_field(&mut s, "browser.address-field", "Address");
+                s
+            });
             self._subs.push(cx.subscribe_in(
                 &input,
                 window,
@@ -1331,8 +1358,7 @@ impl MainView {
         };
         Some(
             self.notes_wrap_browser(
-                div()
-                    .id("browser-pane")
+                crate::a11y::group("browser.pane", "Web page")
                     .key_context(CONTEXT)
                     .track_focus(&focus)
                     .on_action(cx.listener(Self::browser_back))
@@ -1411,8 +1437,16 @@ impl MainView {
             })
         };
         let pg = &b.page;
-        let button = |id: &'static str, label: &'static str, enabled: bool, tip: &'static str| {
-            chrome_button(p, id, label, enabled, tip)
+        // A chrome button named in words (its glyph names nothing).
+        // `sel` for the tests, `id` for a screen reader: both static, so
+        // a frame allocates neither.
+        let button = |sel: &'static str,
+                      id: &'static str,
+                      name: &'static str,
+                      label: &'static str,
+                      enabled: bool,
+                      tip: &'static str| {
+            crate::a11y::button(id, name).map(|d| chrome_style(d, p, sel, label, enabled, tip))
         };
         let loading = pg.loading;
         let shield_on = b.blocking_here();
@@ -1436,17 +1470,23 @@ impl MainView {
                 }))
                 .child(Input::new(input))
                 .into_any_element(),
-            _ => chrome_address(p, "browser-address", pg)
-                .cursor_text()
-                .on_click(cx.listener(|this, _, window, cx| {
-                    this.browser_edit_address(window, cx);
-                }))
-                .into_any_element(),
+            _ => {
+                let label = super::display_label(&pg.title, &pg.url);
+                crate::a11y::button("browser.address", format!("Address, {label}"))
+                    .map(|d| chrome_address_style(d, p, "browser-address", pg, label))
+                    .cursor_text()
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.browser_edit_address(window, cx);
+                    }))
+                    .into_any_element()
+            }
         };
         chrome_bar(p, "browser-chrome", pg)
             .child(
                 button(
                     "browser-back",
+                    "browser.back",
+                    "Back",
                     "←",
                     pg.can_back,
                     crate::keymap::hint("Back  ⌘["),
@@ -1458,6 +1498,8 @@ impl MainView {
             .child(
                 button(
                     "browser-forward",
+                    "browser.forward",
+                    "Forward",
                     "→",
                     pg.can_forward,
                     crate::keymap::hint("Forward  ⌘]"),
@@ -1471,6 +1513,8 @@ impl MainView {
             .child(
                 button(
                     "browser-reload",
+                    "browser.reload",
+                    if loading { "Stop" } else { "Reload" },
                     if loading { "✕" } else { "↻" },
                     has_page,
                     if loading {
@@ -1487,16 +1531,21 @@ impl MainView {
             .child(address)
             .child(div().w(px(4.)))
             .child(
-                button(
-                    "browser-shield",
-                    if shield_on { "🛡 On" } else { "🛡 Off" },
-                    has_page && blocking,
-                    if blocking {
-                        "Content blocking for this site"
-                    } else {
-                        "Content blocking isn't on Windows yet"
-                    },
-                )
+                crate::a11y::toggle("browser.shield", "Content blocking", shield_on)
+                .map(|d| {
+                    chrome_style(
+                        d,
+                        p,
+                        "browser-shield",
+                        if shield_on { "🛡 On" } else { "🛡 Off" },
+                        has_page && blocking,
+                        if blocking {
+                            "Content blocking for this site"
+                        } else {
+                            "Content blocking isn't on Windows yet"
+                        },
+                    )
+                })
                 .when(!shield_on, |d| d.text_color(p.muted))
                 .on_click(cx.listener(|this, _, _, cx| {
                     if super::blocking_available() {
@@ -1505,7 +1554,14 @@ impl MainView {
                 })),
             )
             .child(
-                button("browser-external", "↗", has_page, "Open in default browser").on_click(
+                button(
+                    "browser-external",
+                    "browser.external",
+                    "Open in default browser",
+                    "↗",
+                    has_page,
+                    "Open in default browser",
+                ).on_click(
                     cx.listener(|this, _, _, cx| {
                         let url = this.browser.page.url.clone();
                         if super::is_web_url(&url) {
@@ -1517,6 +1573,8 @@ impl MainView {
             .child(
                 button(
                     "browser-notes",
+                    "browser.notes",
+                    "Add to notes",
                     "→ Notes",
                     has_page,
                     crate::keymap::hint("Add [title](url) to your notes (a selection on the page is quoted)  ⇧⌘N"),
@@ -1529,6 +1587,8 @@ impl MainView {
             .child(
                 button(
                     "browser-draft",
+                    "browser.draft",
+                    if b.selected { "Quote into the draft" } else { "Link in the draft" },
                     if b.selected {
                         "❝ Quote → Draft"
                     } else {
@@ -1549,6 +1609,8 @@ impl MainView {
             .child(
                 button(
                     "browser-clip",
+                    "browser.clip",
+                    "Clip",
                     "✂ Clip",
                     has_page || tour_page,
                     crate::keymap::hint("Clip the page (or the passage selected on it) into your draft, with its link  ⌃⌘K"),
@@ -1563,6 +1625,8 @@ impl MainView {
                 d.child(
                     button(
                         "browser-macro-stop",
+                        "browser.macro-stop",
+                        "Stop the macro",
                         "■ Stop",
                         true,
                         "Stop the running macro (nothing more is typed or clicked)",
@@ -1572,7 +1636,7 @@ impl MainView {
                 )
             })
             .child(
-                button("browser-close", "×", true, "Close  esc")
+                button("browser-close","browser.close", "Close", "×", true, "Close  esc")
                     .on_click(cx.listener(|this, _, window, cx| this.close_browser(window, cx))),
             )
     }

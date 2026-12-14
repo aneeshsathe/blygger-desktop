@@ -291,7 +291,10 @@ impl MainView {
 
     pub(crate) fn ask_profile_url(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("A blyg, a post, or a feed: https://…")
+            let mut s =
+                InputState::new(window, cx).placeholder("A blyg, a post, or a feed: https://…");
+            crate::a11y::text_field(&mut s, "pf.ask", "Open a profile from its address");
+            s
         });
         let sub = cx.subscribe_in(&input, window, |this, input, ev, window, cx| match ev {
             InputEvent::PressEnter { .. } => {

@@ -194,10 +194,6 @@ pub fn checkbox(
 }
 
 /// A switch: a setting that takes effect at once.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the settings rows (HIG 01:A6)")
-)]
 pub fn switch(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool) -> Stateful<Div> {
     control(id, Role::Switch, label).aria_toggled(toggled(on))
 }
@@ -412,7 +408,6 @@ impl Ax {
         self
     }
     /// Left out, with its subtree.
-    #[cfg_attr(not(test), expect(dead_code, reason = "for the ornaments (HIG 01:A8)"))]
     pub fn hidden(mut self) -> Self {
         self.hidden = true;
         self
@@ -627,4 +622,51 @@ pub fn name_field<M: gpui_kit::base::input::InputModeKind>(
                 .with_label(Some(name.into())),
         )
     });
+}
+
+// --- panels wave ---
+
+/// Names a text field (HIG 01:A5) on the editor's own node: its role (a
+/// one-line or a multi-line text input), its label (the visible caption,
+/// or what the field is for) and its AX id (`area.thing`). Call it where
+/// the field's state is made. A masked field (a key, a token) never gives
+/// its value.
+pub fn text_field<M: gpui_kit::base::input::InputModeKind>(
+    state: &mut gpui_kit::base::input::InputBaseState<M>,
+    id: &str,
+    label: impl Into<SharedString>,
+) {
+    let label = label.into();
+    debug_assert!(
+        names_something(&label),
+        "a11y: the field label {label:?} names nothing"
+    );
+    let role = if state.is_multi_line() {
+        Role::MultilineTextInput
+    } else {
+        Role::TextInput
+    };
+    let presentation = state.presentation();
+    // Set once, here: a field masked now (a key, a token) stays unread even
+    // after its eye shows it in the clear.
+    let masked = presentation.is_masked();
+    let placeholder = Some(presentation.placeholder().clone()).filter(|p| !p.is_empty());
+    state.set_accessibility(
+        gpui_kit::base::input::InputAccessibility::new(Some(role))
+            .with_label(Some(label))
+            .with_placeholder(placeholder)
+            .with_accessibility_id(Some(SharedString::from(id.to_string())))
+            .with_value_exposed(!masked),
+    );
+}
+
+/// A radio button: one of a [`radio_group`]'s choices (a theme, an order),
+/// chosen or not.
+pub fn radio(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool) -> Stateful<Div> {
+    control(id, Role::RadioButton, label).aria_toggled(toggled(on))
+}
+
+/// The [`radio`] buttons of one choice, named for what they choose.
+pub fn radio_group(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    control(id, Role::RadioGroup, label)
 }
