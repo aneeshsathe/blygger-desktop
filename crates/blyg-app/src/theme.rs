@@ -194,10 +194,14 @@ impl Palette {
                 ..*self
             };
         }
+        // Labels are the ink a little dimmed, but never below the text
+        // floor: on a mid-tone bar (Cutaway's meadow, Shola's laterite)
+        // 78% of the ink didn't read.
+        let dimmed = mix(surface, Hsla { a: 1.0, ..ink }, 0.78);
         Palette {
             bg: surface,
             ink,
-            muted: ink.opacity(0.78),
+            muted: crate::theme_ext::readable(dimmed, surface, crate::theme_ext::TEXT),
             sel: ink.opacity(0.16),
             line: ink.opacity(0.3),
             accent: ink,
@@ -273,11 +277,37 @@ impl Palette {
     }
 
     /// A small badge's text and ground (`new`, `edited`, `paused`): the
-    /// accent on a wash of it, which reads on every theme (amber on a light
-    /// row did not).
+    /// accent on a wash of it (amber on a light row did not read), the
+    /// accent taken just far enough to read on its own wash.
     pub fn badge(&self) -> (Hsla, Hsla) {
         let ground = mix(self.bg, self.accent, if self.dark { 0.18 } else { 0.12 });
-        (self.accent, ground)
+        let text = crate::theme_ext::readable(self.accent, ground, crate::theme_ext::TEXT);
+        (text, ground)
+    }
+
+    /// A theme of the user's own with its secondary text made to read
+    /// (4.5:1, as dates, hints and labels are small) on the grounds it is
+    /// drawn on: the page, the editor's paper and quote boxes for `muted`,
+    /// the sidebar for `side_muted`, the selected row for `sel_muted`. The
+    /// built-ins are tuned to read as they are (the contrast oracle holds
+    /// them), so this runs on user themes alone, where it is the same
+    /// `readable()` adjustment accent and status text get.
+    fn with_readable_muted(mut self) -> Palette {
+        use crate::theme_ext::{TEXT, readable};
+        let on_all = |mut c: Hsla, grounds: &[Hsla]| {
+            // Twice round: a later ground's move can't undo an earlier
+            // one's, as every ground of one theme is light or dark alike.
+            for _ in 0..2 {
+                for g in grounds {
+                    c = readable(c, *g, TEXT);
+                }
+            }
+            c
+        };
+        self.muted = on_all(self.muted, &[self.bg, self.editor, self.quote_bg]);
+        self.side_muted = on_all(self.side_muted, &[self.side]);
+        self.sel_muted = on_all(self.sel_muted, &[self.sel]);
+        self
     }
 
     /// A recessed ground on the page (a segmented toggle's trough):
@@ -387,7 +417,11 @@ impl Theme {
             name: r.name.clone(),
             family: r.family,
             builtin: r.builtin,
-            palette: Palette::from_resolved(&r),
+            palette: if r.builtin {
+                Palette::from_resolved(&r)
+            } else {
+                Palette::from_resolved(&r).with_readable_muted()
+            },
             radius: r.radius,
             sheet_radius: r.sheet_radius,
             toast_radius: r.toast_radius,

@@ -6,7 +6,7 @@ base = light
 
 color-bg = #f1f3e8
 color-ink = #1f2a1c
-color-muted = #5c6953
+color-muted = #5b6752
 color-line = #cdd6bd
 color-accent = #a8441f
 color-sel = #fff8e8

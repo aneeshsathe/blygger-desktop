@@ -192,11 +192,19 @@ Sheets, menus, popups, fields and chips are drawn from the same colours, and
 Burrow adjusts them where a theme's choice wouldn't read there: an accent,
 warning or error colour used as text is darkened (or lightened) until it
 reaches 4.5:1 on its ground, status bar text and links against
-`color-status` too; a menu's chosen row uses `color-sel` only when body text
+`color-status` too; labels on a dark title or status bar, and the "new"
+badge's accent on its wash, are taken just far enough toward white or black
+to reach 4.5:1; a menu's chosen row uses `color-sel` only when body text
 reads on it (a dark selected row, meant for a dark sidebar, becomes a tint of
 the page there); borders of fields and popups are kept visible on dark
 grounds; and the veil behind a setup card always darkens. Tooltips take
 `color-toast` and `color-toast-ink`.
+
+Secondary text (`color-muted`, `color-side-muted`, `color-sel-muted`) is text
+too: dates, hints, counts and labels are small, so they need 4.5:1 like body
+text. In a theme of your own, Burrow darkens (or lightens) them just far
+enough to read on the page, the editor's paper, quote boxes, the sidebar and
+the selected row. The built-in themes are tuned to read without that.
 
 ### Ornament slots
 
@@ -297,7 +305,12 @@ leave that key as the layers below set it. Nothing in a theme file can stop
 the app from starting.
 
 The built-in themes are tested: each parses cleanly, copies out with
-`+copy-theme` and reads back the same, and keeps body text at a contrast of at
-least 4.5:1 against its background (and the sidebar's and selected row's text
-against theirs, as well as the reading side's: selected rows on the page,
-badges, notices, quote boxes and the reader's paper).
+`+copy-theme` and reads back the same, and keeps text at a contrast of at
+least 4.5:1 against its background, secondary text included (and the
+sidebar's and selected row's text against theirs, as well as the reading
+side's: selected rows on the page, badges, notices, quote boxes, links in
+them and the reader's paper). Text drawn at 18 pt or larger, or bold, may be
+3:1, as the HIG allows. Warning, waiting and success text drawn in the raw
+`color-warn`, `color-amber` and `color-green` doesn't read on the light
+themes yet; those tokens stay light for the sync dot, and the places that
+draw them as text are still to move to the readable versions above.

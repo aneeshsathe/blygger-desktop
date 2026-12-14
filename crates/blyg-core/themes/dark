@@ -5,14 +5,14 @@ base = dark
 
 color-bg = #161513
 color-ink = #e4dfd3
-color-muted = #7f7a70
+color-muted = #908b81
 color-line = #2a2824
 color-sel = #26231e
 color-accent = #e0775a
 color-bar = #1c1b18
 color-text-selection = #e0775a40
 color-warn = #c98a00
-color-over = #d23c2a
+color-over = #dc5b4b
 color-green = #3aa655
 color-amber = #e0a100
 color-grey = #999999
