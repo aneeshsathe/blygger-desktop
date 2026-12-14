@@ -38,6 +38,9 @@ const H: f32 = 770.;
 #[derive(Default)]
 pub struct AboutGlobal {
     pub window: Option<WindowHandle<AboutView>>,
+    /// It's on its way (GPUI opens a window on the event loop's next
+    /// turn): another request opens no second one.
+    opening: bool,
 }
 
 impl Global for AboutGlobal {}
@@ -62,6 +65,9 @@ pub fn open(cx: &mut App) {
     {
         return;
     }
+    if cx.default_global::<AboutGlobal>().opening {
+        return;
+    }
     let prefs = prefs(cx);
     crate::fonts::ensure(prefs.ui().bundled, cx);
     crate::fonts::ensure(prefs.writing().bundled, cx);
@@ -83,15 +89,19 @@ pub fn open(cx: &mut App) {
         ..Default::default()
     };
     // GPUI opens it on the event loop's next turn.
+    cx.default_global::<AboutGlobal>().opening = true;
     let opening = cx.open_window(opts, |window, cx| cx.new(|cx| AboutView::new(window, cx)));
     cx.spawn(async move |cx| {
         let opened = opening.await;
-        cx.update(|cx| match opened {
-            Ok(h) => {
-                let _ = h.update(cx, |_, window, _| activate(window));
-                cx.default_global::<AboutGlobal>().window = Some(h);
+        cx.update(|cx| {
+            cx.default_global::<AboutGlobal>().opening = false;
+            match opened {
+                Ok(h) => {
+                    let _ = h.update(cx, |_, window, _| activate(window));
+                    cx.default_global::<AboutGlobal>().window = Some(h);
+                }
+                Err(e) => eprintln!("blygger: couldn't open the About window: {e}"),
             }
-            Err(e) => eprintln!("blygger: couldn't open the About window: {e}"),
         });
     })
     .detach();

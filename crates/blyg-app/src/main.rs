@@ -334,7 +334,9 @@ fn main_window_options(
 
 /// Opens the main window. GPUI opens a window on the next turn of the
 /// event loop, so this hands back the task that does it and then sets the
-/// window up: await it to act on the window, or detach it.
+/// window up: await it to act on the window, or detach it. While one is
+/// opening, another call opens none and its task waits for that one: a
+/// second main window would take the backend's events from the first.
 fn open_main(
     backend: Arc<dyn Backend>,
     fake: Option<Arc<FakeBackend>>,
@@ -342,16 +344,45 @@ fn open_main(
     launched: Instant,
     cx: &mut App,
 ) -> Task<()> {
+    if let Some(MainOpening(open)) = cx.try_global::<MainOpening>()
+        && let Some(open) = open.clone()
+    {
+        // Closed (all senders gone) once the first is open and set up.
+        return cx.spawn(async move |_| {
+            let _ = open.recv().await;
+        });
+    }
+    let (done, open) = async_channel::bounded::<()>(1);
+    cx.set_global(MainOpening(Some(open)));
     let title = vm::window_title(settings::blyg_url(cx).as_deref());
     let opts = main_window_options(window_frame::opening(cx), title, !no_activate());
     let opening = cx.open_window(opts, move |window, cx| {
-        cx.new(|cx| MainView::new(backend, fake, prefs, launched, window, cx))
+        let view = cx.new(|cx| MainView::new(backend, fake, prefs, launched, window, cx));
+        // Before the first frame, so it's drawn on the screen it opens on.
+        view.update(cx, |view, cx| {
+            if let Some(scenario) = dev_flags::get().demo.scene {
+                view.run_demo(scenario, window, cx);
+            } else {
+                // --- reading compose --- launch on the reading screen.
+                view.launch_into_reading(window, cx);
+            }
+        });
+        view
     });
     cx.spawn(async move |cx| {
         let opened = opening.await;
-        cx.update(|cx| main_opened(opened, cx));
+        cx.update(|cx| {
+            cx.set_global(MainOpening(None));
+            main_opened(opened, cx);
+        });
+        drop(done);
     })
 }
+
+/// The main window on its way: what a second `open_main` waits on.
+struct MainOpening(Option<async_channel::Receiver<()>>);
+
+impl Global for MainOpening {}
 
 /// What `open_main` does once the window is open.
 fn main_opened(opened: Result<WindowHandle<MainView>, impl std::fmt::Display>, cx: &mut App) {
@@ -364,12 +395,6 @@ fn main_opened(opened: Result<WindowHandle<MainView>, impl std::fmt::Display>, c
             }
             if no_activate() {
                 let _ = handle.update(cx, |_, window, _| order_front_regardless(window));
-            }
-            if let Some(scenario) = dev_flags::get().demo.scene {
-                let _ = handle.update(cx, |view, window, cx| view.run_demo(scenario, window, cx));
-            } else {
-                // --- reading compose --- launch on the reading screen.
-                let _ = handle.update(cx, |view, window, cx| view.launch_into_reading(window, cx));
             }
         }
         Err(e) => eprintln!("blygger: couldn't open the main window: {e}"),
