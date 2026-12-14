@@ -248,7 +248,10 @@ fn every_chrome_surface_is_opaque_under_reduce_transparency() {
         .into_iter()
         .filter(|(_, c)| c.a < 1.0)
         .count();
-    assert!(see_through >= 2, "the hover and the drag chip are translucent");
+    assert!(
+        see_through >= 2,
+        "the hover and the drag chip are translucent"
+    );
     let _g = a11y_display::force(Display {
         reduce_transparency: true,
         ..Display::default()
@@ -277,8 +280,14 @@ fn every_chrome_surface_is_opaque_under_reduce_transparency() {
 fn the_increased_palette_is_settled() {
     let mut r = blyg_core::config::theme::Registry::builtin();
     let files = [
-        ("faint-light", "base = light\ncolor-muted = #d8d4ca\ncolor-line = #f4f2ea\n"),
-        ("faint-dark", "base = dark\ncolor-muted = #3a3732\ncolor-accent = #3a2a8f\n"),
+        (
+            "faint-light",
+            "base = light\ncolor-muted = #d8d4ca\ncolor-line = #f4f2ea\n",
+        ),
+        (
+            "faint-dark",
+            "base = dark\ncolor-muted = #3a3732\ncolor-accent = #3a2a8f\n",
+        ),
         (
             "mid-chrome",
             "base = light\ncolor-bar = #7a8a5a\ncolor-bar-ink = #9aa080\n\

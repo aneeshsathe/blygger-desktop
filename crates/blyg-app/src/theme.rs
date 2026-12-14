@@ -92,7 +92,11 @@ pub(crate) fn ground_for(g: Hsla, min: f32) -> Hsla {
     } else {
         (black, white)
     };
-    for i in 0..=40 {
+    // Untouched when it reads (a mix at 0 would round-trip it through RGB).
+    if contrast(best, g) >= min {
+        return g;
+    }
+    for i in 1..=40 {
         let c = mix(g, away, i as f32 / 40.);
         if contrast(best, c) >= min {
             return c;
@@ -250,7 +254,7 @@ impl Palette {
             } else {
                 [self.accent, side.accent]
                     .into_iter()
-                    .find(|a| contrast(*a, self.sel) >= IC_TEXT)
+                    .find(|a| contrast(*a, self.sel) >= self.text_min())
                     .unwrap_or(self.sel_ink)
             },
             ..side
@@ -418,7 +422,13 @@ impl Palette {
             g.iter().fold(c, |c, g| readable(c, *g, min))
         };
         let solid = |c: Hsla| Hsla { a: 1.0, ..c };
-        let over = |c: Hsla, g: Hsla| mix(solid(g), solid(c), c.a);
+        let over = |c: Hsla, g: Hsla| {
+            if c.a >= 1.0 {
+                c
+            } else {
+                mix(solid(g), solid(c), c.a)
+            }
+        };
         let mut p = Palette {
             increased: true,
             ..*self
@@ -437,10 +447,12 @@ impl Palette {
         ] {
             *g = ground_for(solid(*g), IC_TEXT + 1.0);
         }
-        p.text_selection = over(p.text_selection, p.editor);
+        p.text_selection = ground_for(over(p.text_selection, p.editor), IC_TEXT + 1.0);
         // Text moves the derived grounds (a hovered row is a tint toward
-        // the ink), so settle: a few rounds until nothing moves.
-        for _ in 0..8 {
+        // the ink), so settle: rounds until nothing moves (two or three for
+        // the built-ins; `the_increased_palette_is_settled` holds that it
+        // ends settled, not cut off).
+        for _ in 0..12 {
             let before = p;
             let (t, e) = (IC_TEXT, IC_EDGE);
             let side = p.on_side();

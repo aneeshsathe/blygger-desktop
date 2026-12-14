@@ -46,7 +46,13 @@ fn alpha_literal(arg: &str) -> bool {
         inner
             .split(',')
             .nth(3)
-            .and_then(|a| a.trim().trim_end_matches("f32").trim_end_matches('.').parse::<f32>().ok())
+            .and_then(|a| {
+                a.trim()
+                    .trim_end_matches("f32")
+                    .trim_end_matches('.')
+                    .parse::<f32>()
+                    .ok()
+            })
             .is_some_and(|a| a < 1.0)
     });
     hex || hsla
@@ -158,7 +164,10 @@ fn the_scan_catches_raw_translucent_grounds() {
         ["gpui_kit::black().opacity(0.78)"]
     );
     assert_eq!(translucent(".bg(rgba(0x11223380))"), ["rgba(0x11223380)"]);
-    assert_eq!(translucent(".bg(hsla(0.1, 0.2, 0.3, 0.5))"), ["hsla(0.1, 0.2, 0.3, 0.5)"]);
+    assert_eq!(
+        translucent(".bg(hsla(0.1, 0.2, 0.3, 0.5))"),
+        ["hsla(0.1, 0.2, 0.3, 0.5)"]
+    );
     for fine in [
         ".bg(p.popover_ground())",
         ".bg(p.scrim())",

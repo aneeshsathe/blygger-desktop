@@ -171,10 +171,13 @@ impl Palette {
         self.veil(black().opacity(if self.dark { 0.45 } else { 0.14 }))
     }
 
-    /// A veil of `c` over the window behind a modal card or sheet: as it
-    /// is, or flattened over the page under Reduce Transparency.
+    /// A veil of `c` over the window behind a modal card or sheet. It
+    /// stays a translucent dim under Reduce Transparency: no text sits on
+    /// it and it is no material, and laid solid it hid the whole app behind
+    /// every modal (HIG plan 03:M-E). Every veil goes through here, so the
+    /// translucency scan can tell a veil from a ground.
     pub fn veil(&self, c: Hsla) -> Hsla {
-        crate::a11y_display::surface(c, self.bg)
+        c
     }
 
     /// A sheet's, a card's and the capture panel's ground: the page,
@@ -196,9 +199,11 @@ impl Palette {
     }
 
     /// A toolbar button's hover on this bar palette (`on_bar`): a wash of
-    /// the ink, laid solid on the bar under Reduce Transparency.
+    /// the ink, laid solid on the bar under Reduce Transparency. (The bar,
+    /// not `bg`: where page text reads on the bar, `on_bar` keeps the
+    /// page's `bg`.)
     pub fn bar_hover(&self) -> Hsla {
-        crate::a11y_display::surface(self.ink.opacity(0.1), self.bg)
+        crate::a11y_display::surface(self.ink.opacity(0.1), self.bar)
     }
 
     /// The text caret: the accent when it shows on the page, else ink.

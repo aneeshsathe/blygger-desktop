@@ -427,7 +427,7 @@ pub(crate) fn card_body(card: &Card, p: Palette, ui_font: SharedString) -> Div {
         .flex()
         .flex_col()
         .gap(px(3.))
-        .bg(p.raised())
+        .bg(p.popover_ground())
         .border_1()
         .border_color(p.edge())
         .rounded(px(8.))

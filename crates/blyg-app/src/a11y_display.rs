@@ -19,8 +19,9 @@
 //! When a setting changes, [`watch`] sets the [`Changed`] global (the main
 //! window observes it and takes its theme again) and redraws every window.
 //!
-//! What each setting changes: Reduce Transparency makes every chrome
-//! surface opaque ([`surface`], used by `theme_ext`'s grounds); Increase
+//! What each setting changes: Reduce Transparency makes floating chrome
+//! opaque ([`surface`], used by `theme_ext`'s grounds; veils stay
+//! translucent dims, as no text sits on them); Increase
 //! Contrast draws with `Theme::increased()` (`theme::resolve`);
 //! Differentiate Without Colour gives unread marks shapes
 //! (`ax_marks::unread_shape`); Reduce Motion is `delight::reduce_motion`'s.

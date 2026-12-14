@@ -91,6 +91,10 @@ fn play_named(_: &str, _: f32) {}
 /// The system's Reduce Motion (or `BLYGGER_REDUCE_MOTION=1`), as
 /// `a11y_display` reads it: every animation is a cut.
 pub fn reduce_motion() -> bool {
+    // Two seams, on purpose: `force_reduce_motion` (here) pins Reduce
+    // Motion alone and records what `motion` answered, for the motion
+    // tests; `a11y_display::force` pins every display setting at once.
+    // This one wins when both are set.
     #[cfg(test)]
     if let Some(v) = FORCED.with(std::cell::Cell::get) {
         return v;
