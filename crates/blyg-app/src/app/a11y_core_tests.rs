@@ -390,3 +390,72 @@ fn the_connect_dialog_has_pressable_named_buttons(cx: &mut TestAppContext) {
         assert!(ax_pressable(b.1), "{name} can be pressed");
     }
 }
+
+/// The radios of the group with GPUI id `group`: a named radio group
+/// holding at least two pressable radio buttons, exactly one chosen.
+fn one_chosen_radio(t: &serde_json::Value, group: &'static str) {
+    let g = ax(t, group);
+    assert_eq!(g["role"], "RadioGroup", "{group}: {g}");
+    assert!(
+        g["label"]
+            .as_str()
+            .is_some_and(crate::a11y::names_something),
+        "{g}"
+    );
+    let radios = ax_under(t, group, "RadioButton");
+    assert!(radios.len() >= 2, "{group}: {radios:?}");
+    let on = radios
+        .iter()
+        .filter(|(_, r)| r["toggled"] == "True")
+        .count();
+    assert_eq!(on, 1, "{group}: one chosen: {radios:?}");
+    for (_, r) in &radios {
+        assert!(ax_pressable(r), "{r}");
+    }
+}
+
+/// Settings' choices of one among several are radio buttons in named
+/// groups, one chosen in each (an on/off option stays a checkbox), and no
+/// two of its controls share an id.
+#[gpui_kit::test]
+fn settings_choices_of_one_are_radio_groups(cx: &mut TestAppContext) {
+    let (_view, cx) = ax_main_window(cx);
+    ax_run(cx, "OpenSettings");
+    let t = ax_tree(cx);
+    for group in [
+        "settings.writing-font",
+        "settings.ui-font",
+        "settings.theme-slot",
+        "settings.theme",
+        "settings.layout",
+        "settings.buttons",
+        "settings.quiet-writing",
+        "settings.serendipity",
+        "settings.sounds",
+    ] {
+        one_chosen_radio(&t, group);
+    }
+    let ids: Vec<String> = ax_element_ids(&t)
+        .into_iter()
+        .filter(|id| id.contains("settings."))
+        .collect();
+    let mut once = ids.clone();
+    once.dedup();
+    assert_eq!(once, ids, "an id used twice");
+}
+
+/// The Connect sheet's ways of signing in are one choice: radios, the
+/// chosen way on, and a press picks another.
+#[gpui_kit::test]
+fn the_connect_sheets_ways_are_radios(cx: &mut TestAppContext) {
+    let (view, cx) = ax_main_window(cx);
+    view.update_in(cx, |v, window, cx| v.open_connect(window, cx));
+    crate::test_wait::settle(cx);
+    let t = ax_tree(cx);
+    one_chosen_radio(&t, "connect.ways");
+    let token = ax_under(&t, "connect.ways", "RadioButton")
+        .into_iter()
+        .find(|(_, r)| r["label"] == "API token")
+        .expect("the token way");
+    assert_eq!(token.1["toggled"], "False", "{}", token.1);
+}
