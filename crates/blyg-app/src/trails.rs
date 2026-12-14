@@ -186,7 +186,7 @@ impl Render for DraggedStop {
             .px(px(8.))
             .py(px(3.))
             .rounded(px(6.))
-            .bg(gpui_kit::black().opacity(0.78))
+            .bg(crate::theme_ext::drag_chip_ground())
             .text_color(gpui_kit::white())
             .text_size(px(12.))
             .child(self.label.clone())

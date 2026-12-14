@@ -414,8 +414,9 @@ impl MainView {
 const DOT: f32 = 7.;
 
 /// The sync dot drawn as its state's shape (HIG 01:A16), from boxes and
-/// borders: no font, so every shape has the same size and baseline.
-fn dot_shape(shape: crate::ax_marks::DotShape, color: Hsla) -> Div {
+/// borders: no font, so every shape has the same size and baseline. The
+/// unread marks take it too under Differentiate Without Colour.
+pub(crate) fn dot_shape(shape: crate::ax_marks::DotShape, color: Hsla) -> Div {
     use crate::ax_marks::DotShape;
     let d = div()
         .debug_selector(move || shape.selector().into())

@@ -118,6 +118,21 @@ pub fn sync_shape(dot: SyncDot) -> DotShape {
     }
 }
 
+/// An unread reading row's mark under Differentiate Without Colour (HIG
+/// 03:M-D, `color.md § Inclusive color`): a filled dot for unread, a ring
+/// with a dot for edited since you read it, so the two are told apart by
+/// shape. `None` with the setting off: the theme's own marker.
+pub fn unread_shape(edited: bool) -> Option<DotShape> {
+    if !crate::a11y_display::differentiate_without_color() {
+        return None;
+    }
+    Some(if edited {
+        DotShape::Centre
+    } else {
+        DotShape::Filled
+    })
+}
+
 /// The activity sparkline (posts per day, oldest first, today last) in
 /// words: "3 posts in the last 14 days, 1 today".
 pub fn activity(days: &[u32]) -> String {

@@ -88,28 +88,18 @@ fn play_named(name: &str, volume: f32) {
 #[cfg(not(target_os = "macos"))]
 fn play_named(_: &str, _: f32) {}
 
-/// macOS's Reduce Motion (or `BLYGGER_REDUCE_MOTION=1`): every animation is
-/// a cut. Read at most every two seconds.
+/// The system's Reduce Motion (or `BLYGGER_REDUCE_MOTION=1`), as
+/// `a11y_display` reads it: every animation is a cut.
 pub fn reduce_motion() -> bool {
-    use std::sync::Mutex;
-    use std::time::{Duration as D, Instant};
-    static CACHE: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
+    // Two seams, on purpose: `force_reduce_motion` (here) pins Reduce
+    // Motion alone and records what `motion` answered, for the motion
+    // tests; `a11y_display::force` pins every display setting at once.
+    // This one wins when both are set.
     #[cfg(test)]
     if let Some(v) = FORCED.with(std::cell::Cell::get) {
         return v;
     }
-    if let Some(v) = crate::dev_flags::get().reduce_motion {
-        return v;
-    }
-    let mut c = CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((at, v)) = *c
-        && at.elapsed() < D::from_secs(2)
-    {
-        return v;
-    }
-    let v = system_reduce_motion();
-    *c = Some((Instant::now(), v));
-    v
+    crate::a11y_display::get().reduce_motion
 }
 
 /// What an animation that moves, resizes or repeats does now.
@@ -201,26 +191,6 @@ impl Drop for ForcedMotion {
 #[cfg(test)]
 pub(crate) fn motions_seen() -> Vec<(&'static str, Motion)> {
     SEEN.with(|s| s.borrow().clone())
-}
-
-#[cfg(all(target_os = "macos", not(test)))]
-#[expect(unsafe_code, reason = "Cocoa FFI: NSWorkspace's reduce-motion setting")]
-fn system_reduce_motion() -> bool {
-    use objc2::runtime::AnyObject;
-    use objc2::{class, msg_send};
-    // SAFETY: NSWorkspace.sharedWorkspace and its BOOL property (10.12+).
-    unsafe {
-        let ws: *mut AnyObject = msg_send![class!(NSWorkspace), sharedWorkspace];
-        if ws.is_null() {
-            return false;
-        }
-        msg_send![ws, accessibilityDisplayShouldReduceMotion]
-    }
-}
-
-#[cfg(any(not(target_os = "macos"), test))]
-fn system_reduce_motion() -> bool {
-    false
 }
 
 /// `from` → `to` at `t` (0…1), channel by channel.

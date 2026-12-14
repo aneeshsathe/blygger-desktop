@@ -195,6 +195,9 @@ fn open(cx: &mut App) {
         is_movable: true,
         is_resizable: false,
         is_minimizable: false,
+        // Transparent only around the card's rounded corners: the card's
+        // own ground is opaque, and stays so under Reduce Transparency
+        // (`Palette::sheet_ground`), so nothing behind shows through it.
         window_background: WindowBackgroundAppearance::Transparent,
         ..Default::default()
     };
@@ -589,7 +592,7 @@ impl Render for CaptureView {
             // --- themes --- the theme's sheet corners and a visible edge.
             .rounded(px(theme.sheet_radius))
             .overflow_hidden()
-            .bg(p.bg)
+            .bg(p.sheet_ground())
             .border_1()
             .border_color(p.edge())
             .text_color(p.ink)
@@ -664,7 +667,7 @@ impl Render for CaptureView {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .bg(p.bg)
+                        .bg(p.sheet_ground())
                         .font_family(body_font.clone())
                         .italic()
                         .text_size(px(22.))

@@ -144,6 +144,8 @@ fn action_namespaces() {
 fn env_var_names() {
     const NAMES: &[&str] = &[
         "BLYGGER_REDUCE_MOTION",
+        "BLYGGER_REDUCE_TRANSPARENCY",
+        "BLYGGER_INCREASE_CONTRAST",
         "BLYGGER_BROWSER_EPHEMERAL",
         "BLYGGER_BROWSER_TEARDOWN_MS",
         "BLYGGER_DATA_DIR",
