@@ -890,7 +890,7 @@ impl MainView {
                     .items_center()
                     .justify_center()
                     .text_size(px(12.))
-                    .child(self.unread_marker(p.accent)),
+                    .child(self.read_marker(p.accent, edited)),
             )
         })
         .child(

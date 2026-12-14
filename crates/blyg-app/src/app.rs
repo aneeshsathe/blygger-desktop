@@ -415,10 +415,7 @@ impl MainView {
         let mut subs = Vec::new();
         subs.push(cx.subscribe_in(&omni, window, Self::on_omni_event));
         subs.push(cx.subscribe_in(&editor, window, Self::on_editor_event));
-        subs.push(cx.observe_window_appearance(window, |this, window, cx| {
-            this.apply_theme(window, cx);
-            cx.notify();
-        }));
+        subs.extend(Self::theme_watchers(window, cx)); // the appearance, the display settings
         // Back in front: the keyboard a WebView held or dropped, a rule changed on the web.
         subs.push(cx.observe_window_activation(window, |this, window, cx| {
             if window.is_window_active() {

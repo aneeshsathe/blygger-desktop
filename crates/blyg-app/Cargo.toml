@@ -109,6 +109,11 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
     # completion handler's NSNumber results.
     "NSDictionary",
     "NSValue",
+    # --- display settings --- NSWorkspace's display-options notification,
+    # observed with a block on the main queue (`a11y_display`, HIG 03:M-D/E).
+    "block2",
+    "NSNotification",
+    "NSOperation",
 ] }
 block2 = "0.6"
 
@@ -119,6 +124,10 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
     "std",
     "NSSpellChecker",
     "NSAccessibilityConstants",
+    # --- display settings --- NSWorkspace's accessibilityDisplayShould…
+    # flags and their change notification (`a11y_display`, HIG 03:M-D/E).
+    "NSAccessibility",
+    "NSWorkspace",
 ] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
@@ -127,6 +136,15 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
 # focus), for the browser pane. The versions wry already pulls in.
 webview2-com = "0.39"
 windows-core = "0.62"
+# --- display settings --- Transparency effects (the registry) and high
+# contrast (SystemParametersInfoW), for `a11y_display` (HIG 03:M-D/E). The
+# version the tree already has (through GPUI and wry): no new crate.
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Registry",
+    "Win32_UI_Accessibility",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [build-dependencies]
 # Windows resources (icon, manifest); build.rs does nothing on other targets.

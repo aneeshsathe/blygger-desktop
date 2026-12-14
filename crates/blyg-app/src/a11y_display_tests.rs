@@ -84,16 +84,19 @@ fn a_forced_setting_holds_until_its_guard_drops() {
             ..Display::default()
         });
         assert!(a11y_display::reduce_transparency());
-        assert!(!a11y_display::increase_contrast());
+        assert!(!a11y_display::get().increase_contrast);
         {
             let _h = a11y_display::force(Display {
                 increase_contrast: true,
                 ..Display::default()
             });
-            assert!(a11y_display::increase_contrast());
+            assert!(a11y_display::get().increase_contrast);
             assert!(!a11y_display::reduce_transparency());
         }
-        assert!(a11y_display::reduce_transparency(), "the outer guard's again");
+        assert!(
+            a11y_display::reduce_transparency(),
+            "the outer guard's again"
+        );
     }
     assert_eq!(a11y_display::get(), Display::default());
 }
@@ -184,7 +187,10 @@ fn every_chrome_surface_is_opaque_under_reduce_transparency() {
         .into_iter()
         .filter(|(_, c)| c.a < 1.0)
         .count();
-    assert!(see_through >= 3, "the veils and the drag chip are translucent");
+    assert!(
+        see_through >= 3,
+        "the veils and the drag chip are translucent"
+    );
     let _g = a11y_display::force(Display {
         reduce_transparency: true,
         ..Display::default()
@@ -216,7 +222,10 @@ fn chrome_files_draw_their_grounds_through_the_helpers() {
         ("tray.rs", include_str!("tray.rs")),
         ("reading/sources.rs", include_str!("reading/sources.rs")),
         ("profiles/view.rs", include_str!("profiles/view.rs")),
-        ("onboarding/tutorial.rs", include_str!("onboarding/tutorial.rs")),
+        (
+            "onboarding/tutorial.rs",
+            include_str!("onboarding/tutorial.rs"),
+        ),
         ("onboarding/mod.rs", include_str!("onboarding/mod.rs")),
         ("toolbar.rs", include_str!("toolbar.rs")),
         ("app/chrome.rs", include_str!("app/chrome.rs")),
@@ -238,7 +247,11 @@ fn chrome_files_draw_their_grounds_through_the_helpers() {
             }
         }
     }
-    assert!(bad.is_empty(), "raw translucent grounds:\n{}", bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "raw translucent grounds:\n{}",
+        bad.join("\n")
+    );
 }
 
 /// Differentiate Without Colour: an unread and an edited row's marks are

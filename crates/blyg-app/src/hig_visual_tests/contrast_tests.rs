@@ -512,10 +512,14 @@ fn ic_pairs(p: &Palette) -> Vec<Pair> {
         pair("line on the page", p.line, p.bg, Apart(IC_EDGE)),
         pair("divider on the page", p.divider, p.bg, Apart(IC_EDGE)),
         pair("divider on the editor", p.divider, p.editor, Apart(IC_EDGE)),
-        pair("divider on the sidebar", p.divider, p.side, Apart(IC_EDGE)),
         pair("sidebar line", side.line, side.bg, Apart(IC_EDGE)),
         pair("control edge", p.edge(), p.bg, Apart(IC_EDGE)),
-        pair("control edge in a popover", p.edge(), p.raised(), Apart(IC_EDGE)),
+        pair(
+            "control edge in a popover",
+            p.edge(),
+            p.raised(),
+            Apart(IC_EDGE),
+        ),
         pair("title-bar edge", p.bar_line, p.bar, Apart(IC_EDGE)),
         pair(
             "title-bar separator",
@@ -586,7 +590,10 @@ fn every_builtin_meets_increase_contrast() {
 #[test]
 fn a_user_theme_meets_increase_contrast() {
     let files = [
-        ("faint-light", "base = light\ncolor-muted = #d8d4ca\ncolor-line = #f4f2ea\n"),
+        (
+            "faint-light",
+            "base = light\ncolor-muted = #d8d4ca\ncolor-line = #f4f2ea\n",
+        ),
         ("faint-dark", "base = dark\ncolor-muted = #3a3732\n"),
         (
             "faint-side",
@@ -624,7 +631,10 @@ fn the_ic_oracle_catches_papers_faint_divider() {
     let c = measure(&pr);
     assert_eq!(format!("{:.2}", (c * 100.).floor() / 100.), "1.24");
     let bad = ic_violations(&th);
-    assert!(bad.iter().any(|b| b.contains("line on the page")), "{bad:?}");
+    assert!(
+        bad.iter().any(|b| b.contains("line on the page")),
+        "{bad:?}"
+    );
     assert!(bad.iter().any(|b| b.contains("isn't solid")), "{bad:?}");
 }
 

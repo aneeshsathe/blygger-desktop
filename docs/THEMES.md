@@ -325,3 +325,22 @@ side's: selected rows on the page, badges, notices, quote boxes, links in
 them, menus' chosen and hovered rows, status text, and the reader's paper).
 The rule is the HIG's contrast table: text drawn at 18 pt or larger, or bold
 at any size, may be 3:1. WCAG counts bold as large only from 14 pt.
+
+## Increase Contrast and Reduce Transparency
+
+With the system's Increase Contrast on (macOS; Windows' high contrast counts
+too), every theme, built-in or your own, is drawn through
+`Palette::increased()` (`crates/blyg-app/src/theme.rs`): its ink, secondary
+text, links and status text move toward black or white just far enough to
+read at 7:1 on every ground they are drawn on (4.5:1 for large or bold text),
+its lines, dividers and control edges show at 3:1, the text selection is
+solid, and its ornaments are off, so it draws in the plain look with its own
+colours. The tests hold every built-in to it, with no exceptions. Windows'
+high-contrast colour scheme itself isn't mapped in yet: high contrast takes
+the chosen theme's increased palette.
+
+With Reduce Transparency on (macOS), or Transparency effects off (Windows),
+nothing translucent is drawn over other content: veils, the toolbar's hover,
+toasts, tooltips, sheets, popovers, the capture panel and drag chips are laid
+solid (`a11y_display::surface`). `BLYGGER_INCREASE_CONTRAST=1` and
+`BLYGGER_REDUCE_TRANSPARENCY=1` turn either on for one run.
