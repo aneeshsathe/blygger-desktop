@@ -212,8 +212,8 @@ impl MainView {
                 )
                 .children(rows.into_iter().enumerate().map(|(i, r)| {
                     let (o, rid, v, url) = (r.origin.clone(), r.id.clone(), r.version, r.url);
-                    div()
-                        .id(("response", i))
+                    // --- a11y --- each response is a link to it.
+                    crate::a11y::link(("reading.response", i), format!("{} {}", r.who, r.what))
                         .flex()
                         .gap(px(6.))
                         .py(px(2.))

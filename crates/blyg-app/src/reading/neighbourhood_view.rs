@@ -307,8 +307,8 @@ impl MainView {
                 let sel = MapSel { row, ix: k };
                 let width = if i == 0 { 150. } else { LABEL_W };
                 labels.push(
-                    div()
-                        .id(("lineage-map-node", i))
+                    // --- a11y --- a post on the map: a link, named by its title.
+                    crate::a11y::link(("lineage.map-node", i), n.title.clone())
                         .absolute()
                         .left(px(x - width / 2.))
                         .top(px(y - r))

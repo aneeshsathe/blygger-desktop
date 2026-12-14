@@ -34,6 +34,7 @@ use gpui_kit::*;
 use super::sources::MenuCmd;
 use super::vm::{self, Key};
 use super::{RSheet, View};
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 
 gpui_kit::actions!(blygger, [NewHopper, HopperPicker]);
@@ -369,7 +370,7 @@ impl MainView {
         ]
     }
 
-    fn hopper_name(&self, id: &str) -> String {
+    pub(super) fn hopper_name(&self, id: &str) -> String {
         self.reading
             .hoppers
             .iter()
@@ -463,9 +464,21 @@ impl MainView {
             return div().into_any_element();
         };
         let members = self.backend.hopper_members();
-        let row = |i: usize, sel: bool| {
-            div()
-                .id(("hopper-pick", i))
+        let n = self.reading.hoppers.len() + 1;
+        // --- a11y --- a list of the hoppers (and "New Hopper…"), each
+        // named, checked when the post is in it, mixed when some of the
+        // picked posts are; the highlighted one the keyboard's.
+        let row = |i: usize, sel: bool, name: SharedString, held: Option<Held>| {
+            crate::a11y::row(("hoppers.pick", i), name, sel)
+                .in_set(i, n)
+                .keyboard_cursor(sel)
+                .when_some(held, |d, h| {
+                    d.aria_toggled(match h {
+                        Held::All => gpui_kit::accesskit::Toggled::True,
+                        Held::Some => gpui_kit::accesskit::Toggled::Mixed,
+                        Held::None => gpui_kit::accesskit::Toggled::False,
+                    })
+                })
                 .debug_selector(move || format!("hopper-pick-{i}"))
                 .px(px(8.))
                 .py(px(5.))
@@ -486,12 +499,13 @@ impl MainView {
                 .iter()
                 .enumerate()
                 .map(|(i, h)| {
-                    let mark = match held_by(&members, keys, &h.id) {
+                    let held = held_by(&members, keys, &h.id);
+                    let mark = match held {
                         Held::All => "✓",
                         Held::Some => "–",
                         Held::None => "",
                     };
-                    row(i, i == *sel)
+                    row(i, i == *sel, h.name.clone().into(), Some(held))
                         .child(
                             div()
                                 .w(px(14.))
@@ -541,7 +555,7 @@ impl MainView {
                 .collect();
         let new_ix = self.reading.hoppers.len();
         rows.push(
-            row(new_ix, new_ix == *sel)
+            row(new_ix, new_ix == *sel, "New Hopper…".into(), None)
                 .child(div().w(px(14.)).flex_none())
                 .child(
                     div()
@@ -563,7 +577,8 @@ impl MainView {
                 )
                 .into_any_element(),
         );
-        div()
+        // In the tree, so the list's cursor row can be the keyboard's.
+        crate::a11y::group("hoppers.pick-body", "Hopper")
             .track_focus(focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 this.hopper_pick_key(ev, window, cx)
@@ -589,8 +604,7 @@ impl MainView {
                 )
             })
             .child(
-                div()
-                    .id("hopper-pick-rows")
+                crate::a11y::list("hoppers.pick-list", "Hoppers")
                     .flex()
                     .flex_col()
                     .children(rows),
@@ -626,8 +640,14 @@ impl MainView {
                 "One line about it (empty clears it)",
             ),
         };
+        let caption = if matches!(what, NameFor::Describe(_)) {
+            "Description"
+        } else {
+            "Hopper name"
+        };
         let input = cx.new(|cx| {
             let mut s = InputState::new(window, cx).placeholder(placeholder);
+            super::name_field(&mut s, "hoppers.name", caption, false);
             s.set_value(current, window, cx);
             s
         });

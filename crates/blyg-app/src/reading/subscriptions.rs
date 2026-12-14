@@ -9,13 +9,17 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::RSheet;
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Rule; // --- themes --- dividers
 
 impl MainView {
     pub(super) fn open_subscribe(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("A blyg or feed address, e.g. https://…")
+            let mut s =
+                InputState::new(window, cx).placeholder("A blyg or feed address, e.g. https://…");
+            super::name_field(&mut s, "subscribe.address", "Blyg or feed address", false);
+            s
         });
         let sub = cx.subscribe_in(&input, window, |this, _, ev, window, cx| match ev {
             InputEvent::PressEnter { .. } => this.subscribe_enter(window, cx),
@@ -167,23 +171,23 @@ impl MainView {
 
     pub(super) fn render_subscriptions_screen(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette.on_page();
-        let add = self
-            .chip("subscribe", "+ Subscribe…")
+        let add = crate::a11y::button("subscriptions.subscribe", "Subscribe…")
+            .map(|d| self.chip_on(d, "+ Subscribe…"))
             .on_click(cx.listener(|this, _, window, cx| this.open_subscribe(window, cx)))
             .into_any_element();
         // --- OPML ---
-        let import = self
-            .chip("opml-import-chip", "Import OPML…")
+        let import = crate::a11y::button("subscriptions.opml-import", "Import OPML…")
+            .map(|d| self.chip_on(d, "Import OPML…"))
             .debug_selector(|| "opml-import-chip".into())
             .on_click(cx.listener(|this, _, window, cx| this.opml_pick(window, cx)))
             .into_any_element();
-        let export = self
-            .chip("opml-export-chip", "Export OPML…")
+        let export = crate::a11y::button("subscriptions.opml-export", "Export OPML…")
+            .map(|d| self.chip_on(d, "Export OPML…"))
             .on_click(cx.listener(|this, _, window, cx| this.opml_export(window, cx)))
             .into_any_element();
         // --- discover ---
-        let discover = self
-            .chip("discover-chip", "Discover…")
+        let discover = crate::a11y::button("subscriptions.discover", "Discover…")
+            .map(|d| self.chip_on(d, "Discover…"))
             .debug_selector(|| "discover-chip".into())
             .on_click(cx.listener(|this, _, window, cx| this.open_discover(window, cx)))
             .into_any_element();
@@ -192,6 +196,7 @@ impl MainView {
             "following is private to this blyg · esc back".into(),
             vec![discover, import, export, add],
         );
+        let n = self.reading.subs.len();
         let rows = self.reading.subs.iter().enumerate().map(|(i, s)| {
             let paused = s.status == "paused";
             let selected = i == self.reading.sub_sel;
@@ -206,154 +211,175 @@ impl MainView {
                 .get(&s.id)
                 .and_then(|f| self.reading.folders.iter().find(|x| &x.id == f))
                 .map(|f| f.name.clone());
-            div()
-                .id(("sub-row", i))
-                .flex()
-                .items_center()
-                .gap(px(10.))
-                .px(px(16.))
-                .py(px(9.))
-                .rule_b(&p)
-                .when(selected, |d| d.bg(p.sel))
-                .map(|d| crate::ornament::page_row(&self.theme, d, selected))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.reading.sub_sel = i;
-                    cx.notify();
-                }))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(
-                            div()
-                                .flex()
-                                .gap(px(6.))
-                                .items_center()
-                                .child(div().font_weight(FontWeight::MEDIUM).child(s.title.clone()))
-                                .child(div().text_size(px(10.5)).text_color(p.muted).child(
-                                    match s.kind {
-                                        SubscriptionKind::Blyg => "blyg",
-                                        SubscriptionKind::Rss => "RSS",
-                                    },
-                                ))
-                                .when(paused, |d| {
-                                    d.child(
-                                        div()
-                                            .px(px(6.))
-                                            .rounded_full()
-                                            .text_size(px(10.5))
-                                            .bg(p.notice_bg)
-                                            .text_color(p.notice)
-                                            .child("paused"),
-                                    )
-                                })
-                                .when(s.status == "degraded", |d| {
-                                    d.child(
-                                        div()
-                                            .text_size(px(10.5))
-                                            .text_color(p.over)
-                                            .child("having trouble fetching"),
-                                    )
-                                }),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(11.5))
-                                .text_color(p.muted)
-                                .truncate()
-                                .child(super::vm::host(&s.origin)),
-                        )
-                        // --- contacts --- the blyg's last poll of it.
-                        .child({
-                            let (line, bad) = super::contacts::poll::status_line(s, self.now);
-                            div()
-                                .debug_selector(move || format!("sub-poll-{i}"))
-                                .text_size(px(11.))
-                                .truncate()
-                                .text_color(if bad { p.over } else { p.muted })
-                                .child(line)
-                        })
-                        // --- trash --- the same blyg under two addresses
-                        // (studio 0.78's daily check), said in full.
-                        .children(super::contacts::poll::same_blyg(s).map(|said| {
-                            div()
-                                .debug_selector(move || format!("sub-same-blyg-{i}"))
-                                .text_size(px(11.))
-                                .text_color(p.amber)
-                                .child(said)
-                        })),
-                )
-                // --- reader folders --- choose its folder.
-                .child(
-                    self.chip(
-                        format!("folder-{i}"),
-                        format!("{} ▾", folder.as_deref().unwrap_or("No folder")),
-                    )
-                    .when(folder.is_none(), |d| d.text_color(p.muted))
-                    .tooltip(|_, cx| {
-                        cx.new(|_| {
-                            super::Tip(
-                                crate::keymap::hint(
-                                    "The Reader's folder for it (on this Mac only)",
+            // --- a11y --- a row named by the subscription, where it is,
+            // the selected one the keyboard's (HIG 01:A3).
+            crate::a11y::row(
+                super::ax_key("subscriptions.row", &s.id),
+                s.title.clone(),
+                selected,
+            )
+            .in_set(i, n)
+            .keyboard_cursor(selected)
+            .flex()
+            .items_center()
+            .gap(px(10.))
+            .px(px(16.))
+            .py(px(9.))
+            .rule_b(&p)
+            .when(selected, |d| d.bg(p.sel))
+            .map(|d| crate::ornament::page_row(&self.theme, d, selected))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.reading.sub_sel = i;
+                cx.notify();
+            }))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .flex()
+                            .gap(px(6.))
+                            .items_center()
+                            .child(div().font_weight(FontWeight::MEDIUM).child(s.title.clone()))
+                            .child(div().text_size(px(10.5)).text_color(p.muted).child(
+                                match s.kind {
+                                    SubscriptionKind::Blyg => "blyg",
+                                    SubscriptionKind::Rss => "RSS",
+                                },
+                            ))
+                            .when(paused, |d| {
+                                d.child(
+                                    div()
+                                        .px(px(6.))
+                                        .rounded_full()
+                                        .text_size(px(10.5))
+                                        .bg(p.notice_bg)
+                                        .text_color(p.notice)
+                                        .child("paused"),
                                 )
-                                .into(),
-                            )
-                        })
-                        .into()
+                            })
+                            .when(s.status == "degraded", |d| {
+                                d.child(
+                                    div()
+                                        .text_size(px(10.5))
+                                        .text_color(p.over)
+                                        .child("having trouble fetching"),
+                                )
+                            }),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(11.5))
+                            .text_color(p.muted)
+                            .truncate()
+                            .child(super::vm::host(&s.origin)),
+                    )
+                    // --- contacts --- the blyg's last poll of it.
+                    .child({
+                        let (line, bad) = super::contacts::poll::status_line(s, self.now);
+                        div()
+                            .debug_selector(move || format!("sub-poll-{i}"))
+                            .text_size(px(11.))
+                            .truncate()
+                            .text_color(if bad { p.over } else { p.muted })
+                            .child(line)
                     })
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                            cx.stop_propagation();
-                            this.open_source_menu(
-                                super::sources::MenuTarget::Sub(id4.clone()),
-                                e.position,
-                                true,
-                                cx,
-                            )
-                        }),
-                    ),
+                    // --- trash --- the same blyg under two addresses
+                    // (studio 0.78's daily check), said in full.
+                    .children(super::contacts::poll::same_blyg(s).map(|said| {
+                        div()
+                            .debug_selector(move || format!("sub-same-blyg-{i}"))
+                            .text_size(px(11.))
+                            .text_color(p.amber)
+                            .child(said)
+                    })),
+            )
+            // --- reader folders --- choose its folder.
+            .child(
+                crate::a11y::button(
+                    super::ax_key("subscriptions.folder", &s.id),
+                    format!("Folder: {}", folder.as_deref().unwrap_or("none")),
                 )
-                .child(
-                    self.chip(
-                        format!("blogroll-{i}"),
+                .map(|d| self.chip_on(d, format!("{} ▾", folder.as_deref().unwrap_or("No folder"))))
+                .when(folder.is_none(), |d| d.text_color(p.muted))
+                .tooltip(|_, cx| {
+                    cx.new(|_| {
+                        super::Tip(
+                            crate::keymap::hint("The Reader's folder for it (on this Mac only)")
+                                .into(),
+                        )
+                    })
+                    .into()
+                })
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                        cx.stop_propagation();
+                        this.open_source_menu(
+                            super::sources::MenuTarget::Sub(id4.clone()),
+                            e.position,
+                            true,
+                            cx,
+                        )
+                    }),
+                )
+                // A press (a screen reader's lands at the centre)
+                // opens it as the mouse-down does.
+                .on_click(|_, _, cx| cx.stop_propagation()),
+            )
+            .child(
+                crate::a11y::checkbox(
+                    super::ax_key("subscriptions.blogroll", &s.id),
+                    "Blogroll",
+                    blogroll,
+                )
+                .map(|d| {
+                    self.chip_on(
+                        d,
                         if blogroll {
                             "☑ blogroll"
                         } else {
                             "☐ blogroll"
                         },
                     )
-                    .when(blogroll, |d| d.text_color(p.accent_text()))
-                    .tooltip(|_, cx| {
-                        cx.new(|_| super::Tip("List it on your blyg's blogroll".into()))
-                            .into()
-                    })
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.sub_op(id1.clone(), SubOp::Blogroll(!blogroll), cx)
-                    })),
+                })
+                .when(blogroll, |d| d.text_color(p.accent_text()))
+                .tooltip(|_, cx| {
+                    cx.new(|_| super::Tip("List it on your blyg's blogroll".into()))
+                        .into()
+                })
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.sub_op(id1.clone(), SubOp::Blogroll(!blogroll), cx)
+                })),
+            )
+            .child(
+                crate::a11y::button(
+                    super::ax_key("subscriptions.pause", &s.id),
+                    if paused { "Resume" } else { "Pause" },
                 )
-                .child(
-                    self.chip(
-                        format!("pause-{i}"),
-                        if paused { "Resume" } else { "Pause" },
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.sub_op(id2.clone(), SubOp::Pause(!paused), cx)
-                    })),
+                .map(|d| self.chip_on(d, if paused { "Resume" } else { "Pause" }))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.sub_op(id2.clone(), SubOp::Pause(!paused), cx)
+                })),
+            )
+            .child(
+                crate::a11y::button(
+                    super::ax_key("subscriptions.unsubscribe", &s.id),
+                    super::trash::unsubscribe_label(confirming, self.trash_kept()),
                 )
-                .child(
-                    self.chip(
-                        format!("unsub-{i}"),
+                .map(|d| {
+                    self.chip_on(
+                        d,
                         super::trash::unsubscribe_label(confirming, self.trash_kept()),
                     )
-                    .debug_selector(move || format!("unsub-{i}"))
-                    .when(confirming, |d| d.border_color(p.over).text_color(p.over))
-                    .on_click(
-                        cx.listener(move |this, _, _, cx| {
-                            this.unsubscribe_clicked(id3.clone(), cx)
-                        }),
-                    ),
-                )
+                })
+                .debug_selector(move || format!("unsub-{i}"))
+                .when(confirming, |d| d.border_color(p.over).text_color(p.over))
+                .on_click(
+                    cx.listener(move |this, _, _, cx| this.unsubscribe_clicked(id3.clone(), cx)),
+                ),
+            )
         });
         div()
             .flex_1()
@@ -373,7 +399,12 @@ impl MainView {
                             "No subscriptions yet. + Subscribe… adds a blyg or a feed.",
                         ))
                     })
-                    .children(rows)
+                    .child(
+                        crate::a11y::list("subscriptions.list", "Subscriptions")
+                            .flex()
+                            .flex_col()
+                            .children(rows),
+                    )
                     .children(self.render_trash_group(cx)), // --- trash ---
             )
             .children(self.render_source_menu(cx)) // --- reader folders ---

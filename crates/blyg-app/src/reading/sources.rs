@@ -25,6 +25,7 @@ use gpui_kit::*;
 use super::sources_vm::{self, Entry, Pane, Smart, Source};
 use super::stream_vm::ReadMode;
 use super::{RSheet, View};
+use crate::a11y::{A11y as _, HitTarget as _};
 use crate::app::MainView;
 use crate::theme::Rule; // --- themes --- dividers
 
@@ -816,6 +817,7 @@ impl MainView {
             .unwrap_or_default();
         let input = cx.new(|cx| {
             let mut s = InputState::new(window, cx).placeholder("A name of your own");
+            super::name_field(&mut s, "sources.sub-name", "Subscription name", false);
             s.set_value(current, window, cx);
             s
         });
@@ -941,8 +943,7 @@ impl MainView {
             })
             .when(!follows, |d| {
                 d.child(
-                    div()
-                        .id("sub-own-name")
+                    crate::a11y::button("sources.own-name", "Use the blyg's own name")
                         .mt(px(8.))
                         .cursor_pointer()
                         .text_color(p.accent_text())
@@ -978,6 +979,7 @@ impl MainView {
             .unwrap_or_default();
         let input = cx.new(|cx| {
             let mut s = InputState::new(window, cx).placeholder("Folder name");
+            super::name_field(&mut s, "sources.folder-name", "Folder name", false);
             s.set_value(current, window, cx);
             s
         });
@@ -1297,8 +1299,7 @@ impl MainView {
             })
             .when(fit.list, |d| d.child(list))
             .child(
-                div()
-                    .id("reader-post-pane")
+                crate::a11y::group("reading.post-pane", "Post")
                     .flex_1()
                     .min_w_0()
                     .min_h_0()
@@ -1334,8 +1335,8 @@ impl MainView {
     pub(super) fn render_sources_button(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette.on_page();
         let on = self.reading.sources_open;
-        div()
-            .id("sources-toggle")
+        crate::a11y::toggle("sources.toggle", "Sources pane", on)
+            .shortcut_of("ToggleSources")
             .debug_selector(|| "sources-toggle".into())
             .p(px(4.))
             .rounded(px(self.theme.corner(5.)))
@@ -1430,11 +1431,10 @@ impl MainView {
         let rows: Vec<AnyElement> = self
             .source_entries()
             .into_iter()
-            .enumerate()
-            .map(|(i, e)| self.render_source_entry(i, e, focused, cx))
+            .map(|e| self.render_source_entry(e, focused, cx))
             .collect();
-        div()
-            .id("sources-pane")
+        // --- a11y --- the sources are a tree (HIG 01:A3).
+        crate::a11y::tree("sources.tree", "Sources")
             .debug_selector(|| "sources-pane".into())
             .w(px(self.reading.sources_w))
             .flex_none()
@@ -1470,13 +1470,7 @@ impl MainView {
             .into_any_element()
     }
 
-    fn render_source_entry(
-        &self,
-        i: usize,
-        e: Entry,
-        focused: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn render_source_entry(&self, e: Entry, focused: bool, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette.on_side();
         let selected = e.source().is_some_and(|s| s == self.reading.source);
         // Focused, the row is the theme's `row.selected` (the plain look:
@@ -1495,9 +1489,12 @@ impl MainView {
                 .text_color(p.muted)
                 .when(n > 0, |d| d.child(n.to_string()))
         };
-        let row = |id: SharedString| {
-            div()
-                .id(id)
+        // --- a11y --- each row is a tree item, named, at its level, a
+        // folder with its state, the selected one the cursor while the
+        // pane has the keys (HIG 01:A3).
+        let row = |id: ElementId, name: SharedString, level: usize, expanded: Option<bool>| {
+            crate::a11y::tree_item(id, name, selected, level, expanded)
+                .keyboard_cursor(selected && focused)
                 .mx(px(6.))
                 .px(px(8.))
                 .h(px(24.))
@@ -1522,8 +1519,7 @@ impl MainView {
         match e {
             Entry::Heading(h) => {
                 let unfile = h == "Subscriptions";
-                div()
-                    .id(("src-heading", i))
+                crate::a11y::heading(super::ax_key("sources.heading", h), h, 2)
                     .px(px(14.))
                     .pt(px(12.))
                     .pb(px(3.))
@@ -1542,46 +1538,57 @@ impl MainView {
             }
             Entry::Smart { smart, unread } => {
                 let src = Source::Smart(smart);
-                row(SharedString::from(format!("src-smart-{i}")))
-                    .debug_selector(move || format!("src-smart-{}", smart.label()))
-                    .child(icon(smart_icon(smart)))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .child(self.smart_label(smart)),
-                    )
-                    .child(count(if smart == Smart::All { 0 } else { unread }))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        window.focus(&this.reading.focus, cx);
-                        this.set_pane(Pane::Sources, cx);
-                        this.select_source(src.clone(), cx);
-                    }))
-                    .into_any_element()
-            }
-            // --- contacts --- Mentions: a dot, never a count.
-            Entry::Mentions { unread } => row(SharedString::from("src-mentions"))
-                .debug_selector(|| "src-mentions".into())
-                .child(icon(ICON_MENTIONS))
+                row(
+                    super::ax_key("sources.smart", smart.label()),
+                    self.smart_label(smart).into(),
+                    1,
+                    None,
+                )
+                .debug_selector(move || format!("src-smart-{}", smart.label()))
+                .child(icon(smart_icon(smart)))
                 .child(
                     div()
                         .flex_1()
                         .min_w_0()
                         .truncate()
-                        .child(sources_vm::MENTIONS_LABEL),
+                        .child(self.smart_label(smart)),
                 )
-                .when(unread, |d| {
-                    d.child(div().flex_none().size(px(6.)).rounded_full().bg(p.accent))
-                })
+                .child(count(if smart == Smart::All { 0 } else { unread }))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     window.focus(&this.reading.focus, cx);
                     this.set_pane(Pane::Sources, cx);
-                    this.select_source(Source::Mentions, cx);
+                    this.select_source(src.clone(), cx);
                 }))
-                .into_any_element(),
+                .into_any_element()
+            }
+            // --- contacts --- Mentions: a dot, never a count.
+            Entry::Mentions { unread } => row(
+                "sources.mentions".into(),
+                sources_vm::MENTIONS_LABEL.into(),
+                1,
+                None,
+            )
+            .when(unread, |d| d.aria_description("new"))
+            .debug_selector(|| "src-mentions".into())
+            .child(icon(ICON_MENTIONS))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(sources_vm::MENTIONS_LABEL),
+            )
+            .when(unread, |d| {
+                d.child(div().flex_none().size(px(6.)).rounded_full().bg(p.accent))
+            })
+            .on_click(cx.listener(move |this, _, window, cx| {
+                window.focus(&this.reading.focus, cx);
+                this.set_pane(Pane::Sources, cx);
+                this.select_source(Source::Mentions, cx);
+            }))
+            .into_any_element(),
             // --- own posts --- your published posts: no count, no dot.
-            Entry::Own => row(SharedString::from("src-own"))
+            Entry::Own => row("sources.own".into(), super::own::OWN_LABEL.into(), 1, None)
                 .debug_selector(|| "src-own".into())
                 .child(icon(ICON_OWN))
                 .child(
@@ -1598,85 +1605,101 @@ impl MainView {
                 }))
                 .into_any_element(),
             // --- private items --- the notebook: how many it holds.
-            Entry::Private { count: n } => row(SharedString::from("src-private"))
-                .debug_selector(|| "src-private".into())
-                .child(icon(ICON_PRIVATE))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .child(super::private::SOURCE_LABEL),
-                )
-                .child(count(n))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    window.focus(&this.reading.focus, cx);
-                    this.set_pane(Pane::Sources, cx);
-                    this.select_source(Source::Private, cx);
-                }))
-                .into_any_element(),
+            Entry::Private { count: n } => row(
+                "sources.private".into(),
+                super::private::SOURCE_LABEL.into(),
+                1,
+                None,
+            )
+            .debug_selector(|| "src-private".into())
+            .child(icon(ICON_PRIVATE))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(super::private::SOURCE_LABEL),
+            )
+            .child(count(n))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                window.focus(&this.reading.focus, cx);
+                this.set_pane(Pane::Sources, cx);
+                this.select_source(Source::Private, cx);
+            }))
+            .into_any_element(),
             // --- hoppers --- a hopper: its count, and whether it's public.
             // --- trails --- a trail: its stops in its order.
             Entry::Trail(t) => {
                 let id = t.id.clone();
-                row(SharedString::from(format!("src-trail-{}", t.id)))
-                    .child(
-                        div()
-                            .flex_none()
-                            .w(px(14.))
-                            .child(crate::app::trails::GLYPH),
-                    )
-                    .child(div().flex_1().min_w_0().truncate().child(t.name.clone()))
-                    .child(count(t.stops))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        window.focus(&this.reading.focus, cx);
-                        this.set_pane(Pane::Sources, cx);
-                        this.select_trail(&id, cx);
-                    }))
-                    .into_any_element()
+                row(
+                    super::ax_key("sources.trail", &t.id),
+                    t.name.clone().into(),
+                    1,
+                    None,
+                )
+                .child(
+                    crate::a11y::decorative()
+                        .flex_none()
+                        .w(px(14.))
+                        .child(crate::app::trails::GLYPH),
+                )
+                .child(div().flex_1().min_w_0().truncate().child(t.name.clone()))
+                .child(count(t.stops))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    window.focus(&this.reading.focus, cx);
+                    this.set_pane(Pane::Sources, cx);
+                    this.select_trail(&id, cx);
+                }))
+                .into_any_element()
             }
             Entry::Hopper(h) => {
                 let (id1, id2) = (h.id.clone(), h.id.clone());
-                row(SharedString::from(format!("src-hopper-{}", h.id)))
-                    .debug_selector({
-                        let id = h.id.clone();
-                        move || format!("src-hopper-{id}")
-                    })
-                    .child(icon(super::hoppers::ICON_HOPPER))
-                    .child(div().flex_1().min_w_0().truncate().child(h.name.clone()))
-                    .when(h.public, |d| {
-                        d.child(
-                            div()
-                                .id(SharedString::from(format!("src-hopper-pub-{}", h.id)))
-                                .flex_none()
-                                .child(icon(super::hoppers::ICON_PUBLIC))
-                                .tooltip(|_, cx| {
-                                    cx.new(|_| {
-                                        super::Tip("Public: it has a page on your blyg".to_string())
-                                    })
-                                    .into()
-                                }),
-                        )
-                    })
-                    .child(count(h.count as usize))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        window.focus(&this.reading.focus, cx);
-                        this.set_pane(Pane::Sources, cx);
-                        this.select_source(Source::Hopper(id1.clone()), cx);
-                    }))
-                    .on_mouse_down(
-                        MouseButton::Right,
-                        cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                            cx.stop_propagation();
-                            this.open_source_menu(
-                                MenuTarget::Hopper(id2.clone()),
-                                e.position,
-                                false,
-                                cx,
-                            )
-                        }),
+                row(
+                    super::ax_key("sources.hopper", &h.id),
+                    h.name.clone().into(),
+                    1,
+                    None,
+                )
+                .when(h.public, |d| d.aria_description("public"))
+                .debug_selector({
+                    let id = h.id.clone();
+                    move || format!("src-hopper-{id}")
+                })
+                .child(icon(super::hoppers::ICON_HOPPER))
+                .child(div().flex_1().min_w_0().truncate().child(h.name.clone()))
+                .when(h.public, |d| {
+                    d.child(
+                        div()
+                            .id(SharedString::from(format!("src-hopper-pub-{}", h.id)))
+                            .flex_none()
+                            .child(icon(super::hoppers::ICON_PUBLIC))
+                            .tooltip(|_, cx| {
+                                cx.new(|_| {
+                                    super::Tip("Public: it has a page on your blyg".to_string())
+                                })
+                                .into()
+                            }),
                     )
-                    .into_any_element()
+                })
+                .child(count(h.count as usize))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    window.focus(&this.reading.focus, cx);
+                    this.set_pane(Pane::Sources, cx);
+                    this.select_source(Source::Hopper(id1.clone()), cx);
+                }))
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                        cx.stop_propagation();
+                        this.open_source_menu(
+                            MenuTarget::Hopper(id2.clone()),
+                            e.position,
+                            false,
+                            cx,
+                        )
+                    }),
+                )
+                .into_any_element()
             }
             Entry::Folder {
                 folder,
@@ -1697,71 +1720,78 @@ impl MainView {
                 };
                 let index = folder.position as usize;
                 let hl = p.accent.opacity(0.22);
-                row(SharedString::from(format!("src-folder-{}", folder.id)))
-                    .child(
-                        div()
-                            .id(SharedString::from(format!("src-disclose-{}", folder.id)))
-                            .debug_selector({
-                                let id = folder.id.clone();
-                                move || format!("src-disclose-{id}")
-                            })
-                            .w(px(10.))
-                            .flex_none()
-                            .text_size(px(10.))
-                            .text_color(p.muted)
-                            .child(if expanded { "▾" } else { "▸" })
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                cx.stop_propagation();
-                                if !this.reading.collapsed.remove(&id4) {
-                                    this.reading.collapsed.insert(id4.clone());
-                                }
-                                cx.notify();
-                            })),
+                row(
+                    super::ax_key("sources.folder", &folder.id),
+                    folder.name.clone().into(),
+                    1,
+                    Some(expanded),
+                )
+                .child(
+                    // --- a11y --- the folder's triangle: a disclosure,
+                    // with a 20-point target (HIG 01:A3, A13).
+                    crate::a11y::disclosure(
+                        super::ax_key("sources.disclose", &folder.id),
+                        folder.name.clone(),
+                        expanded,
                     )
-                    .child(icon(ICON_FOLDER))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(folder.name.clone()),
-                    )
-                    .child(count(unread))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        window.focus(&this.reading.focus, cx);
-                        this.set_pane(Pane::Sources, cx);
-                        this.select_source(Source::Folder(id1.clone()), cx);
-                    }))
-                    .on_mouse_down(
-                        MouseButton::Right,
-                        cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                            cx.stop_propagation();
-                            this.open_source_menu(
-                                MenuTarget::Folder(id2.clone()),
-                                e.position,
-                                false,
-                                cx,
-                            )
-                        }),
-                    )
-                    .on_drag(drag, |d, _, _, cx| {
-                        let name = d.name.clone();
-                        cx.new(|_| DragChip(name))
+                    .debug_selector({
+                        let id = folder.id.clone();
+                        move || format!("src-disclose-{id}")
                     })
-                    .drag_over::<DraggedSub>(move |s, _, _, _| s.bg(hl))
-                    .drag_over::<DraggedFolder>(move |s, _, _, _| {
-                        s.border_t_2().border_color(p.accent)
-                    })
-                    .on_drop(cx.listener(move |this, d: &DraggedSub, _, cx| {
-                        this.file_subscription(&d.id, Some(&id3), cx)
-                    }))
-                    .on_drop(cx.listener(move |this, d: &DraggedFolder, _, cx| {
-                        if d.id != id5 {
-                            this.reorder_folder(&d.id, index, cx)
+                    .text_size(px(10.))
+                    .text_color(p.muted)
+                    .child(if expanded { "▾" } else { "▸" })
+                    .min_hit_target(10., 16.)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        if !this.reading.collapsed.remove(&id4) {
+                            this.reading.collapsed.insert(id4.clone());
                         }
-                    }))
-                    .into_any_element()
+                        cx.notify();
+                    })),
+                )
+                .child(icon(ICON_FOLDER))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(folder.name.clone()),
+                )
+                .child(count(unread))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    window.focus(&this.reading.focus, cx);
+                    this.set_pane(Pane::Sources, cx);
+                    this.select_source(Source::Folder(id1.clone()), cx);
+                }))
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                        cx.stop_propagation();
+                        this.open_source_menu(
+                            MenuTarget::Folder(id2.clone()),
+                            e.position,
+                            false,
+                            cx,
+                        )
+                    }),
+                )
+                .on_drag(drag, |d, _, _, cx| {
+                    let name = d.name.clone();
+                    cx.new(|_| DragChip(name))
+                })
+                .drag_over::<DraggedSub>(move |s, _, _, _| s.bg(hl))
+                .drag_over::<DraggedFolder>(move |s, _, _, _| s.border_t_2().border_color(p.accent))
+                .on_drop(cx.listener(move |this, d: &DraggedSub, _, cx| {
+                    this.file_subscription(&d.id, Some(&id3), cx)
+                }))
+                .on_drop(cx.listener(move |this, d: &DraggedFolder, _, cx| {
+                    if d.id != id5 {
+                        this.reorder_folder(&d.id, index, cx)
+                    }
+                }))
+                .into_any_element()
             }
             Entry::Sub { sub, filed, unread } => {
                 let (id1, id2) = (sub.id.clone(), sub.id.clone());
@@ -1773,39 +1803,40 @@ impl MainView {
                 // Dropping another subscription here files it beside this one.
                 let here = self.reading.filed.get(&sub.id).cloned();
                 let hl = p.accent.opacity(0.22);
-                row(SharedString::from(format!("src-sub-{}", sub.id)))
-                    .when(filed, |d| d.pl(px(26.)))
-                    .child(self.source_avatar(&sub))
-                    .child(div().flex_1().min_w_0().truncate().child(name.clone()))
-                    .when(unread, |d| {
-                        d.child(div().flex_none().child(self.unread_marker(p.accent)))
-                    })
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        window.focus(&this.reading.focus, cx);
-                        this.set_pane(Pane::Sources, cx);
-                        this.select_source(Source::Sub(id1.clone()), cx);
-                    }))
-                    .on_mouse_down(
-                        MouseButton::Right,
-                        cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                            cx.stop_propagation();
-                            this.open_source_menu(
-                                MenuTarget::Sub(id2.clone()),
-                                e.position,
-                                false,
-                                cx,
-                            )
-                        }),
-                    )
-                    .on_drag(drag, |d, _, _, cx| {
-                        let name = d.name.clone();
-                        cx.new(|_| DragChip(name))
-                    })
-                    .drag_over::<DraggedSub>(move |s, _, _, _| s.bg(hl))
-                    .on_drop(cx.listener(move |this, d: &DraggedSub, _, cx| {
-                        this.file_subscription(&d.id, here.as_deref(), cx)
-                    }))
-                    .into_any_element()
+                row(
+                    super::ax_key("sources.sub", &sub.id),
+                    name.clone().into(),
+                    if filed { 2 } else { 1 },
+                    None,
+                )
+                .when(unread, |d| d.aria_description("new"))
+                .when(filed, |d| d.pl(px(26.)))
+                .child(self.source_avatar(&sub))
+                .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+                .when(unread, |d| {
+                    d.child(div().flex_none().child(self.unread_marker(p.accent)))
+                })
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    window.focus(&this.reading.focus, cx);
+                    this.set_pane(Pane::Sources, cx);
+                    this.select_source(Source::Sub(id1.clone()), cx);
+                }))
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                        cx.stop_propagation();
+                        this.open_source_menu(MenuTarget::Sub(id2.clone()), e.position, false, cx)
+                    }),
+                )
+                .on_drag(drag, |d, _, _, cx| {
+                    let name = d.name.clone();
+                    cx.new(|_| DragChip(name))
+                })
+                .drag_over::<DraggedSub>(move |s, _, _, _| s.bg(hl))
+                .on_drop(cx.listener(move |this, d: &DraggedSub, _, cx| {
+                    this.file_subscription(&d.id, here.as_deref(), cx)
+                }))
+                .into_any_element()
             }
         }
     }
@@ -1849,6 +1880,18 @@ impl MainView {
             .into_any_element()
     }
 
+    /// --- a11y --- What the open menu is called: what it acts on.
+    fn menu_name(&self) -> &'static str {
+        match self.reading.src_menu.as_ref().map(|m| &m.target) {
+            Some(MenuTarget::Folder(_)) => "Folder actions",
+            Some(MenuTarget::Sub(_)) => "Subscription actions",
+            Some(MenuTarget::Hopper(_)) => "Hopper actions",
+            Some(MenuTarget::Posts(_)) => "Post actions",
+            Some(MenuTarget::PostMore | MenuTarget::StreamMore(_)) => "More for this post",
+            Some(MenuTarget::Pane) | None => "Sources actions",
+        }
+    }
+
     /// The context menu, when one is open (drawn above everything).
     pub(crate) fn render_source_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let m = self.reading.src_menu.as_ref()?;
@@ -1859,11 +1902,20 @@ impl MainView {
             .enumerate()
             .map(|(i, (label, cmd, checked))| {
                 let Some(cmd) = cmd else {
-                    return div().my(px(4.)).h(px(1.)).bg(p.line).into_any_element();
+                    return crate::a11y::decorative()
+                        .my(px(4.))
+                        .h(px(1.))
+                        .bg(p.line)
+                        .into_any_element();
                 };
                 let key = menu_key(&cmd);
-                div()
-                    .id(("src-menu-item", i))
+                // --- a11y --- a menu item, named by its label, checked
+                // when it is (HIG 01:A4).
+                crate::a11y::menu_item(("sources.menu-item", i), label.clone())
+                    .when(checked, |d| {
+                        d.aria_toggled(gpui_kit::accesskit::Toggled::True)
+                    })
+                    .when_some(key.clone(), |d, k| d.aria_keyshortcuts(k))
                     .debug_selector(move || format!("src-menu-{i}"))
                     .px(px(10.))
                     .py(px(4.))
@@ -1898,8 +1950,7 @@ impl MainView {
                     }))
                     .into_any_element()
             });
-        let menu = div()
-            .id("src-menu")
+        let menu = crate::a11y::menu("sources.menu", self.menu_name())
             .occlude()
             .min_w(px(170.))
             .p(px(4.))

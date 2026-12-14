@@ -10,6 +10,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::Load;
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 
 gpui_kit::actions!(blygger, [RetryReads]);
@@ -73,16 +74,23 @@ impl MainView {
             .gap(px(10.))
             .child(self.muted_note(s))
             .child(
-                div()
-                    .id("retry-reads")
-                    .debug_selector(|| "retry-reads".into())
-                    .flex_none()
-                    .pr(px(16.))
-                    .text_size(px(12.5))
-                    .text_color(if busy { p.muted } else { p.accent })
-                    .when(!busy, |d| d.cursor_pointer())
-                    .child(if busy { "Retrying…" } else { RETRY_READS })
-                    .on_click(cx.listener(|this, _, window, cx| this.retry_reads(window, cx))),
+                crate::a11y::button(
+                    "reading.retry",
+                    if busy { "Retrying…" } else { RETRY_READS },
+                )
+                .ax_disabled(busy)
+                .debug_selector(|| "retry-reads".into())
+                .flex_none()
+                .pr(px(16.))
+                .text_size(px(12.5))
+                .text_color(if busy { p.muted } else { p.accent })
+                .when(!busy, |d| d.cursor_pointer())
+                .child(if busy { "Retrying…" } else { RETRY_READS })
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if !busy {
+                        this.retry_reads(window, cx)
+                    }
+                })),
             )
             .into_any_element()
     }

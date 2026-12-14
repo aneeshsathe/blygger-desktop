@@ -8,6 +8,7 @@ use gpui_kit::*;
 
 use super::vm::{self, Key};
 use super::{Load, Opened};
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Rule;
 use crate::vm::DiffOp; // --- themes --- dividers
@@ -97,8 +98,10 @@ impl MainView {
             return;
         }
         let input = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder(crate::keymap::hint("Search your reading…  (⌘F or /)"))
+            let mut s = InputState::new(window, cx)
+                .placeholder(crate::keymap::hint("Search your reading…  (⌘F or /)"));
+            super::name_field(&mut s, "reading.search", "Search reading", false);
+            s
         });
         let sub = cx.subscribe_in(&input, window, |this, input, ev, window, cx| match ev {
             InputEvent::Change => {
@@ -865,8 +868,7 @@ impl MainView {
             && count == 0
             && self.reading.query.trim().is_empty()
             && !self.reading.feed_waiting(); // --- reader order ---
-        let list = div()
-            .id("reader-list-pane")
+        let list = crate::a11y::group("reading.list-pane", "Posts to read")
             .debug_selector(|| "reader-list-pane".into())
             .w(relative(if self.reading.sources_open { 0.3 } else { 0.38 }))
             .flex_none()
@@ -921,20 +923,29 @@ impl MainView {
                 },
             )
             .when(count > 0, |d| {
+                // --- a11y --- a list box of the rows (HIG 01:A3).
                 d.child(
-                    uniform_list(
-                        "reading-rows",
-                        count,
-                        cx.processor(move |this, range: std::ops::Range<usize>, _, cx| {
-                            range
-                                .map(|ix| this.render_reading_row(ix, cx))
-                                .collect::<Vec<_>>()
-                        }),
-                    )
-                    .track_scroll(&self.reading.list_scroll)
-                    .flex_1()
-                    .min_h_0()
-                    .w_full(),
+                    crate::a11y::list("reading.list", "Reading list")
+                        .flex_1()
+                        .min_h_0()
+                        .w_full()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            uniform_list(
+                                "reading-rows",
+                                count,
+                                cx.processor(move |this, range: std::ops::Range<usize>, _, cx| {
+                                    range
+                                        .map(|ix| this.render_reading_row(ix, count, cx))
+                                        .collect::<Vec<_>>()
+                                }),
+                            )
+                            .track_scroll(&self.reading.list_scroll)
+                            .flex_1()
+                            .min_h_0()
+                            .w_full(),
+                        ),
                 )
             });
         div()
@@ -963,7 +974,7 @@ impl MainView {
             .into_any_element()
     }
 
-    fn render_reading_row(&self, ix: usize, cx: &mut Context<Self>) -> AnyElement {
+    fn render_reading_row(&self, ix: usize, count: usize, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette.on_page();
         // `ix` is a position in the shown (searched) rows.
         let Some(r) = self
@@ -1023,8 +1034,11 @@ impl MainView {
         // --- private items --- built before the row's closures take `key`.
         let private = self.render_private_badge(&key);
         let menu_key = key.clone();
-        div()
-            .id(("reading-row", ix))
+        // --- a11y --- a row named by its post, where it is, and the
+        // cursor while the list holds the keys (HIG 01:A3).
+        crate::a11y::row(super::ax_post("reading.row", &key), title.clone(), selected)
+            .in_set(ix, count)
+            .keyboard_cursor(selected && focused)
             .debug_selector(move || format!("reading-row-{ix}"))
             .px(px(14.))
             .py(px(7.))
@@ -1327,8 +1341,7 @@ impl MainView {
             })
             .when_some(tombstone.then(|| item.pin_url()).flatten(), |d, url| {
                 d.child(
-                    div()
-                        .id("retained-pin")
+                    crate::a11y::link("reading.retained-pin", "The pinned version, attributed")
                         .mb(px(10.))
                         .font_family(self.chrome())
                         .text_size(px(11.5))
@@ -1403,7 +1416,8 @@ impl MainView {
         let (actions, _) = self.reading_chip_rows();
         // (Nothing more for a withdrawn post.)
         let more_chip = (!self.post_more_items().is_empty()).then(|| {
-            self.chip("act-more", "⋯ More")
+            crate::a11y::button("reading.act-more", "More")
+                .map(|d| self.chip_on(d, "⋯ More"))
                 .debug_selector(|| "act-more".into())
                 .tooltip(|_, cx| {
                     cx.new(|_| {
@@ -1427,6 +1441,9 @@ impl MainView {
                         )
                     }),
                 )
+                // A press (a screen reader's lands at the centre) opens it
+                // as the mouse-down does.
+                .on_click(|_, _, cx| cx.stop_propagation())
                 .into_any_element()
         });
         div()
@@ -1441,9 +1458,11 @@ impl MainView {
             .children(actions.into_iter().map(|chip| {
                 let a = chip.id;
                 let tip = chip.tip;
-                let id = format!("act-{a}");
+                let id = format!("reading.act-{a}");
+                let name = chip.label.clone();
                 let el = if chip.enabled {
-                    self.chip(id, chip.label)
+                    crate::a11y::button(id, name)
+                        .map(|d| self.chip_on(d, chip.label))
                         .when(a == "Diff vs now" && o.diff_vs_now, |d| {
                             d.border_color(p.accent).text_color(p.accent_text())
                         })
@@ -1452,7 +1471,10 @@ impl MainView {
                         }))
                 } else {
                     // Greyed, not hidden: it says where the action lives.
-                    self.chip_disabled(id, chip.label)
+                    crate::a11y::button(id, name)
+                        .ax_disabled(true)
+                        .when(!tip.is_empty(), |d| d.aria_description(tip.clone()))
+                        .map(|d| self.chip_disabled_on(d, chip.label))
                 };
                 el.when(!tip.is_empty(), |d| {
                     d.tooltip(move |_, cx| cx.new(|_| super::Tip(tip.clone())).into())
@@ -1527,8 +1549,8 @@ impl MainView {
     fn render_thumbs(&self, thumb: Option<i8>, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette.on_page();
         let t = |id: &'static str, glyph: &'static str, on: bool, up: bool| {
-            div()
-                .id(id)
+            let name = if up { "Thumbs up" } else { "Thumbs down" };
+            crate::a11y::toggle(id, name, on)
                 .px(px(6.))
                 .py(px(1.))
                 .rounded_full()
@@ -1543,8 +1565,8 @@ impl MainView {
         div()
             .flex()
             .gap(px(4.))
-            .child(t("thumb-up", "👍", thumb == Some(1), true))
-            .child(t("thumb-down", "👎", thumb == Some(-1), false))
+            .child(t("reading.thumb-up", "👍", thumb == Some(1), true))
+            .child(t("reading.thumb-down", "👎", thumb == Some(-1), false))
             .into_any_element()
     }
 }

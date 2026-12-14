@@ -10,6 +10,7 @@ use gpui_kit::*;
 
 use super::Load;
 use super::vm::{self, MentionRow};
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Rule; // --- themes --- dividers
 
@@ -281,20 +282,23 @@ impl MainView {
     pub(super) fn render_mentions_screen(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette.on_page();
         let show_hidden = self.reading.show_hidden;
-        let toggle_hidden = self
-            .chip(
-                "show-hidden",
-                if show_hidden {
-                    "Hide hidden"
-                } else {
-                    "Show hidden"
-                },
-            )
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.reading.show_hidden = !this.reading.show_hidden;
-                cx.notify();
-            }))
-            .into_any_element();
+        let toggle_hidden =
+            crate::a11y::toggle("responses.show-hidden", "Show hidden", show_hidden)
+                .map(|d| {
+                    self.chip_on(
+                        d,
+                        if show_hidden {
+                            "Hide hidden"
+                        } else {
+                            "Show hidden"
+                        },
+                    )
+                })
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.reading.show_hidden = !this.reading.show_hidden;
+                    cx.notify();
+                }))
+                .into_any_element();
         let available = self.reading.available && self.reading.mentions != Load::Unavailable;
         // --- contacts --- Received | Sent.
         let sent = self.contacts.sent.showing;
@@ -329,7 +333,10 @@ impl MainView {
                         .overflow_y_scroll()
                         .children(groups.into_iter().enumerate().map(
                             |(gi, (title, id, show, rows))| {
-                                div()
+                                // --- a11y --- a post's responses: a list
+                                // named by the post (HIG 01:A3).
+                                let heading = format!("On “{title}”");
+                                crate::a11y::list(("responses.group", gi), heading.clone())
                                     .px(px(16.))
                                     .pt(px(12.))
                                     .pb(px(6.))
@@ -339,33 +346,38 @@ impl MainView {
                                             .flex()
                                             .items_center()
                                             .gap(px(8.))
-                                            .child(
-                                                div()
-                                                    .id(SharedString::from(format!(
-                                                        "mention-post-{gi}"
-                                                    )))
+                                            .child(match id.clone() {
+                                                // Your post, in Posts: a link,
+                                                // and looks it on hover.
+                                                Some(id) => crate::a11y::link(
+                                                    SharedString::from(format!(
+                                                        "responses.post-{gi}"
+                                                    )),
+                                                    heading.clone(),
+                                                )
+                                                .flex_1()
+                                                .min_w_0()
+                                                .truncate()
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .child(heading)
+                                                .cursor_pointer()
+                                                .hover(|s| {
+                                                    s.text_color(p.accent_text()).underline()
+                                                })
+                                                .on_click(cx.listener(
+                                                    move |this, _, window, cx| {
+                                                        this.open_mentioned_post(&id, window, cx)
+                                                    },
+                                                ))
+                                                .into_any_element(),
+                                                None => div()
                                                     .flex_1()
                                                     .min_w_0()
                                                     .truncate()
                                                     .font_weight(FontWeight::SEMIBOLD)
-                                                    .child(format!("On “{title}”"))
-                                                    // Your post, in Posts: a link,
-                                                    // and looks it on hover.
-                                                    .when_some(id.clone(), |d, id| {
-                                                        d.cursor_pointer()
-                                                            .hover(|s| {
-                                                                s.text_color(p.accent_text())
-                                                                    .underline()
-                                                            })
-                                                            .on_click(cx.listener(
-                                                                move |this, _, window, cx| {
-                                                                    this.open_mentioned_post(
-                                                                        &id, window, cx,
-                                                                    )
-                                                                },
-                                                            ))
-                                                    }),
-                                            )
+                                                    .child(heading)
+                                                    .into_any_element(),
+                                            })
                                             .when_some(id, |d, id| {
                                                 d.child(
                                                     self.render_responses_control(gi, id, show, cx),
@@ -402,8 +414,7 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = self.palette.on_page();
-        div()
-            .id(SharedString::from(format!("responses-{gi}")))
+        crate::a11y::group(SharedString::from(format!("responses.page-{gi}")), ON_PAGE)
             .debug_selector(move || format!("responses-{gi}"))
             .flex()
             .flex_none()
@@ -422,17 +433,23 @@ impl MainView {
                     .enumerate()
                     .map(|(i, (label, mode, chosen))| {
                         let id = id.clone();
-                        self.chip(format!("responses-{gi}-{i}"), label)
-                            .when(chosen, |d| {
-                                d.border_color(p.accent)
-                                    .text_color(p.accent_text())
-                                    .cursor_default()
-                            })
-                            .when(!chosen, |d| {
-                                d.on_click(cx.listener(move |this, _, _, cx| {
-                                    this.set_responses(id.clone(), mode, cx)
-                                }))
-                            })
+                        // --- a11y --- one toggle per choice, the chosen on.
+                        crate::a11y::toggle(
+                            format!("responses.page-{gi}-{i}"),
+                            label.clone(),
+                            chosen,
+                        )
+                        .map(|d| self.chip_on(d, label))
+                        .when(chosen, |d| {
+                            d.border_color(p.accent)
+                                .text_color(p.accent_text())
+                                .cursor_default()
+                        })
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if !chosen {
+                                this.set_responses(id.clone(), mode, cx)
+                            }
+                        }))
                     }),
             )
             .into_any_element()
@@ -450,7 +467,8 @@ impl MainView {
         let p = self.palette.on_page();
         let mut out = Vec::with_capacity(rows.len() + 1);
         let mut headed = false;
-        for r in rows {
+        let n = rows.len();
+        for (i, r) in rows.into_iter().enumerate() {
             if r.notice && !headed {
                 headed = true;
                 out.push(
@@ -472,105 +490,118 @@ impl MainView {
                         .into_any_element(),
                 );
             }
-            out.push(self.render_mention_row(r, cx));
+            out.push(self.render_mention_row(r, (i, n), cx));
         }
         out
     }
 
-    fn render_mention_row(&self, r: MentionRow, cx: &mut Context<Self>) -> AnyElement {
+    fn render_mention_row(
+        &self,
+        r: MentionRow,
+        (i, n): (usize, usize),
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let p = self.palette.on_page();
         let (id, hidden, source) = (r.id.clone(), r.hidden, r.source.clone());
         let profile_of = r.source.clone(); // --- profiles ---
         let selected = self.reading.mention_sel.as_deref() == Some(r.id.as_str());
         let (open_src, open_post) = (r.source.clone(), r.post.clone());
-        div()
-            .id(SharedString::from(format!("mention-{}", r.id)))
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .py(px(6.))
-            // The row cursor (j/k), drawn as the reading list's selection.
-            .mx(px(-6.))
-            .px(px(6.))
-            .rounded(px(4.))
-            .when(selected, |d| {
-                d.debug_selector(|| "mention-selected".into()).bg(p.sel)
-            })
-            .when(hidden, |d| d.opacity(0.5))
-            .child(
-                div()
-                    .w(px(8.))
-                    .flex_none()
-                    .flex()
-                    .justify_center()
-                    .when(r.new, |d| d.child(self.unread_marker(p.accent))),
-            )
-            // Who and how: the post that mentioned yours, in the reader.
-            .child(
-                div()
-                    .id(SharedString::from(format!("mention-post-open-{}", r.id)))
-                    .flex()
-                    .gap(px(8.))
-                    .cursor_pointer()
-                    .hover(|s| s.text_color(p.accent_text()))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.open_mention(open_src.clone(), open_post.clone(), window, cx)
-                    }))
-                    .child(div().font_weight(FontWeight::MEDIUM).child(r.who))
-                    .child(div().text_color(p.muted).child(r.relation)),
-            )
-            // --- profiles --- the origin opens its profile; ↗ opens the source's
-            // page.
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .gap(px(6.))
-                    .child(
-                        div()
-                            .id(SharedString::from(format!("mention-src-{}", r.id)))
-                            .min_w_0()
-                            .truncate()
-                            .text_color(p.muted)
-                            .cursor_pointer()
-                            .border_b_1()
-                            .border_dashed()
-                            .border_color(p.muted.opacity(0.5))
-                            .hover(|s| s.text_color(p.accent_text()))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.open_profile(profile_of.clone(), window, cx)
-                            }))
-                            .child(r.origin),
-                    )
-                    .child(
-                        div()
-                            .id(SharedString::from(format!("mention-open-{}", r.id)))
-                            .flex_none()
-                            .text_color(p.muted)
-                            .cursor_pointer()
-                            .hover(|s| s.text_color(p.accent_text()))
-                            // Its page, where links go (the browser pane,
-                            // or the default browser).
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.open_link(source.clone(), window, cx)
-                            }))
-                            .child("↗"),
-                    ),
-            )
-            // --- end profiles ---
-            .child(div().text_size(px(11.5)).text_color(p.muted).child(r.when))
-            .children(self.mention_reply_chip(&r.id, cx)) // --- contacts --- Reply
-            .child(
-                self.chip(
-                    format!("hide-{}", r.id),
-                    if hidden { "Unhide" } else { "Hide" },
+        let said = format!("{} {}", r.who, r.relation);
+        // --- a11y --- a row named by who responded and how; the j/k
+        // cursor is the keyboard's (HIG 01:A3).
+        crate::a11y::row(
+            super::ax_key("responses.row", &r.id),
+            said.clone(),
+            selected,
+        )
+        .in_set(i, n)
+        .keyboard_cursor(selected)
+        .when(hidden, |d| d.aria_description("hidden"))
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .py(px(6.))
+        // The row cursor (j/k), drawn as the reading list's selection.
+        .mx(px(-6.))
+        .px(px(6.))
+        .rounded(px(4.))
+        .when(selected, |d| {
+            d.debug_selector(|| "mention-selected".into()).bg(p.sel)
+        })
+        .when(hidden, |d| d.opacity(0.5))
+        .child(
+            div()
+                .w(px(8.))
+                .flex_none()
+                .flex()
+                .justify_center()
+                .when(r.new, |d| d.child(self.unread_marker(p.accent))),
+        )
+        // Who and how: the post that mentioned yours, in the reader.
+        .child(
+            crate::a11y::link(super::ax_key("responses.open", &r.id), said)
+                .flex()
+                .gap(px(8.))
+                .cursor_pointer()
+                .hover(|s| s.text_color(p.accent_text()))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.open_mention(open_src.clone(), open_post.clone(), window, cx)
+                }))
+                .child(div().font_weight(FontWeight::MEDIUM).child(r.who))
+                .child(div().text_color(p.muted).child(r.relation)),
+        )
+        // --- profiles --- the origin opens its profile; ↗ opens the source's
+        // page.
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .gap(px(6.))
+                .child(
+                    crate::a11y::link(super::ax_key("responses.profile", &r.id), r.origin.clone())
+                        .aria_description("Profile")
+                        .min_w_0()
+                        .truncate()
+                        .text_color(p.muted)
+                        .cursor_pointer()
+                        .border_b_1()
+                        .border_dashed()
+                        .border_color(p.muted.opacity(0.5))
+                        .hover(|s| s.text_color(p.accent_text()))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.open_profile(profile_of.clone(), window, cx)
+                        }))
+                        .child(r.origin),
                 )
-                .on_click(
-                    cx.listener(move |this, _, _, cx| this.hide_mention(id.clone(), !hidden, cx)),
+                .child(
+                    crate::a11y::link(super::ax_key("responses.page", &r.id), "Open in browser")
+                        .flex_none()
+                        .text_color(p.muted)
+                        .cursor_pointer()
+                        .hover(|s| s.text_color(p.accent_text()))
+                        // Its page, where links go (the browser pane,
+                        // or the default browser).
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.open_link(source.clone(), window, cx)
+                        }))
+                        .child("↗"),
                 ),
+        )
+        // --- end profiles ---
+        .child(div().text_size(px(11.5)).text_color(p.muted).child(r.when))
+        .children(self.mention_reply_chip(&r.id, cx)) // --- contacts --- Reply
+        .child(
+            crate::a11y::button(
+                super::ax_key("responses.hide", &r.id),
+                if hidden { "Unhide" } else { "Hide" },
             )
-            .into_any_element()
+            .map(|d| self.chip_on(d, if hidden { "Unhide" } else { "Hide" }))
+            .on_click(
+                cx.listener(move |this, _, _, cx| this.hide_mention(id.clone(), !hidden, cx)),
+            ),
+        )
+        .into_any_element()
     }
 }
 

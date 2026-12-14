@@ -22,6 +22,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::RSheet;
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 
 gpui_kit::actions!(blygger, [ShowDiscover]);
@@ -347,17 +348,24 @@ impl MainView {
             .chain(b.generator.iter().map(|_| About::Client));
         for ((lead, n), kind) in b.about_parts().into_iter().zip(kinds) {
             line = line.child(div().whitespace_nowrap().child(lead));
-            let name = div()
-                .id(SharedString::from(format!("discover-{}-{row}", kind.id())))
-                .debug_selector(move || format!("discover-{}-{row}", kind.id()))
-                .child(n.name.clone());
+            let id = SharedString::from(format!("discover.{}-{row}", kind.id()));
+            let selector = move || format!("discover-{}-{row}", kind.id());
+            // --- a11y --- a name with a page is a link to it.
             line = line.child(match n.url.clone() {
-                Some(url) => name
+                Some(url) => crate::a11y::link(id, n.name.clone())
+                    .aria_description(kind.hint())
+                    .debug_selector(selector)
+                    .child(n.name.clone())
                     .underline()
                     .cursor_pointer()
                     .hover(|s| s.text_color(p.ink))
-                    .on_click(move |_, _, cx| cx.open_url(&url)),
-                None => name,
+                    .on_click(move |_, _, cx| cx.open_url(&url))
+                    .into_any_element(),
+                None => div()
+                    .id(id)
+                    .debug_selector(selector)
+                    .child(n.name.clone())
+                    .into_any_element(),
             });
         }
         line
@@ -387,8 +395,9 @@ impl MainView {
                         .into_any_element()
                 } else {
                     let busy = s.busy();
-                    let mut list = div()
-                        .id("discover-list")
+                    let count = shown.len();
+                    // --- a11y --- a list box of the blygs (HIG 01:A3).
+                    let mut list = crate::a11y::list("discover.list", "Blygs to discover")
                         .debug_selector(|| "discover-list".into())
                         .flex()
                         .flex_col()
@@ -413,125 +422,132 @@ impl MainView {
                         let (o1, o2, home) = (b.origin.clone(), b.origin.clone(), b.home.clone());
                         let level = b.activity.level.map(|l| l.label());
                         list = list.child(
-                            div()
-                                .id(("discover-row", i))
-                                .debug_selector(move || format!("discover-row-{i}"))
-                                .flex()
-                                .items_start()
-                                .gap(px(10.))
-                                .px(px(6.))
-                                .py(px(5.))
-                                .rounded(px(5.))
-                                .when(selected, |d| d.bg(p.sel))
-                                .cursor_pointer()
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    if let Some(s) = this.discover_sheet()
-                                        && let Some(i) =
-                                            s.shown().iter().position(|b| b.origin == o1)
-                                    {
-                                        s.sel = i;
-                                        cx.notify();
-                                    }
-                                }))
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .child(
-                                            div()
-                                                .flex()
-                                                .items_center()
-                                                .gap(px(6.))
-                                                .child(
-                                                    div()
-                                                        .truncate()
-                                                        .font_weight(FontWeight::MEDIUM)
-                                                        .child(b.title.clone()),
-                                                )
-                                                .when(new, |d| {
-                                                    d.child(
-                                                        div()
-                                                            .flex_none()
-                                                            .px(px(5.))
-                                                            .rounded(px(4.))
-                                                            .text_size(px(10.5))
-                                                            .bg(p.pick())
-                                                            .text_color(p.accent_text())
-                                                            .child("new"),
-                                                    )
-                                                }),
-                                        )
-                                        .child(
-                                            div()
-                                                .text_size(px(11.5))
-                                                .text_color(p.muted)
-                                                .truncate()
-                                                .child(b.home_label()),
-                                        )
-                                        // --- discover --- who writes it and
-                                        // which client publishes it, each a
-                                        // link when the directory gave one
-                                        // (studio 0.75, `discover.tsx`).
-                                        .when(b.author.is_some() || b.generator.is_some(), |d| {
-                                            d.child(self.discover_about(i, b))
-                                        })
-                                        .child(
-                                            div()
-                                                .flex()
-                                                .items_center()
-                                                .gap(px(6.))
-                                                .text_size(px(11.5))
-                                                .text_color(p.muted)
-                                                .when_some(level, |d, l| {
-                                                    d.child(
-                                                        div()
-                                                            .px(px(5.))
-                                                            .rounded(px(4.))
-                                                            .border_1()
-                                                            .border_color(p.line)
-                                                            .text_size(px(10.5))
-                                                            .child(l),
-                                                    )
-                                                })
-                                                .child(discover::activity_line(b, now)),
-                                        )
-                                        .when_some(status, |d, (text, color)| {
-                                            d.child(
+                            crate::a11y::row(
+                                super::ax_key("discover.row", &b.origin),
+                                b.title.clone(),
+                                selected,
+                            )
+                            .in_set(i, count)
+                            .keyboard_cursor(selected)
+                            .when(followed, |d| d.aria_description("subscribed"))
+                            .debug_selector(move || format!("discover-row-{i}"))
+                            .flex()
+                            .items_start()
+                            .gap(px(10.))
+                            .px(px(6.))
+                            .py(px(5.))
+                            .rounded(px(5.))
+                            .when(selected, |d| d.bg(p.sel))
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if let Some(s) = this.discover_sheet()
+                                    && let Some(i) = s.shown().iter().position(|b| b.origin == o1)
+                                {
+                                    s.sel = i;
+                                    cx.notify();
+                                }
+                            }))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap(px(6.))
+                                            .child(
                                                 div()
-                                                    .text_size(px(11.5))
-                                                    .text_color(color)
-                                                    .child(text),
+                                                    .truncate()
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .child(b.title.clone()),
                                             )
-                                        }),
-                                )
-                                .child(
-                                    self.chip(
-                                        SharedString::from(format!("discover-open-{i}")),
-                                        "open ↗",
-                                    )
-                                    .flex_none()
-                                    .on_click(move |_, _, cx| cx.open_url(&home)),
-                                )
-                                .when(can_subscribe, |d| {
-                                    d.child(if busy {
-                                        self.chip_disabled(
-                                            SharedString::from(format!("discover-sub-{i}")),
-                                            "subscribe",
-                                        )
-                                        .flex_none()
-                                    } else {
-                                        self.chip(
-                                            SharedString::from(format!("discover-sub-{i}")),
-                                            "subscribe",
-                                        )
-                                        .flex_none()
-                                        .on_click(
-                                            cx.listener(move |this, _, _, cx| {
-                                                this.discover_subscribe(&o2, cx)
+                                            .when(new, |d| {
+                                                d.child(
+                                                    div()
+                                                        .flex_none()
+                                                        .px(px(5.))
+                                                        .rounded(px(4.))
+                                                        .text_size(px(10.5))
+                                                        .bg(p.pick())
+                                                        .text_color(p.accent_text())
+                                                        .child("new"),
+                                                )
                                             }),
-                                        )
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(px(11.5))
+                                            .text_color(p.muted)
+                                            .truncate()
+                                            .child(b.home_label()),
+                                    )
+                                    // --- discover --- who writes it and
+                                    // which client publishes it, each a
+                                    // link when the directory gave one
+                                    // (studio 0.75, `discover.tsx`).
+                                    .when(b.author.is_some() || b.generator.is_some(), |d| {
+                                        d.child(self.discover_about(i, b))
                                     })
-                                }),
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap(px(6.))
+                                            .text_size(px(11.5))
+                                            .text_color(p.muted)
+                                            .when_some(level, |d, l| {
+                                                d.child(
+                                                    div()
+                                                        .px(px(5.))
+                                                        .rounded(px(4.))
+                                                        .border_1()
+                                                        .border_color(p.line)
+                                                        .text_size(px(10.5))
+                                                        .child(l),
+                                                )
+                                            })
+                                            .child(discover::activity_line(b, now)),
+                                    )
+                                    .when_some(status, |d, (text, color)| {
+                                        d.child(
+                                            div().text_size(px(11.5)).text_color(color).child(text),
+                                        )
+                                    }),
+                            )
+                            .child(
+                                crate::a11y::link(
+                                    super::ax_key("discover.open", &b.origin),
+                                    "Open in browser",
+                                )
+                                .map(|d| self.chip_on(d, "open ↗"))
+                                .flex_none()
+                                .on_click(move |_, _, cx| cx.open_url(&home)),
+                            )
+                            .when(can_subscribe, |d| {
+                                d.child(
+                                    crate::a11y::button(
+                                        super::ax_key("discover.subscribe", &b.origin),
+                                        "Subscribe",
+                                    )
+                                    .ax_disabled(busy)
+                                    .map(|d| {
+                                        if busy {
+                                            self.chip_disabled_on(d, "subscribe")
+                                        } else {
+                                            self.chip_on(d, "subscribe")
+                                        }
+                                    })
+                                    .flex_none()
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| {
+                                            if !busy {
+                                                this.discover_subscribe(&o2, cx)
+                                            }
+                                        },
+                                    )),
+                                )
+                            }),
                         );
                     }
                     list.into_any_element()
@@ -552,19 +568,22 @@ impl MainView {
         for kind in [About::Author, About::Client] {
             if let Some(url) = selected.as_ref().and_then(|b| kind.url(b)) {
                 keys.push(
-                    self.key_hint(kind.key(), kind.hint())
-                        .id(SharedString::from(format!("discover-key-{}", kind.id())))
-                        .debug_selector(move || format!("discover-key-{}", kind.id()))
-                        .cursor_pointer()
-                        .on_click(move |_, _, cx| cx.open_url(&url))
-                        .into_any_element(),
+                    crate::a11y::link(
+                        SharedString::from(format!("discover.key-{}", kind.id())),
+                        kind.hint(),
+                    )
+                    .map(|d| self.key_hint_on(d, kind.key(), kind.hint()))
+                    .debug_selector(move || format!("discover-key-{}", kind.id()))
+                    .cursor_pointer()
+                    .on_click(move |_, _, cx| cx.open_url(&url))
+                    .into_any_element(),
                 );
             }
         }
         if more > 0 {
             keys.push(
-                self.key_hint("m", "show more")
-                    .id("discover-more")
+                crate::a11y::button("discover.more", "Show more")
+                    .map(|d| self.key_hint_on(d, "m", "show more"))
                     .debug_selector(|| "discover-more".into())
                     .cursor_pointer()
                     .text_color(p.accent_text())
@@ -593,7 +612,8 @@ impl MainView {
             _ => None,
         };
         let shown_n = s.shown().len();
-        div()
+        // In the tree, so the list's cursor row can be the keyboard's.
+        crate::a11y::group("discover.body", "Discover blygs")
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 if this.discover_key(ev, window, cx) {
