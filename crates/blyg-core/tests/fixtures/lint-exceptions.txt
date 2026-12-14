@@ -26,7 +26,7 @@ blyg-app/src/composer/spell_mac.rs unsafe_code | NSSpellChecker (macOS)
 blyg-app/src/delight.rs unsafe_code | NSSound and the reduce-motion setting (macOS)
 blyg-app/src/dev_flags.rs unsafe_code | set_var before GPUI starts (Windows)
 blyg-app/src/main.rs unsafe_code | the crash dialog (Windows), orderFrontRegardless (macOS)
-blyg-app/src/platform.rs unsafe_code | the Dock icon (macOS), held modifier keys (Windows)
+blyg-app/src/platform.rs unsafe_code | the Dock icon, the Services menu fix (setServicesMenu:), registerDefaults:, arrangeInFront: and deminiaturize: (macOS); held modifier keys (Windows)
 blyg-app/src/settings.rs disallowed_types | opens the config file in the text editor
 blyg-app/src/studio/webview.rs unsafe_code | the preview's WKWebView (macOS)
 blyg-app/src/update/install.rs disallowed_types | the updater runs plutil, codesign, ditto and the relauncher

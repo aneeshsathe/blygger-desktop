@@ -121,7 +121,9 @@ for step in "${steps[@]}"; do
     clippy) run cargo clippy --workspace --all-targets --locked -- -D warnings ;;
     test) run cargo test --workspace --locked ;;
     wording) run env BLYGGER_TEST_SPELLING=windows cargo test -p blyg-app --locked -- \
-      update::tests:: composer::spell_mac:: keymap::mac_only:: the_verify_script_ ;;
+      update::tests:: composer::spell_mac:: keymap::mac_only:: the_verify_script_ \
+      window_menu_tests::the_capture_panel_keeps_the_window_keys \
+      window_menu_tests::a_dock_command_reopens_the_main_window_and_runs ;;
     extensions) run "$PY" scripts/community-extensions.py check ;;
     ci-skip) run "$PY" scripts/ci-skip.py check ;;
     web-oracles) web_oracles ;;

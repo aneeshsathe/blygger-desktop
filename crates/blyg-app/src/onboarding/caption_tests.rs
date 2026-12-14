@@ -188,7 +188,8 @@ fn a_steps_key_label_is_bound_to_what_it_waits_for() {
 }
 
 /// The menu items steps name (`Post › Discard Changes…`) are in the menus:
-/// the keymap's `menu` paths, which `main::menu_tests` holds to the menus.
+/// the keymap's `menu` paths, which `menu_bar_tests::menus_match_the_keymap_table`
+/// holds to both platforms' menus.
 #[test]
 fn every_menu_item_a_step_names_is_in_the_menus() {
     let paths: Vec<&str> = keymap::mac_table().iter().filter_map(|k| k.menu).collect();

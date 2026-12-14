@@ -454,10 +454,11 @@ mod pane {
         assert!(address_focused(&view, cx));
         assert_eq!(log.borrow().loads.len(), 1, "no reload");
         // It's in the View menu, next to Show/Hide Browser Pane.
-        let view_menu = crate::menus(true)
-            .into_iter()
-            .find(|m| m.name == "View")
-            .unwrap();
+        let view_menu =
+            crate::menu_bar::bar(crate::platform_text::Platform::HERE, &Default::default())
+                .into_iter()
+                .find(|m| m.name == "View")
+                .unwrap();
         let names: Vec<String> = view_menu
             .items
             .into_iter()

@@ -177,6 +177,19 @@ pub fn exec(action: &str, args: &[&str], load: &mut dyn FnMut() -> ConfigStore) 
         // Development (not in +help): every `BLYGGER_DEMO` scene, one per
         // line, from the registry (`scenes.rs`). `burrow-verify.sh` reads it.
         "+scenes" => o.stdout = crate::scenes::Scene::all().join("\n") + "\n",
+        // Development (not in +help): the menu bar and Dock menu, as macOS
+        // or Windows builds them (`menu_bar.rs`), this platform's by default.
+        "+list-menus" => match args {
+            [] => o.stdout = crate::menu_bar::list(crate::platform_text::Platform::HERE),
+            ["mac"] => o.stdout = crate::menu_bar::list(crate::platform_text::Platform::Mac),
+            ["windows"] => {
+                o.stdout = crate::menu_bar::list(crate::platform_text::Platform::Windows)
+            }
+            _ => {
+                o.stderr = "usage: blygger +list-menus [mac|windows]\n".into();
+                o.code = 2;
+            }
+        },
         "+list-keybinds" => o.stdout = crate::keymap::list(),
         // `run` serves a bundled extension before it gets here; what's left
         // is a missing or unknown name.

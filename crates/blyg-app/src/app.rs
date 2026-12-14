@@ -778,10 +778,8 @@ impl Render for MainView {
             .on_action(cx.listener(Self::make_draft))
             .on_action(cx.listener(Self::ai_generate)) // --- AI ---
             .on_action(cx.listener(Self::ai_shorten)) // --- AI ---
-            // --- full editor ---
-            .on_action(cx.listener(Self::view_write))
-            .on_action(cx.listener(Self::view_split))
-            .on_action(cx.listener(Self::view_studio))
+            .map(|d| self.studio_view_actions(d, cx)) // --- full editor ---
+            .map(|d| self.window_actions(d, cx)) // Close Window, Minimize, Zoom, full screen
             .map(|d| self.reading_actions(d, cx)) // --- reading & versions ---
             .map(|d| self.onboarding_actions(d, cx)) // --- onboarding ---
             .map(|d| self.profile_actions(d, cx)) // --- profiles ---

@@ -23,6 +23,9 @@ use gpui_kit::{
 };
 
 use crate::app::ShowCapture; // --- buttons ---
+use crate::menu_bar::{
+    BringAllToFront, CloseWindow, HideApp, HideOthers, Minimize, ShowAll, ToggleFullScreen, Zoom,
+};
 
 use crate::ai::{AiGenerate, AiShorten}; // --- AI ---
 
@@ -511,6 +514,55 @@ pub fn mac_table() -> Vec<Keybind> {
             None
         ),
         kb!("cmd-q", Global, Quit, "Quit", Some("Burrow › Quit Burrow")),
+        // The Mac's standard items (`menu_bar::MAC_ONLY_ACTIONS`: Windows'
+        // table leaves them out, and its caption buttons do the window's).
+        kb!(
+            "cmd-h",
+            Global,
+            HideApp,
+            "Hide Burrow",
+            Some("Burrow › Hide Burrow")
+        ),
+        kb!(
+            "alt-cmd-h",
+            Global,
+            HideOthers,
+            "Hide the other apps",
+            Some("Burrow › Hide Others")
+        ),
+        menu_only!(ShowAll, "Show every hidden app", "Burrow › Show All"),
+        // Global so Quick Capture's panel gets it too (it keeps the note).
+        kb!(
+            "cmd-w",
+            Global,
+            CloseWindow,
+            "Close the main window (the Dock icon opens it again); in quick capture, keep the note",
+            Some("File › Close Window")
+        ),
+        kb!(
+            "ctrl-cmd-f",
+            Global,
+            ToggleFullScreen,
+            "Full screen on/off",
+            Some("View › Enter Full Screen")
+        ),
+        kb!(
+            "cmd-m",
+            Global,
+            Minimize,
+            "Minimize the window into the Dock",
+            Some("Window › Minimize")
+        ),
+        menu_only!(
+            Zoom,
+            "Zoom the window (as large as it goes, and back)",
+            "Window › Zoom"
+        ),
+        menu_only!(
+            BringAllToFront,
+            "Bring all of Burrow's windows to the front",
+            "Window › Bring All to Front"
+        ),
         kb!(
             "ctrl-alt-cmd-o",
             Main,
@@ -1382,7 +1434,7 @@ pub fn mac_table() -> Vec<Keybind> {
 fn platform_keys(rows: Vec<Keybind>) -> Vec<Keybind> {
     #[cfg(target_os = "windows")]
     {
-        let mut rows = drop_windows_keys(rows);
+        let mut rows = drop_windows_keys(drop_mac_only(rows));
         for k in &mut rows {
             k.key = platform_key(k.key);
             k.menu_key = k.menu_key.map(platform_key);
@@ -1394,8 +1446,7 @@ fn platform_keys(rows: Vec<Keybind>) -> Vec<Keybind> {
 }
 
 /// The table as `p` binds it, on any platform: the tests check the
-/// Windows keys on macOS too.
-#[cfg(test)]
+/// Windows keys on macOS too, and `+list-menus` prints either.
 pub fn table_for(p: crate::platform_text::Platform) -> Vec<Keybind> {
     use crate::platform_text::Platform;
     match p {
@@ -1408,7 +1459,7 @@ pub fn table_for(p: crate::platform_text::Platform) -> Vec<Keybind> {
                     Box::leak(respell_for_windows(k).into_boxed_str())
                 }
             };
-            let mut rows = drop_windows_keys(mac_table());
+            let mut rows = drop_windows_keys(drop_mac_only(mac_table()));
             for k in &mut rows {
                 k.key = spell(k.key);
                 k.menu_key = k.menu_key.map(spell);
@@ -1441,11 +1492,14 @@ pub fn keyless_on(action: &str, p: crate::platform_text::Platform) -> bool {
     p == crate::platform_text::Platform::Windows && WINDOWS_KEYLESS.contains(&action)
 }
 
+/// The table without the rows of the Mac's own menu items
+/// (`menu_bar::MAC_ONLY_ACTIONS`): Windows has neither the items nor keys.
+fn drop_mac_only(mut rows: Vec<Keybind>) -> Vec<Keybind> {
+    rows.retain(|k| !crate::menu_bar::MAC_ONLY_ACTIONS.contains(&k.action));
+    rows
+}
+
 /// The `WINDOWS_KEYLESS` rows without their key: menu (and button) only.
-#[cfg_attr(
-    not(any(target_os = "windows", test)),
-    expect(dead_code, reason = "Windows key spelling (and its tests)")
-)]
 fn drop_windows_keys(mut rows: Vec<Keybind>) -> Vec<Keybind> {
     for k in &mut rows {
         if WINDOWS_KEYLESS.contains(&k.action) {
@@ -1991,14 +2045,7 @@ pub fn glyphs(key: &str) -> String {
 }
 
 /// `⌘⇧,` for `cmd-shift-,` on every platform (the documentation site's
-/// shortcut reference describes the macOS app).
-#[cfg_attr(
-    all(target_os = "windows", not(test)),
-    expect(
-        dead_code,
-        reason = "the macOS spelling: Windows uses it in tests only"
-    )
-)]
+/// shortcut reference describes the macOS app; `+list-menus mac` too).
 pub fn mac_glyphs(key: &str) -> String {
     if key.is_empty() {
         return "—".into();
@@ -2164,15 +2211,17 @@ pub const WINDOWS_RESERVED: &[(&str, &str, Option<&str>)] = &[
 ];
 
 /// macOS shortcuts the system (or every Mac app) owns. An entry's action is
-/// the only one of ours allowed on that key (⌘Q is our Quit).
+/// one of ours allowed on that key (⌘Q is our Quit); a key's entries list
+/// all of them (⌘W closes the About window and the main window).
 #[cfg(all(test, not(target_os = "windows")))]
 pub const RESERVED: &[(&str, &str, Option<&str>)] = &[
     ("cmd-q", "Quit", Some("Quit")),
     // The About window's own close.
     ("cmd-w", "Close window", Some("CloseAbout")),
-    ("cmd-h", "Hide app", None),
-    ("cmd-alt-h", "Hide others", None),
-    ("cmd-m", "Minimize", None),
+    ("cmd-w", "Close window", Some("CloseWindow")),
+    ("cmd-h", "Hide app", Some("HideApp")),
+    ("cmd-alt-h", "Hide others", Some("HideOthers")),
+    ("cmd-m", "Minimize", Some("Minimize")),
     ("cmd-tab", "App switcher", None),
     ("cmd-shift-tab", "App switcher", None),
     ("cmd-`", "Cycle windows", None),
@@ -2180,7 +2229,7 @@ pub const RESERVED: &[(&str, &str, Option<&str>)] = &[
     ("ctrl-cmd-space", "Emoji & symbols", None),
     ("cmd-alt-escape", "Force quit", None),
     ("ctrl-cmd-q", "Lock screen", None),
-    ("ctrl-cmd-f", "Full screen", None),
+    ("ctrl-cmd-f", "Full screen", Some("ToggleFullScreen")),
     ("cmd-shift-3", "Screenshot", None),
     ("cmd-shift-4", "Screenshot", None),
     ("cmd-shift-5", "Screenshot", None),
@@ -2509,13 +2558,13 @@ mod tests {
     #[test]
     fn no_reserved_macos_shortcuts() {
         for k in live() {
-            if let Some((_, what, allowed)) = RESERVED
+            let entries: Vec<_> = RESERVED
                 .iter()
-                .find(|(r, _, _)| normalize(r) == normalize(k.key))
-            {
-                assert_eq!(
-                    Some(k.action),
-                    *allowed,
+                .filter(|(r, _, _)| normalize(r) == normalize(k.key))
+                .collect();
+            if let Some((_, what, _)) = entries.first() {
+                assert!(
+                    entries.iter().any(|(_, _, a)| *a == Some(k.action)),
                     "{} is macOS's {what}; don't bind {} to it",
                     k.key,
                     k.action

@@ -584,6 +584,17 @@ impl Render for CaptureView {
                 let how = Keep::default_for(this.prefs.capture_default);
                 this.keep(how, window, cx);
             }))
+            // The Mac's window keys stop here: unhandled, the menu bar would
+            // take them for the main window behind (a pop-up panel is never
+            // GPUI's active window). ⌘W keeps the note, as esc does.
+            .on_action(
+                cx.listener(|this, _: &crate::menu_bar::CloseWindow, window, cx| {
+                    let how = Keep::default_for(this.prefs.capture_default);
+                    this.keep(how, window, cx);
+                }),
+            )
+            .on_action(cx.listener(|_, _: &crate::menu_bar::Minimize, _, _| {}))
+            .on_action(cx.listener(|_, _: &crate::menu_bar::ToggleFullScreen, _, _| {}))
             .on_action(cx.listener(|this, _: &KeepCapture, window, cx| {
                 let how = Keep::default_for(this.prefs.capture_default);
                 this.keep(how, window, cx);
