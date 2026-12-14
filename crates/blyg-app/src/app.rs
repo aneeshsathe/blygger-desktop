@@ -282,6 +282,7 @@ pub(crate) mod esc; // Esc and clicks take the keyboard back from web views (Win
 mod looks; // config file, prefs, theme, fonts, Settings' hotkey
 #[cfg(test)]
 mod size_cap; // app.rs's line cap
+pub(crate) mod window_title;
 
 struct Toast {
     id: usize,
