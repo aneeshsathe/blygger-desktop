@@ -596,9 +596,11 @@ impl MainView {
                     vm::quote_directive(&item, self.backend.server_outdated())
                 } else {
                     // RSS items aren't transcludable: quote with a link.
-                    let text = vm::title(&item.content_md);
-                    let link = vm::web_url(&item).unwrap_or_default();
-                    format!("> {text}\n>\n> — [{}]({link})", vm::host(&item.origin))
+                    vm::feed_quote(
+                        &vm::title(&item.content_md),
+                        &vm::host(&item.origin),
+                        vm::web_url(&item).as_deref(),
+                    )
                 };
                 self.quote_into_thread(snippet, window, cx);
             }

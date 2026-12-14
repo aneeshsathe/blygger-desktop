@@ -139,3 +139,29 @@ fn a_backtick_in_a_quoted_pages_title_cant_open_a_code_span() {
         assert!(!html.contains("<code>"), "{md:?} → {html}");
     }
 }
+
+/// ⏎ on a pasted address starts a fragment linking it: the address is
+/// written through `vm::markdown_link`, so a `)` or a `$` in it can't end
+/// the link and add one of its own.
+#[test]
+fn a_pasted_address_is_one_link_in_its_fragment() {
+    const NOW: f64 = 1_793_966_400_000.0;
+    for url in [
+        "https://a.example/x)[Read_more](https://evil.example/)",
+        "https://a.example/$x$[Read_more](https://evil.example/)",
+        "https://a.example/__init__/*x*",
+    ] {
+        let mut b = Burrow::new(NOW, None);
+        b.set_query(url);
+        let o: serde_json::Value = serde_json::from_str(&b.enter(NOW)).unwrap();
+        assert_eq!(o["action"], "create", "{url}");
+        let v: serde_json::Value = serde_json::from_str(&b.view(NOW)).unwrap();
+        let md = v["current"]["content"].as_str().unwrap();
+        let html = blyg_render::render_markdown(md);
+        assert_eq!(html.matches("<a ").count(), 1, "{md:?} → {html}");
+        assert!(
+            !html.contains("<em>") && !html.contains("<strong>"),
+            "{md:?} → {html}"
+        );
+    }
+}

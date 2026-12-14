@@ -124,7 +124,7 @@ fn notes_links_are_markdown() {
             "  [Draft] notes\non tides ",
             "https://blyg.example.com/a (b)"
         ),
-        "[\\[Draft\\] notes on tides](https://blyg.example.com/a%20%28b%29)"
+        "[\\[Draft\\] notes on tides](<https://blyg.example.com/a%20(b)>)"
     );
     assert_eq!(
         notes_link("", "https://blyg.example.com/"),

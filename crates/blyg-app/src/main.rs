@@ -55,6 +55,8 @@ mod menu_bar; // the menu bar and the Dock menu, per platform
 #[cfg(test)]
 mod menu_bar_tests;
 #[cfg(test)]
+mod markdown_link_tests;
+#[cfg(test)]
 mod never_rename_tests;
 mod ornament; // --- themes ---
 mod platform;

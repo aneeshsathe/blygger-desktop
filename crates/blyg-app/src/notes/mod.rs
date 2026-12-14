@@ -163,25 +163,46 @@ pub fn notes_passage(
     Some((passage, link))
 }
 
-/// `— [title](url)` (a source line) as its title and URL.
+/// `— [title](url)` (a source line, as [`link`] writes it) as its title
+/// and URL, backslash escapes undone in both: the destination's `\$` and
+/// `\&` ([`vm::link_destination`]) read back as `$` and `&`, so requoting
+/// writes the same link. The title ends at the first `](` whose `]` isn't
+/// escaped (the title's brackets and backslashes are), so a destination
+/// holding `](` (wrapped in `<…>`) stays the destination.
 fn source_line(line: &str) -> Option<(String, String)> {
     let rest = line.trim().strip_prefix("— [")?;
-    let close = rest.rfind("](")?;
+    let b = rest.as_bytes();
+    let mut i = 0;
+    let close = loop {
+        match (b.get(i)?, b.get(i + 1)) {
+            (b'\\', _) => i += 2,
+            (b']', Some(b'(')) => break i,
+            _ => i += 1,
+        }
+    };
     let url = rest[close + 2..].strip_suffix(')')?;
     let url = url
         .strip_prefix('<')
         .and_then(|u| u.strip_suffix('>'))
         .unwrap_or(url);
-    let mut title = String::new();
-    let mut chars = rest[..close].chars();
+    Some((unescape(&rest[..close]), unescape(url)))
+}
+
+/// CommonMark's backslash escapes undone: a backslash before ASCII
+/// punctuation goes, and the character it escapes stays.
+fn unescape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
     while let Some(c) = chars.next() {
-        if c == '\\' {
-            title.extend(chars.next());
-        } else {
-            title.push(c);
+        match chars.peek() {
+            Some(&n) if c == '\\' && n.is_ascii_punctuation() => {
+                out.push(n);
+                chars.next();
+            }
+            _ => out.push(c),
         }
     }
-    Some((title, url.to_string()))
+    out
 }
 
 /// What "→ Notes" adds for a post.
