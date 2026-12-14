@@ -13,6 +13,9 @@ pub(crate) mod reduce_motion_sites_tests;
 #[cfg(test)]
 #[path = "window_menu_tests.rs"]
 mod window_menu_tests;
+#[cfg(test)]
+#[path = "tab_order_tests.rs"]
+mod tab_order_tests;
 
 gpui_kit::actions!(blygger, [DismissToast]);
 
