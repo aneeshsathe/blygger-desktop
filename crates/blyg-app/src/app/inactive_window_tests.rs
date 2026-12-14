@@ -1,0 +1,105 @@
+//! 03:M-G, the window half: the main window draws in its theme's
+//! unemphasized palette while it isn't the one in front (HIG *color*,
+//! *windows*), and in its own again once it is. The palette laws are
+//! `hig_visual_tests/inactive_tests.rs`; the contrast oracle holds the
+//! quiet palette's text.
+
+use std::sync::Arc;
+
+use blyg_core::config::MemoryTokenStore;
+use blyg_core::{Backend, ConfigStore};
+use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+
+use crate::app::MainView;
+use crate::fake::{FakeBackend, Timing};
+use crate::prefs::Prefs;
+use crate::test_wait::settle;
+use crate::theme::{Palette, contrast};
+
+/// Kumiko: a light theme whose title-bar ink has room to be muted (Paper's
+/// has none; `hig_visual_tests/inactive_tests.rs`).
+const CONNECTED: &str = "# test config\nblyg-url = https://blyg.example.com\ntheme = kumiko\n";
+
+fn setup(cx: &mut TestAppContext) -> (Entity<MainView>, &mut VisualTestContext) {
+    let prefs = Prefs::from_config(ConfigStore::in_memory(CONNECTED).config());
+    let fake = Arc::new(FakeBackend::with_timing(Timing::instant()).without_media_cache());
+    let backend: Arc<dyn Backend> = fake.clone();
+    let p2 = prefs.clone();
+    let b2 = backend.clone();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::app::bind_keys(cx);
+        crate::settings::init(
+            ConfigStore::in_memory(CONNECTED),
+            Arc::new(MemoryTokenStore::default()),
+            None,
+            cx,
+        );
+        crate::capture::headless_tests::init_without_hotkey(b2, &p2, cx);
+    });
+    let (view, cx) = cx.add_window_view(move |window, cx| {
+        MainView::new(
+            backend,
+            Some(fake),
+            prefs,
+            std::time::Instant::now(),
+            window,
+            cx,
+        )
+    });
+    cx.run_until_parked();
+    (view, cx)
+}
+
+/// The palette the window draws this frame, the one its ornaments take,
+/// and the theme's own palette for the window's appearance.
+fn palettes(view: &Entity<MainView>, cx: &mut VisualTestContext) -> (Palette, Palette, Palette) {
+    view.update_in(cx, |v, window, cx| {
+        let own = crate::theme::resolve(&v.prefs, window.appearance(), cx).palette;
+        (v.palette, v.theme.palette, own)
+    })
+}
+
+fn activate(cx: &mut VisualTestContext) {
+    cx.update(|w, _| w.activate_window());
+    settle(cx);
+    assert!(
+        cx.update(|w, _| w.is_window_active()),
+        "the window is in front"
+    );
+}
+
+#[gpui_kit::test]
+fn deactivating_the_window_quiets_it_and_reactivating_restores_it(cx: &mut TestAppContext) {
+    let (view, cx) = setup(cx);
+    activate(cx);
+    let (drawn, ornaments, own) = palettes(&view, cx);
+    assert_eq!(
+        drawn, own,
+        "in front, the window draws its theme's own palette"
+    );
+    assert_eq!(ornaments, own, "and so do its ornaments");
+
+    cx.deactivate_window();
+    settle(cx);
+    assert!(!cx.update(|w, _| w.is_window_active()));
+    let (drawn, ornaments, own) = palettes(&view, cx);
+    assert_eq!(drawn, own.unemphasized(), "behind, the quiet palette");
+    assert_eq!(ornaments, own.unemphasized(), "for the ornaments too");
+    assert_ne!(drawn.sel, own.sel, "the selection ground changed");
+    assert!(
+        drawn.accent.s < own.accent.s,
+        "the accent is desaturated ({} → {})",
+        own.accent.s,
+        drawn.accent.s
+    );
+    assert!(
+        contrast(drawn.bar_ink, own.bar) < contrast(own.bar_ink, own.bar),
+        "the title-bar ink is muted"
+    );
+
+    activate(cx);
+    let (drawn, ornaments, own) = palettes(&view, cx);
+    assert_eq!(drawn, own, "back in front, the theme's own palette again");
+    assert_eq!(ornaments, own);
+}

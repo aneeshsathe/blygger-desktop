@@ -8,6 +8,9 @@
 //! - `hit_targets_tests`: every measured click target is at least 20×20 pt (O3).
 //! - `concentric_tests`: a listed nested corner is no rounder than its parent
 //!   allows (O4).
+//! - `inactive_tests`: an inactive window's palette (03:M-G) is quieter
+//!   where it should be and the theme's own elsewhere; `contrast_tests`
+//!   holds its text.
 //!
 //! Each oracle landed while the app still broke its law, so each compares
 //! what it finds with a reviewed baseline in `crates/blyg-app/fixtures/`
@@ -20,5 +23,6 @@
 mod concentric_tests;
 mod contrast_tests;
 mod hit_targets_tests;
+mod inactive_tests;
 mod status_text_tests;
 mod text_dimming_tests;

@@ -30,7 +30,9 @@
 //! ground a theme can't name (a blyg's own stylesheet, an image), and
 //! Increase Contrast, which Burrow doesn't read yet: 03:M-D adds the
 //! variant palette and runs these pairs over it at its own threshold,
-//! beside `violations`.
+//! beside `violations`. An inactive window's palette
+//! (`Palette::unemphasized`, 03:M-G) is measured beside each theme's own,
+//! as `<theme> (inactive)`, and must hold every pair with no baseline.
 //!
 //! Misses are a shrink-only baseline (empty since 03:M-A). The pairs the
 //! old test in `theme.rs` held (`text_reads_on_every_surface_of_every_builtin`,
@@ -297,25 +299,33 @@ fn violations() -> BTreeMap<String, String> {
     let t = builtins();
     let mut bad = BTreeMap::new();
     let mut floor_broken = Vec::new();
-    for id in t.registry.ids() {
-        let th = t.get(&id);
-        for pr in pairs(&th.palette, washes(&th)) {
-            assert!(
-                pr.bg.a >= 1.0,
-                "{id}: {}'s ground is translucent (alpha {})",
-                pr.what,
-                pr.bg.a
-            );
-            let c = measure(&pr);
-            if let Some(f) = pr.floor
-                && c < f
-            {
-                floor_broken.push(format!("{id} | {}: {c:.2} < {f}", pr.what));
-            }
-            let min = pr.need.min();
-            if c < min {
-                let shown = (c * 100.).floor() / 100.;
-                bad.insert(format!("{id} | {}", pr.what), format!("{shown:.2} < {min}"));
+    for theme in t.registry.ids() {
+        let th = t.get(&theme);
+        // An inactive window's quiet palette (03:M-G) is held to the same
+        // pairs, with no baseline of its own.
+        let looks = [
+            (theme.clone(), th.palette),
+            (format!("{theme} (inactive)"), th.palette.unemphasized()),
+        ];
+        for (id, p) in looks {
+            for pr in pairs(&p, washes(&th)) {
+                assert!(
+                    pr.bg.a >= 1.0,
+                    "{id}: {}'s ground is translucent (alpha {})",
+                    pr.what,
+                    pr.bg.a
+                );
+                let c = measure(&pr);
+                if let Some(f) = pr.floor
+                    && c < f
+                {
+                    floor_broken.push(format!("{id} | {}: {c:.2} < {f}", pr.what));
+                }
+                let min = pr.need.min();
+                if c < min {
+                    let shown = (c * 100.).floor() / 100.;
+                    bad.insert(format!("{id} | {}", pr.what), format!("{shown:.2} < {min}"));
+                }
             }
         }
     }

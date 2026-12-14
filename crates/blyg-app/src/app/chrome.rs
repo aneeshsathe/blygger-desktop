@@ -10,6 +10,9 @@ mod a11y_core_tests;
 #[path = "announce_tests.rs"]
 mod announce_tests;
 #[cfg(test)]
+#[path = "inactive_window_tests.rs"]
+mod inactive_window_tests;
+#[cfg(test)]
 #[path = "reduce_motion_sites_tests.rs"]
 pub(crate) mod reduce_motion_sites_tests;
 #[cfg(test)]
