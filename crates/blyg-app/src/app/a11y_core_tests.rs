@@ -174,14 +174,15 @@ fn the_omnibar_is_a_named_field(cx: &mut TestAppContext) {
     );
 }
 
-/// The sync dot's meaning is in words: the status bar's sync state is a
-/// status (a polite live region) named by the text beside the dot.
+/// The sync dot's meaning is in words: the status bar's sync state is
+/// named by the text beside the dot.
 #[gpui_kit::test]
 fn the_sync_state_is_a_named_status(cx: &mut TestAppContext) {
     let (_view, cx) = main_window(cx);
     let t = tree(cx);
     let s = aria(&t, "status.sync");
-    assert_eq!(s["role"], "Status");
+    // Loading or synced: news only when it's offline or failing (below).
+    assert_eq!(s["role"], "Group");
     let label = s["label"].as_str().expect("named");
     assert!(
         crate::a11y::names_something(label) && label != crate::a11y::UNTITLED,
@@ -279,5 +280,227 @@ fn the_settings_page_is_a_dialog_of_named_checkboxes(cx: &mut TestAppContext) {
     for (_, b) in &boxes {
         assert!(b["toggled"].is_string(), "{b}");
         assert!(has_click(b), "{b}");
+    }
+}
+
+/// Every node's element id, to find two alike (GPUI drops a duplicate in a
+/// release build, and panics in a debug one before a test could look).
+fn element_ids(t: &Value) -> Vec<String> {
+    let mut ids: Vec<String> = nodes(t)
+        .filter_map(|(_, n)| n["element_id"].as_str().map(str::to_string))
+        .collect();
+    ids.sort();
+    ids
+}
+
+/// Two pages on the lineage strip's lists have no post id (a `{url}` stub
+/// is keyed by nothing else): each still gets its own node.
+#[gpui_kit::test]
+fn two_pages_on_the_lineage_strip_are_two_nodes(cx: &mut TestAppContext) {
+    use crate::app::lineage_strip::{Entry, Strip};
+    use blyg_core::profile::Relation;
+    let (view, cx) = main_window(cx);
+    view.update_in(cx, |v, window, cx| {
+        v.open(&blyg_core::LocalId("01J9M2A".into()), window, cx)
+    });
+    crate::test_wait::settle(cx);
+    let page = |host: &str| Entry {
+        origin: format!("https://{host}/story"),
+        id: String::new(),
+        title: format!("A page on {host}"),
+        who: host.to_string(),
+        relation: Some(Relation::Stubs),
+        partial: false,
+        own: false,
+    };
+    let unheld = Entry {
+        origin: String::new(),
+        id: "01jaaaaaaaaaaaaaaaaaaaaaaa".into(),
+        title: "A post not held on this Mac".into(),
+        who: String::new(),
+        relation: None,
+        partial: false,
+        own: false,
+    };
+    let strip = Strip {
+        draws_on: vec![page("news.example"), page("other.example")],
+        links: vec![unheld.clone(), unheld],
+        ..Strip::default()
+    };
+    view.update(cx, |v, cx| {
+        v.lineage_strip_pin(strip, cx);
+        v.lineage_strip.open = true;
+        cx.notify();
+    });
+    let t = tree(cx);
+    let ids = element_ids(&t);
+    let mut once = ids.clone();
+    once.dedup();
+    assert_eq!(ids, once, "no element id twice");
+    let links = with_role(&t, "Link");
+    for title in ["A page on news.example", "A page on other.example"] {
+        assert!(
+            links.iter().any(|(_, l)| l["label"] == title),
+            "{title}: {links:?}"
+        );
+    }
+    let unheld = links
+        .iter()
+        .filter(|(_, l)| l["label"] == "A post not held on this Mac")
+        .count();
+    assert_eq!(unheld, 2, "{links:?}");
+}
+
+/// A toast is a named status; one that waits is a button that dismisses
+/// it, its name one sentence after another (no doubled full stop).
+#[gpui_kit::test]
+fn a_toast_is_a_status_and_a_sticky_one_a_dismiss_button(cx: &mut TestAppContext) {
+    let (view, cx) = main_window(cx);
+    view.update(cx, |v, cx| v.show_toast("Copied the link", None, cx));
+    let t = tree(cx);
+    let s = aria(&t, "toast.status");
+    assert_eq!(s["role"], "Status");
+    assert_eq!(s["label"], "Copied the link");
+
+    view.update(cx, |v, cx| {
+        v.show_notice_until_dismissed("Couldn't publish.", "Try again later.", cx)
+    });
+    let t = tree(cx);
+    let b = aria(&t, "toast.dismiss");
+    assert_eq!(b["role"], "Button");
+    assert_eq!(b["label"], "Couldn't publish. Try again later. Dismiss");
+    assert!(has_click(b));
+}
+
+/// Only news is announced: the sync state speaks (a status, a polite
+/// live region) when it's offline or failing, and is a plain named group at
+/// every autosave's "syncing… synced", so it doesn't talk over typing.
+#[gpui_kit::test]
+fn the_sync_state_is_announced_only_when_its_news(cx: &mut TestAppContext) {
+    use blyg_core::SyncStatus;
+    let (view, cx) = main_window(cx);
+    for (state, news) in [
+        (SyncStatus::Synced, false),
+        (SyncStatus::Syncing, false),
+        (SyncStatus::Saving, false),
+        (SyncStatus::Offline { pending: 2 }, true),
+        (SyncStatus::Error, true),
+        (
+            SyncStatus::Unavailable {
+                pending: 0,
+                quota: false,
+            },
+            true,
+        ),
+    ] {
+        view.update(cx, |v, cx| {
+            v.loading = false;
+            v.sync = state;
+            cx.notify();
+        });
+        let t = tree(cx);
+        let s = aria(&t, "status.sync");
+        let want = if news { "Status" } else { "Group" };
+        assert_eq!(s["role"], want, "{state:?}: {s}");
+        let label = s["label"].as_str().expect("named");
+        assert!(crate::a11y::names_something(label), "{label:?}");
+    }
+}
+
+/// With the omnibar holding the keyboard, no Posts row claims the
+/// accessibility focus (a field is no ancestor of the list).
+#[gpui_kit::test]
+fn with_the_omnibar_focused_no_posts_row_is_the_focus(cx: &mut TestAppContext) {
+    let (view, cx) = main_window(cx);
+    view.update_in(cx, |v, window, cx| {
+        v.omni.update(cx, |s, cx| s.focus(window, cx))
+    });
+    cx.simulate_keystrokes("down");
+    crate::test_wait::settle(cx);
+    let t = tree(cx);
+    assert!(
+        t["active_descendant_focus"].is_null(),
+        "{}",
+        t["active_descendant_focus"]
+    );
+}
+
+/// No secret reaches the tree: the Connect sheet's token and Client
+/// access's password are named fields with no value.
+#[gpui_kit::test]
+fn a_typed_token_or_password_has_no_value_in_the_tree(cx: &mut TestAppContext) {
+    const SECRET: &str = "hunter2-not-a-real-token";
+    let (view, cx) = main_window(cx);
+    view.update_in(cx, |v, window, cx| {
+        v.open_connect(window, cx);
+        v.set_connect_way(crate::app::ConnectWay::Token, window, cx);
+        let token = v
+            .sheet
+            .get::<crate::app::ConnectSheet>()
+            .expect("open")
+            .token
+            .clone();
+        token.update(cx, |s, cx| s.focus(window, cx));
+    });
+    cx.simulate_input(SECRET);
+    crate::test_wait::settle(cx);
+    let t = tree(cx);
+    let field = with_role(&t, "TextInput")
+        .into_iter()
+        .find(|(_, f)| f["label"] == "API token")
+        .expect("the token field");
+    assert!(field.1["value"].is_null(), "{}", field.1);
+    assert!(!t.to_string().contains(SECRET), "the token is nowhere");
+
+    view.update_in(cx, |v, window, cx| {
+        v.close_sheet(window, cx);
+        v.open_client_access(window, cx);
+    });
+    cx.simulate_input(SECRET);
+    crate::test_wait::settle(cx);
+    let t = tree(cx);
+    let field = with_role(&t, "TextInput")
+        .into_iter()
+        .find(|(_, f)| f["label"] == "Studio password")
+        .expect("the password field");
+    assert!(field.1["value"].is_null(), "{}", field.1);
+    assert!(!t.to_string().contains(SECRET), "the password is nowhere");
+}
+
+/// Client access's list holds the keyboard once signed in: its cursor
+/// row is the accessibility focus.
+#[gpui_kit::test]
+fn client_accesss_cursor_row_is_the_focus(cx: &mut TestAppContext) {
+    let (view, cx) = main_window(cx);
+    view.update_in(cx, |v, window, cx| v.open_client_access(window, cx));
+    cx.simulate_input("studio password");
+    cx.simulate_keystrokes("enter");
+    crate::test_wait::settle(cx);
+    let t = tree(cx);
+    let rows = under(&t, "access.list", "ListBoxOption");
+    assert!(!rows.is_empty(), "signed in, the list shows");
+    let chosen: Vec<_> = rows.iter().filter(|(_, r)| r["selected"] == true).collect();
+    assert_eq!(chosen.len(), 1, "{rows:?}");
+    assert_eq!(
+        t["active_descendant_focus"].as_str(),
+        Some(chosen[0].0.as_str())
+    );
+}
+
+/// The Connect sheet's keys are buttons a screen reader can press, on
+/// both platforms (on macOS a click on them still does nothing).
+#[gpui_kit::test]
+fn the_connect_dialog_has_pressable_named_buttons(cx: &mut TestAppContext) {
+    let (view, cx) = main_window(cx);
+    view.update_in(cx, |v, window, cx| v.open_connect(window, cx));
+    crate::test_wait::settle(cx);
+    let t = tree(cx);
+    let buttons = under(&t, "sheet.dialog", "Button");
+    for name in ["Next", "Not now"] {
+        let b = buttons
+            .iter()
+            .find(|(_, b)| b["label"] == name)
+            .unwrap_or_else(|| panic!("{name}: {buttons:?}"));
+        assert!(has_click(b.1), "{name} can be pressed");
     }
 }
