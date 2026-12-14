@@ -199,7 +199,14 @@ impl MainView {
     /// front, its unemphasized palette behind (`theme_inactive.rs`), so
     /// every surface that reads `palette` or `theme` follows.
     pub(super) fn frame_theme(theme: Arc<Theme>, window: &Window) -> Arc<Theme> {
-        crate::theme_inactive::for_window(theme, window.is_window_active())
+        crate::theme_inactive::for_window(theme, window)
+    }
+
+    /// [`MainView::frame_theme`] and its palette, for a window being built.
+    pub(super) fn framed(theme: Arc<Theme>, window: &Window) -> (Arc<Theme>, Palette) {
+        let theme = Self::frame_theme(theme, window);
+        let palette = theme.palette;
+        (theme, palette)
     }
 
     /// The window came to the front or went behind: redraw in the theme's

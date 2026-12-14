@@ -457,7 +457,7 @@ impl Render for CaptureView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // --- themes --- the theme's palette and (unless set) fonts.
         let theme = crate::theme::resolve(&self.prefs, window.appearance(), cx);
-        let theme = crate::theme_inactive::for_window(theme, window.is_window_active());
+        let theme = crate::theme_inactive::for_window(theme, window);
         let p = theme.palette;
         self.prefs.adopt_theme_fonts(&theme);
         crate::fonts::ensure(self.prefs.writing().bundled, cx);

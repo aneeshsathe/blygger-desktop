@@ -295,7 +295,7 @@ impl Render for AboutView {
         let mut prefs = prefs(cx);
         // --- themes ---
         let theme = crate::theme::resolve(&prefs, window.appearance(), cx);
-        let theme = crate::theme_inactive::for_window(theme, window.is_window_active());
+        let theme = crate::theme_inactive::for_window(theme, window);
         prefs.adopt_theme_fonts(&theme);
         crate::fonts::ensure(prefs.ui().bundled, cx);
         crate::fonts::ensure(prefs.writing().bundled, cx);

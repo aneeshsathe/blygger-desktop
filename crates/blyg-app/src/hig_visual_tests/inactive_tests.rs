@@ -72,7 +72,9 @@ fn regressions(id: &str, own: &Theme, quiet: &Theme) -> Vec<String> {
     {
         let (was, now) = (contrast(was, under), contrast(now, under_now));
         if now > was + 0.01 {
-            bad.push(format!("{id}: {what} went further from its surface ({was:.3} → {now:.3})"));
+            bad.push(format!(
+                "{id}: {what} went further from its surface ({was:.3} → {now:.3})"
+            ));
         }
     }
     let quiet_pairs = pairs(&u, washes(quiet));
@@ -85,6 +87,13 @@ fn regressions(id: &str, own: &Theme, quiet: &Theme) -> Vec<String> {
             bad.push(format!("{id}: no quiet pair {}", pr.what));
             continue;
         };
+        if pr.bg.a < 1.0 || q.bg.a < 1.0 {
+            // A translucent ground (a user's `#rrggbbaa` sel): the oracle
+            // measures its colour without the surface under it, which isn't
+            // what's drawn. `a_translucent_selection_stays_quiet` lays it
+            // over the sidebar.
+            continue;
+        }
         if measure(q) < min {
             bad.push(format!(
                 "{id}: {} read at {:.2} and reads at {:.2} when inactive",

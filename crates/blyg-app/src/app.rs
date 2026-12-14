@@ -404,8 +404,8 @@ impl MainView {
         let mut prefs = prefs;
         let theme = crate::theme::resolve(&prefs, window.appearance(), cx);
         prefs.adopt_theme_fonts(&theme);
-        let palette = theme.palette;
         crate::theme::set_reader_theme(&theme, prefs.writing());
+        let (theme, palette) = Self::framed(theme, window); // HIG 03:M-G, chrome.rs
         // --- composer ---
         let assist = {
             let (editor, backend) = (editor.clone(), backend.clone());

@@ -67,7 +67,10 @@ fn palettes(
 fn activate(cx: &mut VisualTestContext) {
     cx.update(|w, _| w.activate_window());
     settle(cx);
-    assert!(cx.update(|w, _| w.is_window_active()), "the window is in front");
+    assert!(
+        cx.update(|w, _| w.is_window_active()),
+        "the window is in front"
+    );
 }
 
 #[gpui_kit::test]
@@ -75,7 +78,10 @@ fn deactivating_the_window_quiets_it_and_reactivating_restores_it(cx: &mut TestA
     let (view, cx) = setup(cx);
     activate(cx);
     let (drawn, ornaments, own, _) = palettes(&view, cx);
-    assert_eq!(drawn, own, "in front, the window draws its theme's own palette");
+    assert_eq!(
+        drawn, own,
+        "in front, the window draws its theme's own palette"
+    );
     assert_eq!(ornaments, own, "and so do its ornaments");
 
     cx.deactivate_window();

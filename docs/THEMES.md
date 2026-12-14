@@ -219,6 +219,31 @@ the grounds they're drawn on. If one ground pulls the other way (a dark
 quote box on a light page), the page wins. The built-in themes are tuned to
 read without any adjustment.
 
+### Inactive windows
+
+A window that isn't in front (the main window, About and the capture panel)
+draws in a quieter version of its theme, as the HIG asks of inactive
+windows. Burrow derives it; there are no keys for it.
+
+- The selected row is greyed and drawn toward the sidebar it sits on. Its
+  lightness is kept, so its text reads as before. It never ends further from
+  the sidebar or the page than the theme's own row, and it still stands
+  apart from them. The editor's selected text is greyed the same way. A
+  translucent `color-sel` keeps its alpha.
+- The sidebar's accent marks (`color-side-accent`, and the focused row's
+  wash) are greyed, their lightness kept.
+- The title-bar ink is muted toward the bar, as far as it still reads there
+  and on the active view tab. Paper's title is already its muted grey, so it
+  doesn't change.
+- Links and the page's accent keep their colour, so they're still easy to
+  find in a window you're reading beside the active one.
+
+In a theme of your own, text that reads in the theme's own colours still
+reads in its quiet version. Two things keep their active colours: a
+`row.selected` ornament's own colours (an inset bar's stripe, a lantern's
+edge and glow), which are part of the theme's look and are drawn on the
+quiet row, and the reader and browser panes, which are web pages.
+
 ### Ornament slots
 
 A slot takes one ornament from the vocabulary below, optionally with colours
