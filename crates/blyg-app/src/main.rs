@@ -333,10 +333,12 @@ fn main_window_options(
 }
 
 /// Opens the main window. GPUI opens a window on the next turn of the
-/// event loop, so this hands back the task that does it and then sets the
-/// window up: await it to act on the window, or detach it. While one is
-/// opening, another call opens none and its task waits for that one: a
-/// second main window would take the backend's events from the first.
+/// event loop, so this hands back a task that finishes once the window is
+/// open and set up: await it to act on the window, or drop it. The open
+/// itself is detached here, so dropping the task cancels nothing (GPUI
+/// cancels a window whose open task is dropped). While one is opening,
+/// another call opens none and its task waits for that one: a second main
+/// window would take the backend's events from the first.
 fn open_main(
     backend: Arc<dyn Backend>,
     fake: Option<Arc<FakeBackend>>,
@@ -346,14 +348,12 @@ fn open_main(
 ) -> Task<()> {
     if let Some(MainOpening(open)) = cx.try_global::<MainOpening>()
         && let Some(open) = open.clone()
+        && !open.is_closed()
     {
-        // Closed (all senders gone) once the first is open and set up.
-        return cx.spawn(async move |_| {
-            let _ = open.recv().await;
-        });
+        return wait_for(open, cx);
     }
     let (done, open) = async_channel::bounded::<()>(1);
-    cx.set_global(MainOpening(Some(open)));
+    cx.set_global(MainOpening(Some(open.clone())));
     let title = vm::window_title(settings::blyg_url(cx).as_deref());
     let opts = main_window_options(window_frame::opening(cx), title, !no_activate());
     let opening = cx.open_window(opts, move |window, cx| {
@@ -376,6 +376,16 @@ fn open_main(
             main_opened(opened, cx);
         });
         drop(done);
+    })
+    .detach();
+    wait_for(open, cx)
+}
+
+/// Finishes once the open `open` belongs to is done: its channel closes
+/// when the last sender, the open's task, is gone.
+fn wait_for(open: async_channel::Receiver<()>, cx: &mut App) -> Task<()> {
+    cx.spawn(async move |_| {
+        let _ = open.recv().await;
     })
 }
 
