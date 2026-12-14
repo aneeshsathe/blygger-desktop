@@ -31,9 +31,9 @@ blyg-ext-crosspost = { path = "../blyg-ext-crosspost" }
 # --- reading slots --- (reading-time and inspect, `blygger +ext <name>`)
 blyg-ext-reading-time = { path = "../blyg-ext-reading-time" }
 blyg-ext-inspect = { path = "../blyg-ext-inspect" }
-# gpui-kit pins the matching GPUI snapshot (gpui-pre 0.3.14) plus gpui-base /
-# gpui-component 0.11. We use gpui-base's unstyled textarea and draw the rest.
-gpui-kit = { version = "=0.11.0", default-features = false }
+# gpui-kit pins the matching GPUI snapshot (gpui-pre 0.3.15) plus gpui-base /
+# gpui-component 0.12. We use gpui-base's unstyled textarea and draw the rest.
+gpui-kit = { version = "=0.12.0", default-features = false, features = ["gpui-pre"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 # The reading search's text scan (already in the tree via regex).
 memchr = "2"
@@ -136,7 +136,7 @@ blyg-core = { path = "../blyg-core", features = ["test-support"] }
 # --- full editor ---
 tempfile = "3"
 proptest = "1.11"
-gpui-kit = { version = "=0.11.0", default-features = false, features = ["test-support"] }
+gpui-kit = { version = "=0.12.0", default-features = false, features = ["gpui-pre", "test-support"] }
 # The side tab test measures its labels in the real chrome fonts (GPUI's test
 # text system gives every letter the same width). Already in the tree.
 skrifa = "0.44"
