@@ -13,7 +13,8 @@
 //! sources. One whose arguments call `.repeat()`, or whose closure sets a
 //! position or a size (`left`, `top`, `mt`, `w`, … in `SPATIAL`), must sit
 //! in a branch a gate chooses: inside an `if`/`else if`/`else` branch whose
-//! chain's condition reads `reduce_motion()` (a call in `GATES`, or a local
+//! chain's condition reads `reduce_motion()` or `motion(site)` (a call in
+//! `GATES`, or a local
 //! of the same function bound directly from one, `let still =
 //! reduce_motion();`), or in a `match` arm whose scrutinee, pattern or guard
 //! does. A gate read elsewhere in the function, or an early `return`, does
@@ -23,9 +24,14 @@
 //! keyed by what moves (`repeat`, `left`, `mt`, …; `hig_scan_tests`
 //! explains the keys, `hig_ratchet_tests` the ratchet).
 //!
-//! What it does not prove: that the gated branch is the one that animates
-//! the less (`if reduce_motion() { animate }` passes; the behaviour is
-//! `delight.rs`'s and the screenshots' to show), motion made some other way
+//! In a `match` on `delight::motion(site)` the `Motion::Still` arm is
+//! Reduce Motion's own: one that moves or repeats there is caught too.
+//! `app/reduce_motion_sites_tests.rs` plays each site's scene and checks
+//! that it went `Still` with Reduce Motion on.
+//!
+//! What it does not prove: that the gated branch of an `if` is the one
+//! that animates the less (`if reduce_motion() { animate }` passes; the
+//! behaviour is `delight.rs`'s and the screenshots' to show), motion made some other way
 //! (a timer that moves something, a web view's CSS), or a closure that
 //! moves through a helper it calls.
 //!
@@ -48,8 +54,10 @@ const SPATIAL: [&str; 27] = [
     "pl", "pr", "px", "py", "p", "w", "h", "size", "min_w", "min_h", "max_w", "max_h", "gap",
 ];
 
-/// Calls that ask whether Reduce Motion is on.
-const GATES: [&str; 1] = ["reduce_motion"];
+/// Calls that ask whether Reduce Motion is on: `delight::reduce_motion()`,
+/// and `delight::motion(site)`, whose `Motion::Still` arm is Reduce
+/// Motion's.
+const GATES: [&str; 2] = ["reduce_motion", "motion"];
 
 /// `.name` calls in `code[a..b]`, in order, by name.
 fn methods_in(code: &[char], a: usize, b: usize) -> Vec<String> {
@@ -230,7 +238,17 @@ fn match_arm_reads(code: &[char], open: usize, at: usize, locals: &[String]) -> 
     if reads_gate(code, kw + 5, open, locals) {
         return true;
     }
-    // The arm: after the last `,` or braced arm at the block's own depth.
+    reads_gate(
+        code,
+        arm_start(code, open, at),
+        arm_arrow(code, open, at),
+        locals,
+    )
+}
+
+/// Where the arm holding `at` starts in the `match` block opening at
+/// `open`: after the last `,` or braced arm at the block's own depth.
+fn arm_start(code: &[char], open: usize, at: usize) -> usize {
     let mut depth = 0i32;
     let mut arm = open + 1;
     for (i, &c) in code.iter().enumerate().take(at).skip(open + 1) {
@@ -246,8 +264,45 @@ fn match_arm_reads(code: &[char], open: usize, at: usize, locals: &[String]) -> 
             _ => {}
         }
     }
-    let arrow = (arm..at).find(|&i| code[i] == '=' && code.get(i + 1) == Some(&'>'));
-    arrow.is_some_and(|arrow| reads_gate(code, arm, arrow, locals))
+    arm
+}
+
+/// The end of the pattern (and guard) of the arm holding `at`: its `=>`,
+/// or its start when there is none before `at`.
+fn arm_arrow(code: &[char], open: usize, at: usize) -> usize {
+    let arm = arm_start(code, open, at);
+    (arm..at)
+        .find(|&i| code[i] == '=' && code.get(i + 1) == Some(&'>'))
+        .unwrap_or(arm)
+}
+
+/// Whether the animation at `at` is in the `Still` arm of a `match` on a
+/// gate (`match motion("…") { Motion::Still => …`): the arm Reduce Motion
+/// chooses, which may fade but not move or repeat.
+fn in_still_arm(code: &[char], at: usize) -> bool {
+    let locals = gate_locals(code, at);
+    let mut depth = 0i32;
+    let mut i = at;
+    while i > 0 {
+        i -= 1;
+        match code[i] {
+            ')' | ']' | '}' => depth += 1,
+            '(' | '[' | '{' if depth > 0 => depth -= 1,
+            '{' => {
+                if let Some(("match", kw)) = head_keyword(code, i)
+                    && reads_gate(code, kw + 5, i, &locals)
+                    && has_word(
+                        &text(code, arm_start(code, i, at), arm_arrow(code, i, at)),
+                        "Still",
+                    )
+                {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+    }
+    false
 }
 
 /// Whether the animation at `at` sits in a branch chosen by a gate: inside
@@ -286,7 +341,11 @@ fn ungated_motion(_orig: &[char], code: &[char]) -> Vec<Found> {
             .collect();
         moves.sort_unstable();
         moves.dedup();
-        if !(repeats || !moves.is_empty()) || gated(code, dot) {
+        if !(repeats || !moves.is_empty()) {
+            continue;
+        }
+        let still = in_still_arm(code, dot);
+        if gated(code, dot) && !still {
             continue;
         }
         let what = match (repeats, moves.is_empty()) {
@@ -296,6 +355,11 @@ fn ungated_motion(_orig: &[char], code: &[char]) -> Vec<Found> {
                 moves.join(", ")
             ),
             _ => format!("moves ({}), with no Reduce Motion gate", moves.join(", ")),
+        };
+        let what = if still {
+            what.replace("with no Reduce Motion gate", "in Reduce Motion's own arm")
+        } else {
+            what
         };
         let mut key: Vec<&str> = repeats.then_some("repeat").into_iter().collect();
         key.extend(moves);

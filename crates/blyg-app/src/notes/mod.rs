@@ -394,6 +394,11 @@ impl Notes {
         if t >= 1. {
             return px(target);
         }
+        // Under Reduce Motion the pane doesn't slide: it holds its width
+        // while it fades in or out (`render_notes_drawer`).
+        if crate::app::delight::reduce_motion() {
+            return px(self.dock_w);
+        }
         let eased = 1.0 - (1.0 - t).powi(5); // ease_out_quint, as the drawer
         let w = self.dock_w;
         px(if self.open {

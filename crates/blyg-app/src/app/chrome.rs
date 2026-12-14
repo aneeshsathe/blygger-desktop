@@ -274,7 +274,11 @@ impl MainView {
         let banner = vm::banner(kind, chars);
 
         let dot_el = div().size(px(7.)).rounded_full().bg(dot_color);
-        let dot_el = if dot == vm::SyncDot::Busy {
+        // Syncing, the dot breathes; under Reduce Motion it holds still in
+        // the busy colour (its colour still eases in, `delight_dot`).
+        let dot_el = if dot == vm::SyncDot::Busy
+            && delight::motion("sync-pulse") == delight::Motion::Moving
+        {
             dot_el
                 .with_animation(
                     "pulse",
@@ -423,15 +427,26 @@ impl MainView {
                 chrome,
             ));
 
-        if self.shake_gen > 0 {
-            bar.with_animation(
-                ("shake", self.shake_gen),
-                Animation::new(Duration::from_millis(350)),
-                |d, t| d.left(px(shake_offset(t))),
-            )
-            .into_any_element()
-        } else {
-            bar.into_any_element()
+        if self.shake_gen == 0 {
+            return bar.into_any_element();
+        }
+        let anim = Animation::new(Duration::from_millis(350));
+        match delight::motion("shake") {
+            // Under Reduce Motion the refusal is a flash: the bar's ground
+            // starts tinted with the over-limit colour and eases back.
+            delight::Motion::Still => {
+                let (ground, over) = (self.palette.status, self.palette.over);
+                let from = delight::mix(ground, over, 0.35);
+                bar.with_animation(("shake", self.shake_gen), anim, move |d, t| {
+                    d.bg(delight::mix(from, ground, t))
+                })
+                .into_any_element()
+            }
+            delight::Motion::Moving => bar
+                .with_animation(("shake", self.shake_gen), anim, |d, t| {
+                    d.left(px(shake_offset(t)))
+                })
+                .into_any_element(),
         }
     }
 
@@ -521,14 +536,26 @@ impl MainView {
             .items_end();
         Some(
             holder
-                .child(el.with_animation(
-                    ElementId::NamedInteger("toast".into(), (t.id * 2 + leaving as usize) as u64),
-                    Animation::new(Duration::from_millis(200)).with_easing(ease_out_quint()),
-                    move |d, t| {
-                        let v = if leaving { 1.0 - t } else { t };
-                        d.opacity(v).mb(px(-8.0 * (1.0 - v)))
-                    },
-                ))
+                .child({
+                    let id = ElementId::NamedInteger(
+                        "toast".into(),
+                        (t.id * 2 + leaving as usize) as u64,
+                    );
+                    let anim =
+                        Animation::new(Duration::from_millis(200)).with_easing(ease_out_quint());
+                    let v = move |t: f32| if leaving { 1.0 - t } else { t };
+                    match delight::motion("toast") {
+                        // Under Reduce Motion it fades where it rests.
+                        delight::Motion::Still => el
+                            .with_animation(id, anim, move |d, t| d.opacity(v(t)))
+                            .into_any_element(),
+                        delight::Motion::Moving => el
+                            .with_animation(id, anim, move |d, t| {
+                                d.opacity(v(t)).mb(px(-8.0 * (1.0 - v(t))))
+                            })
+                            .into_any_element(),
+                    }
+                })
                 .into_any_element(),
         )
     }

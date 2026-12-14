@@ -7,7 +7,9 @@
 //! the counter's colour eases as a fragment nears or passes 1000; the list
 //! crossfades when you switch blygs; focus mode's hairline slides in. With
 //! macOS's Reduce Motion on (System Settings › Accessibility › Display),
-//! every one of them is a cut.
+//! every one of them is a cut. Every other animation that moves, resizes
+//! or repeats asks [`motion`] first and, under Reduce Motion, fades where
+//! it rests, flashes a colour or holds still (HIG 01 O3).
 //!
 //! Sound (`sounds = off | quiet`, off by default): a quiet macOS system
 //! sound (NSSound, by name; nothing is bundled or downloaded) when a post
@@ -92,6 +94,10 @@ pub fn reduce_motion() -> bool {
     use std::sync::Mutex;
     use std::time::{Duration as D, Instant};
     static CACHE: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
+    #[cfg(test)]
+    if let Some(v) = FORCED.with(std::cell::Cell::get) {
+        return v;
+    }
     if let Some(v) = crate::dev_flags::get().reduce_motion {
         return v;
     }
@@ -104,6 +110,95 @@ pub fn reduce_motion() -> bool {
     let v = system_reduce_motion();
     *c = Some((Instant::now(), v));
     v
+}
+
+/// What an animation that moves, resizes or repeats does now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Motion {
+    /// Reduce Motion is off: it moves (or repeats) as it was drawn to.
+    Moving,
+    /// Reduce Motion is on: a fade where it rests, a colour flash, or a cut.
+    Still,
+}
+
+/// The gate every animation that moves, resizes or repeats asks first:
+/// `match motion("toast") { Motion::Still => …, Motion::Moving => … }`.
+/// `Still` under Reduce Motion ([`reduce_motion`]); the `Still` arm may
+/// fade or ease a colour but not move, resize or repeat
+/// (`reduce_motion_tests.rs` reads both arms). `site` names the animation
+/// for the tests, which read which way each one went.
+pub fn motion(site: &'static str) -> Motion {
+    let m = if reduce_motion() {
+        Motion::Still
+    } else {
+        Motion::Moving
+    };
+    #[cfg(test)]
+    SEEN.with(|s| s.borrow_mut().push((site, m)));
+    #[cfg(not(test))]
+    let _ = site;
+    m
+}
+
+/// How long a sheet takes to drop in.
+pub const SHEET_MS: u64 = 220;
+
+/// A sheet opening: it drops in from above as it fades up, or under Reduce
+/// Motion only fades up where it rests. `site` as for [`motion`].
+pub fn sheet_in<E: Styled + IntoElement + 'static>(
+    el: E,
+    id: impl Into<ElementId>,
+    site: &'static str,
+) -> AnyElement {
+    let anim = Animation::new(Duration::from_millis(SHEET_MS)).with_easing(ease_out_quint());
+    match motion(site) {
+        Motion::Still => el
+            .with_animation(id, anim, |d, t| d.opacity(t.min(1.0) * 0.4 + 0.6))
+            .into_any_element(),
+        Motion::Moving => el
+            .with_animation(id, anim, |d, t| {
+                d.mt(px(-240.0 * (1.0 - t))).opacity(t.min(1.0) * 0.4 + 0.6)
+            })
+            .into_any_element(),
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Reduce Motion as a test set it on this thread ([`force_reduce_motion`]).
+    static FORCED: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+    /// What [`motion`] answered on this thread, in order.
+    static SEEN: RefCell<Vec<(&'static str, Motion)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Tests: Reduce Motion `on` (or off) on this thread, whatever the system
+/// or `BLYGGER_REDUCE_MOTION` say, until the guard drops. The record of
+/// what [`motion`] answered starts empty.
+#[cfg(test)]
+#[must_use]
+pub(crate) fn force_reduce_motion(on: bool) -> ForcedMotion {
+    FORCED.with(|f| f.set(Some(on)));
+    SEEN.with(|s| s.borrow_mut().clear());
+    ForcedMotion
+}
+
+/// Holds [`force_reduce_motion`]'s setting while it lives.
+#[cfg(test)]
+pub(crate) struct ForcedMotion;
+
+#[cfg(test)]
+impl Drop for ForcedMotion {
+    fn drop(&mut self) {
+        FORCED.with(|f| f.set(None));
+        SEEN.with(|s| s.borrow_mut().clear());
+    }
+}
+
+/// Tests: what [`motion`] answered on this thread since
+/// [`force_reduce_motion`], by site, in order.
+#[cfg(test)]
+pub(crate) fn motions_seen() -> Vec<(&'static str, Motion)> {
+    SEEN.with(|s| s.borrow().clone())
 }
 
 #[cfg(all(target_os = "macos", not(test)))]

@@ -2,8 +2,6 @@
 //! AI palette), the consent sheet (the Publish/Delete sheets' chrome) and
 //! the Manage extensions sheet.
 
-use std::time::Duration;
-
 use blyg_ext::protocol::CommandResult;
 use blyg_ext::{CONSENT_CAVEAT, Capability, ConsentReply, ExtError, ExtState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -535,7 +533,7 @@ impl MainView {
                 .flex()
                 .justify_center()
                 .items_start()
-                .child(
+                .child(crate::app::delight::sheet_in(
                     div()
                         .id("ext-sheet")
                         .debug_selector(|| "ext-sheet".into())
@@ -554,14 +552,10 @@ impl MainView {
                         .font_family(ui_font.clone())
                         .text_size(px(13.))
                         .text_color(self.palette.ink)
-                        .child(content)
-                        .with_animation(
-                            ("ext-sheet-in", gen_),
-                            Animation::new(Duration::from_millis(220))
-                                .with_easing(ease_out_quint()),
-                            |d, t| d.mt(px(-240.0 * (1.0 - t))).opacity(t.min(1.0) * 0.4 + 0.6),
-                        ),
-                )
+                        .child(content),
+                    ("ext-sheet-in", gen_),
+                    "ext-sheet",
+                ))
                 .into_any_element(),
         )
     }

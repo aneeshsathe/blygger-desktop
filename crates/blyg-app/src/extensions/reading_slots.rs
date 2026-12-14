@@ -465,7 +465,7 @@ impl MainView {
                 .flex()
                 .justify_center()
                 .items_start()
-                .child(
+                .child(crate::app::delight::sheet_in(
                     div()
                         .id("slot-sheet")
                         .debug_selector(|| "slot-sheet".into())
@@ -484,14 +484,10 @@ impl MainView {
                         .font_family(ui_font.clone())
                         .text_size(px(13.))
                         .text_color(p.ink)
-                        .child(content)
-                        .with_animation(
-                            ("slot-sheet-in", gen_),
-                            Animation::new(std::time::Duration::from_millis(220))
-                                .with_easing(ease_out_quint()),
-                            |d, t| d.mt(px(-240.0 * (1.0 - t))).opacity(t.min(1.0) * 0.4 + 0.6),
-                        ),
-                )
+                        .child(content),
+                    ("slot-sheet-in", gen_),
+                    "slot-sheet",
+                ))
                 .into_any_element(),
         )
     }

@@ -2058,7 +2058,7 @@ impl MainView {
         };
 
         let ring = |(x, y, w, h): (f32, f32, f32, f32), id: &'static str, strong: bool| {
-            div()
+            let el = div()
                 .absolute()
                 .left(px(x + 2.))
                 .top(px(y + 2.))
@@ -2067,12 +2067,18 @@ impl MainView {
                 .rounded(px(8.))
                 .border_2()
                 .border_color(p.accent.opacity(if strong { 1.0 } else { 0.55 }))
-                .bg(p.accent.opacity(0.035))
-                .with_animation(
-                    id,
-                    Animation::new(Duration::from_millis(1600)).repeat(),
-                    |d, t| d.opacity(1.0 - 0.45 * (1.0 - (2.0 * t - 1.0).abs())),
-                )
+                .bg(p.accent.opacity(0.035));
+            match crate::app::delight::motion("tutorial-ring") {
+                // Under Reduce Motion the ring holds still.
+                crate::app::delight::Motion::Still => el.into_any_element(),
+                crate::app::delight::Motion::Moving => el
+                    .with_animation(
+                        id,
+                        Animation::new(Duration::from_millis(1600)).repeat(),
+                        |d, t| d.opacity(1.0 - 0.45 * (1.0 - (2.0 * t - 1.0).abs())),
+                    )
+                    .into_any_element(),
+            }
         };
         // --- ux 0.29 --- a chord never splits across lines ("⇧" then "⌘D").
         let kbd = |k: String| {

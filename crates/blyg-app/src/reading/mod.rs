@@ -1403,7 +1403,7 @@ impl MainView {
             .when_some(self.tutorial_card_inset(), |d, inset| {
                 d.pl(px(inset)).pr(px(14.))
             })
-            .child(
+            .child(crate::app::delight::sheet_in(
                 div()
                     .id("reading-sheet")
                     .debug_selector(|| "reading-sheet".into())
@@ -1427,14 +1427,10 @@ impl MainView {
                             }
                         }))
                     })
-                    .child(content)
-                    .with_animation(
-                        ("reading-sheet-in", gen_),
-                        Animation::new(std::time::Duration::from_millis(220))
-                            .with_easing(ease_out_quint()),
-                        |d, t| d.mt(px(-240.0 * (1.0 - t))).opacity(t.min(1.0) * 0.4 + 0.6),
-                    ),
-            )
+                    .child(content),
+                ("reading-sheet-in", gen_),
+                "reading-sheet",
+            ))
             .into_any_element()
     }
 

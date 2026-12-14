@@ -118,12 +118,20 @@ impl MainView {
             .font_family(self.prefs.ui().family)
             .text_size(px(13.))
             .text_color(p.ink)
-            .child(content)
-            .with_animation(
-                ("profile-in", gen_),
-                Animation::new(std::time::Duration::from_millis(220)).with_easing(ease_out_quint()),
-                |d, t| d.right(px(-WIDTH * 1.05 * (1.0 - t))),
-            );
+            .child(content);
+        let anim =
+            Animation::new(std::time::Duration::from_millis(220)).with_easing(ease_out_quint());
+        let panel = match crate::app::delight::motion("profile-sheet") {
+            // Under Reduce Motion it fades in where it rests.
+            crate::app::delight::Motion::Still => panel
+                .with_animation(("profile-in", gen_), anim, |d, t| d.opacity(t))
+                .into_any_element(),
+            crate::app::delight::Motion::Moving => panel
+                .with_animation(("profile-in", gen_), anim, |d, t| {
+                    d.right(px(-WIDTH * 1.05 * (1.0 - t)))
+                })
+                .into_any_element(),
+        };
         div()
             .absolute()
             .top(px(TITLEBAR_H))
