@@ -66,6 +66,24 @@ fn version_is_not_blocked_by_ignored_variables() {
     assert!(String::from_utf8_lossy(&out.stdout).starts_with("blygger "));
 }
 
+/// `+list-menus` prints the menu bar from the menu data alone: it answers
+/// and exits like `--version`, and never starts the app.
+#[test]
+fn list_menus_prints_the_bar_without_starting_the_app() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = command()
+        .args(["+list-menus", "mac"])
+        .env("BLYGGER_CONFIG", dir.path().join("config"))
+        .env("BLYGGER_DATA_DIR", dir.path().join("data"))
+        .output()
+        .expect("run blygger");
+    assert!(out.status.success(), "{:?}", out.status);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.starts_with("Burrow\n"), "{text}");
+    assert!(text.lines().any(|l| l == "Window"), "{text}");
+    assert!(!dir.path().join("data").exists(), "it opened the data dir");
+}
+
 /// An app start with an ignored variable exits 2 naming it, before any
 /// window. Debug builds only (a release build would start the app), and the
 /// child is killed if it ever does start.

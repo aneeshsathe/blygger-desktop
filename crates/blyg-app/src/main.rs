@@ -48,6 +48,8 @@ mod image_fit; // --- image resize --- shrink before upload (studio 0.78)
 mod images;
 #[cfg(test)]
 mod key_handlers_tests;
+#[cfg(test)]
+mod menu_bar_tests;
 mod keymap;
 #[cfg(test)]
 mod keymap_docs;

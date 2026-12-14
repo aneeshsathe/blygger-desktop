@@ -16,10 +16,9 @@
 //!   own those). File ends with Exit; Help ends with About Burrow.
 //!
 //! Menus can't be screenshotted without synthetic clicks, so this reads the
-//! data the bar is built from: `crate::menus`, the tree `cx.set_menus` gets
-//! on macOS and the Windows Menu button reads back (`windows_menu.rs`).
-//! Today both platforms get that one tree (`bar`); when the bar takes a
-//! platform, `bar` passes it.
+//! data the bar is built from: `menu_bar::bar`, the tree `cx.set_menus` gets
+//! on macOS and the Windows Menu button reads back (`windows_menu.rs`), one
+//! tree per platform (`bar`).
 //!
 //! Today's violations are in `fixtures/hig-menu-structure-baseline.txt`
 //! (`hig_ratchet_tests.rs` says how a baseline works).
@@ -96,15 +95,18 @@ fn node(item: MenuItem) -> Node {
     }
 }
 
-/// The bar `p` shows. Both platforms show one tree today: macOS sets it,
-/// and the Windows Menu button reads it back with `get_menus`. So each
-/// platform's law is checked against that same tree, and where both laws
-/// say the same thing (Post before View) both lines are listed: the Mac's
-/// fix and the Windows tree's are separate changes. When the bar is built
-/// per platform, this passes `p` on.
+/// The bar `p` shows: macOS sets it, and the Windows Menu button reads
+/// Windows' back with `get_menus`. Where both laws say the same thing (Post
+/// before View) both lines are listed: the Mac's fix and the Windows tree's
+/// are separate changes.
 pub(crate) fn bar(p: Platform) -> Vec<Top> {
-    let _ = p;
-    tree(crate::menus(true))
+    tree(crate::menu_bar::bar(
+        p,
+        &crate::menu_bar::MenuState {
+            spellcheck: true,
+            ..Default::default()
+        },
+    ))
 }
 
 pub(crate) fn tag(p: Platform) -> &'static str {
