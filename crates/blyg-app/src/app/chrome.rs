@@ -101,10 +101,56 @@ impl MainView {
     /// The sync state changed to `new`: news (offline, failing, the blyg
     /// down) is said once as it starts, and once as it ends, never at each
     /// change of its count (HIG 01:A7). The status bar shows it all.
+    ///
+    /// A connection that flaps is said once: "Sync resumed" waits
+    /// [`SYNC_RESUMED_AFTER`] and is dropped if the news comes back, and
+    /// the same news again within [`SYNC_NEWS_QUIET`] of its end is quiet,
+    /// and so is that spell's end.
     pub(super) fn sync_changed(&mut self, new: blyg_core::SyncStatus, cx: &mut Context<Self>) {
+        use crate::a11y::Priority::Polite;
         let old = std::mem::replace(&mut self.sync, new);
-        if let Some(said) = sync_said(old, new) {
-            crate::a11y::announce(said, crate::a11y::Priority::Polite, cx);
+        let (was, is) = (news_kind(old), news_kind(new));
+        if was == is {
+            return;
+        }
+        let now = cx.background_executor().now();
+        let n = cx.default_global::<SyncNews>();
+        match is {
+            Some(kind) => {
+                // A "resumed" still waiting: the user still hears the news.
+                let waiting = n
+                    .resume_at
+                    .is_some_and(|t| now.saturating_duration_since(t) < SYNC_RESUMED_AFTER);
+                n.resume_at = None;
+                let believed = if waiting { n.told } else { None };
+                let just_ended = n.ended.is_some_and(|(k, at)| {
+                    k == kind && now.saturating_duration_since(at) < SYNC_NEWS_QUIET
+                });
+                let say = believed != Some(kind) && !(believed.is_none() && just_ended);
+                n.told = if say || believed == Some(kind) {
+                    Some(kind)
+                } else {
+                    None
+                };
+                crate::a11y::cancel(SYNC_RESUMED, cx);
+                if say {
+                    crate::a11y::announce(sync_spoken(new), Polite, cx);
+                }
+            }
+            None => {
+                let kind = was.expect("was news: they differ");
+                n.ended = Some((kind, now));
+                if n.told.is_some() {
+                    n.resume_at = Some(now);
+                    crate::a11y::announce_after(
+                        SYNC_RESUMED,
+                        SYNC_RESUMED_AFTER,
+                        "Sync resumed",
+                        Polite,
+                        cx,
+                    );
+                }
+            }
         }
     }
 
@@ -658,20 +704,56 @@ pub(crate) fn toast_said(text: &str, sub: Option<&str>, sticky: bool) -> String 
     sentences(&[text, sub.unwrap_or(""), dismiss])
 }
 
+/// "Sync resumed" waits this long, and is dropped if the news comes back.
+pub(crate) const SYNC_RESUMED_AFTER: Duration = Duration::from_secs(2);
+/// The same news again within this of its end isn't said again.
+pub(crate) const SYNC_NEWS_QUIET: Duration = Duration::from_secs(10);
+/// The delayed "Sync resumed"'s key.
+const SYNC_RESUMED: &str = "sync.resumed";
+
+type NewsKind = std::mem::Discriminant<blyg_core::SyncStatus>;
+
+/// What the screen reader was last told of the sync state (a global: the
+/// main window's state is at its size cap, `size_cap.rs`).
+#[derive(Default)]
+struct SyncNews {
+    /// The news it was told and hasn't heard the end of (or whose end is
+    /// still waiting, `resume_at`).
+    told: Option<NewsKind>,
+    /// When a "Sync resumed" was asked for.
+    resume_at: Option<std::time::Instant>,
+    /// The last news to end, and when.
+    ended: Option<(NewsKind, std::time::Instant)>,
+}
+
+impl gpui_kit::Global for SyncNews {}
+
 /// Which news kind a sync state is (`vm::sync_is_news`), so a count that
 /// ticks while offline isn't news again.
-fn news_kind(s: blyg_core::SyncStatus) -> Option<std::mem::Discriminant<blyg_core::SyncStatus>> {
+fn news_kind(s: blyg_core::SyncStatus) -> Option<NewsKind> {
     vm::sync_is_news(s).then(|| std::mem::discriminant(&s))
 }
 
-/// What a sync change says, if anything: news as it starts (its status
-/// text), and that it's over as it ends.
-pub(crate) fn sync_said(old: blyg_core::SyncStatus, new: blyg_core::SyncStatus) -> Option<String> {
-    match (news_kind(old), news_kind(new)) {
-        (o, Some(n)) if o != Some(n) => Some(vm::sync_label(new, false).0),
-        (Some(_), None) => Some("Sync resumed".into()),
-        _ => None,
+/// The sync state in words, for a screen reader: the status bar's line
+/// as sentences ("Offline. 1 change waiting."), not its "·".
+pub(crate) fn sync_spoken(s: blyg_core::SyncStatus) -> String {
+    let parts: Vec<String> = vm::sync_label(s, false)
+        .0
+        .split(" · ")
+        .map(|p| {
+            let mut c = p.trim().chars();
+            match c.next() {
+                Some(f) => f.to_uppercase().chain(c).collect(),
+                None => String::new(),
+            }
+        })
+        .collect();
+    let refs: Vec<&str> = parts.iter().map(String::as_str).collect();
+    let mut out = sentences(&refs);
+    if !out.ends_with(['.', '!', '?', '…']) {
+        out.push('.');
     }
+    out
 }
 
 /// Sentences one after another, each ended once: `["Saved.", "Dismiss"]`

@@ -706,16 +706,20 @@ pub fn radio_group(id: impl Into<ElementId>, label: impl Into<SharedString>) -> 
 //   main window, with the text and `NSAccessibilityPriorityMedium` (polite)
 //   or `High` (assertive): what accesskit_macos posts for a live region,
 //   without a node to keep (`platform::announce`).
-// - **Windows**: an offscreen live status node, one per message (a new
-//   node is announced as it's added, so the same words twice are said
-//   twice), drawn with the toasts ([`announcer_region`]). Not
+// - **Windows**: a live status node per message (a new node is announced
+//   as it's added, so the same words twice are said twice), drawn with the
+//   toasts ([`announcer_region`]) as an empty 1×1 point box in the window's
+//   corner: nothing shows, but it's in the tree. Each leaves the tree after
+//   [`REGION_LIFE`], so a scan of the window (Narrator's scan mode) doesn't
+//   find stale news; two said in one frame are both drawn. Not
 //   `UiaRaiseNotificationEvent`: blyg-app has no `windows` crate with the
 //   UIA features, and the AccessKit adapter's providers aren't reachable to
 //   raise it on.
 // - **Tests**: nothing is said unless a test installs a recorder
 //   ([`set_sink`]); every call goes through one [`Sink`].
 //
-// It never floods: the same words again within [`COALESCE`] are dropped,
+// It never floods: the same words again within [`COALESCE`] are dropped
+// (an assertive message never is: a second failure is news),
 // and a list's count waits [`COUNT_PAUSE`] for typing to stop
 // ([`FieldList`]). Anything that already speaks (a live region: the
 // tutorial's card) isn't announced again. Say polite unless it's urgent: a
@@ -754,17 +758,21 @@ pub struct Said {
 /// Where announcements go: the platform, or a test's recorder.
 pub trait Sink: 'static {
     fn say(&mut self, said: &Said);
-    /// The live region this sink speaks through, if it uses one: its
-    /// number (a new one per message) and what it says.
-    fn region(&self) -> Option<(u64, &Said)> {
-        None
+    /// The live nodes this sink speaks through, if it uses them: each
+    /// message's number (a new one per message) and what it says.
+    fn regions(&self) -> &[(u64, Said)] {
+        &[]
     }
+    /// Message `n`'s time is up: its node leaves the tree.
+    fn expire(&mut self, _n: u64) {}
 }
 
 /// The same words again within this are dropped.
 pub const COALESCE: Duration = Duration::from_millis(1500);
 /// How long a list's count waits for typing to stop.
 pub const COUNT_PAUSE: Duration = Duration::from_millis(500);
+/// How long a message's live node stays in the tree (off macOS).
+pub const REGION_LIFE: Duration = Duration::from_secs(8);
 
 /// The app's one announcer (a GPUI global).
 struct Announcer {
@@ -817,7 +825,10 @@ struct MacAnnouncement;
 #[cfg(all(not(test), target_os = "macos"))]
 impl Sink for MacAnnouncement {
     fn say(&mut self, said: &Said) {
-        crate::platform::announce(&said.text, said.priority == Priority::Assertive);
+        // AppKit only on the main thread, where GPUI updates run.
+        if let Some(on_main) = objc2::MainThreadMarker::new() {
+            crate::platform::announce(on_main, &said.text, said.priority == Priority::Assertive);
+        }
     }
 }
 
@@ -828,16 +839,26 @@ impl Sink for MacAnnouncement {
     expect(dead_code, reason = "Windows' announcements (macOS asks AppKit)")
 )]
 pub struct LiveRegion {
-    current: Option<(u64, Said)>,
+    /// The messages still in the tree, oldest first.
+    live: Vec<(u64, Said)>,
+    next: u64,
 }
 
 impl Sink for LiveRegion {
     fn say(&mut self, said: &Said) {
-        let n = self.current.as_ref().map_or(0, |(n, _)| n + 1);
-        self.current = Some((n, said.clone()));
+        // At most this many are drawn at once (the oldest go first).
+        const MAX: usize = 4;
+        if self.live.len() == MAX {
+            self.live.remove(0);
+        }
+        self.live.push((self.next, said.clone()));
+        self.next += 1;
     }
-    fn region(&self) -> Option<(u64, &Said)> {
-        self.current.as_ref().map(|(n, s)| (*n, s))
+    fn regions(&self) -> &[(u64, Said)] {
+        &self.live
+    }
+    fn expire(&mut self, n: u64) {
+        self.live.retain(|(m, _)| *m != n);
     }
 }
 
@@ -860,6 +881,7 @@ pub fn announce(text: impl Into<String>, priority: Priority, cx: &mut gpui_kit::
     let now = cx.background_executor().now();
     let a = cx.default_global::<Announcer>();
     if let Some((last, at)) = &a.last
+        && priority == Priority::Polite
         && last == text
         && now.saturating_duration_since(*at) < COALESCE
     {
@@ -870,9 +892,31 @@ pub fn announce(text: impl Into<String>, priority: Priority, cx: &mut gpui_kit::
         text: text.to_string(),
         priority,
     });
-    if a.sink.region().is_some() {
-        cx.refresh_windows();
-    }
+    let Some(&(n, _)) = a.sink.regions().last() else {
+        return;
+    };
+    cx.refresh_windows();
+    cx.spawn(async move |cx: &mut gpui_kit::AsyncApp| {
+        cx.background_executor().timer(REGION_LIFE).await;
+        cx.update(|cx| {
+            cx.default_global::<Announcer>().sink.expire(n);
+            cx.refresh_windows();
+        });
+    })
+    .detach();
+}
+
+/// [`announce`] after `delay`, unless another delayed message for `key`
+/// comes first or [`cancel`] drops it.
+pub fn announce_after(
+    key: &'static str,
+    delay: Duration,
+    text: impl Into<String>,
+    priority: Priority,
+    cx: &mut gpui_kit::App,
+) {
+    let text = text.into();
+    after(key, delay, cx, move |cx| announce(text, priority, cx));
 }
 
 /// Run `then` after `delay` unless another delayed call for `key` comes
@@ -905,12 +949,17 @@ pub fn cancel(key: &'static str, cx: &mut gpui_kit::App) {
     cx.default_global::<Announcer>().pending.remove(key);
 }
 
-/// The live node off-macOS announcements speak through, to draw anywhere
-/// in the main window (with the toasts); `None` on macOS and in tests.
+/// The live nodes off-macOS announcements speak through, one per message
+/// still in its [`REGION_LIFE`], to draw anywhere in the main window (with
+/// the toasts): an empty 1×1 point box in the window's corner, so nothing
+/// shows. `None` on macOS, in tests, and with nothing to say.
 pub fn announcer_region(cx: &gpui_kit::App) -> Option<gpui_kit::AnyElement> {
-    use gpui_kit::IntoElement as _;
-    let (n, said) = cx.try_global::<Announcer>()?.sink.region()?;
-    Some(
+    use gpui_kit::{IntoElement as _, ParentElement as _};
+    let live = cx.try_global::<Announcer>()?.sink.regions();
+    if live.is_empty() {
+        return None;
+    }
+    let nodes = live.iter().map(|(n, said)| {
         node(
             keyed("a11y.announce", n),
             Role::Status,
@@ -921,8 +970,15 @@ pub fn announcer_region(cx: &gpui_kit::App) -> Option<gpui_kit::AnyElement> {
         .top_0()
         .left_0()
         .size(px(1.))
-        .overflow_hidden()
-        .into_any_element(),
+    });
+    Some(
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .size(px(1.))
+            .children(nodes)
+            .into_any_element(),
     )
 }
 

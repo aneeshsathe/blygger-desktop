@@ -84,6 +84,21 @@ impl PickerPopup {
         }
     }
 
+    /// New rows came: the highlight stays in them, and a screen reader
+    /// hears what typing found (HIG 01:A7) once it pauses, or at once the
+    /// row the highlight was pushed back to, when fewer came.
+    fn rows_landed(&mut self, cx: &mut App) {
+        let n = self.len();
+        let sel = self.sel.min(n.saturating_sub(1));
+        let moved = sel != self.sel;
+        self.sel = sel;
+        if moved {
+            crate::a11y::FieldList::PICKER.cursor(self.title(sel), sel, n, cx);
+        } else {
+            crate::a11y::FieldList::PICKER.count(n, cx);
+        }
+    }
+
     /// Row `i`'s name, as its row is named in the tree.
     fn title(&self, i: usize) -> String {
         match self.ext.on_ext() {
@@ -222,9 +237,9 @@ impl Assist {
     /// The host replaced the text without an event (`set_value`).
     pub fn reset(&mut self, cx: &mut Context<Self>) {
         self.last = self.editor.read(cx).value().to_string();
-        self.mention = None;
+        self.close_mention(cx);
         self.pick_mark = None;
-        self.picker = None;
+        self.close_picker(cx);
         self.menu = None;
         self.misspelled.clear();
         self.schedule_check(Duration::ZERO, cx);
@@ -248,8 +263,8 @@ impl Assist {
             InputEvent::Blur
                 if self.mention.is_some() || self.menu.is_some() || self.picker.is_some() =>
             {
-                self.mention = None;
-                self.picker = None;
+                self.close_mention(cx);
+                self.close_picker(cx);
                 self.menu = None;
                 cx.notify();
             }
@@ -268,7 +283,8 @@ impl Assist {
         spell::shift(&mut self.misspelled, &edit, inserted.len());
         self.menu = None;
         let old = std::mem::replace(&mut self.last, text);
-        let text = &self.last;
+        // A copy: closing a popup below needs `self` (HIG 01:A7).
+        let text = &self.last.clone();
         // A contact pick's close-up (`PickMark`): the pick's own change keeps
         // the mark; the edit after it reads it once, and punctuation typed
         // there is undone and written again over the pick's space, so the
@@ -316,6 +332,7 @@ impl Assist {
         }
 
         let mut search = false;
+        let mut picker_gone = false;
         if let Some(pk) = self.picker.as_mut() {
             match picker::query(text, pk.at, pk.kind, cursor) {
                 Some(q) if q != pk.query => {
@@ -324,9 +341,13 @@ impl Assist {
                     search = true;
                 }
                 Some(_) => {}
-                None => self.picker = None,
+                None => picker_gone = true,
             }
         }
+        if picker_gone {
+            self.close_picker(cx);
+        }
+        let mut mention_gone = false;
         if let Some(m) = self.mention.as_mut() {
             match mention::query(text, m.at, cursor) {
                 Some(q) => {
@@ -335,14 +356,17 @@ impl Assist {
                     if let Some(all) = &m.all {
                         m.shown = mention::filter(all, q);
                         if m.shown.is_empty() && q.contains(char::is_whitespace) {
-                            self.mention = None;
+                            mention_gone = true;
                         } else {
                             // What the typing found, once it pauses (HIG 01:A7).
                             crate::a11y::FieldList::MENTIONS.count(m.shown.len(), cx);
                         }
                     }
                 }
-                None => self.mention = None,
+                None => mention_gone = true,
+            }
+            if mention_gone {
+                self.close_mention(cx);
             }
         } else if !pasting && let Some(at) = mention::trigger(&old, text, cursor) {
             self.open_mentions(at, cx);
@@ -361,6 +385,42 @@ impl Assist {
         }
         self.schedule_check(SPELL_DEBOUNCE, cx);
         cx.notify();
+    }
+
+    // ------------------------------------------------------------ closing
+
+    /// Close the mention popup: a count it waited to say isn't said.
+    fn close_mention(&mut self, cx: &mut App) {
+        self.take_mention(cx);
+    }
+
+    fn take_mention(&mut self, cx: &mut App) -> Option<MentionPopup> {
+        let m = self.mention.take();
+        if m.is_some() {
+            crate::a11y::FieldList::MENTIONS.closed(cx);
+        }
+        m
+    }
+
+    /// Close the link picker: a count it waited to say isn't said.
+    fn close_picker(&mut self, cx: &mut App) {
+        self.take_picker(cx);
+    }
+
+    fn take_picker(&mut self, cx: &mut App) -> Option<PickerPopup> {
+        let p = self.picker.take();
+        if p.is_some() {
+            crate::a11y::FieldList::PICKER.closed(cx);
+        }
+        p
+    }
+
+    /// The link picker's rows as they're named (tests).
+    #[cfg(test)]
+    pub fn picker_titles(&self) -> Option<Vec<String>> {
+        self.picker
+            .as_ref()
+            .map(|pk| (0..pk.len()).map(|i| pk.title(i)).collect())
     }
 
     // ------------------------------------------------------------ keys
@@ -395,10 +455,10 @@ impl Assist {
             let n = pk.len();
             match key {
                 // The typed brackets and query stay as plain text.
-                AssistKey::Escape => self.picker = None,
+                AssistKey::Escape => self.close_picker(cx),
                 _ if n == 0 => {
                     if key != AssistKey::Tab {
-                        self.picker = None;
+                        self.close_picker(cx);
                         cx.notify();
                         return false;
                     }
@@ -430,12 +490,12 @@ impl Assist {
         match key {
             AssistKey::Escape => {
                 // The typed `@query` stays as plain text.
-                self.mention = None;
+                self.close_mention(cx);
             }
             _ if n == 0 => {
                 // Nothing to choose: the key does what it always does.
                 if key != AssistKey::Tab {
-                    self.mention = None;
+                    self.close_mention(cx);
                     cx.notify();
                     return false;
                 }
@@ -469,7 +529,7 @@ impl Assist {
         exclude: Option<String>,
         cx: &mut Context<Self>,
     ) {
-        self.mention = None;
+        self.close_mention(cx);
         self.menu = None;
         crate::a11y::FieldList::PICKER.closed(cx); // a new picker's count is news
         let subs = picker::blyg_subs(&self.backend.subscriptions());
@@ -521,8 +581,7 @@ impl Assist {
                     }
                     if let Some(pk) = a.picker.as_mut() {
                         pk.ext.rows = picker::TabRows::of(found, &ext);
-                        pk.sel = pk.sel.min(pk.len().saturating_sub(1));
-                        crate::a11y::FieldList::PICKER.count(pk.len(), cx);
+                        pk.rows_landed(cx);
                         cx.notify();
                     }
                 });
@@ -542,9 +601,7 @@ impl Assist {
                 if let Some(pk) = a.picker.as_mut() {
                     pk.rows = rows;
                     pk.searched = true;
-                    pk.sel = pk.sel.min(pk.rows.len().saturating_sub(1));
-                    // What the typing found, once it pauses (HIG 01:A7).
-                    crate::a11y::FieldList::PICKER.count(pk.rows.len(), cx);
+                    pk.rows_landed(cx);
                     cx.notify();
                 }
             });
@@ -553,7 +610,9 @@ impl Assist {
     }
 
     fn pick_row(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(pk) = self.picker.take() else { return };
+        let Some(pk) = self.take_picker(cx) else {
+            return;
+        };
         // An extension tab's result is an id and the label it gives (or
         // none); Burrow's own, the text the link would show anyway.
         let (id, label) = match pk.ext.on_ext() {
@@ -695,7 +754,9 @@ impl Assist {
     }
 
     fn pick_mention(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(m) = self.mention.take() else { return };
+        let Some(m) = self.take_mention(cx) else {
+            return;
+        };
         let Some(c) = m.shown.get(i) else { return };
         let (text, cursor) = {
             let s = self.editor.read(cx);
@@ -821,7 +882,7 @@ impl Assist {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.mention = None;
+        self.close_mention(cx);
         let Some(engine) = Self::engine(cx) else {
             return;
         };
