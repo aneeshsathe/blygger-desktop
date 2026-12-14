@@ -269,7 +269,7 @@ fn a_toast_is_a_status_and_a_sticky_one_a_dismiss_button(cx: &mut TestAppContext
 /// plain named group at every autosave's "syncing… synced", so it doesn't
 /// talk over typing.
 #[gpui_kit::test]
-fn the_sync_state_is_announced_only_when_its_news(cx: &mut TestAppContext) {
+fn the_sync_state_is_a_status_only_when_its_news(cx: &mut TestAppContext) {
     use blyg_core::SyncStatus;
     let (view, cx) = ax_main_window(cx);
     for (state, news) in [

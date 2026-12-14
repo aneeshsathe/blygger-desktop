@@ -87,7 +87,6 @@ fn the_same_words_are_said_once_within_the_coalesce_window(cx: &mut TestAppConte
     cx.update(|cx| {
         a11y::announce("Saved", Priority::Polite, cx);
         a11y::announce("Saved", Priority::Polite, cx);
-        a11y::announce("Saved", Priority::Assertive, cx);
     });
     assert_eq!(r.said(), [polite("Saved")]);
     wait(cx, COALESCE - Duration::from_millis(1));
@@ -213,19 +212,46 @@ fn each_list_says_its_own_count(cx: &mut TestAppContext) {
     assert_eq!(texts, ["2 matches", "9 posts"]);
 }
 
-/// Off macOS the words go to a live node, a new one per message, so the
-/// same words said again are announced again (a node that's added is).
+/// An urgent message is never dropped as a repeat: a second failure is
+/// news even in the same words.
+#[gpui_kit::test]
+fn an_urgent_message_is_said_even_as_a_repeat(cx: &mut TestAppContext) {
+    let r = cx.update(Recorder::install);
+    cx.update(|cx| {
+        a11y::announce("Publish failed: offline", Priority::Assertive, cx);
+        a11y::announce("Publish failed: offline", Priority::Assertive, cx);
+    });
+    assert_eq!(
+        r.said(),
+        [
+            assertive("Publish failed: offline"),
+            assertive("Publish failed: offline")
+        ]
+    );
+}
+
+/// Off macOS the words go to live nodes, one per message, each numbered,
+/// kept until it's expired (two in one frame are both drawn).
 #[test]
-fn the_live_region_numbers_each_message() {
+fn the_live_region_keeps_each_message_until_it_expires() {
     let mut region = LiveRegion::default();
-    assert!(region.region().is_none());
+    assert!(region.regions().is_empty());
     region.say(&polite("Saved"));
-    assert_eq!(region.region(), Some((0, &polite("Saved"))));
     region.say(&assertive("Publish failed: offline"));
     assert_eq!(
-        region.region(),
-        Some((1, &assertive("Publish failed: offline")))
+        region.regions(),
+        [
+            (0, polite("Saved")),
+            (1, assertive("Publish failed: offline"))
+        ]
     );
+    region.expire(0);
+    assert_eq!(
+        region.regions(),
+        [(1, assertive("Publish failed: offline"))]
+    );
+    region.say(&polite("Saved"));
+    assert_eq!(region.regions()[1].0, 2, "numbers aren't reused");
     assert_eq!(Priority::Polite.live(), gpui_kit::accesskit::Live::Polite);
     assert_eq!(
         Priority::Assertive.live(),
