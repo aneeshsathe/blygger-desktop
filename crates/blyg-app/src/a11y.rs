@@ -607,12 +607,17 @@ pub fn sheet_body(id: impl Into<ElementId>) -> Stateful<Div> {
 //   handle on an `a11y::list` (or a `group` around it), and its cursor row
 //   claims `keyboard_cursor(true)` unconditionally: GPUI ignores the claim
 //   while that handle isn't focused.
-// - A list driven from a text field (the Posts list from the omnibar, the
-//   palette's rows from its field) has no such ancestor: the field holds
-//   the keyboard, and a field is no ancestor of the list. GPUI 0.3.16 has
-//   no field-to-row relation (`aria-activedescendant` across the tree), so
-//   those lists mark only `selected`, and a screen reader follows the
-//   field. Don't give the window's root (`div().id("blygger")`, which
+// - A list driven from a text field (the palette's rows from its field)
+//   has no such ancestor: the field holds the keyboard, and a field is no
+//   ancestor of the list. GPUI 0.3.16 has no field-to-row relation
+//   (`aria-activedescendant` across the tree), so those lists mark only
+//   `selected`, and a screen reader follows the field.
+// - The Posts list is both. From the omnibar it is driven from a field
+//   (↑/↓ there say the row: `FieldList::POSTS.cursor`); with its own
+//   focus (⇥, `tab_order.rs`) it takes the keys itself, and its selected
+//   row claims `keyboard_cursor`, honoured only then. While it has the
+//   keys the row isn't announced as well: the screen reader follows the
+//   focused row (`posts_rows_are_said_once_while_the_list_has_the_keys`). Don't give the window's root (`div().id("blygger")`, which
 //   holds the keyboard when no field does) a role to fix this: every list
 //   under it would then claim at once, and GPUI panics in debug builds
 //   when two rows claim the focus in one frame.
@@ -729,30 +734,83 @@ pub const RING_W: f32 = 2.;
 /// reads under 3:1 there (a focus indicator's floor, WCAG 2.2 1.4.11),
 /// then the ground's own ink. Only existing tokens: no theme is retuned.
 pub fn ring_colour(p: &crate::theme::Palette) -> gpui_kit::Hsla {
-    if crate::theme::contrast(p.accent, p.bg) >= 3.0 {
-        p.accent
-    } else {
-        p.ink
-    }
+    ring_colour_on(p, &[])
 }
 
-/// The keyboard focus ring on a pane or control that tracks a focus
-/// handle: drawn only while it has the focus *from the keyboard*
-/// (`focus_visible`: a click doesn't show it), in [`ring_colour`] on `p`'s
-/// ground. It's an inset shadow, so nothing moves when it shows and no
-/// parent's clip hides it. A text field has its own caret and border, and
-/// a list row its own highlight: this is for what has neither.
-pub fn focus_ring<E: gpui_kit::InteractiveElement>(el: E, p: &crate::theme::Palette) -> E {
-    let ring = ring_colour(p);
-    el.focus_visible(move |s| {
-        s.shadow(vec![gpui_kit::BoxShadow {
-            color: ring,
-            offset: gpui_kit::point(gpui_kit::px(0.), gpui_kit::px(0.)),
-            blur_radius: gpui_kit::px(0.),
-            spread_radius: gpui_kit::px(RING_W),
-            inset: true,
-        }])
-    })
+/// [`ring_colour`], read against `also` as well as the palette's ground
+/// (an ornament's colours under the ring): the accent, else the ink, else
+/// black or white, the first at 3:1 on every one; with none, the one that
+/// reads best on the worst of them.
+pub fn ring_colour_on(p: &crate::theme::Palette, also: &[gpui_kit::Hsla]) -> gpui_kit::Hsla {
+    use crate::theme::contrast;
+    let worst = |c: gpui_kit::Hsla| {
+        also.iter()
+            .fold(contrast(c, p.bg), |m, g| m.min(contrast(c, *g)))
+    };
+    let picks = [p.accent, p.ink, gpui_kit::black(), gpui_kit::white()];
+    picks
+        .iter()
+        .copied()
+        .find(|c| worst(*c) >= 3.0)
+        .unwrap_or_else(|| {
+            picks
+                .iter()
+                .copied()
+                .max_by(|a, b| worst(*a).total_cmp(&worst(*b)))
+                .unwrap_or(p.ink)
+        })
+}
+
+/// The ring on the sidebar (the Posts list, the sources pane), which may
+/// lie over the theme's sidebar ornament (`ornament::sidebar_ground`):
+/// [`ring_colour_on`] the sidebar palette and each ornament colour, laid
+/// over the sidebar at the ornament's opacity.
+pub fn sidebar_ring(t: &crate::theme::Theme) -> gpui_kit::Hsla {
+    use blyg_core::config::theme::Slot;
+    let side = t.palette.on_side();
+    let mut grounds = Vec::new();
+    for slot in [Slot::SidebarGround, Slot::SidebarTop] {
+        let o = t.slot(slot);
+        let alpha = o.opacity.unwrap_or(1.0);
+        for c in &o.colors {
+            grounds.push(crate::theme::mix(side.bg, crate::theme::hsla(*c), alpha));
+        }
+    }
+    ring_colour_on(&side, &grounds)
+}
+
+/// The keyboard focus ring on a pane that tracks a focus handle, while
+/// `shown` (`MainView::ring_shown`: the pane has the focus *from the
+/// keyboard*, in the active window; a click doesn't show it, and a window
+/// in the background shows none, as macOS draws its own). It is a border
+/// [`RING_W`] wide in `ring` ([`ring_colour`] on the ground under it,
+/// [`sidebar_ring`] on the sidebar), on an overlay laid
+/// over the pane as its last child, so it paints above the pane's rows (a
+/// selected row's ground doesn't cut it); the overlay has no listeners, so
+/// clicks go through to what is under it. The pane is made `relative` to
+/// hold it. A native view (the post's WebView) still draws over anything
+/// GPUI paints: such a pane keeps a [`RING_W`] margin round it. `selector`
+/// names the overlay for tests (`debug_bounds`). A text field has its own
+/// caret and border, and a list row its own highlight: this is for what
+/// has neither.
+pub fn focus_ring<E: gpui_kit::ParentElement + Styled>(
+    el: E,
+    shown: bool,
+    selector: &'static str,
+    ring: gpui_kit::Hsla,
+) -> E {
+    let el = el.relative();
+    if !shown {
+        return el;
+    }
+    el.child(
+        div()
+            .absolute()
+            .inset_0()
+            .border(gpui_kit::px(RING_W))
+            .border_color(ring)
+            .debug_selector(move || selector.to_string()),
+    )
 }
 
 // --- announce wave (HIG 01:A7) ---

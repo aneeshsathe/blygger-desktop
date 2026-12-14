@@ -1308,7 +1308,13 @@ impl MainView {
                             .clone()
                             .tab_stop(self.reading.opened.is_some()),
                     )
-                    .map(|d| crate::a11y::focus_ring(d, &p))
+                    .map(|d| {
+                        let shown = self.ring_shown(&self.tab.reading_post);
+                        let ring = crate::a11y::ring_colour(&p);
+                        crate::a11y::focus_ring(d, shown, "focus-ring reading.post-pane", ring)
+                    })
+                    // The post's WebView draws over the ring: room for it.
+                    .p(px(crate::a11y::RING_W))
                     .flex_1()
                     .min_w_0()
                     .min_h_0()
@@ -1446,7 +1452,11 @@ impl MainView {
         crate::a11y::tree("sources.tree", "Sources")
             .debug_selector(|| "sources-pane".into())
             .track_focus(&self.tab.sources) // --- tab order ---
-            .map(|d| crate::a11y::focus_ring(d, &p))
+            .map(|d| {
+                let shown = self.ring_shown(&self.tab.sources);
+                let ring = crate::a11y::sidebar_ring(&self.theme);
+                crate::a11y::focus_ring(d, shown, "focus-ring sources.tree", ring)
+            })
             .w(px(self.reading.sources_w))
             .flex_none()
             .h_full()

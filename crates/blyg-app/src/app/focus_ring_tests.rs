@@ -49,7 +49,11 @@ fn the_ring_reads_on_the_sidebars_ornament() {
     for id in t.registry.ids() {
         let th = t.get(&id);
         let side = th.palette.on_side();
-        let ring = crate::a11y::ring_colour(&side);
+        let ring = crate::a11y::sidebar_ring(&th);
+        let r = contrast(ring, side.bg);
+        if r < RING {
+            bad.push(format!("{id} | sidebar: {r:.2}"));
+        }
         for slot in [Slot::SidebarGround, Slot::SidebarTop] {
             let o = th.slot(slot);
             let alpha = o.opacity.unwrap_or(1.0);

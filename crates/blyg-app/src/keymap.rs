@@ -2282,9 +2282,11 @@ pub const OUTRANKS_INPUT: &[&str] = &["ctrl-enter", "escape"];
 
 /// --- tab order --- Keys we bind on purpose *under* one of gpui-base's own
 /// `Input` bindings, to have them only where a field doesn't: ⇥ and ⇧⇥
-/// are `IndentInline`/`OutdentInline` there, which the editor (a multi-line
-/// field) keeps and a single-line field passes on, so ⇥ leaves the omnibar
-/// but types a tab in the post (`app/tab_order.rs`).
+/// are `IndentInline`/`OutdentInline` there, which the editor (a field
+/// gpui-base indents) keeps, and a single-line field or an auto-growing
+/// box (the compose box) passes on, so ⇥ leaves the omnibar but types a
+/// tab in the post (`app/tab_order.rs`). Only `Main` rows, to the focus
+/// walk (`the_keys_that_yield_to_inputs_are_the_focus_walk`).
 #[cfg(test)]
 pub const YIELDS_TO_INPUT: &[&str] = &["tab", "shift-tab"];
 

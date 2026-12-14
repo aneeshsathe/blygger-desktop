@@ -281,8 +281,8 @@ mod core_events; // the first pull, core events, a refused credential
 pub(crate) mod esc; // Esc and clicks take the keyboard back from web views (Windows)
 mod looks; // config file, prefs, theme, fonts, Settings' hotkey
 #[cfg(test)]
-mod size_cap;
-pub(crate) mod tab_order; // Tab and ⇧Tab between panes and fields // app.rs's line cap
+mod size_cap; // app.rs's line cap
+pub(crate) mod tab_order; // Tab and ⇧Tab between panes and fields
 
 struct Toast {
     id: usize,
@@ -559,7 +559,7 @@ impl MainView {
             upkeep: Default::default(),                        // --- upkeep ---
             quiet: quiet::Quiet::new(cx),                      // --- quiet ---
             preview: Default::default(),                       // --- preview ---
-            tab: tab_order::Stops::new(cx),                    // --- tab order ---
+            tab: tab_order::Stops::new(window, cx),            // --- tab order ---
             _tasks: tasks,
             _subs: subs,
         };
@@ -807,7 +807,7 @@ impl Render for MainView {
             .map(|d| self.nearby_actions(d, cx)) // --- nearby ---
             .map(|d| self.quiet_actions(d, cx)) // --- quiet ---
             .map(|d| self.site_actions(d, cx)) // --- site ---
-            .map(|d| self.tab_actions(d, cx)) // --- tab order ---
+            .map(|d| self.tab_frame(d, window, cx)) // --- tab order ---
             .size_full()
             .relative()
             .flex()
