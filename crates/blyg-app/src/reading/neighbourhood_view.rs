@@ -340,7 +340,7 @@ impl MainView {
                             div()
                                 .max_w_full()
                                 .truncate()
-                                .text_size(px(9.5))
+                                .text_size(px(10.))
                                 .text_color(p.muted)
                                 .child(if n.own {
                                     "you".to_string()

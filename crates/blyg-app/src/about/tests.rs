@@ -30,7 +30,7 @@ fn the_menu_action_opens_the_about_window_once(cx: &mut TestAppContext) {
 #[test]
 fn both_menus_have_about_blygger() {
     for menu in ["Burrow", "Help"] {
-        let m = crate::menus(true)
+        let m = crate::menu_bar::bar(crate::platform_text::Platform::HERE, &Default::default())
             .into_iter()
             .find(|m| m.name == menu)
             .unwrap_or_else(|| panic!("no {menu} menu"));
@@ -44,7 +44,10 @@ fn both_menus_have_about_blygger() {
         );
     }
     // The standard place: first in the app menu.
-    let app = crate::menus(true).into_iter().next().expect("app menu");
+    let app = crate::menu_bar::bar(crate::platform_text::Platform::HERE, &Default::default())
+        .into_iter()
+        .next()
+        .expect("app menu");
     assert!(matches!(
         &app.items[0],
         gpui_kit::MenuItem::Action { name, .. } if name == "About Burrow"

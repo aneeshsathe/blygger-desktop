@@ -53,6 +53,9 @@ mod keymap;
 mod keymap_docs;
 #[cfg(test)]
 mod markdown_link_tests;
+mod menu_bar; // the menu bar and the Dock menu, per platform
+#[cfg(test)]
+mod menu_bar_tests;
 #[cfg(test)]
 mod never_rename_tests;
 mod ornament; // --- themes ---
@@ -72,6 +75,9 @@ mod theme_ext; // --- themes --- (chrome surfaces: sheets, popovers, fields)
 mod title_marks; // --- title marks --- (studio 0.80)
 mod update;
 mod vm;
+mod window_frame; // --- window frame --- the main window reopens where it was
+#[cfg(test)]
+mod window_frame_tests;
 #[cfg(test)]
 mod windows_keys_tests;
 // --- format row --- the formatting row's laws, the TK position law,
@@ -226,16 +232,24 @@ fn main() -> ExitCode {
 
     let state_dir = connection.data_dir.clone(); // --- auto-update ---
 
+    platform::one_full_screen_item(); // before AppKit builds the View menu
     let app = gpui_kit::application();
-    // Dock click with no window open → reopen the main window.
-    {
+    // Open the main window again: a Dock click with none open, or a Dock
+    // menu command after File › Close Window (`menu_bar::Reopen`).
+    let reopen: std::rc::Rc<dyn Fn(&mut App)> = {
         let (b, f) = (backend.clone(), fake.clone());
+        std::rc::Rc::new(move |cx: &mut App| {
+            let prefs = settings::prefs(cx);
+            open_main(b.clone(), f.clone(), prefs, Instant::now(), cx);
+        })
+    };
+    {
+        let reopen = reopen.clone();
         app.on_reopen(move |cx| {
             let alive =
                 capture::main_window(cx).is_some_and(|h| h.update(cx, |_, _, _| ()).is_ok());
             if !alive {
-                let prefs = settings::prefs(cx);
-                open_main(b.clone(), f.clone(), prefs, Instant::now(), cx);
+                reopen(cx);
             }
         });
     }
@@ -278,6 +292,8 @@ fn main() -> ExitCode {
                 eprintln!("blygger: {e}");
             }
         });
+        cx.set_global(menu_bar::Reopen(reopen));
+        menu_bar::init(cx); // Hide, the Window menu, full screen, the Dock menu
         refresh_menus(cx); // --- blyg switcher --- (Blyg › Switch To lists them)
         capture::init(backend.clone(), &prefs, cx);
         capture_service::init(cx); // --- capture ---
@@ -292,6 +308,30 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// The main window's options: it opens at `opening`, on its display.
+fn main_window_options(
+    opening: window_frame::Opening,
+    title: String,
+    focus: bool,
+) -> WindowOptions {
+    let (min_w, min_h) = window_frame::MIN_SIZE;
+    WindowOptions {
+        window_bounds: Some(opening.bounds),
+        display_id: opening.display,
+        titlebar: Some(TitlebarOptions {
+            title: Some(title.into()),
+            // Windows keeps its own title bar: GPUI draws no caption buttons
+            // (minimise, maximise, close) into a transparent one.
+            appears_transparent: cfg!(target_os = "macos"),
+            traffic_light_position: Some(point(px(12.), px(11.))),
+        }),
+        window_min_size: Some(size(px(min_w), px(min_h))),
+        app_id: Some(blyg_core::config::APP_ID.into()),
+        focus,
+        ..Default::default()
+    }
+}
+
 fn open_main(
     backend: Arc<dyn Backend>,
     fake: Option<Arc<FakeBackend>>,
@@ -299,26 +339,17 @@ fn open_main(
     launched: Instant,
     cx: &mut App,
 ) {
-    let bounds = Bounds::centered(None, size(px(1100.), px(720.)), cx);
-    let opts = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
-        titlebar: Some(TitlebarOptions {
-            title: Some(vm::window_title(settings::blyg_url(cx).as_deref()).into()),
-            // Windows keeps its own title bar: GPUI draws no caption buttons
-            // (minimise, maximise, close) into a transparent one.
-            appears_transparent: cfg!(target_os = "macos"),
-            traffic_light_position: Some(point(px(12.), px(11.))),
-        }),
-        window_min_size: Some(size(px(640.), px(360.))),
-        app_id: Some(blyg_core::config::APP_ID.into()),
-        focus: !no_activate(),
-        ..Default::default()
-    };
+    let title = vm::window_title(settings::blyg_url(cx).as_deref());
+    let opts = main_window_options(window_frame::opening(cx), title, !no_activate());
     match cx.open_window(opts, |window, cx| {
         cx.new(|cx| MainView::new(backend, fake, prefs, launched, window, cx))
     }) {
         Ok(handle) => {
             capture::set_main(handle, cx);
+            menu_bar::follow_full_screen(handle, cx);
+            if let Some(dir) = window_frame::data_dir(cx) {
+                window_frame::keep(handle.into(), dir, cx);
+            }
             if no_activate() {
                 let _ = handle.update(cx, |_, window, _| order_front_regardless(window));
             }
@@ -419,313 +450,12 @@ pub fn order_front_regardless(window: &Window) {
 /// --- blyg switcher --- and Blyg › Switch To (the signed-in blygs).
 pub(crate) fn refresh_menus(cx: &mut App) {
     let blygs = app::switcher::entries(cx);
-    cx.set_menus(menus_with(composer::spellcheck_enabled(cx), &blygs));
-}
-
-#[cfg_attr(not(test), expect(dead_code, reason = "tests use it"))]
-fn menus(spellcheck: bool) -> Vec<Menu> {
-    menus_with(spellcheck, &[])
-}
-
-fn menus_with(spellcheck: bool, blygs: &[app::switcher::Entry]) -> Vec<Menu> {
-    use gpui_kit::base::input::{Copy, Cut, Paste, Redo, SelectAll, Undo};
-    vec![
-        Menu {
-            name: "Burrow".into(),
-            items: vec![
-                // --- about --- (also in Help)
-                MenuItem::action("About Burrow", about::ShowAbout),
-                MenuItem::separator(),
-                MenuItem::action("Settings…", app::OpenSettings),
-                MenuItem::action("Check for Updates…", update::CheckForUpdates), // --- auto-update ---
-                MenuItem::action("Open Config File", app::OpenConfigFile),
-                MenuItem::action("Reload Config", app::ReloadConfig),
-                MenuItem::action("Quick Capture", app::ShowCapture),
-                MenuItem::separator(),
-                MenuItem::action("Connect…", app::switcher::ConnectBlyg),
-                MenuItem::action("Disconnect…", app::Disconnect),
-                MenuItem::separator(),
-                MenuItem::action("Quit Burrow", app::Quit),
-            ],
-            disabled: false,
-        },
-        Menu {
-            name: "Edit".into(),
-            items: vec![
-                MenuItem::action("Undo", Undo),
-                MenuItem::action("Redo", Redo),
-                MenuItem::separator(),
-                MenuItem::action("Cut", Cut),
-                MenuItem::action("Copy", Copy),
-                MenuItem::action("Paste", Paste),
-                MenuItem::action("Select All", SelectAll),
-                // --- format ---
-                MenuItem::separator(),
-                MenuItem::submenu(Menu {
-                    name: "Format".into(),
-                    items: vec![
-                        MenuItem::action("Bold", app::format::FormatBold),
-                        MenuItem::action("Italic", app::format::FormatItalic),
-                        MenuItem::action("Formula", app::format::InsertFormula),
-                        // --- format row ---
-                        MenuItem::action("Link", app::format::row::FormatLink),
-                        MenuItem::action("Strikethrough", app::format::row::FormatStrike),
-                        MenuItem::action("Superscript", app::format::row::FormatSuperscript),
-                        MenuItem::action("Subscript", app::format::row::FormatSubscript),
-                        MenuItem::action("Highlight", app::format::row::FormatHighlight),
-                        MenuItem::action("Task List", app::format::row::TaskList),
-                        MenuItem::action("Table", app::format::row::InsertTable),
-                        MenuItem::action("Blockquote", app::format::row::FormatBlockquote),
-                        MenuItem::action("Code Block", app::format::row::InsertCodeBlock),
-                        MenuItem::action("Image Small", app::format::row::ImageSmall),
-                        MenuItem::action("Image Medium", app::format::row::ImageMedium),
-                        MenuItem::action("Image Full Width", app::format::row::ImageFull),
-                        MenuItem::separator(),
-                        MenuItem::action("Formatting Buttons", app::format::row::ToggleFormatRow),
-                    ],
-                    disabled: false,
-                }),
-                // --- composer ---
-                MenuItem::submenu(Menu {
-                    name: "Spelling".into(),
-                    items: vec![
-                        MenuItem::action("Check Spelling While Typing", composer::ToggleSpellcheck)
-                            .checked(spellcheck),
-                    ],
-                    disabled: false,
-                }),
-            ],
-            disabled: false,
-        },
-        Menu {
-            name: "Post".into(),
-            items: vec![
-                MenuItem::action("New Post", app::NewDraft),
-                MenuItem::action("Find…", app::FocusSearch),
-                MenuItem::separator(),
-                MenuItem::action("Publish…", app::Publish),
-                MenuItem::action("Draft a Change Note", app::note_ai::DraftChangeNote), // --- access-ai ---
-                MenuItem::action("Make Draft", app::scratch::MakeDraft),
-                MenuItem::action("Fragment ⇄ Thread", app::ToggleKind),
-                MenuItem::action("Open on the Web", app::OpenPermalink),
-                MenuItem::action("Copy Link", app::upkeep::CopyLink), // --- upkeep ---
-                MenuItem::action("Copies Elsewhere…", app::syndication::ShowCopiesElsewhere), // --- syndication ---
-                MenuItem::separator(),
-                MenuItem::action("Generate (TK)", ai::AiGenerate),
-                MenuItem::action("Shorten to Fit 1000", ai::AiShorten),
-                // --- reading & versions ---
-                MenuItem::separator(),
-                MenuItem::action("Versions…", app::reading::ShowVersions),
-                MenuItem::action("Lineage…", app::reading::ShowLineage),
-                MenuItem::action("Catch Up…", app::reading::catchup::CatchUp), // --- catch up ---
-                MenuItem::action("Quote…", app::reading::QuotePicker),
-                // --- own posts ---
-                MenuItem::action("Reply", app::reading::own::ReplyToPost),
-                MenuItem::action("Quote into a Thread", app::reading::own::QuotePost),
-                MenuItem::action("Link Post · New Fragment", app::reading::own::LinkToPost),
-                // --- hoppers ---
-                MenuItem::action("Put in Hopper…", app::reading::hoppers::HopperPicker),
-                // --- contacts ---
-                MenuItem::action(
-                    "Add Author to Contacts…",
-                    app::reading::contacts::AddAuthorToContacts,
-                ),
-                // --- shelf ---
-                MenuItem::action("Saved…", app::shelf::ShowShelf),
-                MenuItem::action("Save / Remove from Saved", app::shelf::ToggleShelf),
-                // --- tangles --- the quote tray, split view
-                MenuItem::action("Put on Quote Tray", app::tray::AddToTray),
-                MenuItem::action("Open Beside", app::split::OpenBeside),
-                MenuItem::action("Quote Selection in Draft", app::notes::QuoteToDraft),
-                MenuItem::action("Clip Page to Draft", app::browser::ClipPage), // --- capture ---
-                // --- extensions ---
-                MenuItem::action("Extensions…", app::extensions::ShowExtensions),
-                // --- delete & withdraw ---
-                MenuItem::separator(),
-                MenuItem::action("Discard Changes…", app::discard::DiscardChanges),
-                MenuItem::action("Delete Draft…", app::discard::DeleteDraft),
-                MenuItem::action("Withdraw…", app::discard::Withdraw),
-            ],
-            disabled: false,
-        },
-        // --- reading & versions ---
-        Menu {
-            name: "Blyg".into(),
-            items: vec![
-                // --- blyg switcher ---
-                MenuItem::action("Switch Blyg…", app::switcher::ShowBlygSwitcher),
-                MenuItem::submenu(Menu {
-                    name: "Switch To".into(),
-                    items: app::switcher::menu_items(blygs),
-                    disabled: false,
-                }),
-                MenuItem::action("Add a Blyg…", app::switcher::AddBlyg),
-                MenuItem::action("Manage Blygs…", app::switcher::ManageBlygs),
-                MenuItem::separator(),
-                // --- end blyg switcher ---
-                MenuItem::action("Reading", app::reading::ShowReading),
-                // --- stream ---
-                MenuItem::action("Stream", app::reading::stream::StreamMode),
-                MenuItem::action("Reader", app::reading::stream::ReaderMode),
-                // --- reading compose ---
-                MenuItem::action("Compose While Reading", app::reading::compose::FocusCompose),
-                // --- reader folders ---
-                MenuItem::action("Sources Pane", app::reading::sources::ToggleSources),
-                MenuItem::action("New Folder…", app::reading::sources::NewFolder),
-                MenuItem::action("New Hopper…", app::reading::hoppers::NewHopper), // --- hoppers ---
-                MenuItem::action("Publish Trail…", app::trails::PublishTrail),     // --- trails ---
-                MenuItem::action("Check All Feeds Now", app::reading::sources::CheckFeeds),
-                MenuItem::action("Mark All Read…", app::reading::sources::MarkAllRead),
-                // --- agentic writer ---
-                MenuItem::action(
-                    "Write an Agentic Feed Edition Now",
-                    app::reading::agentic_writer::WriteAgenticEdition,
-                ),
-                // --- agentic driver ---
-                MenuItem::action(
-                    "Regenerate the Agentic Feed Now",
-                    app::reading::agentic::RegenerateAgentic,
-                ),
-                // --- browse ---
-                MenuItem::action("Back", app::reading::browse::ReaderBack),
-                MenuItem::action(
-                    "Browsing History",
-                    app::reading::browse::ToggleBrowseHistory,
-                ),
-                MenuItem::action("Responses", app::reading::ShowMentions),
-                MenuItem::action("Subscriptions", app::reading::ShowSubscriptions),
-                MenuItem::action("Contacts…", app::reading::contacts::ShowContacts), // --- contacts ---
-                MenuItem::separator(),
-                MenuItem::action("Subscribe…", app::reading::SubscribeTo),
-                MenuItem::action(
-                    "Subscribe to This Blyg…",
-                    app::reading::agentic::SubscribeToThisBlyg,
-                ), // --- agentic driver ---
-                // --- OPML ---
-                MenuItem::action(
-                    "Import Subscriptions from OPML…",
-                    app::reading::opml::ImportOpml,
-                ),
-                MenuItem::action(
-                    "Export Subscriptions as OPML…",
-                    app::reading::opml::ExportOpml,
-                ),
-                // --- discover ---
-                MenuItem::action("Discover Blygs…", app::reading::discover::ShowDiscover),
-                // --- studio 0.71 ---
-                MenuItem::action("Retry Reads", app::reading::retry_reads::RetryReads),
-                MenuItem::action("Site Settings…", app::reading::SiteSettings),
-                // --- access-ai ---
-                MenuItem::action("Client Access…", app::access::ShowClientAccess),
-                MenuItem::action("AI on Your Blyg…", app::server_ai::ShowServerAi),
-                // --- dictionary ---
-                MenuItem::action("Dictionary…", app::server_ai::dictionary::ShowDictionary),
-                MenuItem::action("Site…", app::site::ShowSite), // --- site ---
-                // --- upkeep ---
-                MenuItem::action("Stale Refs…", app::upkeep::ShowStaleQuotes),
-                MenuItem::action("Signals…", app::upkeep::ShowSignals),
-                // --- profiles ---
-                MenuItem::separator(),
-                MenuItem::action("Profile", app::profiles::ShowProfile),
-                MenuItem::action("Open Profile…", app::profiles::OpenProfile),
-                MenuItem::action("My Profile", app::profiles::MyProfile),
-            ],
-            disabled: false,
-        },
-        Menu {
-            name: "View".into(),
-            items: vec![
-                // --- full editor ---
-                MenuItem::action("Write", app::studio::ViewWrite),
-                MenuItem::action("List + Editor + Preview", app::studio::ViewSplit),
-                MenuItem::action("Full Editor", app::studio::ViewStudio),
-                MenuItem::action("Preview", app::TogglePreview),
-                MenuItem::action("Focus", app::focus::ToggleFocus), // --- focus ---
-                MenuItem::action("Quiet Writing", app::quiet::ToggleQuietWriting), // --- quiet ---
-                MenuItem::separator(),
-                // --- palette ---
-                MenuItem::action("Command Palette…", app::command_palette::ShowPalette),
-                MenuItem::action("Nearby Thoughts", app::nearby::ToggleNearby), // --- nearby ---
-                MenuItem::separator(),
-                MenuItem::action("Bigger", app::FontBigger),
-                MenuItem::action("Smaller", app::FontSmaller),
-                MenuItem::action("Actual Size", app::FontReset),
-                // --- split ---
-                MenuItem::separator(),
-                MenuItem::action("Left Post", app::split::FocusLeftPost),
-                MenuItem::action("Right Post", app::split::FocusRightPost),
-                // --- browser ---
-                MenuItem::separator(),
-                MenuItem::action("Open Browser…", app::browser::OpenBrowser),
-                MenuItem::action("Show/Hide Browser Pane", app::browser::ToggleBrowser),
-                MenuItem::action("Notes", app::notes::ToggleNotes), // --- notes ---
-            ],
-            disabled: false,
-        },
-        // --- onboarding ---
-        Menu {
-            name: "Help".into(),
-            items: vec![
-                MenuItem::action("Burrow Tutorial", app::onboarding::ShowTutorial),
-                // --- about --- (also in the Burrow menu)
-                MenuItem::separator(),
-                MenuItem::action("About Burrow", about::ShowAbout),
-            ],
-            disabled: false,
-        },
-    ]
-}
-
-// --- buttons ---
-#[cfg(test)]
-mod menu_tests {
-    use gpui_kit::MenuItem;
-
-    /// Menus, shortcuts and toolbar buttons all come from `keymap::table()`:
-    /// every menu item here is a table row with the same menu path and
-    /// action, and every row with a menu is in a menu.
-    #[test]
-    fn menus_match_the_keymap_table() {
-        let table = crate::keymap::table();
-        let mut shown = Vec::new();
-        for menu in super::menus(true) {
-            let items: Vec<(String, MenuItem)> = if menu.name == "Edit" {
-                // The standard text-editing items are gpui-base's actions;
-                // only its submenus (Spelling) are ours.
-                menu.items
-                    .into_iter()
-                    .filter_map(|i| match i {
-                        MenuItem::Submenu(sub) => Some(sub),
-                        _ => None,
-                    })
-                    .flat_map(|sub| {
-                        let prefix = format!("Edit › {}", sub.name);
-                        sub.items.into_iter().map(move |i| (prefix.clone(), i))
-                    })
-                    .collect()
-            } else {
-                let name = menu.name.to_string();
-                menu.items.into_iter().map(|i| (name.clone(), i)).collect()
-            };
-            for (menu_name, item) in items {
-                if let MenuItem::Action { name, action, .. } = item {
-                    let path = format!("{menu_name} › {name}");
-                    let action = action.name().rsplit("::").next().unwrap_or_default();
-                    assert!(
-                        table
-                            .iter()
-                            .any(|k| k.menu == Some(path.as_str()) && k.action == action),
-                        "menu item {path} ({action}) isn't in keymap::table()"
-                    );
-                    shown.push(path);
-                }
-            }
-        }
-        for k in table.iter().filter_map(|k| k.menu) {
-            assert!(
-                shown.iter().any(|s| s == k),
-                "{k} is in the table but no menu"
-            );
-        }
-    }
+    let state = menu_bar::MenuState {
+        spellcheck: composer::spellcheck_enabled(cx),
+        blygs: &blygs,
+        full_screen: menu_bar::full_screen(cx),
+    };
+    cx.set_menus(menu_bar::bar(platform_text::Platform::HERE, &state));
+    menu_bar::built(cx);
+    platform::give_appkit_the_services_menu();
 }

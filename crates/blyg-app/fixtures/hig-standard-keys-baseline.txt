@@ -11,20 +11,15 @@ mac cmd-e: TogglePreview (View › Preview) holds the key of Use Selection for F
 mac cmd-e: no menu item carries Use Selection for Find
 mac cmd-f: no menu item carries Find
 mac alt-cmd-f: ToggleFocus (View › Focus) holds the key of Jump to the search field
-mac ctrl-cmd-f: no menu item carries Enter Full Screen
 mac cmd-g: AiGenerate (Post › Generate (TK)) holds the key of Find Next
 mac cmd-g: no menu item carries Find Next
 mac cmd-shift-g: AiShorten (Post › Shorten to Fit 1000) holds the key of Find Previous
 mac cmd-shift-g: no menu item carries Find Previous
-mac cmd-h: no menu item carries Hide Burrow
-mac alt-cmd-h: no menu item carries Hide Others
 mac cmd-i: ShowProfile (Blyg › Profile) holds the key of Italic
 mac cmd-j: ShowLineage (Post › Lineage…) holds the key of Jump to Selection
-mac cmd-m: no menu item carries Minimize
 mac cmd-o: OpenPermalink (Post › Open on the Web) holds the key of Open
 mac cmd-shift-s: ShowSubscriptions (Blyg › Subscriptions) holds the key of Duplicate or Save As
 mac cmd-t: ToggleKind (Post › Fragment ⇄ Thread) holds the key of Show Fonts
-mac cmd-w: no menu item carries Close Window
 windows ctrl-b: ShowShelf (Post › Saved…) holds the key of Bold
 windows ctrl-f: no menu item carries Find
 windows ctrl-i: ShowProfile (Blyg › Profile) holds the key of Italic

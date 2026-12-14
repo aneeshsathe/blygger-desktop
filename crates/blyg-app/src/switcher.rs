@@ -432,7 +432,7 @@ impl MainView {
                 .hover(|s| s.bg(p.sel))
                 .child(avatar(card.avatar.as_deref(), &host, 16., &self.palette))
                 .child(format!("Burrow — {host}"))
-                .child(div().text_size(px(9.)).text_color(p.muted).child(if many {
+                .child(div().text_size(px(10.)).text_color(p.muted).child(if many {
                     "▾"
                 } else {
                     "▿"
@@ -818,7 +818,7 @@ fn avatar(url: Option<&str>, host: &str, size: f32, p: &crate::theme::Palette) -
         .flex()
         .items_center()
         .justify_center()
-        .text_size(px((size * 0.55).round()))
+        .text_size(px((size * 0.55).round().max(10.)))
         .font_weight(FontWeight::SEMIBOLD)
         .child(initial)
         .into_any_element()

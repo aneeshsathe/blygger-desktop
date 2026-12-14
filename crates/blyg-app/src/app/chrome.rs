@@ -6,6 +6,9 @@ use super::*;
 #[cfg(test)]
 #[path = "reduce_motion_sites_tests.rs"]
 pub(crate) mod reduce_motion_sites_tests;
+#[cfg(test)]
+#[path = "window_menu_tests.rs"]
+mod window_menu_tests;
 
 gpui_kit::actions!(blygger, [DismissToast]);
 
@@ -90,6 +93,24 @@ impl MainView {
     ) {
         self.show_toast(text, Some(sub.into()), cx);
         self.studio.guards.sticky_toast = Some(self.toast_seq);
+    }
+
+    /// The Mac's window items, the main window's own (`menu_bar`): only a
+    /// window that has them offers them, so the menu greys them out with
+    /// About or nothing in front. Close Window waits while a sheet is up,
+    /// as on any Mac. Closing is safe: every edit is already saved, and the
+    /// Dock icon or a Dock menu command opens the window again.
+    pub(super) fn window_actions(&self, d: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        use crate::menu_bar::{CloseWindow, Minimize, ToggleFullScreen, Zoom};
+        d.on_action(cx.listener(|_, _: &Minimize, window, _| window.minimize_window()))
+            .on_action(cx.listener(|_, _: &Zoom, window, _| window.zoom_window()))
+            .on_action(cx.listener(|_, _: &ToggleFullScreen, window, _| window.toggle_fullscreen()))
+            .when(!self.sheet.is_open(), |d| {
+                d.on_action(cx.listener(|_, _: &CloseWindow, window, cx| {
+                    crate::menu_bar::main_closed(cx);
+                    window.remove_window();
+                }))
+            })
     }
 
     /// --- private items --- The actions a sticky notice answers to, on the
