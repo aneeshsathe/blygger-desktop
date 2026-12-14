@@ -3,7 +3,7 @@
 //! frame half). Its frame and display go into `state.json`
 //! (`AppState::window_frame`) once a move or resize has paused for
 //! [`SAVE_AFTER`], and when the app quits; `open_main` opens the next
-//! window at [`opening_bounds`].
+//! window at [`opening`].
 //!
 //! The frame goes back through the `WindowOptions` bounds rather than the
 //! macOS native blob (`Window::native_window_state`): Windows has no blob,
@@ -16,8 +16,8 @@ use std::time::Duration;
 
 use blyg_core::state::{AppState, WindowFrame};
 use gpui_kit::{
-    AnyWindowHandle, App, AppContext, Bounds, Context, Entity, Global, Pixels, Subscription, Task,
-    Window, WindowBounds, point, px, size,
+    AnyWindowHandle, App, AppContext, Bounds, Context, DisplayId, Entity, Global, Pixels,
+    Subscription, Task, Window, WindowBounds, point, px, size,
 };
 
 /// How long a move or resize must pause before the frame is written: a
@@ -27,22 +27,68 @@ pub(crate) const SAVE_AFTER: Duration = Duration::from_millis(500);
 /// A fresh window's size, centred on the main display.
 const FIRST_SIZE: (f32, f32) = (1100., 720.);
 
+/// The main window's least size (`WindowOptions::window_min_size`): a
+/// smaller saved frame grows to it.
+pub(crate) const MIN_SIZE: (f32, f32) = (640., 360.);
+
+/// How a platform's window bounds are measured. macOS: from the top left of
+/// the window's own display (`MacWindowState::bounds` takes the screen's
+/// origin off; `MacWindow::open` adds the `display_id` display's back).
+/// Windows: in the virtual desktop every monitor shares.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Coords {
+    /// One space across all displays (Windows).
+    Global,
+    /// Each display has its own, starting at its top left (macOS).
+    PerDisplay,
+}
+
+/// This platform's [`Coords`].
+pub(crate) const COORDS: Coords = if cfg!(target_os = "macos") {
+    Coords::PerDisplay
+} else {
+    Coords::Global
+};
+
 /// A connected display as the restore needs it.
 #[derive(Debug, Clone)]
 pub(crate) struct Screen {
+    /// The id `WindowOptions::display_id` opens a window on.
+    pub id: DisplayId,
     /// Its stable id (`PlatformDisplay::uuid`), when the platform gives one.
     pub uuid: Option<String>,
-    /// Where a window can go: the display less the menu bar, Dock or taskbar.
+    /// Where a window can go: the display less the menu bar, Dock or
+    /// taskbar, in the platform's [`Coords`].
     pub visible: Bounds<Pixels>,
 }
 
-/// The connected displays, the main one first.
+impl Screen {
+    /// A display with no area to place a window in (a platform glitch) is
+    /// no place for one, and would make the fit's clamp panic.
+    fn has_room(&self) -> bool {
+        let size = self.visible.size;
+        f32::from(size.width) > 0. && f32::from(size.height) > 0.
+    }
+}
+
+/// Where and on which display a window opens: `WindowOptions`'
+/// `window_bounds` and `display_id`, which go together (macOS reads the
+/// bounds against the display; Windows drops bounds off the display).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Opening {
+    pub bounds: WindowBounds,
+    pub display: Option<DisplayId>,
+}
+
+/// The connected displays, the main one first. Called only when a frame
+/// was saved, so a first launch never asks the platform for its displays.
 fn screens(cx: &App) -> Vec<Screen> {
     let primary = cx.primary_display().map(|d| d.id());
     let mut all = cx.displays();
     all.sort_by_key(|d| Some(d.id()) != primary);
     all.iter()
         .map(|d| Screen {
+            id: d.id(),
             uuid: d.uuid().ok().map(|u| u.to_string()),
             visible: d.visible_bounds(),
         })
@@ -53,59 +99,72 @@ fn screens(cx: &App) -> Vec<Screen> {
 /// maximized or full screen) on `display`.
 pub(crate) fn frame_of(bounds: WindowBounds, display: Option<String>) -> WindowFrame {
     let b = bounds.get_bounds();
-    let n = |p: Pixels| f32::from(p).round() as i32;
     WindowFrame {
-        x: n(b.origin.x),
-        y: n(b.origin.y),
-        width: n(b.size.width),
-        height: n(b.size.height),
+        x: b.origin.x.into(),
+        y: b.origin.y.into(),
+        width: b.size.width.into(),
+        height: b.size.height.into(),
         display,
         maximized: matches!(bounds, WindowBounds::Maximized(_)),
     }
 }
 
 /// Where a saved frame reopens among the connected `screens` (the main one
-/// first). It goes back on the display it was on (by id, else the one it
-/// overlaps most), moved and shrunk to fit that display's visible area. A
-/// frame on no connected display (one unplugged since) keeps its size,
-/// shrunk to fit, centred on the main display. `None` for an empty frame:
-/// open as a first launch does. A full-screen window reopens windowed.
-pub(crate) fn restore_bounds(saved: &WindowFrame, screens: &[Screen]) -> Option<WindowBounds> {
-    if saved.width <= 0 || saved.height <= 0 {
+/// first), measured in `coords`. It goes back on the display it was on, by
+/// id, grown to [`MIN_SIZE`] and then moved and shrunk to fit that
+/// display's visible area. An id no display has (unplugged, or renamed
+/// across a reboot): with [`Coords::Global`] the display the frame overlaps
+/// most, else centred on the main display; with [`Coords::PerDisplay`] the
+/// frame says nothing about which display, so it is fitted onto the main
+/// one where it was on its own. `None` for an empty frame: open as a first
+/// launch does. A full-screen window reopens windowed.
+pub(crate) fn restore_bounds(
+    saved: &WindowFrame,
+    screens: &[Screen],
+    coords: Coords,
+) -> Option<Opening> {
+    if !(saved.width > 0. && saved.height > 0.) {
         return None;
     }
+    let (min_w, min_h) = MIN_SIZE;
     let frame = Bounds {
-        origin: point(px(saved.x as f32), px(saved.y as f32)),
-        size: size(px(saved.width as f32), px(saved.height as f32)),
+        origin: point(px(saved.x), px(saved.y)),
+        size: size(px(saved.width.max(min_w)), px(saved.height.max(min_h))),
     };
-    let by_id = saved
-        .display
-        .as_ref()
-        .and_then(|id| screens.iter().find(|s| s.uuid.as_ref() == Some(id)));
-    let by_place = || {
+    let screens: Vec<&Screen> = screens.iter().filter(|s| s.has_room()).collect();
+    let by_id = saved.display.as_ref().and_then(|id| {
         screens
             .iter()
-            .map(|s| (overlap(frame, s.visible), s))
+            .copied()
+            .find(|s| s.uuid.as_ref() == Some(id))
+    });
+    let by_place = || match coords {
+        Coords::PerDisplay => None,
+        Coords::Global => screens
+            .iter()
+            .map(|s| (overlap(frame, s.visible), *s))
             .filter(|(area, _)| *area > 0.)
             .max_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|(_, s)| s)
+            .map(|(_, s)| s),
     };
-    let placed = match by_id.or_else(by_place) {
-        Some(screen) => fit(frame, screen.visible),
-        None => match screens.first() {
-            Some(main) => {
-                let area = main.visible;
-                let fitted = fit(frame, area);
-                Bounds::centered_at(area.center(), fitted.size)
-            }
-            None => frame,
-        },
+    let (placed, display) = match (by_id.or_else(by_place), screens.first()) {
+        (Some(screen), _) => (fit(frame, screen.visible), Some(screen.id)),
+        (None, Some(main)) => {
+            let fitted = fit(frame, main.visible);
+            let placed = match coords {
+                Coords::Global => Bounds::centered_at(main.visible.center(), fitted.size),
+                Coords::PerDisplay => fitted,
+            };
+            (placed, Some(main.id))
+        }
+        (None, None) => (frame, None),
     };
-    Some(if saved.maximized {
+    let bounds = if saved.maximized {
         WindowBounds::Maximized(placed)
     } else {
         WindowBounds::Windowed(placed)
-    })
+    };
+    Some(Opening { bounds, display })
 }
 
 /// The area two rectangles share (0 when they don't meet).
@@ -115,7 +174,7 @@ fn overlap(a: Bounds<Pixels>, b: Bounds<Pixels>) -> f32 {
     f32::from(w).max(0.) * f32::from(h).max(0.)
 }
 
-/// `frame` shrunk to fit `area` and moved inside it.
+/// `frame` shrunk to fit `area` (which has room) and moved inside it.
 fn fit(frame: Bounds<Pixels>, area: Bounds<Pixels>) -> Bounds<Pixels> {
     let w = frame.size.width.min(area.size.width);
     let h = frame.size.height.min(area.size.height);
@@ -129,14 +188,17 @@ fn fit(frame: Bounds<Pixels>, area: Bounds<Pixels>) -> Bounds<Pixels> {
 
 /// Where `open_main` opens the main window: the frame saved in `state.json`
 /// (in the app's data dir), placed on a connected display, else centred at
-/// the first-launch size.
-pub(crate) fn opening_bounds(cx: &App) -> WindowBounds {
+/// the first-launch size on the main display.
+pub(crate) fn opening(cx: &App) -> Opening {
     data_dir(cx)
         .and_then(|d| AppState::load(&d).window_frame)
-        .and_then(|saved| restore_bounds(&saved, &screens(cx)))
+        .and_then(|saved| restore_bounds(&saved, &screens(cx), COORDS))
         .unwrap_or_else(|| {
             let (w, h) = FIRST_SIZE;
-            WindowBounds::Windowed(Bounds::centered(None, size(px(w), px(h)), cx))
+            Opening {
+                bounds: WindowBounds::Windowed(Bounds::centered(None, size(px(w), px(h)), cx)),
+                display: None,
+            }
         })
 }
 

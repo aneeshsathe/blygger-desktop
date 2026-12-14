@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 pub const STATE_FILE: &str = "state.json";
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppState {
     /// The app has been launched (and shown its first-run flow) before.
@@ -128,21 +128,24 @@ pub struct AppState {
     pub window_frame: Option<WindowFrame>,
 }
 
-/// --- window frame --- Where the main window was: its frame in points, in
-/// the global coordinates every display shares (GPUI's), the restore frame
-/// when it was maximized or full screen.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// --- window frame --- Where the main window was: its frame in points as
+/// GPUI measures it, which is per platform: on macOS from the top left of
+/// the window's own display, on Windows in logical points of the virtual
+/// desktop all monitors share. The restore frame when it was maximized or
+/// full screen.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct WindowFrame {
-    pub x: i32,
-    pub y: i32,
-    pub width: i32,
-    pub height: i32,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
     /// The display it was on (the platform's stable display id), so the
     /// frame reopens there while that display is connected.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub display: Option<String>,
-    /// It was maximized (zoomed): it reopens maximized, over this frame.
+    /// It was maximized (Windows; GPUI never reports a zoomed macOS window
+    /// as maximized): it reopens maximized, over this frame.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub maximized: bool,
 }

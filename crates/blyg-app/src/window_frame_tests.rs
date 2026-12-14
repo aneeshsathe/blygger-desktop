@@ -243,7 +243,11 @@ fn a_maximized_window_reopens_maximized() {
 #[test]
 fn an_empty_frame_or_no_display_falls_back() {
     assert_eq!(
-        window_frame::restore_bounds(&frame(0., 0., 0., 640., "main"), &[main_screen()], Coords::Global),
+        window_frame::restore_bounds(
+            &frame(0., 0., 0., 640., "main"),
+            &[main_screen()],
+            Coords::Global
+        ),
         None,
         "an empty frame (a damaged state.json) opens centred, as a first launch does"
     );
@@ -311,7 +315,7 @@ fn a_drag_writes_the_frame_once_it_stops(cx: &mut TestAppContext) {
     assert_eq!(bounds.size, size(px(729.), px(500.)));
     assert_eq!(
         saved_frame(dir.path()).map(|f| (f.width, f.height)),
-        Some((729, 500))
+        Some((729., 500.))
     );
 
     // Nothing moved since the write: no second write follows.
@@ -335,6 +339,6 @@ fn quitting_writes_the_frame_the_drag_left(cx: &mut TestAppContext) {
     cx.quit();
     assert_eq!(
         saved_frame(dir.path()).map(|f| (f.width, f.height)),
-        Some((810, 560))
+        Some((810., 560.))
     );
 }

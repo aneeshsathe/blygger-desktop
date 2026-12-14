@@ -293,6 +293,30 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// The main window's options: it opens at `opening`, on its display.
+fn main_window_options(
+    opening: window_frame::Opening,
+    title: String,
+    focus: bool,
+) -> WindowOptions {
+    let (min_w, min_h) = window_frame::MIN_SIZE;
+    WindowOptions {
+        window_bounds: Some(opening.bounds),
+        display_id: opening.display,
+        titlebar: Some(TitlebarOptions {
+            title: Some(title.into()),
+            // Windows keeps its own title bar: GPUI draws no caption buttons
+            // (minimise, maximise, close) into a transparent one.
+            appears_transparent: cfg!(target_os = "macos"),
+            traffic_light_position: Some(point(px(12.), px(11.))),
+        }),
+        window_min_size: Some(size(px(min_w), px(min_h))),
+        app_id: Some(blyg_core::config::APP_ID.into()),
+        focus,
+        ..Default::default()
+    }
+}
+
 fn open_main(
     backend: Arc<dyn Backend>,
     fake: Option<Arc<FakeBackend>>,
@@ -300,20 +324,8 @@ fn open_main(
     launched: Instant,
     cx: &mut App,
 ) {
-    let opts = WindowOptions {
-        window_bounds: Some(window_frame::opening_bounds(cx)),
-        titlebar: Some(TitlebarOptions {
-            title: Some(vm::window_title(settings::blyg_url(cx).as_deref()).into()),
-            // Windows keeps its own title bar: GPUI draws no caption buttons
-            // (minimise, maximise, close) into a transparent one.
-            appears_transparent: cfg!(target_os = "macos"),
-            traffic_light_position: Some(point(px(12.), px(11.))),
-        }),
-        window_min_size: Some(size(px(640.), px(360.))),
-        app_id: Some(blyg_core::config::APP_ID.into()),
-        focus: !no_activate(),
-        ..Default::default()
-    };
+    let title = vm::window_title(settings::blyg_url(cx).as_deref());
+    let opts = main_window_options(window_frame::opening(cx), title, !no_activate());
     match cx.open_window(opts, |window, cx| {
         cx.new(|cx| MainView::new(backend, fake, prefs, launched, window, cx))
     }) {
