@@ -3,6 +3,19 @@
 
 use super::*;
 
+#[cfg(test)]
+#[path = "a11y_core_tests.rs"]
+mod a11y_core_tests;
+#[cfg(test)]
+#[path = "announce_tests.rs"]
+mod announce_tests;
+#[cfg(test)]
+#[path = "reduce_motion_sites_tests.rs"]
+pub(crate) mod reduce_motion_sites_tests;
+#[cfg(test)]
+#[path = "window_menu_tests.rs"]
+mod window_menu_tests;
+
 gpui_kit::actions!(blygger, [DismissToast]);
 
 /// The room between a toast and the bar under it.
@@ -11,7 +24,7 @@ const TOAST_GAP: f32 = 8.;
 /// --- private items --- Every sticky toast's last line: the two ways out
 /// of one. The notices in `server_notice.rs` use the toast's second line
 /// for their own body, so they never reached
-/// [`MainView::show_toast_until_dismissed`]'s version of this, and the
+/// the sticky toast's version of this, and the
 /// card said nothing about how to get rid of it — nor was there a key that
 /// could, so a keyboard-only user couldn't (user testing, 0.29.2). The
 /// toast draws it itself now, so no caller has to spend `sub` on it.
@@ -25,15 +38,37 @@ impl MainView {
         sub: Option<SharedString>,
         cx: &mut Context<Self>,
     ) {
+        self.show_toast_with(text, sub, false, crate::a11y::Priority::Polite, cx);
+    }
+
+    /// Every toast: shown, and said once to a screen reader at `priority`
+    /// (HIG 01:A7; the toast isn't a live region, so it's said once). A
+    /// `sticky` one stays until it's dismissed (or another replaces it):
+    /// its own lines are free for the caller, as the toast draws
+    /// [`STICKY_DISMISS`] under whatever it holds, and says it too.
+    pub(super) fn show_toast_with(
+        &mut self,
+        text: impl Into<SharedString>,
+        sub: Option<SharedString>,
+        sticky: bool,
+        priority: crate::a11y::Priority,
+        cx: &mut Context<Self>,
+    ) {
         self.toast_seq += 1;
         let id = self.toast_seq;
         let ms = if sub.is_some() { 3200 } else { 2600 };
+        let text = text.into();
+        let said = toast_said(&text, sub.as_deref(), sticky);
         self.toast = Some(Toast {
             id,
-            text: text.into(),
+            text,
             sub,
             leaving: false,
         });
+        if sticky {
+            self.studio.guards.sticky_toast = Some(id);
+        }
+        crate::a11y::announce(said, priority, cx);
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor()
@@ -63,29 +98,78 @@ impl MainView {
         .detach();
     }
 
-    /// A toast that stays until it's dismissed (or another replaces it).
-    /// Its own line is free for the caller: the toast draws
-    /// [`STICKY_DISMISS`] under whatever it holds.
-    pub(super) fn show_toast_until_dismissed(
-        &mut self,
-        text: impl Into<SharedString>,
-        cx: &mut Context<Self>,
-    ) {
-        self.show_toast(text, None, cx);
-        self.studio.guards.sticky_toast = Some(self.toast_seq);
+    /// The sync state changed to `new`: news (offline, failing, the blyg
+    /// down) is said once as it starts, and once as it ends, never at each
+    /// change of its count (HIG 01:A7). The status bar shows it all.
+    ///
+    /// A connection that flaps is said once: "Sync resumed" waits
+    /// [`SYNC_RESUMED_AFTER`] and is dropped if the news comes back, and
+    /// the same news again within [`SYNC_NEWS_QUIET`] of its end is quiet,
+    /// and so is that spell's end.
+    pub(super) fn sync_changed(&mut self, new: blyg_core::SyncStatus, cx: &mut Context<Self>) {
+        use crate::a11y::Priority::Polite;
+        let old = std::mem::replace(&mut self.sync, new);
+        let (was, is) = (news_kind(old), news_kind(new));
+        if was == is {
+            return;
+        }
+        let now = cx.background_executor().now();
+        let n = cx.default_global::<SyncNews>();
+        match is {
+            Some(kind) => {
+                // A "resumed" still waiting: the user still hears the news.
+                let waiting = n
+                    .resume_at
+                    .is_some_and(|t| now.saturating_duration_since(t) < SYNC_RESUMED_AFTER);
+                n.resume_at = None;
+                let believed = if waiting { n.told } else { None };
+                let just_ended = n.ended.is_some_and(|(k, at)| {
+                    k == kind && now.saturating_duration_since(at) < SYNC_NEWS_QUIET
+                });
+                let say = believed != Some(kind) && !(believed.is_none() && just_ended);
+                n.told = if say || believed == Some(kind) {
+                    Some(kind)
+                } else {
+                    None
+                };
+                crate::a11y::cancel(SYNC_RESUMED, cx);
+                if say {
+                    crate::a11y::announce(sync_spoken(new), Polite, cx);
+                }
+            }
+            None => {
+                let kind = was.expect("was news: they differ");
+                n.ended = Some((kind, now));
+                if n.told.is_some() {
+                    n.resume_at = Some(now);
+                    crate::a11y::announce_after(
+                        SYNC_RESUMED,
+                        SYNC_RESUMED_AFTER,
+                        "Sync resumed",
+                        Polite,
+                        cx,
+                    );
+                }
+            }
+        }
     }
 
-    /// [`MainView::show_toast_until_dismissed`] with a second line: a
-    /// refusal that says both what happened and what to do
-    /// (`reading::private::refusal`).
-    pub(super) fn show_notice_until_dismissed(
-        &mut self,
-        text: impl Into<SharedString>,
-        sub: impl Into<SharedString>,
-        cx: &mut Context<Self>,
-    ) {
-        self.show_toast(text, Some(sub.into()), cx);
-        self.studio.guards.sticky_toast = Some(self.toast_seq);
+    /// The Mac's window items, the main window's own (`menu_bar`): only a
+    /// window that has them offers them, so the menu greys them out with
+    /// About or nothing in front. Close Window waits while a sheet is up,
+    /// as on any Mac. Closing is safe: every edit is already saved, and the
+    /// Dock icon or a Dock menu command opens the window again.
+    pub(super) fn window_actions(&self, d: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        use crate::menu_bar::{CloseWindow, Minimize, ToggleFullScreen, Zoom};
+        d.on_action(cx.listener(|_, _: &Minimize, window, _| window.minimize_window()))
+            .on_action(cx.listener(|_, _: &Zoom, window, _| window.zoom_window()))
+            .on_action(cx.listener(|_, _: &ToggleFullScreen, window, _| window.toggle_fullscreen()))
+            .when(!self.sheet.is_open(), |d| {
+                d.on_action(cx.listener(|_, _: &CloseWindow, window, cx| {
+                    crate::menu_bar::main_closed(cx);
+                    window.remove_window();
+                }))
+            })
     }
 
     /// --- private items --- The actions a sticky notice answers to, on the
@@ -214,8 +298,7 @@ impl MainView {
                         }),
                 )
                 .child(
-                    div()
-                        .id("open-config")
+                    crate::a11y::button("problems.open", "Open the config file")
                         .flex_none()
                         .cursor_pointer()
                         .hover(|s| s.text_color(p.ink))
@@ -223,8 +306,7 @@ impl MainView {
                         .child("Open"),
                 )
                 .child(
-                    div()
-                        .id("dismiss-problems")
+                    crate::a11y::button("problems.dismiss", "Dismiss the config problems")
                         .flex_none()
                         .cursor_pointer()
                         .hover(|s| s.text_color(p.ink))
@@ -243,6 +325,7 @@ impl MainView {
         let chrome = self.theme.chrome_font(&self.prefs);
         let disconnected =
             crate::connection::mode(cx) == Some(crate::connection::Mode::Disconnected);
+        let news = !disconnected && !self.loading && vm::sync_is_news(self.sync);
         let (sync_text, dot) = if disconnected {
             ("not connected".to_string(), vm::SyncDot::Grey)
         } else if self.loading && !self.publishing {
@@ -270,17 +353,22 @@ impl MainView {
         let banner = vm::banner(kind, chars);
 
         let dot_el = div().size(px(7.)).rounded_full().bg(dot_color);
+        // Syncing, the dot breathes. Under Reduce Motion it holds still in
+        // the busy colour, which it takes at once (`delight_dot` cuts).
         let dot_el = if dot == vm::SyncDot::Busy {
-            dot_el
-                .with_animation(
-                    "pulse",
-                    Animation::new(Duration::from_millis(1400)).repeat(),
-                    |d, t| {
-                        let tri = 1.0 - (2.0 * t - 1.0).abs();
-                        d.opacity(1.0 - 0.75 * tri)
-                    },
-                )
-                .into_any_element()
+            match delight::motion("sync-pulse") {
+                delight::Motion::Still => self.delight_dot(dot_el, dot_color),
+                delight::Motion::Moving => dot_el
+                    .with_animation(
+                        "pulse",
+                        Animation::new(Duration::from_millis(1400)).repeat(),
+                        |d, t| {
+                            let tri = 1.0 - (2.0 * t - 1.0).abs();
+                            d.opacity(1.0 - 0.75 * tri)
+                        },
+                    )
+                    .into_any_element(),
+            }
         } else {
             self.delight_dot(dot_el, dot_color) // --- delight ---
         };
@@ -302,14 +390,15 @@ impl MainView {
             .text_color(p.muted)
             .when_some(item, |d, item| {
                 d.child(
-                    div()
-                        .id("kind")
-                        .cursor_pointer()
-                        .hover(|s| s.text_color(p.ink))
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.toggle_kind_now(window, cx)),
-                        )
-                        .child(vm::kind_label(item.kind)),
+                    crate::a11y::action_button(
+                        "status.kind",
+                        format!("Kind: {}", vm::kind_label(item.kind)),
+                        "ToggleKind",
+                    )
+                    .cursor_pointer()
+                    .hover(|s| s.text_color(p.ink))
+                    .on_click(cx.listener(|this, _, window, cx| this.toggle_kind_now(window, cx)))
+                    .child(vm::kind_label(item.kind)),
                 )
                 // --- delight --- the counter's colour eases.
                 .child(
@@ -343,36 +432,42 @@ impl MainView {
             .children(self.render_macro_status(cx)) // --- browser macros ---
             .children(self.render_update_notice(cx)) // --- auto-update ---
             .children(self.render_ai_status()) // --- AI ---
+            // The dot's colour is said in words: the sync text names it, a
+            // status a screen reader announces as it changes (HIG 01:A2).
+            // Not connected: a button that opens Connect.
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .child(dot_el)
-                    .child(sync_text)
-                    // Not connected: a click opens Connect.
-                    .id("sync-status")
-                    .when(disconnected, |d| {
-                        d.debug_selector(|| "sync-status-connect".into())
-                            .cursor_pointer()
-                            .hover(|s| s.text_color(p.ink).underline())
-                            .tooltip(|_, cx| {
-                                cx.new(|_| reading::Tip("Connect your blyg…".into())).into()
-                            })
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                if !this.sheet.is_open() {
-                                    this.open_connect(window, cx)
-                                }
-                            }))
-                    }),
+                if disconnected {
+                    crate::a11y::button("status.sync", "Not connected: connect your blyg")
+                        .debug_selector(|| "sync-status-connect".into())
+                        .cursor_pointer()
+                        .hover(|s| s.text_color(p.ink).underline())
+                        .tooltip(|_, cx| {
+                            cx.new(|_| reading::Tip("Connect your blyg…".into())).into()
+                        })
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            if !this.sheet.is_open() {
+                                this.open_connect(window, cx)
+                            }
+                        }))
+                } else if news {
+                    crate::a11y::status("status.sync", sync_text.clone())
+                } else {
+                    // Not announced: "syncing… synced" at every autosave
+                    // would talk over the typing.
+                    crate::a11y::group("status.sync", sync_text.clone())
+                }
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .child(dot_el)
+                .child(sync_text),
             )
             // --- conflicts --- an item still in conflict says so, and a
             // click shows the resolve sheet again (issue #52).
             .children(item.filter(|i| i.conflict).map(|i| {
                 let id = i.local_id.clone();
-                div()
-                    .id("conflict-marker")
-                    .text_color(p.over)
+                crate::a11y::button("status.conflict", "Sync conflict: resolve…")
+                    .text_color(self.palette.on_status_text(self.palette.over))
                     .cursor_pointer()
                     .hover(|d| d.underline())
                     .child("sync conflict · resolve…")
@@ -419,15 +514,26 @@ impl MainView {
                 chrome,
             ));
 
-        if self.shake_gen > 0 {
-            bar.with_animation(
-                ("shake", self.shake_gen),
-                Animation::new(Duration::from_millis(350)),
-                |d, t| d.left(px(shake_offset(t))),
-            )
-            .into_any_element()
-        } else {
-            bar.into_any_element()
+        if self.shake_gen == 0 {
+            return bar.into_any_element();
+        }
+        let anim = Animation::new(Duration::from_millis(350));
+        match delight::motion("shake") {
+            // Under Reduce Motion the refusal is a flash: the bar's ground
+            // starts tinted with the over-limit colour and eases back.
+            delight::Motion::Still => {
+                let (ground, over) = (self.palette.status, self.palette.over);
+                let from = delight::mix(ground, over, 0.35);
+                bar.with_animation(("shake", self.shake_gen), anim, move |d, t| {
+                    d.bg(delight::mix(from, ground, t))
+                })
+                .into_any_element()
+            }
+            delight::Motion::Moving => bar
+                .with_animation(("shake", self.shake_gen), anim, |d, t| {
+                    d.left(px(shake_offset(t)))
+                })
+                .into_any_element(),
         }
     }
 
@@ -458,45 +564,58 @@ impl MainView {
         // The floor is what the bars recorded last frame; they record it
         // again as they paint.
         let floor = self.studio.guards.toast_floor.take();
-        let t = self.toast.as_ref()?;
+        // Off macOS, announcements speak through a live node drawn here.
+        let region = crate::a11y::announcer_region(cx);
+        let Some(t) = self.toast.as_ref() else {
+            return region;
+        };
         let p = self.palette;
         let leaving = t.leaving;
         let sticky = self.studio.guards.sticky_toast == Some(t.id);
-        let el = div()
-            .id("toast")
-            .debug_selector(|| "toast".into())
-            .when(sticky, |d| {
-                d.cursor_pointer().on_click(cx.listener(|this, _, _, cx| {
+        // A toast is a status a screen reader announces; one that waits
+        // to be dismissed is a button that dismisses it (HIG 01:A2).
+        let said = match &t.sub {
+            Some(sub) => sentences(&[t.text.as_ref(), sub.as_ref()]),
+            None => t.text.to_string(),
+        };
+        // Said as it came (`show_toast_with`): neither is a live region.
+        let el = if sticky {
+            crate::a11y::button("toast.dismiss", sentences(&[said.as_str(), "Dismiss"]))
+                .cursor_pointer()
+                .on_click(cx.listener(|this, _, _, cx| {
                     this.studio.guards.sticky_toast = None;
                     this.toast = None;
                     cx.notify();
                 }))
-            })
-            .max_w(px(420.))
-            .px(px(12.))
-            .py(px(9.))
-            .rounded(px(self.theme.toast_radius))
-            .bg(p.toast)
-            .text_color(p.toast_ink)
-            .map(|d| crate::ornament::border(d, self.theme.toast_border, p.toast_ink.opacity(0.4)))
-            .font_family(self.theme.chrome_font(&self.prefs))
-            .text_size(px(12.5))
-            .shadow_md()
-            .child(t.text.clone())
-            .when_some(t.sub.clone(), |d, sub| {
-                d.child(div().opacity(0.7).child(sub))
-            })
-            // --- private items --- A notice that waits says how to end it.
-            .when(sticky, |d| {
-                d.child(
-                    div()
-                        .id("toast-dismiss")
-                        .debug_selector(|| "toast-dismiss".into())
-                        .mt(px(3.))
-                        .opacity(0.55)
-                        .child(STICKY_DISMISS),
-                )
-            });
+        } else {
+            crate::a11y::status("toast.status", said)
+        }
+        .debug_selector(|| "toast".into())
+        .max_w(px(420.))
+        .px(px(12.))
+        .py(px(9.))
+        .rounded(px(self.theme.toast_radius))
+        .bg(p.toast)
+        .text_color(p.toast_ink)
+        .map(|d| crate::ornament::border(d, self.theme.toast_border, p.toast_ink.opacity(0.4)))
+        .font_family(self.theme.chrome_font(&self.prefs))
+        .text_size(px(12.5))
+        .shadow_md()
+        .child(t.text.clone())
+        .when_some(t.sub.clone(), |d, sub| {
+            d.child(div().opacity(0.7).child(sub))
+        })
+        // --- private items --- A notice that waits says how to end it.
+        .when(sticky, |d| {
+            d.child(
+                div()
+                    .id("toast-dismiss")
+                    .debug_selector(|| "toast-dismiss".into())
+                    .mt(px(3.))
+                    .opacity(0.55)
+                    .child(STICKY_DISMISS),
+            )
+        });
         // --- ux 0.29 --- The toast sits in a box from the window's top
         // down to the highest bar it must stay above (or the status bar),
         // and left of the native preview: it wraps there instead of
@@ -517,14 +636,27 @@ impl MainView {
             .items_end();
         Some(
             holder
-                .child(el.with_animation(
-                    ElementId::NamedInteger("toast".into(), (t.id * 2 + leaving as usize) as u64),
-                    Animation::new(Duration::from_millis(200)).with_easing(ease_out_quint()),
-                    move |d, t| {
-                        let v = if leaving { 1.0 - t } else { t };
-                        d.opacity(v).mb(px(-8.0 * (1.0 - v)))
-                    },
-                ))
+                .children(region)
+                .child({
+                    let id = ElementId::NamedInteger(
+                        "toast".into(),
+                        (t.id * 2 + leaving as usize) as u64,
+                    );
+                    let anim =
+                        Animation::new(Duration::from_millis(200)).with_easing(ease_out_quint());
+                    let v = move |t: f32| if leaving { 1.0 - t } else { t };
+                    match delight::motion("toast") {
+                        // Under Reduce Motion it fades where it rests.
+                        delight::Motion::Still => el
+                            .with_animation(id, anim, move |d, t| d.opacity(v(t)))
+                            .into_any_element(),
+                        delight::Motion::Moving => el
+                            .with_animation(id, anim, move |d, t| {
+                                d.opacity(v(t)).mb(px(-8.0 * (1.0 - v(t))))
+                            })
+                            .into_any_element(),
+                    }
+                })
                 .into_any_element(),
         )
     }
@@ -563,4 +695,79 @@ pub(crate) fn shake_offset(t: f32) -> f32 {
         }
     }
     0.0
+}
+
+/// What a toast says to a screen reader: its lines, and for one that
+/// waits, how to dismiss it.
+pub(crate) fn toast_said(text: &str, sub: Option<&str>, sticky: bool) -> String {
+    let dismiss = if sticky { STICKY_DISMISS } else { "" };
+    sentences(&[text, sub.unwrap_or(""), dismiss])
+}
+
+/// "Sync resumed" waits this long, and is dropped if the news comes back.
+pub(crate) const SYNC_RESUMED_AFTER: Duration = Duration::from_secs(2);
+/// The same news again within this of its end isn't said again.
+pub(crate) const SYNC_NEWS_QUIET: Duration = Duration::from_secs(10);
+/// The delayed "Sync resumed"'s key.
+const SYNC_RESUMED: &str = "sync.resumed";
+
+type NewsKind = std::mem::Discriminant<blyg_core::SyncStatus>;
+
+/// What the screen reader was last told of the sync state (a global: the
+/// main window's state is at its size cap, `size_cap.rs`).
+#[derive(Default)]
+struct SyncNews {
+    /// The news it was told and hasn't heard the end of (or whose end is
+    /// still waiting, `resume_at`).
+    told: Option<NewsKind>,
+    /// When a "Sync resumed" was asked for.
+    resume_at: Option<std::time::Instant>,
+    /// The last news to end, and when.
+    ended: Option<(NewsKind, std::time::Instant)>,
+}
+
+impl gpui_kit::Global for SyncNews {}
+
+/// Which news kind a sync state is (`vm::sync_is_news`), so a count that
+/// ticks while offline isn't news again.
+fn news_kind(s: blyg_core::SyncStatus) -> Option<NewsKind> {
+    vm::sync_is_news(s).then(|| std::mem::discriminant(&s))
+}
+
+/// The sync state in words, for a screen reader: the status bar's line
+/// as sentences ("Offline. 1 change waiting."), not its "·".
+pub(crate) fn sync_spoken(s: blyg_core::SyncStatus) -> String {
+    let parts: Vec<String> = vm::sync_label(s, false)
+        .0
+        .split(" · ")
+        .map(|p| {
+            let mut c = p.trim().chars();
+            match c.next() {
+                Some(f) => f.to_uppercase().chain(c).collect(),
+                None => String::new(),
+            }
+        })
+        .collect();
+    let refs: Vec<&str> = parts.iter().map(String::as_str).collect();
+    let mut out = sentences(&refs);
+    if !out.ends_with(['.', '!', '?', '…']) {
+        out.push('.');
+    }
+    out
+}
+
+/// Sentences one after another, each ended once: `["Saved.", "Dismiss"]`
+/// reads "Saved. Dismiss", not "Saved.. Dismiss".
+fn sentences(parts: &[&str]) -> String {
+    let mut out = String::new();
+    for p in parts.iter().map(|p| p.trim()).filter(|p| !p.is_empty()) {
+        if !out.is_empty() {
+            if !out.ends_with(['.', '!', '?', '…']) {
+                out.push('.');
+            }
+            out.push(' ');
+        }
+        out.push_str(p);
+    }
+    out
 }

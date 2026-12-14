@@ -352,16 +352,17 @@ fn cmd_click_opens_your_post_in_the_editor_and_anothers_in_reading(cx: &mut Test
     assert_eq!(current(&view, cx).as_deref(), Some(DRAFT));
 
     // ⌘-click: your post opens in the editor.
-    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::secondary_key());
-    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::secondary_key());
+    let cmd = cx.update(|_, cx| Modifiers::secondary_key(cx));
+    cx.simulate_mouse_down(at, MouseButton::Left, cmd);
+    cx.simulate_mouse_up(at, MouseButton::Left, cmd);
     cx.run_until_parked();
     assert_eq!(current(&view, cx).as_deref(), Some(PUBLIC));
 
     // Someone else's post opens in Reading, as following a quote does.
     with_text(&view, cx, &format!("{link}\n\n{quote}\n"));
     let at = spot(&view, cx, &quote);
-    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::secondary_key());
-    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::secondary_key());
+    cx.simulate_mouse_down(at, MouseButton::Left, cmd);
+    cx.simulate_mouse_up(at, MouseButton::Left, cmd);
     cx.run_until_parked();
     view.read_with(cx, |v, _| {
         assert_eq!(v.reading.view, crate::app::reading::View::Reading);

@@ -347,18 +347,21 @@ impl MainView {
                         _ => String::new(),
                     };
                     line = line.child(
-                        div()
-                            .id(SharedString::from(format!("note-kind-{}", cat.as_str())))
-                            .debug_selector(move || format!("note-kind-{}", cat.as_str()))
-                            .px(px(6.))
-                            .rounded(px(4.))
-                            .cursor_pointer()
-                            .when(on, |d| d.border_1().border_color(p.line).text_color(p.ink))
-                            .hover(|d| d.text_color(p.ink))
-                            .child(format!("{}{pct}", cat.as_str()))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.note_ai_choose(cat, window, cx)
-                            })),
+                        crate::a11y::checkbox(
+                            ElementId::Name(format!("note.kind-{}", cat.as_str()).into()),
+                            format!("Kind of change: {}{pct}", cat.as_str()),
+                            on,
+                        )
+                        .debug_selector(move || format!("note-kind-{}", cat.as_str()))
+                        .px(px(6.))
+                        .rounded(px(4.))
+                        .cursor_pointer()
+                        .when(on, |d| d.border_1().border_color(p.line).text_color(p.ink))
+                        .hover(|d| d.text_color(p.ink))
+                        .child(format!("{}{pct}", cat.as_str()))
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| this.note_ai_choose(cat, window, cx),
+                        )),
                     );
                 }
             }
@@ -370,8 +373,8 @@ impl MainView {
                 "Draft a note"
             };
             line = line.child(div().flex_1()).child(
-                crate::theme_ext::chip(div(), theme, false)
-                    .id("note-draft")
+                crate::a11y::button("note.draft", label)
+                    .map(|d| crate::theme_ext::chip(d, theme, false))
                     .debug_selector(|| "note-draft".into())
                     .px(px(8.))
                     .cursor_pointer()
@@ -388,8 +391,7 @@ impl MainView {
         if h.draft && ai.history_offered {
             let on = ai.history;
             line = line.child(
-                div()
-                    .id("note-history")
+                crate::a11y::checkbox("note.history", "Summarize the full history so far", on)
                     .debug_selector(|| "note-history".into())
                     .flex()
                     .items_center()

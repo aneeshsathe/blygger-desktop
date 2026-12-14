@@ -31,9 +31,9 @@ blyg-ext-crosspost = { path = "../blyg-ext-crosspost" }
 # --- reading slots --- (reading-time and inspect, `blygger +ext <name>`)
 blyg-ext-reading-time = { path = "../blyg-ext-reading-time" }
 blyg-ext-inspect = { path = "../blyg-ext-inspect" }
-# gpui-kit pins the matching GPUI snapshot (gpui-pre 0.3.6) plus gpui-base /
-# gpui-component 0.6.6. We use gpui-base's unstyled textarea and draw the rest.
-gpui-kit = { version = "=0.6.6", default-features = false }
+# gpui-kit pins the matching GPUI snapshot (gpui-pre 0.3.16) plus gpui-base /
+# gpui-component 0.13. We use gpui-base's unstyled textarea and draw the rest.
+gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 # The reading search's text scan (already in the tree via regex).
 memchr = "2"
@@ -113,7 +113,13 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
 block2 = "0.6"
 
 # --- spellcheck --- (the system spell checker: NSSpellChecker)
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSSpellChecker"] }
+# --- announce --- NSAccessibilityPostNotificationWithUserInfo and its keys
+# (HIG 01:A7, `platform::announce`).
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "std",
+    "NSSpellChecker",
+    "NSAccessibilityConstants",
+] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 # --- browser --- The WebView2 events wry doesn't pass on (which navigation
@@ -136,7 +142,10 @@ blyg-core = { path = "../blyg-core", features = ["test-support"] }
 # --- full editor ---
 tempfile = "3"
 proptest = "1.11"
-gpui-kit = { version = "=0.6.6", default-features = false, features = ["test-support"] }
+gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre", "test-support"] }
+# The side tab test measures its labels in the real chrome fonts (GPUI's test
+# text system gives every letter the same width). Already in the tree.
+skrifa = "0.44"
 
 [lints]
 workspace = true

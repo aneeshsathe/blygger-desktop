@@ -52,7 +52,8 @@ impl MainView {
         };
         let id = id.clone();
         Some(
-            self.upkeep_chip("own-diff", label, true)
+            crate::a11y::button("own.diff", label.clone())
+                .map(|d| self.upkeep_chip_style(d, label, true))
                 .debug_selector(|| "own-diff".into())
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.toggle_version_diff(id.clone(), from, v, cx)

@@ -465,3 +465,65 @@ fn the_preview_renders_a_handle_as_the_contacts_h_card(cx: &mut TestAppContext) 
     );
     let _ = Kind::Fragment;
 }
+
+#[cfg(debug_assertions)]
+use crate::a11y_support_tests::*;
+
+/// The book reads as a named group: its search field and Add are named,
+/// its contacts a list with the cursor row selected.
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn the_contacts_sheet_is_named_for_a_screen_reader(cx: &mut TestAppContext) {
+    let (_view, _, cx) = setup(cx);
+    cx.dispatch_action(ShowContacts);
+    settle(cx);
+    let t = ax_tree(cx);
+    // The host's dialog has the title; the sheet's body doesn't say it
+    // again.
+    ax_sheet_titled_once(&t, "Contacts");
+    let sheet = ax(&t, "contacts.sheet");
+    assert_eq!(sheet["role"], "Group");
+    assert!(sheet["label"].is_null(), "{sheet}");
+    let fields = ax_with_role(&t, "TextInput");
+    assert!(
+        fields.iter().any(|(_, a)| a["label"] == "Search contacts"),
+        "the search field is named: {fields:?}"
+    );
+    let add = ax(&t, "contact.add");
+    assert_eq!(
+        (&add["role"], &add["label"]),
+        (&"Button".into(), &"Add contact".into())
+    );
+    assert!(ax_pressable(add), "{add}");
+    assert_eq!(ax(&t, "contacts.list")["role"], "ListBox");
+    let rows = ax_with_role(&t, "ListBoxOption");
+    let (_, lin) = rows
+        .iter()
+        .find(|(_, a)| a["label"].as_str().is_some_and(|l| l.starts_with("@lin")))
+        .unwrap_or_else(|| panic!("a row for @lin: {rows:?}"));
+    assert_eq!(lin["selected"], true);
+    assert_eq!(
+        (&lin["position_in_set"], &lin["size_of_set"]),
+        (&1.into(), &1.into())
+    );
+    // The search field holds the keyboard (↑↓ move the cursor row from it),
+    // so the field, not the row, is the accessibility focus.
+    assert_eq!(t["active_descendant_focus"], serde_json::Value::Null);
+    // Its buttons say whose they are.
+    assert_eq!(ax(&t, "contact.edit-0")["label"], "Edit @lin");
+    assert_eq!(ax(&t, "contact.remove-0")["label"], "Remove @lin");
+}
+
+/// The form's title is the dialog's: Add a contact names the dialog, once.
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn the_contact_forms_title_names_the_dialog(cx: &mut TestAppContext) {
+    let (_view, _, cx) = setup(cx);
+    cx.dispatch_action(ShowContacts);
+    settle(cx);
+    let at = crate::test_wait::still(cx, "contact-add").center();
+    cx.simulate_click(at, gpui_kit::Modifiers::none());
+    settle(cx);
+    let t = ax_tree(cx);
+    ax_sheet_titled_once(&t, "Add a contact");
+}

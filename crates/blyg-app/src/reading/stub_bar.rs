@@ -276,9 +276,9 @@ impl MainView {
         let form = stub_quote_form(&text, &id);
         let passages = passage_count(&text, &id);
         let chosen = self.stub_passage(cx).is_some();
+        // --- a11y --- each is a button named by its words.
         let link = |id: &'static str, label: &'static str| {
-            div()
-                .id(id)
+            crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), label)
                 .debug_selector(move || id.into())
                 .cursor_pointer()
                 .text_color(stub_line_color(StubLine::Action, &p))
@@ -345,8 +345,7 @@ impl MainView {
                 .items_center()
                 .gap(px(8.))
                 .child(
-                    div()
-                        .id("stub-only-button")
+                    crate::a11y::button("stub.only", "Quote only this")
                         .debug_selector(|| "stub-only-button".into())
                         .px(px(10.))
                         .py(px(4.))

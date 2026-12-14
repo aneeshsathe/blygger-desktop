@@ -460,26 +460,18 @@ impl MainView {
         )
     }
 
+    /// `question`: [`raise_question`]'s, asked once by the sheet's frame.
     pub(super) fn render_raise_private(
         &self,
         sheet: &RSheet,
+        question: String,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = self.palette.on_page();
-        let RSheet::RaisePublic {
-            title,
-            hoppers,
-            focus,
-            ..
-        } = sheet
-        else {
+        let RSheet::RaisePublic { hoppers, focus, .. } = sheet else {
             return div().into_any_element();
         };
-        // Until the collections are known, the question asks without naming
-        // any: one spelling of it, and "no public hopper" would be a claim
-        // the read hasn't come back with yet.
-        let question = raise_question(title, hoppers.ready().map(Vec::as_slice).unwrap_or(&[]));
-        div()
+        crate::a11y::sheet_body("private.raise-body")
             .track_focus(focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 match ev.keystroke.key.as_str() {

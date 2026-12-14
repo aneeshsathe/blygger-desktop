@@ -6,6 +6,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::vm::{self, Button, Row, Tab};
+use crate::a11y::A11y as _;
 use crate::app::{MainView, TITLEBAR_H};
 use crate::theme::Rule; // --- themes --- dividers
 
@@ -19,17 +20,19 @@ enum Look {
 }
 
 impl MainView {
+    /// A button named `name`, showing `label`. Its debug selector is `id`;
+    /// its AX id reads `pf.<rest>`.
     fn pf_btn(
         &self,
         id: impl Into<SharedString>,
+        name: impl Into<SharedString>,
         label: impl Into<SharedString>,
         look: Look,
     ) -> Stateful<Div> {
         let p = self.palette.on_page();
         let id: SharedString = id.into();
         let sel = id.to_string();
-        div()
-            .id(ElementId::Name(id))
+        crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), name)
             .debug_selector(move || sel.clone())
             .flex_none()
             .px(px(10.))
@@ -90,8 +93,13 @@ impl MainView {
             .clone();
         let gen_ = self.profiles.gen_;
         let content = self.render_profile_content(cx);
-        let panel = div()
-            .id("profile-sheet")
+        let title = self
+            .profiles
+            .page()
+            .and_then(|pg| pg.profile.as_ref())
+            .map(|prof| vm::header(prof, &self.reading.subs).name)
+            .unwrap_or_else(|| "Profile".into());
+        let panel = crate::a11y::dialog("profile.sheet", title)
             .debug_selector(|| "profile-sheet".into())
             .track_focus(&focus)
             .key_context(super::CONTEXT)
@@ -118,12 +126,20 @@ impl MainView {
             .font_family(self.prefs.ui().family)
             .text_size(px(13.))
             .text_color(p.ink)
-            .child(content)
-            .with_animation(
-                ("profile-in", gen_),
-                Animation::new(std::time::Duration::from_millis(220)).with_easing(ease_out_quint()),
-                |d, t| d.right(px(-WIDTH * 1.05 * (1.0 - t))),
-            );
+            .child(content);
+        let anim =
+            Animation::new(std::time::Duration::from_millis(220)).with_easing(ease_out_quint());
+        let panel = match crate::app::delight::motion("profile-sheet") {
+            // Under Reduce Motion it fades in where it rests.
+            crate::app::delight::Motion::Still => panel
+                .with_animation(("profile-in", gen_), anim, |d, t| d.opacity(t))
+                .into_any_element(),
+            crate::app::delight::Motion::Moving => panel
+                .with_animation(("profile-in", gen_), anim, |d, t| {
+                    d.right(px(-WIDTH * 1.05 * (1.0 - t)))
+                })
+                .into_any_element(),
+        };
         div()
             .absolute()
             .top(px(TITLEBAR_H))
@@ -131,8 +147,9 @@ impl MainView {
             .right_0()
             .bottom_0()
             .child(
-                div()
-                    .id("pf-scrim")
+                // A click beside the sheet closes it; a screen reader has
+                // esc and the sheet's own Close, so it's left out.
+                profile_scrim()
                     .absolute()
                     .size_full()
                     .bg(gpui_kit::black().opacity(if p.dark { 0.35 } else { 0.18 }))
@@ -149,11 +166,11 @@ impl MainView {
         };
         let depth = self.profiles.stack.len();
         let back = (depth > 1).then(|| {
-            self.pf_btn("pf-back", "‹", Look::Plain)
+            self.pf_btn("pf-back", "Back", "‹", Look::Plain)
                 .on_click(cx.listener(|this, _, window, cx| this.profile_back(window, cx)))
         });
-        let close = self
-            .pf_btn("pf-close", "esc", Look::Plain)
+        // (`Self::`: O1 reads a chain rooted at `self` only on one line.)
+        let close = Self::pf_btn(self, "pf-close", "Close", "esc", Look::Plain)
             .on_click(cx.listener(|this, _, window, cx| this.close_profile(window, cx)));
         let Some(prof) = page.profile.clone() else {
             let msg = match &page.error {
@@ -232,8 +249,7 @@ impl MainView {
                 .text_color(p.muted)
                 .children(prof.links.iter().enumerate().map(|(i, l)| {
                     let url = l.url.clone();
-                    div()
-                        .id(SharedString::from(format!("pf-link-{i}")))
+                    crate::a11y::link(SharedString::from(format!("pf.link-{i}")), l.label.clone())
                         .cursor_pointer()
                         .hover(|s| s.text_color(p.accent_text()))
                         .on_click(move |_, _, cx| cx.open_url(&url))
@@ -267,7 +283,13 @@ impl MainView {
                 } else {
                     b.label().into()
                 };
-                self.pf_btn(b.id(), label, look)
+                let name: SharedString = match b {
+                    Button::Refresh => "Refresh".into(),
+                    Button::Following => "Following".into(),
+                    Button::InBlogroll => "In my blogroll".into(),
+                    _ => label.clone(),
+                };
+                self.pf_btn(b.id(), name, label, look)
                     .when(b == Button::Refresh, |d| d.text_color(p.muted))
                     .on_click(
                         cx.listener(move |this, _, window, cx| this.profile_button(b, window, cx)),
@@ -275,47 +297,52 @@ impl MainView {
             }));
 
         let tabs_list = vm::Tab::all_for(&prof);
-        let tabs = div()
+        let tab_count = tabs_list.len();
+        let tabs = crate::a11y::tab_list("pf.tabs", "Profile sections")
             .flex()
             .gap(px(16.))
             .mt(px(14.))
             .rule_b(&p)
             .text_size(px(13.))
-            .children(tabs_list.iter().map(|&t| {
+            .children(tabs_list.iter().enumerate().map(|(i, &t)| {
                 let on = t == page.tab;
                 let id = format!("pf-tab-{}", t.label());
-                div()
-                    .id(SharedString::from(id.clone()))
-                    .debug_selector(move || id.clone())
-                    .py(px(6.))
-                    .cursor_pointer()
-                    .when(on, |d| {
-                        d.text_color(p.ink).border_b_2().border_color(p.accent)
-                    })
-                    .when(!on, |d| d.text_color(p.muted))
-                    .child(t.label())
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_profile_tab(t, cx)))
+                crate::a11y::tab(
+                    SharedString::from(format!("pf.tab-{}", t.label())),
+                    t.label(),
+                    on,
+                )
+                .in_set(i, tab_count)
+                .debug_selector(move || id.clone())
+                .py(px(6.))
+                .cursor_pointer()
+                .when(on, |d| {
+                    d.text_color(p.ink).border_b_2().border_color(p.accent)
+                })
+                .when(!on, |d| d.text_color(p.muted))
+                .child(t.label())
+                .on_click(cx.listener(move |this, _, _, cx| this.set_profile_tab(t, cx)))
             }));
 
         let rows = vm::rows(&prof, page.tab, subs, self.now);
-        let list: AnyElement = if rows.is_empty() {
-            div()
-                .pt(px(12.))
-                .text_size(px(12.5))
-                .italic()
-                .text_color(p.muted)
-                .child(vm::empty_note(&prof, page.tab))
-                .into_any_element()
-        } else {
-            div()
-                .pt(px(4.))
-                .children(
-                    rows.into_iter()
-                        .enumerate()
-                        .map(|(i, r)| self.render_profile_row(i, r, page.sel == i, page.tab, cx)),
-                )
-                .into_any_element()
-        };
+        let list: AnyElement =
+            if rows.is_empty() {
+                div()
+                    .pt(px(12.))
+                    .text_size(px(12.5))
+                    .italic()
+                    .text_color(p.muted)
+                    .child(vm::empty_note(&prof, page.tab))
+                    .into_any_element()
+            } else {
+                let n = rows.len();
+                crate::a11y::list("pf.list", page.tab.label())
+                    .pt(px(4.))
+                    .children(rows.into_iter().enumerate().map(|(i, r)| {
+                        self.render_profile_row((i, n), r, page.sel == i, page.tab, cx)
+                    }))
+                    .into_any_element()
+            };
 
         let note = div()
             .mt(px(14.))
@@ -342,7 +369,7 @@ impl MainView {
                     div()
                         .mt(px(4.))
                         .text_size(px(12.))
-                        .text_color(p.amber)
+                        .text_color(p.amber_text())
                         .child(e),
                 )
             })
@@ -351,7 +378,7 @@ impl MainView {
 
     fn render_profile_row(
         &self,
-        i: usize,
+        (i, n): (usize, usize),
         r: Row,
         selected: bool,
         tab: Tab,
@@ -359,30 +386,37 @@ impl MainView {
     ) -> AnyElement {
         let p = self.palette.on_page();
         let open = r.profile_url.clone().or(r.open_url.clone()).is_some();
-        let body = div()
-            .id(SharedString::from(format!("pf-row-{i}")))
-            .flex_1()
-            .min_w_0()
-            .when(open, |d| d.cursor_pointer())
-            .on_click(cx.listener(move |this, _, window, cx| {
-                if let Some(page) = this.profiles.stack.last_mut() {
-                    page.sel = i;
-                }
-                this.activate_profile_row(i, window, cx)
-            }))
-            .child(
-                div()
-                    .font_weight(FontWeight::MEDIUM)
-                    .truncate()
-                    .child(r.title.clone()),
-            )
-            .child(
-                div()
-                    .text_size(px(11.5))
-                    .text_color(p.muted)
-                    .truncate()
-                    .child(r.sub.clone()),
-            );
+        // The sheet holds the keyboard: its cursor row is the
+        // accessibility focus.
+        let body = crate::a11y::row(
+            SharedString::from(format!("pf.row-{i}")),
+            r.title.clone(),
+            selected,
+        )
+        .in_set(i, n)
+        .keyboard_cursor(selected)
+        .flex_1()
+        .min_w_0()
+        .when(open, |d| d.cursor_pointer())
+        .on_click(cx.listener(move |this, _, window, cx| {
+            if let Some(page) = this.profiles.stack.last_mut() {
+                page.sel = i;
+            }
+            this.activate_profile_row(i, window, cx)
+        }))
+        .child(
+            div()
+                .font_weight(FontWeight::MEDIUM)
+                .truncate()
+                .child(r.title.clone()),
+        )
+        .child(
+            div()
+                .text_size(px(11.5))
+                .text_color(p.muted)
+                .truncate()
+                .child(r.sub.clone()),
+        );
         let tag = r.tag.map(|t| {
             div()
                 .flex_none()
@@ -390,35 +424,51 @@ impl MainView {
                 .rounded(px(4.))
                 .border_1()
                 .border_color(p.line)
-                .text_size(px(9.5))
+                .text_size(px(10.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.muted)
                 .child(t.to_uppercase())
         });
-        let profile_btn = (tab != Tab::Posts)
-            .then_some(r.profile_url.clone())
-            .flatten()
-            .map(|u| {
-                self.pf_btn(format!("pf-row-{i}-profile"), "Profile", Look::Plain)
+        let profile_btn =
+            (tab != Tab::Posts)
+                .then_some(r.profile_url.clone())
+                .flatten()
+                .map(|u| {
+                    self.pf_btn(
+                        format!("pf-row-{i}-profile"),
+                        format!("Profile: {}", r.title),
+                        "Profile",
+                        Look::Plain,
+                    )
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.open_profile(u.clone(), window, cx)
                     }))
-            });
+                });
         let follow_btn = r.follow_url.clone().map(|u| {
             let busy = self.profiles.busy.contains(&u);
-            let (label, look) = if r.following {
-                ("Following ✓", Look::Done)
+            let (name, label, look) = if r.following {
+                ("Following", "Following ✓", Look::Done)
             } else if busy {
-                ("Follow…", Look::Primary)
+                ("Following…", "Follow…", Look::Primary)
             } else {
-                ("Follow", Look::Primary)
+                ("Follow", "Follow", Look::Primary)
             };
-            self.pf_btn(format!("pf-row-{i}-follow"), label, look)
-                .on_click(cx.listener(move |this, _, _, cx| this.follow_url(u.clone(), cx)))
+            self.pf_btn(
+                format!("pf-row-{i}-follow"),
+                format!("{name}: {}", r.title),
+                label,
+                look,
+            )
+            .on_click(cx.listener(move |this, _, _, cx| this.follow_url(u.clone(), cx)))
         });
         let toggle = r.blogroll_toggle.clone().map(|(id, on)| {
             self.pf_btn(
                 format!("pf-row-{i}-blogroll"),
+                if on {
+                    format!("In blogroll: {}", r.title)
+                } else {
+                    format!("Add to blogroll: {}", r.title)
+                },
                 if on {
                     "In blogroll ✓"
                 } else {
@@ -461,8 +511,7 @@ impl MainView {
     ) -> AnyElement {
         let p = self.palette.on_page();
         let url = origin.to_string();
-        div()
-            .id(id)
+        crate::a11y::link(id, vm::short(origin))
             .debug_selector(move || id.to_string())
             .cursor_pointer()
             .text_color(p.ink)
@@ -520,58 +569,69 @@ impl MainView {
                     };
                     // --- quote targets --- the name opens the profile; the
                     // lead and the rest open the post itself.
-                    let post =
-                        |el: Stateful<Div>, target: Option<(String, String, Option<u32>)>| {
-                            el.when_some(target, |d, (o, i, v)| {
-                                d.cursor_pointer()
-                                    .hover(|s| s.text_color(p.accent_text()))
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        // --- browse --- a step of the walk.
-                                        this.browse_follow(via, o.clone(), i.clone(), v, window, cx)
-                                    }))
-                            })
+                    // A part with no post to open is plain text: no role,
+                    // no click.
+                    let post = |el_id: SharedString,
+                                sel: Option<String>,
+                                text: SharedString,
+                                target: Option<(String, String, Option<u32>)>|
+                     -> AnyElement {
+                        let sel = move |d: Stateful<Div>| match sel.clone() {
+                            Some(s) => d.debug_selector(move || s.clone()),
+                            None => d,
                         };
+                        match target {
+                            None => div().id(el_id).map(sel).child(text).into_any_element(),
+                            Some((o, i, v)) => crate::a11y::link(el_id, text.clone())
+                                .map(sel)
+                                .cursor_pointer()
+                                .hover(|s| s.text_color(p.accent_text()))
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    // --- browse --- a step of the walk.
+                                    this.browse_follow(via, o.clone(), i.clone(), v, window, cx)
+                                }))
+                                .child(text)
+                                .into_any_element(),
+                        }
+                    };
                     let post_id = format!("{id}-post");
                     let sel = post_id.clone();
                     div()
                         .flex()
                         .gap(px(5.))
-                        .child(
-                            post(
-                                div().id(SharedString::from(format!("{id}-lead"))),
-                                l.target.clone(),
-                            )
-                            .child(l.lead),
-                        )
+                        .child(post(
+                            SharedString::from(format!("{}-lead", id.replacen('-', ".", 1))),
+                            None,
+                            l.lead.into(),
+                            l.target.clone(),
+                        ))
                         .child(
                             div()
                                 .flex()
                                 .child(
-                                    div()
-                                        .id(id)
-                                        .debug_selector(move || id.to_string())
-                                        .cursor_pointer()
-                                        .text_color(p.ink)
-                                        .border_b_1()
-                                        .border_dashed()
-                                        .border_color(p.muted.opacity(0.6))
-                                        .hover(|s| s.text_color(p.accent_text()))
-                                        .on_click(cx.listener(move |this, _, window, cx| {
-                                            this.open_profile(url.clone(), window, cx)
-                                        }))
-                                        .child(l.name),
+                                    crate::a11y::link(
+                                        SharedString::from(id.replacen('-', ".", 1)),
+                                        l.name.clone(),
+                                    )
+                                    .debug_selector(move || id.to_string())
+                                    .cursor_pointer()
+                                    .text_color(p.ink)
+                                    .border_b_1()
+                                    .border_dashed()
+                                    .border_color(p.muted.opacity(0.6))
+                                    .hover(|s| s.text_color(p.accent_text()))
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.open_profile(url.clone(), window, cx)
+                                    }))
+                                    .child(l.name),
                                 )
                                 .when(!l.rest.is_empty(), |d| {
-                                    d.child(
-                                        post(
-                                            div()
-                                                .id(SharedString::from(post_id))
-                                                .debug_selector(move || sel.clone())
-                                                .whitespace_nowrap(),
-                                            l.target.clone(),
-                                        )
-                                        .child(l.rest),
-                                    )
+                                    d.child(div().whitespace_nowrap().child(post(
+                                        SharedString::from(post_id.replacen('-', ".", 1)),
+                                        Some(sel),
+                                        l.rest.into(),
+                                        l.target.clone(),
+                                    )))
                                 }),
                         )
                 }))
@@ -651,7 +711,7 @@ impl MainView {
                         .child(gpui_kit::base::input::Input::new(input)),
                 )
                 .when_some(error, |d, e| {
-                    d.child(div().mt(px(6.)).text_color(p.over).child(e))
+                    d.child(div().mt(px(6.)).text_color(p.over_text()).child(e))
                 })
                 .child(
                     div()
@@ -672,4 +732,16 @@ impl MainView {
             .child(sheet)
             .into_any_element()
     }
+}
+
+/// The dimmed page behind a profile: a click there closes it. A screen
+/// reader has esc and the sheet's own Close, so it is left out.
+pub(super) fn profile_scrim() -> Stateful<Div> {
+    crate::a11y::button("pf.scrim", "Close the profile").ax(scrim_ax())
+}
+
+/// The scrim's flags (GPUI applies them as the tree is built, so a test
+/// reads them through [`crate::a11y::Ax::apply`]).
+pub(super) fn scrim_ax() -> crate::a11y::Ax {
+    crate::a11y::Ax::default().hidden()
 }

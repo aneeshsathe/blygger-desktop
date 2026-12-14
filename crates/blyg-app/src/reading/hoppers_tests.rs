@@ -522,7 +522,8 @@ fn the_picker_acts_on_the_picked_posts(cx: &mut TestAppContext) {
     open(&view, ("sub-omar", OMAR_YEAR), cx);
     // ⌘-click (Ctrl+click on Windows): the open post and Ada's are picked.
     view.update(cx, |v, cx| {
-        assert!(v.pick_click(&ada, gpui_kit::Modifiers::secondary_key(), cx));
+        let cmd = gpui_kit::Modifiers::secondary_key(cx);
+        assert!(v.pick_click(&ada, cmd, cx));
     });
     settle(cx);
     view.update_in(cx, |v, window, cx| v.open_hopper_picker(window, cx));

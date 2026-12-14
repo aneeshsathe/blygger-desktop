@@ -667,6 +667,20 @@ pub fn pill_strings(p: &Pill) -> Vec<String> {
     out
 }
 
+/// "Quote" on a feed item, which can't be transcluded: its title, then the
+/// item's page as the source link, `> — [host](link)`. The link is the
+/// feed's, written as anything from outside is ([`crate::app::notes::link`]);
+/// without one, the host alone, escaped the same way.
+pub fn feed_quote(title: &str, host: &str, link: Option<&str>) -> String {
+    match link {
+        Some(u) => format!("> {title}\n>\n> — {}", crate::app::notes::link(host, u)),
+        None => format!(
+            "> {title}\n>\n> — {}",
+            crate::vm::escape_outside_title(host)
+        ),
+    }
+}
+
 /// "Quote this version" of a pin: the pin is public forever, so quote its
 /// text with a link to the pin document (`![[id]]` always means current).
 pub fn quote_pinned(text: &str, host: &str, version: u32, pin_url: Option<&str>) -> String {
@@ -684,7 +698,10 @@ pub fn quote_pinned(text: &str, host: &str, version: u32, pin_url: Option<&str>)
         .join("\n");
     out.push_str("\n>\n> — ");
     match pin_url {
-        Some(u) => out.push_str(&format!("[{host} · 📌 v{version}]({u})")),
+        Some(u) => out.push_str(&crate::app::notes::link(
+            &format!("{host} · 📌 v{version}"),
+            u,
+        )),
         None => out.push_str(&format!("{host} · 📌 v{version}")),
     }
     out

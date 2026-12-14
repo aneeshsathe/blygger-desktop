@@ -282,6 +282,7 @@ pub(crate) mod esc; // Esc and clicks take the keyboard back from web views (Win
 mod looks; // config file, prefs, theme, fonts, Settings' hotkey
 #[cfg(test)]
 mod size_cap; // app.rs's line cap
+pub(crate) mod window_title;
 
 struct Toast {
     id: usize,
@@ -342,8 +343,8 @@ pub struct MainView {
     config: looks::ConfigFile,
     /// `Burrow — <host>` from the config's `blyg-url`.
     title: String,
-    /// The title last given to the native window (Window menu, Mission Control).
-    native_title: String,
+    /// The native window's title (Window menu, Mission Control): app/window_title.rs.
+    native_title: window_title::NativeTitle,
     palette: Palette,
     /// The resolved theme (`palette` is `theme.palette`), for ornaments.
     theme: Arc<Theme>,
@@ -399,8 +400,8 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let omni = cx.new(|cx| InputState::new(window, cx).placeholder("Search or start writing…"));
-        let editor = cx.new(|cx| TextareaState::new(window, cx).soft_wrap(true));
+        let omni = Self::new_omnibar(window, cx);
+        let editor = Self::new_editor(window, cx);
         let mut prefs = prefs;
         let theme = crate::theme::resolve(&prefs, window.appearance(), cx);
         prefs.adopt_theme_fonts(&theme);
@@ -524,7 +525,7 @@ impl MainView {
             prefs,
             config,
             title,
-            native_title: String::new(),
+            native_title: Default::default(),
             palette,
             theme,
             now: chrono::Utc::now(),
@@ -675,10 +676,7 @@ impl Render for MainView {
         let onboarding = self.onboarding_frame(window, cx); // --- onboarding ---
         let profile_overlay = self.render_profile_overlay(cx); // --- profiles ---
 
-        if self.native_title != self.title {
-            window.set_window_title(&self.title);
-            self.native_title = self.title.clone();
-        }
+        self.window_title_frame(window, cx); // --- window title ---
 
         // --- full editor: which panes are on screen (⌘1/⌘2/⌘3/⌘E) ---
         self.studio_frame(window, cx);
@@ -778,10 +776,8 @@ impl Render for MainView {
             .on_action(cx.listener(Self::make_draft))
             .on_action(cx.listener(Self::ai_generate)) // --- AI ---
             .on_action(cx.listener(Self::ai_shorten)) // --- AI ---
-            // --- full editor ---
-            .on_action(cx.listener(Self::view_write))
-            .on_action(cx.listener(Self::view_split))
-            .on_action(cx.listener(Self::view_studio))
+            .map(|d| self.studio_view_actions(d, cx)) // --- full editor ---
+            .map(|d| self.window_actions(d, cx)) // Close Window, Minimize, Zoom, full screen
             .map(|d| self.reading_actions(d, cx)) // --- reading & versions ---
             .map(|d| self.onboarding_actions(d, cx)) // --- onboarding ---
             .map(|d| self.profile_actions(d, cx)) // --- profiles ---

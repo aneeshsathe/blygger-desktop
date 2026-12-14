@@ -145,8 +145,7 @@ impl MainView {
         let p = self.palette;
         let theme = &*self.theme;
         let chip = |id: &'static str, label: &'static str, on: bool| {
-            div()
-                .id(id)
+            crate::a11y::radio(ElementId::Name(format!("settings.{id}").into()), label, on)
                 .debug_selector(move || id.into())
                 .px(px(10.))
                 .py(px(3.))
@@ -155,7 +154,7 @@ impl MainView {
                 .hover(|s| s.border_color(p.accent).bg(p.hover()))
                 .child(label)
         };
-        use crate::app::settings_page::{chips, note, row};
+        use crate::app::settings_page::{note, radios, row};
         let quiet = on(cx);
         let at = self.quiet.row.clone();
         let reveal = self.quiet.reveal.clone();
@@ -196,7 +195,7 @@ impl MainView {
                 .flex_col()
                 .gap(px(4.))
                 .child(
-                    chips()
+                    radios("settings.quiet-writing", "Quiet writing")
                         .child(
                             chip("quiet-writing-off", "Off", !quiet).on_click(cx.listener(
                                 |this, _, _, cx| {

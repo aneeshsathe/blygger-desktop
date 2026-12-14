@@ -20,13 +20,10 @@ impl MainView {
         let notice = update::notice(cx)?;
         // --- themes --- links on the status bar's own ground.
         let link_color = self.palette.on_status_text(self.palette.accent);
-        let link = |id: &'static str, label: &'static str| {
-            div()
-                .id(id)
-                .cursor_pointer()
+        let look = |d: Stateful<Div>| {
+            d.cursor_pointer()
                 .text_color(link_color)
                 .hover(|s| s.underline())
-                .child(label)
         };
         Some(
             div()
@@ -38,22 +35,28 @@ impl MainView {
                 .overflow_hidden()
                 .child(div().truncate().child(notice.text))
                 .when_some(notice.action, |d, (label, action)| {
-                    d.child("·")
-                        .child(link("update-action", label).on_click(cx.listener(
-                            move |_, _, _, cx| {
+                    d.child("·").child(
+                        crate::a11y::button("update.action", label)
+                            .map(look)
+                            .child(label)
+                            .on_click(cx.listener(move |_, _, _, cx| {
                                 // Deferred: it may quit, or toast into this view.
                                 cx.defer(move |cx| match action {
                                     NoticeAction::Restart => update::restart_to_update(cx),
                                     NoticeAction::Download => update::download_now(cx),
                                 });
-                            },
-                        )))
+                            })),
+                    )
                 })
                 .when_some(notice.link, |d, (label, url)| {
-                    d.child("·")
-                        .child(link("update-link", label).on_click(move |_, _, cx| {
-                            cx.open_url(&url);
-                        }))
+                    d.child("·").child(
+                        crate::a11y::link("update.link", label)
+                            .map(look)
+                            .child(label)
+                            .on_click(move |_, _, cx| {
+                                cx.open_url(&url);
+                            }),
+                    )
                 })
                 .into_any_element(),
         )

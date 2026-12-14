@@ -124,7 +124,7 @@ fn notes_links_are_markdown() {
             "  [Draft] notes\non tides ",
             "https://blyg.example.com/a (b)"
         ),
-        "[\\[Draft\\] notes on tides](https://blyg.example.com/a%20%28b%29)"
+        "[\\[Draft\\] notes on tides](<https://blyg.example.com/a%20(b)>)"
     );
     assert_eq!(
         notes_link("", "https://blyg.example.com/"),
@@ -454,10 +454,11 @@ mod pane {
         assert!(address_focused(&view, cx));
         assert_eq!(log.borrow().loads.len(), 1, "no reload");
         // It's in the View menu, next to Show/Hide Browser Pane.
-        let view_menu = crate::menus(true)
-            .into_iter()
-            .find(|m| m.name == "View")
-            .unwrap();
+        let view_menu =
+            crate::menu_bar::bar(crate::platform_text::Platform::HERE, &Default::default())
+                .into_iter()
+                .find(|m| m.name == "View")
+                .unwrap();
         let names: Vec<String> = view_menu
             .items
             .into_iter()

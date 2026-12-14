@@ -199,25 +199,62 @@ impl MainView {
             self.close_site(window, cx);
             return;
         }
-        let input = |ph: &'static str, window: &mut Window, cx: &mut Context<Self>| {
-            cx.new(|cx| InputState::new(window, cx).placeholder(ph))
+        let input = |ph: &'static str,
+                     (id, label): (&'static str, &'static str),
+                     window: &mut Window,
+                     cx: &mut Context<Self>| {
+            cx.new(|cx| {
+                let mut s = InputState::new(window, cx).placeholder(ph);
+                crate::a11y::text_field(&mut s, id, label);
+                s
+            })
         };
-        let author_url = input("blank = this blyg's own address", window, cx);
-        let site_url = input("blank = derived from the request", window, cx);
-        let posts_path = input("posts", window, cx);
-        let theme_name = input("Custom", window, cx);
-        let feed_url = input(
-            "https://github.com/blygger/blygger-studio/releases.atom",
+        let author_url = input(
+            "blank = this blyg's own address",
+            ("site.author-url", "Author URL"),
             window,
             cx,
         );
-        let thread_q = input("Search your published threads", window, cx);
-        let external = cx.new(|cx| TextareaState::new(window, cx).soft_wrap(true));
+        let site_url = input(
+            "blank = derived from the request",
+            ("site.site-url", "Canonical site URL"),
+            window,
+            cx,
+        );
+        let posts_path = input("posts", ("site.posts-path", "Posts path"), window, cx);
+        let theme_name = input("Custom", ("site.theme-name", "Theme name"), window, cx);
+        let feed_url = input(
+            "https://github.com/blygger/blygger-studio/releases.atom",
+            ("site.feed-url", "Release feed"),
+            window,
+            cx,
+        );
+        let thread_q = input(
+            "Search your published threads",
+            ("site.thread-search", "Search your published threads"),
+            window,
+            cx,
+        );
+        let external = cx.new(|cx| {
+            let mut s = TextareaState::new(window, cx).soft_wrap(true);
+            crate::a11y::text_field(&mut s, "site.links", "Your links, one per line");
+            s
+        });
         let mut colours = |dark: bool, window: &mut Window, cx: &mut Context<Self>| {
             THEME_COLORS
                 .iter()
-                .map(|slot| {
-                    let e = cx.new(|cx| InputState::new(window, cx).placeholder("#rrggbb"));
+                .zip(blyg_core::site::THEME_COLOR_LABELS)
+                .map(|(slot, label)| {
+                    let e = cx.new(|cx| {
+                        let mut s = InputState::new(window, cx).placeholder("#rrggbb");
+                        let (id, label) = if dark {
+                            (format!("site.dark-{slot}"), format!("{label}, dark"))
+                        } else {
+                            (format!("site.light-{slot}"), label.to_string())
+                        };
+                        crate::a11y::text_field(&mut s, &id, label);
+                        s
+                    });
                     let slot = *slot;
                     let sub = cx.subscribe_in(&e, window, move |this, e, ev, _, cx| {
                         if let InputEvent::Change = ev {
@@ -766,8 +803,7 @@ impl MainView {
                 )
                 .child("·")
                 .child(
-                    div()
-                        .id("studio-update-link")
+                    crate::a11y::link("studio.update-link", "Studio release notes")
                         .cursor_pointer()
                         .text_color(link)
                         .hover(|s| s.underline())

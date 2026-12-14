@@ -17,7 +17,9 @@ Ctrl+Shift+P, Publish Trail (⇧⌘T) Ctrl+Alt+T, and Clip Page (⌃⌘K)
 Ctrl+Shift+C. Discard changes has no key: use Menu › Post › Discard
 Changes… or the toolbar.
 The app's tooltips, menu and `+list-keybinds` show the Windows
-keys.
+keys. Hide Burrow (⌘H), Hide Others (⌥⌘H), Close Window (⌘W), Minimize (⌘M)
+and full screen (⌃⌘F) are the Mac's own menu items, and Windows has no key for
+them: its title bar's buttons do the window's.
 
 **⌃⌘P** opens the command palette: every action below, plus themes, fonts,
 blygs, hoppers, extension commands and your posts, found by typing part of a

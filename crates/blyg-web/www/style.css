@@ -12,8 +12,8 @@ button[hidden]{display:none !important}
 :root{
   --bg:#efece5; --card:#faf8f3; --ink:#1d1b18; --muted:#6b665d; --line:#dcd6c9; --accent:#9b3d1f;
   /* Paper, until the theme loads */
-  --c-bg:#fffff8; --c-ink:#111; --c-muted:#8a867c; --c-line:#ebe6d6; --c-sel:#f2ecd8; --c-accent:#a4271b;
-  --c-bar:#f6f3e7; --c-bar-ink:#8a867c; --c-warn:#c98a00; --c-over:#d23c2a; --c-green:#3aa655;
+  --c-bg:#fffff8; --c-ink:#111; --c-muted:#6b665d; --c-line:#ebe6d6; --c-sel:#f2ecd8; --c-accent:#a4271b;
+  --c-bar:#f6f3e7; --c-bar-ink:#6b665d; --c-warn:#c98a00; --c-over:#c23726; --c-green:#3aa655;
   --c-amber:#e0a100; --c-grey:#999; --c-toast:#111; --c-toast-ink:#fffff8; --c-side:#fffff8;
   --c-side-ink:#111; --c-sel-ink:#111; --c-text-selection:#a4271b33; --c-shadow:#00000059;
   --fbody:ETBook,Georgia,serif; --fui:ETBook,Georgia,serif; --fsize:19px; --lsize:15px; --radius:8px;

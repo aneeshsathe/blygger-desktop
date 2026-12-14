@@ -52,7 +52,9 @@ pub use view::{
 };
 // --- reader view --- the chrome, docked in the reading pane for a post's
 // own page (`reading::site_view`).
-pub(crate) use view::{chrome_address, chrome_bar, chrome_button};
+// --- a11y --- the looks, for a control its call site built
+// (`a11y::button(..).map(|d| chrome_style(d, ..))`).
+pub(crate) use view::{chrome_address, chrome_bar_style, chrome_style};
 // --- ux 0.29 --- the slide-over's fit (tested in `reading`'s layout tests).
 #[cfg(test)]
 pub(crate) use view::{SLIDE_MIN_PX, SLIDE_WIDTH, slide_left_edge};
@@ -235,25 +237,9 @@ pub fn blocking_applies_in_run(
 }
 
 /// `[title](url)` for the notes drawer (and, for now, the clipboard).
+/// The page's title and address are the site's: [`crate::vm::markdown_link`].
 pub fn notes_link(title: &str, url: &str) -> String {
-    let title = title.trim();
-    let title = if title.is_empty() { url } else { title };
-    let mut t = String::with_capacity(title.len());
-    for c in title.chars() {
-        match c {
-            '[' | ']' | '\\' => {
-                t.push('\\');
-                t.push(c);
-            }
-            '\n' | '\r' => t.push(' '),
-            c => t.push(c),
-        }
-    }
-    let u = url
-        .replace(' ', "%20")
-        .replace('(', "%28")
-        .replace(')', "%29");
-    format!("[{t}]({u})")
+    crate::vm::markdown_link(title, url)
 }
 
 /// What the address field shows when it isn't being edited: the title, or

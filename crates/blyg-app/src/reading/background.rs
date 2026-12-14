@@ -38,6 +38,7 @@ use gpui_kit::*;
 
 use super::Load;
 use super::vm::{self, ActionChip, Key};
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 
 /// The blyg's Background, as the reading screen and Settings need it.
@@ -490,9 +491,10 @@ impl MainView {
         // On: the accent edge and a check; off: a plain edge and "off".
         // `acts`: a click turns it (not locked, not waiting on another
         // rule); only then does it look clickable.
+        // --- a11y --- a checkbox per rule, off-limits ones disabled.
         let chip = |id: SharedString, label: &'static str, on: bool, ring: bool, acts: bool| {
-            div()
-                .id(id.clone())
+            crate::a11y::checkbox(SharedString::from(format!("settings.{id}")), label, on)
+                .ax_disabled(!acts)
                 .debug_selector(move || id.to_string())
                 .px(px(10.))
                 .py(px(3.))
@@ -563,11 +565,11 @@ impl MainView {
                 .flex_none()
                 .when(BackgroundRules::needs(rule).is_some(), |d| d.ml(px(18.)))
                 .when(!acts, |d| d.opacity(0.5))
-                .when(acts, |d| {
-                    d.on_click(
-                        cx.listener(move |this, _, _, cx| this.save_background_rule(rule, !on, cx)),
-                    )
-                });
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if acts {
+                        this.save_background_rule(rule, !on, cx)
+                    }
+                }));
             // The ring's own selector (tests), and the scroll to it after ⇥.
             let c: AnyElement = if ring {
                 self.settings_focused_chip("bg-rule-focused", c)
@@ -687,41 +689,44 @@ impl MainView {
             vec![]
         };
         let toggle_key = key.clone();
-        let toggle = div()
-            .id(if open {
-                "burst-toggle-open"
+        // --- a11y --- a disclosure: the parts listed or folded away.
+        let toggle = crate::a11y::disclosure(
+            crate::a11y::keyed(
+                "background.burst",
+                format_args!("{}-{}-{}", key.0, key.1, if open { "open" } else { "card" }),
+            ),
+            label.clone(),
+            listed,
+        )
+        .debug_selector(move || {
+            if open {
+                "burst-toggle-open".into()
             } else {
-                "burst-toggle"
+                "burst-toggle".into()
+            }
+        })
+        .cursor_pointer()
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(p.accent_text())
+        .hover(|s| s.underline())
+        .tooltip(move |_, cx| {
+            cx.new(|_| {
+                super::Tip(
+                    if listed {
+                        "Fold the parts away"
+                    } else {
+                        "Posts published with this thread; they wait in Background"
+                    }
+                    .into(),
+                )
             })
-            .debug_selector(move || {
-                if open {
-                    "burst-toggle-open".into()
-                } else {
-                    "burst-toggle".into()
-                }
-            })
-            .cursor_pointer()
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(p.accent_text())
-            .hover(|s| s.underline())
-            .tooltip(move |_, cx| {
-                cx.new(|_| {
-                    super::Tip(
-                        if listed {
-                            "Fold the parts away"
-                        } else {
-                            "Posts published with this thread; they wait in Background"
-                        }
-                        .into(),
-                    )
-                })
-                .into()
-            })
-            .on_click(cx.listener(move |this, _, _, cx| {
-                cx.stop_propagation();
-                this.toggle_burst_parts(&toggle_key, open, cx);
-            }))
-            .child(label);
+            .into()
+        })
+        .on_click(cx.listener(move |this, _, _, cx| {
+            cx.stop_propagation();
+            this.toggle_burst_parts(&toggle_key, open, cx);
+        }))
+        .child(label);
         // The keys, where they act: the open thread, else the selected card
         // (as "Read more ⏎" shows its key).
         let keyed = self
@@ -761,8 +766,7 @@ impl MainView {
                         .children(hint),
                 )
                 .children(named.into_iter().enumerate().map(|(i, (k, name))| {
-                    div()
-                        .id(("burst-part", i))
+                    crate::a11y::link(super::ax_post("background.part", &k), name.clone())
                         .debug_selector(move || format!("burst-part-{i}"))
                         .pl(px(14.))
                         .min_w_0()

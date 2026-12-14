@@ -17,12 +17,12 @@
 //! - `SiteSheet` / `SiteSheetInput`: Blyg › Site…'s sheet, and its fields
 //!   (`SiteSheet > Input`); ⌘⏎ saves there, the same way.
 
-use gpui_kit::{
-    Action, App, DummyKeyboardMapper, KeyBinding, KeyBindingContextPredicate,
-    PlatformKeyboardMapper,
-};
+use gpui_kit::{Action, App, KeyBinding, KeyBindingContextPredicate};
 
 use crate::app::ShowCapture; // --- buttons ---
+use crate::menu_bar::{
+    BringAllToFront, CloseWindow, HideApp, HideOthers, Minimize, ShowAll, ToggleFullScreen, Zoom,
+};
 
 use crate::ai::{AiGenerate, AiShorten}; // --- AI ---
 
@@ -230,8 +230,9 @@ pub struct Keybind {
     pub new_action: Option<fn() -> Box<dyn Action>>,
 }
 
-/// Builds a row's binding: its key, its context, the keyboard mapper.
-type MakeBinding = fn(&str, Option<&str>, &dyn PlatformKeyboardMapper) -> KeyBinding;
+/// Builds a row's binding: its key, its context, and the app (whose
+/// keyboard mapper reads the key).
+type MakeBinding = fn(&str, Option<&str>, &App) -> KeyBinding;
 
 macro_rules! kb {
     ($key:expr, $scope:ident, $action:ident, $label:expr, $menu:expr) => {
@@ -242,7 +243,7 @@ macro_rules! kb {
             label: $label,
             menu: $menu,
             menu_key: None,
-            make: Some(|k, c, m| binding(k, $action, c, m)),
+            make: Some(|k, c, cx| binding(k, $action, c, cx)),
             icon: None,
             button: None,
             new_action: Some(|| Box::new($action)),
@@ -511,6 +512,55 @@ pub fn mac_table() -> Vec<Keybind> {
             None
         ),
         kb!("cmd-q", Global, Quit, "Quit", Some("Burrow › Quit Burrow")),
+        // The Mac's standard items (`menu_bar::MAC_ONLY_ACTIONS`: Windows'
+        // table leaves them out, and its caption buttons do the window's).
+        kb!(
+            "cmd-h",
+            Global,
+            HideApp,
+            "Hide Burrow",
+            Some("Burrow › Hide Burrow")
+        ),
+        kb!(
+            "alt-cmd-h",
+            Global,
+            HideOthers,
+            "Hide the other apps",
+            Some("Burrow › Hide Others")
+        ),
+        menu_only!(ShowAll, "Show every hidden app", "Burrow › Show All"),
+        // Global so Quick Capture's panel gets it too (it keeps the note).
+        kb!(
+            "cmd-w",
+            Global,
+            CloseWindow,
+            "Close the main window (the Dock icon opens it again); in quick capture, keep the note",
+            Some("File › Close Window")
+        ),
+        kb!(
+            "ctrl-cmd-f",
+            Global,
+            ToggleFullScreen,
+            "Full screen on/off",
+            Some("View › Enter Full Screen")
+        ),
+        kb!(
+            "cmd-m",
+            Global,
+            Minimize,
+            "Minimize the window into the Dock",
+            Some("Window › Minimize")
+        ),
+        menu_only!(
+            Zoom,
+            "Zoom the window (as large as it goes, and back)",
+            "Window › Zoom"
+        ),
+        menu_only!(
+            BringAllToFront,
+            "Bring all of Burrow's windows to the front",
+            "Window › Bring All to Front"
+        ),
         kb!(
             "ctrl-alt-cmd-o",
             Main,
@@ -1382,7 +1432,7 @@ pub fn mac_table() -> Vec<Keybind> {
 fn platform_keys(rows: Vec<Keybind>) -> Vec<Keybind> {
     #[cfg(target_os = "windows")]
     {
-        let mut rows = drop_windows_keys(rows);
+        let mut rows = drop_windows_keys(drop_mac_only(rows));
         for k in &mut rows {
             k.key = platform_key(k.key);
             k.menu_key = k.menu_key.map(platform_key);
@@ -1394,8 +1444,7 @@ fn platform_keys(rows: Vec<Keybind>) -> Vec<Keybind> {
 }
 
 /// The table as `p` binds it, on any platform: the tests check the
-/// Windows keys on macOS too.
-#[cfg(test)]
+/// Windows keys on macOS too, and `+list-menus` prints either.
 pub fn table_for(p: crate::platform_text::Platform) -> Vec<Keybind> {
     use crate::platform_text::Platform;
     match p {
@@ -1408,7 +1457,7 @@ pub fn table_for(p: crate::platform_text::Platform) -> Vec<Keybind> {
                     Box::leak(respell_for_windows(k).into_boxed_str())
                 }
             };
-            let mut rows = drop_windows_keys(mac_table());
+            let mut rows = drop_windows_keys(drop_mac_only(mac_table()));
             for k in &mut rows {
                 k.key = spell(k.key);
                 k.menu_key = k.menu_key.map(spell);
@@ -1441,11 +1490,14 @@ pub fn keyless_on(action: &str, p: crate::platform_text::Platform) -> bool {
     p == crate::platform_text::Platform::Windows && WINDOWS_KEYLESS.contains(&action)
 }
 
+/// The table without the rows of the Mac's own menu items
+/// (`menu_bar::MAC_ONLY_ACTIONS`): Windows has neither the items nor keys.
+fn drop_mac_only(mut rows: Vec<Keybind>) -> Vec<Keybind> {
+    rows.retain(|k| !crate::menu_bar::MAC_ONLY_ACTIONS.contains(&k.action));
+    rows
+}
+
 /// The `WINDOWS_KEYLESS` rows without their key: menu (and button) only.
-#[cfg_attr(
-    not(any(target_os = "windows", test)),
-    expect(dead_code, reason = "Windows key spelling (and its tests)")
-)]
 fn drop_windows_keys(mut rows: Vec<Keybind>) -> Vec<Keybind> {
     for k in &mut rows {
         if WINDOWS_KEYLESS.contains(&k.action) {
@@ -1464,7 +1516,7 @@ fn drop_windows_keys(mut rows: Vec<Keybind>) -> Vec<Keybind> {
 /// sees it, so Ctrl here never clashes with the context menu. Tests that
 /// bind a platform's table (`windows_keys_tests::bind_keys_as`) read its
 /// clicks as that platform does.
-pub fn secondary_held(m: &gpui_kit::Modifiers) -> bool {
+pub fn secondary_held(m: &gpui_kit::Modifiers, cx: &App) -> bool {
     #[cfg(test)]
     if let Some(p) = crate::windows_keys_tests::bound_as() {
         return match p {
@@ -1472,7 +1524,7 @@ pub fn secondary_held(m: &gpui_kit::Modifiers) -> bool {
             crate::platform_text::Platform::Windows => m.control,
         };
     }
-    m.secondary()
+    m.secondary(cx)
 }
 
 /// `cmd-shift-,` → `ctrl-shift-,` (and `ctrl-alt-cmd-t` → `ctrl-alt-t`).
@@ -1853,19 +1905,14 @@ pub fn keys(keystrokes: &str) -> String {
     }
 }
 
-/// One binding, its keys read through `mapper`.
-fn binding<A: Action>(
-    key: &str,
-    action: A,
-    context: Option<&str>,
-    mapper: &dyn PlatformKeyboardMapper,
-) -> KeyBinding {
+/// One binding, its keys read through the platform's keyboard mapper.
+fn binding<A: Action>(key: &str, action: A, context: Option<&str>, cx: &App) -> KeyBinding {
     let predicate = context.map(|c| {
         KeyBindingContextPredicate::parse(c)
             .unwrap_or_else(|e| panic!("context {c}: {e}"))
             .into()
     });
-    KeyBinding::load(key, Box::new(action), predicate, false, None, mapper)
+    KeyBinding::load(key, Box::new(action), predicate, false, None, cx)
         .unwrap_or_else(|e| panic!("key {key}: {e}"))
 }
 
@@ -1877,27 +1924,22 @@ fn binding<A: Action>(
 /// on the current layout, without Shift (Ctrl+Shift+1 is `ctrl-!` on a US
 /// layout, `ctrl-1` on AZERTY), so a plain `ctrl-shift-1` binding never
 /// matches; the mapper spells each binding the way that layout reports it.
-/// macOS reports the key itself, so it keeps the keys as written.
+/// macOS reports the key itself, so it keeps the keys as written: its
+/// mapper changes a key only for key equivalents, which these bindings
+/// don't ask for. `KeyBinding::load` reads the app's mapper itself.
 pub fn bind_keys(cx: &mut App) {
-    // Both arms compile everywhere, so macOS builds check the Windows one.
-    let mapper: std::rc::Rc<dyn PlatformKeyboardMapper> = if cfg!(target_os = "windows") {
-        cx.keyboard_mapper().clone()
-    } else {
-        std::rc::Rc::new(DummyKeyboardMapper)
-    };
-    let mapper = &*mapper;
     let table = table();
     let mut out = Vec::new();
     // Menu-equivalent shims first: the native menu uses the *first* binding
     // of an action when none matches its default context.
     for k in &table {
         if let (Some(mk), Some(make)) = (k.menu_key, k.make) {
-            out.push(make(mk, Some(MENU_ONLY), mapper));
+            out.push(make(mk, Some(MENU_ONLY), cx));
         }
     }
     for k in &table {
         if let Some(make) = k.make {
-            out.push(make(k.key, k.scope.context(), mapper));
+            out.push(make(k.key, k.scope.context(), cx));
         }
     }
     cx.bind_keys(out);
@@ -1991,14 +2033,7 @@ pub fn glyphs(key: &str) -> String {
 }
 
 /// `⌘⇧,` for `cmd-shift-,` on every platform (the documentation site's
-/// shortcut reference describes the macOS app).
-#[cfg_attr(
-    all(target_os = "windows", not(test)),
-    expect(
-        dead_code,
-        reason = "the macOS spelling: Windows uses it in tests only"
-    )
-)]
+/// shortcut reference describes the macOS app; `+list-menus mac` too).
 pub fn mac_glyphs(key: &str) -> String {
     if key.is_empty() {
         return "—".into();
@@ -2164,15 +2199,17 @@ pub const WINDOWS_RESERVED: &[(&str, &str, Option<&str>)] = &[
 ];
 
 /// macOS shortcuts the system (or every Mac app) owns. An entry's action is
-/// the only one of ours allowed on that key (⌘Q is our Quit).
+/// one of ours allowed on that key (⌘Q is our Quit); a key's entries list
+/// all of them (⌘W closes the About window and the main window).
 #[cfg(all(test, not(target_os = "windows")))]
 pub const RESERVED: &[(&str, &str, Option<&str>)] = &[
     ("cmd-q", "Quit", Some("Quit")),
     // The About window's own close.
     ("cmd-w", "Close window", Some("CloseAbout")),
-    ("cmd-h", "Hide app", None),
-    ("cmd-alt-h", "Hide others", None),
-    ("cmd-m", "Minimize", None),
+    ("cmd-w", "Close window", Some("CloseWindow")),
+    ("cmd-h", "Hide app", Some("HideApp")),
+    ("cmd-alt-h", "Hide others", Some("HideOthers")),
+    ("cmd-m", "Minimize", Some("Minimize")),
     ("cmd-tab", "App switcher", None),
     ("cmd-shift-tab", "App switcher", None),
     ("cmd-`", "Cycle windows", None),
@@ -2180,7 +2217,7 @@ pub const RESERVED: &[(&str, &str, Option<&str>)] = &[
     ("ctrl-cmd-space", "Emoji & symbols", None),
     ("cmd-alt-escape", "Force quit", None),
     ("ctrl-cmd-q", "Lock screen", None),
-    ("ctrl-cmd-f", "Full screen", None),
+    ("ctrl-cmd-f", "Full screen", Some("ToggleFullScreen")),
     ("cmd-shift-3", "Screenshot", None),
     ("cmd-shift-4", "Screenshot", None),
     ("cmd-shift-5", "Screenshot", None),
@@ -2201,7 +2238,7 @@ pub const RESERVED: &[(&str, &str, Option<&str>)] = &[
 pub const KEYLESS_BUTTONS: &[&str] = &["Withdraw"];
 
 /// Named keys the native menu does turn into their key equivalent
-/// (gpui-pre-macos `key_to_native`), unlike "enter".
+/// (gpui-pre-macos `key_to_menu_equivalent`), unlike "enter".
 #[cfg(all(test, not(target_os = "windows")))]
 pub const NATIVE_MENU_KEYS: &[&str] = &["backspace"];
 
@@ -2432,7 +2469,7 @@ mod tests {
                     })
                     .filter_map(|b| {
                         let ks = b.keystrokes();
-                        (ks.len() == 1).then(|| ks[0].unparse())
+                        (ks.len() == 1).then(|| ks[0].unparse(cx.platform_info().os))
                     })
                     .map(|s| normalize(&s))
                     .collect::<Vec<_>>()
@@ -2509,13 +2546,13 @@ mod tests {
     #[test]
     fn no_reserved_macos_shortcuts() {
         for k in live() {
-            if let Some((_, what, allowed)) = RESERVED
+            let entries: Vec<_> = RESERVED
                 .iter()
-                .find(|(r, _, _)| normalize(r) == normalize(k.key))
-            {
-                assert_eq!(
-                    Some(k.action),
-                    *allowed,
+                .filter(|(r, _, _)| normalize(r) == normalize(k.key))
+                .collect();
+            if let Some((_, what, _)) = entries.first() {
+                assert!(
+                    entries.iter().any(|(_, _, a)| *a == Some(k.action)),
                     "{} is macOS's {what}; don't bind {} to it",
                     k.key,
                     k.action
@@ -2719,7 +2756,8 @@ mod tests {
                 // Really bound: the key, in the keymap, runs this action.
                 let bound = km.bindings_for_action(&*built).any(|b| {
                     let ks = b.keystrokes();
-                    ks.len() == 1 && normalize(&ks[0].unparse()) == normalize(k.key)
+                    ks.len() == 1
+                        && normalize(&ks[0].unparse(cx.platform_info().os)) == normalize(k.key)
                 });
                 assert!(
                     bound,

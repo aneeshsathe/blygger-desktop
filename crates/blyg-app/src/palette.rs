@@ -22,6 +22,7 @@
 use std::path::Path;
 
 use super::*;
+use crate::a11y::A11y as _;
 use crate::app::extensions::RowAction as ExtAction;
 
 gpui_kit::actions!(
@@ -555,6 +556,7 @@ impl MainView {
         let before = window.focused(cx);
         let input = cx
             .new(|cx| InputState::new(window, cx).placeholder("Type a command, a theme, a post…"));
+        crate::a11y::text_field_in(&input, "palette.field", "Search commands", cx); // HIG 01:A5
         let sub = cx.subscribe_in(
             &input,
             window,
@@ -567,6 +569,7 @@ impl MainView {
             },
         );
         input.update(cx, |s, cx| s.focus(window, cx));
+        crate::a11y::FieldList::PALETTE.opened(shown.len(), cx);
         self.cmd_palette.seq += 1;
         self.cmd_palette.open = Some(Open {
             input,
@@ -604,6 +607,7 @@ impl MainView {
         let Some(open) = self.cmd_palette.open.take() else {
             return;
         };
+        crate::a11y::FieldList::PALETTE.closed(cx);
         // --- preview --- closing without choosing puts the kept one back.
         self.end_preview_from(crate::app::pref_preview::Origin::Palette, window, cx);
         match open.before {
@@ -619,6 +623,8 @@ impl MainView {
             let q = o.input.read(cx).value().to_string();
             o.shown = filter(&o.entries, &q, &recent);
             o.sel = 0;
+            // What the typing found, once it pauses (HIG 01:A7).
+            crate::a11y::FieldList::PALETTE.count(o.shown.len(), cx);
             cx.notify();
         }
         self.palette_preview_selected(window, cx); // --- preview ---
@@ -634,6 +640,9 @@ impl MainView {
             let n = o.shown.len() as isize;
             if n > 0 {
                 o.sel = (o.sel as isize + delta).rem_euclid(n) as usize;
+                // The keyboard stays in the field: say the row (HIG 01:A7).
+                let label = o.entries[o.shown[o.sel]].label.clone();
+                crate::a11y::FieldList::PALETTE.cursor(label, o.sel, o.shown.len(), cx);
             }
             cx.notify();
         }
@@ -731,6 +740,7 @@ impl MainView {
         let p = self.palette;
         let theme = &*self.theme;
         o.input.update(cx, |s, _| s.set_editor_style(p.field()));
+        let shown_n = o.shown.len();
         let mut last_group = "";
         let recent_n = if o.input.read(cx).value().trim().is_empty() {
             self.cmd_palette
@@ -764,8 +774,21 @@ impl MainView {
                 last_group = group;
                 let dim = e.disabled.is_some();
                 let tip = e.disabled.clone();
-                let row = div()
-                    .id(("palette-row", n))
+                // The keyboard is in the field, no ancestor of the rows, so
+                // the highlighted row is only selected (`a11y.rs`, core wave).
+                // Keyed by place: two entries can share an id (two blygs
+                // on one host, an extension's command and macro).
+                let row = crate::a11y::row(("palette.row", n), e.label.clone(), on)
+                    .in_set(n, shown_n)
+                    .ax_disabled(dim)
+                    .when_some(
+                        e.disabled
+                            .clone()
+                            .or_else(|| Some(e.detail.clone()))
+                            .filter(|d| !d.is_empty()),
+                        |d, why| d.aria_description(why),
+                    )
+                    .when_some(e.key.clone(), |d, k| d.aria_keyshortcuts(k))
                     .debug_selector(move || format!("palette-row-{n}"))
                     .flex()
                     .items_center()
@@ -777,7 +800,7 @@ impl MainView {
                     .when(on, |d| d.bg(p.pick()))
                     .when(!on, |d| d.hover(|s| s.bg(p.hover())))
                     .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
-                        let keep = crate::keymap::secondary_held(&ev.modifiers());
+                        let keep = crate::keymap::secondary_held(&ev.modifiers(), cx);
                         if let Some(e) = this
                             .cmd_palette
                             .open
@@ -839,8 +862,7 @@ impl MainView {
                 .child(kbd(k))
                 .child(l)
         };
-        let card = div()
-            .id("palette")
+        let card = crate::a11y::dialog("palette.dialog", "Command palette")
             .debug_selector(|| "palette".into())
             .occlude()
             .w(px(560.))
@@ -882,8 +904,7 @@ impl MainView {
                     .child(gpui_kit::base::input::Input::new(&o.input)),
             )
             .child(
-                div()
-                    .id("palette-rows")
+                crate::a11y::list("palette.list", "Commands")
                     .max_h(px(380.))
                     .overflow_y_scroll()
                     .flex()

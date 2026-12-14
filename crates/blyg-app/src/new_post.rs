@@ -80,10 +80,8 @@ impl MainView {
         self.new_post_sync_selection();
         // Edit first, so focusing the editor never runs the omnibar's create.
         self.mode = Mode::Edit;
-        self.editor.update(cx, |s, cx| {
-            s.set_placeholder(placeholder(flavor), window, cx);
-            s.focus(window, cx);
-        });
+        self.set_editor_placeholder(placeholder(flavor), window, cx);
+        self.editor.update(cx, |s, cx| s.focus(window, cx));
         self.serendipity_offer(cx); // --- serendipity ---
         cx.notify();
     }
@@ -166,8 +164,7 @@ impl MainView {
         let Some(np) = self.new_post.take() else {
             return;
         };
-        self.editor
-            .update(cx, |s, cx| s.set_placeholder("", window, cx));
+        self.set_editor_placeholder("", window, cx);
         let Some(id) = np.id else {
             return;
         };

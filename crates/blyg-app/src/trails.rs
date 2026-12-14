@@ -33,6 +33,7 @@ use blyg_core::{ReadingItem, Trail, TrailStop};
 use super::reading::sources_vm::{Entry, Source};
 use super::reading::{View, vm as rvm};
 use super::*;
+use crate::a11y::A11y as _;
 
 gpui_kit::actions!(blygger, [PublishTrail]);
 
@@ -333,6 +334,11 @@ impl MainView {
             }
         };
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+        let name = match &ask {
+            Ask::Why { .. } => "Why this stop is here",
+            Ask::Name { .. } => "The new trail's name",
+        };
+        crate::a11y::text_field_in(&input, "trails.field", name, cx); // HIG 01:A5
         if let Ask::Why { index } = &ask
             && let Some(s) = self.reading.trails.current_stops().get(*index)
             && !s.why.is_empty()
@@ -679,7 +685,7 @@ impl MainView {
                                 ),
                         )
                         .when_some(s.error.clone(), |d, e| {
-                            d.child(div().mt(px(6.)).text_color(p.over).child(e))
+                            d.child(div().mt(px(6.)).text_color(p.over_text()).child(e))
                         })
                         .child(
                             div()
@@ -745,8 +751,13 @@ impl MainView {
             } else {
                 s.title.clone().unwrap_or_default().into()
             };
-            div()
-                .id(("trail-stop", i))
+            let withdrawn = s.withdrawn;
+            crate::a11y::button(
+                ("trails.stop", i),
+                format!("Stop {}: {label}", i + 1),
+            )
+            .in_set(i, stops.len())
+            .ax_disabled(withdrawn)
                 .flex_none()
                 .flex()
                 .items_center()
@@ -761,8 +772,7 @@ impl MainView {
                 .child(div().text_color(p.muted).child(format!("{}", i + 1)))
                 .child(label)
                 .child(
-                    div()
-                        .id(("trail-stop-x", i))
+                    crate::a11y::button(("trails.remove-stop", i), format!("Remove stop {}", i + 1))
                         .text_color(p.muted)
                         .hover(|h| h.text_color(p.ink))
                         .child("×")
@@ -772,11 +782,12 @@ impl MainView {
                         })),
                 )
                 .tooltip(move |_, cx| cx.new(|_| super::reading::Tip(tip.to_string())).into())
-                .when(!s.withdrawn, |d| {
-                    d.on_click(cx.listener(move |this, _, window, cx| {
+                // A withdrawn stop opens nothing.
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if !withdrawn {
                         this.open_stop(key.clone(), window, cx)
-                    }))
-                })
+                    }
+                }))
                 .on_drag(drag, |d, _, _, cx| cx.new(|_| d.clone()))
                 .drag_over::<DraggedStop>(move |s, _, _, _| s.border_color(p.accent))
                 .on_drop(cx.listener(move |this, d: &DraggedStop, _, cx| {
@@ -815,21 +826,26 @@ impl MainView {
                 .text_size(px(12.))
                 .text_color(p.ink)
                 .child(
-                    div()
-                        .id("trail-name")
-                        .flex_none()
-                        .cursor_pointer()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .hover(|h| h.text_color(p.accent_text()))
-                        .child(match t {
-                            Some(t) => format!("{GLYPH} trail {}", t.name),
-                            None => format!("{GLYPH} new trail"),
-                        })
-                        .tooltip(|_, cx| {
-                            cx.new(|_| super::reading::Tip("Click: the next trail".into()))
-                                .into()
-                        })
-                        .on_click(cx.listener(|this, _, _, cx| this.next_trail(cx))),
+                    crate::a11y::button(
+                        "trails.next",
+                        match t {
+                            Some(t) => format!("Trail {}: the next trail", t.name),
+                            None => "New trail: the next trail".to_string(),
+                        },
+                    )
+                    .flex_none()
+                    .cursor_pointer()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .hover(|h| h.text_color(p.accent_text()))
+                    .child(match t {
+                        Some(t) => format!("{GLYPH} trail {}", t.name),
+                        None => format!("{GLYPH} new trail"),
+                    })
+                    .tooltip(|_, cx| {
+                        cx.new(|_| super::reading::Tip("Click: the next trail".into()))
+                            .into()
+                    })
+                    .on_click(cx.listener(|this, _, _, cx| this.next_trail(cx))),
                 )
                 .child(
                     div()

@@ -24,7 +24,7 @@ pub(crate) mod publish;
 /// Declares the kinds: the private enum (one boxed variant per kind), the
 /// slot's dispatch `view`, and each kind's typed access ([`SheetKind`]).
 macro_rules! sheets {
-    ($($(#[$m:meta])* $name:ident($ty:ty),)*) => {
+    ($($(#[$m:meta])* $name:ident($ty:ty) = $title:literal,)*) => {
         enum Sheet {
             $($(#[$m])* $name(Box<$ty>),)*
         }
@@ -35,6 +35,20 @@ macro_rules! sheets {
                 match self {
                     $(Sheet::$name(s) => &**s,)*
                 }
+            }
+
+            /// What a screen reader calls it (HIG 01:A4): the kind's own
+            /// title, else the registry's.
+            fn title(&self) -> SharedString {
+                match self {
+                    $(Sheet::$name(s) => s.title().unwrap_or($title.into()),)*
+                }
+            }
+
+            /// What a screen reader reads after the title: a confirm
+            /// sheet's body copy.
+            fn description(&self) -> Option<SharedString> {
+                self.view().description()
             }
         }
 
@@ -67,41 +81,41 @@ macro_rules! sheets {
 }
 
 sheets! {
-    Publish(publish::PublishSheet),
+    Publish(publish::PublishSheet) = "Publish",
     /// Publishing labelled links to a blyg below studio 0.47.
-    HeldLabels(publish::HeldLabelsSheet),
+    HeldLabels(publish::HeldLabelsSheet) = "Publish labelled links",
     /// --- tangle --- a thread's spans would publish new items: confirm.
-    Tangle(publish::TangleSheet),
-    Conflict(conflict::ConflictSheet),
+    Tangle(publish::TangleSheet) = "Publish the thread",
+    Conflict(conflict::ConflictSheet) = "This post was also edited elsewhere",
     /// Not a sheet: the Settings page over the whole window.
-    Settings(super::settings_page::SettingsSheet),
-    Connect(connect::ConnectSheet),
-    Disconnect(connect::DisconnectSheet),
+    Settings(super::settings_page::SettingsSheet) = "Settings",
+    Connect(connect::ConnectSheet) = "Connect your blyg",
+    Disconnect(connect::DisconnectSheet) = "Disconnect",
     // --- delete & withdraw --- (discard.rs)
-    DeleteDraft(super::discard::DeleteDraftSheet),
-    Withdraw(super::discard::WithdrawSheet),
-    DiscardChanges(super::discard::DiscardChangesSheet),
+    DeleteDraft(super::discard::DeleteDraftSheet) = "Delete draft",
+    Withdraw(super::discard::WithdrawSheet) = "Withdraw",
+    DiscardChanges(super::discard::DiscardChangesSheet) = "Discard changes",
     // --- browser macros --- (browser/automation)
-    MacroPreview(super::browser::automation::PreviewSheet),
-    MacroPost(super::browser::automation::PostSheet),
+    MacroPreview(super::browser::automation::PreviewSheet) = "Macro preview",
+    MacroPost(super::browser::automation::PostSheet) = "Post from the browser",
     // --- blyg switcher ---
-    Blygs(super::switcher::BlygSheet),
+    Blygs(super::switcher::BlygSheet) = "Switch blyg",
     // --- shelf ---
-    Shelf(super::shelf::ShelfSheet),
+    Shelf(super::shelf::ShelfSheet) = "Saved",
     // --- access-ai ---
-    ClientAccess(super::access::ClientAccessSheet),
-    ServerAi(super::server_ai::ServerAiSheet),
-    Dictionary(super::server_ai::dictionary::DictionarySheet), // --- dictionary ---
+    ClientAccess(super::access::ClientAccessSheet) = "Client access",
+    ServerAi(super::server_ai::ServerAiSheet) = "AI on your blyg",
+    Dictionary(super::server_ai::dictionary::DictionarySheet) = "Dictionary", // --- dictionary ---
     // --- contacts ---
-    Contacts(super::reading::contacts::ContactsSheet),
+    Contacts(super::reading::contacts::ContactsSheet) = "Contacts",
     // --- upkeep ---
-    StaleQuotes(super::upkeep::StaleSheet),
-    Signals(super::upkeep::SignalsSheet),
-    AltText(super::upkeep::AltSheet),
+    StaleQuotes(super::upkeep::StaleSheet) = "Stale quotes",
+    Signals(super::upkeep::SignalsSheet) = "Signals",
+    AltText(super::upkeep::AltSheet) = "Alt text",
     // --- syndication ---
-    Copies(super::syndication::CopiesSheet),
+    Copies(super::syndication::CopiesSheet) = "Copies",
     /// --- studio 0.71 --- ⌘G on the blyg: links it couldn't read.
-    TkCheckpoint(super::ai_view::checkpoint::TkCheckpointSheet),
+    TkCheckpoint(super::ai_view::checkpoint::TkCheckpointSheet) = "Links it could not read",
 }
 
 /// What a sheet draws.
@@ -128,6 +142,16 @@ pub(crate) trait SheetView {
     /// Its text fields, which follow the theme's field style.
     fn inputs(&self) -> Vec<&Entity<InputState>> {
         Vec::new()
+    }
+    /// Its title, when it changes with its state (the registry has the
+    /// usual one).
+    fn title(&self) -> Option<SharedString> {
+        None
+    }
+    /// Its body copy, for a sheet that asks a question (the dialog's
+    /// description, HIG 01:A4).
+    fn description(&self) -> Option<SharedString> {
+        None
     }
     /// What ⌘⏎ does; `None`: nothing (it never publishes under a sheet).
     fn submit(&self) -> Option<Submit> {
@@ -236,6 +260,23 @@ impl Kit<'_> {
             .child(label)
     }
 
+    /// [`Kit::key_hint`]'s look on a control the caller made, so a click
+    /// target has its role and name (HIG 01:A6):
+    /// `a11y::button("sheet.delete", "Delete").map(|d| kit.key_button(d, "⏎", "delete"))`.
+    pub(crate) fn key_button(
+        &self,
+        d: Stateful<Div>,
+        k: &'static str,
+        label: &'static str,
+    ) -> Stateful<Div> {
+        d.flex()
+            .items_center()
+            .gap(px(5.))
+            .cursor_pointer()
+            .child(self.kbd(k))
+            .child(label)
+    }
+
     pub(crate) fn keys_row(&self, items: Vec<Div>) -> Div {
         div()
             .mt(px(12.))
@@ -301,9 +342,9 @@ impl MainView {
                 .flex()
                 .justify_center()
                 .items_start()
-                .child(
-                    div()
-                        .id("sheet")
+                .child(crate::app::delight::sheet_in(
+                    crate::a11y::dialog("sheet.dialog", sheet.title())
+                        .when_some(sheet.description(), |d, s| d.aria_description(s))
                         .debug_selector(|| "sheet".into())
                         .occlude()
                         .w(px(width))
@@ -319,14 +360,10 @@ impl MainView {
                         .py(px(16.))
                         .font_family(ui_font.clone())
                         .text_size(px(13.))
-                        .child(content)
-                        .with_animation(
-                            ("sheet-in", generation),
-                            Animation::new(std::time::Duration::from_millis(220))
-                                .with_easing(ease_out_quint()),
-                            |d, t| d.mt(px(-240.0 * (1.0 - t))).opacity(t.min(1.0) * 0.4 + 0.6),
-                        ),
-                )
+                        .child(content),
+                    ("sheet-in", generation),
+                    "sheet",
+                ))
                 .into_any_element(),
         )
     }

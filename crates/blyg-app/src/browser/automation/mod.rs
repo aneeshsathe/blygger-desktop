@@ -35,6 +35,7 @@ pub use runner::{MacroRun, Outcome, PostChoice};
 use self::js::{Op, Reply};
 use self::runner::{Confirm, Pacing, Page, Preview};
 use super::surface::PageState;
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 
 /// How long one in-page operation may take to answer.
@@ -164,6 +165,10 @@ impl crate::app::sheet::SheetView for PostSheet {
         cx: &mut Context<crate::app::MainView>,
     ) -> crate::app::sheet::Shown {
         v.render_macro_post(self, cx).into()
+    }
+
+    fn title(&self) -> Option<SharedString> {
+        Some(format!("Post this to {}?", self.info.site).into())
     }
 }
 
@@ -645,6 +650,7 @@ impl MainView {
         let editor = cx.new(|cx| {
             let mut s = TextareaState::new(window, cx).soft_wrap(true);
             s.set_value(text, window, cx);
+            crate::a11y::text_field(&mut s, "macro.text", "Text to post");
             s
         });
         self._subs.push(cx.subscribe_in(
@@ -826,7 +832,7 @@ impl MainView {
             .trim_start_matches("https://")
             .trim_start_matches("http://")
             .to_string();
-        let body = div()
+        let body = crate::a11y::sheet_body("macro.preview")
             .key_context(SHEET_CONTEXT)
             .on_action(cx.listener(|this, _: &MacroContinue, window, cx| {
                 this.macro_preview_answer(true, window, cx)
@@ -903,8 +909,8 @@ impl MainView {
                     .gap(px(14.))
                     .text_color(p.muted)
                     .child(
-                        sheet_key(theme, crate::keymap::hint("⌘⏎"), "continue")
-                            .id("macro-continue")
+                        crate::a11y::button("macro.continue", "Continue")
+                            .map(|d| sheet_key_in(d, theme, crate::keymap::hint("⌘⏎"), "continue"))
                             .debug_selector(|| "macro-continue".into())
                             .cursor_pointer()
                             .text_color(p.over_text())
@@ -913,8 +919,8 @@ impl MainView {
                             })),
                     )
                     .child(
-                        sheet_key(theme, "esc", "cancel")
-                            .id("macro-cancel")
+                        crate::a11y::button("macro.cancel", "Cancel")
+                            .map(|d| sheet_key_in(d, theme, "esc", "cancel"))
                             .debug_selector(|| "macro-cancel".into())
                             .cursor_pointer()
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -939,7 +945,7 @@ impl MainView {
         } else {
             info.read_back.clone()
         };
-        let body = div()
+        let body = crate::a11y::sheet_body("macro.post-sheet")
             .key_context(SHEET_CONTEXT)
             .track_focus(&s.focus)
             .on_action(cx.listener(|this, _: &MacroPost, window, cx| {
@@ -958,7 +964,7 @@ impl MainView {
             .child(
                 div()
                     .mb(px(8.))
-                    .text_color(if info.differs { p.warn } else { p.muted })
+                    .text_color(if info.differs { p.warn_text() } else { p.muted })
                     .line_height(relative(1.45))
                     .child(if info.differs {
                         "The box holds something other than the text you previewed. Check it \
@@ -983,7 +989,7 @@ impl MainView {
                     } else {
                         p.panel()
                     })
-                    .text_color(if info.differs { p.warn } else { p.ink })
+                    .text_color(if info.differs { p.warn_text() } else { p.ink })
                     .whitespace_normal()
                     .line_height(relative(1.45))
                     .child(shown),
@@ -996,8 +1002,8 @@ impl MainView {
                     .gap(px(14.))
                     .text_color(p.muted)
                     .child(
-                        sheet_key(theme, "⏎", "post")
-                            .id("macro-post")
+                        crate::a11y::button("macro.post", "Post")
+                            .map(|d| sheet_key_in(d, theme, "⏎", "post"))
                             .debug_selector(|| "macro-post".into())
                             .cursor_pointer()
                             .text_color(p.over_text())
@@ -1006,8 +1012,7 @@ impl MainView {
                             })),
                     )
                     .child(
-                        div()
-                            .id("macro-myself")
+                        crate::a11y::button("macro.myself", "I'll click Post myself")
                             .debug_selector(|| "macro-myself".into())
                             .cursor_pointer()
                             .child("I'll click Post myself")
@@ -1016,8 +1021,8 @@ impl MainView {
                             })),
                     )
                     .child(
-                        sheet_key(theme, "esc", "cancel")
-                            .id("macro-post-cancel")
+                        crate::a11y::button("macro.post-cancel", "Cancel")
+                            .map(|d| sheet_key_in(d, theme, "esc", "cancel"))
                             .debug_selector(|| "macro-post-cancel".into())
                             .cursor_pointer()
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -1065,8 +1070,8 @@ impl MainView {
         }
         let p = self.palette.on_status();
         Some(
-            div()
-                .id("macro-folded")
+            crate::a11y::button("macro.folded", "A macro is running: show the browser pane")
+                .shortcut_of("ToggleBrowser")
                 .debug_selector(|| "macro-folded".into())
                 .flex()
                 .items_center()
@@ -1095,10 +1100,15 @@ impl MainView {
     }
 }
 
-/// A key and what it does, as the other sheets show them.
-fn sheet_key(theme: &crate::theme::Theme, k: &'static str, label: &'static str) -> Div {
-    div()
-        .flex()
+/// A key and what it does, as the other sheets show them, drawn in `d`
+/// (a button the call site built).
+fn sheet_key_in<E: Styled + ParentElement>(
+    d: E,
+    theme: &crate::theme::Theme,
+    k: &'static str,
+    label: &'static str,
+) -> E {
+    d.flex()
         .items_center()
         .gap(px(5.))
         .child(

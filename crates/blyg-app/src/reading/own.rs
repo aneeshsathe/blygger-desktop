@@ -31,6 +31,7 @@
 //! Posts view's chips have no Fork.
 
 use blyg_core::{Item, ReadingItem, RemoteRef, RemoteVersion, SubId, Version};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::vm::{self, Key};
@@ -474,7 +475,8 @@ impl MainView {
                 Some(k) => format!("{}  {k}", chip.tip),
                 None => chip.tip,
             };
-            self.chip(format!("own-act-{id}"), chip.label)
+            crate::a11y::button(format!("own.act-{id}"), chip.label.clone())
+                .map(|d| self.chip_on(d, chip.label))
                 .debug_selector(move || format!("own-act-{id}"))
                 .tooltip(move |_, cx| cx.new(|_| super::Tip(tip.clone())).into())
                 .on_click(cx.listener(move |this, _, window, cx| {
