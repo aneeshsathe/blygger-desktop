@@ -1,12 +1,18 @@
 section: Fixed
 
-- **Links Burrow writes: an address or a title from outside stays in its
-  one link.** A quote's source line (`> — [title](address)`), a link
-  captured from the omnibar, a pasted link and a mention take addresses
-  from feeds, pages and other apps. A space, a line break, `<`, `>`, a
-  backslash or a backtick in one ended the link early and left the rest
-  of it in your note as Markdown, a link of its own included. Those
-  characters are now percent-encoded (`%20`, `%3E`, …); a well-formed
-  address is written as it was. A `<` in a page's title is escaped, so
-  `<https://…>` there no longer becomes a second link inside the first
-  (`crates/blyg-app/src/vm.rs`, in the app and the web app alike).
+- **Links to someone else's address: the address and the title stay in
+  their one link.** A quote's source line (`> — [title](address)`), a
+  pinned version's quote, a link captured from the omnibar (in the app
+  and the web app), the browser's link for your notes and a mention all
+  take an address and a name from a feed, a page or another blyg. A
+  space, a line break, `<`, `>`, a backslash, a backtick or a `$` in
+  either could end the link early and leave the rest in your note as
+  Markdown, a link of its own included, and an entity such as `&copy;` in
+  an address was decoded. In those links the address now has those
+  characters percent-encoded (`%20`, `%3E`, …) or, for `$` and `&`,
+  backslash-escaped, so the link goes where the address said; other
+  addresses are written as they were. The title is shown as written:
+  `<https://…>`, `*`, `_`, `~`, `^`, `=`, `$` and `&` in it no longer
+  become a second link, emphasis, maths or an entity
+  (`crates/blyg-app/src/vm.rs`). A link you paste over your own words
+  keeps your words' Markdown.

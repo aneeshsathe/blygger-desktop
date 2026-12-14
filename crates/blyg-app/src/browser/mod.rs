@@ -235,25 +235,9 @@ pub fn blocking_applies_in_run(
 }
 
 /// `[title](url)` for the notes drawer (and, for now, the clipboard).
+/// The page's title and address are the site's: [`crate::vm::markdown_link`].
 pub fn notes_link(title: &str, url: &str) -> String {
-    let title = title.trim();
-    let title = if title.is_empty() { url } else { title };
-    let mut t = String::with_capacity(title.len());
-    for c in title.chars() {
-        match c {
-            '[' | ']' | '\\' => {
-                t.push('\\');
-                t.push(c);
-            }
-            '\n' | '\r' => t.push(' '),
-            c => t.push(c),
-        }
-    }
-    let u = url
-        .replace(' ', "%20")
-        .replace('(', "%28")
-        .replace(')', "%29");
-    format!("[{t}]({u})")
+    crate::vm::markdown_link(title, url)
 }
 
 /// What the address field shows when it isn't being edited: the title, or

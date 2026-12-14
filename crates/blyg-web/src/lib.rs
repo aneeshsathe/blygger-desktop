@@ -666,7 +666,7 @@ impl Burrow {
             }
             // --- capture --- no page fetch here: the address is its own text.
             EnterAction::LinkFragment(url) => {
-                let id = self.create_draft(&format!("[{url}]({url})"), now_ms);
+                let id = self.create_draft(&crate::vm::markdown_link("", &url), now_ms);
                 json(&Outcome::Create { id })
             }
             EnterAction::Nothing => json(&Outcome::Nothing),

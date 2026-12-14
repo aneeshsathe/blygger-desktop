@@ -684,7 +684,10 @@ pub fn quote_pinned(text: &str, host: &str, version: u32, pin_url: Option<&str>)
         .join("\n");
     out.push_str("\n>\n> — ");
     match pin_url {
-        Some(u) => out.push_str(&format!("[{host} · 📌 v{version}]({u})")),
+        Some(u) => out.push_str(&crate::app::notes::link(
+            &format!("{host} · 📌 v{version}"),
+            u,
+        )),
         None => out.push_str(&format!("{host} · 📌 v{version}")),
     }
     out

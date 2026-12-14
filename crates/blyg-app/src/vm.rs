@@ -1146,37 +1146,62 @@ pub fn escape_link_text(text: &str) -> String {
     text.replace('[', "\\[").replace(']', "\\]")
 }
 
-/// `[title](url)`: backslashes, brackets, backticks and `<` in the title
-/// escaped, whitespace (newlines too) folded, the destination made safe
-/// by [`link_destination`] ([`escape_link_text`]). An empty title shows
-/// the URL, escaped the same way. A backtick is escaped because a code
-/// span outranks the link: one in the title pairs with one in the
-/// address, and the address after it becomes Markdown. A `<` is escaped
-/// so `<http://…>` in a page's title isn't an autolink inside the link.
-/// The quotes' source lines in both front ends (`notes::link`, blyg-web's
-/// `app::notes::link`).
+/// `[title](url)` for a title and an address from outside (a page's, a
+/// feed's, an author's): whitespace in the title (newlines too) folded,
+/// and every character of the renderer's inline syntax backslash-escaped
+/// ([`escape_outside_title`]), so the title reads as itself; the
+/// destination made safe by [`link_destination`]. An empty title shows the
+/// URL, escaped the same way. A backtick or a `$` is escaped because a code
+/// span or inline math outranks the link: one in the title pairs with one
+/// in the address, and the address after it becomes Markdown. A `<` is
+/// escaped so `<http://…>` in a page's title isn't an autolink inside the
+/// link. The quotes' source lines in both front ends (`notes::link`,
+/// blyg-web's `app::notes::link`), the mention, the browser's notes link
+/// and the web app's link fragment.
 pub fn markdown_link(title: &str, url: &str) -> String {
     let fold = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
     let t = match fold(title) {
         t if t.is_empty() => fold(url),
         t => t,
     };
-    let t = t.replace('\\', "\\\\");
     format!(
         "[{}]({})",
-        escape_link_text(&t).replace('`', "\\`").replace('<', "\\<"),
+        escape_outside_title(&t),
         link_destination(url.trim())
     )
+}
+
+/// A title that isn't the user's Markdown, as link text that reads as
+/// itself: a backslash before every character the renderer's inline rules
+/// start on (brackets, backslash, backtick, `<`, emphasis, `~sub~`,
+/// `^sup^`, `==mark==`, `$math$`, `&entities;`). The user's own link text
+/// keeps its Markdown ([`escape_link_text`]).
+fn escape_outside_title(title: &str) -> String {
+    let mut out = String::with_capacity(title.len() + 8);
+    for c in title.chars() {
+        if matches!(
+            c,
+            '\\' | '[' | ']' | '`' | '<' | '*' | '_' | '~' | '^' | '=' | '$' | '&'
+        ) {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
 }
 
 /// A link destination for `(…)`: what could end it early percent-encoded,
 /// then wrapped in `<…>` when it has parentheses. Encoded: `<` and `>` (a
 /// `<…>` destination ends at the first `>`), `\` (it escapes the close), a
 /// backtick (a code span outranks the link), and whitespace and control
-/// characters (a space or a line break ends the destination). The rest,
-/// an `%XX` already there included, is kept byte for byte, so a well-formed
-/// address comes out as it went in. The address may be anyone's: a feed's
-/// link, a page's, one pasted into the omnibar.
+/// characters (a space or a line break ends the destination). `$` and `&`
+/// are backslash-escaped instead (`\$`, `\&`): a `$` can pair with one in
+/// the link's text as inline math, and `&copy;` would be decoded as an
+/// entity; the escape leaves the `href` as the address wrote them. The
+/// rest, an `%XX` already there included, is written as it was, so a
+/// well-formed address without `$` or `&` comes out byte for byte, and one
+/// with them reaches the `href` unchanged. The address may be anyone's: a
+/// feed's link, a page's, one pasted into the omnibar.
 pub fn link_destination(url: &str) -> String {
     let mut out = String::with_capacity(url.len());
     for c in url.chars() {
@@ -1185,6 +1210,9 @@ pub fn link_destination(url: &str) -> String {
             for b in c.encode_utf8(&mut buf).bytes() {
                 out.push_str(&format!("%{b:02X}"));
             }
+        } else if matches!(c, '$' | '&') {
+            out.push('\\');
+            out.push(c);
         } else {
             out.push(c);
         }
