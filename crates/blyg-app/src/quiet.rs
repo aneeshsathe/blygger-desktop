@@ -145,18 +145,14 @@ impl MainView {
         let p = self.palette;
         let theme = &*self.theme;
         let chip = |id: &'static str, label: &'static str, on: bool| {
-            crate::a11y::radio(
-                ElementId::Name(format!("settings.{id}").into()),
-                format!("Quiet writing: {label}"),
-                on,
-            )
-            .debug_selector(move || id.into())
-            .px(px(10.))
-            .py(px(3.))
-            .map(|d| crate::theme_ext::chip(d, theme, on))
-            .cursor_pointer()
-            .hover(|s| s.border_color(p.accent).bg(p.hover()))
-            .child(label)
+            crate::a11y::radio(ElementId::Name(format!("settings.{id}").into()), label, on)
+                .debug_selector(move || id.into())
+                .px(px(10.))
+                .py(px(3.))
+                .map(|d| crate::theme_ext::chip(d, theme, on))
+                .cursor_pointer()
+                .hover(|s| s.border_color(p.accent).bg(p.hover()))
+                .child(label)
         };
         use crate::app::settings_page::{note, radios, row};
         let quiet = on(cx);

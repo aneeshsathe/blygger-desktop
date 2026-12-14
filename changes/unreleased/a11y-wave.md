@@ -19,11 +19,13 @@ section: Added
     open, and their triangles are now 20 pt to click.
   - **Sheets and choices.** Sheets, dialogs and the windows of their own
     (the palettes, the Site sheet, profiles, onboarding, What's new) are
-    dialogs named by their titles; a confirm sheet's dialog carries its
-    question. Choices of one among several (Settings' layout, fonts,
-    theme and its slot, Buttons, Quiet writing, Serendipity, Sounds; a
-    Site theme or typeface; what Nearby matches; the Connect sheet's way
-    of signing in) are radio buttons; an on/off option is a checkbox or a
+    dialogs named by their titles, said once; a confirm sheet's dialog
+    carries its question. Choices of one among several (Settings' layout, fonts,
+    theme and its slot, Buttons, Quiet writing, Serendipity, Sounds, the
+    reader order, read marks and the changelog's display; Stream or
+    Reader; the Feed's order; a post's responses on its page; a Site
+    theme or typeface; what Nearby matches; the Connect sheet's way of
+    signing in) are radio buttons; an on/off option is a checkbox or a
     switch; disabled controls are marked so; the sync state is a status.
   - **Fields.** Every text field has a name (its caption, or what it's
     for) and a stable identifier, and a key, token or password typed into

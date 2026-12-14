@@ -601,24 +601,16 @@ impl MainView {
     pub(super) fn render_flow_settings(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette;
         let theme = &*self.theme;
+        // Named bare: its group says Serendipity or Sounds.
         let chip = |id: &'static str, label: &'static str, on: bool| {
-            let group = if id.starts_with("seren") {
-                "Serendipity"
-            } else {
-                "Sounds"
-            };
-            crate::a11y::radio(
-                ElementId::Name(format!("settings.{id}").into()),
-                format!("{group}: {label}"),
-                on,
-            )
-            .debug_selector(move || id.into())
-            .px(px(10.))
-            .py(px(3.))
-            .map(|d| crate::theme_ext::chip(d, theme, on))
-            .cursor_pointer()
-            .hover(|s| s.border_color(p.accent).bg(p.hover()))
-            .child(label)
+            crate::a11y::radio(ElementId::Name(format!("settings.{id}").into()), label, on)
+                .debug_selector(move || id.into())
+                .px(px(10.))
+                .py(px(3.))
+                .map(|d| crate::theme_ext::chip(d, theme, on))
+                .cursor_pointer()
+                .hover(|s| s.border_color(p.accent).bg(p.hover()))
+                .child(label)
         };
         let row =
             |label: &'static str, content: Div| crate::app::settings_page::row(&p, label, content);
@@ -645,7 +637,10 @@ impl MainView {
                     .flex_col()
                     .gap(px(6.))
                     .child(
-                        crate::app::settings_page::radios("settings.serendipity", "Serendipity")
+                        crate::a11y::radio_group("settings.serendipity", "Serendipity")
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(6.))
                             .children(seren),
                     )
                     .child(note(crate::keymap::hint(
@@ -659,7 +654,10 @@ impl MainView {
                     .flex_col()
                     .gap(px(6.))
                     .child(
-                        crate::app::settings_page::radios("settings.sounds", "Sounds")
+                        crate::a11y::radio_group("settings.sounds", "Sounds")
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(6.))
                             .child(
                                 chip("sounds-off", "Off", !sounds).on_click(
                                     cx.listener(|this, _, _, cx| this.set_sounds(false, cx)),

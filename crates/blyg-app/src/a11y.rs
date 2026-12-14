@@ -160,7 +160,7 @@ fn control(id: impl Into<ElementId>, role: Role, label: impl Into<SharedString>)
     let label = label.into();
     debug_assert!(
         names_something(&label),
-        "a11y: the label {label:?} names nothing (it needs a letter, a digit or an emoji)"
+        "a11y: the label {label:?} names nothing (it needs a letter or a digit: a glyph or an emoji alone names nothing)"
     );
     node(id, role, label)
 }
@@ -624,8 +624,9 @@ pub fn keyed(name: &'static str, key: impl std::fmt::Display) -> ElementId {
 /// or [`text_field_in`] just after), and after `.masked(..)` and
 /// `.placeholder(..)`: it reads both then. A field masked at that moment (a
 /// key, a token, a password) never gives its value (`value_exposed(false)`),
-/// even after its eye shows it in the clear. A field whose caption changes
-/// (the Connect sheet's token or password) is named again when it does.
+/// even after its eye shows it in the clear. A field whose caption or
+/// placeholder changes (the Connect sheet's token, the post's editor) is
+/// named again when it does.
 pub fn text_field<M: gpui_kit::base::input::InputModeKind>(
     state: &mut gpui_kit::base::input::InputBaseState<M>,
     id: &str,

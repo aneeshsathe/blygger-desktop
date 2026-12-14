@@ -478,18 +478,6 @@ impl MainView {
     }
 }
 
-/// A preview row's name, before its option's in a chip's name.
-fn row_name(r: Row) -> &'static str {
-    match r {
-        Row::WritingFont => "Writing font",
-        Row::UiFont => "Interface font",
-        Row::Size => "Text size",
-        Row::Theme => "Theme",
-        Row::CountRead => "Count as read",
-        Row::Background => "Background",
-    }
-}
-
 /// Under the specimen: how to try an option, as this platform names keys.
 pub(crate) const TRY_HINT: crate::platform_text::Text = crate::platform_text::ui_text_per_platform(
     "Rest the pointer on an option, or use ⇥ and the arrow keys, to try it on the whole \
@@ -551,7 +539,8 @@ impl MainView {
                          on: bool,
                          family: Option<&'static str>,
                          swatch: Option<AnyElement>| {
-            let name = format!("{}: {label}", row_name(row));
+            // Bare: its group (`radios`) says the row.
+            let name = label.clone();
             let focused = cursor
                 .as_ref()
                 .is_some_and(|(r, c)| *r == row && *c == pick);
@@ -772,7 +761,8 @@ impl MainView {
             .flex_col()
             .gap(px(6.))
             .child(
-                chips()
+                // The row as it was (`chips`), now the slot's radio group.
+                radios("settings.theme-slot", "Theme for")
                     .child(
                         div()
                             .w(px(52.))
@@ -781,11 +771,8 @@ impl MainView {
                             .text_color(p.muted)
                             .child("For"),
                     )
-                    .child(
-                        radios("settings.theme-slot", "Theme for")
-                            .child(slot_chip(false))
-                            .child(slot_chip(true)),
-                    ),
+                    .child(slot_chip(false))
+                    .child(slot_chip(true)),
             )
             .child(note(&p, slot_note))
             .child(themes);
