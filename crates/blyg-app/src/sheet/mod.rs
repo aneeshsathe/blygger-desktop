@@ -344,6 +344,7 @@ impl MainView {
                 .items_start()
                 .child(crate::app::delight::sheet_in(
                     crate::a11y::dialog("sheet.dialog", sheet.title())
+                        .track_focus(&self.tab.sheet) // --- tab order --- ⇥ stays in
                         .when_some(sheet.description(), |d, s| d.aria_description(s))
                         .debug_selector(|| "sheet".into())
                         .occlude()

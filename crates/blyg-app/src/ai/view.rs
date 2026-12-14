@@ -1862,6 +1862,7 @@ impl MainView {
                         .flex_col()
                         .child(
                             crate::a11y::dialog("ai.sheet", title)
+                                .track_focus(&self.tab.ai) // --- tab order --- ⇥ stays in
                                 .occlude()
                                 .min_h_0()
                                 .track_scroll(&self.ai.scroll)

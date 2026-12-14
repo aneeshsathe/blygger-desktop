@@ -856,6 +856,7 @@ impl MainView {
                 .child(l)
         };
         let card = crate::a11y::dialog("palette.dialog", "Command palette")
+            .track_focus(&self.tab.palette) // --- tab order --- ⇥ stays in
             .debug_selector(|| "palette".into())
             .occlude()
             .w(px(560.))

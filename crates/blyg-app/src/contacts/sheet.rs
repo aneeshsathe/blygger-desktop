@@ -33,9 +33,18 @@ impl MainView {
                     cx.stop_propagation();
                     this.cancel_contact_form(window, cx);
                 }))
-                .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
-                    this.contacts_key(ev, window, cx)
+                .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
+                    this.contacts_key(ev, cx)
                 }))
+                // --- tab order --- ⇥ / ⇧⇥ between the form's fields.
+                .on_action(cx.listener(|this, _: &crate::app::tab_order::FocusNext, window, cx| {
+                    this.contacts_tab(false, window, cx)
+                }))
+                .on_action(cx.listener(
+                    |this, _: &crate::app::tab_order::FocusPrevious, window, cx| {
+                        this.contacts_tab(true, window, cx)
+                    },
+                ))
                 .flex()
                 .flex_col()
                 .child(self.sheet_heading(heading));
@@ -311,18 +320,26 @@ impl MainView {
             )
     }
 
-    /// The sheet's keys: tab between the form's fields; ↑/↓ over the list.
-    fn contacts_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    /// ⇥ / ⇧⇥ in the sheet: between the form's fields, in a ring.
+    fn contacts_tab(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let form = self
+            .sheet
+            .get::<ContactsSheet>()
+            .is_some_and(|s| s.form.is_some());
+        if form {
+            self.contact_form_tab(back, window, cx);
+        } else {
+            cx.propagate();
+        }
+    }
+
+    /// The sheet's keys: ↑/↓ over the list (⇥ is `contacts_tab`).
+    fn contacts_key(&mut self, ev: &KeyDownEvent, cx: &mut Context<Self>) {
         let Some(s) = self.sheet.get_mut::<ContactsSheet>() else {
             return;
         };
         let key = ev.keystroke.key.as_str();
         if s.form.is_some() {
-            if key == "tab" {
-                cx.stop_propagation();
-                let back = ev.keystroke.modifiers.shift;
-                self.contact_form_tab(back, window, cx);
-            }
             return;
         }
         let n = s.shown(cx).len();

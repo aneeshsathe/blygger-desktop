@@ -281,7 +281,8 @@ mod core_events; // the first pull, core events, a refused credential
 pub(crate) mod esc; // Esc and clicks take the keyboard back from web views (Windows)
 mod looks; // config file, prefs, theme, fonts, Settings' hotkey
 #[cfg(test)]
-mod size_cap; // app.rs's line cap
+mod size_cap;
+pub(crate) mod tab_order; // Tab and ⇧Tab between panes and fields // app.rs's line cap
 
 struct Toast {
     id: usize,
@@ -386,6 +387,7 @@ pub struct MainView {
     upkeep: upkeep::Upkeep,             // --- upkeep ---
     quiet: quiet::Quiet,                // --- quiet ---
     preview: pref_preview::State,       // --- preview ---
+    tab: tab_order::Stops,              // --- tab order ---
     _tasks: Vec<Task<()>>,
     _subs: Vec<Subscription>,
 }
@@ -557,6 +559,7 @@ impl MainView {
             upkeep: Default::default(),                        // --- upkeep ---
             quiet: quiet::Quiet::new(cx),                      // --- quiet ---
             preview: Default::default(),                       // --- preview ---
+            tab: tab_order::Stops::new(cx),                    // --- tab order ---
             _tasks: tasks,
             _subs: subs,
         };
@@ -804,6 +807,7 @@ impl Render for MainView {
             .map(|d| self.nearby_actions(d, cx)) // --- nearby ---
             .map(|d| self.quiet_actions(d, cx)) // --- quiet ---
             .map(|d| self.site_actions(d, cx)) // --- site ---
+            .map(|d| self.tab_actions(d, cx)) // --- tab order ---
             .size_full()
             .relative()
             .flex()
@@ -814,15 +818,7 @@ impl Render for MainView {
             // Windows shows the title in its own title bar.
             // --- blyg switcher --- the active blyg is the title (a button),
             // on Windows too.
-            .child(
-                self.render_titlebar(
-                    &ui_font,
-                    show_title && cfg!(target_os = "macos"),
-                    show_title
-                        .then(|| self.render_blyg_title(&ui_font, cx))
-                        .flatten(),
-                ),
-            )
+            .child(self.render_title_row(&ui_font, show_title, cx))
             .children(crate::platform::menu_button(p, cx)) // Windows menu
             .child(self.render_view_switcher(cx)) // --- reading & versions ---
             .children(self.render_toolbar(toolbar, &ui_font, cx)) // --- buttons ---

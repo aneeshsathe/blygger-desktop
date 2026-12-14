@@ -870,6 +870,7 @@ impl MainView {
             && !self.reading.feed_waiting(); // --- reader order ---
         let list = crate::a11y::group("reading.list-pane", "Posts to read")
             .debug_selector(|| "reader-list-pane".into())
+            .track_focus(&self.tab.reading_list) // --- tab order ---
             .w(relative(if self.reading.sources_open { 0.3 } else { 0.38 }))
             .flex_none()
             .h_full()

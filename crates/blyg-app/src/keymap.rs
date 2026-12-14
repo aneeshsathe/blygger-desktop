@@ -126,7 +126,9 @@ use crate::app::browser::automation::{MacroCancel, MacroContinue, MacroPost};
 use crate::app::chrome::DismissToast; // --- private items --- (sticky notices)
 use crate::app::command_palette::ShowPalette;
 use crate::app::focus::ToggleFocus;
-use crate::app::quiet::ToggleQuietWriting; // --- quiet ---
+// --- tab order ---
+use crate::app::quiet::ToggleQuietWriting;
+use crate::app::tab_order::{FocusNext, FocusPrevious}; // --- quiet ---
 
 pub const MAIN: &str = crate::app::CONTEXT;
 /// Our own inputs inside the main window (deeper than gpui-base's `Input`).
@@ -310,6 +312,34 @@ pub fn mac_table() -> Vec<Keybind> {
             MainInput,
             DismissToast,
             "Dismiss the notice (while typing)",
+            None
+        ),
+        // --- tab order --- Tab and Shift-Tab between the panes and fields
+        // (HIG 01:A9). The editor keeps Tab (gpui-base's `Input` binds it
+        // deeper, to indent); Control-Tab and Control-Shift-Tab leave it, as
+        // they leave a Mac text view, and Windows reads them alike. A view
+        // with its own Tab (Settings' rows, the contact form, a profile's
+        // tabs) takes the action first. `app/tab_order.rs`.
+        kb!("tab", Main, FocusNext, "The next pane or field", None),
+        kb!(
+            "shift-tab",
+            Main,
+            FocusPrevious,
+            "The previous pane or field",
+            None
+        ),
+        kb!(
+            "ctrl-tab",
+            Main,
+            FocusNext,
+            "The next pane or field, out of the editor too",
+            None
+        ),
+        kb!(
+            "ctrl-shift-tab",
+            Main,
+            FocusPrevious,
+            "The previous pane or field, out of the editor too",
             None
         ),
         kb!(
@@ -2251,6 +2281,14 @@ pub const OUTRANKS_INPUT: &[&str] = &["cmd-enter", "escape"];
 #[cfg(all(test, target_os = "windows"))]
 pub const OUTRANKS_INPUT: &[&str] = &["ctrl-enter", "escape"];
 
+/// --- tab order --- Keys we bind on purpose *under* one of gpui-base's own
+/// `Input` bindings, to have them only where a field doesn't: ⇥ and ⇧⇥
+/// are `IndentInline`/`OutdentInline` there, which the editor (a multi-line
+/// field) keeps and a single-line field passes on, so ⇥ leaves the omnibar
+/// but types a tab in the post (`app/tab_order.rs`).
+#[cfg(test)]
+pub const YIELDS_TO_INPUT: &[&str] = &["tab", "shift-tab"];
+
 /// `blygger +list-keybinds`.
 pub fn list() -> String {
     let mut out = String::from("# key        action              where        what\n");
@@ -2500,7 +2538,7 @@ mod tests {
             })
         {
             let shadowed = input_keys.contains(&normalize(k.key));
-            let deliberate = OUTRANKS_INPUT.contains(&k.key);
+            let deliberate = OUTRANKS_INPUT.contains(&k.key) || YIELDS_TO_INPUT.contains(&k.key);
             assert!(
                 !shadowed || deliberate,
                 "{} ({}) is also a gpui-base Input key: it would stop working while a text \
@@ -2508,7 +2546,7 @@ mod tests {
                 k.key,
                 k.action
             );
-            if deliberate {
+            if OUTRANKS_INPUT.contains(&k.key) {
                 // Out-ranking needs a MainInput binding for the same key.
                 assert!(
                     live()

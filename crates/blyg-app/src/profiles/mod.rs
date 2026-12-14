@@ -501,6 +501,20 @@ impl MainView {
         }
     }
 
+    /// The next (`1`) or previous (`-1`) of the profile's tabs, in a ring:
+    /// → and ⇥, ⇧⇥.
+    pub(crate) fn profile_tab_step(&mut self, by: isize, cx: &mut Context<Self>) {
+        if let Some(page) = self.profiles.page()
+            && let Some(p) = &page.profile
+        {
+            let tabs = Tab::all_for(p);
+            let n = tabs.len() as isize;
+            let i = tabs.iter().position(|t| *t == page.tab).unwrap_or(0) as isize;
+            let next = tabs[(i + by).rem_euclid(n) as usize];
+            self.set_profile_tab(next, cx);
+        }
+    }
+
     fn profile_key_down(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &ev.keystroke;
         if k.modifiers.platform || k.modifiers.control || k.modifiers.alt {
@@ -551,15 +565,8 @@ impl MainView {
                 }
                 true
             }
-            "tab" | "right" => {
-                if let Some(page) = self.profiles.page()
-                    && let Some(p) = &page.profile
-                {
-                    let tabs = Tab::all_for(p);
-                    let i = tabs.iter().position(|t| *t == page.tab).unwrap_or(0);
-                    let next = tabs[(i + 1) % tabs.len()];
-                    self.set_profile_tab(next, cx);
-                }
+            "right" => {
+                self.profile_tab_step(1, cx);
                 true
             }
             _ => false,

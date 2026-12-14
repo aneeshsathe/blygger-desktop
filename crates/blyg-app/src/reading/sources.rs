@@ -1300,6 +1300,14 @@ impl MainView {
             .when(fit.list, |d| d.child(list))
             .child(
                 crate::a11y::group("reading.post-pane", "Post")
+                    // --- tab order --- a stop while a post is open.
+                    .track_focus(
+                        &self
+                            .tab
+                            .reading_post
+                            .clone()
+                            .tab_stop(self.reading.opened.is_some()),
+                    )
                     .flex_1()
                     .min_w_0()
                     .min_h_0()
@@ -1436,6 +1444,7 @@ impl MainView {
         // --- a11y --- the sources are a tree (HIG 01:A3).
         crate::a11y::tree("sources.tree", "Sources")
             .debug_selector(|| "sources-pane".into())
+            .track_focus(&self.tab.sources) // --- tab order ---
             .w(px(self.reading.sources_w))
             .flex_none()
             .h_full()

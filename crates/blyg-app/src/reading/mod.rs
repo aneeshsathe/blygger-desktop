@@ -1175,7 +1175,15 @@ impl MainView {
             // say its cursor row (`A11y::keyboard_cursor`).
             crate::a11y::group("reading.body", self.reading.view.label())
                 .key_context(CONTEXT)
-                .track_focus(&self.reading.focus)
+                // --- tab order --- a stop itself where it has no panes
+                // (Mentions, Subscriptions, the stream).
+                .track_focus(
+                    &self
+                        .reading
+                        .focus
+                        .clone()
+                        .tab_stop(!self.reader_has_panes()),
+                )
                 .on_action(cx.listener(Self::on_pick_all)) // --- read/unread ---
                 .on_key_down(cx.listener(Self::reading_key_down))
                 .flex_1()
@@ -1537,6 +1545,7 @@ impl MainView {
             .child(crate::app::delight::sheet_in(
                 // --- a11y --- a modal dialog named by its title (HIG 01:A4).
                 crate::a11y::dialog("reading.sheet", title)
+                    .track_focus(&self.tab.reading_sheet) // --- tab order --- ⇥ stays in
                     .when_some(about, |d, about| d.aria_description(about))
                     .debug_selector(|| "reading-sheet".into())
                     .occlude()

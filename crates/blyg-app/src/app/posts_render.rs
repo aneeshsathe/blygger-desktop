@@ -176,6 +176,9 @@ impl MainView {
                     // --- delight --- the list crossfades on a blyg switch.
                     self.delight_list(
                         crate::a11y::list("posts.list", "Posts")
+                            // --- tab order --- a stop of its own: ↑/↓ and ⏎.
+                            .track_focus(&self.tab.list)
+                            .on_key_down(cx.listener(Self::posts_list_key))
                             .size_full()
                             .child(
                                 uniform_list(
@@ -237,9 +240,10 @@ impl MainView {
         // every row keeps the one height `uniform_list` needs).
         let shelf_end = ix + 1 == self.list.shelf_len() && ix + 1 < self.list.results().len();
         let settle_id = item.local_id.clone(); // --- delight ---
-        // Keyed by the post, not its place (HIG 01:A3). The keyboard is in
-        // the omnibar, which is no ancestor of the list, so no row claims
-        // the accessibility focus (`a11y.rs`, core wave).
+        // Keyed by the post, not its place (HIG 01:A3). While the omnibar
+        // has the keyboard (no ancestor of the list), no row is the
+        // accessibility focus; while the list has it (⇥, `tab_order.rs`),
+        // the selected row is its cursor (`a11y.rs`, core wave).
         // --- a11y images --- the marks beside its title start its name;
         // its status (long when published) is its description (A8).
         let shelved = self.list.is_on_shelf(&item.local_id);
@@ -255,6 +259,7 @@ impl MainView {
             selected,
         )
         .in_set(ix, self.list.results().len())
+        .keyboard_cursor(selected)
         .aria_description(crate::ax_marks::post_description(
             item.status,
             pub_tip.as_ref(),

@@ -11,11 +11,11 @@ mod a11y_core_tests;
 #[path = "reduce_motion_sites_tests.rs"]
 pub(crate) mod reduce_motion_sites_tests;
 #[cfg(test)]
-#[path = "window_menu_tests.rs"]
-mod window_menu_tests;
-#[cfg(test)]
 #[path = "tab_order_tests.rs"]
 mod tab_order_tests;
+#[cfg(test)]
+#[path = "window_menu_tests.rs"]
+mod window_menu_tests;
 
 gpui_kit::actions!(blygger, [DismissToast]);
 
@@ -138,6 +138,23 @@ impl MainView {
         self.studio.guards.sticky_toast = None;
         self.toast = None;
         cx.notify();
+    }
+
+    /// The title bar, with the active blyg as its title (on a Mac; Windows
+    /// shows the title in its own title bar).
+    pub(super) fn render_title_row(
+        &self,
+        ui_font: &SharedString,
+        show_title: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        self.render_titlebar(
+            ui_font,
+            show_title && cfg!(target_os = "macos"),
+            show_title
+                .then(|| self.render_blyg_title(ui_font, cx))
+                .flatten(),
+        )
     }
 
     pub(super) fn render_titlebar(

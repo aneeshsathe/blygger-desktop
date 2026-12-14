@@ -136,7 +136,13 @@ fn reading_window(cx: &mut TestAppContext) -> (Entity<MainView>, &mut VisualTest
         v.set_read_mode(ReadMode::Reader, window, cx)
     });
     settle(cx);
-    ax_run(cx, "ShowReading");
+    view.update_in(cx, |v, window, cx| {
+        use crate::app::reading::View;
+        if v.reading.view != View::Reading {
+            v.show_view(View::Reading, window, cx);
+        }
+    });
+    settle(cx);
     // A post open in the reading pane, as after reading one.
     view.update_in(cx, |v, window, cx| {
         let key = v
@@ -174,10 +180,15 @@ fn tab_and_shift_tab_reach_every_pane_of_the_posts_screen(cx: &mut TestAppContex
 fn tab_and_shift_tab_reach_every_pane_of_the_reader(cx: &mut TestAppContext) {
     let (_view, cx) = reading_window(cx);
     let seen = walk(cx, true, READING, 9);
-    let start = seen[0].expect("Tab lands on a pane");
+    // (The compose box is a stop too, between the post and the sources.)
+    let start = *seen.iter().flatten().next().expect("Tab lands on a pane");
     assert_round(&seen, start, READING, "Tab");
     let seen = walk(cx, false, READING, 9);
-    let start = seen[0].expect("Shift-Tab lands on a pane");
+    let start = *seen
+        .iter()
+        .flatten()
+        .next()
+        .expect("Shift-Tab lands on a pane");
     assert_round(&seen, start, READING, "Shift-Tab");
 }
 
@@ -207,12 +218,18 @@ fn the_editor_keeps_tab_and_control_tab_leaves_it(cx: &mut TestAppContext) {
     );
 }
 
-/// A sheet keeps Tab inside itself: the Connect sheet's two fields take
-/// turns, and the omnibar behind it is never reached.
+/// A sheet keeps Tab inside itself: the Connect sheet's two fields (by
+/// API token) take turns, and the omnibar behind it is never reached.
 #[gpui_kit::test]
 fn a_sheet_keeps_tab_inside_itself(cx: &mut TestAppContext) {
     let (view, cx) = ax_main_window(cx);
-    view.update_in(cx, |v, window, cx| v.open_connect(window, cx));
+    view.update_in(cx, |v, window, cx| {
+        v.open_connect(window, cx);
+        // An API token: the address and the token, two fields.
+        if let Some(s) = v.sheet.get_mut::<crate::app::ConnectSheet>() {
+            s.way = crate::app::ConnectWay::Token;
+        }
+    });
     settle(cx);
     let field = |cx: &mut VisualTestContext| {
         view.update_in(cx, |v, window, cx| {

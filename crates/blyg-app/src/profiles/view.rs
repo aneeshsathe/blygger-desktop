@@ -104,6 +104,17 @@ impl MainView {
             .track_focus(&focus)
             .key_context(super::CONTEXT)
             .on_key_down(cx.listener(Self::profile_key_down))
+            // --- tab order --- ⇥ / ⇧⇥ step through the profile's tabs.
+            .on_action(
+                cx.listener(|this, _: &crate::app::tab_order::FocusNext, _, cx| {
+                    this.profile_tab_step(1, cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &crate::app::tab_order::FocusPrevious, _, cx| {
+                    this.profile_tab_step(-1, cx)
+                }),
+            )
             .occlude()
             .absolute()
             .top_0()
