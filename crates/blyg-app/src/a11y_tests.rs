@@ -9,24 +9,17 @@
 //! is what VoiceOver would be sent. The tree names a node's element only in
 //! debug builds, so the window tests are left out of a `--release` run.
 
-use std::cell::Cell;
-use std::rc::Rc;
-use std::sync::Arc;
-
-use blyg_core::config::MemoryTokenStore;
-use blyg_core::{Backend, ConfigStore};
 use gpui_kit::{
     Context, Element, ElementId, Entity, FocusHandle, InteractiveElement, IntoElement, Modifiers,
     ParentElement, Render, Role, StatefulInteractiveElement, Styled, TestAppContext,
-    VisualTestContext, Window, accesskit, div, point, px, size,
+    VisualTestContext, Window, accesskit, div, point, px,
 };
 use serde_json::Value;
+use std::cell::Cell;
+use std::rc::Rc;
 
 use crate::a11y::{self, A11y, Ax, HitTarget};
-use crate::app::MainView;
-use crate::fake::{FakeBackend, Timing};
 use crate::platform_text::{Platform, spelled_as};
-use crate::prefs::Prefs;
 
 /// The AccessKit node `el` writes, as the window would build it.
 fn node_of<E: Element>(el: &E) -> accesskit::Node {
@@ -563,45 +556,13 @@ fn a_small_glyph_gets_a_twenty_point_target_and_nothing_moves(cx: &mut TestAppCo
     assert_eq!(clicks[1].get() + clicks[2].get(), 1, "one press, not two");
 }
 
-const CONNECTED: &str = "# test config\nblyg-url = https://blyg.example.com\n";
-
-fn main_window(cx: &mut TestAppContext) -> (Entity<MainView>, &mut VisualTestContext) {
-    let prefs = Prefs::from_config(ConfigStore::in_memory(CONNECTED).config());
-    cx.update(|cx| {
-        gpui_kit::init(cx);
-        crate::app::bind_keys(cx);
-        crate::settings::init(
-            ConfigStore::in_memory(CONNECTED),
-            Arc::new(MemoryTokenStore::default()),
-            None,
-            cx,
-        );
-    });
-    let fake = Arc::new(FakeBackend::with_timing(Timing::instant()).without_media_cache());
-    let backend: Arc<dyn Backend> = fake.clone();
-    let (view, cx) = cx.add_window_view(move |window, cx| {
-        MainView::new(
-            backend,
-            Some(fake),
-            prefs,
-            std::time::Instant::now(),
-            window,
-            cx,
-        )
-    });
-    // Wide enough that the toolbar draws every button.
-    cx.simulate_resize(size(px(1600.), px(1000.)));
-    crate::test_wait::settle(cx);
-    (view, cx)
-}
-
 /// The first slice (HIG 01:A2): the toolbar's buttons and the side tabs
 /// are in the tree, named, pressable, with their keys, toggled state and
 /// disabled reasons.
 #[cfg(debug_assertions)]
 #[gpui_kit::test]
 fn the_toolbar_and_side_tabs_are_named_in_the_tree(cx: &mut TestAppContext) {
-    let (view, cx) = main_window(cx);
+    let (view, cx) = crate::a11y_support_tests::ax_main_window(cx);
     let buttons = view.read_with(cx, |v, cx| v.toolbar_buttons(cx));
     assert!(buttons.len() >= 8, "{buttons:?}");
     let t = tree(cx);
@@ -647,7 +608,7 @@ fn the_toolbar_and_side_tabs_are_named_in_the_tree(cx: &mut TestAppContext) {
 #[cfg(debug_assertions)]
 #[gpui_kit::test]
 fn a_press_on_a_side_tab_opens_its_drawer(cx: &mut TestAppContext) {
-    let (_view, cx) = main_window(cx);
+    let (_view, cx) = crate::a11y_support_tests::ax_main_window(cx);
     assert_eq!(aria(&tree(cx), "side.notes")["toggled"], "False");
     let at = crate::test_wait::still(cx, "side-tab-notes").center();
     cx.simulate_click(at, Modifiers::none());
@@ -659,7 +620,7 @@ fn a_press_on_a_side_tab_opens_its_drawer(cx: &mut TestAppContext) {
 #[cfg(debug_assertions)]
 #[gpui_kit::test]
 fn the_notes_drawers_edge_is_a_splitter(cx: &mut TestAppContext) {
-    let (_view, cx) = main_window(cx);
+    let (_view, cx) = crate::a11y_support_tests::ax_main_window(cx);
     let at = crate::test_wait::still(cx, "side-tab-notes").center();
     cx.simulate_click(at, Modifiers::none());
     crate::test_wait::settle(cx);

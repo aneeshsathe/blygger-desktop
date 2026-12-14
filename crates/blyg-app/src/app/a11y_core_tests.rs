@@ -9,125 +9,15 @@
 
 #![cfg(debug_assertions)]
 
-use std::sync::Arc;
+use gpui_kit::{Modifiers, TestAppContext};
 
-use blyg_core::config::MemoryTokenStore;
-use blyg_core::{Backend, ConfigStore};
-use gpui_kit::{ElementId, Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
-use serde_json::Value;
-
-use super::MainView;
-use crate::fake::{FakeBackend, Timing};
-use crate::prefs::Prefs;
-
-const CONNECTED: &str = "# test config\nblyg-url = https://blyg.example.com\n";
-
-fn main_window(cx: &mut TestAppContext) -> (Entity<MainView>, &mut VisualTestContext) {
-    let prefs = Prefs::from_config(ConfigStore::in_memory(CONNECTED).config());
-    cx.update(|cx| {
-        gpui_kit::init(cx);
-        crate::app::bind_keys(cx);
-        crate::settings::init(
-            ConfigStore::in_memory(CONNECTED),
-            Arc::new(MemoryTokenStore::default()),
-            None,
-            cx,
-        );
-    });
-    let fake = Arc::new(FakeBackend::with_timing(Timing::instant()).without_media_cache());
-    let backend: Arc<dyn Backend> = fake.clone();
-    let (view, cx) = cx.add_window_view(move |window, cx| {
-        MainView::new(
-            backend,
-            Some(fake),
-            prefs,
-            std::time::Instant::now(),
-            window,
-            cx,
-        )
-    });
-    cx.simulate_resize(size(px(1600.), px(1000.)));
-    crate::test_wait::settle(cx);
-    (view, cx)
-}
-
-/// The tree, after switching accessibility on and drawing a frame.
-fn tree(cx: &mut VisualTestContext) -> Value {
-    cx.simulate_accessibility_activation();
-    cx.update(|window, _| window.refresh());
-    cx.run_until_parked();
-    let json = cx
-        .update(|window, _| window.debug_a11y_tree_json())
-        .expect("accessibility is on, so the window built a tree");
-    serde_json::from_str(&json).expect("the tree is JSON")
-}
-
-fn nodes(t: &Value) -> impl Iterator<Item = (&String, &Value)> {
-    t["nodes"].as_object().expect("nodes").iter()
-}
-
-/// The key of the node an element with GPUI id `id` made.
-fn key_of(t: &Value, id: impl Into<ElementId>) -> Option<String> {
-    let id = format!("{:?}", id.into());
-    nodes(t)
-        .find(|(_, n)| n["element_id"].as_str() == Some(id.as_str()))
-        .map(|(k, _)| k.clone())
-}
-
-fn aria(t: &Value, id: impl Into<ElementId>) -> &Value {
-    let id = id.into();
-    let key = key_of(t, id.clone()).unwrap_or_else(|| panic!("no node for {id} in {t:#}"));
-    &t["nodes"][key]["aria"]
-}
-
-/// Every node with this role: `(key, aria)`.
-fn with_role<'a>(t: &'a Value, role: &str) -> Vec<(&'a String, &'a Value)> {
-    nodes(t)
-        .filter(|(_, n)| n["aria"]["role"] == role)
-        .map(|(k, n)| (k, &n["aria"]))
-        .collect()
-}
-
-/// The nodes under the element with GPUI id `id` with this role.
-fn under<'a>(t: &'a Value, id: impl Into<ElementId>, role: &str) -> Vec<(String, &'a Value)> {
-    let id = id.into();
-    let mut todo = vec![key_of(t, id.clone()).unwrap_or_else(|| panic!("no node for {id}"))];
-    let mut out = Vec::new();
-    while let Some(k) = todo.pop() {
-        let n = &t["nodes"][&k];
-        if n["aria"]["role"] == role {
-            out.push((k.clone(), &n["aria"]));
-        }
-        for c in n["children"].as_array().into_iter().flatten() {
-            todo.push(c.as_str().expect("a child's key").to_string());
-        }
-    }
-    out.sort_by_key(|(_, a)| a["position_in_set"].as_u64());
-    out
-}
-
-fn has_click(a: &Value) -> bool {
-    a["on_action"]
-        .as_array()
-        .is_some_and(|v| v.iter().any(|x| x == "Click"))
-}
-
-/// Runs a keymap action by its name, as the menu or the palette would.
-fn run(cx: &mut VisualTestContext, action: &str) {
-    let make = crate::keymap::table()
-        .into_iter()
-        .find(|k| k.action == action)
-        .and_then(|k| k.new_action)
-        .unwrap_or_else(|| panic!("no action {action}"));
-    cx.update(|window, cx| window.dispatch_action(make(), cx));
-    crate::test_wait::settle(cx);
-}
+use crate::a11y_support_tests::*;
 
 /// The Posts list is a list box of rows named by their titles: where each
 /// is in the whole list, and which one is selected.
 #[gpui_kit::test]
 fn the_posts_list_names_its_rows_and_says_which_is_selected(cx: &mut TestAppContext) {
-    let (view, cx) = main_window(cx);
+    let (view, cx) = ax_main_window(cx);
     cx.simulate_keystrokes("down");
     crate::test_wait::settle(cx);
     let (titles, selected) = view.read_with(cx, |v, _| {
@@ -136,11 +26,11 @@ fn the_posts_list_names_its_rows_and_says_which_is_selected(cx: &mut TestAppCont
     });
     let selected = selected.expect("↓ selects a row");
     assert!(titles.len() > 2, "{titles:?}");
-    let t = tree(cx);
-    let list = aria(&t, "posts.list");
+    let t = ax_tree(cx);
+    let list = ax(&t, "posts.list");
     assert_eq!(list["role"], "ListBox");
     assert_eq!(list["label"], "Posts");
-    let rows = under(&t, "posts.list", "ListBoxOption");
+    let rows = ax_under(&t, "posts.list", "ListBoxOption");
     assert!(!rows.is_empty(), "the drawn rows are in the tree");
     for (_, r) in &rows {
         let at = r["position_in_set"]
@@ -150,16 +40,16 @@ fn the_posts_list_names_its_rows_and_says_which_is_selected(cx: &mut TestAppCont
         assert_eq!(r["size_of_set"], titles.len(), "{r}");
         assert_eq!(r["label"], titles[at].as_str(), "row {at}");
         assert_eq!(r["selected"], at == selected, "row {at}");
-        assert!(has_click(r), "a row can be pressed: {r}");
+        assert!(ax_pressable(r), "a row can be pressed: {r}");
     }
 }
 
 /// The omnibar is a text field named by its caption.
 #[gpui_kit::test]
 fn the_omnibar_is_a_named_field(cx: &mut TestAppContext) {
-    let (_view, cx) = main_window(cx);
-    let t = tree(cx);
-    let fields = with_role(&t, "TextInput");
+    let (_view, cx) = ax_main_window(cx);
+    let t = ax_tree(cx);
+    let fields = ax_with_role(&t, "TextInput");
     assert!(
         fields
             .iter()
@@ -167,7 +57,7 @@ fn the_omnibar_is_a_named_field(cx: &mut TestAppContext) {
         "{fields:?}"
     );
     // The writing editor is a named multi-line field.
-    let editors = with_role(&t, "MultilineTextInput");
+    let editors = ax_with_role(&t, "MultilineTextInput");
     assert!(
         editors.iter().any(|(_, f)| f["label"] == "Post"),
         "{editors:?}"
@@ -178,9 +68,9 @@ fn the_omnibar_is_a_named_field(cx: &mut TestAppContext) {
 /// named by the text beside the dot.
 #[gpui_kit::test]
 fn the_sync_state_is_a_named_status(cx: &mut TestAppContext) {
-    let (_view, cx) = main_window(cx);
-    let t = tree(cx);
-    let s = aria(&t, "status.sync");
+    let (_view, cx) = ax_main_window(cx);
+    let t = ax_tree(cx);
+    let s = ax(&t, "status.sync");
     // Loading or synced: news only when it's offline or failing (below).
     assert_eq!(s["role"], "Group");
     let label = s["label"].as_str().expect("named");
@@ -195,22 +85,22 @@ fn the_sync_state_is_a_named_status(cx: &mut TestAppContext) {
 /// its close button is pressable; esc closes it.
 #[gpui_kit::test]
 fn the_switcher_is_a_dialog_with_a_list_and_esc_closes_it(cx: &mut TestAppContext) {
-    let (view, cx) = main_window(cx);
-    run(cx, "ShowBlygSwitcher");
-    let t = tree(cx);
-    let dialogs = with_role(&t, "Dialog");
+    let (view, cx) = ax_main_window(cx);
+    ax_run(cx, "ShowBlygSwitcher");
+    let t = ax_tree(cx);
+    let dialogs = ax_with_role(&t, "Dialog");
     assert!(
         dialogs.iter().any(|(_, d)| d["label"] == "Switch blyg"),
         "{dialogs:?}"
     );
-    assert_eq!(aria(&t, "switcher.list")["role"], "ListBox");
-    let rows = under(&t, "switcher.list", "ListBoxOption");
+    assert_eq!(ax(&t, "switcher.list")["role"], "ListBox");
+    let rows = ax_under(&t, "switcher.list", "ListBoxOption");
     assert_eq!(rows.len(), 1, "one blyg: {rows:?}");
     let (key, row) = &rows[0];
     assert_eq!(row["selected"], true);
     assert_eq!(row["size_of_set"], 1);
     assert_eq!(t["active_descendant_focus"].as_str(), Some(key.as_str()));
-    assert!(has_click(aria(&t, "switcher.close")));
+    assert!(ax_pressable(ax(&t, "switcher.close")));
 
     cx.simulate_keystrokes("escape");
     crate::test_wait::settle(cx);
@@ -218,11 +108,11 @@ fn the_switcher_is_a_dialog_with_a_list_and_esc_closes_it(cx: &mut TestAppContex
         view.read_with(cx, |v, _| !v.sheet.is_open()),
         "esc closes it"
     );
-    let t = tree(cx);
-    assert!(with_role(&t, "Dialog").is_empty(), "no dialog left");
+    let t = ax_tree(cx);
+    assert!(ax_with_role(&t, "Dialog").is_empty(), "no dialog left");
 
     // A press where a screen reader's lands (the button's centre) runs it.
-    run(cx, "ShowBlygSwitcher");
+    ax_run(cx, "ShowBlygSwitcher");
     let at = crate::test_wait::still(cx, "blyg-close").center();
     cx.simulate_click(at, Modifiers::none());
     crate::test_wait::settle(cx);
@@ -236,27 +126,27 @@ fn the_switcher_is_a_dialog_with_a_list_and_esc_closes_it(cx: &mut TestAppContex
 /// the highlighted one selected.
 #[gpui_kit::test]
 fn the_palette_is_a_dialog_with_a_named_field_and_a_list(cx: &mut TestAppContext) {
-    let (_view, cx) = main_window(cx);
-    run(cx, "ShowPalette");
-    let t = tree(cx);
-    let dialogs = with_role(&t, "Dialog");
+    let (_view, cx) = ax_main_window(cx);
+    ax_run(cx, "ShowPalette");
+    let t = ax_tree(cx);
+    let dialogs = ax_with_role(&t, "Dialog");
     assert!(
         dialogs.iter().any(|(_, d)| d["label"] == "Command palette"),
         "{dialogs:?}"
     );
     assert!(
-        with_role(&t, "TextInput")
+        ax_with_role(&t, "TextInput")
             .iter()
             .any(|(_, f)| f["label"] == "Search commands"),
     );
-    assert_eq!(aria(&t, "palette.list")["role"], "ListBox");
-    let rows = under(&t, "palette.list", "ListBoxOption");
+    assert_eq!(ax(&t, "palette.list")["role"], "ListBox");
+    let rows = ax_under(&t, "palette.list", "ListBoxOption");
     assert!(rows.len() > 3, "{rows:?}");
     let selected: Vec<_> = rows.iter().filter(|(_, r)| r["selected"] == true).collect();
     assert_eq!(selected.len(), 1, "{selected:?}");
     assert_eq!(selected[0].1["position_in_set"], 1);
     for (_, r) in &rows {
-        assert!(has_click(r), "{r}");
+        assert!(ax_pressable(r), "{r}");
     }
 }
 
@@ -264,33 +154,23 @@ fn the_palette_is_a_dialog_with_a_named_field_and_a_list(cx: &mut TestAppContext
 /// switches with names.
 #[gpui_kit::test]
 fn the_settings_page_is_a_dialog_of_named_checkboxes(cx: &mut TestAppContext) {
-    let (_view, cx) = main_window(cx);
-    run(cx, "OpenSettings");
-    let t = tree(cx);
-    let dialogs = with_role(&t, "Dialog");
+    let (_view, cx) = ax_main_window(cx);
+    ax_run(cx, "OpenSettings");
+    let t = ax_tree(cx);
+    let dialogs = ax_with_role(&t, "Dialog");
     assert!(
         dialogs.iter().any(|(_, d)| d["label"] == "Settings"),
         "{dialogs:?}"
     );
-    let boxes: Vec<_> = with_role(&t, "CheckBox")
+    let boxes: Vec<_> = ax_with_role(&t, "CheckBox")
         .into_iter()
-        .chain(with_role(&t, "Switch"))
+        .chain(ax_with_role(&t, "Switch"))
         .collect();
     assert!(boxes.len() > 3, "{boxes:?}");
     for (_, b) in &boxes {
         assert!(b["toggled"].is_string(), "{b}");
-        assert!(has_click(b), "{b}");
+        assert!(ax_pressable(b), "{b}");
     }
-}
-
-/// Every node's element id (GPUI drops a duplicate among siblings in a
-/// release build, and panics in a debug one before a test could look).
-fn element_ids(t: &Value) -> Vec<String> {
-    let mut ids: Vec<String> = nodes(t)
-        .filter_map(|(_, n)| n["element_id"].as_str().map(str::to_string))
-        .collect();
-    ids.sort();
-    ids
 }
 
 /// Two pages on the lineage strip's lists have no post id (a `{url}` stub
@@ -299,7 +179,7 @@ fn element_ids(t: &Value) -> Vec<String> {
 fn two_pages_on_the_lineage_strip_are_two_nodes(cx: &mut TestAppContext) {
     use crate::app::lineage_strip::{Entry, Strip};
     use blyg_core::profile::Relation;
-    let (view, cx) = main_window(cx);
+    let (view, cx) = ax_main_window(cx);
     view.update_in(cx, |v, window, cx| {
         v.open(&blyg_core::LocalId("01J9M2A".into()), window, cx)
     });
@@ -332,10 +212,10 @@ fn two_pages_on_the_lineage_strip_are_two_nodes(cx: &mut TestAppContext) {
         v.lineage_strip.open = true;
         cx.notify();
     });
-    let t = tree(cx);
+    let t = ax_tree(cx);
     // (An element id is unique among its siblings, which is what GPUI
     // keys a node by: compare the lists' own rows.)
-    let ids: Vec<String> = element_ids(&t)
+    let ids: Vec<String> = ax_element_ids(&t)
         .into_iter()
         .filter(|id| id.contains("lineage.up") || id.contains("lineage.link"))
         .collect();
@@ -343,7 +223,7 @@ fn two_pages_on_the_lineage_strip_are_two_nodes(cx: &mut TestAppContext) {
     once.dedup();
     assert_eq!(ids.len(), 4, "two pages and two links: {ids:?}");
     assert_eq!(ids, once, "no row's id twice");
-    let links = with_role(&t, "Link");
+    let links = ax_with_role(&t, "Link");
     for title in ["A page on news.example", "A page on other.example"] {
         assert!(
             links.iter().any(|(_, l)| l["label"] == title),
@@ -361,21 +241,21 @@ fn two_pages_on_the_lineage_strip_are_two_nodes(cx: &mut TestAppContext) {
 /// it, its name one sentence after another (no doubled full stop).
 #[gpui_kit::test]
 fn a_toast_is_a_status_and_a_sticky_one_a_dismiss_button(cx: &mut TestAppContext) {
-    let (view, cx) = main_window(cx);
+    let (view, cx) = ax_main_window(cx);
     view.update(cx, |v, cx| v.show_toast("Copied the link", None, cx));
-    let t = tree(cx);
-    let s = aria(&t, "toast.status");
+    let t = ax_tree(cx);
+    let s = ax(&t, "toast.status");
     assert_eq!(s["role"], "Status");
     assert_eq!(s["label"], "Copied the link");
 
     view.update(cx, |v, cx| {
         v.show_notice_until_dismissed("Couldn't publish.", "Try again later.", cx)
     });
-    let t = tree(cx);
-    let b = aria(&t, "toast.dismiss");
+    let t = ax_tree(cx);
+    let b = ax(&t, "toast.dismiss");
     assert_eq!(b["role"], "Button");
     assert_eq!(b["label"], "Couldn't publish. Try again later. Dismiss");
-    assert!(has_click(b));
+    assert!(ax_pressable(b));
 }
 
 /// Only news is announced: the sync state speaks (a status, a polite
@@ -384,7 +264,7 @@ fn a_toast_is_a_status_and_a_sticky_one_a_dismiss_button(cx: &mut TestAppContext
 #[gpui_kit::test]
 fn the_sync_state_is_announced_only_when_its_news(cx: &mut TestAppContext) {
     use blyg_core::SyncStatus;
-    let (view, cx) = main_window(cx);
+    let (view, cx) = ax_main_window(cx);
     for (state, news) in [
         (SyncStatus::Synced, false),
         (SyncStatus::Syncing, false),
@@ -404,8 +284,8 @@ fn the_sync_state_is_announced_only_when_its_news(cx: &mut TestAppContext) {
             v.sync = state;
             cx.notify();
         });
-        let t = tree(cx);
-        let s = aria(&t, "status.sync");
+        let t = ax_tree(cx);
+        let s = ax(&t, "status.sync");
         let want = if news { "Status" } else { "Group" };
         assert_eq!(s["role"], want, "{state:?}: {s}");
         let label = s["label"].as_str().expect("named");
@@ -417,13 +297,13 @@ fn the_sync_state_is_announced_only_when_its_news(cx: &mut TestAppContext) {
 /// accessibility focus (a field is no ancestor of the list).
 #[gpui_kit::test]
 fn with_the_omnibar_focused_no_posts_row_is_the_focus(cx: &mut TestAppContext) {
-    let (view, cx) = main_window(cx);
+    let (view, cx) = ax_main_window(cx);
     view.update_in(cx, |v, window, cx| {
         v.omni.update(cx, |s, cx| s.focus(window, cx))
     });
     cx.simulate_keystrokes("down");
     crate::test_wait::settle(cx);
-    let t = tree(cx);
+    let t = ax_tree(cx);
     assert!(
         t["active_descendant_focus"].is_null(),
         "{}",
@@ -436,7 +316,7 @@ fn with_the_omnibar_focused_no_posts_row_is_the_focus(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_typed_token_or_password_has_no_value_in_the_tree(cx: &mut TestAppContext) {
     const SECRET: &str = "hunter2-not-a-real-token";
-    let (view, cx) = main_window(cx);
+    let (view, cx) = ax_main_window(cx);
     view.update_in(cx, |v, window, cx| {
         v.open_connect(window, cx);
         v.set_connect_way(crate::app::ConnectWay::Token, window, cx);
@@ -450,8 +330,8 @@ fn a_typed_token_or_password_has_no_value_in_the_tree(cx: &mut TestAppContext) {
     });
     cx.simulate_input(SECRET);
     crate::test_wait::settle(cx);
-    let t = tree(cx);
-    let field = with_role(&t, "TextInput")
+    let t = ax_tree(cx);
+    let field = ax_with_role(&t, "TextInput")
         .into_iter()
         .find(|(_, f)| f["label"] == "API token")
         .expect("the token field");
@@ -464,8 +344,8 @@ fn a_typed_token_or_password_has_no_value_in_the_tree(cx: &mut TestAppContext) {
     });
     cx.simulate_input(SECRET);
     crate::test_wait::settle(cx);
-    let t = tree(cx);
-    let field = with_role(&t, "TextInput")
+    let t = ax_tree(cx);
+    let field = ax_with_role(&t, "TextInput")
         .into_iter()
         .find(|(_, f)| f["label"] == "Studio password")
         .expect("the password field");
@@ -477,13 +357,13 @@ fn a_typed_token_or_password_has_no_value_in_the_tree(cx: &mut TestAppContext) {
 /// row is the accessibility focus.
 #[gpui_kit::test]
 fn client_accesss_cursor_row_is_the_focus(cx: &mut TestAppContext) {
-    let (view, cx) = main_window(cx);
+    let (view, cx) = ax_main_window(cx);
     view.update_in(cx, |v, window, cx| v.open_client_access(window, cx));
     cx.simulate_input("studio password");
     cx.simulate_keystrokes("enter");
     crate::test_wait::settle(cx);
-    let t = tree(cx);
-    let rows = under(&t, "access.list", "ListBoxOption");
+    let t = ax_tree(cx);
+    let rows = ax_under(&t, "access.list", "ListBoxOption");
     assert!(!rows.is_empty(), "signed in, the list shows");
     let chosen: Vec<_> = rows.iter().filter(|(_, r)| r["selected"] == true).collect();
     assert_eq!(chosen.len(), 1, "{rows:?}");
@@ -497,16 +377,16 @@ fn client_accesss_cursor_row_is_the_focus(cx: &mut TestAppContext) {
 /// both platforms (on macOS a click on them still does nothing).
 #[gpui_kit::test]
 fn the_connect_dialog_has_pressable_named_buttons(cx: &mut TestAppContext) {
-    let (view, cx) = main_window(cx);
+    let (view, cx) = ax_main_window(cx);
     view.update_in(cx, |v, window, cx| v.open_connect(window, cx));
     crate::test_wait::settle(cx);
-    let t = tree(cx);
-    let buttons = under(&t, "sheet.dialog", "Button");
+    let t = ax_tree(cx);
+    let buttons = ax_under(&t, "sheet.dialog", "Button");
     for name in ["Next", "Not now"] {
         let b = buttons
             .iter()
             .find(|(_, b)| b["label"] == name)
             .unwrap_or_else(|| panic!("{name}: {buttons:?}"));
-        assert!(has_click(b.1), "{name} can be pressed");
+        assert!(ax_pressable(b.1), "{name} can be pressed");
     }
 }

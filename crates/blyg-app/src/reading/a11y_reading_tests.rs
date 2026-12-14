@@ -12,123 +12,27 @@
 
 #![cfg(debug_assertions)]
 
-use std::sync::Arc;
-
-use blyg_core::config::MemoryTokenStore;
-use blyg_core::{Backend, ConfigStore};
-use gpui_kit::{Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::{Entity, Modifiers, TestAppContext, VisualTestContext, px};
 use serde_json::Value;
 
 use super::RSheet;
 use super::sources_vm::{Pane, Smart, Source};
 use super::stream_vm::ReadMode;
+use crate::a11y_support_tests::*;
 use crate::app::MainView;
 use crate::fake::reading_seed::*;
 use crate::fake::{FakeBackend, Timing};
-use crate::prefs::Prefs;
 use crate::test_wait::settle;
 
-const CONNECTED: &str = "# test config\nblyg-url = https://blyg.example.com\n";
-
+/// The main window on the reading sample, in `mode`.
 fn setup(cx: &mut TestAppContext, mode: ReadMode) -> (Entity<MainView>, &mut VisualTestContext) {
-    let prefs = Prefs::from_config(ConfigStore::in_memory(CONNECTED).config());
-    cx.update(|cx| {
-        gpui_kit::init(cx);
-        crate::app::bind_keys(cx);
-        crate::settings::init(
-            ConfigStore::in_memory(CONNECTED),
-            Arc::new(MemoryTokenStore::default()),
-            None,
-            cx,
-        );
-    });
-    let fake = Arc::new(
-        FakeBackend::with_timing(Timing::instant())
-            .chronological()
-            .without_media_cache(),
+    let (view, cx) = ax_main_window_with(
+        cx,
+        FakeBackend::with_timing(Timing::instant()).chronological(),
     );
-    let backend: Arc<dyn Backend> = fake.clone();
-    let (view, cx) = cx.add_window_view(move |window, cx| {
-        MainView::new(
-            backend,
-            Some(fake),
-            prefs,
-            std::time::Instant::now(),
-            window,
-            cx,
-        )
-    });
-    cx.simulate_resize(size(px(1600.), px(1000.)));
-    settle(cx);
     view.update_in(cx, |v, window, cx| v.set_read_mode(mode, window, cx));
     settle(cx);
     (view, cx)
-}
-
-/// The tree, after switching accessibility on and drawing a frame.
-fn tree(cx: &mut VisualTestContext) -> Value {
-    cx.simulate_accessibility_activation();
-    cx.update(|window, _| window.refresh());
-    cx.run_until_parked();
-    let json = cx
-        .update(|window, _| window.debug_a11y_tree_json())
-        .expect("accessibility is on, so the window built a tree");
-    serde_json::from_str(&json).expect("the tree is JSON")
-}
-
-/// Every node as `(key, aria)`.
-fn nodes(t: &Value) -> impl Iterator<Item = (&String, &Value)> {
-    t["nodes"]
-        .as_object()
-        .expect("nodes")
-        .iter()
-        .map(|(k, n)| (k, &n["aria"]))
-}
-
-/// The nodes with `role`, as `(key, aria)`.
-fn with_role<'a>(t: &'a Value, role: &str) -> Vec<(&'a String, &'a Value)> {
-    nodes(t).filter(|(_, a)| a["role"] == role).collect()
-}
-
-/// The one node with `role` and `label`; fails naming the labels that
-/// role has.
-fn named<'a>(t: &'a Value, role: &str, label: &str) -> (&'a String, &'a Value) {
-    let all = with_role(t, role);
-    let found: Vec<_> = all
-        .iter()
-        .filter(|(_, a)| a["label"] == label)
-        .copied()
-        .collect();
-    match found.as_slice() {
-        [one] => *one,
-        _ => panic!(
-            "{} {role} nodes named {label:?}; the {role}s: {:?}",
-            found.len(),
-            all.iter()
-                .map(|(_, a)| a["label"].clone())
-                .collect::<Vec<_>>()
-        ),
-    }
-}
-
-/// The keys of every node under `key`.
-fn descendants(t: &Value, key: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut todo = vec![key.to_string()];
-    while let Some(k) = todo.pop() {
-        for c in t["nodes"][&k]["children"].as_array().into_iter().flatten() {
-            let c = c.as_str().expect("a child key").to_string();
-            out.push(c.clone());
-            todo.push(c);
-        }
-    }
-    out
-}
-
-fn has_click(a: &Value) -> bool {
-    a["on_action"]
-        .as_array()
-        .is_some_and(|v| v.iter().any(|x| x == "Click"))
 }
 
 /// The Reader's list: a list box whose rows are named by their posts'
@@ -153,9 +57,9 @@ fn the_reader_list_is_a_list_of_rows_named_by_their_posts(cx: &mut TestAppContex
         (titles, sel)
     });
     assert!(titles.len() > 3, "{titles:?}");
-    let t = tree(cx);
-    let (list, _) = named(&t, "ListBox", "Reading list");
-    let under = descendants(&t, list);
+    let t = ax_tree(cx);
+    let (list, _) = ax_named(&t, "ListBox", "Reading list");
+    let under = ax_descendants(&t, list);
     let rows: Vec<&Value> = under
         .iter()
         .map(|k| &t["nodes"][k]["aria"])
@@ -167,7 +71,7 @@ fn the_reader_list_is_a_list_of_rows_named_by_their_posts(cx: &mut TestAppContex
         assert_eq!(r["size_of_set"], titles.len(), "{r}");
         assert_eq!(r["label"], titles[pos - 1], "{r}");
         assert_eq!(r["selected"], pos - 1 == sel, "{r}");
-        assert!(has_click(r), "a row can be pressed: {r}");
+        assert!(ax_pressable(r), "a row can be pressed: {r}");
     }
     let cursor = t["active_descendant_focus"].as_str().expect("a cursor row");
     assert_eq!(t["nodes"][cursor]["aria"]["label"], titles[sel]);
@@ -178,7 +82,7 @@ fn the_reader_list_is_a_list_of_rows_named_by_their_posts(cx: &mut TestAppContex
     cx.simulate_keystrokes("left");
     settle(cx);
     assert_eq!(view.read_with(cx, |v, _| v.reading.pane), Pane::Sources);
-    let t = tree(cx);
+    let t = ax_tree(cx);
     let cursor = t["active_descendant_focus"]
         .as_str()
         .expect("a cursor item");
@@ -192,9 +96,9 @@ fn the_reader_list_is_a_list_of_rows_named_by_their_posts(cx: &mut TestAppContex
 #[gpui_kit::test]
 fn the_sources_pane_is_a_tree_with_its_folders_state(cx: &mut TestAppContext) {
     let (view, cx) = setup(cx, ReadMode::Reader);
-    let t = tree(cx);
-    let (tree_key, _) = named(&t, "Tree", "Sources");
-    let under = descendants(&t, tree_key);
+    let t = ax_tree(cx);
+    let (tree_key, _) = ax_named(&t, "Tree", "Sources");
+    let under = ax_descendants(&t, tree_key);
     let items: Vec<&Value> = under
         .iter()
         .map(|k| &t["nodes"][k]["aria"])
@@ -207,18 +111,18 @@ fn the_sources_pane_is_a_tree_with_its_folders_state(cx: &mut TestAppContext) {
         .unwrap_or_else(|| panic!("no {all} item: {items:?}"));
     assert_eq!(first["selected"], true);
     assert_eq!(first["level"], 1);
-    let (_, friends) = named(&t, "TreeItem", "Friends");
+    let (_, friends) = ax_named(&t, "TreeItem", "Friends");
     assert_eq!(friends["expanded"], true);
     assert_eq!(friends["level"], 1);
-    assert!(has_click(friends));
+    assert!(ax_pressable(friends));
     // A subscription filed in a folder sits a level down.
     assert!(
         items.iter().any(|a| a["level"] == 2),
         "a filed subscription at level 2: {items:?}"
     );
-    let (_, tri) = named(&t, "DisclosureTriangle", "Friends");
+    let (_, tri) = ax_named(&t, "DisclosureTriangle", "Friends");
     assert_eq!(tri["expanded"], true);
-    assert!(has_click(tri));
+    assert!(ax_pressable(tri));
 
     let b = crate::test_wait::still(cx, "src-disclose-fld-friends");
     assert!(f32::from(b.size.width) >= crate::a11y::MIN_HIT, "{b:?}");
@@ -226,10 +130,10 @@ fn the_sources_pane_is_a_tree_with_its_folders_state(cx: &mut TestAppContext) {
     cx.simulate_click(b.center(), Modifiers::none());
     settle(cx);
     assert!(view.read_with(cx, |v, _| v.reading.collapsed.contains(FOLDER_FRIENDS)));
-    let t = tree(cx);
-    assert_eq!(named(&t, "TreeItem", "Friends").1["expanded"], false);
+    let t = ax_tree(cx);
+    assert_eq!(ax_named(&t, "TreeItem", "Friends").1["expanded"], false);
     assert_eq!(
-        named(&t, "DisclosureTriangle", "Friends").1["expanded"],
+        ax_named(&t, "DisclosureTriangle", "Friends").1["expanded"],
         false
     );
     // The press folded the folder and selected nothing else.
@@ -257,9 +161,9 @@ fn the_stream_is_a_list_of_posts(cx: &mut TestAppContext) {
             .expect("a post is selected");
         (titles, sel)
     });
-    let t = tree(cx);
-    let (list, _) = named(&t, "ListBox", "Stream");
-    let rows: Vec<&Value> = descendants(&t, list)
+    let t = ax_tree(cx);
+    let (list, _) = ax_named(&t, "ListBox", "Stream");
+    let rows: Vec<&Value> = ax_descendants(&t, list)
         .iter()
         .map(|k| &t["nodes"][k]["aria"])
         .filter(|a| a["role"] == "ListBoxOption")
@@ -275,8 +179,8 @@ fn the_stream_is_a_list_of_posts(cx: &mut TestAppContext) {
         .expect("a cursor post");
     assert_eq!(t["nodes"][cursor]["aria"]["label"], titles[sel]);
     // The header's Stream | Reader pair are toggles, Stream on.
-    assert_eq!(named(&t, "Button", "Stream").1["toggled"], "True");
-    assert_eq!(named(&t, "Button", "Reader").1["toggled"], "False");
+    assert_eq!(ax_named(&t, "Button", "Stream").1["toggled"], "True");
+    assert_eq!(ax_named(&t, "Button", "Reader").1["toggled"], "False");
 }
 
 /// The view switcher is a row of tabs, the shown view selected, and a
@@ -284,9 +188,9 @@ fn the_stream_is_a_list_of_posts(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_view_switcher_is_a_row_of_tabs(cx: &mut TestAppContext) {
     let (view, cx) = setup(cx, ReadMode::Reader);
-    let t = tree(cx);
-    let (bar, _) = named(&t, "TabList", "Views");
-    let tabs: Vec<&Value> = descendants(&t, bar)
+    let t = ax_tree(cx);
+    let (bar, _) = ax_named(&t, "TabList", "Views");
+    let tabs: Vec<&Value> = ax_descendants(&t, bar)
         .iter()
         .map(|k| &t["nodes"][k]["aria"])
         .filter(|a| a["role"] == "Tab")
@@ -305,8 +209,8 @@ fn the_view_switcher_is_a_row_of_tabs(cx: &mut TestAppContext) {
         view.read_with(cx, |v, _| v.reading.view),
         super::View::Subscriptions
     );
-    let t = tree(cx);
-    assert_eq!(named(&t, "Tab", "Subscriptions").1["selected"], true);
+    let t = ax_tree(cx);
+    assert_eq!(ax_named(&t, "Tab", "Subscriptions").1["selected"], true);
 }
 
 /// A reading sheet is a modal dialog named by its title, its field is
@@ -318,9 +222,9 @@ fn a_reading_sheet_is_a_dialog_with_a_named_field(cx: &mut TestAppContext) {
         v.open_folder_sheet(None, None, window, cx)
     });
     settle(cx);
-    let t = tree(cx);
-    let (dialog, _) = named(&t, "Dialog", "New Folder");
-    let fields: Vec<&Value> = descendants(&t, dialog)
+    let t = ax_tree(cx);
+    let (dialog, _) = ax_named(&t, "Dialog", "New Folder");
+    let fields: Vec<&Value> = ax_descendants(&t, dialog)
         .iter()
         .map(|k| &t["nodes"][k]["aria"])
         .filter(|a| a["role"] == "TextInput")
@@ -338,10 +242,10 @@ fn a_reading_sheet_is_a_dialog_with_a_named_field(cx: &mut TestAppContext) {
         v.reading.sheet,
         Some(RSheet::Subscribe { .. })
     )));
-    let t = tree(cx);
-    let (dialog, _) = named(&t, "Dialog", "Subscribe");
+    let t = ax_tree(cx);
+    let (dialog, _) = ax_named(&t, "Dialog", "Subscribe");
     assert!(
-        descendants(&t, dialog)
+        ax_descendants(&t, dialog)
             .iter()
             .any(|k| t["nodes"][k]["aria"]["role"] == "TextInput"
                 && t["nodes"][k]["aria"]["label"] == "Blyg or feed address"),
@@ -356,8 +260,8 @@ fn a_reading_sheet_is_a_dialog_with_a_named_field(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_reading_search_field_is_named(cx: &mut TestAppContext) {
     let (_view, cx) = setup(cx, ReadMode::Reader);
-    let t = tree(cx);
-    named(&t, "TextInput", "Search reading");
+    let t = ax_tree(cx);
+    ax_named(&t, "TextInput", "Search reading");
 }
 
 /// The sources pane's ⋯ menu: a menu of named items, each pressable.
@@ -380,24 +284,16 @@ fn the_sources_menu_is_a_menu_of_named_items(cx: &mut TestAppContext) {
             .map(|(l, _, _)| l)
             .collect()
     });
-    let t = tree(cx);
-    let (menu, _) = named(&t, "Menu", "Folder actions");
-    let items: Vec<&Value> = descendants(&t, menu)
+    let t = ax_tree(cx);
+    let (menu, _) = ax_named(&t, "Menu", "Folder actions");
+    let items: Vec<&Value> = ax_descendants(&t, menu)
         .iter()
         .map(|k| &t["nodes"][k]["aria"])
         .filter(|a| a["role"] == "MenuItem")
         .collect();
     let got: Vec<&str> = items.iter().filter_map(|a| a["label"].as_str()).collect();
     assert_eq!(got, labels);
-    assert!(items.iter().all(|a| has_click(a)));
-}
-
-/// The element id of the node `key` names.
-fn element_id(t: &Value, key: &str) -> String {
-    t["nodes"][key]["element_id"]
-        .as_str()
-        .unwrap_or_default()
-        .to_string()
+    assert!(items.iter().all(|a| ax_pressable(a)));
 }
 
 /// The triangle's 20-point box only pads the glyph: a right-click there
@@ -461,8 +357,8 @@ fn the_folder_triangle_passes_right_clicks_and_drops_to_its_row(cx: &mut TestApp
 #[gpui_kit::test]
 fn a_folder_item_offers_expand_and_collapse(cx: &mut TestAppContext) {
     let (view, cx) = setup(cx, ReadMode::Reader);
-    let t = tree(cx);
-    let (_, friends) = named(&t, "TreeItem", "Friends");
+    let t = ax_tree(cx);
+    let (_, friends) = ax_named(&t, "TreeItem", "Friends");
     assert_eq!(friends["description"], "expanded", "{friends}");
     let acts = friends["on_action"].to_string();
     assert!(
@@ -474,8 +370,8 @@ fn a_folder_item_offers_expand_and_collapse(cx: &mut TestAppContext) {
         cx.notify()
     });
     settle(cx);
-    let t = tree(cx);
-    let (_, friends) = named(&t, "TreeItem", "Friends");
+    let t = ax_tree(cx);
+    let (_, friends) = ax_named(&t, "TreeItem", "Friends");
     assert_eq!(friends["description"], "collapsed", "{friends}");
     let acts = friends["on_action"].to_string();
     assert!(
@@ -511,9 +407,9 @@ fn the_hopper_pickers_rows_are_named_keyed_and_followed(cx: &mut TestAppContext)
             .position(|h| h.id == HOPPER_SLOW)
             .expect("the slow hopper")
     });
-    let t = tree(cx);
-    let (list, _) = named(&t, "ListBox", "Hoppers");
-    let rows: Vec<String> = descendants(&t, list)
+    let t = ax_tree(cx);
+    let (list, _) = ax_named(&t, "ListBox", "Hoppers");
+    let rows: Vec<String> = ax_descendants(&t, list)
         .into_iter()
         .filter(|k| t["nodes"][k]["aria"]["role"] == "ListBoxOption")
         .collect();
@@ -533,15 +429,15 @@ fn the_hopper_pickers_rows_are_named_keyed_and_followed(cx: &mut TestAppContext)
         .find(|k| t["nodes"][*k]["aria"]["label"] == names[slow])
         .expect("the slow row");
     assert!(
-        element_id(&t, slow_key).contains(HOPPER_SLOW),
+        ax_element_id(&t, slow_key).contains(HOPPER_SLOW),
         "keyed by the hopper: {}",
-        element_id(&t, slow_key)
+        ax_element_id(&t, slow_key)
     );
     let cursor = t["active_descendant_focus"].as_str().expect("a cursor row");
     assert_eq!(t["nodes"][cursor]["aria"]["position_in_set"], 1);
     cx.simulate_keystrokes("down");
     settle(cx);
-    let t = tree(cx);
+    let t = ax_tree(cx);
     let cursor = t["active_descendant_focus"].as_str().expect("a cursor row");
     assert_eq!(t["nodes"][cursor]["aria"]["position_in_set"], 2);
 }
@@ -560,8 +456,8 @@ fn a_confirm_sheet_asks_in_its_dialog_and_holds_the_focus(cx: &mut TestAppContex
         )
     });
     settle(cx);
-    let t = tree(cx);
-    let dialog = with_role(&t, "Dialog");
+    let t = ax_tree(cx);
+    let dialog = ax_with_role(&t, "Dialog");
     let [(key, a)] = dialog.as_slice() else {
         panic!("one dialog: {dialog:?}")
     };
@@ -579,7 +475,7 @@ fn a_confirm_sheet_asks_in_its_dialog_and_holds_the_focus(cx: &mut TestAppContex
     );
     let focus = t["gpui_focus"].as_str().expect("the focus is in the tree");
     assert!(
-        descendants(&t, key).iter().any(|k| k == focus),
+        ax_descendants(&t, key).iter().any(|k| k == focus),
         "the focus {focus} is inside the dialog"
     );
 }
