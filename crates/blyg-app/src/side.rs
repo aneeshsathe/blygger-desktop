@@ -431,6 +431,9 @@ impl MainView {
                         div()
                             .debug_selector(move || format!("{id}-label"))
                             .text_size(px(TAB_LABEL_PT))
+                            // A font too wide for the bar overflows (which the
+                            // side tab test sees) rather than breaking the word.
+                            .whitespace_nowrap()
                             .child(label),
                     )
             };

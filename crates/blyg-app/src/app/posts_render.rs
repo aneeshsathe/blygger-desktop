@@ -246,7 +246,7 @@ impl MainView {
                             div()
                                 .id(("row-shelf", ix))
                                 .flex_none()
-                                .text_size(px(lsize * 0.8))
+                                .text_size(px((lsize * 0.8).max(10.)))
                                 .tooltip(|_, cx| {
                                     cx.new(|_| {
                                         reading::Tip(

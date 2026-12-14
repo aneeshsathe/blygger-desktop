@@ -818,7 +818,7 @@ fn avatar(url: Option<&str>, host: &str, size: f32, p: &crate::theme::Palette) -
         .flex()
         .items_center()
         .justify_center()
-        .text_size(px((size * 0.55).round()))
+        .text_size(px((size * 0.55).round().max(10.)))
         .font_weight(FontWeight::SEMIBOLD)
         .child(initial)
         .into_any_element()
