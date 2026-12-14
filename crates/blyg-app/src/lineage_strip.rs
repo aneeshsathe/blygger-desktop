@@ -489,7 +489,15 @@ impl MainView {
         let p = self.palette;
         let open = self.lineage_strip.open;
         let chrome = self.theme.chrome_font(&self.prefs);
-        let line = crate::a11y::disclosure("lineage.strip", strip.line(), open)
+        // --- a11y images --- the glyph's kinds and counts join the line's
+        // name (A8): a disclosure is a leaf to VoiceOver, so a node inside
+        // it would be out of reach, and the drawing itself is decoration.
+        let name = if strip.glyph.is_empty() {
+            strip.line()
+        } else {
+            format!("{} · {}", strip.line(), strip.glyph.words())
+        };
+        let line = crate::a11y::disclosure("lineage.strip", name, open)
             .debug_selector(|| "lineage-strip".into())
             .relative()
             .child(self.toast_floor_probe()) // --- ux 0.29 ---
@@ -505,7 +513,11 @@ impl MainView {
                 cx.notify();
             }))
             .when(!strip.glyph.is_empty(), |d| {
-                d.child(super::reading::lineage::glyph_painter(strip.glyph, &p))
+                d.child(
+                    crate::a11y::decorative()
+                        .flex_none()
+                        .child(super::reading::lineage::glyph_painter(strip.glyph, &p)),
+                )
             })
             .child(
                 div()
@@ -532,7 +544,14 @@ impl MainView {
             );
         let column = |title: &'static str, entries: &[Entry], key: &'static str| {
             let more = entries.len().saturating_sub(LIST_MAX);
-            div()
+            // --- a11y images --- a column is a group named by its title
+            // (the title itself is plain text, which makes no node).
+            let group = match key {
+                "up" => "lineage.list-draws-on",
+                "down" => "lineage.list-drawn-on-by",
+                _ => "lineage.list-links-to",
+            };
+            crate::a11y::group(group, title)
                 .flex_1()
                 .min_w_0()
                 .flex()
