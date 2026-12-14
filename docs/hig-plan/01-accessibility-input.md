@@ -137,6 +137,15 @@ means after the gpui-kit 0.13 upgrade. **#274** means upstream GPUI.
 | A16 | Colour-only state: give the focus-mode dot a shape or text (R20) | 0.5 | A2 |
 | A17 | **Chrome text scale.** Replace about 560 literal `text_size(px(N))` with a type scale (`ChromeSize::{Caption, Footnote, Body, Title…}`, after *typography § macOS built-in text styles*). Scale it with a new `ui-size` setting (or with the existing ⌘= when focus is outside the editor; Q3). Floor at 10 pt. Test at 200%: truncation, layout. This is the biggest single task, so split it into about three PRs (tokens plus the floor first). | 5 | O4, Q3 |
 
+*A17, decided 2026-12-14:* the scale follows the macOS system text size where an app can read it. Finding (2026-12-14): a
+third-party app can't. The Accessibility › Display › Text size setting (macOS 14+) applies only to the Apple apps its
+sheet lists; there is no API to read it and no notification when it changes, and `NSFont.preferredFont(forTextStyle:)`
+returns the same sizes whatever it says (it gives optical sizes, not the user's size). The HIG's *typography* page says
+macOS doesn't support Dynamic Type. Sources: Apple Developer Forums threads 818858 (March 2026, macOS 26; a DTS
+engineer's accepted answer gives no API) and 771719 (macOS 15), and Apple's support page on changing the text size of
+listed apps. No `NSApplication` or public `UserDefaults` key was found. So A17 takes the fallback: a Settings › Appearance
+"Interface text size" control, with ⌘= kept for the writing text. Re-check with each macOS release.
+
 ### Blocked or later
 | Task | What | Days | Depends |
 |---|---|---|---|

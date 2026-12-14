@@ -282,6 +282,7 @@ pub(crate) mod esc; // Esc and clicks take the keyboard back from web views (Win
 mod looks; // config file, prefs, theme, fonts, Settings' hotkey
 #[cfg(test)]
 mod size_cap; // app.rs's line cap
+pub(crate) mod window_title;
 
 struct Toast {
     id: usize,
@@ -342,8 +343,8 @@ pub struct MainView {
     config: looks::ConfigFile,
     /// `Burrow — <host>` from the config's `blyg-url`.
     title: String,
-    /// The title last given to the native window (Window menu, Mission Control).
-    native_title: String,
+    /// The native window's title (Window menu, Mission Control): app/window_title.rs.
+    native_title: window_title::NativeTitle,
     palette: Palette,
     /// The resolved theme (`palette` is `theme.palette`), for ornaments.
     theme: Arc<Theme>,
@@ -524,7 +525,7 @@ impl MainView {
             prefs,
             config,
             title,
-            native_title: String::new(),
+            native_title: Default::default(),
             palette,
             theme,
             now: chrono::Utc::now(),
@@ -675,10 +676,7 @@ impl Render for MainView {
         let onboarding = self.onboarding_frame(window, cx); // --- onboarding ---
         let profile_overlay = self.render_profile_overlay(cx); // --- profiles ---
 
-        if self.native_title != self.title {
-            window.set_window_title(&self.title);
-            self.native_title = self.title.clone();
-        }
+        self.window_title_frame(window, cx); // --- window title ---
 
         // --- full editor: which panes are on screen (⌘1/⌘2/⌘3/⌘E) ---
         self.studio_frame(window, cx);
