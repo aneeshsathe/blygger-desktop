@@ -667,7 +667,7 @@ impl MainView {
         let empty = rows.len() == 1;
         // The group holds the keyboard, so the list's cursor row is the
         // accessibility focus (`A11y::keyboard_cursor`).
-        crate::a11y::group("ext.palette", "Extensions")
+        crate::a11y::group("ext.palette", "Extension palette")
             .flex()
             .flex_col()
             .min_h_0()
@@ -798,16 +798,17 @@ impl MainView {
             .child(
                 self.ext_keys_row()
                     .child(
-                        crate::a11y::button("ext.allow", if none { "Not now" } else { "Allow" })
-                            .map(|d| {
-                                self.ext_key_hint_in(d, "⏎", if none { "not now" } else { "allow" })
-                            })
-                            .debug_selector(|| "ext-allow".into())
-                            .cursor_pointer()
-                            .when(!none, |d| d.text_color(p.accent_text()))
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.ext_allow(window, cx)),
-                            ),
+                        crate::a11y::button(
+                            "ext.allow",
+                            if none { "Allow none of these" } else { "Allow" },
+                        )
+                        .map(|d| {
+                            self.ext_key_hint_in(d, "⏎", if none { "not now" } else { "allow" })
+                        })
+                        .debug_selector(|| "ext-allow".into())
+                        .cursor_pointer()
+                        .when(!none, |d| d.text_color(p.accent_text()))
+                        .on_click(cx.listener(|this, _, window, cx| this.ext_allow(window, cx))),
                     )
                     .child(
                         crate::a11y::button("ext.not-now", "Not now")
@@ -918,7 +919,7 @@ impl MainView {
                     )
                 })
         });
-        crate::a11y::group("ext.manage", "Extensions")
+        crate::a11y::group("ext.manage", "Installed extensions")
             .track_focus(focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 if matches!(ev.keystroke.key.as_str(), "escape" | "enter") {

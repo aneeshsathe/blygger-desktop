@@ -179,6 +179,7 @@ pub(crate) const CONTROLS: &[&str] = &[
     "tree_item",
     "menu_item",
     "splitter",
+    "radio",
 ];
 
 /// A chain rooted at an `a11y::` constructor: which one, and its first two

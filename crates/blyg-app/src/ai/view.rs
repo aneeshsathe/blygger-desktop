@@ -1235,7 +1235,7 @@ impl MainView {
             _ => "default",
         };
         let opt = |m: M, label: &'static str| {
-            crate::a11y::toggle(
+            crate::a11y::radio(
                 SharedString::from(format!("ai.hl-{}", m.as_str())),
                 label,
                 m == mode,
@@ -1264,9 +1264,15 @@ impl MainView {
                         .text_color(p.muted)
                         .child("Highlight generated text on its page"),
                 )
-                .child(opt(M::Default, default_label))
-                .child(opt(M::Show, "on"))
-                .child(opt(M::Hide, "off"))
+                .child(
+                    crate::a11y::radio_group("ai.hl", "Highlight generated text on its page")
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(opt(M::Default, default_label))
+                        .child(opt(M::Show, "on"))
+                        .child(opt(M::Hide, "off")),
+                )
                 .into_any_element(),
         )
     }
@@ -1700,7 +1706,9 @@ impl MainView {
                 };
                 (
                     620.,
-                    div()
+                    // The focus holder is in the dialog, named: the
+                    // accessibility focus stays inside it.
+                    crate::a11y::group("ai.shorten", head.clone())
                         .track_focus(focus)
                         .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                             match ev.keystroke.key.as_str() {
@@ -1752,7 +1760,7 @@ impl MainView {
                 });
                 (
                     520.,
-                    div()
+                    crate::a11y::group("ai.proofread", "Suggestions")
                         .track_focus(focus)
                         .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                             match ev.keystroke.key.as_str() {
@@ -1783,7 +1791,7 @@ impl MainView {
             }
             Overlay::PublishWarning { focus } => (
                 460.,
-                div()
+                crate::a11y::group("ai.publish-warning", "Generated text without disclosure")
                     .track_focus(focus)
                     .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                         match ev.keystroke.key.as_str() {
@@ -1926,7 +1934,7 @@ impl MainView {
         });
         // The group holds the keyboard: the list's cursor row is the
         // accessibility focus (`A11y::keyboard_cursor`).
-        crate::a11y::group("ai.palette", "AI helpers")
+        crate::a11y::group("ai.palette", "Helper palette")
             .track_focus(focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 if this.ai_palette_key(ev.keystroke.key.as_str(), window, cx) {
@@ -1935,7 +1943,7 @@ impl MainView {
             }))
             .child(heading("AI helpers".into()))
             .child(
-                crate::a11y::list("ai.palette-list", "AI helpers")
+                crate::a11y::list("ai.palette-list", "Helpers")
                     .flex()
                     .flex_col()
                     .children(rows),
@@ -2174,7 +2182,7 @@ impl MainView {
                 .child(controls)
         });
         let default = s.rows.iter().find(|r| r.is_default).map(|r| r.kind);
-        div()
+        crate::a11y::group("ai.settings", "AI providers")
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 if ev.keystroke.key == "escape" {

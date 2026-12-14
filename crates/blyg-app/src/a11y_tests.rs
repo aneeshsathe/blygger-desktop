@@ -715,6 +715,7 @@ impl Render for Fields {
 #[gpui_kit::test]
 fn a_masked_field_is_named_and_never_gives_its_value(cx: &mut TestAppContext) {
     use crate::a11y_support_tests::{ax_tree, ax_with_role};
+    use gpui_kit::AppContext as _;
     use gpui_kit::base::input::InputState;
     const SECRET: &str = "sk-test-0000aaaa1111";
     cx.update(gpui_kit::init);

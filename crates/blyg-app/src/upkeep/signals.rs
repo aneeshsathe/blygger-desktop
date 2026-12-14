@@ -319,7 +319,7 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> (f32, AnyElement) {
         let p = self.palette;
-        let tabs = crate::a11y::tab_list("signals.tabs", "Signals")
+        let tabs = crate::a11y::tab_list("signals.tabs", "Kinds of signal")
             .flex()
             .gap(px(6.))
             .children(Tab::ALL.into_iter().enumerate().map(|(i, t)| {

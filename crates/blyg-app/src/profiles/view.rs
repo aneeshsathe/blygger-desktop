@@ -149,8 +149,7 @@ impl MainView {
             .child(
                 // A click beside the sheet closes it; a screen reader has
                 // esc and the sheet's own Close, so it's left out.
-                crate::a11y::button("pf.scrim", "Close the profile")
-                    .ax(crate::a11y::Ax::default().hidden())
+                profile_scrim()
                     .absolute()
                     .size_full()
                     .bg(gpui_kit::black().opacity(if p.dark { 0.35 } else { 0.18 }))
@@ -299,7 +298,7 @@ impl MainView {
 
         let tabs_list = vm::Tab::all_for(&prof);
         let tab_count = tabs_list.len();
-        let tabs = crate::a11y::tab_list("pf.tabs", h.name.clone())
+        let tabs = crate::a11y::tab_list("pf.tabs", "Profile sections")
             .flex()
             .gap(px(16.))
             .mt(px(14.))
@@ -570,33 +569,31 @@ impl MainView {
                     };
                     // --- quote targets --- the name opens the profile; the
                     // lead and the rest open the post itself.
-                    // A part with no post to open is a link that can't be
-                    // used now.
-                    let post =
-                        |el_id: SharedString,
-                         text: SharedString,
-                         target: Option<(String, String, Option<u32>)>| {
-                            let on = target.is_some();
-                            crate::a11y::link(el_id, text.clone())
-                                .ax_disabled(!on)
-                                .when(on, |d| {
-                                    d.cursor_pointer().hover(|s| s.text_color(p.accent_text()))
-                                })
+                    // A part with no post to open is plain text: no role,
+                    // no click.
+                    let post = |el_id: SharedString,
+                                sel: Option<String>,
+                                text: SharedString,
+                                target: Option<(String, String, Option<u32>)>|
+                     -> AnyElement {
+                        let sel = move |d: Stateful<Div>| match sel.clone() {
+                            Some(s) => d.debug_selector(move || s.clone()),
+                            None => d,
+                        };
+                        match target {
+                            None => div().id(el_id).map(sel).child(text).into_any_element(),
+                            Some((o, i, v)) => crate::a11y::link(el_id, text.clone())
+                                .map(sel)
+                                .cursor_pointer()
+                                .hover(|s| s.text_color(p.accent_text()))
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     // --- browse --- a step of the walk.
-                                    if let Some((o, i, v)) = &target {
-                                        this.browse_follow(
-                                            via,
-                                            o.clone(),
-                                            i.clone(),
-                                            *v,
-                                            window,
-                                            cx,
-                                        )
-                                    }
+                                    this.browse_follow(via, o.clone(), i.clone(), v, window, cx)
                                 }))
                                 .child(text)
-                        };
+                                .into_any_element(),
+                        }
+                    };
                     let post_id = format!("{id}-post");
                     let sel = post_id.clone();
                     div()
@@ -604,6 +601,7 @@ impl MainView {
                         .gap(px(5.))
                         .child(post(
                             SharedString::from(format!("{}-lead", id.replacen('-', ".", 1))),
+                            None,
                             l.lead.into(),
                             l.target.clone(),
                         ))
@@ -628,15 +626,12 @@ impl MainView {
                                     .child(l.name),
                                 )
                                 .when(!l.rest.is_empty(), |d| {
-                                    d.child(
-                                        post(
-                                            SharedString::from(post_id.replacen('-', ".", 1)),
-                                            l.rest.into(),
-                                            l.target.clone(),
-                                        )
-                                        .debug_selector(move || sel.clone())
-                                        .whitespace_nowrap(),
-                                    )
+                                    d.child(div().whitespace_nowrap().child(post(
+                                        SharedString::from(post_id.replacen('-', ".", 1)),
+                                        Some(sel),
+                                        l.rest.into(),
+                                        l.target.clone(),
+                                    )))
                                 }),
                         )
                 }))
@@ -737,4 +732,16 @@ impl MainView {
             .child(sheet)
             .into_any_element()
     }
+}
+
+/// The dimmed page behind a profile: a click there closes it. A screen
+/// reader has esc and the sheet's own Close, so it is left out.
+pub(super) fn profile_scrim() -> Stateful<Div> {
+    crate::a11y::button("pf.scrim", "Close the profile").ax(scrim_ax())
+}
+
+/// The scrim's flags (GPUI applies them as the tree is built, so a test
+/// reads them through [`crate::a11y::Ax::apply`]).
+pub(super) fn scrim_ax() -> crate::a11y::Ax {
+    crate::a11y::Ax::default().hidden()
 }

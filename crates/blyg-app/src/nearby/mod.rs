@@ -1211,19 +1211,19 @@ impl MainView {
             }
             None => ("on".into(), "none".into(), false),
         };
-        let chip = |id: &'static str, label: String, on: bool| {
-            crate::a11y::toggle(
-                SharedString::from(id.replacen('-', ".", 1)),
-                label.clone(),
-                on,
-            )
-            .debug_selector(move || id.into())
-            .px(px(10.))
-            .py(px(3.))
-            .map(|d| crate::theme_ext::chip(d, theme, on))
-            .cursor_pointer()
-            .hover(|s| s.border_color(p.accent).bg(p.hover()))
-            .child(label)
+        let style = |d: Stateful<Div>, sel: &'static str, label: String, on: bool| {
+            d.debug_selector(move || sel.into())
+                .px(px(10.))
+                .py(px(3.))
+                .map(|d| crate::theme_ext::chip(d, theme, on))
+                .cursor_pointer()
+                .hover(|s| s.border_color(p.accent).bg(p.hover()))
+                .child(label)
+        };
+        // One of a choice's radio buttons: `sel` for the tests, `id` for a
+        // screen reader.
+        let chip = |sel: &'static str, id: &'static str, label: String, on: bool| {
+            crate::a11y::radio(id, label.clone(), on).map(|d| style(d, sel, label, on))
         };
         let set = |key: &'static str, v: &'static str| {
             cx.listener(move |this: &mut Self, _: &ClickEvent, _, cx| {
@@ -1246,20 +1246,25 @@ impl MainView {
                 .flex_col()
                 .gap(px(6.))
                 .child(
-                    div()
+                    crate::a11y::radio_group("nearby.what", "What Nearby matches")
                         .flex()
                         .flex_wrap()
                         .gap(px(6.))
                         .child(
-                            chip("nearby-on", "Whole posts".into(), m == "on")
+                            chip("nearby-on", "nearby.on", "Whole posts".into(), m == "on")
                                 .on_click(set("nearby", "on")),
                         )
                         .child(
-                            chip("nearby-titles", "Titles only".into(), m == "titles")
-                                .on_click(set("nearby", "titles")),
+                            chip(
+                                "nearby-titles",
+                                "nearby.titles",
+                                "Titles only".into(),
+                                m == "titles",
+                            )
+                            .on_click(set("nearby", "titles")),
                         )
                         .child(
-                            chip("nearby-off", "Off".into(), m == "off")
+                            chip("nearby-off", "nearby.off", "Off".into(), m == "off")
                                 .on_click(set("nearby", "off")),
                         ),
                 )
@@ -1269,26 +1274,49 @@ impl MainView {
                         .flex_wrap()
                         .gap(px(6.))
                         .child(
-                            chip("nearby-phrases", "Shared phrases".into(), emb == "none")
-                                .on_click(set("nearby-embedder", "none")),
+                            crate::a11y::radio_group("nearby.how", "How Nearby matches")
+                                .flex()
+                                .flex_wrap()
+                                .gap(px(6.))
+                                .child(
+                                    chip(
+                                        "nearby-phrases",
+                                        "nearby.phrases",
+                                        "Shared phrases".into(),
+                                        emb == "none",
+                                    )
+                                    .on_click(set("nearby-embedder", "none")),
+                                )
+                                .child(
+                                    chip(
+                                        "nearby-local",
+                                        "nearby.local",
+                                        local_label,
+                                        emb == "local",
+                                    )
+                                    .on_click(set("nearby-embedder", "local")),
+                                )
+                                .when(emb == "endpoint", |d| {
+                                    d.child(chip(
+                                        "nearby-endpoint",
+                                        "nearby.endpoint",
+                                        "Endpoint".into(),
+                                        true,
+                                    ))
+                                }),
                         )
                         .child(
-                            chip("nearby-local", local_label, emb == "local")
-                                .on_click(set("nearby-embedder", "local")),
-                        )
-                        .when(emb == "endpoint", |d| {
-                            d.child(chip("nearby-endpoint", "Endpoint".into(), true))
-                        })
-                        .child(
-                            chip("nearby-rerank", "Re-rank with AI".into(), rerank).on_click(
-                                cx.listener(move |this, _, _, cx| {
+                            crate::a11y::checkbox("nearby.rerank", "Re-rank with AI", rerank)
+                                .map(|d| {
+                                    style(d, "nearby-rerank", "Re-rank with AI".into(), rerank)
+                                })
+                                .on_click(cx.listener(move |this, _, _, cx| {
                                     this.set_nearby_setting(
                                         "nearby-rerank",
                                         if rerank { "off" } else { "on" },
                                         cx,
                                     )
-                                }),
-                            ),
+                                })),
                         ),
                 )
                 .child(crate::app::settings_page::note(&p, note))

@@ -828,7 +828,7 @@ impl MainView {
             .trim_start_matches("https://")
             .trim_start_matches("http://")
             .to_string();
-        let body = crate::a11y::group("macro.preview", info.title.clone())
+        let body = crate::a11y::group("macro.preview", "Macro preview")
             .key_context(SHEET_CONTEXT)
             .on_action(cx.listener(|this, _: &MacroContinue, window, cx| {
                 this.macro_preview_answer(true, window, cx)

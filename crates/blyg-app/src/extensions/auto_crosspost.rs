@@ -416,8 +416,10 @@ impl MainView {
             let on = chosen.contains(&macro_key(&m.ext, &m.spec.id));
             let (pid, ext, macro_id) = (id.clone(), m.ext.clone(), m.spec.id.clone());
             row = row.child(
+                // Keyed by place: a macro's id is its extension's, and two
+                // nodes with one id are a GPUI panic.
                 crate::a11y::toggle(
-                    SharedString::from(format!("auto-crosspost.{ext}-{macro_id}")),
+                    ("auto-crosspost.site", n),
                     format!("Cross-post to {}", m.site.title),
                     on,
                 )

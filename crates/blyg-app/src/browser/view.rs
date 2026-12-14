@@ -377,7 +377,8 @@ pub(crate) fn chrome_style(
 
 /// The address: the page's title (else its address) and its host.
 pub(crate) fn chrome_address(p: &Palette, id: &'static str, pg: &PageState) -> Stateful<Div> {
-    chrome_address_style(div().id(id), p, id, pg)
+    let label = super::display_label(&pg.title, &pg.url);
+    chrome_address_style(div().id(id), p, id, pg, label)
 }
 
 /// [`chrome_address`]'s look on a control its call site built.
@@ -386,9 +387,9 @@ pub(crate) fn chrome_address_style(
     p: &Palette,
     id: &'static str,
     pg: &PageState,
+    label: String,
 ) -> Stateful<Div> {
     let host = super::host_of(&pg.url).unwrap_or_default();
-    let label = super::display_label(&pg.title, &pg.url);
     d.debug_selector(move || id.into())
         .flex_1()
         .min_w_0()
@@ -1437,13 +1438,15 @@ impl MainView {
         };
         let pg = &b.page;
         // A chrome button named in words (its glyph names nothing).
-        let button = |id: &'static str,
+        // `sel` for the tests, `id` for a screen reader: both static, so
+        // a frame allocates neither.
+        let button = |sel: &'static str,
+                      id: &'static str,
                       name: &'static str,
                       label: &'static str,
                       enabled: bool,
                       tip: &'static str| {
-            crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), name)
-                .map(|d| chrome_style(d, p, id, label, enabled, tip))
+            crate::a11y::button(id, name).map(|d| chrome_style(d, p, sel, label, enabled, tip))
         };
         let loading = pg.loading;
         let shield_on = b.blocking_here();
@@ -1467,21 +1470,22 @@ impl MainView {
                 }))
                 .child(Input::new(input))
                 .into_any_element(),
-            _ => crate::a11y::button(
-                "browser.address",
-                format!("Address, {}", super::display_label(&pg.title, &pg.url)),
-            )
-            .map(|d| chrome_address_style(d, p, "browser-address", pg))
-            .cursor_text()
-            .on_click(cx.listener(|this, _, window, cx| {
-                this.browser_edit_address(window, cx);
-            }))
-            .into_any_element(),
+            _ => {
+                let label = super::display_label(&pg.title, &pg.url);
+                crate::a11y::button("browser.address", format!("Address, {label}"))
+                    .map(|d| chrome_address_style(d, p, "browser-address", pg, label))
+                    .cursor_text()
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.browser_edit_address(window, cx);
+                    }))
+                    .into_any_element()
+            }
         };
         chrome_bar(p, "browser-chrome", pg)
             .child(
                 button(
                     "browser-back",
+                    "browser.back",
                     "Back",
                     "←",
                     pg.can_back,
@@ -1494,6 +1498,7 @@ impl MainView {
             .child(
                 button(
                     "browser-forward",
+                    "browser.forward",
                     "Forward",
                     "→",
                     pg.can_forward,
@@ -1508,6 +1513,7 @@ impl MainView {
             .child(
                 button(
                     "browser-reload",
+                    "browser.reload",
                     if loading { "Stop" } else { "Reload" },
                     if loading { "✕" } else { "↻" },
                     has_page,
@@ -1550,6 +1556,7 @@ impl MainView {
             .child(
                 button(
                     "browser-external",
+                    "browser.external",
                     "Open in default browser",
                     "↗",
                     has_page,
@@ -1566,6 +1573,7 @@ impl MainView {
             .child(
                 button(
                     "browser-notes",
+                    "browser.notes",
                     "Add to notes",
                     "→ Notes",
                     has_page,
@@ -1579,6 +1587,7 @@ impl MainView {
             .child(
                 button(
                     "browser-draft",
+                    "browser.draft",
                     if b.selected { "Quote into the draft" } else { "Link in the draft" },
                     if b.selected {
                         "❝ Quote → Draft"
@@ -1600,6 +1609,7 @@ impl MainView {
             .child(
                 button(
                     "browser-clip",
+                    "browser.clip",
                     "Clip",
                     "✂ Clip",
                     has_page || tour_page,
@@ -1615,6 +1625,7 @@ impl MainView {
                 d.child(
                     button(
                         "browser-macro-stop",
+                        "browser.macro-stop",
                         "Stop the macro",
                         "■ Stop",
                         true,
@@ -1625,7 +1636,7 @@ impl MainView {
                 )
             })
             .child(
-                button("browser-close", "Close", "×", true, "Close  esc")
+                button("browser-close","browser.close", "Close", "×", true, "Close  esc")
                     .on_click(cx.listener(|this, _, window, cx| this.close_browser(window, cx))),
             )
     }

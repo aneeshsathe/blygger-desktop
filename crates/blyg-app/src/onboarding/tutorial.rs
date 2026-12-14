@@ -20,6 +20,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::steps::{self, Key, Pick, Region, STEPS, Setup, TOURS};
+use crate::a11y::A11y as _;
 use crate::app::reading::View;
 use crate::app::reading::stream_vm::{self, ReadMode};
 use crate::app::scratch::MakeDraft;
@@ -2149,8 +2150,10 @@ impl MainView {
                 .into_any_element()
         };
 
-        // Not modal: the tour is walked in the window around it.
+        // Not modal: the tour is walked in the window around it. Live: a
+        // new step is announced as the card changes.
         let card = crate::a11y::group("tutorial.card", title.clone())
+            .ax(crate::a11y::Ax::default().live(gpui_kit::accesskit::Live::Polite))
             .debug_selector(|| "tutorial-card".into())
             .occlude()
             .absolute()

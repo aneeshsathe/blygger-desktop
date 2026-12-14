@@ -873,40 +873,39 @@ impl MainView {
                     h.at.as_deref()
                         .map(|t| crate::vm::relative_time(t, now))
                         .unwrap_or_default();
-                crate::a11y::row(
-                    SharedString::from(format!("pick.note-{}", h.id)),
-                    h.title.clone(),
-                    i == sel,
-                )
-                .in_set(i, n)
-                .debug_selector(move || format!("pick-note-{i}"))
-                .px(px(8.))
-                .py(px(4.))
-                .rounded(px(5.))
-                .cursor_pointer()
-                .when(i == sel, |d| d.bg(p.pick()))
-                .when(i != sel, |d| d.hover(|s| s.bg(p.hover())))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.ext_picker_pick_row(i, window, cx);
-                }))
-                .child(div().truncate().child(h.title.clone()))
-                .when(!h.excerpt.trim().is_empty(), |d| {
-                    d.child(
+                // Keyed by place: a note's id is the extension's, unique only
+                // in its own library (and only if the extension keeps it
+                // so), and two nodes with one id are a GPUI panic.
+                crate::a11y::row(("pick.note", i), h.title.clone(), i == sel)
+                    .in_set(i, n)
+                    .debug_selector(move || format!("pick-note-{i}"))
+                    .px(px(8.))
+                    .py(px(4.))
+                    .rounded(px(5.))
+                    .cursor_pointer()
+                    .when(i == sel, |d| d.bg(p.pick()))
+                    .when(i != sel, |d| d.hover(|s| s.bg(p.hover())))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.ext_picker_pick_row(i, window, cx);
+                    }))
+                    .child(div().truncate().child(h.title.clone()))
+                    .when(!h.excerpt.trim().is_empty(), |d| {
+                        d.child(
+                            div()
+                                .text_size(px(11.5))
+                                .text_color(p.muted)
+                                .truncate()
+                                .child(h.excerpt.clone()),
+                        )
+                    })
+                    .child(
                         div()
-                            .text_size(px(11.5))
+                            .text_size(px(10.5))
                             .text_color(p.muted)
                             .truncate()
-                            .child(h.excerpt.clone()),
+                            .child(format!("note · {from}quoted as text · {when}")),
                     )
-                })
-                .child(
-                    div()
-                        .text_size(px(10.5))
-                        .text_color(p.muted)
-                        .truncate()
-                        .child(format!("note · {from}quoted as text · {when}")),
-                )
-                .into_any_element()
+                    .into_any_element()
             })
             .collect()
     }
@@ -1129,7 +1128,7 @@ impl MainView {
                     )
                 })
                 .into_any_element();
-            let body = crate::a11y::group("lib.note-body", note.title.clone())
+            let body = crate::a11y::group("lib.note-body", "Note")
                 .flex_1()
                 .min_h_0()
                 .relative()
@@ -1258,8 +1257,10 @@ impl MainView {
                 .enumerate()
                 .map(|(i, h)| {
                     let id = h.id.clone();
+                    // Keyed by place: the hits' ids are the extension's, and
+                    // two nodes with one id are a GPUI panic.
                     row(
-                        SharedString::from(format!("lib.hit-{id}")).into(),
+                        ("lib.hit", i).into(),
                         h.title.clone(),
                         Some(h.excerpt.clone()),
                         false,
@@ -1287,7 +1288,8 @@ impl MainView {
                         .filter(|_| !dir)
                         .map(|t| crate::vm::relative_time(t, now));
                     row(
-                        SharedString::from(format!("lib.entry-{id}")).into(),
+                        // By place, as the hits are.
+                        ("lib.entry", i).into(),
                         e.title.clone(),
                         when,
                         dir,
@@ -1319,7 +1321,7 @@ impl MainView {
             let footer = footer_hint("Your other notes folders work meanwhile");
             return Some((header, body, footer));
         }
-        let body = crate::a11y::list("lib.list", lib_title.clone())
+        let body = crate::a11y::list("lib.list", "Notes")
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
@@ -1439,29 +1441,27 @@ impl MainView {
                 )
                 .children(spec.map(|v| {
                     let key = v.key.clone();
+                    let folder = super::words::path_label(&v.path, self.ext_tour_dir());
                     div()
                         .flex()
                         .items_center()
                         .gap(px(6.))
                         .text_size(px(10.5))
                         .text_color(p.muted)
+                        .child(div().flex_1().min_w_0().truncate().child(folder.clone()))
                         .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .child(super::words::path_label(&v.path, self.ext_tour_dir())),
-                        )
-                        .child(
-                            crate::a11y::button("lib.vault-remove", "Remove from Burrow")
-                                .debug_selector(|| "lib-vault-remove".into())
-                                .flex_none()
-                                .cursor_pointer()
-                                .hover(|s| s.underline().text_color(p.ink))
-                                .child("Remove from Burrow")
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.ext_remove_vault(&key, window, cx)
-                                })),
+                            crate::a11y::button(
+                                "lib.vault-remove",
+                                format!("Remove {folder} from Burrow"),
+                            )
+                            .debug_selector(|| "lib-vault-remove".into())
+                            .flex_none()
+                            .cursor_pointer()
+                            .hover(|s| s.underline().text_color(p.ink))
+                            .child("Remove from Burrow")
+                            .on_click(cx.listener(
+                                move |this, _, window, cx| this.ext_remove_vault(&key, window, cx),
+                            )),
                         )
                 }))
                 .into_any_element(),

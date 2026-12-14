@@ -642,7 +642,7 @@ impl MainView {
                 self.upkeep_note("Nothing is stale right now.")
             }
             Fetch::Ready(rows) => {
-                let mut list = crate::a11y::list("stale.list", refs::TITLE)
+                let mut list = crate::a11y::list("stale.list", "Threads")
                     .max_h(px(380.))
                     .overflow_y_scroll()
                     .flex()
@@ -820,7 +820,7 @@ impl MainView {
                     d.child(
                         crate::a11y::button(
                             SharedString::from(format!("stale.row-refresh-{i}")),
-                            "Refresh",
+                            format!("Refresh: {}", r.title),
                         )
                         .map(|d| self.upkeep_chip_style(d, "refresh", !s.busy))
                         .debug_selector(move || format!("stale-row-refresh-{i}"))

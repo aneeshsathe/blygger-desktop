@@ -659,7 +659,7 @@ impl MainView {
                                     .min_w_0()
                                     .truncate()
                                     .font_weight(FontWeight::MEDIUM)
-                                    .child(title),
+                                    .child(title.clone()),
                             )
                             .child(editorial_chip(p, judged)),
                     )
@@ -671,7 +671,7 @@ impl MainView {
                             .child(
                                 crate::a11y::button(
                                     SharedString::from(format!("refs.flag-fine-{i}")),
-                                    "Fine",
+                                    format!("Fine: {title}"),
                                 )
                                 .map(|d| self.upkeep_chip_style(d, "Fine", true))
                                 .on_click(cx.listener(
@@ -681,7 +681,7 @@ impl MainView {
                             .child(
                                 crate::a11y::button(
                                     SharedString::from(format!("refs.flag-open-{i}")),
-                                    "Open the thread",
+                                    format!("Open the thread: {title}"),
                                 )
                                 .map(|d| self.upkeep_chip_style(d, "Open the thread", true))
                                 .on_click(cx.listener(
@@ -755,6 +755,9 @@ impl MainView {
         let thread = ServerId(sid.clone());
         let (t1, t2, t3) = (thread.clone(), thread.clone(), thread);
         let pick_sid = sid.clone();
+        // Each button names its row's thread: a screen reader moving
+        // through the buttons alone hears whose they are.
+        let title = &row.title;
         el.child(
             div()
                 .flex()
@@ -763,7 +766,7 @@ impl MainView {
                 .child(
                     crate::a11y::checkbox(
                         SharedString::from(format!("refs.pick-{i}")),
-                        "Pick",
+                        format!("Pick: {title}"),
                         picked,
                     )
                     .map(|d| {
@@ -775,39 +778,44 @@ impl MainView {
                     })),
                 )
                 .child(
-                    crate::a11y::button(SharedString::from(format!("refs.notice-{i}")), "Notice")
-                        .map(|d| self.upkeep_chip_style(d, "Notice", !s.hk.busy))
-                        .tooltip(|_, cx| {
-                            cx.new(|_| {
-                                reading::Tip(
-                                    "Replace each blocked quote with a notice, and republish"
-                                        .into(),
-                                )
-                            })
-                            .into()
+                    crate::a11y::button(
+                        SharedString::from(format!("refs.notice-{i}")),
+                        format!("Notice: {title}"),
+                    )
+                    .map(|d| self.upkeep_chip_style(d, "Notice", !s.hk.busy))
+                    .tooltip(|_, cx| {
+                        cx.new(|_| {
+                            reading::Tip(
+                                "Replace each blocked quote with a notice, and republish".into(),
+                            )
                         })
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            cx.stop_propagation();
-                            this.refs_act(EditorialAction::Notice, vec![t1.clone()], window, cx)
-                        })),
+                        .into()
+                    })
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.refs_act(EditorialAction::Notice, vec![t1.clone()], window, cx)
+                    })),
                 )
                 .when(!marked, |d| {
                     d.child(
-                        crate::a11y::button(SharedString::from(format!("refs.mark-{i}")), "Mark")
-                            .map(|d| self.upkeep_chip_style(d, "Mark", !s.hk.busy))
-                            .tooltip(|_, cx| {
-                                cx.new(|_| reading::Tip("Mark for editing".into())).into()
-                            })
-                            .on_click(cx.listener(move |this, _, window, cx| {
+                        crate::a11y::button(
+                            SharedString::from(format!("refs.mark-{i}")),
+                            format!("Mark: {title}"),
+                        )
+                        .map(|d| self.upkeep_chip_style(d, "Mark", !s.hk.busy))
+                        .tooltip(|_, cx| cx.new(|_| reading::Tip("Mark for editing".into())).into())
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| {
                                 cx.stop_propagation();
                                 this.refs_act(EditorialAction::Mark, vec![t2.clone()], window, cx)
-                            })),
+                            },
+                        )),
                     )
                 })
                 .child(
                     crate::a11y::button(
                         SharedString::from(format!("refs.withdraw-{i}")),
-                        "Withdraw…",
+                        format!("Withdraw: {title}…"),
                     )
                     .map(|d| self.upkeep_chip_style(d, "Withdraw…", !s.hk.busy))
                     .on_click(cx.listener(move |this, _, window, cx| {

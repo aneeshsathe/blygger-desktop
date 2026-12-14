@@ -20,6 +20,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::super::{Load, RSheet, View};
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Rule;
 
@@ -131,18 +132,20 @@ impl MainView {
         });
     }
 
-    /// Hook (the Mentions header): the Received | Sent chips.
+    /// Hook (the Mentions header): the Received | Sent chips, two tabs in
+    /// one tab list (one element).
     pub(crate) fn mentions_side_chips(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let p = self.palette.on_page();
         let sent = self.contacts.sent.showing;
-        [(false, "Received"), (true, "Sent")]
-            .into_iter()
-            .map(|(side, label)| {
-                crate::a11y::toggle(
-                    SharedString::from(format!("mentions.side-{label}")),
-                    label,
-                    side == sent,
-                )
+        let tabs = [
+            (false, "Received", "mentions.received"),
+            (true, "Sent", "mentions.sent"),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(i, (side, label, id))| {
+            crate::a11y::tab(id, label, side == sent)
+                .in_set(i, 2)
                 .child(
                     self.chip(format!("mentions-side-{label}"), label)
                         .when(side == sent, |d| {
@@ -151,9 +154,15 @@ impl MainView {
                 )
                 .debug_selector(move || format!("mentions-side-{label}"))
                 .on_click(cx.listener(move |this, _, _, cx| this.set_mentions_side(side, cx)))
-                .into_any_element()
-            })
-            .collect()
+        });
+        vec![
+            crate::a11y::tab_list("mentions.sides", "Mentions")
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .children(tabs)
+                .into_any_element(),
+        ]
     }
 
     /// Every string the Sent side shows (tests).
@@ -327,7 +336,11 @@ impl MainView {
         Some(
             crate::a11y::button(
                 SharedString::from(format!("mentions.reply-{mention_id}")),
-                "Reply",
+                if busy {
+                    "Looking for their post…"
+                } else {
+                    "Reply"
+                },
             )
             .child(self.chip(
                 format!("reply-{mention_id}"),

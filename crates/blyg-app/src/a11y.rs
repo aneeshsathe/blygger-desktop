@@ -572,11 +572,27 @@ pub fn text_field<M: gpui_kit::base::input::InputModeKind>(
     } else {
         Role::TextInput
     };
-    let masked = state.presentation().is_masked();
+    let presentation = state.presentation();
+    // Set once, here: a field masked now (a key, a token) stays unread even
+    // after its eye shows it in the clear.
+    let masked = presentation.is_masked();
+    let placeholder = Some(presentation.placeholder().clone()).filter(|p| !p.is_empty());
     state.set_accessibility(
         gpui_kit::base::input::InputAccessibility::new(Some(role))
             .with_label(Some(label))
+            .with_placeholder(placeholder)
             .with_accessibility_id(Some(SharedString::from(id.to_string())))
             .with_value_exposed(!masked),
     );
+}
+
+/// A radio button: one of a [`radio_group`]'s choices (a theme, an order),
+/// chosen or not.
+pub fn radio(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool) -> Stateful<Div> {
+    control(id, Role::RadioButton, label).aria_toggled(toggled(on))
+}
+
+/// The [`radio`] buttons of one choice, named for what they choose.
+pub fn radio_group(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    control(id, Role::RadioGroup, label)
 }

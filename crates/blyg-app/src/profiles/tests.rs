@@ -404,7 +404,10 @@ fn a_profile_is_a_named_dialog(cx: &mut TestAppContext) {
     // has esc and Close, so it is left out (the tree's JSON doesn't carry
     // the flag: the node the scrim writes does).
     assert_eq!(ax(&t, "pf.scrim")["label"], "Close the profile");
-    assert!(ax_node_of(&super::view::profile_scrim()).is_hidden());
+    let mut scrim = ax_node_of(&super::view::profile_scrim());
+    assert_eq!(scrim.label(), Some("Close the profile"));
+    super::view::scrim_ax().apply(&mut scrim);
+    assert!(scrim.is_hidden());
     let follow = ax(&t, "pf.follow");
     assert_eq!(
         (&follow["role"], &follow["label"]),

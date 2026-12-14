@@ -28,8 +28,9 @@ impl MainView {
             (None, None) => "Contacts".into(),
         };
         let mut body =
-            // The group holds the keyboard: the list's cursor row is the
-            // accessibility focus.
+            // The group holds the keyboard for the form's keys; the search
+            // field inside has it while the list shows, so the cursor row is
+            // marked selected only (the field stays the accessibility focus).
             crate::a11y::group("contacts.sheet", heading.clone())
                 .track_focus(&s.focus)
                 .capture_action(cx.listener(|this, _: &Escape, window, cx| {
@@ -92,7 +93,7 @@ impl MainView {
         }
         let shown = s.shown(cx);
         let n = shown.len();
-        let rows = crate::a11y::list("contacts.list", "Contacts")
+        let rows = crate::a11y::list("contacts.list", "People")
             .mt(px(8.))
             .max_h(px(360.))
             .overflow_y_scroll()
@@ -128,7 +129,6 @@ impl MainView {
                     selected,
                 )
                 .in_set(i, n)
-                .keyboard_cursor(selected)
                 .debug_selector(move || format!("contact-row-{i}"))
                 .flex()
                 .items_center()

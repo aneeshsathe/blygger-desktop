@@ -516,62 +516,64 @@ impl MainView {
             .child(Self::slot_heading("More"))
             .child(self.slots_subject(s))
             .child(
-                crate::a11y::list("slot.rows", "More")
+                crate::a11y::list("slot.rows", "Actions")
                     .flex()
                     .flex_col()
                     .children(s.rows.iter().enumerate().map(|(i, (ext, a))| {
                         let on = i == s.selected;
-                        crate::a11y::row(
-                            SharedString::from(format!("slot.row-{ext}-{}", a.id)),
-                            a.title.clone(),
-                            on,
-                        )
-                        .in_set(i, n)
-                        .keyboard_cursor(on)
-                        .debug_selector(move || format!("slot-row-{i}"))
-                        .flex()
-                        .items_center()
-                        .gap(px(10.))
-                        .px(px(8.))
-                        .py(px(6.))
-                        .rounded(px(self.theme.corner(6.)))
-                        .cursor_pointer()
-                        .when(on, |d| d.bg(p.sel))
-                        .hover(|d| d.bg(p.sel))
-                        .on_click(cx.listener(move |this, _, _, cx| this.slots_choose(i, cx)))
-                        .child(
-                            div()
-                                .w(px(28.))
-                                .flex_none()
-                                .font_family(mono())
-                                .text_size(px(12.))
-                                .text_color(p.muted)
-                                .child(a.icon.clone().unwrap_or_default()),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .flex()
-                                .flex_col()
-                                .child(div().font_weight(FontWeight::MEDIUM).child(a.title.clone()))
-                                .when(!a.detail.is_empty(), |d| {
-                                    d.child(
+                        // Keyed by place: an action's id is its extension's,
+                        // and two nodes with one id are a GPUI panic.
+                        crate::a11y::row(("slot.row", i), a.title.clone(), on)
+                            .in_set(i, n)
+                            .keyboard_cursor(on)
+                            .debug_selector(move || format!("slot-row-{i}"))
+                            .flex()
+                            .items_center()
+                            .gap(px(10.))
+                            .px(px(8.))
+                            .py(px(6.))
+                            .rounded(px(self.theme.corner(6.)))
+                            .cursor_pointer()
+                            .when(on, |d| d.bg(p.sel))
+                            .hover(|d| d.bg(p.sel))
+                            .on_click(cx.listener(move |this, _, _, cx| this.slots_choose(i, cx)))
+                            .child(
+                                div()
+                                    .w(px(28.))
+                                    .flex_none()
+                                    .font_family(mono())
+                                    .text_size(px(12.))
+                                    .text_color(p.muted)
+                                    .child(a.icon.clone().unwrap_or_default()),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .flex()
+                                    .flex_col()
+                                    .child(
                                         div()
-                                            .text_size(px(12.))
-                                            .text_color(p.muted)
-                                            .child(a.detail.clone()),
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .child(a.title.clone()),
                                     )
-                                }),
-                        )
-                        .when(i < 9, |d| d.child(self.slot_kbd(DIGITS[i])))
-                        .child(
-                            div()
-                                .flex_none()
-                                .text_size(px(11.5))
-                                .text_color(p.muted)
-                                .child(ext.clone()),
-                        )
+                                    .when(!a.detail.is_empty(), |d| {
+                                        d.child(
+                                            div()
+                                                .text_size(px(12.))
+                                                .text_color(p.muted)
+                                                .child(a.detail.clone()),
+                                        )
+                                    }),
+                            )
+                            .when(i < 9, |d| d.child(self.slot_kbd(DIGITS[i])))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .text_size(px(11.5))
+                                    .text_color(p.muted)
+                                    .child(ext.clone()),
+                            )
                     })),
             )
             .child(
