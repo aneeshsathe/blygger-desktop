@@ -15,15 +15,15 @@
 
 use std::cell::Cell;
 
-use gpui_kit::{App, DummyKeyboardMapper, KeyBinding, KeyBindingContextPredicate};
+use gpui_kit::{App, KeyBinding, KeyBindingContextPredicate};
 
 use crate::keymap;
 use crate::platform_text::Platform;
 
 /// Bind the key table as `p` binds it (after `gpui_kit::init`, as the app
 /// does). Windows' keyboard mapper only respells Shift+digit keys for the
-/// layout; the dummy one reads every key as written, which is what the
-/// tests press.
+/// layout; a test app's mapper reads every key as written, which is what
+/// the tests press.
 pub(crate) fn bind_keys_as(p: Platform, cx: &mut App) {
     BOUND.with(|b| b.set(Some(p)));
     let mut out = Vec::new();
@@ -37,15 +37,8 @@ pub(crate) fn bind_keys_as(p: Platform, cx: &mut App) {
                 .into()
         });
         out.push(
-            KeyBinding::load(
-                k.key,
-                action(),
-                predicate,
-                false,
-                None,
-                &DummyKeyboardMapper,
-            )
-            .unwrap_or_else(|e| panic!("key {}: {e}", k.key)),
+            KeyBinding::load(k.key, action(), predicate, false, None, cx)
+                .unwrap_or_else(|e| panic!("key {}: {e}", k.key)),
         );
     }
     cx.bind_keys(out);

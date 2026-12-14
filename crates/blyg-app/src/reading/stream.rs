@@ -1441,7 +1441,7 @@ impl MainView {
                         // Windows) keep it a link.
                         Some(Target::Url(u)) => {
                             let m = window.modifiers();
-                            let modified = crate::keymap::secondary_held(&m) || m.alt;
+                            let modified = crate::keymap::secondary_held(&m, cx) || m.alt;
                             this.browse_link(u, modified, false, window, cx)
                         }
                         Some(Target::Post(o, id)) => this.open_original(o, id, None, window, cx),

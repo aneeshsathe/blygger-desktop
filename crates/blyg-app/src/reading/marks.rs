@@ -75,7 +75,7 @@ impl MainView {
             return false;
         }
         let current = self.reading.sel.clone();
-        if crate::keymap::secondary_held(&m) && !m.shift {
+        if crate::keymap::secondary_held(&m, cx) && !m.shift {
             self.reading.picked.toggle(key, current.as_ref());
         } else if m.shift {
             let shown = self.shown_keys();

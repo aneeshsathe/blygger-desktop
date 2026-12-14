@@ -399,8 +399,9 @@ mod ui {
 
     use crate::test_wait::settle_drawn as settle;
 
-    /// Let the slide (out or back) finish: it follows the wall clock, so
-    /// wait until the drawer has come to rest (or stayed gone).
+    /// Let the slide (out or back) finish: move the executor's clock (which
+    /// animations follow) past it, then wait until the drawer has come to
+    /// rest (or stayed gone).
     fn slide_out(cx: &mut VisualTestContext) {
         cx.executor()
             .advance_clock(std::time::Duration::from_millis(

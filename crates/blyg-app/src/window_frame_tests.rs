@@ -382,12 +382,21 @@ fn a_window_reopened_mid_pause_keeps_the_old_frame(cx: &mut TestAppContext) {
     assert_eq!(saved_frame(dir.path()), None);
 
     // What open_main does: read where to open, open, keep.
-    let second = cx.update(|cx| {
+    // (GPUI opens it on the next turn: wait for that.)
+    let opened = std::rc::Rc::new(std::cell::RefCell::new(None));
+    cx.update(|cx| {
         let opening = window_frame::opening_from(Some(&path), cx);
         let opts = crate::main_window_options(opening, "Burrow".into(), false);
-        cx.open_window(opts, |_, cx| cx.new(|_| Blank))
-            .expect("the window opens")
+        let task = cx.open_window(opts, |_, cx| cx.new(|_| Blank));
+        let opened = opened.clone();
+        cx.spawn(async move |_| *opened.borrow_mut() = Some(task.await))
+            .detach();
     });
+    cx.run_until_parked();
+    let second = opened
+        .take()
+        .expect("the open finished")
+        .expect("the window opens");
     cx.update(|cx| window_frame::keep(second.into(), path, cx));
     cx.run_until_parked();
     assert_eq!(

@@ -350,7 +350,7 @@ pub(crate) fn scroll_into_view(cx: &mut VisualTestContext, selector: &'static st
             return;
         }
         let sheet = cx.debug_bounds("settings-scroll").expect("settings sheet");
-        cx.simulate_event(gpui_kit::ScrollWheelEvent {
+        cx.simulate_event(gpui_kit::ScrollEvent {
             position: sheet.center(),
             delta: gpui_kit::ScrollDelta::Pixels(gpui_kit::point(
                 gpui_kit::px(0.),

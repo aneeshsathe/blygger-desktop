@@ -616,7 +616,9 @@ fn config_problems_show_until_dismissed(cx: &mut TestAppContext) {
 fn resolves_to(key: &str, cx: &mut VisualTestContext) -> Option<String> {
     cx.update(|window, cx| {
         let stack = window.context_stack();
-        let ks = gpui_kit::Keystroke::parse(&crate::keymap::keys(key)).unwrap();
+        let ks =
+            gpui_kit::Keystroke::parse_with_os(&crate::keymap::keys(key), cx.platform_info().os)
+                .unwrap();
         let km = cx.key_bindings();
         let km = km.borrow();
         km.bindings_for_input(&[ks], &stack)

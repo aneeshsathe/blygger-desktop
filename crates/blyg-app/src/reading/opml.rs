@@ -258,7 +258,7 @@ impl MainView {
     /// esc closes and r retries the failed ones.
     fn opml_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let key = ev.keystroke.key.as_str();
-        let cmd = ev.keystroke.modifiers.secondary();
+        let cmd = ev.keystroke.modifiers.secondary(cx);
         let Some(s) = self.opml_sheet() else {
             return false;
         };

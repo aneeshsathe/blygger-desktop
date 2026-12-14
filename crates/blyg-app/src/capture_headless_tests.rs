@@ -19,5 +19,6 @@ pub(crate) fn init_without_hotkey(backend: Arc<dyn Backend>, prefs: &Prefs, cx: 
         backend,
         prefs: prefs.clone(),
         main: None,
+        opening: None,
     });
 }

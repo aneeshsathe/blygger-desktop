@@ -236,11 +236,11 @@ fn main() -> ExitCode {
     let app = gpui_kit::application();
     // Open the main window again: a Dock click with none open, or a Dock
     // menu command after File › Close Window (`menu_bar::Reopen`).
-    let reopen: std::rc::Rc<dyn Fn(&mut App)> = {
+    let reopen: menu_bar::OpenMain = {
         let (b, f) = (backend.clone(), fake.clone());
         std::rc::Rc::new(move |cx: &mut App| {
             let prefs = settings::prefs(cx);
-            open_main(b.clone(), f.clone(), prefs, Instant::now(), cx);
+            open_main(b.clone(), f.clone(), prefs, Instant::now(), cx)
         })
     };
     {
@@ -249,7 +249,7 @@ fn main() -> ExitCode {
             let alive =
                 capture::main_window(cx).is_some_and(|h| h.update(cx, |_, _, _| ()).is_ok());
             if !alive {
-                reopen(cx);
+                reopen(cx).detach();
             }
         });
     }
@@ -301,7 +301,7 @@ fn main() -> ExitCode {
         update::init(state_dir, cx);
         about::init(cx); // --- about ---
 
-        open_main(backend.clone(), fake.clone(), prefs.clone(), launched, cx);
+        open_main(backend.clone(), fake.clone(), prefs.clone(), launched, cx).detach();
         // Polite activation in automation: don't steal focus from the user.
         cx.activate(!no_activate());
     });
@@ -332,18 +332,71 @@ fn main_window_options(
     }
 }
 
+/// Opens the main window. GPUI opens a window on the next turn of the
+/// event loop, so this hands back a task that finishes once the window is
+/// open and set up: await it to act on the window, or drop it. The open
+/// itself is detached here, so dropping the task cancels nothing (GPUI
+/// cancels a window whose open task is dropped). While one is opening,
+/// another call opens none and its task waits for that one: a second main
+/// window would take the backend's events from the first.
 fn open_main(
     backend: Arc<dyn Backend>,
     fake: Option<Arc<FakeBackend>>,
     prefs: Prefs,
     launched: Instant,
     cx: &mut App,
-) {
+) -> Task<()> {
+    if let Some(MainOpening(open)) = cx.try_global::<MainOpening>()
+        && let Some(open) = open.clone()
+        && !open.is_closed()
+    {
+        return wait_for(open, cx);
+    }
+    let (done, open) = async_channel::bounded::<()>(1);
+    cx.set_global(MainOpening(Some(open.clone())));
     let title = vm::window_title(settings::blyg_url(cx).as_deref());
     let opts = main_window_options(window_frame::opening(cx), title, !no_activate());
-    match cx.open_window(opts, |window, cx| {
-        cx.new(|cx| MainView::new(backend, fake, prefs, launched, window, cx))
-    }) {
+    let opening = cx.open_window(opts, move |window, cx| {
+        let view = cx.new(|cx| MainView::new(backend, fake, prefs, launched, window, cx));
+        // Before the first frame, so it's drawn on the screen it opens on.
+        view.update(cx, |view, cx| {
+            if let Some(scenario) = dev_flags::get().demo.scene {
+                view.run_demo(scenario, window, cx);
+            } else {
+                // --- reading compose --- launch on the reading screen.
+                view.launch_into_reading(window, cx);
+            }
+        });
+        view
+    });
+    cx.spawn(async move |cx| {
+        let opened = opening.await;
+        cx.update(|cx| {
+            cx.set_global(MainOpening(None));
+            main_opened(opened, cx);
+        });
+        drop(done);
+    })
+    .detach();
+    wait_for(open, cx)
+}
+
+/// Finishes once the open `open` belongs to is done: its channel closes
+/// when the last sender, the open's task, is gone.
+fn wait_for(open: async_channel::Receiver<()>, cx: &mut App) -> Task<()> {
+    cx.spawn(async move |_| {
+        let _ = open.recv().await;
+    })
+}
+
+/// The main window on its way: what a second `open_main` waits on.
+struct MainOpening(Option<async_channel::Receiver<()>>);
+
+impl Global for MainOpening {}
+
+/// What `open_main` does once the window is open.
+fn main_opened(opened: Result<WindowHandle<MainView>, impl std::fmt::Display>, cx: &mut App) {
+    match opened {
         Ok(handle) => {
             capture::set_main(handle, cx);
             menu_bar::follow_full_screen(handle, cx);
@@ -352,12 +405,6 @@ fn open_main(
             }
             if no_activate() {
                 let _ = handle.update(cx, |_, window, _| order_front_regardless(window));
-            }
-            if let Some(scenario) = dev_flags::get().demo.scene {
-                let _ = handle.update(cx, |view, window, cx| view.run_demo(scenario, window, cx));
-            } else {
-                // --- reading compose --- launch on the reading screen.
-                let _ = handle.update(cx, |view, window, cx| view.launch_into_reading(window, cx));
             }
         }
         Err(e) => eprintln!("blygger: couldn't open the main window: {e}"),

@@ -1,7 +1,7 @@
 # blyg-app status (phase 1 complete; live backend wired)
 
 ## Spike verdict: GPUI works for the editor. Go.
-- Stack: `gpui-kit =0.6.6` (default-features off), which pins `gpui-pre 0.3.6` plus `gpui-base 0.6.6`.
+- Stack: `gpui-kit =0.13.0` (default-features off, `gpui-pre` on), which pins `gpui-pre 0.3.16` plus `gpui-base 0.13`.
   We draw everything ourselves on gpui-base's **unstyled** `Textarea`/`Input`. The styled gpui-component layer isn't used.
 - Evidence: `tests/editor_spike.rs` (headless) covers 20k chars, soft wrap, ⌘↑/⌘↓, undo/redo, IME marked text and emoji.
   It measured about 0.7 ms per keystroke (edit plus layout) in a debug build. Caret, selection and colours are themed

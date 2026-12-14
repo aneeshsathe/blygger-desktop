@@ -39,6 +39,10 @@ struct CaptureGlobal {
     backend: Arc<dyn Backend>,
     prefs: Prefs,
     main: Option<WindowHandle<MainView>>,
+    /// The panel is on its way (GPUI opens a window on the event loop's
+    /// next turn): another request waits for it rather than opening a
+    /// second, and the quotes sent meanwhile land in it once it's open.
+    opening: Option<Vec<String>>,
 }
 
 impl Global for CaptureGlobal {}
@@ -65,6 +69,7 @@ pub fn init(backend: Arc<dyn Backend>, prefs: &Prefs, cx: &mut App) {
         backend,
         prefs: prefs.clone(),
         main: None,
+        opening: None,
     });
 
     let (tx, rx) = async_channel::unbounded::<GlobalHotKeyEvent>();
@@ -90,6 +95,10 @@ pub fn init(backend: Arc<dyn Backend>, prefs: &Prefs, cx: &mut App) {
 #[cfg(test)]
 #[path = "capture_headless_tests.rs"]
 pub(crate) mod headless_tests;
+
+#[cfg(test)]
+#[path = "capture_open_tests.rs"]
+mod open_tests;
 
 pub fn set_main(handle: WindowHandle<MainView>, cx: &mut App) {
     cx.global_mut::<CaptureGlobal>().main = Some(handle);
@@ -138,6 +147,9 @@ pub fn set_hotkey(text: &str, cx: &mut App) -> Result<(), String> {
 }
 
 pub fn toggle(cx: &mut App) {
+    if cx.global::<CaptureGlobal>().opening.is_some() {
+        return;
+    }
     if let Some(handle) = cx.global::<CaptureGlobal>().window {
         // Already open: bring it back to the front (it may be behind a Space switch).
         if handle
@@ -185,19 +197,33 @@ fn open(cx: &mut App) {
         window_background: WindowBackgroundAppearance::Transparent,
         ..Default::default()
     };
-    match cx.open_window(opts, |window, cx| {
+    // GPUI opens it on the event loop's next turn.
+    cx.global_mut::<CaptureGlobal>().opening = Some(Vec::new());
+    let opening = cx.open_window(opts, move |window, cx| {
         cx.new(|cx| CaptureView::new(backend, prefs, window, cx))
-    }) {
-        Ok(handle) => {
-            if crate::no_activate() {
-                let _ = handle.update(cx, |_, window, _| crate::order_front_regardless(window));
-            } else {
-                let _ = handle.update(cx, |_, window, _| window.activate_window());
+    });
+    cx.spawn(async move |cx| {
+        let opened = opening.await;
+        cx.update(|cx| {
+            let quotes = cx.global_mut::<CaptureGlobal>().opening.take();
+            match opened {
+                Ok(handle) => {
+                    if crate::no_activate() {
+                        let _ =
+                            handle.update(cx, |_, window, _| crate::order_front_regardless(window));
+                    } else {
+                        let _ = handle.update(cx, |_, window, _| window.activate_window());
+                    }
+                    cx.global_mut::<CaptureGlobal>().window = Some(handle);
+                    for quote in quotes.unwrap_or_default() {
+                        add_quote(handle, &quote, cx);
+                    }
+                }
+                Err(e) => eprintln!("blygger: couldn't open quick capture: {e}"),
             }
-            cx.global_mut::<CaptureGlobal>().window = Some(handle);
-        }
-        Err(e) => eprintln!("blygger: couldn't open quick capture: {e}"),
-    }
+        });
+    })
+    .detach();
 }
 
 fn refresh_main(cx: &mut App) {
@@ -656,21 +682,29 @@ impl Render for CaptureView {
 // --- capture ---
 /// Open the panel (or bring it back) holding `quote` after whatever it
 /// holds already: a selection sent by the "Capture in Burrow" Service.
+/// While the panel is opening, the quote waits for it.
 pub fn open_with(quote: &str, cx: &mut App) {
     toggle(cx);
-    if let Some(h) = cx.global::<CaptureGlobal>().window {
-        let quote = quote.to_string();
-        let _ = h.update(cx, |v, window, cx| {
-            let text = v.editor.read(cx).value().to_string();
-            let text = crate::capture_service::with_capture(&text, &quote);
-            v.editor.update(cx, |s, cx| {
-                s.set_value(text, window, cx);
-                let end = s.text().len();
-                s.set_selected_range(end..end, cx);
-            });
-            cx.notify();
-        });
+    let g = cx.global_mut::<CaptureGlobal>();
+    if let Some(waiting) = &mut g.opening {
+        waiting.push(quote.to_string());
+    } else if let Some(h) = g.window {
+        add_quote(h, quote, cx);
     }
+}
+
+/// `quote` after whatever the panel holds, the caret at its end.
+fn add_quote(h: WindowHandle<CaptureView>, quote: &str, cx: &mut App) {
+    let _ = h.update(cx, |v, window, cx| {
+        let text = v.editor.read(cx).value().to_string();
+        let text = crate::capture_service::with_capture(&text, quote);
+        v.editor.update(cx, |s, cx| {
+            s.set_value(text, window, cx);
+            let end = s.text().len();
+            s.set_selected_range(end..end, cx);
+        });
+        cx.notify();
+    });
 }
 
 impl CaptureView {
@@ -775,6 +809,7 @@ mod tests {
                 backend: backend.clone(),
                 prefs: prefs.clone(),
                 main: None,
+                opening: None,
             });
         });
         let (_view, cx) =

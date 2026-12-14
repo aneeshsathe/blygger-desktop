@@ -1170,7 +1170,7 @@ impl MainView {
         // held: of Ctrl and the platform key, only the one `secondary`
         // reads (exactly one of the two is down).
         let m = &k.modifiers;
-        let secondary_alone = m.secondary() && m.control != m.platform && !(m.alt || m.shift);
+        let secondary_alone = m.secondary(cx) && m.control != m.platform && !(m.alt || m.shift);
         if self.reading.view == View::Reading && secondary_alone && k.key == "f" {
             self.focus_reading_search(window, cx);
             cx.stop_propagation();

@@ -679,7 +679,7 @@ fn no_chord_reads_the_platform_key_alone() {
         bad.is_empty(),
         "these conditions read modifiers.platform without modifiers.control, so the \
          chord is dead on Windows, where `platform` is the Windows key (the system's):\n{}\n\
-         Write modifiers.secondary() (Cmd on a Mac, Ctrl elsewhere), or accept \
+         Write modifiers.secondary(cx) (Cmd on a Mac, Ctrl elsewhere), or accept \
          `platform || control`, or bind an action in keymap.rs, where the Windows \
          spelling is checked. Code that is honestly macOS-only goes on the list in \
          {FIXTURE_PATH} as `mac-only`.",
@@ -930,7 +930,7 @@ fn bare_platform_hits(file: &str, src: &str) -> Vec<String> {
 }
 
 /// A test says which platform's key it holds, or goes through
-/// `Modifiers::secondary_key()` / `keymap::keys`.
+/// `Modifiers::secondary_key(cx)` / `keymap::keys`.
 #[test]
 fn tests_dont_hold_the_platform_key_bare() {
     let bad: Vec<String> = all_sources()
@@ -941,7 +941,7 @@ fn tests_dont_hold_the_platform_key_bare() {
         bad.is_empty(),
         "tests holding the platform key by hand; `platform` is the Windows key on \
          Windows, so the test passes on the Mac and fails on Windows CI:\n{}\n\
-         For a cmd-click write `Modifiers::secondary_key()` (cmd on a Mac, ctrl \
+         For a cmd-click write `Modifiers::secondary_key(cx)` (cmd on a Mac, ctrl \
          elsewhere), or a `match` on `Platform` with the hit in the `Platform::Mac` \
          arm. For keys, send `keymap::keys(\"cmd-...\")`, which respells per \
          platform. A test that presses the Windows key on purpose, or asserts \

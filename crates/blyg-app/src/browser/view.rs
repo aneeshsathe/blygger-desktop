@@ -467,7 +467,7 @@ impl MainView {
             // never reached there in the app).
             .unwrap_or_else(|| {
                 let m = window.modifiers();
-                (crate::keymap::secondary_held(&m), m.alt)
+                (crate::keymap::secondary_held(&m, cx), m.alt)
             });
         match super::link_action(self.prefs.open_links, cmd, alt) {
             super::LinkAction::Pane(mode) => self.open_url_in_app(&url, mode, window, cx),

@@ -749,7 +749,7 @@ impl MainView {
             }
         }))
         .capture_any_mouse_down(cx.listener(|this, ev: &MouseDownEvent, window, cx| {
-            if ev.button != MouseButton::Left || !crate::keymap::secondary_held(&ev.modifiers) {
+            if ev.button != MouseButton::Left || !crate::keymap::secondary_held(&ev.modifiers, cx) {
                 return;
             }
             if let Some(d) = this.hover_hit(ev.position, cx) {

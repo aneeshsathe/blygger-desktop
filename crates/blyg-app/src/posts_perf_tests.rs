@@ -178,7 +178,8 @@ fn setup<'a>(
 }
 
 fn key(cx: &mut VisualTestContext, k: &str) -> Duration {
-    let ks = Keystroke::parse(k).unwrap();
+    let os = cx.update(|_, cx| cx.platform_info().os);
+    let ks = Keystroke::parse_with_os(k, os).unwrap();
     let t = Instant::now();
     cx.update(|window, cx| window.dispatch_keystroke(ks, cx));
     t.elapsed()

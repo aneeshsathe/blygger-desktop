@@ -467,7 +467,10 @@ fn gpui_base_binds_the_keys_the_bar_relies_on() {
             .filter(|b| b.keystrokes().len() == 1)
             .map(|b| {
                 let action = b.action().name().rsplit("::").next().unwrap_or_default();
-                (action.to_string(), canonical(&b.keystrokes()[0].unparse()))
+                (
+                    action.to_string(),
+                    canonical(&b.keystrokes()[0].unparse(cx.platform_info().os)),
+                )
             })
             .collect()
     });

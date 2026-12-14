@@ -56,7 +56,7 @@ fn launch(cx: &mut TestAppContext) -> (Arc<FakeBackend>, WindowHandle<MainView>,
             },
         )));
         crate::menu_bar::init(cx);
-        crate::open_main(backend, Some(f), prefs, Instant::now(), cx);
+        crate::open_main(backend, Some(f), prefs, Instant::now(), cx).detach();
     });
     cx.run_until_parked();
     let main = cx
@@ -289,4 +289,89 @@ fn the_full_screen_label_is_rebuilt_only_when_it_changes(cx: &mut TestAppContext
     vcx.dispatch_action(CloseWindow);
     vcx.run_until_parked();
     assert!(!cx.update(|cx| crate::menu_bar::full_screen(cx)));
+}
+
+/// Every open main window.
+fn mains(cx: &mut TestAppContext) -> usize {
+    cx.update(|cx| {
+        cx.windows()
+            .into_iter()
+            .filter(|w| w.downcast::<MainView>().is_some())
+            .count()
+    })
+}
+
+/// GPUI opens a window on the event loop's next turn: two requests to
+/// reopen the main window in one turn (a Dock click and a Dock command)
+/// open one. A second would take the backend's events from the first.
+#[gpui_kit::test]
+fn two_reopens_in_one_turn_open_one_main_window(cx: &mut TestAppContext) {
+    let (_, main, _dir) = launch(cx);
+    let vcx = &mut VisualTestContext::from_window(main.into(), cx);
+    vcx.dispatch_action(CloseWindow);
+    vcx.run_until_parked();
+    assert_eq!(mains(cx), 0);
+    cx.update(|cx| {
+        let reopen = cx.global::<crate::menu_bar::Reopen>().0.clone();
+        reopen(cx).detach();
+        reopen(cx).detach();
+    });
+    cx.run_until_parked();
+    assert_eq!(mains(cx), 1, "one main window");
+    let again = cx
+        .update(|cx| crate::capture::main_window(cx))
+        .expect("a main window");
+    assert!(alive(again, cx));
+}
+
+/// About › About Burrow twice in one turn opens one About window.
+#[gpui_kit::test]
+fn two_about_requests_in_one_turn_open_one_about(cx: &mut TestAppContext) {
+    let _ = launch(cx);
+    cx.update(|cx| {
+        crate::about::open(cx);
+        crate::about::open(cx);
+    });
+    cx.run_until_parked();
+    let abouts = cx.update(|cx| {
+        cx.windows()
+            .into_iter()
+            .filter(|w| w.downcast::<crate::about::AboutView>().is_some())
+            .count()
+    });
+    assert_eq!(abouts, 1);
+}
+
+/// An open whose task was dropped still opens the main window and sets it
+/// up (the window `capture::main_window` names, and the opening guard let
+/// go): the next close and reopen open one main window.
+#[gpui_kit::test]
+fn a_dropped_open_still_opens_and_lets_go(cx: &mut TestAppContext) {
+    let (_, main, _dir) = launch(cx);
+    let vcx = &mut VisualTestContext::from_window(main.into(), cx);
+    vcx.dispatch_action(CloseWindow);
+    vcx.run_until_parked();
+    assert_eq!(mains(cx), 0);
+    cx.update(|cx| {
+        let reopen = cx.global::<crate::menu_bar::Reopen>().0.clone();
+        drop(reopen(cx));
+    });
+    cx.run_until_parked();
+    assert_eq!(mains(cx), 1);
+    let again = cx
+        .update(|cx| crate::capture::main_window(cx))
+        .expect("a main window");
+    assert!(
+        alive(again, cx),
+        "the window opened isn't set up as the main one"
+    );
+    let vcx = &mut VisualTestContext::from_window(again.into(), cx);
+    vcx.dispatch_action(CloseWindow);
+    vcx.run_until_parked();
+    cx.update(|cx| {
+        let reopen = cx.global::<crate::menu_bar::Reopen>().0.clone();
+        reopen(cx).detach();
+    });
+    cx.run_until_parked();
+    assert_eq!(mains(cx), 1, "the next open was blocked");
 }

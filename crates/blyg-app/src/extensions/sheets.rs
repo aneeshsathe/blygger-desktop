@@ -759,7 +759,7 @@ impl MainView {
                 match k {
                     "enter" => this.ext_allow(window, cx),
                     "escape" => this.ext_close(window, cx),
-                    "backspace" if ev.keystroke.modifiers.secondary() => {
+                    "backspace" if ev.keystroke.modifiers.secondary(cx) => {
                         this.ext_consent_turn_off(window, cx)
                     }
                     _ => match k.parse::<usize>() {

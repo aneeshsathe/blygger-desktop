@@ -93,7 +93,7 @@ fn launch(cx: &mut TestAppContext, dir: &Path, fake: &Arc<FakeBackend>) -> Windo
             verify: crate::connection::fake_verifier,
         });
         crate::capture::headless_tests::init_without_hotkey(backend.clone(), &prefs, cx);
-        crate::open_main(backend, Some(fake), prefs, Instant::now(), cx);
+        crate::open_main(backend, Some(fake), prefs, Instant::now(), cx).detach();
     });
     cx.run_until_parked();
     cx.update(|cx| crate::capture::main_window(cx))

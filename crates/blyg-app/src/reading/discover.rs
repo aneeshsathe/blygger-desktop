@@ -300,7 +300,7 @@ impl MainView {
     ) -> bool {
         let k = &ev.keystroke;
         let m = k.modifiers;
-        if m.secondary() || m.alt || m.control {
+        if m.secondary(cx) || m.alt || m.control {
             return false;
         }
         let Some(s) = self.discover_sheet() else {
