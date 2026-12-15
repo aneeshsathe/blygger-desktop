@@ -128,6 +128,14 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
     # flags and their change notification (`a11y_display`, HIG 03:M-D/E).
     "NSAccessibility",
     "NSWorkspace",
+    # --- system accent --- the accent, and whether it is Multicolour
+    # (`system_accent`, HIG 03:M-H).
+    "NSAppearance",
+    "NSColor",
+    "NSColorSpace",
+    "NSTintConfiguration",
+    "block2",
+    "objc2-core-foundation",
 ] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
@@ -136,6 +144,9 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
 # focus), for the browser pane. The versions wry already pulls in.
 webview2-com = "0.39"
 windows-core = "0.62"
+# --- system accent --- UISettings' accent colour (`system_accent`, HIG
+# 03:M-H). The version and features GPUI already builds: no new crate.
+windows = { version = "0.62", features = ["UI_ViewManagement"] }
 # --- display settings --- Transparency effects (the registry) and high
 # contrast (SystemParametersInfoW), for `a11y_display` (HIG 03:M-D/E). The
 # version the tree already has (through GPUI and wry): no new crate.

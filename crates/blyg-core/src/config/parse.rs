@@ -494,6 +494,11 @@ impl Config {
         self.get("theme-dark")
     }
 
+    /// `color-accent`: the accent over the theme's, if set.
+    pub fn color_accent(&self) -> Option<super::theme::AccentChoice> {
+        super::theme::AccentChoice::parse(self.get("color-accent")?).ok()
+    }
+
     pub fn layout(&self) -> Layout {
         match self.get("layout") {
             Some("stacked") => Layout::Stacked,
@@ -939,6 +944,7 @@ pub fn validate(spec: &KeySpec, raw: &str) -> Result<(Option<String>, Option<Str
                 ))
             }
         }
+        ValueKind::Accent => ok(super::theme::AccentChoice::parse(v)?.value()),
         ValueKind::ProviderModel => {
             let Some((p, m)) = v.split_once('=') else {
                 return Err(format!("`{v}` must be provider=model"));

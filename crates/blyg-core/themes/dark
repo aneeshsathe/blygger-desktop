@@ -8,7 +8,8 @@ color-ink = #e4dfd3
 color-muted = #9a9489
 color-line = #2a2824
 color-sel = #26231e
-color-accent = #e0775a
+# The system's accent, or Burrow's coral while macOS's is Multicolour.
+color-accent = system #e0775a
 color-bar = #1c1b18
 color-text-selection = #e0775a40
 color-warn = #c98a00
