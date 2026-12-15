@@ -225,9 +225,11 @@ fn faults(t: &Value) -> BTreeSet<String> {
         }
     }
     for ((by, role, name, _), ids) in named {
-        if ids.len() > 1 && !SAME_PLACE
-            .iter()
-            .any(|(s, _)| ids.iter().all(|id| id_name(id).starts_with(s))) {
+        if ids.len() > 1
+            && !SAME_PLACE
+                .iter()
+                .any(|(s, _)| ids.iter().all(|id| id_name(id).starts_with(s)))
+        {
             out.insert(format!("{} {role}s named {name:?} ({by})", ids.len()));
         }
     }
@@ -347,6 +349,7 @@ fn spoken_keeps_the_words_and_drops_the_marks() {
         ("→ Notes", "Notes"),
         ("⇊ Blyg to Background", "Blyg to Background"),
         ("⤳ Add to trail", "Add to trail"),
+        ("⋯ More for this post", "More for this post"),
         ("+ Save", "Save"),
         ("Hopper ›", "Hopper"),
         ("📌 Pin v3…", "Pin v3…"),

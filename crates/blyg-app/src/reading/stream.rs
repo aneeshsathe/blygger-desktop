@@ -962,17 +962,19 @@ impl MainView {
                             format_args!("{}-{}-{}-{which}", key.0, key.1, l.id),
                         );
                         match l.target.clone() {
-                            Some((o, i, v)) => crate::a11y::link(id, vm::lineage_said(&text))
-                                .when(which == "rest", |d| d.ml(px(-4.)))
-                                .cursor_pointer()
-                                .hit_tall(19.5)
-                                .hover(|s| s.text_color(p.accent_text()))
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    cx.stop_propagation();
-                                    this.open_original(o.clone(), i.clone(), v, window, cx)
-                                }))
-                                .child(text)
-                                .into_any_element(),
+                            Some((o, i, v)) => {
+                                crate::a11y::link(id, super::lineage_vm::lineage_said(&text))
+                                    .when(which == "rest", |d| d.ml(px(-4.)))
+                                    .cursor_pointer()
+                                    .hit_tall(19.5)
+                                    .hover(|s| s.text_color(p.accent_text()))
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        cx.stop_propagation();
+                                        this.open_original(o.clone(), i.clone(), v, window, cx)
+                                    }))
+                                    .child(text)
+                                    .into_any_element()
+                            }
                             None => div()
                                 .when(which == "rest", |d| d.ml(px(-4.)))
                                 .child(text)

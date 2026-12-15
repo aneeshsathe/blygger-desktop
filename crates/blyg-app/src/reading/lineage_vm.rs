@@ -131,6 +131,12 @@ pub struct Glyph {
     pub down: Kinds,
 }
 
+/// A part of a lineage line ("⑂ forked from", " v3 📌") as it is said: a
+/// pin in words, the marks left out.
+pub fn lineage_said(part: &str) -> gpui_kit::SharedString {
+    crate::a11y::spoken(part.replace('📌', "pinned"))
+}
+
 impl Glyph {
     /// From this Mac's edges, with the node's counts over them when it
     /// serves them.

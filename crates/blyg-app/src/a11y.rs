@@ -167,6 +167,7 @@ fn is_glyph(c: char) -> bool {
         | 0x2500..=0x27BF // boxes, shapes, symbols, dingbats
         | 0x27F0..=0x27FF | 0x2900..=0x297F | 0x2B00..=0x2BFF // more arrows
         | 0x2248 | 0x2261 // almost equal, identical: drawn as icons
+        | 0x22EE | 0x22EF // the "more" dots
         | 0x200D | 0xFE0F // joiners
         | 0x1F000..=0x1FAFF) // emoji
         // Command, Option, Shift, Control; Tab, Return, Delete, Escape.

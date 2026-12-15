@@ -627,12 +627,6 @@ fn version_said(v: &RemoteVersion, date: Option<String>) -> String {
     said
 }
 
-/// A part of a lineage line ("⑂ forked from", " v3 📌") as it is said: a
-/// pin in words, the marks left out.
-pub fn lineage_said(part: &str) -> gpui_kit::SharedString {
-    crate::a11y::spoken(part.replace('📌', "pinned"))
-}
-
 pub fn pill(
     shown: &[RemoteVersion],
     ix: usize,

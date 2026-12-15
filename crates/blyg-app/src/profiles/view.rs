@@ -595,7 +595,7 @@ impl MainView {
                             None => div().id(el_id).map(sel).child(text).into_any_element(),
                             Some((o, i, v)) => crate::a11y::link(
                                 el_id,
-                                crate::app::reading::vm::lineage_said(&text),
+                                crate::app::reading::lineage_vm::lineage_said(&text),
                             )
                             .map(sel)
                             .cursor_pointer()
