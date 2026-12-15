@@ -14,6 +14,11 @@
 //!   Transparency helpers; washes over opaque grounds are a reviewed list (O6).
 //! - `concentric_tests`: a listed nested corner is no rounder than its parent
 //!   allows (O4).
+//! - `selection_tests`: a selection is never fainter under Increase Contrast
+//!   than without it, and has a cue at 3:1 there (O1).
+//! - `surface_tests`: every text field takes the theme's colours, a contour
+//!   line stays under the text it crosses, and the capture panel's edge
+//!   clears its window's corners.
 //! - `inactive_tests`: an inactive window's palette (03:M-G) is quieter
 //!   where it should be and the theme's own elsewhere; `contrast_tests`
 //!   holds its text.
@@ -32,7 +37,9 @@ pub(crate) mod contrast_tests;
 mod hit_targets_tests;
 pub(crate) mod hit_walk_tests;
 mod inactive_tests;
+mod selection_tests;
 mod status_text_tests;
+mod surface_tests;
 mod text_dimming_tests;
 mod theme_sites_tests;
 mod translucency_tests;

@@ -59,13 +59,18 @@ const SRC: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/");
 /// padding above and below, 16 at the sides.
 const CAPTURE_FOOTER: &str = ".px(px(16.))\n            .py(px(8.))";
 
+/// The capture card's corner. On macOS it is at least the window's
+/// (`capture::panel_radius`, held by `surface_tests`), so the theme's own,
+/// as Windows draws it, is the tighter bound held here.
+const CAPTURE_CARD: &str = ".rounded(px(panel_radius(\n                theme.sheet_radius,\n                cfg!(target_os = \"macos\"),\n            )))";
+
 const NESTINGS: &[Nesting] = &[
     Nesting {
         what: "capture clipboard chip in the capture card",
         child_file: "capture.rs",
         child_anchor: ".debug_selector(|| \"cap-clip\".into())",
         parent_file: "capture.rs",
-        parent_anchor: ".rounded(px(theme.sheet_radius))",
+        parent_anchor: CAPTURE_CARD,
         parent: |t| t.sheet_radius,
         d_min: 8.,
         inset_anchor: CAPTURE_FOOTER,
@@ -80,7 +85,7 @@ const NESTINGS: &[Nesting] = &[
         child_file: "toolbar.rs",
         child_anchor: "pub fn button_element(",
         parent_file: "capture.rs",
-        parent_anchor: ".rounded(px(theme.sheet_radius))",
+        parent_anchor: CAPTURE_CARD,
         parent: |t| t.sheet_radius,
         d_min: 8.,
         inset_anchor: CAPTURE_FOOTER,
