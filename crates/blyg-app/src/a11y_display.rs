@@ -64,7 +64,7 @@ static SYSTEM: Mutex<Option<Display>> = Mutex::new(None);
 /// sees them change.
 pub fn system() -> Display {
     let mut s = SYSTEM.lock().unwrap_or_else(|e| e.into_inner());
-    *s.get_or_insert_with(read_system)
+    *s.get_or_insert_with(|| read_system(None))
 }
 
 /// `sys` with the dev flags over it: a flag set wins, either way.
@@ -109,11 +109,9 @@ pub fn surface(fill: Hsla, under: Hsla) -> Hsla {
 
 /// Re-read the system's settings and, when they changed, tell the windows.
 fn refresh(cx: &mut App) {
-    let fresh = read_system();
-    let before = {
-        let mut s = SYSTEM.lock().unwrap_or_else(|e| e.into_inner());
-        s.replace(fresh)
-    };
+    let before = *SYSTEM.lock().unwrap_or_else(|e| e.into_inner());
+    let fresh = read_system(before.and_then(|d| d.accent));
+    *SYSTEM.lock().unwrap_or_else(|e| e.into_inner()) = Some(fresh);
     if before != Some(fresh) {
         cx.set_global(Changed);
         cx.refresh_windows();
@@ -124,6 +122,9 @@ fn refresh(cx: &mut App) {
 /// GPUI starts): macOS tells us when they change; Windows is asked every
 /// two seconds.
 pub fn watch(cx: &mut App) {
+    // Read here, on the main thread, before another can be the first to ask:
+    // the accent can only be read on it.
+    system();
     cx.set_global(Changed);
     #[cfg(target_os = "macos")]
     {
@@ -149,31 +150,37 @@ pub fn watch(cx: &mut App) {
 }
 
 /// The system's settings now (all off in tests, which read no machine's).
-fn read_system() -> Display {
+/// `accent` is the last one read, kept when this read of it fails.
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "windows")),
+    expect(unused_variables, reason = "no system accent to read here")
+)]
+fn read_system(accent: Option<SystemAccent>) -> Display {
     if cfg!(test) {
         return Display::default();
     }
     #[cfg(target_os = "macos")]
-    return mac::read();
+    return mac::read(accent);
     #[cfg(target_os = "windows")]
-    return win::read();
+    return win::read(accent);
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     Display::default()
 }
 
 #[cfg(target_os = "macos")]
 mod mac {
-    use super::Display;
+    use super::{Display, SystemAccent};
+    use crate::system_accent;
 
     /// NSWorkspace's four display flags (typed, safe calls).
-    pub(super) fn read() -> Display {
+    pub(super) fn read(accent: Option<SystemAccent>) -> Display {
         let ws = objc2_app_kit::NSWorkspace::sharedWorkspace();
         Display {
             reduce_transparency: ws.accessibilityDisplayShouldReduceTransparency(),
             increase_contrast: ws.accessibilityDisplayShouldIncreaseContrast(),
             differentiate_without_color: ws.accessibilityDisplayShouldDifferentiateWithoutColor(),
             reduce_motion: ws.accessibilityDisplayShouldReduceMotion(),
-            accent: crate::system_accent::read(),
+            accent: system_accent::after_read(accent, system_accent::read()),
         }
     }
 
@@ -225,17 +232,18 @@ mod mac {
 
 #[cfg(target_os = "windows")]
 mod win {
-    use super::Display;
+    use super::{Display, SystemAccent};
+    use crate::system_accent;
 
     /// Transparency effects off is Reduce Transparency; high contrast on is
     /// Increase Contrast.
-    pub(super) fn read() -> Display {
+    pub(super) fn read(accent: Option<SystemAccent>) -> Display {
         Display {
             reduce_transparency: transparency_effects() == Some(false),
             increase_contrast: high_contrast(),
             differentiate_without_color: false,
             reduce_motion: false,
-            accent: crate::system_accent::read(),
+            accent: system_accent::after_read(accent, system_accent::read()),
         }
     }
 

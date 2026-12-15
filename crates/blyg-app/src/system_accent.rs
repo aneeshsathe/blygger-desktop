@@ -19,7 +19,8 @@
 //!   has no Multicolour: there is always an accent.
 //!
 //! `a11y_display` calls [`read`], keeps the value, and re-reads it when the
-//! system says it changed (Windows: every two seconds), with the dev flag
+//! system says it changed (Windows: every two seconds; a failed read keeps
+//! the last value, [`after_read`]), with the dev flag
 //! `BLYGGER_SYSTEM_ACCENT` over it. What this doesn't do: the highlight
 //! colour (selected text takes the accent), and Windows' accent shades.
 
@@ -43,9 +44,11 @@ impl SystemAccent {
         if dark { self.dark } else { self.light }
     }
 
-    /// `BLYGGER_SYSTEM_ACCENT`'s value: `multicolor` or a colour.
+    /// `BLYGGER_SYSTEM_ACCENT`'s value: `multicolor` (or `multicolour`)
+    /// or a colour.
     pub fn parse_flag(v: &str) -> Result<Option<SystemAccent>, String> {
-        if v.trim().eq_ignore_ascii_case("multicolor") {
+        let word = v.trim().to_ascii_lowercase();
+        if word == "multicolor" || word == "multicolour" {
             return Ok(None);
         }
         match AccentChoice::parse(v) {
@@ -62,21 +65,32 @@ pub fn from_tints(a: Option<Rgba>, b: Option<Rgba>) -> Option<Rgba> {
     a.filter(|_| a == b)
 }
 
-/// The system's accent now (main thread).
+/// What the system's accent is after a [`read`], given what it was `last`:
+/// a read that failed changes nothing.
+pub fn after_read(
+    last: Option<SystemAccent>,
+    read: Option<Option<SystemAccent>>,
+) -> Option<SystemAccent> {
+    read.unwrap_or(last)
+}
+
+/// The system's accent now (`Some(None)`: Multicolour). `None` when it
+/// couldn't be read: off the main thread, which AppKit's colours are for.
 #[cfg(target_os = "macos")]
-pub fn read() -> Option<SystemAccent> {
+pub fn read() -> Option<Option<SystemAccent>> {
     mac::read()
 }
 
-/// The system's accent now (main thread, where GPUI has started OLE).
+/// The system's accent now (main thread, where GPUI has started OLE);
+/// `None` when Windows couldn't say. It has no Multicolour.
 #[cfg(target_os = "windows")]
-pub fn read() -> Option<SystemAccent> {
+pub fn read() -> Option<Option<SystemAccent>> {
     use windows::UI::ViewManagement::{UIColorType, UISettings};
     let c = UISettings::new()
         .and_then(|s| s.GetColorValue(UIColorType::Accent))
         .ok()?;
     let rgba = u32::from_be_bytes([c.R, c.G, c.B, 0xff]);
-    Some(SystemAccent::same(Rgba(rgba)))
+    Some(Some(SystemAccent::same(Rgba(rgba))))
 }
 
 #[cfg(target_os = "macos")]
@@ -91,14 +105,13 @@ mod mac {
 
     use super::{SystemAccent, from_tints};
 
-    pub(super) fn read() -> Option<SystemAccent> {
+    pub(super) fn read() -> Option<Option<SystemAccent>> {
+        objc2::MainThreadMarker::new()?;
         #[expect(unsafe_code, reason = "Cocoa FFI: AppKit's appearance names")]
         // SAFETY: AppKit's own constants, set before any code of ours runs.
         let (aqua, dark_aqua) = unsafe { (NSAppearanceNameAqua, NSAppearanceNameDarkAqua) };
-        Some(SystemAccent {
-            light: accent_in(aqua)?,
-            dark: accent_in(dark_aqua)?,
-        })
+        let pair = accent_in(aqua).zip(accent_in(dark_aqua));
+        Some(pair.map(|(light, dark)| SystemAccent { light, dark }))
     }
 
     /// The accent as `appearance` draws it; `None` at Multicolour.
