@@ -1,9 +1,9 @@
 section: Fixed
 
-- **Themes: titles and dates read over a sidebar's ornaments.** Konkan's
-  contour lines, Aizome's waves, Shola's moss, Cutaway's roots and
-  Saltspace's salt grains are fainter behind the rows of the posts list and
-  the Reader's sources, and as strong as ever below the last one. Shola's
+- **Themes: titles and dates read over a sidebar's ornaments.** Shola's
+  moss, Cutaway's roots and Konkan's contour lines are fainter behind the rows
+  of the posts list and the Reader's sources, and as strong as ever below the
+  last one. Shola's
   cushions lie side by side instead of piling up, and Cutaway's rows start
   under its strip of grass. Shola's mist at the foot of a list clears as you
   reach the last row, and a list that fits has none.

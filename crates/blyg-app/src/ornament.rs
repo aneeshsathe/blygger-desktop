@@ -20,7 +20,7 @@ use gpui_kit::*;
 
 use crate::theme::{Palette, Theme, hsla};
 use crate::theme_ext::Selected;
-use crate::under_rows::{Pile, RowsEnd, Strength};
+use crate::under_rows::{Ink, RowsEnd, Stack, Strength};
 
 // ------------------------------------------------------------------ helpers
 
@@ -76,23 +76,27 @@ fn stroke(window: &mut Window, width: f32, color: Hsla, build: impl FnOnce(&mut 
     }
 }
 
-/// Paint between `top` and `bottom` of `b` at `s`: `paint` draws it all each
-/// time, once for every band of one strength, and is clipped to that band.
+/// Paint between `top` and `bottom` of `b` at `s`: `paint(from, to,
+/// strength, window)` once for each band of one strength the fade cuts it
+/// into, clipped to that band (one band, where the fade doesn't cross it).
+/// It draws what lies between `from` and `to` of `b`.
 fn faded(
     b: &Bounds<Pixels>,
     (top, bottom): (f32, f32),
     s: &Strength,
     window: &mut Window,
-    mut paint: impl FnMut(f32, &mut Window),
+    mut paint: impl FnMut(f32, f32, f32, &mut Window),
 ) {
     let y = f32::from(b.origin.y);
     let bands = s.bands(y + top, y + bottom);
     if let [(_, _, strength)] = bands[..] {
-        return paint(strength, window);
+        return paint(top, bottom, strength, window);
     }
     for (from, to, strength) in bands {
         let bounds = Bounds::from_corners(point(b.left(), px(from)), point(b.right(), px(to)));
-        window.with_content_mask(Some(ContentMask { bounds }), |w| paint(strength, w));
+        window.with_content_mask(Some(ContentMask { bounds }), |w| {
+            paint(from - y, to - y, strength, w)
+        });
     }
 }
 
@@ -138,12 +142,109 @@ fn paint_svg_art(o: &Ornament, b: Bounds<Pixels>, color: Hsla, window: &mut Wind
     );
 }
 
+// -------------------------------------------------------------------- inks
+//
+// What each ornament draws with, one fn a kind. Its painter and the law that
+// text reads over it (`stacks`) both take it from here, so a colour, an
+// opacity or a width can't change in one of them alone.
+
+/// The rings of a moss cushion, as `(share of its radius, alpha)`: together
+/// a soft edge.
+const MOSS_RINGS: [(f32, f32); 4] = [(1.0, 0.18), (0.86, 0.22), (0.72, 0.26), (0.56, 0.3)];
+
+/// The `i`th cushion's ink, a ring of [`MOSS_RINGS`] each.
+fn moss_inks(o: &Ornament, i: usize) -> [Ink; 4] {
+    let c = col(o, i % o.colors.len().max(1), gpui_kit::green(), 0.3);
+    MOSS_RINGS.map(|(_, a)| Ink::filled(c.opacity(a)))
+}
+
+/// A seigaiha wave's outline.
+fn wave_ink(o: &Ornament) -> Ink {
+    Ink::thin(col(o, 0, white(), 0.14), 1.)
+}
+
+fn contour_ink(o: &Ornament) -> Ink {
+    Ink::thin(col(o, 0, gpui_kit::blue(), 0.55), 0.8)
+}
+
+/// Wood's grain: uneven lines, `.width` at their widest, and fine even ones
+/// over them.
+fn grain_inks(o: &Ornament) -> [Ink; 2] {
+    let c = col(o, 0, black(), 0.07);
+    [Ink::thin(c, 2.5), Ink::thin(c.opacity(0.7), 1.)]
+}
+
+fn lattice_ink(o: &Ornament) -> Ink {
+    Ink::thin(col(o, 0, black(), 0.35), 1.)
+}
+
+fn root_ink(o: &Ornament) -> Ink {
+    Ink::thin(col(o, 0, black(), 0.55), 1.)
+}
+
+/// The strongest and largest of the salt grains ([`grains`]).
+fn salt_ink(o: &Ornament) -> Ink {
+    Ink::thin(col(o, 0, black(), 0.35), SALT)
+}
+
+/// One family of specks on a jittered grid: step, offset, and its ink (a
+/// speck is as wide as its ink).
+type Dots = ((f32, f32), (f32, f32), Ink);
+
+/// The two families of specks a stone floor or laterite is pitted with.
+fn specks(o: &Ornament) -> Option<[Dots; 2]> {
+    let dots = |c: Hsla, share: f32, width: f32| Ink::thin(c.opacity(share), width);
+    match o.kind {
+        Kind::StoneSpeckle => {
+            let c = col(o, 0, white(), 0.08);
+            Some([
+                ((7., 9.), (0., 0.), dots(c, 1., 1.8)),
+                ((11., 6.), (3., 4.), dots(c, 0.6, 1.6)),
+            ])
+        }
+        Kind::LateriteSpeckle => {
+            let c = col(o, 0, gpui_kit::red(), 0.5).opacity(0.4);
+            Some([
+                ((9., 11.), (0., 0.), dots(c, 1., 2.2)),
+                ((13., 7.), (4., 6.), dots(c, 0.66, 2.)),
+            ])
+        }
+        _ => None,
+    }
+}
+
+/// Art of the theme's own in one colour. Its shapes aren't known, so it
+/// counts as filled.
+fn svg_ink(o: &Ornament, slot: Slot, p: &Palette) -> Ink {
+    Ink::filled(match slot {
+        Slot::SidebarGround => col(o, 0, p.side_muted, 0.3),
+        Slot::SidebarTop => col(o, 0, p.side_muted, 0.5),
+        _ => col(o, 0, p.muted, 0.25),
+    })
+}
+
+/// The ground under waves or contour lines, at its top and at its foot.
+fn water(o: &Ornament, fallback: Hsla) -> (Hsla, Hsla) {
+    let top = solid(o, 1, fallback);
+    (top, solid(o, 2, top))
+}
+
+/// The earth under `strata`'s grass, top layer first.
+fn soil(o: &Ornament) -> Vec<Hsla> {
+    o.colors.iter().skip(1).map(|c| hsla(*c)).collect()
+}
+
+/// A gradient's two or three colours.
+fn gradient_stops(o: &Ornament, fallback: Hsla) -> (Hsla, Hsla, Option<Hsla>) {
+    let c0 = solid(o, 0, fallback);
+    (c0, solid(o, 1, c0), o.color(2).map(hsla))
+}
+
 // ------------------------------------------------------------------ fields
 
 fn gradient_bg(o: &Ornament, fallback: Hsla) -> Div {
-    let c0 = solid(o, 0, fallback);
-    let c1 = solid(o, 1, c0);
-    match o.color(2).map(hsla) {
+    let (c0, c1, c2) = gradient_stops(o, fallback);
+    match c2 {
         // Three colours: across (a chart's paper, lighter in the middle).
         Some(c2) => div()
             .flex()
@@ -177,7 +278,7 @@ const ROOTS_OVER: usize = 2;
 fn paint_strata(o: &Ornament, b: Bounds<Pixels>, window: &mut Window) {
     let (w, h) = wh(&b);
     let grass = solid(o, 0, gpui_kit::green());
-    let layers: Vec<Hsla> = o.colors.iter().skip(1).map(|c| hsla(*c)).collect();
+    let layers = soil(o);
     let top = GRASS;
     window.paint_quad(fill(rect(&b, 0., 0., w, top), grass));
     // Deeper strata get thicker, as in a real section.
@@ -223,10 +324,6 @@ fn paint_strata(o: &Ornament, b: Bounds<Pixels>, window: &mut Window) {
     }
 }
 
-/// The rings of a moss cushion, as `(share of its radius, alpha)`: together
-/// a soft edge.
-const MOSS_RINGS: [(f32, f32); 4] = [(1.0, 0.18), (0.86, 0.22), (0.72, 0.26), (0.56, 0.3)];
-
 /// The moss cushions of a `w` by `h` pane as `(x, y, radius)`. They lie
 /// side by side: one that would grow into another stops at its edge (so
 /// text is never over more than one, and resizing moves them smoothly), and
@@ -252,10 +349,9 @@ fn paint_moss(o: &Ornament, b: Bounds<Pixels>, s: Strength, window: &mut Window)
         if r < 4. {
             continue;
         }
-        let c = col(o, i % o.colors.len().max(1), gpui_kit::green(), 0.3);
-        for (k, a) in MOSS_RINGS {
+        for ((k, _), moss) in MOSS_RINGS.iter().zip(moss_inks(o, i)) {
             let rr = r * k;
-            let c = ink(&s, c.opacity(a), &b, y - rr, y + rr);
+            let c = ink(&s, moss.color, &b, y - rr, y + rr);
             dot(window, &b, x, y, rr, c);
         }
     }
@@ -271,7 +367,7 @@ fn paint_seigaiha(
     window: &mut Window,
 ) {
     let (w, h) = wh(&b);
-    let line = col(o, 0, white(), 0.14);
+    let line = wave_ink(o);
     let r = tile / 2.;
     let step = r / 2.;
     let mut row = 0;
@@ -296,11 +392,14 @@ fn paint_seigaiha(
                 pb.close();
             }
         });
-        faded(&b, (y - r, y + 1.), &s, window, |s, w| {
-            stroke(w, 1., line.opacity(s), |pb| {
-                for &cx in &centers {
-                    for k in [1.0, 0.75, 0.5] {
-                        let rr = r * k - 0.5;
+        faded(&b, (y - r, y + 1.), &s, window, |_, to, s, w| {
+            stroke(w, line.width, line.color.opacity(s), |pb| {
+                for rr in [1.0, 0.75, 0.5].map(|k| r * k - 0.5) {
+                    // The inner waves start lower down.
+                    if y - rr - 1. > to {
+                        continue;
+                    }
+                    for &cx in &centers {
                         pb.move_to(at(&b, cx - rr, y));
                         pb.arc_to(
                             point(px(rr), px(rr)),
@@ -325,15 +424,15 @@ fn lerp(a: Hsla, b: Hsla, t: f32) -> Hsla {
     crate::theme::mix(a, b, t)
 }
 
-fn paint_contours(line: Hsla, b: Bounds<Pixels>, s: Strength, window: &mut Window) {
+fn paint_contours(line: Ink, b: Bounds<Pixels>, s: Strength, window: &mut Window) {
     let (w, h) = wh(&b);
     let mut k = 0u32;
     let mut y = 40.;
     while y < h + 20. && k < 60 {
         let a = 10. + noise(k) * 10.;
         // A line swings no further than its control points.
-        faded(&b, (y - a, y + a), &s, window, |s, win| {
-            stroke(win, 0.8, line.opacity(s), |pb| {
+        faded(&b, (y - a, y + a), &s, window, |_, _, s, win| {
+            stroke(win, line.width, line.color.opacity(s), |pb| {
                 pb.move_to(at(&b, -10., y));
                 let seg = 110.;
                 let mut x = -10.;
@@ -357,73 +456,99 @@ fn paint_contours(line: Hsla, b: Bounds<Pixels>, s: Strength, window: &mut Windo
 
 fn paint_woodgrain(o: &Ornament, b: Bounds<Pixels>, s: Strength, window: &mut Window) {
     let (w, h) = wh(&b);
-    let c = col(o, 0, gpui_kit::black(), 0.07);
+    let [uneven, even] = grain_inks(o);
     let mut x = 0.;
     let mut i = 0;
     while x < w {
-        let wd = if noise(i) > 0.7 { 2.5 } else { 1.5 };
-        window.paint_quad(fill(rect(&b, x, 0., wd, h), ink(&s, c, &b, 0., h)));
+        let wd = if noise(i) > 0.7 {
+            uneven.width
+        } else {
+            uneven.width - 1.
+        };
+        window.paint_quad(fill(
+            rect(&b, x, 0., wd, h),
+            ink(&s, uneven.color, &b, 0., h),
+        ));
         x += 5. + noise(i + 500) * 5.;
         i += 1;
     }
     let mut x = 11.;
     while x < w {
         window.paint_quad(fill(
-            rect(&b, x, 0., 1., h),
-            ink(&s, c.opacity(0.7), &b, 0., h),
+            rect(&b, x, 0., even.width, h),
+            ink(&s, even.color, &b, 0., h),
         ));
         x += 23.;
     }
 }
 
+/// The lines of a lattice over a `w` by `h` pane, cut to what lies between
+/// `from` and `to` (and a point either side, so a cut's ends don't show).
+pub fn lattice_lines(
+    (w, h): (f32, f32),
+    asanoha: bool,
+    (from, to): (f32, f32),
+) -> Vec<[(f32, f32); 2]> {
+    let mut lines = Vec::new();
+    if asanoha {
+        // Three families of lines: the triangular lattice asanoha is cut from.
+        let s = 10.;
+        let dx = h / 3f32.sqrt();
+        let mut y = s;
+        while y < h {
+            lines.push([(0., y), (w, y)]);
+            y += s;
+        }
+        let step = 2. * s / 3f32.sqrt();
+        let mut x = -dx;
+        while x < w + dx {
+            lines.push([(x, 0.), (x + dx, h)]);
+            lines.push([(x + dx, 0.), (x, h)]);
+            x += step;
+        }
+    } else {
+        // Square cells with both diagonals (kaku-asanoha).
+        let s = 12.;
+        let mut x = 0.;
+        while x <= w {
+            lines.push([(x, 0.), (x, h)]);
+            x += s;
+        }
+        let mut y = 0.;
+        while y <= h {
+            lines.push([(0., y), (w, y)]);
+            y += s;
+        }
+        let mut d = -h;
+        while d < w + h {
+            lines.push([(d, 0.), (d + h, h)]);
+            lines.push([(d + h, 0.), (d, h)]);
+            d += s;
+        }
+    }
+    let (from, to) = (from - 1., to + 1.);
+    lines
+        .into_iter()
+        .filter(|[a, b]| b.1 >= from && a.1 <= to)
+        .map(|[a, b]| {
+            if a.1 == b.1 {
+                return [a, b];
+            }
+            let x = |y: f32| a.0 + (b.0 - a.0) * (y - a.1) / (b.1 - a.1);
+            let (y0, y1) = (a.1.max(from), b.1.min(to));
+            [(x(y0), y0), (x(y1), y1)]
+        })
+        .collect()
+}
+
 fn paint_lattice(o: &Ornament, b: Bounds<Pixels>, s: Strength, window: &mut Window) {
-    let (w, h) = wh(&b);
-    let c = col(o, 0, gpui_kit::black(), 0.35);
+    let line = lattice_ink(o);
     let asanoha = o.variant.as_deref() != Some("kumiko");
-    faded(&b, (0., h), &s, window, |s, win| {
-        stroke(win, 1., c.opacity(s), |pb| {
-            if asanoha {
-                // Three families of lines: the triangular lattice asanoha is cut from.
-                let s = 10.;
-                let dx = h / 3f32.sqrt();
-                let mut y = s;
-                while y < h {
-                    pb.move_to(at(&b, 0., y));
-                    pb.line_to(at(&b, w, y));
-                    y += s;
-                }
-                let step = 2. * s / 3f32.sqrt();
-                let mut x = -dx;
-                while x < w + dx {
-                    pb.move_to(at(&b, x, 0.));
-                    pb.line_to(at(&b, x + dx, h));
-                    pb.move_to(at(&b, x + dx, 0.));
-                    pb.line_to(at(&b, x, h));
-                    x += step;
-                }
-            } else {
-                // Square cells with both diagonals (kaku-asanoha).
-                let s = 12.;
-                let mut x = 0.;
-                while x <= w {
-                    pb.move_to(at(&b, x, 0.));
-                    pb.line_to(at(&b, x, h));
-                    x += s;
-                }
-                let mut y = 0.;
-                while y <= h {
-                    pb.move_to(at(&b, 0., y));
-                    pb.line_to(at(&b, w, y));
-                    y += s;
-                }
-                let mut d = -h;
-                while d < w + h {
-                    pb.move_to(at(&b, d, 0.));
-                    pb.line_to(at(&b, d + h, h));
-                    pb.move_to(at(&b, d + h, 0.));
-                    pb.line_to(at(&b, d, h));
-                    d += s;
-                }
+    faded(&b, (0., wh(&b).1), &s, window, |from, to, s, win| {
+        stroke(win, line.width, line.color.opacity(s), |pb| {
+            for [(x0, y0), (x1, y1)] in lattice_lines(wh(&b), asanoha, (from, to)) {
+                pb.move_to(at(&b, x0, y0));
+                pb.line_to(at(&b, x1, y1));
             }
         });
     });
@@ -432,7 +557,7 @@ fn paint_lattice(o: &Ornament, b: Bounds<Pixels>, s: Strength, window: &mut Wind
 /// Root hairlines hanging from the top edge, repeating every 220 points.
 fn paint_roots(o: &Ornament, b: Bounds<Pixels>, s: Strength, window: &mut Window) {
     let (w, h) = wh(&b);
-    let c = col(o, 0, gpui_kit::black(), 0.55);
+    let root = root_ink(o);
     // (start, [end, control a, control b]) from the mock's SVG, per 220-point tile.
     type Pt = (f32, f32);
     #[rustfmt::skip]
@@ -444,14 +569,17 @@ fn paint_roots(o: &Ornament, b: Bounds<Pixels>, s: Strength, window: &mut Window
         ((160., 0.), [(160., 48.), (164., 20.), (154., 28.)]),
         ((158., 28.), [(180., 50.), (170., 34.), (176., 44.)]),
     ];
-    faded(&b, (0., h), &s, window, |s, win| {
-        stroke(win, 1., c.opacity(s), |pb| {
+    faded(&b, (0., h), &s, window, |from, to, s, win| {
+        stroke(win, root.width, root.color.opacity(s), |pb| {
             let mut ox = 0.;
             while ox < w {
-                for ((sx, sy), [to, a, bb]) in ROOTS {
+                for ((sx, sy), [end, a, bb]) in ROOTS {
+                    if end.1 + 1. < from || *sy - 1. > to {
+                        continue;
+                    }
                     pb.move_to(at(&b, ox + sx, *sy));
                     pb.cubic_bezier_to(
-                        at(&b, ox + to.0, to.1),
+                        at(&b, ox + end.0, end.1),
                         at(&b, ox + a.0, a.1),
                         at(&b, ox + bb.0, bb.1),
                     );
@@ -462,6 +590,9 @@ fn paint_roots(o: &Ornament, b: Bounds<Pixels>, s: Strength, window: &mut Window
     });
 }
 
+/// The largest salt grain, in points.
+const SALT: f32 = 1.7;
+
 /// Salt grains over a `w` by `h` pane as `(x, y, side, alpha)`, each at its
 /// own place in its own cell, so no two pile up.
 pub fn grains(w: f32, h: f32) -> Vec<(f32, f32, f32, f32)> {
@@ -469,7 +600,7 @@ pub fn grains(w: f32, h: f32) -> Vec<(f32, f32, f32, f32)> {
     let (nx, ny) = ((w / cell).ceil() as u32, (h / cell).ceil() as u32);
     (0..nx * ny)
         .map(|i| {
-            let side = 0.8 + noise(i * 4 + 2) * 0.9;
+            let side = 0.8 + noise(i * 4 + 2) * (SALT - 0.8);
             let room = cell - side;
             (
                 (i % nx) as f32 * cell + noise(i * 4) * room,
@@ -481,44 +612,22 @@ pub fn grains(w: f32, h: f32) -> Vec<(f32, f32, f32, f32)> {
         .collect()
 }
 
-/// One family of specks on a jittered grid: step, offset, radius, and the
-/// share of the texture's colour.
-type Dots = ((f32, f32), (f32, f32), f32, f32);
-
-const STONE: [Dots; 2] = [
-    ((7., 9.), (0., 0.), 0.9, 1.),
-    ((11., 6.), (3., 4.), 0.8, 0.6),
-];
-const LATERITE: [Dots; 2] = [
-    ((9., 11.), (0., 0.), 1.1, 1.),
-    ((13., 7.), (4., 6.), 1.0, 0.66),
-];
-
-/// A speckled texture's colour and its two families of dots.
-fn specks(o: &Ornament) -> Option<(Hsla, [Dots; 2])> {
-    match o.kind {
-        Kind::StoneSpeckle => Some((col(o, 0, white(), 0.08), STONE)),
-        Kind::LateriteSpeckle => Some((col(o, 0, gpui_kit::red(), 0.5).opacity(0.4), LATERITE)),
-        _ => None,
-    }
-}
-
 /// Specks: stone floor, laterite pitting or salt grain.
 fn paint_speckle(o: &Ornament, b: Bounds<Pixels>, s: Strength, window: &mut Window) {
     let (w, h) = wh(&b);
     let y0 = f32::from(b.origin.y);
-    if let Some((c, families)) = specks(o) {
-        for (step, offset, r, share) in families {
+    if let Some(families) = specks(o) {
+        for (step, offset, speck) in families {
             for (x, y) in dots(w, h, step, offset) {
-                let c = c.opacity(share * s.at(y0 + y));
-                dot(window, &b, x, y, r, c);
+                let c = speck.color.opacity(s.at(y0 + y));
+                dot(window, &b, x, y, speck.width / 2., c);
             }
         }
         return;
     }
     match o.kind {
         Kind::SaltGrain => {
-            let c = col(o, 0, black(), 0.35);
+            let c = salt_ink(o).color;
             for (x, y, side, a) in grains(w, h) {
                 let c = c.opacity(a * s.at(y0 + y));
                 window.paint_quad(fill(rect(&b, x, y, side, side), c));
@@ -692,78 +801,64 @@ pub fn sidebar_inset(t: &Theme) -> Pixels {
     }
 }
 
-/// Everything that can lie under one point of a sidebar's rows: each ground
-/// with the ornaments over it where they pile up most, at the theme's own
-/// opacity. Shapes of one ornament don't overlap ([`cushions`], [`grains`],
-/// [`dots`]; a path covers a point once), but a cushion's rings do, and so
-/// do the two families of specks and of grain, a texture over a ground and
-/// roots over soil. What only darkens the soil under light text (pebbles,
-/// bedding) isn't here.
-pub fn piles(t: &Theme) -> Vec<Pile> {
+/// Everything that can lie under one point of a sidebar's rows: each ground,
+/// with the inks of its three ornaments ([`crate::under_rows::Shares`]'
+/// order, which is the order they're painted in) where they pile up most.
+/// Shapes of one ornament don't overlap ([`cushions`], [`grains`], [`dots`];
+/// a path covers a point once), but a cushion's rings do, and so do the two
+/// families of specks and of grain. What only darkens the soil under light
+/// text (pebbles, bedding) isn't here.
+pub fn stacks(t: &Theme) -> Vec<Stack> {
     let p = &t.palette;
     let ground = t.slot(Slot::SidebarGround);
     let top = t.slot(Slot::SidebarTop);
     let texture = t.slot(Slot::Texture);
     let grounds: Vec<Hsla> = match ground.kind {
-        Kind::Gradient | Kind::IndigoDye | Kind::Strata => {
-            let skip = usize::from(ground.kind == Kind::Strata);
-            ground.colors.iter().skip(skip).map(|c| hsla(*c)).collect()
+        Kind::Gradient | Kind::IndigoDye => {
+            let (c0, c1, c2) = gradient_stops(ground, p.side);
+            [c0, c1].into_iter().chain(c2).collect()
         }
+        Kind::Strata => soil(ground),
         Kind::Seigaiha | Kind::Contours => {
-            let g0 = solid(ground, 1, p.side);
-            vec![g0, solid(ground, 2, g0)]
+            let (g0, g1) = water(ground, p.side);
+            vec![g0, g1]
         }
         _ => vec![p.side],
     };
-    let grain = |o: &Ornament| {
-        let c = col(o, 0, black(), 0.07);
-        vec![c, c.opacity(0.7)]
-    };
-    // One list for each colour an ornament can have at a point.
-    let over: Vec<Vec<Hsla>> = match ground.kind {
+    // One list for each colour the ground's ornament can have at a point.
+    let over: Vec<Vec<Ink>> = match ground.kind {
         Kind::Moss => (0..ground.colors.len().max(1))
-            .map(|i| {
-                let c = col(ground, i, gpui_kit::green(), 0.3);
-                MOSS_RINGS.iter().map(|(_, a)| c.opacity(*a)).collect()
-            })
+            .map(|i| moss_inks(ground, i).to_vec())
             .collect(),
-        Kind::Seigaiha => vec![vec![col(ground, 0, white(), 0.14)]],
-        Kind::Contours => vec![vec![col(ground, 0, gpui_kit::blue(), 0.55)]],
-        Kind::Woodgrain => vec![grain(ground)],
-        Kind::Lattice => vec![vec![col(ground, 0, black(), 0.35)]],
-        Kind::Svg => vec![vec![col(ground, 0, p.side_muted, 0.3)]],
+        Kind::Seigaiha => vec![vec![wave_ink(ground)]],
+        Kind::Contours => vec![vec![contour_ink(ground)]],
+        Kind::Woodgrain => vec![grain_inks(ground).to_vec()],
+        Kind::Lattice => vec![vec![lattice_ink(ground)]],
+        Kind::Svg => vec![vec![svg_ink(ground, Slot::SidebarGround, p)]],
         _ => vec![vec![]],
     };
     let grit = match texture.kind {
-        Kind::SaltGrain => vec![col(texture, 0, black(), 0.35)],
-        Kind::Woodgrain => grain(texture),
-        Kind::Svg => vec![col(texture, 0, p.muted, 0.25)],
-        _ => specks(texture).map_or(vec![], |(c, families)| {
-            families.iter().map(|f| c.opacity(f.3)).collect()
-        }),
+        Kind::SaltGrain => vec![salt_ink(texture)],
+        Kind::Woodgrain => grain_inks(texture).to_vec(),
+        Kind::Svg => vec![svg_ink(texture, Slot::Texture, p)],
+        _ => specks(texture).map_or(vec![], |f| f.iter().map(|d| d.2).collect()),
     };
     let hung = match top.kind {
-        Kind::Roots => vec![col(top, 0, black(), 0.55)],
-        Kind::Svg => vec![col(top, 0, p.side_muted, 0.5)],
+        Kind::Roots => vec![root_ink(top)],
+        Kind::Svg => vec![svg_ink(top, Slot::SidebarTop, p)],
         _ => vec![],
     };
     let mut out = Vec::new();
     for (i, g) in grounds.iter().enumerate() {
         let hung = match ground.kind {
-            Kind::Strata if i >= ROOTS_OVER => &[][..],
-            _ => &hung[..],
+            Kind::Strata if i >= ROOTS_OVER => vec![],
+            _ => hung.clone(),
         };
-        // A speck darker than the cushion under it helps the text, so each
-        // is also left out.
-        for layers in &over {
-            for grit in [&grit[..], &[]] {
-                for hung in [hung, &[]] {
-                    out.push(Pile {
-                        ground: *g,
-                        layers: [layers, grit, hung].concat(),
-                    });
-                }
-            }
+        for inks in &over {
+            out.push(Stack {
+                ground: *g,
+                inks: [inks.clone(), grit.clone(), hung.clone()],
+            });
         }
     }
     out
@@ -779,23 +874,30 @@ pub fn sidebar_ground(t: &Theme, rows: RowsEnd) -> Option<AnyElement> {
         return None;
     }
     let p = t.palette;
-    let quiet = crate::under_rows::quiet(t);
+    // Each ornament at its own share behind the rows.
+    let [on_ground, on_texture, on_top] = crate::under_rows::shares(t);
     let art = {
         let rows = rows.clone();
-        move |o: Ornament, paint: fn(&Ornament, Bounds<Pixels>, Strength, &mut Window)| {
-            let rows = rows.clone();
+        move |o: &Ornament,
+              quiet: f32,
+              paint: fn(&Ornament, Bounds<Pixels>, Strength, &mut Window)| {
+            let (o, rows) = (o.clone(), rows.clone());
             painter(move |b, w, _| paint(&o, b, Strength::new(quiet, &rows), w)).into_any_element()
         }
     };
     let svg = {
         let rows = rows.clone();
-        move |o: Ornament, c: Hsla| {
-            let rows = rows.clone();
+        move |o: &Ornament, quiet: f32, slot: Slot| {
+            let (o, rows, c) = (o.clone(), rows.clone(), svg_ink(o, slot, &p).color);
             painter(move |b, w, cx| {
                 let (_, h) = wh(&b);
-                faded(&b, (0., h), &Strength::new(quiet, &rows), w, |s, w| {
-                    paint_svg_art(&o, b, c.opacity(s), w, cx)
-                });
+                faded(
+                    &b,
+                    (0., h),
+                    &Strength::new(quiet, &rows),
+                    w,
+                    |_, _, s, w| paint_svg_art(&o, b, c.opacity(s), w, cx),
+                );
             })
             .into_any_element()
         }
@@ -809,28 +911,22 @@ pub fn sidebar_ground(t: &Theme, rows: RowsEnd) -> Option<AnyElement> {
             let o = ground.clone();
             Some(painter(move |b, w, _| paint_strata(&o, b, w)).into_any_element())
         }
-        Kind::Moss => Some(art(ground.clone(), paint_moss)),
-        Kind::Woodgrain => Some(art(ground.clone(), paint_woodgrain)),
-        Kind::Lattice => Some(art(ground.clone(), paint_lattice)),
+        Kind::Moss => Some(art(&ground, on_ground, paint_moss)),
+        Kind::Woodgrain => Some(art(&ground, on_ground, paint_woodgrain)),
+        Kind::Lattice => Some(art(&ground, on_ground, paint_lattice)),
         Kind::Seigaiha => {
-            let g = (
-                solid(&ground, 1, p.side),
-                solid(&ground, 2, solid(&ground, 1, p.side)),
-            );
+            let g = water(&ground, p.side);
             let (o, rows) = (ground.clone(), rows.clone());
             Some(
                 painter(move |b, w, _| {
-                    paint_seigaiha(&o, b, g, 40., Strength::new(quiet, &rows), w)
+                    paint_seigaiha(&o, b, g, 40., Strength::new(on_ground, &rows), w)
                 })
                 .into_any_element(),
             )
         }
         Kind::Contours => {
-            let (g0, g1) = (
-                solid(&ground, 1, p.side),
-                solid(&ground, 2, solid(&ground, 1, p.side)),
-            );
-            let line = col(&ground, 0, gpui_kit::blue(), 0.55);
+            let (g0, g1) = water(&ground, p.side);
+            let line = contour_ink(&ground);
             let rows = rows.clone();
             Some(
                 div()
@@ -844,23 +940,17 @@ pub fn sidebar_ground(t: &Theme, rows: RowsEnd) -> Option<AnyElement> {
                     // No depth numbers: behind the rows they sat where
                     // counts go, and read as counts (ux 0.29).
                     .child(painter(move |b, w, _| {
-                        paint_contours(line, b, Strength::new(quiet, &rows), w)
+                        paint_contours(line, b, Strength::new(on_ground, &rows), w)
                     }))
                     .into_any_element(),
             )
         }
-        Kind::Svg => {
-            let c = col(&ground, 0, p.side_muted, 0.3);
-            Some(svg(ground.clone(), c))
-        }
+        Kind::Svg => Some(svg(&ground, on_ground, Slot::SidebarGround)),
         _ => None,
     };
     let top_el = match top.kind {
-        Kind::Roots => Some(art(top.clone(), paint_roots)),
-        Kind::Svg => {
-            let c = col(&top, 0, p.side_muted, 0.5);
-            Some(svg(top.clone(), c))
-        }
+        Kind::Roots => Some(art(&top, on_top, paint_roots)),
+        Kind::Svg => Some(svg(&top, on_top, Slot::SidebarTop)),
         _ => None,
     }
     .map(|el| {
@@ -874,12 +964,9 @@ pub fn sidebar_ground(t: &Theme, rows: RowsEnd) -> Option<AnyElement> {
     });
     let tex = match texture.kind {
         Kind::StoneSpeckle | Kind::LateriteSpeckle | Kind::SaltGrain | Kind::Woodgrain => {
-            Some(layer().child(art(texture.clone(), paint_speckle)))
+            Some(layer().child(art(&texture, on_texture, paint_speckle)))
         }
-        Kind::Svg => {
-            let c = col(&texture, 0, p.muted, 0.25);
-            Some(layer().child(svg(texture.clone(), c)))
-        }
+        Kind::Svg => Some(layer().child(svg(&texture, on_texture, Slot::Texture))),
         // Soundings only in the editor's margins: on the sidebar they'd sit
         // among the titles.
         _ => None,
@@ -922,7 +1009,7 @@ fn texture_layer(o: &Ornament, p: Palette, g: f32) -> Option<AnyElement> {
                 .into_any_element(),
         ),
         Kind::Svg => {
-            let c = col(&o, 0, p.muted, 0.25);
+            let c = svg_ink(&o, Slot::Texture, &p).color;
             Some(
                 layer()
                     .child(painter(move |b, w, cx| {
@@ -1601,7 +1688,7 @@ pub fn empty_art_on(t: &Theme, ground: Hsla) -> Option<AnyElement> {
         })
         .into_any_element(),
         Kind::Contours => {
-            let line = col(&o, 0, gpui_kit::blue(), 0.55);
+            let line = contour_ink(&o);
             painter(move |b, w, _| paint_contours(line, b, Strength::FULL, w)).into_any_element()
         }
         Kind::Svg => {

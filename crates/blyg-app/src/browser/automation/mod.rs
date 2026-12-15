@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use gpui_kit::base::input::{InputEvent, Textarea, TextareaState};
+use gpui_kit::base::input::{InputEvent, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -824,7 +824,6 @@ impl MainView {
     ) -> (f32, AnyElement) {
         let p = self.palette;
         let theme = &*self.theme;
-        s.editor.update(cx, |e, _| e.set_editor_style(p.field()));
         let info = &s.info;
         let unverified = info.tested.trim().eq_ignore_ascii_case("unverified");
         let chars = s.editor.read(cx).value().chars().count();
@@ -894,7 +893,7 @@ impl MainView {
                     .px(px(10.))
                     .py(px(8.))
                     .text_size(px(14.))
-                    .child(Textarea::new(&s.editor)),
+                    .child(crate::theme_ext::area(&s.editor, &p)),
             )
             .child(
                 div()

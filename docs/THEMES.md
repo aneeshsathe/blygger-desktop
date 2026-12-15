@@ -314,11 +314,14 @@ Ornaments never sit behind the text you're writing: the editor's ornaments
 are clipped to its margins, and the divider takes its own row under the text.
 
 The sidebars' ornaments (`sidebar.ground`, `sidebar.top`, `texture`) do lie
-behind titles and dates. There they are drawn only as strongly as
-`color-side-ink` and `color-side-muted` read on them (4.5:1) where they pile
-up most; below the last row, with nothing to read, they have the opacity the
-theme gives them, with a short fade between. In a long list that fills the
-pane you see only the quieter one. A `gradient`'s colours, and the earth of
+behind titles and dates. There each is drawn only as strongly as
+`color-side-ink` and `color-side-muted` read on it where it piles up most: at
+4.5:1 on a filled shape (moss, an `svg` of yours), which lies behind whole
+words as any ground does, and at 3:1 on a line or a speck up to 2.5 pt wide,
+which is never behind a whole letter. Thin marks that meet and are wider than
+that together count as filled. One ornament isn't made fainter for another's
+sake. Below the last row, with nothing to read, they have the opacity the
+theme gives them, with a short fade between. A `gradient`'s colours, and the earth of
 `strata`, are the ground itself and stay as they are. `strata`'s grass is a
 strip of its own: the rows start below it.
 

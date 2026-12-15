@@ -3,10 +3,10 @@
 //!
 //! The moss, waves, contour lines, roots, grain and specks of a theme lie
 //! behind the posts list and the Reader's sources, so titles and dates run
-//! over them. There they are only as strong as the list's secondary text
-//! reads on ([`quiet`]); below the last row, where there is nothing to
-//! read, they are as strong as the theme says, with a short fade between
-//! ([`Strength`]).
+//! over them. There each is only as strong as the list's text reads on
+//! ([`shares`], by the rule in [`needed`]); below the last row, where there
+//! is nothing to read, they are as strong as the theme says, with a short
+//! fade between ([`Strength`]).
 //!
 //! Nothing is measured for this: an ornament paints after the whole frame
 //! is laid out, and asks the list's scroll handle where its rows ended
@@ -17,12 +17,12 @@ use std::rc::Rc;
 
 use gpui_kit::*;
 
-use crate::theme::{Theme, contrast, mix};
+use crate::theme::{Palette, Theme, contrast, mix};
 
 /// The height of the fade under the last row, in points.
 pub const FADE: f32 = 24.;
 
-/// The steps [`quiet`] looks through, strongest first.
+/// The steps [`shares`] looks through, strongest first.
 const STEPS: i32 = 40;
 
 /// Where a sidebar's rows end, in the window's coordinates, as of this
@@ -133,40 +133,136 @@ impl Strength {
     }
 }
 
-/// The strongest share of the theme's own opacity, up to all of it, at
-/// which the sidebar's ink and secondary text read on its ornaments where
-/// they pile up most (`ornament::piles`).
-pub fn quiet(t: &Theme) -> f32 {
-    let p = &t.palette;
-    let piles = crate::ornament::piles(t);
-    let reads = |s: f32| {
-        piles.iter().all(|pile| {
-            let under = pile.at(s);
-            [p.side_ink, p.side_muted]
-                .iter()
-                .all(|text| contrast(*text, under) >= p.text_min())
-        })
-    };
-    (1..=STEPS)
-        .rev()
-        .map(|i| i as f32 / STEPS as f32)
-        .find(|s| reads(*s))
-        .unwrap_or(1. / STEPS as f32)
+/// The widest mark that counts as thin, in points: a line or a speck, which
+/// can't fill a letter's stroke and the gaps beside it.
+pub const THIN: f32 = 2.5;
+
+/// The contrast text needs against a thin mark it crosses.
+const ON_THIN: f32 = 3.;
+
+/// What an ornament draws with: a colour (its alpha the theme's opacity) and
+/// how wide its marks are, in points.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ink {
+    pub color: Hsla,
+    pub width: f32,
 }
 
-/// What can lie under one point of a row: a ground, and the translucent
-/// layers over it, first painted first.
-#[derive(Clone, Debug)]
-pub struct Pile {
-    pub ground: Hsla,
-    pub layers: Vec<Hsla>,
-}
-
-impl Pile {
-    /// The colour it makes with its layers at `strength` of their own.
-    pub fn at(&self, strength: f32) -> Hsla {
-        self.layers.iter().fold(self.ground, |g, c| {
-            mix(g, Hsla { a: 1., ..*c }, c.a * strength)
-        })
+impl Ink {
+    /// A line or a speck.
+    pub fn thin(color: Hsla, width: f32) -> Self {
+        Self { color, width }
     }
+
+    /// A shape wide enough to lie behind a whole letter.
+    pub fn filled(color: Hsla) -> Self {
+        Self::thin(color, f32::INFINITY)
+    }
+}
+
+/// How strong a sidebar's ornaments are behind its rows, as shares of their
+/// own opacity: `sidebar.ground`'s, `texture`'s, `sidebar.top`'s.
+pub type Shares = [f32; 3];
+
+/// What can lie under one point of a row: a ground, and the inks of each
+/// ornament over it, in [`Shares`]' order, first painted first.
+#[derive(Clone, Debug)]
+pub struct Stack {
+    pub ground: Hsla,
+    pub inks: [Vec<Ink>; 3],
+}
+
+/// The ground under the text once `inks` lie on it.
+pub fn laid(ground: Hsla, inks: &[Ink]) -> Hsla {
+    inks.iter()
+        .fold(ground, |g, i| mix(g, Hsla { a: 1., ..i.color }, i.color.a))
+}
+
+/// The contrast the list's text needs where `inks` lie under it.
+///
+/// A filled shape (a cushion, a theme's own art) is a ground: whole words
+/// sit on it, so it takes what any ground does, 4.5:1. A line or a speck up
+/// to [`THIN`] wide is never behind a whole letter: each stroke it touches
+/// is read against the plain ground on either side, so the mark only has to
+/// stay apart from the letter, at the 3:1 the HIG asks of a thing that isn't
+/// text. Held to 4.5:1 they all but vanished from a full list, which is most
+/// of what a theme looks like. Thin marks that meet can make a wide one:
+/// together wider than [`THIN`], they are filled.
+pub fn needed(p: &Palette, inks: &[Ink]) -> f32 {
+    let thin = inks.iter().map(|i| i.width).filter(|w| *w <= THIN);
+    let wide: f32 = thin.sum();
+    if wide > 0. && wide <= THIN {
+        ON_THIN
+    } else {
+        p.text_min()
+    }
+}
+
+/// The marks of one ornament that can lie under a point: none, all of a
+/// filled shape's, or any of its thin ones (a dark speck over a light
+/// cushion makes it easier to read, so fewer can be worse).
+fn some_of(inks: &[Ink], share: f32) -> Vec<Vec<Ink>> {
+    let at = |i: &Ink| Ink {
+        color: i.color.opacity(share),
+        ..*i
+    };
+    if inks.iter().any(|i| i.width > THIN) {
+        return vec![vec![], inks.iter().map(at).collect()];
+    }
+    (0..1u32 << inks.len())
+        .map(|some| {
+            let here = |(n, _): &(usize, &Ink)| some >> n & 1 == 1;
+            inks.iter()
+                .enumerate()
+                .filter(here)
+                .map(|(_, i)| at(i))
+                .collect()
+        })
+        .collect()
+}
+
+/// Each ornament's strongest share, up to all of its own opacity, at which
+/// the sidebar's ink and secondary text read ([`needed`]) wherever it lies
+/// on the ground and on the ornaments painted before it. Each has its own:
+/// one that reads as it is isn't quieted for another's sake.
+pub fn shares(t: &Theme) -> Shares {
+    let p = &t.palette;
+    let reads = |ground: Hsla, inks: &[Ink]| {
+        let (under, least) = (laid(ground, inks), needed(p, inks));
+        [p.side_ink, p.side_muted]
+            .iter()
+            .all(|text| contrast(*text, under) >= least)
+    };
+    // What can lie under the ornament being fitted.
+    let stacks = crate::ornament::stacks(t);
+    let mut below: Vec<Vec<Vec<Ink>>> = vec![vec![vec![]]; stacks.len()];
+    let mut shares = [1.; 3];
+    for (n, share) in shares.iter_mut().enumerate() {
+        let with = |below: &[Vec<Ink>], inks: &[Ink], share: f32| -> Vec<Vec<Ink>> {
+            let some = some_of(inks, share);
+            below
+                .iter()
+                .flat_map(|b| some.iter().map(|s| [&b[..], s].concat()))
+                .collect()
+        };
+        if stacks.iter().all(|s| s.inks[n].is_empty()) {
+            continue;
+        }
+        *share = (1..=STEPS)
+            .rev()
+            .map(|i| i as f32 / STEPS as f32)
+            .find(|share| {
+                stacks.iter().zip(&below).all(|(s, b)| {
+                    with(b, &s.inks[n], *share)
+                        .iter()
+                        // With no mark of this one, it isn't this one's to fix.
+                        .all(|inks| b.contains(inks) || reads(s.ground, inks))
+                })
+            })
+            .unwrap_or(1. / STEPS as f32);
+        for (s, b) in stacks.iter().zip(&mut below) {
+            *b = with(b, &s.inks[n], *share);
+        }
+    }
+    shares
 }

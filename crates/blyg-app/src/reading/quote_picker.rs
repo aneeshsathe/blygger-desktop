@@ -520,7 +520,7 @@ impl MainView {
                     .overflow_y_scroll()
                     .map(|d| {
                         if let Some(rows) = &tab {
-                            return d.children(picker::tab_rows(p, rows.rows(), sel, pick.clone()));
+                            return d.children(picker::tab_rows(p, p.bg, rows.rows(), sel, pick.clone()));
                         }
                         // --- extensions --- the notes chip shows notes instead.
                         if self.ext_picker_on() && kind == PickKind::Quote {
@@ -531,7 +531,7 @@ impl MainView {
                                 "Nothing held matches. Links and quotes come from your published posts and your blyg subscriptions.",
                             ))
                         })
-                        .children(picker::rows(p, kind, &cands, sel, pick))
+                        .children(picker::rows(p, p.bg, kind, &cands, sel, pick))
                     }),
             )
             .child(self.keys_row(vec![
