@@ -170,6 +170,9 @@ pub struct Prefs {
     pub theme_writing: Option<FontChoice>,
     pub theme_ui: Option<FontChoice>,
     pub font_size: f32,
+    /// How much larger than designed the interface's text is (HIG 01:A17).
+    /// No config key sets it yet, so it is always 100%.
+    pub ui_scale: crate::type_scale::UiScale,
     /// `theme`: `system`, `light`, `dark`, or a theme's name.
     pub theme: String,
     /// `theme-dark`: the theme while macOS is dark.
@@ -264,6 +267,7 @@ impl Prefs {
             theme_writing: None,
             theme_ui: None,
             font_size: clamp_size(c.font_size()),
+            ui_scale: crate::type_scale::UiScale::DEFAULT,
             theme: c.theme().to_string(),
             theme_dark: c.theme_dark().map(str::to_string),
             layout: c.layout().into(),
