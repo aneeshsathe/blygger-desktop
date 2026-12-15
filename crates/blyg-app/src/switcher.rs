@@ -138,6 +138,11 @@ fn active_url(cx: &App) -> Option<String> {
         .and_then(|c| c.store.config().blyg_url().map(str::to_string))
 }
 
+/// The active blyg's address, as the title names it.
+pub(crate) fn active_host(cx: &App) -> Option<String> {
+    vm::url_host(&active_url(cx)?)
+}
+
 /// What the switcher button adds to the plain title's width: the avatar,
 /// the chevron, their gaps and the padding.
 pub fn title_extra(scale: UiScale, cx: &App) -> f32 {
@@ -423,7 +428,7 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let url = active_url(cx)?;
-        let host = vm::url_host(&url)?;
+        let host = active_host(cx)?;
         let card = cards(cx).remove(&blygs::identity(&url)).unwrap_or_default();
         let p = self.palette.on_bar();
         let plate = crate::ornament::title_plate(&self.theme);

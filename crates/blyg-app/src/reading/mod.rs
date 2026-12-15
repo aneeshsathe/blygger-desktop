@@ -1183,7 +1183,7 @@ impl MainView {
             }))
         });
         let row = if self.views_fold(window) {
-            let button = self.render_views_button(cx);
+            let button = self.render_views_button(window, cx);
             crate::a11y::group("view.switcher", "Views").child(button)
         } else {
             crate::a11y::tab_list("view.switcher", "Views").children(tabs)

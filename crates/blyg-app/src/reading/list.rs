@@ -51,6 +51,20 @@ pub fn reading_hint(stream: bool, picked: usize, unread: usize, found: Option<us
     }
 }
 
+/// Scrolls down, its clip reaching over the pane's room for the focus ring
+/// as its row's did: in a narrow pane a button can need it.
+fn scrolls_with_ring(d: Stateful<Div>) -> Stateful<Div> {
+    d.overflow_y_scroll()
+        .mr(px(-crate::a11y::RING_W))
+        .pr(px(crate::a11y::RING_W))
+}
+
+/// What stands over or under an open post: where the post would have no
+/// room (`post_room`), it gives way, and scrolls.
+fn beside_post(id: &'static str) -> Stateful<Div> {
+    scrolls_with_ring(div().id(id).flex().flex_col().flex_shrink(1.))
+}
+
 impl MainView {
     /// Every reading row, in display order (a search doesn't change these).
     #[cfg(test)]
@@ -1313,12 +1327,7 @@ impl MainView {
                 .overflow_y_scroll()
                 .child(self.render_site_pane(o, cx))
                 .child(
-                    div()
-                        .id("reading-below")
-                        .flex()
-                        .flex_col()
-                        .overflow_y_scroll()
-                        .flex_shrink(1.)
+                    beside_post("reading-below")
                         .min_h(len(40.))
                         .child(self.render_post_actions(o, cx)),
                 )
@@ -1501,22 +1510,11 @@ impl MainView {
             // window's pane, or one of larger text: each scrolls, so the
             // post keeps its room between them (`post_room`). In the lowest
             // windows the pane scrolls too, and stays off the bar below.
-            // (Its clip reaches over the pane's room for the ring, as its
-            // row did: in a pane this narrow a button can need it.)
-            .overflow_y_scroll()
-            .mr(px(-crate::a11y::RING_W))
-            .pr(px(crate::a11y::RING_W))
+            .map(scrolls_with_ring)
             .child(self.reader_pane_probe(cx))
             .child(
-                div()
-                    .id("reading-above")
-                    .flex()
-                    .flex_col()
-                    .overflow_y_scroll()
-                    .map(|d| match diffing {
-                        true => d.flex_1(),
-                        false => d.flex_shrink(1.),
-                    })
+                beside_post("reading-above")
+                    .when(diffing, |d| d.flex_1())
                     .min_h(len(48.))
                     .pt(px(super::ABOVE_POST))
                     // --- browse --- ‹ back, the breadcrumb, history.
@@ -1531,12 +1529,7 @@ impl MainView {
             )
             .child(body)
             .child(
-                div()
-                    .id("reading-below")
-                    .flex()
-                    .flex_col()
-                    .overflow_y_scroll()
-                    .flex_shrink(1.)
+                beside_post("reading-below")
                     .min_h(len(40.))
                     // --- background --- a thread's parts, listed (studio 0.64).
                     .children(

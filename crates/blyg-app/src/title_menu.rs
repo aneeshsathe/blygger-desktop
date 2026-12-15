@@ -6,6 +6,9 @@
 //! - The view switcher's one button, named for the view that shows, when
 //!   even the toolbar's "»" has no room beside its four.
 //!
+//! Where the title has no room either, the first of them that shows has the
+//! active blyg at its top, to switch it, as the title does.
+//!
 //! An item says what the control it stands for would: its icon, its key, a
 //! tick when it is on, and why it can't be used.
 
@@ -98,7 +101,9 @@ type Run = Rc<dyn Fn(&mut MainView, &mut Window, &mut Context<MainView>)>;
 struct Entry {
     /// Its accessibility id, and its `debug_selector`.
     id: String,
-    label: &'static str,
+    label: SharedString,
+    /// It stands apart from those under it.
+    apart: bool,
     icon: Option<&'static str>,
     key: Option<String>,
     on: bool,
@@ -157,15 +162,34 @@ impl MainView {
         dot.debug_selector(move || selector)
     }
 
-    /// "»", with the tools `hidden` from the row.
+    /// What the title would be: the active blyg, to switch it.
+    fn blyg_entry(&self, menu: &str, cx: &App) -> Option<Entry> {
+        let host = crate::app::switcher::active_host(cx)?;
+        Some(Entry {
+            id: format!("{menu}.blyg"),
+            label: format!("Blyg: {host}…").into(),
+            apart: true,
+            icon: None,
+            key: crate::keymap::action_glyphs("ShowBlygSwitcher"),
+            on: false,
+            choice: false,
+            new: false,
+            reason: None,
+            run: Rc::new(|this, window, cx| this.toggle_blyg_switcher(false, window, cx)),
+        })
+    }
+
+    /// "»", with the tools `hidden` from the row. (It shows only where the
+    /// title doesn't: `Fit::title`.)
     pub(super) fn render_more_tools(
         &self,
         hidden: Vec<Button>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let entries = hidden.into_iter().map(|b| Entry {
+        let tools = hidden.into_iter().map(|b| Entry {
             id: format!("more-tools.{}", b.action),
-            label: b.label,
+            label: b.label.into(),
+            apart: false,
             icon: Some(b.icon),
             key: crate::keymap::action_glyphs(b.action),
             on: b.active && TOGGLES.contains(&b.action),
@@ -174,6 +198,7 @@ impl MainView {
             reason: b.reason,
             run: Rc::new(move |this, window, cx| this.toolbar_click(b.action, window, cx)),
         });
+        let entries = self.blyg_entry("more-tools", cx).into_iter().chain(tools);
         let button = crate::a11y::button("toolbar.more", "More tools")
             .on_click(toggle(TitleMenu::Tools, self.reading.view))
             .debug_selector(|| "tb-more".into())
@@ -185,11 +210,20 @@ impl MainView {
     }
 
     /// The views as one button, named for the one that shows.
-    pub(crate) fn render_views_button(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn render_views_button(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let now = self.reading.view;
-        let entries = Screen::ALL.iter().map(|&v| Entry {
+        let toolbar = self.toolbar_fit(window, cx).filter(|_| !self.focus_on());
+        let more = matches!(toolbar, Some((Fit::More { .. }, _)));
+        let title = self.title_shown(toolbar.as_ref(), window, cx);
+        let blyg = (!more && !title).then(|| self.blyg_entry("views", cx));
+        let views = Screen::ALL.iter().map(|&v| Entry {
             id: format!("views.{}", v.label().to_lowercase()),
-            label: v.label(),
+            label: v.label().into(),
+            apart: false,
             icon: None,
             key: crate::keymap::action_glyphs(v.action()),
             on: v == now,
@@ -202,6 +236,7 @@ impl MainView {
                 }
             }),
         });
+        let entries = blyg.flatten().into_iter().chain(views);
         let dot_ink = self.palette.on_bar().accent;
         let new = Screen::ALL.iter().any(|&v| self.view_has_new(v));
         let button = crate::a11y::button("view.menu", format!("View: {}", now.label()))
@@ -253,7 +288,14 @@ impl MainView {
                         close(window, cx);
                     }
                 })
-                .children(entries.into_iter().map(|e| self.title_menu_item(e, cx)));
+                .children(entries.into_iter().flat_map(|e| {
+                    let rule = e.apart.then(|| {
+                        let rule = div().mx(px(8.)).my(px(4.)).h(px(crate::theme::RULE_W));
+                        rule.bg(self.palette.divider).into_any_element()
+                    });
+                    let item = self.title_menu_item(e, cx).into_any_element();
+                    [Some(item), rule].into_iter().flatten()
+                }));
             self.drop_menu(None, menu)
         });
         div()
@@ -292,7 +334,9 @@ impl MainView {
         let enabled = e.reason.is_none();
         let icon_ink = icon_color(&p, enabled, e.on);
         let (id, dot_id, run) = (e.id.clone(), format!("{}-new", e.id), e.run);
-        crate::a11y::menu_item(SharedString::from(e.id), e.label)
+        // An address can be wider than the window.
+        let most = self.nearby.window.width - px(90. * self.prefs.ui_scale.get());
+        crate::a11y::menu_item(SharedString::from(e.id), e.label.clone())
             .debug_selector(move || id.clone())
             .when(e.choice, |d| d.role(Role::MenuItemRadio))
             .when(e.on || e.choice, |d| d.aria_toggled(e.on.into()))
@@ -328,7 +372,13 @@ impl MainView {
                     .flex_none()
                     .text_color(icon_ink)
             }))
-            .child(div().flex_1().whitespace_nowrap().child(e.label))
+            .child(
+                div()
+                    .flex_1()
+                    .when(e.apart, |d| d.max_w(most).truncate())
+                    .whitespace_nowrap()
+                    .child(e.label),
+            )
             .when(e.new, |d| d.child(Self::new_dot(p.accent, dot_id)))
             .when_some(e.key, |d, k| {
                 d.child(div().flex_none().pl(px(16.)).text_color(p.muted).child(k))

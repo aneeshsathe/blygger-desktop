@@ -764,6 +764,7 @@ impl MainView {
                 .child(
                     div()
                         .flex()
+                        .when(self.prefs.ui_scale.is_large(), |d| d.flex_wrap())
                         .items_baseline()
                         .gap(px(8.))
                         .child(toggle)
