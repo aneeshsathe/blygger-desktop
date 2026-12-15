@@ -935,6 +935,7 @@ impl MainView {
                     .gap(px(5.))
                     .child(
                         div()
+                            .when(self.prefs.ui_scale.is_large(), |d| d.max_w_full())
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(NOT_SUBSCRIBED),
                     )

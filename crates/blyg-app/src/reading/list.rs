@@ -842,6 +842,17 @@ impl MainView {
             actions.insert(0, self.render_sources_button(cx));
         }
         let header = self.screen_header("Reading", hint, actions);
+        // Larger text beside docked notes in a small window: the header's
+        // lines scroll before the compose bar leaves the window.
+        let header = match self.prefs.ui_scale.is_large() {
+            true => div()
+                .id("reading-header")
+                .min_h(px(self.omni_h()))
+                .overflow_y_scroll()
+                .child(header)
+                .into_any_element(),
+            false => header.into_any_element(),
+        };
         if !self.reading.available {
             return div()
                 .flex_1()
@@ -1046,7 +1057,7 @@ impl MainView {
         let marks: Vec<AnyElement> = [
             self.render_background_why(r),
             self.render_parts_count(&key),
-            self.render_lineage_glyph(r, cx),
+            self.render_lineage_glyph_in_list(r, cx),
         ]
         .into_iter()
         .flatten()
@@ -1233,7 +1244,7 @@ impl MainView {
                         .flex()
                         .items_center()
                         .gap(px(6.))
-                        .child(div().flex_1().min_w(len(50.)).truncate().child(drawn))
+                        .child(div().flex_1().min_w(len(30.)).truncate().child(drawn))
                         .children(beside_title),
                     false => d.truncate().child(drawn),
                 }),
@@ -1256,17 +1267,21 @@ impl MainView {
         let Some(o) = self.reading.opened.as_ref() else {
             return div()
                 .flex_1()
+                .when(self.prefs.ui_scale.is_large(), |d| d.min_w_0())
                 .flex()
                 .items_center()
                 .justify_center()
                 .text_color(p.muted)
                 .italic()
                 .ui_text(TextSize::Body)
-                .child(if self.reading.shown.is_empty() {
-                    ""
-                } else {
-                    "Pick a post · ↓ starts at the top"
-                })
+                .child(crate::app::bars::pane_words(
+                    if self.reading.shown.is_empty() {
+                        ""
+                    } else {
+                        "Pick a post · ↓ starts at the top"
+                    },
+                    self.prefs.ui_scale,
+                ))
                 .into_any_element();
         };
         // --- reader view --- the author's own page takes the reading pane:

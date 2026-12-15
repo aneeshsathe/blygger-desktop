@@ -265,8 +265,10 @@ impl MainView {
 
     fn render_contact_form(&self, f: &Form, s: &ContactsSheet, cx: &mut Context<Self>) -> Div {
         let p = self.palette.on_page();
+        let large = self.prefs.ui_scale.is_large();
         let label = |t: &'static str, help: &'static str| {
             div()
+                .when(large, |d| d.flex_wrap())
                 .mt(px(10.))
                 .mb(px(4.))
                 .flex()
@@ -281,6 +283,7 @@ impl MainView {
                 )
                 .child(
                     div()
+                        .when(large, |d| d.max_w_full())
                         .ui_text(TextSize::Small)
                         .text_color(p.muted)
                         .child(help),

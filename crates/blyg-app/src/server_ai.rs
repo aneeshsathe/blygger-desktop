@@ -709,7 +709,13 @@ impl MainView {
                 .when(selected, |d| d.selected_on(&p, p.sel))
                 .when(!selected, |d| d.hover(|d| d.bg(p.hover())))
                 .when(!enabled, |d| d.opacity(0.5))
-                .child(div().w(px(150.)).flex_none().text_color(r.ink).child(label))
+                .child(
+                    div()
+                        .w(crate::type_scale::len(150.))
+                        .flex_none()
+                        .text_color(r.ink)
+                        .child(label),
+                )
                 .child(
                     div()
                         .flex_1()

@@ -634,7 +634,7 @@ impl MainView {
                         .rule_b(&p)
                         .child(
                             div()
-                                .w(px(150.))
+                                .w(crate::type_scale::len(150.))
                                 .flex_none()
                                 .text_color(p.ink)
                                 .child(kind.label()),
@@ -951,6 +951,7 @@ impl MainView {
                 .child(label)
         };
         crate::app::settings_page::row(
+            self.prefs.ui_scale,
             &p,
             "HELP",
             div()

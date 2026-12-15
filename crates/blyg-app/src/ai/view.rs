@@ -1366,6 +1366,7 @@ impl MainView {
             format!("On: {}", enabled.join(", "))
         };
         crate::app::settings_page::row(
+            self.prefs.ui_scale,
             &p,
             "AI",
             crate::app::settings_page::chips()
@@ -1930,7 +1931,7 @@ impl MainView {
                 }))
                 .child(
                     div()
-                        .w(px(14.))
+                        .w(crate::type_scale::len(14.))
                         .text_color(p.muted)
                         .child(format!("{}", i + 1)),
                 )
@@ -2226,7 +2227,7 @@ impl MainView {
                     .mt(px(10.))
                     .child(
                         div()
-                            .w(px(150.))
+                            .w(crate::type_scale::len(150.))
                             .flex_none()
                             .ui_text(TextSize::CaptionLarge)
                             .font_weight(FontWeight::SEMIBOLD)

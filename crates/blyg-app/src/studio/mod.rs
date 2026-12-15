@@ -1057,7 +1057,7 @@ impl MainView {
                 .text_color(p.muted)
                 .ui_text(TextSize::Body)
                 .font_family(self.theme.chrome_font(&self.prefs))
-                .child(msg)
+                .child(crate::app::bars::pane_words(msg, self.prefs.ui_scale))
                 .into_any_element();
         }
         let slot = self.studio.slot.clone();

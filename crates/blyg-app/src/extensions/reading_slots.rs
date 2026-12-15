@@ -543,7 +543,7 @@ impl MainView {
                             .on_click(cx.listener(move |this, _, _, cx| this.slots_choose(i, cx)))
                             .child(
                                 div()
-                                    .w(px(28.))
+                                    .w(crate::type_scale::len(28.))
                                     .flex_none()
                                     .font_family(mono())
                                     .ui_text(TextSize::Callout)
@@ -668,7 +668,7 @@ impl MainView {
                                 .gap(px(8.))
                                 .child(
                                     div()
-                                        .w(px(110.))
+                                        .w(crate::type_scale::len(110.))
                                         .flex_none()
                                         .text_color(p.muted)
                                         .child(f.label.clone()),

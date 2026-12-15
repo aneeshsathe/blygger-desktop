@@ -3,6 +3,7 @@
 //! and the status bar. Each holds one line of text, and grows with it (HIG
 //! `01:A17`). In points, for the arithmetic they go into.
 
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::MainView;
@@ -23,6 +24,14 @@ pub(crate) fn titlebar_h(scale: UiScale) -> f32 {
 /// at one size, so they keep to the middle of the taller title bar.
 pub(crate) fn traffic_lights(scale: UiScale) -> Point<Pixels> {
     point(px(12.), px(11. + (titlebar_h(scale) - TITLEBAR_H) / 2.))
+}
+
+/// Words in a pane's middle, where its content would be: larger text wraps
+/// inside the pane.
+pub(crate) fn pane_words(words: impl Into<SharedString>, scale: UiScale) -> Div {
+    div()
+        .when(scale.is_large(), |d| d.max_w_full().text_center())
+        .child(words.into())
 }
 
 /// A web page's own bar, in the browser pane and the reader's: one line.

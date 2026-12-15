@@ -673,10 +673,6 @@ impl MainView {
         let quote = quote_for(self);
         let large = self.prefs.ui_scale.is_large();
         let show_footer = c.focused || !empty || c.error.is_some() || c.busy || c.holding.is_some();
-        // Larger text in a small window: until there's something to post, the
-        // bar is one line, and its buttons (which can't act yet) wait.
-        let room = f32::from(self.nearby.window.width - self.side_room());
-        let idle = !show_footer && large && room < 800. * self.prefs.ui_scale.get();
         let holding = c.holding.as_ref().map(|h| h.left);
         let chrome = self.chrome();
         // --- a11y --- each is a button named by what it does; one that
@@ -775,7 +771,7 @@ impl MainView {
             .id("compose-field")
             .flex_1()
             .min_w_0()
-            .when(large, |d| d.min_w(len(160.)))
+            .when(large, |d| d.min_w(len(80.)))
             .relative()
             .map(|d| crate::theme_ext::field_box(d, theme))
             .when(c.focused, |d| d.border_color(p.accent))
@@ -917,7 +913,7 @@ impl MainView {
                         .gap(px(8.))
                         .child(field)
                         .children(quote_chip)
-                        .when(!idle, |d| d.child(buttons)),
+                        .child(buttons),
                 )
                 .children(footer)
                 .into_any_element(),

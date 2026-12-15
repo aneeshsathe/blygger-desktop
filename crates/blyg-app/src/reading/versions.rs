@@ -417,7 +417,7 @@ impl MainView {
                                 }))
                                 .child(
                                     div()
-                                        .w(px(30.))
+                                        .w(crate::type_scale::len(30.))
                                         .flex_none()
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(p.muted)
@@ -708,6 +708,9 @@ impl MainView {
                             div()
                                 .mb(px(10.))
                                 .flex()
+                                .when(self.prefs.ui_scale.is_large(), |d| {
+                                    d.flex_wrap().gap_x(px(8.))
+                                })
                                 .justify_between()
                                 .ui_text(TextSize::Small)
                                 .font_weight(FontWeight::SEMIBOLD)

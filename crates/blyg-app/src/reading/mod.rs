@@ -1700,7 +1700,7 @@ impl MainView {
 
     /// [`Self::key_hint`]'s look on an element the caller started, so a
     /// key hint that acts can be an `a11y::` control.
-    fn key_hint_on<E: Styled + ParentElement>(
+    fn key_hint_on<E: Styled + ParentElement + gpui_kit::prelude::FluentBuilder>(
         &self,
         d: E,
         k: &'static str,
@@ -1710,7 +1710,10 @@ impl MainView {
             .items_center()
             .gap(px(5.))
             .child(self.kbd(k))
-            .child(label)
+            .map(|d| match self.prefs.ui_scale.is_large() {
+                true => d.max_w_full().child(div().min_w_0().child(label)),
+                false => d.child(label),
+            })
     }
 
     fn keys_row(&self, items: Vec<Div>) -> Div {

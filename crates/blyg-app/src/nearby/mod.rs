@@ -1242,6 +1242,7 @@ impl MainView {
         };
         let note = embedder_note(&emb, &self.nearby_status_words());
         crate::app::settings_page::row(
+            self.prefs.ui_scale,
             &p,
             "NEARBY",
             div()

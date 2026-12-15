@@ -105,7 +105,7 @@ impl MainView {
                                 .items_baseline()
                                 .gap(px(8.))
                                 .child(div().font_weight(FontWeight::SEMIBOLD).child("Site"))
-                                .child(div().text_color(p.muted).ui_text(TextSize::Callout).child(
+                                .child(div().when(self.prefs.ui_scale.is_large(), |d| d.min_w_0()).text_color(p.muted).ui_text(TextSize::Callout).child(
                                     "How your blyg's public pages look and what they list. Saved to the blyg on Save.",
                                 )),
                         )

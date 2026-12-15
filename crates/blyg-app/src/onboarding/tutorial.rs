@@ -2132,6 +2132,7 @@ impl MainView {
         let key_row = if done {
             div()
                 .flex()
+                .when(self.prefs.ui_scale.is_large(), |d| d.flex_wrap())
                 .items_center()
                 .gap(px(6.))
                 .text_color(p.green_text())

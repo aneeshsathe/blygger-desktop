@@ -11,7 +11,7 @@
 //! work; the operators still filter.
 
 use crate::a11y::GrowHit as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_core::loose::{Facts, Summary};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -23,6 +23,9 @@ pub(crate) struct LooseEnds {
     pub summary: Summary,
     task: Option<Task<()>>,
 }
+
+/// The room a "·" takes between two loose ends, in larger text.
+const DOT_W: f32 = 12.;
 
 impl MainView {
     /// Work the summary out again, off this thread.
@@ -81,7 +84,7 @@ impl MainView {
             .border_color(self.palette.side_line)
             .font_family(self.theme.chrome_font(&self.prefs));
         let large = self.prefs.ui_scale.is_large();
-        let last = parts.len() - 1;
+        let mut items = Vec::new();
         for (i, (words, query)) in parts.into_iter().enumerate() {
             let end = crate::a11y::button(
                 ElementId::Name(format!("loose.{query}").into()),
@@ -103,19 +106,45 @@ impl MainView {
                 this.set_query_text(query, window, cx);
                 this.omni.update(cx, |s, cx| s.focus(window, cx));
             }));
-            row = match large {
-                // Larger text wraps these lines more, so each dot is held to
-                // the words before it: alone, it could have a line to itself.
-                true => row.child(
-                    div()
-                        .flex()
-                        .max_w_full()
-                        .gap_x(px(4.))
-                        .child(end.min_w_0())
-                        .when(i < last, |d| d.child("·")),
-                ),
-                false => row.child(end).when(i < last, |d| d.child("·")),
-            };
+            if !large {
+                row = row.when(i > 0, |d| d.child("·")).child(end);
+                continue;
+            }
+            let dot = format!("loose-dot-{query}");
+            items.push(
+                div()
+                    .flex()
+                    .max_w_full()
+                    .child(
+                        div()
+                            .debug_selector(move || dot)
+                            .flex_none()
+                            .w(len(DOT_W))
+                            .flex()
+                            .justify_center()
+                            .child("·"),
+                    )
+                    .child(end.min_w_0()),
+            );
+        }
+        if large {
+            // Larger text wraps these lines more. Each has its dot before it,
+            // and the dots at the start of a line hang out of the row, which
+            // clips them: a dot shows only between two on one line.
+            row = row.child(
+                div()
+                    .debug_selector(|| "loose-ends-words".into())
+                    .w_full()
+                    .overflow_x_hidden()
+                    .child(
+                        div()
+                            .ml(len(-DOT_W))
+                            .flex()
+                            .flex_wrap()
+                            .gap_y(px(2.))
+                            .children(items),
+                    ),
+            );
         }
         Some(row.into_any_element())
     }

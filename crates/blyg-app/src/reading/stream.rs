@@ -892,7 +892,9 @@ impl MainView {
             d.child(
                 div()
                     .absolute()
-                    .left(px(10.))
+                    // Its box ends 8 short of the name, at every text size.
+                    .debug_selector(|| "stream-unread".into())
+                    .left(px(20. - 10. * self.prefs.ui_scale.get()))
                     .top(px(15.))
                     .w(len(10.))
                     .h(len(16.))
@@ -945,6 +947,7 @@ impl MainView {
         }
         let p = self.palette.on_page();
         let key = vm::key(r);
+        let large = self.prefs.ui_scale.is_large();
         Some(
             div()
                 .flex()
@@ -966,7 +969,8 @@ impl MainView {
                         match l.target.clone() {
                             Some((o, i, v)) => {
                                 crate::a11y::link(id, super::lineage_vm::lineage_said(&text))
-                                    .when(which == "rest", |d| d.ml(px(-4.)))
+                                    .when(large, |d| d.max_w_full())
+                                    .when(which == "rest" && !large, |d| d.ml(px(-4.)))
                                     .cursor_pointer()
                                     .hit_tall(19.5)
                                     .hover(|s| s.text_color(p.accent_text()))
@@ -978,13 +982,15 @@ impl MainView {
                                     .into_any_element()
                             }
                             None => div()
-                                .when(which == "rest", |d| d.ml(px(-4.)))
+                                .when(large, |d| d.max_w_full())
+                                .when(which == "rest" && !large, |d| d.ml(px(-4.)))
                                 .child(text)
                                 .into_any_element(),
                         }
                     };
                     div()
                         .flex()
+                        .when(large, |d| d.flex_wrap().max_w_full())
                         .gap(px(4.))
                         .child(part("lead", l.lead.into()))
                         .child(
@@ -1377,10 +1383,18 @@ impl MainView {
                     (None, Some(h)) => label.push_str(&format!(" · {h} high")),
                     (None, None) => {}
                 }
-                placeholder(p, label)
+                placeholder(p, self.prefs.ui_scale.is_large(), label)
             }
-            Block::Embed { url } => placeholder(p, format!("▶ video · {}", vm::host(url))),
-            Block::Table => placeholder(p, "▦ table · open the post to see it".into()),
+            Block::Embed { url } => placeholder(
+                p,
+                self.prefs.ui_scale.is_large(),
+                format!("▶ video · {}", vm::host(url)),
+            ),
+            Block::Table => placeholder(
+                p,
+                self.prefs.ui_scale.is_large(),
+                "▦ table · open the post to see it".into(),
+            ),
             Block::Transclusion { id, excerpt } => {
                 self.render_quote_box(post, id, excerpt.as_deref(), n, cx)
             }
@@ -1708,11 +1722,12 @@ fn badge(p: crate::theme::Palette, s: String) -> Div {
         .child(s)
 }
 
-fn placeholder(p: crate::theme::Palette, label: String) -> AnyElement {
+fn placeholder(p: crate::theme::Palette, large: bool, label: String) -> AnyElement {
     div()
         .flex()
         .child(
             div()
+                .when(large, |d| d.max_w_full())
                 .px(px(8.))
                 .py(px(3.))
                 .rounded(px(5.))

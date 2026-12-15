@@ -519,7 +519,7 @@ impl MainView {
                 )
                 .child(
                     div()
-                        .w(px(14.))
+                        .w(crate::type_scale::len(14.))
                         .flex_none()
                         .text_color(p.accent_text())
                         .child(mark),

@@ -642,7 +642,7 @@ impl MainView {
                 .on_click(cx.listener(move |this, _, window, cx| this.ext_run_row(i, window, cx)))
                 .child(
                     div()
-                        .w(px(14.))
+                        .w(crate::type_scale::len(14.))
                         .flex_none()
                         .text_color(p.muted)
                         .children(digit_for_row(i).map(|d| d.to_string())),
@@ -1101,6 +1101,7 @@ impl MainView {
             })
             .collect();
         crate::app::settings_page::row(
+            self.prefs.ui_scale,
             &p,
             "NOTES FOLDERS",
             div()

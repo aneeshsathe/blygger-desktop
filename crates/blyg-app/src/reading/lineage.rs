@@ -712,8 +712,10 @@ impl MainView {
             .chain(std::iter::once(s.model.centre.title.clone()))
             .collect::<Vec<_>>()
             .join("  ›  ");
+        let large = self.prefs.ui_scale.is_large();
         let head = div()
             .flex()
+            .when(large, |d| d.flex_wrap())
             .items_center()
             .gap(px(10.))
             .mb(px(8.))
@@ -1270,7 +1272,13 @@ impl MainView {
                     div()
                         .flex()
                         .gap(px(8.))
-                        .child(div().w(px(56.)).flex_none().text_color(p.ink).child(k))
+                        .child(
+                            div()
+                                .w(crate::type_scale::len(56.))
+                                .flex_none()
+                                .text_color(p.ink)
+                                .child(k),
+                        )
                         .child(div().flex_1().min_w_0().child(what))
                 }))
         };
@@ -1372,7 +1380,11 @@ impl MainView {
                                     .flex_wrap()
                                     .gap_x(px(8.))
                                     .child(
-                                        div().w(px(150.)).flex_none().text_color(p.muted).child(*q),
+                                        div()
+                                            .w(crate::type_scale::len(150.))
+                                            .flex_none()
+                                            .text_color(p.muted)
+                                            .child(*q),
                                     )
                                     .child(
                                         div()
@@ -1550,6 +1562,27 @@ impl MainView {
         r: &blyg_core::ReadingItem,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        self.lineage_glyph_in(r, true, cx)
+    }
+
+    /// The glyph in a row of the reading list. Larger text in a narrow list
+    /// leaves room for its counts alone.
+    pub(super) fn render_lineage_glyph_in_list(
+        &self,
+        r: &blyg_core::ReadingItem,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let scale = self.prefs.ui_scale;
+        let drawn = !scale.is_large() || self.reading_list_w() >= 210. * scale.get();
+        self.lineage_glyph_in(r, drawn, cx)
+    }
+
+    fn lineage_glyph_in(
+        &self,
+        r: &blyg_core::ReadingItem,
+        drawn: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let glyph = self.lineage_glyph_of(r);
         if glyph.is_empty() {
             return None;
@@ -1576,7 +1609,7 @@ impl MainView {
                 .rounded(px(5.))
                 .cursor_pointer()
                 .hover(|s| s.bg(p.sel))
-                .child(painter)
+                .when(drawn, |d| d.child(painter))
                 .child(
                     div()
                         .debug_selector(|| "lineage-glyph-counts".into())

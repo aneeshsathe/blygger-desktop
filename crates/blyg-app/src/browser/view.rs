@@ -19,7 +19,7 @@ use super::surface::{self, BrowserEvent, BrowserSurface, PageState};
 use super::{OpenMode, rules_handle};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
-use crate::app::bars::page_bar_h;
+use crate::app::bars::{page_bar_h, pane_words};
 use crate::theme::Palette;
 use crate::theme::Rule;
 use crate::type_scale::{TextSize, UiScale, UiText as _, len}; // --- themes --- dividers
@@ -1354,7 +1354,7 @@ impl MainView {
                 .justify_center()
                 .text_color(p.muted)
                 .ui_text(TextSize::Body)
-                .child(msg.clone())
+                .child(pane_words(msg.clone(), self.prefs.ui_scale))
                 .into_any_element(),
             None => {
                 let placed = b.placed.clone();
@@ -1375,7 +1375,7 @@ impl MainView {
                                 .justify_center()
                                 .text_color(p.muted)
                                 .ui_text(TextSize::Body)
-                                .child(TOUR_BODY),
+                                .child(pane_words(TOUR_BODY, self.prefs.ui_scale)),
                         )
                     })
                     .child(

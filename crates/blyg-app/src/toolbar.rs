@@ -913,6 +913,7 @@ impl MainView {
         };
         let on = self.prefs.show_buttons;
         crate::app::settings_page::row(
+            self.prefs.ui_scale,
             &p,
             "BUTTONS",
             crate::app::settings_page::radios("settings.buttons", "Toolbar buttons")

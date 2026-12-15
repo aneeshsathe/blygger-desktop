@@ -515,6 +515,7 @@ impl MainView {
             .on_click(set("agentic-writer-gap", format!("{h}")))
         });
         crate::app::settings_page::row(
+            self.prefs.ui_scale,
             &p,
             "AGENTIC FEED",
             div()

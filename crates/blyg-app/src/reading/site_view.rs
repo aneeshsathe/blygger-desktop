@@ -862,6 +862,9 @@ impl MainView {
         Some(
             crate::a11y::radio_group("reading.site-shows", "Show the post in")
                 .flex()
+                .when(self.prefs.ui_scale.is_large(), |d| {
+                    d.flex_wrap().max_w_full()
+                })
                 .items_center()
                 .gap(px(2.))
                 .px(px(2.))

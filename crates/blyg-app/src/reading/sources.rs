@@ -1233,6 +1233,12 @@ impl MainView {
 
     // ------------------------------------------------------------ render
 
+    /// How wide the list column is.
+    pub(super) fn reading_list_w(&self) -> f32 {
+        let room = f32::from(self.nearby.window.width) - f32::from(self.side_room());
+        room * super::pane_fit::list_share(self.reading.sources_open)
+    }
+
     /// --- ux 0.29 --- Which of the sources pane and the list column fit
     /// beside the open post (`pane_fit`), in the room the drawers leave.
     /// What is drawn, and where the ring goes (`app/tab_order.rs`), so the

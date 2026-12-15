@@ -12,7 +12,7 @@ use super::sheet::{Kit, SheetView, Shown};
 use super::{MainView, ReloadConfig};
 use crate::prefs::{self, LayoutPref};
 use crate::theme::{Palette, Rule};
-use crate::type_scale::{TextSize, UiText as _, len};
+use crate::type_scale::{TextSize, UiScale, UiText as _, len};
 
 /// Settings' state while it's open (a page, registered as a sheet so only
 /// one of them is up).
@@ -49,16 +49,23 @@ pub(crate) const CONTENT_PAD: f32 = 24.;
 /// content column may shrink below its content's natural width
 /// (`min_w_0`), so long chips and hints wrap instead of being clipped.
 /// Debug selectors: `settings-row-<LABEL>` and `settings-cell-<LABEL>`.
-pub(crate) fn row(p: &Palette, label: &'static str, content: impl IntoElement) -> Div {
+pub(crate) fn row(
+    scale: UiScale,
+    p: &Palette,
+    label: &'static str,
+    content: impl IntoElement,
+) -> Div {
     div()
         .debug_selector(move || format!("settings-row-{label}"))
         .w_full()
         .flex()
-        .gap(px(12.))
+        // Larger text in a narrow pane: the label goes above.
+        .when(scale.is_large(), |d| d.flex_wrap().gap_y(px(2.)))
+        .gap_x(px(12.))
         .py(px(7.))
         .child(
             div()
-                .w(px(LABEL_W))
+                .w(len(LABEL_W))
                 .flex_none()
                 .pt(px(4.))
                 .ui_text(TextSize::CaptionLarge)
@@ -71,6 +78,7 @@ pub(crate) fn row(p: &Palette, label: &'static str, content: impl IntoElement) -
                 .debug_selector(move || format!("settings-cell-{label}"))
                 .flex_1()
                 .min_w_0()
+                .when(scale.is_large(), |d| d.flex_basis(len(340.)))
                 .child(content),
         )
 }
@@ -354,7 +362,7 @@ impl MainView {
                         div()
                             .debug_selector(|| "settings-content".into())
                             .w_full()
-                            .max_w(px(CONTENT_MAX_W))
+                            .max_w(len(CONTENT_MAX_W))
                             .px(px(CONTENT_PAD))
                             .pt(px(12.))
                             .pb(px(32.))
@@ -407,6 +415,7 @@ impl MainView {
             // --- preview --- the fonts, size and theme, with the specimen.
             .child(appearance)
             .child(row(
+                self.prefs.ui_scale,
                 &p,
                 "LAYOUT",
                 radios("settings.layout", "Layout").children(layouts),
@@ -420,9 +429,10 @@ impl MainView {
             // --- quote refresh --- how often, and re-bakes per run (studio 0.79).
             .children(
                 self.render_housekeeping_settings(cx)
-                    .map(|el| row(&p, "HOUSEKEEPING", el)),
+                    .map(|el| row(self.prefs.ui_scale, &p, "HOUSEKEEPING", el)),
             )
             .child(row(
+                self.prefs.ui_scale,
                 &p,
                 "QUICK CAPTURE",
                 div()
@@ -457,6 +467,7 @@ impl MainView {
             .child(self.render_ai_settings_row(cx)) // --- AI ---
             .child(self.render_ext_settings_row(cx)) // --- extensions ---
             .child(row(
+                self.prefs.ui_scale,
                 &p,
                 "CONFIG FILE",
                 div()
@@ -638,7 +649,7 @@ impl MainView {
             .child(
                 div()
                     .debug_selector(|| "sz-value".into())
-                    .w(px(46.))
+                    .w(len(46.))
                     .py(px(2.))
                     .rounded(px(4.))
                     .flex()
@@ -772,7 +783,7 @@ impl MainView {
                 chips()
                     .child(
                         div()
-                            .w(px(52.))
+                            .w(len(52.))
                             .flex_none()
                             .ui_text(TextSize::CaptionLarge)
                             .text_color(p.muted)
@@ -789,7 +800,7 @@ impl MainView {
                 radios("settings.theme-slot", "Theme for")
                     .child(
                         div()
-                            .w(px(52.))
+                            .w(len(52.))
                             .flex_none()
                             .ui_text(TextSize::CaptionLarge)
                             .text_color(p.muted)
@@ -812,6 +823,7 @@ impl MainView {
             .flex()
             .flex_col()
             .child(row(
+                self.prefs.ui_scale,
                 &p,
                 "PREVIEW",
                 div()
@@ -822,17 +834,19 @@ impl MainView {
                     .child(keys),
             ))
             .child(row(
+                self.prefs.ui_scale,
                 &p,
                 "WRITING FONT",
                 radios("settings.writing-font", "Writing font").children(writing),
             ))
             .child(row(
+                self.prefs.ui_scale,
                 &p,
                 "INTERFACE FONT",
                 radios("settings.ui-font", "Interface font").children(ui),
             ))
-            .child(row(&p, "SIZE", size))
-            .child(row(&p, "THEME", theme))
+            .child(row(self.prefs.ui_scale, &p, "SIZE", size))
+            .child(row(self.prefs.ui_scale, &p, "THEME", theme))
             .into_any_element()
     }
 

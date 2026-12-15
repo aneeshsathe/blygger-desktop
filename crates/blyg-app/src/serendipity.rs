@@ -613,8 +613,9 @@ impl MainView {
                 .hover(|s| s.border_color(p.accent).bg(p.hover()))
                 .child(label)
         };
-        let row =
-            |label: &'static str, content: Div| crate::app::settings_page::row(&p, label, content);
+        let row = |label: &'static str, content: Div| {
+            crate::app::settings_page::row(self.prefs.ui_scale, &p, label, content)
+        };
         let note = |t: &'static str| crate::app::settings_page::note(&p, t);
         let m = mode(cx);
         let sounds = crate::app::delight::sounds_on(cx);
