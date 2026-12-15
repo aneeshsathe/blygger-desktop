@@ -501,15 +501,15 @@ pub fn mac_table() -> Vec<Keybind> {
             "cmd-=",
             Main,
             FontBigger,
-            "Bigger text",
+            "Bigger writing text",
             Some("View › Bigger")
         ),
-        kb!("cmd-+", Main, FontBigger, "Bigger text", None),
+        kb!("cmd-+", Main, FontBigger, "Bigger writing text", None),
         kb!(
             "cmd--",
             Main,
             FontSmaller,
-            "Smaller text",
+            "Smaller writing text",
             Some("View › Smaller")
         ),
         kb!(

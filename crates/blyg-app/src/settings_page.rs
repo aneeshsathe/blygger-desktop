@@ -545,9 +545,9 @@ pub(crate) fn focus_ring(p: &Palette) -> Vec<BoxShadow> {
     ]
 }
 
-// --- preview --- the fonts, size and theme rows, and the specimen.
+// --- preview --- the fonts, sizes and theme rows, and the specimen.
 impl MainView {
-    /// WRITING FONT, INTERFACE FONT, SIZE and THEME, with the specimen
+    /// The WRITING and INTERFACE FONT and SIZE, and THEME, with the specimen
     /// beside them (under them when the window is narrow). Resting on a
     /// chip, or the arrow keys, tries it (`pref_preview.rs`); a click or ⏎
     /// keeps it. Chips show the kept option in the accent, and the keyboard
@@ -628,10 +628,14 @@ impl MainView {
             )
         });
 
-        // --- size --- ± keep a step from what's shown; ←/→ try one.
-        let shown = self.prefs.font_size;
-        let size_focused = matches!(cursor, Some((Row::Size, _)));
-        let step_chip = |id: &'static str, name: &'static str, label: &'static str, to: f32| {
+        // --- sizes --- ± keep a step from what's shown; ←/→ try one. (Resting
+        // on one tries nothing: the interface's would move from under the
+        // pointer.)
+        let step_chip = |id: &'static str, name: &'static str, label: &'static str, to: Pick| {
+            let row = match to {
+                Pick::UiSize(_) => Row::UiSize,
+                _ => Row::Size,
+            };
             crate::a11y::button(ElementId::Name(format!("settings.{id}").into()), name)
                 .debug_selector(move || id.into())
                 .px(px(10.))
@@ -641,30 +645,87 @@ impl MainView {
                 .hover(|s| s.border_color(p.accent).bg(p.hover()))
                 .child(label)
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    this.settings_choose(Row::Size, Pick::Size(to), window, cx)
+                    this.settings_choose(row, to.clone(), window, cx)
                 }))
         };
-        let size = chips()
-            .child(step_chip("sz-", "Smaller text", "−", shown - 1.))
+        let value = |row: Row, sel: &'static str, text: String, tried: bool| {
+            let focused = cursor.as_ref().is_some_and(|(r, _)| *r == row);
+            let value = div()
+                .w(len(46.))
+                .py(px(2.))
+                .rounded(px(4.))
+                .flex()
+                .justify_center()
+                .when(focused, |d| d.bg(p.bg).shadow(focus_ring(&p)))
+                .when(tried, |d| d.text_color(p.accent_text()))
+                .child(text);
+            match focused {
+                true => self.settings_focused_chip(sel, value),
+                false => value.debug_selector(move || sel.into()).into_any_element(),
+            }
+        };
+        let shown = self.prefs.font_size;
+        let size = div()
+            .flex()
+            .flex_col()
             .child(
-                div()
-                    .debug_selector(|| "sz-value".into())
-                    .w(len(46.))
-                    .py(px(2.))
-                    .rounded(px(4.))
-                    .flex()
-                    .justify_center()
-                    .when(size_focused, |d| d.bg(p.bg).shadow(focus_ring(&p)))
-                    .when(shown != kept.font_size, |d| d.text_color(p.accent_text()))
-                    .child(format!("{} px", shown)),
+                chips()
+                    .child(step_chip(
+                        "sz-",
+                        "Smaller writing",
+                        "−",
+                        Pick::Size(shown - 1.),
+                    ))
+                    .child(value(
+                        Row::Size,
+                        "sz-value",
+                        format!("{shown} px"),
+                        shown != kept.font_size,
+                    ))
+                    .child(step_chip(
+                        "sz+",
+                        "Larger writing",
+                        "+",
+                        Pick::Size(shown + 1.),
+                    ))
+                    .child(
+                        div()
+                            .ml(px(8.))
+                            .text_color(p.muted)
+                            .child(crate::keymap::hint("⌘+  ⌘−  ⌘0")),
+                    ),
             )
-            .child(step_chip("sz+", "Larger text", "+", shown + 1.))
+            .child(note(&p, "The posts you write and read."));
+        let ui_shown = self.prefs.ui_scale;
+        let ui_size = div()
+            .flex()
+            .flex_col()
             .child(
-                div()
-                    .ml(px(8.))
-                    .text_color(p.muted)
-                    .child(crate::keymap::hint("⌘+  ⌘−  ⌘0")),
-            );
+                chips()
+                    .child(step_chip(
+                        "usz-",
+                        "Smaller interface",
+                        "−",
+                        Pick::UiSize(ui_shown.step(false)),
+                    ))
+                    .child(value(
+                        Row::UiSize,
+                        "usz-value",
+                        format!("{}%", ui_shown.percent()),
+                        ui_shown != kept.ui_scale,
+                    ))
+                    .child(step_chip(
+                        "usz+",
+                        "Larger interface",
+                        "+",
+                        Pick::UiSize(ui_shown.step(true)),
+                    )),
+            )
+            .child(note(
+                &p,
+                "Everything around them: the toolbar, lists, sheets and this page. \
+                 100% to 200%.",
+            ));
 
         // --- themes --- one slot at a time: `theme` (light) or `theme-dark`.
         let dark = self.preview.dark_slot;
@@ -845,7 +906,8 @@ impl MainView {
                 "INTERFACE FONT",
                 radios("settings.ui-font", "Interface font").children(ui),
             ))
-            .child(row(self.prefs.ui_scale, &p, "SIZE", size))
+            .child(row(self.prefs.ui_scale, &p, "WRITING SIZE", size))
+            .child(row(self.prefs.ui_scale, &p, "INTERFACE SIZE", ui_size))
             .child(row(self.prefs.ui_scale, &p, "THEME", theme))
             .into_any_element()
     }
@@ -1068,7 +1130,8 @@ impl MainView {
             ),
             Pick::WritingFont(l) => format!("Trying {l} for writing"),
             Pick::UiFont(l) => format!("Trying {l} for the interface"),
-            Pick::Size(s) => format!("Trying {s} px"),
+            Pick::Size(s) => format!("Trying {s} px for writing"),
+            Pick::UiSize(s) => format!("Trying {}% for the interface", s.percent()),
             Pick::Rule(_) | Pick::CountRead(_) => String::new(), // never tried
         });
         let caption = div()

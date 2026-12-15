@@ -13,7 +13,7 @@
 //! Every view sizes its text here: clippy refuses GPUI's `.text_size(…)`
 //! anywhere else (`clippy.toml`), so no text goes below [`FLOOR_PT`].
 //! [`apply`] gives each window the prefs' scale as it opens and when they
-//! change; the config has no key for it yet, so it is always 100%.
+//! change: `ui-text-size`, Settings › INTERFACE SIZE.
 
 use gpui_kit::{AbsoluteLength, Pixels, Rems, Styled, Window, phi, px, rems};
 

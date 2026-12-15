@@ -128,7 +128,7 @@ fn a_grown_box_keeps_its_padding() {
 }
 
 #[test]
-fn the_config_doesnt_set_the_scale_yet() {
+fn the_interface_opens_at_100_percent() {
     assert_eq!(Prefs::default().ui_scale, UiScale::DEFAULT);
 }
 

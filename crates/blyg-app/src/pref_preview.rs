@@ -1,8 +1,8 @@
 //! --- preview --- Try a theme, a font or a size before keeping it
 //! (docs/SPEC.md § Themes and fonts: trying before keeping).
 //!
-//! Moving through the THEME, WRITING FONT, INTERFACE FONT and SIZE options in
-//! Settings (arrow keys, or resting the pointer on a chip) and through the
+//! Moving through the THEME, WRITING FONT, INTERFACE FONT and the two
+//! SIZE options in Settings (arrow keys, or resting the pointer on a chip) and through the
 //! command palette's theme and font rows applies the option to the whole
 //! window at once, **without writing the config file**. ⏎ (or a click) keeps
 //! it and writes the key, as before; esc, moving back, or leaving Settings or
@@ -24,6 +24,7 @@
 //! `// --- preview ---`.
 
 use super::*;
+use crate::type_scale::UiScale;
 
 /// How long the pointer rests on a chip before the window takes it on, and
 /// how long after it leaves before the kept value comes back: sweeping
@@ -43,6 +44,8 @@ pub(crate) enum Pick {
     UiFont(&'static str),
     /// `font-size`.
     Size(f32),
+    /// `ui-text-size`.
+    UiSize(UiScale),
     /// A Background rule (Settings › BACKGROUND): never tried, only
     /// turned off or on with space or ⏎ (`save_background_rule`).
     Rule(&'static str),
@@ -72,6 +75,7 @@ impl Pick {
             Pick::Size(s) => {
                 p.font_size = s.clamp(prefs::MIN_SIZE, prefs::MAX_SIZE);
             }
+            Pick::UiSize(s) => p.ui_scale = *s,
             Pick::Rule(_) | Pick::CountRead(_) => {}
         }
     }
@@ -92,6 +96,7 @@ impl Pick {
                 p.ui_font_set = kept.ui_font_set;
             }
             Pick::Size(_) => p.font_size = kept.font_size,
+            Pick::UiSize(_) => p.ui_scale = kept.ui_scale,
             Pick::Rule(_) | Pick::CountRead(_) => {}
         }
     }
@@ -116,7 +121,7 @@ pub(crate) struct Active {
 }
 
 /// The rows of Settings that take ⇥ and the arrow keys, in the page's
-/// order. The first four preview; READ MARKS' choices (lower on the page,
+/// order. The first five preview; READ MARKS' choices (lower on the page,
 /// when the blyg offers the setting) are saved and BACKGROUND's rules (when
 /// it offers any) turned off and on, with space or ⏎.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,16 +129,18 @@ pub(crate) enum Row {
     WritingFont,
     UiFont,
     Size,
+    UiSize,
     Theme,
     CountRead,
     Background,
 }
 
 impl Row {
-    pub const ALL: [Row; 6] = [
+    pub const ALL: [Row; 7] = [
         Row::WritingFont,
         Row::UiFont,
         Row::Size,
+        Row::UiSize,
         Row::Theme,
         Row::CountRead,
         Row::Background,
@@ -208,7 +215,7 @@ pub fn theme_options(dark: bool, cx: &App) -> Vec<Pick> {
     out
 }
 
-/// A row's options (`Size` has none: it steps).
+/// A row's options (the sizes have none: they step).
 pub fn options(row: Row, dark: bool, cx: &App) -> Vec<Pick> {
     match row {
         Row::WritingFont => prefs::WRITING_FONTS
@@ -220,12 +227,12 @@ pub fn options(row: Row, dark: bool, cx: &App) -> Vec<Pick> {
             .map(|f| Pick::UiFont(f.label))
             .collect(),
         Row::Theme => theme_options(dark, cx),
-        // Steps (Size), or the blyg's rules (`MainView::background_rule_picks`).
+        // Steps (the sizes), or the blyg's rules (`MainView::background_rule_picks`).
         Row::CountRead => blyg_core::mark_read::MarkRead::ALL
             .into_iter()
             .map(Pick::CountRead)
             .collect(),
-        Row::Size | Row::Background => Vec::new(),
+        Row::Size | Row::UiSize | Row::Background => Vec::new(),
     }
 }
 
@@ -404,6 +411,7 @@ impl MainView {
             Row::WritingFont => Pick::WritingFont(p.writing().label),
             Row::UiFont => Pick::UiFont(p.ui().label),
             Row::Size => Pick::Size(p.font_size),
+            Row::UiSize => Pick::UiSize(p.ui_scale),
             Row::Theme if self.preview.dark_slot => Pick::Theme {
                 dark: true,
                 id: p.theme_dark.clone(),
@@ -421,8 +429,16 @@ impl MainView {
         }
     }
 
-    /// The chip under Settings' keyboard cursor, below the fold (READ
-    /// MARKS, BACKGROUND): `selector` names it for tests, and the page
+    /// Whether `row` can be out of view when the keys reach it: the lower
+    /// rows are, INTERFACE SIZE moves as it is tried, and with larger text
+    /// any row can be.
+    fn row_needs_reveal(&self, row: Row) -> bool {
+        matches!(row, Row::UiSize | Row::Background | Row::CountRead)
+            || self.prefs.ui_scale.is_large()
+    }
+
+    /// What is under Settings' keyboard cursor, where that can be out of
+    /// view (`row_needs_reveal`): `selector` names it for tests, and the page
     /// scrolls to it after ⇥ or an arrow (`State::reveal`).
     pub(crate) fn settings_focused_chip(
         &self,
@@ -503,7 +519,7 @@ impl MainView {
     ) {
         self.end_preview_from(Origin::Settings, window, cx);
         self.preview.cursor = row.map(|r| (r, self.kept_pick(r)));
-        if matches!(row, Some(Row::Background | Row::CountRead)) {
+        if row.is_some_and(|r| self.row_needs_reveal(r)) {
             self.preview.reveal.set(true);
         } else if row.is_some()
             // The appearance rows sit at the top of the page.
@@ -578,6 +594,7 @@ impl MainView {
                         let s = if back { s - 1.0 } else { s + 1.0 };
                         Some(Pick::Size(s.clamp(prefs::MIN_SIZE, prefs::MAX_SIZE)))
                     }
+                    (Row::UiSize, Pick::UiSize(s)) => Some(Pick::UiSize(s.step(!back))),
                     _ => step(
                         &options(row, self.preview.dark_slot, cx),
                         &pick,
@@ -587,6 +604,7 @@ impl MainView {
                 if let Some(next) = next {
                     self.preview.cursor = Some((row, next.clone()));
                     self.preview_pick(next, Origin::Settings, window, cx);
+                    self.preview.reveal.set(self.row_needs_reveal(row));
                 }
                 cx.notify();
                 true
