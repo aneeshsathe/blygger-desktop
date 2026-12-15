@@ -11,7 +11,9 @@ use gpui_kit::{App, TestAppContext};
 use super::{CaptureGlobal, CaptureView};
 use crate::capture_service::with_capture;
 use crate::fake::{FakeBackend, Timing};
+use crate::hig_visual_tests::text_scale_tests::writing_holds;
 use crate::prefs::Prefs;
+use crate::type_scale::UiScale;
 
 fn setup(cx: &mut TestAppContext) {
     let prefs = Prefs::from_config(ConfigStore::in_memory("").config());
@@ -65,4 +67,29 @@ fn two_quotes_in_one_turn_open_one_panel_holding_both(cx: &mut TestAppContext) {
         text(cx),
         with_capture(&with_capture("", "> first"), "> second")
     );
+}
+
+/// HIG 01:A17: the panel opens at the prefs' interface text size, follows it
+/// while it is open, and its writing text keeps its own.
+#[gpui_kit::test]
+fn the_panel_follows_the_interfaces_text_size(cx: &mut TestAppContext) {
+    use gpui_kit::{VisualTestContext, px};
+    setup(cx);
+    let mut prefs = cx.update(|cx| cx.global::<CaptureGlobal>().prefs.clone());
+    prefs.ui_scale = UiScale::from_percent(150.);
+    cx.update(|cx| super::prefs_changed(&prefs, cx));
+    cx.update(super::open);
+    cx.run_until_parked();
+    let panel = panels(cx)[0];
+    let editor = panel.update(cx, |v, _, _| v.editor.clone()).expect("open");
+    let cx = &mut VisualTestContext::from_window(panel.into(), cx);
+    assert_eq!(cx.update(|window, _| window.rem_size()), px(24.));
+    let follow = |scale, cx: &mut VisualTestContext| {
+        prefs.ui_scale = scale;
+        // From the app: the main window hands the prefs on, not the panel.
+        let app: &mut TestAppContext = cx;
+        app.update(|cx| super::prefs_changed(&prefs, cx));
+    };
+    // 19 pt at 1.5, rounded.
+    writing_holds(&editor, 29., follow, cx);
 }

@@ -1,0 +1,719 @@
+//! What the interface does when its text grows (HIG `01:A17`): laws about
+//! the laid-out demo scenes at 150% and 200%, each against the same scene at
+//! 100%, at 1600×1000 and at the window's least size.
+//!
+//! | Law | A miss |
+//! |---|---|
+//! | T3 nothing shrinks | a control is narrower or lower than at 100%: its neighbours squeezed it, which cuts its words |
+//! | T4 no new overlap | two controls meet that didn't at 100%, and neither is in the other |
+//! | T5 no new escape | a control runs out of the side of its window or of what clips it, and didn't at 100% |
+//! | T6 still 20 pt | a click target is under 20×20 pt |
+//! | T7 a bar holds its line | a bar ([`BARS`]) is lower than a line of its text |
+//!
+//! (T10, the writing text holds still, is [`writing_holds`], used where each
+//! editor is; T11, the rows of a list, is `rows_of_a_list_hold_their_line`.
+//! T1 and T2 are `type_scale_tests.rs`.)
+//!
+//! Today's misses are `fixtures/text-scale-baseline.txt`, which only
+//! shrinks: `<law> <scene> | <element> | <where>`. An element is its source
+//! file and its id, `*` for the part that is data; where is each window size
+//! and scale it misses at.
+//!
+//! A scene takes a second, so the normal run plays [`SCENES`]: together they
+//! show every miss any scene does. `every_demo_scene_misses_only_whats_listed`
+//! (ignored, minutes) plays them all and holds that.
+//!
+//! What these don't see:
+//! - Text that isn't a control has no bounds here, so a label that is cut,
+//!   or drawn over another, shows only if it squeezes or pushes a control.
+//! - A control below the foot of what clips it: that may scroll.
+//! - Widths are the test platform's stand-in font's: close, not exact.
+//! - Drawings (the lineage and Nearby canvases), web views, and the Windows
+//!   menu panel.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use gpui_kit::base::input::TextareaState;
+use gpui_kit::{Bounds, Entity, Pixels, Role, TestAppContext, VisualTestContext, px, size};
+
+use super::hit_walk_tests::{
+    CONNECTED, Site, Target, demo, drawn, drawn_everywhere, init, source_sites, window,
+};
+use crate::hig_ratchet_tests::{Baseline, Finding, Measure};
+use crate::scenes::Scene;
+use crate::test_wait::settle;
+use crate::type_scale::UiScale;
+use crate::window_frame::MIN_SIZE;
+
+/// The scenes the normal run plays, a test each group: the fewest that show
+/// every miss between them (a greedy cover of the full run's misses).
+const SCENES: [&[&str]; 4] = [
+    &[
+        "ai-checkpoint-details",
+        "ai-tk-read",
+        "notes-over-browser",
+        "rd-gen-read",
+        "rd-responses-keys",
+        "tb-capture",
+        "tut-conflict",
+        "tut-generated+",
+        "tut-switcher+",
+        "tut-thicket+",
+        "upkeep-housekeeping",
+    ],
+    &[
+        "about",
+        "ct-sent",
+        "disconnect",
+        "pf-reading",
+        "rd-browse-peek",
+        "tut-agentic-edition+",
+        "tut-focus+",
+        "tut-parts",
+        "tut-tour-extensions-end",
+        "upkeep-diff",
+    ],
+    &[
+        "connect",
+        "ct-book",
+        "pf-own",
+        "site-links",
+        "tut-discard+",
+        "tut-own-post+",
+        "tut-quotes+",
+        "tut-tour-extensions",
+        "tut-trash+",
+        "tut-write-view",
+    ],
+    &[
+        "ai-palette",
+        "ob-ai",
+        "rd-background",
+        "rd-stream-fetch",
+        "tut-catch-up+",
+        "tut-history+",
+        "tut-more-menu+",
+        "tut-notes-library+",
+        "tut-tour-lineage-end",
+        "upkeep-signals",
+        "update",
+    ],
+];
+
+/// A bar that holds one line: the scene it is measured in, its
+/// `debug_selector`, and the line's height at 100%.
+const BARS: &[(&str, &str, f32)] = &[
+    // 11.5 pt at GPUI's own line height (φ).
+    ("tut-conflict", "titlebar", 19.),
+    ("tut-conflict", "view-switcher", 19.),
+    ("tut-conflict", "toolbar", 19.),
+    ("tut-conflict", "status", 19.),
+    // The search field's 18 pt.
+    ("tut-conflict", "omnibar", 29.),
+    // 14 pt; its hints, 12 pt at their own 18 pt line.
+    ("pf-reading", "screen-header", 23.),
+    ("pf-reading", "screen-hint", 18.),
+    ("notes-over-browser", "chrome-bar", 19.),
+    // 10.5 pt.
+    ("tut-focus+", "focus-bar", 17.),
+];
+
+/// Controls that take the room their row has left, so they may be narrower
+/// when the rest of it grows (T6 still holds them): the start of the id.
+const FLUID: &[&str] = &[
+    "browser.address", // the page's address, cut with "…"
+    "responses.post",  // a post's title, the same
+    "stream.quote-",   // a passage, which wraps
+];
+
+/// What floats over whatever is there, by the first part of its controls'
+/// ids: it meets other controls by design, so T4 looks only inside it.
+const FLOATS: &[&str] = &["tutorial", "tour", "toast", "mention", "picker", "macro"];
+
+/// What lies over the screen below the title row: it may cover the screen,
+/// but not the title row. (Dialogs and menus say so by their role.)
+const COVERS: &[&str] = &["browser", "pf"];
+
+/// The title row's controls.
+const TITLE_ROW: &[&str] = &["view", "toolbar", "titlebar"];
+
+const SCALES: [u16; 2] = [150, 200];
+
+const PATH: &str = "crates/blyg-app/fixtures/text-scale-baseline.txt";
+const BASELINE: &str = include_str!("../../fixtures/text-scale-baseline.txt");
+
+// ------------------------------------------------------------- what is drawn
+
+/// A control as a frame laid it out.
+#[derive(Clone, Debug)]
+struct Ctl {
+    id: String,
+    /// As the baseline names it.
+    name: String,
+    splitter: bool,
+    at: Bounds<Pixels>,
+    clip: Bounds<Pixels>,
+    inside: Vec<String>,
+    layer: Layer,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Layer {
+    Screen,
+    /// Over the screen, under the title row.
+    Over(String),
+    /// Over anything.
+    Float(String),
+}
+
+impl Ctl {
+    fn of(t: Target, viewport: Bounds<Pixels>, sites: &BTreeMap<Site, String>) -> Self {
+        let area = t.id.split('.').next().unwrap_or_default().to_string();
+        let over = t.place.inside.iter().rev();
+        let over = over
+            .filter(|(_, role)| matches!(role, Role::Dialog | Role::Menu))
+            .map(|(id, _)| id.clone())
+            .next();
+        let layer = if FLOATS.contains(&&*area) {
+            Layer::Float(area)
+        } else if let Some(id) = over {
+            Layer::Over(id)
+        } else if COVERS.contains(&&*area) {
+            Layer::Over(area)
+        } else {
+            Layer::Screen
+        };
+        Ctl {
+            name: name(sites.get(&t.site).map_or("", |s| s), &t.id),
+            splitter: t.role == Role::Splitter,
+            at: t.at,
+            clip: t.place.clip.intersect(&viewport),
+            inside: t.place.inside.into_iter().map(|(id, _)| id).collect(),
+            layer,
+            id: t.id,
+        }
+    }
+
+    fn size(&self) -> (f32, f32) {
+        (
+            f32::from(self.at.size.width),
+            f32::from(self.at.size.height),
+        )
+    }
+
+    /// Runs out of its side of the window, or of what clips it.
+    fn escapes(&self) -> bool {
+        let (a, c) = (&self.at, &self.clip);
+        let rows = a.bottom().min(c.bottom()) - a.top().max(c.top());
+        rows > px(1.) && (a.left() < c.left() - px(0.6) || a.right() > c.right() + px(0.6))
+    }
+
+    fn in_title_row(&self) -> bool {
+        TITLE_ROW
+            .iter()
+            .any(|a| self.id.strip_prefix(a).is_some_and(|r| r.starts_with('.')))
+    }
+
+    /// Their overlap would be a fault.
+    fn apart_from(&self, other: &Ctl) -> bool {
+        let nested = self.inside.contains(&other.id) || other.inside.contains(&self.id);
+        if nested || self.splitter || other.splitter || self.id == other.id {
+            return false;
+        }
+        match (&self.layer, &other.layer) {
+            (a, b) if a == b => true,
+            (Layer::Float(_), _) | (_, Layer::Float(_)) => false,
+            _ => self.in_title_row() || other.in_title_row(),
+        }
+    }
+
+    fn meets(&self, other: &Ctl) -> bool {
+        let shown = |c: &Ctl| c.at.intersect(&c.clip);
+        let both = shown(self).intersect(&shown(other)).size;
+        both.width > px(1.) && both.height > px(1.)
+    }
+}
+
+/// A control's name in the baseline: its file, then its id with `*` for
+/// what is data (the id as the source writes it; as drawn, less its data,
+/// when the source has only an expression).
+fn name(site: &str, id: &str) -> String {
+    let file = site.split(' ').next().unwrap_or_default();
+    let literal = site.split('"').nth(1).filter(|l| {
+        let mut parts = l.split('.');
+        parts
+            .next()
+            .is_some_and(|p| !p.is_empty() && !p.contains('{'))
+            && parts.next().is_some_and(|p| !p.is_empty())
+    });
+    let id = match literal {
+        Some(l) => {
+            let mut out = String::new();
+            let mut data = false;
+            for c in l.chars() {
+                match c {
+                    '{' => data = true,
+                    '}' => {
+                        data = false;
+                        out.push('*');
+                    }
+                    c if !data => out.push(c),
+                    _ => {}
+                }
+            }
+            out
+        }
+        None => {
+            let end = id
+                .find(|c: char| !(c.is_ascii_alphabetic() || ".-".contains(c)))
+                .unwrap_or(id.len());
+            let id = id[..end]
+                .trim_end_matches("-https")
+                .trim_end_matches("-http");
+            id.trim_end_matches('-').to_string()
+        }
+    };
+    format!("{file} {id}")
+}
+
+/// Where a frame was laid out: the window ("wide", "least", or "panel" for
+/// About and quick capture, whose sizes are fixed) and the scale.
+type Where = (&'static str, u16);
+
+/// A scene's frames, and its bars' heights.
+#[derive(Default)]
+struct Played {
+    frames: BTreeMap<(Where, usize), Vec<Ctl>>,
+    bars: Vec<(&'static str, f32, Where, Option<f32>)>,
+}
+
+fn play(scene: &str, sites: &BTreeMap<Site, String>, cx: &mut TestAppContext) -> Played {
+    let mut out = Played::default();
+    let (fake, prefs) = init(CONNECTED, cx);
+    let (view, cx) = window(fake.clone(), Some(fake), prefs, cx);
+    demo(&view, scene, cx);
+    let main = cx.update(|window, _| window.window_handle());
+    for (named, w, h) in [("wide", 1600., 1000.), ("least", MIN_SIZE.0, MIN_SIZE.1)] {
+        cx.simulate_resize(size(px(w), px(h)));
+        settle(cx);
+        for percent in [100].into_iter().chain(SCALES) {
+            let scale = UiScale::from_percent(percent.into());
+            view.update_in(cx, |v, window, cx| v.set_ui_scale(scale, window, cx));
+            settle(cx);
+            for &(_, bar, line) in BARS.iter().filter(|(s, ..)| *s == scene && named == "wide") {
+                let height = cx.debug_bounds(bar).map(|b| b.size.height.into());
+                out.bars.push((bar, line, (named, percent), height));
+            }
+            for (n, w) in cx.update(|_, cx| cx.windows()).into_iter().enumerate() {
+                let named = match w == main {
+                    true => named,
+                    false if named == "wide" => "panel",
+                    false => continue,
+                };
+                let cx = &mut VisualTestContext::from_window(w, cx);
+                let (rem, viewport) = cx.update(|w, _| (w.rem_size(), w.viewport_size()));
+                assert_eq!(
+                    rem,
+                    px(16.) * scale.get(),
+                    "{scene}: the {named} window's text isn't at {percent}%"
+                );
+                let viewport = Bounds::new(Default::default(), viewport);
+                let ctls = drawn(cx).into_iter();
+                let ctls = ctls.map(|t| Ctl::of(t, viewport, sites)).collect();
+                out.frames.insert(((named, percent), n), ctls);
+            }
+        }
+    }
+    drop(view);
+    drawn_everywhere(cx);
+    out
+}
+
+// ------------------------------------------------------------------ the laws
+
+/// `<law>`, `<element>` and where: a scene's misses.
+type Misses = BTreeMap<(&'static str, String), BTreeSet<Where>>;
+
+fn misses(played: &Played) -> Misses {
+    let mut out = Misses::new();
+    for (&((named, percent), n), now) in &played.frames {
+        if percent == 100 {
+            continue;
+        }
+        let was = &played.frames[&((named, 100), n)];
+        for (law, element) in broken(was, now) {
+            out.entry((law, element))
+                .or_default()
+                .insert((named, percent));
+        }
+    }
+    for (bar, line, (named, percent), height) in &played.bars {
+        let height = height.unwrap_or_else(|| panic!("no bar {bar}"));
+        let line = (line * f32::from(*percent) / 100.).round();
+        if height < line {
+            assert_ne!(
+                *percent, 100,
+                "{bar} is {height} at 100%, for a line of {line}"
+            );
+            out.entry(("T7", bar.to_string()))
+                .or_default()
+                .insert((named, *percent));
+        }
+    }
+    out
+}
+
+/// T3 to T6, in one window: `was` at 100%, `now` larger.
+fn broken(was: &[Ctl], now: &[Ctl]) -> Vec<(&'static str, String)> {
+    let mut out = Vec::new();
+    let before: BTreeMap<&str, &Ctl> = was.iter().map(|c| (&*c.id, c)).collect();
+    for c in now.iter().filter(|c| !c.splitter) {
+        let b = before.get(&*c.id);
+        let (w, h) = c.size();
+        let fluid = FLUID.iter().any(|f| c.id.starts_with(f));
+        // Half a point is the layout's rounding.
+        if let Some((bw, bh)) = b.map(|b| b.size())
+            && (h < bh - 0.51 || (w < bw - 0.51 && !fluid))
+        {
+            out.push(("T3", c.name.clone()));
+        }
+        if c.escapes() && !b.is_some_and(|b| b.escapes()) {
+            out.push(("T5", c.name.clone()));
+        }
+        if w < 19.99 || h < 19.99 {
+            out.push(("T6", c.name.clone()));
+        }
+    }
+    for (n, a) in now.iter().enumerate() {
+        for b in &now[..n] {
+            if !a.apart_from(b) || !a.meets(b) {
+                continue;
+            }
+            let met = match (before.get(&*a.id), before.get(&*b.id)) {
+                (Some(a), Some(b)) => a.meets(b),
+                _ => false,
+            };
+            if !met {
+                let (x, y) = (a.name.clone().min(b.name.clone()), (&a.name).max(&b.name));
+                out.push(("T4", format!("{x} × {y}")));
+            }
+        }
+    }
+    out
+}
+
+/// "wide 150% 200%, least 200%".
+fn places(at: &BTreeSet<Where>) -> String {
+    let mut out: Vec<String> = Vec::new();
+    for named in ["wide", "least", "panel"] {
+        let scales: Vec<_> = at
+            .iter()
+            .filter(|w| w.0 == named)
+            .map(|w| format!("{}%", w.1))
+            .collect();
+        if !scales.is_empty() {
+            out.push(format!("{named} {}", scales.join(" ")));
+        }
+    }
+    out.join(", ")
+}
+
+/// Fewer places is better.
+fn score(places: &str) -> f32 {
+    -(places.matches('%').count() as f32)
+}
+
+// ------------------------------------------------------------------ the walk
+
+fn findings(scenes: &[&str], cx: &mut TestAppContext) -> Vec<Finding> {
+    let sites = source_sites();
+    let mut out = Vec::new();
+    for scene in scenes {
+        for ((law, element), at) in misses(&play(scene, &sites, cx)) {
+            out.push(Finding::scored(
+                format!("{law} {scene} | {element}"),
+                places(&at),
+            ));
+        }
+    }
+    out
+}
+
+/// The baseline's lines for `scenes`.
+fn lines_for(scenes: &[&str]) -> String {
+    let of = |l: &&str| {
+        let scene = l.split(' ').nth(1);
+        scene.is_some_and(|s| scenes.contains(&s))
+    };
+    BASELINE
+        .lines()
+        .filter(of)
+        .map(|l| format!("{l}\n"))
+        .collect()
+}
+
+fn part(scenes: &[&str], cx: &mut TestAppContext) {
+    // Windows draws its own title bar and menu button: the list is macOS's.
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    Baseline {
+        oracle: "the interface at 150% and 200% (01:A17)",
+        path: PATH,
+        text: &lines_for(scenes),
+        measure: Measure::Score(score),
+    }
+    .assert(
+        &findings(scenes, cx),
+        "A box that holds a line of text grows with it: `type_scale::len`, `grown`. Padding, \
+         gaps and pane widths stay. (Line numbers count only these scenes' lines.)",
+    );
+}
+
+#[gpui_kit::test]
+fn larger_text_fits_in_the_first_scenes(cx: &mut TestAppContext) {
+    part(SCENES[0], cx);
+}
+
+#[gpui_kit::test]
+fn larger_text_fits_in_the_second_scenes(cx: &mut TestAppContext) {
+    part(SCENES[1], cx);
+}
+
+#[gpui_kit::test]
+fn larger_text_fits_in_the_third_scenes(cx: &mut TestAppContext) {
+    part(SCENES[2], cx);
+}
+
+#[gpui_kit::test]
+fn larger_text_fits_in_the_fourth_scenes(cx: &mut TestAppContext) {
+    part(SCENES[3], cx);
+}
+
+/// What a baseline line or a finding is about, whatever the scene.
+fn about(key: &str) -> (String, String) {
+    let (head, element) = key.split_once(" | ").expect("<law> <scene> | <element>");
+    let law = head.split(' ').next().expect("a law");
+    (law.to_string(), element.to_string())
+}
+
+/// Every demo scene that needs no real blyg.
+#[gpui_kit::test]
+#[ignore = "plays all 370 scenes at six sizes, minutes: run by hand after changing the baseline"]
+fn every_demo_scene_misses_only_whats_listed(cx: &mut TestAppContext) {
+    let all = Scene::all();
+    let real = |n: &&str| *n == "connect-check" || n.starts_with("live-");
+    // The update notice outlives its window here, so its scene is last.
+    let scenes: Vec<&str> = all
+        .iter()
+        .map(String::as_str)
+        .filter(|n| *n != "update" && !real(n))
+        .chain(["update"])
+        .collect();
+    let listed: BTreeSet<_> = BASELINE
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| about(l.rsplit_once(" | ").expect("a figure").0))
+        .collect();
+    let found = findings(&scenes, cx);
+    // `--nocapture` gives the whole list, every scene's.
+    for f in &found {
+        println!("{} | {}", f.key, f.figure);
+    }
+    let missed: Vec<_> = found
+        .iter()
+        .filter(|f| !listed.contains(&about(&f.key)))
+        .map(|f| format!("{} | {}", f.key, f.figure))
+        .collect();
+    assert!(
+        missed.is_empty(),
+        "no scene of SCENES shows these misses; add one that does:\n{}",
+        missed.join("\n")
+    );
+}
+
+/// The baseline has lines only for scenes the normal run plays.
+#[test]
+fn every_line_is_of_a_scene_that_is_played() {
+    let played: BTreeSet<&str> = SCENES.iter().flat_map(|g| g.iter().copied()).collect();
+    for l in BASELINE
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+    {
+        let scene = l.split(' ').nth(1).expect("a scene");
+        assert!(played.contains(scene), "{scene} isn't played: {l}");
+    }
+    for (scene, bar, _) in BARS {
+        assert!(played.contains(scene), "{scene} isn't played, for {bar}");
+    }
+}
+
+// --------------------------------------------------------------------- lists
+
+/// T11: a list's rows don't meet, and each is as high as its title's line.
+#[gpui_kit::test]
+fn rows_of_a_list_hold_their_line(cx: &mut TestAppContext) {
+    let sites = source_sites();
+    // The posts list's titles are 15 pt with the default writing size, the
+    // reading list's too (`Prefs::list_size`).
+    for (scene, row) in [
+        ("tut-conflict", "posts.row"),
+        ("rd-background", "reading.row"),
+    ] {
+        let played = play(scene, &sites, cx);
+        for (((named, percent), _), ctls) in &played.frames {
+            let rows = || ctls.iter().filter(|c| c.id.starts_with(row));
+            // (The least window may hide the list, or show a row of it.)
+            assert!(
+                *named != "wide" || rows().count() > 2,
+                "{scene}: {row} at {percent}%"
+            );
+            let line = 15. * 1.2 * f32::from(*percent) / 100.;
+            for (n, r) in rows().enumerate() {
+                assert!(r.size().1 >= line, "{}: {:?} at {percent}%", r.id, r.size());
+                for other in rows().take(n) {
+                    assert!(!r.meets(other), "{} meets {} at {percent}%", r.id, other.id);
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------- writing
+
+/// The text [`writing_holds`] puts in an editor: a long line, so a wider
+/// gutter or inset would show in how it wraps.
+const WRITING: &str = "Two doors\n\nEvery burrow has two doors, and the tide came in early. \
+                       The harbour log says the same, and says it at greater length than the \
+                       harbour master would like, so the line wraps.\nThe end";
+
+/// An editor as laid out: its line height, and each row of text as (top from
+/// the first, left, height, width of its first words).
+type Laid = (Pixels, Vec<(Pixels, Pixels, Pixels, Pixels)>);
+
+/// T10: the writing in `editor`, in the window of `cx`, is laid out the same
+/// whatever size the interface's text is (`rescale` sets it).
+pub(crate) fn writing_holds(
+    editor: &Entity<TextareaState>,
+    line: f32,
+    mut rescale: impl FnMut(UiScale, &mut VisualTestContext),
+    cx: &mut VisualTestContext,
+) {
+    cx.update(|window, cx| editor.update(cx, |e, cx| e.set_value(WRITING.to_string(), window, cx)));
+    settle(cx);
+    let mut laid = |percent: f32| -> Laid {
+        let scale = UiScale::from_percent(percent);
+        rescale(scale, cx);
+        settle(cx);
+        let rem = cx.update(|window, _| window.rem_size());
+        assert_eq!(rem, px(16.) * scale.get(), "the window isn't at {percent}%");
+        editor.read_with(cx, |e, _| {
+            let top = e.row_bounds(0).expect("the first row").top();
+            let mut start = 0;
+            let rows = WRITING.split('\n').enumerate().map(|(n, text)| {
+                let words = start..start + text.len().min(9);
+                start += text.len() + 1;
+                let at = e.row_bounds(n).expect("the row is drawn");
+                let words = e.range_to_bounds(&words).expect("its words are drawn");
+                let left = words.left() - at.left();
+                (at.top() - top, left, at.size.height, words.size.width)
+            });
+            let rows = rows.collect();
+            (e.line_height().expect("laid out"), rows)
+        })
+    };
+    let at_100 = laid(100.);
+    assert_eq!(at_100.0, px(line));
+    assert!(at_100.1[2].2 > at_100.0, "the long line wraps: {at_100:?}");
+    for percent in [150., 200., 100.] {
+        assert_eq!(laid(percent), at_100, "at {percent}%");
+    }
+}
+
+// ---------------------------------------------------------------- self-tests
+
+fn ctl(id: &str, x: f32, y: f32, w: f32, h: f32) -> Ctl {
+    let window = Bounds::new(Default::default(), size(px(640.), px(360.)));
+    Ctl {
+        id: id.into(),
+        name: format!("a.rs {id}"),
+        splitter: false,
+        at: Bounds::new(gpui_kit::point(px(x), px(y)), size(px(w), px(h))),
+        clip: window,
+        inside: Vec::new(),
+        layer: Layer::Screen,
+    }
+}
+
+#[test]
+fn each_law_catches_its_miss() {
+    let was = [
+        ctl("a.one", 10., 10., 60., 22.),
+        ctl("a.two", 80., 10., 60., 22.),
+    ];
+    let found = |now: &[Ctl]| broken(&was, now);
+    assert_eq!(found(&was), []);
+    let two = |x, w, h| [was[0].clone(), ctl("a.two", x, 10., w, h)];
+    // It may grow and move.
+    assert_eq!(found(&two(90., 120., 44.)), []);
+    assert_eq!(found(&two(80., 40., 22.)), [("T3", "a.rs a.two".into())]);
+    assert_eq!(
+        found(&two(60., 120., 44.)),
+        [("T4", "a.rs a.one × a.rs a.two".into())]
+    );
+    assert_eq!(found(&two(600., 60., 22.)), [("T5", "a.rs a.two".into())]);
+    // Pushed right out of the window, not only across its edge.
+    assert_eq!(found(&two(700., 60., 22.)), [("T5", "a.rs a.two".into())]);
+    assert_eq!(
+        broken(&[], &[ctl("a.new", 0., 0., 30., 18.)]),
+        [("T6", "a.rs a.new".into())]
+    );
+}
+
+/// What T4 lets meet: a control and what it is in, what is clipped away, and
+/// a layer over another, but for the title row.
+#[test]
+fn an_overlap_by_design_is_let_through() {
+    let bar = ctl("view.posts", 10., 0., 60., 34.);
+    let under = ctl("posts.row", 10., 20., 60., 40.);
+    let met = |a: &Ctl, b: &Ctl| broken(&[], &[a.clone(), b.clone()]).len();
+    assert_eq!(met(&bar, &under), 1);
+    let mut nested = under.clone();
+    nested.inside.push("view.posts".into());
+    assert_eq!(met(&bar, &nested), 0);
+    let mut clipped = under.clone();
+    clipped.clip.origin.y = px(34.);
+    assert_eq!(met(&bar, &clipped), 0);
+    let mut sheet = under.clone();
+    sheet.layer = Layer::Over("sheet".into());
+    assert_eq!(met(&ctl("posts.new", 10., 20., 60., 40.), &sheet), 0);
+    assert_eq!(met(&bar, &sheet), 1, "a sheet over the title row");
+    let mut card = under;
+    card.layer = Layer::Float("tutorial".into());
+    assert_eq!(met(&bar, &card), 0);
+}
+
+#[test]
+fn a_control_is_named_by_its_file_and_its_id_less_data() {
+    for (site, id, want) in [
+        ("a.rs bar \"a.open\"", "a.open", "a.rs a.open"),
+        ("a.rs bar format!(\"a.{x}\")", "a.New", "a.rs a.*"),
+        ("a.rs row keyed(\"a.row\",id)", "a.row-01J9", "a.rs a.row"),
+        ("a.rs chip id", "a.sign-out", "a.rs a.sign-out"),
+        (
+            "a.rs glyph ax_id",
+            "a.glyph-https://lin.blyg.example.com/-01k",
+            "a.rs a.glyph",
+        ),
+    ] {
+        assert_eq!(name(site, id), want, "{site}");
+    }
+}
+
+#[test]
+fn more_places_is_worse() {
+    let wide = BTreeSet::from([("wide", 200)]);
+    let both = BTreeSet::from([("wide", 150), ("wide", 200), ("least", 200)]);
+    assert_eq!(places(&both), "wide 150% 200%, least 200%");
+    assert!(score(&places(&both)) < score(&places(&wide)));
+}

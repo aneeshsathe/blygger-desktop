@@ -174,3 +174,20 @@ fn close_window_closes_about_with(p: crate::platform_text::Platform, cx: &mut Te
         "{p:?}: {close} closed About"
     );
 }
+
+/// HIG 01:A17. (That it follows the size while it is open is held with the
+/// main window's: `hig_visual_tests/text_scale_tests.rs` plays `about`.)
+#[gpui_kit::test]
+fn the_window_opens_at_the_interfaces_text_size(cx: &mut TestAppContext) {
+    use crate::type_scale::UiScale;
+    use gpui_kit::px;
+
+    setup(cx);
+    let mut prefs = cx.update(|cx| super::prefs(cx));
+    prefs.ui_scale = UiScale::from_percent(150.);
+    cx.update(|cx| super::open_with(prefs, cx));
+    cx.run_until_parked();
+    let h = cx.update(|cx| window(cx)).expect("open");
+    let rem = h.update(cx, |_, window, _| window.rem_size());
+    assert_eq!(rem.expect("open"), px(24.));
+}
