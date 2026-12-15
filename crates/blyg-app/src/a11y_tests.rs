@@ -727,6 +727,7 @@ struct Grown(bool);
 impl Render for Grown {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         use crate::a11y::GrowHit as _;
+        use crate::type_scale::{TextSize, UiText as _};
         use gpui_kit::prelude::FluentBuilder as _;
         let on = self.0;
         div()
@@ -735,7 +736,7 @@ impl Render for Grown {
             .items_start()
             .p(px(30.))
             .gap(px(6.))
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .child(
                 a11y::link("grown.tall", "Open the post")
                     .debug_selector(|| "grown-tall".into())

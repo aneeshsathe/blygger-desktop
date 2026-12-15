@@ -1,5 +1,5 @@
 //! What the HIG oracles' source scans share (`a11y_names_tests`,
-//! `reduce_motion_tests`, `text_floor_tests`): a violation found in the
+//! `reduce_motion_tests`, `type_scale_tests`): a violation found in the
 //! crate's sources, and how it becomes a finding for the shared ratchet
 //! (`hig_ratchet_tests`).
 //!
