@@ -27,6 +27,9 @@ pub mod webview;
 mod ui_tests;
 
 #[cfg(test)]
+#[path = "reader_room_tests.rs"]
+mod reader_room_tests;
+#[cfg(test)]
 #[path = "reader_tests.rs"]
 mod reader_tests;
 
