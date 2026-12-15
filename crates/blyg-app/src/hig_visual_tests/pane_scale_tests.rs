@@ -4,7 +4,7 @@
 
 use gpui_kit::{Entity, Pixels, TestAppContext, VisualTestContext, px, size};
 
-use super::hit_walk_tests::{CONNECTED, drawn, init, window};
+use super::hit_walk_tests::{CONNECTED, demo, drawn, init, window};
 use crate::app::MainView;
 use crate::test_wait::settle;
 use crate::type_scale::UiScale;
@@ -53,8 +53,7 @@ fn the_loose_ends_dots_stay_with_their_words(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_sources_avatars_grow_with_their_names(cx: &mut TestAppContext) {
     let (view, cx) = main(cx);
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-r"));
-    settle(cx);
+    demo(&view, "rd-gen-read", cx); // the Reader, its sources open
     let mut sizes: Vec<Pixels> = Vec::new();
     for percent in [100, 150, 200] {
         lay_out(&view, 1600., percent, cx);
@@ -63,4 +62,21 @@ fn the_sources_avatars_grow_with_their_names(cx: &mut TestAppContext) {
         sizes.push(at.size.width);
     }
     assert_eq!(sizes, [px(16.), px(24.), px(32.)]);
+}
+
+/// The window's close, minimise and zoom buttons don't grow (macOS draws
+/// them), so they keep to the middle of the taller title bar.
+#[test]
+fn the_traffic_lights_stay_in_the_middle_of_the_title_bar() {
+    use crate::app::bars::{titlebar_h, traffic_lights};
+    let gap = |percent: f32| {
+        let scale = UiScale::from_percent(percent);
+        let at = traffic_lights(scale);
+        assert_eq!(at.x, px(12.));
+        f32::from(at.y) - titlebar_h(scale) / 2.
+    };
+    assert_eq!(traffic_lights(UiScale::DEFAULT).y, px(11.));
+    for percent in [125., 150., 200.] {
+        assert_eq!(gap(percent), gap(100.), "{percent}%");
+    }
 }

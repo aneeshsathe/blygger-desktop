@@ -4,7 +4,7 @@
 //!
 //! | Law | A miss |
 //! |---|---|
-//! | T3 nothing shrinks | a control is narrower or lower than at 100%: its neighbours squeezed it, which cuts its words |
+//! | T3 nothing shrinks | a control is narrower or lower than at 100%: its neighbours squeezed it, which cuts its words (what is as wide as its pane may give up what the side tabs' bar grew, [`gives_up`]) |
 //! | T4 no new overlap | two controls meet that didn't at 100%, and neither is in the other |
 //! | T5 no new escape | a control runs out of the side of its window or of what clips it, and didn't at 100% |
 //! | T6 still 20 pt | a click target is under 20×20 pt |
@@ -45,6 +45,7 @@ use super::hit_walk_tests::{
     CONNECTED, Site, Target, demo, drawn, drawn_everywhere, init, source_sites, window,
 };
 use crate::a11y::hit_probe;
+use crate::app::side::TAB_BAR_W;
 use crate::hig_ratchet_tests::{Baseline, Finding, Measure};
 use crate::scenes::Scene;
 use crate::test_wait::settle;
@@ -169,6 +170,14 @@ const VEILS: &[&str] = &["pf.scrim"];
 /// (`chrome_scale_tests` holds that each is somewhere). Anything else that
 /// is narrower at a larger size has been squeezed (T3).
 const TO_ICONS: &str = "toolbar.";
+
+/// How much narrower than at 100% a control `w` points wide may be. The
+/// side tabs' bar grows with its names, up to twice its width, and the panes
+/// give that up between them: what is as wide as its pane loses at most as
+/// much, if that is a small part of it. (That its words still fit is T8's.)
+fn gives_up(w: f32) -> f32 {
+    TAB_BAR_W.min(w / 6.)
+}
 
 const SCALES: [u16; 2] = [150, 200];
 
@@ -447,9 +456,15 @@ fn broken(was: &[Ctl], now: &[Ctl], scale: f32) -> Vec<(&'static str, String)> {
         let fluid = FLUID.iter().any(|f| c.id.starts_with(f));
         // Half a point is the layout's rounding.
         let veil = VEILS.contains(&&*c.id);
+        // One that ran out of its pane at 100% was never that wide to see:
+        // it may be brought back inside.
+        let was_cut = b.is_some_and(|b| b.escapes());
         if let Some((bw, bh)) = b.map(|b| b.size())
             && ((h < bh - 0.51 && !veil)
-                || (w < bw - 0.51 && !fluid && !c.id.starts_with(TO_ICONS)))
+                || (w < bw - gives_up(bw) - 0.51
+                    && !fluid
+                    && !was_cut
+                    && !c.id.starts_with(TO_ICONS)))
         {
             out.push(("T3", c.name.clone()));
         }
@@ -738,6 +753,17 @@ fn each_law_catches_its_miss() {
     // It may grow and move.
     assert_eq!(found(&two(90., 120., 44.)), []);
     assert_eq!(found(&two(80., 40., 22.)), [("T3", "a.rs a.two".into())]);
+    // What the tabs' bar grew is given up, and no more: 40 of a wide row, a
+    // sixth of a narrow one.
+    let row = |x, w| [ctl("a.row", x, 40., w, 22.)];
+    let found_row = |was: &[Ctl], now: &[Ctl]| broken(was, now, 2.);
+    let short = [("T3", "a.rs a.row".to_string())];
+    assert_eq!(found_row(&row(0., 600.), &row(0., 560.)), []);
+    assert_eq!(found_row(&row(0., 600.), &row(0., 558.)), short);
+    assert_eq!(found_row(&row(0., 60.), &row(0., 50.)), []);
+    assert_eq!(found_row(&row(0., 60.), &row(0., 48.)), short);
+    // One that ran out of the window at 100% may come back inside.
+    assert_eq!(found_row(&row(300., 600.), &row(300., 300.)), []);
     assert_eq!(
         found(&two(60., 120., 44.)),
         [("T4", "a.rs a.one × a.rs a.two".into())]
