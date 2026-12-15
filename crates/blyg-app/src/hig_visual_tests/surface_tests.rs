@@ -19,7 +19,6 @@ use crate::theme::{builtins, contrast};
 /// `set_editor_style` before it draws.
 const AREAS: &[(&str, usize)] = &[
     ("app/writing.rs", 1),
-    ("browser/automation/mod.rs", 1),
     ("capture.rs", 1),
     ("extensions/library.rs", 1),
     ("notes/drawer.rs", 1),

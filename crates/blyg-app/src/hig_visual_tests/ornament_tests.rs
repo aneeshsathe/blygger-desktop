@@ -2,8 +2,10 @@
 //! Reader's sources run over the theme's moss, waves, contour lines, roots,
 //! grain and specks.
 //!
-//! - Ink and secondary text read at 4.5:1 on every ornament they can cross,
-//!   where it piles up most, in each built-in theme, in front and behind.
+//! - Ink and secondary text read on every ornament they can cross, where it
+//!   piles up most, in each built-in theme, in front and behind: at 4.5:1 on
+//!   a filled shape, 3:1 on a thin line or speck (`under_rows::needed` has
+//!   the rule and its reason). Each ornament is quieted for itself alone.
 //! - What the law takes as one shape is: cushions, salt grains and the
 //!   specks of one family never overlap at any size a pane has.
 //! - Below the last row an ornament is as strong as its theme says. The
@@ -29,11 +31,11 @@ use super::contrast_tests::over;
 use crate::app::MainView;
 use crate::app::reading::stream_vm::ReadMode;
 use crate::fake::{FakeBackend, Timing};
-use crate::ornament::{cushions, dots, grains, mist, piles, sidebar_inset};
+use crate::ornament::{cushions, dots, grains, lattice_lines, mist, sidebar_inset, stacks};
 use crate::prefs::Prefs;
 use crate::test_wait::settle;
 use crate::theme::{Theme, builtins, contrast};
-use crate::under_rows::{FADE, RowsEnd, Strength, quiet};
+use crate::under_rows::{FADE, Ink, RowsEnd, Strength, laid, shares};
 
 /// Every built-in theme, in front and behind.
 fn looks() -> Vec<(String, Theme)> {
@@ -59,25 +61,53 @@ fn the_lists_text_reads_on_every_ornament_it_crosses() {
         for slot in [Slot::SidebarGround, Slot::SidebarTop, Slot::Texture] {
             seen.insert(format!("{:?}", th.slot(slot).kind));
         }
-        let (p, s) = (th.palette, quiet(&th));
-        for pile in piles(&th) {
+        let p = th.palette;
+        let shares = shares(&th);
+        for stack in stacks(&th) {
+            // The whole pile, each ornament at its own share.
+            let pile: Vec<(Ink, f32)> = stack
+                .inks
+                .iter()
+                .zip(shares)
+                .flat_map(|(inks, share)| inks.iter().map(move |i| (*i, share)))
+                .collect();
             // Whichever of them lie there: a dark speck over a light
             // cushion makes it easier to read, not harder.
-            for some in 0..1u32 << pile.layers.len() {
-                let mut part = pile.clone();
-                let mut bits = (0..).map(|i| some >> i & 1 == 1);
-                part.layers.retain(|_| bits.next().unwrap_or(false));
+            for some in 0..1u32 << pile.len() {
+                let here: Vec<Ink> = pile
+                    .iter()
+                    .enumerate()
+                    .filter(|(n, _)| some >> n & 1 == 1)
+                    .map(|(_, (ink, share))| Ink {
+                        color: ink.color.opacity(*share),
+                        ..*ink
+                    })
+                    .collect();
+                // The rule, said again here: one thin mark (2.5 pt at the
+                // most) needs 3:1; a shape, or marks that meet in one, 4.5:1.
+                let thin: f32 = here.iter().map(|i| i.width).filter(|w| *w <= 2.5).sum();
+                let least = if thin > 0. && thin <= 2.5 { 3. } else { 4.5 };
+                let under = laid(stack.ground, &here);
                 for (what, text) in [("ink", p.side_ink), ("muted", p.side_muted)] {
-                    let c = contrast(text, part.at(s));
-                    if c < 4.5 {
-                        bad.push(format!("{id}: {what} {c:.2} on {part:?}"));
+                    let c = contrast(text, under);
+                    if c < least {
+                        bad.push(format!("{id}: {what} {c:.2}, under {least}, on {here:?}"));
                     }
                 }
             }
-            // Still an ornament: it shows among the rows.
-            let shows = contrast(pile.at(s), pile.ground);
-            if !pile.layers.is_empty() && shows < 1.05 {
-                bad.push(format!("{id}: gone among the rows, {shows:.2}"));
+            // Still an ornament: each shows among the rows.
+            for (inks, share) in stack.inks.iter().zip(shares) {
+                let inks: Vec<Ink> = inks
+                    .iter()
+                    .map(|i| Ink {
+                        color: i.color.opacity(share),
+                        ..*i
+                    })
+                    .collect();
+                let shows = contrast(laid(stack.ground, &inks), stack.ground);
+                if !inks.is_empty() && shows < 1.05 {
+                    bad.push(format!("{id}: gone among the rows, {shows:.2}"));
+                }
             }
         }
     }
@@ -95,6 +125,25 @@ fn the_lists_text_reads_on_every_ornament_it_crosses() {
         assert!(seen.contains(&format!("{kind:?}")), "no theme has {kind:?}");
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Every thin ornament was held to a filled shape's 4.5:1, and all of a
+/// theme's to its neediest one's share: with a list that fills the pane,
+/// Cutaway's roots were down to 0.225 of their strength, Saltspace's grains
+/// to 0.25, Konkan's lines to 0.35, and Shola's specks to its moss's 0.525.
+#[test]
+fn a_line_or_a_speck_keeps_its_character_behind_the_rows() {
+    let t = builtins();
+    let of = |id| shares(&t.get(id));
+    let [_, texture, _] = of("saltspace");
+    assert_eq!(texture, 1., "a grain at 3.53:1 needs 3:1");
+    let [ground, ..] = of("aizome");
+    assert_eq!(ground, 1., "a wave at 3.73:1 needs 3:1");
+    assert!(of("konkan")[0] >= 0.8, "{:?}", of("konkan"));
+    assert!(of("cutaway")[2] >= 0.5, "{:?}", of("cutaway"));
+    let [moss, specks, _] = of("shola");
+    assert!(moss < 0.6, "a cushion is a ground: {moss}");
+    assert_eq!(specks, 1., "the specks aren't held to the moss's");
 }
 
 /// The sidebars and lists a window can have, and more.
@@ -185,6 +234,30 @@ fn an_ornament_is_at_full_strength_below_the_last_row() {
     // Rows that go on past the pane's foot, and a pane that hasn't said.
     let all = Strength { end: None, ..s };
     assert_eq!(all.bands(0., 900.), [(0., 900., 0.2)]);
+}
+
+/// A lattice under a list that ends inside the pane was stroked whole for
+/// every band of the fade, ten times over.
+#[test]
+fn only_the_fade_is_drawn_in_bands() {
+    let s = Strength {
+        quiet: 0.4,
+        end: Some(300.),
+    };
+    let pane = (260., 800.);
+    let length = |range| -> f32 {
+        lattice_lines(pane, true, range)
+            .iter()
+            .chain(&lattice_lines(pane, false, range))
+            .map(|[a, b]| (a.0 - b.0).hypot(a.1 - b.1))
+            .sum()
+    };
+    let bands = s.bands(0., pane.1);
+    assert!(bands.len() > 5);
+    let drawn: f32 = bands.iter().map(|b| length((b.0, b.1))).sum();
+    let once = length((0., pane.1));
+    assert!(drawn >= once, "nothing is left out");
+    assert!(drawn < once * 1.1, "{:.2} times over", drawn / once);
 }
 
 /// A list of `n` rows 20 high, one scroller of `n` rows, and a message, as

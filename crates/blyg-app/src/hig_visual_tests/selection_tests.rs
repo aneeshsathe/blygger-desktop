@@ -30,14 +30,15 @@ use crate::theme::{Palette, builtins, contrast};
 
 /// Every ground a selection draws, with the surface around it.
 fn grounds(p: &Palette) -> Vec<(&'static str, Hsla, Hsla)> {
-    let (bar, side, raised) = (p.on_bar(), p.on_side(), p.raised());
+    let (bar, side, popover) = (p.on_bar(), p.on_side(), p.popover_ground());
     vec![
         ("active title-bar button", over(bar.sel, p.bar), p.bar),
         ("selected row on the sidebar", over(p.sel, p.side), p.side),
         ("focused sources row", side.focus_wash(), p.side),
         ("selected row on the page", over(p.page_sel(), p.bg), p.bg),
         ("focused row on the page", over(p.focus_sel(), p.bg), p.bg),
-        ("chosen row in a menu", over(p.pick(), raised), raised),
+        ("chosen row on a sheet", over(p.pick(), p.bg), p.bg),
+        ("chosen row in a menu", over(p.pick(), popover), popover),
     ]
 }
 
@@ -125,6 +126,65 @@ fn a_selection_has_no_edge_in_the_ordinary_look() {
             .map(|(what, ..)| format!("{what}: an edge"))
             .collect()
     });
+}
+
+/// Where a chosen row (`pick()`) is drawn, as `(file, the ground it names as
+/// the one around it, how many)`: a sheet, a drawer and a bar are `p.bg`, a
+/// popup is `popover_ground()`, and the picker's rows, in both, are told.
+const PICKS: &[(&str, &str, usize)] = &[
+    ("ai/view.rs", "p.bg", 1),
+    ("browser/view.rs", "p.bg", 1),
+    ("composer/assist.rs", "p.popover_ground()", 2),
+    ("composer/picker.rs", "around", 2),
+    ("extensions/library.rs", "p.bg", 3),
+    ("extensions/sheets.rs", "p.bg", 2),
+    ("palette.rs", "p.bg", 1),
+    ("reading/opml.rs", "p.bg", 1),
+    ("side.rs", "p.bg", 1),
+];
+
+/// Each chosen row drawn through `Selected`, keyed by the ground around it.
+fn picks(_: &[char], code: &[char]) -> Vec<Found> {
+    let mut out = Vec::new();
+    for m in ["selected_on", "selected_over"] {
+        for pos in method_calls(code, m) {
+            let open = call_open(code, pos);
+            let args: String = code[open + 1..close_of(code, open)]
+                .iter()
+                .filter(|c| !c.is_whitespace())
+                .collect();
+            let args: Vec<&str> = args.trim_end_matches(',').split(',').collect();
+            if args.last() != Some(&"p.pick()") {
+                continue;
+            }
+            let around = if m == "selected_on" { "p.bg" } else { args[1] };
+            out.push(Found {
+                pos,
+                key: around.into(),
+                what: format!("{m}: around it {around}"),
+            });
+        }
+    }
+    out
+}
+
+/// The spelling menu's and the mention popup's chosen rows measured their
+/// edge from the page, not from the raised ground they lie on.
+#[test]
+fn a_chosen_row_names_the_ground_it_lies_on() {
+    let mut seen = std::collections::BTreeMap::new();
+    for h in scan_crate(picks) {
+        *seen.entry((h.file, h.key)).or_insert(0) += 1;
+    }
+    let listed = PICKS
+        .iter()
+        .map(|(f, g, n)| ((f.to_string(), g.to_string()), *n))
+        .collect();
+    assert_eq!(
+        seen, listed,
+        "a chosen row in a popup is .selected_over(&p, p.popover_ground(), p.pick()); \
+         list a new one in PICKS once its ground is checked"
+    );
 }
 
 /// What names a selection's ground in a `.bg(…)`.
