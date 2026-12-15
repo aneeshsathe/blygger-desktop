@@ -8,6 +8,8 @@
 //!   specks of one family never overlap at any size a pane has.
 //! - Below the last row an ornament is as strong as its theme says. The
 //!   pane knows where its rows end from the frame's own layout.
+//! - Mist (`scroll.edge`) lies over the rows while there are more below, and
+//!   is gone once the last one is up.
 //! - No row lies over the grass along the top of Cutaway's soil.
 //!
 //! Increase Contrast puts the ornaments away (`accent_tests`).
@@ -23,10 +25,11 @@ use gpui_kit::{
     VisualTestContext, Window, div, point, px, size, uniform_list,
 };
 
+use super::contrast_tests::over;
 use crate::app::MainView;
 use crate::app::reading::stream_vm::ReadMode;
 use crate::fake::{FakeBackend, Timing};
-use crate::ornament::{cushions, dots, grains, piles, sidebar_inset};
+use crate::ornament::{cushions, dots, grains, mist, piles, sidebar_inset};
 use crate::prefs::Prefs;
 use crate::test_wait::settle;
 use crate::theme::{Theme, builtins, contrast};
@@ -274,6 +277,52 @@ fn a_pane_knows_where_its_rows_end(cx: &mut TestAppContext) {
     let seen = drawn(cx);
     assert_eq!(seen[0], Some(px(207.)));
     assert_eq!(ends(&view, cx), seen);
+}
+
+/// Shola's mist dimmed the last row of a full list to 2.1:1, with nowhere
+/// left to scroll to read it.
+#[gpui_kit::test]
+fn the_last_row_is_clear_of_the_mist(cx: &mut TestAppContext) {
+    let shola = builtins().get("shola");
+    let p = shola.palette;
+    let (view, cx) = cx.add_window_view(|_, _| Panes {
+        n: 40,
+        list: UniformListScrollHandle::new(),
+        rows: ScrollHandle::new(),
+        message: None,
+    });
+    // Both kinds of pane end at 207, 600 short of their rows.
+    let foot = px(207.);
+    let mut mists = |n: usize, scrolled: f32| {
+        view.update(cx, |v, cx| {
+            v.n = n;
+            let to = point(px(0.), px(-scrolled));
+            v.list.0.borrow().base_handle.set_offset(to);
+            v.rows.set_offset(to);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        view.read_with(cx, |v, _| {
+            [RowsEnd::list(&v.list), RowsEnd::children(&v.rows, v.n)]
+                .map(|rows| mist(&shola, &rows, foot).expect("Shola has mist"))
+        })
+    };
+    for (n, scrolled, what) in [(40, 600., "at its end"), (4, 0., "with room to spare")] {
+        for c in mists(n, scrolled) {
+            let reads = contrast(over(c, p.side_muted), over(c, p.side));
+            assert!(reads >= 4.5, "a list {what}: {reads:.2}");
+            assert_eq!(c.a, 0., "a list {what}");
+        }
+    }
+    // With rows still to come it is the theme's own, and it goes by degrees.
+    let full = mists(40, 0.)[0].a;
+    assert_eq!(full, 0.5);
+    for (scrolled, share) in [(530., 1.), (565., 0.5), (593., 0.1)] {
+        for c in mists(40, scrolled) {
+            assert!((c.a - full * share).abs() < 0.001, "{scrolled}: {}", c.a);
+        }
+    }
+    assert!(mist(&builtins().get("konkan"), &RowsEnd::probe().0, foot).is_none());
 }
 
 /// Dates over the grass read at 2.38:1.
