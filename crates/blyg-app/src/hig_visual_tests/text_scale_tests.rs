@@ -138,7 +138,7 @@ const COVERS: &[&str] = &["browser", "pf"];
 const TITLE_ROW: &[&str] = &["view", "toolbar", "titlebar"];
 
 /// What covers the window from the title bar down, so it is as high as the
-/// taller title bar leaves it (T3).
+/// taller title bar leaves it: T3 holds its width alone.
 const VEILS: &[&str] = &["pf.scrim"];
 
 /// The title row's tools, which drop their labels for their icons, and then
@@ -383,8 +383,9 @@ fn broken(was: &[Ctl], now: &[Ctl]) -> Vec<(&'static str, String)> {
         let fluid = FLUID.iter().any(|f| c.id.starts_with(f));
         // Half a point is the layout's rounding.
         let veil = VEILS.contains(&&*c.id);
-        if let Some((bw, bh)) = b.filter(|_| !veil).map(|b| b.size())
-            && (h < bh - 0.51 || (w < bw - 0.51 && !fluid && !c.id.starts_with(TO_ICONS)))
+        if let Some((bw, bh)) = b.map(|b| b.size())
+            && ((h < bh - 0.51 && !veil)
+                || (w < bw - 0.51 && !fluid && !c.id.starts_with(TO_ICONS)))
         {
             out.push(("T3", c.name.clone()));
         }

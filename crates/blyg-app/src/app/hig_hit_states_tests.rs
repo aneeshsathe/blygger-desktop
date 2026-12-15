@@ -328,7 +328,10 @@ fn title_menu(view: &Main, scale: f32, button: &'static str, cx: &mut VisualTest
     let (w, h) = crate::window_frame::MIN_SIZE;
     cx.simulate_resize(size(px(w), px(h)));
     let scale = crate::type_scale::UiScale::from_percent(scale * 100.);
-    view.update_in(cx, |v, window, cx| v.set_ui_scale(scale, window, cx));
+    view.update_in(cx, |v, window, cx| {
+        v.set_ui_scale(scale, window, cx);
+        window.activate_window(); // behind another one its menus close
+    });
     settle(cx);
     let at = cx.debug_bounds(button).expect("the menu's button").center();
     cx.simulate_click(at, gpui_kit::Modifiers::none());
