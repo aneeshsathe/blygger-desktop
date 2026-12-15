@@ -701,21 +701,16 @@ impl MainView {
                 }
                 for (i, a) in s.rows.iter().enumerate() {
                     let selected = i == s.sel;
+                    let r = p.in_row(selected);
                     let own = is_own_grant(a, s.own.as_deref());
                     let badge = |t: &'static str, accent: bool| {
                         div()
                             .px(px(5.))
                             .rounded(px(4.))
                             .border_1()
-                            .border_color(if accent { p.accent } else { p.line })
+                            .border_color(if accent { r.accent } else { r.line })
                             .ui_text(TextSize::CaptionLarge)
-                            .text_color(if accent {
-                                p.accent_text()
-                            } else if selected {
-                                p.sel_muted
-                            } else {
-                                p.muted
-                            })
+                            .text_color(if accent { r.accent_text() } else { r.muted })
                             .child(t)
                     };
                     let when = match a.expires_at {
@@ -759,11 +754,7 @@ impl MainView {
                                             div()
                                                 .truncate()
                                                 .font_weight(FontWeight::MEDIUM)
-                                                .text_color(if selected {
-                                                    p.sel_ink
-                                                } else {
-                                                    p.ink
-                                                })
+                                                .text_color(r.ink)
                                                 .child(a.name.clone()),
                                         )
                                         .when(own, |d| d.child(badge("this Burrow", true)))
@@ -778,7 +769,7 @@ impl MainView {
                                 .child(
                                     div()
                                         .ui_text(TextSize::Small)
-                                        .text_color(if selected { p.sel_muted } else { p.muted })
+                                        .text_color(r.muted)
                                         .child(format!("{} · {when}", scope_label(&a.scope))),
                                 ),
                         )
@@ -789,8 +780,8 @@ impl MainView {
                             )
                             .ui_text(TextSize::Small)
                             .hit_tall(18.)
-                            .text_color(if selected { p.sel_muted } else { p.muted })
-                            .hover(|d| d.text_color(p.over_text()))
+                            .text_color(r.muted)
+                            .hover(|d| d.text_color(r.over_text()))
                             .child("Revoke…")
                             .on_click(cx.listener(
                                 move |this, _, window, cx| {

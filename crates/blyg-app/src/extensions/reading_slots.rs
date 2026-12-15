@@ -523,6 +523,7 @@ impl MainView {
                     .flex_col()
                     .children(s.rows.iter().enumerate().map(|(i, (ext, a))| {
                         let on = i == s.selected;
+                        let r = p.in_row(on);
                         // Keyed by place: an action's id is its extension's,
                         // and two nodes with one id are a GPUI panic.
                         crate::a11y::row(("slot.row", i), a.title.clone(), on)
@@ -536,6 +537,7 @@ impl MainView {
                             .py(px(6.))
                             .rounded(px(self.theme.corner(6.)))
                             .cursor_pointer()
+                            .text_color(r.ink)
                             .when(on, |d| d.selected_on(&p, p.sel))
                             .when(!on, |d| d.hover(|d| d.bg(p.hover())))
                             .on_click(cx.listener(move |this, _, _, cx| this.slots_choose(i, cx)))
@@ -545,7 +547,7 @@ impl MainView {
                                     .flex_none()
                                     .font_family(mono())
                                     .ui_text(TextSize::Callout)
-                                    .text_color(p.muted)
+                                    .text_color(r.muted)
                                     .child(a.icon.clone().unwrap_or_default()),
                             )
                             .child(
@@ -563,17 +565,17 @@ impl MainView {
                                         d.child(
                                             div()
                                                 .ui_text(TextSize::Callout)
-                                                .text_color(p.muted)
+                                                .text_color(r.muted)
                                                 .child(a.detail.clone()),
                                         )
                                     }),
                             )
-                            .when(i < 9, |d| d.child(self.slot_kbd(DIGITS[i])))
+                            .when(i < 9, |d| d.child(self.slot_kbd_in(DIGITS[i], &r)))
                             .child(
                                 div()
                                     .flex_none()
                                     .ui_text(TextSize::Label)
-                                    .text_color(p.muted)
+                                    .text_color(r.muted)
                                     .child(ext.clone()),
                             )
                     })),
@@ -746,7 +748,11 @@ const COPY_KEY: crate::platform_text::Text = crate::platform_text::ui_text("⌘C
 // The extension sheets' small parts, as `sheets.rs` draws them.
 impl MainView {
     fn slot_kbd(&self, k: &'static str) -> Div {
-        crate::theme_ext::kbd(div(), &self.theme)
+        self.slot_kbd_in(k, &self.palette)
+    }
+
+    fn slot_kbd_in(&self, k: &'static str, p: &crate::theme::Palette) -> Div {
+        crate::theme_ext::kbd_in(div(), &self.theme, p)
             .px(px(6.))
             .py(px(1.))
             .min_w(px(20.))

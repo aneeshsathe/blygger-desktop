@@ -484,7 +484,12 @@ pub fn drag_chip_ground() -> Hsla {
 /// A chip (a choice, a small button): `chip.radius`, `chip.border`, and
 /// the accent (as readable text) when it's the chosen one.
 pub fn chip<E: Styled>(e: E, t: &Theme, on: bool) -> E {
-    let p = &t.palette;
+    chip_in(e, t, &t.palette, on)
+}
+
+/// [`chip`] on a ground of its own, with the palette that reads there
+/// (`Palette::in_row`).
+pub fn chip_in<E: Styled>(e: E, t: &Theme, p: &Palette, on: bool) -> E {
     let edge = if on { p.accent } else { p.edge() };
     let e = crate::ornament::border(e, t.chip_border, edge).rounded(px(t.chip_radius));
     if on { e.text_color(p.accent_text()) } else { e }
@@ -492,7 +497,12 @@ pub fn chip<E: Styled>(e: E, t: &Theme, on: bool) -> E {
 
 /// A key cap ("⏎", "esc").
 pub fn kbd<E: Styled>(e: E, t: &Theme) -> E {
-    let p = &t.palette;
+    kbd_in(e, t, &t.palette)
+}
+
+/// [`kbd`] on a ground of its own, with the palette that reads there
+/// (`Palette::in_row`).
+pub fn kbd_in<E: Styled>(e: E, t: &Theme, p: &Palette) -> E {
     e.rounded(px(t.chip_radius.min(5.)))
         .border_1()
         .border_b_2()

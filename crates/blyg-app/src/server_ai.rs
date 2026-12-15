@@ -689,6 +689,7 @@ impl MainView {
             .collect();
         let row = |i: usize, label: &'static str, value: String, enabled: bool| {
             let selected = i == s.sel;
+            let r = p.in_row(selected);
             // The body holds the keyboard: the chosen row is the focus.
             let name = crate::a11y::spoken(format!("{}: {value}", said(ROWS[i], label)));
             crate::a11y::row(("server_ai.row", i), name, selected)
@@ -708,26 +709,16 @@ impl MainView {
                 .when(selected, |d| d.selected_on(&p, p.sel))
                 .when(!selected, |d| d.hover(|d| d.bg(p.hover())))
                 .when(!enabled, |d| d.opacity(0.5))
-                .child(
-                    div()
-                        .w(px(150.))
-                        .flex_none()
-                        .text_color(if selected { p.sel_ink } else { p.ink })
-                        .child(label),
-                )
+                .child(div().w(px(150.)).flex_none().text_color(r.ink).child(label))
                 .child(
                     div()
                         .flex_1()
                         .min_w_0()
                         .truncate()
-                        .text_color(if selected { p.sel_ink } else { p.ink })
+                        .text_color(r.ink)
                         .child(value),
                 )
-                .child(
-                    div()
-                        .text_color(if selected { p.sel_muted } else { p.muted })
-                        .child("‹ ›"),
-                )
+                .child(div().text_color(r.muted).child("‹ ›"))
                 .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
                     let back = ev.modifiers().shift;
                     this.server_ai_step(i, if back { -1 } else { 1 }, window, cx)

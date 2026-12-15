@@ -49,6 +49,8 @@ pub fn init(cx: &mut App) {
 /// The "Menu" button, over the left end of the title strip.
 pub fn button(p: Palette, cx: &App) -> AnyElement {
     let open = is_open(cx);
+    // It lies on the title bar, not on the page.
+    let p = p.on_bar();
     div()
         .id("windows-menu-button")
         .absolute()
@@ -65,7 +67,7 @@ pub fn button(p: Palette, cx: &App) -> AnyElement {
                 .ui_text(TextSize::Callout)
                 .text_color(p.ink)
                 .when(open, |d| d.selected_over(&p, p.bar, p.sel))
-                .when(!open, |d| d.hover(|s| s.bg(p.hover())))
+                .hover(|s| s.bg(p.sel))
                 .cursor_pointer()
                 .child("Menu")
                 .on_click(|_, window, cx| set_open(!is_open(cx), window, cx)),

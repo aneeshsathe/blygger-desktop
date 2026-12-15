@@ -228,8 +228,8 @@ impl MainView {
     ) -> (f32, AnyElement) {
         let p = self.palette;
         let theme = &*self.theme;
-        let kbd = |k: String| {
-            crate::theme_ext::kbd(div(), theme)
+        let kbd = |k: String, p: &crate::theme::Palette| {
+            crate::theme_ext::kbd_in(div(), theme, p)
                 .px(px(5.))
                 .py(px(1.))
                 .min_w(px(18.))
@@ -297,6 +297,7 @@ impl MainView {
         let mut rows = Vec::new();
         for (i, item) in s.posts.iter().enumerate() {
             let selected = i == s.sel;
+            let r = p.in_row(selected);
             let id = item.local_id.clone();
             rows.push(
                 crate::a11y::row(
@@ -326,14 +327,14 @@ impl MainView {
                             div()
                                 .truncate()
                                 .font_weight(FontWeight::MEDIUM)
-                                .text_color(if selected { p.sel_ink } else { p.ink })
+                                .text_color(r.ink)
                                 .child(vm::item_title(item)),
                         )
                         .child(
                             div()
                                 .truncate()
                                 .ui_text(TextSize::Small)
-                                .text_color(if selected { p.sel_muted } else { p.muted })
+                                .text_color(r.muted)
                                 .child(format!(
                                     "{} · {} · {}",
                                     vm::kind_label(item.kind),
@@ -342,7 +343,7 @@ impl MainView {
                                 )),
                         ),
                 )
-                .when(i < NUMBERED, |d| d.child(kbd((i + 1).to_string())))
+                .when(i < NUMBERED, |d| d.child(kbd((i + 1).to_string(), &r)))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.open_from_shelf(id.clone(), window, cx)
                 })),

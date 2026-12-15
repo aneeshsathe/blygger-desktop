@@ -774,11 +774,8 @@ impl MainView {
     ) -> AnyElement {
         let p = self.palette;
         let selected = i == s.sel;
-        let (ink, muted) = if selected {
-            (p.sel_ink, p.sel_muted)
-        } else {
-            (p.ink, p.muted)
-        };
+        let r = p.in_row(selected);
+        let (ink, muted) = (r.ink, r.muted);
         let sid = row.report.id.clone();
         let done = s.done.get(&sid);
         let count = s.list.ready().map_or(i + 1, |l| l.len());
@@ -822,13 +819,13 @@ impl MainView {
                 )
                 // --- quote refresh --- every row has its own refresh.
                 .when(daemon, |d| {
-                    let r = row.clone();
+                    let post = row.clone();
                     d.child(
                         crate::a11y::button(
                             SharedString::from(format!("stale.row-refresh-{i}")),
-                            format!("Refresh: {}", r.title),
+                            format!("Refresh: {}", post.title),
                         )
-                        .map(|d| self.upkeep_chip_style(d, "refresh", !s.busy))
+                        .map(|d| self.upkeep_chip_in(&r, d, "refresh", !s.busy))
                         .debug_selector(move || format!("stale-row-refresh-{i}"))
                         .on_click(cx.listener(
                             move |this, _, window, cx| {
@@ -836,7 +833,7 @@ impl MainView {
                                 if let Some(s) = this.stale_sheet() {
                                     s.sel = i;
                                 }
-                                this.refresh_row(r.clone(), window, cx)
+                                this.refresh_row(post.clone(), window, cx)
                             },
                         )),
                     )
@@ -874,12 +871,12 @@ impl MainView {
             el = el.child(
                 div()
                     .ui_text(TextSize::Label)
-                    .text_color(if o.judgment { p.warn_text() } else { muted })
+                    .text_color(if o.judgment { r.warn_text() } else { muted })
                     .child(o.text.clone()),
             );
         }
         if row.report.needs_you() && (daemon || s.hk.queue.is_some()) {
-            el = el.child(self.render_refs_blocked(s, i, row, cx));
+            el = el.child(self.render_refs_blocked(s, i, row, &r, cx));
         }
         if !selected {
             return el.into_any_element();
@@ -952,7 +949,8 @@ impl MainView {
                     format!("Refresh → v{}", row.report.version + 1),
                 )
                 .map(|d| {
-                    self.upkeep_chip_style(
+                    self.upkeep_chip_in(
+                        &r,
                         d,
                         format!("Refresh → v{}", row.report.version + 1),
                         !s.busy,
@@ -973,7 +971,7 @@ impl MainView {
             .when(row.id.is_some(), |d| {
                 d.child(
                     crate::a11y::button("stale.open", "Open")
-                        .map(|d| self.upkeep_chip_style(d, "Open", true))
+                        .map(|d| self.upkeep_chip_in(&r, d, "Open", true))
                         .on_click(cx.listener(|this, _, window, cx| {
                             cx.stop_propagation();
                             this.open_stale(window, cx)

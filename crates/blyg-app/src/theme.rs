@@ -328,6 +328,14 @@ impl Palette {
         }
     }
 
+    /// The palette in a sheet's row whose selected ground is the raw `sel`
+    /// (`.selected_on(&p, p.sel)`): every text in the row takes it, key caps
+    /// and chips too, or in Konkan it lies in the page's ink on a dark
+    /// lantern.
+    pub fn in_row(&self, selected: bool) -> Palette {
+        if selected { self.on_sel() } else { *self }
+    }
+
     /// The palette on a chrome surface (`surface` with `ink` on it): the
     /// same palette when body text already reads there, otherwise text,
     /// hover and selection derived from `ink` (a dark title bar).
