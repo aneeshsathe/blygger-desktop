@@ -11,7 +11,10 @@ of the row's names, with a press action unless it says it's disabled. An
 actionable element (a press action, or a button-like role) is nameless.
 
 A name is the title, the description, or a title element's text
-(`titled_by`), and it must hold a letter or digit ("×" names nothing). It matches a row's name
+(`titled_by`), or for static text its value (`value_text`: AccessKit puts
+a static text's label there, a list row's among them, and VoiceOver reads
+it as the name; another role's value is its state, never its name), and it
+must hold a letter or digit ("×" names nothing). It matches a row's name
 exactly, case aside, once a trailing "…" and a trailing key ("⌘⏎",
 "Ctrl+Enter") are dropped: "New folder" is not "New".
 
@@ -37,6 +40,8 @@ ACTIONABLE_ROLES = {
     "AXButton", "AXLink", "AXMenuItem", "AXMenuButton", "AXCheckBox", "AXRadioButton",
     "AXPopUpButton", "AXDisclosureTriangle", "AXIncrementor", "AXSlider", "AXTab",
 }
+# Roles whose name AccessKit exposes in AXValue (`label_is_exposed_in_value`).
+VALUE_NAMED = {"AXStaticText"}
 PRESENCES = {"always", "one-of", "if-shown"}
 KEY_SUFFIX = re.compile(r"\s+(?:[⌘⌥⇧⌃][^\s]*|[⏎⌫⇥⎋]|(?:ctrl|alt|shift|win)\+\S+)$", re.I)
 
@@ -57,7 +62,8 @@ def norm(s):
 def has_name(e):
     # titled_by is the title element's text (older dumps wrote a bool: no name).
     tb = e.get("titled_by")
-    return any(re.search(r"\w", e.get(k, "") or "") for k in ("title", "description")) or (
+    keys = ("title", "description") + (("value_text",) if e.get("role") in VALUE_NAMED else ())
+    return any(re.search(r"\w", e.get(k, "") or "") for k in keys) or (
         isinstance(tb, str) and bool(re.search(r"\w", tb)))
 
 

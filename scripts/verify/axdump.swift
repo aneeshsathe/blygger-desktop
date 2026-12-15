@@ -25,7 +25,8 @@
 // "unsettled":"why, when not settled","nodes":n,"capped":bool,"errors":n,
 // "error_codes":{"-25204":n,…},"empty_views":[i,…]}. Element lines: {"window":i,"depth":d,
 // "path":"0.2.1","role":…,"subrole":…,"title":…,"description":…,"help":…,
-// "identifier":…,"value":bool,"titled_by":"its title element's text","enabled":bool|null,
+// "identifier":…,"value":bool,"value_text":"a string or number value, at most
+// VALUE_MAX characters","titled_by":"its title element's text","enabled":bool|null,
 // "press":bool,"actions":[…]}. `errors` counts the AX calls of the final
 // walk that failed for a reason other than "no such attribute or value".
 import ApplicationServices
@@ -33,6 +34,7 @@ import Foundation
 
 let MAX_DEPTH = 40
 let MAX_NODES = 5000
+let VALUE_MAX = 120  // characters of a value kept: enough for a name or a state
 let TIMEOUT: Float = 2.0
 let READS = 20  // at most this many settle reads, ...
 let READ_GAP: useconds_t = 500_000  // ... this far apart (10 s in all)
@@ -160,12 +162,27 @@ func titledBy(_ el: AXUIElement) -> String {
   let v = (attr(te, kAXValueAttribute) as? String) ?? ""
   return v.isEmpty ? string(te, kAXTitleAttribute) : v
 }
+/// The element's value as text: a string (AccessKit puts a static text's
+/// label there, and VoiceOver reads it as the name), or a number (a toggle's
+/// or a tab's state). At most VALUE_MAX characters; "" for anything else.
+func valueText(_ v: AnyObject?) -> String {
+  let s: String
+  if let t = v as? String {
+    s = t
+  } else if let n = v as? NSNumber {
+    s = n.stringValue
+  } else {
+    return ""
+  }
+  return String(s.prefix(VALUE_MAX))
+}
 func walk(_ el: AXUIElement, window: Int, depth: Int, path: String) {
   if lines.count >= MAX_NODES {
     capped = true
     return
   }
   let acts = actions(el)
+  let value = attr(el, kAXValueAttribute)
   let enabled: Any = (attr(el, kAXEnabledAttribute) as? Bool).map { $0 as Any } ?? NSNull()
   lines.append(
     json([
@@ -176,7 +193,8 @@ func walk(_ el: AXUIElement, window: Int, depth: Int, path: String) {
       "description": string(el, kAXDescriptionAttribute),
       "help": string(el, kAXHelpAttribute),
       "identifier": string(el, kAXIdentifierAttribute),
-      "value": attr(el, kAXValueAttribute) != nil,
+      "value": value != nil,
+      "value_text": valueText(value),
       "titled_by": titledBy(el),
       "enabled": enabled,
       "press": acts.contains(kAXPressAction),

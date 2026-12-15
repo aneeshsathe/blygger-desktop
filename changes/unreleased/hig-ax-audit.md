@@ -7,5 +7,6 @@ section: Development
   CI) and checks it with `scripts/verify/axcheck.py`: in one window, each
   toolbar button carries its identifier (`toolbar.<Action>`) and an exact
   name (the new development action `blygger +toolbar` lists them), and no
-  actionable element is nameless. A dump it can't trust is inconclusive,
-  not a pass. Not passing today: Burrow's view exposes no elements yet.
+  actionable element is nameless. Static text is named by its value, where
+  macOS gives a list row's name. A dump it can't trust is inconclusive, not
+  a pass.
