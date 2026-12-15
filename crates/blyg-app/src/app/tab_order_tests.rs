@@ -961,6 +961,14 @@ fn a_click_on_an_empty_post_pane_leaves_the_list_its_keys(cx: &mut TestAppContex
     assert_ne!(sel(cx), before, "↓ moves the list");
 }
 
+/// The rings the last frame drew.
+fn rings_drawn(cx: &mut VisualTestContext) -> Vec<&'static str> {
+    ALL_RINGS
+        .into_iter()
+        .filter(|r| cx.debug_bounds(r).is_some())
+        .collect()
+}
+
 /// S4: with the keys on the reading body (a click on a row puts them
 /// there), the ring is on the pane they act on, and follows ←/→. A screen
 /// without panes rings the body.
@@ -970,28 +978,50 @@ fn the_bodys_ring_is_on_the_pane_the_keys_act_on(cx: &mut TestAppContext) {
     let (view, cx) = reading_window(cx);
     activate(cx);
     view.update(cx, |v, cx| v.set_pane(Pane::List, cx));
-    let shown = |cx: &mut VisualTestContext| -> Vec<&'static str> {
-        ALL_RINGS
-            .into_iter()
-            .filter(|r| cx.debug_bounds(r).is_some())
-            .collect()
-    };
     focus_body(&view, cx);
     view.update(cx, |v, cx| v.set_pane(Pane::List, cx));
     settle(cx);
-    assert_eq!(shown(cx), ["focus-ring reading.list-pane"]);
+    assert_eq!(rings_drawn(cx), ["focus-ring reading.list-pane"]);
     cx.simulate_keystrokes("left");
     settle(cx);
-    assert_eq!(shown(cx), ["focus-ring sources.tree"], "←");
+    assert_eq!(rings_drawn(cx), ["focus-ring sources.tree"], "←");
     cx.simulate_keystrokes("right right");
     settle(cx);
-    assert_eq!(shown(cx), ["focus-ring reading.post-pane"], "→ →");
+    assert_eq!(rings_drawn(cx), ["focus-ring reading.post-pane"], "→ →");
     view.update_in(cx, |v, window, cx| {
         v.show_view(crate::app::reading::View::Mentions, window, cx)
     });
     settle(cx);
     focus_body(&view, cx);
-    assert_eq!(shown(cx), ["focus-ring reading.body"], "no panes");
+    assert_eq!(rings_drawn(cx), ["focus-ring reading.body"], "no panes");
+}
+
+/// S4: the Agentic feed with no post open is a page, with no list column:
+/// the keys on the body still show one ring, the body's. Picking a feed
+/// with a list puts it on the list, in the frame that draws the list.
+#[gpui_kit::test]
+fn a_reader_page_with_no_list_still_shows_a_ring(cx: &mut TestAppContext) {
+    use crate::app::reading::sources_vm::{Pane, Smart, Source};
+    let (view, cx) = reading_window(cx);
+    activate(cx);
+    view.update(cx, |v, cx| {
+        v.select_source(Source::Smart(Smart::Agentic), cx);
+        v.reading.opened = None;
+        v.set_pane(Pane::List, cx);
+    });
+    settle(cx);
+    focus_body(&view, cx);
+    view.update(cx, |v, cx| v.set_pane(Pane::List, cx));
+    settle(cx);
+    assert!(cx.debug_bounds("reader-list-pane").is_none(), "no list");
+    assert_eq!(rings_drawn(cx), ["focus-ring reading.body"]);
+    view.update(cx, |v, cx| {
+        v.select_source(Source::Smart(Smart::All), cx);
+        v.set_pane(Pane::List, cx);
+    });
+    settle(cx);
+    assert!(cx.debug_bounds("reader-list-pane").is_some(), "a list");
+    assert_eq!(rings_drawn(cx), ["focus-ring reading.list-pane"]);
 }
 
 /// A click in the padding of the sheet drawn at `selector`.
