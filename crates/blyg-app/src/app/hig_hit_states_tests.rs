@@ -511,3 +511,28 @@ fn discovers_wrapped_links_dont_overlap(cx: &mut TestAppContext) {
 fn the_streams_wrapped_meta_row_doesnt_overlap(cx: &mut TestAppContext) {
     assert_wrapped_links_dont_overlap("rd-stream-fetch", &["stream.author", "stream.date"], cx);
 }
+
+/// The name in a post's "Quotes Ada's …" line is underlined, so it grows
+/// up only: grown down as well, the rule would leave the words.
+#[gpui_kit::test]
+fn the_lineage_lines_rule_stays_under_the_name(cx: &mut TestAppContext) {
+    let (fake, prefs) = init(CONNECTED, cx);
+    let (view, cx) = window(fake.clone(), Some(fake), prefs, cx);
+    demo(&view, "rd-stream-burst", cx);
+    let links = targets(cx, &["stream.lineage"]);
+    let mut pairs = 0;
+    for lead in &links {
+        let Some(id) = lead.id.strip_suffix("-lead") else {
+            continue;
+        };
+        let name = links.iter().find(|t| t.id == id).expect("the name");
+        assert!(
+            name.at.bottom() < lead.at.bottom(),
+            "{id}: the name ends at {:?}, as low as the grown lead, {:?}",
+            name.at.bottom(),
+            lead.at.bottom()
+        );
+        pairs += 1;
+    }
+    assert!(pairs > 0, "a lineage line with a lead that opens its post");
+}

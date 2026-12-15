@@ -180,7 +180,7 @@ const HELD_IN_SCENES: &[(&str, &str)] = &[
     ("rd-mentions", "responses.page"),
     ("rd-stream-fetch", "stream.date"),
     ("rd-quote", "picker.src-mine"),
-    ("rd-quote", "lineage.glyph"),
+    ("rd-stream-fetch", "lineage.glyph"),
     ("rd-stub-passage", "stub.choose"),
     ("rd-stream-fetch", "reading.copies"),
     ("aa-access", "access.revoke"),
@@ -316,9 +316,13 @@ pub(crate) fn drawn_everywhere(cx: &mut VisualTestContext) -> Vec<Target> {
     for w in cx.update(|_, cx| cx.windows()) {
         out.extend(drawn(&mut VisualTestContext::from_window(w, cx)));
     }
-    cx.update(|_, cx| {
+    // From the app, not from the window: one that is being updated can't be
+    // closed, and would be drawn again with the next scene's.
+    let app: &mut TestAppContext = cx;
+    app.update(|cx| {
         for w in cx.windows() {
-            let _ = w.update(cx, |_, window, _| window.remove_window());
+            w.update(cx, |_, window, _| window.remove_window())
+                .expect("the window closes");
         }
     });
     cx.run_until_parked();
