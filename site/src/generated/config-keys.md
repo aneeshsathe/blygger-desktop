@@ -44,6 +44,14 @@ Colour theme: system (follow macOS light and dark), light (Paper), dark (Ink), o
 The theme to use while macOS is dark, whatever theme says, e.g. theme = cutaway with theme-dark = fortress. Unset, theme = system switches to dark and every other theme stays as it is.
 
 
+### `color-accent`
+
+- **Values:** `system` or a colour (`#rrggbb`)
+- **Default:** unset
+
+The accent colour: links, the caret, marks and selected text. system follows the accent you chose in System Settings › Appearance (on Windows, Settings › Personalisation › Colours), and changes with it; while macOS's is Multicolour, the theme's own accent is used. A colour, e.g. color-accent = #2a6f97, is used in every theme, whatever the system says. Unset, Paper and Ink (light and dark) follow the system, as does a theme of yours built on them that sets no accent, and the other themes keep their own. Burrow darkens or lightens the colour where it wouldn't read.
+
+
 ### `layout`
 
 - **Values:** `side`, `stacked`

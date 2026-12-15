@@ -665,9 +665,11 @@ impl MainView {
         let count = self.reading.shown.len();
         let font = body_font.clone();
         let on = self.studio.reader.ax.on; // --- a11y ---
-        let tall = on
-            .then(|| ax_reveal::tall(&self.reading.stream.list))
-            .unwrap_or_default();
+        let tall = if on {
+            ax_reveal::tall(&self.reading.stream.list)
+        } else {
+            Vec::new()
+        };
         let column = div()
             .id("stream-column")
             .flex_1()

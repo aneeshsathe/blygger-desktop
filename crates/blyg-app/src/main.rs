@@ -79,6 +79,9 @@ mod prefs;
 mod reduce_motion_tests;
 mod scenes;
 mod settings;
+mod system_accent; // HIG 03:M-H: the system's accent colour
+#[cfg(test)]
+mod system_accent_tests;
 #[cfg(test)]
 mod test_wait;
 #[cfg(test)]

@@ -585,9 +585,11 @@ impl MainView {
         } else {
             // --- a11y --- a list box of the conversation's posts.
             let on = self.studio.reader.ax.on;
-            let tall = on
-                .then(|| crate::ax_reveal::tall(&s.list))
-                .unwrap_or_default();
+            let tall = if on {
+                crate::ax_reveal::tall(&s.list)
+            } else {
+                Vec::new()
+            };
             crate::a11y::list("catchup.list", "Conversation")
                 .w_full()
                 .h(px(LIST_H))

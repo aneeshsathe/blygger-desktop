@@ -24,6 +24,8 @@ pub enum ValueKind {
     ProviderModel,
     /// A theme name (lowercase kebab-case); the app checks that it exists.
     ThemeName,
+    /// `system`, or an opaque colour (`#rrggbb`).
+    Accent,
 }
 
 /// One configuration key.
@@ -170,6 +172,16 @@ pub const KEYS: &[KeySpec] = &[
         "The theme to use while macOS is dark, whatever theme says, e.g. theme = cutaway with \
          theme-dark = fortress. Unset, theme = system switches to dark and every other theme \
          stays as it is.",
+    ),
+    docs(
+        key("color-accent", ValueKind::Accent, None),
+        "The accent colour: links, the caret, marks and selected text. system follows the \
+         accent you chose in System Settings › Appearance (on Windows, Settings › \
+         Personalisation › Colours), and changes with it; while macOS's is Multicolour, the \
+         theme's own accent is used. A colour, e.g. color-accent = #2a6f97, is used in every \
+         theme, whatever the system says. Unset, Paper and Ink (light and dark) follow the \
+         system, as does a theme of yours built on them that sets no accent, and the other \
+         themes keep their own. Burrow darkens or lightens the colour where it wouldn't read.",
     ),
     docs(
         key(

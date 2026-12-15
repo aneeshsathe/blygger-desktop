@@ -375,7 +375,8 @@ pub fn quiet(theme: &Theme) -> Theme {
 ///
 /// Links keep the colour they have in front: the increase starts from that
 /// accent, not the theme's own, which the quieter selected row would let
-/// stop short of it (Fortress). It still moves on if it doesn't read.
+/// stop short of it (Fortress). Where it would have to move on to read on
+/// the quiet selected row (Konkan with a grey accent), the row gives way.
 ///
 /// Increasing moves grounds and inks in steps, and from the quiet colours
 /// it can step past where the front look stopped (Ink's title, Konkan's
@@ -415,7 +416,9 @@ pub fn quiet_increased(quiet: &Theme, front: &Theme) -> Theme {
         let further = |now: f32, was: f32| now > was + LOUDER;
         let mut grounds = b.sel_contrasts().into_iter().zip(f.sel_contrasts());
         let wrong = [
-            grounds.any(|(now, was)| further(now, was)) || !b.keeps_increased(f),
+            b.accent != f.accent
+                || grounds.any(|(now, was)| further(now, was))
+                || !b.keeps_increased(f),
             further(b.focus_contrast(), f.focus_contrast()),
             further(contrast(b.bar_ink, b.bar), contrast(f.bar_ink, f.bar)),
         ];

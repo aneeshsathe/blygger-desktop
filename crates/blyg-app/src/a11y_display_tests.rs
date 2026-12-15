@@ -53,6 +53,7 @@ fn a_dev_flag_wins_over_the_system() {
         increase_contrast: true,
         differentiate_without_color: true,
         reduce_motion: true,
+        accent: None,
     };
     let off = Display::default();
     let flags = parse(&[
@@ -344,7 +345,9 @@ fn the_increased_palette_is_settled() {
 /// marker stands.
 #[test]
 fn unread_marks_have_shapes_without_colour() {
-    use crate::ax_marks::{DotShape, unread_shape};
+    use crate::ax_marks::DotShape;
+    let light = crate::theme::Palette::light();
+    let unread_shape = |edited| crate::ax_marks::unread_shape(edited, &light);
     let _off = a11y_display::force(Display::default());
     assert_eq!(unread_shape(false), None);
     assert_eq!(unread_shape(true), None);

@@ -15,7 +15,7 @@ blyg-ai/src/cli.rs disallowed_types | the CLI providers' shared runner
 blyg-ai/src/lib.rs disallowed_types | open_in_browser: the system opener shows the sign-in page
 
 # blyg-app: Cocoa, WebKit, Win32 and WebView2 glue, and the processes it starts.
-blyg-app/src/a11y_display.rs unsafe_code | the display-options notification (macOS); the registry's EnableTransparency and SPI_GETHIGHCONTRAST (Windows)
+blyg-app/src/a11y_display.rs unsafe_code | the display-options and system-colours notifications (macOS); the registry's EnableTransparency and SPI_GETHIGHCONTRAST (Windows)
 blyg-app/build.rs disallowed_types | asks git for the commit the About window shows
 blyg-app/src/about/mod.rs unsafe_code,disallowed_types | NSProcessInfo's version; reveal in Finder or Explorer
 blyg-app/src/browser/driver.rs unsafe_code,disallowed_types | libmalloc pressure relief; block lists compile in a child process
@@ -28,6 +28,7 @@ blyg-app/src/delight.rs unsafe_code | NSSound (macOS)
 blyg-app/src/dev_flags.rs unsafe_code | set_var before GPUI starts (Windows)
 blyg-app/src/main.rs unsafe_code | the crash dialog (Windows), orderFrontRegardless (macOS)
 blyg-app/src/platform.rs unsafe_code | the Dock icon, the main bundle's ID, the Services menu fix (setServicesMenu:), registerDefaults:, arrangeInFront:, deminiaturize: and VoiceOver announcements (macOS); held modifier keys (Windows)
+blyg-app/src/system_accent.rs unsafe_code | AppKit's appearance names, to read the accent colour (macOS)
 blyg-app/src/settings.rs disallowed_types | opens the config file in the text editor
 blyg-app/src/studio/webview.rs unsafe_code | the preview's WKWebView (macOS)
 blyg-app/src/update/install.rs disallowed_types | the updater runs plutil, codesign, ditto and the relauncher

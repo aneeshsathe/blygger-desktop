@@ -26,6 +26,8 @@ mod a11y_press_tests;
 mod a11y_reading_tests;
 #[cfg(test)]
 mod a11y_walk_tests;
+#[cfg(test)]
+pub(crate) mod ax_sent;
 // --- agentic feed --- studio 0.69's edition in the Agentic feed tab.
 pub(crate) mod agentic;
 #[cfg(test)]
@@ -264,39 +266,6 @@ pub(crate) fn on_ax<E: StatefulInteractiveElement>(
     #[cfg(test)]
     let run = ax_sent::keep(d.interactivity().element_id.as_ref(), action, run);
     d.on_a11y_action(action, move |_, window, cx| run(window, cx))
-}
-
-/// What a test sends instead of an accessibility action, which a test
-/// window can't be sent: the handler the element with that id got last.
-#[cfg(test)]
-pub(crate) mod ax_sent {
-    use std::{cell::RefCell, collections::HashMap, rc::Rc};
-
-    use gpui_kit::{App, ElementId, Window, accesskit::Action};
-
-    type Run = Rc<dyn Fn(&mut Window, &mut App)>;
-
-    thread_local! {
-        static KEPT: RefCell<HashMap<(String, Action), Run>> = RefCell::default();
-    }
-
-    pub(super) fn keep(
-        id: Option<&ElementId>,
-        action: Action,
-        run: impl Fn(&mut Window, &mut App) + 'static,
-    ) -> Run {
-        let run: Run = Rc::new(run);
-        if let Some(id) = id {
-            let key = (format!("{id:?}"), action);
-            KEPT.with_borrow_mut(|k| k.insert(key, run.clone()));
-        }
-        run
-    }
-
-    /// `id`: as the tree names the element. `None`: it takes no such action.
-    pub(crate) fn find(id: &str, action: Action) -> Option<Run> {
-        KEPT.with_borrow(|k| k.get(&(id.to_string(), action)).cloned())
-    }
 }
 
 /// Something fetched from the server on demand.
@@ -1665,10 +1634,11 @@ impl MainView {
     }
 
     /// An unread row's mark, or (`edited`) one edited since you read it:
-    /// under Differentiate Without Colour each its own shape
-    /// (`ax_marks::unread_shape`), else the theme's marker or a dot.
+    /// under Differentiate Without Colour, or an accent like the edited
+    /// colour, each its own shape (`ax_marks::unread_shape`), else the
+    /// theme's marker or a dot.
     pub(crate) fn read_marker(&self, color: Hsla, edited: bool) -> AnyElement {
-        if let Some(shape) = crate::ax_marks::unread_shape(edited) {
+        if let Some(shape) = crate::ax_marks::unread_shape(edited, &self.palette) {
             return crate::app::focus::dot_shape(shape, color).into_any_element();
         }
         crate::ornament::marker(

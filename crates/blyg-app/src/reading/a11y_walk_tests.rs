@@ -137,10 +137,10 @@ fn window(cx: &mut TestAppContext, mode: ReadMode) -> (Entity<MainView>, &mut Vi
     let fake = FakeBackend::with_timing(Timing::instant()).chronological();
     fake.with_reading(|rows| {
         // One card taller than the view, in the middle.
-        let mid = rows.len() / 2;
-        rows[mid].kind = blyg_core::Kind::Fragment;
-        rows[mid].state = "current".into();
-        rows[mid].content_md = TALL.repeat(4);
+        let long = rows.iter_mut().find(|r| r.remote_id == ADA_REPLY);
+        let long = long.expect("a post in the middle");
+        long.kind = blyg_core::Kind::Fragment;
+        long.content_md = TALL.repeat(4);
         // And one in the conversation Catch up opens.
         let talk = rows.iter_mut().find(|r| r.remote_id == TALK_C);
         let talk = talk.expect("a post of the conversation");
@@ -179,8 +179,9 @@ fn the_stream_is_walked_to_its_end_and_back(cx: &mut TestAppContext) {
         Steps::Words,
         1,
     );
-    let links = down.iter().filter(|id| id.contains("reading.text")).count();
-    assert!(links > 30, "{links}");
+    let in_it = |id: &&String| id.contains("reading.text") && id.contains(ADA_REPLY);
+    let words = down.iter().filter(in_it).count();
+    assert_eq!(words, 4 * 6 + 1, "its texts and links, and its end");
 }
 
 #[gpui_kit::test]
@@ -219,21 +220,17 @@ fn a_tall_posts_words_scroll_themselves_into_view(cx: &mut TestAppContext) {
     let ids = posts(&view, "stream.post", cx);
     let at_now: Scrolled = |v| scrolled(&v.reading.stream.list);
     let down = walk(&view, cx, &ids, at_now, Steps::Words, 1);
-    let end = down.iter().position(|id| id.contains("-end\""));
-    let end = end.expect("the tall post's last stop");
-    let root = down[end].split("end\"").next().expect("its post");
-    let words: Vec<_> = down[..end]
+    let (ix, post) = view.read_with(cx, |v, _| {
+        let mut rows = v.reading.shown_rows().enumerate();
+        let long = rows.find(|(_, r)| r.remote_id == ADA_REPLY);
+        let (ix, r) = long.expect("the tall post");
+        (ix, format!("stream-{}-{}-", r.origin, r.remote_id))
+    });
+    let words: Vec<_> = down
         .iter()
-        .filter(|id| id.starts_with(root))
+        .filter(|id| id.contains("reading.text") && id.contains(&post) && !id.contains("-end\""))
         .collect();
     assert!(words.len() > 8, "{words:?}");
-    let ix = view.read_with(cx, |v, _| {
-        let long = |r: &blyg_core::ReadingItem| r.content_md == TALL.repeat(4);
-        v.reading
-            .shown_rows()
-            .position(long)
-            .expect("the tall post")
-    });
     view.update(cx, |v, cx| {
         v.reading.stream.list.scroll_to_reveal_item(ix);
         cx.notify();
