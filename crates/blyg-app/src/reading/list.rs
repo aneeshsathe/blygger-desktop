@@ -1501,6 +1501,7 @@ impl MainView {
 
         div()
             .id("reading-detail")
+            .debug_selector(|| "reading-post-pane".into())
             .flex_1()
             .min_w_0()
             .min_h_0()
@@ -1587,6 +1588,7 @@ impl MainView {
                 .into_any_element()
         });
         div()
+            .debug_selector(|| "reading-actions".into())
             .flex_none()
             .px(px(32.))
             .pt(px(10.))

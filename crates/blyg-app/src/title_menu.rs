@@ -375,13 +375,21 @@ impl MainView {
             .child(
                 div()
                     .flex_1()
-                    .when(e.apart, |d| d.max_w(most).truncate())
+                    .when(e.apart, |d| {
+                        d.max_w(most)
+                            .truncate()
+                            .debug_selector(|| "title-menu-words".into())
+                    })
                     .whitespace_nowrap()
                     .child(e.label),
             )
             .when(e.new, |d| d.child(Self::new_dot(p.accent, dot_id)))
             .when_some(e.key, |d, k| {
-                d.child(div().flex_none().pl(px(16.)).text_color(p.muted).child(k))
+                let key = div().flex_none().pl(px(16.)).text_color(p.muted);
+                d.child(
+                    key.child(k)
+                        .when(e.apart, |d| d.debug_selector(|| "title-menu-key".into())),
+                )
             })
     }
 }

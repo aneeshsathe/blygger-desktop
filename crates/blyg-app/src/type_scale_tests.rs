@@ -72,12 +72,14 @@ fn a_scale_is_between_100_and_200_percent() {
         (0., 100),
         (99.9, 100),
         (112.4, 112),
+        (110.4, 110), // a whole percent: its chip is 110%'s
         (125., 125),
         (200., 200),
         (1000., 200),
         (f32::INFINITY, 200),
     ] {
         assert_eq!(percent(given).percent(), kept, "{given}");
+        assert_eq!(percent(given), percent(f32::from(kept)), "{given}");
     }
 }
 

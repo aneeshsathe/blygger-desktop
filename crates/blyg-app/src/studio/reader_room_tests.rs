@@ -168,3 +168,74 @@ fn the_tours_browser_pane_is_over_the_open_post(cx: &mut TestAppContext) {
         );
     }
 }
+
+/// Each post starts at its top, however far what stands by the last one was
+/// scrolled.
+#[gpui_kit::test]
+fn the_next_post_starts_at_its_top(cx: &mut TestAppContext) {
+    let (view, _, cx) = play("rd-three-pane", cx);
+    resize(&view, (900., 450., 200.), cx);
+    let link = "pf-origin-link";
+    let key = |cx: &mut VisualTestContext, k: &str| {
+        cx.simulate_keystrokes(k);
+        settle(cx);
+    };
+    let id = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |v, _| v.reading.opened.as_ref().map(|o| o.key.clone()))
+    };
+    let first = id(cx);
+    key(cx, "down");
+    let second = id(cx);
+    assert_ne!(first, second, "another post");
+    let fresh = cx.debug_bounds(link).expect("its header").top();
+    key(cx, "up");
+    let at = cx.debug_bounds(link).expect("its header").center();
+    for _ in 0..4 {
+        cx.simulate_event(gpui_kit::ScrollEvent {
+            position: at,
+            delta: gpui_kit::ScrollDelta::Pixels(gpui_kit::point(px(0.), px(-60.))),
+            ..Default::default()
+        });
+        settle(cx);
+    }
+    let scrolled = cx.debug_bounds(link).expect("its header").top();
+    assert!(scrolled < at.y - px(20.), "it scrolls: {scrolled:?}");
+    key(cx, "down");
+    assert_eq!(id(cx), second);
+    assert_eq!(cx.debug_bounds(link).expect("its header").top(), fresh);
+}
+
+/// Reply, Quote and the rest stay in reach, not under what stands by the
+/// post, where the pane has room for them, the post, and a little of that.
+#[gpui_kit::test]
+fn the_posts_actions_stay_in_view_where_there_is_room(cx: &mut TestAppContext) {
+    let (mut wrong, mut held) = (Vec::new(), 0);
+    for scene in ["rd-three-pane", "rd-stream-responses", "rd-burst"] {
+        let (view, _, cx) = play(scene, cx);
+        for at in [
+            (900., 520., 100.),
+            (900., 640., 150.),
+            (900., 900., 150.),
+            (1280., 580., 150.),
+            (1280., 900., 200.),
+        ] {
+            resize(&view, at, cx);
+            let pane = cx.debug_bounds("reading-post-pane").expect("the pane");
+            let row = cx.debug_bounds("reading-actions").expect("the actions");
+            let post = match at.2 {
+                100. => px(6.5 * 19.),
+                _ => pane.size.height * 0.4,
+            };
+            let beside = px((48. + 40.) * at.2 / 100.);
+            if row.size.height + post + beside > pane.size.height {
+                continue;
+            }
+            held += 1;
+            if row.bottom() > pane.bottom() + px(0.5) {
+                wrong.push(format!("{scene} at {at:?}: {row:?} in {pane:?}"));
+            }
+        }
+    }
+    assert!(held >= 8, "only {held} have room");
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

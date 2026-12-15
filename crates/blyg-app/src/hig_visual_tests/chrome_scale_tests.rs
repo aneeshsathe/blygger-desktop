@@ -360,6 +360,60 @@ fn the_hidden_titles_blyg_is_in_the_rows_menu(cx: &mut TestAppContext) {
     }
 }
 
+/// A long address is cut, and its key stays, in either platform's spelling.
+#[gpui_kit::test]
+fn a_long_address_keeps_the_rows_menu_in_the_window(cx: &mut TestAppContext) {
+    use crate::platform_text::{Platform, spelled_as};
+    let host = "a-very-long-name-for-a-blyg-that-goes-on-and-on-and-on.blyg.example.com";
+    let menus = [
+        (CONNECTED, MORE_AT, "tb-more", "more-tools.blyg"),
+        (NO_BUTTONS, 200, "view-menu", "views.blyg"),
+    ];
+    for p in [Platform::Mac, Platform::Windows] {
+        for (config, percent, button, item) in menus {
+            let config = config.replace("blyg.example.com", host);
+            let (view, cx) = main_with(&config, cx);
+            spelled_as(p, || {
+                lay_out(&view, MIN_SIZE.0, percent, cx);
+                press(button, cx);
+                let at = bounds(cx, item);
+                let words = bounds(cx, "title-menu-words");
+                let key = bounds(cx, "title-menu-key");
+                assert!(
+                    at.left() >= px(8.) && at.right() <= px(MIN_SIZE.0 - 8.),
+                    "{p:?}, {item}: {at:?}"
+                );
+                assert!(
+                    words.right() <= key.left() && key.right() <= at.right(),
+                    "{p:?}, {item}: {words:?}, {key:?} in {at:?}"
+                );
+            });
+        }
+    }
+}
+
+/// The search's text is a point under the writing size, and the bar holds a
+/// line of it at every size of both.
+#[gpui_kit::test]
+fn the_omnibar_holds_its_text_at_every_writing_size(cx: &mut TestAppContext) {
+    let (view, cx) = main(cx);
+    for writing in [12., 19., 28., 32., 38.] {
+        for percent in [100, 200] {
+            view.update(cx, |v, _| v.prefs.font_size = writing);
+            lay_out(&view, 1100., percent, cx);
+            let bar = bounds(cx, "omnibar");
+            let text = bounds(cx, "omnibar-text");
+            assert!(
+                text.top() >= bar.top() && text.bottom() <= bar.bottom(),
+                "{writing} px at {percent}%: {text:?} in {bar:?}"
+            );
+            if percent == 100 && writing <= 28. {
+                assert_eq!(bar.size.height, px(crate::app::bars::OMNI_H));
+            }
+        }
+    }
+}
+
 /// No blyg, nothing to name.
 #[gpui_kit::test]
 fn with_no_blyg_the_rows_menu_has_only_its_tools(cx: &mut TestAppContext) {
