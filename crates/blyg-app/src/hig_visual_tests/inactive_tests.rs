@@ -409,6 +409,39 @@ fn user_theme_file() -> impl Strategy<Value = String> {
         })
 }
 
+/// Themes found by running the law below over thousands: each lost a
+/// threshold behind under Increase Contrast that it met in front, when the
+/// quiet palette was only increased.
+#[test]
+fn themes_that_lost_a_threshold_behind_keep_it() {
+    let mut bad = Vec::new();
+    for text in [
+        // Muted text on a toggle's trough: 6.16.
+        "base = dark\ncolor-bg = #576643\ncolor-accent = #9ac853\ncolor-bar = #e97d66\n\
+         color-side = #d4f384\n",
+        // Text on a chosen row (6.24) and on a page-selected one (6.78).
+        "base = dark\ncolor-bg = #845d88\ncolor-accent = #5cfd5e\ncolor-bar = #3300f2\n\
+         color-bar-ink = #558478\ncolor-side = #b673de\ncolor-side-ink = #f0d459\n\
+         color-side-accent = #739245\n",
+        // The page's selected ground gone into the page: 1.00.
+        "base = dark\ncolor-bg = #bc74af\ncolor-ink = #644f8f\ncolor-muted = #d89d3b\n\
+         color-accent = #36a20a\ncolor-sel = #3dce0c\ncolor-bar = #240d89\n\
+         color-side-ink = #95e9ef\ncolor-side-accent = #96d1e1\n",
+    ] {
+        let themes = user_themes(&[("mine", text)]);
+        assert_eq!(themes.get("mine").id, "mine", "{text}");
+        let (front, behind) = (
+            look(&themes, "mine", true, true),
+            look(&themes, "mine", true, false),
+        );
+        let lost = newly_under(&front, &behind);
+        if !lost.is_empty() {
+            bad.push(format!("{text}{}", lost.join("\n")));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n\n"));
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(96))]
 
