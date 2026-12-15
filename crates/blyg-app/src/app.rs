@@ -395,19 +395,14 @@ impl MainView {
     pub fn new(
         backend: Arc<dyn Backend>,
         fake: Option<Arc<FakeBackend>>,
-        prefs: Prefs,
+        mut prefs: Prefs,
         launched: std::time::Instant,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let omni = Self::new_omnibar(window, cx);
         let editor = Self::new_editor(window, cx);
-        let mut prefs = prefs;
-        let look = window.appearance();
-        let theme = crate::theme::resolve(&prefs, look, true, cx);
-        prefs.adopt_theme_fonts(&theme);
-        crate::theme::set_reader_theme(&theme, prefs.writing());
-        let (theme, palette) = Self::frame_theme(&prefs, look, window, cx); // chrome.rs
+        let (theme, palette) = Self::take_theme(&mut prefs, window.appearance(), window, cx);
         // --- composer ---
         let assist = {
             let (editor, backend) = (editor.clone(), backend.clone());

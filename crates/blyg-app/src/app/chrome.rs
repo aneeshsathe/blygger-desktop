@@ -204,8 +204,8 @@ impl MainView {
         window: &Window,
         cx: &App,
     ) -> (Arc<Theme>, Palette) {
-        let active = crate::theme_inactive::active(window);
-        let theme = crate::theme::resolve(prefs, appearance, active, cx);
+        let theme =
+            crate::theme::resolve(prefs, appearance, crate::theme_inactive::active(window), cx);
         let palette = theme.palette;
         (theme, palette)
     }
