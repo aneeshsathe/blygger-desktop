@@ -31,6 +31,7 @@ use crate::app::{MainView, Publish};
 use crate::composer::{Assist, AssistKey}; // --- composer ---
 use crate::prefs::{self, Prefs};
 use crate::theme::Rule;
+use crate::type_scale::{TextSize, UiText as _};
 use crate::vm;
 
 struct CaptureGlobal {
@@ -501,7 +502,7 @@ impl Render for CaptureView {
         let kbd = |k: &'static str| {
             crate::theme_ext::kbd(div(), &theme)
                 .px(px(5.))
-                .text_size(px(10.5))
+                .ui_text(TextSize::CaptionLarge)
                 .child(k)
         };
 
@@ -551,7 +552,7 @@ impl Render for CaptureView {
             .py(px(8.))
             .rule_t(&p)
             .font_family(ui_font.clone())
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .text_color(p.muted)
             .child(
                 div()
@@ -656,7 +657,7 @@ impl Render for CaptureView {
                     .flex_1()
                     .min_h_0()
                     .font_family(body_font.clone())
-                    .text_size(px(self.prefs.font_size))
+                    .content_text(self.prefs.font_size)
                     .line_height(relative(1.5))
                     .relative()
                     .child(Textarea::new(&self.editor))
@@ -674,7 +675,7 @@ impl Render for CaptureView {
                         .bg(p.sheet_ground())
                         .font_family(body_font.clone())
                         .italic()
-                        .text_size(px(22.))
+                        .ui_text(TextSize::Title1)
                         .child(msg)
                         .with_animation(
                             "done",

@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
 """Moves literal text sizes onto the type scale (HIG 01:A17).
 
-  scripts/type-scale-codemod.py <cohort>            say what it would do
-  scripts/type-scale-codemod.py <cohort> --write    do it
+  scripts/type-scale-codemod.py                     say what it would do
+  scripts/type-scale-codemod.py --write [file …]    do it
   scripts/type-scale-codemod.py --self-test
 
-A cohort is a file of crates/blyg-app/fixtures/type-scale/ (`reading-a`); its
-lines name the source files, so one cohort's run never touches another's.
+For a branch that began before text was sized on the scale: clippy refuses
+its `.text_size(…)`. With no file it takes all of crates/blyg-app/src but the
+tests. On a conflict with that move, take the branch's side and run this.
 
 It rewrites `.text_size(px(11.5))` to `.ui_text(TextSize::Label)`, only when
-the size is a bare number with a token in src/type_scale.rs, adds the `use`,
-and drops those lines from the cohort's baseline. Everything else it lists, to
-do by hand: a computed size (src/type_scale.rs says which method;
-fixtures/type-scale-computed.txt is the reviewed answer for each), a size with
-no token, a file where it can't place the `use`. A size inside another
-file-level `mod x { … }` gets the file's `use`, which the compiler will refuse.
+the size is a bare number with a token in src/type_scale.rs, and adds the
+`use`. Everything else it lists, to do by hand: a computed size
+(src/type_scale.rs says which method; fixtures/type-scale-computed.txt is the
+reviewed answer for each), a size with no token, a file where it can't place
+the `use`. A size inside another file-level `mod x { … }` gets the file's `use`, which the compiler will refuse.
 A file that takes its parent's names with `use super::*` may get the trait
 twice: clippy then calls `UiText` an unused import, and it can go.
 
-Safe to run again after a rebase. It goes when the baselines are empty.
+Safe to run again. It goes when no branch from before the move is left.
 """
 
 import pathlib
@@ -126,43 +126,33 @@ def migrate(src, by_size):
     return out, len(edits), by_hand
 
 
-def is_moved(line, files, by_size):
-    """Whether a baseline line is a literal size in one of `files`."""
-    if line.startswith("#") or not line.strip():
-        return False
-    file, key = line.split()[0], line.rsplit(" | ", 1)[0].split()[-1]
-    literal = LITERAL.fullmatch(key)
-    return file in files and bool(literal) and float(literal[1]) in by_size
+def sources():
+    """The files the scale is for: not tests, nor the scale itself."""
+    src = APP / "src"
+    for path in sorted(src.rglob("*.rs")):
+        name, parts = path.name, path.relative_to(src).parts[:-1]
+        test = name.endswith(("_tests.rs", "_e2e.rs")) or name in ("tests.rs", "test_wait.rs")
+        if not test and "tests" not in parts and name != "type_scale.rs":
+            yield path
 
 
-def run(cohort, write):
-    baseline = APP / f"fixtures/type-scale/{cohort}.txt"
-    if not baseline.is_file():
-        sys.exit(f"type-scale-codemod: no such cohort: {cohort}")
-    lines = baseline.read_text().splitlines(keepends=True)
-    files = sorted({l.split()[0] for l in lines if l.strip() and not l.startswith("#")})
-    by_size, total, left, done = tokens(), 0, 0, set()
-    for file in files:
-        path = APP / "src" / file
-        if not path.is_file():
-            print(f"{file}: gone; its baseline lines are stale")
-            continue
+def run(files, write):
+    by_size, total, left = tokens(), 0, 0
+    for path in files or sources():
+        path = pathlib.Path(path).resolve()
         # Bytes, so a file's line endings stay as they are.
-        src = path.read_bytes().decode()
-        out, moved, by_hand = migrate(src, by_size)
+        out, moved, by_hand = migrate(path.read_bytes().decode(), by_size)
         total, left = total + moved, left + len(by_hand)
+        if moved and write:
+            path.write_bytes(out.encode())
+        shown = path.relative_to(APP) if path.is_relative_to(APP) else path
         if moved:
-            done.add(file)
-            if write:
-                path.write_bytes(out.encode())
-        print(f"{file}: {moved} moved")
+            print(f"{shown}: {moved} {'moved' if write else 'to move'}")
         for line, why in by_hand:
-            print(f"  by hand, src/{file}:{line}: {why}")
-    if write:
-        baseline.write_text("".join(l for l in lines if not is_moved(l, done, by_size)))
-    print(f"{cohort}: {total} sizes {'moved' if write else 'to move'}, {left} by hand")
-    if write:
-        print("now: cargo fmt, then the by-hand list and its baseline lines")
+            print(f"{shown}:{line}: by hand, {why}")
+    print(f"{total} sizes {'moved' if write else 'to move'}, {left} by hand")
+    if write and total:
+        print("now: cargo fmt, then clippy")
 
 
 def self_test():
@@ -198,14 +188,6 @@ mod tests {
     one = "fn f() { d.text_size(px(11.)); }\n"
     for head in ["", "#[cfg(unix)]\nuse a::b;\n"]:
         assert migrate(head + one, by_size)[:2] == (head + one, 0), "no plain place for the use"
-    for line, gone in [
-        ("a.rs f px(11.5) | 2\n", True),
-        ("a.rs f px(11.*k) | 1\n", False),
-        ("a.rs f px(9.) | 1\n", False),
-        ("b.rs f px(11.) | 1\n", False),
-        ("# a.rs f px(11.) | 1\n", False),
-    ]:
-        assert is_moved(line, {"a.rs"}, by_size) is gone, line
     print("type-scale-codemod: self-test ok")
 
 
@@ -213,7 +195,8 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     if args == ["--self-test"]:
         self_test()
-    elif len(args) in (1, 2) and not args[0].startswith("-") and args[1:] in ([], ["--write"]):
-        run(args[0], bool(args[1:]))
-    else:
+    elif args and args[0].startswith("-") and args[0] != "--write":
         sys.exit(__doc__)
+    else:
+        write = args[:1] == ["--write"]
+        run(args[write:], write)

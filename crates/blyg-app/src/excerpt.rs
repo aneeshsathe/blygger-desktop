@@ -21,6 +21,7 @@ use blyg_render::{Block, Span};
 use gpui_kit::*;
 
 use crate::theme::Palette;
+use crate::type_scale::UiText as _;
 
 /// The visible characters an opening keeps before it stops taking blocks
 /// (the view clips by height as well).
@@ -181,7 +182,7 @@ pub fn view(b: &[Block], look: &Look) -> Div {
         .flex()
         .flex_col()
         .gap(px(look.size * 0.3))
-        .text_size(px(look.size))
+        .ui_text_pt(look.size)
         .line_height(px(line_h))
         .text_color(look.ink)
         .children(b.iter().map(|b| block(b, look)))
@@ -228,7 +229,7 @@ fn block(b: &Block, look: &Look) -> AnyElement {
             .into_any_element(),
         Block::Code(code) => div()
             .font_family("Menlo")
-            .text_size(px((look.size * 0.92).max(10.)))
+            .ui_text_pt(look.size * 0.92)
             .child(code.lines().next().unwrap_or("").to_string())
             .into_any_element(),
         Block::Rule => div().h(px(1.)).bg(p.line).into_any_element(),

@@ -29,6 +29,7 @@ use std::ops::Range;
 
 use super::*;
 use crate::app::studio::ViewMode;
+use crate::type_scale::{TextSize, UiText as _};
 use gpui_kit::base::input::RopeExt as _;
 
 gpui_kit::actions!(
@@ -360,7 +361,7 @@ impl MainView {
             .gap(px(6.))
             .px(px(14.))
             .font_family(self.theme.chrome_font(&self.prefs))
-            .text_size(px(10.5))
+            .ui_text(TextSize::CaptionLarge)
             .text_color(p.muted.opacity(0.8))
             .on_hover(cx.listener(|this, on: &bool, _, cx| {
                 this.focus_mode.hover = *on;

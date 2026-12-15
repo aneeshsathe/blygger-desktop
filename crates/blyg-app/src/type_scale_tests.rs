@@ -1,6 +1,6 @@
 //! The type scale (`type_scale.rs`, HIG `01:A17`): at 100% it draws what
 //! `.text_size(px(N))` drew, to the bit; at any scale nothing is below 10 pt;
-//! and two source scans that outlive the migration:
+//! and two source scans:
 //!
 //! - an interface size that isn't a token (`ui_text_pt`) and text that
 //!   doesn't follow the setting (`content_text`) are a reviewed list,
@@ -8,9 +8,7 @@
 //! - `.line_height(px(…))` doesn't grow with its text, so today's are a
 //!   baseline that only shrinks, `fixtures/type-scale-line-height.txt`.
 //!
-//! `text_floor_tests` holds the migration itself (no raw `.text_size(…)`).
-
-use std::collections::BTreeMap;
+//! That text is sized here at all is clippy's to hold (`clippy.toml`).
 
 use gpui_kit::{
     AnyElement, Context, FontWeight, IntoElement, ParentElement, Pixels, Render, Styled,
@@ -19,7 +17,7 @@ use gpui_kit::{
 
 use crate::hig_ratchet_tests::{Baseline, Measure};
 use crate::hig_scan_tests::{
-    Found, Hit, call_open, close_of, findings, hits_in, method_calls, scan_crate,
+    Found, call_open, close_of, findings, hits_in, method_calls, scan_crate,
 };
 use crate::prefs::Prefs;
 use crate::type_scale::{FLOOR_PT, TextSize, UiScale, UiText as _, apply, grown, len};
@@ -155,6 +153,7 @@ fn line(name: String, sized: impl FnOnce(gpui_kit::Div) -> gpui_kit::Div) -> Any
 const COMPUTED: &[f32] = &[4., 13.75, 15.625, 16.25, 17.5];
 
 impl Render for Specimen {
+    #[expect(clippy::disallowed_methods, reason = "what the scale is compared with")]
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let mut all = Vec::new();
         for &t in TextSize::ALL {
@@ -220,151 +219,53 @@ fn text_draws_as_text_size_did_then_follows_the_window(cx: &mut TestAppContext) 
 
 const COMPUTED_LIST: &str = include_str!("../fixtures/type-scale-computed.txt");
 const COMPUTED_PATH: &str = "crates/blyg-app/fixtures/type-scale-computed.txt";
-const ESCAPES: [&str; 2] = ["ui_text_pt", "content_text"];
 
-/// The escapes from the tokens, and the `.text_size(…)` of a computed size
-/// still to become one (keyed `unmoved`).
+/// The escapes from the tokens.
 fn computed_sizes(_orig: &[char], code: &[char]) -> Vec<Found> {
     let mut out = Vec::new();
-    for name in ESCAPES.into_iter().chain(["text_size"]) {
+    for name in ["ui_text_pt", "content_text"] {
         for dot in method_calls(code, name) {
             let open = call_open(code, dot);
-            let arg: String = code[open + 1..close_of(code, open)]
-                .iter()
-                .filter(|c| !c.is_whitespace())
-                .collect();
-            let literal = arg
-                .strip_prefix("px(")
-                .and_then(|a| a.strip_suffix(')'))
-                .is_some_and(|a| a.parse::<f32>().is_ok());
-            if name == "text_size" && literal {
-                continue;
-            }
-            let key = if name == "text_size" { "unmoved" } else { name };
+            let arg: String = code[open + 1..close_of(code, open)].iter().collect();
             out.push(Found {
                 pos: dot,
-                key: key.into(),
-                what: format!("`.{name}({arg})`"),
+                key: name.into(),
+                what: format!("`.{name}({})`", arg.trim()),
             });
         }
     }
     out
 }
 
-/// What's wrong between the reviewed `list` and the sites in `hits`. A line
-/// whose site is still a raw `.text_size(…)` in that function holds.
-fn check_computed(list: &str, hits: &[Hit]) -> Vec<String> {
-    let mut problems = Vec::new();
-    let mut listed: BTreeMap<(String, String), BTreeMap<&str, usize>> = BTreeMap::new();
-    for (n, l) in list.lines().enumerate() {
-        let l = l.trim();
-        if l.is_empty() || l.starts_with('#') {
-            continue;
-        }
-        let words: Vec<&str> = l.split_whitespace().collect();
-        let line = match words[..] {
-            [file, func, escape, "|", count] => ESCAPES
-                .into_iter()
-                .find(|e| *e == escape)
-                .zip(count.parse::<usize>().ok().filter(|c| *c > 0))
-                .map(|(e, c)| ((file.to_string(), func.to_string()), e, c)),
-            _ => None,
-        };
-        let Some((at, escape, count)) = line else {
-            problems.push(format!(
-                "{COMPUTED_PATH}:{}: want `<file> <fn> <ui_text_pt|content_text> | <count>`, got `{l}`",
-                n + 1
-            ));
-            continue;
-        };
-        if listed
-            .entry(at)
-            .or_default()
-            .insert(escape, count)
-            .is_some()
-        {
-            problems.push(format!("{COMPUTED_PATH}:{}: listed twice: `{l}`", n + 1));
-        }
-    }
-    let mut found: BTreeMap<(String, String), BTreeMap<&str, usize>> = BTreeMap::new();
-    for h in hits {
-        *found
-            .entry((h.file.clone(), h.func.clone()))
-            .or_default()
-            .entry(&h.key)
-            .or_default() += 1;
-    }
-    let none = BTreeMap::new();
-    for ((file, func), now) in &found {
-        let was = listed.get(&(file.clone(), func.clone())).unwrap_or(&none);
-        for e in ESCAPES {
-            let (now, was) = (
-                now.get(e).copied().unwrap_or(0),
-                was.get(e).copied().unwrap_or(0),
-            );
-            if now > was {
-                problems.push(format!("new: {file} {func} {e} | {now} (listed: {was})"));
-            }
-        }
-    }
-    for ((file, func), was) in &listed {
-        let now = found.get(&(file.clone(), func.clone())).unwrap_or(&none);
-        let raw = now.get("unmoved").copied().unwrap_or(0);
-        let missing: usize = was
-            .iter()
-            .map(|(e, n)| n.saturating_sub(now.get(e).copied().unwrap_or(0)))
-            .sum();
-        if missing > raw {
-            problems.push(format!(
-                "stale: {file} {func}: {missing} listed, {raw} `.text_size(…)` left to become them"
-            ));
-        }
-    }
-    problems
-}
-
 /// A size that isn't a token, or doesn't follow the setting, is reviewed.
 #[test]
 fn computed_text_sizes_are_a_reviewed_list() {
-    let problems = check_computed(COMPUTED_LIST, &scan_crate(computed_sizes));
-    assert!(
-        problems.is_empty(),
-        "text sizes that aren't on the type scale differ from {COMPUTED_PATH}:\n  {}\n\
-         Use `.ui_text(TextSize::…)` (src/type_scale.rs). `ui_text_pt` is for an interface \
+    Baseline {
+        oracle: "text sizes that aren't on the type scale (01:A17)",
+        path: COMPUTED_PATH,
+        text: COMPUTED_LIST,
+        measure: Measure::Count,
+    }
+    .assert(
+        &findings(&scan_crate(computed_sizes)),
+        "Use `.ui_text(TextSize::…)` (src/type_scale.rs). `ui_text_pt` is for an interface \
          size computed from another, `content_text` for the writing text and what derives \
-         from it: those go on the list.",
-        problems.join("\n  ")
+         from it: only those go on this list, which unlike a baseline may grow, in review.",
     );
 }
 
 #[test]
-fn an_escape_not_on_the_list_is_caught_and_a_spent_line_is_stale() {
-    let scan = |src: &str| hits_in("a.rs", src, computed_sizes);
-    let list = "a.rs f ui_text_pt | 2\n";
-    // Not migrated yet, half way, and done.
-    for src in [
-        "fn f() { a.text_size(px(11. * k)); a.text_size(px(size)); a.text_size(px(11.)); }",
-        "fn f() { a.ui_text_pt(11. * k); a.text_size(px(size)); }",
-        "fn f() { a.ui_text_pt(11. * k); a.ui_text_pt(size); a.ui_text(TextSize::Small); }",
-    ] {
-        assert_eq!(
-            check_computed(list, &scan(src)),
-            Vec::<String>::new(),
-            "{src}"
-        );
-    }
-    let wrong = |list: &str, src: &str| check_computed(list, &scan(src)).join("\n");
+fn an_escape_from_the_tokens_is_caught() {
+    let src = "fn f() { a.ui_text(TextSize::Small); b.ui_text_pt(11. * k); e.content_text(size); }";
+    let hits = hits_in("a.rs", src, computed_sizes);
+    let seen: Vec<_> = hits.iter().map(|h| (h.key.as_str(), &*h.what)).collect();
     assert_eq!(
-        wrong("", "fn f() { a.content_text(size); }"),
-        "new: a.rs f content_text | 1 (listed: 0)"
+        seen,
+        [
+            ("ui_text_pt", "`.ui_text_pt(11. * k)`"),
+            ("content_text", "`.content_text(size)`"),
+        ]
     );
-    // The other escape than the one reviewed.
-    assert!(
-        wrong(list, "fn f() { a.content_text(x); a.ui_text_pt(y); }")
-            .starts_with("new: a.rs f content_text | 1 (listed: 0)\nstale: a.rs f: 1 listed, 0")
-    );
-    assert!(wrong(list, "fn f() { a.ui_text_pt(x); }").starts_with("stale: a.rs f: 1 listed"));
-    assert!(wrong("a.rs f ui_text | 1\n", "").contains(":1: want"));
 }
 
 const LINE_HEIGHT: &str = include_str!("../fixtures/type-scale-line-height.txt");

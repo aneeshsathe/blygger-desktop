@@ -9,6 +9,7 @@ use gpui_kit::*;
 use super::vm;
 use super::{Load, RSheet};
 use crate::app::MainView;
+use crate::type_scale::{TextSize, UiText as _};
 
 impl MainView {
     // --- profiles --- pub(crate): the profile sheet's "Edit site settings…".
@@ -281,7 +282,7 @@ impl MainView {
             div()
                 .mt(px(10.))
                 .mb(px(4.))
-                .text_size(px(10.5))
+                .ui_text(TextSize::CaptionLarge)
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.muted)
                 .child(s)
@@ -398,7 +399,7 @@ impl MainView {
                     .rounded(px(self.theme.corner(7.)))
                     .border_1()
                     .border_color(if error.is_some() { p.over } else { p.line })
-                    .text_size(px(13.))
+                    .ui_text(TextSize::Body)
                     .child(gpui_kit::base::input::Textarea::new(links)),
             )
             .when_some(accept, |d, on| {

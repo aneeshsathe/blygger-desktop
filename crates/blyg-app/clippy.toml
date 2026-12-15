@@ -13,6 +13,16 @@ disallowed-methods = [
     { path = "std::env::var_os", reason = "read the environment through crate::dev_flags::get() (add a typed field to DevFlags in src/dev_flags.rs)" },
     { path = "std::env::vars", reason = "read the environment through crate::dev_flags::get() (src/dev_flags.rs)" },
     { path = "std::env::vars_os", reason = "read the environment through crate::dev_flags::get() (src/dev_flags.rs)" },
+    # 608 call sites each wrote their own size, some below 10 pt, and none
+    # could follow a setting. windows_menu.rs is checked by the Windows job.
+    { path = "gpui::Styled::text_size", reason = "size text on the type scale: .ui_text(TextSize::…) (src/type_scale.rs)" },
+    { path = "gpui::Styled::text_xs", reason = "size text on the type scale: .ui_text(TextSize::…) (src/type_scale.rs)" },
+    { path = "gpui::Styled::text_sm", reason = "size text on the type scale: .ui_text(TextSize::…) (src/type_scale.rs)" },
+    { path = "gpui::Styled::text_base", reason = "size text on the type scale: .ui_text(TextSize::…) (src/type_scale.rs)" },
+    { path = "gpui::Styled::text_lg", reason = "size text on the type scale: .ui_text(TextSize::…) (src/type_scale.rs)" },
+    { path = "gpui::Styled::text_xl", reason = "size text on the type scale: .ui_text(TextSize::…) (src/type_scale.rs)" },
+    { path = "gpui::Styled::text_2xl", reason = "size text on the type scale: .ui_text(TextSize::…) (src/type_scale.rs)" },
+    { path = "gpui::Styled::text_3xl", reason = "size text on the type scale: .ui_text(TextSize::…) (src/type_scale.rs)" },
 ]
 
 disallowed-types = [

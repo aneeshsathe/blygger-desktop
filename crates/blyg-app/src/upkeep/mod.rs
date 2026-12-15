@@ -22,6 +22,7 @@ use std::collections::HashSet;
 
 use super::*;
 use crate::scenes::Scene;
+use crate::type_scale::{TextSize, UiText as _};
 
 pub(crate) mod alt;
 pub(crate) mod diff;
@@ -217,7 +218,7 @@ impl MainView {
             .flex_none()
             .px(px(8.))
             .py(px(2.))
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .font_weight(FontWeight::MEDIUM)
             .when(enabled, |d| {
                 d.cursor_pointer()
@@ -232,7 +233,7 @@ impl MainView {
     pub(crate) fn upkeep_note(&self, s: impl Into<SharedString>) -> AnyElement {
         div()
             .py(px(6.))
-            .text_size(px(12.5))
+            .ui_text(TextSize::CalloutLarge)
             .line_height(relative(1.45))
             .text_color(self.palette.muted)
             .child(s.into())

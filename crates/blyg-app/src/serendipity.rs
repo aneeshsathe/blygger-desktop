@@ -17,6 +17,7 @@
 //! A child module of `app`; `app.rs` and `new_post.rs` keep small hooks
 //! marked `// --- serendipity ---`.
 
+use crate::type_scale::{TextSize, UiText as _};
 use std::collections::{BTreeMap, HashSet};
 
 use blyg_core::{ReadingItem, Status};
@@ -507,7 +508,7 @@ impl MainView {
                 .child(
                     crate::theme_ext::kbd(div(), theme)
                         .px(px(5.))
-                        .text_size(px(10.5))
+                        .ui_text(TextSize::CaptionLarge)
                         .child(k),
                 )
                 .child(label)
@@ -531,7 +532,7 @@ impl MainView {
             .child(
                 div()
                     .font_family(self.theme.chrome_font(&self.prefs))
-                    .text_size(px(10.5))
+                    .ui_text(TextSize::CaptionLarge)
                     .child(heading(c)),
             )
             .child(
@@ -544,7 +545,7 @@ impl MainView {
             .child(
                 div()
                     .font_family(self.theme.chrome_font(&self.prefs))
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .child(why(c, self.now)),
             )
             .child(
@@ -554,7 +555,7 @@ impl MainView {
                     .flex_wrap()
                     .gap(px(12.))
                     .font_family(self.theme.chrome_font(&self.prefs))
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .child(key("q", "quote"))
                     .child(key("l", "link"))
                     .child(key("o", "open"))

@@ -13,6 +13,10 @@ struct Host {
 }
 
 impl Render for Host {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "an integration test can't reach the app's type scale"
+    )]
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()
             .w(px(700.))

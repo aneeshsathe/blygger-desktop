@@ -27,7 +27,8 @@ use super::stream_vm::ReadMode;
 use super::{RSheet, View};
 use crate::a11y::{A11y as _, PadHitTarget as _};
 use crate::app::MainView;
-use crate::theme::Rule; // --- themes --- dividers
+use crate::theme::Rule;
+use crate::type_scale::{TextSize, UiText as _}; // --- themes --- dividers
 
 gpui_kit::actions!(blygger, [ToggleSources, NewFolder, CheckFeeds, MarkAllRead]);
 
@@ -208,7 +209,7 @@ impl Render for DragChip {
             .bg(crate::theme_ext::drag_chip_ground())
             .text_color(gpui_kit::white())
             .font_family("Inter")
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .child(self.0.clone())
     }
 }
@@ -1432,7 +1433,7 @@ impl MainView {
             .font_family(self.chrome())
             .child(
                 div()
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.ink)
                     .truncate()
@@ -1442,7 +1443,7 @@ impl MainView {
                 div()
                     .id("list-source-sync")
                     .debug_selector(|| "list-source-sync".into())
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .text_color(p.muted)
                     .line_height(relative(1.35))
                     .child(note)
@@ -1474,7 +1475,7 @@ impl MainView {
             .text_color(p.ink)
             .rule_r(&p)
             .font_family(self.prefs.ui().family)
-            .text_size(px(12.5))
+            .ui_text(TextSize::CalloutLarge)
             // --- themes --- the sidebar's ground (strata, moss, waves…)
             // behind the rows, as on the posts list.
             .children(crate::ornament::sidebar_ground(&self.theme))
@@ -1516,7 +1517,7 @@ impl MainView {
             // A private, reader-local number, muted (never social).
             div()
                 .flex_none()
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .text_color(p.muted)
                 .when(n > 0, |d| d.child(n.to_string()))
         };
@@ -1554,7 +1555,7 @@ impl MainView {
                     .px(px(14.))
                     .pt(px(12.))
                     .pb(px(3.))
-                    .text_size(px(10.5))
+                    .ui_text(TextSize::CaptionLarge)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.muted)
                     .child(h.to_uppercase())
@@ -1788,7 +1789,7 @@ impl MainView {
                         let id = folder.id.clone();
                         move || format!("src-disclose-{id}")
                     })
-                    .text_size(px(10.))
+                    .ui_text(TextSize::Caption)
                     .text_color(p.muted)
                     .child(if expanded { "▾" } else { "▸" })
                     // Padded, not blocking: the row keeps its right-click,
@@ -1925,7 +1926,7 @@ impl MainView {
             .flex()
             .items_center()
             .justify_center()
-            .text_size(px(10.))
+            .ui_text(TextSize::Caption)
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(p.muted)
             .child(sources_vm::letter(&sub.title, &sub.origin))
@@ -1995,7 +1996,7 @@ impl MainView {
                         div()
                             .flex_none()
                             .pl(px(16.))
-                            .text_size(px(11.5))
+                            .ui_text(TextSize::Label)
                             .opacity(0.6)
                             .child(key),
                     )
@@ -2021,7 +2022,7 @@ impl MainView {
                 inset: false,
             }])
             .font_family(self.prefs.ui().family)
-            .text_size(px(12.5))
+            .ui_text(TextSize::CalloutLarge)
             .text_color(p.ink)
             .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                 this.reading.src_menu = None;

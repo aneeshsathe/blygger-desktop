@@ -37,6 +37,7 @@ use gpui_kit::*;
 use super::vm::{self, Key};
 use super::{Load, View};
 use crate::app::MainView;
+use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(blygger, [ReplyToPost, QuotePost, LinkToPost]);
 
@@ -499,7 +500,7 @@ impl MainView {
                 .pt(px(10.))
                 .pb(px(4.))
                 .font_family(self.chrome())
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .child(format!("Your post · v{} ·", row.version))
                 .children(chips)

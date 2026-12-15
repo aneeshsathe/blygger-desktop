@@ -28,6 +28,7 @@ use gpui_kit::*;
 use super::Load;
 use super::vm::Key;
 use crate::app::MainView;
+use crate::type_scale::{TextSize, UiText as _};
 
 /// The heading over a summary.
 pub const SUMMARY_HEADING: &str = "Changes so far";
@@ -253,7 +254,7 @@ impl MainView {
             .border_l_2()
             .border_color(p.line)
             .font_family(self.chrome())
-            .text_size(px(12.))
+            .ui_text(TextSize::Callout)
             .text_color(p.muted)
             .flex()
             .flex_col()
@@ -286,12 +287,12 @@ impl MainView {
                                             .rounded(px(4.))
                                             .border_1()
                                             .border_color(p.line)
-                                            .text_size(px(10.5))
+                                            .ui_text(TextSize::CaptionLarge)
                                             .child("AI summary"),
                                     ),
                             )
                             .child(div().text_color(p.ink).child(s.summary.clone()))
-                            .child(div().italic().text_size(px(11.)).child(label))
+                            .child(div().italic().ui_text(TextSize::Small).child(label))
                     }
                     other => {
                         let why = match other {
@@ -372,7 +373,12 @@ impl MainView {
                         },
                         title,
                     )
-                    .child(div().text_size(px(11.)).text_color(p.muted).child(title))
+                    .child(
+                        div()
+                            .ui_text(TextSize::Small)
+                            .text_color(p.muted)
+                            .child(title),
+                    )
                     .children(ChangelogDisplay::ALL.into_iter().map(|d| {
                         let id = format!(
                             "changelog-{}-{}",
@@ -400,19 +406,19 @@ impl MainView {
             }
             Load::Unavailable => div()
                 .pt(px(4.))
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .child("Your blyg needs blygger-studio 0.58 or later to show more of a changelog.")
                 .into_any_element(),
             Load::Failed(e) => div()
                 .pt(px(4.))
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .child(format!("Couldn't read your blyg's changelog settings: {e}"))
                 .into_any_element(),
             _ => div()
                 .pt(px(4.))
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .child("Reading your blyg's settings…")
                 .into_any_element(),

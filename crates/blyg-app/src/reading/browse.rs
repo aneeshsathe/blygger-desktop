@@ -26,6 +26,7 @@
 
 use crate::a11y::GrowHit as _;
 use crate::a11y::HitTarget as _;
+use crate::type_scale::{TextSize, UiText as _};
 use std::collections::{HashMap, HashSet};
 
 use blyg_core::browse::{BrowseStep, BrowseVia, ItemRef, NewBrowseStep};
@@ -802,7 +803,7 @@ impl MainView {
             .mb(px(8.))
             .pr(px(48.)) // the stream pane's "✕ esc"
             .font_family(self.chrome())
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .text_color(p.muted)
             .child(
                 // --- a11y --- a button, disabled at the walk's start.
@@ -920,7 +921,7 @@ impl MainView {
             .py(px(6.))
             .rounded(px(self.theme.corner(7.)))
             .font_family(self.chrome())
-            .text_size(px(12.5))
+            .ui_text(TextSize::CalloutLarge)
             .bg(p.notice_bg)
             .text_color(p.notice);
         if followed {
@@ -951,7 +952,12 @@ impl MainView {
                             })),
                     ),
             )
-            .child(div().text_size(px(11.5)).opacity(0.85).child(PEEK_NOTE))
+            .child(
+                div()
+                    .ui_text(TextSize::Label)
+                    .opacity(0.85)
+                    .child(PEEK_NOTE),
+            )
             .into_any_element(),
         )
     }
@@ -1011,7 +1017,7 @@ impl MainView {
             div()
                 .mt(px(12.))
                 .mb(px(4.))
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .text_color(p.muted)
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(s)
@@ -1033,70 +1039,73 @@ impl MainView {
                         }))
                 }))
         });
-        let earlier: AnyElement = match &b.history {
-            Load::Ready(steps) if steps.is_empty() => div()
-                .italic()
-                .text_color(p.muted)
-                .child(HISTORY_EMPTY)
-                .into_any_element(),
-            Load::Ready(steps) => div()
-                .flex()
-                .flex_col()
-                .gap(px(10.))
-                .children(walks(steps).into_iter().map(|w| {
-                    let now = b.trail.id.as_deref() == Some(w.trail.as_str());
-                    div()
-                        .child(div().text_size(px(11.)).text_color(p.muted).child(format!(
-                            "{} · {} opened{}",
-                            crate::vm::relative_time(&w.at, self.now),
-                            w.opened,
-                            if now { " · now" } else { "" }
-                        )))
-                        .children(w.rows.into_iter().map(|r| {
-                            let s = r.step;
-                            let lead = if s.via == BrowseVia::Back {
-                                "↩"
-                            } else {
-                                "↳"
-                            };
-                            let (o, i) = (s.origin.clone(), s.remote_id.clone());
-                            row(
-                                ElementId::from(("browse.step", s.id as usize)),
-                                r.depth,
-                                lead,
-                                label(s.title.as_deref().unwrap_or(""), &s.remote_id),
-                            )
-                            .child(
-                                div()
-                                    .flex_none()
-                                    .text_size(px(10.5))
-                                    .text_color(p.muted)
-                                    .child(via_word(s.via)),
-                            )
-                            .on_click(cx.listener(
-                                move |this, _, window, cx| {
-                                    this.browse_follow(
-                                        BrowseVia::Link,
-                                        o.clone(),
-                                        i.clone(),
-                                        None,
-                                        window,
-                                        cx,
-                                    )
-                                },
+        let earlier: AnyElement =
+            match &b.history {
+                Load::Ready(steps) if steps.is_empty() => div()
+                    .italic()
+                    .text_color(p.muted)
+                    .child(HISTORY_EMPTY)
+                    .into_any_element(),
+                Load::Ready(steps) => div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(10.))
+                    .children(walks(steps).into_iter().map(|w| {
+                        let now = b.trail.id.as_deref() == Some(w.trail.as_str());
+                        div()
+                            .child(div().ui_text(TextSize::Small).text_color(p.muted).child(
+                                format!(
+                                    "{} · {} opened{}",
+                                    crate::vm::relative_time(&w.at, self.now),
+                                    w.opened,
+                                    if now { " · now" } else { "" }
+                                ),
                             ))
-                        }))
-                }))
-                .into_any_element(),
-            Load::Failed(e) => div()
-                .text_color(p.muted)
-                .child(format!("Couldn't load the history: {e}"))
-                .into_any_element(),
-            _ => div()
-                .text_color(p.muted)
-                .child("loading…")
-                .into_any_element(),
-        };
+                            .children(w.rows.into_iter().map(|r| {
+                                let s = r.step;
+                                let lead = if s.via == BrowseVia::Back {
+                                    "↩"
+                                } else {
+                                    "↳"
+                                };
+                                let (o, i) = (s.origin.clone(), s.remote_id.clone());
+                                row(
+                                    ElementId::from(("browse.step", s.id as usize)),
+                                    r.depth,
+                                    lead,
+                                    label(s.title.as_deref().unwrap_or(""), &s.remote_id),
+                                )
+                                .child(
+                                    div()
+                                        .flex_none()
+                                        .ui_text(TextSize::CaptionLarge)
+                                        .text_color(p.muted)
+                                        .child(via_word(s.via)),
+                                )
+                                .on_click(cx.listener(
+                                    move |this, _, window, cx| {
+                                        this.browse_follow(
+                                            BrowseVia::Link,
+                                            o.clone(),
+                                            i.clone(),
+                                            None,
+                                            window,
+                                            cx,
+                                        )
+                                    },
+                                ))
+                            }))
+                    }))
+                    .into_any_element(),
+                Load::Failed(e) => div()
+                    .text_color(p.muted)
+                    .child(format!("Couldn't load the history: {e}"))
+                    .into_any_element(),
+                _ => div()
+                    .text_color(p.muted)
+                    .child("loading…")
+                    .into_any_element(),
+            };
         let has_rows = matches!(&b.history, Load::Ready(s) if !s.is_empty());
         crate::a11y::group("browse.history-pane", HISTORY_TITLE)
             .debug_selector(|| "browse-history".into())
@@ -1108,7 +1117,7 @@ impl MainView {
             .flex_col()
             .rule_l(&p)
             .font_family(self.chrome())
-            .text_size(px(12.))
+            .ui_text(TextSize::Callout)
             .child(
                 div()
                     .flex_none()
@@ -1124,7 +1133,7 @@ impl MainView {
                                 div()
                                     .flex_1()
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .text_size(px(13.))
+                                    .ui_text(TextSize::Body)
                                     .child(HISTORY_TITLE),
                             )
                             .child(
@@ -1144,7 +1153,7 @@ impl MainView {
                     .child(
                         div()
                             .mt(px(2.))
-                            .text_size(px(11.))
+                            .ui_text(TextSize::Small)
                             .text_color(p.muted)
                             .child(HISTORY_PRIVATE),
                     ),

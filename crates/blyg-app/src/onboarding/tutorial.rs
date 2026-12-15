@@ -11,6 +11,7 @@
 //! step shows a blank sample page, so no web page is loaded.
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -2098,7 +2099,7 @@ impl MainView {
                 .border_color(p.edge())
                 .text_color(p.ink)
                 .font_weight(FontWeight::MEDIUM)
-                .text_size(px(12.))
+                .ui_text(TextSize::Callout)
                 .child(k)
         };
         let link = |id: &'static str, name: &'static str, label: String| {
@@ -2185,13 +2186,13 @@ impl MainView {
             .px(px(16.))
             .py(px(13.))
             .font_family(SharedString::from(self.prefs.ui().family))
-            .text_size(px(12.5))
+            .ui_text(TextSize::CalloutLarge)
             .child(
                 div()
                     .flex()
                     .items_center()
                     .gap(px(10.))
-                    .text_size(px(10.5))
+                    .ui_text(TextSize::CaptionLarge)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.muted)
                     .child(div().min_w_0().flex_1().truncate().child(format!(
@@ -2222,7 +2223,7 @@ impl MainView {
                 div()
                     .mt(px(5.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(15.))
+                    .ui_text(TextSize::Title3)
                     .child(title),
             )
             .child(
@@ -2241,7 +2242,7 @@ impl MainView {
                 d.child(
                     div()
                         .mt(px(5.))
-                        .text_size(px(11.5))
+                        .ui_text(TextSize::Label)
                         .text_color(p.muted)
                         .child(format!("or click “{b}” in the toolbar ↑")),
                 )
@@ -2260,7 +2261,7 @@ impl MainView {
                             .flex()
                             .items_center()
                             .gap(px(6.))
-                            .text_size(px(11.5))
+                            .ui_text(TextSize::Label)
                             .text_color(p.muted)
                             .child(div().flex_1())
                             .when(pos > 0 && !end_card, |d| {
@@ -2410,10 +2411,10 @@ impl MainView {
             .px(px(20.))
             .py(px(16.))
             .font_family(SharedString::from(self.prefs.ui().family))
-            .text_size(px(13.))
+            .ui_text(TextSize::Body)
             .child(
                 div()
-                    .text_size(px(10.5))
+                    .ui_text(TextSize::CaptionLarge)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.muted)
                     .child("UPDATED"),
@@ -2422,7 +2423,7 @@ impl MainView {
                 div()
                     .mt(px(4.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(17.))
+                    .ui_text(TextSize::Title2)
                     .child(format!("What's new in Burrow {version}")),
             )
             .child(
@@ -2454,7 +2455,7 @@ impl MainView {
                     .flex_wrap()
                     .items_center()
                     .gap(px(8.))
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .child(
                         button(
                             "whats.new-skip",
@@ -2583,7 +2584,7 @@ impl MainView {
                         .border_color(p.edge())
                         .text_color(p.ink)
                         .font_weight(FontWeight::MEDIUM)
-                        .text_size(px(11.5))
+                        .ui_text(TextSize::Label)
                         .child(k)
                 }))
                 .child(
@@ -2606,7 +2607,7 @@ impl MainView {
                                 )
                                 .child(
                                     div()
-                                        .text_size(px(11.))
+                                        .ui_text(TextSize::Small)
                                         .text_color(if ticked { p.green_text() } else { p.muted })
                                         .child(if ticked {
                                             format!("✓ {count} steps")
@@ -2618,7 +2619,7 @@ impl MainView {
                         .when(!compact, |d| {
                             d.child(
                                 div()
-                                    .text_size(px(11.5))
+                                    .ui_text(TextSize::Label)
                                     .text_color(p.muted)
                                     .truncate()
                                     .child(tour.blurb),
@@ -2695,10 +2696,10 @@ impl MainView {
             .px(px(20.))
             .py(px(16.))
             .font_family(SharedString::from(self.prefs.ui().family))
-            .text_size(px(13.))
+            .ui_text(TextSize::Body)
             .child(
                 div()
-                    .text_size(px(10.5))
+                    .ui_text(TextSize::CaptionLarge)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.muted)
                     .child("TOURS · SAMPLE DATA"),
@@ -2707,7 +2708,7 @@ impl MainView {
                 div()
                     .mt(px(4.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(17.))
+                    .ui_text(TextSize::Title2)
                     .child("Take a tour"),
             )
             .child(
@@ -2729,7 +2730,7 @@ impl MainView {
                     .rule_t(&p)
                     .flex()
                     .items_center()
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .child(
                         crate::a11y::button("tour.skip", "Skip")
                             .px(px(11.))
