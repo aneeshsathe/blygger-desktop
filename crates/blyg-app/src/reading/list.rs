@@ -1438,6 +1438,13 @@ impl MainView {
             .min_h_0()
             .flex()
             .flex_col()
+            // What is over and under the post can be taller than a low
+            // window's pane: it scrolls, and stays off the bar below. (Its
+            // clip reaches over the pane's room for the ring, as its row
+            // did: in a pane this narrow a button can need it.)
+            .overflow_y_scroll()
+            .mr(px(-crate::a11y::RING_W))
+            .pr(px(crate::a11y::RING_W))
             .pt(px(14.))
             // --- browse --- ‹ back, the breadcrumb, history.
             .child(

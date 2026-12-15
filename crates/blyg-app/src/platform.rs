@@ -145,12 +145,16 @@ pub fn set_dock_icon_unless_bundled() {
 
 /// Windows has no menu bar: a "Menu" button in the title strip instead
 /// (`windows_menu`). Nothing elsewhere.
-pub fn menu_button(p: crate::theme::Palette, cx: &gpui_kit::App) -> Option<gpui_kit::AnyElement> {
+pub fn menu_button(
+    p: crate::theme::Palette,
+    window: &gpui_kit::Window,
+    cx: &gpui_kit::App,
+) -> Option<gpui_kit::AnyElement> {
     #[cfg(target_os = "windows")]
-    return Some(crate::windows_menu::button(p, cx));
+    return Some(crate::windows_menu::button(p, window, cx));
     #[cfg(not(target_os = "windows"))]
     {
-        let _ = (p, cx);
+        let _ = (p, window, cx);
         None
     }
 }
@@ -231,17 +235,16 @@ pub fn held_link_modifiers() -> Option<(bool, bool)> {
     None
 }
 
-/// Whether the Windows Menu button's panel is open (never, elsewhere): a
-/// native view under it (the browser pane) is hidden meanwhile, since a
-/// child window paints above everything GPUI draws.
+/// Whether a menu of the title row is open, one of its own (`title_menu`)
+/// or the Windows Menu button's panel: a native view under it (the browser pane)
+/// is hidden meanwhile, since a child window paints above everything GPUI
+/// draws.
 pub fn menu_open(cx: &gpui_kit::App) -> bool {
     #[cfg(target_os = "windows")]
-    return crate::windows_menu::is_open(cx);
-    #[cfg(not(target_os = "windows"))]
-    {
-        let _ = cx;
-        false
+    if crate::windows_menu::is_open(cx) {
+        return true;
     }
+    crate::app::toolbar::title_menu::is_open(cx)
 }
 
 /// Window › Bring All to Front: AppKit's `arrangeInFront:`, which GPUI has

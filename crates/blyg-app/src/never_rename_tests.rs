@@ -180,6 +180,7 @@ fn env_var_names() {
         "BLYGGER_TEST_TOKEN",
         "BLYGGER_THEME",
         "BLYGGER_TIMING",
+        "BLYGGER_UI_SCALE",
         "BLYGGER_UPDATE_DOCS",
         "BLYGGER_UPDATE_PUBKEY",
         "BLYGGER_UPDATE_SMOKE",

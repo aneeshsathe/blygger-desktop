@@ -698,7 +698,7 @@ impl MainView {
             crate::a11y::button(id, name).map(|d| chrome_style(d, &p, sel, label, enabled, tip))
         };
         let chrome = crate::a11y::toolbar("site-view.chrome", "The post's page")
-            .map(|d| chrome_bar_style(d, &p, pg))
+            .map(|d| chrome_bar_style(d, &p, self.page_bar_h(), pg))
             .when(stream, |d| d.pr(px(64.)))
             // Clicks on the chrome take the keyboard back from the page.
             .on_mouse_down(

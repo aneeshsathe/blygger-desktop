@@ -27,7 +27,7 @@ use crate::app::reading::View;
 use crate::app::reading::stream_vm::{self, ReadMode};
 use crate::app::scratch::MakeDraft;
 use crate::app::studio::{ViewMode, ViewSplit, ViewStudio, ViewWrite};
-use crate::app::{MainView, Mode as EditMode, OMNI_H, Publish, STATUS_H, TITLEBAR_H, ToggleKind};
+use crate::app::{MainView, Mode as EditMode, Publish, ToggleKind};
 use crate::connection::{Connection, Mode, SwitchBackend};
 use crate::fake::FakeBackend;
 use crate::theme::Rule; // --- themes --- dividers
@@ -1646,9 +1646,9 @@ impl MainView {
         let (full, h) = (f32::from(vp.width), f32::from(vp.height));
         // --- side --- the screens fit left of the docked drawers and tabs.
         let w = self.tutorial_content_w(full);
-        let top = TITLEBAR_H;
-        let body_top = top + OMNI_H;
-        let body_h = (h - STATUS_H - body_top).max(0.);
+        let top = self.titlebar_h();
+        let body_top = top + self.omni_h();
+        let body_h = (h - self.status_h() - body_top).max(0.);
         let view = self.studio.view;
         let (show_list, show_preview) = (view.list_visible(), view.preview_visible());
         let stacked = self.prefs.layout == crate::prefs::LayoutPref::Stacked;
@@ -1677,15 +1677,20 @@ impl MainView {
         };
         Some(match region {
             Region::Whole => return None,
-            Region::Omnibar => (0., top, w, OMNI_H),
+            Region::Omnibar => (0., top, w, self.omni_h()),
             Region::Search => match list {
-                Some((_, _, lw, lh)) if !stacked => (0., top, lw, OMNI_H + lh),
-                Some((_, _, _, lh)) => (0., top, w, OMNI_H + lh),
-                None => (0., top, w, OMNI_H),
+                Some((_, _, lw, lh)) if !stacked => (0., top, lw, self.omni_h() + lh),
+                Some((_, _, _, lh)) => (0., top, w, self.omni_h() + lh),
+                None => (0., top, w, self.omni_h()),
             },
             Region::List => list?,
             Region::Editor => editor,
-            Region::Counter => (0., h - STATUS_H, 230., STATUS_H),
+            Region::Counter => (
+                0.,
+                h - self.status_h(),
+                230. * self.prefs.ui_scale.get(),
+                self.status_h(),
+            ),
             Region::Sheet => ((full - 468.) / 2., top, 468., 132.),
             Region::NotesDrawer => {
                 if !self.notes.drawn() {
@@ -1696,20 +1701,20 @@ impl MainView {
                     w + self.nearby.dock_w,
                     top,
                     nw.min(full),
-                    h - top - STATUS_H,
+                    h - top - self.status_h(),
                 )
             }
             Region::ScreenHeader => {
                 if self.reading.view == View::Posts {
                     return None;
                 }
-                (0., top, w, OMNI_H)
+                (0., top, w, self.omni_h())
             }
             Region::MacroRun => {
                 if let Some([_, chrome]) = self.browser_rects(full, h) {
                     chrome
                 } else if self.browser.automation.folded_run(self.browser.open) {
-                    (0., h - STATUS_H, full, STATUS_H)
+                    (0., h - self.status_h(), full, self.status_h())
                 } else {
                     return None;
                 }
@@ -1804,15 +1809,16 @@ impl MainView {
             return None;
         }
         // Below the screen header, above the compose box.
-        let top = TITLEBAR_H + OMNI_H;
-        let body_h = (h - STATUS_H - top - self.tutorial_compose_h()).max(0.);
+        let top = self.titlebar_h() + self.omni_h();
+        let body_h = (h - self.status_h() - top - self.tutorial_compose_h()).max(0.);
         let stream = self.reading.mode == ReadMode::Stream;
         // The Stream | Reader toggle, at the header's right end.
+        let toggle_w = TOGGLE_W * self.prefs.ui_scale.get();
         let toggle = (
-            (w - 14. - TOGGLE_W - 4.).max(0.),
-            TITLEBAR_H + 4.,
-            TOGGLE_W + 8.,
-            OMNI_H - 8.,
+            (w - 14. - toggle_w - 4.).max(0.),
+            self.titlebar_h() + 4.,
+            toggle_w + 8.,
+            self.omni_h() - 8.,
         );
         let sources_w = if self.reading.sources_open {
             self.reading.sources_w
@@ -1954,9 +1960,13 @@ impl MainView {
             let pw = stream_pane_w(w);
             v.push((
                 w - pw,
-                TITLEBAR_H + OMNI_H,
+                self.titlebar_h() + self.omni_h(),
                 pw,
-                (h - STATUS_H - TITLEBAR_H - OMNI_H - self.tutorial_compose_h()).max(0.),
+                (h - self.status_h()
+                    - self.titlebar_h()
+                    - self.omni_h()
+                    - self.tutorial_compose_h())
+                .max(0.),
             ));
         }
         v
@@ -2054,7 +2064,9 @@ impl MainView {
             let ring = self
                 .tutorial_ring(step.region, window, cx)
                 .filter(|_| !preview);
-            match card_corner(ring, &web, w, h, card_h_for(caption.chars().count())) {
+            let bars = (self.titlebar_h(), self.status_h());
+            let card_h = card_h_for(caption.chars().count());
+            match card_corner(ring, &web, (w, h), bars, card_h) {
                 Corner::BottomLeft if lineage => Corner::BottomRight,
                 c => c,
             }
@@ -2167,10 +2179,10 @@ impl MainView {
                 Corner::BottomAt(x) => d.left(px(x)),
             })
             .map(|d| match corner {
-                Corner::TopLeft | Corner::TopRight => d.top(px(CARD_TOP)),
+                Corner::TopLeft | Corner::TopRight => d.top(px(self.titlebar_h() + CARD_GAP)),
                 // Above the compose box when the step is about it.
                 Corner::BottomLeft | Corner::BottomRight | Corner::BottomAt(_) => {
-                    d.bottom(px(STATUS_H
+                    d.bottom(px(self.status_h()
                         + 14.
                         + if step.region == Region::Compose {
                             self.tutorial_compose_h()
@@ -2834,7 +2846,7 @@ pub(crate) enum Corner {
 }
 
 /// The card's gap below the title bar, at the top corners.
-const CARD_TOP: f32 = crate::app::TITLEBAR_H + 40.;
+const CARD_GAP: f32 = 40.;
 
 /// The place for a card `card_h` tall in a `w` × `h` window, clear of the
 /// step's ring and of every web view in `web` (one draws over the card):
@@ -2843,17 +2855,24 @@ const CARD_TOP: f32 = crate::app::TITLEBAR_H + 40.;
 /// ring at the bottom (ux 0.30: with the reader up, a ring down the left
 /// side left no corner). Nowhere clear: bottom left, which the reader
 /// keeps clear of.
-pub(crate) fn card_corner(ring: Option<Rect>, web: &[Rect], w: f32, h: f32, card_h: f32) -> Corner {
+pub(crate) fn card_corner(
+    ring: Option<Rect>,
+    web: &[Rect],
+    (w, h): (f32, f32),
+    (titlebar, status): (f32, f32),
+    card_h: f32,
+) -> Corner {
     let Some(ring) = ring else {
         return Corner::BottomLeft;
     };
     let card_w = CARD_W.min(w * 0.9);
-    let bottom = h - STATUS_H - 14. - card_h;
+    let top = titlebar + CARD_GAP;
+    let bottom = h - status - 14. - card_h;
     let at = |c: Corner| match c {
         Corner::BottomLeft => (CARD_LEFT, bottom, card_w, card_h),
         Corner::BottomRight => (w - CARD_LEFT - card_w, bottom, card_w, card_h),
-        Corner::TopRight => (w - CARD_LEFT - card_w, CARD_TOP, card_w, card_h),
-        Corner::TopLeft => (CARD_LEFT, CARD_TOP, card_w, card_h),
+        Corner::TopRight => (w - CARD_LEFT - card_w, top, card_w, card_h),
+        Corner::TopLeft => (CARD_LEFT, top, card_w, card_h),
         Corner::BottomAt(x) => (x, bottom, card_w, card_h),
     };
     let beside = ring.0 + ring.2 + CARD_LEFT;

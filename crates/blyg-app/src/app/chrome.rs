@@ -39,6 +39,19 @@ const TOAST_GAP: f32 = 8.;
 /// Spelled the same on both platforms, so it needs no `platform_text`.
 pub(crate) const STICKY_DISMISS: &str = "Click or press esc to dismiss";
 
+/// Words of the status bar that are cut short, all of them before anything
+/// that can be pressed, where the window has no room for the line.
+pub(super) fn gives_way<E: Styled>(mut words: E) -> E {
+    words.style().flex_shrink = Some(1000.);
+    words.min_w_0()
+}
+
+/// Cut with "…" where there's no room. It clips a point clear of the words
+/// on each side, which a letter's soft edge can cross, and moves nothing.
+pub(super) fn cut_short<E: Styled>(words: E) -> E {
+    words.truncate().px(px(1.)).mx(px(-1.))
+}
+
 impl MainView {
     pub(super) fn show_toast(
         &mut self,
@@ -258,7 +271,7 @@ impl MainView {
                 d.window_control_area(WindowControlArea::Drag)
             })
             .debug_selector(|| "titlebar".into())
-            .h(px(TITLEBAR_H))
+            .h(px(self.titlebar_h()))
             .flex_none()
             .relative()
             .overflow_hidden()
@@ -404,7 +417,7 @@ impl MainView {
         let (count, level) = vm::counter(kind, chars);
         let banner = vm::banner(kind, chars);
 
-        let dot_el = div().size(px(7.)).rounded_full().bg(dot_color);
+        let dot_el = div().size(px(7.)).flex_none().rounded_full().bg(dot_color);
         // Syncing, the dot breathes. Under Reduce Motion it holds still in
         // the busy colour, which it takes at once (`delight_dot` cuts).
         let dot_el = if dot == vm::SyncDot::Busy {
@@ -428,7 +441,7 @@ impl MainView {
         let bar = div()
             .id("status")
             .debug_selector(|| "status".into())
-            .h(px(STATUS_H))
+            .h(px(self.status_h()))
             .flex_none()
             .relative()
             .flex()
@@ -457,20 +470,23 @@ impl MainView {
                 // --- delight --- the counter's colour eases.
                 // --- a11y --- said in words, when a screen reader goes to it.
                 .child(
-                    crate::a11y::text("status.count", vm::counter_words(item.kind, chars)).child(
-                        self.delight_counter(
-                            div()
-                                .when(level == vm::Level::Over, |d| {
-                                    d.font_weight(FontWeight::SEMIBOLD)
-                                })
-                                .child(count),
-                            match level {
-                                vm::Level::Warn => self.palette.on_status_text(p.warn),
-                                vm::Level::Over => self.palette.on_status_text(p.over),
-                                _ => p.muted,
-                            },
+                    crate::a11y::text("status.count", vm::counter_words(item.kind, chars))
+                        .map(gives_way)
+                        .child(
+                            self.delight_counter(
+                                div()
+                                    .map(cut_short)
+                                    .when(level == vm::Level::Over, |d| {
+                                        d.font_weight(FontWeight::SEMIBOLD)
+                                    })
+                                    .child(count),
+                                match level {
+                                    vm::Level::Warn => self.palette.on_status_text(p.warn),
+                                    vm::Level::Over => self.palette.on_status_text(p.over),
+                                    _ => p.muted,
+                                },
+                            ),
                         ),
-                    ),
                 )
             })
             // --- full editor ---
@@ -478,10 +494,11 @@ impl MainView {
             .child(
                 div()
                     .flex_1()
+                    .min_w_0()
                     .flex()
                     .justify_center()
                     .text_color(self.palette.on_status_text(p.over))
-                    .children(banner),
+                    .children(banner.map(|b| div().min_w_0().map(cut_short).child(b))),
             )
             .children(screen.to_read.map(|t| div().id("to-read").child(t)))
             .children(self.render_server_notice())
@@ -517,8 +534,9 @@ impl MainView {
                 .flex()
                 .items_center()
                 .gap(px(6.))
+                .map(gives_way)
                 .child(dot_el)
-                .child(sync_text),
+                .child(div().map(cut_short).child(sync_text)),
             )
             // --- conflicts --- an item still in conflict says so, and a
             // click shows the resolve sheet again (issue #52).
@@ -526,6 +544,8 @@ impl MainView {
                 let id = i.local_id.clone();
                 crate::a11y::button("status.conflict", "Sync conflict: resolve…")
                     .text_color(self.palette.on_status_text(self.palette.over))
+                    .min_w_0()
+                    .map(cut_short)
                     .cursor_pointer()
                     .hit_tall(18.5)
                     .hover(|d| d.underline())
@@ -554,6 +574,8 @@ impl MainView {
                     let tip = vm::edits_tip(item);
                     div()
                         .id("version")
+                        .map(gives_way)
+                        .map(cut_short)
                         // --- private items --- "private · p2": the status
                         // bar is the one place the p-number has room.
                         .child(vm::private_version_label(
@@ -687,7 +709,7 @@ impl MainView {
             .right(self.studio_toast_right())
             .map(|d| match floor {
                 Some(f) => d.h(px((f - TOAST_GAP).max(0.))),
-                None => d.bottom(px(STATUS_H + 12.)),
+                None => d.bottom(px(self.status_h() + 12.)),
             })
             .flex()
             .flex_col()

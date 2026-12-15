@@ -11,7 +11,7 @@ use gpui_kit::*;
 
 use super::{Ask, Notice, ShowExtensions};
 use crate::a11y::A11y as _;
-use crate::app::{MainView, TITLEBAR_H};
+use crate::app::MainView;
 use crate::theme_ext::Selected;
 
 /// What a palette row does.
@@ -532,7 +532,7 @@ impl MainView {
         Some(
             div()
                 .absolute()
-                .top(px(TITLEBAR_H))
+                .top(px(self.titlebar_h()))
                 .bottom_0()
                 .left_0()
                 .right_0()

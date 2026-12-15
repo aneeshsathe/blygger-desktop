@@ -14,6 +14,8 @@
 //!   Transparency helpers; washes over opaque grounds are a reviewed list (O6).
 //! - `concentric_tests`: a listed nested corner is no rounder than its parent
 //!   allows (O4).
+//! - `chrome_scale_tests`: the title row at every size of text and width of
+//!   window, and what hangs under the bars (01:A17).
 //! - `text_scale_tests`: the interface holds together at 150% and 200% text
 //!   (01:A17).
 //! - `selection_tests`: a selection is never fainter under Increase Contrast
@@ -35,6 +37,7 @@
 //! also has a self-test that holds a real instance it caught.
 
 mod accent_tests;
+mod chrome_scale_tests;
 mod concentric_tests;
 pub(crate) mod contrast_tests;
 mod hit_targets_tests;

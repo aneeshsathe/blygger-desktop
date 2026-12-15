@@ -9,7 +9,7 @@ use gpui_kit::*;
 
 use super::pref_preview::{Pick, Row};
 use super::sheet::{Kit, SheetView, Shown};
-use super::{MainView, OMNI_H, ReloadConfig, TITLEBAR_H};
+use super::{MainView, ReloadConfig};
 use crate::prefs::{self, LayoutPref};
 use crate::theme::{Palette, Rule};
 use crate::type_scale::{TextSize, UiText as _};
@@ -246,7 +246,7 @@ impl MainView {
         };
         let header = div()
             .id("settings-header")
-            .h(px(OMNI_H))
+            .h(px(self.omni_h()))
             .flex_none()
             .flex()
             .items_center()
@@ -289,7 +289,7 @@ impl MainView {
             .debug_selector(|| "settings-page".into())
             .occlude()
             .absolute()
-            .top(px(TITLEBAR_H))
+            .top(px(self.titlebar_h()))
             .left_0()
             .right_0()
             .bottom_0()

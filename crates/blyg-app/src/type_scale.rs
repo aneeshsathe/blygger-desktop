@@ -107,6 +107,12 @@ impl UiScale {
         (self.0 * 100.).round() as u16
     }
 
+    /// The one `window` draws at ([`apply`]), for what has no view's prefs.
+    #[cfg(target_os = "windows")]
+    pub(crate) fn of(window: &Window) -> Self {
+        Self(f32::from(window.rem_size()) / BASE_REM)
+    }
+
     pub(crate) fn get(self) -> f32 {
         self.0
     }
@@ -161,12 +167,14 @@ pub(crate) fn len(pt: f32) -> Rems {
 /// height (a box that sets another isn't this): it grows by what the line
 /// grows, so its padding stays.
 pub(crate) fn grown(base_pt: f32, text: TextSize, scale: UiScale) -> Pixels {
-    let line = |scale| {
-        let size = AbsoluteLength::Pixels(text.px(scale));
-        // As `TextStyle::line_height_in_pixels` rounds it.
-        phi().to_pixels(size, px(BASE_REM)).round()
-    };
-    px(base_pt) + line(scale) - line(UiScale::DEFAULT)
+    px(base_pt) + line(text.pt(), scale) - line(text.pt(), UiScale::DEFAULT)
+}
+
+/// The height of a line of `pt` text at GPUI's own line height.
+pub(crate) fn line(pt: f32, scale: UiScale) -> Pixels {
+    let size = AbsoluteLength::Pixels(px(pt * scale.0));
+    // As `TextStyle::line_height_in_pixels` rounds it.
+    phi().to_pixels(size, px(BASE_REM)).round()
 }
 
 /// The one place a window learns the scale. Whether it was another one.

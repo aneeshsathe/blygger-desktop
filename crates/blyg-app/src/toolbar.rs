@@ -13,7 +13,9 @@
 //!
 //! Layout: the row sits between the traffic lights and the reading-view
 //! switcher on the right. The centred window title shows only when the row
-//! leaves it room; when even the labels don't fit, the row drops to icons.
+//! leaves it room; when even the labels don't fit, the row drops to icons,
+//! and the icons it has no room for go into "»" (`title_menu`); last, the view
+//! switcher folds into one button.
 
 use blyg_core::config::NewNote;
 use blyg_core::{Item, Status};
@@ -25,7 +27,7 @@ use crate::a11y::A11y;
 use crate::keymap::{self, Keybind};
 use crate::scenes::Scene;
 use crate::theme_ext::Selected;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiScale, UiText as _, len};
 
 macro_rules! icon {
     ($name:literal) => {
@@ -63,6 +65,8 @@ pub fn icon_svg(name: &str) -> Option<&'static [u8]> {
 const LEFT: f32 = 78.;
 const LABEL: TextSize = TextSize::Label;
 const ICON: f32 = 13.;
+/// A button's height. It, the icon and the label grow with the text.
+const BUTTON_H: f32 = 22.;
 /// A button: padding either side, icon, gap, label.
 const PAD_LABEL: f32 = 6.;
 const PAD_ICON: f32 = 5.;
@@ -404,6 +408,8 @@ pub enum Fit {
     Labels { title: bool },
     /// Icons only (narrow windows).
     Icons { title: bool },
+    /// The first `shown` as icons, and the rest in "»" (`title_menu`).
+    More { shown: usize },
 }
 
 impl Fit {
@@ -413,44 +419,85 @@ impl Fit {
     pub fn title(self) -> bool {
         match self {
             Fit::Labels { title } | Fit::Icons { title } => title,
+            Fit::More { .. } => false,
+        }
+    }
+    /// How many of `n` buttons the row shows.
+    pub fn shown(self, n: usize) -> usize {
+        match self {
+            Fit::More { shown } => shown,
+            _ => n,
         }
     }
 }
 
-/// Widths in px: the window, the row with labels and without, the view
-/// switcher on the right (with its margin), and the title.
+/// How much of the window is free on each side of the title in its middle.
+fn title_left(window: f32, title: f32) -> f32 {
+    (window - title) / 2. - 16.
+}
+
+/// Widths in px: the window, the row from the window's left edge with
+/// labels and without, the view switcher on the right (with its margin),
+/// and the title in the middle, which shows when it is clear of both.
 pub fn fit(window: f32, labels: f32, icons: f32, switcher: f32, title: f32) -> Fit {
-    let title_left = (window - title) / 2. - 16.;
+    let title_left = title_left(window, title);
+    let title_fits = title_left >= switcher;
     let room = window - switcher - 12.;
-    let end = |w: f32| LEFT + w;
-    if end(labels) <= title_left {
+    if labels <= title_left && title_fits {
         Fit::Labels { title: true }
-    } else if end(labels) <= room {
+    } else if labels <= room {
         Fit::Labels { title: false }
     } else {
         Fit::Icons {
-            title: end(icons) <= title_left,
+            title: icons <= title_left && title_fits,
         }
     }
 }
 
-/// The row's width with labels (`label_widths` = each button's text) or icons only.
-pub fn row_width(buttons: &[Button], label_widths: Option<&[f32]>) -> f32 {
-    let mut w = 0.;
+/// Each button's place in the row, (its left edge from the row's, its
+/// width), with labels (`label_widths` = each button's text) or icons only,
+/// the icons `icon` wide; then where the next button would start.
+fn places(buttons: &[Button], label_widths: Option<&[f32]>, icon: f32) -> (Vec<(f32, f32)>, f32) {
+    let mut out = Vec::with_capacity(buttons.len());
+    let mut x = 0.;
     for (i, b) in buttons.iter().enumerate() {
         if i > 0 {
-            w += if buttons[i - 1].group != b.group {
+            x += if buttons[i - 1].group != b.group {
                 SEPARATOR
             } else {
                 BUTTON_GAP
             };
         }
-        w += match label_widths {
-            Some(lw) => PAD_LABEL * 2. + ICON + ICON_GAP + lw[i],
-            None => PAD_ICON * 2. + ICON,
+        let w = match label_widths {
+            Some(lw) => PAD_LABEL * 2. + icon + ICON_GAP + lw[i],
+            None => PAD_ICON * 2. + icon,
         };
+        out.push((x, w));
+        x += w;
     }
-    w
+    (out, x)
+}
+
+/// The row's width.
+pub fn row_width(buttons: &[Button], label_widths: Option<&[f32]>, icon: f32) -> f32 {
+    places(buttons, label_widths, icon).1
+}
+
+/// How many icons the row has room for beside "»", in `room` from the
+/// window's left.
+fn beside_more(buttons: &[Button], icon: f32, left: f32, room: f32) -> usize {
+    let more = BUTTON_GAP + PAD_ICON * 2. + icon;
+    (1..buttons.len())
+        .rev()
+        .find(|n| left + row_width(&buttons[..*n], None, icon) + more <= room)
+        .unwrap_or(0)
+}
+
+/// Where the row starts. On Windows the "Menu" button left of it
+/// (`windows_menu`), a word at 12 pt, grows with the text.
+fn left(scale: UiScale) -> f32 {
+    let menu = if cfg!(target_os = "windows") { 34. } else { 0. };
+    LEFT + menu * (scale.get() - 1.)
 }
 
 /// A tooltip: the name and key, and on a second line why it's disabled.
@@ -527,7 +574,7 @@ pub fn button_element(
     let pad = if label.is_some() { PAD_LABEL } else { PAD_ICON };
     let tip = (tooltip, reason);
     el.debug_selector(move || selector.to_string())
-        .h(px(22.))
+        .h(len(BUTTON_H))
         .px(px(pad))
         .flex()
         .flex_none()
@@ -545,7 +592,7 @@ pub fn button_element(
             d.child(
                 svg()
                     .data(bytes)
-                    .size(px(ICON))
+                    .size(len(ICON))
                     .flex_none()
                     .text_color(icon_ink),
             )
@@ -627,7 +674,7 @@ impl MainView {
     fn text_width(
         &self,
         text: &str,
-        size: f32,
+        size: TextSize,
         weight: FontWeight,
         family: &str,
         window: &Window,
@@ -642,10 +689,74 @@ impl MainView {
             underline: None,
             strikethrough: None,
         };
-        let line = window
-            .text_system()
-            .shape_line(text.to_string().into(), px(size), &[run], None);
+        let line = window.text_system().shape_line(
+            text.to_string().into(),
+            size.px(self.prefs.ui_scale),
+            &[run],
+            None,
+        );
         f32::from(line.width)
+    }
+
+    /// The four views' width, with their 12 px margin (reading/mod.rs):
+    /// Inter at `Label`, 9 px padding a side, 2 px gaps, a 5 px dot + 4 px
+    /// gap on some tabs.
+    fn tabs_width(&self, window: &Window) -> f32 {
+        let tabs = Screen::ALL.iter().map(|v| {
+            self.text_width(v.label(), LABEL, FontWeight::NORMAL, "Inter", window) + 18. + 9.
+        });
+        tabs.sum::<f32>() + 2. * (Screen::ALL.len() as f32 - 1.) + 12.
+    }
+
+    /// Whether the view switcher is one button (`title_menu`): beside its
+    /// four there isn't room for what the row keeps, which is a tool and
+    /// "»", or with no toolbar nothing, only what the window puts there.
+    pub(crate) fn views_fold(&self, window: &Window) -> bool {
+        let tool = PAD_ICON * 2. + ICON * self.prefs.ui_scale.get();
+        let kept = match self.prefs.show_buttons && !self.focus_on() {
+            true => tool + BUTTON_GAP + tool,
+            false => 0.,
+        };
+        let room = f32::from(window.viewport_size().width) - self.tabs_width(window) - 12.;
+        left(self.prefs.ui_scale) + kept > room
+    }
+
+    /// The view switcher's width as it is drawn, with its margin.
+    fn switcher_width(&self, window: &Window) -> f32 {
+        if !self.views_fold(window) {
+            return self.tabs_width(window);
+        }
+        let now = self.reading.view.label();
+        let label = self.text_width(now, LABEL, FontWeight::NORMAL, "Inter", window);
+        title_menu::views_width(label, self.prefs.ui_scale.get()) + 12.
+    }
+
+    fn title_width(&self, window: &Window, cx: &App) -> f32 {
+        let ui: &str = self.prefs.ui().family;
+        self.text_width(
+            &self.title,
+            TextSize::Callout,
+            FontWeight::MEDIUM,
+            ui,
+            window,
+        ) + super::switcher::title_extra(self.prefs.ui_scale, cx) // --- blyg switcher ---
+    }
+
+    /// Whether the title shows: only where it is clear of the row's other
+    /// parts (`toolbar`: `None` while there isn't one).
+    pub(crate) fn title_shown(
+        &self,
+        toolbar: Option<&(Fit, Vec<Button>)>,
+        window: &Window,
+        cx: &App,
+    ) -> bool {
+        match toolbar {
+            Some((fit, _)) => fit.title(),
+            None => {
+                let w = f32::from(window.viewport_size().width);
+                (w - self.title_width(window, cx)) / 2. >= self.switcher_width(window)
+            }
+        }
     }
 
     /// Hook: how the row fits right now (`None`: no toolbar).
@@ -653,33 +764,50 @@ impl MainView {
         if !self.prefs.show_buttons {
             return None;
         }
-        let ui: &str = self.prefs.ui().family;
+        let scale = self.prefs.ui_scale;
         let buttons = self.toolbar_buttons(cx);
-        let widths: Vec<f32> = buttons
-            .iter()
-            .map(|b| self.text_width(b.label, LABEL.pt(), FontWeight::NORMAL, ui, window))
-            .collect();
-        let labels = row_width(&buttons, Some(&widths));
-        let icons = row_width(&buttons, None);
-        // The view switcher (reading/mod.rs): Inter 11.5, 9 px padding a
-        // side, 2 px gaps, a 5 px dot + 4 px gap on some tabs, 12 px margin.
-        let switcher = Screen::ALL
-            .iter()
-            .map(|v| {
-                self.text_width(v.label(), 11.5, FontWeight::NORMAL, "Inter", window) + 18. + 9.
-            })
-            .sum::<f32>()
-            + 2. * (Screen::ALL.len() as f32 - 1.)
-            + 12.;
-        let title = self.text_width(&self.title, 12., FontWeight::MEDIUM, ui, window)
-            + super::switcher::title_extra(cx); // --- blyg switcher ---
+        let icon = ICON * scale.get();
+        let left = left(scale);
+        let labels = left + row_width(&buttons, Some(&self.label_widths(&buttons, window)), icon);
+        let icons = left + row_width(&buttons, None, icon);
+        let switcher = self.switcher_width(window);
+        let title = self.title_width(window, cx);
         let w = f32::from(window.viewport_size().width);
-        Some((fit(w, labels, icons, switcher, title), buttons))
+        let room = w - switcher - 12.;
+        let mut fit = fit(w, labels, icons, switcher, title);
+        if !fit.labels() && icons > room {
+            let shown = beside_more(&buttons, icon, left, room);
+            fit = Fit::More { shown };
+        }
+        Some((fit, buttons))
+    }
+
+    fn label_widths(&self, buttons: &[Button], window: &Window) -> Vec<f32> {
+        let ui: &str = self.prefs.ui().family;
+        buttons
+            .iter()
+            .map(|b| self.text_width(b.label, LABEL, FontWeight::NORMAL, ui, window))
+            .collect()
+    }
+
+    /// Where the fitted row draws each button it shows, then "»" if it is
+    /// there: (x from the window's left, width).
+    fn toolbar_places(&self, fit: Fit, buttons: &[Button], window: &Window) -> Vec<(f32, f32)> {
+        let scale = self.prefs.ui_scale;
+        let icon = ICON * scale.get();
+        let shown = &buttons[..fit.shown(buttons.len())];
+        let labels = fit.labels().then(|| self.label_widths(shown, window));
+        let (mut at, end) = places(shown, labels.as_deref(), icon);
+        if let Fit::More { shown } = fit {
+            let gap = if shown > 0 { BUTTON_GAP } else { 0. };
+            at.push((end + gap, PAD_ICON * 2. + icon));
+        }
+        at.iter().map(|(x, w)| (left(scale) + x, *w)).collect()
     }
 
     /// --- onboarding --- Where the button labelled `label` is drawn,
-    /// (x, y, w, h), by the same widths as `row_width` (`None`: buttons are
-    /// off, or that button isn't in the row now).
+    /// (x, y, w, h), by the same widths as `row_width`, or "»" when it is in
+    /// there (`None`: buttons are off, or there's no such button now).
     pub(crate) fn toolbar_button_rect(
         &self,
         label: &str,
@@ -687,30 +815,12 @@ impl MainView {
         cx: &App,
     ) -> Option<(f32, f32, f32, f32)> {
         let (fit, buttons) = self.toolbar_fit(window, cx)?;
-        let ui: &str = self.prefs.ui().family;
-        let mut x = LEFT;
-        for (i, b) in buttons.iter().enumerate() {
-            if i > 0 {
-                x += if buttons[i - 1].group != b.group {
-                    SEPARATOR
-                } else {
-                    BUTTON_GAP
-                };
-            }
-            let w = if fit.labels() {
-                PAD_LABEL * 2.
-                    + ICON
-                    + ICON_GAP
-                    + self.text_width(b.label, LABEL.pt(), FontWeight::NORMAL, ui, window)
-            } else {
-                PAD_ICON * 2. + ICON
-            };
-            if b.label == label {
-                return Some((x, (TITLEBAR_H - 22.) / 2., w, 22.));
-            }
-            x += w;
-        }
-        None
+        let n = buttons.iter().position(|b| b.label == label)?;
+        // One the row has no room for is in "»", its last place.
+        let places = self.toolbar_places(fit, &buttons, window);
+        let (x, w) = *places.get(n).or(places.last())?;
+        let h = BUTTON_H * self.prefs.ui_scale.get();
+        Some((x, (self.titlebar_h() - h) / 2., w, h))
     }
 
     /// Hook: the toolbar, over the left of the title bar.
@@ -720,14 +830,15 @@ impl MainView {
         ui_font: &SharedString,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let (fit, buttons) = fitted?;
+        let (fit, mut buttons) = fitted?;
+        let hidden = buttons.split_off(fit.shown(buttons.len()));
         let p = self.palette.on_bar(); // --- themes --- on the title bar
         let mut row = crate::a11y::toolbar("toolbar.row", "Toolbar")
             .debug_selector(|| "toolbar".into())
             .absolute()
             .top_0()
-            .left(px(LEFT))
-            .h(px(TITLEBAR_H))
+            .left(px(left(self.prefs.ui_scale)))
+            .h(px(self.titlebar_h()))
             .flex()
             .items_center()
             .gap(px(BUTTON_GAP))
@@ -739,7 +850,7 @@ impl MainView {
                     div()
                         .mx(px((SEPARATOR - BUTTON_GAP * 2. - 1.) / 2.))
                         .w(px(1.))
-                        .h(px(12.))
+                        .h(len(12.))
                         .bg(p.line),
                 );
             }
@@ -778,6 +889,9 @@ impl MainView {
                     this.toolbar_click(action, window, cx);
                 }));
             row = row.child(el);
+        }
+        if !hidden.is_empty() {
+            row = row.child(self.render_more_tools(hidden, cx));
         }
         Some(row.into_any_element())
     }
@@ -912,26 +1026,10 @@ impl MainView {
         let Some((fit, buttons)) = self.toolbar_fit(window, cx) else {
             return;
         };
-        let ui: &str = self.prefs.ui().family;
-        let mut x = LEFT;
-        for (i, b) in buttons.iter().enumerate() {
-            if i > 0 {
-                x += if buttons[i - 1].group != b.group {
-                    SEPARATOR
-                } else {
-                    BUTTON_GAP
-                };
-            }
-            let w = if fit.labels() {
-                PAD_LABEL * 2.
-                    + ICON
-                    + ICON_GAP
-                    + self.text_width(b.label, LABEL.pt(), FontWeight::NORMAL, ui, window)
-            } else {
-                PAD_ICON * 2. + ICON
-            };
+        let places = self.toolbar_places(fit, &buttons, window);
+        for (b, (x, w)) in buttons.iter().zip(places) {
             if b.action == action {
-                let position = point(px(x + w / 2.), px(TITLEBAR_H / 2.));
+                let position = point(px(x + w / 2.), px(self.titlebar_h() / 2.));
                 // Draw first: an offscreen window may still show an old frame,
                 // whose buttons (and tooltips) the pointer would hit.
                 cx.spawn_in(window, async move |_, cx| {
@@ -950,10 +1048,12 @@ impl MainView {
                 .detach();
                 return;
             }
-            x += w;
         }
     }
 }
+
+#[path = "title_menu.rs"]
+pub(crate) mod title_menu;
 
 #[cfg(test)]
 #[path = "toolbar_tests.rs"]

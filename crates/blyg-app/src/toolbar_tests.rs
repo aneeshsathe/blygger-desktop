@@ -12,7 +12,8 @@ use super::{
     ALREADY_WITHDRAWN, Button, CLOSE_SHEET, Facts, Fit, LEFT, NEED_AI, NEED_POST, NEED_POSTS,
     NOT_SCRATCH, Screen, TOO_LONG, ViewMode, buttons, fit, rule, visible,
 };
-use crate::app::{MainView, TITLEBAR_H};
+use crate::app::MainView;
+use crate::app::bars::TITLEBAR_H;
 use crate::fake::{FakeBackend, Timing};
 use crate::prefs::Prefs;
 
@@ -282,19 +283,19 @@ fn buttons_come_from_the_keymap_with_keys_in_tooltips() {
 fn the_row_fits_or_drops_labels() {
     // Labels and title; labels only; icons with the title; icons only.
     assert_eq!(
-        fit(1600., 600., 240., 300., 170.),
+        fit(1600., 678., 318., 300., 170.),
         Fit::Labels { title: true }
     );
     assert_eq!(
-        fit(1100., 600., 240., 300., 170.),
+        fit(1100., 678., 318., 300., 170.),
         Fit::Labels { title: false }
     );
     assert_eq!(
-        fit(900., 600., 240., 300., 170.),
+        fit(900., 678., 318., 300., 170.),
         Fit::Icons { title: true }
     );
     assert_eq!(
-        fit(640., 600., 240., 300., 170.),
+        fit(640., 678., 318., 300., 170.),
         Fit::Icons { title: false }
     );
 }

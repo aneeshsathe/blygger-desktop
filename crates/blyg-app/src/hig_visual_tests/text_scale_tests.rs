@@ -137,6 +137,16 @@ const COVERS: &[&str] = &["browser", "pf"];
 /// The title row's controls.
 const TITLE_ROW: &[&str] = &["view", "toolbar", "titlebar"];
 
+/// What covers the window from the title bar down, so it is as high as the
+/// taller title bar leaves it: T3 holds its width alone.
+const VEILS: &[&str] = &["pf.scrim"];
+
+/// The title row's tools, which drop their labels for their icons, and then
+/// leave the row for "»", where the window has no room for them
+/// (`chrome_scale_tests` holds that each is somewhere). Anything else that
+/// is narrower at a larger size has been squeezed (T3).
+const TO_ICONS: &str = "toolbar.";
+
 const SCALES: [u16; 2] = [150, 200];
 
 const PATH: &str = "crates/blyg-app/fixtures/text-scale-baseline.txt";
@@ -372,8 +382,10 @@ fn broken(was: &[Ctl], now: &[Ctl]) -> Vec<(&'static str, String)> {
         let (w, h) = c.size();
         let fluid = FLUID.iter().any(|f| c.id.starts_with(f));
         // Half a point is the layout's rounding.
+        let veil = VEILS.contains(&&*c.id);
         if let Some((bw, bh)) = b.map(|b| b.size())
-            && (h < bh - 0.51 || (w < bw - 0.51 && !fluid))
+            && ((h < bh - 0.51 && !veil)
+                || (w < bw - 0.51 && !fluid && !c.id.starts_with(TO_ICONS)))
         {
             out.push(("T3", c.name.clone()));
         }

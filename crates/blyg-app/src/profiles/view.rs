@@ -7,7 +7,7 @@ use gpui_kit::*;
 
 use super::vm::{self, Button, Row, Tab};
 use crate::a11y::A11y as _;
-use crate::app::{MainView, TITLEBAR_H};
+use crate::app::MainView;
 use crate::theme::Rule;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _}; // --- themes --- dividers
@@ -155,7 +155,7 @@ impl MainView {
         };
         div()
             .absolute()
-            .top(px(TITLEBAR_H))
+            .top(px(self.titlebar_h()))
             .left_0()
             .right_0()
             .bottom_0()
@@ -729,7 +729,7 @@ impl MainView {
                 );
         div()
             .absolute()
-            .top(px(TITLEBAR_H))
+            .top(px(self.titlebar_h()))
             .left_0()
             .right_0()
             .flex()

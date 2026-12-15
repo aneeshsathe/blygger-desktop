@@ -960,7 +960,7 @@ impl MainView {
         Some(
             div()
                 .absolute()
-                .top(px(TITLEBAR_H + 8.))
+                .top(px(self.titlebar_h() + 8.))
                 .bottom_0()
                 .left_0()
                 .right_0()

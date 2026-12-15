@@ -19,7 +19,7 @@ use gpui_kit::base::input::{Escape, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{MainView, TITLEBAR_H};
+use super::MainView;
 use crate::a11y::A11y as _;
 use crate::ai::generate::{self, Under};
 use crate::ai::palette::{self, Action};
@@ -1854,7 +1854,7 @@ impl MainView {
         Some(
             div()
                 .absolute()
-                .top(px(TITLEBAR_H))
+                .top(px(self.titlebar_h()))
                 .bottom_0() // --- themes --- so `max_h` (86%) has a height to measure
                 .left_0()
                 .right_0()

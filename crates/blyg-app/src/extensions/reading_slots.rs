@@ -27,8 +27,8 @@ use gpui_kit::*;
 
 use super::Launch;
 use crate::a11y::A11y as _;
+use crate::app::MainView;
 use crate::app::reading::Tip;
-use crate::app::{MainView, TITLEBAR_H};
 use crate::scenes::Scene;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _};
@@ -460,7 +460,7 @@ impl MainView {
         Some(
             div()
                 .absolute()
-                .top(px(TITLEBAR_H))
+                .top(px(self.titlebar_h()))
                 .bottom_0()
                 .left_0()
                 .right_0()

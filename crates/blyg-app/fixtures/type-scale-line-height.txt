@@ -8,5 +8,4 @@ excerpt.rs view px(line_h) | 1
 nearby/mod.rs render_nearby_rail px(14.) | 1
 ornament.rs divider px(16.) | 1
 ornament.rs quote_frame px(12.) | 1
-reading/mod.rs header_hints px(HINT_LINE_H) | 1
 side.rs render_side_tabs px(16.) | 1

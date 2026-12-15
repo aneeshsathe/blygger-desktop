@@ -177,7 +177,7 @@ pub struct Prefs {
     pub theme_ui: Option<FontChoice>,
     pub font_size: f32,
     /// How much larger than designed the interface's text is (HIG 01:A17).
-    /// No config key sets it yet, so it is always 100%.
+    /// No config key sets it yet ([`ui_scale`]).
     pub ui_scale: crate::type_scale::UiScale,
     /// `theme`: `system`, `light`, `dark`, or a theme's name.
     pub theme: String,
@@ -236,6 +236,16 @@ fn lang_of(v: Option<&str>) -> String {
 }
 // --- end lang ---
 
+/// The interface's text size: 100%, until the config has a key for it. A
+/// debug build takes `BLYGGER_UI_SCALE` (percent), to look at another.
+fn ui_scale() -> crate::type_scale::UiScale {
+    use crate::type_scale::UiScale;
+    let asked = crate::dev_flags::get().ui_scale;
+    asked
+        .filter(|_| cfg!(debug_assertions))
+        .map_or(UiScale::DEFAULT, UiScale::from_percent)
+}
+
 impl Default for Prefs {
     fn default() -> Self {
         Self::from_config(&Config::default())
@@ -276,7 +286,7 @@ impl Prefs {
             theme_writing: None,
             theme_ui: None,
             font_size: clamp_size(c.font_size()),
-            ui_scale: crate::type_scale::UiScale::DEFAULT,
+            ui_scale: ui_scale(),
             theme: c.theme().to_string(),
             theme_dark: c.theme_dark().map(str::to_string),
             accent: c.color_accent(),

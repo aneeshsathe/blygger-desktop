@@ -292,7 +292,7 @@ fn a_toast_ends_left_of_the_native_view() {
 /// view.
 #[gpui_kit::test]
 fn sheets_keep_their_actions_in_view(cx: &mut TestAppContext) {
-    let floor = HEIGHT - crate::app::STATUS_H;
+    let floor = HEIGHT - crate::app::bars::STATUS_H;
     for width in WIDTHS {
         for (scene, frame, save) in [
             (Scene::AaAi, "sheet", "server-ai-save"),
