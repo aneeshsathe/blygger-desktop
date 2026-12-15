@@ -76,6 +76,8 @@ mod reduce_motion_tests;
 mod scenes;
 mod settings;
 #[cfg(test)]
+mod system_accent_tests;
+#[cfg(test)]
 mod test_wait;
 #[cfg(test)]
 mod text_floor_tests;

@@ -5,6 +5,8 @@
 //! - `contrast_tests`: the listed text/ground pairs read, text isn't dimmed
 //!   at the call site, and status colours reach text only through their
 //!   helpers (O1; `text_dimming_tests`, `status_text_tests`).
+//! - `accent_tests`: the system's accent (03:M-H), or one set in the config,
+//!   reads in every theme and every look, whatever the colour.
 //! - `hit_targets_tests`: every measured click target is at least 20×20 pt (O3).
 //! - `translucency_tests`: floating chrome's grounds go through the Reduce
 //!   Transparency helpers; washes over opaque grounds are a reviewed list (O6).
@@ -22,6 +24,7 @@
 //! that now passes, fails until the line is updated or deleted. Each oracle
 //! also has a self-test that holds a real instance it caught.
 
+mod accent_tests;
 mod concentric_tests;
 mod contrast_tests;
 mod hit_targets_tests;

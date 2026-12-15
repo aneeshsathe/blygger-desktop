@@ -53,6 +53,7 @@ fn a_dev_flag_wins_over_the_system() {
         increase_contrast: true,
         differentiate_without_color: true,
         reduce_motion: true,
+        accent: None,
     };
     let off = Display::default();
     let flags = parse(&[

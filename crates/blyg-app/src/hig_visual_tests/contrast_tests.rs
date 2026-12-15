@@ -553,7 +553,7 @@ fn ic_pairs(p: &Palette) -> Vec<Pair> {
 
 /// Every pair under its Increase Contrast minimum, for `theme`'s palette
 /// as it is drawn (callers pass the increased theme).
-fn ic_violations(th: &crate::theme::Theme) -> Vec<String> {
+pub(super) fn ic_violations(th: &crate::theme::Theme) -> Vec<String> {
     let p = &th.palette;
     let mut bad = Vec::new();
     for pr in pairs(p, washes(th)).into_iter().chain(ic_pairs(p)) {
