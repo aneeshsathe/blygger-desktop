@@ -12,6 +12,7 @@ use super::sheet::{Kit, SheetView, Shown};
 use super::{MainView, OMNI_H, ReloadConfig, TITLEBAR_H};
 use crate::prefs::{self, LayoutPref};
 use crate::theme::{Palette, Rule};
+use crate::type_scale::{TextSize, UiText as _};
 
 /// Settings' state while it's open (a page, registered as a sheet so only
 /// one of them is up).
@@ -64,7 +65,7 @@ pub(crate) fn row(p: &Palette, label: &'static str, content: impl IntoElement) -
                 .w(px(LABEL_W))
                 .flex_none()
                 .pt(px(4.))
-                .text_size(px(10.5))
+                .ui_text(TextSize::CaptionLarge)
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.muted)
                 .child(label),
@@ -83,7 +84,7 @@ pub(crate) fn note(p: &Palette, text: impl IntoElement) -> Div {
     div()
         .w_full()
         .min_w_0()
-        .text_size(px(11.))
+        .ui_text(TextSize::Small)
         .line_height(relative(1.4))
         .text_color(p.muted)
         .child(text)
@@ -94,7 +95,7 @@ pub(crate) fn side_note(p: &Palette, text: impl IntoElement) -> Div {
     div()
         .flex_1()
         .min_w_0()
-        .text_size(px(11.))
+        .ui_text(TextSize::Small)
         .line_height(relative(1.4))
         .text_color(p.muted)
         .child(text)
@@ -244,7 +245,7 @@ impl MainView {
                 .flex()
                 .justify_center()
                 .font_weight(FontWeight::MEDIUM)
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .child(k)
         };
         let header = div()
@@ -261,7 +262,7 @@ impl MainView {
                     .flex_1()
                     .min_w_0()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(14.))
+                    .ui_text(TextSize::Emphasis)
                     .child("Settings"),
             )
             .child(
@@ -301,7 +302,7 @@ impl MainView {
             .bg(p.bg)
             .text_color(p.ink)
             .font_family(ui_font.clone())
-            .text_size(px(13.))
+            .ui_text(TextSize::Body)
             .track_focus(focus)
             // --- tab order --- ⇥ and ⇧⇥ move through the page's rows while
             // the page itself has the keys (a field passes them on).
@@ -439,7 +440,7 @@ impl MainView {
                             .px(px(10.))
                             .py(px(5.))
                             .when(hotkey_error.is_some(), |d| d.border_color(p.over))
-                            .text_size(px(13.))
+                            .ui_text(TextSize::Body)
                             .child(gpui_kit::base::input::Input::new(hotkey)),
                     )
                     .child(
@@ -453,7 +454,7 @@ impl MainView {
                                 )),
                             },
                         )
-                        .text_size(px(11.5))
+                        .ui_text(TextSize::Label)
                         .when(hotkey_error.is_some(), |d| d.text_color(p.over_text())),
                     ),
             ))
@@ -491,10 +492,10 @@ impl MainView {
                                 )),
                             ),
                     )
-                    .child(note(&p, format!("Saved in {config_path}")).text_size(px(11.5)))
+                    .child(note(&p, format!("Saved in {config_path}")).ui_text(TextSize::Label))
                     .child(
                         note(&p, "Every option: blygger +show-config --default --docs")
-                            .text_size(px(11.5)),
+                            .ui_text(TextSize::Label),
                     ),
             ))
             // --- help ---
@@ -777,7 +778,7 @@ impl MainView {
                         div()
                             .w(px(52.))
                             .flex_none()
-                            .text_size(px(10.5))
+                            .ui_text(TextSize::CaptionLarge)
                             .text_color(p.muted)
                             .child(family.label()),
                     )
@@ -794,7 +795,7 @@ impl MainView {
                         div()
                             .w(px(52.))
                             .flex_none()
-                            .text_size(px(10.5))
+                            .ui_text(TextSize::CaptionLarge)
                             .text_color(p.muted)
                             .child("For"),
                     )
@@ -871,7 +872,7 @@ impl MainView {
             .border_b_1()
             .border_color(p.bar_line)
             .font_family(chrome)
-            .text_size(px(10.))
+            .ui_text(TextSize::Caption)
             .text_color(p.bar_ink)
             .children((0..3).map(|_| div().size(px(6.)).rounded_full().bg(bar.muted.opacity(0.5))))
             .child(
@@ -906,7 +907,7 @@ impl MainView {
             .child(
                 div()
                     .font_family(chrome)
-                    .text_size(px(10.))
+                    .ui_text(TextSize::Caption)
                     .text_color(rp.muted)
                     .child(meta),
             );
@@ -971,7 +972,7 @@ impl MainView {
                     div()
                         .pt(px(2.))
                         .font_family(chrome)
-                        .text_size(px(10.))
+                        .ui_text(TextSize::Caption)
                         .text_color(p.muted)
                         .child("— rue.example.org"),
                 ),
@@ -1015,7 +1016,7 @@ impl MainView {
             .border_t_1()
             .border_color(p.divider)
             .font_family(chrome)
-            .text_size(px(10.))
+            .ui_text(TextSize::Caption)
             .text_color(p.ink)
             .child(chip("Reply", true))
             .child(chip("Quote into a thread", false))
@@ -1032,7 +1033,7 @@ impl MainView {
             .border_t_1()
             .border_color(p.status_line)
             .font_family(chrome)
-            .text_size(px(10.))
+            .ui_text(TextSize::Caption)
             .text_color(status.muted)
             .child("Thread")
             .child("1,204")
@@ -1066,7 +1067,7 @@ impl MainView {
             .flex_wrap()
             .items_center()
             .gap_x(px(6.))
-            .text_size(px(10.5))
+            .ui_text(TextSize::CaptionLarge)
             .child(match trying {
                 Some(s) => div()
                     .text_color(p.accent_text())
