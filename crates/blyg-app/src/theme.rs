@@ -528,11 +528,18 @@ impl Palette {
     /// every built-in to it, with no baseline.
     pub fn increased(&self) -> Palette {
         use crate::theme_ext::readable;
-        // `c` made to read on every one of `grounds`, the hardest first.
+        // `c` made to read on every one of `grounds`, the hardest first. The
+        // first is the surface it sits on, which wins: once `c` reads there,
+        // a move for another ground that would lose it isn't taken.
         let on_all = |c: Hsla, grounds: &[Hsla], min: f32| {
+            let home = grounds[0];
             let mut g = grounds.to_vec();
             g.sort_by(|a, b| contrast(c, *a).total_cmp(&contrast(c, *b)));
-            g.iter().fold(c, |c, g| readable(c, *g, min))
+            g.iter().fold(c, |c, g| {
+                let moved = readable(c, *g, min);
+                let lost = contrast(c, home) >= min && contrast(moved, home) < min;
+                if lost { c } else { moved }
+            })
         };
         let solid = |c: Hsla| Hsla { a: 1.0, ..c };
         let over = |c: Hsla, g: Hsla| {
@@ -561,6 +568,34 @@ impl Palette {
             *g = ground_for(solid(*g), IC_TEXT + 1.0);
         }
         p.text_selection = ground_for(over(p.text_selection, p.editor), IC_TEXT + 1.0);
+        // Page text is one colour on all of the page's own grounds, so one
+        // at the other end from the page (a dark quote box on a light page)
+        // is drawn toward the page until text that reads there can read on
+        // it too.
+        let (white, black) = (gpui_kit::white(), gpui_kit::black());
+        let end = if contrast(white, p.bg) >= contrast(black, p.bg) {
+            white
+        } else {
+            black
+        };
+        let page = p.bg;
+        for g in [
+            &mut p.editor,
+            &mut p.quote_bg,
+            &mut p.ins_bg,
+            &mut p.del_bg,
+            &mut p.notice_bg,
+            &mut p.text_selection,
+        ] {
+            let laid = over(*g, page);
+            let reads = |c: &Hsla| contrast(end, *c) >= IC_TEXT + 1.0;
+            if contrast(end, laid) < IC_TEXT {
+                *g = (1..=40)
+                    .map(|i| mix(laid, page, i as f32 / 40.))
+                    .find(reads)
+                    .unwrap_or(page);
+            }
+        }
         // Text moves the derived grounds (a hovered row is a tint toward
         // the ink), so settle: rounds until nothing moves (two or three for
         // the built-ins; `the_increased_palette_is_settled` holds that it

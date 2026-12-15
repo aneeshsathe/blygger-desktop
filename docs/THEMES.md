@@ -419,7 +419,15 @@ colours. What is selected, chosen or active (a row, a view tab, a toolbar
 button) is never fainter than without it, and where its ground is less than
 3:1 from what's around it, it gets a 1 pt edge at 3:1
 (`Palette::selected_edge`). It's an edge, not a deeper ground, because a ground
-at 3:1 from a light page is a mid grey, and no text reads on that at 7:1. The tests hold every built-in to it, with no exceptions. Windows'
+at 3:1 from a light page is a mid grey, and no text reads on that at 7:1. The tests hold every built-in to it, with no exceptions.
+
+In a theme of your own the colours can pull against each other, and the page
+wins: its text reads on the page first, and a quote box, editor, notice, diff
+mark or text selection at the other end (a dark quote box on a light page) is
+drawn toward the page until that text can read on it. On a mid-tone page a
+wash can leave even black or white short of 7:1; text there still reads at
+4.5:1. A `color-sel` at the other end from the title bar is the exception: the
+bar's active button takes it as it is, and its label may not read. Windows'
 high-contrast colour scheme itself isn't mapped in yet: high contrast takes
 the chosen theme's increased palette.
 
