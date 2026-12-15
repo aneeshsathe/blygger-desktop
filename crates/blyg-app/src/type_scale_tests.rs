@@ -1,12 +1,14 @@
 //! The type scale (`type_scale.rs`, HIG `01:A17`): at 100% it draws what
 //! `.text_size(px(N))` drew, to the bit; at any scale nothing is below 10 pt;
-//! and two source scans:
+//! and three source scans:
 //!
 //! - an interface size that isn't a token (`ui_text_pt`) and text that
 //!   doesn't follow the setting (`content_text`) are a reviewed list,
 //!   `fixtures/type-scale-computed.txt`;
 //! - `.line_height(px(…))` doesn't grow with its text, so today's are a
-//!   baseline that only shrinks, `fixtures/type-scale-line-height.txt`.
+//!   baseline that only shrinks, `fixtures/type-scale-line-height.txt`;
+//! - an icon, and a box that sets its text's size, isn't a fixed number of
+//!   points tall.
 //!
 //! That text is sized here at all is clippy's to hold (`clippy.toml`).
 
@@ -311,4 +313,96 @@ fn a_fixed_line_height_is_caught() {
     let hits = hits_in("a.rs", src, fixed_line_heights);
     assert_eq!(hits.len(), 1, "{hits:?}");
     assert_eq!(hits[0].key, "px(16.)");
+}
+
+/// Where the call at `at` (its name's first letter) ends, then the methods
+/// chained on it: each its name and its argument, without spaces.
+fn chain_from(code: &[char], at: usize) -> Vec<(String, String)> {
+    let blank = |mut i: usize| {
+        while code.get(i).is_some_and(|c| c.is_whitespace()) {
+            i += 1;
+        }
+        i
+    };
+    let Some(open) = (at..code.len()).find(|&i| code[i] == '(') else {
+        return Vec::new();
+    };
+    let mut i = blank(close_of(code, open) + 1);
+    let mut out = Vec::new();
+    while code.get(i) == Some(&'.') {
+        let start = i + 1;
+        let end = (start..code.len())
+            .find(|&j| !(code[j].is_alphanumeric() || code[j] == '_'))
+            .unwrap_or(code.len());
+        if code.get(end) != Some(&'(') {
+            break;
+        }
+        let close = close_of(code, end);
+        let arg = code[end + 1..close].iter().filter(|c| !c.is_whitespace());
+        out.push((code[start..end].iter().collect(), arg.collect()));
+        i = blank(close + 1);
+    }
+    out
+}
+
+/// An icon (`svg()`), or a `div()` that sets its own text's size, given a
+/// height written as a number of points (`.size(px(14.))`, `.h(px(22.))`).
+fn fixed_boxes(_orig: &[char], code: &[char]) -> Vec<Found> {
+    let mut out = Vec::new();
+    for name in ["svg()", "div()"] {
+        let word: Vec<char> = name.chars().collect();
+        for at in 0..code.len().saturating_sub(word.len()) {
+            let whole = at == 0 || !(code[at - 1].is_alphanumeric() || code[at - 1] == '_');
+            if !whole || code[at..at + word.len()] != word[..] {
+                continue;
+            }
+            let calls = chain_from(code, at);
+            if name == "div()" && !calls.iter().any(|(n, _)| n == "ui_text") {
+                continue;
+            }
+            for (n, arg) in calls {
+                let number = arg
+                    .strip_prefix("px(")
+                    .is_some_and(|a| a.starts_with(|c: char| c.is_ascii_digit()));
+                if matches!(&*n, "size" | "h") && number {
+                    out.push(Found {
+                        pos: at,
+                        key: format!("{name}.{n}({arg})"),
+                        what: format!("`{name}.{n}({arg})` stays put when the text grows"),
+                    });
+                }
+            }
+        }
+    }
+    out
+}
+
+/// An icon is as big as the words beside it, and a small box is as tall as
+/// the words in it, at every text size.
+#[test]
+fn icons_and_small_boxes_grow_with_the_text() {
+    Baseline {
+        oracle: "icons and boxes of text that keep their size (01:A17)",
+        path: "",
+        text: "",
+        measure: Measure::Count,
+    }
+    .assert(
+        &findings(&scan_crate(fixed_boxes)),
+        "Size it with `type_scale::len(N)`: N points at 100%.",
+    );
+}
+
+#[test]
+fn a_fixed_icon_and_a_fixed_chip_are_caught() {
+    let src = "fn f() { svg().data(b).size(px(14.)); svg().size(len(14.)); \
+               div().size(px(15.)).ui_text(TextSize::Small).child(x); \
+               div().h(px(22.)).child(svg().size_full()); \
+               div().h(px(self.h())).ui_text(TextSize::Small); }";
+    let mut seen: Vec<_> = hits_in("a.rs", src, fixed_boxes)
+        .into_iter()
+        .map(|h| h.key)
+        .collect();
+    seen.sort();
+    assert_eq!(seen, ["div().size(px(15.))", "svg().size(px(14.))"]);
 }

@@ -9,6 +9,7 @@
 //! | T5 no new escape | a control runs out of the side of its window or of what clips it, and didn't at 100% |
 //! | T6 still 20 pt | a click target is under 20×20 pt |
 //! | T7 a bar holds its line | a bar ([`BARS`]) is lower than a line of its text |
+//! | T8 words stay in | a line of a control's own text runs out of the control, or is cut at the side by what clips it, further than it did at 100% |
 //!
 //! (T10, the writing text holds still, is [`writing_holds`], used where each
 //! editor is; T11, the rows of a list, is `rows_of_a_list_hold_their_line`.
@@ -20,12 +21,16 @@
 //! and scale it misses at.
 //!
 //! A scene takes a second, so the normal run plays [`SCENES`]: together they
-//! show every miss any scene does. `every_demo_scene_misses_only_whats_listed`
+//! showed every miss any scene did. `every_demo_scene_misses_only_whats_listed`
 //! (ignored, minutes) plays them all and holds that.
 //!
 //! What these don't see:
-//! - Text that isn't a control has no bounds here, so a label that is cut,
-//!   or drawn over another, shows only if it squeezes or pushes a control.
+//! - Text that isn't in a control has no bounds here, so a label that is
+//!   cut, or drawn over another, shows only if it squeezes or pushes a
+//!   control.
+//! - A box inside a control (a pill in a row) whose line height is fixed:
+//!   T8 measures lines by their line height. `type_scale_tests.rs` refuses
+//!   fixed ones, and icons that don't grow.
 //! - A control below the foot of what clips it: that may scroll.
 //! - Widths are the test platform's stand-in font's: close, not exact.
 //! - Drawings (the lineage and Nearby canvases), web views, and the Windows
@@ -39,26 +44,32 @@ use gpui_kit::{Bounds, Entity, Pixels, Role, TestAppContext, VisualTestContext, 
 use super::hit_walk_tests::{
     CONNECTED, Site, Target, demo, drawn, drawn_everywhere, init, source_sites, window,
 };
+use crate::a11y::hit_probe;
 use crate::hig_ratchet_tests::{Baseline, Finding, Measure};
 use crate::scenes::Scene;
 use crate::test_wait::settle;
 use crate::type_scale::UiScale;
 use crate::window_frame::MIN_SIZE;
 
-/// The scenes the normal run plays, a test each group: the fewest that show
-/// every miss between them (a greedy cover of the full run's misses).
+/// The scenes the normal run plays, a test each group: the fewest that
+/// between them showed every miss any scene did (a greedy cover of the full
+/// run's misses, before the panes were fixed).
 const SCENES: [&[&str]; 4] = [
     &[
         "ai-checkpoint-details",
         "ai-tk-read",
+        "edit",
         "notes-over-browser",
         "rd-gen-read",
         "rd-responses-keys",
+        "side-writing",
+        "site-extensions",
         "tb-capture",
         "tut-conflict",
         "tut-generated+",
         "tut-switcher+",
         "tut-thicket+",
+        "tut-tours",
         "upkeep-housekeeping",
     ],
     &[
@@ -66,10 +77,14 @@ const SCENES: [&[&str]; 4] = [
         "ct-sent",
         "disconnect",
         "pf-reading",
+        "preview",
         "rd-browse-peek",
+        "tb-format-row",
         "tut-agentic-edition+",
+        "tut-consent",
         "tut-focus+",
         "tut-parts",
+        "tut-ring+",
         "tut-tour-extensions-end",
         "upkeep-diff",
     ],
@@ -77,8 +92,12 @@ const SCENES: [&[&str]; 4] = [
         "connect",
         "ct-book",
         "pf-own",
+        "publish",
+        "site-home",
         "site-links",
         "tut-discard+",
+        "tut-hopper-several+",
+        "tut-opml+",
         "tut-own-post+",
         "tut-quotes+",
         "tut-tour-extensions",
@@ -87,13 +106,17 @@ const SCENES: [&[&str]; 4] = [
     ],
     &[
         "ai-palette",
+        "br-block",
         "ob-ai",
         "rd-background",
         "rd-stream-fetch",
+        "rd-stream-lineage",
+        "tut-capture",
         "tut-catch-up+",
         "tut-history+",
         "tut-more-menu+",
         "tut-notes-library+",
+        "tut-quick-done",
         "tut-tour-lineage-end",
         "upkeep-signals",
         "update",
@@ -165,6 +188,8 @@ struct Ctl {
     clip: Bounds<Pixels>,
     inside: Vec<String>,
     layer: Layer,
+    /// How far its text runs out of it (T8).
+    spill: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -200,6 +225,7 @@ impl Ctl {
             clip: t.place.clip.intersect(&viewport),
             inside: t.place.inside.into_iter().map(|(id, _)| id).collect(),
             layer,
+            spill: 0.,
             id: t.id,
         }
     }
@@ -290,6 +316,37 @@ fn name(site: &str, id: &str) -> String {
 /// About and quick capture, whose sizes are fixed) and the scale.
 type Where = (&'static str, u16);
 
+/// The lines of text the window of `cx` has just painted, by the control
+/// whose own text they are: each line's box, and what clips it.
+fn words(cx: &mut VisualTestContext) -> BTreeMap<String, Vec<(Bounds<Pixels>, Bounds<Pixels>)>> {
+    let (quads, scale) = cx.update(|window, _| (window.painted_quads(), window.scale_factor()));
+    let mut out = BTreeMap::<_, Vec<_>>::new();
+    for q in quads {
+        let Some(id) = q.background.as_solid().and_then(hit_probe::words_of) else {
+            continue;
+        };
+        let pt = |b: Bounds<gpui_kit::ScaledPixels>| b.map(|v| px(v.0 / scale));
+        out.entry(id)
+            .or_default()
+            .push((pt(q.bounds), pt(q.content_mask.bounds)));
+    }
+    out
+}
+
+/// How far `line` runs out of its control `c`, or out of the sides of what
+/// clips it.
+fn spill(c: &Bounds<Pixels>, line: &Bounds<Pixels>, clip: &Bounds<Pixels>) -> f32 {
+    let out = [
+        c.left() - line.left(),
+        line.right() - c.right(),
+        c.top() - line.top(),
+        line.bottom() - c.bottom(),
+        clip.left() - line.left(),
+        line.right() - clip.right(),
+    ];
+    out.into_iter().map(f32::from).fold(0., f32::max)
+}
+
 /// A scene's frames, and its bars' heights.
 #[derive(Default)]
 struct Played {
@@ -329,7 +386,14 @@ fn play(scene: &str, sites: &BTreeMap<Site, String>, cx: &mut TestAppContext) ->
                 );
                 let viewport = Bounds::new(Default::default(), viewport);
                 let ctls = drawn(cx).into_iter();
-                let ctls = ctls.map(|t| Ctl::of(t, viewport, sites)).collect();
+                let mut ctls: Vec<_> = ctls.map(|t| Ctl::of(t, viewport, sites)).collect();
+                let lines = words(cx);
+                for c in &mut ctls {
+                    let mine = lines.get(&c.id).into_iter().flatten();
+                    c.spill = mine
+                        .map(|(l, clip)| spill(&c.at, l, clip))
+                        .fold(0., f32::max);
+                }
                 out.frames.insert(((named, percent), n), ctls);
             }
         }
@@ -351,7 +415,7 @@ fn misses(played: &Played) -> Misses {
             continue;
         }
         let was = &played.frames[&((named, 100), n)];
-        for (law, element) in broken(was, now) {
+        for (law, element) in broken(was, now, f32::from(percent) / 100.) {
             out.entry((law, element))
                 .or_default()
                 .insert((named, percent));
@@ -373,8 +437,8 @@ fn misses(played: &Played) -> Misses {
     out
 }
 
-/// T3 to T6, in one window: `was` at 100%, `now` larger.
-fn broken(was: &[Ctl], now: &[Ctl]) -> Vec<(&'static str, String)> {
+/// T3 to T6 and T8, in one window: `was` at 100%, `now` at `scale`.
+fn broken(was: &[Ctl], now: &[Ctl], scale: f32) -> Vec<(&'static str, String)> {
     let mut out = Vec::new();
     let before: BTreeMap<&str, &Ctl> = was.iter().map(|c| (&*c.id, c)).collect();
     for c in now.iter().filter(|c| !c.splitter) {
@@ -394,6 +458,10 @@ fn broken(was: &[Ctl], now: &[Ctl]) -> Vec<(&'static str, String)> {
         }
         if w < 19.99 || h < 19.99 {
             out.push(("T6", c.name.clone()));
+        }
+        // A line box a control is drawn tighter than may stay so.
+        if c.spill > b.map_or(0., |b| b.spill) * scale + 1.01 {
+            out.push(("T8", c.name.clone()));
         }
     }
     for (n, a) in now.iter().enumerate() {
@@ -654,6 +722,7 @@ fn ctl(id: &str, x: f32, y: f32, w: f32, h: f32) -> Ctl {
         clip: window,
         inside: Vec::new(),
         layer: Layer::Screen,
+        spill: 0.,
     }
 }
 
@@ -663,7 +732,7 @@ fn each_law_catches_its_miss() {
         ctl("a.one", 10., 10., 60., 22.),
         ctl("a.two", 80., 10., 60., 22.),
     ];
-    let found = |now: &[Ctl]| broken(&was, now);
+    let found = |now: &[Ctl]| broken(&was, now, 2.);
     assert_eq!(found(&was), []);
     let two = |x, w, h| [was[0].clone(), ctl("a.two", x, 10., w, h)];
     // It may grow and move.
@@ -677,9 +746,35 @@ fn each_law_catches_its_miss() {
     // Pushed right out of the window, not only across its edge.
     assert_eq!(found(&two(700., 60., 22.)), [("T5", "a.rs a.two".into())]);
     assert_eq!(
-        broken(&[], &[ctl("a.new", 0., 0., 30., 18.)]),
+        broken(&[], &[ctl("a.new", 0., 0., 30., 18.)], 2.),
         [("T6", "a.rs a.new".into())]
     );
+}
+
+/// T8: a label wider than its tab (the side rail's "Nearby" over the rail's
+/// line), and one taller than its chip.
+#[test]
+fn words_that_run_out_of_their_control_are_caught() {
+    let window = Bounds::new(Default::default(), size(px(640.), px(360.)));
+    let tab = ctl("side.nearby", 600., 40., 40., 47.);
+    let line = |x: f32, y, w, h| Bounds::new(gpui_kit::point(px(x), px(y)), size(px(w), px(h)));
+    let of = |at| Ctl {
+        spill: spill(&tab.at, &at, &window),
+        ..tab.clone()
+    };
+    let was = [of(line(604., 60., 32., 16.))];
+    assert_eq!(was[0].spill, 0.);
+    let t8 = [("T8", "a.rs side.nearby".to_string())];
+    assert_eq!(broken(&was, &[of(line(592., 50., 64., 32.))], 2.), t8);
+    assert_eq!(broken(&was, &[of(line(604., 30., 32., 64.))], 2.), t8);
+    // Cut at the side by what clips it.
+    let mut cut = window;
+    cut.size.width = px(630.);
+    let at = line(604., 60., 32., 16.);
+    assert_eq!(spill(&tab.at, &at, &cut), 6.);
+    // A box drawn tighter than its line at 100% may stay so.
+    let tight = [of(line(604., 39., 32., 49.))];
+    assert_eq!(broken(&tight, &[of(line(604., 38., 32., 51.))], 2.), []);
 }
 
 /// What T4 lets meet: a control and what it is in, what is clipped away, and
@@ -688,7 +783,7 @@ fn each_law_catches_its_miss() {
 fn an_overlap_by_design_is_let_through() {
     let bar = ctl("view.posts", 10., 0., 60., 34.);
     let under = ctl("posts.row", 10., 20., 60., 40.);
-    let met = |a: &Ctl, b: &Ctl| broken(&[], &[a.clone(), b.clone()]).len();
+    let met = |a: &Ctl, b: &Ctl| broken(&[], &[a.clone(), b.clone()], 2.).len();
     assert_eq!(met(&bar, &under), 1);
     let mut nested = under.clone();
     nested.inside.push("view.posts".into());

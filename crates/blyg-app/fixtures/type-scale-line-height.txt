@@ -2,10 +2,3 @@
 # checked by `src/type_scale_tests.rs`.
 # `<path from crates/blyg-app/src> <fn> <height as written> | <count>`. It only
 # shrinks: use `relative(…)` or `type_scale::len(N)` and delete the line.
-
-app/posts_render.rs render_row px(15.) | 1
-excerpt.rs view px(line_h) | 1
-nearby/mod.rs render_nearby_rail px(14.) | 1
-ornament.rs divider px(16.) | 1
-ornament.rs quote_frame px(12.) | 1
-side.rs render_side_tabs px(16.) | 1

@@ -2,82 +2,10 @@
 # checked, and each law explained, by `src/hig_visual_tests/text_scale_tests.rs`.
 # `<law> <scene> | <element> | <where it misses>`. Only shrinks: fix, then
 # delete the line.
-T3 ct-book | contacts/sheet.rs contact.url-* | wide 150% 200%, least 150% 200%
-T3 ct-sent | contacts/sent.rs sent.target-* | least 150% 200%
-T3 pf-own | profiles/view.rs pf.row-* | wide 150% 200%, least 150% 200%
-T3 pf-reading | profiles/view.rs pf.row-* | wide 150% 200%, least 150% 200%
-T3 rd-responses-keys | reading/mentions.rs responses.profile | least 150% 200%
-T4 pf-reading | reading/browse.rs browse.history × reading/stream.rs stream.pane-close | wide 200%
-T4 rd-stream-fetch | reading/browse.rs browse.history × reading/stream.rs stream.pane-close | wide 200%
-T4 site-links | site/view.rs site.nav-* × site/view.rs site.save | wide 200%, least 150% 200%
-T4 tut-generated+ | reading/browse.rs browse.history × reading/stream.rs stream.pane-close | wide 200%
-T5 about | about/mod.rs about.contributors | panel 150% 200%
-T5 about | about/mod.rs about.copy | panel 150% 200%
-T5 about | about/mod.rs about.license | panel 200%
-T5 ai-checkpoint-details | platform.rs tk.checkpoint-cancel | wide 150% 200%
-T5 ai-palette | ai/view.rs ai.hl-* | wide 150% 200%
-T5 ai-tk-read | ai/checkpoint.rs tk.read-url | wide 200%
-T5 ai-tk-read | platform.rs publish.cancel | wide 150% 200%
-T5 ai-tk-read | sheet/publish.rs publish.privately | wide 200%
-T5 connect | platform.rs connect.cancel | wide 200%
-T5 connect | sheet/connect.rs connect.by-password | wide 150% 200%
-T5 disconnect | platform.rs disconnect.keep | wide 150% 200%, least 150%
-T5 notes-over-browser | browser/view.rs browser.notes | least 200%
-T5 notes-over-browser | reading/feed.rs feed.kind-fragments | least 150% 200%
-T5 notes-over-browser | reading/feed.rs feed.kind-threads | least 200%
-T5 pf-own | profiles/view.rs pf.row | wide 200%
-T5 pf-reading | profiles/view.rs pf.lineage-stub-post | wide 150% 200%
-T5 pf-reading | reading/stream.rs reading.mode-* | least 150% 200%
-T5 rd-background | reading/lineage.rs lineage.glyph | wide 150% 200%
-T5 rd-background | reading/stream.rs reading.mode-* | least 150% 200%
-T5 rd-browse-peek | reading/feed.rs feed.order-newest | least 150% 200%
-T5 rd-browse-peek | reading/feed.rs feed.order-pace-layered | least 200%
-T5 rd-gen-read | reading/feed.rs feed.order-newest | least 150% 200%
-T5 rd-gen-read | reading/feed.rs feed.order-pace-layered | least 200%
-T5 rd-responses-keys | reading/mentions.rs responses.on-page | least 200%
-T5 rd-stream-fetch | reading/stream.rs reading.mode-* | least 150% 200%
-T5 site-links | site/view.rs site.pos-bottom | wide 150% 200%
-T5 site-links | site/view.rs site.pos-right | least 150%
-T5 tb-capture | capture.rs capture.* | panel 150% 200%
-T5 tut-catch-up+ | reading/catchup.rs catchup.whole | least 150% 200%
-T5 tut-catch-up+ | reading/stream.rs reading.mode-* | least 150% 200%
-T5 tut-conflict | platform.rs conflict.keep-both | wide 200%
-T5 tut-conflict | reading/own.rs own.act-* | least 200%
-T5 tut-discard+ | discard.rs sheet.cancel | wide 200%
-T5 tut-discard+ | reading/own.rs own.act-* | least 200%
-T5 tut-generated+ | reading/stream.rs reading.mode-* | least 150% 200%
-T5 tut-history+ | reading/browse.rs browse.history-close | wide 200%, least 200%
-T5 tut-history+ | reading/feed.rs feed.order-newest | least 150% 200%
-T5 tut-history+ | reading/feed.rs feed.order-pace-layered | least 200%
-T5 tut-more-menu+ | reading/feed.rs feed.order-newest | least 150% 200%
-T5 tut-more-menu+ | reading/feed.rs feed.order-pace-layered | least 200%
-T5 tut-notes-library+ | reading/browse.rs browse.back | least 200%
-T5 tut-notes-library+ | reading/browse.rs browse.history | least 150% 200%
-T5 tut-notes-library+ | reading/compose.rs compose.post | least 200%
-T5 tut-notes-library+ | reading/feed.rs feed.kind-fragments | least 150% 200%
-T5 tut-notes-library+ | reading/feed.rs feed.kind-threads | least 200%
-T5 tut-own-post+ | reading/stub_bar.rs stub.choose | least 200%
-T5 tut-parts | reading/stream.rs reading.mode-* | least 150% 200%
-T5 tut-quotes+ | composer/picker.rs picker.sort | least 150%
-T5 tut-quotes+ | composer/picker.rs picker.src-imported | least 150% 200%
-T5 tut-switcher+ | switcher.rs switcher.close | wide 150% 200%, least 150% 200%
-T5 tut-thicket+ | reading/feed.rs feed.order-newest | least 150% 200%
-T5 tut-thicket+ | reading/feed.rs feed.order-pace-layered | least 200%
-T5 tut-tour-extensions | browser/view.rs browser.clip | least 200%
-T5 tut-tour-extensions | browser/view.rs browser.close | least 150% 200%
-T5 tut-tour-extensions | browser/view.rs browser.macro-stop | least 200%
-T5 tut-tour-extensions | reading/feed.rs feed.order-newest | least 150% 200%
-T5 tut-tour-extensions | reading/feed.rs feed.order-pace-layered | least 200%
-T5 tut-tour-extensions-end | reading/own.rs own.act-* | least 200%
-T5 tut-trash+ | reading/subscriptions.rs subscriptions.opml-export | least 150% 200%
-T5 tut-trash+ | reading/subscriptions.rs subscriptions.subscribe | least 150% 200%
-T5 tut-trash+ | reading/subscriptions.rs subscriptions.unsubscribe | least 200%
-T5 update | update/view.rs update.link | least 200%
-T5 upkeep-signals | upkeep/signals.rs signals.tab-* | wide 200%, least 200%
-T6 ct-sent | contacts/sent.rs sent.target-* | least 200%
-T6 notes-over-browser | browser/view.rs browser.address | least 150% 200%
-T6 pf-own | profiles/view.rs pf.row-* | wide 200%, least 200%
-T6 pf-reading | profiles/view.rs pf.row-* | wide 200%, least 200%
-T6 rd-responses-keys | reading/mentions.rs responses.post | least 200%
-T6 rd-responses-keys | reading/mentions.rs responses.profile | least 200%
-T6 tut-tour-extensions | browser/view.rs browser.address | least 150% 200%
+# What is left is the lineage sheet's drawing: a canvas of a fixed size, with
+# its words placed on it.
+T8 rd-stream-lineage | reading/lineage.rs lineage.centre | wide 150% 200%, least 150% 200%
+T8 rd-stream-lineage | reading/lineage.rs lineage.down | wide 150% 200%
+T8 tut-ring+ | reading/lineage.rs lineage.centre | wide 150% 200%, least 150% 200%
+T8 tut-ring+ | reading/lineage.rs lineage.up | wide 150% 200%, least 150% 200%
+T8 tut-ring+ | reading/lineage.rs lineage.wedge | wide 150% 200%, least 150% 200%
