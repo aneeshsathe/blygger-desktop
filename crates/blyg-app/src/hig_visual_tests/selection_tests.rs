@@ -344,7 +344,7 @@ fn hovered_on_sel(_: &[char], code: &[char]) -> Vec<Found> {
 
 /// Whether the palette `name` was last bound, in the function `before` ends
 /// in, by `on_page()` or `on_bar()`.
-fn reads_on_its_sel(before: &[char], name: &str) -> bool {
+pub(crate) fn reads_on_its_sel(before: &[char], name: &str) -> bool {
     let before: String = before.iter().collect();
     let Some((_, bound)) = before.rsplit_once(&format!("let {name} = ")) else {
         return false;
