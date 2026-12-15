@@ -24,7 +24,7 @@ use crate::fake::{FakeBackend, Timing};
 use crate::test_wait::settle;
 
 const HARBOUR: &str = "01k2harb0vr0000000000000001";
-const BODY: &str = "# Harbour notes\n\nLow water is at [the tide table](https://tides.example.org/harbour), so bring boots.\n\n- Rope\n- A torch\n\n> The sea never signed.\n\n![A chart of the bay](https://ada.blyg.example.com/media/bay.png)\n\n![[01k211n0bench0000000000001]]";
+const BODY: &str = "# Harbour notes\n\nLow water is at [the tide table](https://tides.example.org/harbour), so bring boots.\n\n- Rope\n- A torch\n\n> The sea never signed.\n\n![A chart of the bay](https://ada.blyg.example.com/media/bay.png)";
 
 /// A web view that shows nothing.
 struct Blank;
@@ -133,6 +133,39 @@ fn a_stream_post_says_its_body(cx: &mut TestAppContext) {
         ("Label", "• A torch"),
         ("Label", "Quote: The sea never signed."),
         ("Image", "A chart of the bay"),
+    ]);
+    let got: Vec<_> = all[from..].iter().take(want.len()).cloned().collect();
+    assert_eq!(got, want);
+}
+
+/// A thread's card starts with its title as a heading, and a quote in it
+/// is the link to the original, the quoted words, their links, and the
+/// link to who wrote them.
+#[gpui_kit::test]
+fn a_stream_thread_says_its_title_and_its_quote(cx: &mut TestAppContext) {
+    let (view, cx) = setup(cx, ReadMode::Stream);
+    let key = key_of(&view, ADA_REPLY, cx);
+    view.update_in(cx, |v, window, cx| {
+        let ix = v
+            .reading
+            .shown_rows()
+            .position(|r| super::vm::key(r) == key);
+        v.stream_select(ix.expect("shown"), window, cx);
+    });
+    settle(cx);
+    let t = ax_tree(cx);
+    let row = ax_key(&t, super::ax_post("stream.post", &key)).expect("the post's row");
+    let all = said(&t, &row);
+    let from = all
+        .iter()
+        .position(|(r, _)| r == HEADING)
+        .unwrap_or_else(|| panic!("no heading: {all:?}"));
+    let want = pairs(&[
+        (HEADING, "On turning beds over"),
+        (
+            "Label",
+            "Lin's bench note made me think about how often I tear a post down to the studs.",
+        ),
         ("Link", "Quoted from Lin: open the original"),
         (
             "Label",
@@ -141,7 +174,8 @@ fn a_stream_post_says_its_body(cx: &mut TestAppContext) {
         ("Link", "https://lin.blyg.example.com/notes"),
         ("Link", "Lin"),
     ]);
-    assert_eq!(all[from..from + want.len()], want[..], "{all:#?}");
+    let got: Vec<_> = all[from..].iter().take(want.len()).cloned().collect();
+    assert_eq!(got, want);
 }
 
 /// A quote box is no link: the links in it are beside each other.
@@ -192,7 +226,8 @@ fn the_readers_post_is_in_the_tree_and_in_step(cx: &mut TestAppContext) {
         ("Label", "Quote: The sea never signed."),
         ("Image", "A chart of the bay"),
     ]);
-    assert_eq!(all[..want.len()], want[..], "{all:#?}");
+    let got: Vec<_> = all.iter().take(want.len()).cloned().collect();
+    assert_eq!(got, want);
 
     open(&view, RUE_TRUST, cx);
     let t = ax_tree(cx);

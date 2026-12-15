@@ -86,6 +86,19 @@ fn headings_lists_quotes_and_code_are_said_in_words() {
     );
 }
 
+/// A list first in a quote, or in a list's item, keeps the right words.
+#[test]
+fn a_list_that_comes_first_keeps_what_leads_it() {
+    assert_eq!(
+        said("<blockquote><ul><li>Rope</li><li>Torch</li></ul></blockquote>"),
+        [text("Quote: • Rope"), text("• Torch"), text(END_OF_QUOTE)]
+    );
+    assert_eq!(
+        said("<ul><li><ul><li>Rope</li></ul></li></ul>"),
+        [text("• Rope")]
+    );
+}
+
 #[test]
 fn pictures_say_their_description_or_that_there_is_none() {
     assert_eq!(
