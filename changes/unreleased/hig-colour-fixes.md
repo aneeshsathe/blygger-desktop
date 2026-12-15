@@ -1,10 +1,15 @@
 section: Fixed
 
+- **Themes: titles and dates read over a sidebar's ornaments.** Konkan's
+  contour lines, Aizome's waves, Shola's moss, Cutaway's roots and
+  Saltspace's salt grains are fainter behind the rows of the posts list and
+  the Reader's sources, and as strong as ever below the last one. Shola's
+  cushions lie side by side instead of piling up, and Cutaway's rows start
+  under its strip of grass.
 - **Themes: small colour fixes.** Reading's search, and the fields in the
   contacts, subscription, hopper, trail, site and upkeep sheets, take the
   theme's colours for their placeholder, caret and selected text; they were
-  the same grey and near-black in every theme. Konkan's contour lines are
-  fainter, so titles and dates read over them. The outline of the `draft`
+  the same grey and near-black in every theme. The outline of the `draft`
   chip in the posts list shows in every theme. The wash on the Reader's
   selected post is a touch lighter in Paper, Cutaway, Shola, Portolan and
   Aizome, so its date reads at 4.5:1. On macOS the capture panel's corners are

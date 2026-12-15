@@ -313,6 +313,15 @@ spaces both separate arguments, and double quotes keep a glyph together.
 Ornaments never sit behind the text you're writing: the editor's ornaments
 are clipped to its margins, and the divider takes its own row under the text.
 
+The sidebars' ornaments (`sidebar.ground`, `sidebar.top`, `texture`) do lie
+behind titles and dates. There they are drawn only as strongly as
+`color-side-ink` and `color-side-muted` read on them (4.5:1) where they pile
+up most; below the last row, with nothing to read, they have the opacity the
+theme gives them, with a short fade between. In a long list that fills the
+pane you see only the quieter one. A `gradient`'s colours, and the earth of
+`strata`, are the ground itself and stay as they are. `strata`'s grass is a
+strip of its own: the rows start below it.
+
 ### The vocabulary
 
 | Ornament | Slots | Colours | Notes |
@@ -341,7 +350,7 @@ are clipped to its margins, and the divider takes its own row under the text.
 | `indigo-dye` | titlebar.band, sidebar.ground | 2 | a dye gradient |
 | `horizon` | titlebar.band, divider | 1 | a line fading at both ends |
 | `tide-line` | divider | 1 to 2 | two wavering lines |
-| `contours` | sidebar.ground, empty.art | 1 to 3 | sea contours with soundings; colours 2 and 3 are the ground. On the sidebar the lines run behind titles and dates, so they are drawn no stronger than `color-side-muted` reads on (4.5:1), whatever the opacity |
+| `contours` | sidebar.ground, empty.art | 1 to 3 | sea contours with soundings; colours 2 and 3 are the ground |
 | `harbour-glow` | editor.frame | 2 | the editor as lit paper in a sea (sea, glow) |
 | `tide-sparkline` | status.ornament | 1 to 2 | your writing over the last two weeks (line, buoy) |
 | `block-sparkline` | status.ornament | 1 | your writing over the last two weeks as block characters `▁▂▃▅▇█` (`·` for a day with none); `z-level`, its predecessor, still loads as this, with a warning |
