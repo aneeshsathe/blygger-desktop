@@ -1,23 +1,18 @@
 //! O1, what lies on and round a surface that the pairs in
-//! `contrast_tests.rs` can't name: the text fields' own colours, an
-//! ornament's lines under a list's text, and the capture panel's edge where
-//! the window cuts its corners.
+//! `contrast_tests.rs` can't name: the text fields' own colours, and the
+//! capture panel's edge where the window cuts its corners (the ornaments
+//! under a list's text are `ornament_tests.rs`'s).
 //!
 //! - A text field takes its colours from the theme. A field nothing styles
 //!   draws its placeholder, caret and selection in gpui-base's own colours
 //!   (its light palette's #737373, whatever the theme: 3.84:1 on Ink), so
 //!   every field is drawn through `theme_ext::input` or `theme_ext::area`,
 //!   or its file sets the style itself ([`AREAS`]). A source scan.
-//! - A contour line behind a list is faint enough that the list's
-//!   secondary text reads on it at 4.5:1.
 //! - The capture panel's corner is no tighter than its window's on macOS.
 
-use blyg_core::config::theme::{Kind, Slot};
-
-use super::contrast_tests::over;
 use crate::hig_scan_tests::{Found, hits_in, scan_crate};
 use crate::key_handlers_tests::is_ident;
-use crate::theme::{builtins, contrast, hsla};
+use crate::theme::{builtins, contrast};
 
 /// The files that style their own text area (a ground, margins or ink that
 /// isn't the page's), as `(file, areas drawn)`; each calls
@@ -122,41 +117,6 @@ fn a_drafts_chip_takes_the_edge_the_oracle_measures() {
         line.contains("p.edge()") && !line.contains("p.line"),
         "{line}"
     );
-}
-
-/// Konkan's contour lines ran through its titles and dates at 2.77:1
-/// against the dates. Every text of the list reads on the line.
-#[test]
-fn a_contour_line_stays_under_the_text_it_crosses() {
-    let t = builtins();
-    let mut seen = 0;
-    let mut bad = Vec::new();
-    for id in t.registry.ids() {
-        let th = t.get(&id);
-        let Some(line) = crate::ornament::contour_line(&th) else {
-            continue;
-        };
-        seen += 1;
-        let o = th.slot(Slot::SidebarGround);
-        assert_eq!(o.kind, Kind::Contours);
-        let p = th.palette;
-        for ground in o.colors.iter().skip(1).map(|c| hsla(*c)).chain([p.side]) {
-            let under = over(line, ground);
-            for (what, text) in [("ink", p.side_ink), ("muted", p.side_muted)] {
-                let c = contrast(text, under);
-                if c < 4.5 {
-                    bad.push(format!("{id}: {what} on a line {c:.2}"));
-                }
-            }
-            // Still an ornament: the line shows.
-            let c = contrast(under, ground);
-            if c < 1.15 {
-                bad.push(format!("{id}: the line is gone, {c:.2}"));
-            }
-        }
-    }
-    assert!(seen >= 1, "Konkan has contours");
-    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
 /// macOS cuts every titled window's corners, and the capture panel's is

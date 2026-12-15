@@ -16,9 +16,10 @@
 //!   allows (O4).
 //! - `selection_tests`: a selection is never fainter under Increase Contrast
 //!   than without it, and has a cue at 3:1 there (O1).
-//! - `surface_tests`: every text field takes the theme's colours, a contour
-//!   line stays under the text it crosses, and the capture panel's edge
-//!   clears its window's corners.
+//! - `surface_tests`: every text field takes the theme's colours, and the
+//!   capture panel's edge clears its window's corners.
+//! - `ornament_tests`: the sidebar's text reads on every ornament it
+//!   crosses, which is at full strength below the last row (O1).
 //! - `inactive_tests`: an inactive window's palette (03:M-G) is quieter
 //!   where it should be and the theme's own elsewhere; `contrast_tests`
 //!   holds its text.
@@ -37,6 +38,7 @@ pub(crate) mod contrast_tests;
 mod hit_targets_tests;
 pub(crate) mod hit_walk_tests;
 mod inactive_tests;
+mod ornament_tests;
 mod selection_tests;
 mod status_text_tests;
 mod surface_tests;
