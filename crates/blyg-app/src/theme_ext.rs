@@ -95,8 +95,8 @@ impl Palette {
     }
 
     /// The focused row in the sidebar's Sources list, for a theme without
-    /// a `row.selected` ornament: a wash of the accent on the ground, with
-    /// the ground's own text on it.
+    /// a `row.selected` ornament: a wash of the accent on the ground
+    /// ([`Palette::wash_depth`]), with the ground's own text on it.
     pub fn focus_wash(&self) -> Hsla {
         let wash = mix(
             self.bg,
@@ -104,7 +104,7 @@ impl Palette {
                 a: 1.0,
                 ..self.accent
             },
-            0.12,
+            self.wash_depth(0.12),
         );
         if self.increased {
             crate::theme::ground_for(wash, crate::theme::IC_TEXT + 0.5)

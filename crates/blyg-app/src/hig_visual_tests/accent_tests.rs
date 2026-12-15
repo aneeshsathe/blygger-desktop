@@ -126,41 +126,29 @@ fn misses(th: &Theme) -> Vec<String> {
     held.chain(added).collect()
 }
 
-/// What `a` breaks in theme `id`: every miss in any look that the theme
-/// doesn't have with its own accent.
-fn broken(themes: &Themes, id: &str, a: SystemAccent) -> Vec<String> {
+/// What `a` breaks in theme `id`, in any look. A theme of the user's own
+/// (`excuse`) is forgiven what it misses with its own accent too: its file
+/// may set a pair that nothing here moves.
+fn broken(themes: &Themes, id: &str, a: SystemAccent, excuse: bool) -> Vec<String> {
     let mut bad = Vec::new();
     for (increase, active) in [(false, true), (false, false), (true, true), (true, false)] {
         let th = look(themes, id, Some(a), increase, active);
         assert_eq!(th.id, id);
         let own: Vec<String> = misses(&look(themes, id, None, increase, active))
             .iter()
+            .filter(|_| excuse)
             .map(|m| m.split(": ").next().unwrap_or_default().to_string())
             .collect();
         for m in misses(&th) {
             if !own.iter().any(|o| m.starts_with(o.as_str())) {
+                let (light, dark) = (a.light.hex(), a.dark.hex());
                 bad.push(format!(
-                    "{id} {a:?} (increased {increase}, in front {active}) | {m}"
+                    "{id} {light}/{dark} (increased {increase}, in front {active}) | {m}"
                 ));
             }
         }
     }
     bad
-}
-
-/// The built-ins meet the added pairs with their own accents, so nothing is
-/// excused in `broken` for them.
-#[test]
-fn the_builtins_own_accents_miss_nothing() {
-    let t = builtins();
-    let mut bad = Vec::new();
-    for id in t.registry.ids() {
-        for (increase, active) in [(false, true), (false, false), (true, true), (true, false)] {
-            let th = look(t, &id, None, increase, active);
-            bad.extend(misses(&th).into_iter().map(|m| format!("{id} | {m}")));
-        }
-    }
-    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
 #[test]
@@ -169,7 +157,7 @@ fn every_listed_accent_reads_in_every_builtin() {
     let mut bad = Vec::new();
     for id in t.registry.ids() {
         for a in accents() {
-            bad.extend(broken(t, &id, a));
+            bad.extend(broken(t, &id, a, false));
         }
     }
     assert!(bad.is_empty(), "{} misses:\n{}", bad.len(), bad.join("\n"));
@@ -198,7 +186,7 @@ fn every_listed_accent_reads_in_a_user_theme() {
     let mut bad = Vec::new();
     for (id, _) in files {
         for a in accents() {
-            bad.extend(broken(&themes, id, a));
+            bad.extend(broken(&themes, id, a, true));
         }
     }
     assert!(bad.is_empty(), "{} misses:\n{}", bad.len(), bad.join("\n"));
@@ -226,7 +214,7 @@ proptest! {
     fn any_accent_reads_in_every_builtin(light in 0u32..0x100_0000, dark in 0u32..0x100_0000) {
         let t = builtins();
         let a = SystemAccent { light: Rgba(light << 8 | 0xff), dark: Rgba(dark << 8 | 0xff) };
-        let bad: Vec<String> = t.registry.ids().iter().flat_map(|id| broken(t, id, a)).collect();
+        let bad: Vec<String> = t.registry.ids().iter().flat_map(|id| broken(t, id, a, false)).collect();
         prop_assert!(bad.is_empty(), "{}", bad.join("\n"));
     }
 }

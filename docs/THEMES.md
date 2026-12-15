@@ -63,6 +63,32 @@ back to `system`.
 For screenshots and development, `BLYGGER_THEME=<name>` overrides the theme
 for one run without saving it.
 
+## The accent colour
+
+Paper and Ink take the accent colour you chose for the system (macOS: System
+Settings › Appearance; Windows: Settings › Personalisation › Colours), and
+change with it while Burrow runs. While macOS's is set to Multicolour, which
+leaves the choice to each app, they use Burrow's own: Paper's red and Ink's
+coral. Windows has no such setting, so there they always take its accent. The
+woody and oceanic themes keep the accent that belongs to them.
+
+`color-accent` in the config file changes that for every theme:
+
+| Value | What happens |
+| --- | --- |
+| unset | the theme decides, as above |
+| `system` | every theme follows the system's accent (its own while the system's is Multicolour) |
+| a colour, e.g. `#2a6f97` | every theme uses that colour, whatever the system says |
+
+The accent colours links, the caret, marks, quote rules and selected text. A
+`color-side-accent`, `color-quote-rule` or `color-text-selection` that a
+theme sets to a colour of its own stays, and so do its ornaments' colours.
+Where the colour wouldn't read, Burrow darkens or lightens it just enough: a
+yellow accent is a deep gold on Paper.
+
+`BLYGGER_SYSTEM_ACCENT=#953d96` (or `multicolor`) stands in for the system's
+accent for one run.
+
 ## The built-in themes
 
 | Name | Family | Ornaments |
@@ -156,7 +182,9 @@ opacity.
 
 ### Colours
 
-Colours are `#rgb`, `#rrggbb` or `#rrggbbaa`.
+Colours are `#rgb`, `#rrggbb` or `#rrggbbaa`. A theme that doesn't set
+`color-accent`, on a `light` or `dark` base and with no `inherit`, follows the
+system's accent as Paper and Ink do ("The accent colour", above).
 
 | Key | What it colours | Unset: same as |
 | --- | --- | --- |
@@ -164,7 +192,7 @@ Colours are `#rgb`, `#rrggbb` or `#rrggbbaa`.
 | `color-ink` | body text | (base) |
 | `color-muted` | dates, hints, labels | (base) |
 | `color-line` | hairlines and borders | (base) |
-| `color-accent` | links, the caret, highlights | (base) |
+| `color-accent` | links, the caret, highlights. `system` follows the system's accent, and `system #a4271b` says which colour to use while the system's is Multicolour (without one, the layers' below) | (base), which is `system` |
 | `color-sel` | the selected row | (base) |
 
 `color-sel` is picked for the sidebar. Lists on the page (the Reader's posts, the stream, Subscriptions, versions, profiles) use it too when page text reads on it and it stands apart from the page; otherwise (Konkan's dark lantern row, Aizome's row the colour of the page) they use a tint of the page toward it, or toward the sidebar.

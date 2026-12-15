@@ -1,19 +1,22 @@
-//! HIG 03:M-D, M-E: the system's display accessibility settings, read in
-//! one place: Reduce Transparency, Increase Contrast, Differentiate
-//! Without Colour and Reduce Motion.
+//! HIG 03:M-D, M-E, M-H: the system's display settings, read in one place:
+//! Reduce Transparency, Increase Contrast, Differentiate Without Colour,
+//! Reduce Motion, and the accent colour (`system_accent` says how).
 //!
 //! - **macOS**: NSWorkspace's `accessibilityDisplayShould…` flags through
 //!   objc2-app-kit's typed binding, read once and again on
-//!   `NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification`.
+//!   `NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification`; the
+//!   accent again on `NSSystemColorsDidChangeNotification`.
 //! - **Windows**: "Transparency effects" (the registry's
 //!   `Personalize\EnableTransparency`) and high contrast
-//!   (`SPI_GETHIGHCONTRAST`, which counts as Increase Contrast), re-read
-//!   every two seconds while the app runs. Windows has no Differentiate
+//!   (`SPI_GETHIGHCONTRAST`, which counts as Increase Contrast), and the
+//!   accent, re-read every two seconds while the app runs. Windows has no Differentiate
 //!   Without Colour, and its animation setting isn't read (Reduce Motion
 //!   stays off there, as before).
 //! - **Dev flags** win over the system: `BLYGGER_REDUCE_TRANSPARENCY`,
-//!   `BLYGGER_INCREASE_CONTRAST`, `BLYGGER_REDUCE_MOTION` ([`with_flags`]).
-//! - **Tests** read no machine's settings: everything is off unless a test
+//!   `BLYGGER_INCREASE_CONTRAST`, `BLYGGER_REDUCE_MOTION`,
+//!   `BLYGGER_SYSTEM_ACCENT` ([`with_flags`]).
+//! - **Tests** read no machine's settings: everything is off (and
+//!   there is no system accent) unless a test
 //!   [`force`]s it on its thread.
 //!
 //! When a setting changes, [`watch`] sets the [`Changed`] global (the main
@@ -33,6 +36,7 @@ use std::sync::Mutex;
 use gpui_kit::{App, Global, Hsla};
 
 use crate::dev_flags::DevFlags;
+use crate::system_accent::SystemAccent;
 
 /// The display settings, as the app draws by them.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -41,6 +45,9 @@ pub struct Display {
     pub increase_contrast: bool,
     pub differentiate_without_color: bool,
     pub reduce_motion: bool,
+    /// The accent the user chose for the system; `None` while it is
+    /// Multicolour (each app's own) or can't be read.
+    pub accent: Option<SystemAccent>,
 }
 
 /// A GPUI global set again whenever the settings change: the main window
@@ -67,6 +74,7 @@ pub fn with_flags(sys: Display, f: &DevFlags) -> Display {
         increase_contrast: f.increase_contrast.unwrap_or(sys.increase_contrast),
         differentiate_without_color: sys.differentiate_without_color,
         reduce_motion: f.reduce_motion.unwrap_or(sys.reduce_motion),
+        accent: f.system_accent.unwrap_or(sys.accent),
     }
 }
 
@@ -165,38 +173,53 @@ mod mac {
             increase_contrast: ws.accessibilityDisplayShouldIncreaseContrast(),
             differentiate_without_color: ws.accessibilityDisplayShouldDifferentiateWithoutColor(),
             reduce_motion: ws.accessibilityDisplayShouldReduceMotion(),
+            accent: crate::system_accent::read(),
         }
     }
 
-    /// Send on `tx` each time the display options change. The observer
-    /// lives as long as the app (it is never removed).
+    /// Send on `tx` each time the display options or the system's colours
+    /// (the accent among them) change. The observers live as long as the app
+    /// (they are never removed).
     #[expect(
         unsafe_code,
-        reason = "Cocoa FFI: NSWorkspace's display-options notification"
+        reason = "Cocoa FFI: the display-options and system-colours notifications"
     )]
     pub(super) fn observe(tx: async_channel::Sender<()>) {
         use objc2_app_kit::{
-            NSWorkspace, NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
+            NSSystemColorsDidChangeNotification, NSWorkspace,
+            NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
         };
-        use objc2_foundation::{NSNotification, NSOperationQueue};
+        use objc2_foundation::{NSNotification, NSNotificationCenter, NSOperationQueue};
         let block = block2::RcBlock::new(move |_: std::ptr::NonNull<NSNotification>| {
             let _ = tx.try_send(());
         });
-        let center = NSWorkspace::sharedWorkspace().notificationCenter();
         let queue = NSOperationQueue::mainQueue();
-        // SAFETY: the name is AppKit's own constant; no sender object is
-        // filtered on; the block only sends on a channel (Send), and runs on
-        // the main queue. The returned observer token is kept for the life
-        // of the app, as the notification centre expects of a block observer.
-        let token = unsafe {
-            center.addObserverForName_object_queue_usingBlock(
-                Some(NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification),
-                None,
-                Some(&queue),
-                &block,
+        // SAFETY: AppKit's own constants, set before any code of ours runs.
+        let (options, colours) = unsafe {
+            (
+                NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
+                NSSystemColorsDidChangeNotification,
             )
         };
-        std::mem::forget(token);
+        // Workspace notifications have a centre of their own.
+        for (center, name) in [
+            (NSWorkspace::sharedWorkspace().notificationCenter(), options),
+            (NSNotificationCenter::defaultCenter(), colours),
+        ] {
+            // SAFETY: no sender object is filtered on; the block only sends
+            // on a channel (Send), and runs on the main queue. The returned
+            // observer token is kept for the life of the app, as the
+            // notification centre expects of a block observer.
+            let token = unsafe {
+                center.addObserverForName_object_queue_usingBlock(
+                    Some(name),
+                    None,
+                    Some(&queue),
+                    &block,
+                )
+            };
+            std::mem::forget(token);
+        }
     }
 }
 
@@ -212,6 +235,7 @@ mod win {
             increase_contrast: high_contrast(),
             differentiate_without_color: false,
             reduce_motion: false,
+            accent: crate::system_accent::read(),
         }
     }
 

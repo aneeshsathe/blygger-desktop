@@ -742,7 +742,10 @@ impl MainView {
                     row_chips.push(theme_chip(
                         Some(t.id.clone()),
                         label,
-                        Some(crate::ornament::swatch_on(&t, self.palette.bg)),
+                        Some(crate::ornament::swatch_on(
+                            &crate::theme::themes(cx).shown(&t.id, &self.prefs),
+                            self.palette.bg,
+                        )),
                     ));
                 }
                 chips()
