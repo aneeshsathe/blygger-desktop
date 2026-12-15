@@ -102,8 +102,9 @@ fn the_scan_catches_readings_search() {
     assert!(contrast(ink.field().muted_foreground, ink.bg) >= 4.5);
 }
 
-/// A draft's chip in the posts list is outlined in `edge()`, which the
-/// contrast oracle measures on the sidebar and on a selected row; in the
+/// A draft's chip in the posts list is outlined in `edge()` on a selected
+/// row, which the contrast oracle measures there, and elsewhere in
+/// `under_rows::edge`, which `ornament_tests` measures as drawn; in the
 /// raw `line` it vanished on Paper's and Ink's selected row and on Konkan's
 /// and Cutaway's sidebar.
 #[test]
@@ -111,11 +112,14 @@ fn a_drafts_chip_takes_the_edge_the_oracle_measures() {
     let src = include_str!("../app/posts_render.rs");
     let chip = &src[src.find("(\"row-pill\", ix)").expect("the chip")..];
     let at = chip.find(".border_color(").expect("its outline");
-    let line = chip[at..].lines().next().unwrap_or_default();
+    let outline = chip[at..].split("\n                        .when").next();
+    let outline = outline.unwrap_or_default();
     assert!(
-        line.contains("p.edge()") && !line.contains("p.line"),
-        "{line}"
+        outline.contains("=> p.edge()") && outline.contains("=> outline"),
+        "{outline}"
     );
+    assert!(!outline.contains("p.line"), "{outline}");
+    assert!(src.contains("let outline = crate::under_rows::edge(&self.theme);"));
 }
 
 /// macOS cuts every titled window's corners, and the capture panel's is

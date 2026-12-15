@@ -1066,21 +1066,25 @@ fn gutters(b: Bounds<Pixels>, g: f32) -> Vec<Bounds<Pixels>> {
 const MIST: f32 = 70.;
 
 /// The colour of `scroll.edge`'s mist at the foot of a pane that ends at
-/// `bottom` (`None`: the theme has no mist). It says more rows lie below and
-/// is drawn over them, so it goes as the last of them comes up: at the end
-/// of the list, and where everything fits, there is none.
+/// `bottom` (`None`: the theme has no mist). Over a list with more rows
+/// below it says so, and goes as the last of them comes up. Under a short
+/// list it is atmosphere, and goes as the last row comes down to it. Between
+/// the two, where the last row would lie in it for good, there is none.
 pub fn mist(t: &Theme, rows: &RowsEnd, bottom: Pixels) -> Option<Hsla> {
     let o = t.slot(Slot::ScrollEdge);
     if o.kind != Kind::Mist {
         return None;
     }
-    let below = rows.get().map_or(MIST, |end| f32::from(end - bottom));
-    let share = (below / MIST).clamp(0., 1.);
+    let share = rows.get().map_or(1., |end| {
+        let below = f32::from(end - bottom);
+        // How far the last row ends past the pane, or short of the mist.
+        (below.max(-below - MIST) / MIST).clamp(0., 1.)
+    });
     Some(col(o, 0, t.palette.side, 0.55).opacity(share))
 }
 
-/// `scroll.edge`: a fade at the bottom of the posts list while it has more
-/// rows below.
+/// `scroll.edge`: a fade at the bottom of the posts list, where no row rests
+/// in it ([`mist`]).
 pub fn scroll_edge(t: &Theme, rows: RowsEnd) -> Option<AnyElement> {
     if t.slot(Slot::ScrollEdge).kind != Kind::Mist {
         return None;

@@ -49,6 +49,8 @@ pub fn init(cx: &mut App) {
 /// The "Menu" button, over the left end of the title strip.
 pub fn button(p: Palette, window: &Window, cx: &App) -> AnyElement {
     let open = is_open(cx);
+    // It lies on the title bar, not on the page.
+    let p = p.on_bar();
     div()
         .id("windows-menu-button")
         .absolute()
@@ -162,7 +164,7 @@ fn add_menu(
                         .justify_between()
                         .gap(px(12.))
                         .text_color(if disabled { p.muted } else { p.ink })
-                        .when(!disabled, |d| d.cursor_pointer().hover(|s| s.bg(p.sel)))
+                        .when(!disabled, |d| d.cursor_pointer().hover(|s| s.bg(p.hover())))
                         // A disabled item's click does nothing.
                         .on_click(move |_, window, cx| {
                             if disabled {

@@ -307,3 +307,106 @@ fn the_scan_sees_a_selection_and_not_a_hover() {
         "a badge inside it"
     );
 }
+
+/// Each `.hover(…)` whose ground is a theme's raw `sel`. That colour is
+/// chosen for the sidebar's selected row and its own ink, and a hovered row
+/// keeps the page's: Konkan's dark lantern put ink at 1.36:1. A palette bound
+/// in the same function by `on_page()` or `on_bar()` has a `sel` its text
+/// reads on, so one of those passes. Anything else, a palette handed in among
+/// them, is reported.
+fn hovered_on_sel(_: &[char], code: &[char]) -> Vec<Found> {
+    let mut out = Vec::new();
+    for hover in method_calls(code, "hover") {
+        let end = close_of(code, call_open(code, hover));
+        for bg in method_calls(&code[..end], "bg") {
+            if bg < hover {
+                continue;
+            }
+            let open = call_open(code, bg);
+            let arg: String = code[open + 1..close_of(code, open)]
+                .iter()
+                .filter(|c| !c.is_whitespace())
+                .collect();
+            let Some(of) = arg.strip_suffix(".sel") else {
+                continue;
+            };
+            if !reads_on_its_sel(&code[..hover], of) {
+                out.push(Found {
+                    pos: bg,
+                    key: String::new(),
+                    what: format!(".hover(… .bg({arg}))"),
+                });
+            }
+        }
+    }
+    out
+}
+
+/// Whether the palette `name` was last bound, in the function `before` ends
+/// in, by `on_page()` or `on_bar()`.
+pub(crate) fn reads_on_its_sel(before: &[char], name: &str) -> bool {
+    let before: String = before.iter().collect();
+    let Some((_, bound)) = before.rsplit_once(&format!("let {name} = ")) else {
+        return false;
+    };
+    let value = bound.split(';').next().unwrap_or_default();
+    let same_fn = !bound.contains("\nfn ") && !bound.contains(" fn ");
+    same_fn && (value.contains(".on_page()") || value.contains(".on_bar()"))
+}
+
+#[test]
+fn no_hover_takes_the_selected_rows_ground() {
+    let bad: Vec<String> = scan_crate(hovered_on_sel)
+        .iter()
+        .map(|h| format!("{}:{} ({}): {}", h.file, h.line, h.func, h.what))
+        .collect();
+    assert!(
+        bad.is_empty(),
+        "{} hovered rows on the raw `sel`, where the page's text may not read; \
+         use `.bg(p.hover())`, under `.when(!selected, …)` on a row that can be \
+         selected (its own ink may not read on the hover ground):\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
+}
+
+#[test]
+fn the_scan_sees_a_hover_on_sel() {
+    let n = |src: &str| hits_in("x.rs", src, hovered_on_sel).len();
+    // Saved's rows, as they were.
+    let raw = "fn f(&self) { let p = self.palette; d.hover(|d| d.bg(p.sel)) }";
+    assert_eq!(n(raw), 1);
+    // A palette handed in, after another function's page palette.
+    let passed = "fn a() { let p = q.on_page(); }\nfn f(p: Palette) { d.hover(|d| d.bg(p.sel)) }";
+    assert_eq!(n(passed), 1);
+    let page = "fn f(&self) { let p = self.palette.on_page(); d.hover(|d| d.bg(p.sel)) }";
+    assert_eq!(n(page), 0, "the page's own");
+    assert_eq!(n("fn f() { d.hover(|d| d.bg(p.hover())) }"), 0);
+    assert_eq!(
+        n("fn f() { d.when(on, |d| d.bg(p.sel)) }"),
+        0,
+        "a selection"
+    );
+}
+
+/// What a hovered row on a sheet holds reads on the hover ground, in every
+/// built-in and look.
+#[test]
+fn page_text_reads_on_a_hovered_row() {
+    let law = |p: &Palette| {
+        let texts = [
+            ("ink", p.ink),
+            ("muted", p.muted),
+            ("accent", p.accent_text()),
+            ("error", p.over_text()),
+            ("warning", p.warn_text()),
+        ];
+        texts
+            .into_iter()
+            .map(|(what, c)| (what, contrast(c, p.hover())))
+            .filter(|(_, c)| *c < p.text_min())
+            .map(|(what, c)| format!("{what} on a hovered row: {c:.2}"))
+            .collect::<Vec<_>>()
+    };
+    sweep(|own, increased| [law(own), law(increased)].concat());
+}

@@ -838,7 +838,7 @@ impl MainView {
                         .py(px(2.))
                         .rounded(px(4.))
                         .cursor_pointer()
-                        .hover(|d| d.bg(p.sel))
+                        .hover(|d| d.bg(p.hover()))
                         .truncate()
                         .child(title)
                         .on_click(
