@@ -17,6 +17,98 @@ pub fn is_bundled(exe: &std::path::Path) -> bool {
     exe.to_string_lossy().contains(".app/Contents/MacOS/")
 }
 
+/// The bundle-ID suffix of `scripts/verify/burrow-verify.sh --bundle`'s
+/// throwaway app.
+const VERIFY_SUFFIX: &str = ".verify";
+
+/// Why a `.verify` bundle may not start, if it may not. That bundle is a
+/// debug build LaunchServices can start by itself (a Services pick, a Dock
+/// recent, reopen at login), without the script's environment, and the data
+/// dir, config and Keychain service would then be the real app's. Its
+/// Info.plist's `LSEnvironment` sets fake mode and its own data dir; this is
+/// the check behind it. The real app and a bare binary are never refused.
+#[cfg_attr(
+    all(not(target_os = "macos"), not(test)),
+    expect(dead_code, reason = "the macOS app uses it, and tests")
+)]
+pub fn verify_bundle_refusal(
+    bundle_id: Option<&str>,
+    fake: bool,
+    own_data_dir: bool,
+    own_config: bool,
+) -> Option<String> {
+    let id = bundle_id.filter(|id| id.ends_with(VERIFY_SUFFIX))?;
+    let mut missing = Vec::new();
+    if !fake {
+        missing.push("BLYGGER_FAKE=1");
+    }
+    if !own_data_dir {
+        missing.push("its own BLYGGER_DATA_DIR");
+    }
+    if !own_config {
+        missing.push("its own BLYGGER_CONFIG");
+    }
+    (!missing.is_empty()).then(|| {
+        format!(
+            "refusing to start: {id} is a verification bundle, and it runs only with {} \
+             (scripts/verify/burrow-verify.sh sets them), never on the real data",
+            missing.join(" and ")
+        )
+    })
+}
+
+/// The `+actions` a `.verify` bundle runs even without fake mode: they read
+/// no config, data or Keychain. `+ext <name>` serves a bundled extension:
+/// the app starts it as this executable with every `BLYGGER_*` scrubbed, so
+/// it never has them. An extension opens only what the app that started it
+/// hands over (markdown-notes: the folders in its settings, if granted).
+const VERIFY_HARMLESS_ACTIONS: &[&str] = &["+version", "+help", "+scenes", "+ext"];
+
+/// [`verify_bundle_refusal`] for a whole command line: `action` is the
+/// `+action` it routes to (`--version` is `+version`), or `None` for an app
+/// start. An action reads the real config and data as an app start does, so
+/// from a `.verify` bundle without fake mode and its own data dir and config
+/// only the harmless ones run.
+#[cfg_attr(
+    all(not(target_os = "macos"), not(test)),
+    expect(dead_code, reason = "the macOS app uses it, and tests")
+)]
+pub fn verify_bundle_refusal_for(
+    action: Option<&str>,
+    bundle_id: Option<&str>,
+    fake: bool,
+    own_data_dir: bool,
+    own_config: bool,
+) -> Option<String> {
+    if action.is_some_and(|a| VERIFY_HARMLESS_ACTIONS.contains(&a)) {
+        return None;
+    }
+    let why = verify_bundle_refusal(bundle_id, fake, own_data_dir, own_config)?;
+    Some(match action {
+        Some(a) => format!("{a}: {why}"),
+        None => why,
+    })
+}
+
+/// The main bundle's `CFBundleIdentifier`, if this process runs from a
+/// bundle that has one.
+#[cfg(target_os = "macos")]
+#[expect(unsafe_code, reason = "Cocoa FFI: NSBundle's identifier")]
+pub fn main_bundle_id() -> Option<String> {
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send};
+    // SAFETY: NSBundle.mainBundle and its bundleIdentifier (an NSString or
+    // nil) are thread-safe reads; the NSString is only borrowed for the copy.
+    unsafe {
+        let bundle: *mut AnyObject = msg_send![class!(NSBundle), mainBundle];
+        if bundle.is_null() {
+            return None;
+        }
+        let id: *const objc2_foundation::NSString = msg_send![bundle, bundleIdentifier];
+        id.as_ref().map(|s| s.to_string())
+    }
+}
+
 /// A bare `cargo run` binary has no bundle, so the Dock shows a generic
 /// icon. Give it ours. Launched from Burrow.app, the bundle's .icns is
 /// already in use and this does nothing.
@@ -388,3 +480,7 @@ mod tests {
         )));
     }
 }
+
+#[cfg(test)]
+#[path = "verify_bundle_tests.rs"]
+mod verify_bundle_tests;

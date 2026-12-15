@@ -131,6 +131,33 @@ pub fn data_dir_with(env: &dyn Fn(&str) -> Option<OsString>) -> PathBuf {
     app_dir(env, "LOCALAPPDATA")
 }
 
+/// Does `BLYGGER_DATA_DIR` give this run a data dir of its own? Not when
+/// it's empty (that means the default), or is the default dir itself or a
+/// folder in it, however it's spelled (a symlink, `..`).
+pub fn own_data_dir() -> bool {
+    own_data_dir_with(&|k| std::env::var_os(k))
+}
+
+pub fn own_data_dir_with(env: &dyn Fn(&str) -> Option<OsString>) -> bool {
+    let Some(p) = env("BLYGGER_DATA_DIR").filter(|p| !p.is_empty()) else {
+        return false;
+    };
+    // A path that doesn't exist yet stays as written.
+    let resolved = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let p = PathBuf::from(p);
+    let default = app_dir(env, "LOCALAPPDATA");
+    !p.starts_with(&default) && !resolved(&p).starts_with(resolved(&default))
+}
+
+/// Does `BLYGGER_CONFIG` name a config file? Empty means the default ones.
+pub fn own_config() -> bool {
+    own_config_with(&|k| std::env::var_os(k))
+}
+
+pub fn own_config_with(env: &dyn Fn(&str) -> Option<OsString>) -> bool {
+    env("BLYGGER_CONFIG").is_some_and(|p| !p.is_empty())
+}
+
 /// `~/Library/Application Support/Blygger/` (before the rename).
 pub fn legacy_data_dir() -> PathBuf {
     home(&|k| std::env::var_os(k))

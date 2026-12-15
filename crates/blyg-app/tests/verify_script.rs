@@ -125,3 +125,147 @@ fn the_verify_script_checks_the_ax_tree() {
         "ok: refused ax on a run whose app isn't ours",
     ]);
 }
+
+/// HIG plan 04, T8: `burrow-verify.sh launch --bundle <scene>` wraps the
+/// debug binary in a throwaway `.app` inside the run dir, so Info.plist
+/// features (Services, URL schemes) and the menu bar can be seen. Its bundle
+/// ID is the real one plus `.verify`, never the real one (LaunchServices,
+/// the Keychain and saved state key on it), its name isn't Burrow, it is
+/// ad-hoc signed, and only a `.../debug/blygger` build goes inside. `stop`
+/// unregisters it only inside the evidence dir. The `menu` step's reader
+/// renders a canned menu-bar dump; it refuses a run dir it didn't start.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_verify_script_builds_a_throwaway_bundle() {
+    has_lines(&[
+        "ok: refused the real bundle id",
+        "ok: refused a bundle id without the .verify suffix",
+        "ok: allowed the .verify bundle id",
+        "ok: refused to bundle a non-debug binary",
+        "ok: refused to bundle an installed app's binary",
+        "ok: refused launch --bundle with no scene",
+        "ok: refused an unknown launch option",
+        "ok: the bundle's Info.plist has the .verify id",
+        "ok: the bundle's name isn't the real app's",
+        "ok: the bundle is ad-hoc signed",
+        "ok: the bundled binary runs (--version)",
+        "ok: refused to unregister a bundle outside the evidence dir",
+        "ok: menu text renders a canned menu dump",
+        "ok: refused a menu dump holding the Apple menu's items",
+        "ok: deleted a menu dump holding the Apple menu's items",
+        "ok: kept a menu dump of the app's own menus",
+        "ok: stop dropped the .verify id's preferences file and kept the real one",
+        "ok: refused menu on a missing run dir",
+        "ok: refused axdump --menu without a pid",
+    ]);
+}
+
+/// The bundle stays fake when LaunchServices starts it without the script
+/// (Services, a Dock recent, reopen at login, a double-click): its
+/// Info.plist's `LSEnvironment` forces fake mode and the run's own data,
+/// config and extensions dirs, and a bundle without them is refused. Two
+/// bundled runs never live at once (they share the `.verify` ID); a dead
+/// run's bundle is swept; `stop` finds the bundle in the run dir itself and
+/// cleans the `.verify` ID's files (never the real ID's); run dirs are
+/// compared resolved; the menu outline shows glyph keys (↩).
+#[cfg(target_os = "macos")]
+#[test]
+fn the_verify_script_keeps_its_bundle_fake_outside_it() {
+    has_lines(&[
+        "ok: the bundle's LSEnvironment forces fake mode and the run's own dirs",
+        "ok: refused a bundle whose LSEnvironment has no BLYGGER_FAKE",
+        "ok: refused launch --bundle beside a live bundled run",
+        "ok: swept a dead run's bundle",
+        "ok: kept a live run's bundle while sweeping",
+        "ok: stop cleaned a bundle its run.env doesn't name",
+        "ok: forgot the .verify ID's files and kept the real ID's",
+        "ok: a run.env with an empty BUNDLE isn't a bundled run",
+        "ok: check_run took a relative bundled run dir with a trailing slash",
+        "ok: refused ax on a run whose binary is inside an app bundle",
+        "ok: sed replacements keep / & and \\ literal",
+        "ok: menu text shows a glyph key",
+    ]);
+}
+
+/// The last review's fixes: doctor checks a relative or trailing-slash run
+/// dir's bundle against its resolved paths, a bundle made in a relative dir
+/// holds absolute paths in its LSEnvironment, and a bundled launch marks its
+/// run as live before the bundle exists, so a concurrent `launch --bundle`
+/// refuses instead of sweeping it.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_verify_script_resolves_bundle_paths_and_marks_a_starting_run() {
+    has_lines(&[
+        "ok: doctor's bundle check took a relative run dir with a trailing slash",
+        "ok: a bundle made in a relative dir holds absolute paths",
+        "ok: a starting bundled run reads as live before its bundle exists",
+    ]);
+}
+
+/// The bundle's own refusal as `main` wires it, seen from outside: started
+/// with nothing, an empty or default data dir, or no config, it exits 2. Its
+/// extensions are the same binary run as `+ext <name>` with every
+/// `BLYGGER_*` scrubbed, so they must start there (they were refused, and no
+/// bundled extension ran in a `--bundle` run).
+#[cfg(target_os = "macos")]
+#[test]
+fn the_verify_script_checks_the_bundles_own_refusal() {
+    has_lines(&[
+        "ok: the bundle refuses an empty environment",
+        "ok: the bundle refuses an empty BLYGGER_DATA_DIR",
+        "ok: the bundle refuses the default data dir by name",
+        "ok: the bundle refuses an empty BLYGGER_CONFIG",
+        "ok: the bundle runs with fake mode, its own data dir and config",
+        "ok: the bundle serves its extensions in their scrubbed environment",
+    ]);
+}
+
+/// A menu dump is evidence people share. The Services submenu lists the
+/// tools this Mac has, so only its title is kept; a dump naming the account
+/// or the computer is deleted, without saying what matched; and a read that
+/// fails or is interrupted leaves no file.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_verify_script_keeps_personal_data_out_of_a_menu_dump() {
+    has_lines(&[
+        "ok: kept a menu dump with the Services submenu's title alone",
+        "ok: refused a menu dump holding the Services submenu's items",
+        "ok: deleted a menu dump holding the Services submenu's items",
+        "ok: deleted a menu dump holding the account's full name",
+        "ok: deleted a menu dump holding the account's short name",
+        "ok: deleted a menu dump holding the computer's name",
+        "ok: the refusal doesn't print the account's full name",
+        "ok: the refusal doesn't print the account's short name",
+        "ok: the refusal doesn't print the computer's name",
+        "ok: refused a menu dump when no name can be read to check it against",
+        "ok: a clean menu read is kept as evidence",
+        "ok: a failed read left no menu dump",
+        "ok: an interrupted read left no menu dump",
+        "ok: a read holding a name left no menu dump",
+        "ok: the kept Info.plist says ~ for the home folder",
+    ]);
+}
+
+/// `stop` signals the app its run started and nothing else (a launch that
+/// died early used to leave run.env naming the script's own shell), and a
+/// launch that fails or is interrupted, before or after its app starts,
+/// leaves no marker, bundle, lock or app. One bundled run lives at a time
+/// across evidence dirs.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_verify_script_signals_and_leaves_only_its_own() {
+    has_lines(&[
+        "ok: stop left the shell of a run that never started its app running",
+        "ok: stop left a shell that run.env calls the app running",
+        "ok: a PID with another start time isn't the run's",
+        "ok: a run records when its process started",
+        "ok: a launch whose bundle wouldn't build left nothing behind",
+        "ok: a launch interrupted before its app started left nothing behind",
+        "ok: a launch with no window lister left nothing behind",
+        "ok: a launch interrupted after its app started left nothing behind",
+        "ok: refused a bundled launch beside a live one in another evidence dir",
+        "ok: took over a dead run's lock",
+        "ok: a run leaves another run's lock alone",
+        "ok: stop dropped its run's lock",
+    ]);
+}
