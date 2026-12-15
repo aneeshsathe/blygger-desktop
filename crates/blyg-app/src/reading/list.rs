@@ -963,7 +963,7 @@ impl MainView {
             // --- reader folders --- sources | list | post. --- ux 0.28 ---
             // The Agentic feed's edition is a page, as the studio's: with no
             // post open it takes the reading pane, and no list column.
-            .child(if agentic && self.reading.opened.is_none() {
+            .child(if self.agentic_page() {
                 self.render_three_panes(
                     div().into_any_element(),
                     self.render_agentic_page(true, cx),

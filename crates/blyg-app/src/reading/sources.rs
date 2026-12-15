@@ -1232,6 +1232,8 @@ impl MainView {
 
     /// --- ux 0.29 --- Which of the sources pane and the list column fit
     /// beside the open post (`pane_fit`), in the room the drawers leave.
+    /// What is drawn, and where the ring goes (`app/tab_order.rs`), so the
+    /// Agentic feed's page, which has no list column, says so here.
     pub(crate) fn reader_fit(&self) -> super::pane_fit::Fit {
         use super::pane_fit::{POST_MIN, SITE_MIN, fit};
         let room = self.nearby.window_w - f32::from(self.side_room());
@@ -1247,7 +1249,15 @@ impl MainView {
             POST_MIN
         };
         let sources = self.reading.sources_open.then_some(self.reading.sources_w);
-        fit(room, sources, side, min, opened)
+        let mut fit = fit(room, sources, side, min, opened);
+        fit.list &= !self.agentic_page();
+        fit
+    }
+
+    /// --- agentic feed --- The Agentic feed with no post open: its edition
+    /// takes the reading pane, with no list column (as the studio's page).
+    pub(super) fn agentic_page(&self) -> bool {
+        self.reading.source == Source::Smart(Smart::Agentic) && self.reading.opened.is_none()
     }
 
     /// The three panes' row: sources | list | post.
