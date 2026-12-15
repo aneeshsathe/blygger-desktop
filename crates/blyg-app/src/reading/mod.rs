@@ -248,15 +248,55 @@ pub(crate) fn ax_post(name: &'static str, key: &Key) -> ElementId {
 /// fallback is a click at the row's centre, which can land on a link or a
 /// quote inside it, or off a list scrolled half out of view.
 pub(crate) fn on_ax<E: StatefulInteractiveElement>(
-    d: E,
+    #[cfg_attr(
+        not(test),
+        expect(unused_mut, reason = "a test reads the element's id")
+    )]
+    mut d: E,
     action: gpui_kit::accesskit::Action,
     cx: &Context<MainView>,
     f: impl Fn(&mut MainView, &mut Window, &mut Context<MainView>) + 'static,
 ) -> E {
     let view = cx.entity().downgrade();
-    d.on_a11y_action(action, move |_, window, cx| {
+    let run = move |window: &mut Window, cx: &mut gpui_kit::App| {
         view.update(cx, |this, cx| f(this, window, cx)).ok();
-    })
+    };
+    #[cfg(test)]
+    let run = ax_sent::keep(d.interactivity().element_id.as_ref(), action, run);
+    d.on_a11y_action(action, move |_, window, cx| run(window, cx))
+}
+
+/// What a test sends instead of an accessibility action, which a test
+/// window can't be sent: the handler the element with that id got last.
+#[cfg(test)]
+pub(crate) mod ax_sent {
+    use std::{cell::RefCell, collections::HashMap, rc::Rc};
+
+    use gpui_kit::{App, ElementId, Window, accesskit::Action};
+
+    type Run = Rc<dyn Fn(&mut Window, &mut App)>;
+
+    thread_local! {
+        static KEPT: RefCell<HashMap<(String, Action), Run>> = RefCell::default();
+    }
+
+    pub(super) fn keep(
+        id: Option<&ElementId>,
+        action: Action,
+        run: impl Fn(&mut Window, &mut App) + 'static,
+    ) -> Run {
+        let run: Run = Rc::new(run);
+        if let Some(id) = id {
+            let key = (format!("{id:?}"), action);
+            KEPT.with_borrow_mut(|k| k.insert(key, run.clone()));
+        }
+        run
+    }
+
+    /// `id`: as the tree names the element. `None`: it takes no such action.
+    pub(crate) fn find(id: &str, action: Action) -> Option<Run> {
+        KEPT.with_borrow(|k| k.get(&(id.to_string(), action)).cloned())
+    }
 }
 
 /// Something fetched from the server on demand.

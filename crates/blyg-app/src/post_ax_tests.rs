@@ -267,6 +267,38 @@ fn a_huge_post_stops_and_says_so() {
     assert_eq!(a.blocks, MAX_SAID + 500, "every block is still counted");
 }
 
+/// One without a summary is drawn with the browser's own ("Details"), open
+/// as well as closed, and that is what closes it again.
+#[test]
+fn an_open_details_without_a_summary_can_be_closed() {
+    let html = "<details><p>The gull did it.</p>\
+                <details><p>Really.</p><summary>Late</summary></details></details>\
+                <p>After.</p>";
+    let a = article(&page(html), Some(ADA), &[true, true]);
+    let now: Vec<_> = a.said.into_iter().map(|s| s.node).collect();
+    let want = [
+        Node::Details("Details".into(), 0, true),
+        text("The gull did it."),
+        text("Really."),
+        Node::Details("Late".into(), 1, true),
+        text("After."),
+    ];
+    assert_eq!(now, want);
+}
+
+/// A page can say any number, and a place is kept as whole points.
+#[test]
+fn a_place_out_of_range_is_brought_into_it() {
+    let p = parse_places("3:1::1e300,-1e300,4000000000,-4000000000").expect("places");
+    let most = 1_000_000_000;
+    assert_eq!(p.at, [[most, -most, most, -most]]);
+    let [x, y, w, h] = in_view(p.at[0], 400., 300.);
+    assert!(
+        x >= 0. && y >= 0. && x + w <= 400. && y + h <= 300.,
+        "{x} {y} {w} {h}"
+    );
+}
+
 #[test]
 fn what_a_closed_details_hides_is_not_read() {
     let html = "<details><summary>Spoiler</summary><p>The gull did it.</p>\

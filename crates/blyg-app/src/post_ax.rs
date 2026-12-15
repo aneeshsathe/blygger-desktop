@@ -106,6 +106,8 @@ fn only_stops(s: &str) -> bool {
 /// and is kept for the next block when this one says nothing. A heading is
 /// one node with all its words, its links after it.
 pub fn nodes<T: Clone + PartialEq>(lead: &mut String, runs: Vec<Run<T>>, how: As) -> Vec<Node<T>> {
+    #[cfg(test)]
+    RUNS_READ.set(RUNS_READ.get() + runs.len());
     let mut joined: Vec<Run<T>> = Vec::new();
     for r in runs {
         match joined.last_mut() {
@@ -171,6 +173,8 @@ thread_local! {
     /// Bytes of leads read and written: a post nested ever deeper must cost
     /// its length, not its square.
     pub static LEAD_WORK: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Runs [`nodes`] was given: none while no screen reader is on.
+    pub static RUNS_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// What starts a list item's text, after the `lead` before it. An item

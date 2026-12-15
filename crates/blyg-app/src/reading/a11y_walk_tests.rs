@@ -7,9 +7,11 @@
 
 #![cfg(debug_assertions)]
 
-use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::accesskit::Action;
+use gpui_kit::{ElementId, Entity, Pixels, TestAppContext, VisualTestContext, px, size};
 use serde_json::Value;
 
+use super::ax_sent;
 use super::stream_vm::ReadMode;
 use crate::a11y_support_tests::*;
 use crate::app::MainView;
@@ -17,49 +19,120 @@ use crate::fake::reading_seed::*;
 use crate::fake::{FakeBackend, Timing};
 use crate::test_wait::settle;
 
-/// Walks `ids` down and back up. Reaching the next row may take two sends:
-/// a row taller than the view shows one end at a time.
+/// How far into a row the walk goes.
+#[derive(Clone, Copy, PartialEq)]
+enum Steps {
+    /// Row to row, as VoiceOver goes until it's told to enter one.
+    Rows,
+    /// Every node, in reading order.
+    Words,
+}
+
+/// The stops under the node `key`, in the order a screen reader has them.
+fn stops(t: &Value, key: &str, deep: bool, out: &mut Vec<String>) {
+    for c in t["nodes"][key]["children"].as_array().into_iter().flatten() {
+        let c = c.as_str().expect("a child key");
+        out.push(ax_element_id(t, c));
+        if deep {
+            stops(t, c, deep, out);
+        }
+    }
+}
+
+/// How far a list is scrolled: its first row in view, and how much of it
+/// is above the view.
+type Scrolled = fn(&mut MainView) -> (usize, Pixels);
+
+fn scrolled(list: &gpui_kit::ListState) -> (usize, Pixels) {
+    let top = list.logical_scroll_top();
+    (top.item_ix, top.offset_in_item)
+}
+
+/// Walks the list `ids` are the rows of, from the first row to the end and
+/// back, and sends "scroll into view" `sends` times at each stop that
+/// takes it. The stops are only what the tree holds: a step on finds the
+/// next in it, or the walk is over. Asking again must change nothing.
+/// Returns the stops there were on the way down.
 fn walk(
     view: &Entity<MainView>,
-    ids: &[ElementId],
     cx: &mut VisualTestContext,
-    reveal: impl Fn(&mut MainView, usize, &mut gpui_kit::Context<MainView>),
-) {
-    let row = |t: &Value, ix: usize| {
-        let a = &t["nodes"][ax_key(t, ids[ix].clone())?]["aria"];
-        assert!(
-            a["on_action"]
-                .as_array()
-                .is_some_and(|l| l.iter().any(|x| x == "ScrollIntoView")),
-            "row {ix} can be asked for: {a}"
-        );
-        Some(())
-    };
+    ids: &[ElementId],
+    at_now: Scrolled,
+    how: Steps,
+    sends: usize,
+) -> Vec<String> {
+    let ids: Vec<String> = ids.iter().map(|id| format!("{id:?}")).collect();
     assert!(ids.len() > 2, "{}", ids.len());
-    let t = ax_tree(cx);
-    assert!(row(&t, 0).is_some(), "the first row is there");
-    let down = (0..ids.len()).zip(1..ids.len());
-    let up = (1..ids.len()).rev().map(|i| (i, i - 1));
-    let mut hidden = 0;
-    for (at, next) in down.chain(up) {
-        let mut t = ax_tree(cx);
-        hidden += usize::from(row(&t, next).is_none());
-        for _ in 0..2 {
-            assert!(row(&t, at).is_some(), "row {at} is still there");
-            view.update(cx, |v, cx| reveal(v, at, cx));
-            settle(cx);
-            t = ax_tree(cx);
-            if row(&t, next).is_some() {
-                break;
+    let order = |t: &Value| {
+        let (list, _) = t["nodes"]
+            .as_object()
+            .expect("nodes")
+            .iter()
+            .find(|(_, n)| {
+                n["children"].as_array().is_some_and(|c| {
+                    c.iter().any(|c| {
+                        let id = ax_element_id(t, c.as_str().expect("a key"));
+                        ids.contains(&id)
+                    })
+                })
+            })
+            .expect("the rows' list");
+        let mut out = Vec::new();
+        stops(t, list, how == Steps::Words, &mut out);
+        out.retain(|id| !id.is_empty());
+        out
+    };
+    let mut t = ax_tree(cx);
+    assert!(order(&t).contains(&ids[0]), "the first row is there");
+    let hidden = ids.iter().filter(|id| !order(&t).contains(id)).count();
+    assert!(hidden > 0 || ids.len() < 8, "longer than its view");
+    let (mut at, mut down) = (ids[0].clone(), Vec::new());
+    for step in [1isize, -1] {
+        loop {
+            let mut first = None;
+            for _ in 0..sends {
+                let Some(send) = ax_sent::find(&at, Action::ScrollIntoView) else {
+                    break;
+                };
+                cx.update(|window, cx| send(window, cx));
+                settle(cx);
+                t = ax_tree(cx);
+                let now = view.update(cx, |v, _| at_now(v));
+                assert_eq!(*first.get_or_insert(now), now, "asked again: {at}");
             }
+            if step > 0 {
+                down.push(at.clone());
+            }
+            let order = order(&t);
+            let here = order.iter().position(|id| *id == at);
+            let here = here.unwrap_or_else(|| panic!("{at} went away"));
+            match here.checked_add_signed(step).and_then(|i| order.get(i)) {
+                Some(next) => at = next.clone(),
+                None => break,
+            }
+            assert!(down.len() < 5000, "going round at {at}");
         }
-        assert!(row(&t, next).is_some(), "from row {at} to row {next}");
+        if step > 0 {
+            let missed: Vec<_> = ids.iter().filter(|id| !down.contains(id)).collect();
+            assert!(missed.is_empty(), "stuck at {at}, before {missed:?}");
+        }
     }
-    assert!(
-        hidden > 0 || ids.len() < 8,
-        "the list is longer than its view"
-    );
+    assert_eq!(at, ids[0], "back at the first row");
+    down
 }
+
+/// Every way to walk them.
+fn walks(view: &Entity<MainView>, cx: &mut VisualTestContext, ids: &[ElementId], at_now: Scrolled) {
+    for how in [Steps::Rows, Steps::Words] {
+        for sends in [1, 2] {
+            walk(view, cx, ids, at_now, how, sends);
+        }
+    }
+}
+
+/// Text, links beside it, and code taller than a small view.
+const TALL: &str = "Long.\n\nSee [one](https://one.example.org/) and \
+                    [two](https://two.example.org/).\n\n```\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n```\n\n";
 
 fn window(cx: &mut TestAppContext, mode: ReadMode) -> (Entity<MainView>, &mut VisualTestContext) {
     let fake = FakeBackend::with_timing(Timing::instant()).chronological();
@@ -68,7 +141,11 @@ fn window(cx: &mut TestAppContext, mode: ReadMode) -> (Entity<MainView>, &mut Vi
         let mid = rows.len() / 2;
         rows[mid].kind = blyg_core::Kind::Fragment;
         rows[mid].state = "current".into();
-        rows[mid].content_md = "Long.\n\n".repeat(60);
+        rows[mid].content_md = TALL.repeat(20);
+        // And one in the conversation Catch up opens.
+        let talk = rows.iter_mut().find(|r| r.remote_id == TALK_C);
+        let talk = talk.expect("a post of the conversation");
+        talk.content_md = format!("{}\n\n{TALL}", talk.content_md).repeat(8);
     });
     let (view, cx) = ax_main_window_with(cx, fake);
     cx.simulate_resize(size(px(1000.), px(520.)));
@@ -93,14 +170,27 @@ fn posts(
 fn the_stream_is_walked_to_its_end_and_back(cx: &mut TestAppContext) {
     let (view, cx) = window(cx, ReadMode::Stream);
     let ids = posts(&view, "stream.post", cx);
-    walk(&view, &ids, cx, MainView::reveal_stream_post);
+    walks(&view, cx, &ids, |v| scrolled(&v.reading.stream.list));
+    // In the tall one each word is a stop.
+    let down = walk(
+        &view,
+        cx,
+        &ids,
+        |v| scrolled(&v.reading.stream.list),
+        Steps::Words,
+        1,
+    );
+    let links = down.iter().filter(|id| id.contains("reading.text")).count();
+    assert!(links > 100, "{links}");
 }
 
 #[gpui_kit::test]
 fn the_reading_list_is_walked_to_its_end_and_back(cx: &mut TestAppContext) {
     let (view, cx) = window(cx, ReadMode::Reader);
     let ids = posts(&view, "reading.row", cx);
-    walk(&view, &ids, cx, MainView::reveal_reading_row);
+    walks(&view, cx, &ids, |v| {
+        (0, v.reading.list_scroll.0.borrow().base_handle.offset().y)
+    });
 }
 
 #[gpui_kit::test]
@@ -117,7 +207,19 @@ fn the_posts_list_is_walked_to_its_end_and_back(cx: &mut TestAppContext) {
             .map(|i| crate::a11y::keyed("posts.row", i.local_id.0.clone()))
             .collect()
     });
-    walk(&view, &ids, cx, MainView::reveal_posts_row);
+    walks(&view, cx, &ids, |v| {
+        (0, v.list_scroll.0.borrow().base_handle.offset().y)
+    });
+}
+
+/// One paragraph can be taller than the view by itself.
+#[gpui_kit::test]
+fn a_text_taller_than_the_view_is_walked_past(cx: &mut TestAppContext) {
+    let (view, cx) = window(cx, ReadMode::Stream);
+    cx.simulate_resize(size(px(1000.), px(240.)));
+    settle(cx);
+    let ids = posts(&view, "stream.post", cx);
+    walks(&view, cx, &ids, |v| scrolled(&v.reading.stream.list));
 }
 
 /// The catch-up sheet: its entries can be walked, hold their words and
@@ -156,7 +258,9 @@ fn a_catch_up_is_walked_and_holds_its_words(cx: &mut TestAppContext) {
     all.sort();
     let twice: Vec<_> = all.windows(2).filter(|w| w[0] == w[1]).collect();
     assert!(twice.is_empty(), "also behind the sheet: {twice:#?}");
-    walk(&view, &ids, cx, MainView::reveal_catch_up_entry);
+    walks(&view, cx, &ids, |v| {
+        scrolled(&v.catch_up_mut().expect("open").list)
+    });
 }
 
 /// An Agentic card opens its post and holds other links: they are beside

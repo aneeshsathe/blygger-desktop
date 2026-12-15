@@ -269,6 +269,46 @@ fn the_readers_places_are_this_pages(cx: &mut TestAppContext) {
     assert!(part_ids(cx).is_empty(), "under the versions menu");
 }
 
+/// The page says no more than so many `<details>` (`PLACES_JS`): those it
+/// leaves out are as they were, and no reason to read it all again on
+/// every frame it scrolls.
+#[gpui_kit::test]
+fn details_the_page_leaves_out_dont_read_it_again(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup_rows(cx, ReadMode::Reader, |rows| {
+        let mut r = ada(rows);
+        r.remote_id = QUOTED.into();
+        r.content_html = "<details><summary>More</summary><p>Words</p></details>".repeat(3);
+        rows.insert(0, r);
+    });
+    if !MIRRORED {
+        return;
+    }
+    open(&view, QUOTED, cx);
+    let _ = ax_tree(cx);
+    let article = |cx: &mut VisualTestContext| {
+        let a = view.read_with(cx, |v, _| v.studio.reader.ax.article.clone());
+        a.expect("read")
+    };
+    let say = |open: &[bool], y: i32, cx: &mut VisualTestContext| {
+        view.update_in(cx, |v, window, cx| {
+            let places = Places {
+                page: v.studio.reader.ax.page,
+                blocks: 3,
+                open: open.to_vec(),
+                at: vec![[0, y, 400, 80]; 3],
+            };
+            v.reader_event(SurfaceEvent::Places(places), window, cx)
+        });
+        settle(cx);
+    };
+    let before = article(cx);
+    say(&[false, false], 0, cx);
+    say(&[false, false], -40, cx);
+    assert!(Rc::ptr_eq(&before, &article(cx)), "scrolled: read once");
+    say(&[false, true], -40, cx);
+    assert_eq!(article(cx).open, [false, true, false]);
+}
+
 /// A `<details>` opened in the page is read from then on.
 #[gpui_kit::test]
 fn an_opened_details_is_read(cx: &mut TestAppContext) {

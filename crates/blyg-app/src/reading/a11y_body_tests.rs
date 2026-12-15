@@ -151,12 +151,16 @@ fn a_stream_post_says_its_body(cx: &mut TestAppContext) {
 /// Without a screen reader a card's words are only drawn.
 #[gpui_kit::test]
 fn a_card_works_nothing_out_for_nobody(cx: &mut TestAppContext) {
-    use crate::post_ax::LEAD_WORK;
+    use crate::post_ax::{LEAD_WORK, RUNS_READ};
     LEAD_WORK.set(0);
-    let (_view, cx) = setup(cx, ReadMode::Stream);
+    RUNS_READ.set(0);
+    // A paragraph, a list and a quote, and code, which is said another way.
+    let (_view, cx) = setup_body(cx, ReadMode::Stream, &format!("{BODY}\n\n```\ntide\n```"));
     assert_eq!(LEAD_WORK.get(), 0, "its list and its quote are on screen");
+    assert_eq!(RUNS_READ.get(), 0, "and its words");
     let _ = ax_tree(cx);
     assert!(LEAD_WORK.get() > 0, "and are what is counted");
+    assert!(RUNS_READ.get() > 0, "so are the words");
 }
 
 /// Someone else decides how long a fragment is, and a card draws it whole.
