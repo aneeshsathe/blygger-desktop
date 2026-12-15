@@ -5,15 +5,27 @@
 
 use crate::theme::{builtins, contrast};
 
-/// A focus indicator against its ground (WCAG 2.2, 1.4.11 and 2.4.13).
-const RING: f32 = 3.0;
+/// A focus indicator against its ground (WCAG 2.2, 1.4.11 and 2.4.13): an
+/// edge, at the minimum Increase Contrast holds edges to.
+use crate::hig_visual_tests::contrast_tests::IC_EDGE as RING;
+
+/// Every built-in theme, plain and under Increase Contrast.
+fn themes() -> Vec<(String, crate::theme::Theme)> {
+    let t = builtins();
+    let mut out = Vec::new();
+    for id in t.registry.ids() {
+        let plain = (*t.get(&id)).clone();
+        out.push((format!("{id}, increased"), plain.increased()));
+        out.push((id.to_string(), plain));
+    }
+    out
+}
 
 #[test]
 fn the_ring_reads_on_every_ground_of_every_builtin_theme() {
-    let t = builtins();
     let mut bad = Vec::new();
-    for id in t.registry.ids() {
-        let base = t.get(&id).palette;
+    for (id, th) in themes() {
+        let base = th.palette;
         for (ground, p) in [
             ("page", base),
             ("sidebar", base.on_side()),
@@ -44,10 +56,8 @@ fn the_ring_reads_on_every_ground_of_every_builtin_theme() {
 #[test]
 fn the_ring_reads_on_the_sidebars_ornament() {
     use blyg_core::config::theme::Slot;
-    let t = builtins();
     let mut bad = Vec::new();
-    for id in t.registry.ids() {
-        let th = t.get(&id);
+    for (id, th) in themes() {
         let side = th.palette.on_side();
         let ring = crate::a11y::sidebar_ring(&th);
         let r = contrast(ring, side.bg);

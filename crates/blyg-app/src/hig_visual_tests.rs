@@ -20,7 +20,7 @@
 //! also has a self-test that holds a real instance it caught.
 
 mod concentric_tests;
-mod contrast_tests;
+pub(crate) mod contrast_tests;
 mod hit_targets_tests;
 mod status_text_tests;
 mod text_dimming_tests;

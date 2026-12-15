@@ -38,6 +38,8 @@ pub(crate) enum Target {
     Sources,
     ReadingList,
     ReadingPost,
+    /// The whole reading screen (a fallback, never a pane's stop).
+    ReadingBody,
 }
 
 const POSTS: &[Target] = &[Target::Omnibar, Target::PostsList, Target::Editor];
@@ -59,6 +61,7 @@ impl Target {
             Target::Sources => ax_key(t, "sources.tree"),
             Target::ReadingList => ax_key(t, "reading.list-pane"),
             Target::ReadingPost => ax_key(t, "reading.post-pane"),
+            Target::ReadingBody => ax_key(t, "reading.body"),
         }
     }
 }
@@ -71,7 +74,9 @@ pub(crate) fn has_observed_focus(t: &Value, target: Target) -> bool {
     let Some(key) = target.key(t) else {
         return false;
     };
-    key == focus || ax_descendants(t, &key).iter().any(|k| k == focus)
+    // (The body holds every pane: only the body itself is the body.)
+    key == focus
+        || (target != Target::ReadingBody && ax_descendants(t, &key).iter().any(|k| k == focus))
 }
 
 /// Which of `targets` has the focus now.
@@ -284,20 +289,36 @@ fn tab_to(cx: &mut VisualTestContext, targets: &[Target], target: Target) {
     panic!("Tab never reached {target:?}");
 }
 
-/// The keyboard still works: the focus is on a node the window drew, and
-/// Tab (a `Main` binding, under the root) still moves it.
-fn assert_keys_work(cx: &mut VisualTestContext, what: &str) {
-    let t = ax_tree(cx);
-    let before = t["gpui_focus"].as_str().map(str::to_string);
+/// The tree the window last drew, without asking for another frame (as
+/// [`ax_tree`] does): what a screen reader has if nothing else redraws.
+fn ax_tree_as_drawn(cx: &mut VisualTestContext) -> Value {
+    let json = cx
+        .update(|window, _| window.debug_a11y_tree_json())
+        .expect("accessibility is on");
+    serde_json::from_str(&json).expect("the tree is JSON")
+}
+
+/// The keys went to `to`, in a frame the app itself drew, and Tab (a
+/// `Main` binding, under the root) still moves them.
+fn assert_keys_work(cx: &mut VisualTestContext, to: Target, what: &str) {
+    let t = ax_tree_as_drawn(cx);
     assert!(
-        before.is_some(),
-        "{what}: the focus is on nothing the window drew"
+        has_observed_focus(&t, to),
+        "{what}: drawn with the focus on {}, not {to:?}",
+        t["gpui_focus"]
     );
-    cx.simulate_keystrokes("tab");
+    cx.simulate_keystrokes(if to == Target::Editor {
+        "ctrl-tab"
+    } else {
+        "tab"
+    });
     settle(cx);
-    let t = ax_tree(cx);
-    let after = t["gpui_focus"].as_str().map(str::to_string);
-    assert!(after.is_some(), "{what}: after Tab the focus is on nothing");
+    let after = ax_tree(cx);
+    assert!(
+        after["gpui_focus"].is_string() && after["gpui_focus"] != t["gpui_focus"],
+        "{what}: Tab went nowhere: {}",
+        after["gpui_focus"]
+    );
 }
 
 /// B1: ⌥⌘S hides the sources pane that had the keys.
@@ -306,8 +327,11 @@ fn hiding_the_sources_pane_that_has_the_keys_hands_them_on(cx: &mut TestAppConte
     let (_view, cx) = reading_window(cx);
     tab_to(cx, READING, Target::Sources);
     ax_run(cx, "ToggleSources");
-    assert!(ax_key(&ax_tree(cx), "sources.tree").is_none(), "hidden");
-    assert_keys_work(cx, "⌥⌘S");
+    assert!(
+        ax_key(&ax_tree_as_drawn(cx), "sources.tree").is_none(),
+        "hidden"
+    );
+    assert_keys_work(cx, Target::ReadingList, "⌥⌘S");
 }
 
 /// B1: Full Editor hides the Posts list that had the keys; the open post's
@@ -321,9 +345,11 @@ fn the_full_editor_hides_the_list_that_has_the_keys_and_hands_them_on(cx: &mut T
         "a post is open"
     );
     ax_run(cx, "ViewStudio");
-    assert!(ax_key(&ax_tree(cx), "posts.list").is_none(), "hidden");
-    assert_eq!(focused(cx, POSTS), Some(Target::Editor), "the editor");
-    assert_keys_work(cx, "Full Editor");
+    assert!(
+        ax_key(&ax_tree_as_drawn(cx), "posts.list").is_none(),
+        "hidden"
+    );
+    assert_keys_work(cx, Target::Editor, "Full Editor");
 }
 
 /// B1: Focus mode with no post open hides the list that had the keys.
@@ -333,8 +359,11 @@ fn focus_mode_with_no_post_hides_the_list_and_hands_the_keys_on(cx: &mut TestApp
     tab_to(cx, POSTS, Target::PostsList);
     view.update(cx, |v, _| v.current = None);
     ax_run(cx, "ToggleFocus");
-    assert!(ax_key(&ax_tree(cx), "posts.list").is_none(), "hidden");
-    assert_keys_work(cx, "⌥⌘F with no post");
+    assert!(
+        ax_key(&ax_tree_as_drawn(cx), "posts.list").is_none(),
+        "hidden"
+    );
+    assert_keys_work(cx, Target::Omnibar, "⌥⌘F with no post");
 }
 
 /// B1: a window too narrow for the Posts list.
@@ -344,8 +373,11 @@ fn a_narrow_window_hides_the_posts_list_and_hands_the_keys_on(cx: &mut TestAppCo
     tab_to(cx, POSTS, Target::PostsList);
     cx.simulate_resize(gpui_kit::size(gpui_kit::px(420.), gpui_kit::px(700.)));
     settle(cx);
-    assert!(ax_key(&ax_tree(cx), "posts.list").is_none(), "hidden");
-    assert_keys_work(cx, "narrow Posts");
+    assert!(
+        ax_key(&ax_tree_as_drawn(cx), "posts.list").is_none(),
+        "hidden"
+    );
+    assert_keys_work(cx, Target::Editor, "narrow Posts");
 }
 
 /// B1: a window too narrow for the Reader's list beside the open post.
@@ -356,10 +388,10 @@ fn a_narrow_window_hides_the_reading_list_and_hands_the_keys_on(cx: &mut TestApp
     cx.simulate_resize(gpui_kit::size(gpui_kit::px(640.), gpui_kit::px(700.)));
     settle(cx);
     assert!(
-        ax_key(&ax_tree(cx), "reading.list-pane").is_none(),
+        ax_key(&ax_tree_as_drawn(cx), "reading.list-pane").is_none(),
         "hidden"
     );
-    assert_keys_work(cx, "narrow Reader");
+    assert_keys_work(cx, Target::ReadingBody, "narrow Reader");
 }
 
 /// B1: the Posts list empties under the focus (a search matching nothing).
@@ -371,8 +403,11 @@ fn a_list_emptied_under_the_focus_hands_the_keys_on(cx: &mut TestAppContext) {
         v.set_query_text("zqxj nothing matches this", window, cx)
     });
     settle(cx);
-    assert!(ax_key(&ax_tree(cx), "posts.list").is_none(), "empty");
-    assert_keys_work(cx, "emptied list");
+    assert!(
+        ax_key(&ax_tree_as_drawn(cx), "posts.list").is_none(),
+        "empty"
+    );
+    assert_keys_work(cx, Target::Omnibar, "emptied list");
 }
 
 /// B2: ←/→ move the keys with the pane, so the ring and the screen
@@ -616,22 +651,62 @@ fn the_readers_tab_order_is_its_panes_order(cx: &mut TestAppContext) {
     assert_in_order(&seen, READING, "Reader");
 }
 
-/// Each dialog (by its `a11y::dialog` id) and the text by which
-/// `MainView::tab_trap` lists the handle it tracks.
-const TRAPS: &[(&str, &str)] = &[
-    ("sheet.dialog", "t.sheet"),
-    ("reading.sheet", "t.reading_sheet"),
-    ("palette.dialog", "t.palette"),
-    ("ext.sheet", "t.ext"),
-    ("ai.sheet", "t.ai"),
-    ("onboarding.card", "self.onboarding.focus"),
-    ("whats.new", "self.onboarding.focus"),
-    ("tour.chooser", "self.onboarding.focus"),
-    ("settings.dialog", "SettingsSheet>().map(|s| s.focus"),
-    ("profile.sheet", "self.profiles.focus"),
-    ("site.sheet", "self.site.sheet"),
-    ("slot.sheet", "self.ext.slots.sheet"),
+/// Each dialog (by its `a11y::dialog` id): the handle its own chain
+/// tracks, as written there, and how `MainView::tab_trap` lists that
+/// handle. `keeps_tab` is `track_focus` for a handle that is only a trap
+/// (`a11y::keeps_tab`): the dialogs whose keys are read inside them.
+const TRAPS: &[(&str, &str, &str)] = &[
+    ("sheet.dialog", "keeps_tab &self.tab.sheet", "t.sheet"),
+    (
+        "reading.sheet",
+        "keeps_tab &self.tab.reading_sheet",
+        "t.reading_sheet",
+    ),
+    ("palette.dialog", "keeps_tab &self.tab.palette", "t.palette"),
+    ("ext.sheet", "keeps_tab &self.tab.ext", "t.ext"),
+    ("ai.sheet", "keeps_tab &self.tab.ai", "t.ai"),
+    (
+        "onboarding.card",
+        "track_focus &self.onboarding.focus",
+        "self.onboarding.focus",
+    ),
+    (
+        "whats.new",
+        "track_focus &self.onboarding.focus",
+        "self.onboarding.focus",
+    ),
+    (
+        "tour.chooser",
+        "track_focus &self.onboarding.focus",
+        "self.onboarding.focus",
+    ),
+    (
+        "settings.dialog",
+        "track_focus focus",
+        "SettingsSheet>().map(|s| s.focus",
+    ),
+    ("profile.sheet", "track_focus &focus", "self.profiles.focus"),
+    ("site.sheet", "track_focus &s.focus", "self.site.sheet"),
+    ("slot.sheet", "track_focus &s.focus", "self.ext.slots.sheet"),
 ];
+
+/// The first handle a chain tracks: `track_focus(X)` or `keeps_tab(d, X)`.
+fn tracked(chain: &str) -> Option<String> {
+    let at = |how: &str, open: &str| {
+        chain
+            .find(open)
+            .map(|i| (i, how.to_string(), i + open.len()))
+    };
+    let (_, how, from) = [
+        at("track_focus", ".track_focus("),
+        at("keeps_tab", "keeps_tab(d, "),
+    ]
+    .into_iter()
+    .flatten()
+    .min()?;
+    let handle = chain[from..].split(')').next()?.trim();
+    Some(format!("{how} {handle}"))
+}
 
 fn rust_sources(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
     for e in std::fs::read_dir(dir).expect("read src").flatten() {
@@ -646,10 +721,10 @@ fn rust_sources(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
     }
 }
 
-/// S5: every dialog keeps Tab inside it. Each `a11y::dialog` site tracks a
-/// focus handle within its chain, is listed in [`TRAPS`], and `tab_trap`
-/// names the handle, so a new dialog can't leak Tab to the window behind
-/// it unnoticed. (A reading of the source: a dialog built another way
+/// S5: every dialog keeps Tab inside it. Each `a11y::dialog` site is
+/// listed in [`TRAPS`], the first handle its chain tracks is the one
+/// listed (not a later element's), and `tab_trap` names that handle, so a
+/// new dialog can't leak Tab to the window behind it unnoticed. (A reading of the source: a dialog built another way
 /// than `a11y::dialog` isn't seen.)
 #[test]
 fn every_dialog_is_a_tab_trap() {
@@ -667,9 +742,13 @@ fn every_dialog_is_a_tab_trap() {
             let rest = &l[at + "a11y::dialog(\"".len()..];
             let id = rest.split('"').next().unwrap_or_default().to_string();
             let chain = lines[i..(i + 16).min(lines.len())].join("\n");
-            assert!(
-                chain.contains(".track_focus("),
-                "{}:{}: the dialog `{id}` tracks no focus handle",
+            let Some((_, want, _)) = TRAPS.iter().find(|(d, _, _)| *d == id) else {
+                panic!("the dialog `{id}` isn't in TRAPS: list it, and its handle in tab_trap");
+            };
+            assert_eq!(
+                tracked(&chain).as_deref(),
+                Some(*want),
+                "{}:{}: the handle the dialog `{id}` tracks",
                 f.display(),
                 i + 1
             );
@@ -682,19 +761,400 @@ fn every_dialog_is_a_tab_trap() {
         .nth(1)
         .and_then(|s| s.split("\n    fn ").next())
         .expect("tab_trap's body");
-    for id in &sites {
-        let Some((_, handle)) = TRAPS.iter().find(|(d, _)| d == id) else {
-            panic!("the dialog `{id}` isn't in TRAPS: list it, and its handle in tab_trap");
-        };
+    for (id, _, handle) in TRAPS {
+        assert!(
+            sites.iter().any(|s| s == id),
+            "TRAPS lists `{id}`, no dialog is"
+        );
         assert!(
             body.contains(handle),
             "tab_trap doesn't list `{handle}` (the dialog `{id}`)"
         );
     }
-    for (id, _) in TRAPS {
+}
+
+// ---------------------------------------------------------------- second review
+
+/// Every ring the app draws, where it shows: the string at each
+/// `a11y::focus_ring` call.
+const ALL_RINGS: [&str; 5] = [
+    "focus-ring posts.list",
+    "focus-ring sources.tree",
+    "focus-ring reading.list-pane",
+    "focus-ring reading.post-pane",
+    "focus-ring reading.body",
+];
+
+/// The ring `selector` is painted over everything else in its pane: no
+/// quad that overlaps one of its four edges is drawn after it. (GPUI
+/// paints a plain border as one strip per edge, and gives a quad a higher
+/// `order` than whatever it overlaps that was painted before.)
+fn assert_ring_on_top(
+    view: &Entity<MainView>,
+    cx: &mut VisualTestContext,
+    selector: &'static str,
+    what: &str,
+) {
+    let b = cx
+        .debug_bounds(selector)
+        .unwrap_or_else(|| panic!("{what}: no `{selector}`"));
+    let ring = view.read_with(cx, |v, _| {
+        if selector == ALL_RINGS[0] || selector == ALL_RINGS[1] {
+            crate::a11y::sidebar_ring(&v.theme)
+        } else {
+            crate::a11y::ring_colour(&v.palette.on_page())
+        }
+    });
+    let (quads, scale) = cx.update(|window, _| (window.painted_quads(), window.scale_factor()));
+    let b = b.scale(scale);
+    let w = gpui_kit::px(crate::a11y::RING_W).scale(scale).as_f32();
+    let drawn: Vec<_> = quads
+        .iter()
+        .map(|q| (q, q.bounds.intersect(&q.content_mask.bounds)))
+        .collect();
+    // (GPUI snaps a quad to whole device pixels.)
+    let near = |x: f32, y: f32| (x - y).abs() <= 1.;
+    let edges: Vec<_> = drawn
+        .iter()
+        .filter(|(q, r)| {
+            let (width, height) = (r.size.width.as_f32(), r.size.height.as_f32());
+            let wide =
+                near(width, b.size.width.as_f32()) || near(width, b.size.width.as_f32() - 2. * w);
+            let tall = near(height, b.size.height.as_f32())
+                || near(height, b.size.height.as_f32() - 2. * w);
+            let at_top = near(r.top().as_f32(), b.top().as_f32());
+            let at_foot = near(r.bottom().as_f32(), b.bottom().as_f32());
+            let at_left = near(r.left().as_f32(), b.left().as_f32());
+            let at_right = near(r.right().as_f32(), b.right().as_f32());
+            q.background == ring.into()
+                && ((height == w && wide && (at_top || at_foot))
+                    || (width == w && tall && (at_left || at_right)))
+        })
+        .collect();
+    assert_eq!(edges.len(), 4, "{what}: `{selector}`'s edges");
+    for (edge, e) in edges {
+        let over: Vec<_> = drawn
+            .iter()
+            .filter(|(q, r)| q.order > edge.order && r.intersects(e))
+            .map(|(q, r)| (q.order, *r))
+            .collect();
         assert!(
-            sites.iter().any(|s| s == id),
-            "TRAPS lists `{id}`, no dialog is"
+            over.is_empty(),
+            "{what}: painted over `{selector}`'s edge {e:?} (order {}): {over:?}",
+            edge.order
         );
+    }
+}
+
+/// The keys on the reading body, from the keyboard.
+fn focus_body(view: &Entity<MainView>, cx: &mut VisualTestContext) {
+    cx.simulate_keystrokes("tab");
+    view.update_in(cx, |v, window, cx| window.focus(&v.reading.focus, cx));
+    settle(cx);
+}
+
+/// S1: each ring is over its pane's children, in the plain look and on a
+/// theme whose sidebar has a ground and a mist along its foot. Every
+/// `focus_ring` call in the source is one of [`ALL_RINGS`].
+#[gpui_kit::test]
+fn every_ring_is_painted_over_its_pane(cx: &mut TestAppContext) {
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = Vec::new();
+    rust_sources(&src, &mut files);
+    let mut named: Vec<String> = Vec::new();
+    for f in files {
+        let text = std::fs::read_to_string(&f).expect("read");
+        named.extend(
+            text.split("\"focus-ring ")
+                .skip(1)
+                .map(|s| format!("focus-ring {}", s.split('"').next().unwrap_or_default())),
+        );
+    }
+    named.sort();
+    let mut want = ALL_RINGS.to_vec();
+    want.sort();
+    assert_eq!(named, want, "a ring this test doesn't draw");
+
+    let (view, cx) = reading_window(cx);
+    activate(cx);
+    for theme in ["light", "shola"] {
+        view.update_in(cx, |v, window, cx| {
+            use crate::app::reading::View;
+            v.prefs.theme = theme.into();
+            v.apply_prefs_live(window, cx);
+            if v.reading.view != View::Reading {
+                v.show_view(View::Reading, window, cx);
+            }
+        });
+        settle(cx);
+        for (target, ring) in [
+            (Target::Sources, ALL_RINGS[1]),
+            (Target::ReadingList, ALL_RINGS[2]),
+            (Target::ReadingPost, ALL_RINGS[3]),
+        ] {
+            tab_to(cx, READING, target);
+            assert_ring_on_top(&view, cx, ring, theme);
+        }
+        view.update_in(cx, |v, window, cx| {
+            v.show_view(crate::app::reading::View::Mentions, window, cx)
+        });
+        settle(cx);
+        focus_body(&view, cx);
+        assert_ring_on_top(&view, cx, ALL_RINGS[4], theme);
+        view.update_in(cx, |v, window, cx| {
+            v.show_view(crate::app::reading::View::Posts, window, cx)
+        });
+        settle(cx);
+        tab_to(cx, POSTS, Target::PostsList);
+        assert_ring_on_top(&view, cx, ALL_RINGS[0], theme);
+    }
+}
+
+/// S3: a click on the post pane with nothing open leaves the Reader's pane
+/// alone, and ↑/↓ still move the list.
+#[gpui_kit::test]
+fn a_click_on_an_empty_post_pane_leaves_the_list_its_keys(cx: &mut TestAppContext) {
+    use crate::app::reading::sources_vm::Pane;
+    let (view, cx) = reading_window(cx);
+    view.update(cx, |v, cx| {
+        v.reading.opened = None;
+        v.set_pane(Pane::List, cx);
+    });
+    settle(cx);
+    let list = cx.debug_bounds("reader-list-pane").expect("the list");
+    let at = gpui_kit::point(
+        list.right() + gpui_kit::px(60.),
+        list.bottom() - gpui_kit::px(60.),
+    );
+    cx.simulate_click(at, gpui_kit::Modifiers::none());
+    settle(cx);
+    assert_eq!(view.read_with(cx, |v, _| v.reading.pane), Pane::List);
+    let sel = |cx: &mut VisualTestContext| view.read_with(cx, |v, _| v.reading.sel.clone());
+    let before = sel(cx);
+    cx.simulate_keystrokes("down");
+    settle(cx);
+    assert_ne!(sel(cx), before, "↓ moves the list");
+}
+
+/// S4: with the keys on the reading body (a click on a row puts them
+/// there), the ring is on the pane they act on, and follows ←/→. A screen
+/// without panes rings the body.
+#[gpui_kit::test]
+fn the_bodys_ring_is_on_the_pane_the_keys_act_on(cx: &mut TestAppContext) {
+    use crate::app::reading::sources_vm::Pane;
+    let (view, cx) = reading_window(cx);
+    activate(cx);
+    view.update(cx, |v, cx| v.set_pane(Pane::List, cx));
+    let shown = |cx: &mut VisualTestContext| -> Vec<&'static str> {
+        ALL_RINGS
+            .into_iter()
+            .filter(|r| cx.debug_bounds(r).is_some())
+            .collect()
+    };
+    focus_body(&view, cx);
+    view.update(cx, |v, cx| v.set_pane(Pane::List, cx));
+    settle(cx);
+    assert_eq!(shown(cx), ["focus-ring reading.list-pane"]);
+    cx.simulate_keystrokes("left");
+    settle(cx);
+    assert_eq!(shown(cx), ["focus-ring sources.tree"], "←");
+    cx.simulate_keystrokes("right right");
+    settle(cx);
+    assert_eq!(shown(cx), ["focus-ring reading.post-pane"], "→ →");
+    view.update_in(cx, |v, window, cx| {
+        v.show_view(crate::app::reading::View::Mentions, window, cx)
+    });
+    settle(cx);
+    focus_body(&view, cx);
+    assert_eq!(shown(cx), ["focus-ring reading.body"], "no panes");
+}
+
+/// A click in the padding of the sheet drawn at `selector`.
+fn click_padding(cx: &mut VisualTestContext, selector: &'static str) {
+    // (Once it has slid in.)
+    let b = crate::test_wait::still(cx, selector);
+    let at = gpui_kit::point(
+        b.origin.x + gpui_kit::px(5.),
+        b.origin.y + b.size.height / 2.,
+    );
+    cx.simulate_click(at, gpui_kit::Modifiers::none());
+    settle(cx);
+}
+
+/// S5: a click in a confirm sheet's padding leaves it its keys: Esc
+/// cancels, and Enter confirms.
+#[gpui_kit::test]
+fn a_click_in_a_confirm_sheets_padding_keeps_its_keys(cx: &mut TestAppContext) {
+    let (view, cx) = ax_main_window(cx);
+    let items = |cx: &mut VisualTestContext| view.read_with(cx, |v, _| v.backend.items().len());
+    view.update_in(cx, |v, window, cx| v.start_new_post(window, cx));
+    cx.simulate_input("w");
+    settle(cx);
+    let held = items(cx);
+    for (key, left) in [("escape", held), ("enter", held - 1)] {
+        ax_run(cx, "DeleteDraft");
+        assert!(view.read_with(cx, |v, _| v.sheet.is_open()), "asked");
+        click_padding(cx, "sheet");
+        cx.simulate_keystrokes(key);
+        settle(cx);
+        assert!(!view.read_with(cx, |v, _| v.sheet.is_open()), "{key}");
+        assert_eq!(items(cx), left, "{key}");
+    }
+}
+
+/// S5: a click in the padding of a sheet with fields leaves the field its
+/// caret; a click on another field still moves it there.
+#[gpui_kit::test]
+fn a_click_in_a_sheets_padding_leaves_its_field_the_keys(cx: &mut TestAppContext) {
+    let (view, cx) = ax_main_window(cx);
+    view.update_in(cx, |v, window, cx| {
+        v.open_connect(window, cx);
+        if let Some(s) = v.sheet.get_mut::<crate::app::ConnectSheet>() {
+            s.way = crate::app::ConnectWay::Token;
+            s.url.update(cx, |f, cx| f.set_value("", window, cx));
+        }
+    });
+    settle(cx);
+    let text = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |v, cx| {
+            let s = v.sheet.get::<crate::app::ConnectSheet>().expect("open");
+            (
+                s.url.read(cx).value().to_string(),
+                s.token.read(cx).value().to_string(),
+            )
+        })
+    };
+    click_padding(cx, "sheet");
+    cx.simulate_input("ab");
+    settle(cx);
+    assert_eq!(text(cx), ("ab".into(), String::new()), "the field kept it");
+    let token = view
+        .read_with(cx, |v, cx| {
+            let s = v.sheet.get::<crate::app::ConnectSheet>().expect("open");
+            s.token.read(cx).range_to_bounds(&(0..0))
+        })
+        .expect("the token field is drawn");
+    cx.simulate_click(token.center(), gpui_kit::Modifiers::none());
+    settle(cx);
+    cx.simulate_input("cd");
+    settle(cx);
+    assert_eq!(text(cx), ("ab".into(), "cd".into()), "the other field");
+    click_padding(cx, "sheet");
+    cx.simulate_keystrokes("escape");
+    settle(cx);
+    assert!(!view.read_with(cx, |v, _| v.sheet.is_open()), "Esc closes");
+}
+
+/// S5: and the command palette's.
+#[gpui_kit::test]
+fn a_click_in_the_palettes_padding_leaves_its_field_the_keys(cx: &mut TestAppContext) {
+    let (_view, cx) = ax_main_window(cx);
+    ax_run(cx, "ShowPalette");
+    click_padding(cx, "palette");
+    cx.simulate_keystrokes("escape");
+    settle(cx);
+    assert!(
+        ax_key(&ax_tree(cx), "palette.dialog").is_none(),
+        "Esc closes it"
+    );
+}
+
+/// M1: with a sheet up and the focus behind it, Tab goes into the sheet:
+/// to its field, or, in one with none, to what had its keys.
+#[gpui_kit::test]
+fn tab_behind_a_sheet_goes_into_it(cx: &mut TestAppContext) {
+    let (view, cx) = ax_main_window(cx);
+    for confirm in [false, true] {
+        if confirm {
+            ax_run(cx, "Disconnect");
+        } else {
+            view.update_in(cx, |v, window, cx| v.open_connect(window, cx));
+            settle(cx);
+        }
+        view.update_in(cx, |v, window, cx| {
+            v.omni.update(cx, |s, cx| s.focus(window, cx))
+        });
+        settle(cx);
+        cx.simulate_keystrokes("tab");
+        settle(cx);
+        let t = ax_tree(cx);
+        let dialog = ax_key(&t, "sheet.dialog").expect("the sheet is open");
+        let focus = t["gpui_focus"].as_str().unwrap_or_default().to_string();
+        assert!(
+            ax_descendants(&t, &dialog).contains(&focus),
+            "confirm {confirm}: the focus is at {focus}"
+        );
+        cx.simulate_keystrokes("escape");
+        settle(cx);
+        assert!(
+            !view.read_with(cx, |v, _| v.sheet.is_open()),
+            "confirm {confirm}: Esc closes it"
+        );
+    }
+}
+
+/// M2: the editor isn't drawn while a post's history is (⌘Y), so a list
+/// emptied under the focus hands the keys past it, to the omnibar.
+#[gpui_kit::test]
+fn a_fallback_that_isnt_drawn_is_passed_over(cx: &mut TestAppContext) {
+    let (view, cx) = ax_main_window(cx);
+    view.update_in(cx, |v, window, cx| {
+        let id = v
+            .backend
+            .items()
+            .into_iter()
+            .find(|i| i.version > 0 && i.server_id.is_some())
+            .expect("a published post")
+            .local_id;
+        v.open(&id, window, cx);
+    });
+    settle(cx);
+    ax_run(cx, "ShowVersions");
+    assert!(view.read_with(cx, |v, _| v.reading.own.is_some()), "⌘Y");
+    tab_to(cx, &[Target::Omnibar, Target::PostsList], Target::PostsList);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(420.), gpui_kit::px(700.)));
+    settle(cx);
+    assert!(
+        ax_key(&ax_tree_as_drawn(cx), "posts.list").is_none(),
+        "hidden"
+    );
+    assert!(
+        view.read_with(cx, |v, _| v.current.is_some() && v.reading.own.is_some()),
+        "a post is open, its history in the editor's place"
+    );
+    assert_keys_work(cx, Target::Omnibar, "history, narrow");
+}
+
+/// M3: Tab doesn't move the focus underneath an open menu, which keeps its
+/// Esc; and once it's closed, Tab moves again.
+#[gpui_kit::test]
+fn tab_stays_put_under_an_open_menu(cx: &mut TestAppContext) {
+    use crate::app::reading::sources::MenuTarget;
+    let (view, cx) = reading_window(cx);
+    for menu in ["sources.menu", "versions.menu"] {
+        tab_to(cx, READING, Target::Sources);
+        view.update(cx, |v, cx| {
+            if menu == "sources.menu" {
+                let at = gpui_kit::point(gpui_kit::px(80.), gpui_kit::px(200.));
+                v.open_source_menu(MenuTarget::Pane, at, false, cx);
+            } else if let Some(o) = v.reading.opened.as_mut() {
+                o.dropdown = true;
+            }
+            cx.notify();
+        });
+        settle(cx);
+        let t = ax_tree(cx);
+        assert!(ax_key(&t, menu).is_some(), "{menu} is open");
+        for key in ["tab", "shift-tab", "shift-tab"] {
+            cx.simulate_keystrokes(key);
+            settle(cx);
+            assert_eq!(ax_tree(cx)["gpui_focus"], t["gpui_focus"], "{menu}: {key}");
+        }
+        cx.simulate_keystrokes("escape");
+        settle(cx);
+        assert!(ax_key(&ax_tree(cx), menu).is_none(), "{menu}: Esc");
+        cx.simulate_keystrokes("tab");
+        settle(cx);
+        assert_ne!(ax_tree(cx)["gpui_focus"], t["gpui_focus"], "{menu} closed");
     }
 }
