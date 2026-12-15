@@ -330,7 +330,7 @@ pub(super) fn pairs(p: &Palette, focus_wash: bool) -> Vec<Pair> {
 
 /// Whether a theme draws the focused Sources row as an accent wash.
 pub(super) fn washes(t: &crate::theme::Theme) -> bool {
-    !t.has(blyg_core::config::theme::Slot::RowSelected)
+    !crate::ornament::row_shaped(t)
 }
 
 /// The contrast a pair is drawn at.

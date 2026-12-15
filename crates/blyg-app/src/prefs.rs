@@ -88,6 +88,12 @@ const fn system(
     }
 }
 
+/// The system's New York, as GPUI finds it. CoreText has no family "New York"
+/// for it, nor for the name in its file (".New York"); like SF Pro's
+/// `.AppleSystemUIFont`, which GPUI calls `.SystemUIFont`, it goes by this.
+/// `real_fonts_tests` holds every offered family to what the Mac has.
+pub const NEW_YORK: &str = ".AppleSystemUIFontSerif";
+
 pub const WRITING_FONTS: &[FontChoice] = &[
     FontChoice {
         label: "Literata",
@@ -104,7 +110,7 @@ pub const WRITING_FONTS: &[FontChoice] = &[
         family: "iA Writer Quattro S",
         bundled: Some(crate::fonts::Bundle::Quattro),
     },
-    system(("New York", "New York"), ("Georgia", "Georgia")),
+    system(("New York", NEW_YORK), ("Georgia", "Georgia")),
     system(("Charter", "Charter"), ("Cambria", "Cambria")),
     FontChoice {
         label: "ET Book",
@@ -142,7 +148,7 @@ pub const UI_FONTS: &[FontChoice] = &[
         family: "iA Writer Quattro S",
         bundled: Some(crate::fonts::Bundle::Quattro),
     },
-    system(("New York", "New York"), ("Georgia", "Georgia")),
+    system(("New York", NEW_YORK), ("Georgia", "Georgia")),
     system(("Charter", "Charter"), ("Cambria", "Cambria")),
     FontChoice {
         label: "ET Book",

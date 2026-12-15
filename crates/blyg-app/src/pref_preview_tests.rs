@@ -132,7 +132,7 @@ fn settings_arrows_try_themes_and_enter_keeps_one(cx: &mut TestAppContext) {
         ("dark".into(), "dark".into(), "light".into(), true)
     );
     keys(cx, "right");
-    assert_eq!(theme_state(&view, cx).0, "cutaway");
+    assert_eq!(theme_state(&view, cx).0, "mac-light");
     assert!(
         cx.debug_bounds("settings-specimen").is_some(),
         "the specimen is drawn"
@@ -155,10 +155,15 @@ fn settings_arrows_try_themes_and_enter_keeps_one(cx: &mut TestAppContext) {
     keys(cx, "enter");
     assert_eq!(
         theme_state(&view, cx),
-        ("cutaway".into(), "cutaway".into(), "cutaway".into(), false)
+        (
+            "mac-light".into(),
+            "mac-light".into(),
+            "mac-light".into(),
+            false
+        )
     );
     assert!(
-        config_text(cx).ends_with("theme = cutaway\n"),
+        config_text(cx).ends_with("theme = mac-light\n"),
         "{}",
         config_text(cx)
     );

@@ -274,7 +274,7 @@ pub fn text_font_css(font: Option<FontChoice>) -> String {
     let (faces, stack) = match (f.bundled, f.family) {
         (Some(b), fam) => (bundle_faces(b, fam), format!("\"{fam}\"")),
         (None, ".SystemUIFont") => ("", "-apple-system, system-ui".to_string()),
-        (None, "New York") => ("", "\"New York\", ui-serif".to_string()),
+        (None, crate::prefs::NEW_YORK) => ("", "\"New York\", ui-serif".to_string()),
         (None, fam) => ("", format!("\"{fam}\"")),
     };
     format!(

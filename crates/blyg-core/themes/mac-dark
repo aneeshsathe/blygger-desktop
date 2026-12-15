@@ -1,0 +1,38 @@
+# Mac Dark: the Mac's own dark look. System greys, SF Pro and New York.
+name = Mac Dark
+family = plain
+base = dark
+
+color-bg = #1e1e1e
+color-ink = #e6e6e8
+color-muted = #a6a6ac
+color-line = #3a3a3c
+# The system's accent, or the Mac's blue while macOS's is Multicolour,
+# light enough to read as text on the selected row.
+color-accent = system #53a9ff
+color-sel = #3a3a3d
+color-sel-ink = #ffffff
+color-sel-muted = #c8c8cd
+color-bar = #2c2c2e
+color-bar-ink = #dcdce0
+color-side = #28282a
+color-side-ink = #e6e6e8
+color-side-muted = #a6a6ac
+color-side-line = #3a3a3c
+color-status = #2c2c2e
+color-quote-bg = #2a2a2c
+color-over = #ff453a
+color-warn = #ff9f0a
+color-amber = #ffd60a
+color-green = #30d158
+color-grey = #98989d
+color-shadow = #00000080
+
+font-writing = New York
+font-ui = SF Pro
+font-chrome = SF Pro
+radius = 8
+sheet.radius = 17
+
+# A Mac sidebar's selected row: inset and rounded.
+row.selected = inset

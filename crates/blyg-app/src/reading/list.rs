@@ -1013,7 +1013,7 @@ impl MainView {
         // wash), else the selected-row ground.
         let focused = self.reading.pane == super::sources_vm::Pane::List
             && self.reading.mode == super::stream_vm::ReadMode::Reader;
-        let shaped = self.theme.has(blyg_core::config::theme::Slot::RowSelected);
+        let shaped = crate::ornament::row_shaped(&self.theme);
         let sel_bg = if focused && !shaped {
             p.focus_sel()
         } else {

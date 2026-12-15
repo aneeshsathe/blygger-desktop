@@ -102,9 +102,10 @@ impl Palette {
         self.text_on_page(self.green)
     }
 
-    /// The focused row in the sidebar's Sources list, for a theme without
-    /// a `row.selected` ornament: a wash of the accent on the ground
-    /// ([`Palette::wash_depth`]), with the ground's own text on it.
+    /// The focused row in the sidebar's Sources list, for a theme whose
+    /// `row.selected` has no ground of its own (`ornament::row_shaped`): a
+    /// wash of the accent on the ground ([`Palette::wash_depth`]), with the
+    /// ground's own text on it.
     pub fn focus_wash(&self) -> Hsla {
         let wash = mix(
             self.bg,

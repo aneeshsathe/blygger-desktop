@@ -175,8 +175,8 @@ mod ui {
 
     /// The chrome fonts a side tab's label is drawn in: Inter (the default,
     /// and whenever the user picks an interface font) and each built-in
-    /// theme's `font-chrome` (fortress: Menlo, Consolas on Windows;
-    /// portolan: ET Book).
+    /// theme's `font-chrome` (Mac Light: SF Pro, Segoe UI on Windows;
+    /// fortress: Menlo, Consolas; portolan: ET Book).
     fn chrome_fonts() -> Vec<FontChoice> {
         let themes = crate::theme::builtins();
         let mut out = vec![crate::prefs::UI_FONTS[0]];
@@ -190,23 +190,26 @@ mod ui {
         out
     }
 
-    /// `text`'s width in `font` at `pt`, from the font file's own advances.
+    /// `text`'s width in `font` at `pt`: from the font file's own advances, or
+    /// for a font macOS has, as its text system lays it out.
     /// GPUI's test text system gives every letter 0.6 em whatever the font
     /// (loading the shipped fonts, as `fonts::ensure` does, changes nothing
     /// there), so the window's layout can't tell Menlo from Inter.
     fn real_width(font: FontChoice, text: &str, pt: f32) -> f32 {
         let data: Cow<'static, [u8]> = match font.bundled {
             Some(b) => Cow::Borrowed(b.files()[0]),
+            #[cfg(target_os = "macos")]
+            None => return crate::real_fonts_tests::system_width(font, text, pt),
+            #[cfg(not(target_os = "macos"))]
             None => {
                 let path = match font.family {
-                    "Menlo" => "/System/Library/Fonts/Menlo.ttc",
                     "Consolas" => r"C:\Windows\Fonts\consola.ttf",
+                    "Segoe UI" => r"C:\Windows\Fonts\segoeui.ttf",
                     other => panic!("a theme's chrome font, {other}: name its file here"),
                 };
                 Cow::Owned(std::fs::read(path).unwrap_or_else(|e| panic!("{path}: {e}")))
             }
         };
-        // Face 0: Menlo is a collection (`.ttc`), the others single fonts.
         let font = skrifa::FontRef::from_index(&data, 0).expect("a font");
         let charmap = font.charmap();
         let metrics = font.glyph_metrics(Size::new(pt), LocationRef::default());
@@ -229,7 +232,10 @@ mod ui {
         });
         settle(cx);
         let fonts = chrome_fonts();
-        assert!(fonts.len() >= 3, "Inter, Menlo and ET Book: {fonts:?}");
+        assert!(
+            fonts.len() >= 4,
+            "Inter, SF Pro, Menlo and ET Book: {fonts:?}"
+        );
         for (id, label_id, text) in [
             ("side-tab-notes", "side-tab-notes-label", "Notes"),
             ("side-tab-nearby", "side-tab-nearby-label", "Nearby"),
