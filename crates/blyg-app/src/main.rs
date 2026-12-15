@@ -70,6 +70,9 @@ mod never_rename_tests;
 mod ornament; // --- themes ---
 mod platform;
 mod platform_text;
+mod post_ax; // HIG 01 R6: a post's words as accessibility nodes
+#[cfg(test)]
+mod post_ax_tests;
 mod prefs;
 #[cfg(test)]
 mod reduce_motion_tests;

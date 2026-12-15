@@ -408,8 +408,8 @@ impl MainView {
             }
             Beside::Held { row, focus } => {
                 let blocks = self.reading.stream.blocks_of(row);
-                let mut n = 0usize;
-                let body = self.render_blocks(&blocks, row, &mut n, cx);
+                let mut drawn = crate::app::reading::stream::Drawn::default();
+                let body = self.render_blocks(&blocks, row, &mut drawn, cx);
                 let who = row
                     .author
                     .as_ref()

@@ -627,7 +627,7 @@ impl MainView {
         let body: AnyElement = if let Some(diff) = diff {
             diff
         } else if is_current && self.studio.reader.active() {
-            self.reader_pane(&p)
+            self.reader_pane(&p, cx)
         } else if is_current {
             div().flex_1().into_any_element()
         } else if meta.as_ref().is_some_and(|m| m.endcap) {

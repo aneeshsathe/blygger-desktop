@@ -1397,7 +1397,7 @@ impl MainView {
 
         // The body: the post as its blyg published it, in the WebView.
         let body = if self.studio.reader.active() {
-            self.reader_pane(&p)
+            self.reader_pane(&p, cx)
         } else {
             div()
                 .flex_1()

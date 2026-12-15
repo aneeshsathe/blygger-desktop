@@ -58,6 +58,10 @@ pub enum SurfaceEvent {
     /// inside one quote box, or `None` (outside any, across two, on a
     /// box's provenance line, nothing selected). See [`StubPick`].
     StubSelection(Option<StubPick>),
+    // --- a11y ---
+    /// Where the Reader's blocks are in its view, for a screen reader
+    /// (`post_ax::PLACES_JS`, which only runs while one is on).
+    Places(Vec<crate::post_ax::Place>),
     // --- esc ---
     /// Esc while the page had the keyboard (Windows: WebView2 keeps keys
     /// from the app while it is focused, see `webview2_host::on_escape`).
@@ -227,6 +231,10 @@ pub fn parse_ipc(msg: &str) -> Option<SurfaceEvent> {
         "sel:0" => return Some(SurfaceEvent::Selected(false)),
         "act:quote" => return Some(SurfaceEvent::QuoteSelection),
         _ => {}
+    }
+    // --- a11y ---
+    if let Some(m) = msg.strip_prefix("places:") {
+        return crate::post_ax::parse_places(m).map(SurfaceEvent::Places);
     }
     // --- stub quotes ---
     if let Some(m) = msg.strip_prefix("stubsel:") {

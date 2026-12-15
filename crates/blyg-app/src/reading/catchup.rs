@@ -735,8 +735,8 @@ impl MainView {
         {
             (_, Some(blocks), Some(post)) => {
                 let post = post.clone();
-                let mut n = 0;
-                self.render_blocks(&blocks, &post, &mut n, cx)
+                let mut drawn = super::stream::Drawn::default();
+                self.render_blocks(&blocks, &post, &mut drawn, cx)
             }
             (Words::Own(_), _, _) => vec![muted("(no text)".into())],
             (Words::Cited(x), _, _) => vec![
