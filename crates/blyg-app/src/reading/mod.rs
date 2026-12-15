@@ -1580,7 +1580,11 @@ impl MainView {
                     .when_some(about, |d, about| d.aria_description(about))
                     .debug_selector(|| "reading-sheet".into())
                     .occlude()
-                    .w(px(width))
+                    // The lineage sheet's drawing keeps its size, so it does.
+                    .map(|d| match self.reading.sheet {
+                        Some(RSheet::Lineage(_)) => d.w(px(width)),
+                        _ => d.w(len(width)),
+                    })
                     .max_w(relative(0.92))
                     .max_h_full()
                     .overflow_y_scroll()
@@ -1665,7 +1669,7 @@ impl MainView {
         };
         crate::ornament::marker(&self.theme, slot, color, self.chrome()).unwrap_or_else(|| {
             div()
-                .size(px(6.))
+                .size(len(6.))
                 .rounded_full()
                 .bg(color)
                 .into_any_element()
@@ -1750,6 +1754,7 @@ impl MainView {
         let p = self.palette.on_page();
         d.px(px(8.))
             .py(px(3.))
+            .when(self.prefs.ui_scale.is_large(), |d| d.max_w_full())
             // --- themes --- `chip.radius` and `chip.border`.
             .rounded(px(self.theme.chip_radius))
             .map(|d| crate::ornament::border(d, self.theme.chip_border, p.line))
@@ -1769,6 +1774,7 @@ impl MainView {
         let p = self.palette.on_page();
         d.px(px(8.))
             .py(px(3.))
+            .when(self.prefs.ui_scale.is_large(), |d| d.max_w_full())
             .rounded(px(self.theme.chip_radius))
             .border_1()
             .border_dashed()
@@ -1785,7 +1791,11 @@ impl MainView {
         let p = self.palette.on_page();
         div()
             .debug_selector(|| "screen-header".into())
-            .h(px(self.omni_h()))
+            // Larger text: what the width has no room for goes on a next line.
+            .map(|d| match self.prefs.ui_scale.is_large() {
+                true => d.min_h(px(self.omni_h())).py(px(6.)).flex_wrap(),
+                false => d.h(px(self.omni_h())),
+            })
             .flex_none()
             .flex()
             .items_center()

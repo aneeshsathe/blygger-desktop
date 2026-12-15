@@ -37,7 +37,7 @@ use super::{RSheet, View};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme_ext::Selected;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 
 gpui_kit::actions!(blygger, [NewHopper, HopperPicker]);
 
@@ -471,6 +471,7 @@ impl MainView {
         // named, keyed by the hopper, saying in words whether the posts are
         // in it (a toggled state would take the name's place on macOS); the
         // highlighted one the keyboard's.
+        let large = self.prefs.ui_scale.is_large();
         let row = |i: usize, key: ElementId, sel: bool, name: SharedString, held: Option<Held>| {
             crate::a11y::row(key, name, sel)
                 .in_set(i, n)
@@ -487,6 +488,7 @@ impl MainView {
                 .py(px(5.))
                 .rounded(px(self.theme.corner(5.)))
                 .flex()
+                .when(large, |d| d.flex_wrap())
                 .items_center()
                 .gap(px(8.))
                 .cursor_pointer()
@@ -525,11 +527,18 @@ impl MainView {
                 .child(
                     svg()
                         .data(ICON_HOPPER)
-                        .size(px(14.))
+                        .size(len(14.))
                         .flex_none()
                         .text_color(p.muted),
                 )
-                .child(div().flex_1().min_w_0().truncate().child(h.name.clone()))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .when(large, |d| d.flex_basis(len(60.)))
+                        .truncate()
+                        .child(h.name.clone()),
+                )
                 .when(h.public, |d| {
                     d.child(
                         div()
@@ -551,7 +560,7 @@ impl MainView {
                 // Its number key, as a key cap.
                 .child(
                     div()
-                        .w(px(18.))
+                        .w(len(18.))
                         .flex_none()
                         .flex()
                         .justify_center()
@@ -580,15 +589,16 @@ impl MainView {
                 "New Hopper…".into(),
                 None,
             )
-            .child(div().w(px(14.)).flex_none())
+            .child(div().w(len(14.)).flex_none())
             .child(
                 div()
                     .flex_1()
+                    .when(large, |d| d.min_w_0().truncate())
                     .text_color(p.accent_text())
                     .child("New Hopper…"),
             )
             .child(
-                div().w(px(18.)).flex_none().flex().justify_center().child(
+                div().w(len(18.)).flex_none().flex().justify_center().child(
                     div()
                         .px(px(4.))
                         .rounded(px(self.theme.corner(3.)))

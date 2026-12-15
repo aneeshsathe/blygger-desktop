@@ -108,13 +108,17 @@ impl UiScale {
     }
 
     /// The one `window` draws at ([`apply`]), for what has no view's prefs.
-    #[cfg(target_os = "windows")]
     pub(crate) fn of(window: &Window) -> Self {
         Self(f32::from(window.rem_size()) / BASE_REM)
     }
 
     pub(crate) fn get(self) -> f32 {
         self.0
+    }
+
+    /// Larger than designed: where a row may wrap, which at 100% it doesn't.
+    pub(crate) fn is_large(self) -> bool {
+        self > Self::DEFAULT
     }
 
     /// The next of [`Self::STEPS`] up or down; itself at the end.

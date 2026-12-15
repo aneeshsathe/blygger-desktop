@@ -9,7 +9,7 @@ use gpui_kit::*;
 use super::vm;
 use super::{Load, RSheet};
 use crate::app::MainView;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 
 impl MainView {
     // --- profiles --- pub(crate): the profile sheet's "Edit site settings…".
@@ -393,7 +393,7 @@ impl MainView {
             .child(label("LINKS · one per line: Label | https://…"))
             .child(
                 div()
-                    .h(px(84.))
+                    .h(len(84.))
                     .px(px(10.))
                     .py(px(7.))
                     .rounded(px(self.theme.corner(7.)))

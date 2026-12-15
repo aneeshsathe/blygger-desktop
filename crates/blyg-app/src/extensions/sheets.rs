@@ -3,7 +3,7 @@
 //! the Manage extensions sheet.
 
 use crate::a11y::GrowHit as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_ext::protocol::CommandResult;
 use blyg_ext::{CONSENT_CAVEAT, Capability, ConsentReply, ExtError, ExtState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -544,7 +544,7 @@ impl MainView {
                         .map(|d| crate::a11y::keeps_tab(d, &self.tab.ext)) // --- tab order ---
                         .debug_selector(|| "ext-sheet".into())
                         .occlude()
-                        .w(px(width))
+                        .w(len(width))
                         .max_w(relative(0.92))
                         .max_h(relative(0.86))
                         .overflow_y_scroll()
@@ -746,7 +746,7 @@ impl MainView {
                 div()
                     .flex_none()
                     .mt(px(1.))
-                    .size(px(15.))
+                    .size(len(15.))
                     .flex()
                     .items_center()
                     .justify_center()

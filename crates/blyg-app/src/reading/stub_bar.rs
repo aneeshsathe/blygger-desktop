@@ -18,6 +18,7 @@ use blyg_render::stub_quote::{
     StubQuoteForm, add_whole_stub_quote, passage_count, quote_count, stub_hint, stub_quote_form,
     with_stub_quote, with_stub_quote_nth,
 };
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::app::MainView;
@@ -283,6 +284,7 @@ impl MainView {
             crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), label)
                 .debug_selector(move || id.into())
                 .cursor_pointer()
+                .when(self.prefs.ui_scale.is_large(), |d| d.max_w_full())
                 .hit_tall(16.)
                 .text_color(stub_line_color(StubLine::Action, &p))
                 .hover(|s| s.underline())

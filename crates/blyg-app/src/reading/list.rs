@@ -2,7 +2,7 @@
 //! its version pill, "edited since you read it", thumbs and actions.
 
 use crate::a11y::GrowHit as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_core::{RemoteRef, SubscriptionKind};
 use gpui_kit::base::input::{Escape, InputEvent, InputState, MoveDown, MoveUp};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -198,7 +198,7 @@ impl MainView {
         div()
             .id("reading-search")
             .flex_none()
-            .h(px(34.))
+            .h(len(34.))
             .flex()
             .items_center()
             .gap(px(6.))
@@ -1040,7 +1040,22 @@ impl MainView {
         let when = vm::when_label(r, self.now);
         // --- read/unread --- picked rows (⌘-click, ⇧-click, ⌘A).
         let picked = self.reading.picked.contains(&key);
-        let parts = self.render_parts_count(&key); // --- background ---
+        let large = self.prefs.ui_scale.is_large();
+        // --- background --- why it's in Background, and "+N parts"; ---
+        // lineage --- which kinds of relation, and how many.
+        let marks: Vec<AnyElement> = [
+            self.render_background_why(r),
+            self.render_parts_count(&key),
+            self.render_lineage_glyph(r, cx),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        // Larger text: the source's line has no room for them.
+        let (beside_source, beside_title) = match large {
+            true => (vec![], marks),
+            false => (marks, vec![]),
+        };
         // --- private items --- built before the row's closures take `key`.
         let private = self.render_private_badge(&key);
         let menu_key = key.clone();
@@ -1176,10 +1191,7 @@ impl MainView {
                 }))
                 // --- background --- why it's in Background, and a
                 // thread's "+N parts" (listed when it's open).
-                .children(self.render_background_why(r))
-                .children(parts)
-                // --- lineage --- which kinds, and how many.
-                .children(self.render_lineage_glyph(r, cx))
+                .children(beside_source)
                 .child(div().flex_1())
                 // --- studio 0.71 --- the date opens the post (the row
                 // does): it looks it, as in the Stream.
@@ -1202,8 +1214,15 @@ impl MainView {
                 .mt(px(2.))
                 .ui_text_pt(self.prefs.list_size())
                 .line_height(relative(1.35))
-                .truncate()
-                .child(drawn),
+                .map(|d| match large {
+                    true => d
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(div().flex_1().min_w(len(50.)).truncate().child(drawn))
+                        .children(beside_title),
+                    false => d.truncate().child(drawn),
+                }),
         )
         .into_any_element()
     }

@@ -23,7 +23,7 @@ use super::super::{Load, RSheet, View};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Rule;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 
 /// The Mentions screen's other side, and the blyg's group order.
 pub(crate) struct Sent {
@@ -254,15 +254,17 @@ impl MainView {
             _ => p.muted,
         };
         let (post, target) = (o.item_id.clone(), o.target.clone());
+        let large = self.prefs.ui_scale.is_large();
         div()
             .id(SharedString::from(format!("sent-{i}")))
             .px(px(16.))
             .py(px(8.))
             .rule_b(&p)
             .flex()
+            .when(large, |d| d.flex_wrap())
             .gap(px(10.))
             .child(
-                div().flex_none().w(px(78.)).child(
+                div().flex_none().w(len(78.)).child(
                     div()
                         .px(px(6.))
                         .rounded_full()
@@ -279,6 +281,7 @@ impl MainView {
                 div()
                     .flex_1()
                     .min_w_0()
+                    .when(large, |d| d.flex_basis(relative(1.)))
                     .child(
                         crate::a11y::link(
                             SharedString::from(format!("sent.post-{i}")),
@@ -296,6 +299,7 @@ impl MainView {
                     .child(
                         div()
                             .flex()
+                            .when(large, |d| d.flex_wrap())
                             .gap(px(6.))
                             .ui_text(TextSize::Label)
                             .text_color(p.muted)

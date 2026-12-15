@@ -24,7 +24,7 @@ mod caption_tests;
 mod tests;
 
 use crate::a11y::GrowHit as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use std::sync::Arc;
 
 use blyg_ai::{AccountRow, ProviderKind};
@@ -1006,7 +1006,7 @@ impl MainView {
             .hover(|s| s.text_color(p.ink))
             .child(
                 div()
-                    .size(px(13.))
+                    .size(len(13.))
                     .flex_none()
                     .flex()
                     .items_center()

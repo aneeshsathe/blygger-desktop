@@ -26,7 +26,7 @@
 
 use crate::a11y::GrowHit as _;
 use crate::a11y::HitTarget as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use std::collections::{HashMap, HashSet};
 
 use blyg_core::browse::{BrowseStep, BrowseVia, ItemRef, NewBrowseStep};
@@ -801,7 +801,7 @@ impl MainView {
             .items_center()
             .gap(px(6.))
             .mb(px(8.))
-            .pr(px(48.)) // the stream pane's "✕ esc"
+            .pr(len(48.)) // the stream pane's "✕ esc"
             .font_family(self.chrome())
             .ui_text(TextSize::Label)
             .text_color(p.muted)
@@ -836,7 +836,7 @@ impl MainView {
                 let el = if i == last {
                     div()
                         .id(("trail-crumb", i))
-                        .max_w(px(180.))
+                        .max_w(len(180.))
                         .truncate()
                         .child(c)
                         .text_color(p.ink)
@@ -852,7 +852,7 @@ impl MainView {
                         },
                         c.clone(),
                     )
-                    .max_w(px(180.))
+                    .max_w(len(180.))
                     .truncate()
                     .hit_tall(18.5)
                     .child(c)
@@ -1134,6 +1134,7 @@ impl MainView {
                             .child(
                                 div()
                                     .flex_1()
+                                    .min_w_0()
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .ui_text(TextSize::Body)
                                     .child(HISTORY_TITLE),

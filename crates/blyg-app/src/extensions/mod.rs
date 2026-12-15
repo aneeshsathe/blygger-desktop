@@ -990,7 +990,7 @@ impl MainView {
                 .items_center()
                 .gap(px(6.))
                 .min_w_0()
-                .max_w(px(360.))
+                .max_w(crate::type_scale::len(360.))
                 .overflow_hidden()
                 .cursor_pointer()
                 .hit_tall(18.5)

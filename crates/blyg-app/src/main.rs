@@ -369,7 +369,7 @@ fn main_window_options(
             // Windows keeps its own title bar: GPUI draws no caption buttons
             // (minimise, maximise, close) into a transparent one.
             appears_transparent: cfg!(target_os = "macos"),
-            traffic_light_position: Some(point(px(12.), px(11.))),
+            traffic_light_position: Some(app::bars::traffic_lights(type_scale::UiScale::DEFAULT)),
         }),
         window_min_size: Some(size(px(min_w), px(min_h))),
         app_id: Some(blyg_core::config::APP_ID.into()),

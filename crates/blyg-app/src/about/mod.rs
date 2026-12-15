@@ -11,7 +11,7 @@ pub mod info;
 mod tests;
 
 use crate::a11y::GrowHit as _;
-use crate::type_scale::{TextSize, UiScale, UiText as _, apply};
+use crate::type_scale::{TextSize, UiScale, UiText as _, apply, len};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -337,6 +337,7 @@ impl Render for AboutView {
         crate::fonts::ensure(prefs.ui().bundled, cx);
         crate::fonts::ensure(prefs.writing().bundled, cx);
         let p = theme.palette;
+        let large = UiScale::of(window).is_large();
         let ui_font: SharedString = prefs.ui().family.into();
         let serif: SharedString = prefs.writing().family.into();
         let r = report(cx);
@@ -344,7 +345,7 @@ impl Render for AboutView {
 
         let label = |s: &'static str| {
             div()
-                .w(px(104.))
+                .w(len(104.))
                 .flex_none()
                 .pt(px(1.))
                 .ui_text(TextSize::CaptionLarge)
@@ -419,7 +420,7 @@ impl Render for AboutView {
                 .py(px(2.5))
                 .child(
                     div()
-                        .w(px(104.))
+                        .w(len(104.))
                         .flex_none()
                         .flex()
                         .flex_col()
@@ -453,6 +454,7 @@ impl Render for AboutView {
                 div()
                     .flex()
                     .flex_col()
+                    .when(large, |d| d.flex_1().min_w_0())
                     .gap(px(2.))
                     .child(
                         div()
@@ -555,7 +557,7 @@ impl Render for AboutView {
                     .child(row("Last check", text(r.update.last_check_text())))
                     .child(row("Status", text(r.update.status.clone())))
                     .child(
-                        div().pl(px(114.)).pt(px(4.)).flex().child(
+                        div().pl(len(114.)).pt(px(4.)).flex().child(
                             button("about-check", "Check for Updates…".into())
                                 .on_click(|_, _, cx| cx.defer(crate::update::check_now)),
                         ),
@@ -567,7 +569,7 @@ impl Render for AboutView {
                     .when(r.server_outdated, |d| {
                         d.child(
                             div()
-                                .pl(px(114.))
+                                .pl(len(114.))
                                 .pt(px(4.))
                                 .line_height(relative(1.4))
                                 .child(
@@ -605,6 +607,7 @@ impl Render for AboutView {
                     .px(px(28.))
                     .py(px(10.))
                     .flex()
+                    .when(large, |d| d.flex_wrap())
                     .items_center()
                     .gap(px(12.))
                     .bg(p.panel())

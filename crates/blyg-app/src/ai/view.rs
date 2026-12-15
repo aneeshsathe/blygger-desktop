@@ -26,7 +26,7 @@ use crate::ai::palette::{self, Action};
 use crate::ai::settings as ais;
 use crate::ai::{self, AiGenerate, AiShorten, Failure, Picked};
 use crate::theme::Rule;
-use crate::type_scale::{TextSize, UiText as _}; // --- themes --- dividers
+use crate::type_scale::{TextSize, UiText as _, len}; // --- themes --- dividers
 
 #[cfg(test)]
 #[path = "view_tests.rs"]
@@ -1235,6 +1235,7 @@ impl MainView {
     fn render_highlight_row(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         use blyg_core::HighlightMode as M;
         let (mode, on) = self.highlight_state()?;
+        let large = self.prefs.ui_scale.is_large();
         let p = self.palette;
         // What `default` means now: with the post on default, the effective
         // state is the blyg's default.
@@ -1264,11 +1265,13 @@ impl MainView {
                 .border_t_1()
                 .border_color(p.edge())
                 .flex()
+                .when(large, |d| d.flex_wrap())
                 .items_center()
                 .gap(px(6.))
                 .child(
                     div()
                         .flex_1()
+                        .when(large, |d| d.flex_basis(len(240.)))
                         .ui_text(TextSize::Callout)
                         .text_color(p.muted)
                         .child("Highlight generated text on its page"),
@@ -1864,7 +1867,7 @@ impl MainView {
                 .child(
                     div()
                         .relative()
-                        .w(px(width))
+                        .w(len(width))
                         .max_w(relative(0.92))
                         .max_h(relative(0.86))
                         .flex()

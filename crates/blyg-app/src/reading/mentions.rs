@@ -5,7 +5,7 @@
 //! opens the response (↗).
 
 use crate::a11y::PadHitTarget as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_core::ResponsesMode;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -320,6 +320,7 @@ impl MainView {
             actions.push(toggle_hidden);
         }
         let header = self.screen_header("Responses", hint, actions);
+        let large = self.prefs.ui_scale.is_large();
         let body: AnyElement = match &self.reading.mentions {
             _ if !available => self.unavailable(),
             _ if sent => self.render_sent(cx), // --- contacts ---
@@ -351,6 +352,7 @@ impl MainView {
                                     .child(
                                         div()
                                             .flex()
+                                            .when(large, |d| d.flex_wrap())
                                             .items_center()
                                             .gap(px(8.))
                                             .child(match id.clone() {
@@ -362,6 +364,7 @@ impl MainView {
                                                 )
                                                 .flex_1()
                                                 .min_w_0()
+                                                .when(large, |d| d.flex_basis(len(260.)))
                                                 .truncate()
                                                 .font_weight(FontWeight::SEMIBOLD)
                                                 .child(heading)
@@ -378,6 +381,7 @@ impl MainView {
                                                 None => div()
                                                     .flex_1()
                                                     .min_w_0()
+                                                    .when(large, |d| d.flex_basis(len(260.)))
                                                     .truncate()
                                                     .font_weight(FontWeight::SEMIBOLD)
                                                     .child(heading)
@@ -425,7 +429,10 @@ impl MainView {
         )
         .debug_selector(move || format!("responses-{gi}"))
         .flex()
-        .flex_none()
+        .map(|d| match self.prefs.ui_scale.is_large() {
+            true => d.flex_wrap(),
+            false => d.flex_none(),
+        })
         .items_center()
         .gap(px(4.))
         .child(
@@ -513,6 +520,7 @@ impl MainView {
         let (id, hidden, source) = (r.id.clone(), r.hidden, r.source.clone());
         let profile_of = r.source.clone(); // --- profiles ---
         let selected = self.reading.mention_sel.as_deref() == Some(r.id.as_str());
+        let large = self.prefs.ui_scale.is_large();
         let (open_src, open_post) = (r.source.clone(), r.post.clone());
         let said = format!("{} {}", r.who, r.relation);
         // Which row a button is on.
@@ -528,6 +536,7 @@ impl MainView {
         .keyboard_cursor(selected)
         .when(hidden, |d| d.aria_description("hidden"))
         .flex()
+        .when(large, |d| d.flex_wrap())
         .items_center()
         .gap(px(8.))
         .py(px(6.))
@@ -542,7 +551,7 @@ impl MainView {
         .when(hidden, |d| d.opacity(0.5))
         .child(
             div()
-                .w(px(8.))
+                .w(len(8.))
                 .flex_none()
                 .flex()
                 .justify_center()
@@ -567,8 +576,9 @@ impl MainView {
             div()
                 .flex_1()
                 .min_w_0()
+                .when(large, |d| d.flex_basis(len(200.)))
                 .flex()
-                .gap(px(6.))
+                .gap(len(6.))
                 .child(
                     crate::a11y::link(
                         crate::a11y::keyed("responses.profile", &r.id),

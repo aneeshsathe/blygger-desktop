@@ -12,6 +12,7 @@
 
 use blyg_core::profile::Relation;
 use blyg_core::{Mention, Response};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::vm;
@@ -191,6 +192,7 @@ impl MainView {
             return None;
         }
         let p = self.palette.on_page();
+        let large = self.prefs.ui_scale.is_large();
         Some(
             div()
                 .id("responses")
@@ -226,18 +228,21 @@ impl MainView {
                         format!("{} {}", r.who, r.what),
                     )
                     .flex()
+                    .when(large, |d| d.flex_wrap())
                     .gap(px(6.))
                     .py(px(2.))
                     .cursor_pointer()
                     .hover(|s| s.text_color(p.accent_text()))
                     .child(
                         div()
+                            .when(large, |d| d.max_w_full())
                             .text_color(p.ink)
                             .font_weight(FontWeight::MEDIUM)
                             .child(r.who),
                     )
                     .child(
                         div()
+                            .when(large, |d| d.max_w_full())
                             .text_color(p.muted)
                             .child(format!("· {} · {}", r.what, r.when)),
                     )

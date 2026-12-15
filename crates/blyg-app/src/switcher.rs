@@ -808,6 +808,7 @@ impl MainView {
         body = body.child(div().my(px(6.)).h(px(1.)).bg(p.line)).child(
             div()
                 .flex()
+                .when(self.prefs.ui_scale.is_large(), |d| d.flex_wrap())
                 .gap(px(4.))
                 .text_color(p.muted)
                 .child(

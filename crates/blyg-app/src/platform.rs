@@ -197,11 +197,13 @@ pub fn key_button(
     use gpui_kit::{ParentElement as _, StatefulInteractiveElement as _, Styled as _};
     if cfg!(target_os = "windows") {
         crate::a11y::button(id, name)
+            .max_w_full()
             .cursor_pointer()
             .child(hint)
             .on_click(on_click)
     } else {
         crate::a11y::button(id, name)
+            .max_w_full()
             .child(hint)
             .on_a11y_action(gpui_kit::accesskit::Action::Click, move |_, window, cx| {
                 on_click(&gpui_kit::ClickEvent::default(), window, cx)

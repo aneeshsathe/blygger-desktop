@@ -31,7 +31,7 @@ use crate::app::{MainView, Publish};
 use crate::composer::{Assist, AssistKey}; // --- composer ---
 use crate::prefs::{self, Prefs};
 use crate::theme::Rule;
-use crate::type_scale::{TextSize, UiText as _, apply};
+use crate::type_scale::{TextSize, UiScale, UiText as _, apply};
 use crate::vm;
 
 struct CaptureGlobal {
@@ -523,6 +523,7 @@ impl Render for CaptureView {
         };
 
         // --- buttons --- the Scratch · Draft · Publish row replaces the key hints.
+        let large = UiScale::of(window).is_large();
         let buttons = self.prefs.show_buttons.then(|| {
             let empty = self.editor.read(cx).value().trim().is_empty() || self.done.is_some();
             let row = capture_buttons(empty, self.prefs.capture_default)
@@ -557,11 +558,17 @@ impl Render for CaptureView {
                             }
                         })
                 });
-            div().flex().items_center().gap(px(2.)).children(row)
+            div()
+                .flex()
+                .when(large, |d| d.flex_wrap())
+                .items_center()
+                .gap(px(2.))
+                .children(row)
         });
         let footer = div()
             .flex_none()
             .flex()
+            .when(large, |d| d.flex_wrap().gap_y(px(4.)))
             .justify_between()
             .items_center()
             .px(px(16.))

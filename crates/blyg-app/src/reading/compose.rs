@@ -60,7 +60,7 @@ use crate::app::{MainView, Publish};
 use crate::composer::picker::PickKind;
 use crate::composer::{Assist, AssistKey};
 use crate::theme::Rule;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 
 gpui_kit::actions!(
     blygger,
@@ -671,7 +671,12 @@ impl MainView {
         let text = editor.read(cx).value().to_string();
         let empty = text.trim().is_empty();
         let quote = quote_for(self);
+        let large = self.prefs.ui_scale.is_large();
         let show_footer = c.focused || !empty || c.error.is_some() || c.busy || c.holding.is_some();
+        // Larger text in a small window: until there's something to post, the
+        // bar is one line, and its buttons (which can't act yet) wait.
+        let room = f32::from(self.nearby.window.width - self.side_room());
+        let idle = !show_footer && large && room < 800. * self.prefs.ui_scale.get();
         let holding = c.holding.as_ref().map(|h| h.left);
         let chrome = self.chrome();
         // --- a11y --- each is a button named by what it does; one that
@@ -686,7 +691,7 @@ impl MainView {
                 .ax_disabled(off)
                 .debug_selector(move || id.replace('.', "-"))
                 .flex_none()
-                .h(px(26.))
+                .h(len(26.))
                 .px(px(9.))
                 .flex()
                 .items_center()
@@ -764,10 +769,13 @@ impl MainView {
                     }
                 })),
             );
+        // Larger text in a narrow window: the buttons go under the field,
+        // which keeps room to write in.
         let field = div()
             .id("compose-field")
             .flex_1()
             .min_w_0()
+            .when(large, |d| d.min_w(len(160.)))
             .relative()
             .map(|d| crate::theme_ext::field_box(d, theme))
             .when(c.focused, |d| d.border_color(p.accent))
@@ -904,11 +912,12 @@ impl MainView {
                 .child(
                     div()
                         .flex()
+                        .when(large, |d| d.flex_wrap().justify_end())
                         .items_end()
                         .gap(px(8.))
                         .child(field)
                         .children(quote_chip)
-                        .child(buttons),
+                        .when(!idle, |d| d.child(buttons)),
                 )
                 .children(footer)
                 .into_any_element(),

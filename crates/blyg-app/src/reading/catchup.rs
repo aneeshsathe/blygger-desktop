@@ -28,7 +28,7 @@ use super::lineage::rel_color;
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme_ext::Selected;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 
 gpui_kit::actions!(
     blygger,
@@ -501,8 +501,10 @@ impl MainView {
     pub(super) fn render_catch_up_sheet(&self, s: &Sheet, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette.on_page();
         let n = s.convo.entries.len();
+        let large = self.prefs.ui_scale.is_large();
         let head = div()
             .flex()
+            .when(large, |d| d.flex_wrap())
             .items_center()
             .gap(px(10.))
             .mb(px(8.))
@@ -512,6 +514,7 @@ impl MainView {
                 div()
                     .flex_1()
                     .min_w_0()
+                    .when(large, |d| d.flex_basis(len(300.)))
                     .truncate()
                     .text_color(p.ink)
                     .font_weight(FontWeight::SEMIBOLD)
@@ -688,7 +691,9 @@ impl MainView {
             meta.push(d);
         }
         let name = meta.join(" · ");
+        let large = self.prefs.ui_scale.is_large();
         let chip = div()
+            .when(large, |d| d.max_w_full())
             .px(px(6.))
             .rounded_full()
             .border_1()
@@ -704,6 +709,7 @@ impl MainView {
             .ui_text(TextSize::Callout)
             .child(
                 div()
+                    .when(large, |d| d.max_w_full())
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.ink)
                     .child(name.clone()),

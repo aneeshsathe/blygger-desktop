@@ -13,6 +13,7 @@
 use crate::a11y::GrowHit as _;
 use crate::type_scale::{TextSize, UiText as _};
 use blyg_core::loose::{Facts, Summary};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::app::MainView;
@@ -79,32 +80,42 @@ impl MainView {
             .border_b_1()
             .border_color(self.palette.side_line)
             .font_family(self.theme.chrome_font(&self.prefs));
+        let large = self.prefs.ui_scale.is_large();
+        let last = parts.len() - 1;
         for (i, (words, query)) in parts.into_iter().enumerate() {
-            if i > 0 {
-                row = row.child("·");
-            }
-            row = row.child(
-                crate::a11y::button(
-                    ElementId::Name(format!("loose.{query}").into()),
-                    words.clone(),
-                )
-                .aria_description(Summary::tip(query))
-                .debug_selector(move || format!("loose-{query}"))
-                // Its words wrap where the list is narrower than they are.
-                .max_w_full()
-                .cursor_pointer()
-                .hit_tall(18.5)
-                .hover(|s| s.text_color(p.ink))
-                .tooltip(move |_, cx| {
-                    cx.new(|_| crate::app::reading::Tip(Summary::tip(query).into()))
-                        .into()
-                })
-                .child(words)
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.set_query_text(query, window, cx);
-                    this.omni.update(cx, |s, cx| s.focus(window, cx));
-                })),
-            );
+            let end = crate::a11y::button(
+                ElementId::Name(format!("loose.{query}").into()),
+                words.clone(),
+            )
+            .aria_description(Summary::tip(query))
+            .debug_selector(move || format!("loose-{query}"))
+            // Its words wrap where the list is narrower than they are.
+            .max_w_full()
+            .cursor_pointer()
+            .hit_tall(18.5)
+            .hover(|s| s.text_color(p.ink))
+            .tooltip(move |_, cx| {
+                cx.new(|_| crate::app::reading::Tip(Summary::tip(query).into()))
+                    .into()
+            })
+            .child(words)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.set_query_text(query, window, cx);
+                this.omni.update(cx, |s, cx| s.focus(window, cx));
+            }));
+            row = match large {
+                // Larger text wraps these lines more, so each dot is held to
+                // the words before it: alone, it could have a line to itself.
+                true => row.child(
+                    div()
+                        .flex()
+                        .max_w_full()
+                        .gap_x(px(4.))
+                        .child(end.min_w_0())
+                        .when(i < last, |d| d.child("·")),
+                ),
+                false => row.child(end).when(i < last, |d| d.child("·")),
+            };
         }
         Some(row.into_any_element())
     }

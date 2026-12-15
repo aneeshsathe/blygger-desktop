@@ -19,6 +19,17 @@ pub(crate) fn titlebar_h(scale: UiScale) -> f32 {
     grown(TITLEBAR_H, TextSize::Callout, scale).into()
 }
 
+/// Where the window's close, minimise and zoom buttons go: macOS draws them
+/// at one size, so they keep to the middle of the taller title bar.
+pub(crate) fn traffic_lights(scale: UiScale) -> Point<Pixels> {
+    point(px(12.), px(11. + (titlebar_h(scale) - TITLEBAR_H) / 2.))
+}
+
+/// A web page's own bar, in the browser pane and the reader's: one line.
+pub(crate) fn page_bar_h(scale: UiScale) -> f32 {
+    grown(CHROME_H, TextSize::Label, scale).into()
+}
+
 impl MainView {
     pub(crate) fn titlebar_h(&self) -> f32 {
         titlebar_h(self.prefs.ui_scale)
@@ -71,10 +82,5 @@ impl MainView {
                 .overflow_y_scroll(),
             None => card,
         }
-    }
-
-    /// A web page's own bar, in the browser pane and the reader's.
-    pub(crate) fn page_bar_h(&self) -> f32 {
-        grown(CHROME_H, TextSize::Label, self.prefs.ui_scale).into()
     }
 }

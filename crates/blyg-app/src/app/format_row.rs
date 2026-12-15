@@ -16,7 +16,7 @@ use super::text::{
     task_edit,
 };
 use super::*;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 
 gpui_kit::actions!(
     blygger,
@@ -360,8 +360,8 @@ impl MainView {
         // The look of a button the caller made (`a11y::`, so it has its
         // role and name).
         let button = |d: Stateful<Div>, tip: String| {
-            d.min_w(px(28.))
-                .h(px(22.))
+            d.min_w(len(28.))
+                .h(len(22.))
                 .px(px(6.))
                 .flex()
                 .items_center()

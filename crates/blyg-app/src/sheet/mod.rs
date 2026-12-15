@@ -15,7 +15,7 @@ use gpui_kit::*;
 
 use super::MainView;
 use crate::theme::{Palette, Theme};
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 
 pub(crate) mod conflict;
 pub(crate) mod connect;
@@ -225,6 +225,8 @@ pub(crate) struct Kit<'a> {
     pub theme: &'a Theme,
     pub ui_font: &'a SharedString,
     pub body_font: &'a SharedString,
+    /// The text is larger than designed: a row of keys wraps.
+    pub large: bool,
 }
 
 impl Kit<'_> {
@@ -246,7 +248,10 @@ impl Kit<'_> {
             .items_center()
             .gap(px(5.))
             .child(self.kbd(k))
-            .child(label)
+            .map(|d| match self.large {
+                true => d.child(div().min_w_0().child(label)),
+                false => d.child(label),
+            })
     }
 
     /// [`Kit::key_hint`]'s look on a control the caller made, so a click
@@ -263,13 +268,17 @@ impl Kit<'_> {
             .gap(px(5.))
             .cursor_pointer()
             .child(self.kbd(k))
-            .child(label)
+            .map(|d| match self.large {
+                true => d.child(div().min_w_0().child(label)),
+                false => d.child(label),
+            })
     }
 
     pub(crate) fn keys_row(&self, items: Vec<Div>) -> Div {
         div()
             .mt(px(12.))
             .flex()
+            .when(self.large, |d| d.flex_wrap())
             .gap(px(14.))
             .text_color(self.p.muted)
             .children(items)
@@ -313,6 +322,7 @@ impl MainView {
             theme: &self.theme,
             ui_font,
             body_font,
+            large: self.prefs.ui_scale.is_large(),
         };
         let (width, content) = match sheet.view().render(self, &kit, cx) {
             Shown::Sheet(width, content) => (width, content),
@@ -339,7 +349,7 @@ impl MainView {
                         .when_some(sheet.description(), |d, s| d.aria_description(s))
                         .debug_selector(|| "sheet".into())
                         .occlude()
-                        .w(px(width))
+                        .w(len(width))
                         .max_w(relative(0.92))
                         .max_h_full()
                         .overflow_y_scroll()

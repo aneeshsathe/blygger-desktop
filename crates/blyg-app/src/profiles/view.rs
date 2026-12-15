@@ -10,7 +10,7 @@ use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Rule;
 use crate::theme_ext::Selected;
-use crate::type_scale::{TextSize, UiText as _}; // --- themes --- dividers
+use crate::type_scale::{TextSize, UiText as _, len}; // --- themes --- dividers
 
 const WIDTH: f32 = 440.;
 
@@ -399,6 +399,7 @@ impl MainView {
     ) -> AnyElement {
         let p = self.palette.on_page();
         let open = r.profile_url.clone().or(r.open_url.clone()).is_some();
+        let large = self.prefs.ui_scale.is_large();
         // The sheet holds the keyboard: its cursor row is the
         // accessibility focus.
         let body = crate::a11y::row(
@@ -410,6 +411,7 @@ impl MainView {
         .keyboard_cursor(selected)
         .flex_1()
         .min_w_0()
+        .when(large, |d| d.flex_basis(len(260.)))
         .when(open, |d| d.cursor_pointer())
         .on_click(cx.listener(move |this, _, window, cx| {
             if let Some(page) = this.profiles.stack.last_mut() {
@@ -495,6 +497,7 @@ impl MainView {
         });
         div()
             .flex()
+            .when(large, |d| d.flex_wrap())
             .items_center()
             .gap(px(10.))
             .py(px(9.))
@@ -563,6 +566,7 @@ impl MainView {
         if parts.is_empty() {
             return None;
         }
+        let large = self.prefs.ui_scale.is_large();
         Some(
             div()
                 .id("pf-lineage")
@@ -594,12 +598,18 @@ impl MainView {
                             None => d,
                         };
                         match target {
-                            None => div().id(el_id).map(sel).child(text).into_any_element(),
+                            None => div()
+                                .id(el_id)
+                                .map(sel)
+                                .when(large, |d| d.min_w_0().max_w_full())
+                                .child(text)
+                                .into_any_element(),
                             Some((o, i, v)) => crate::a11y::link(
                                 el_id,
                                 crate::app::reading::lineage_vm::lineage_said(&text),
                             )
                             .map(sel)
+                            .when(large, |d| d.min_w_0().max_w_full())
                             .cursor_pointer()
                             .hover(|s| s.text_color(p.accent_text()))
                             .on_click(cx.listener(move |this, _, window, cx| {
@@ -614,6 +624,7 @@ impl MainView {
                     let sel = post_id.clone();
                     div()
                         .flex()
+                        .when(large, |d| d.flex_wrap().flex_none().max_w_full())
                         .gap(px(5.))
                         .child(post(
                             SharedString::from(format!("{}-lead", id.replacen('-', ".", 1))),
@@ -624,12 +635,14 @@ impl MainView {
                         .child(
                             div()
                                 .flex()
+                                .when(large, |d| d.flex_wrap().flex_none().max_w_full())
                                 .child(
                                     crate::a11y::link(
                                         SharedString::from(id.replacen('-', ".", 1)),
                                         l.name.clone(),
                                     )
                                     .debug_selector(move || id.to_string())
+                                    .when(large, |d| d.min_w_0().max_w_full())
                                     .cursor_pointer()
                                     .text_color(p.ink)
                                     .border_b_1()
@@ -642,12 +655,19 @@ impl MainView {
                                     .child(l.name),
                                 )
                                 .when(!l.rest.is_empty(), |d| {
-                                    d.child(div().whitespace_nowrap().child(post(
-                                        SharedString::from(post_id.replacen('-', ".", 1)),
-                                        Some(sel),
-                                        l.rest.into(),
-                                        l.target.clone(),
-                                    )))
+                                    d.child(
+                                        div()
+                                            .map(|d| match large {
+                                                true => d.flex_none().max_w_full(),
+                                                false => d.whitespace_nowrap(),
+                                            })
+                                            .child(post(
+                                                SharedString::from(post_id.replacen('-', ".", 1)),
+                                                Some(sel),
+                                                l.rest.into(),
+                                                l.target.clone(),
+                                            )),
+                                    )
                                 }),
                         )
                 }))

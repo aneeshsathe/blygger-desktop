@@ -15,7 +15,7 @@
 //! - The search (⌘F, `/`) filters the stream like the list.
 
 use crate::a11y::GrowHit as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -894,8 +894,8 @@ impl MainView {
                     .absolute()
                     .left(px(10.))
                     .top(px(15.))
-                    .w(px(10.))
-                    .h(px(16.))
+                    .w(len(10.))
+                    .h(len(16.))
                     .flex()
                     .items_center()
                     .justify_center()
@@ -1026,6 +1026,7 @@ impl MainView {
         let p = self.palette.on_page();
         let key = vm::key(r);
         let k_more = key.clone();
+        let large = self.prefs.ui_scale.is_large();
         let (shown, _) = vm::split_chips(self.stream_chips(r));
         let mut row: Vec<AnyElement> = vec![
             crate::a11y::button("stream.act-open", "Read more")
@@ -1130,12 +1131,15 @@ impl MainView {
             .debug_selector(|| "stream-actions".into())
             .mt(px(4.))
             .flex()
+            .when(large, |d| d.flex_wrap())
             .items_start()
             .gap(px(6.))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
+                    // Larger text: the thumbs go under the chips.
+                    .when(large, |d| d.flex_basis(len(320.)))
                     .flex()
                     .flex_wrap()
                     .items_center()

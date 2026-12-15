@@ -29,7 +29,7 @@ use crate::a11y::{A11y as _, PadHitTarget as _};
 use crate::app::MainView;
 use crate::theme::Rule; // --- themes --- dividers
 use crate::theme_ext::Selected;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use crate::under_rows::RowsEnd;
 
 gpui_kit::actions!(blygger, [ToggleSources, NewFolder, CheckFeeds, MarkAllRead]);
@@ -1253,6 +1253,10 @@ impl MainView {
         };
         let sources = self.reading.sources_open.then_some(self.reading.sources_w);
         let mut fit = fit(room, sources, side, min, opened);
+        // Larger text fills a sliver of a post with a word a line: the
+        // sources make way for it too.
+        let left = room - self.reading.sources_w - side;
+        fit.sources &= !(opened && self.prefs.ui_scale.is_large() && !fit.list && left < min);
         fit.list &= !self.agentic_page();
         fit
     }
@@ -1373,7 +1377,7 @@ impl MainView {
             .when(on, |d| d.bg(p.well()))
             .hover(|s| s.bg(p.well()))
             .when_some(crate::app::toolbar::icon_svg("panel-left"), |d, bytes| {
-                d.child(svg().data(bytes).size(px(14.)).text_color(if on {
+                d.child(svg().data(bytes).size(len(14.)).text_color(if on {
                     p.ink
                 } else {
                     p.muted
@@ -1542,7 +1546,7 @@ impl MainView {
                 .keyboard_cursor(selected && focused)
                 .mx(px(6.))
                 .px(px(8.))
-                .h(px(24.))
+                .h(len(24.))
                 .flex()
                 .items_center()
                 .gap(px(6.))
@@ -1557,7 +1561,7 @@ impl MainView {
         let icon = |bytes: &'static [u8]| {
             svg()
                 .data(bytes)
-                .size(px(14.))
+                .size(len(14.))
                 .flex_none()
                 .text_color(if selected { ps.accent } else { p.muted })
         };
@@ -1627,7 +1631,7 @@ impl MainView {
                 d.child(
                     div()
                         .flex_none()
-                        .size(px(6.))
+                        .size(len(6.))
                         .rounded_full()
                         .bg(on_row.accent),
                 )
@@ -1691,7 +1695,7 @@ impl MainView {
                 .child(
                     crate::a11y::decorative()
                         .flex_none()
-                        .w(px(14.))
+                        .w(len(14.))
                         .child(crate::app::trails::GLYPH),
                 )
                 .child(div().flex_1().min_w_0().truncate().child(t.name.clone()))
@@ -1917,7 +1921,8 @@ impl MainView {
     /// else a letter badge.
     fn source_avatar(&self, sub: &blyg_core::Subscription) -> AnyElement {
         let circle = div()
-            .size(px(16.))
+            .debug_selector(|| "src-avatar".into())
+            .size(len(16.))
             .flex_none()
             .rounded_full()
             .overflow_hidden();

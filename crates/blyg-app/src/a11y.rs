@@ -136,6 +136,7 @@
 //!   as its words. [`GrowHit::hit_slop`] when the words can be one or two
 //!   letters ("3d").
 
+use crate::type_scale::len;
 use gpui_kit::accesskit::{Live, Node, Orientation, Toggled};
 use gpui_kit::{
     Div, ElementId, InteractiveElement, Role, SharedString, Stateful, StatefulInteractiveElement,
@@ -832,7 +833,7 @@ impl<E: StatefulInteractiveElement> A11y for E {}
 pub trait HitTarget: Styled + InteractiveElement + Sized {
     /// For a glyph control drawn `w`×`h` points: its box becomes at least
     /// 20×20, centred on the glyph, and negative margins give back the
-    /// extra, so nothing moves.
+    /// extra, so nothing moves. All of it grows with the text.
     ///
     /// - `w`×`h` must be the control's natural size (what it lays out at
     ///   without this), or its neighbours shift. Call it last among its
@@ -856,10 +857,10 @@ pub trait HitTarget: Styled + InteractiveElement + Sized {
             .flex()
             .items_center()
             .justify_center()
-            .w(px(tw))
-            .h(px(th))
-            .mx(px(-(tw - w) / 2.))
-            .my(px(-(th - h) / 2.))
+            .w(len(tw))
+            .h(len(th))
+            .mx(len(-(tw - w) / 2.))
+            .my(len(-(th - h) / 2.))
             .block_mouse_except_scroll()
     }
 }
@@ -885,10 +886,10 @@ pub trait PadHitTarget: Styled + Sized {
             .flex()
             .items_center()
             .justify_center()
-            .w(px(tw))
-            .h(px(th))
-            .mx(px(-(tw - w) / 2.))
-            .my(px(-(th - h) / 2.))
+            .w(len(tw))
+            .h(len(th))
+            .mx(len(-(tw - w) / 2.))
+            .my(len(-(th - h) / 2.))
     }
 }
 

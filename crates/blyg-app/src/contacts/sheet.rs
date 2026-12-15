@@ -2,7 +2,7 @@
 //! Check page and Remove, "+ Add contact"), or the add / edit form.
 
 use crate::a11y::GrowHit as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use gpui_kit::base::input::Escape;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -100,6 +100,7 @@ impl MainView {
         }
         let shown = s.shown(cx);
         let n = shown.len();
+        let large = self.prefs.ui_scale.is_large();
         let rows = crate::a11y::list("contacts.list", "People")
             .mt(px(8.))
             .max_h(px(360.))
@@ -138,6 +139,7 @@ impl MainView {
                 .in_set(i, n)
                 .debug_selector(move || format!("contact-row-{i}"))
                 .flex()
+                .when(large, |d| d.flex_wrap())
                 .items_center()
                 .gap(px(8.))
                 .px(px(8.))
@@ -149,6 +151,7 @@ impl MainView {
                     div()
                         .flex_1()
                         .min_w_0()
+                        .when(large, |d| d.flex_basis(len(330.)))
                         .flex()
                         .flex_col()
                         .child(

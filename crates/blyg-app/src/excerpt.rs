@@ -21,7 +21,7 @@ use blyg_render::{Block, Span};
 use gpui_kit::*;
 
 use crate::theme::Palette;
-use crate::type_scale::UiText as _;
+use crate::type_scale::{UiText as _, len};
 
 /// The visible characters an opening keeps before it stops taking blocks
 /// (the view clips by height as well).
@@ -177,13 +177,13 @@ pub struct Look {
 pub fn view(b: &[Block], look: &Look) -> Div {
     let line_h = look.size * 1.4;
     div()
-        .max_h(px(line_h * look.lines))
+        .max_h(len(line_h * look.lines))
         .overflow_hidden()
         .flex()
         .flex_col()
         .gap(px(look.size * 0.3))
         .ui_text_pt(look.size)
-        .line_height(px(line_h))
+        .line_height(len(line_h))
         .text_color(look.ink)
         .children(b.iter().map(|b| block(b, look)))
 }

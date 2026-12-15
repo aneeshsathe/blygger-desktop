@@ -31,7 +31,7 @@
 pub mod engine;
 
 use crate::a11y::HitTarget as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -1395,8 +1395,8 @@ impl MainView {
             .child(
                 div()
                     .ui_text(TextSize::CaptionLarge)
-                    .line_height(px(14.))
-                    .max_h(px(28.))
+                    .line_height(len(14.))
+                    .max_h(len(28.))
                     .overflow_hidden()
                     .when(!s.semantic, |d| d.text_color(p.accent_text()))
                     .child(s.why.clone()),

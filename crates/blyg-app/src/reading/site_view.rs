@@ -698,7 +698,7 @@ impl MainView {
             crate::a11y::button(id, name).map(|d| chrome_style(d, &p, sel, label, enabled, tip))
         };
         let chrome = crate::a11y::toolbar("site-view.chrome", "The post's page")
-            .map(|d| chrome_bar_style(d, &p, self.page_bar_h(), pg))
+            .map(|d| chrome_bar_style(d, &p, self.prefs.ui_scale, pg))
             .when(stream, |d| d.pr(px(64.)))
             // Clicks on the chrome take the keyboard back from the page.
             .on_mouse_down(
@@ -745,15 +745,17 @@ impl MainView {
                 .on_click(cx.listener(|this, _, _, cx| this.site_nav(Nav::Reload, cx))),
             )
             .child(div().w(px(4.)))
-            .child(chrome_address(&p, "site-address", pg).tooltip(|_, cx| {
-                cx.new(|_| {
-                    super::Tip(
+            .child(
+                chrome_address(&p, "site-address", pg, self.prefs.ui_scale).tooltip(|_, cx| {
+                    cx.new(|_| {
+                        super::Tip(
                         "The post's own page, as its author styled it. Links you click stay here."
                             .into(),
                     )
-                })
-                .into()
-            }))
+                    })
+                    .into()
+                }),
+            )
             .child(div().w(px(4.)))
             .child(
                 crate::a11y::toggle("site-view.shield", "Content blocking", shield_on)

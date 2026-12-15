@@ -12,7 +12,7 @@ use super::sheet::{Kit, SheetView, Shown};
 use super::{MainView, ReloadConfig};
 use crate::prefs::{self, LayoutPref};
 use crate::theme::{Palette, Rule};
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 
 /// Settings' state while it's open (a page, registered as a sheet so only
 /// one of them is up).
@@ -858,7 +858,7 @@ impl MainView {
         let bar = p.on_bar();
 
         let titlebar = div()
-            .h(px(22.))
+            .h(len(22.))
             .flex_none()
             .px(px(10.))
             .flex()
@@ -1019,7 +1019,7 @@ impl MainView {
             .child(chip("Link post", false));
 
         let status_bar = div()
-            .h(px(20.))
+            .h(len(20.))
             .flex_none()
             .px(px(10.))
             .flex()
