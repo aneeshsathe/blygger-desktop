@@ -1721,6 +1721,48 @@ fn two_running<'a>(
     (view, fake, cx)
 }
 
+/// HIG 03:M-C: the hit-target walk runs no extension, so what only a
+/// running one draws is measured here (and listed, with this test's name,
+/// in `fixtures/hig-hit-unmeasured.txt`).
+#[gpui_kit::test]
+fn the_notes_librarys_targets_are_20_pt(cx: &mut TestAppContext) {
+    use crate::hig_visual_tests::hit_walk_tests::{assert_big_enough, drawn};
+    let v = vault();
+    let work = work_vault(&v);
+    let (view, fake, cx) = two_running(cx, &v, &work, true);
+    view.update_in(cx, |v, window, cx| v.ext_lib_show(window, cx));
+    wait(&view, cx, "the vault", |cx| {
+        view.read_with(cx, |v, _| v.ext.lib.entries.len() == 2)
+    });
+    let top = drawn(cx);
+    view.update_in(cx, |v, window, cx| {
+        v.ext_lib_list(Some("Garden".into()), window, cx)
+    });
+    wait(&view, cx, "the folder", |cx| {
+        view.read_with(cx, |v, _| {
+            v.ext.lib.path.as_deref() == Some("Garden") && v.ext.lib.entries.len() == 1
+        })
+    });
+    let folder = drawn(cx);
+    let thread = fake.create_draft(Kind::Thread, "# On tides\n\n").unwrap();
+    view.update_in(cx, |v, window, cx| v.open(&thread, window, cx));
+    cx.simulate_keystrokes(&crate::keymap::keys("cmd-k"));
+    cx.run_until_parked();
+    let picker = drawn(cx);
+    assert_big_enough(
+        &[("library", top), ("folder", folder), ("picker", picker)],
+        &[
+            ("library", "lib.vault-remove"),
+            ("library", "lib.vault-add"),
+            ("library", "lib.vault-notes"),
+            ("library", "lib.new"),
+            ("folder", "lib.crumb-top"),
+            ("folder", "lib.crumb-0"),
+            ("picker", "pick.src-notes"),
+        ],
+    );
+}
+
 #[gpui_kit::test]
 fn the_drawer_switches_vaults_and_remembers(cx: &mut TestAppContext) {
     let v = vault();

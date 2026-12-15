@@ -790,6 +790,7 @@ impl MainView {
         Some(
             div()
                 .id("studio-update-notice")
+                .debug_selector(|| "studio-update-notice".into())
                 .flex()
                 .items_center()
                 .gap(px(6.))

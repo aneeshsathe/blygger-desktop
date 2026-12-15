@@ -696,7 +696,7 @@ impl MainView {
         cx.notify();
     }
 
-    fn macro_show_post(
+    pub(crate) fn macro_show_post(
         &mut self,
         info: Confirm,
         reply: async_channel::Sender<PostChoice>,

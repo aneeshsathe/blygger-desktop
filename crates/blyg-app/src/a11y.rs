@@ -159,6 +159,7 @@ fn data_name(name: impl Into<SharedString>) -> SharedString {
 
 /// An element in the tree: an id (also its AX identifier), a role and a
 /// name. Every helper starts here.
+#[cfg_attr(test, track_caller)]
 fn node(id: impl Into<ElementId>, role: Role, name: SharedString) -> Stateful<Div> {
     let id = id.into();
     debug_assert!(
@@ -169,6 +170,8 @@ fn node(id: impl Into<ElementId>, role: Role, name: SharedString) -> Stateful<Di
         "a11y: {id:?} is no name for an AX identifier (use \"area.thing\" or (\"area.thing\", id))"
     );
     let ax_id = id.to_string();
+    #[cfg(test)]
+    hit_probe::built(&ax_id, std::panic::Location::caller());
     let el = div()
         .id(id)
         .role(role)
@@ -180,34 +183,76 @@ fn node(id: impl Into<ElementId>, role: Role, name: SharedString) -> Stateful<Di
 }
 
 /// Tests: the size of every click target the constructors above build, as
-/// it is laid out, for the hit-target oracle
+/// it is laid out, and the call that built it, for the hit-target oracle
 /// (`hig_visual_tests/hit_walk_tests.rs`). The tree GPUI hands a test
 /// (`debug_a11y_tree_json`) leaves the bounds out, so each element notes
-/// its own node as it enters the tree: only while accessibility is on.
+/// its own node as it enters the tree: only while accessibility is on and
+/// inside [`hit_probe::watch`]. (Test builds mark the constructors
+/// `#[track_caller]` for this.)
 #[cfg(test)]
 pub(crate) mod hit_probe {
     use gpui_kit::accesskit::{Action, Node, Rect, Role};
     use std::cell::RefCell;
+    use std::collections::HashMap;
+    use std::panic::Location;
+
+    /// A node that can be pressed, as it was drawn.
+    pub(crate) struct Seen {
+        pub id: String,
+        pub role: Role,
+        /// In device pixels.
+        pub bounds: Rect,
+        /// The `a11y::` call that built it.
+        pub built: &'static Location<'static>,
+    }
+
+    #[derive(Default)]
+    struct Watch {
+        built: HashMap<String, &'static Location<'static>>,
+        seen: Vec<Seen>,
+    }
 
     thread_local! {
-        /// What was drawn since a test last took it: the AX identifier, the
-        /// role and the bounds (in device pixels) of each node that can be
-        /// pressed.
-        pub(crate) static SEEN: RefCell<Vec<(String, Role, Rect)>> = const { RefCell::new(Vec::new()) };
+        static WATCH: RefCell<Option<Watch>> = const { RefCell::new(None) };
+    }
+
+    /// Every pressable control drawn while `draw` runs.
+    pub(crate) fn watch(draw: impl FnOnce()) -> Vec<Seen> {
+        WATCH.set(Some(Watch::default()));
+        draw();
+        WATCH.take().expect("watching").seen
+    }
+
+    pub(super) fn built(id: &str, at: &'static Location<'static>) {
+        WATCH.with_borrow_mut(|w| {
+            if let Some(w) = w {
+                w.built.insert(id.to_string(), at);
+            }
+        });
     }
 
     pub(super) fn see(node: &Node) {
-        if let (true, Some(id), Some(r)) = (
-            node.supports_action(Action::Click),
-            node.author_id(),
-            node.bounds(),
-        ) {
-            SEEN.with_borrow_mut(|s| s.push((id.to_string(), node.role(), r)));
-        }
+        WATCH.with_borrow_mut(|w| {
+            if let (Some(w), true, Some(id), Some(bounds)) = (
+                w,
+                node.supports_action(Action::Click),
+                node.author_id(),
+                node.bounds(),
+            ) && let Some(&built) = w.built.get(id)
+            {
+                w.seen.push(Seen {
+                    id: id.to_string(),
+                    role: node.role(),
+                    bounds,
+                    built,
+                });
+            }
+        });
     }
 }
 
 /// [`node`] for a control, whose label a developer wrote: checked.
+#[cfg_attr(test, track_caller)]
 fn control(id: impl Into<ElementId>, role: Role, label: impl Into<SharedString>) -> Stateful<Div> {
     let label = label.into();
     debug_assert!(
@@ -224,6 +269,7 @@ fn toggled(on: bool) -> Toggled {
 // --- Controls (click targets; O1 accepts these as a chain's root) ---
 
 /// A push button.
+#[cfg_attr(test, track_caller)]
 pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::Button, label)
 }
@@ -232,6 +278,7 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> State
 /// that also says the action's key, as this platform spells it. `action`
 /// is the keymap row's action name (`"Publish"`). The label is its name
 /// even when only the icon shows.
+#[cfg_attr(test, track_caller)]
 pub fn action_button(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -241,11 +288,13 @@ pub fn action_button(
 }
 
 /// A button that stays on or off (a drawer's tab, a view's button).
+#[cfg_attr(test, track_caller)]
 pub fn toggle(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool) -> Stateful<Div> {
     control(id, Role::Button, label).aria_toggled(toggled(on))
 }
 
 /// A checkbox in a form or a settings row.
+#[cfg_attr(test, track_caller)]
 pub fn checkbox(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -255,6 +304,7 @@ pub fn checkbox(
 }
 
 /// A switch: a setting that takes effect at once.
+#[cfg_attr(test, track_caller)]
 pub fn switch(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool) -> Stateful<Div> {
     control(id, Role::Switch, label).aria_toggled(toggled(on))
 }
@@ -262,6 +312,7 @@ pub fn switch(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool
 /// A disclosure control (a folder's triangle): expanded or collapsed. Named
 /// by data (a folder's name). macOS doesn't publish `expanded`, so the
 /// state is in the description too.
+#[cfg_attr(test, track_caller)]
 pub fn disclosure(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -273,6 +324,7 @@ pub fn disclosure(
 }
 
 /// A link: it goes somewhere (a post, a blyg, a web page).
+#[cfg_attr(test, track_caller)]
 pub fn link(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::Link, data_name(text))
 }
@@ -281,6 +333,7 @@ pub fn link(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful
 /// reads [`UNTITLED`]). Say where it is with [`A11y::in_set`]; only the
 /// list that holds the keyboard marks its cursor ([`A11y::keyboard_cursor`]).
 /// Key it by its entity, `("posts.row", post_id)`, not by its index.
+#[cfg_attr(test, track_caller)]
 pub fn row(
     id: impl Into<ElementId>,
     title: impl Into<SharedString>,
@@ -290,6 +343,7 @@ pub fn row(
 }
 
 /// A tab of a [`tab_list`], named by data (a profile's, a vault's name).
+#[cfg_attr(test, track_caller)]
 pub fn tab(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -300,6 +354,7 @@ pub fn tab(
 
 /// An item of a [`tree`] (the sources sidebar): `level` counts from 1;
 /// `expanded` is `None` for a leaf. Named by data.
+#[cfg_attr(test, track_caller)]
 pub fn tree_item(
     id: impl Into<ElementId>,
     name: impl Into<SharedString>,
@@ -318,6 +373,7 @@ pub fn tree_item(
 }
 
 /// An item of a [`menu`], named by data (a trail's, a folder's name).
+#[cfg_attr(test, track_caller)]
 pub fn menu_item(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::MenuItem, data_name(label))
 }
@@ -325,6 +381,7 @@ pub fn menu_item(id: impl Into<ElementId>, label: impl Into<SharedString>) -> St
 /// A draggable divider between panes, `Vertical` for one that runs top
 /// to bottom. Offer a press (`on_a11y_action(Click, ..)`) only if it does
 /// something without a drag, as a double-click does.
+#[cfg_attr(test, track_caller)]
 pub fn splitter(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -337,37 +394,44 @@ pub fn splitter(
 
 /// A list whose rows can be selected (the posts list, the reading list):
 /// a list box, so its [`row`]s' selection is the list's.
+#[cfg_attr(test, track_caller)]
 pub fn list(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::ListBox, label)
 }
 
 /// A row of [`tab`]s.
+#[cfg_attr(test, track_caller)]
 pub fn tab_list(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::TabList, label)
 }
 
 /// A tree of [`tree_item`]s (the sources sidebar).
+#[cfg_attr(test, track_caller)]
 pub fn tree(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::Tree, label)
 }
 
 /// A popover menu of [`menu_item`]s.
+#[cfg_attr(test, track_caller)]
 pub fn menu(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::Menu, label)
 }
 
 /// A named group of controls.
+#[cfg_attr(test, track_caller)]
 pub fn group(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::Group, label)
 }
 
 /// A toolbar: a row of buttons.
+#[cfg_attr(test, track_caller)]
 pub fn toolbar(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::Toolbar, label)
 }
 
 /// A heading, `level` 1 for a screen's title, 2 for its sections, and so
 /// on. Named by data. macOS publishes neither the role nor the level.
+#[cfg_attr(test, track_caller)]
 pub fn heading(
     id: impl Into<ElementId>,
     text: impl Into<SharedString>,
@@ -379,12 +443,14 @@ pub fn heading(
 
 /// A sheet or dialog, named by its title (data), and modal. It uses the
 /// element's one [`Ax`]: don't call [`A11y::ax`] on it again.
+#[cfg_attr(test, track_caller)]
 pub fn dialog(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::Dialog, data_name(title)).ax(Ax::default().modal())
 }
 
 /// An image or chart, described in words (data: a blank one reads
 /// [`UNTITLED`]).
+#[cfg_attr(test, track_caller)]
 pub fn image(id: impl Into<ElementId>, description: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::Image, data_name(description))
 }
@@ -393,6 +459,7 @@ pub fn image(id: impl Into<ElementId>, description: impl Into<SharedString>) -> 
 /// Not a live region: what's news in it is said once, through
 /// [`announce`], by the code that changes it (a live region would speak at
 /// every change of its text: see the module docs).
+#[cfg_attr(test, track_caller)]
 pub fn status(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::Status, data_name(text))
 }
@@ -658,6 +725,7 @@ impl<E: Styled> GrowHit for E {}
 /// row inside it can be the accessibility focus. No name of its own: the
 /// dialog around it has the sheet's title, and a second one would be said
 /// twice.
+#[cfg_attr(test, track_caller)]
 pub fn sheet_body(id: impl Into<ElementId>) -> Stateful<Div> {
     let id = id.into();
     let ax_id = id.to_string();
@@ -751,11 +819,13 @@ pub fn text_field_in<M: gpui_kit::base::input::InputModeKind>(
 
 /// A radio button: one of a [`radio_group`]'s choices (a theme, an order),
 /// chosen or not.
+#[cfg_attr(test, track_caller)]
 pub fn radio(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool) -> Stateful<Div> {
     control(id, Role::RadioButton, label).aria_toggled(toggled(on))
 }
 
 /// The [`radio`] buttons of one choice, named for what they choose.
+#[cfg_attr(test, track_caller)]
 pub fn radio_group(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::RadioGroup, label)
 }
@@ -777,6 +847,7 @@ pub fn stated_name(state: Option<&str>, title: impl Into<SharedString>) -> Share
 /// A [`row`] whose name carries its state ([`stated_name`]): what an
 /// unread bar or a saved mark shows, said first, where a screen reader
 /// reads it at once.
+#[cfg_attr(test, track_caller)]
 pub fn row_with_state(
     id: impl Into<ElementId>,
     title: impl Into<SharedString>,

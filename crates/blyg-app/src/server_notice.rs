@@ -187,6 +187,7 @@ impl MainView {
         Some(
             div()
                 .id("server-notice")
+                .debug_selector(|| "server-notice".into())
                 .flex()
                 .items_center()
                 .gap(px(6.))
