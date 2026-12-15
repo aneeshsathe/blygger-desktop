@@ -583,7 +583,7 @@ pub const STEPS: &[Step] = &[
                   reply or quote. On a private card, “Make public” asks first and names the \
                   hoppers the post will join. On such a blyg the publish sheet says “Add a \
                   private version of …”, and a post never published offers “Publish \
-                  privately”. Press ⌘⏎.",
+                  privately”.",
         ),
         keys: &[Key::Publish],
         key_label: ui_text("⌘⏎"),
@@ -654,7 +654,7 @@ pub const STEPS: &[Step] = &[
                   every link in the gap first. One of these two can't be read, so it stops, \
                   saves nothing and asks: “Details” (d) says which link and why, ⏎ generates \
                   anyway, esc leaves the draft as it was. Once it fills the gap, what it read \
-                  is listed under the preview, and again in the Publish sheet. Press ⌘G.",
+                  is listed under the preview, and again in the Publish sheet.",
         ),
         keys: &[Key::TkCheckpoint],
         key_label: ui_text("⌘G"),
@@ -1225,8 +1225,10 @@ pub const STEPS: &[Step] = &[
         title: ui_text("Reading, in the Stream"),
         caption: ui_text(
             "Burrow opens here, on Reading (⌘R goes to your posts and back): posts from \
-                  the blygs you follow, newest first by their own date. j/k move, and a post a \
-                  second on screen counts as read. A revised post leads with what changed, \
+                  the blygs you follow, in the order chosen at the top. Pace-layered is the usual \
+                  one: a new post starts on top and sinks as others come. Chronological is \
+                  newest first. j/k move, and a post a second on screen counts as read. A \
+                  revised post leads with what changed, \
                   “V2: …”, from its author's changelog. ⏎, Space, a double-click or Read more \
                   opens it in a side pane.",
         ),
@@ -1382,7 +1384,7 @@ pub const STEPS: &[Step] = &[
                   an opened post's own page, styled by its author. It fills the reading pane \
                   under the browser bar: Burrow reader | Author's site, back and forward, the \
                   address, 🛡 and ↗. j/k still move and Space pages down, and a subscription's \
-                  menu can always or never do it. Press ⌥⌘2.",
+                  menu can always or never do it.",
         ),
         keys: &[Key::ReaderMode],
         key_label: ui_text("⌥⌘2"),
@@ -1524,8 +1526,7 @@ pub const STEPS: &[Step] = &[
             "When your blyg hands its Agentic feed to an external agent, Burrow's AI can be it: \
                   ⌥⌘E in the Agentic feed tab has the provider you set up in Settings › AI lay \
                   out what's new, each post with a headline and why it's there, signed Burrow. \
-                  Settings › Agentic feed writes one after each sync that brings new posts. \
-                  Press ⌥⌘E.",
+                  Settings › Agentic feed writes one after each sync that brings new posts.",
         ),
         keys: &[Key::AgenticWrite],
         key_label: ui_text("⌥⌘E"),
@@ -1544,7 +1545,7 @@ pub const STEPS: &[Step] = &[
         // Windows' keys are overrides (`keymap.rs`), which the respelling
         // follows: Ctrl+Shift+J and Ctrl+Shift+X there.
         caption: ui_text(
-            "Your blyg says who writes its Agentic feed, in Blyg › AI on Your Blyg…: its built-in digest (highlights and busy conversations from what you follow, hourly, daily or weekly), an external agent with a token (Burrow's ⌥⌘E is one), or nobody. The digest also brings mentions from blygs you don't follow and newly active blygs, each with Subscribe. This sample blyg uses the digest: Regenerate now writes a fresh edition. Press ⇧⌘E.",
+            "Your blyg says who writes its Agentic feed, in Blyg › AI on Your Blyg…: its built-in digest (highlights and busy conversations from what you follow, hourly, daily or weekly), an external agent with a token (Burrow's ⌥⌘E is one), or nobody. The digest also brings mentions from blygs you don't follow and newly active blygs, each with Subscribe. This sample blyg uses the digest: Regenerate now writes a fresh edition.",
         ),
         keys: &[Key::AgenticRegenerate],
         key_label: ui_text("⇧⌘E"),
@@ -2134,7 +2135,7 @@ pub const STEPS: &[Step] = &[
             "Posted it somewhere else too? Post › Copies Elsewhere… keeps that list on \
                   your blyg, with no new version, and a cross-post adds its link for you; the \
                   versions (⌘Y) show it, and readers see “the author says it is also at …”. (It shows once \
-                  your blyg's studio supports it.) Press ⌘Y.",
+                  your blyg's studio supports it.)",
         ),
         keys: &[Key::ShowVersions],
         key_label: ui_text("⌘Y"),
@@ -2155,7 +2156,7 @@ pub const STEPS: &[Step] = &[
             "The tabs at the right edge open your notes and Nearby beside the editor, and \
              they stay open while you write. ⇧⌘N moves into the notes, esc comes back to \
              your draft. Drag a pane's edge, or the line between the editor and the \
-             preview, to resize; a double-click resets it. Press ⇧⌘N.",
+             preview, to resize; a double-click resets it.",
         ),
         keys: &[Key::Notes],
         key_label: ui_text("⇧⌘N"),
@@ -2173,11 +2174,11 @@ pub const STEPS: &[Step] = &[
         since: "0.35.0",
         title: ui_text("Larger text, all over"),
         caption: ui_text(
-            "Press ⌘, for Settings, which has two sizes now. “INTERFACE SIZE” is the toolbar, \
-             the lists, the sheets and Settings itself, from 100% to 200%. “WRITING SIZE” is \
-             the posts you write and read, which View › Bigger and Smaller still change. A \
-             click on a size keeps it, after the tour too; 100% is the usual size. Under them, \
-             THEME has two new looks, Mac Light and Mac Dark.",
+            "Settings has two sizes now. “INTERFACE SIZE” is the toolbar, the lists, the \
+             sheets and Settings itself, from 100% to 200%. “WRITING SIZE” is the posts you \
+             write and read, which View › Bigger and Smaller still change. A click on a size \
+             keeps it, after the tour too; 100% is the usual size. There are also two new \
+             themes in Settings, Mac Light and Mac Dark.",
         ),
         keys: &[Key::Settings],
         key_label: ui_text("⌘,"),
@@ -2453,6 +2454,21 @@ pub fn run(tour: &Tour) -> Vec<usize> {
         .chain([end])
         .filter_map(index)
         .collect()
+}
+
+/// How many steps a run has: its end card isn't one.
+pub fn step_count(run: &[usize]) -> usize {
+    run.iter().filter(|&&i| !STEPS[i].keys.is_empty()).count()
+}
+
+/// Where a card is in its run, out of `step_count`, as the chooser counts.
+pub fn place(run: &[usize], pos: usize) -> String {
+    let count = step_count(run);
+    if pos < count {
+        format!("{} OF {count}", pos + 1)
+    } else {
+        "THE END".into()
+    }
 }
 
 /// What's new: the steps whose `since` is one of `versions`, in table

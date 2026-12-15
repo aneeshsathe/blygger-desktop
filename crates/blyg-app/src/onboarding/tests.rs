@@ -2981,7 +2981,7 @@ fn the_stream_step_is_true_in_both_orders() {
     let step = &STEPS[steps::index("stream").expect("the stream step")];
     let caption = step.caption.get();
     for o in blyg_core::order::ReaderOrder::ALL {
-        let label = crate::reading::feed_vm::order_label(o);
+        let label = crate::app::reading::feed_vm::order_label(o);
         assert!(caption.contains(label), "{label}: {caption}");
     }
     assert!(!caption.contains("follow, newest first"), "{caption}");

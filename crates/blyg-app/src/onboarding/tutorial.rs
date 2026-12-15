@@ -2212,9 +2212,8 @@ impl MainView {
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.muted)
                     .child(div().min_w_0().flex_1().truncate().child(format!(
-                        "{tour_name} · {} OF {}{} · SAMPLE DATA",
-                        pos + 1,
-                        count,
+                        "{tour_name} · {}{} · SAMPLE DATA",
+                        steps::place(&t.run, pos),
                         // What this version added says so.
                         if step.since == super::whats_new::running_version() {
                             format!(" · NEW IN {}", step.since)
@@ -2575,7 +2574,7 @@ impl MainView {
                    tour: &'static steps::Tour,
                    ticked: bool,
                    primary: bool| {
-            let count = tour.steps.len();
+            let count = steps::step_count(&steps::run(tour));
             crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), tour.title)
                 .debug_selector(move || id)
                 .flex()

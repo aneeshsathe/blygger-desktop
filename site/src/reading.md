@@ -9,7 +9,8 @@ follows the whole blyg.
 ## The stream
 
 Reading opens as **the stream** (⌥⌘1): one timeline of everything you follow,
-newest first, drawn natively so it stays fast with hundreds of posts.
+in the [Feed's order](#the-reader) (Pace-layered or Chronological), drawn
+natively so it stays fast with hundreds of posts.
 Fragments show in full; threads show a few lines and **Read more** (⏎ or
 Space) opens the whole post in a side pane. j/k (or ↑/↓) move; esc closes
 the pane and the stream keeps its place.
