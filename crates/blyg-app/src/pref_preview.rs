@@ -147,6 +147,17 @@ impl Row {
     ];
 }
 
+/// Where INTERFACE SIZE is in the window. Choosing a size grows what stands
+/// over the row, and the row is to stay where the pointer is.
+#[derive(Clone, Copy, Default)]
+struct SizeRow {
+    /// Its top as last drawn, or as it was when the size changed.
+    top: Pixels,
+    /// How many more frames may scroll it back there: one does, unless the
+    /// page has to grow first.
+    holding: u8,
+}
+
 #[derive(Default)]
 pub(crate) struct State {
     pub active: Option<Active>,
@@ -162,6 +173,7 @@ pub(crate) struct State {
     /// Scroll the BACKGROUND rule under the cursor into view at the next
     /// frame (it sits below the fold).
     pub reveal: std::rc::Rc<std::cell::Cell<bool>>,
+    size_row: std::rc::Rc<std::cell::Cell<SizeRow>>,
 }
 
 impl State {
@@ -429,12 +441,53 @@ impl MainView {
         }
     }
 
+    /// Hook (`apply_prefs_live`): the interface's size changed. While its row
+    /// has the keys (a click gives it them) it stays where it is.
+    pub(crate) fn hold_size_row(&self) {
+        if matches!(self.preview.cursor, Some((Row::UiSize, _))) {
+            let mut at = self.preview.size_row.get();
+            at.holding = 3;
+            self.preview.size_row.set(at);
+        }
+    }
+
+    /// INTERFACE SIZE's row, held where it was when the size changed
+    /// (`hold_size_row`), and then wholly in view.
+    pub(crate) fn held_size_row(&self, row: impl IntoElement) -> Div {
+        let state = self.preview.size_row.clone();
+        let sheet = self.sheet.get::<super::SettingsSheet>();
+        let scroll = sheet.map(|s| s.scroll.clone());
+        div()
+            .w_full()
+            .on_children_prepainted(move |b, window, _| {
+                let (Some(b), Some(scroll)) = (b.first(), scroll.as_ref()) else {
+                    return;
+                };
+                let mut at = state.get();
+                if at.holding == 0 {
+                    at.top = b.top();
+                    state.set(at);
+                    return;
+                }
+                at.holding -= 1;
+                state.set(at);
+                let view = scroll.bounds();
+                let lowest = (view.bottom() - b.size.height).max(view.top());
+                let dy = at.top.clamp(view.top(), lowest) - b.top();
+                if dy.abs() > px(0.5) {
+                    let off = scroll.offset();
+                    scroll.set_offset(point(off.x, off.y + dy));
+                }
+                // The next frame shows it there, or notes where it rests.
+                window.refresh();
+            })
+            .child(row)
+    }
+
     /// Whether `row` can be out of view when the keys reach it: the lower
-    /// rows are, INTERFACE SIZE moves as it is tried, and with larger text
-    /// any row can be.
-    fn row_needs_reveal(&self, row: Row) -> bool {
-        matches!(row, Row::UiSize | Row::Background | Row::CountRead)
-            || self.prefs.ui_scale.is_large()
+    /// rows are, and with larger text any row can be.
+    pub(crate) fn row_needs_reveal(&self, row: Row) -> bool {
+        matches!(row, Row::Background | Row::CountRead) || self.prefs.ui_scale.is_large()
     }
 
     /// What is under Settings' keyboard cursor, where that can be out of
@@ -517,6 +570,7 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.preview.cursor = None; // the size row isn't held: ⇥ scrolls
         self.end_preview_from(Origin::Settings, window, cx);
         self.preview.cursor = row.map(|r| (r, self.kept_pick(r)));
         if row.is_some_and(|r| self.row_needs_reveal(r)) {
@@ -594,7 +648,16 @@ impl MainView {
                         let s = if back { s - 1.0 } else { s + 1.0 };
                         Some(Pick::Size(s.clamp(prefs::MIN_SIZE, prefs::MAX_SIZE)))
                     }
-                    (Row::UiSize, Pick::UiSize(s)) => Some(Pick::UiSize(s.step(!back))),
+                    // Not round from 200% to 100%.
+                    (Row::UiSize, Pick::UiSize(s)) => {
+                        let kept = self.committed_prefs().ui_scale;
+                        let all = UiScale::offered(kept).into_iter();
+                        let next = match back {
+                            true => all.rev().find(|n| n < s),
+                            false => all.into_iter().find(|n| n > s),
+                        };
+                        Some(Pick::UiSize(next.unwrap_or(*s)))
+                    }
                     _ => step(
                         &options(row, self.preview.dark_slot, cx),
                         &pick,
@@ -604,7 +667,8 @@ impl MainView {
                 if let Some(next) = next {
                     self.preview.cursor = Some((row, next.clone()));
                     self.preview_pick(next, Origin::Settings, window, cx);
-                    self.preview.reveal.set(self.row_needs_reveal(row));
+                    let held = row == Row::UiSize;
+                    self.preview.reveal.set(!held && self.row_needs_reveal(row));
                 }
                 cx.notify();
                 true
@@ -658,6 +722,9 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if matches!(pick, Pick::UiSize(_)) {
+            return; // the page would grow under the pointer
+        }
         if hovered {
             self.preview.hover = Some(pick);
         } else if self.preview.hover.as_ref() == Some(&pick) {

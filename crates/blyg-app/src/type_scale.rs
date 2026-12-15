@@ -91,7 +91,7 @@ pub struct UiScale(f32);
 impl UiScale {
     pub(crate) const DEFAULT: Self = Self(1.);
 
-    /// The sizes Settings steps through, in percent.
+    /// The sizes Settings offers, in percent.
     pub(crate) const STEPS: &[u16] = &[100, 110, 125, 150, 175, 200];
 
     /// `p` percent, held between 100 and 200 (a NaN is 100).
@@ -121,15 +121,16 @@ impl UiScale {
         self > Self::DEFAULT
     }
 
-    /// The next of [`Self::STEPS`] up or down; itself at the end.
-    pub(crate) fn step(self, up: bool) -> Self {
-        let at = self.percent();
-        let next = if up {
-            Self::STEPS.iter().find(|s| **s > at)
-        } else {
-            Self::STEPS.iter().rev().find(|s| **s < at)
-        };
-        next.map_or(self, |s| Self::from_percent(f32::from(*s)))
+    /// The sizes Settings offers, smallest first: [`Self::STEPS`], and the
+    /// `kept` one where the config file has another.
+    pub(crate) fn offered(kept: Self) -> Vec<Self> {
+        let steps = Self::STEPS.iter();
+        let mut all: Vec<_> = steps.map(|s| Self::from_percent(f32::from(*s))).collect();
+        if !all.contains(&kept) {
+            let at = all.iter().filter(|s| **s < kept).count();
+            all.insert(at, kept);
+        }
+        all
     }
 }
 
