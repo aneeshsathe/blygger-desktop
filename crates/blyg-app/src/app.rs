@@ -397,18 +397,14 @@ impl MainView {
     pub fn new(
         backend: Arc<dyn Backend>,
         fake: Option<Arc<FakeBackend>>,
-        prefs: Prefs,
+        mut prefs: Prefs,
         launched: std::time::Instant,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let omni = Self::new_omnibar(window, cx);
         let editor = Self::new_editor(window, cx);
-        let mut prefs = prefs;
-        let theme = crate::theme::resolve(&prefs, window.appearance(), cx);
-        prefs.adopt_theme_fonts(&theme);
-        let palette = theme.palette;
-        crate::theme::set_reader_theme(&theme, prefs.writing());
+        let (theme, palette) = Self::take_theme(&mut prefs, window.appearance(), window, cx);
         // --- composer ---
         let assist = {
             let (editor, backend) = (editor.clone(), backend.clone());
@@ -421,7 +417,7 @@ impl MainView {
         subs.extend(Self::theme_watchers(window, cx)); // the appearance, the display settings
         // Back in front: the keyboard a WebView held or dropped, a rule changed on the web.
         subs.push(cx.observe_window_activation(window, |this, window, cx| {
-            if window.is_window_active() {
+            if this.follow_activation(window, cx) {
                 this.studio.reclaim_keyboard();
                 this.browser.reclaim_lost_keyboard(); // --- browser ---
                 this.count_read_on_front(cx); // --- studio 0.71 --- chosen on the web
