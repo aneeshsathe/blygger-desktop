@@ -60,6 +60,7 @@ use crate::app::{MainView, Publish};
 use crate::composer::picker::PickKind;
 use crate::composer::{Assist, AssistKey};
 use crate::theme::Rule;
+use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(
     blygger,
@@ -691,7 +692,7 @@ impl MainView {
                 .items_center()
                 .map(|d| crate::theme_ext::chip(d, theme, on && !off))
                 .font_family(chrome)
-                .text_size(px(12.))
+                .ui_text(TextSize::Callout)
                 .font_weight(FontWeight::MEDIUM)
                 .when(off, |d| d.text_color(p.muted).border_dashed())
                 .when(!off, |d| d.cursor_pointer().hover(|s| s.bg(p.hover())))
@@ -806,7 +807,7 @@ impl MainView {
                 .gap(px(10.))
                 .px(px(2.))
                 .font_family(chrome)
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .text_color(p.muted)
                 .child(left.flex_1().min_w_0().truncate())
                 .child(crate::keymap::hint(

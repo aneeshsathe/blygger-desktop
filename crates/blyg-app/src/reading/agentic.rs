@@ -47,6 +47,7 @@ use super::sources_vm::{Smart, Source};
 use super::vm::{self, Key};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
+use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(
     blygger,
@@ -860,7 +861,7 @@ impl MainView {
                     .map(|d| self.chip_on(d, label))
                     .debug_selector(|| "agentic-regenerate".into())
                     .font_family(self.chrome())
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .when(!busy, |d| d.cursor_pointer())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if !busy {
@@ -875,7 +876,14 @@ impl MainView {
                     Regen::Failed(w) => Some(w.clone()),
                     _ => None,
                 },
-                |d, w| d.child(div().text_size(px(11.5)).text_color(p.over_text()).child(w)),
+                |d, w| {
+                    d.child(
+                        div()
+                            .ui_text(TextSize::Label)
+                            .text_color(p.over_text())
+                            .child(w),
+                    )
+                },
             )
             .into_any_element()
     }

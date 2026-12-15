@@ -11,7 +11,8 @@ use gpui_kit::*;
 use super::RSheet;
 use crate::a11y::A11y as _;
 use crate::app::MainView;
-use crate::theme::Rule; // --- themes --- dividers
+use crate::theme::Rule;
+use crate::type_scale::{TextSize, UiText as _}; // --- themes --- dividers
 
 impl MainView {
     pub(super) fn open_subscribe(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -256,18 +257,21 @@ impl MainView {
                             .gap(px(6.))
                             .items_center()
                             .child(div().font_weight(FontWeight::MEDIUM).child(s.title.clone()))
-                            .child(div().text_size(px(10.5)).text_color(p.muted).child(
-                                match s.kind {
-                                    SubscriptionKind::Blyg => "blyg",
-                                    SubscriptionKind::Rss => "RSS",
-                                },
-                            ))
+                            .child(
+                                div()
+                                    .ui_text(TextSize::CaptionLarge)
+                                    .text_color(p.muted)
+                                    .child(match s.kind {
+                                        SubscriptionKind::Blyg => "blyg",
+                                        SubscriptionKind::Rss => "RSS",
+                                    }),
+                            )
                             .when(paused, |d| {
                                 d.child(
                                     div()
                                         .px(px(6.))
                                         .rounded_full()
-                                        .text_size(px(10.5))
+                                        .ui_text(TextSize::CaptionLarge)
                                         .bg(p.notice_bg)
                                         .text_color(p.notice)
                                         .child("paused"),
@@ -276,7 +280,7 @@ impl MainView {
                             .when(s.status == "degraded", |d| {
                                 d.child(
                                     div()
-                                        .text_size(px(10.5))
+                                        .ui_text(TextSize::CaptionLarge)
                                         .text_color(over)
                                         .child("having trouble fetching"),
                                 )
@@ -284,7 +288,7 @@ impl MainView {
                     )
                     .child(
                         div()
-                            .text_size(px(11.5))
+                            .ui_text(TextSize::Label)
                             .text_color(p.muted)
                             .truncate()
                             .child(super::vm::host(&s.origin)),
@@ -294,7 +298,7 @@ impl MainView {
                         let (line, bad) = super::contacts::poll::status_line(s, self.now);
                         div()
                             .debug_selector(move || format!("sub-poll-{i}"))
-                            .text_size(px(11.))
+                            .ui_text(TextSize::Small)
                             .truncate()
                             .text_color(if bad { over } else { p.muted })
                             .child(line)
@@ -304,7 +308,7 @@ impl MainView {
                     .children(super::contacts::poll::same_blyg(s).map(|said| {
                         div()
                             .debug_selector(move || format!("sub-same-blyg-{i}"))
-                            .text_size(px(11.))
+                            .ui_text(TextSize::Small)
                             .text_color(p.amber_text())
                             .child(said)
                     })),
@@ -401,7 +405,7 @@ impl MainView {
             .flex()
             .flex_col()
             .font_family(self.prefs.ui().family)
-            .text_size(px(13.))
+            .ui_text(TextSize::Body)
             .child(header)
             .child(
                 div()
@@ -464,13 +468,18 @@ impl MainView {
                         })),
                 )
                 .when_some(pv.origin.clone(), |d, o| {
-                    d.child(div().text_size(px(12.)).text_color(p.muted).child(o))
+                    d.child(
+                        div()
+                            .ui_text(TextSize::Callout)
+                            .text_color(p.muted)
+                            .child(o),
+                    )
                 })
                 .when(pv.site_mismatch == Some(true), |d| {
                     d.child(
                         div()
                             .mt(px(4.))
-                            .text_size(px(12.))
+                            .ui_text(TextSize::Callout)
                             .text_color(p.amber_text())
                             .child(
                                 "The feed says it belongs to a different site than the address.",

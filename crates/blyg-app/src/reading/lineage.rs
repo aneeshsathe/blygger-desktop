@@ -18,6 +18,7 @@ use super::{RSheet, vm};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Palette;
+use crate::type_scale::{TextSize, UiText as _};
 
 /// The newest pinned version of the centre, for Fork.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -716,7 +717,7 @@ impl MainView {
             .items_center()
             .gap(px(10.))
             .mb(px(8.))
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .text_color(p.muted)
             .child(div().flex_1().min_w_0().truncate().child(crumb))
             .child(if s.model.served {
@@ -966,7 +967,7 @@ impl MainView {
                 .child(
                     div()
                         .truncate()
-                        .text_size(px(12.))
+                        .ui_text(TextSize::Callout)
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(p.ink)
                         .child(title),
@@ -974,7 +975,7 @@ impl MainView {
                 .child(
                     div()
                         .truncate()
-                        .text_size(px(10.5))
+                        .ui_text(TextSize::CaptionLarge)
                         .text_color(p.muted)
                         .child(sub),
                 )
@@ -1083,7 +1084,7 @@ impl MainView {
                 .flex()
                 .justify_center()
                 .italic()
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .child(text)
         };
@@ -1107,7 +1108,7 @@ impl MainView {
             )
             .children(hex_lines(&c.title, 13).into_iter().map(|line| {
                 div()
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.ink)
                     .line_height(relative(1.2))
@@ -1117,7 +1118,7 @@ impl MainView {
             .child(
                 div()
                     .mt(px(2.))
-                    .text_size(px(10.))
+                    .ui_text(TextSize::Caption)
                     .text_color(p.muted)
                     .truncate()
                     .child(c.who.clone()),
@@ -1132,7 +1133,7 @@ impl MainView {
                 .left(px(10.))
                 .top(px(y))
                 .w(px(CX - RING_OUT - 16.))
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .text_color(p.muted)
                 .when(s.ring, |d| d.opacity(0.28))
                 .child(text)
@@ -1181,7 +1182,7 @@ impl MainView {
                         }))
                         .child(
                             div()
-                                .text_size(px(11.5))
+                                .ui_text(TextSize::Label)
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(if on {
                                     p.bg
@@ -1194,7 +1195,7 @@ impl MainView {
                         )
                         .child(
                             div()
-                                .text_size(px(10.))
+                                .ui_text(TextSize::Caption)
                                 .text_color(if on { p.bg } else { p.muted })
                                 // How many already did this, known here.
                                 .child(match a.relation().map(|r| summary.down.get(r)) {
@@ -1263,7 +1264,7 @@ impl MainView {
                 .flex()
                 .flex_col()
                 .gap(px(3.))
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .children(rows.into_iter().map(|(k, what)| {
                     div()
@@ -1278,7 +1279,7 @@ impl MainView {
             .min_w(px(SIDE_MIN_W))
             .flex()
             .flex_col()
-            .text_size(px(12.5))
+            .ui_text(TextSize::CalloutLarge)
             .line_height(relative(1.45));
         if s.ring {
             let Some(a) = s.act else {
@@ -1286,7 +1287,7 @@ impl MainView {
                     .child(
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_size(px(14.))
+                            .ui_text(TextSize::Emphasis)
                             .child("Actions"),
                     )
                     .child(div().text_color(p.muted).child(crate::keymap::hint(
@@ -1322,7 +1323,7 @@ impl MainView {
                         .items_center()
                         .gap(px(8.))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_size(px(14.))
+                        .ui_text(TextSize::Emphasis)
                         .child(
                             div()
                                 .w(px(10.))
@@ -1341,7 +1342,7 @@ impl MainView {
                     div()
                         .debug_selector(|| "lineage-ring-count".into())
                         .mt(px(2.))
-                        .text_size(px(12.))
+                        .ui_text(TextSize::Callout)
                         .text_color(p.muted)
                         .child(lineage_vm::already_words(r, s.model.summary().down.get(r)))
                 }))
@@ -1349,7 +1350,7 @@ impl MainView {
                     div()
                         .mt(px(4.))
                         .text_color(p.muted)
-                        .text_size(px(12.))
+                        .ui_text(TextSize::Callout)
                         .child(a.long()),
                 )
                 .child(
@@ -1361,7 +1362,7 @@ impl MainView {
                         .flex()
                         .flex_col()
                         .gap(px(2.))
-                        .text_size(px(12.))
+                        .ui_text(TextSize::Callout)
                         .children(lineage_vm::FACTS.iter().zip(facts).enumerate().map(
                             |(i, (q, (ans, yes)))| {
                                 // The answer goes under its question when the
@@ -1389,13 +1390,13 @@ impl MainView {
                     Some(w) => div()
                         .mt(px(8.))
                         .text_color(p.amber_text())
-                        .text_size(px(12.))
+                        .ui_text(TextSize::Callout)
                         .child(w),
                     None => div()
                         .debug_selector(|| "lineage-does-it".into())
                         .mt(px(8.))
                         .text_color(p.muted)
-                        .text_size(px(12.))
+                        .ui_text(TextSize::Callout)
                         .child(crate::keymap::hint_owned(format!(
                             "⏎ or {} again does it · esc back",
                             a.key().to_uppercase()
@@ -1420,7 +1421,7 @@ impl MainView {
         let heading = |text: String| {
             div()
                 .mt(px(4.))
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.muted)
                 .child(text)
@@ -1431,7 +1432,7 @@ impl MainView {
                 .flex()
                 .flex_col()
                 .gap(px(2.))
-                .text_size(px(12.))
+                .ui_text(TextSize::Callout)
                 .when(!m.ups.is_empty(), |d| {
                     d.child(heading(format!(
                         "Where it came from · {}",
@@ -1472,10 +1473,15 @@ impl MainView {
         side.child(
             div()
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_size(px(14.))
+                .ui_text(TextSize::Emphasis)
                 .child(title),
         )
-        .child(div().text_color(p.muted).text_size(px(11.5)).child(who))
+        .child(
+            div()
+                .text_color(p.muted)
+                .ui_text(TextSize::Label)
+                .child(who),
+        )
         .when_some(text.filter(|t| !t.is_empty()), |d, t| {
             d.child(div().mt(px(6.)).line_clamp(4).child(t))
         })
@@ -1573,7 +1579,7 @@ impl MainView {
                 .child(
                     div()
                         .debug_selector(|| "lineage-glyph-counts".into())
-                        .text_size(px(10.5))
+                        .ui_text(TextSize::CaptionLarge)
                         .text_color(p.muted)
                         .whitespace_nowrap()
                         .child(glyph.label()),

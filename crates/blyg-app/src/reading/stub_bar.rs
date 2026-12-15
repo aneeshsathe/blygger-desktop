@@ -13,6 +13,7 @@
 //! ([`pick_passage`]). The text logic is `blyg_render::stub_quote`.
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use blyg_render::stub_quote::{
     StubQuoteForm, add_whole_stub_quote, passage_count, quote_count, stub_hint, stub_quote_form,
     with_stub_quote, with_stub_quote_nth,
@@ -373,7 +374,7 @@ impl MainView {
                 .pt(px(8.))
                 .pb(px(6.))
                 .font_family(self.chrome())
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .line_height(relative(1.4))
                 .child(row)
                 .children(pill)

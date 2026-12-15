@@ -12,6 +12,7 @@ use super::lineage::{hex_points, rel_color};
 use super::neighbourhood::{self, Index, Map, MapSel};
 use super::{RSheet, vm};
 use crate::app::MainView;
+use crate::type_scale::{TextSize, UiText as _};
 
 /// The map in the sheet: the posts, and what the keyboard is on.
 pub struct MapState {
@@ -365,7 +366,7 @@ impl MainView {
                         div()
                             .max_w_full()
                             .truncate()
-                            .text_size(px(10.))
+                            .ui_text(TextSize::Caption)
                             .text_color(p.muted)
                             .child(if n.own {
                                 "you".to_string()
@@ -396,7 +397,7 @@ impl MainView {
                     .px(px(5.))
                     .rounded(px(6.))
                     .bg(p.sel)
-                    .text_size(px(10.))
+                    .ui_text(TextSize::Caption)
                     .text_color(p.muted)
                     .child(format!("+{n}"))
                     .into_any_element(),
@@ -432,7 +433,7 @@ impl MainView {
             .min_w(px(260.))
             .flex()
             .flex_col()
-            .text_size(px(12.5))
+            .ui_text(TextSize::CalloutLarge)
             .line_height(relative(1.45));
         let Some(n) = node else {
             return side.into_any_element();
@@ -473,24 +474,24 @@ impl MainView {
         side.child(
             div()
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_size(px(14.))
+                .ui_text(TextSize::Emphasis)
                 .child(n.title.clone()),
         )
         .child(
             div()
                 .text_color(p.muted)
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .child(if n.own {
                     format!("you · {}", vm::host(&n.origin))
                 } else {
                     format!("{} · {}", n.who, vm::host(&n.origin))
                 }),
         )
-        .child(div().mt(px(4.)).text_size(px(12.)).child(how))
+        .child(div().mt(px(4.)).ui_text(TextSize::Callout).child(how))
         .when(!n.held && n.is_post(), |d| {
             d.child(
                 div()
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .text_color(p.muted)
                     .child("Not held on this Mac · o opens it from its blyg"),
             )
@@ -501,7 +502,7 @@ impl MainView {
                 .flex()
                 .flex_wrap()
                 .gap(px(10.))
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .text_color(p.muted)
                 .child(swatch(Relation::Quotes, "quote"))
                 .child(swatch(Relation::Stubs, "reply"))
@@ -510,7 +511,7 @@ impl MainView {
         .child(
             div()
                 .mt(px(2.))
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .text_color(p.muted)
                 .child("Dashed: two hops out, from what this Mac holds · shaded: yours"),
         )
@@ -520,7 +521,7 @@ impl MainView {
                 .flex()
                 .flex_col()
                 .gap(px(3.))
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .children(keys.into_iter().map(|(k, what)| {
                     div()

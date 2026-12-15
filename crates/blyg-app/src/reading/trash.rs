@@ -10,7 +10,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::app::MainView;
-use crate::theme::Rule; // --- themes --- dividers
+use crate::theme::Rule;
+use crate::type_scale::{TextSize, UiText as _}; // --- themes --- dividers
 
 /// What a click on a trashed source does.
 #[derive(Clone, Copy)]
@@ -138,7 +139,7 @@ impl MainView {
                         .child(div().text_color(p.muted).child(t.name().to_string()))
                         .child(
                             div()
-                                .text_size(px(11.))
+                                .ui_text(TextSize::Small)
                                 .text_color(p.muted)
                                 .truncate()
                                 .child(t.line(now)),
@@ -181,7 +182,7 @@ impl MainView {
                         .px(px(16.))
                         .pt(px(14.))
                         .pb(px(6.))
-                        .text_size(px(11.5))
+                        .ui_text(TextSize::Label)
                         .text_color(p.muted)
                         .rule_b(&p)
                         .child(format!("Trash · {}", trash.entries.len()))

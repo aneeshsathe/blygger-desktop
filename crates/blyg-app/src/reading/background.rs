@@ -28,6 +28,7 @@
 //! toast saying where its posts go.
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use std::collections::{HashMap, HashSet};
 
 use blyg_core::ReadingItem;
@@ -465,7 +466,7 @@ impl MainView {
             Load::Loading => {
                 return Some(
                     div()
-                        .text_size(px(11.5))
+                        .ui_text(TextSize::Label)
                         .text_color(p.muted)
                         .child("Reading your blyg's Background rules…")
                         .into_any_element(),
@@ -474,7 +475,7 @@ impl MainView {
             Load::Failed(e) => {
                 return Some(
                     div()
-                        .text_size(px(11.5))
+                        .ui_text(TextSize::Label)
                         .text_color(p.muted)
                         .child(format!("Couldn't read your blyg's Background rules: {e}"))
                         .into_any_element(),
@@ -738,7 +739,7 @@ impl MainView {
             let n = parts.len();
             div()
                 .debug_selector(|| "burst-key-hint".into())
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .text_color(p.muted)
                 .child(match (listed, n) {
                     (false, _) => "p unfolds".to_string(),
@@ -757,7 +758,7 @@ impl MainView {
                 .flex_col()
                 .gap(px(2.))
                 .font_family(self.chrome())
-                .text_size(px(12.))
+                .ui_text(TextSize::Callout)
                 .text_color(p.muted)
                 .child(
                     div()
@@ -798,7 +799,7 @@ impl MainView {
                 .whitespace_nowrap()
                 .px(px(6.))
                 .rounded_full()
-                .text_size(px(10.5))
+                .ui_text(TextSize::CaptionLarge)
                 .text_color(fg)
                 .bg(bg)
                 .child(why)
@@ -823,7 +824,7 @@ impl MainView {
                 .whitespace_nowrap()
                 .px(px(6.))
                 .rounded_full()
-                .text_size(px(10.5))
+                .ui_text(TextSize::CaptionLarge)
                 .text_color(fg)
                 .bg(bg)
                 .child(parts_label(n, false))
