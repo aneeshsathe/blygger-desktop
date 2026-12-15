@@ -97,7 +97,7 @@ impl MainView {
 
     /// Poll the config files and the themes folder (cheap `stat`s, once a
     /// second, off the main thread) and reload when one changes on disk.
-    pub(super) fn watch_config(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn watch_config(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let paths = crate::settings::watched(cx);
         self.config.watch_stamp = crate::settings::watch_stamp(&paths);
         if cfg!(test) {
@@ -186,8 +186,31 @@ impl MainView {
 
     pub(super) fn apply_prefs_live(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.apply_theme(window, cx);
+        if crate::type_scale::apply(self.prefs.ui_scale, window) {
+            self.reading.remeasure();
+        }
         crate::capture::prefs_changed(&self.prefs, cx);
+        crate::about::scale_changed(self.prefs.ui_scale, cx);
         cx.notify();
+    }
+
+    /// The window opens at the prefs' text size, and follows the config file.
+    pub(super) fn looks_init(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        crate::type_scale::apply(self.prefs.ui_scale, window);
+        self.watch_config(window, cx);
+    }
+
+    /// The interface's text size, as a change of the setting will set it.
+    /// Tests only, until the config has a key for it (HIG 01:A17).
+    #[cfg(test)]
+    pub(crate) fn set_ui_scale(
+        &mut self,
+        scale: crate::type_scale::UiScale,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.prefs.ui_scale = scale;
+        self.apply_prefs_live(window, cx);
     }
 
     /// Take the theme again when the window's appearance changes, or the

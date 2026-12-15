@@ -33,6 +33,7 @@ impl MainView {
         div()
             .id("omnibar")
             .map(|d| self.omnibar_quote_drop(d, cx)) // --- tray ---
+            .debug_selector(|| "omnibar".into())
             .h(px(OMNI_H))
             .flex_none()
             .flex()

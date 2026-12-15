@@ -264,9 +264,10 @@ fn node(id: impl Into<ElementId>, role: Role, name: SharedString) -> Stateful<Di
         "a11y: {id:?} is no name for an AX identifier (use \"area.thing\" or (\"area.thing\", id))"
     );
     let ax_id = id.to_string();
+    let el = div();
     #[cfg(test)]
-    hit_probe::built(&ax_id, std::panic::Location::caller());
-    let el = div()
+    let el = hit_probe::built(el, &ax_id, role, std::panic::Location::caller());
+    let el = el
         .id(id)
         .role(role)
         .aria_label(name)
@@ -282,10 +283,13 @@ fn node(id: impl Into<ElementId>, role: Role, name: SharedString) -> Stateful<Di
 /// (`debug_a11y_tree_json`) leaves the bounds out, so each element notes
 /// its own node as it enters the tree: only while accessibility is on and
 /// inside [`hit_probe::watch`]. (Test builds mark the constructors
-/// `#[track_caller]` for this.)
+/// `#[track_caller]` for this.) It also notes what the element is inside:
+/// the constructors' elements around it, and the part of the window its
+/// ancestors leave it to show in.
 #[cfg(test)]
 pub(crate) mod hit_probe {
     use gpui_kit::accesskit::{Action, Node, Rect, Role};
+    use gpui_kit::{Bounds, Div, Pixels};
     use std::cell::RefCell;
     use std::collections::HashMap;
     use std::panic::Location;
@@ -298,13 +302,31 @@ pub(crate) mod hit_probe {
         pub bounds: Rect,
         /// The `a11y::` call that built it.
         pub built: &'static Location<'static>,
+        pub place: Place,
+    }
+
+    /// Where an element is drawn, in its window's points.
+    #[derive(Clone, Default)]
+    pub(crate) struct Place {
+        /// What its ancestors' clips leave of the window.
+        pub clip: Bounds<Pixels>,
+        /// The ids and roles of the constructors' elements it is in,
+        /// outermost first.
+        pub inside: Vec<(String, Role)>,
     }
 
     #[derive(Default)]
     struct Watch {
         built: HashMap<String, &'static Location<'static>>,
+        places: HashMap<String, Place>,
+        /// The elements being prepainted, outermost first.
+        open: Vec<(String, Role)>,
         seen: Vec<Seen>,
     }
+
+    /// More children than any element has: GPUI asks for the order to
+    /// prepaint them in, and skips the ones there aren't.
+    const CHILDREN: usize = 4096;
 
     thread_local! {
         static WATCH: RefCell<Option<Watch>> = const { RefCell::new(None) };
@@ -317,12 +339,32 @@ pub(crate) mod hit_probe {
         WATCH.take().expect("watching").seen
     }
 
-    pub(super) fn built(id: &str, at: &'static Location<'static>) {
-        WATCH.with_borrow_mut(|w| {
-            if let Some(w) = w {
-                w.built.insert(id.to_string(), at);
-            }
+    /// Notes the call that built `id`, and has `el` note its place as its
+    /// children are prepainted (in their own order).
+    pub(super) fn built(el: Div, id: &str, role: Role, at: &'static Location<'static>) -> Div {
+        let watching = WATCH.with_borrow_mut(|w| {
+            w.as_mut()
+                .map(|w| w.built.insert(id.to_string(), at))
+                .is_some()
         });
+        if !watching {
+            return el;
+        }
+        let id = id.to_string();
+        el.with_dynamic_prepaint_order(move |window, _| {
+            let clip = window.content_mask().bounds;
+            WATCH.with_borrow_mut(|w| {
+                if let Some(w) = w {
+                    let inside = w.open.clone();
+                    w.places.insert(id.clone(), Place { clip, inside });
+                    w.open.push((id.clone(), role));
+                }
+            });
+            (0..CHILDREN).collect()
+        })
+        .on_children_prepainted(|_, _, _| {
+            WATCH.with_borrow_mut(|w| w.as_mut().map(|w| w.open.pop()));
+        })
     }
 
     pub(super) fn see(node: &Node) {
@@ -339,6 +381,7 @@ pub(crate) mod hit_probe {
                     role: node.role(),
                     bounds,
                     built,
+                    place: w.places.get(id).cloned().unwrap_or_default(),
                 });
             }
         });
