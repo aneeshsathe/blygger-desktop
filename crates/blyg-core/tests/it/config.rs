@@ -976,3 +976,46 @@ fn the_agentic_writer_is_off_until_chosen() {
     assert!(!l.diagnostics.is_empty(), "an unknown value is said");
     assert!(!l.config.agentic_writer());
 }
+
+/// Is the run on a data dir and config of its own? Set isn't enough: an
+/// empty `BLYGGER_DATA_DIR` or `BLYGGER_CONFIG` means the default, and the
+/// default named outright is still the default.
+#[test]
+fn own_dirs_are_neither_empty_nor_the_default() {
+    use blyg_core::config::paths::{data_dir_with, own_config_with, own_data_dir_with};
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("home");
+    let env = |data: Option<&std::path::Path>, config: &str| {
+        let (data, config, home) = (
+            data.map(|d| d.as_os_str().to_owned()),
+            config.to_owned(),
+            home.clone(),
+        );
+        move |k: &str| match k {
+            "HOME" | "LOCALAPPDATA" | "APPDATA" => Some(home.clone().into_os_string()),
+            "BLYGGER_DATA_DIR" => data.clone(),
+            "BLYGGER_CONFIG" => Some(config.clone().into()),
+            _ => None,
+        }
+    };
+    let own = |d: &std::path::Path| own_data_dir_with(&env(Some(d), ""));
+    let default = data_dir_with(&env(None, ""));
+    assert!(!own_data_dir_with(&env(None, "")));
+    assert!(!own(std::path::Path::new("")));
+    // Named outright, before and after it exists, and a folder inside it.
+    assert!(!own(&default));
+    std::fs::create_dir_all(default.join("inside")).unwrap();
+    assert!(!own(&default));
+    assert!(!own(&default.join(".")));
+    assert!(!own(&default.join("inside").join("..")));
+    assert!(!own(&default.join("inside")));
+    #[cfg(unix)]
+    {
+        let link = tmp.path().join("link");
+        std::os::unix::fs::symlink(&default, &link).unwrap();
+        assert!(!own(&link));
+    }
+    assert!(own(&tmp.path().join("run").join("data")));
+    assert!(!own_config_with(&env(None, "")));
+    assert!(own_config_with(&env(None, "/run/config")));
+}

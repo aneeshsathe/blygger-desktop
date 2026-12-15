@@ -925,6 +925,7 @@ bundle_selftest() {
     cp "$pl" "$dir/nofake.plist"
     /usr/libexec/PlistBuddy -c "Delete :LSEnvironment:BLYGGER_FAKE" "$dir/nofake.plist"
     said "a bundle whose LSEnvironment has no BLYGGER_FAKE" "BLYGGER_FAKE" check_bundle_env "$dir/nofake.plist" "$dir"
+    bundle_refusal_selftest "$app/Contents/MacOS/$(pkg BINARY_NAME)"
   fi
 
   # The menu reader over a canned dump.
@@ -971,6 +972,7 @@ JSON
     echo "FAIL: refused a menu dump of the app's own menus"
     fails=$((fails + 1))
   fi
+  menu_privacy_selftest
   bundle_safety_selftest
   said "menu on a missing run dir" "not a run dir" menu /nonexistent
   local d
@@ -982,6 +984,135 @@ JSON
   fi
   rm -rf "$dir"
   trap - EXIT
+}
+
+# What a menu dump may hold, over canned dumps with invented names: nothing
+# from inside the Services submenu, no account or computer name, and no file
+# left by a read that failed or was interrupted. Bumps `fails`.
+menu_privacy_selftest() {
+  local run="$dir/menurun" code
+  local head='{"meta":true,"menu":true,"pid":1,"menus":["Apple","Burrow"],"items":3,"capped":false,"errors":0,"error_codes":{}}'
+  local bar='{"depth":0,"path":["Burrow"],"role":"AXMenuBarItem","title":"Burrow","submenu":true,"enabled":true}'
+  local services='{"depth":1,"path":["Burrow","Services"],"role":"AXMenuItem","title":"Services","submenu":true,"enabled":true}'
+  item() { # title: an item of the app menu
+    printf '{"depth":1,"path":["Burrow","%s"],"role":"AXMenuItem","title":"%s","submenu":false,"enabled":true}\n' "$1" "$1"
+  }
+  # The names on this "Mac". Defined in the subshells below, over the real one.
+  invented() { printf '%s\n' "Ada Example" "adaex" "Ada’s Test Mac"; }
+  check_names() { personal_names() { invented; }; no_personal_names "$1"; }
+  take() { # dumper...: a take_menu_dump for a run that is this shell
+    personal_names() { invented; }
+    PID=$$ BIN_STARTED="$(ps -p $$ -o comm=)" LSTART=""
+    take_menu_dump "$run" "$@"
+  }
+  printf '%s\n' "$head" "$bar" "$services" >"$dir/services.jsonl"
+  if (own_menus_only "$dir/services.jsonl") 2>/dev/null && [[ -s "$dir/services.jsonl" ]]; then
+    echo "ok: kept a menu dump with the Services submenu's title alone"
+  else
+    echo "FAIL: refused a menu dump with the Services submenu's title alone"
+    fails=$((fails + 1))
+  fi
+  echo '{"depth":2,"path":["Burrow","Services","Invented Tool"],"role":"AXMenuItem","title":"Invented Tool","submenu":false,"enabled":true}' >>"$dir/services.jsonl"
+  said "a menu dump holding the Services submenu's items" "the user's own" own_menus_only "$dir/services.jsonl"
+  gone "the Services submenu's items" "$dir/services.jsonl"
+  local what title
+  while IFS='|' read -r what title; do
+    { echo "$head"; echo "$bar"; item "$title"; } >"$dir/name.jsonl"
+    said "a menu dump holding $what" "deleted" check_names "$dir/name.jsonl"
+    gone "$what" "$dir/name.jsonl"
+    if grep -qiE "adaex|example|test mac" "$dir/err"; then
+      echo "FAIL: the refusal prints $what"
+      fails=$((fails + 1))
+    else echo "ok: the refusal doesn't print $what"; fi
+  done <<'EOF'
+the account's full name|Log Out ADA EXAMPLE…
+the account's short name|Open /Users/adaex/notes
+the computer's name|Send to Ada's Test Mac
+EOF
+  said "a menu dump when no name can be read to check it against" "can't read" \
+    no_names_known "$dir/menu.jsonl"
+
+  mkdir -p "$run"
+  { echo "$head"; echo "$bar"; item "About Burrow"; } >"$dir/fine.jsonl"
+  { echo "$head"; echo "$bar"; item "Log Out Ada Example…"; } >"$dir/named.jsonl"
+  if (take cat "$dir/fine.jsonl") >/dev/null 2>"$dir/err" && [[ -s "$run/menu.jsonl" && -s "$run/menu.txt" ]]; then
+    echo "ok: a clean menu read is kept as evidence"
+  else
+    echo "FAIL: a clean menu read wasn't kept: $(cat "$dir/err")"
+    fails=$((fails + 1))
+  fi
+  nothing_left() { # what, expected exit, dumper...
+    local what="$1" want="$2"
+    shift 2
+    rm -rf "$run"
+    mkdir -p "$run"
+    code=0
+    (take "$@") >/dev/null 2>"$dir/err" || code=$?
+    if ((code == want)) && [[ -z "$(ls -A "$run")" ]]; then echo "ok: $what left no menu dump"; else
+      echo "FAIL: $what: exit $code (wanted $want), left: $(ls -A "$run"): $(cat "$dir/err")"
+      fails=$((fails + 1))
+    fi
+  }
+  nothing_left "a failed read" 2 sh -c 'cat "$1"; exit 1' sh "$dir/fine.jsonl"
+  # shellcheck disable=SC2016 # the dumper's own $PPID: the step reading it
+  nothing_left "an interrupted read" 130 sh -c 'cat "$1"; kill -TERM $PPID; sleep 0.2' sh "$dir/fine.jsonl"
+  nothing_left "a read holding a name" 3 cat "$dir/named.jsonl"
+  rm -rf "$run"
+}
+no_names_known() { personal_names() { :; }; no_personal_names "$1"; }
+gone() { # what, file: a refused dump is deleted
+  if [[ ! -e "$2" ]]; then echo "ok: deleted a menu dump holding $1"; else
+    echo "FAIL: kept a menu dump holding $1"
+    fails=$((fails + 1))
+  fi
+}
+
+# The app's own refusal, as main wires it, from the built bundle's binary
+# ($1) with an environment of our choosing and HOME in the temp dir. Actions
+# only, never an app start: if the refusal were gone, +validate-config would
+# read a config that isn't there.
+bundle_refusal_selftest() {
+  local exe="$1" home="$dir/home" code
+  mkdir -p "$home/Library/Application Support/$real" "$dir/own"
+  refuses_env() { # what, expected stderr text, VAR=value...
+    local what="$1" pat="$2"
+    shift 2
+    code=0
+    env -i HOME="$home" "$@" "$exe" +validate-config >/dev/null 2>"$dir/err" </dev/null || code=$?
+    if ((code == 2)) && grep -q "verification bundle" "$dir/err" && grep -q -- "$pat" "$dir/err"; then
+      echo "ok: the bundle refuses $what"
+    else
+      echo "FAIL: the bundle with $what: exit $code: $(cat "$dir/err")"
+      fails=$((fails + 1))
+    fi
+  }
+  refuses_env "an empty environment" "BLYGGER_FAKE"
+  refuses_env "an empty BLYGGER_DATA_DIR" "BLYGGER_DATA_DIR" \
+    BLYGGER_FAKE=1 BLYGGER_DATA_DIR= BLYGGER_CONFIG="$dir/own/config"
+  refuses_env "the default data dir by name" "BLYGGER_DATA_DIR" \
+    BLYGGER_FAKE=1 BLYGGER_DATA_DIR="$home/Library/Application Support/$real" BLYGGER_CONFIG="$dir/own/config"
+  refuses_env "an empty BLYGGER_CONFIG" "BLYGGER_CONFIG" \
+    BLYGGER_FAKE=1 BLYGGER_DATA_DIR="$dir/own" BLYGGER_CONFIG=
+  : >"$dir/own/config"
+  code=0
+  env -i HOME="$home" BLYGGER_FAKE=1 BLYGGER_DATA_DIR="$dir/own" BLYGGER_CONFIG="$dir/own/config" \
+    "$exe" +validate-config >/dev/null 2>"$dir/err" </dev/null || code=$?
+  if ((code == 0)); then echo "ok: the bundle runs with fake mode, its own data dir and config"; else
+    echo "FAIL: the bundle with its own dirs: exit $code: $(cat "$dir/err")"
+    fails=$((fails + 1))
+  fi
+  # A bundled extension is this binary run as `+ext <name>` with every
+  # BLYGGER_* gone (blyg-ext's scrubbed_env). End of input ends it.
+  local ext exts bad=""
+  exts="$("$BIN" +ext 2>&1 | sed -n 's/^bundled: //p' | tr -d ,)" || true
+  for ext in $exts; do
+    env -i HOME="$home" PATH=/usr/bin:/bin "$exe" +ext "$ext" >/dev/null 2>"$dir/err" </dev/null ||
+      bad="$bad $ext: $(cat "$dir/err")"
+  done
+  if [[ -n "$exts" && -z "$bad" ]]; then echo "ok: the bundle serves its extensions in their scrubbed environment"; else
+    echo "FAIL: the bundle's extensions (${exts:-none listed}):$bad"
+    fails=$((fails + 1))
+  fi
 }
 
 # The bundle steps that would register, unregister or delete for real, each
@@ -1102,12 +1233,178 @@ bundle_safety_selftest() {
   else echo "ok: a starting bundled run reads as live before its bundle exists"; fi
   rm -rf "$out/starting"
 
+  pid_selftest
+  launch_failure_selftest
+  lock_selftest
+
+  # The Info.plist kept as evidence names no home folder (a run dir is often
+  # under one, and evidence gets shared).
+  printf '<string>%s/work/data</string>\n' "$dir" >"$dir/kept.plist"
+  (HOME="$dir" redact_home "$dir/kept.plist") 2>"$dir/err" || true
+  if [[ "$(cat "$dir/kept.plist")" == "<string>~/work/data</string>" ]]; then
+    echo "ok: the kept Info.plist says ~ for the home folder"
+  else
+    echo "FAIL: the kept Info.plist: $(cat "$dir/kept.plist") $(cat "$dir/err")"
+    fails=$((fails + 1))
+  fi
+
   local esc
   esc="$(printf 'X\n' | sed "s/X/$(sed_escape 'a/b&c\d')/")"
   if [[ "$esc" == 'a/b&c\d' ]]; then echo "ok: sed replacements keep / & and \ literal"; else
     echo "FAIL: sed_escape gave $esc"
     fails=$((fails + 1))
   fi
+}
+
+# stop signals the app it started and nothing else. The process standing in
+# for an unrelated one is a shell started here. Uses bundle_safety_selftest's
+# run_dir, in_out and out.
+pid_selftest() {
+  local other comm
+  bash -c 'while :; do sleep 1; done' &
+  other=$!
+  sleep 0.2 # past its fork: ps then names bash
+  comm="$(ps -p "$other" -o comm=)"
+  survives() { # what, run name
+    (in_out stop "$out/$2") >/dev/null 2>&1 || true
+    if kill -0 "$other" 2>/dev/null; then echo "ok: stop left $1 running"; else
+      echo "FAIL: stop killed $1"
+      fails=$((fails + 1))
+      bash -c 'while :; do sleep 1; done' &
+      other=$!
+      sleep 0.2
+    fi
+  }
+  run_dir marked "$other" "$comm" $'BUNDLED=1\nSTARTING=1\n'
+  survives "the shell of a run that never started its app" marked
+  run_dir shell "$other" "$comm"
+  survives "a shell that run.env calls the app" shell
+  # Same PID, same name, another start: a recycled PID.
+  run_dir recycled "$other" "$comm" "LSTART='Thu Jan  1 00:00:00 1970'"$'\n'
+  if (load_run "$out/recycled" && ours) 2>/dev/null; then
+    echo "FAIL: a process that started at another time is the run's"
+    fails=$((fails + 1))
+  else echo "ok: a PID with another start time isn't the run's"; fi
+  mkdir -p "$out/mark"
+  write_marker "$out/mark"
+  if grep -q '^LSTART=.*[0-9]' "$out/mark/run.env" && (load_run "$out/mark" && ours) 2>/dev/null; then
+    echo "ok: a run records when its process started"
+  else
+    echo "FAIL: run.env has no start time: $(cat "$out/mark/run.env")"
+    fails=$((fails + 1))
+  fi
+  kill "$other" 2>/dev/null || true
+  wait "$other" 2>/dev/null || true
+  rm -rf "$out/marked" "$out/shell" "$out/recycled" "$out/mark"
+}
+
+# A bundled launch that fails or is interrupted cleans up after itself: no
+# marker, no bundle, no app. No Burrow starts here: the "app" is a copy of
+# bash reading a few lines from BASH_ENV.
+launch_failure_selftest() {
+  local lout="$dir/launches" fake="$dir/fakeapp.sh"
+  mkdir -p "$lout"
+  cat >"$fake" <<EOF
+echo \$\$ >"$dir/fake.pid"
+echo "blygger: demo tb-main ready"
+while :; do sleep 0.2; done
+EOF
+  stub() { # the launch under test, off the real system and screen
+    OUT="$lout" LSREGISTER=true PBS=true DEFAULTS=true LIBRARY="$dir/lib" VERIFY_LOCK="$dir/lock" HOLD=0 WAIT=10
+    check_unlocked() { :; }
+    winid_bin() { echo echo; }
+  }
+  fake_bundle() {
+    make_bundle() {
+      local a="$1/Burrow Verify.app"
+      mkdir -p "$a/Contents/MacOS"
+      cp /bin/bash "$a/Contents/MacOS/blygger"
+      : >"$a/Contents/Info.plist"
+      echo "$a"
+    }
+  }
+  no_bundle() { stub; make_bundle() { die "no bundle"; }; launch --bundle tb-main; }
+  early_int() {
+    stub
+    BURROW_VERIFY_CONFIG=x
+    # shellcheck disable=SC2016 # sh's own $PPID
+    check_config() { sh -c 'kill -TERM $PPID'; command sleep 0.2; }
+    launch --bundle tb-main
+  }
+  no_lister() { stub; fake_bundle; winid_bin() { return 1; }; launch --bundle tb-main "BASH_ENV=$fake"; }
+  late_int() {
+    stub
+    fake_bundle
+    # The first wait once the app is up is where the signal lands.
+    sleep() {
+      if [[ -s "$dir/fake.pid" && ! -e "$dir/hit" ]]; then
+        : >"$dir/hit"
+        # shellcheck disable=SC2016
+        sh -c 'kill -TERM $PPID'
+      fi
+      command sleep 0.2
+    }
+    launch --bundle tb-main "BASH_ENV=$fake"
+  }
+  cleaned() { # what, whether a fake app must have run, command
+    local what="$1" app="$2" pid="" left
+    rm -rf "$lout" "$dir/fake.pid" "$dir/hit" "$dir/lock"
+    mkdir -p "$lout"
+    if ("$3") >/dev/null 2>"$dir/err" </dev/null; then
+      echo "FAIL: $what: launch succeeded"
+      fails=$((fails + 1))
+    fi
+    [[ ! -s "$dir/fake.pid" ]] || pid="$(cat "$dir/fake.pid")"
+    left="$(find "$lout" -name '*.app' -o -name data)$(grep -ls '^STARTING=1' "$lout"/*/run.env || true)"
+    [[ ! -L "$dir/lock" ]] || left="$left lock"
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+      left="$left its app"
+      kill "$pid"
+    fi
+    if [[ "$app" == app && -z "$pid" ]]; then left="$left (its app never ran)"; fi
+    if [[ -z "$left" ]]; then echo "ok: $what left nothing behind"; else
+      echo "FAIL: $what left: $left: $(cat "$dir/err")"
+      fails=$((fails + 1))
+    fi
+  }
+  cleaned "a launch whose bundle wouldn't build" none no_bundle
+  cleaned "a launch interrupted before its app started" none early_int
+  cleaned "a launch with no window lister" app no_lister
+  cleaned "a launch interrupted after its app started" app late_int
+  rm -rf "$lout"
+}
+
+# One bundled run per .verify ID on this Mac, whichever evidence dir it uses.
+lock_selftest() {
+  local far="$dir/far" dead
+  true &
+  dead=$!
+  wait "$dead" || true
+  mkdir -p "$out/mine" "$far/live" "$far/gone"
+  write_marker "$far/live"
+  write_marker "$out/mine"
+  printf 'PID=%s\nBIN_STARTED=%q\nBUNDLED=1\n' "$dead" "$BIN" >"$far/gone/run.env"
+  locked() { VERIFY_LOCK="$dir/lock" in_out "$@"; }
+  ln -sfn "$far/live" "$dir/lock"
+  said "a bundled launch beside a live one in another evidence dir" "is a live bundled run" locked take_lock "$out/mine"
+  ln -sfn "$far/gone" "$dir/lock"
+  if (locked take_lock "$out/mine") 2>"$dir/err" && [[ "$(readlink "$dir/lock")" == "$out/mine" ]]; then
+    echo "ok: took over a dead run's lock"
+  else
+    echo "FAIL: a dead run's lock held: $(cat "$dir/err")"
+    fails=$((fails + 1))
+  fi
+  (locked drop_lock "$far/live") 2>/dev/null || true
+  if [[ -L "$dir/lock" ]]; then echo "ok: a run leaves another run's lock alone"; else
+    echo "FAIL: a run dropped another run's lock"
+    fails=$((fails + 1))
+  fi
+  (locked stop "$out/mine") >/dev/null 2>&1 || true
+  if [[ ! -L "$dir/lock" ]]; then echo "ok: stop dropped its run's lock"; else
+    echo "FAIL: stop left its run's lock"
+    fails=$((fails + 1))
+  fi
+  rm -rf "$far" "$out/mine" "$dir/lock"
 }
 
 # The ax step's checker over canned dumps (no app, no AX calls), and its

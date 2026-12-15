@@ -201,3 +201,71 @@ fn the_verify_script_resolves_bundle_paths_and_marks_a_starting_run() {
         "ok: a starting bundled run reads as live before its bundle exists",
     ]);
 }
+
+/// The bundle's own refusal as `main` wires it, seen from outside: started
+/// with nothing, an empty or default data dir, or no config, it exits 2. Its
+/// extensions are the same binary run as `+ext <name>` with every
+/// `BLYGGER_*` scrubbed, so they must start there (they were refused, and no
+/// bundled extension ran in a `--bundle` run).
+#[cfg(target_os = "macos")]
+#[test]
+fn the_verify_script_checks_the_bundles_own_refusal() {
+    has_lines(&[
+        "ok: the bundle refuses an empty environment",
+        "ok: the bundle refuses an empty BLYGGER_DATA_DIR",
+        "ok: the bundle refuses the default data dir by name",
+        "ok: the bundle refuses an empty BLYGGER_CONFIG",
+        "ok: the bundle runs with fake mode, its own data dir and config",
+        "ok: the bundle serves its extensions in their scrubbed environment",
+    ]);
+}
+
+/// A menu dump is evidence people share. The Services submenu lists the
+/// tools this Mac has, so only its title is kept; a dump naming the account
+/// or the computer is deleted, without saying what matched; and a read that
+/// fails or is interrupted leaves no file.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_verify_script_keeps_personal_data_out_of_a_menu_dump() {
+    has_lines(&[
+        "ok: kept a menu dump with the Services submenu's title alone",
+        "ok: refused a menu dump holding the Services submenu's items",
+        "ok: deleted a menu dump holding the Services submenu's items",
+        "ok: deleted a menu dump holding the account's full name",
+        "ok: deleted a menu dump holding the account's short name",
+        "ok: deleted a menu dump holding the computer's name",
+        "ok: the refusal doesn't print the account's full name",
+        "ok: the refusal doesn't print the account's short name",
+        "ok: the refusal doesn't print the computer's name",
+        "ok: refused a menu dump when no name can be read to check it against",
+        "ok: a clean menu read is kept as evidence",
+        "ok: a failed read left no menu dump",
+        "ok: an interrupted read left no menu dump",
+        "ok: a read holding a name left no menu dump",
+        "ok: the kept Info.plist says ~ for the home folder",
+    ]);
+}
+
+/// `stop` signals the app its run started and nothing else (a launch that
+/// died early used to leave run.env naming the script's own shell), and a
+/// launch that fails or is interrupted, before or after its app starts,
+/// leaves no marker, bundle, lock or app. One bundled run lives at a time
+/// across evidence dirs.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_verify_script_signals_and_leaves_only_its_own() {
+    has_lines(&[
+        "ok: stop left the shell of a run that never started its app running",
+        "ok: stop left a shell that run.env calls the app running",
+        "ok: a PID with another start time isn't the run's",
+        "ok: a run records when its process started",
+        "ok: a launch whose bundle wouldn't build left nothing behind",
+        "ok: a launch interrupted before its app started left nothing behind",
+        "ok: a launch with no window lister left nothing behind",
+        "ok: a launch interrupted after its app started left nothing behind",
+        "ok: refused a bundled launch beside a live one in another evidence dir",
+        "ok: took over a dead run's lock",
+        "ok: a run leaves another run's lock alone",
+        "ok: stop dropped its run's lock",
+    ]);
+}
