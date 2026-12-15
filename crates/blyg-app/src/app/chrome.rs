@@ -301,6 +301,7 @@ impl MainView {
                 .child(
                     crate::a11y::button("problems.open", "Open the config file")
                         .flex_none()
+                        .hit_tall(18.5)
                         .cursor_pointer()
                         .hover(|s| s.text_color(p.ink))
                         .on_click(cx.listener(|this, _, _, cx| this.open_config_file_now(cx)))
@@ -309,6 +310,8 @@ impl MainView {
                 .child(
                     crate::a11y::button("problems.dismiss", "Dismiss the config problems")
                         .flex_none()
+                        .hit_slop(6.5, 18.5)
+                        .text_center()
                         .cursor_pointer()
                         .hover(|s| s.text_color(p.ink))
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -442,6 +445,7 @@ impl MainView {
                     crate::a11y::button("status.sync", "Not connected: connect your blyg")
                         .debug_selector(|| "sync-status-connect".into())
                         .cursor_pointer()
+                        .hit_tall(18.5)
                         .hover(|s| s.text_color(p.ink).underline())
                         .tooltip(|_, cx| {
                             cx.new(|_| reading::Tip("Connect your blyg…".into())).into()

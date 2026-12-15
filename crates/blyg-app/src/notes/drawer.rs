@@ -1,6 +1,7 @@
 //! --- notes --- The drawer's `MainView` hooks, the drawer itself and its
 //! demo scenarios (`BLYGGER_DEMO=notes-…`).
 
+use crate::a11y::GrowHit as _;
 use crate::a11y::HitTarget as _;
 use std::time::Duration;
 
@@ -967,6 +968,7 @@ impl MainView {
                     )
                     .debug_selector(|| "notes-quote-selection".into())
                     .cursor_pointer()
+                    .hit_tall(18.)
                     .text_color(p.accent_text())
                     .hover(|s| s.underline())
                     .child(QUOTE_HINT.get())

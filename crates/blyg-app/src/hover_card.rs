@@ -774,7 +774,7 @@ impl MainView {
         let chip = |id: &'static str, label: String| {
             crate::a11y::button(id, label.clone())
                 .px(px(7.))
-                .py(px(1.))
+                .py(px(1.5))
                 .rounded(px(5.))
                 .border_1()
                 .border_color(p.line)

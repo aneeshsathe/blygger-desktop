@@ -22,6 +22,7 @@
 //! A child module of `app` (like the update notice) so it can use
 //! `MainView`'s toast.
 
+use crate::a11y::GrowHit as _;
 use gpui_kit::*;
 
 use super::MainView;
@@ -192,6 +193,7 @@ impl MainView {
                 .items_center()
                 .gap(px(6.))
                 .min_w_0()
+                .hit_tall(18.5) // it clips its link
                 .overflow_hidden()
                 .child(
                     div()
@@ -203,6 +205,7 @@ impl MainView {
                 .child(
                     crate::a11y::link("status.server-help", OUTDATED_LINK)
                         .cursor_pointer()
+                        .hit_tall(18.5)
                         .text_color(link)
                         .hover(|s| s.underline())
                         .child(OUTDATED_LINK)

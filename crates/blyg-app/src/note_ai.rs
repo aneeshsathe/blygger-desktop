@@ -397,6 +397,7 @@ impl MainView {
                     .debug_selector(|| "note-history".into())
                     .flex()
                     .items_center()
+                    .hit_tall(18.5)
                     .gap(px(4.))
                     .cursor_pointer()
                     .hover(|d| d.text_color(p.ink))

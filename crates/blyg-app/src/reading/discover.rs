@@ -339,6 +339,7 @@ impl MainView {
             .debug_selector(move || format!("discover-about-{row}"))
             .flex()
             .flex_wrap()
+            .gap_y(px(2.)) // what two wrapped links grow by
             .text_size(px(11.5))
             .text_color(p.muted);
         // `about_parts` gives the author first, then the client.

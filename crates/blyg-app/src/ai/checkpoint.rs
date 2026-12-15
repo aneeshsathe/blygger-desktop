@@ -296,7 +296,8 @@ impl MainView {
             .overflow_y_scroll()
             .flex()
             .flex_col()
-            .gap(px(3.)); // what two stacked links grow by
+            .gap(px(3.)) // what two stacked links grow by
+            .pb(px(2.)); // and room for the last one, or the list clips it
         for (scope, entries) in scopes {
             list = list.child(div().text_color(p.muted).child(read::scope_label(scope)));
             for (i, e) in entries.into_iter().enumerate() {

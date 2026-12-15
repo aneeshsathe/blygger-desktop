@@ -12,6 +12,7 @@
 //! words. The status bar's quiet "studio update" notice is here too
 //! (`render_studio_update_notice`), read every so often in the background.
 
+use crate::a11y::GrowHit as _;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -795,6 +796,7 @@ impl MainView {
                 .items_center()
                 .gap(px(6.))
                 .min_w_0()
+                .hit_tall(18.5) // it clips its link
                 .overflow_hidden()
                 .child(
                     div()
@@ -806,6 +808,7 @@ impl MainView {
                 .child(
                     crate::a11y::link("studio.update-link", "Studio release notes")
                         .cursor_pointer()
+                        .hit_tall(18.5)
                         .text_color(link)
                         .hover(|s| s.underline())
                         .child("Release notes")

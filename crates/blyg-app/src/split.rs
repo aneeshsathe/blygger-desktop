@@ -22,6 +22,7 @@
 //!
 //! A child module of `app`; hooks marked `// --- split ---`.
 
+use crate::a11y::HitTarget as _;
 use std::path::PathBuf;
 
 use blyg_core::ReadingItem;
@@ -537,7 +538,7 @@ impl MainView {
             )
             .child(
                 crate::a11y::action_button("split.close", "Close the split", "OpenBeside")
-                    .flex_none()
+                    .min_hit_target(7., 18.5)
                     .cursor_pointer()
                     .hover(|h| h.text_color(p.ink))
                     .child("×")

@@ -990,7 +990,10 @@ impl MainView {
                             )
                             .aria_description("Profile")
                             .cursor_pointer()
-                            .hit_tall(19.5)
+                            // Up only, so the dashed rule stays under the name.
+                            .min_h(px(crate::a11y::MIN_HIT))
+                            .pt(px(0.5))
+                            .mt(px(-0.5))
                             .text_color(p.ink)
                             .border_b_1()
                             .border_dashed()

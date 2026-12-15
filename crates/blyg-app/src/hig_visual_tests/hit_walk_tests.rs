@@ -474,14 +474,14 @@ fn sites_in(file: &str, src: &str, out: &mut BTreeMap<Site, String>) {
 fn first_arg(orig: &[char], code: &[char], open: usize) -> String {
     let mut depth = 0i32;
     let mut end = open + 1;
-    for i in open..code.len() {
-        match code[i] {
+    for (i, &c) in code.iter().enumerate().skip(open) {
+        match c {
             '(' | '[' | '{' => depth += 1,
             ')' | ']' | '}' => depth -= 1,
             _ => {}
         }
         end = i;
-        if depth == 0 || (depth == 1 && code[i] == ',') {
+        if depth == 0 || (depth == 1 && c == ',') {
             break;
         }
     }
