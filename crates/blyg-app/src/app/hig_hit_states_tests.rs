@@ -71,7 +71,7 @@ const STATES: &[(&str, &str, Act)] = &[
         |view, _, cx| demo(view, "settings-full", cx),
     ),
     ("tools menu", CONNECTED, |view, _, cx| {
-        title_menu(view, 1.5, "tb-more", cx)
+        title_menu(view, 1.25, "tb-more", cx)
     }),
     ("views menu", CONNECTED, |view, _, cx| {
         title_menu(view, 2., "view-menu", cx)
