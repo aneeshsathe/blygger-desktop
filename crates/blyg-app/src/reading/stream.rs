@@ -741,7 +741,9 @@ impl MainView {
             .child({
                 let k = key.clone();
                 let when = vm::when_label(r, self.now);
-                crate::a11y::link(super::ax_post("stream.date", &key), when.clone())
+                // Named with its post: every post has a date like it.
+                let name = format!("{when}: {}", crate::a11y::brief(&vm::post_title(r)));
+                crate::a11y::link(super::ax_post("stream.date", &key), name)
                     .aria_description(OPEN_ENTRY)
                     .debug_selector(move || format!("stream-date-{ix}"))
                     .cursor_pointer()
@@ -804,7 +806,8 @@ impl MainView {
             v.extend(self.render_blocks(&shown, r, &mut n, cx));
             // Selected, the action row has "Read more ⏎" instead.
             v.extend((!selected).then(|| {
-                crate::a11y::button(super::ax_post("stream.read-more", &key), "Read more")
+                let name = format!("Read more: {}", crate::a11y::brief(&words));
+                crate::a11y::button(super::ax_post("stream.read-more", &key), name)
                     .debug_selector(move || format!("stream-read-more-{ix}"))
                     .mt(px(2.))
                     .font_family(self.chrome())
@@ -954,7 +957,7 @@ impl MainView {
                             format_args!("{}-{}-{}-{which}", key.0, key.1, l.id),
                         );
                         match l.target.clone() {
-                            Some((o, i, v)) => crate::a11y::link(id, text.clone())
+                            Some((o, i, v)) => crate::a11y::link(id, vm::lineage_said(&text))
                                 .when(which == "rest", |d| d.ml(px(-4.)))
                                 .cursor_pointer()
                                 .hover(|s| s.text_color(p.accent_text()))

@@ -323,6 +323,8 @@ impl MainView {
     pub(crate) fn mention_reply_chip(
         &self,
         mention_id: &str,
+        // The row it's on, in words.
+        which: &str,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let m = self
@@ -337,9 +339,9 @@ impl MainView {
             crate::a11y::button(
                 SharedString::from(format!("mentions.reply-{mention_id}")),
                 if busy {
-                    "Looking for their post…"
+                    format!("Looking for their post: {which}")
                 } else {
-                    "Reply"
+                    format!("Reply: {which}")
                 },
             )
             .child(self.chip(

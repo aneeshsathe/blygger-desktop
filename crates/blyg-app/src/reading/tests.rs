@@ -167,7 +167,7 @@ fn others_posts_show_only_current_and_pinned_versions(cx: &mut TestAppContext) {
     // Rue's changelog has v1 📌, v2, v3 📌, v4, v5 (current).
     let pm = view.read_with(cx, |v, _| v.pill_model().unwrap());
     assert_eq!(pm.label, "v5 · current ▾");
-    let listed: Vec<&str> = pm.entries.iter().map(|(l, _, _)| l.as_str()).collect();
+    let listed: Vec<&str> = pm.entries.iter().map(|(l, ..)| l.as_str()).collect();
     assert_eq!(listed, ["v5 · current", "📌 v3", "📌 v1"]);
     assert_eq!(
         pm.actions,

@@ -322,6 +322,65 @@ fn the_old_names_are_caught() {
     assert!(faults(&two).is_empty(), "{:?}", faults(&two));
 }
 
+/// Drawn text as it is said.
+#[test]
+fn spoken_keeps_the_words_and_drops_the_marks() {
+    use crate::a11y::spoken;
+    for (drawn, said) in [
+        ("Kind: ◦ fragment", "Kind: fragment"),
+        ("Kind: ≡ thread", "Kind: thread"),
+        ("→ Notes", "Notes"),
+        ("⇊ Blyg to Background", "Blyg to Background"),
+        ("⤳ Add to trail", "Add to trail"),
+        ("+ Save", "Save"),
+        ("Hopper ›", "Hopper"),
+        ("📌 Pin v3…", "Pin v3…"),
+        ("v5 · current ▾", "v5, current"),
+        ("Settings › AI accounts…", "Settings, AI accounts…"),
+        ("Fragment ⇄ Thread", "Fragment or Thread"),
+        ("Last run: 10 Dec · run now", "Last run: 10 Dec, run now"),
+        (" · “Tide tables”", "“Tide tables”"),
+        ("Draft: ☑ on", "Draft: on"),
+        ("☑on", "on"),
+        // Words, their punctuation, sums and keys stay.
+        ("Subscribe…", "Subscribe…"),
+        ("C++ & C — “a”", "C++ & C — “a”"),
+        ("1 + 1", "1 + 1"),
+        ("Image · 640 × 480", "Image, 640 × 480"),
+        ("Publish \u{2318}\u{23CE}", "Publish \u{2318}\u{23CE}"),
+        // Nothing but marks: as it is.
+        ("▾", "▾"),
+    ] {
+        assert_eq!(spoken(drawn).as_ref(), said, "{drawn}");
+    }
+    // Saying it twice changes nothing.
+    assert_eq!(
+        spoken(spoken("📌 v3 · Dec 10 ▾")),
+        spoken("📌 v3 · Dec 10 ▾")
+    );
+}
+
+/// Which of many, in a few words.
+#[test]
+fn a_brief_title_is_its_first_words() {
+    use crate::a11y::brief;
+    assert_eq!(brief("On friction"), "On friction");
+    assert_eq!(
+        brief("Tide tables are a kind of promise the sea never signed."),
+        "Tide tables are a kind of promise the…"
+    );
+    assert_eq!(brief("  "), crate::a11y::UNTITLED);
+}
+
+/// The count's element: static text, its words the value, not live.
+#[test]
+fn text_is_static_and_not_live() {
+    let n = ax_node_of(&crate::a11y::text("x.count", "3 of 10 characters"));
+    assert_eq!(n.role(), gpui_kit::Role::Label);
+    assert_eq!(n.value(), Some("3 of 10 characters"));
+    assert_eq!((n.live(), n.author_id()), (None, Some("x.count")));
+}
+
 fn one(name: &str, cx: &mut TestAppContext) -> Value {
     play(name, cx).into_iter().next().expect("the main window")
 }

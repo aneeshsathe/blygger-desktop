@@ -1061,7 +1061,7 @@ impl MainView {
                     .child(
                         crate::a11y::link(
                             SharedString::from(format!("agentic.your-post-{si}-{lead_ix}")),
-                            YOUR_POST,
+                            format!("{YOUR_POST}: {}", crate::a11y::brief(&c.headline)),
                         )
                         .cursor_pointer()
                         .underline()
@@ -1149,20 +1149,23 @@ impl MainView {
         }) {
             d = d.child(
                 div().flex().pt(px(2.)).child(
-                    crate::a11y::button(format!("agentic.subscribe-{si}-{lead_ix}"), "Subscribe…")
-                        .shortcut_of("SubscribeToThisBlyg")
-                        .map(|d| {
-                            self.chip_on(d, format!("Subscribe…  {}", crate::keymap::hint("⇧⌘U")))
-                        })
-                        .debug_selector(|| "agentic-subscribe".into())
-                        .font_family(self.chrome())
-                        .text_size(px(11. * k))
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    crate::a11y::button(
+                        format!("agentic.subscribe-{si}-{lead_ix}"),
+                        format!("Subscribe to {}…", vm::host(&origin)),
+                    )
+                    .shortcut_of("SubscribeToThisBlyg")
+                    .map(|d| self.chip_on(d, format!("Subscribe…  {}", crate::keymap::hint("⇧⌘U"))))
+                    .debug_selector(|| "agentic-subscribe".into())
+                    .font_family(self.chrome())
+                    .text_size(px(11. * k))
+                    .cursor_pointer()
+                    .on_click(cx.listener(
+                        move |this, _: &ClickEvent, window, cx| {
                             cx.stop_propagation();
                             this.reading.agentic.select_outside(Some((si, lead_ix)));
                             this.subscribe_prefilled(origin.clone(), window, cx)
-                        })),
+                        },
+                    )),
                 ),
             );
         }

@@ -593,16 +593,19 @@ impl MainView {
                         };
                         match target {
                             None => div().id(el_id).map(sel).child(text).into_any_element(),
-                            Some((o, i, v)) => crate::a11y::link(el_id, text.clone())
-                                .map(sel)
-                                .cursor_pointer()
-                                .hover(|s| s.text_color(p.accent_text()))
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    // --- browse --- a step of the walk.
-                                    this.browse_follow(via, o.clone(), i.clone(), v, window, cx)
-                                }))
-                                .child(text)
-                                .into_any_element(),
+                            Some((o, i, v)) => crate::a11y::link(
+                                el_id,
+                                crate::app::reading::vm::lineage_said(&text),
+                            )
+                            .map(sel)
+                            .cursor_pointer()
+                            .hover(|s| s.text_color(p.accent_text()))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                // --- browse --- a step of the walk.
+                                this.browse_follow(via, o.clone(), i.clone(), v, window, cx)
+                            }))
+                            .child(text)
+                            .into_any_element(),
                         }
                     };
                     let post_id = format!("{id}-post");
