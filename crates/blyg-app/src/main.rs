@@ -435,6 +435,7 @@ fn main_opened(opened: Result<WindowHandle<MainView>, impl std::fmt::Display>, c
             if let Some(dir) = window_frame::data_dir(cx) {
                 window_frame::keep(handle.into(), dir, cx);
             }
+            let _ = handle.update(cx, |_, window, _| platform::answer_hit_tests(window));
             if no_activate() {
                 let _ = handle.update(cx, |_, window, _| order_front_regardless(window));
             }
