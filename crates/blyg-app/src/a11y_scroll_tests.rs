@@ -6,13 +6,15 @@
 #![cfg(debug_assertions)]
 
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 
 use gpui_kit::accesskit::Action;
 use gpui_kit::prelude::*;
 use gpui_kit::{Bounds, Context, Pixels, TestAppContext, VisualTestContext, Window, div, px, size};
 
+use crate::a11y::Scrolls as _;
 use crate::a11y_support_tests::*;
-use crate::hig_visual_tests::hit_walk_tests::{CONNECTED, demo, init, window};
+use crate::hig_visual_tests::hit_walk_tests::{CONNECTED, WALK, demo, init, window};
 use crate::test_wait::settle;
 
 // ------------------------------------------------------- a page of its own
@@ -108,21 +110,22 @@ fn a_press_on_a_hidden_control_never_lands_on_what_is_drawn_there(cx: &mut TestA
 }
 
 /// Each scroller around it moves, and no further than it takes: the list
-/// shows the control at its foot, then the page the list at its own.
+/// shows the control at its foot, then the page the list at its own. (A
+/// point further each, for a border.)
 #[gpui_kit::test]
 fn a_control_is_shown_through_every_scroller_around_it(cx: &mut TestAppContext) {
     let cx = page(false, cx);
     assert_eq!(at("t.deep", cx), (px(700.), px(720.)));
     ax_send(cx, "t.deep", Action::ScrollIntoView);
-    assert_eq!(at("t.deep", cx), (px(180.), px(200.)));
+    assert_eq!(at("t.deep", cx), (px(179.), px(199.)));
     assert_eq!(at("t.last", cx), (px(200.), px(220.)), "the list's foot");
     // Asked again, and for what shows already: nothing moves.
     ax_send(cx, "t.deep", Action::ScrollIntoView);
-    assert_eq!(at("t.deep", cx), (px(180.), px(200.)));
+    assert_eq!(at("t.deep", cx), (px(179.), px(199.)));
     // Back up: the page alone.
     ax_send(cx, "t.top", Action::ScrollIntoView);
     assert_eq!(at("t.top", cx), (px(0.), px(20.)));
-    assert_eq!(at("t.deep", cx), (px(380.), px(400.)));
+    assert_eq!(at("t.deep", cx), (px(379.), px(399.)));
     assert_eq!(pressed(), [""; 0]);
 }
 
@@ -210,4 +213,83 @@ fn the_readers_strips_show_their_controls(cx: &mut TestAppContext) {
     assert!(!shows(id, scroller, cx));
     ax_send(cx, id, Action::ScrollIntoView);
     assert!(shows(id, scroller, cx));
+}
+
+// ------------------------------------------------ every scene, every window
+
+/// What offers `action` in the window of `cx`, by element.
+fn offering(action: &str, cx: &mut VisualTestContext) -> BTreeSet<String> {
+    let t = ax_tree(cx);
+    let nodes = t["nodes"].as_object().expect("nodes").values();
+    let offers = |n: &&serde_json::Value| {
+        let does = n["aria"]["on_action"].as_array().into_iter().flatten();
+        does.into_iter().any(|a| a == action)
+    };
+    nodes
+        .filter(offers)
+        .map(|n| n["element_id"].to_string())
+        .collect()
+}
+
+/// Takes its press as the button goes down, which GPUI offers no press for.
+const ON_THE_WAY_DOWN: &str = "publish.privately";
+
+/// A control offers a press if a click on it does something, and only then;
+/// and every window's controls can be scrolled to.
+fn presses_are_the_clicks(scenes: &[&str], cx: &mut TestAppContext) {
+    let mut wrong = BTreeSet::new();
+    for scene in scenes {
+        let (fake, prefs) = init(CONNECTED, cx);
+        let (view, cx) = window(fake.clone(), Some(fake), prefs, cx);
+        demo(&view, scene, cx);
+        drop(view);
+        for w in cx.update(|_, cx| cx.windows()) {
+            let cx = &mut VisualTestContext::from_window(w, cx);
+            let offered = offering("Click", cx);
+            let clicked = crate::a11y::unanswered(|| offering("Click", cx));
+            for id in offered.symmetric_difference(&clicked) {
+                if id.contains(ON_THE_WAY_DOWN) && offered.contains(id) {
+                    continue;
+                }
+                let what = match offered.contains(id) {
+                    true => "offers a press it hasn't",
+                    false => "doesn't offer its press",
+                };
+                wrong.insert(format!("{id} {what} ({scene})"));
+            }
+            for id in offered.difference(&offering("ScrollIntoView", cx)) {
+                wrong.insert(format!("{id} can't be scrolled to ({scene})"));
+            }
+        }
+        let app: &mut TestAppContext = cx;
+        app.update(|cx| {
+            for w in cx.windows() {
+                w.update(cx, |_, window, _| window.remove_window())
+                    .expect("the window closes");
+            }
+        });
+        cx.run_until_parked();
+    }
+    let wrong: Vec<_> = wrong.into_iter().collect();
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[gpui_kit::test]
+fn presses_are_the_clicks_writing(cx: &mut TestAppContext) {
+    presses_are_the_clicks(WALK[0], cx);
+}
+
+#[gpui_kit::test]
+fn presses_are_the_clicks_reading(cx: &mut TestAppContext) {
+    presses_are_the_clicks(WALK[1], cx);
+}
+
+#[gpui_kit::test]
+fn presses_are_the_clicks_blyg(cx: &mut TestAppContext) {
+    presses_are_the_clicks(WALK[2], cx);
+}
+
+#[gpui_kit::test]
+fn presses_are_the_clicks_tours(cx: &mut TestAppContext) {
+    presses_are_the_clicks(WALK[3], cx);
 }

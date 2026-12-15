@@ -277,8 +277,7 @@ fn a_subscription_can_say_never_and_no_page_falls_back(cx: &mut TestAppContext) 
 
 /// The docked chrome in the tree (HIG 01:A2): a toolbar named for the
 /// page, its glyph buttons named in words, the shield a toggle. (Back's
-/// disabled flag isn't in the tree's JSON; the test above checks its
-/// guard: a click with nothing to go back to does nothing.)
+/// disabled flag isn't in the tree's JSON; that it offers no press is.)
 #[cfg(debug_assertions)]
 #[gpui_kit::test]
 fn the_docked_chrome_is_a_named_toolbar(cx: &mut TestAppContext) {
@@ -305,7 +304,9 @@ fn the_docked_chrome_is_a_named_toolbar(cx: &mut TestAppContext) {
             .iter()
             .find(|(_, b)| name.split('|').any(|n| b["label"] == n))
             .unwrap_or_else(|| panic!("{name}: {names:?}"));
-        assert!(ax_pressable(b), "{name}");
+        // Nowhere to go back or forward to yet, so those offer no press.
+        let can = !matches!(name, "Back" | "Forward");
+        assert_eq!(ax_pressable(b), can, "{name}");
     }
     let shield = ax(&t, "site-view.shield");
     assert_eq!(shield["label"], "Content blocking");
