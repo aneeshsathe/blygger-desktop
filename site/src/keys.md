@@ -45,6 +45,22 @@ menus and toolbar buttons.
 
 {{#include generated/keybindings.md}}
 
+## Moving between the panes
+
+⇥ goes to the next pane or field and ⇧⇥ to the previous one, round and round.
+A ring in the accent colour shows the pane that has the keys; a click doesn't
+show one.
+
+| Screen | ⇥ goes round |
+|---|---|
+| Posts | the search, the posts list, the editor |
+| The Reader | the sources, the reading list, the open post, the compose box |
+
+In the posts list, ↑ / ↓ move the selection, ⏎ opens the post and esc goes back
+to the search. The editor keeps ⇥ for a tab character: ⌃⇥ and ⌃⇧⇥ (Ctrl+Tab and
+Ctrl+Shift+Tab on Windows) leave it. A sheet keeps ⇥ inside itself, and ⇥ does
+nothing while a menu is open over the pane.
+
 ## Keys in context
 
 These belong to one screen or sheet, so they aren't in the table above.

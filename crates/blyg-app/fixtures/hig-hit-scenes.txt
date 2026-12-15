@@ -196,6 +196,8 @@ tut-hopper-several+ | covered by tut-cross-post+, rd-hopper-picker
 tut-hoppers | covered by tut-cross-post+
 tut-hoppers+ | covered by tut-cross-post+, rd-hopper-picker
 tut-hover-cards | covered by tut-quiet-writing
+tut-interface-size | covered by tut-consent
+tut-interface-size+ | covered by settings-full, tut-quiet-writing
 tut-kinds | covered by tut-quiet-writing
 tut-lineage | covered by tut-ring+
 tut-lineage-writing | covered by tut-quiet-writing

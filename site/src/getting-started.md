@@ -148,8 +148,9 @@ A quiet **toolbar** in the title bar has New, Make draft, Publish, the three
 views (Write, Preview, Full editor), Versions, Generate, Delete or Withdraw,
 and Quick capture. Every tooltip shows the shortcut, so the buttons teach the
 keys, and a greyed-out button says why ("Too long for a fragment. ⌘T makes it
-a thread"). Narrow windows get icons only. `show-buttons = false` (or
-Settings, ⌘,) gives the keyboard-only window.
+a thread"). Narrow windows get icons only, and where even those don't fit, the
+last buttons go into a **»** menu. `show-buttons = false` (or Settings, ⌘,)
+gives the keyboard-only window.
 
 | | |
 |---|---|
@@ -157,6 +158,12 @@ Settings, ⌘,) gives the keyboard-only window.
 
 ⌘R switches to [reading](reading.md), and ⌘R again comes back to your posts.
 Every shortcut is listed in [Keyboard shortcuts](keys.md).
+
+The window reopens where you left it, at the same size and on the same display
+(the main one, if that display is gone). It starts on Reading, whatever you had
+open. On a Mac, ⌘W closes it and leaves Burrow running: a click on the Dock
+icon opens it again, and the icon's menu (right-click) has New Post, Quick
+Capture, Reading and Check All Feeds Now.
 
 ## Settings
 
@@ -184,6 +191,48 @@ the top of Settings take it on. A click or ⏎ keeps it; esc puts yours back
 (see [Themes](themes.md#choosing-a-theme)).
 
 ![Settings](screenshots/settings.png)
+
+## Accessibility
+
+**Larger text.** Settings › INTERFACE SIZE goes to 200%, and Writing size to
+38 px (see [Settings](#settings)). At the largest interface sizes, the words in
+the lineage and neighbourhood drawings may not fit their shapes.
+
+**The keyboard.** ⇥ and ⇧⇥ go round the window's panes and fields, and a ring
+shows the pane that has the keys. The editor keeps ⇥ for a tab character; ⌃⇥
+and ⌃⇧⇥ leave it. A sheet keeps ⇥ inside itself until it closes. See
+[Moving between the panes](keys.md#moving-between-the-panes).
+
+**Screen readers.** Buttons, lists, tabs, sheets and fields have names and
+roles for VoiceOver on a Mac and Narrator on Windows. In Reading, a post's
+headings, text, quotes, links and pictures (by their description) are read in
+order. Publishing, failures, notices and going offline or coming back are
+announced, and so is the row ↑/↓ reach while the keyboard is in a search field.
+Some things don't work yet:
+
+- Writing with a screen reader hasn't been tried. The editor gives VoiceOver its
+  text and caret, but how well writing that way works isn't known.
+- On a Mac, VoiceOver can't read web pages inside Burrow: the browser pane, a
+  post on its author's site, the editor's preview.
+- In the quote picker (⌘K), ↑ and ↓ don't say which post they reach.
+- Keys aren't announced with the buttons that have them.
+
+Most of this has been checked by automated tests, and Narrator hasn't been
+tried. [Reports](faq.md#how-do-i-report-a-bug) of what doesn't work are
+welcome.
+
+**Display settings.** Burrow follows these settings of your system, and
+notices a change without a restart:
+
+| macOS (System Settings › Accessibility) | Windows | In Burrow |
+|---|---|---|
+| Increase Contrast | A contrast theme | Stronger text, lines and edges, and no ornaments, in every theme |
+| Reduce Transparency | Transparency effects, off | Sheets, menus and notices are solid |
+| Differentiate Without Colour | (none) | Unread and edited marks have different shapes |
+| Reduce Motion | (not read yet) | Things fade or hold still instead of sliding |
+
+The accent colour follows your system too, in the plain themes (see
+[The accent colour](themes.md#the-accent-colour)).
 
 ## Offline, and conflicts
 

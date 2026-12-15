@@ -194,6 +194,9 @@ pub enum Key {
     /// its stream card (`p` or a click), or a part of it is open.
     Parts,
     // --- 0.16.0 ---
+    // --- 0.35.0 ---
+    /// Settings is open (⌘,).
+    Settings,
     /// The sample conflict was answered: its post is no longer in conflict
     /// (1, 2 or 3 on the sheet).
     ConflictAnswered,
@@ -2164,6 +2167,27 @@ pub const STEPS: &[Step] = &[
         stay: true,
     },
     // --- end side dock ---
+    // --- 0.35.0 --- the interface's own size, beside the writing's.
+    Step {
+        id: "interface-size",
+        since: "0.35.0",
+        title: ui_text("Larger text, all over"),
+        caption: ui_text(
+            "Press ⌘, for Settings, which has two sizes now. “INTERFACE SIZE” is the toolbar, \
+             the lists, the sheets and Settings itself, from 100% to 200%. “WRITING SIZE” is \
+             the posts you write and read, which View › Bigger and Smaller still change. A \
+             click on a size keeps it, after the tour too; 100% is the usual size. Under them, \
+             THEME has two new looks, Mac Light and Mac Dark.",
+        ),
+        keys: &[Key::Settings],
+        key_label: ui_text("⌘,"),
+        region: Region::Whole,
+        button: None,
+        setup: Setup::Posts,
+        pause_ms: 1600,
+        settle: false,
+        stay: true,
+    },
     // --- tours --- the end cards: no key, only Next (and the chooser).
     Step {
         id: QUICK_END,
@@ -2377,7 +2401,7 @@ pub const TOURS: &[Tour] = &[
     Tour {
         id: "workspace",
         title: "Workspace",
-        blurb: "Palette, focus, split, dock.",
+        blurb: "Palette, focus, split, dock, text size.",
         steps: &[
             "palette",
             "focus",
@@ -2385,6 +2409,7 @@ pub const TOURS: &[Tour] = &[
             "split-view",
             "nearby",
             "side-dock",
+            "interface-size", // --- 0.35.0 ---
         ],
     },
 ];
@@ -2538,6 +2563,7 @@ mod tests {
             Key::Tangle,   // --- 0.27.0 ---
             Key::Formula,
             Key::FormatRow, // --- 0.33.0 ---
+            Key::Settings,  // --- 0.35.0 ---
             Key::Parts,
         ] {
             assert!(STEPS.iter().any(|s| s.accepts(k)), "{k:?} isn't taught");

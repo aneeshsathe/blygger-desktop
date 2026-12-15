@@ -781,6 +781,7 @@ impl MainView {
             (Key::Focus, self.focus_on()),
             (Key::Serendipity, self.serendipity_shown(cx)),
             (Key::QuietWriting, crate::app::quiet::on(cx)), // --- 0.26.0 ---
+            (Key::Settings, self.sheet.is::<crate::app::SettingsSheet>()), // --- 0.35.0 ---
             // --- 0.27.0 --- the sample thread's parts listed, or one open.
             (
                 Key::Parts,
@@ -1584,6 +1585,7 @@ impl MainView {
             "quiet-writing" => {
                 self.set_quiet_writing(true, cx);
             } // --- 0.26.0 ---
+            "interface-size" => self.open_settings(&crate::app::OpenSettings, window, cx), // --- 0.35.0 ---
             "more-menu" => self.tutorial_open_more(cx),
             // --- 0.27.0 --- the publish sheet, then its ⏎: the confirm step.
             "tangle" => {
@@ -2047,7 +2049,8 @@ impl MainView {
         // ("⌥" at a line's end, "⌘U" on the next).
         let caption = keep_chords_together(&caption);
         let corner = {
-            let lineage = self.lineage_open() || step.region == Region::QuietSetting;
+            // Bottom right too over Settings, whose rows start at the left.
+            let lineage = self.lineage_open() || self.sheet.is::<crate::app::SettingsSheet>();
             let vp = window.viewport_size();
             let (w, h) = (f32::from(vp.width), f32::from(vp.height));
             // A web view (the reader, the browser pane, the preview) draws
@@ -2817,6 +2820,7 @@ pub(crate) const DEMO_ACTS: &[&str] = &[
     "agentic-edition",
     "discover",
     "quiet-writing",
+    "interface-size", // --- 0.35.0 ---
     "more-menu",
     "tangle",
     "maths",
