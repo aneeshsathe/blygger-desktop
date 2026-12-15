@@ -20,6 +20,7 @@ pub mod runner;
 mod tests;
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -845,7 +846,7 @@ impl MainView {
                 div()
                     .mb(px(6.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(13.))
+                    .ui_text(TextSize::Body)
                     .child(info.title.clone()),
             )
             .child(
@@ -893,13 +894,13 @@ impl MainView {
                     .h(px(150.))
                     .px(px(10.))
                     .py(px(8.))
-                    .text_size(px(14.))
+                    .ui_text(TextSize::Emphasis)
                     .child(Textarea::new(&s.editor)),
             )
             .child(
                 div()
                     .mt(px(4.))
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .text_color(p.muted)
                     .child(format!("{chars} characters")),
             )
@@ -959,7 +960,7 @@ impl MainView {
                 div()
                     .mb(px(6.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(13.))
+                    .ui_text(TextSize::Body)
                     .child(format!("Post this to {}?", info.site)),
             )
             .child(
@@ -1121,7 +1122,7 @@ fn sheet_key_in<E: Styled + ParentElement>(
                 .flex()
                 .justify_center()
                 .font_weight(FontWeight::MEDIUM)
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .child(k),
         )
         .child(label)

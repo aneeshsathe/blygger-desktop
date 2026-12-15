@@ -10,6 +10,7 @@ use gpui_kit::base::input::InputEditorStyle;
 use gpui_kit::{BoxShadow, Hsla, Styled, black, point, px, white};
 
 use crate::theme::{Palette, Theme, contrast, mix};
+use crate::type_scale::{TextSize, UiText as _};
 
 /// Body text.
 pub const TEXT: f32 = 4.5;
@@ -95,8 +96,8 @@ impl Palette {
     }
 
     /// The focused row in the sidebar's Sources list, for a theme without
-    /// a `row.selected` ornament: a wash of the accent on the ground, with
-    /// the ground's own text on it.
+    /// a `row.selected` ornament: a wash of the accent on the ground
+    /// ([`Palette::wash_depth`]), with the ground's own text on it.
     pub fn focus_wash(&self) -> Hsla {
         let wash = mix(
             self.bg,
@@ -104,7 +105,7 @@ impl Palette {
                 a: 1.0,
                 ..self.accent
             },
-            0.12,
+            self.wash_depth(0.12),
         );
         if self.increased {
             crate::theme::ground_for(wash, crate::theme::IC_TEXT + 0.5)
@@ -206,6 +207,19 @@ impl Palette {
         crate::a11y_display::surface(self.ink.opacity(0.1), self.bar)
     }
 
+    /// Whether an unread mark (the accent) could be taken for an edited one
+    /// (`edited`): an accent that isn't the theme's own (its own was chosen
+    /// beside its marks) and is within 30° of `edited`'s hue, or so grey
+    /// that it looks like secondary text. The two marks then take shapes
+    /// (`ax_marks::unread_shape`); the accent keeps its hue.
+    pub fn marks_alike(&self) -> bool {
+        let rgb = self.accent.to_rgb();
+        let most = rgb.r.max(rgb.g).max(rgb.b);
+        let chroma = most - rgb.r.min(rgb.g).min(rgb.b);
+        let apart = (self.accent.h - self.edited.h).abs();
+        self.accented && (chroma < 0.1 || apart.min(1. - apart) < 30. / 360.)
+    }
+
     /// The text caret: the accent when it shows on the page, else ink.
     pub fn caret(&self) -> Hsla {
         if contrast(self.accent, self.bg) >= MARK {
@@ -288,7 +302,7 @@ pub fn more_below(scroll: &gpui_kit::ScrollHandle, p: &Palette) -> Option<gpui_k
                     .bg(p.bg)
                     .border_1()
                     .border_color(p.line)
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .text_color(p.muted)
                     .child("↓ more below"),
             )

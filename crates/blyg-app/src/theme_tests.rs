@@ -232,3 +232,96 @@ fn a_display_settings_change_reaches_the_window(cx: &mut TestAppContext) {
         assert_eq!(v.palette, crate::theme::builtins().get("kumiko").palette);
     });
 }
+
+/// HIG 03:M-H: the system's accent reaches the main window when it changes
+/// (`Changed`, as `a11y_display::watch` sets it), in Paper, which follows
+/// it, and back to Paper's own red when the system goes to multicolour.
+#[gpui_kit::test]
+fn a_system_accent_change_reaches_the_window(cx: &mut TestAppContext) {
+    use crate::a11y_display::{Changed, Display, force};
+    use crate::system_accent::SystemAccent;
+    let _off = force(Display::default());
+    let (view, cx) = setup(cx, "theme = light\n", None);
+    cx.update(|w, _| w.activate_window());
+    frame(cx);
+    let own = crate::theme::builtins().get("light").palette;
+    view.read_with(cx, |v, _| assert_eq!(v.palette, own));
+    let purple = blyg_core::config::theme::Rgba(0x953d96ff);
+    let on = force(Display {
+        accent: Some(SystemAccent::same(purple)),
+        ..Display::default()
+    });
+    cx.update(|_, cx| cx.set_global(Changed));
+    frame(cx);
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.palette.accent, crate::theme::hsla(purple));
+        assert_eq!(v.palette.bg, own.bg, "only the accent");
+    });
+    drop(on);
+    cx.update(|_, cx| cx.set_global(Changed));
+    frame(cx);
+    view.read_with(cx, |v, _| assert_eq!(v.palette, own, "and back"));
+}
+
+/// HIG 03:M-H: with a blue accent (macOS's and Windows' default) a post's
+/// unpublished-edits dot, blue in Paper, is drawn as its Differentiate
+/// Without Colour shape, so it isn't taken for an unread dot; with a red
+/// one it's the plain dot.
+#[gpui_kit::test]
+fn a_blue_accent_gives_the_edited_mark_its_shape(cx: &mut TestAppContext) {
+    use crate::a11y_display::{Changed, Display, force};
+    use crate::system_accent::SystemAccent;
+    let with = |accent: u32| {
+        let a = blyg_core::config::theme::Rgba(accent);
+        force(Display {
+            accent: Some(SystemAccent::same(a)),
+            ..Display::default()
+        })
+    };
+    let _red = with(0xe0383eff);
+    let (view, cx) = setup(
+        cx,
+        "blyg-url = https://blyg.example.com\ntheme = light\n",
+        None,
+    );
+    frame(cx);
+    // A published post, edited since.
+    let id = blyg_core::LocalId("01J9PX1".into());
+    view.update_in(cx, |v, window, cx| {
+        v.open(&id, window, cx);
+        v.editor.update(cx, |s, cx| s.focus(window, cx));
+    });
+    cx.run_until_parked();
+    cx.simulate_input("So ");
+    crate::test_wait::settle(cx);
+    let edited = view.read_with(cx, |v, _| {
+        let item = v.backend.item(&id).expect("held");
+        crate::vm::has_unpublished_edits(&item)
+    });
+    assert!(edited);
+    let shape = crate::ax_marks::DotShape::Centre.selector();
+    frame(cx);
+    assert!(cx.debug_bounds(shape).is_none(), "red: the plain dot");
+    let _blue = with(0x007affff);
+    cx.update(|_, cx| cx.set_global(Changed));
+    frame(cx);
+    assert!(cx.debug_bounds(shape).is_some(), "blue: its shape");
+}
+
+/// An accent set in the config file wins over the system's.
+#[gpui_kit::test]
+fn the_configs_accent_wins_in_the_window(cx: &mut TestAppContext) {
+    use crate::a11y_display::{Display, force};
+    use crate::system_accent::SystemAccent;
+    use blyg_core::config::theme::Rgba;
+    let _on = force(Display {
+        accent: Some(SystemAccent::same(Rgba(0x953d96ff))),
+        ..Display::default()
+    });
+    let (view, cx) = setup(cx, "theme = light\ncolor-accent = #225533\n", None);
+    cx.update(|w, _| w.activate_window());
+    frame(cx);
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.palette.accent, crate::theme::hsla(Rgba(0x225533ff)));
+    });
+}

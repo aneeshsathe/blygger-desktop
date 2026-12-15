@@ -20,6 +20,7 @@ use gpui_kit::*;
 use super::text::{in_code_fence, in_inline_code};
 use crate::a11y::A11y as _;
 use crate::theme::Palette;
+use crate::type_scale::{TextSize, UiText as _};
 
 /// What the picker inserts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -334,7 +335,7 @@ pub fn filter_row(p: Palette, f: &Filters, subs: &[(SubId, String)], set: OnFilt
         .flex_wrap()
         .items_center()
         .gap(px(5.))
-        .text_size(px(11.));
+        .ui_text(TextSize::Small);
     let mut sources = crate::a11y::radio_group("picker.source", "Source")
         .flex()
         .items_center()
@@ -510,7 +511,7 @@ pub fn rows(
             }))
             .children(links_as.map(|l| {
                 div()
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .text_color(p.muted)
                     .italic()
                     .truncate()
@@ -521,7 +522,7 @@ pub fn rows(
                 let b = row_blocks(r);
                 if b.is_empty() {
                     return div()
-                        .text_size(px(11.5))
+                        .ui_text(TextSize::Label)
                         .text_color(p.muted)
                         .truncate()
                         .child(e);
@@ -530,7 +531,7 @@ pub fn rows(
             }))
             .child(
                 div()
-                    .text_size(px(10.5))
+                    .ui_text(TextSize::CaptionLarge)
                     .text_color(p.muted)
                     .truncate()
                     .child(meta(r, now)),
@@ -688,7 +689,7 @@ pub fn tab_row(p: Palette, tabs: &[PickerTab], on: Option<usize>, set: OnTab) ->
         .flex_wrap()
         .items_center()
         .gap(px(5.))
-        .text_size(px(11.));
+        .ui_text(TextSize::Small);
     let n = tabs.len() + 1;
     let items = set.clone();
     row = row.child(
@@ -736,7 +737,7 @@ pub fn tab_rows(p: Palette, rows: &[PickerResult], sel: usize, pick: OnPick) -> 
             .child(div().truncate().child(r.excerpt.clone()))
             .children(r.meta.clone().map(|m| {
                 div()
-                    .text_size(px(10.5))
+                    .ui_text(TextSize::CaptionLarge)
                     .text_color(p.muted)
                     .truncate()
                     .child(m)

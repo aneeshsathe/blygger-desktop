@@ -15,6 +15,7 @@
 //! - The search (⌘F, `/`) filters the stream like the list.
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -360,7 +361,7 @@ impl MainView {
             .rounded(px(self.theme.corner(7.)))
             .bg(p.well())
             .font_family(self.chrome())
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .font_weight(FontWeight::MEDIUM)
             .children(ReadMode::ALL.map(seg))
             .into_any_element()
@@ -617,7 +618,7 @@ impl MainView {
                         div()
                             .id("reading-no-match")
                             .p(px(16.))
-                            .text_size(px(13.))
+                            .ui_text(TextSize::Body)
                             .text_color(p.ink)
                             .child(vm::no_match(&self.reading.query)),
                     )
@@ -666,7 +667,7 @@ impl MainView {
                         .rounded(px(self.theme.corner(5.)))
                         .cursor_pointer()
                         .font_family(self.chrome())
-                        .text_size(px(11.))
+                        .ui_text(TextSize::Small)
                         .text_color(p.muted)
                         .hover(|s| s.text_color(p.ink).bg(p.sel))
                         .child("✕ esc")
@@ -717,7 +718,7 @@ impl MainView {
             .items_center()
             .gap(px(6.))
             .font_family(self.chrome())
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .text_color(p.muted)
             .child(
                 crate::a11y::link(super::ax_post("stream.author", &key), name.clone())
@@ -744,7 +745,9 @@ impl MainView {
             .child({
                 let k = key.clone();
                 let when = vm::when_label(r, self.now);
-                crate::a11y::link(super::ax_post("stream.date", &key), when.clone())
+                // Named with its post: every post has a date like it.
+                let name = format!("{when}: {}", crate::a11y::brief(&vm::post_title(r)));
+                crate::a11y::link(super::ax_post("stream.date", &key), name)
                     .aria_description(OPEN_ENTRY)
                     .debug_selector(move || format!("stream-date-{ix}"))
                     .cursor_pointer()
@@ -799,7 +802,7 @@ impl MainView {
             );
             let mut v = vec![
                 div()
-                    .text_size(px(text_px + 3.))
+                    .content_text(text_px + 3.)
                     .font_weight(FontWeight::SEMIBOLD)
                     .line_height(relative(1.3))
                     .child(heading)
@@ -808,12 +811,13 @@ impl MainView {
             v.extend(self.render_blocks(&shown, r, &mut n, cx));
             // Selected, the action row has "Read more ⏎" instead.
             v.extend((!selected).then(|| {
-                crate::a11y::button(super::ax_post("stream.read-more", &key), "Read more")
+                let name = format!("Read more: {}", crate::a11y::brief(&words));
+                crate::a11y::button(super::ax_post("stream.read-more", &key), name)
                     .debug_selector(move || format!("stream-read-more-{ix}"))
                     .hit_tall(18.)
                     .mt(px(1.)) // 2, less what it grew
                     .font_family(self.chrome())
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(p.accent_text())
                     .cursor_pointer()
@@ -894,7 +898,7 @@ impl MainView {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .child(self.read_marker(p.accent, edited)),
             )
         })
@@ -916,7 +920,7 @@ impl MainView {
                         .flex_col()
                         .gap(px(8.))
                         .font_family(body_font.clone())
-                        .text_size(px(text_px))
+                        .content_text(text_px)
                         .line_height(relative(1.5))
                         .text_color(p.ink)
                         .children(body),
@@ -946,7 +950,7 @@ impl MainView {
                 .flex_wrap()
                 .gap(px(12.))
                 .font_family(self.chrome())
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .children(parts.into_iter().map(|l| {
                     let url = l.url.clone();
@@ -959,17 +963,19 @@ impl MainView {
                             format_args!("{}-{}-{}-{which}", key.0, key.1, l.id),
                         );
                         match l.target.clone() {
-                            Some((o, i, v)) => crate::a11y::link(id, text.clone())
-                                .when(which == "rest", |d| d.ml(px(-4.)))
-                                .cursor_pointer()
-                                .hit_tall(19.5)
-                                .hover(|s| s.text_color(p.accent_text()))
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    cx.stop_propagation();
-                                    this.open_original(o.clone(), i.clone(), v, window, cx)
-                                }))
-                                .child(text)
-                                .into_any_element(),
+                            Some((o, i, v)) => {
+                                crate::a11y::link(id, super::lineage_vm::lineage_said(&text))
+                                    .when(which == "rest", |d| d.ml(px(-4.)))
+                                    .cursor_pointer()
+                                    .hit_tall(19.5)
+                                    .hover(|s| s.text_color(p.accent_text()))
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        cx.stop_propagation();
+                                        this.open_original(o.clone(), i.clone(), v, window, cx)
+                                    }))
+                                    .child(text)
+                                    .into_any_element()
+                            }
                             None => div()
                                 .when(which == "rest", |d| d.ml(px(-4.)))
                                 .child(text)
@@ -1288,11 +1294,11 @@ impl MainView {
             Block::Para(spans) => self.render_spans(spans, post, n, None, cx),
             Block::Heading(level, spans) => div()
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_size(px(match level {
+                .content_text(match level {
                     1 => 21.,
                     2 => 18.5,
                     _ => 16.5,
-                }))
+                })
                 .line_height(relative(1.3))
                 .child(self.render_spans(spans, post, n, None, cx))
                 .into_any_element(),
@@ -1347,7 +1353,7 @@ impl MainView {
                 .rounded(px(self.theme.corner(6.)))
                 .bg(p.sel)
                 .font_family("Menlo")
-                .text_size(px(12.5))
+                .ui_text(TextSize::CalloutLarge)
                 .line_height(relative(1.45))
                 .child(code.clone())
                 .into_any_element(),
@@ -1516,7 +1522,7 @@ impl MainView {
                 .into_any_element()
         };
         match size {
-            Some(s) => div().text_size(px(s)).child(el).into_any_element(),
+            Some(s) => div().content_text(s).child(el).into_any_element(),
             None => el,
         }
     }
@@ -1592,7 +1598,7 @@ impl MainView {
         .flex()
         .flex_col()
         .gap(px(6.))
-        .text_size(px((self.prefs.font_size * 15.0 / 19.0).round().max(10.)))
+        .content_text((self.prefs.font_size * 15.0 / 19.0).round())
         .cursor_pointer()
         // --- quote targets --- the quoted text opens the original (at
         // the quoted version); the footer's name, the profile.
@@ -1610,7 +1616,7 @@ impl MainView {
                 .flex_wrap()
                 .gap(px(4.))
                 .font_family(self.chrome())
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .text_color(p.muted)
                 .child("quoted from")
                 .child(
@@ -1691,7 +1697,7 @@ fn badge(p: crate::theme::Palette, s: String) -> Div {
     div()
         .px(px(6.))
         .rounded_full()
-        .text_size(px(10.5))
+        .ui_text(TextSize::CaptionLarge)
         .text_color(fg)
         .bg(bg)
         .child(s)
@@ -1708,7 +1714,7 @@ fn placeholder(p: crate::theme::Palette, label: String) -> AnyElement {
                 .border_1()
                 .border_color(p.line)
                 .font_family("Inter")
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .child(label),
         )

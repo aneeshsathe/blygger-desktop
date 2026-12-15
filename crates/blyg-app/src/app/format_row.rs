@@ -16,6 +16,7 @@ use super::text::{
     task_edit,
 };
 use super::*;
+use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(
     blygger,
@@ -75,6 +76,17 @@ struct Tool {
     tip: &'static str,
     style: Glyph,
     action: fn() -> Box<dyn Action>,
+}
+
+impl Tool {
+    /// Its name to a screen reader: the three sizes of an image share a
+    /// label, so each says its own.
+    fn name(&self) -> String {
+        match self.id.strip_prefix("image-") {
+            Some(size) => format!("{}: {size}", self.label),
+            None => self.label.to_string(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -332,9 +344,7 @@ impl MainView {
         if !self.format_row_open() {
             return Vec::new();
         }
-        let mut v: Vec<String> = TOOLS.iter().map(|t| t.label.to_string()).collect();
-        v.dedup();
-        v
+        TOOLS.iter().map(Tool::name).collect()
     }
 
     /// The strip at the top of the editor: the row when open, and the *Aa*
@@ -375,7 +385,7 @@ impl MainView {
             let make = t.action;
             let id = t.id;
             let tip = tool_tip(t);
-            crate::a11y::button(ElementId::Name(format!("format.{id}").into()), t.label)
+            crate::a11y::button(ElementId::Name(format!("format.{id}").into()), t.name())
                 .map(|d| button(d, tip))
                 .debug_selector(move || format!("fmt-{id}"))
                 .child(glyph)
@@ -415,7 +425,7 @@ impl MainView {
                 .pt(px(6.))
                 .pb(px(2.))
                 .font_family(self.chrome())
-                .text_size(px(12.5))
+                .ui_text(TextSize::CalloutLarge)
                 .when(open, |d| {
                     d.border_b_1().border_color(p.line).children(tools)
                 })

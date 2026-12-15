@@ -24,6 +24,7 @@
 //! takes it out; esc closes. A blyg without a dictionary (its capabilities
 //! don't list `getDictionary`) says so.
 
+use crate::type_scale::TextSize;
 use std::time::{Duration, Instant};
 
 use blyg_core::Backend;
@@ -425,7 +426,7 @@ impl MainView {
         let theme = &*self.theme;
         let muted = |t: String| {
             div()
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .line_height(relative(1.45))
                 .child(t)
@@ -447,7 +448,7 @@ impl MainView {
             .child(
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(13.))
+                    .ui_text(TextSize::Body)
                     .child("Your blyg's dictionary"),
             )
             .child(muted(INTRO.into()));
@@ -488,7 +489,7 @@ impl MainView {
                 crate::theme_ext::field_box(div(), theme)
                     .px(px(10.))
                     .py(px(6.))
-                    .text_size(px(13.))
+                    .ui_text(TextSize::Body)
                     .child(gpui_kit::base::input::Input::new(&s.add)),
             )
         } else {
@@ -523,7 +524,7 @@ impl MainView {
                 .child(
                     div()
                         .flex_1()
-                        .text_size(px(13.))
+                        .ui_text(TextSize::Body)
                         .text_color(if selected { p.sel_ink } else { p.ink })
                         .child(w.clone()),
                 )

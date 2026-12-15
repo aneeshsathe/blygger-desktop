@@ -24,6 +24,7 @@ mod caption_tests;
 mod tests;
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use std::sync::Arc;
 
 use blyg_ai::{AccountRow, ProviderKind};
@@ -493,7 +494,7 @@ impl MainView {
                 .border_color(p.edge())
                 .text_color(p.ink)
                 .font_weight(FontWeight::MEDIUM)
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .child(k)
         };
         // A clickable choice with its key.
@@ -544,7 +545,7 @@ impl MainView {
                             .debug_selector(|| "ob-blygger-org".into())
                             .cursor_pointer()
                             .hit_tall(19.5)
-                            .text_size(px(12.))
+                            .ui_text(TextSize::Callout)
                             .text_color(p.accent_text())
                             .hover(|s| s.underline())
                             .child("blygger.org ↗")
@@ -556,7 +557,7 @@ impl MainView {
                             .py(px(7.))
                             .rounded(px(7.))
                             .bg(p.panel())
-                            .text_size(px(11.5))
+                            .ui_text(TextSize::Label)
                             .text_color(p.muted)
                             .line_height(relative(1.45))
                             .child(
@@ -643,7 +644,7 @@ impl MainView {
                                 .flex_1()
                                 .min_w_0()
                                 .truncate()
-                                .text_size(px(11.5))
+                                .ui_text(TextSize::Label)
                                 .text_color(tone_color)
                                 .child(status),
                         )
@@ -658,7 +659,7 @@ impl MainView {
                             .rounded_full()
                             .border_1()
                             .cursor_pointer()
-                            .text_size(px(11.5))
+                            .ui_text(TextSize::Label)
                             .border_color(if on { p.accent } else { p.edge() })
                             .when(on, |d| d.text_color(p.accent_text()))
                             .hover(|s| s.border_color(p.accent))
@@ -669,7 +670,7 @@ impl MainView {
                             .into_any_element()
                         } else {
                             div()
-                                .text_size(px(11.5))
+                                .ui_text(TextSize::Label)
                                 .text_color(p.muted)
                                 .child(if on { "On" } else { "in Settings" })
                                 .into_any_element()
@@ -795,7 +796,7 @@ impl MainView {
             .flex()
             .items_center()
             .gap(px(14.))
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .text_color(p.muted)
             .child(div().flex().gap(px(5.)).children(dots))
             .child(div().flex_1())
@@ -856,10 +857,10 @@ impl MainView {
             .px(px(22.))
             .py(px(18.))
             .font_family(SharedString::from(self.prefs.ui().family))
-            .text_size(px(13.))
+            .ui_text(TextSize::Body)
             .child(
                 div()
-                    .text_size(px(10.5))
+                    .ui_text(TextSize::CaptionLarge)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.muted)
                     .child(format!(
@@ -873,7 +874,7 @@ impl MainView {
                     .mt(px(4.))
                     .mb(px(10.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(17.))
+                    .ui_text(TextSize::Title2)
                     .child(title),
             )
             .child(body)
@@ -1000,7 +1001,7 @@ impl MainView {
             .gap(px(7.))
             .cursor_pointer()
             .hit_tall(18.5)
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .text_color(p.muted)
             .hover(|s| s.text_color(p.ink))
             .child(
@@ -1014,7 +1015,7 @@ impl MainView {
                     .border_1()
                     .border_color(if on { p.accent } else { p.muted })
                     .when(on, |d| d.bg(p.accent).text_color(p.bg))
-                    .text_size(px(10.))
+                    .ui_text(TextSize::Caption)
                     .child(if on { "✓" } else { "" }),
             )
             .child(

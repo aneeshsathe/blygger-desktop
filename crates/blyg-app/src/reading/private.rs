@@ -32,6 +32,7 @@ use gpui_kit::*;
 use super::vm::{self, Key};
 use super::{Load, RSheet};
 use crate::app::MainView;
+use crate::type_scale::{TextSize, UiText as _};
 
 // ---------------------------------------------------------------- wording
 
@@ -451,7 +452,7 @@ impl MainView {
                 .whitespace_nowrap()
                 .px(px(6.))
                 .rounded_full()
-                .text_size(px(10.5))
+                .ui_text(TextSize::CaptionLarge)
                 .text_color(fg)
                 .bg(bg)
                 .tooltip(|_, cx| cx.new(|_| super::Tip(CARD_NOTE.into())).into())
@@ -493,7 +494,7 @@ impl MainView {
                 d.child(
                     div()
                         .mt(px(8.))
-                        .text_size(px(12.))
+                        .ui_text(TextSize::Callout)
                         .text_color(p.muted)
                         .child("Reading its collections…"),
                 )

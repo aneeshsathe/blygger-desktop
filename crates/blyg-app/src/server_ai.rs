@@ -32,6 +32,7 @@ use blyg_core::agentic::{Driver, Frequency};
 
 use super::*;
 use crate::a11y::A11y as _;
+use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(
     blygger,
@@ -74,6 +75,18 @@ pub enum Row {
     AgenticFrequency,
     /// `agenticHidden`, while the feed is off.
     AgenticHidden,
+}
+
+/// A row's label to a screen reader: the sections over the rows aren't
+/// said with them, so a "Model" row says whose model it is.
+fn said(row: Row, label: &'static str) -> &'static str {
+    match row {
+        Row::Model(AiFunction::Tk) => "Model for TK",
+        Row::Model(AiFunction::Helpers) => "Model for text helpers",
+        Row::Model(AiFunction::Feed) => "Model for the Agentic feed, not used yet",
+        Row::Model(AiFunction::Changelog) => "Model for change notes",
+        _ => label,
+    }
 }
 
 /// The rows, in order.
@@ -547,7 +560,7 @@ impl MainView {
                 .min_w(px(18.))
                 .flex()
                 .justify_center()
-                .text_size(px(10.5))
+                .ui_text(TextSize::CaptionLarge)
                 .child(crate::keymap::hint(k))
         };
         let hint = |k: &'static str, label: &'static str| {
@@ -568,7 +581,7 @@ impl MainView {
             div()
                 .mt(px(12.))
                 .mb(px(2.))
-                .text_size(px(10.5))
+                .ui_text(TextSize::CaptionLarge)
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.muted)
                 .child(t)
@@ -605,7 +618,7 @@ impl MainView {
                     div()
                         .mb(px(4.))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_size(px(13.))
+                        .ui_text(TextSize::Body)
                         .child("AI on your blyg"),
                 )
                 .child(muted(crate::keymap::hint(DIFFERENCE).to_string()));
@@ -663,12 +676,12 @@ impl MainView {
             body = body.child(
                 div()
                     .mt(px(8.))
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .text_color(p.muted)
                     .line_height(relative(1.45))
                     .child(line),
             );
-            body = body.child(div().text_size(px(11.)).text_color(p.muted).child(
+            body = body.child(div().ui_text(TextSize::Small).text_color(p.muted).child(
                 if s.models.local {
                     MODELS_FROM_LOCAL
                 } else {
@@ -686,7 +699,8 @@ impl MainView {
         let row = |i: usize, label: &'static str, value: String, enabled: bool| {
             let selected = i == s.sel;
             // The body holds the keyboard: the chosen row is the focus.
-            crate::a11y::row(("server_ai.row", i), format!("{label}: {value}"), selected)
+            let name = crate::a11y::spoken(format!("{}: {value}", said(ROWS[i], label)));
+            crate::a11y::row(("server_ai.row", i), name, selected)
                 .when_some(shown.iter().position(|&x| x == i), |d, at| {
                     d.in_set(at, shown.len())
                 })
@@ -747,7 +761,7 @@ impl MainView {
                     .mt(px(2.))
                     .px(px(10.))
                     .py(px(6.))
-                    .text_size(px(13.))
+                    .ui_text(TextSize::Body)
                     .child(gpui_kit::base::input::Input::new(&s.other))
             })
         };
@@ -758,7 +772,7 @@ impl MainView {
                 .h(px(h))
                 .px(px(10.))
                 .py(px(6.))
-                .text_size(px(13.))
+                .ui_text(TextSize::Body)
                 .child(gpui_kit::base::input::Textarea::new(e))
         };
         let helps = s.settings.helpers();
@@ -780,7 +794,7 @@ impl MainView {
             ))
             .children(other_box(AiFunction::Tk))
             .when(s.settings.style_prompt.is_some(), |d| {
-                d.child(div().mx(px(8.)).mt(px(4.)).text_size(px(11.5)).text_color(p.muted).child(
+                d.child(div().mx(px(8.)).mt(px(4.)).ui_text(TextSize::Label).text_color(p.muted).child(
                     "House style (optional): added to every [TK] generated on the blyg",
                 ))
                 .child(area(&s.style, 56.))
@@ -794,13 +808,13 @@ impl MainView {
                         true,
                     ))
                     .children(other_box(AiFunction::Helpers))
-                    .child(div().mx(px(8.)).text_size(px(11.)).text_color(p.muted).child(
+                    .child(div().mx(px(8.)).ui_text(TextSize::Small).text_color(p.muted).child(
                         "Small writing jobs you and your agents ask your blyg for, such as Catch up's summary. Each is written once for the versions it reads and kept. None uses the change-notes model.",
                     ))
             })
             .child(section("AGENTIC FEED"))
             .when(s.settings.agentic_title.is_some(), |d| {
-                d.child(div().mx(px(8.)).mt(px(4.)).text_size(px(11.5)).text_color(p.muted).child(
+                d.child(div().mx(px(8.)).mt(px(4.)).ui_text(TextSize::Label).text_color(p.muted).child(
                     "Tab name: what you call it in Reading, and the heading of each edition",
                 ))
                 .child(
@@ -809,7 +823,7 @@ impl MainView {
                         .mt(px(2.))
                         .px(px(10.))
                         .py(px(6.))
-                        .text_size(px(13.))
+                        .ui_text(TextSize::Body)
                         .debug_selector(|| "server-ai-agentic-title".into())
                         .child(gpui_kit::base::input::Input::new(&s.agentic_title)),
                 )
@@ -843,7 +857,7 @@ impl MainView {
                     .child(
                         div()
                             .mx(px(8.))
-                            .text_size(px(11.))
+                            .ui_text(TextSize::Small)
                             .text_color(p.muted)
                             .child(frequency_hint()),
                     )
@@ -853,7 +867,7 @@ impl MainView {
                         div()
                             .debug_selector(|| "server-ai-agentic-external-hint".into())
                             .mx(px(8.))
-                            .text_size(px(11.))
+                            .ui_text(TextSize::Small)
                             .text_color(p.muted)
                             .child(EXTERNAL_HINT),
                     )
@@ -868,7 +882,7 @@ impl MainView {
                 })
             })
             .when(s.settings.feed_prompt.is_some(), |d| {
-                d.child(div().mx(px(8.)).mt(px(4.)).text_size(px(11.5)).text_color(p.muted).child(
+                d.child(div().mx(px(8.)).mt(px(4.)).ui_text(TextSize::Label).text_color(p.muted).child(
                     "Agentic feed prompt: how your assistant should organize what you read",
                 ))
                 .child(area(&s.feed, 56.))
@@ -887,7 +901,7 @@ impl MainView {
                 switch(s.settings.auto_change_notes),
                 helps.draft,
             ))
-            .child(div().mx(px(8.)).text_size(px(11.)).text_color(p.muted).child(
+            .child(div().mx(px(8.)).ui_text(TextSize::Small).text_color(p.muted).child(
                 "When a new version has no note, the publish sheet drafts one. You see it, and edit it, before anything is published; a note published exactly as drafted is marked as generated.",
             ))
             .child(section("CHANGE CLASSIFIER"))
@@ -898,7 +912,7 @@ impl MainView {
                 true,
             ))
             .children(other_box(AiFunction::Classify))
-            .child(div().mx(px(8.)).text_size(px(11.)).text_color(p.muted).child(
+            .child(div().mx(px(8.)).ui_text(TextSize::Small).text_color(p.muted).child(
                 "Off unless you choose a model. It labels each new version typo, minor or major before you publish; you can change or clear the label. Readers see it only as words in your change note.",
             ))
             // --- settings 0.78 --- shown with or without a model (studio
@@ -912,7 +926,7 @@ impl MainView {
             .child(
                 div()
                     .mx(px(8.))
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .text_color(p.muted)
                     .child(category_row(&s.settings).1),
             )
@@ -925,7 +939,7 @@ impl MainView {
                     switch(s.settings.bg_model_imported),
                     judging.can_judge,
                 ))
-                .child(div().mx(px(8.)).text_size(px(11.)).text_color(p.muted).child(
+                .child(div().mx(px(8.)).ui_text(TextSize::Small).text_color(p.muted).child(
                     if judging.can_judge {
                         "One classifier call per new version Background's rules leave open, ten every quarter hour, under your daily AI budget; over it, the rules decide. A typo or minor label sends it to Background. Only the two texts are sent, unless you write an instruction below."
                     } else {
@@ -934,7 +948,7 @@ impl MainView {
                 ))
             })
             .when(judging.instruction, |d| {
-                d.child(div().mx(px(8.)).mt(px(4.)).text_size(px(11.5)).text_color(p.muted).child(
+                d.child(div().mx(px(8.)).mt(px(4.)).ui_text(TextSize::Label).text_color(p.muted).child(
                     "Your instruction (optional). While written, each version's note is read too, and a note calling a big change minor keeps the post in view, marked.",
                 ))
                 .child(area(&s.instruction, 48.))
@@ -958,7 +972,7 @@ impl MainView {
                 .flex_wrap()
                 .items_center()
                 .gap(px(14.))
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .child(
                     crate::a11y::action_button("server_ai.save", "Save", "Publish")

@@ -15,6 +15,7 @@
 //! are https only (`discover::safe_url`).
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use std::collections::{HashMap, HashSet};
 
 use blyg_core::CoreError;
@@ -340,7 +341,7 @@ impl MainView {
             .flex()
             .flex_wrap()
             .gap_y(px(2.)) // what two wrapped links grow by
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .text_color(p.muted);
         // `about_parts` gives the author first, then the client.
         let kinds = b
@@ -491,7 +492,7 @@ impl MainView {
                                                         .flex_none()
                                                         .px(px(5.))
                                                         .rounded(px(4.))
-                                                        .text_size(px(10.5))
+                                                        .ui_text(TextSize::CaptionLarge)
                                                         .bg(p.pick())
                                                         .text_color(p.accent_text())
                                                         .child("new"),
@@ -500,7 +501,7 @@ impl MainView {
                                     )
                                     .child(
                                         div()
-                                            .text_size(px(11.5))
+                                            .ui_text(TextSize::Label)
                                             .text_color(p.muted)
                                             .truncate()
                                             .child(b.home_label()),
@@ -517,7 +518,7 @@ impl MainView {
                                             .flex()
                                             .items_center()
                                             .gap(px(6.))
-                                            .text_size(px(11.5))
+                                            .ui_text(TextSize::Label)
                                             .text_color(p.muted)
                                             .when_some(level, |d, l| {
                                                 d.child(
@@ -526,7 +527,7 @@ impl MainView {
                                                         .rounded(px(4.))
                                                         .border_1()
                                                         .border_color(p.line)
-                                                        .text_size(px(10.5))
+                                                        .ui_text(TextSize::CaptionLarge)
                                                         .child(l),
                                                 )
                                             })
@@ -534,14 +535,17 @@ impl MainView {
                                     )
                                     .when_some(status, |d, (text, color)| {
                                         d.child(
-                                            div().text_size(px(11.5)).text_color(color).child(text),
+                                            div()
+                                                .ui_text(TextSize::Label)
+                                                .text_color(color)
+                                                .child(text),
                                         )
                                     }),
                             )
                             .child(
                                 crate::a11y::link(
                                     crate::a11y::keyed("discover.open", &b.origin),
-                                    "Open in browser",
+                                    format!("Open {} in browser", b.title),
                                 )
                                 .map(|d| self.chip_on(d, "open ↗"))
                                 .flex_none()
@@ -551,7 +555,7 @@ impl MainView {
                                 d.child(
                                     crate::a11y::button(
                                         crate::a11y::keyed("discover.subscribe", &b.origin),
-                                        "Subscribe",
+                                        format!("Subscribe to {}", b.title),
                                     )
                                     .ax_disabled(busy)
                                     .map(|d| {
@@ -653,13 +657,13 @@ impl MainView {
             }))
             .child(body)
             .when_some(note, |d, n| {
-                d.child(div().mt(px(8.)).text_size(px(12.)).text_color(p.muted).child(n))
+                d.child(div().mt(px(8.)).ui_text(TextSize::Callout).text_color(p.muted).child(n))
             })
             .child(
                 div()
                     .id("discover-status")
                     .mt(px(10.))
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .line_height(relative(1.45))
                     .text_color(p.muted)
                     .child("Subscribing doesn't add a blyg to your public blogroll."),

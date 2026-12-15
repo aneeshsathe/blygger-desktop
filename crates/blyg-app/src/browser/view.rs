@@ -20,7 +20,8 @@ use super::{OpenMode, rules_handle};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Palette;
-use crate::theme::Rule; // --- themes --- dividers
+use crate::theme::Rule;
+use crate::type_scale::{TextSize, UiText as _}; // --- themes --- dividers
 
 gpui_kit::actions!(
     blygger,
@@ -357,7 +358,7 @@ pub(crate) fn chrome_style(
         .flex()
         .items_center()
         .rounded(px(5.))
-        .text_size(px(13.))
+        .ui_text(TextSize::Body)
         .text_color(if enabled { p.ink } else { p.muted.opacity(0.5) })
         .when(enabled, |d| d.cursor_pointer().hover(|s| s.bg(p.hover())))
         .tooltip(move |_, cx| cx.new(|_| crate::app::reading::Tip(tip.to_string())).into())
@@ -396,7 +397,7 @@ pub(crate) fn chrome_address_style(
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .text_size(px(12.5))
+                .ui_text(TextSize::CalloutLarge)
                 .text_color(p.ink)
                 .child(label),
         )
@@ -404,7 +405,7 @@ pub(crate) fn chrome_address_style(
             d.child(
                 div()
                     .flex_none()
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .text_color(p.muted)
                     .child(host),
             )
@@ -1314,7 +1315,7 @@ impl MainView {
                 .items_center()
                 .justify_center()
                 .text_color(p.muted)
-                .text_size(px(13.))
+                .ui_text(TextSize::Body)
                 .child(msg.clone())
                 .into_any_element(),
             None => {
@@ -1335,7 +1336,7 @@ impl MainView {
                                 .items_center()
                                 .justify_center()
                                 .text_color(p.muted)
-                                .text_size(px(13.))
+                                .ui_text(TextSize::Body)
                                 .child(TOUR_BODY),
                         )
                     })
@@ -1452,7 +1453,7 @@ impl MainView {
             (Some(input), true) => div()
                 .flex_1()
                 .min_w_0()
-                .text_size(px(13.))
+                .ui_text(TextSize::Body)
                 .capture_action(cx.listener(|this, _: &Escape, window, cx| {
                     cx.stop_propagation();
                     this.browser.editing = false;

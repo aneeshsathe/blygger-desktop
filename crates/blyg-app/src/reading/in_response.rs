@@ -19,6 +19,7 @@
 //! studio does when the card shows (a network read per card).
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -166,12 +167,12 @@ impl MainView {
                     // --- a11y --- a link to what it answers.
                     crate::a11y::link(
                         SharedString::from(format!("reading.{}", link_sel.clone())),
-                        text.clone(),
+                        crate::a11y::spoken(text.clone()),
                     )
                     .aria_description("Open what this answers")
                     .debug_selector(move || link_sel.clone())
                     .font_family(self.chrome())
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .text_color(p.muted)
                     .cursor_pointer()
                     .hit_tall(18.5)

@@ -25,7 +25,8 @@ use crate::ai::generate::{self, Under};
 use crate::ai::palette::{self, Action};
 use crate::ai::settings as ais;
 use crate::ai::{self, AiGenerate, AiShorten, Failure, Picked};
-use crate::theme::Rule; // --- themes --- dividers
+use crate::theme::Rule;
+use crate::type_scale::{TextSize, UiText as _}; // --- themes --- dividers
 
 #[cfg(test)]
 #[path = "view_tests.rs"]
@@ -1251,7 +1252,7 @@ impl MainView {
             .py(px(2.))
             .map(|d| crate::theme_ext::chip(d, &self.theme, m == mode))
             .cursor_pointer()
-            .text_size(px(12.))
+            .ui_text(TextSize::Callout)
             .child(label)
             .on_click(cx.listener(move |this, _, _, cx| this.ai_set_highlight(m, cx)))
         };
@@ -1267,7 +1268,7 @@ impl MainView {
                 .child(
                     div()
                         .flex_1()
-                        .text_size(px(12.))
+                        .ui_text(TextSize::Callout)
                         .text_color(p.muted)
                         .child("Highlight generated text on its page"),
                 )
@@ -1371,7 +1372,7 @@ impl MainView {
                             cx.listener(|this, _, window, cx| this.ai_open_settings(window, cx)),
                         ),
                 )
-                .child(crate::app::settings_page::side_note(&p, summary).text_size(px(11.5))),
+                .child(crate::app::settings_page::side_note(&p, summary).ui_text(TextSize::Label)),
         )
         .into_any_element()
     }
@@ -1786,7 +1787,7 @@ impl MainView {
                         .child(
                             div()
                                 .mt(px(6.))
-                                .text_size(px(11.5))
+                                .ui_text(TextSize::Label)
                                 .text_color(p.muted)
                                 .child(
                                     "Proofreading isn't generated prose, so it isn't disclosed.",
@@ -1868,7 +1869,7 @@ impl MainView {
                         .flex()
                         .flex_col()
                         .child(
-                            crate::a11y::dialog("ai.sheet", title)
+                            crate::a11y::dialog("ai.sheet", crate::a11y::spoken(title))
                                 .map(|d| crate::a11y::keeps_tab(d, &self.tab.ai)) // --- tab order ---
                                 .occlude()
                                 .min_h_0()
@@ -1879,7 +1880,7 @@ impl MainView {
                                 .px(px(18.))
                                 .py(px(16.))
                                 .font_family(ui_font.clone())
-                                .text_size(px(13.))
+                                .ui_text(TextSize::Body)
                                 .text_color(p.ink)
                                 .child(content),
                         )
@@ -1932,7 +1933,7 @@ impl MainView {
                 .child(
                     div().flex_1().min_w_0().child(div().child(e.label)).child(
                         div()
-                            .text_size(px(11.5))
+                            .ui_text(TextSize::Label)
                             .text_color(p.muted)
                             .truncate()
                             .child(e.disabled.unwrap_or(e.detail)),
@@ -1956,7 +1957,7 @@ impl MainView {
                     .flex_col()
                     .children(rows),
             )
-            .child(div().mt(px(8.)).text_size(px(11.5)).text_color(p.muted).child(
+            .child(div().mt(px(8.)).ui_text(TextSize::Label).text_color(p.muted).child(
                 crate::keymap::hint("Inside [TK]instruction[/TK], ⌘G fills it. Generated text is disclosed when published."),
             ))
             .children(self.render_highlight_row(cx))
@@ -1986,7 +1987,7 @@ impl MainView {
                 .px(px(9.))
                 .py(px(4.))
                 .font_family(ui_font.clone())
-                .text_size(px(12.5))
+                .ui_text(TextSize::CalloutLarge)
                 .child(gpui_kit::base::input::Input::new(e))
         };
         for e in [
@@ -2023,9 +2024,10 @@ impl MainView {
                 let on = row.enabled;
                 controls = controls.when(installed || on, |d| {
                     d.child(
-                        chip(
+                        named_chip(
                             &self.theme,
                             format!("ai-toggle-{name}"),
+                            format!("Switch {} {}", if on { "off" } else { "on" }, kind.label()),
                             if on { "Switch off" } else { "Switch on" },
                             false,
                         )
@@ -2033,30 +2035,33 @@ impl MainView {
                     )
                 });
             } else if signed_in {
-                controls = controls
-                    .child(
-                        div()
-                            .text_size(px(11.5))
-                            .text_color(p.muted)
-                            .child(match kind {
+                controls =
+                    controls
+                        .child(div().ui_text(TextSize::Label).text_color(p.muted).child(
+                            match kind {
                                 ProviderKind::ChatgptAccount => "signed in",
                                 ProviderKind::CloudflareWorkersAi => "token saved",
                                 _ => "key saved",
-                            }),
-                    )
-                    .child(
-                        chip(
-                            &self.theme,
-                            format!("ai-remove-{name}"),
-                            if kind == ProviderKind::ChatgptAccount {
-                                "Sign out"
-                            } else {
-                                "Remove"
                             },
-                            false,
-                        )
-                        .on_click(cx.listener(move |this, _, _, cx| this.ai_remove(kind, cx))),
-                    );
+                        ))
+                        .child(
+                            named_chip(
+                                &self.theme,
+                                format!("ai-remove-{name}"),
+                                if kind == ProviderKind::ChatgptAccount {
+                                    "Sign out of ChatGPT".to_string()
+                                } else {
+                                    format!("Remove {}", kind.label())
+                                },
+                                if kind == ProviderKind::ChatgptAccount {
+                                    "Sign out"
+                                } else {
+                                    "Remove"
+                                },
+                                false,
+                            )
+                            .on_click(cx.listener(move |this, _, _, cx| this.ai_remove(kind, cx))),
+                        );
             } else {
                 controls = match kind {
                     ProviderKind::AnthropicApi => controls
@@ -2064,6 +2069,7 @@ impl MainView {
                         .children(save_chip(
                             &self.theme,
                             "ai-save-anthropic",
+                            "Save the Anthropic key",
                             cx.listener(|this, _, window, cx| {
                                 this.ai_save_key(ProviderKind::AnthropicApi, window, cx)
                             }),
@@ -2073,6 +2079,7 @@ impl MainView {
                         .children(save_chip(
                             &self.theme,
                             "ai-save-openai",
+                            "Save the OpenAI key",
                             cx.listener(|this, _, window, cx| {
                                 this.ai_save_key(ProviderKind::OpenaiApi, window, cx)
                             }),
@@ -2083,6 +2090,7 @@ impl MainView {
                         .children(save_chip(
                             &self.theme,
                             "ai-save-cloudflare",
+                            "Save the Cloudflare account",
                             cx.listener(|this, _, window, cx| this.ai_save_cloudflare(window, cx)),
                         )),
                     ProviderKind::ChatgptAccount => {
@@ -2090,7 +2098,7 @@ impl MainView {
                             controls
                                 .child(
                                     div()
-                                        .text_size(px(11.5))
+                                        .ui_text(TextSize::Label)
                                         .text_color(p.muted)
                                         .child("Waiting for the browser…"),
                                 )
@@ -2132,7 +2140,7 @@ impl MainView {
                     named_chip(
                         &self.theme,
                         format!("ai-use-{name}"),
-                        "Use for generating",
+                        format!("Use {} for generating", kind.label()),
                         crate::keymap::hint("Use for ⌘G"),
                         false,
                     )
@@ -2151,11 +2159,16 @@ impl MainView {
                         .items_center()
                         .gap(px(8.))
                         .child(div().font_weight(FontWeight::MEDIUM).child(kind.label()))
-                        .child(div().text_size(px(11.)).text_color(tone_color).child(word))
+                        .child(
+                            div()
+                                .ui_text(TextSize::Small)
+                                .text_color(tone_color)
+                                .child(word),
+                        )
                         .when(row.is_default && ready, |d| {
                             d.child(
                                 div()
-                                    .text_size(px(11.))
+                                    .ui_text(TextSize::Small)
                                     .px(px(6.))
                                     .rounded(px(self.theme.chip_radius))
                                     .border_1()
@@ -2167,7 +2180,7 @@ impl MainView {
                 )
                 .child(
                     div()
-                        .text_size(px(11.5))
+                        .ui_text(TextSize::Label)
                         .text_color(p.muted)
                         .child(ais::how(kind)),
                 )
@@ -2181,7 +2194,7 @@ impl MainView {
                                 .rounded(px(6.))
                                 .border_1()
                                 .border_color(p.warn)
-                                .text_size(px(11.5))
+                                .ui_text(TextSize::Label)
                                 .line_height(relative(1.4))
                                 .child(ais::CHATGPT_NOTICE),
                         )
@@ -2203,7 +2216,7 @@ impl MainView {
                 this.ai_close(window, cx);
             }))
             .child(heading("Settings › AI".into()))
-            .child(div().text_color(p.muted).text_size(px(12.)).line_height(relative(1.45)).child(
+            .child(div().text_color(p.muted).ui_text(TextSize::Callout).line_height(relative(1.45)).child(
                 crate::keymap::hint("AI stays off until you switch a provider on or sign in to one. Then ⌘G inside \
                  [TK]instruction[/TK] writes the gap, and the text is disclosed as generated when \
                  you publish. Keys go straight to your macOS Keychain and are never shown again. \
@@ -2220,7 +2233,7 @@ impl MainView {
                         div()
                             .w(px(150.))
                             .flex_none()
-                            .text_size(px(10.5))
+                            .ui_text(TextSize::CaptionLarge)
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(p.muted)
                             .child(match default {
@@ -2232,6 +2245,7 @@ impl MainView {
                     .children(save_chip(
                         &self.theme,
                         "ai-save-model",
+                        "Save the model",
                         cx.listener(|this, _, window, cx| this.ai_save_model(window, cx)),
                     )),
             )
@@ -2240,7 +2254,7 @@ impl MainView {
                     div()
                         .id("ai-settings-message")
                         .mt(px(8.))
-                        .text_size(px(12.))
+                        .ui_text(TextSize::Callout)
                         .text_color(if is_err { p.over_text() } else { p.green_text() })
                         .child(m),
                 )
@@ -2264,10 +2278,12 @@ impl MainView {
 fn save_chip(
     t: &crate::theme::Theme,
     id: &'static str,
+    // What it saves: each field has one.
+    name: &'static str,
     save: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Option<Stateful<Div>> {
     cfg!(target_os = "windows").then(|| {
-        crate::a11y::button(ax_id(id), "Save")
+        crate::a11y::button(ax_id(id), name)
             .map(|d| chip_style(d, t, "Save", false))
             .on_click(save)
     })
@@ -2292,7 +2308,7 @@ fn heading(s: String) -> Div {
     div()
         .mb(px(8.))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_size(px(13.))
+        .ui_text(TextSize::Body)
         .child(s)
 }
 
@@ -2311,11 +2327,12 @@ fn chip(
     crate::a11y::button(ax_id(id), label).map(|d| chip_style(d, t, label, primary))
 }
 
-/// A button chip whose label says its key too: named without it.
+/// A button chip named more fully than it's drawn: without the key its
+/// label says, or with which of its kind it is.
 fn named_chip(
     t: &crate::theme::Theme,
     id: impl Into<SharedString>,
-    name: &'static str,
+    name: impl Into<SharedString>,
     label: &'static str,
     primary: bool,
 ) -> Stateful<Div> {
@@ -2333,7 +2350,7 @@ fn chip_style(
         .py(px(3.))
         .map(|d| crate::theme_ext::chip(d, t, primary))
         .cursor_pointer()
-        .text_size(px(12.))
+        .ui_text(TextSize::Callout)
         .hover(|s| s.border_color(p.accent).bg(p.hover()))
         .child(label)
 }
@@ -2344,7 +2361,7 @@ fn keys(p: crate::theme::Palette, items: &[(&'static str, &'static str)]) -> Div
         .flex()
         .gap(px(14.))
         .text_color(p.muted)
-        .text_size(px(11.5))
+        .ui_text(TextSize::Label)
         .children(items.iter().map(|(k, label)| {
             div()
                 .flex()
@@ -2414,14 +2431,14 @@ fn diff_col(
             div()
                 .mb(px(4.))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_size(px(10.5))
+                .ui_text(TextSize::CaptionLarge)
                 .text_color(p.muted)
                 .child(label),
         )
         .child(
             div()
                 .font_family(body_font.clone())
-                .text_size(px(13.))
+                .ui_text(TextSize::Body)
                 .line_height(relative(1.45))
                 .child(StyledText::new(text).with_highlights(hl)),
         )

@@ -29,6 +29,7 @@ use gpui_kit::*;
 
 use crate::fonts::Bundle;
 use crate::prefs::FontChoice;
+use crate::type_scale::{TextSize, UiText as _};
 
 use super::super::reading::View;
 use super::resolver::{StoreResolver, render_kind};
@@ -77,8 +78,9 @@ pub struct Doc {
 struct Shown {
     doc: Doc,
     font_px: u32,
-    /// --- themes --- the theme the page was coloured with.
-    theme: String,
+    /// --- themes --- the colours and font the page was made with
+    /// (`theme::reader_look`).
+    look: u64,
 }
 
 pub struct Reader {
@@ -782,7 +784,7 @@ impl MainView {
             let shown = Shown {
                 font_px: self.prefs.font_size.round() as u32,
                 doc,
-                theme: self.theme.id.clone(), // --- themes ---
+                look: crate::theme::reader_look(), // --- themes ---
             };
             let has_surface = self.studio.reader.slot.borrow().surface.is_some();
             if has_surface && self.studio.reader.shown.as_ref() != Some(&shown) {
@@ -957,7 +959,7 @@ impl MainView {
                 .justify_center()
                 .p(px(24.))
                 .text_color(p.muted)
-                .text_size(px(13.))
+                .ui_text(TextSize::Body)
                 .font_family("Inter")
                 .child(msg)
                 .into_any_element();

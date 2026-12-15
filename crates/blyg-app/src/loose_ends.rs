@@ -11,6 +11,7 @@
 //! work; the operators still filter.
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use blyg_core::loose::{Facts, Summary};
 use gpui_kit::*;
 
@@ -73,7 +74,7 @@ impl MainView {
             .gap_y(px(2.))
             .px(px(14.))
             .py(px(6.))
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .text_color(p.muted)
             .border_b_1()
             .border_color(self.palette.side_line)

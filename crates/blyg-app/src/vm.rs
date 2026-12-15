@@ -692,6 +692,24 @@ pub fn counter(kind: Kind, chars: usize) -> (String, Level) {
     }
 }
 
+/// [`counter`] in words: "214 of 1,000 characters".
+pub fn counter_words(kind: Kind, chars: usize) -> String {
+    let n = group_thousands(chars);
+    let of = |limit: usize| format!("{n} of {} characters", group_thousands(limit));
+    match kind {
+        Kind::Fragment if chars > FRAGMENT_LIMIT => format!(
+            "{}, {} over",
+            of(FRAGMENT_LIMIT),
+            group_thousands(chars - FRAGMENT_LIMIT)
+        ),
+        Kind::Fragment => of(FRAGMENT_LIMIT),
+        Kind::Thread => format!(
+            "{n} character{}, no limit",
+            if chars == 1 { "" } else { "s" }
+        ),
+    }
+}
+
 pub fn banner(kind: Kind, chars: usize) -> Option<&'static str> {
     (kind == Kind::Fragment && chars > FRAGMENT_LIMIT).then_some(crate::keymap::hint(
         "Too long for a fragment · ⌘T makes it a thread",
@@ -1829,6 +1847,23 @@ mod tests {
         assert!(banner(Kind::Fragment, 1001).is_some());
         assert!(banner(Kind::Fragment, 1000).is_none());
         assert!(banner(Kind::Thread, 5000).is_none());
+    }
+
+    #[test]
+    fn the_count_in_words() {
+        assert_eq!(
+            counter_words(Kind::Fragment, 214),
+            "214 of 1,000 characters"
+        );
+        assert_eq!(
+            counter_words(Kind::Fragment, 1204),
+            "1,204 of 1,000 characters, 204 over"
+        );
+        assert_eq!(
+            counter_words(Kind::Thread, 12345),
+            "12,345 characters, no limit"
+        );
+        assert_eq!(counter_words(Kind::Thread, 1), "1 character, no limit");
     }
 
     #[test]

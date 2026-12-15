@@ -5,6 +5,7 @@
 //! opens the response (↗).
 
 use crate::a11y::PadHitTarget as _;
+use crate::type_scale::{TextSize, UiText as _};
 use blyg_core::ResponsesMode;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -400,7 +401,7 @@ impl MainView {
             .flex()
             .flex_col()
             .font_family(self.prefs.ui().family)
-            .text_size(px(13.))
+            .ui_text(TextSize::Body)
             .child(header)
             .child(body)
             .into_any_element()
@@ -417,45 +418,48 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = self.palette.on_page();
-        crate::a11y::radio_group(crate::a11y::keyed("responses.on-page", &id.0), ON_PAGE)
-            .debug_selector(move || format!("responses-{gi}"))
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap(px(4.))
-            .child(
-                div()
-                    .text_size(px(11.5))
-                    .text_color(p.muted)
-                    .mr(px(2.))
-                    .child(ON_PAGE),
-            )
-            .children(
-                show.options()
-                    .into_iter()
-                    .enumerate()
-                    .map(|(i, (label, mode, chosen))| {
-                        let id = id.clone();
-                        // --- a11y --- one radio per choice, the chosen on.
-                        crate::a11y::radio(
-                            crate::a11y::keyed("responses.on-page", format_args!("{}-{i}", id.0)),
-                            label.clone(),
-                            chosen,
-                        )
-                        .map(|d| self.chip_on(d, label))
-                        .when(chosen, |d| {
-                            d.border_color(p.accent)
-                                .text_color(p.accent_text())
-                                .cursor_default()
-                        })
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            if !chosen {
-                                this.set_responses(id.clone(), mode, cx)
-                            }
-                        }))
-                    }),
-            )
-            .into_any_element()
+        crate::a11y::radio_group(
+            crate::a11y::keyed("responses.on-page", &id.0),
+            ON_PAGE.trim_end_matches(':'),
+        )
+        .debug_selector(move || format!("responses-{gi}"))
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(4.))
+        .child(
+            div()
+                .ui_text(TextSize::Label)
+                .text_color(p.muted)
+                .mr(px(2.))
+                .child(ON_PAGE),
+        )
+        .children(
+            show.options()
+                .into_iter()
+                .enumerate()
+                .map(|(i, (label, mode, chosen))| {
+                    let id = id.clone();
+                    // --- a11y --- one radio per choice, the chosen on.
+                    crate::a11y::radio(
+                        crate::a11y::keyed("responses.on-page", format_args!("{}-{i}", id.0)),
+                        label.clone(),
+                        chosen,
+                    )
+                    .map(|d| self.chip_on(d, label))
+                    .when(chosen, |d| {
+                        d.border_color(p.accent)
+                            .text_color(p.accent_text())
+                            .cursor_default()
+                    })
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if !chosen {
+                            this.set_responses(id.clone(), mode, cx)
+                        }
+                    }))
+                }),
+        )
+        .into_any_element()
     }
 
     /// A post's rows: its responses, then its link notices under "Linked
@@ -486,7 +490,7 @@ impl MainView {
                         .child(div().font_weight(FontWeight::MEDIUM).child(LINKED_FROM))
                         .child(
                             div()
-                                .text_size(px(11.5))
+                                .ui_text(TextSize::Label)
                                 .text_color(p.muted)
                                 .child(format!("· {NOTICES}")),
                         )
@@ -510,6 +514,8 @@ impl MainView {
         let selected = self.reading.mention_sel.as_deref() == Some(r.id.as_str());
         let (open_src, open_post) = (r.source.clone(), r.post.clone());
         let said = format!("{} {}", r.who, r.relation);
+        // Which row a button is on.
+        let which = format!("{said}, {}", r.when);
         // --- a11y --- a row named by who responded and how; the j/k
         // cursor is the keyboard's (HIG 01:A3).
         crate::a11y::row(
@@ -583,7 +589,7 @@ impl MainView {
                 .child(
                     crate::a11y::link(
                         crate::a11y::keyed("responses.page", &r.id),
-                        "Open in browser",
+                        format!("Open in browser: {which}"),
                     )
                     .pad_hit_target(8., 22.)
                     .text_color(p.muted)
@@ -598,12 +604,17 @@ impl MainView {
                 ),
         )
         // --- end profiles ---
-        .child(div().text_size(px(11.5)).text_color(p.muted).child(r.when))
-        .children(self.mention_reply_chip(&r.id, cx)) // --- contacts --- Reply
+        .child(
+            div()
+                .ui_text(TextSize::Label)
+                .text_color(p.muted)
+                .child(r.when),
+        )
+        .children(self.mention_reply_chip(&r.id, &which, cx)) // --- contacts --- Reply
         .child(
             crate::a11y::button(
                 crate::a11y::keyed("responses.hide", &r.id),
-                if hidden { "Unhide" } else { "Hide" },
+                format!("{}: {which}", if hidden { "Unhide" } else { "Hide" }),
             )
             .map(|d| self.chip_on(d, if hidden { "Unhide" } else { "Hide" }))
             .on_click(
