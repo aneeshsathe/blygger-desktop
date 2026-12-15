@@ -1232,7 +1232,9 @@ impl MainView {
 
     /// --- ux 0.29 --- Which of the sources pane and the list column fit
     /// beside the open post (`pane_fit`), in the room the drawers leave.
-    fn reader_fit(&self) -> super::pane_fit::Fit {
+    /// What is drawn, and where the ring goes (`app/tab_order.rs`), so the
+    /// Agentic feed's page, which has no list column, says so here.
+    pub(crate) fn reader_fit(&self) -> super::pane_fit::Fit {
         use super::pane_fit::{POST_MIN, SITE_MIN, fit};
         let room = self.nearby.window_w - f32::from(self.side_room());
         let opened = self.reading.opened.is_some();
@@ -1247,7 +1249,15 @@ impl MainView {
             POST_MIN
         };
         let sources = self.reading.sources_open.then_some(self.reading.sources_w);
-        fit(room, sources, side, min, opened)
+        let mut fit = fit(room, sources, side, min, opened);
+        fit.list &= !self.agentic_page();
+        fit
+    }
+
+    /// --- agentic feed --- The Agentic feed with no post open: its edition
+    /// takes the reading pane, with no list column (as the studio's page).
+    pub(super) fn agentic_page(&self) -> bool {
+        self.reading.source == Source::Smart(Smart::Agentic) && self.reading.opened.is_none()
     }
 
     /// The three panes' row: sources | list | post.
@@ -1300,6 +1310,16 @@ impl MainView {
             .when(fit.list, |d| d.child(list))
             .child(
                 crate::a11y::group("reading.post-pane", "Post")
+                    // --- tab order --- a stop while a post is open.
+                    .track_focus(
+                        &self
+                            .tab
+                            .reading_post
+                            .clone()
+                            .tab_stop(self.reading.opened.is_some()),
+                    )
+                    // The post's WebView draws over the ring: room for it.
+                    .p(px(crate::a11y::RING_W))
                     .flex_1()
                     .min_w_0()
                     .min_h_0()
@@ -1325,6 +1345,12 @@ impl MainView {
                                 .h(px(2.))
                                 .bg(p.accent.opacity(0.6)),
                         )
+                    })
+                    // (Last, so over the accent line too.)
+                    .map(|d| {
+                        let shown = self.ring_shown(&self.tab.reading_post);
+                        let ring = crate::a11y::ring_colour(&p);
+                        crate::a11y::focus_ring(d, shown, "focus-ring reading.post-pane", ring)
                     }),
             )
             .children(self.render_source_menu(cx))
@@ -1436,6 +1462,7 @@ impl MainView {
         // --- a11y --- the sources are a tree (HIG 01:A3).
         crate::a11y::tree("sources.tree", "Sources")
             .debug_selector(|| "sources-pane".into())
+            .track_focus(&self.tab.sources) // --- tab order ---
             .w(px(self.reading.sources_w))
             .flex_none()
             .h_full()
@@ -1467,7 +1494,11 @@ impl MainView {
                     .children(rows),
             )
             .children(crate::ornament::scroll_edge(&self.theme))
-            .into_any_element()
+            .map(|d| {
+                let shown = self.ring_shown(&self.tab.sources);
+                let ring = crate::a11y::sidebar_ring(&self.theme);
+                crate::a11y::focus_ring(d, shown, "focus-ring sources.tree", ring)
+            })
     }
 
     fn render_source_entry(&self, e: Entry, focused: bool, cx: &mut Context<Self>) -> AnyElement {

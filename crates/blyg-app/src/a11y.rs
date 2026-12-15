@@ -348,6 +348,18 @@ pub fn dialog(id: impl Into<ElementId>, title: impl Into<SharedString>) -> State
     node(id, Role::Dialog, data_name(title)).ax(Ax::default().modal())
 }
 
+/// A [`dialog`] whose focus handle `trap` only marks what ⇥ stays inside
+/// (`app/tab_order.rs`); its keys are read by something within it (a field,
+/// a confirm sheet's body). GPUI gives a tracked handle the focus on a
+/// click anywhere in its element, which would take the keys from what reads
+/// them and leave Enter and Esc dead, so a click that nothing inside took
+/// (the padding, plain text) leaves the focus where it was. What's inside
+/// sees the click first: fields, buttons and selectable text work as ever.
+pub fn keeps_tab(d: Stateful<Div>, trap: &gpui_kit::FocusHandle) -> Stateful<Div> {
+    d.track_focus(trap)
+        .on_any_mouse_down(|_, window, _| window.prevent_default())
+}
+
 /// An image or chart, described in words (data: a blank one reads
 /// [`UNTITLED`]).
 pub fn image(id: impl Into<ElementId>, description: impl Into<SharedString>) -> Stateful<Div> {
@@ -607,12 +619,17 @@ pub fn sheet_body(id: impl Into<ElementId>) -> Stateful<Div> {
 //   handle on an `a11y::list` (or a `group` around it), and its cursor row
 //   claims `keyboard_cursor(true)` unconditionally: GPUI ignores the claim
 //   while that handle isn't focused.
-// - A list driven from a text field (the Posts list from the omnibar, the
-//   palette's rows from its field) has no such ancestor: the field holds
-//   the keyboard, and a field is no ancestor of the list. GPUI 0.3.16 has
-//   no field-to-row relation (`aria-activedescendant` across the tree), so
-//   those lists mark only `selected`, and a screen reader follows the
-//   field. Don't give the window's root (`div().id("blygger")`, which
+// - A list driven from a text field (the palette's rows from its field)
+//   has no such ancestor: the field holds the keyboard, and a field is no
+//   ancestor of the list. GPUI 0.3.16 has no field-to-row relation
+//   (`aria-activedescendant` across the tree), so those lists mark only
+//   `selected`, and a screen reader follows the field.
+// - The Posts list is both. From the omnibar it is driven from a field
+//   (↑/↓ there say the row: `FieldList::POSTS.cursor`); with its own
+//   focus (⇥, `tab_order.rs`) it takes the keys itself, and its selected
+//   row claims `keyboard_cursor`, honoured only then. While it has the
+//   keys the row isn't announced as well: the screen reader follows the
+//   focused row (`posts_rows_are_said_once_while_the_list_has_the_keys`). Don't give the window's root (`div().id("blygger")`, which
 //   holds the keyboard when no field does) a role to fix this: every list
 //   under it would then claim at once, and GPUI panics in debug builds
 //   when two rows claim the focus in one frame.
@@ -718,6 +735,100 @@ pub fn row_with_state(
     selected: bool,
 ) -> Stateful<Div> {
     row(id, stated_name(state, title), selected)
+}
+
+// --- tab order --- the keyboard focus ring (HIG 01:A9, R9).
+
+/// The focus ring's width, in points.
+pub const RING_W: f32 = 2.;
+
+/// The least contrast a focus ring has with what it is drawn on (WCAG 2.2
+/// 1.4.11, as any edge that carries meaning).
+const RING_CONTRAST: f32 = 3.0;
+
+/// The focus ring's colour on a palette's ground: the accent, unless it
+/// reads under 3:1 there (a focus indicator's floor, WCAG 2.2 1.4.11),
+/// then the ground's own ink. Only existing tokens: no theme is retuned.
+pub fn ring_colour(p: &crate::theme::Palette) -> gpui_kit::Hsla {
+    ring_colour_on(p, &[])
+}
+
+/// [`ring_colour`], read against `also` as well as the palette's ground
+/// (an ornament's colours under the ring): the accent, else the ink, else
+/// black or white, the first at 3:1 on every one; with none, the one that
+/// reads best on the worst of them.
+pub fn ring_colour_on(p: &crate::theme::Palette, also: &[gpui_kit::Hsla]) -> gpui_kit::Hsla {
+    use crate::theme::contrast;
+    let worst = |c: gpui_kit::Hsla| {
+        also.iter()
+            .fold(contrast(c, p.bg), |m, g| m.min(contrast(c, *g)))
+    };
+    let picks = [p.accent, p.ink, gpui_kit::black(), gpui_kit::white()];
+    picks
+        .iter()
+        .copied()
+        .find(|c| worst(*c) >= RING_CONTRAST)
+        .unwrap_or_else(|| {
+            picks
+                .iter()
+                .copied()
+                .max_by(|a, b| worst(*a).total_cmp(&worst(*b)))
+                .unwrap_or(p.ink)
+        })
+}
+
+/// The ring on the sidebar (the Posts list, the sources pane), which may
+/// lie over the theme's sidebar ornament (`ornament::sidebar_ground`):
+/// [`ring_colour_on`] the sidebar palette and each ornament colour, laid
+/// over the sidebar at the ornament's opacity.
+pub fn sidebar_ring(t: &crate::theme::Theme) -> gpui_kit::Hsla {
+    use blyg_core::config::theme::Slot;
+    let side = t.palette.on_side();
+    let mut grounds = Vec::new();
+    for slot in [Slot::SidebarGround, Slot::SidebarTop] {
+        let o = t.slot(slot);
+        let alpha = o.opacity.unwrap_or(1.0);
+        for c in &o.colors {
+            grounds.push(crate::theme::mix(side.bg, crate::theme::hsla(*c), alpha));
+        }
+    }
+    ring_colour_on(&side, &grounds)
+}
+
+/// The keyboard focus ring round a pane, while `shown`
+/// (`MainView::ring_shown`: the pane has the focus *from the keyboard*, in
+/// the active window; a click doesn't show it, and a window in the
+/// background shows none, as macOS draws its own). It is a border
+/// [`RING_W`] wide in `ring` ([`ring_colour`] on the ground under it,
+/// [`sidebar_ring`] on the sidebar), on an overlay over the pane, which is
+/// made `relative` to hold it.
+///
+/// GPUI paints children in the order they were added, so the overlay is
+/// above only what `el` already has. Call this **last**, once the pane is
+/// whole: the result is an [`AnyElement`], so nothing can be added after it.
+///
+/// The overlay has no listeners, so clicks go through to what is under it.
+/// A native view (the post's WebView) still draws over anything GPUI
+/// paints: such a pane keeps a [`RING_W`] margin round it. `selector` names
+/// the overlay for tests (`debug_bounds`). A text field has its own caret
+/// and border, and a list row its own highlight: this is for what has
+/// neither.
+pub fn focus_ring<E: gpui_kit::ParentElement + Styled + gpui_kit::IntoElement>(
+    el: E,
+    shown: bool,
+    selector: &'static str,
+    ring: gpui_kit::Hsla,
+) -> gpui_kit::AnyElement {
+    el.relative()
+        .children(shown.then(|| {
+            div()
+                .absolute()
+                .inset_0()
+                .border(px(RING_W))
+                .border_color(ring)
+                .debug_selector(move || selector.to_string())
+        }))
+        .into_any_element()
 }
 
 // --- announce wave (HIG 01:A7) ---
