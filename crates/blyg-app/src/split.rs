@@ -23,6 +23,7 @@
 //! A child module of `app`; hooks marked `// --- split ---`.
 
 use crate::a11y::HitTarget as _;
+use crate::type_scale::{TextSize, UiText as _};
 use std::path::PathBuf;
 
 use blyg_core::ReadingItem;
@@ -397,7 +398,7 @@ impl MainView {
                             .py(px(3.))
                             .rule_t(&p)
                             .font_family(self.chrome())
-                            .text_size(px(11.))
+                            .ui_text(TextSize::Small)
                             .text_color(if error.is_some() {
                                 p.over_text()
                             } else {
@@ -528,7 +529,7 @@ impl MainView {
             .py(px(4.))
             .rule_b(&p)
             .font_family(self.chrome())
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .text_color(p.muted)
             .child(div().flex_1().min_w_0().truncate().child(title))
             .child(

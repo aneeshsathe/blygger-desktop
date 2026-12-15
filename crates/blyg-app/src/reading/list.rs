@@ -2,6 +2,7 @@
 //! its version pill, "edited since you read it", thumbs and actions.
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use blyg_core::{RemoteRef, SubscriptionKind};
 use gpui_kit::base::input::{Escape, Input, InputEvent, InputState, MoveDown, MoveUp};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -202,13 +203,18 @@ impl MainView {
             .gap(px(6.))
             .px(px(14.))
             .rule_b(&p)
-            .child(div().text_size(px(14.)).text_color(p.muted).child("⌕"))
+            .child(
+                div()
+                    .ui_text(TextSize::Emphasis)
+                    .text_color(p.muted)
+                    .child("⌕"),
+            )
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .font_family(self.prefs.ui().family)
-                    .text_size(px(12.5))
+                    .ui_text(TextSize::CalloutLarge)
                     .capture_action(cx.listener(|this, _: &MoveUp, window, cx| {
                         cx.stop_propagation();
                         this.move_reading(-1, window, cx);
@@ -907,14 +913,14 @@ impl MainView {
                             .gap(px(4.))
                             .child(
                                 div()
-                                    .text_size(px(13.))
+                                    .ui_text(TextSize::Body)
                                     .text_color(p.ink)
                                     .child(vm::no_match(&self.reading.query)),
                             )
                             .child(
                                 div()
                                     .font_family(self.chrome())
-                                    .text_size(px(11.5))
+                                    .ui_text(TextSize::Label)
                                     .text_color(p.muted)
                                     .child(crate::keymap::hint(
                                         "Searches titles, authors and text of the posts held \
@@ -1117,7 +1123,7 @@ impl MainView {
                 .items_center()
                 .gap(px(6.))
                 .font_family(self.chrome())
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .text_color(p.muted)
                 // The source gives way first in a narrow list.
                 .child(div().min_w_0().truncate().child(if r.version > 1 {
@@ -1143,7 +1149,7 @@ impl MainView {
                         div()
                             .px(px(6.))
                             .rounded_full()
-                            .text_size(px(10.5))
+                            .ui_text(TextSize::CaptionLarge)
                             .text_color(fg)
                             .bg(bg)
                             .child(b),
@@ -1162,7 +1168,7 @@ impl MainView {
                         .whitespace_nowrap()
                         .px(px(6.))
                         .rounded_full()
-                        .text_size(px(10.5))
+                        .ui_text(TextSize::CaptionLarge)
                         .text_color(fg)
                         .bg(bg)
                         .child(t)
@@ -1221,7 +1227,7 @@ impl MainView {
                 .justify_center()
                 .text_color(p.muted)
                 .italic()
-                .text_size(px(13.))
+                .ui_text(TextSize::Body)
                 .child(if self.reading.shown.is_empty() {
                     ""
                 } else {
@@ -1290,7 +1296,7 @@ impl MainView {
             .gap(px(8.))
             .mb(px(12.))
             .font_family(self.chrome())
-            .text_size(px(12.))
+            .ui_text(TextSize::Callout)
             .text_color(p.muted)
             // --- profiles --- the author's address opens their profile
             .child(self.profile_origin_link("pf-origin-link", &item.origin, cx))
@@ -1333,7 +1339,7 @@ impl MainView {
                     .border_l_2()
                     .border_color(p.edited_rule)
                     .font_family(self.chrome())
-                    .text_size(px(12.5))
+                    .ui_text(TextSize::CalloutLarge)
                     .text_color(p.muted)
                     .child(div().text_color(p.ink).child(heading))
                     .child(if notes.is_empty() {
@@ -1362,7 +1368,7 @@ impl MainView {
                         .py(px(6.))
                         .rounded(px(self.theme.corner(7.)))
                         .font_family(self.chrome())
-                        .text_size(px(12.5))
+                        .ui_text(TextSize::CalloutLarge)
                         .bg(p.notice_bg)
                         .text_color(p.notice)
                         .child(b),
@@ -1374,7 +1380,7 @@ impl MainView {
                         .hit_tall(18.5)
                         .mb(px(9.)) // 10, less the growth
                         .font_family(self.chrome())
-                        .text_size(px(11.5))
+                        .ui_text(TextSize::Label)
                         .text_color(p.muted)
                         .cursor_pointer()
                         .hover(|s| s.text_color(p.accent_text()))
@@ -1562,14 +1568,14 @@ impl MainView {
                 div()
                     .mb(px(4.))
                     .font_family(self.chrome())
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .text_color(p.muted)
                     .child(heading),
             )
             .child(
                 div()
                     .font_family(body_font.clone())
-                    .text_size(px(14.))
+                    .ui_text(TextSize::Emphasis)
                     .line_height(relative(1.5))
                     .child(StyledText::new(text).with_highlights(hl)),
             )

@@ -15,6 +15,7 @@
 //! - The search (⌘F, `/`) filters the stream like the list.
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -360,7 +361,7 @@ impl MainView {
             .rounded(px(self.theme.corner(7.)))
             .bg(p.well())
             .font_family(self.chrome())
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .font_weight(FontWeight::MEDIUM)
             .children(ReadMode::ALL.map(seg))
             .into_any_element()
@@ -617,7 +618,7 @@ impl MainView {
                         div()
                             .id("reading-no-match")
                             .p(px(16.))
-                            .text_size(px(13.))
+                            .ui_text(TextSize::Body)
                             .text_color(p.ink)
                             .child(vm::no_match(&self.reading.query)),
                     )
@@ -666,7 +667,7 @@ impl MainView {
                         .rounded(px(self.theme.corner(5.)))
                         .cursor_pointer()
                         .font_family(self.chrome())
-                        .text_size(px(11.))
+                        .ui_text(TextSize::Small)
                         .text_color(p.muted)
                         .hover(|s| s.text_color(p.ink).bg(p.sel))
                         .child("✕ esc")
@@ -717,7 +718,7 @@ impl MainView {
             .items_center()
             .gap(px(6.))
             .font_family(self.chrome())
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .text_color(p.muted)
             .child(
                 crate::a11y::link(super::ax_post("stream.author", &key), name.clone())
@@ -813,7 +814,7 @@ impl MainView {
                     .hit_tall(18.)
                     .mt(px(1.)) // 2, less what it grew
                     .font_family(self.chrome())
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(p.accent_text())
                     .cursor_pointer()
@@ -894,7 +895,7 @@ impl MainView {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .child(self.read_marker(p.accent, edited)),
             )
         })
@@ -946,7 +947,7 @@ impl MainView {
                 .flex_wrap()
                 .gap(px(12.))
                 .font_family(self.chrome())
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .children(parts.into_iter().map(|l| {
                     let url = l.url.clone();
@@ -1347,7 +1348,7 @@ impl MainView {
                 .rounded(px(self.theme.corner(6.)))
                 .bg(p.sel)
                 .font_family("Menlo")
-                .text_size(px(12.5))
+                .ui_text(TextSize::CalloutLarge)
                 .line_height(relative(1.45))
                 .child(code.clone())
                 .into_any_element(),
@@ -1610,7 +1611,7 @@ impl MainView {
                 .flex_wrap()
                 .gap(px(4.))
                 .font_family(self.chrome())
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .text_color(p.muted)
                 .child("quoted from")
                 .child(
@@ -1691,7 +1692,7 @@ fn badge(p: crate::theme::Palette, s: String) -> Div {
     div()
         .px(px(6.))
         .rounded_full()
-        .text_size(px(10.5))
+        .ui_text(TextSize::CaptionLarge)
         .text_color(fg)
         .bg(bg)
         .child(s)
@@ -1708,7 +1709,7 @@ fn placeholder(p: crate::theme::Palette, label: String) -> AnyElement {
                 .border_1()
                 .border_color(p.line)
                 .font_family("Inter")
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .child(label),
         )
