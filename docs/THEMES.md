@@ -23,9 +23,10 @@ In Settings (⌘,), under Theme, the themes are grouped into Plain, Woody and
 Oceanic, each with a small swatch. Clicking one writes `theme = <name>` to the
 config file.
 
-**Try before you keep.** Rest the pointer on a theme, a font or the size for
-a moment, or move through them with the keyboard (⇥ goes from row to row:
-Writing font, Interface font, Size, Theme; the arrow keys move along a row),
+**Try before you keep.** Rest the pointer on a theme or a font for a
+moment, or move through them and the two sizes with the keyboard (⇥ goes from
+row to row: Writing font, Interface font, Writing size, Interface size, Theme;
+the arrow keys move along a row),
 and the whole window takes it on at once, nothing written yet. The Preview at
 the top of Settings is a small sample of the window drawn with the real
 pieces: the title bar, a posts list with the selected row and an unread mark,

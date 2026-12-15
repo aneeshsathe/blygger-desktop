@@ -222,10 +222,18 @@ Font for the list, the omnibar and sheets. Run `blygger +list-fonts` to see the 
 
 ### `font-size`
 
-- **Values:** a number from 12 to 32
+- **Values:** a number from 12 to 38
 - **Default:** `19`
 
-Writing font size in points, from 12 to 32. ⌘+ and ⌘− change it and write it back here.
+Writing font size in points, from 12 to 38. ⌘+ and ⌘− change it and write it back here.
+
+
+### `ui-text-size`
+
+- **Values:** a number from 100 to 200
+- **Default:** `100`
+
+Size of the interface's text (the toolbar, lists, menus drawn by Burrow, sheets and Settings), in percent, from 100 to 200. What you write and read is `font-size`, which this leaves alone.
 
 
 ### `capture-hotkey`

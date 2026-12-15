@@ -32,9 +32,9 @@
 | ⌘T | Fragment ⇄ thread | Post › Fragment ⇄ Thread |
 | ⌘E | Preview on/off, in place | View › Preview |
 | ⌘O | Open the post on the web | Post › Open on the Web |
-| ⌘= | Bigger text | View › Bigger |
-| ⌘+ | Bigger text |  |
-| ⌘- | Smaller text | View › Smaller |
+| ⌘= | Bigger writing text | View › Bigger |
+| ⌘+ | Bigger writing text |  |
+| ⌘- | Smaller writing text | View › Smaller |
 | ⌘0 | Actual size | View › Actual Size |
 | ⌘1 | Write: list + editor | View › Write |
 | ⌘2 | List + editor + preview | View › List + Editor + Preview |
