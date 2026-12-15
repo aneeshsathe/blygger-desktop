@@ -534,6 +534,98 @@ fn a_derived_quote_box_reads_and_a_written_one_is_kept() {
     assert_eq!(p.quote_bg, p.sel, "it reads there");
 }
 
+/// The text and marks of theme `mine` (its file is `text`) that take a
+/// colour by default and are drawn on a ground other than the one it was
+/// chosen for, and don't read there, in front and behind: the sidebar's, the
+/// selected row's and a toast's. Colours the file writes are its own.
+fn unread_defaults(themes: &Themes, text: &str) -> Vec<String> {
+    let writes = |key: &str| text.contains(&format!("color-{key} = "));
+    let mut bad = Vec::new();
+    for active in [true, false] {
+        let p = look(themes, "mine", false, active).palette;
+        let (side, sel) = (p.on_side(), p.on_sel());
+        let row = over(p.sel, p.side);
+        let mut held = vec![
+            ("an edited mark in the sidebar", p.side, side.edited, 3.0),
+            ("an edited mark in the selected row", row, sel.edited, 3.0),
+            ("the selected row's accent", row, sel.accent, 4.5),
+            ("its published chip", row, sel.accent_text(), 4.5),
+            ("its draft chip's edge", row, sel.edge(), 1.5),
+            ("its secondary text", row, p.sel_muted, 4.5),
+        ];
+        if !writes("sel-ink") {
+            held.push(("the selected row's text", row, p.sel_ink, 4.5));
+        }
+        if !writes("toast-ink") {
+            held.push(("a toast's text", over(p.toast, p.bg), p.toast_ink, 4.5));
+        }
+        // A sidebar that is the page's colour takes the page's text as the
+        // file has it.
+        if writes("side") {
+            let wash = side.focus_wash();
+            if !writes("side-ink") {
+                held.push(("the sidebar's text", p.side, side.ink, 4.5));
+                held.push(("it on a hovered row", side.hover(), side.ink, 4.5));
+                held.push(("it on the focused source", wash, side.ink, 4.5));
+            }
+            if !writes("side-accent") {
+                held.push(("the sidebar's accent", p.side, side.accent, 4.5));
+            }
+        }
+        // The Reader's focused row, a wash on the page.
+        let focused = over(p.focus_sel(), p.bg);
+        if contrast(p.ink, p.bg) >= 4.5 {
+            held.push(("the Reader's focused row", focused, p.ink, 4.5));
+            held.push(("its secondary text", focused, p.muted, 4.5));
+        }
+        for (what, ground, fg, min) in held {
+            let c = contrast(fg, ground);
+            if c < min {
+                bad.push(format!("in front {active}: {what} at {c:.2} < {min}"));
+            }
+        }
+    }
+    bad
+}
+
+/// A light theme with only a dark selected row: the row's text, its
+/// secondary text, its marks and its chip, all light-page colours by
+/// default, read on it. Text the file writes for the row is kept.
+#[test]
+fn a_selected_rows_default_text_reads_and_written_text_is_kept() {
+    let text = "base = light\ncolor-sel = #8d0000\n";
+    let bad = unread_defaults(&user_themes(&[("mine", text)]), text);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+    let written = format!("{text}color-sel-ink = #444444\n");
+    let p = user_themes(&[("mine", &written)]).get("mine").palette;
+    let grey = crate::theme::hsla(blyg_core::config::theme::Rgba(0x444444ff));
+    assert_eq!(p.sel_ink, grey, "as the file wrote it");
+}
+
+/// The other defaults drawn on a ground of their own: a dark sidebar in a
+/// light theme takes the page's dark ink, a dark toast that ink's page.
+#[test]
+fn a_sidebars_and_a_toasts_default_text_reads() {
+    for text in [
+        "base = light\ncolor-side = #2f1a3a\n",
+        "base = light\ncolor-toast = #fff4d0\n",
+        // A translucent row, measured as it lies on the sidebar.
+        "base = light\ncolor-sel = #00000010\n",
+    ] {
+        let bad = unread_defaults(&user_themes(&[("mine", text)]), text);
+        assert!(bad.is_empty(), "{text}{}", bad.join("\n"));
+    }
+}
+
+/// A selected source's count and Mentions dot are drawn on the selected
+/// row, so in a user's theme they take that row's colours.
+#[test]
+fn a_selected_sources_count_takes_the_rows_colours() {
+    let src = include_str!("../reading/sources.rs");
+    assert!(src.contains(".text_color(on_row.muted)"), "the count");
+    assert!(src.contains(".bg(on_row.accent)"), "the Mentions dot");
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(96))]
 
@@ -583,6 +675,16 @@ proptest! {
         let themes = user_themes(&[("mine", &text)]);
         prop_assume!(themes.get("mine").id == "mine");
         let bad = unread_tabs_and_quotes(&themes);
+        prop_assert!(bad.is_empty(), "{}\n{}", text, bad.join("\n"));
+    }
+
+    /// No text of a user theme that is drawn in a default on a ground that
+    /// default wasn't chosen for goes unread.
+    #[test]
+    fn a_user_themes_default_text_reads_on_its_own_ground(text in user_theme_file()) {
+        let themes = user_themes(&[("mine", &text)]);
+        prop_assume!(themes.get("mine").id == "mine");
+        let bad = unread_defaults(&themes, &text);
         prop_assert!(bad.is_empty(), "{}\n{}", text, bad.join("\n"));
     }
 }
