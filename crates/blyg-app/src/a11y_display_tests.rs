@@ -229,15 +229,16 @@ fn the_toolbar_hover_stands_apart_from_the_bar() {
 }
 
 /// Under Reduce Transparency every floating chrome surface draws an
-/// opaque ground, in every built-in theme and a user theme whose toast and
-/// page are translucent; without it the hover and the drag chip are still
+/// opaque ground, in every built-in theme and a user theme whose toast, page
+/// and selected row are translucent, in front and behind another window;
+/// without it the hover and the drag chip are still
 /// see-through (so the flag is what changed them).
 #[test]
 fn every_chrome_surface_is_opaque_under_reduce_transparency() {
     let mut r = blyg_core::config::theme::Registry::builtin();
     r.add_user(
         "glassy",
-        "base = light\ncolor-toast = #22222280\ncolor-bg = #fffff8c0\n",
+        "base = light\ncolor-toast = #22222280\ncolor-bg = #fffff8c0\ncolor-sel = #00000010\n",
         std::path::Path::new("glassy"),
     );
     let themes = crate::theme::Themes::new(r);
@@ -258,11 +259,43 @@ fn every_chrome_surface_is_opaque_under_reduce_transparency() {
     });
     let mut bad = Vec::new();
     for id in ids {
-        let t = themes.get(&id);
-        assert_eq!(t.id, id);
-        for (what, c) in chrome_grounds(&t.palette) {
-            if c.a < 1.0 {
-                bad.push(format!("{id} | {what}: alpha {}", c.a));
+        // In front and behind another window (03:M-G), with Increase
+        // Contrast off and on.
+        for (increase_contrast, active) in
+            [(false, true), (false, false), (true, true), (true, false)]
+        {
+            let prefs = crate::prefs::Prefs {
+                theme: id.clone(),
+                ..crate::prefs::Prefs::default()
+            };
+            let display = Display {
+                increase_contrast,
+                ..a11y_display::get()
+            };
+            let look = gpui_kit::WindowAppearance::Light;
+            let t = themes.pick_for(&prefs, look, display, active);
+            assert_eq!(t.id, id);
+            let p = &t.palette;
+            let mut grounds = chrome_grounds(p);
+            if increase_contrast {
+                // Increase Contrast's selections are solid as well.
+                grounds.extend([
+                    ("selected row", p.sel),
+                    ("selected row on the page", p.page_sel()),
+                    ("chosen menu row", p.pick()),
+                    ("active title-bar button", p.on_bar().sel),
+                    ("focused list row", p.focus_sel()),
+                    ("focused sources row", p.on_side().focus_wash()),
+                    ("selected text", p.text_selection),
+                ]);
+            }
+            for (what, c) in grounds {
+                if c.a < 1.0 {
+                    bad.push(format!(
+                        "{id} (increased {increase_contrast}, active {active}) | {what}: alpha {}",
+                        c.a
+                    ));
+                }
             }
         }
     }

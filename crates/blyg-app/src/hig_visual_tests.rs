@@ -10,6 +10,9 @@
 //!   Transparency helpers; washes over opaque grounds are a reviewed list (O6).
 //! - `concentric_tests`: a listed nested corner is no rounder than its parent
 //!   allows (O4).
+//! - `inactive_tests`: an inactive window's palette (03:M-G) is quieter
+//!   where it should be and the theme's own elsewhere; `contrast_tests`
+//!   holds its text.
 //!
 //! Each oracle landed while the app still broke its law, so each compares
 //! what it finds with a reviewed baseline in `crates/blyg-app/fixtures/`
@@ -22,6 +25,8 @@
 mod concentric_tests;
 pub(crate) mod contrast_tests;
 mod hit_targets_tests;
+mod inactive_tests;
 mod status_text_tests;
 mod text_dimming_tests;
+mod theme_sites_tests;
 mod translucency_tests;

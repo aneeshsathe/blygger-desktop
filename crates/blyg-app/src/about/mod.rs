@@ -294,7 +294,8 @@ impl Render for AboutView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let mut prefs = prefs(cx);
         // --- themes ---
-        let theme = crate::theme::resolve(&prefs, window.appearance(), cx);
+        let look = window.appearance();
+        let theme = crate::theme::resolve(&prefs, look, crate::theme_inactive::active(window), cx);
         prefs.adopt_theme_fonts(&theme);
         crate::fonts::ensure(prefs.ui().bundled, cx);
         crate::fonts::ensure(prefs.writing().bundled, cx);

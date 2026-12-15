@@ -29,8 +29,13 @@
 //! drawn (`text_dimming_tests.rs` keeps those from growing), text on a
 //! ground a theme can't name (a blyg's own stylesheet, an image).
 //!
+//! An inactive window's palette (`theme_inactive::quiet`, 03:M-G) is
+//! measured beside each theme's own, as `<theme> (inactive)`, and must hold
+//! every pair with no baseline.
+//!
 //! Increase Contrast (03:M-D) runs the same pairs over
-//! `Theme::increased()` at its own thresholds ([`ic_min`]: 7:1 for small
+//! `Theme::increased()`, and over an inactive window's quiet theme
+//! increased (as `Themes::pick_for` picks it), at its own thresholds ([`ic_min`]: 7:1 for small
 //! text, 4.5:1 for large or bold), adds the lines, control edges and the
 //! solid selection ([`ic_pairs`], 3:1 for a line or edge), and has no
 //! baseline: every built-in theme meets it.
@@ -55,7 +60,7 @@ const TEXT: f32 = 4.5;
 const LARGE: f32 = 3.0;
 
 #[derive(Clone, Copy)]
-enum Need {
+pub(super) enum Need {
     /// Text below 18 pt and not bold.
     Text,
     /// Text at 18 pt or larger, or bold.
@@ -65,7 +70,7 @@ enum Need {
 }
 
 impl Need {
-    fn min(self) -> f32 {
+    pub(super) fn min(self) -> f32 {
         match self {
             Need::Text => TEXT,
             Need::Large => LARGE,
@@ -74,11 +79,11 @@ impl Need {
     }
 }
 
-struct Pair {
-    what: String,
-    fg: Hsla,
-    bg: Hsla,
-    need: Need,
+pub(super) struct Pair {
+    pub(super) what: String,
+    pub(super) fg: Hsla,
+    pub(super) bg: Hsla,
+    pub(super) need: Need,
     /// The old test's minimum for this pair: a floor the baseline can't
     /// lower. `None` for pairs it didn't hold.
     floor: Option<f32>,
@@ -86,13 +91,13 @@ struct Pair {
 
 /// A translucent `c` laid over an opaque `ground`. (`Hsla::opacity`
 /// scales alpha rather than setting it, so the opaque `c` is built here.)
-fn over(c: Hsla, ground: Hsla) -> Hsla {
+pub(super) fn over(c: Hsla, ground: Hsla) -> Hsla {
     mix(ground, Hsla { a: 1.0, ..c }, c.a)
 }
 
 /// The pairs a palette draws. `focus_wash`: the theme draws the focused
 /// Sources row as an accent wash (it has no `row.selected` ornament).
-fn pairs(p: &Palette, focus_wash: bool) -> Vec<Pair> {
+pub(super) fn pairs(p: &Palette, focus_wash: bool) -> Vec<Pair> {
     use Need::*;
     let side = p.on_side();
     let sel = p.on_sel();
@@ -284,12 +289,12 @@ fn pairs(p: &Palette, focus_wash: bool) -> Vec<Pair> {
 }
 
 /// Whether a theme draws the focused Sources row as an accent wash.
-fn washes(t: &crate::theme::Theme) -> bool {
+pub(super) fn washes(t: &crate::theme::Theme) -> bool {
     !t.has(blyg_core::config::theme::Slot::RowSelected)
 }
 
 /// The contrast a pair is drawn at.
-fn measure(pr: &Pair) -> f32 {
+pub(super) fn measure(pr: &Pair) -> f32 {
     contrast(over(pr.fg, pr.bg), pr.bg)
 }
 
@@ -300,25 +305,36 @@ fn violations() -> BTreeMap<String, String> {
     let t = builtins();
     let mut bad = BTreeMap::new();
     let mut floor_broken = Vec::new();
-    for id in t.registry.ids() {
-        let th = t.get(&id);
-        for pr in pairs(&th.palette, washes(&th)) {
-            assert!(
-                pr.bg.a >= 1.0,
-                "{id}: {}'s ground is translucent (alpha {})",
-                pr.what,
-                pr.bg.a
-            );
-            let c = measure(&pr);
-            if let Some(f) = pr.floor
-                && c < f
-            {
-                floor_broken.push(format!("{id} | {}: {c:.2} < {f}", pr.what));
-            }
-            let min = pr.need.min();
-            if c < min {
-                let shown = (c * 100.).floor() / 100.;
-                bad.insert(format!("{id} | {}", pr.what), format!("{shown:.2} < {min}"));
+    for theme in t.registry.ids() {
+        let th = t.get(&theme);
+        // An inactive window's quiet palette (03:M-G) is held to the same
+        // pairs, with no baseline of its own.
+        let looks = [
+            (theme.clone(), th.palette),
+            (
+                format!("{theme} (inactive)"),
+                crate::theme_inactive::quiet(&th).palette,
+            ),
+        ];
+        for (id, p) in looks {
+            for pr in pairs(&p, washes(&th)) {
+                assert!(
+                    pr.bg.a >= 1.0,
+                    "{id}: {}'s ground is translucent (alpha {})",
+                    pr.what,
+                    pr.bg.a
+                );
+                let c = measure(&pr);
+                if let Some(f) = pr.floor
+                    && c < f
+                {
+                    floor_broken.push(format!("{id} | {}: {c:.2} < {f}", pr.what));
+                }
+                let min = pr.need.min();
+                if c < min {
+                    let shown = (c * 100.).floor() / 100.;
+                    bad.insert(format!("{id} | {}", pr.what), format!("{shown:.2} < {min}"));
+                }
             }
         }
     }
@@ -384,7 +400,7 @@ fn a_pair_is_held_to_its_size_class() {
 }
 
 /// User themes, from their files, as the app loads them.
-fn user_themes(files: &[(&str, &str)]) -> crate::theme::Themes {
+pub(super) fn user_themes(files: &[(&str, &str)]) -> crate::theme::Themes {
     let mut r = blyg_core::config::theme::Registry::builtin();
     for (id, text) in files {
         r.add_user(id, text, std::path::Path::new(id));
@@ -537,7 +553,7 @@ fn ic_pairs(p: &Palette) -> Vec<Pair> {
 
 /// Every pair under its Increase Contrast minimum, for `theme`'s palette
 /// as it is drawn (callers pass the increased theme).
-fn ic_violations(th: &crate::theme::Theme) -> Vec<String> {
+pub(super) fn ic_violations(th: &crate::theme::Theme) -> Vec<String> {
     let p = &th.palette;
     let mut bad = Vec::new();
     for pr in pairs(p, washes(th)).into_iter().chain(ic_pairs(p)) {
@@ -613,8 +629,36 @@ fn a_user_theme_meets_increase_contrast() {
         let t = themes.get(id);
         assert_eq!(t.id, id, "the user theme resolved");
         bad.extend(ic_violations(&t.increased()));
+        // And behind another window.
+        let behind = super::inactive_tests::look(&themes, id, true, false);
+        bad.extend(ic_violations(&behind));
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// An inactive window under Increase Contrast (03:M-G with M-D) meets the
+/// same thresholds in every built-in, as the app picks it: the theme is
+/// quieted first and increased after, so 7:1 has the last word. (Quieted
+/// after, the muted title ink fell back under it.)
+#[test]
+fn every_inactive_builtin_meets_increase_contrast() {
+    use blyg_core::config::theme::Slot;
+    let t = builtins();
+    let mut bad = Vec::new();
+    for id in t.registry.ids() {
+        let th = super::inactive_tests::look(t, &id, true, false);
+        assert_eq!(th.id, id);
+        assert!(th.palette.increased, "{id}: marked increased");
+        for slot in Slot::ALL {
+            assert!(!th.has(slot), "{id}: ornament {slot:?} is still on");
+        }
+        bad.extend(ic_violations(&th));
+    }
+    assert!(
+        bad.is_empty(),
+        "inactive, under Increase Contrast's thresholds:\n{}",
+        bad.join("\n")
+    );
 }
 
 /// The instance Increase Contrast's oracle lands on: Paper's divider,
@@ -651,13 +695,13 @@ fn increase_contrast_picks_the_increased_theme() {
             theme: id.into(),
             ..crate::prefs::Prefs::default()
         };
-        let plain = themes.pick_for(&prefs, WindowAppearance::Light, Display::default());
+        let plain = themes.pick_for(&prefs, WindowAppearance::Light, Display::default(), true);
         assert_eq!(plain.palette, themes.get(id).palette, "{id}: as drawn");
         let ic = Display {
             increase_contrast: true,
             ..Display::default()
         };
-        let got = themes.pick_for(&prefs, WindowAppearance::Light, ic);
+        let got = themes.pick_for(&prefs, WindowAppearance::Light, ic, true);
         assert_eq!(got.id, id);
         assert_eq!(got.palette, themes.get(id).increased().palette, "{id}");
         assert!(got.palette.increased);
