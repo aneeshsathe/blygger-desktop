@@ -442,7 +442,9 @@ pub fn quiet_increased(quiet: &Theme, front: &Theme) -> Theme {
 
 /// Whether `window` draws as the one in front: it is, or the app was told
 /// never to take focus (`BLYGGER_NO_ACTIVATE`, which verification runs set,
-/// so their shots show the theme's own colours).
+/// so their shots show the theme's own colours). The focus ring asks it too
+/// (`app/tab_order.rs`); `theme_sites_tests.rs` lists the few places that
+/// ask the window itself.
 pub fn active(window: &Window) -> bool {
     window.is_window_active() || crate::no_activate()
 }

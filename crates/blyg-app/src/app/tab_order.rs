@@ -182,7 +182,7 @@ impl MainView {
             self.tab.recent.push(f);
         }
         self.tab.ring = focused
-            .filter(|_| window.last_input_was_keyboard() && window.is_window_active())
+            .filter(|_| window.last_input_was_keyboard() && crate::theme_inactive::active(window))
             .map(|f| self.ring_for(f));
         d.on_action(
             cx.listener(|this, _: &FocusNext, window, cx| this.focus_step(true, window, cx)),
