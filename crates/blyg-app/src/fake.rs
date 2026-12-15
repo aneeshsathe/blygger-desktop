@@ -1012,6 +1012,13 @@ impl FakeBackend {
             checked_at: String::new(),
         });
     }
+    /// A newer studio release than the sample blyg runs.
+    #[cfg(test)]
+    pub fn set_studio_latest(&self, latest: &str) {
+        if let Some(u) = self.lock().site.update.as_mut() {
+            u.latest = latest.into();
+        }
+    }
     /// Serve the blyg's Mentions lens (`None`: not served).
     #[cfg(test)]
     pub fn set_mentions_lens(&self, keys: Option<Vec<(SubId, RemoteId)>>) {

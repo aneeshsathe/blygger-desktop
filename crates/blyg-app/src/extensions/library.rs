@@ -11,6 +11,7 @@
 //! overwritten: the panel says so and offers to reload it or keep the edit
 //! as a new note. Frontmatter is kept as it was (the editor shows the body).
 
+use crate::a11y::GrowHit as _;
 use blyg_ext::LibraryRef;
 use blyg_ext::protocol::{
     LibraryDocument, LibraryEntry, LibraryListParams, LibraryReadParams, LibrarySearchParams,
@@ -1456,6 +1457,7 @@ impl MainView {
                             )
                             .debug_selector(|| "lib-vault-remove".into())
                             .flex_none()
+                            .hit_tall(17.)
                             .cursor_pointer()
                             .hover(|s| s.underline().text_color(p.ink))
                             .child("Remove from Burrow")

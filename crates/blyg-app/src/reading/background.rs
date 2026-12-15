@@ -27,6 +27,7 @@
 //! the arrows move between them, and space or ⏎ turns one off or on, with a
 //! toast saying where its posts go.
 
+use crate::a11y::GrowHit as _;
 use std::collections::{HashMap, HashSet};
 
 use blyg_core::ReadingItem;
@@ -706,6 +707,7 @@ impl MainView {
             }
         })
         .cursor_pointer()
+        .hit_tall(19.5)
         .font_weight(FontWeight::MEDIUM)
         .text_color(p.accent_text())
         .hover(|s| s.underline())
@@ -772,6 +774,7 @@ impl MainView {
                         .min_w_0()
                         .truncate()
                         .cursor_pointer()
+                        .hit_tall(19.5)
                         .text_color(p.ink)
                         .hover(|s| s.text_color(p.accent_text()))
                         .on_click(cx.listener(move |this, _, window, cx| {

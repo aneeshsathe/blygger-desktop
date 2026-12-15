@@ -14,6 +14,7 @@
 //!   a count.
 //! - The search (⌘F, `/`) filters the stream like the list.
 
+use crate::a11y::GrowHit as _;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -661,6 +662,7 @@ impl MainView {
                         .top(px(3.))
                         .right(px(10.))
                         .px(px(6.))
+                        .hit_tall(18.)
                         .rounded(px(self.theme.corner(5.)))
                         .cursor_pointer()
                         .font_family(self.chrome())
@@ -721,6 +723,7 @@ impl MainView {
                 crate::a11y::link(super::ax_post("stream.author", &key), name.clone())
                     .aria_description("Profile")
                     .cursor_pointer()
+                    .hit_slop(3., 18.5)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.ink)
                     .hover(|s| s.text_color(p.accent_text()))
@@ -745,6 +748,7 @@ impl MainView {
                     .aria_description(OPEN_ENTRY)
                     .debug_selector(move || format!("stream-date-{ix}"))
                     .cursor_pointer()
+                    .hit_slop(5., 18.5)
                     .hover(|s| s.text_color(p.accent_text()).underline())
                     .tooltip(|_, cx| cx.new(|_| super::Tip(OPEN_ENTRY.into())).into())
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -806,7 +810,8 @@ impl MainView {
             v.extend((!selected).then(|| {
                 crate::a11y::button(super::ax_post("stream.read-more", &key), "Read more")
                     .debug_selector(move || format!("stream-read-more-{ix}"))
-                    .mt(px(2.))
+                    .hit_tall(18.)
+                    .mt(px(1.)) // 2, less what it grew
                     .font_family(self.chrome())
                     .text_size(px(12.))
                     .font_weight(FontWeight::MEDIUM)
@@ -957,6 +962,7 @@ impl MainView {
                             Some((o, i, v)) => crate::a11y::link(id, text.clone())
                                 .when(which == "rest", |d| d.ml(px(-4.)))
                                 .cursor_pointer()
+                                .hit_tall(19.5)
                                 .hover(|s| s.text_color(p.accent_text()))
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     cx.stop_propagation();
@@ -984,6 +990,10 @@ impl MainView {
                             )
                             .aria_description("Profile")
                             .cursor_pointer()
+                            // Up only, so the dashed rule stays under the name.
+                            .min_h(px(crate::a11y::MIN_HIT))
+                            .pt(px(0.5))
+                            .mt(px(-0.5))
                             .text_color(p.ink)
                             .border_b_1()
                             .border_dashed()
@@ -1606,6 +1616,10 @@ impl MainView {
                 .child(
                     crate::a11y::link(("stream.quote-origin", box_id), name.clone())
                         .aria_description("Profile")
+                        // Up only, so the dashed rule stays under the name.
+                        .min_h(px(crate::a11y::MIN_HIT))
+                        .pt(px(2.5))
+                        .mt(px(-2.5))
                         .text_color(p.ink)
                         .border_b_1()
                         .border_dashed()

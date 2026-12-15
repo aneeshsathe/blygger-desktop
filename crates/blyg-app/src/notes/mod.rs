@@ -303,7 +303,7 @@ pub struct Notes {
     pub id: Option<LocalId>,
     /// `id` has been looked up (or deliberately cleared) this session.
     resolved: bool,
-    editor: Option<Entity<TextareaState>>,
+    pub(crate) editor: Option<Entity<TextareaState>>,
     assist: Option<Entity<crate::composer::Assist>>,
     focus: Option<FocusHandle>,
     /// Where the keyboard was before the drawer took it.

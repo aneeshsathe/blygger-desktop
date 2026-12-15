@@ -1,6 +1,7 @@
 //! --- site --- The Site sheet's drawing: a section list on the left, the
 //! section on the right, Save at the foot.
 
+use crate::a11y::GrowHit as _;
 use blyg_core::site::{self, CustomTheme, SiteConfig, THEME_COLOR_LABELS, THEME_COLORS};
 use gpui_kit::base::input::{Escape, Input, Textarea};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -744,7 +745,7 @@ impl MainView {
                             SharedString::from(format!("site.from-{id}")),
                             format!("Start from {}", pr.label),
                         )
-                            .cursor_pointer()
+                            .cursor_pointer().hit_tall(19.5)
                             .text_color(p.accent_text())
                             .hover(|d| d.underline())
                             .child(pr.label)
@@ -978,7 +979,7 @@ impl MainView {
                             .child(
                                 crate::a11y::button(SharedString::from(format!("site.up-{id}")), format!("Move up: {title}"))
                                     .ax_disabled(i == 0)
-                                    .cursor_pointer()
+                                    .cursor_pointer().min_w(px(20.)).flex().justify_center().mx(px(-4.))
                                     .text_color(if i == 0 { p.line } else { p.muted })
                                     .child("↑")
                                     .on_click(cx.listener(move |this, _, _, cx| this.site_move_thread(i, -1, cx))),
@@ -986,14 +987,14 @@ impl MainView {
                             .child(
                                 crate::a11y::button(SharedString::from(format!("site.down-{id}")), format!("Move down: {title}"))
                                     .ax_disabled(i + 1 == n)
-                                    .cursor_pointer()
+                                    .cursor_pointer().min_w(px(20.)).flex().justify_center().mx(px(-4.))
                                     .text_color(if i + 1 == n { p.line } else { p.muted })
                                     .child("↓")
                                     .on_click(cx.listener(move |this, _, _, cx| this.site_move_thread(i, 1, cx))),
                             )
                             .child(
                                 crate::a11y::button(SharedString::from(format!("site.remove-{id}")), format!("Remove: {title}"))
-                                    .cursor_pointer()
+                                    .cursor_pointer().min_w(px(20.)).flex().justify_center().ml(px(-4.))
                                     .text_color(p.muted)
                                     .hover(|d| d.text_color(p.over_text()))
                                     .child("×")

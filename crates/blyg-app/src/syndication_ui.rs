@@ -19,6 +19,7 @@
 //! A child module of `app` (it reads `MainView`); hooks elsewhere are
 //! marked `// --- syndication ---`.
 
+use crate::a11y::GrowHit as _;
 use blyg_core::syndication::{self as synd, SyndicationEntry};
 use blyg_core::{ReadingItem, Status};
 
@@ -559,6 +560,7 @@ impl MainView {
                     .aria_description(url.clone())
                     .debug_selector(move || format!("{id}-{i}"))
                     .cursor_pointer()
+                    .hit_tall(18.5)
                     .text_color(p.ink)
                     .hover(|s| s.text_color(p.accent_text()))
                     .on_click(move |_, _, cx| {
