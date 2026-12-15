@@ -21,6 +21,7 @@ use gpui_kit::*;
 use super::RSheet;
 use crate::a11y::A11y as _;
 use crate::app::MainView;
+use crate::theme_ext::Selected;
 
 gpui_kit::actions!(blygger, [ImportOpml, ExportOpml]);
 
@@ -481,7 +482,7 @@ impl MainView {
                 .px(px(4.))
                 .py(px(3.))
                 .rounded(px(5.))
-                .when(selected, |d| d.bg(p.sel))
+                .when(selected, |d| d.selected_on(&p, p.sel))
                 .when(!running, |d| d.cursor_pointer())
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if let Some(s) = this.opml_sheet()
@@ -502,7 +503,7 @@ impl MainView {
                         .justify_center()
                         .map(|d| crate::theme_ext::chip(d, theme, on))
                         .text_size(px(11.))
-                        .when(on, |d| d.bg(p.pick()))
+                        .when(on, |d| d.selected_on(&p, p.pick()))
                         .child(if on { "✓" } else { "" }),
                 )
                 .child(

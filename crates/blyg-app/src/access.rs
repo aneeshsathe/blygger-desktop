@@ -25,6 +25,7 @@ use blyg_core::access_ai::{
 use super::*;
 use crate::a11y::A11y as _;
 use crate::scenes::Scene;
+use crate::theme_ext::Selected;
 
 gpui_kit::actions!(
     blygger,
@@ -76,16 +77,6 @@ impl crate::app::sheet::SheetView for ClientAccessSheet {
         cx: &mut Context<crate::app::MainView>,
     ) -> crate::app::sheet::Shown {
         v.render_access_sheet(self, cx).into()
-    }
-
-    fn inputs(&self) -> Vec<&Entity<InputState>> {
-        self.inputs()
-    }
-}
-
-impl ClientAccessSheet {
-    pub fn inputs(&self) -> Vec<&Entity<InputState>> {
-        vec![&self.password, &self.name]
     }
 }
 
@@ -677,7 +668,7 @@ impl MainView {
                             .into(),
                     )))
                     .child(div().mt(px(8.)).child(field(
-                        gpui_kit::base::input::Input::new(&s.password).into_any_element(),
+                        crate::theme_ext::input(&s.password, &p).into_any_element(),
                     )))
                     .child(keys(vec![
                         hint("⏎", if s.busy { "signing in…" } else { "sign in" }),
@@ -749,7 +740,7 @@ impl MainView {
                         .py(px(6.))
                         .rounded(px(6.))
                         .cursor_pointer()
-                        .when(selected, |d| d.bg(p.sel))
+                        .when(selected, |d| d.selected_on(&p, p.sel))
                         .hover(|d| d.bg(p.sel))
                         .child(
                             div()
@@ -913,7 +904,7 @@ impl MainView {
                 };
                 body = body
                     .child(label("NEW TOKEN · for tools that can't sign in with the browser; it lasts 30 days"))
-                    .child(field(gpui_kit::base::input::Input::new(&s.name).into_any_element()))
+                    .child(field(crate::theme_ext::input(&s.name, &p).into_any_element()))
                     .child(label("FOR"))
                     .child(
                         crate::a11y::radio_group("access.resource", "What the token is for")

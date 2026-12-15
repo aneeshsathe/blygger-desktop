@@ -441,10 +441,10 @@ impl MainView {
                     .items_center()
                     .gap(px(8.))
                     .child(div().flex_1().min_w_0().child(field(
-                        gpui_kit::base::input::Input::new(&s.url).into_any_element(),
+                        crate::theme_ext::input(&s.url, &p).into_any_element(),
                     )))
                     .child(div().w(px(64.)).flex_none().child(field(
-                        gpui_kit::base::input::Input::new(&s.version).into_any_element(),
+                        crate::theme_ext::input(&s.version, &p).into_any_element(),
                     )))
                     .child(
                         self.copies_chip(

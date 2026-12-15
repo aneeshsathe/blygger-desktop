@@ -32,6 +32,7 @@ use blyg_core::agentic::{Driver, Frequency};
 
 use super::*;
 use crate::a11y::A11y as _;
+use crate::theme_ext::Selected;
 
 gpui_kit::actions!(
     blygger,
@@ -172,18 +173,8 @@ impl crate::app::sheet::SheetView for ServerAiSheet {
         v.render_server_ai_sheet(self, cx).into()
     }
 
-    fn inputs(&self) -> Vec<&Entity<InputState>> {
-        self.inputs()
-    }
-
     fn submit(&self) -> Option<crate::app::sheet::Submit> {
         Some(|v, window, cx| v.save_server_ai(window, cx))
-    }
-}
-
-impl ServerAiSheet {
-    pub fn inputs(&self) -> Vec<&Entity<InputState>> {
-        vec![&self.other, &self.agentic_title]
     }
 }
 
@@ -700,7 +691,7 @@ impl MainView {
                 .py(px(5.))
                 .rounded(px(6.))
                 .cursor_pointer()
-                .when(selected, |d| d.bg(p.sel))
+                .when(selected, |d| d.selected_on(&p, p.sel))
                 .hover(|d| d.bg(p.sel))
                 .when(!enabled, |d| d.opacity(0.5))
                 .child(
@@ -748,7 +739,7 @@ impl MainView {
                     .px(px(10.))
                     .py(px(6.))
                     .text_size(px(13.))
-                    .child(gpui_kit::base::input::Input::new(&s.other))
+                    .child(crate::theme_ext::input(&s.other, &p))
             })
         };
         let area = |e: &Entity<TextareaState>, h: f32| {
@@ -759,7 +750,7 @@ impl MainView {
                 .px(px(10.))
                 .py(px(6.))
                 .text_size(px(13.))
-                .child(gpui_kit::base::input::Textarea::new(e))
+                .child(crate::theme_ext::area(e, &p))
         };
         let helps = s.settings.helpers();
         let judging = s.settings.judging();
@@ -811,7 +802,7 @@ impl MainView {
                         .py(px(6.))
                         .text_size(px(13.))
                         .debug_selector(|| "server-ai-agentic-title".into())
-                        .child(gpui_kit::base::input::Input::new(&s.agentic_title)),
+                        .child(crate::theme_ext::input(&s.agentic_title, &p)),
                 )
             })
             .child(row(

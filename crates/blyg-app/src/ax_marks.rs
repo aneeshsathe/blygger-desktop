@@ -14,9 +14,10 @@
 //! (`ornament.rs`: no id and role, [`crate::a11y::decorative`]).
 
 use blyg_core::Status;
+use blyg_core::config::theme::Slot;
 use gpui_kit::SharedString;
 
-use crate::theme::Palette;
+use crate::theme::{Palette, Theme};
 use crate::vm::SyncDot;
 
 /// A reading row never read (the Reader's accent bar, the Stream's dot).
@@ -122,11 +123,17 @@ pub fn sync_shape(dot: SyncDot) -> DotShape {
 /// An unread reading row's mark under Differentiate Without Colour (HIG
 /// 03:M-D, `color.md § Inclusive color`): a filled dot for unread, a ring
 /// with a dot for edited since you read it, so the two are told apart by
-/// shape. They take the shapes too where the window's palette `p` has an
-/// accent that would draw unread like edited (`Palette::marks_alike`,
-/// 03:M-H). Otherwise `None`: the theme's own marker.
-pub fn unread_shape(edited: bool, p: &Palette) -> Option<DotShape> {
-    if !crate::a11y_display::differentiate_without_color() && !p.marks_alike() {
+/// shape. They take the shapes too where the palette `p` the mark is drawn
+/// in has an accent that would draw unread like edited
+/// (`Palette::marks_alike`, 03:M-H), unless the theme `t` draws the two
+/// with marks of its own (Fortress's `*` and `Δ`), told apart already.
+/// Otherwise `None`: the theme's own marker.
+pub fn unread_shape(edited: bool, t: &Theme, p: &Palette) -> Option<DotShape> {
+    let (new, edits) = (t.slot(Slot::MarkerNew), t.slot(Slot::MarkerEdited));
+    let own =
+        !new.is_none() && !edits.is_none() && (new.kind, &new.text) != (edits.kind, &edits.text);
+    let alike = p.marks_alike() && !own;
+    if !crate::a11y_display::differentiate_without_color() && !alike {
         return None;
     }
     Some(if edited {

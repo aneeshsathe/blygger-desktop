@@ -20,6 +20,7 @@ use gpui_kit::*;
 use super::text::{in_code_fence, in_inline_code};
 use crate::a11y::A11y as _;
 use crate::theme::Palette;
+use crate::theme_ext::Selected;
 
 /// What the picker inserts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -491,7 +492,7 @@ pub fn rows(
             .py(px(4.))
             .rounded(px(5.))
             .cursor_pointer()
-            .when(i == sel, |d| d.bg(p.pick()))
+            .when(i == sel, |d| d.selected_on(&p, p.pick()))
             .when(i != sel, |d| d.hover(|s| s.bg(p.hover())))
             .on_click(move |_, window, cx| pick(i, window, cx))
             // --- title marks --- the title's own words drawn with
@@ -730,7 +731,7 @@ pub fn tab_rows(p: Palette, rows: &[PickerResult], sel: usize, pick: OnPick) -> 
             .py(px(4.))
             .rounded(px(5.))
             .cursor_pointer()
-            .when(i == sel, |d| d.bg(p.pick()))
+            .when(i == sel, |d| d.selected_on(&p, p.pick()))
             .when(i != sel, |d| d.hover(|s| s.bg(p.hover())))
             .on_click(move |_, window, cx| pick(i, window, cx))
             .child(div().truncate().child(r.excerpt.clone()))

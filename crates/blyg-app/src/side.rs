@@ -29,6 +29,7 @@ use std::path::PathBuf;
 use super::*;
 use crate::a11y::A11y;
 use crate::scenes::Scene;
+use crate::theme_ext::Selected;
 
 /// The tab bar's width: room for the longest label ("Nearby") at
 /// [`TAB_LABEL_PT`] past the 2 pt accent edge (34 held it only at 8.5 pt).
@@ -454,7 +455,7 @@ impl MainView {
                 .cursor_pointer()
                 .border_l_2()
                 .border_color(if on { p.accent } else { transparent_black() })
-                .when(on, |d| d.bg(p.pick()))
+                .when(on, |d| d.selected_on(&p, p.pick()))
                 .hover(|s| s.bg(p.hover()))
                 .text_color(if on { p.ink } else { p.muted })
                 // A click on a tab leaves the keyboard where it is (the

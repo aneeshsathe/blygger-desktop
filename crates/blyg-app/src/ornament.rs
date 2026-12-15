@@ -19,6 +19,7 @@ use blyg_core::config::theme::{Border, Kind, Ornament, Slot};
 use gpui_kit::*;
 
 use crate::theme::{Palette, Theme, hsla};
+use crate::theme_ext::Selected;
 
 // ------------------------------------------------------------------ helpers
 
@@ -257,9 +258,35 @@ fn lerp(a: Hsla, b: Hsla, t: f32) -> Hsla {
     crate::theme::mix(a, b, t)
 }
 
-fn paint_contours(o: &Ornament, b: Bounds<Pixels>, window: &mut Window) {
+/// The colour of `sidebar.ground`'s contour lines (`None`: it isn't
+/// `contours`). They run behind the rows, through titles and dates, so they
+/// are as strong as the theme says only while the list's secondary text
+/// still reads on one.
+pub fn contour_line(t: &Theme) -> Option<Hsla> {
+    let o = t.slot(Slot::SidebarGround);
+    if o.kind != Kind::Contours {
+        return None;
+    }
+    let p = &t.palette;
+    let line = solid(o, 0, gpui_kit::blue());
+    let grounds = [p.side, solid(o, 1, p.side), solid(o, 2, p.side)];
+    let reads = |a: f32| {
+        grounds.iter().all(|g| {
+            let under = crate::theme::mix(*g, line, a);
+            crate::theme::contrast(p.side_muted, under) >= p.text_min()
+        })
+    };
+    let most = o.opacity.unwrap_or(0.55);
+    let a = (1..=20)
+        .rev()
+        .map(|i| most * i as f32 / 20.)
+        .find(|a| reads(*a))
+        .unwrap_or(most / 20.);
+    Some(line.opacity(a))
+}
+
+fn paint_contours(line: Hsla, b: Bounds<Pixels>, window: &mut Window) {
     let (w, h) = wh(&b);
-    let line = col(o, 0, gpui_kit::blue(), 0.55);
     let mut k = 0u32;
     let mut y = 40.;
     while y < h + 20. && k < 60 {
@@ -620,6 +647,7 @@ pub fn sidebar_ground(t: &Theme) -> Option<AnyElement> {
         Kind::Contours => {
             let o = ground.clone();
             let (g0, g1) = (solid(&o, 1, p.side), solid(&o, 2, solid(&o, 1, p.side)));
+            let line = contour_line(t).unwrap_or(p.side);
             Some(
                 div()
                     .size_full()
@@ -631,7 +659,7 @@ pub fn sidebar_ground(t: &Theme) -> Option<AnyElement> {
                     ))
                     // No depth numbers: behind the rows they sat where
                     // counts go, and read as counts (ux 0.29).
-                    .child(painter(move |b, w, _| paint_contours(&o, b, w)))
+                    .child(painter(move |b, w, _| paint_contours(line, b, w)))
                     .into_any_element(),
             )
         }
@@ -805,7 +833,7 @@ pub fn row(t: &Theme, d: Stateful<Div>, selected: bool) -> Stateful<Div> {
     if !selected {
         return d;
     }
-    selected_surface(t, d, t.palette.sel)
+    selected_surface(t, d, t.palette.side, t.palette.sel)
 }
 
 /// `row.selected` for a list on the page (the Reader's posts, the stream):
@@ -815,12 +843,13 @@ pub fn page_row<E: Styled>(t: &Theme, d: E, selected: bool) -> E {
     if !selected {
         return d;
     }
-    selected_surface(t, d, t.palette.page_sel())
+    selected_surface(t, d, t.palette.bg, t.palette.page_sel())
 }
 
 /// The selected row's shape and ground (`sel`), without its padding: the
 /// sidebar's rows, the Reader's sources and the lists on the page share it.
-pub fn selected_surface<E: Styled>(t: &Theme, d: E, sel: Hsla) -> E {
+/// `around` is the surface the row sits on.
+pub fn selected_surface<E: Styled>(t: &Theme, d: E, around: Hsla, sel: Hsla) -> E {
     let o = t.slot(Slot::RowSelected);
     let p = Palette { sel, ..t.palette };
     let r = t.radius;
@@ -893,7 +922,7 @@ pub fn selected_surface<E: Styled>(t: &Theme, d: E, sel: Hsla) -> E {
             spread_radius: px(0.),
             inset: true,
         }]),
-        _ => d.bg(p.sel),
+        _ => d.selected_over(&p, around, sel),
     }
 }
 
@@ -1363,7 +1392,10 @@ pub fn empty_art_on(t: &Theme, ground: Hsla) -> Option<AnyElement> {
             )
         })
         .into_any_element(),
-        Kind::Contours => painter(move |b, w, _| paint_contours(&o, b, w)).into_any_element(),
+        Kind::Contours => {
+            let line = col(&o, 0, gpui_kit::blue(), 0.55);
+            painter(move |b, w, _| paint_contours(line, b, w)).into_any_element()
+        }
         Kind::Svg => {
             let c = col(&o, 0, p.side_muted, 0.8);
             painter(move |b, w, cx| paint_svg_art(&o, b, c, w, cx)).into_any_element()

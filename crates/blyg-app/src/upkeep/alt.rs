@@ -150,7 +150,7 @@ impl MainView {
                     .px(px(10.))
                     .py(px(7.))
                     .text_size(px(13.5))
-                    .child(gpui_kit::base::input::Input::new(&s.input)),
+                    .child(crate::theme_ext::input(&s.input, &p)),
             )
             .child(
                 div()

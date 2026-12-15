@@ -3,7 +3,7 @@
 
 use crate::a11y::GrowHit as _;
 use blyg_core::{RemoteRef, SubscriptionKind};
-use gpui_kit::base::input::{Escape, Input, InputEvent, InputState, MoveDown, MoveUp};
+use gpui_kit::base::input::{Escape, InputEvent, InputState, MoveDown, MoveUp};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -12,6 +12,7 @@ use super::{Load, Opened};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Rule;
+use crate::theme_ext::Selected;
 use crate::vm::DiffOp; // --- themes --- dividers
 
 /// What the detail pane shows under the post (for tests and render alike).
@@ -228,7 +229,7 @@ impl MainView {
                             this.set_reading_query("", window, cx);
                         }
                     }))
-                    .child(Input::new(search)),
+                    .child(crate::theme_ext::input(search, &p)),
             )
             .into_any_element()
     }
@@ -1060,7 +1061,7 @@ impl MainView {
         .relative()
         .rule_b(&p)
         .cursor_pointer()
-        .when(selected, |d| d.bg(sel_bg))
+        .when(selected, |d| d.selected_on(&p, sel_bg))
         .when(picked, |d| d.bg(p.accent.opacity(0.22)))
         .on_mouse_down(
             MouseButton::Right,

@@ -35,6 +35,7 @@ use blyg_core::upkeep::{QuoteFreshness, Refreshed, StaleSummary, ThreadFreshness
 
 use super::*;
 use crate::a11y::A11y as _;
+use crate::theme_ext::Selected;
 use blyg_core::quote_refresh::RunScope;
 use blyg_core::{RemoteId, ServerId};
 
@@ -698,7 +699,7 @@ impl MainView {
                             .px(px(8.))
                             .py(px(4.))
                             .text_size(px(12.5))
-                            .child(gpui_kit::base::input::Input::new(&s.note)),
+                            .child(crate::theme_ext::input(&s.note, &p)),
                     )
                     .when(any, |d| {
                         d.child(
@@ -795,7 +796,7 @@ impl MainView {
         .py(px(6.))
         .rounded(px(6.))
         .cursor_pointer()
-        .when(selected, |d| d.bg(p.sel))
+        .when(selected, |d| d.selected_on(&p, p.sel))
         .hover(|d| d.bg(p.sel))
         .on_click(cx.listener(move |this, _, _, cx| {
             if let Some(s) = this.stale_sheet() {

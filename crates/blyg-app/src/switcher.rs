@@ -28,6 +28,7 @@ use blyg_core::state::{AppState, BlygCard};
 
 use super::*;
 use crate::a11y::A11y as _;
+use crate::theme_ext::Selected;
 
 gpui_kit::actions!(
     blygger,
@@ -448,7 +449,7 @@ impl MainView {
             .text_size(px(12.))
             .text_color(self.palette.bar_ink)
             .when(plate, |d| d.bg(self.palette.bar))
-            .when(open, |d| d.bg(p.sel))
+            .when(open, |d| d.selected_over(&p, p.bar, p.sel))
             .hover(|s| s.bg(p.sel))
             .child(avatar(card.avatar.as_deref(), &host, 16., &self.palette))
             .child(format!("Burrow — {host}"))
@@ -724,7 +725,7 @@ impl MainView {
                 .py(px(6.))
                 .rounded(px(6.))
                 .cursor_pointer()
-                .when(selected, |d| d.bg(p.sel))
+                .when(selected, |d| d.selected_on(&p, p.sel))
                 .hover(|d| d.bg(p.sel))
                 .child(avatar(e.avatar.as_deref(), &e.host, 26., &p))
                 .child(

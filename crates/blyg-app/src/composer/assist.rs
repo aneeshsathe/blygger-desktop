@@ -28,6 +28,7 @@ use super::spell::{self, SpellEngine};
 use super::{SpellService, spellcheck_enabled};
 use crate::a11y::A11y as _;
 use crate::theme::Palette;
+use crate::theme_ext::Selected;
 use crate::vm;
 
 /// How long typing must pause before a check.
@@ -1106,7 +1107,7 @@ impl Assist {
             .py(px(4.))
             .rounded(px(5.))
             .cursor_pointer()
-            .when(i == m.sel, |d| d.bg(p.pick()))
+            .when(i == m.sel, |d| d.selected_on(&p, p.pick()))
             .when(i != m.sel, |d| d.hover(|s| s.bg(p.hover())))
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.pick_mention(i, window, cx);
@@ -1326,7 +1327,7 @@ impl Assist {
                     .py(px(3.))
                     .rounded(px(5.))
                     .cursor_pointer()
-                    .when(i == menu.sel, |d| d.bg(p.pick()))
+                    .when(i == menu.sel, |d| d.selected_on(&p, p.pick()))
                     .when(i != menu.sel, |d| d.hover(|s| s.bg(p.hover())))
                     .when(matches!(item, MenuItem::Replace(_)), |d| {
                         d.font_weight(FontWeight::SEMIBOLD)

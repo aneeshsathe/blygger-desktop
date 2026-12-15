@@ -30,6 +30,8 @@ use blyg_core::Backend;
 use blyg_core::dictionary::{Accepted, Dictionary, Edit, OWNER, word_problem};
 use std::sync::Arc;
 
+use crate::theme_ext::Selected;
+
 use super::*;
 
 #[cfg(test)]
@@ -119,10 +121,6 @@ impl crate::app::sheet::SheetView for DictionarySheet {
         cx: &mut Context<crate::app::MainView>,
     ) -> crate::app::sheet::Shown {
         v.render_dictionary_sheet(self, cx).into()
-    }
-
-    fn inputs(&self) -> Vec<&Entity<InputState>> {
-        vec![&self.add]
     }
 }
 
@@ -489,7 +487,7 @@ impl MainView {
                     .px(px(10.))
                     .py(px(6.))
                     .text_size(px(13.))
-                    .child(gpui_kit::base::input::Input::new(&s.add)),
+                    .child(crate::theme_ext::input(&s.add, &p)),
             )
         } else {
             body.child(muted(READ_ONLY_NOTE.into()))
@@ -519,7 +517,7 @@ impl MainView {
                 .px(px(8.))
                 .py(px(3.))
                 .rounded(px(5.))
-                .when(selected, |d| d.bg(p.sel))
+                .when(selected, |d| d.selected_on(&p, p.sel))
                 .child(
                     div()
                         .flex_1()

@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use async_channel::{Receiver, Sender};
 use gpui_kit::base::input::{
-    Copy, Cut, Escape, Input, InputEvent, InputState, Paste, Redo, SelectAll, Undo,
+    Copy, Cut, Escape, InputEvent, InputState, Paste, Redo, SelectAll, Undo,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -37,6 +37,7 @@ gpui_kit::actions!(
     ]
 );
 use crate::scenes::Scene;
+use crate::theme_ext::Selected;
 
 use super::CONTEXT;
 
@@ -1251,10 +1252,6 @@ impl MainView {
             self.browser.dark = Some(dark);
             self.browser.with(|s| s.set_dark(dark));
         }
-        if let Some(input) = &self.browser.address {
-            let p = self.palette;
-            input.update(cx, |s, _| s.set_editor_style(p.field()));
-        }
     }
 
     /// The Edit menu sends GPUI actions; while a page field has the
@@ -1461,7 +1458,7 @@ impl MainView {
                     }
                     cx.notify();
                 }))
-                .child(Input::new(input))
+                .child(crate::theme_ext::input(input, p))
                 .into_any_element(),
             _ => {
                 let label = super::display_label(&pg.title, &pg.url);
@@ -1591,7 +1588,7 @@ impl MainView {
                     crate::keymap::hint("Quote the passage selected on the page in your draft, with the page's link  ⇧⌘D"),
                 )
                 .when(b.selected && has_page, |d| {
-                    d.text_color(p.accent_text()).bg(p.pick())
+                    d.text_color(p.accent_text()).selected_on(p, p.pick())
                 })
                 .on_mouse_down(MouseButton::Left, keep_selection())
                 .on_click(cx.listener(|this, _, window, cx| {

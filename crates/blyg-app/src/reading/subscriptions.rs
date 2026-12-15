@@ -11,7 +11,8 @@ use gpui_kit::*;
 use super::RSheet;
 use crate::a11y::A11y as _;
 use crate::app::MainView;
-use crate::theme::Rule; // --- themes --- dividers
+use crate::theme::Rule;
+use crate::theme_ext::Selected; // --- themes --- dividers
 
 impl MainView {
     pub(super) fn open_subscribe(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -228,7 +229,7 @@ impl MainView {
             .px(px(16.))
             .py(px(9.))
             .rule_b(&p)
-            .when(selected, |d| d.bg(p.sel))
+            .when(selected, |d| d.selected_on(&p, p.sel))
             .map(|d| crate::ornament::page_row(&self.theme, d, selected))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.reading.sub_sel = i;
@@ -491,7 +492,7 @@ impl MainView {
                     .child("Paste a blyg or a feed. You'll see what it is before subscribing."),
             )
             .child(self.input_box(
-                gpui_kit::base::input::Input::new(input).into_any_element(),
+                crate::theme_ext::input(input, &p).into_any_element(),
                 error.is_some(),
             ))
             .when_some(error.clone(), |d, e| {

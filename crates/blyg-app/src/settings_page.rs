@@ -35,10 +35,6 @@ impl SheetView for SettingsSheet {
             cx,
         ))
     }
-
-    fn inputs(&self) -> Vec<&Entity<InputState>> {
-        vec![&self.hotkey]
-    }
 }
 
 /// The label column on the left of every row.
@@ -440,7 +436,7 @@ impl MainView {
                             .py(px(5.))
                             .when(hotkey_error.is_some(), |d| d.border_color(p.over))
                             .text_size(px(13.))
-                            .child(gpui_kit::base::input::Input::new(hotkey)),
+                            .child(crate::theme_ext::input(hotkey, &p)),
                     )
                     .child(
                         note(
@@ -901,7 +897,7 @@ impl MainView {
                     .font_family(ui)
                     .text_size(px(list))
                     .child(div().truncate().child(title))
-                    .when(unread, |d| d.child(self.unread_marker(rp.accent))),
+                    .when(unread, |d| d.child(self.unread_marker(&rp))),
             )
             .child(
                 div()

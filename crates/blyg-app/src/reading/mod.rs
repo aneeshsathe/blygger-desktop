@@ -169,6 +169,7 @@ use gpui_kit::*;
 use super::{MainView, TITLEBAR_H};
 use crate::a11y::A11y as _;
 use crate::theme::Rule;
+use crate::theme_ext::Selected;
 use vm::Key; // --- themes --- dividers
 
 gpui_kit::actions!(
@@ -1125,7 +1126,7 @@ impl MainView {
             .flex()
             .items_center()
             .gap(px(4.))
-            .when(on, |d| d.bg(p.sel).text_color(p.ink))
+            .when(on, |d| d.selected_over(&p, p.bar, p.sel).text_color(p.ink))
             .when(!on, |d| d.hover(|s| s.text_color(p.ink)))
             .child(v.label())
             .when(dot, |d| {
@@ -1613,26 +1614,30 @@ impl MainView {
     }
 
     /// The mark on something new (an unread post, a new mention): the
-    /// theme's `marker.new` (Fortress's `*`), else a small dot in `color`.
-    pub(crate) fn unread_marker(&self, color: Hsla) -> AnyElement {
-        self.read_marker(color, false)
+    /// theme's `marker.new` (Fortress's `*`), else a small dot in the
+    /// accent of `p`, the palette of what it's drawn on.
+    pub(crate) fn unread_marker(&self, p: &crate::theme::Palette) -> AnyElement {
+        self.read_marker(p, false)
     }
 
     /// An unread row's mark, or (`edited`) one edited since you read it:
     /// under Differentiate Without Colour, or an accent like the edited
-    /// colour, each its own shape (`ax_marks::unread_shape`), else the
-    /// theme's marker or a dot.
-    pub(crate) fn read_marker(&self, color: Hsla, edited: bool) -> AnyElement {
-        if let Some(shape) = crate::ax_marks::unread_shape(edited, &self.palette) {
+    /// colour, each its own shape (`ax_marks::unread_shape`), or the two
+    /// marks of a theme that has both; else the theme's marker or a dot.
+    pub(crate) fn read_marker(&self, p: &crate::theme::Palette, edited: bool) -> AnyElement {
+        use blyg_core::config::theme::Slot;
+        let color = p.accent;
+        if let Some(shape) = crate::ax_marks::unread_shape(edited, &self.theme, p) {
             return crate::app::focus::dot_shape(shape, color).into_any_element();
         }
-        crate::ornament::marker(
-            &self.theme,
-            blyg_core::config::theme::Slot::MarkerNew,
-            color,
-            self.chrome(),
-        )
-        .unwrap_or_else(|| {
+        // Here the accent is like the edited colour only where the theme has
+        // a mark for each.
+        let slot = if edited && p.marks_alike() {
+            Slot::MarkerEdited
+        } else {
+            Slot::MarkerNew
+        };
+        crate::ornament::marker(&self.theme, slot, color, self.chrome()).unwrap_or_else(|| {
             div()
                 .size(px(6.))
                 .rounded_full()

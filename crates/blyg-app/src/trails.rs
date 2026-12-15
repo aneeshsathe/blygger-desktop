@@ -813,7 +813,7 @@ impl MainView {
                     cx.stop_propagation();
                     this.cancel_trail_field(window, cx);
                 }))
-                .child(gpui_kit::base::input::Input::new(&f.input))
+                .child(crate::theme_ext::input(&f.input, &p))
         });
         Some(
             div()

@@ -25,6 +25,7 @@ use gpui_kit::*;
 use super::RSheet;
 use crate::a11y::A11y as _;
 use crate::app::MainView;
+use crate::theme_ext::Selected;
 
 gpui_kit::actions!(blygger, [ShowDiscover]);
 
@@ -442,7 +443,7 @@ impl MainView {
                             .px(px(6.))
                             .py(px(5.))
                             .rounded(px(5.))
-                            .when(selected, |d| d.bg(p.sel))
+                            .when(selected, |d| d.selected_on(&p, p.sel))
                             .cursor_pointer()
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if let Some(s) = this.discover_sheet()

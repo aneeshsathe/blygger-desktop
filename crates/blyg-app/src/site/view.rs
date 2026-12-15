@@ -3,7 +3,7 @@
 
 use crate::a11y::GrowHit as _;
 use blyg_core::site::{self, CustomTheme, SiteConfig, THEME_COLOR_LABELS, THEME_COLORS};
-use gpui_kit::base::input::{Escape, Input, Textarea};
+use gpui_kit::base::input::Escape;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -11,6 +11,7 @@ use super::{Load, Pick, Section, Sheet};
 use crate::a11y::A11y as _;
 use crate::app::{MainView, TITLEBAR_H};
 use crate::theme::Palette;
+use crate::theme_ext::Selected;
 
 /// `#rrggbb` as a colour (grey when it isn't one).
 fn hex(s: &str) -> Hsla {
@@ -138,7 +139,9 @@ impl MainView {
                 .py(px(4.))
                 .rounded(px(self.theme.corner(5.)))
                 .cursor_pointer()
-                .when(on, |d| d.bg(p.sel).font_weight(FontWeight::MEDIUM))
+                .when(on, |d| {
+                    d.selected_on(&p, p.sel).font_weight(FontWeight::MEDIUM)
+                })
                 .text_color(if on { p.ink } else { p.muted })
                 .hover(|d| d.text_color(p.ink))
                 .child(x.label())
@@ -631,7 +634,7 @@ impl MainView {
                     .py(px(2.))
                     .rounded(px(4.))
                     .cursor_pointer()
-                    .when(on, |d| d.bg(p.sel).text_color(p.ink))
+                    .when(on, |d| d.selected_on(&p, p.sel).text_color(p.ink))
                     .child(label)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(s) = this.site.sheet.as_mut() {
@@ -657,7 +660,7 @@ impl MainView {
                         .bg(hex(&v)),
                 )
                 .child(div().w(px(110.)).child(self.site_field(
-                    Input::new(&fields[i]).into_any_element(),
+                    crate::theme_ext::input(&fields[i], &p).into_any_element(),
                     !site::is_hex(&typed),
                     p,
                 )))
@@ -677,7 +680,7 @@ impl MainView {
             .border_color(p.line)
             .child(div().font_weight(FontWeight::MEDIUM).child("Custom theme"))
             .child(self.site_heading("Name (shown when it's shared)", p))
-            .child(self.site_field(Input::new(&s.theme_name).into_any_element(), name_err.is_some(), p))
+            .child(self.site_field(crate::theme_ext::input(&s.theme_name, &p).into_any_element(), name_err.is_some(), p))
             .when_some(name_err, |d, e| d.child(div().text_color(p.over_text()).text_size(px(12.)).child(e)))
             .child(
                 div()
@@ -792,7 +795,11 @@ impl MainView {
             .rounded(px(self.theme.corner(7.)))
             .border_1()
             .border_color(p.line)
-            .child(self.site_field(Input::new(&s.thread_q).into_any_element(), false, p))
+            .child(self.site_field(
+                crate::theme_ext::input(&s.thread_q, &p).into_any_element(),
+                false,
+                p,
+            ))
             // The search field keeps the keyboard: no row is the cursor.
             .child(
                 crate::a11y::list("site.pick-list", "Published threads").children(
@@ -929,7 +936,7 @@ impl MainView {
             })
             .when(f.posts_path.is_some(), |d| {
                 d.child(self.site_heading("Posts path", p))
-                    .child(self.site_field(Input::new(&s.posts_path).into_any_element(), path_err.is_some(), p))
+                    .child(self.site_field(crate::theme_ext::input(&s.posts_path, &p).into_any_element(), path_err.is_some(), p))
                     .child(match path_err {
                         Some(e) => div().mt(px(2.)).text_size(px(12.)).text_color(p.over_text()).child(e),
                         None => self.site_hint(
@@ -1037,7 +1044,7 @@ impl MainView {
                         .border_1()
                         .border_color(p.line)
                         .text_size(px(13.))
-                        .child(Textarea::new(&s.external)),
+                        .child(crate::theme_ext::area(&s.external, &p)),
                 )
             })
             .when_some(f.links_collections, |d, on| {
@@ -1126,12 +1133,12 @@ impl MainView {
             })
             .when(f.author_url.is_some(), |d| {
                 d.child(self.site_heading("Author URL", p))
-                    .child(self.site_field(Input::new(&s.author_url).into_any_element(), false, p))
+                    .child(self.site_field(crate::theme_ext::input(&s.author_url, &p).into_any_element(), false, p))
                     .child(self.site_hint("Where your name links; blank is this blyg's own address.", p))
             })
             .when(f.site_url.is_some(), |d| {
                 d.child(self.site_heading("Canonical site URL", p))
-                    .child(self.site_field(Input::new(&s.site_url).into_any_element(), false, p))
+                    .child(self.site_field(crate::theme_ext::input(&s.site_url, &p).into_any_element(), false, p))
                     .child(self.site_hint("Blank derives it from each request.", p))
             })
             .into_any_element()
@@ -1199,7 +1206,7 @@ impl MainView {
             })
             .when(f.update_feed_url.is_some(), |d| {
                 d.child(self.site_heading("Release feed (blank = the studio's own)", p))
-                    .child(self.site_field(Input::new(&s.feed_url).into_any_element(), false, p))
+                    .child(self.site_field(crate::theme_ext::input(&s.feed_url, &p).into_any_element(), false, p))
                     .child(self.site_hint(
                         "Only change this if you have modified the studio and track your own versions. Point it at your releases, or turn the check off.",
                         p,

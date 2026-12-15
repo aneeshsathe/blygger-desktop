@@ -501,9 +501,7 @@ impl SheetView for WithdrawSheet {
                             .line_height(relative(1.45))
                             .child(WITHDRAW_NOTE),
                     )
-                    .child(
-                        kit.input_box(gpui_kit::base::input::Input::new(&note).into_any_element()),
-                    )
+                    .child(kit.input_box(crate::theme_ext::input(&note, &p).into_any_element()))
                     .child(
                         kit.keys_row(vec![])
                             .child(
@@ -530,10 +528,6 @@ impl SheetView for WithdrawSheet {
                     .into_any_element(),
             )
         })
-    }
-
-    fn inputs(&self) -> Vec<&Entity<InputState>> {
-        vec![&self.note]
     }
 }
 

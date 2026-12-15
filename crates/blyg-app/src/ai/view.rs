@@ -38,6 +38,7 @@ mod hydrate_tests;
 #[path = "checkpoint.rs"]
 pub(crate) mod checkpoint;
 use crate::scenes::Scene;
+use crate::theme_ext::Selected;
 
 /// Per-window AI state (a field of `MainView`).
 #[derive(Default)]
@@ -1915,7 +1916,7 @@ impl MainView {
                 .px(px(8.))
                 .py(px(5.))
                 .rounded(px(6.))
-                .when(on, |d| d.bg(p.pick()))
+                .when(on, |d| d.selected_on(&p, p.pick()))
                 .when(!enabled, |d| d.opacity(0.45))
                 .when(enabled, |d| d.cursor_pointer())
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -1987,17 +1988,8 @@ impl MainView {
                 .py(px(4.))
                 .font_family(ui_font.clone())
                 .text_size(px(12.5))
-                .child(gpui_kit::base::input::Input::new(e))
+                .child(crate::theme_ext::input(e, &p))
         };
-        for e in [
-            &s.anthropic_key,
-            &s.openai_key,
-            &s.cf_account,
-            &s.cf_token,
-            &s.model,
-        ] {
-            e.update(cx, |st, _| st.set_editor_style(p.field()));
-        }
         let rows = s.rows.iter().map(|row| {
             let kind = row.kind;
             let (word, tone) = ais::status_label(row);

@@ -61,7 +61,7 @@ impl MainView {
                         cx.stop_propagation();
                         this.set_query_text("", window, cx);
                     }))
-                    .child(gpui_kit::base::input::Input::new(&self.omni)),
+                    .child(crate::theme_ext::input(&self.omni, &p)),
             )
             .when(!hint.is_empty(), |d| {
                 d.child(
@@ -337,7 +337,7 @@ impl MainView {
                             .child(
                                 // Its own shape where colour can't tell it
                                 // from unread (HIG 03:M-D, M-H).
-                                crate::ax_marks::unread_shape(true, &self.palette)
+                                crate::ax_marks::unread_shape(true, &self.theme, &self.palette)
                                     .map(|s| {
                                         crate::app::focus::dot_shape(s, p.edited).into_any_element()
                                     })
@@ -368,7 +368,7 @@ impl MainView {
                         .rounded(px(self.theme.chip_radius))
                         .border_1()
                         .line_height(px(15.))
-                        .border_color(if pill_pub { p.accent } else { p.line })
+                        .border_color(if pill_pub { p.accent } else { p.edge() })
                         .when_some(pub_tip.clone().filter(|_| !held), |d, tip| {
                             d.text_color(p.accent_text()).tooltip(move |_, cx| {
                                 cx.new(|_| reading::Tip(tip.to_string())).into()

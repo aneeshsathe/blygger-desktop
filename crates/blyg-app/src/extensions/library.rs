@@ -18,13 +18,14 @@ use blyg_ext::protocol::{
     LibraryWriteParams, SourceEntry,
 };
 use blyg_ext::{ExtError, Host};
-use gpui_kit::base::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::base::input::{InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Rule;
+use crate::theme_ext::Selected;
 
 /// How many search hits the panel and the picker ask for.
 pub const SEARCH_LIMIT: usize = 50;
@@ -884,7 +885,7 @@ impl MainView {
                     .py(px(4.))
                     .rounded(px(5.))
                     .cursor_pointer()
-                    .when(i == sel, |d| d.bg(p.pick()))
+                    .when(i == sel, |d| d.selected_on(&p, p.pick()))
                     .when(i != sel, |d| d.hover(|s| s.bg(p.hover())))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.ext_picker_pick_row(i, window, cx);
@@ -938,7 +939,7 @@ impl MainView {
             .flex()
             .items_center()
             .map(|d| crate::theme_ext::chip(d, theme, active))
-            .when(active, |d| d.bg(p.pick()))
+            .when(active, |d| d.selected_on(&p, p.pick()))
             .text_size(px(11.5))
             .cursor_pointer()
             .hover(|s| s.bg(p.hover()))
@@ -1162,7 +1163,6 @@ impl MainView {
         }
 
         // ---------------------------------------------------- browsing
-        search.update(cx, |s, _| s.set_editor_style(p.field()));
         let mut crumbs: Vec<AnyElement> = vec![
             crate::a11y::link("lib.crumb-top", lib_title.clone())
                 .cursor_pointer()
@@ -1226,7 +1226,7 @@ impl MainView {
                         .px(px(9.))
                         .py(px(4.))
                         .text_size(px(12.5))
-                        .child(Input::new(&search)),
+                        .child(crate::theme_ext::input(&search, &p)),
                 )
                 .into_any_element();
         let now = chrono::Utc::now();
@@ -1368,7 +1368,7 @@ impl MainView {
             .flex()
             .items_center()
             .map(|d| crate::theme_ext::chip(d, &self.theme, active))
-            .when(active, |d| d.bg(p.pick()))
+            .when(active, |d| d.selected_on(&p, p.pick()))
             .text_size(px(11.5))
             .text_color(p.ink)
             .cursor_pointer()

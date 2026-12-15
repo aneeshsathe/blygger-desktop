@@ -376,17 +376,17 @@ impl MainView {
             .overflow_y_scroll()
             .child(label("SITE TITLE"))
             .child(self.input_box(
-                gpui_kit::base::input::Input::new(title).into_any_element(),
+                crate::theme_ext::input(title, &p).into_any_element(),
                 false,
             ))
             .child(label("AUTHOR"))
             .child(self.input_box(
-                gpui_kit::base::input::Input::new(name).into_any_element(),
+                crate::theme_ext::input(name, &p).into_any_element(),
                 false,
             ))
             .child(label("BIO"))
             .child(self.input_box(
-                gpui_kit::base::input::Input::new(bio).into_any_element(),
+                crate::theme_ext::input(bio, &p).into_any_element(),
                 false,
             ))
             .child(label("LINKS · one per line: Label | https://…"))
@@ -399,7 +399,7 @@ impl MainView {
                     .border_1()
                     .border_color(if error.is_some() { p.over } else { p.line })
                     .text_size(px(13.))
-                    .child(gpui_kit::base::input::Textarea::new(links)),
+                    .child(crate::theme_ext::area(links, &p)),
             )
             .when_some(accept, |d, on| {
                 d.child(
@@ -426,7 +426,7 @@ impl MainView {
             .when(tz, |d| {
                 d.child(label("TIME ZONE · dates on your pages"))
                     .child(self.input_box(
-                        gpui_kit::base::input::Input::new(timezone).into_any_element(),
+                        crate::theme_ext::input(timezone, &p).into_any_element(),
                         false,
                     ))
             })

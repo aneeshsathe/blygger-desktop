@@ -24,6 +24,7 @@ use std::path::Path;
 use super::*;
 use crate::a11y::A11y as _;
 use crate::app::extensions::RowAction as ExtAction;
+use crate::theme_ext::Selected;
 
 gpui_kit::actions!(
     blygger,
@@ -739,7 +740,6 @@ impl MainView {
         let o = self.cmd_palette.open.as_ref()?;
         let p = self.palette;
         let theme = &*self.theme;
-        o.input.update(cx, |s, _| s.set_editor_style(p.field()));
         let shown_n = o.shown.len();
         let mut last_group = "";
         let recent_n = if o.input.read(cx).value().trim().is_empty() {
@@ -797,7 +797,7 @@ impl MainView {
                     .py(px(4.))
                     .rounded(px(6.))
                     .cursor_pointer()
-                    .when(on, |d| d.bg(p.pick()))
+                    .when(on, |d| d.selected_on(&p, p.pick()))
                     .when(!on, |d| d.hover(|s| s.bg(p.hover())))
                     .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
                         let keep = crate::keymap::secondary_held(&ev.modifiers(), cx);
@@ -902,7 +902,7 @@ impl MainView {
                     .rounded(px(6.))
                     .border_1()
                     .border_color(p.line)
-                    .child(gpui_kit::base::input::Input::new(&o.input)),
+                    .child(crate::theme_ext::input(&o.input, &p)),
             )
             .child(
                 crate::a11y::list("palette.list", "Commands")

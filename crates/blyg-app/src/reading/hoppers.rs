@@ -36,6 +36,7 @@ use super::vm::{self, Key};
 use super::{RSheet, View};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
+use crate::theme_ext::Selected;
 
 gpui_kit::actions!(blygger, [NewHopper, HopperPicker]);
 
@@ -488,7 +489,7 @@ impl MainView {
                 .items_center()
                 .gap(px(8.))
                 .cursor_pointer()
-                .when(sel, |d| d.bg(p.focus_sel()))
+                .when(sel, |d| d.selected_on(&p, p.focus_sel()))
                 .hover(|s| s.bg(p.accent.opacity(0.08)))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.pick_hopper_row(i, window, cx);
@@ -864,7 +865,7 @@ impl MainView {
             .child(self.sheet_heading(heading))
             .child(div().mb(px(8.)).text_color(p.muted).child(note))
             .child(self.input_box(
-                gpui_kit::base::input::Input::new(input).into_any_element(),
+                crate::theme_ext::input(input, &p).into_any_element(),
                 error.is_some(),
             ))
             .when_some(error.clone(), |d, e| {

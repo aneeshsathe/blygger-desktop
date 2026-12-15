@@ -487,7 +487,7 @@ impl MainView {
             }))
             .child(self.sheet_heading(kind.heading()))
             .child(self.input_box(
-                gpui_kit::base::input::Input::new(input).into_any_element(),
+                crate::theme_ext::input(input, &p).into_any_element(),
                 false,
             ))
             .children(tab_row.map(|r| div().mt(px(8.)).child(r)))
