@@ -22,6 +22,7 @@
 mod concentric_tests;
 mod contrast_tests;
 mod hit_targets_tests;
+mod hit_walk_tests;
 mod status_text_tests;
 mod text_dimming_tests;
 mod translucency_tests;
