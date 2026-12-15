@@ -16,6 +16,7 @@ use super::text::{
     task_edit,
 };
 use super::*;
+use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(
     blygger,
@@ -415,7 +416,7 @@ impl MainView {
                 .pt(px(6.))
                 .pb(px(2.))
                 .font_family(self.chrome())
-                .text_size(px(12.5))
+                .ui_text(TextSize::CalloutLarge)
                 .when(open, |d| {
                     d.border_b_1().border_color(p.line).children(tools)
                 })

@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 
 #[cfg(test)]
 #[path = "a11y_core_tests.rs"]
@@ -275,7 +276,7 @@ impl MainView {
                     div()
                         .font_family(ui_font.clone())
                         .font_weight(FontWeight::MEDIUM)
-                        .text_size(px(12.))
+                        .ui_text(TextSize::Callout)
                         .text_color(p.bar_ink)
                         .when(plate, |d| d.px(px(8.)).rounded(px(3.)).bg(p.bar))
                         .child(self.title.clone()),
@@ -309,7 +310,7 @@ impl MainView {
                 .rule_b(&p)
                 .bg(p.panel())
                 .font_family(self.theme.chrome_font(&self.prefs))
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .child(
                     div()
@@ -436,7 +437,7 @@ impl MainView {
             .border_color(self.palette.status_line)
             .bg(self.palette.status)
             .font_family(chrome)
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .text_color(p.muted)
             .when_some(item, |d, item| {
                 d.child(
@@ -652,7 +653,7 @@ impl MainView {
         .text_color(p.toast_ink)
         .map(|d| crate::ornament::border(d, self.theme.toast_border, p.toast_ink.opacity(0.4)))
         .font_family(self.theme.chrome_font(&self.prefs))
-        .text_size(px(12.5))
+        .ui_text(TextSize::CalloutLarge)
         .shadow_md()
         .child(t.text.clone())
         .when_some(t.sub.clone(), |d, sub| {

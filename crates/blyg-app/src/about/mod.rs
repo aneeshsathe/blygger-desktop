@@ -11,6 +11,7 @@ pub mod info;
 mod tests;
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -311,7 +312,7 @@ impl Render for AboutView {
                 .w(px(104.))
                 .flex_none()
                 .pt(px(1.))
-                .text_size(px(10.5))
+                .ui_text(TextSize::CaptionLarge)
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.muted)
                 .child(s)
@@ -332,7 +333,7 @@ impl Render for AboutView {
                 .mb(px(4.))
                 .pb(px(3.))
                 .rule_b(&p)
-                .text_size(px(10.5))
+                .ui_text(TextSize::CaptionLarge)
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(crate::theme_ext::readable(
                     p.accent,
@@ -393,7 +394,7 @@ impl Render for AboutView {
                             d.child(
                                 link(id, "Reveal in Finder")
                                     .aria_label(format!("Reveal {l} in Finder"))
-                                    .text_size(px(11.))
+                                    .ui_text(TextSize::Small)
                                     .on_click(move |_, _, _| reveal(&path)),
                             )
                         }),
@@ -421,7 +422,7 @@ impl Render for AboutView {
                     .child(
                         div()
                             .font_family(serif.clone())
-                            .text_size(px(28.))
+                            .ui_text(TextSize::Display28)
                             .child("Burrow"),
                     )
                     .child(div().text_color(p.muted).child(format!(
@@ -487,7 +488,7 @@ impl Render for AboutView {
             .bg(p.bg)
             .text_color(p.ink)
             .font_family(ui_font)
-            .text_size(px(12.5))
+            .ui_text(TextSize::CalloutLarge)
             // The transparent title bar: a drag area the height of the
             // main window's.
             .child(

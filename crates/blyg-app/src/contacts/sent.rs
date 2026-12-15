@@ -23,6 +23,7 @@ use super::super::{Load, RSheet, View};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Rule;
+use crate::type_scale::{TextSize, UiText as _};
 
 /// The Mentions screen's other side, and the blyg's group order.
 pub(crate) struct Sent {
@@ -209,7 +210,7 @@ impl MainView {
                 .rounded(px(self.theme.corner(7.)))
                 .bg(p.notice_bg)
                 .text_color(p.notice)
-                .text_size(px(12.))
+                .ui_text(TextSize::Callout)
                 .child(
                     "Your blyg has no site URL set, so the sites it sends to may not accept its \
                      mentions. Set it in your studio's settings.",
@@ -268,7 +269,7 @@ impl MainView {
                         .border_1()
                         .border_color(colour)
                         .text_color(colour)
-                        .text_size(px(10.5))
+                        .ui_text(TextSize::CaptionLarge)
                         .flex()
                         .justify_center()
                         .child(o.status_label()),
@@ -296,7 +297,7 @@ impl MainView {
                         div()
                             .flex()
                             .gap(px(6.))
-                            .text_size(px(11.5))
+                            .ui_text(TextSize::Label)
                             .text_color(p.muted)
                             .child(
                                 crate::a11y::link(
@@ -317,7 +318,12 @@ impl MainView {
                             .child(div().flex_none().child(format!("· {}", sent_detail(o)))),
                     )
                     .when_some(o.last_error.clone(), |d, e| {
-                        d.child(div().text_size(px(11.5)).text_color(p.over_text()).child(e))
+                        d.child(
+                            div()
+                                .ui_text(TextSize::Label)
+                                .text_color(p.over_text())
+                                .child(e),
+                        )
                     }),
             )
             .into_any_element()

@@ -43,6 +43,7 @@ use gpui_kit::*;
 use super::{MainView, Mode};
 use crate::theme::Palette;
 use crate::theme::Rule;
+use crate::type_scale::{TextSize, UiText as _};
 use resolver::{StoreResolver, render_kind};
 use style_cache::Theme;
 use webview::{Factory, FactoryGlobal, PreviewSurface, SurfaceEvent}; // --- themes --- dividers
@@ -1054,7 +1055,7 @@ impl MainView {
                 .justify_center()
                 .p(px(24.))
                 .text_color(p.muted)
-                .text_size(px(13.))
+                .ui_text(TextSize::Body)
                 .font_family(self.theme.chrome_font(&self.prefs))
                 .child(msg)
                 .into_any_element();
