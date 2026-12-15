@@ -482,7 +482,7 @@ const IC_TEXT: f32 = 7.0;
 /// Large or bold text under Increase Contrast.
 const IC_LARGE: f32 = 4.5;
 /// A line or a control's edge against its ground under Increase Contrast.
-const IC_EDGE: f32 = 3.0;
+pub(crate) const IC_EDGE: f32 = 3.0;
 
 /// A pair's minimum under Increase Contrast.
 fn ic_min(need: Need) -> f32 {

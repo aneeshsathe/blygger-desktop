@@ -80,7 +80,7 @@ impl MainView {
         len: ListLength,
         ui_font: &SharedString,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    ) -> AnyElement {
         let p = self.palette.on_side();
         let lsize = self.prefs.list_size();
         let count = self.list.results().len();
@@ -100,46 +100,48 @@ impl MainView {
         };
         if count == 0 && self.offers_connect(cx) {
             // Setup was skipped: say how to connect, or try sample data.
-            return base.child(
-                div()
-                    .relative()
-                    .p(px(14.))
-                    .flex()
-                    .flex_col()
-                    .gap(px(10.))
-                    .children(crate::ornament::empty_art(&self.theme))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .items_center()
-                            .gap(px(6.))
-                            .text_size(px(lsize))
-                            .text_color(p.muted)
-                            .child(
-                                crate::a11y::link("posts.empty-connect", EMPTY_CONNECT.get())
-                                    .debug_selector(|| "empty-connect".into())
-                                    .cursor_pointer()
-                                    .text_color(p.ink)
-                                    .hover(|s| s.underline())
-                                    .child(EMPTY_CONNECT.get())
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.open_connect(window, cx)
-                                    })),
-                            )
-                            .child("·")
-                            .child(
-                                crate::a11y::link("posts.empty-sample", EMPTY_SAMPLE)
-                                    .debug_selector(|| "empty-sample".into())
-                                    .cursor_pointer()
-                                    .hover(|s| s.underline())
-                                    .child(EMPTY_SAMPLE)
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.onboarding_sample_data(window, cx)
-                                    })),
-                            ),
-                    ),
-            );
+            return base
+                .child(
+                    div()
+                        .relative()
+                        .p(px(14.))
+                        .flex()
+                        .flex_col()
+                        .gap(px(10.))
+                        .children(crate::ornament::empty_art(&self.theme))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .items_center()
+                                .gap(px(6.))
+                                .text_size(px(lsize))
+                                .text_color(p.muted)
+                                .child(
+                                    crate::a11y::link("posts.empty-connect", EMPTY_CONNECT.get())
+                                        .debug_selector(|| "empty-connect".into())
+                                        .cursor_pointer()
+                                        .text_color(p.ink)
+                                        .hover(|s| s.underline())
+                                        .child(EMPTY_CONNECT.get())
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.open_connect(window, cx)
+                                        })),
+                                )
+                                .child("·")
+                                .child(
+                                    crate::a11y::link("posts.empty-sample", EMPTY_SAMPLE)
+                                        .debug_selector(|| "empty-sample".into())
+                                        .cursor_pointer()
+                                        .hover(|s| s.underline())
+                                        .child(EMPTY_SAMPLE)
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.onboarding_sample_data(window, cx)
+                                        })),
+                                ),
+                        ),
+                )
+                .into_any_element();
         }
         if count == 0 {
             let q = self.list.trimmed_query().to_string();
@@ -148,24 +150,26 @@ impl MainView {
                 .list
                 .empty_message()
                 .unwrap_or_else(|| "Nothing here yet. Type to start writing.".to_string());
-            return base.child(
-                div()
-                    .relative()
-                    .p(px(14.))
-                    .flex()
-                    .flex_col()
-                    .gap(px(10.))
-                    .when(q.is_empty(), |d| {
-                        d.children(crate::ornament::empty_art(&self.theme))
-                    })
-                    .child(
-                        div()
-                            .italic()
-                            .text_size(px(lsize))
-                            .text_color(p.muted)
-                            .child(msg),
-                    ),
-            );
+            return base
+                .child(
+                    div()
+                        .relative()
+                        .p(px(14.))
+                        .flex()
+                        .flex_col()
+                        .gap(px(10.))
+                        .when(q.is_empty(), |d| {
+                            d.children(crate::ornament::empty_art(&self.theme))
+                        })
+                        .child(
+                            div()
+                                .italic()
+                                .text_size(px(lsize))
+                                .text_color(p.muted)
+                                .child(msg),
+                        ),
+                )
+                .into_any_element();
         }
         // --- loose ends --- the summary in words, over the rows.
         base.flex()
@@ -176,6 +180,9 @@ impl MainView {
                     // --- delight --- the list crossfades on a blyg switch.
                     self.delight_list(
                         crate::a11y::list("posts.list", "Posts")
+                            // --- tab order --- a stop of its own: ↑/↓ and ⏎.
+                            .track_focus(&self.tab.list)
+                            .on_key_down(cx.listener(Self::posts_list_key))
                             .size_full()
                             .child(
                                 uniform_list(
@@ -197,6 +204,13 @@ impl MainView {
                 ),
             )
             .children(crate::ornament::scroll_edge(&self.theme))
+            // --- tab order --- round the whole pane, so over the mist at
+            // its foot as well as the rows.
+            .map(|d| {
+                let shown = self.ring_shown(&self.tab.list);
+                let ring = crate::a11y::sidebar_ring(&self.theme);
+                crate::a11y::focus_ring(d, shown, "focus-ring posts.list", ring)
+            })
     }
 
     pub(super) fn render_row(&self, ix: usize, lsize: f32, cx: &mut Context<Self>) -> AnyElement {
@@ -237,9 +251,10 @@ impl MainView {
         // every row keeps the one height `uniform_list` needs).
         let shelf_end = ix + 1 == self.list.shelf_len() && ix + 1 < self.list.results().len();
         let settle_id = item.local_id.clone(); // --- delight ---
-        // Keyed by the post, not its place (HIG 01:A3). The keyboard is in
-        // the omnibar, which is no ancestor of the list, so no row claims
-        // the accessibility focus (`a11y.rs`, core wave).
+        // Keyed by the post, not its place (HIG 01:A3). While the omnibar
+        // has the keyboard (no ancestor of the list), no row is the
+        // accessibility focus; while the list has it (⇥, `tab_order.rs`),
+        // the selected row is its cursor (`a11y.rs`, core wave).
         // --- a11y images --- the marks beside its title start its name;
         // its status (long when published) is its description (A8).
         let shelved = self.list.is_on_shelf(&item.local_id);
@@ -251,6 +266,7 @@ impl MainView {
             selected,
         )
         .in_set(ix, self.list.results().len())
+        .keyboard_cursor(selected)
         .aria_description(crate::ax_marks::post_description(
             item.status,
             pub_tip.as_ref(),

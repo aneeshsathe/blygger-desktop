@@ -98,9 +98,20 @@ const NEW: &[&str] = &["File › New Post", "Post › New Post"];
 
 /// The HIG's standard keys (*keyboards*), as a Mac binds them.
 pub(crate) const MAC: &[Std] = &[
-    none("shift-tab", "Move back through controls"),
-    none("ctrl-tab", "Move to the next group of controls"),
-    none("ctrl-shift-tab", "Move to the previous group of controls"),
+    // Tab order (HIG 01:A9): ⌃⇥ is also how the editor, which keeps ⇥, is
+    // left, so it moves on to the next pane as ⇥ does.
+    doing(
+        none("shift-tab", "Move back through controls"),
+        &["FocusPrevious"],
+    ),
+    doing(
+        none("ctrl-tab", "Move to the next group of controls"),
+        &["FocusNext"],
+    ),
+    doing(
+        none("ctrl-shift-tab", "Move to the previous group of controls"),
+        &["FocusPrevious"],
+    ),
     // Esc cancels: the sticky notice's dismiss (which hands the key back to
     // the sheets) and a macro sheet's cancel are that.
     doing(none("escape", "Cancel"), &["DismissToast", "MacroCancel"]),

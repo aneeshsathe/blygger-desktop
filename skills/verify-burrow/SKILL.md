@@ -44,6 +44,57 @@ debug build, that the scene played, that `app.log` has no panic, that the app
 owns a window, and that its data dir is the run's throwaway one. Exit 1 on any
 `FAIL`: fix that before reading anything into a screenshot.
 
+## Accessibility audit
+
+```sh
+scripts/verify/burrow-verify.sh ax <run dir>        # one scene, after doctor
+scripts/verify/burrow-verify.sh ax-all [scene ...]  # launch, ax, stop per scene
+```
+
+Read-only: HIG plan 01's oracle O2. `ax` checks one run, so one scene;
+`ax-all` walks the scenes you name, or every scene in `scenes` (about
+15 s each, so the whole list takes hours), and prints a verdict per scene;
+Ctrl-C between scenes stops the app it started.
+`scripts/verify/axdump.swift` reads the run's app's accessibility tree (what
+VoiceOver gets) as JSON lines into `<run dir>/ax.jsonl`;
+`scripts/verify/axcheck.py` checks it and writes `<run dir>/ax.txt`.
+
+The law, in one window: each toolbar button the build's `blygger +toolbar`
+lists (read with the run's config; it refuses when `show-buttons = false`) is
+an element whose `AXIdentifier` is `toolbar.<Action>` (`toolbar::ax_id`, e.g.
+`toolbar.Publish`; set it with GPUI's `.accessibility_id`), named exactly by
+one of the row's names (title, description or a title element's text; a trailing "…"
+or key aside, so "New folder" is not "New"), with a press action unless it
+says it's disabled. Every row marked `always` must be there, and one of the
+Delete/Withdraw slot. And no actionable element (a press action, or a
+button-like role) is nameless; a name needs a letter or digit. AppKit's
+traffic lights, the window's own buttons, are left out: VoiceOver names them
+by subrole.
+
+Exit 0 `PASS`, 1 `FAIL` (one line per violation), 2 `INCONCLUSIVE` or
+refused. A dump that didn't settle, was capped, hit AX errors, or whose count
+disagrees with its header is inconclusive, not a pass. GPUI builds the tree
+when an AX client first asks, so the dumper re-reads (bounded, 10 s) until
+the element count holds for three reads *and* some window's app view has
+children. From outside, a tree that never activated and one with nothing in
+it read the same, so an empty view in the window the toolbar is checked in
+is inconclusive; an empty view in another window (Quick capture, About) is a
+warning line, and doesn't hide the main window's failures. AX errors make a
+dump inconclusive first, since a hung app also reads as having no window.
+
+It only copies attributes and action names: never `AXPerformAction`, never an
+attribute setter, so nothing reaches the app as input. macOS still asks for the
+Accessibility grant (System Settings › Privacy & Security › Accessibility) for
+the terminal that runs it, so the step runs locally and never on CI; without
+the grant it exits 2 and says so. It refuses a run dir outside
+`BURROW_VERIFY_OUT`, a run whose binary isn't a `.../debug/blygger` build, and
+a PID that isn't (or stops being) the app the run started.
+
+Today GPUI's view is empty in most scenes (blyg-app sets no `.role(`, and
+GPUI exposes only elements with an id and a role), so most scenes are
+inconclusive; see `docs/hig-plan/01-accessibility-input.md` (O2, A1) for the
+work that makes them pass. Don't weaken the law to pass a scene.
+
 ## Drive
 
 A scene is the driver: `BLYGGER_DEMO=<scene>` calls the same methods the keys
@@ -104,7 +155,9 @@ under the feature's Gotchas; never weaken the journey to make it pass.
 
 - `crates/blyg-app/tests/verify_script.rs` runs `burrow-verify.sh selftest`
   (the scene list and the refusals, a locked screen and a blank shot among
-  them) in `cargo test` on macOS.
+  them, and the `ax` checker over canned dumps) in `cargo test` on macOS.
+  The live `ax` step itself needs the Accessibility grant, so no test runs
+  it.
 - `scenes.rs`'s tests fail on a feature file naming a scene that doesn't
   exist, so renaming a scene means updating the feature files with it.
 - Those checks prove the names, not that each feature still renders.
