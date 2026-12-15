@@ -565,8 +565,20 @@ fn unread_defaults(themes: &Themes, text: &str) -> Vec<String> {
             let wash = side.focus_wash();
             if !writes("side-ink") {
                 held.push(("the sidebar's text", p.side, side.ink, 4.5));
-                held.push(("it on a hovered row", side.hover(), side.ink, 4.5));
-                held.push(("it on the focused source", wash, side.ink, 4.5));
+                // Where its text can: a tint of a mid-tone sidebar can leave
+                // black or white itself, whichever the sidebar wants, short
+                // of 4.5:1, and then no colour reads on both.
+                let (white, black) = (gpui_kit::white(), gpui_kit::black());
+                let light = contrast(white, p.side) >= contrast(black, p.side);
+                let end = if light { white } else { black };
+                for (what, ground) in [
+                    ("it on a hovered row", side.hover()),
+                    ("it on the focused source", wash),
+                ] {
+                    if contrast(end, ground) >= 4.5 {
+                        held.push((what, ground, side.ink, 4.5));
+                    }
+                }
             }
             if !writes("side-accent") {
                 held.push(("the sidebar's accent", p.side, side.accent, 4.5));
@@ -614,6 +626,26 @@ fn a_sidebars_and_a_toasts_default_text_reads() {
     ] {
         let bad = unread_defaults(&user_themes(&[("mine", text)]), text);
         assert!(bad.is_empty(), "{text}{}", bad.join("\n"));
+    }
+}
+
+/// Status text on a mid-tone page, where a panel or a hovered row could pull
+/// it to the other end from the page: green read there in front at 4.6:1 and
+/// at 2.0:1 behind, since the quieter selected row changed which ground came
+/// last. It reads on the page itself in both.
+#[test]
+fn status_text_on_a_mid_tone_page_reads_behind_too() {
+    let text = "base = light\ncolor-bg = #c85758\ncolor-sel = #9ac05d\n\
+                color-bar = #140000\ncolor-side = #09d791\n";
+    let themes = user_themes(&[("mine", text)]);
+    let th = themes.get("mine");
+    let behind = quiet(&th);
+    assert_eq!(regressions("mine", &th, &behind), Vec::<String>::new());
+    for p in [th.palette, behind.palette] {
+        for c in [p.over_text(), p.warn_text(), p.amber_text(), p.green_text()] {
+            let on_page = contrast(c, p.bg);
+            assert!(on_page >= 4.5, "on the page at {on_page:.2}");
+        }
     }
 }
 
