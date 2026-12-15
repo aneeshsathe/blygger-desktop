@@ -263,6 +263,36 @@ fn a_system_accent_change_reaches_the_window(cx: &mut TestAppContext) {
     view.read_with(cx, |v, _| assert_eq!(v.palette, own, "and back"));
 }
 
+/// HIG 03:M-H: with a blue accent (macOS's and Windows' default) a post's
+/// unpublished-edits dot, blue in Paper, is drawn as its Differentiate
+/// Without Colour shape, so it isn't taken for an unread dot; with a red
+/// one it's the plain dot.
+#[gpui_kit::test]
+fn a_blue_accent_gives_the_edited_mark_its_shape(cx: &mut TestAppContext) {
+    use crate::a11y_display::{Changed, Display, force};
+    use crate::system_accent::SystemAccent;
+    let with = |accent: u32| {
+        let a = blyg_core::config::theme::Rgba(accent);
+        force(Display {
+            accent: Some(SystemAccent::same(a)),
+            ..Display::default()
+        })
+    };
+    let _red = with(0xe0383eff);
+    let (_view, cx) = setup(
+        cx,
+        "blyg-url = https://blyg.example.com\ntheme = light\n",
+        None,
+    );
+    frame(cx);
+    let shape = crate::ax_marks::DotShape::Centre.selector();
+    assert!(cx.debug_bounds(shape).is_none(), "red: the plain dot");
+    let _blue = with(0x007affff);
+    cx.update(|_, cx| cx.set_global(Changed));
+    frame(cx);
+    assert!(cx.debug_bounds(shape).is_some(), "blue: its shape");
+}
+
 /// An accent set in the config file wins over the system's.
 #[gpui_kit::test]
 fn the_configs_accent_wins_in_the_window(cx: &mut TestAppContext) {

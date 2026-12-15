@@ -81,7 +81,7 @@ fn selection_grounds(p: &Palette) -> Vec<(&'static str, Hsla, Hsla)> {
 /// What gets louder between a theme in front (`p`) and behind (`u`): a
 /// selection ground further from its surface, or the title ink further
 /// from the bar.
-fn louder(id: &str, p: &Palette, u: &Palette) -> Vec<String> {
+pub(super) fn louder(id: &str, p: &Palette, u: &Palette) -> Vec<String> {
     let mut bad = Vec::new();
     let (was, now) = (contrast(p.bar_ink, p.bar), contrast(u.bar_ink, u.bar));
     if now > was + 0.01 {
@@ -107,7 +107,7 @@ fn louder(id: &str, p: &Palette, u: &Palette) -> Vec<String> {
 /// each other (page and quote box at opposite ends, say) misses some in
 /// front already: that is `Palette::increased`'s limit, not the inactive
 /// window's.
-fn newly_under(front: &Theme, behind: &Theme) -> Vec<String> {
+pub(super) fn newly_under(front: &Theme, behind: &Theme) -> Vec<String> {
     let pair = |v: &String| {
         v.rsplit_once(": ")
             .map_or(v.clone(), |(p, _)| p.to_string())
@@ -120,7 +120,7 @@ fn newly_under(front: &Theme, behind: &Theme) -> Vec<String> {
 
 /// What went wrong between a theme's own palette and its quiet one: what
 /// got [`louder`], and a text pair that read and no longer does.
-fn regressions(id: &str, own: &Theme, quiet: &Theme) -> Vec<String> {
+pub(super) fn regressions(id: &str, own: &Theme, quiet: &Theme) -> Vec<String> {
     let (p, u) = (own.palette, quiet.palette);
     let mut bad = louder(id, &p, &u);
     let quiet_pairs = pairs(&u, washes(quiet));

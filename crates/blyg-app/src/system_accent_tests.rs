@@ -13,7 +13,7 @@ use gpui_kit::WindowAppearance;
 use crate::a11y_display::{self, Display};
 use crate::dev_flags::{CLASSES, Class, DevFlags};
 use crate::prefs::Prefs;
-use crate::system_accent::{SystemAccent, from_tints};
+use crate::system_accent::{SystemAccent, after_read, from_tints};
 use crate::theme::{Theme, Themes, builtins, hsla, reader_theme_css};
 
 const PURPLE: Rgba = Rgba(0x953d96ff);
@@ -59,7 +59,9 @@ fn the_accent_is_a_dev_flag() {
         parse(Some("#953d96")).unwrap().system_accent,
         Some(Some(SystemAccent::same(PURPLE)))
     );
-    assert_eq!(parse(Some("Multicolor")).unwrap().system_accent, Some(None));
+    for none in ["multicolor", "Multicolor", "multicolour", " Multicolour "] {
+        assert_eq!(parse(Some(none)).unwrap().system_accent, Some(None));
+    }
     let e = parse(Some("purple")).unwrap_err();
     assert!(e.contains("BLYGGER_SYSTEM_ACCENT"), "{e}");
     assert!(CLASSES.contains(&("BLYGGER_SYSTEM_ACCENT", Class::Always)));
@@ -78,6 +80,36 @@ fn the_flag_wins_over_the_system() {
     assert_eq!(with(None), sys.accent);
     assert_eq!(with(Some("multicolor")), None);
     assert_eq!(with(Some("#953d96")), Some(SystemAccent::same(PURPLE)));
+}
+
+/// Windows: a read that fails leaves the accent as it was last read, rather
+/// than dropping to the theme's own until the next one works.
+#[test]
+fn a_failed_read_keeps_the_last_accent() {
+    let last = Some(SystemAccent::same(PURPLE));
+    let now = Some(SystemAccent::same(GREEN));
+    assert_eq!(after_read(last, None), last, "couldn't be read");
+    assert_eq!(after_read(last, Some(now)), now);
+    assert_eq!(after_read(last, Some(None)), None, "macOS's Multicolour");
+    assert_eq!(after_read(None, None), None, "never read");
+}
+
+/// AppKit is asked on the main thread alone: the watcher reads the settings
+/// before any other thread can be the first to want them, and a read off
+/// the main thread is refused.
+#[test]
+fn the_accent_is_read_on_the_main_thread() {
+    let watch = include_str!("a11y_display.rs")
+        .split("pub fn watch(")
+        .nth(1)
+        .expect("watch");
+    let primed = watch.find("system();").expect("watch reads the settings");
+    assert!(primed < watch.find("cx.spawn").unwrap(), "first");
+    let mac = include_str!("system_accent.rs")
+        .split("mod mac {")
+        .nth(1)
+        .expect("the macOS reader");
+    assert!(mac.contains("MainThreadMarker::new()?"));
 }
 
 /// macOS: a tint made with a preferred colour takes that colour only while

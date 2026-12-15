@@ -501,7 +501,7 @@ const IC_LARGE: f32 = 4.5;
 pub(crate) const IC_EDGE: f32 = 3.0;
 
 /// A pair's minimum under Increase Contrast.
-fn ic_min(need: Need) -> f32 {
+pub(super) fn ic_min(need: Need) -> f32 {
     match need {
         Need::Text => IC_TEXT,
         Need::Large => IC_LARGE,
@@ -554,6 +554,12 @@ fn ic_pairs(p: &Palette) -> Vec<Pair> {
 /// Every pair under its Increase Contrast minimum, for `theme`'s palette
 /// as it is drawn (callers pass the increased theme).
 pub(super) fn ic_violations(th: &crate::theme::Theme) -> Vec<String> {
+    let name = |(what, c, min)| format!("{} | {what}: {c:.2} < {min}", th.id);
+    ic_misses(th).into_iter().map(name).collect()
+}
+
+/// [`ic_violations`], each as the pair, its contrast and its minimum.
+pub(super) fn ic_misses(th: &crate::theme::Theme) -> Vec<(String, f32, f32)> {
     let p = &th.palette;
     let mut bad = Vec::new();
     for pr in pairs(p, washes(th)).into_iter().chain(ic_pairs(p)) {
@@ -566,14 +572,14 @@ pub(super) fn ic_violations(th: &crate::theme::Theme) -> Vec<String> {
         );
         let (c, min) = (measure(&pr), ic_min(pr.need));
         if c < min {
-            bad.push(format!("{} | {}: {c:.2} < {min}", th.id, pr.what));
+            bad.push((pr.what, c, min));
         }
     }
     if p.text_selection.a < 1.0 {
-        bad.push(format!("{} | the text selection isn't solid", th.id));
+        bad.push(("the text selection's alpha".into(), p.text_selection.a, 1.0));
     }
     if p.focus_sel().a < 1.0 {
-        bad.push(format!("{} | the focused list row isn't solid", th.id));
+        bad.push(("the focused list row's alpha".into(), p.focus_sel().a, 1.0));
     }
     bad
 }
