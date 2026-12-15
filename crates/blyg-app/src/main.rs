@@ -102,6 +102,7 @@ mod title_marks; // --- title marks --- (studio 0.80)
 mod type_scale; // HIG 01:A17: the interface's text sizes and their scale
 #[cfg(test)]
 mod type_scale_tests;
+mod under_rows; // the sidebar ornaments' strength under rows (HIG 03)
 mod update;
 mod vm;
 mod window_frame; // --- window frame --- the main window reopens where it was

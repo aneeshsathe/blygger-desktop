@@ -30,6 +30,7 @@ use crate::a11y::A11y as _;
 use crate::app::reading::Tip;
 use crate::app::{MainView, TITLEBAR_H};
 use crate::scenes::Scene;
+use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _};
 
 #[cfg(test)]
@@ -535,7 +536,7 @@ impl MainView {
                             .py(px(6.))
                             .rounded(px(self.theme.corner(6.)))
                             .cursor_pointer()
-                            .when(on, |d| d.bg(p.sel))
+                            .when(on, |d| d.selected_on(&p, p.sel))
                             .hover(|d| d.bg(p.sel))
                             .on_click(cx.listener(move |this, _, _, cx| this.slots_choose(i, cx)))
                             .child(

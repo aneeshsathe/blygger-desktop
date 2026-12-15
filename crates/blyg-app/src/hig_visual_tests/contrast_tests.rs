@@ -112,6 +112,7 @@ pub(super) fn pairs(p: &Palette, focus_wash: bool) -> Vec<Pair> {
     // switcher), laid over the bar.
     let bar_active = over(bar.sel, p.bar);
     let side_hover = side.hover();
+    let focused = over(p.focus_sel(), p.bg);
     let pair = |what: &str, fg, bg, need, floor| Pair {
         what: what.to_string(),
         fg,
@@ -176,6 +177,15 @@ pub(super) fn pairs(p: &Palette, focus_wash: bool) -> Vec<Pair> {
         pair("page-selected muted", p.muted, ps, Text, held_mark),
         pair("page-selected accent", p.accent, ps, Text, held_mark),
         // Menus, popups and the palette: the chosen and hovered rows.
+        // The Reader's list with the keys, and the hopper picker.
+        pair("ink on the focused list row", p.ink, focused, Text, None),
+        pair(
+            "muted on the focused list row",
+            p.muted,
+            focused,
+            Text,
+            None,
+        ),
         pair("muted on a chosen row", p.muted, p.pick(), Text, None),
         pair("muted on a hovered row", p.muted, p.hover(), Text, None),
         pair("toggle trough muted", p.muted, p.well(), Text, held_mark),
@@ -225,6 +235,7 @@ pub(super) fn pairs(p: &Palette, focus_wash: bool) -> Vec<Pair> {
         pair("reader ink", p.ink, p.editor, Text, held),
         pair("reader muted", p.muted, p.editor, Text, held_mark),
         // Grounds that must show against the surface around them.
+        pair("focused list row vs page", focused, p.bg, Apart(1.1), None),
         pair(
             "page-selected ground vs page",
             ps,
@@ -238,6 +249,35 @@ pub(super) fn pairs(p: &Palette, focus_wash: bool) -> Vec<Pair> {
             p.bar,
             Apart(1.1),
             Some(1.1),
+        ),
+        // A draft's chip in the posts list.
+        pair(
+            "chip edge on the sidebar",
+            side.edge(),
+            side.bg,
+            Apart(1.5),
+            None,
+        ),
+        pair(
+            "chip edge on a selected row",
+            sel.edge(),
+            sel.bg,
+            Apart(1.5),
+            None,
+        ),
+        pair(
+            "placeholder on the page",
+            p.field().muted_foreground,
+            p.bg,
+            Text,
+            None,
+        ),
+        pair(
+            "placeholder on the sidebar",
+            side.field().muted_foreground,
+            side.bg,
+            Text,
+            None,
         ),
         pair(
             "swatch edge",
@@ -523,7 +563,6 @@ fn ic_pairs(p: &Palette) -> Vec<Pair> {
         floor: None,
     };
     let selection = over(p.text_selection, p.editor);
-    let focused = over(p.focus_sel(), p.bg);
     vec![
         pair("line on the page", p.line, p.bg, Apart(IC_EDGE)),
         pair("divider on the page", p.divider, p.bg, Apart(IC_EDGE)),
@@ -546,8 +585,6 @@ fn ic_pairs(p: &Palette) -> Vec<Pair> {
         pair("status-bar edge", p.status_line, p.status, Apart(IC_EDGE)),
         pair("quote rule", p.quote_rule, p.quote_bg, Apart(IC_EDGE)),
         pair("ink on the text selection", p.ink, selection, Text),
-        pair("ink on the focused list row", p.ink, focused, Text),
-        pair("muted on the focused list row", p.muted, focused, Text),
     ]
 }
 

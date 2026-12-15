@@ -9,6 +9,7 @@ use super::vm::{self, Button, Row, Tab};
 use crate::a11y::A11y as _;
 use crate::app::{MainView, TITLEBAR_H};
 use crate::theme::Rule;
+use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _}; // --- themes --- dividers
 
 const WIDTH: f32 = 440.;
@@ -501,7 +502,7 @@ impl MainView {
             .mx(px(-6.))
             .rounded(px(self.theme.corner(6.)))
             .rule_b(&p)
-            .when(selected, |d| d.bg(p.sel))
+            .when(selected, |d| d.selected_on(&p, p.sel))
             .map(|d| crate::ornament::page_row(&self.theme, d, selected))
             .child(body)
             .children(tag)
@@ -661,17 +662,6 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = self.palette.on_page();
-        input.update(cx, |s, _| {
-            s.set_editor_style(gpui_kit::base::input::InputEditorStyle {
-                foreground: p.ink,
-                muted_foreground: p.muted,
-                background: gpui_kit::transparent_black(),
-                border: p.line,
-                selection: p.text_selection,
-                caret: p.accent,
-                ..Default::default()
-            });
-        });
         let error = self.profiles.ask_error.clone();
         let kbd = |k: &'static str, label: &'static str| {
             div()
@@ -723,7 +713,7 @@ impl MainView {
                         .border_1()
                         .border_color(if error.is_some() { p.over } else { p.line })
                         .ui_text(TextSize::BodyLarge)
-                        .child(gpui_kit::base::input::Input::new(input)),
+                        .child(crate::theme_ext::input(input, &p)),
                 )
                 .when_some(error, |d, e| {
                     d.child(div().mt(px(6.)).text_color(p.over_text()).child(e))

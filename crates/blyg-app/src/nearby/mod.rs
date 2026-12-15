@@ -46,6 +46,7 @@ use self::engine::{Ask, Corpus, Doc, Index, Progress, Suggestion};
 use super::*;
 use crate::a11y::A11y as _;
 use crate::composer::picker::{self, PickKind};
+use crate::theme_ext::Selected;
 
 gpui_kit::actions!(
     blygger_nearby,
@@ -1367,7 +1368,7 @@ impl MainView {
             .rounded(px(5.))
             .cursor_pointer()
             .relative()
-            .when(on, |d| d.bg(p.page_sel()))
+            .when(on, |d| d.selected_on(&p, p.page_sel()))
             .hover(|d| d.bg(p.hover()))
             .on_hover({
                 let id = s.id.clone();

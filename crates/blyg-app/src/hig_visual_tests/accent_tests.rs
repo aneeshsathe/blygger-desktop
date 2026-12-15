@@ -51,7 +51,7 @@ const OTHERS: &[u32] = &[
 /// The four looks: (Increase Contrast, in front).
 const LOOKS: [(bool, bool); 4] = [(false, true), (false, false), (true, true), (true, false)];
 
-fn accents() -> Vec<SystemAccent> {
+pub(super) fn accents() -> Vec<SystemAccent> {
     let c = |v: u32| Rgba(v << 8 | 0xff);
     MACOS
         .iter()
@@ -65,7 +65,7 @@ fn accents() -> Vec<SystemAccent> {
 
 /// Theme `id` following the accent `a` (`None`: the system is at
 /// Multicolour), as a window draws it.
-fn look(
+pub(super) fn look(
     themes: &Themes,
     id: &str,
     a: Option<SystemAccent>,
@@ -295,11 +295,15 @@ fn unread_and_edited_are_told_apart_with_every_listed_accent() {
     sweep(|t, id, a| {
         let mut bad = Vec::new();
         for (increase, active) in LOOKS {
-            let p = look(t, id, Some(a), increase, active).palette;
+            let th = look(t, id, Some(a), increase, active);
+            let p = th.palette;
             let ((h, grey), (edited, _)) = (hue_and_chroma(p.accent), hue_and_chroma(p.edited));
             let apart = (h - edited).abs();
-            let alike = grey < 0.1 || apart.min(360. - apart) < 30.;
-            let (unread, edits) = (unread_shape(false, &p), unread_shape(true, &p));
+            // A theme that draws the two with marks of its own (Fortress's
+            // `*` and `Δ`) keeps them: they're already told apart.
+            let own = th.has(Slot::MarkerNew) && th.has(Slot::MarkerEdited);
+            let alike = !own && (grey < 0.1 || apart.min(360. - apart) < 30.);
+            let (unread, edits) = (unread_shape(false, &th, &p), unread_shape(true, &th, &p));
             let shaped = unread.is_some() && edits.is_some() && unread != edits;
             let plain = unread.is_none() && edits.is_none();
             if !(if alike { shaped } else { plain }) {
@@ -322,7 +326,8 @@ fn blue_and_graphite_accents_shape_the_marks() {
     let t = builtins();
     let shape = |id: &str, a: Option<u32>| {
         let a = a.map(|v| SystemAccent::same(Rgba(v << 8 | 0xff)));
-        unread_shape(true, &look(t, id, a, false, true).palette)
+        let th = look(t, id, a, false, true);
+        unread_shape(true, &th, &th.palette)
     };
     for id in ["light", "dark"] {
         for blue_or_grey in [0x007aff, 0x0078d4, 0x8c8c8c] {
@@ -333,6 +338,66 @@ fn blue_and_graphite_accents_shape_the_marks() {
     for id in t.registry.ids() {
         assert_eq!(shape(&id, None), None, "{id}: its own accent");
     }
+}
+
+/// Fortress marks unread `*` and edited `Δ`: an accent like its edited
+/// colour leaves them be, except where colour isn't to be relied on, or
+/// where Increase Contrast has put the ornaments away.
+#[test]
+fn a_themes_own_two_marks_are_kept() {
+    let t = builtins();
+    let grey = SystemAccent::same(Rgba(0x8c8c8cff));
+    let shapes = |increase| {
+        let th = look(t, "fortress", Some(grey), increase, true);
+        assert!(th.palette.marks_alike(), "a grey accent");
+        [false, true].map(|edited| unread_shape(edited, &th, &th.palette))
+    };
+    {
+        let _off = crate::a11y_display::force(Display::default());
+        assert_eq!(shapes(false), [None, None], "its own marks");
+        assert!(shapes(true).iter().all(Option::is_some), "ornaments off");
+    }
+    let _on = crate::a11y_display::force(Display {
+        differentiate_without_color: true,
+        ..Display::default()
+    });
+    assert!(shapes(false).iter().all(Option::is_some));
+}
+
+/// A mark's shape is decided by the palette it is drawn in: in the sidebar
+/// of a theme with a side accent of its own, the accent that is like the
+/// edited colour isn't the one drawn. Every caller says which palette
+/// (Settings' preview draws rows of the theme being tried).
+#[test]
+fn a_marks_shape_is_decided_by_the_palette_it_is_drawn_in() {
+    let _off = crate::a11y_display::force(Display::default());
+    let t = builtins();
+    let grey = SystemAccent::same(Rgba(0x8c8c8cff));
+    let th = look(t, "konkan", Some(grey), false, true);
+    let side = th.palette.on_side();
+    assert!(unread_shape(false, &th, &th.palette).is_some(), "the page");
+    assert_eq!(unread_shape(false, &th, &side), None, "its own side accent");
+    let src = include_str!("../settings_page.rs");
+    assert!(src.contains("self.unread_marker(&rp)"), "the preview's row");
+}
+
+/// Increase Contrast's palette is settled whatever the accent: taken
+/// again, nothing moves.
+#[test]
+fn the_increased_palette_is_settled_with_every_listed_accent() {
+    sweep(|t, id, a| {
+        let mut bad = Vec::new();
+        for active in [true, false] {
+            let once = look(t, id, Some(a), false, active).palette.increased();
+            if once.increased() != once {
+                bad.push(format!(
+                    "{} (in front {active}): still moving",
+                    named(id, a)
+                ));
+            }
+        }
+        bad
+    });
 }
 
 /// A side accent the theme set itself stays as it is, and so does the wash

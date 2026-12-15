@@ -93,7 +93,7 @@ impl SheetView for PublishSheet {
                 // --- studio 0.71 --- what the generated text read, and
                 // which of it tells another blyg.
                 .children(v.render_tk_read(cx))
-                .child(kit.input_box(gpui_kit::base::input::Input::new(note).into_any_element()))
+                .child(kit.input_box(crate::theme_ext::input(note, &p).into_any_element()))
                 .children(v.render_note_ai(cx)) // --- access-ai ---
                 .children(v.render_auto_crosspost(id, cx)) // --- auto cross-post ---
                 .child(
@@ -166,10 +166,6 @@ impl SheetView for PublishSheet {
                 )
                 .into_any_element(),
         ))
-    }
-
-    fn inputs(&self) -> Vec<&Entity<InputState>> {
-        vec![&self.note]
     }
 
     /// ⌘⏎ in the note field publishes, like ⏎.

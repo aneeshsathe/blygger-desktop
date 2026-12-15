@@ -29,6 +29,7 @@ use super::{RSheet, on_ax};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::post_ax;
+use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(
@@ -853,7 +854,7 @@ impl MainView {
                     .border_l_2()
                     .border_color(rule)
                     .rounded(px(self.theme.corner(6.)))
-                    .when(selected, |d| d.bg(p.sel))
+                    .when(selected, |d| d.selected_on(&p, p.sel))
                     .when(e.side, |d| d.opacity(0.85))
                     .cursor_pointer()
                     .child(header)

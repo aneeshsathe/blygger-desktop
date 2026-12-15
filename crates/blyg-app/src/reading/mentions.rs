@@ -14,7 +14,8 @@ use super::Load;
 use super::vm::{self, MentionRow};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
-use crate::theme::Rule; // --- themes --- dividers
+use crate::theme::Rule;
+use crate::theme_ext::Selected; // --- themes --- dividers
 
 impl MainView {
     pub(crate) fn load_mentions(&mut self, cx: &mut Context<Self>) {
@@ -535,7 +536,8 @@ impl MainView {
         .px(px(6.))
         .rounded(px(4.))
         .when(selected, |d| {
-            d.debug_selector(|| "mention-selected".into()).bg(p.sel)
+            d.debug_selector(|| "mention-selected".into())
+                .selected_on(&p, p.sel)
         })
         .when(hidden, |d| d.opacity(0.5))
         .child(
@@ -544,7 +546,7 @@ impl MainView {
                 .flex_none()
                 .flex()
                 .justify_center()
-                .when(r.new, |d| d.child(self.unread_marker(p.accent))),
+                .when(r.new, |d| d.child(self.unread_marker(&p))),
         )
         // Who and how: the post that mentioned yours, in the reader.
         .child(

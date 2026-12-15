@@ -237,7 +237,8 @@ reach 4.5:1 on its ground:
 
 The status colours themselves stay as the theme sets them for the marks
 they colour, such as the sync dot. An active or hovered button on the title
-bar is shaded only as deeply as its label still reads. A menu's chosen row uses `color-sel` only when body text
+bar is shaded only as deeply as its label still reads, and the focused list's
+selected row (a wash of the accent) only as deeply as its date does. A menu's chosen row uses `color-sel` only when body text
 reads on it (a dark selected row, meant for a dark sidebar, becomes a tint of
 the page there); borders of fields and popups are kept visible on dark
 grounds; and the veil behind a setup card always darkens. Tooltips take
@@ -306,11 +307,23 @@ spaces both separate arguments, and double quotes keep a glyph together.
 | `marker.new` | the mark on an unread post in the stream, an unread subscription and a new mention |
 | `marker.edited` | the mark on a post with unpublished edits in the posts list (unset: a dot in `color-edited`); its tooltip says how to publish or discard them |
 | `texture` | a faint texture on the posts list, the Reader's subscriptions column and the editor's margins |
-| `scroll.edge` | a fade at the bottom of the posts list and the Reader's subscriptions column |
+| `scroll.edge` | a fade at the bottom of the posts list and the Reader's subscriptions column while more rows lie below; it goes as the last of them comes up |
 | `empty.art` | a small picture above an empty posts list, and above the reading side's empty states (nothing to read, all read, no subscriptions, no mentions) |
 
 Ornaments never sit behind the text you're writing: the editor's ornaments
 are clipped to its margins, and the divider takes its own row under the text.
+
+The sidebars' ornaments (`sidebar.ground`, `sidebar.top`, `texture`) do lie
+behind titles and dates. There each is drawn only as strongly as
+`color-side-ink` and `color-side-muted` read on it where it piles up most: at
+4.5:1 on a filled shape (moss, an `svg` of yours), which lies behind whole
+words as any ground does, and at 3:1 on a line or a speck up to 2.5 pt wide,
+which is never behind a whole letter. Thin marks that meet and are wider than
+that together count as filled. One ornament isn't made fainter for another's
+sake. Below the last row, with nothing to read, they have the opacity the
+theme gives them, with a short fade between. A `gradient`'s colours, and the earth of
+`strata`, are the ground itself and stay as they are. `strata`'s grass is a
+strip of its own: the rows start below it.
 
 ### The vocabulary
 
@@ -402,7 +415,11 @@ text, links and status text move toward black or white just far enough to
 read at 7:1 on every ground they are drawn on (4.5:1 for large or bold text),
 its lines, dividers and control edges show at 3:1, the text selection is
 solid, and its ornaments are off, so it draws in the plain look with its own
-colours. The tests hold every built-in to it, with no exceptions. Windows'
+colours. What is selected, chosen or active (a row, a view tab, a toolbar
+button) is never fainter than without it, and where its ground is less than
+3:1 from what's around it, it gets a 1 pt edge at 3:1
+(`Palette::selected_edge`). It's an edge, not a deeper ground, because a ground
+at 3:1 from a light page is a mid grey, and no text reads on that at 7:1. The tests hold every built-in to it, with no exceptions. Windows'
 high-contrast colour scheme itself isn't mapped in yet: high contrast takes
 the chosen theme's increased palette.
 

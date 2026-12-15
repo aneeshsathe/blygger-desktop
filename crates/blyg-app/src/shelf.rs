@@ -19,6 +19,7 @@
 
 use super::*;
 use crate::a11y::A11y as _;
+use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(blygger, [ShowShelf, ToggleShelf]);
@@ -313,7 +314,7 @@ impl MainView {
                 .py(px(6.))
                 .rounded(px(6.))
                 .cursor_pointer()
-                .when(selected, |d| d.bg(p.sel))
+                .when(selected, |d| d.selected_on(&p, p.sel))
                 .hover(|d| d.bg(p.sel))
                 .child(
                     div()
