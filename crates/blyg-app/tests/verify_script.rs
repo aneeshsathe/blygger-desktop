@@ -83,7 +83,9 @@ fn the_verify_script_refuses_a_locked_screen_and_a_blank_shot() {
 /// window doesn't hide the main window's failures; a list row AccessKit
 /// gives as static text (a `ListBoxOption`, the posts and stream rows) is
 /// named by its value, as VoiceOver reads it, while a button's value names
-/// nothing; and `ax` refuses a run
+/// nothing; the pointer finds an element, or something inside it, at its own
+/// centre, not the window, its container or nothing (GPUI's fault that
+/// `platform::forward_hit_tests` works around); and `ax` refuses a run
 /// it didn't start, outside the evidence dir, or not a debug build.
 #[cfg(target_os = "macos")]
 #[test]
@@ -119,6 +121,12 @@ fn the_verify_script_checks_the_ax_tree() {
         "ok: axcheck didn't take a button's value as its name",
         "ok: axcheck refused a toolbar list with an unknown presence",
         "ok: axcheck refused a toolbar list with no always rows",
+        "ok: axcheck failed a tab the pointer finds only the window at",
+        "ok: axcheck failed a tab the pointer finds only its container at",
+        "ok: axcheck failed a tab the pointer finds nothing at",
+        "ok: axcheck failed a tab the pointer finds a button elsewhere at",
+        "ok: axcheck passed itself, inside, a web view, one drawn over, and a title-bar button",
+        "ok: axcheck called a dump with nothing hit-tested inconclusive",
         "ok: refused ax on a missing run dir",
         "ok: refused ax on a run outside the evidence dir",
         "ok: refused ax on a run whose binary isn't a debug build",

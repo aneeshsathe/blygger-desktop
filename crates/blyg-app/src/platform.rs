@@ -484,3 +484,7 @@ mod tests {
 #[cfg(test)]
 #[path = "verify_bundle_tests.rs"]
 mod verify_bundle_tests;
+
+#[cfg(test)]
+#[path = "hit_test_tests.rs"]
+mod hit_test_tests;
