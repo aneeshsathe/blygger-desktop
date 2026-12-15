@@ -661,3 +661,105 @@ fn toolbar_icons_read_on_the_bar_in_every_theme() {
         bad.join("\n")
     );
 }
+
+/// HIG plan 01, O2: `burrow-verify.sh ax` checks the running window's AX
+/// tree for the toolbar's buttons by identifier and name, reading this
+/// build's `blygger +toolbar` (`ax_expectations`). Every button is listed
+/// once: its action, when it shows, the `AXIdentifier` it is to carry
+/// (`ax_id`: `toolbar.<Action>`), and the names it may go by. The "when"
+/// agrees with `visible` for no post, a draft and a published post.
+#[test]
+fn the_ax_expectations_name_every_button_and_say_when_it_shows() {
+    let out = super::ax_expectations();
+    let rows: Vec<Vec<&str>> = out
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| l.split('\t').collect())
+        .collect();
+    let all: Vec<&str> = crate::keymap::TOOLBAR
+        .iter()
+        .flat_map(|g| g.iter().copied())
+        .collect();
+    assert_eq!(
+        rows.iter().map(|r| r[0]).collect::<Vec<_>>(),
+        all,
+        "one row per toolbar button, in order:\n{out}"
+    );
+    let draft = item("01J9QK3");
+    let public = item("01J9PX1");
+    let states = [facts(None), facts(Some(&draft)), facts(Some(&public))];
+    for r in &rows {
+        assert_eq!(r.len(), 4, "action, presence, identifier, names: {r:?}");
+        assert_eq!(r[2], super::ax_id(r[0]), "{r:?}");
+        assert_eq!(r[2], format!("toolbar.{}", r[0]), "the id scheme: {r:?}");
+        let names: Vec<&str> = r[3].split('|').collect();
+        assert!(
+            names.iter().all(|n| n.chars().any(char::is_alphanumeric)),
+            "a name needs a letter or digit: {r:?}"
+        );
+        let label = crate::keymap::button_row(r[0])
+            .and_then(|k| k.button)
+            .unwrap();
+        assert!(names.contains(&label), "{r:?} lacks its label {label}");
+        match r[1] {
+            "always" => assert!(states.iter().all(|f| visible(r[0], f)), "{r:?}"),
+            "one-of" | "if-shown" => {}
+            other => panic!("unknown presence {other} in {r:?}"),
+        }
+    }
+    // The Delete/Withdraw slot: exactly one of its buttons shows.
+    for f in &states {
+        let shown = rows
+            .iter()
+            .filter(|r| r[1] == "one-of" && visible(r[0], f))
+            .count();
+        assert_eq!(shown, 1, "{out}");
+    }
+    // Publish goes by every label the blyg's settings can give it, read
+    // from `publish_button` itself rather than a copy of its words.
+    let publish = rows.iter().find(|r| r[0] == "Publish").unwrap();
+    for default in [
+        blyg_core::Visibility::Public,
+        blyg_core::Visibility::Private,
+    ] {
+        for status in [
+            Status::Draft,
+            Status::Scratch,
+            Status::Public,
+            Status::Private,
+            Status::Withdrawn,
+        ] {
+            for version in [0, 1, 2] {
+                let label = crate::app::reading::private::publish_button(default, status, version);
+                assert!(
+                    publish[3].split('|').any(|n| n == label),
+                    "{publish:?} lacks {label}"
+                );
+            }
+        }
+    }
+}
+
+/// `blygger +toolbar` reads the config it would run with: with
+/// `show-buttons = false` no toolbar is drawn, so it refuses (exit 1, and
+/// says why) rather than list buttons the window can't have.
+#[test]
+fn the_toolbar_list_refuses_when_show_buttons_is_off() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("config");
+    let mut load =
+        || blyg_core::ConfigStore::open(blyg_core::config::ConfigFiles::single(file.clone()));
+    std::fs::write(&file, "").unwrap();
+    let on = crate::cli::exec("+toolbar", &[], &mut load);
+    assert_eq!(on.code, 0, "{}", on.stderr);
+    assert!(on.stdout.contains("\ttoolbar.Publish\t"), "{}", on.stdout);
+    std::fs::write(&file, "show-buttons = false\n").unwrap();
+    let off = crate::cli::exec("+toolbar", &[], &mut load);
+    assert_eq!(off.code, 1, "{}", off.stdout);
+    assert!(off.stdout.is_empty(), "{}", off.stdout);
+    assert!(
+        off.stderr.contains("show-buttons = false"),
+        "{}",
+        off.stderr
+    );
+}
