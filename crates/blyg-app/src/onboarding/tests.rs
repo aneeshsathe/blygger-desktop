@@ -896,6 +896,7 @@ fn do_step(e: &mut Env, id: &str) {
             e.cx.dispatch_action(crate::app::upkeep::ShowStaleQuotes)
         }
         "client-access" => e.cx.dispatch_action(crate::app::access::ShowClientAccess),
+        "interface-size" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-,")), // --- 0.35.0 ---
         "quote-tray" => e.cx.simulate_keystrokes("q"),
         "split-view" => {
             e.cx.simulate_keystrokes(&crate::keymap::keys("alt-cmd-enter"))
@@ -2830,6 +2831,56 @@ fn the_0_31_card_starts_at_who_writes_the_feed() {
             assert!(caption.contains(words), "{p:?}: {words}: {caption}");
         }
         assert_eq!(step.key_label.on(p), key);
+    }
+}
+
+/// --- 0.35.0 --- What's new starts at the interface's size, in the
+/// Workspace tour: ⌘, opens Settings, and the card keeps clear of the two
+/// sizes it talks about, which are in view.
+#[gpui_kit::test]
+fn the_0_35_card_starts_at_the_interface_size(cx: &mut TestAppContext) {
+    let news = super::whats_new::since(Some("0.34.0"), "0.35.0");
+    assert_eq!(news.len(), 1);
+    assert_eq!(news[0].version, "0.35.0");
+    assert_eq!(news[0].first_step, Some("interface-size"));
+    let step = &STEPS[steps::index("interface-size").expect("the interface size step")];
+    assert_eq!(step.since, "0.35.0");
+    assert_eq!(steps::tour_of("interface-size"), Some(feature("workspace")));
+    for (p, key) in [
+        (crate::platform_text::Platform::Mac, "⌘,"),
+        (crate::platform_text::Platform::Windows, "Ctrl+,"),
+    ] {
+        let caption = step.caption.on(p);
+        for words in [
+            "“INTERFACE SIZE”",
+            "“WRITING SIZE”",
+            "100% to 200%",
+            &format!("Press {key}"),
+        ] {
+            assert!(caption.contains(words), "{p:?}: {words}: {caption}");
+        }
+        assert_eq!(step.key_label.on(p), key);
+    }
+
+    let mut e = setup_tour(cx, Samples::Without);
+    show_tutorial(&mut e, Samples::Without);
+    enter(&mut e, "interface-size");
+    settle(&mut e);
+    do_step(&mut e, "interface-size");
+    settle(&mut e);
+    assert!(tour_done(&mut e), "⌘, is the step's key");
+    assert_eq!(tour_step(&mut e), Some("interface-size"), "it stays");
+    let height = e.cx.update(|window, _| window.viewport_size().height);
+    let card = e.cx.debug_bounds("tutorial-card").expect("the card");
+    for chip in ["sz-value", "usz-100", "usz-200"] {
+        let b =
+            e.cx.debug_bounds(chip)
+                .unwrap_or_else(|| panic!("no {chip}"));
+        assert!(b.bottom() <= height, "{chip} is below the window: {b:?}");
+        assert!(
+            !b.intersects(&card),
+            "the card {card:?} covers {chip} {b:?}"
+        );
     }
 }
 
