@@ -11,6 +11,10 @@
 //! which `resolve` wraps. Limits: it reads text, so `theme` renamed on
 //! import isn't seen; nor is `Themes::get`, which Settings' previews use to
 //! show a theme by name.
+//!
+//! And there is one answer to "does this window draw as the one in front":
+//! a raw `is_window_active` outside `theme_inactive.rs` is refused, unless
+//! [`RAW`] says what it asks instead of that.
 
 use crate::hig_scan_tests::{Found, Hit, call_open, close_of, hits_in, method_calls, scan_crate};
 use crate::key_handlers_tests::is_ident;
@@ -22,6 +26,29 @@ const LOUD: &[(&str, &str, &str)] = &[(
     "take_theme",
     "the reader and browser panes' CSS and the tooltips keep the theme's own colours",
 )];
+
+/// Where the window's real state is the question, not how it draws, as
+/// `(file, fn, how many, why)`.
+const RAW: &[(&str, &str, usize, &str)] = &[
+    (
+        "app/chrome.rs",
+        "follow_activation",
+        1,
+        "the keyboard is taken back from a WebView only when the window really has it",
+    ),
+    (
+        "capture.rs",
+        "new",
+        2,
+        "clicking away keeps the note: a panel that was never in front wasn't clicked away from",
+    ),
+    (
+        "reading/stream.rs",
+        "ensure_stream_timer",
+        1,
+        "posts are marked read only while someone can be reading them",
+    ),
+];
 
 const ASKS: &str = "theme_inactive::active(window)";
 
@@ -84,6 +111,18 @@ fn loud(_: &[char], code: &[char]) -> Vec<Found> {
     out
 }
 
+/// Every raw question whether a window is active.
+fn raw(_: &[char], code: &[char]) -> Vec<Found> {
+    idents(code, "is_window_active")
+        .into_iter()
+        .map(|pos| Found {
+            pos,
+            key: String::new(),
+            what: "is_window_active asked raw".into(),
+        })
+        .collect()
+}
+
 fn sites() -> Vec<Hit> {
     scan_crate(loud)
         .into_iter()
@@ -142,4 +181,46 @@ fn the_scan_catches_a_hard_coded_flag() {
         n("fn f() { registry.resolve(id); url::resolve(a, true); }\n"),
         0
     );
+}
+
+#[test]
+fn one_predicate_says_a_window_draws_as_in_front() {
+    let mut hits = scan_crate(raw);
+    hits.retain(|h| h.file != "theme_inactive.rs");
+    let listed = |h: &Hit| {
+        RAW.iter()
+            .any(|(f, func, ..)| *f == h.file && *func == h.func)
+    };
+    let bad: Vec<String> = hits
+        .iter()
+        .filter(|h| !listed(h))
+        .map(|h| format!("{}:{} ({}): {}", h.file, h.line, h.func, h.what))
+        .collect();
+    assert!(
+        bad.is_empty(),
+        "how a window draws follows theme_inactive::active(window), not the raw state:\n{}\n\
+         Where the real state is the question, add the fn to RAW with the reason.",
+        bad.join("\n")
+    );
+    for (file, func, count, _) in RAW {
+        let n = hits
+            .iter()
+            .filter(|h| h.file == *file && h.func == *func)
+            .count();
+        assert_eq!(n, *count, "RAW's count for {file} {func}");
+    }
+}
+
+/// The focus ring's gate as it was written beside this one.
+#[test]
+fn the_scan_catches_a_raw_gate() {
+    let n = |src: &str| hits_in("x.rs", src, raw).len();
+    assert_eq!(
+        n(
+            "fn f() { x.filter(|_| window.last_input_was_keyboard() && window.is_window_active()); }\n"
+        ),
+        1
+    );
+    assert_eq!(n("fn f() { x.filter(Window::is_window_active); }\n"), 1);
+    assert_eq!(n("fn f() { crate::theme_inactive::active(window); }\n"), 0);
 }
