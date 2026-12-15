@@ -432,9 +432,10 @@ wins: its text reads on the page first, and a quote box, editor, notice, diff
 mark or text selection at the other end (a dark quote box on a light page) is
 drawn toward the page until that text can read on it. On a mid-tone page a
 wash can leave even black or white short of 7:1; text there still reads at
-4.5:1. Windows'
-high-contrast colour scheme itself isn't mapped in yet: high contrast takes
-the chosen theme's increased palette.
+4.5:1.
+
+Windows' high-contrast colour scheme itself isn't mapped in yet: high contrast
+takes the chosen theme's increased palette.
 
 With Reduce Transparency on (macOS), or Transparency effects off (Windows),
 floating chrome (sheets, popovers, toasts, tooltips, chips, the capture panel
