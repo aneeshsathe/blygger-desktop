@@ -175,7 +175,7 @@ fn the_stream_is_a_list_of_posts(cx: &mut TestAppContext) {
     let rows: Vec<&Value> = ax_descendants(&t, list)
         .iter()
         .map(|k| &t["nodes"][k]["aria"])
-        .filter(|a| a["role"] == "ListBoxOption")
+        .filter(|a| a["role"] == "ListItem")
         .collect();
     assert!(!rows.is_empty());
     for r in &rows {
