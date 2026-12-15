@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use blyg_core::config::MemoryTokenStore;
 use blyg_core::*;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{Entity, Pixels, TestAppContext, VisualTestContext};
 
 use super::FlowStep;
 use super::steps::{self, Pick, Region, STEPS, TOURS};
@@ -776,6 +776,39 @@ fn enter(e: &mut Env, id: &str) -> usize {
 fn ring_now(e: &mut Env, region: Region) -> Option<(f32, f32, f32, f32)> {
     e.view
         .update_in(e.cx, |v, window, cx| v.tutorial_ring(region, window, cx))
+}
+
+/// The regions worked out from the bars' heights are where the bars are, at
+/// any size of the interface's text (HIG 01:A17).
+#[gpui_kit::test]
+fn the_tours_rings_follow_the_bars_at_larger_text(cx: &mut TestAppContext) {
+    let mut e = setup_tour(cx, Samples::Without);
+    show_tutorial(&mut e, Samples::Without);
+    for percent in [100., 150., 200.] {
+        let scale = crate::type_scale::UiScale::from_percent(percent);
+        e.view
+            .update_in(e.cx, |v, window, cx| v.set_ui_scale(scale, window, cx));
+        for (step, region, bar, whole) in [
+            ("search", Region::Omnibar, "omnibar", true),
+            ("search", Region::Counter, "status", false),
+            ("opml", Region::ScreenHeader, "screen-header", true),
+            ("browser", Region::BrowserChrome, "chrome-bar", false),
+        ] {
+            enter(&mut e, step);
+            settle(&mut e);
+            let place = e
+                .view
+                .update_in(e.cx, |v, window, _| v.tutorial_region(region, window));
+            let (_, y, w, h) =
+                place.unwrap_or_else(|| panic!("{region:?} is nowhere at {percent}%"));
+            let b = e.cx.debug_bounds(bar).expect("the bar");
+            let near = |a: f32, b: Pixels| (a - f32::from(b)).abs() < 1.;
+            assert!(
+                near(y, b.top()) && near(h, b.size.height) && (!whole || near(w, b.size.width)),
+                "{region:?} at {percent}%: ring {y} {w}×{h}, {bar} {b:?}"
+            );
+        }
+    }
 }
 
 fn tour_done(e: &mut Env) -> bool {
@@ -2654,34 +2687,29 @@ fn the_date_step_highlights_the_newest_card(cx: &mut TestAppContext) {
 fn the_tour_card_moves_away_from_its_ring() {
     use super::tutorial::{Corner, card_corner};
     let (w, h, card_h) = (1100., 720., 260.);
-    assert_eq!(card_corner(None, &[], w, h, card_h), Corner::BottomLeft);
+    let card_corner = |ring, web: &[_]| card_corner(ring, web, (w, h), (34., 30.), card_h);
+    assert_eq!(card_corner(None, &[]), Corner::BottomLeft);
     // A ring up top-left leaves the bottom left free.
     let top_left = Some((20., 80., 300., 120.));
-    assert_eq!(card_corner(top_left, &[], w, h, card_h), Corner::BottomLeft);
+    assert_eq!(card_corner(top_left, &[]), Corner::BottomLeft);
     // The editor's lower left: the card goes right.
     let lower_left = Some((20., 380., 420., 260.));
-    assert_eq!(
-        card_corner(lower_left, &[], w, h, card_h),
-        Corner::BottomRight
-    );
+    assert_eq!(card_corner(lower_left, &[]), Corner::BottomRight);
     // A ring across the whole bottom: the card goes up.
     let bottom = Some((0., 400., 1100., 260.));
-    assert_eq!(card_corner(bottom, &[], w, h, card_h), Corner::TopRight);
+    assert_eq!(card_corner(bottom, &[]), Corner::TopRight);
     // A ring over the whole window: nowhere is clear, the usual corner.
     let whole = Some((0., 0., 1100., 720.));
-    assert_eq!(card_corner(whole, &[], w, h, card_h), Corner::BottomLeft);
+    assert_eq!(card_corner(whole, &[]), Corner::BottomLeft);
     // --- ux 0.30 --- The sources down the left, the reader's web view on
     // the right: no corner is clear, so the card sits just right of the
     // ring.
     let sources = Some((0., 80., 210., 600.));
     let reader = [(700., 0., 400., 720.)];
-    assert_eq!(
-        card_corner(sources, &reader, w, h, card_h),
-        Corner::BottomAt(224.)
-    );
+    assert_eq!(card_corner(sources, &reader), Corner::BottomAt(224.));
     // No room beside it either: bottom left, which the reader keeps clear of.
     let wide = Some((0., 80., 500., 600.));
-    assert_eq!(card_corner(wide, &reader, w, h, card_h), Corner::BottomLeft);
+    assert_eq!(card_corner(wide, &reader), Corner::BottomLeft);
 }
 
 /// --- ux 0.29 --- A `tut-<id>+` scene exists only for a step whose key the

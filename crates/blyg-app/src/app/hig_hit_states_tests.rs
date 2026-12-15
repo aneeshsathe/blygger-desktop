@@ -70,6 +70,12 @@ const STATES: &[(&str, &str, Act)] = &[
          extension-setting = markdown-notes vault=/notes/Garden\n",
         |view, _, cx| demo(view, "settings-full", cx),
     ),
+    ("tools menu", CONNECTED, |view, _, cx| {
+        title_menu(view, 1.5, "tb-more", cx)
+    }),
+    ("views menu", CONNECTED, |view, _, cx| {
+        title_menu(view, 2., "view-menu", cx)
+    }),
     // Last: it connects the app, which later states would see.
     ("outdated server in About", CONNECTED, outdated_about),
 ];
@@ -107,6 +113,10 @@ const HELD: &[(&str, &str)] = &[
     ("shelf", "shelf.row"),
     ("pages read", "tk.read-url"),
     ("notes folder", "ext.vault-remove"),
+    ("tools menu", "toolbar.more"),
+    ("tools menu", "more-tools."),
+    ("views menu", "view.menu"),
+    ("views menu", "views."),
     ("outdated server in About", "about.server-help"),
 ];
 
@@ -309,6 +319,19 @@ fn front_page_picker(view: &Main, _: &Arc<FakeBackend>, cx: &mut VisualTestConte
 fn single_palette(view: &Main, _: &Arc<FakeBackend>, cx: &mut VisualTestContext) {
     demo(view, "site-custom", cx);
     view.update_in(cx, |v, window, cx| v.site_toggle_dark_companion(window, cx));
+    settle(cx);
+}
+
+/// The narrowest window at larger text, where the title row's menus are
+/// (`title_menu.rs`), and the one `button` opens.
+fn title_menu(view: &Main, scale: f32, button: &'static str, cx: &mut VisualTestContext) {
+    let (w, h) = crate::window_frame::MIN_SIZE;
+    cx.simulate_resize(size(px(w), px(h)));
+    let scale = crate::type_scale::UiScale::from_percent(scale * 100.);
+    view.update_in(cx, |v, window, cx| v.set_ui_scale(scale, window, cx));
+    settle(cx);
+    let at = cx.debug_bounds(button).expect("the menu's button").center();
+    cx.simulate_click(at, gpui_kit::Modifiers::none());
     settle(cx);
 }
 
