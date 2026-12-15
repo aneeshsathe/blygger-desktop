@@ -325,9 +325,12 @@ fn name(site: &str, id: &str) -> String {
 /// About and quick capture, whose sizes are fixed) and the scale.
 type Where = (&'static str, u16);
 
+/// A line of text's box, and what clips it.
+type Line = (Bounds<Pixels>, Bounds<Pixels>);
+
 /// The lines of text the window of `cx` has just painted, by the control
 /// whose own text they are: each line's box, and what clips it.
-fn words(cx: &mut VisualTestContext) -> BTreeMap<String, Vec<(Bounds<Pixels>, Bounds<Pixels>)>> {
+fn words(cx: &mut VisualTestContext) -> BTreeMap<String, Vec<Line>> {
     let (quads, scale) = cx.update(|window, _| (window.painted_quads(), window.scale_factor()));
     let mut out = BTreeMap::<_, Vec<_>>::new();
     for q in quads {
