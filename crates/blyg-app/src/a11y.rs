@@ -477,7 +477,6 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> State
 /// A [`button`] that only a screen reader presses, which `press` answers:
 /// a click on it does nothing.
 #[cfg_attr(test, track_caller)]
-#[cfg_attr(windows, expect(dead_code, reason = "a key hint takes a click there"))]
 pub fn said_button(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,

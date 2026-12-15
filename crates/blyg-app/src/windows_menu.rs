@@ -89,7 +89,6 @@ pub fn panel(p: Palette, window: &Window, cx: &App) -> Option<AnyElement> {
         .flex()
         .flex_col()
         .max_h(max_h)
-        .scrolls_y()
         .py(px(4.));
     let mut n = 0;
     for menu in &menus {
@@ -109,7 +108,7 @@ pub fn panel(p: Palette, window: &Window, cx: &App) -> Option<AnyElement> {
         .occlude()
         .ui_text(TextSize::CalloutLarge)
         .on_mouse_down_out(|_, window, cx| set_open(false, window, cx))
-        .child(list);
+        .child(list.scrolls_y());
     Some(deferred(panel).with_priority(2).into_any_element())
 }
 
