@@ -3,6 +3,7 @@
 //! The sign-in itself is `MainView::submit_connect` and its helpers.
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use std::sync::Arc;
 
 use gpui_kit::base::input::{Escape, InputState};
@@ -88,7 +89,7 @@ impl SheetView for ConnectSheet {
                 div()
                     .mt(px(10.))
                     .mb(px(4.))
-                    .text_size(px(10.5))
+                    .ui_text(TextSize::CaptionLarge)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.muted)
                     .child(s)
@@ -96,7 +97,7 @@ impl SheetView for ConnectSheet {
             let note = |s: String| {
                 div()
                     .mt(px(8.))
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .text_color(p.muted)
                     .line_height(relative(1.45))
                     .child(s)
@@ -144,7 +145,7 @@ impl SheetView for ConnectSheet {
                             .mt(px(10.))
                             .flex()
                             .gap(px(6.))
-                            .text_size(px(12.))
+                            .ui_text(TextSize::Callout)
                             .child(choice(
                                 "connect-by-browser",
                                 "Sign in with browser",

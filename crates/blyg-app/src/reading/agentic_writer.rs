@@ -33,6 +33,7 @@ use gpui_kit::*;
 
 use crate::a11y::A11y as _;
 use crate::app::MainView;
+use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(
     blygger,
@@ -396,7 +397,7 @@ impl MainView {
                 .items_center()
                 .gap(px(8.))
                 .font_family(self.chrome())
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .child(
                     div()

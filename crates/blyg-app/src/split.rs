@@ -23,6 +23,7 @@
 //! A child module of `app`; hooks marked `// --- split ---`.
 
 use crate::a11y::HitTarget as _;
+use crate::type_scale::{TextSize, UiText as _};
 use std::path::PathBuf;
 
 use blyg_core::ReadingItem;
@@ -385,7 +386,7 @@ impl MainView {
                             .flex_1()
                             .min_h_0()
                             .font_family(SharedString::from(self.prefs.writing().family))
-                            .text_size(px(self.prefs.font_size))
+                            .content_text(self.prefs.font_size)
                             .line_height(relative(1.6))
                             .child(gpui_kit::base::input::Textarea::new(editor)),
                     )
@@ -397,7 +398,7 @@ impl MainView {
                             .py(px(3.))
                             .rule_t(&p)
                             .font_family(self.chrome())
-                            .text_size(px(11.))
+                            .ui_text(TextSize::Small)
                             .text_color(if error.is_some() {
                                 p.over_text()
                             } else {
@@ -444,7 +445,7 @@ impl MainView {
                             .flex_col()
                             .gap(px(8.))
                             .font_family(SharedString::from(self.prefs.writing().family))
-                            .text_size(px((self.prefs.font_size * 16.0 / 19.0).round().max(10.)))
+                            .content_text((self.prefs.font_size * 16.0 / 19.0).round())
                             .line_height(relative(1.5))
                             .text_color(p.ink)
                             .children(body),
@@ -528,7 +529,7 @@ impl MainView {
             .py(px(4.))
             .rule_b(&p)
             .font_family(self.chrome())
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .text_color(p.muted)
             .child(div().flex_1().min_w_0().truncate().child(title))
             .child(

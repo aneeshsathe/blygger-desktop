@@ -3,18 +3,15 @@
 # - `ui_text_pt`: interface text at a computed size. It follows the setting.
 # - `content_text`: the writing text and what derives from it, or part of a
 #   fixed drawing. It doesn't.
-# The lines were written before the code moved: one holds while its function
-# still has that many computed `.text_size(…)`, so migrating needs no edit
-# here. Four computed sizes become tokens instead: the Agentic masthead
-# (`LargeTitle` or `Title2`), `side.rs`'s `TAB_LABEL_PT`, `toolbar.rs`'s
-# `LABEL_SIZE`, and the neighbourhood map's names.
+# Prefer a token; a new line here needs its reason in review.
 
-# --- reading-a
+# --- reading/
 reading/agentic.rs render_agentic_card ui_text_pt | 7
 reading/agentic.rs render_agentic_edition ui_text_pt | 3
 reading/compose.rs render_compose_bar content_text | 1
 
-# --- reading-b (the list's size is the posts list's)
+# The reading list's size is the posts list's. The Stream's headings are fixed
+# sizes that follow no setting yet (for the layout step).
 reading/list.rs render_reading_row ui_text_pt | 1
 reading/stream.rs render_block content_text | 1
 reading/stream.rs render_quote_box content_text | 1
@@ -22,18 +19,18 @@ reading/stream.rs render_stream_post content_text | 2
 reading/versions.rs render_own_versions content_text | 1
 split.rs split_wrap content_text | 2
 
-# --- top (an excerpt is 12 or 12.5 pt, in a hover card or a panel)
+# --- src/ (an excerpt is 12 or 12.5 pt, in a hover card or a panel)
 capture.rs render content_text | 1
 excerpt.rs block ui_text_pt | 1
 excerpt.rs view ui_text_pt | 1
 switcher.rs avatar content_text | 1
 
-# --- features-a
+# --- extensions/, notes/, upkeep/
 extensions/library.rs render_ext_library content_text | 1
 notes/drawer.rs render_notes_drawer content_text | 1
 upkeep/diff.rs upkeep_diff_body content_text | 1
 
-# --- features-b (the omnibar and the posts list: interface text, though
+# --- app/ (the omnibar and the posts list: interface text, though
 # their size derives from the writing size)
 app/posts_render.rs render_list ui_text_pt | 2
 app/posts_render.rs render_omnibar ui_text_pt | 1

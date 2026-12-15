@@ -28,6 +28,7 @@ use super::spell::{self, SpellEngine};
 use super::{SpellService, spellcheck_enabled};
 use crate::a11y::A11y as _;
 use crate::theme::Palette;
+use crate::type_scale::{TextSize, UiText as _};
 use crate::vm;
 
 /// How long typing must pause before a check.
@@ -1076,7 +1077,7 @@ impl Assist {
                 inset: false,
             }])
             .p(px(4.))
-            .text_size(px(13.))
+            .ui_text(TextSize::Body)
             .line_height(relative(1.35))
             .font_family(SharedString::from(self.ui_font))
             .text_color(p.ink)
@@ -1115,7 +1116,7 @@ impl Assist {
             .child(div().truncate().child(c.label().to_string()))
             .child(
                 div()
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .text_color(p.muted)
                     .truncate()
                     .child(match &c.handle {
@@ -1151,7 +1152,7 @@ impl Assist {
                         .px(px(8.))
                         .pt(px(4.))
                         .pb(px(2.))
-                        .text_size(px(11.))
+                        .ui_text(TextSize::Small)
                         .text_color(p.muted)
                         .child(crate::keymap::hint(
                             "⏎ links the blyg · esc keeps your text",
@@ -1217,7 +1218,7 @@ impl Assist {
                     .gap(px(5.))
                     .child(
                         div()
-                            .text_size(px(11.))
+                            .ui_text(TextSize::Small)
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(p.muted)
                             .child(pk.kind.heading()),
@@ -1227,7 +1228,7 @@ impl Assist {
                         // An extension's tab: its count or its error.
                         Some(_) => d.child(
                             div()
-                                .text_size(px(11.))
+                                .ui_text(TextSize::Small)
                                 .text_color(p.muted)
                                 .child(pk.ext.rows.status()),
                         ),
@@ -1268,7 +1269,7 @@ impl Assist {
                     .px(px(8.))
                     .pt(px(4.))
                     .pb(px(2.))
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .text_color(p.muted)
                     .child(crate::keymap::hint_owned(format!(
                         "type to search · ↑↓ choose · ⏎ {} · esc keeps your text",

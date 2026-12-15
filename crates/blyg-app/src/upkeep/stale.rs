@@ -35,6 +35,7 @@ use blyg_core::upkeep::{QuoteFreshness, Refreshed, StaleSummary, ThreadFreshness
 
 use super::*;
 use crate::a11y::A11y as _;
+use crate::type_scale::TextSize;
 use blyg_core::quote_refresh::RunScope;
 use blyg_core::{RemoteId, ServerId};
 
@@ -575,7 +576,7 @@ impl MainView {
                     .child(
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_size(px(13.))
+                            .ui_text(TextSize::Body)
                             .child(format!("{} {}", super::STALE_GLYPH, refs::TITLE)),
                     )
                     .child(
@@ -590,7 +591,7 @@ impl MainView {
             .child(
                 div()
                     .mb(px(8.))
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .line_height(relative(1.45))
                     .text_color(p.muted)
                     .child(if daemon {
@@ -608,7 +609,7 @@ impl MainView {
                     .id("stale-summary")
                     .debug_selector(|| "stale-summary".into())
                     .mb(px(6.))
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .text_color(p.ink)
                     .child(summary.line()),
             );
@@ -624,7 +625,7 @@ impl MainView {
                     .py(px(5.))
                     .rounded(px(6.))
                     .bg(p.page_sel())
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .line_height(relative(1.45))
                     .text_color(if o.judgment { p.warn_text() } else { p.ink })
                     .child(
@@ -688,7 +689,7 @@ impl MainView {
                     .child(
                         div()
                             .flex_none()
-                            .text_size(px(12.))
+                            .ui_text(TextSize::Callout)
                             .text_color(p.muted)
                             .child("Version note"),
                     )
@@ -697,7 +698,7 @@ impl MainView {
                             .flex_1()
                             .px(px(8.))
                             .py(px(4.))
-                            .text_size(px(12.5))
+                            .ui_text(TextSize::CalloutLarge)
                             .child(gpui_kit::base::input::Input::new(&s.note)),
                     )
                     .when(any, |d| {
@@ -713,7 +714,7 @@ impl MainView {
             .child(
                 div()
                     .mt(px(8.))
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .text_color(p.muted)
                     .child(if s.busy {
                         "Refreshing…"
@@ -746,12 +747,12 @@ impl MainView {
             .flex_col()
             .child(
                 div()
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.muted)
                     .child(title),
             )
-            .child(div().text_size(px(11.5)).text_color(p.muted).child(
+            .child(div().ui_text(TextSize::Label).text_color(p.muted).child(
                 match (needs_you, editorial, daemon) {
                     (true, true, _) => refs::NEEDS_YOU_EDITORIAL,
                     (true, false, _) => NEEDS_YOU_HINT,
@@ -840,28 +841,38 @@ impl MainView {
                     )
                 }),
         )
-        .child(div().text_size(px(11.5)).text_color(muted).child(format!(
-            "v{} · {}",
-            row.report.version,
-            // Under needs you, why a republish would fail (studio 0.77).
-            if s.summary.is_some() && row.report.needs_you() {
-                row.report.blockers()
-            } else {
-                row.report.line()
-            }
-        )));
+        .child(
+            div()
+                .ui_text(TextSize::Label)
+                .text_color(muted)
+                .child(format!(
+                    "v{} · {}",
+                    row.report.version,
+                    // Under needs you, why a republish would fail (studio 0.77).
+                    if s.summary.is_some() && row.report.needs_you() {
+                        row.report.blockers()
+                    } else {
+                        row.report.line()
+                    }
+                )),
+        );
         if let Some(r) = done {
-            el = el.child(div().text_size(px(11.5)).text_color(muted).child(match r {
-                Ok(r) => format!("Refreshed: {}", r.words()),
-                Err(e) => format!("Couldn't refresh: {e}"),
-            }));
+            el = el.child(
+                div()
+                    .ui_text(TextSize::Label)
+                    .text_color(muted)
+                    .child(match r {
+                        Ok(r) => format!("Refreshed: {}", r.words()),
+                        Err(e) => format!("Couldn't refresh: {e}"),
+                    }),
+            );
         }
         // --- quote refresh --- what this row's refresh said, and a blocked
         // thread's classes and actions (editorial work, the warn colour).
         if let Some(o) = s.said.get(&sid.to_ascii_lowercase()) {
             el = el.child(
                 div()
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .text_color(if o.judgment { p.warn_text() } else { muted })
                     .child(o.text.clone()),
             );
@@ -900,7 +911,7 @@ impl MainView {
                 div()
                     .flex()
                     .gap(px(6.))
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .text_color(if q.status.is_stale() || q.status.is_blocking() {
                         ink
                     } else {
@@ -923,7 +934,7 @@ impl MainView {
         if checking {
             detail = detail.child(
                 div()
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .text_color(muted)
                     .child("Asking the quoted blygs…"),
             );
@@ -953,7 +964,7 @@ impl MainView {
                 }))
                 .into_any_element(),
                 Some(why) => div()
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .text_color(muted)
                     .child(why)
                     .into_any_element(),

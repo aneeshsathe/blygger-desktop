@@ -10,9 +10,9 @@
 //! This is text size, not zoom: text and what holds one line of it grow
 //! ([`len`], [`grown`]); padding, gaps, radii and pane widths stay.
 //!
-//! Nothing calls [`apply`] yet, and the config has no key for the scale:
-//! the views move onto the tokens first. `text_floor_tests` holds that (no
-//! new `.text_size(…)` elsewhere), `type_scale_tests` the rest.
+//! Every view sizes its text here: clippy refuses GPUI's `.text_size(…)`
+//! anywhere else (`clippy.toml`), so no text goes below [`FLOOR_PT`].
+//! Nothing calls [`apply`] yet, and the config has no key for the scale.
 
 use gpui_kit::{AbsoluteLength, Pixels, Rems, Styled, Window, phi, px, rems};
 
@@ -122,7 +122,11 @@ impl UiScale {
     }
 }
 
-/// How Burrow sizes text. GPUI's own `.text_size(…)` is for this file only.
+/// How Burrow sizes text. GPUI's own `.text_size(…)` is for this trait only.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the one place a size reaches GPUI"
+)]
 pub(crate) trait UiText: Styled + Sized {
     /// Interface text: on the scale, follows the setting.
     fn ui_text(self, size: TextSize) -> Self {

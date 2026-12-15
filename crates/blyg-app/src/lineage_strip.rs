@@ -24,6 +24,7 @@
 //! A child module of `app` (it reads `MainView`); `app.rs` keeps small hooks
 //! marked `// --- lineage ---`.
 
+use crate::type_scale::{TextSize, UiText as _};
 use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
@@ -529,7 +530,7 @@ impl MainView {
             .child(
                 div()
                     .whitespace_nowrap()
-                    .text_size(px(10.5))
+                    .ui_text(TextSize::CaptionLarge)
                     .child(crate::keymap::hint(if strip.published {
                         if open {
                             "⌘J the map · click to fold"
@@ -559,7 +560,7 @@ impl MainView {
                 .gap(px(2.))
                 .child(
                     div()
-                        .text_size(px(10.5))
+                        .ui_text(TextSize::CaptionLarge)
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(p.muted)
                         .child(title),
@@ -671,7 +672,7 @@ impl MainView {
                 .border_t_1()
                 .border_color(p.line)
                 .font_family(chrome)
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .child(line)
                 .children(lists)

@@ -33,6 +33,7 @@ use gpui_kit::*;
 pub(crate) use super::feed_vm::*;
 use super::sources_vm::Source;
 use crate::app::MainView;
+use crate::type_scale::{TextSize, UiText as _};
 
 impl MainView {
     /// The rows (or the order) changed: the Feed's places again, worked
@@ -194,7 +195,7 @@ impl MainView {
             .items_center()
             .gap(px(6.))
             .font_family(self.chrome())
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .font_weight(FontWeight::MEDIUM);
         if kinds {
             row = row.child(group("feed.kinds", "Kinds").children(KINDS.map(|s| {

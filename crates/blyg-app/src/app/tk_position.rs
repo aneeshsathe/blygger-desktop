@@ -20,6 +20,7 @@
 //! (`Backend::tk_records_follow_content`, gated on an operation that came
 //! with it: `blyg_core::tk_order::RECORDS_FOLLOW_CONTENT_OPERATION`).
 
+use crate::type_scale::{TextSize, UiText as _};
 use blyg_core::tk_order::{Shift, position_shift};
 
 use super::*;
@@ -76,7 +77,7 @@ impl MainView {
                 .border_1()
                 .border_color(p.over)
                 .font_family(self.chrome())
-                .text_size(px(12.))
+                .ui_text(TextSize::Callout)
                 .text_color(p.over_text())
                 .child(text)
                 .into_any_element(),

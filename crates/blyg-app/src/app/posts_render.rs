@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::a11y::A11y as _;
+use crate::type_scale::{TextSize, UiText as _};
 
 /// The empty list's connect half (`EMPTY_SAMPLE` in app.rs is the other).
 const EMPTY_CONNECT: crate::platform_text::Text =
@@ -40,7 +41,7 @@ impl MainView {
             .rule_b(&p)
             .child(
                 crate::a11y::decorative()
-                    .text_size(px(16.))
+                    .ui_text(TextSize::Lead)
                     .text_color(p.muted)
                     .child("⌕"),
             )
@@ -48,7 +49,7 @@ impl MainView {
                 div()
                     .flex_1()
                     .font_family(ui_font.clone())
-                    .text_size(px(size - 1.))
+                    .ui_text_pt(size - 1.)
                     .capture_action(cx.listener(|this, _: &MoveUp, window, cx| {
                         cx.stop_propagation();
                         this.move_selection(-1, window, cx);
@@ -68,7 +69,7 @@ impl MainView {
                     div()
                         .flex_none()
                         .font_family(self.theme.chrome_font(&self.prefs))
-                        .text_size(px(12.))
+                        .ui_text(TextSize::Callout)
                         .text_color(p.muted)
                         .child(hint),
                 )
@@ -115,7 +116,7 @@ impl MainView {
                                 .flex_wrap()
                                 .items_center()
                                 .gap(px(6.))
-                                .text_size(px(lsize))
+                                .ui_text_pt(lsize)
                                 .text_color(p.muted)
                                 .child(
                                     crate::a11y::link("posts.empty-connect", EMPTY_CONNECT.get())
@@ -164,7 +165,7 @@ impl MainView {
                         .child(
                             div()
                                 .italic()
-                                .text_size(px(lsize))
+                                .ui_text_pt(lsize)
                                 .text_color(p.muted)
                                 .child(msg),
                         ),
@@ -301,7 +302,7 @@ impl MainView {
         .on_click(cx.listener(move |this, _, window, cx| this.open(&id, window, cx)))
         .child(
             div()
-                .text_size(px(lsize))
+                .ui_text_pt(lsize)
                 .line_height(relative(1.35))
                 .flex()
                 .items_center()
@@ -312,7 +313,7 @@ impl MainView {
                         div()
                             .id(("row-shelf", ix))
                             .flex_none()
-                            .text_size(px((lsize * 0.8).max(10.)))
+                            .ui_text_pt(lsize * 0.8)
                             .tooltip(|_, cx| {
                                 cx.new(|_| {
                                     reading::Tip(
@@ -336,7 +337,7 @@ impl MainView {
                 .items_center()
                 .gap(px(7.))
                 .font_family(chrome)
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .text_color(p.muted)
                 // Unpublished edits in their own colour (`color-edited`)
                 // and slot (`marker.edited`, Fortress's Δ), so they don't

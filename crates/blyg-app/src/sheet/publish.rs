@@ -8,6 +8,7 @@ use gpui_kit::*;
 
 use super::{Kit, SheetView, Shown, Submit};
 use crate::app::{MainView, first_publish_note, note_ai, server_notice};
+use crate::type_scale::{TextSize, UiText as _};
 
 pub(crate) struct PublishSheet {
     pub(crate) id: LocalId,
@@ -61,7 +62,7 @@ impl SheetView for PublishSheet {
                         .id("publish-private-note")
                         .debug_selector(|| "publish-private-note".into())
                         .mb(px(8.))
-                        .text_size(px(12.))
+                        .ui_text(TextSize::Callout)
                         .text_color(p.muted)
                         .line_height(relative(1.45))
                         .child(n)
@@ -75,7 +76,7 @@ impl SheetView for PublishSheet {
                             .id("publish-first-note")
                             .debug_selector(|| "publish-first-note".into())
                             .mb(px(8.))
-                            .text_size(px(12.))
+                            .ui_text(TextSize::Callout)
                             .text_color(p.muted)
                             .line_height(relative(1.45))
                             .child(first_publish_note(host.as_deref())),
@@ -85,7 +86,7 @@ impl SheetView for PublishSheet {
                 .children(v.studio_publish_warning(cx).map(|w| {
                     div()
                         .mb(px(8.))
-                        .text_size(px(12.5))
+                        .ui_text(TextSize::CalloutLarge)
                         .text_color(p.warn_text())
                         .child(w)
                 }))
@@ -272,7 +273,7 @@ impl SheetView for TangleSheet {
                             .id("tangle-repeat")
                             .debug_selector(|| "tangle-repeat".into())
                             .mb(px(8.))
-                            .text_size(px(12.5))
+                            .ui_text(TextSize::CalloutLarge)
                             .text_color(p.warn_text())
                             .line_height(relative(1.45))
                             .child(TANGLE_REPEAT),
@@ -294,7 +295,7 @@ impl SheetView for TangleSheet {
                 )
                 .child(
                     div()
-                        .text_size(px(12.))
+                        .ui_text(TextSize::Callout)
                         .text_color(p.muted)
                         .line_height(relative(1.45))
                         .child(TANGLE_HINT),

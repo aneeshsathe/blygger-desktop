@@ -47,6 +47,7 @@ use super::sources_vm::{Smart, Source};
 use super::vm::{self, Key};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
+use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(
     blygger,
@@ -860,7 +861,7 @@ impl MainView {
                     .map(|d| self.chip_on(d, label))
                     .debug_selector(|| "agentic-regenerate".into())
                     .font_family(self.chrome())
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .when(!busy, |d| d.cursor_pointer())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if !busy {
@@ -875,7 +876,14 @@ impl MainView {
                     Regen::Failed(w) => Some(w.clone()),
                     _ => None,
                 },
-                |d, w| d.child(div().text_size(px(11.5)).text_color(p.over_text()).child(w)),
+                |d, w| {
+                    d.child(
+                        div()
+                            .ui_text(TextSize::Label)
+                            .text_color(p.over_text())
+                            .child(w),
+                    )
+                },
             )
             .into_any_element()
     }
@@ -921,7 +929,7 @@ impl MainView {
         let said = |t: String, size: f32| {
             div()
                 .italic()
-                .text_size(px(size))
+                .ui_text_pt(size)
                 .line_height(relative(1.4))
                 .text_color(p.accent_text())
                 .child(super::maths_text::plain_maths(&t))
@@ -944,7 +952,11 @@ impl MainView {
             .child(
                 div()
                     .pt(px(8.))
-                    .text_size(px(if wide { 26. } else { 17. }))
+                    .ui_text(if wide {
+                        TextSize::LargeTitle
+                    } else {
+                        TextSize::Title2
+                    })
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.ink)
                     .italic()
@@ -953,7 +965,7 @@ impl MainView {
             .child(
                 div()
                     .font_family(self.chrome())
-                    .text_size(px(11. * k))
+                    .ui_text_pt(11. * k)
                     .text_color(p.muted)
                     .when(wide, |d| d.pb(px(6.)).border_b_1().border_color(p.line))
                     .child(masthead_meta(l, when)),
@@ -970,11 +982,13 @@ impl MainView {
                     .pb(px(2.))
                     .border_b_1()
                     .border_color(p.line)
-                    .text_size(if s.kind == SectionKind::Lead {
-                        px(14. * k)
-                    } else {
-                        px(12. * k)
-                    })
+                    .ui_text_pt(
+                        if s.kind == SectionKind::Lead {
+                            14.
+                        } else {
+                            12.
+                        } * k,
+                    )
                     .font_weight(FontWeight::SEMIBOLD)
                     .italic()
                     .text_color(p.accent_text())
@@ -1115,7 +1129,7 @@ impl MainView {
             .child(whole)
             .child(
                 div()
-                    .text_size(px(if brief { 12.5 } else { 13.5 } * k))
+                    .ui_text_pt(if brief { 12.5 } else { 13.5 } * k)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(if c.headline_generated {
                         p.accent
@@ -1128,7 +1142,7 @@ impl MainView {
             .child(
                 div()
                     .font_family(self.chrome())
-                    .text_size(px(10.5 * k))
+                    .ui_text_pt(10.5 * k)
                     .text_color(p.muted)
                     .child(byline),
             );
@@ -1136,7 +1150,7 @@ impl MainView {
             d = d.child(
                 div()
                     .italic()
-                    .text_size(px(12. * k))
+                    .ui_text_pt(12. * k)
                     .text_color(p.accent_text())
                     .child(s.clone()),
             );
@@ -1144,7 +1158,7 @@ impl MainView {
         if let Some(x) = &c.excerpt {
             d = d.child(
                 div()
-                    .text_size(px(12. * k))
+                    .ui_text_pt(12. * k)
                     .line_height(relative(1.4))
                     .text_color(p.ink)
                     .child(x.clone()),
@@ -1154,7 +1168,7 @@ impl MainView {
             d = d.child(
                 div()
                     .italic()
-                    .text_size(px(11. * k))
+                    .ui_text_pt(11. * k)
                     .text_color(p.muted)
                     .child(format!("✦ {r}")),
             );
@@ -1178,7 +1192,7 @@ impl MainView {
                     .map(|d| self.chip_on(d, format!("Subscribe…  {}", crate::keymap::hint("⇧⌘U"))))
                     .debug_selector(|| "agentic-subscribe".into())
                     .font_family(self.chrome())
-                    .text_size(px(11. * k))
+                    .ui_text_pt(11. * k)
                     .cursor_pointer()
                     .on_click(cx.listener(
                         move |this, _: &ClickEvent, window, cx| {
@@ -1198,7 +1212,7 @@ impl MainView {
                     oc.headline.clone(),
                 )
                 .pl(px(10.))
-                .text_size(px(11.5 * k))
+                .ui_text_pt(11.5 * k)
                 .text_color(if oc.headline_generated {
                     p.accent
                 } else {

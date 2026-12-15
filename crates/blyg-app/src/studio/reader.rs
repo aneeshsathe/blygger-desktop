@@ -30,6 +30,7 @@ use gpui_kit::*;
 use crate::fonts::Bundle;
 use crate::post_ax::{self, Article, Places};
 use crate::prefs::FontChoice;
+use crate::type_scale::{TextSize, UiText as _};
 
 use super::super::reading::{View, on_ax};
 use super::resolver::{StoreResolver, render_kind};
@@ -1048,7 +1049,7 @@ impl MainView {
                 .justify_center()
                 .p(px(24.))
                 .text_color(p.muted)
-                .text_size(px(13.))
+                .ui_text(TextSize::Body)
                 .font_family("Inter")
                 .child(msg)
                 .into_any_element();

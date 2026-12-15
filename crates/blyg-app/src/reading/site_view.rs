@@ -58,6 +58,7 @@ use super::View;
 use super::vm::Key;
 use crate::app::MainView;
 use crate::app::browser::surface::{self, BrowserEvent, BrowserSurface, PageState};
+use crate::type_scale::{TextSize, UiText as _};
 
 /// How long a site view no longer shown keeps its web view (and page).
 pub const TEARDOWN_AFTER: Duration = Duration::from_secs(120);
@@ -835,7 +836,7 @@ impl MainView {
                     .id("site-no-page")
                     .debug_selector(|| "site-no-page".into())
                     .font_family(self.chrome())
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .text_color(p.muted)
                     .italic()
                     .child(NO_PAGE)
@@ -867,7 +868,7 @@ impl MainView {
                 .border_1()
                 .border_color(p.line)
                 .font_family(self.chrome())
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .text_color(p.muted)
                 .child(
                     seg("site-reader", "Burrow reader", !on)

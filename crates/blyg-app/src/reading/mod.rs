@@ -177,6 +177,7 @@ use gpui_kit::*;
 use super::{MainView, TITLEBAR_H};
 use crate::a11y::A11y as _;
 use crate::theme::Rule;
+use crate::type_scale::{TextSize, UiText as _};
 use vm::Key; // --- themes --- dividers
 
 gpui_kit::actions!(
@@ -1166,7 +1167,7 @@ impl MainView {
             .items_center()
             .gap(px(2.))
             .font_family("Inter")
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .text_color(p.muted)
             .children(tabs)
             .into_any_element()
@@ -1617,7 +1618,7 @@ impl MainView {
         .px(px(18.))
         .py(px(16.))
         .font_family(self.prefs.ui().family)
-        .text_size(px(13.))
+        .ui_text(TextSize::Body)
     }
 
     /// The small-label font: the theme's chrome font (Inter unless the
@@ -1670,7 +1671,7 @@ impl MainView {
             .border_color(p.line)
             .text_color(p.ink)
             .font_weight(FontWeight::MEDIUM)
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .child(k)
     }
 
@@ -1707,7 +1708,7 @@ impl MainView {
         div()
             .mb(px(8.))
             .font_weight(FontWeight::SEMIBOLD)
-            .text_size(px(13.))
+            .ui_text(TextSize::Body)
             .child(s.into())
     }
 
@@ -1719,7 +1720,7 @@ impl MainView {
             .rounded(px(self.theme.corner(7.)))
             .border_1()
             .border_color(if error { p.over } else { p.line })
-            .text_size(px(13.5))
+            .ui_text(TextSize::BodyLarge)
             .child(el)
     }
 
@@ -1739,7 +1740,7 @@ impl MainView {
             .map(|d| crate::ornament::border(d, self.theme.chip_border, p.line))
             .cursor_pointer()
             .font_family(self.chrome())
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .font_weight(FontWeight::MEDIUM)
             .text_color(p.ink)
             .hover(|s| s.border_color(p.accent))
@@ -1758,7 +1759,7 @@ impl MainView {
             .border_dashed()
             .border_color(p.line)
             .font_family(self.chrome())
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .font_weight(FontWeight::MEDIUM)
             .text_color(p.muted)
             .child(label.into())
@@ -1778,7 +1779,7 @@ impl MainView {
             .child(
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(14.))
+                    .ui_text(TextSize::Emphasis)
                     .child(title),
             )
             .child(self.header_hints(&hint))
@@ -1801,7 +1802,7 @@ impl MainView {
             .flex_wrap()
             .gap_x(px(5.))
             .font_family(self.chrome())
-            .text_size(px(12.))
+            .ui_text(TextSize::Callout)
             .line_height(px(HINT_LINE_H))
             .text_color(p.muted)
             .children(
@@ -1839,14 +1840,14 @@ impl MainView {
             .child(
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(14.))
+                    .ui_text(TextSize::Emphasis)
                     .child(NOT_AVAILABLE),
             )
             .child(
                 div()
                     .max_w(px(420.))
                     .text_center()
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .text_color(p.muted)
                     .child(NOT_AVAILABLE_SUB),
             )
@@ -1863,7 +1864,7 @@ impl MainView {
             .min_w_0()
             .p(px(16.))
             .italic()
-            .text_size(px(12.5))
+            .ui_text(TextSize::CalloutLarge)
             .text_color(self.palette.muted)
             .child(s.into())
             .into_any_element()
@@ -1982,7 +1983,7 @@ impl Render for Tip {
             .bg(s.bg)
             .text_color(s.ink)
             .font_family(s.font)
-            .text_size(px(11.))
+            .ui_text(TextSize::Small)
             .child(self.0.clone())
     }
 }

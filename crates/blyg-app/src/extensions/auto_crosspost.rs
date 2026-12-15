@@ -30,6 +30,7 @@ use gpui_kit::*;
 use super::sheets::{Row, RowAction};
 use crate::app::MainView;
 use crate::app::browser::automation::Outcome;
+use crate::type_scale::{TextSize, UiText as _};
 
 /// What's chosen, and what's still to run after a publish.
 #[derive(Default)]
@@ -410,7 +411,7 @@ impl MainView {
             .flex_wrap()
             .items_center()
             .gap(px(6.))
-            .text_size(px(12.))
+            .ui_text(TextSize::Callout)
             .child(div().text_color(p.muted).child("Then cross-post to"));
         for (n, m) in sites.into_iter().enumerate() {
             let on = chosen.contains(&macro_key(&m.ext, &m.spec.id));
@@ -446,7 +447,7 @@ impl MainView {
                         .id("auto-crosspost-keys")
                         .debug_selector(|| "auto-crosspost-keys".into())
                         .mt(px(4.))
-                        .text_size(px(11.5))
+                        .ui_text(TextSize::Label)
                         .text_color(p.muted)
                         .child(keys_hint()),
                 )

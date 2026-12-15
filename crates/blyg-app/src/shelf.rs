@@ -19,6 +19,7 @@
 
 use super::*;
 use crate::a11y::A11y as _;
+use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(blygger, [ShowShelf, ToggleShelf]);
 
@@ -233,7 +234,7 @@ impl MainView {
                 .min_w(px(18.))
                 .flex()
                 .justify_center()
-                .text_size(px(10.5))
+                .ui_text(TextSize::CaptionLarge)
                 .child(k)
         };
         // The body holds the keyboard, a strict ancestor of the list: its
@@ -256,10 +257,10 @@ impl MainView {
                     .child(
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_size(px(13.))
+                            .ui_text(TextSize::Body)
                             .child(format!("{GLYPH} Saved")),
                     )
-                    .child(div().text_size(px(11.)).text_color(p.muted).child(
+                    .child(div().ui_text(TextSize::Small).text_color(p.muted).child(
                         match s.posts.len() {
                             0 => String::new(),
                             1 => "1 post".to_string(),
@@ -273,7 +274,7 @@ impl MainView {
                     .id("shelf-sync-state")
                     .debug_selector(|| "shelf-sync-state".into())
                     .mb(px(4.))
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .text_color(p.muted)
                     .child(crate::app::reading::shelf_lens::state_note(
                         self.backend.shelf_state(),
@@ -330,7 +331,7 @@ impl MainView {
                         .child(
                             div()
                                 .truncate()
-                                .text_size(px(11.))
+                                .ui_text(TextSize::Small)
                                 .text_color(if selected { p.sel_muted } else { p.muted })
                                 .child(format!(
                                     "{} · {} · {}",
@@ -364,7 +365,7 @@ impl MainView {
         };
         body = body.child(div().my(px(6.)).h(px(1.)).bg(p.line)).child(
             div()
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .text_color(p.muted)
                 .child(crate::keymap::hint(hints)),
         );

@@ -1,6 +1,0 @@
-# Interface text below 10 pt: HIG oracle 01 O4 (03:M-B), checked by
-# `src/text_floor_tests.rs`. `<path from crates/blyg-app/src> <fn> <size> | <count>`,
-# one per line (the size as written, `NAME=9.5` for a constant, `body=9` for
-# a `let`-bound name): the function holds exactly that many. The baseline
-# only shrinks: a fix lowers its line's count (or deletes the line), and new
-# text starts at 10 pt, not with a line here.

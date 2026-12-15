@@ -39,6 +39,7 @@ use gpui_kit::*;
 
 use super::vm::Key;
 use crate::app::MainView;
+use crate::type_scale::{TextSize, UiText as _};
 
 /// How long seen marks wait to go together (the studio's `SEEN_FLUSH_MS`).
 pub const SEEN_FLUSH: Duration = Duration::from_secs(3);
@@ -476,7 +477,7 @@ impl MainView {
                 .gap(px(6.))
                 .child(
                     div()
-                        .text_size(px(11.))
+                        .ui_text(TextSize::Small)
                         .text_color(p.muted)
                         .child(COUNT_READ),
                 )

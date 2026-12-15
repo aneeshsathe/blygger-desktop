@@ -1,5 +1,5 @@
 //! The one ratchet every HIG oracle (`hig_*_tests`, `a11y_names_tests`,
-//! `reduce_motion_tests`, `text_floor_tests`) holds its reviewed baseline
+//! `reduce_motion_tests`, `type_scale_tests`) holds its reviewed baseline
 //! with.
 //!
 //! An oracle is a law and the list of places today's code breaks it. Each

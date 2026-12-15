@@ -29,6 +29,7 @@ use super::{RSheet, on_ax};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::post_ax;
+use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(
     blygger,
@@ -518,7 +519,7 @@ impl MainView {
             .items_center()
             .gap(px(10.))
             .mb(px(8.))
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .text_color(p.muted)
             .child(
                 div()
@@ -568,7 +569,7 @@ impl MainView {
             );
         let keys = div()
             .mt(px(8.))
-            .text_size(px(11.))
+            .ui_text(TextSize::Small)
             .text_color(p.muted)
             .child(if s.convo.truncated {
                 crate::keymap::hint("Oldest first · cut short at 8 hops / 60 posts · j/k move · ⏎ open · w whole conversation · s summarize · esc closes")
@@ -578,7 +579,7 @@ impl MainView {
         let body = if n <= 1 {
             div()
                 .p(px(14.))
-                .text_size(px(13.))
+                .ui_text(TextSize::Body)
                 .text_color(p.muted)
                 .child("This post draws on nothing known here: there's no conversation before it.")
                 .into_any_element()
@@ -656,11 +657,11 @@ impl MainView {
                 .border_1()
                 .border_color(p.line)
                 .bg(p.sel)
-                .text_size(px(12.5))
+                .ui_text(TextSize::CalloutLarge)
                 .line_height(relative(1.45))
                 .child(
                     div()
-                        .text_size(px(10.5))
+                        .ui_text(TextSize::CaptionLarge)
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(p.muted)
                         .child("AI SUMMARY"),
@@ -672,7 +673,7 @@ impl MainView {
                         .flex()
                         .items_center()
                         .gap(px(8.))
-                        .text_size(px(11.))
+                        .ui_text(TextSize::Small)
                         .text_color(p.muted)
                         .child(div().flex_1().min_w_0().child(foot))
                         .when(setup, |d| {
@@ -729,14 +730,14 @@ impl MainView {
             .border_1()
             .border_color(rule)
             .text_color(rule)
-            .text_size(px(10.5))
+            .ui_text(TextSize::CaptionLarge)
             .child(e.link_words());
         let header = div()
             .flex()
             .flex_wrap()
             .items_center()
             .gap(px(8.))
-            .text_size(px(12.))
+            .ui_text(TextSize::Callout)
             .child(
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
@@ -748,7 +749,7 @@ impl MainView {
                 d.child(
                     div()
                         .text_color(p.muted)
-                        .text_size(px(10.5))
+                        .ui_text(TextSize::CaptionLarge)
                         .child("side branch"),
                 )
             })
@@ -756,7 +757,7 @@ impl MainView {
                 d.child(
                     div()
                         .text_color(p.muted)
-                        .text_size(px(10.5))
+                        .ui_text(TextSize::CaptionLarge)
                         .child("not held here"),
                 )
             });
@@ -773,7 +774,7 @@ impl MainView {
                 .relative()
                 .children(says(0, &t))
                 .mt(px(4.))
-                .text_size(px(12.5))
+                .ui_text(TextSize::CalloutLarge)
                 .text_color(p.muted)
                 .child(t)
                 .into_any_element()
@@ -796,7 +797,7 @@ impl MainView {
                     .border_l_2()
                     .border_color(p.line)
                     .italic()
-                    .text_size(px(12.5))
+                    .ui_text(TextSize::CalloutLarge)
                     .child(format!("“{}”", x.trim()))
                     .into_any_element(),
                 muted(
@@ -858,7 +859,7 @@ impl MainView {
                     .child(header)
                     .child(
                         div()
-                            .text_size(px(13.5))
+                            .ui_text(TextSize::BodyLarge)
                             .line_height(relative(1.5))
                             .text_color(p.ink)
                             .children(words),
