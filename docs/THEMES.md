@@ -122,7 +122,7 @@ accent for one run.
 | `saltspace` | oceanic | corrosive greys, never pure black or white; a horizon line through the title bar; salt grain on the posts list and the editor's margins; tide lines under the editor; squared quotes with a buoy-orange top edge |
 | `konkan` (Konkan harbour) | oceanic | a night sea with contour lines and soundings behind the posts list; the editor as a lit harbour, warm paper glowing in the sea; lantern rows; a tide sparkline of your last two weeks' writing in the status bar |
 
-Screenshots of each but the two Mac ones are in `docs/screenshots/themes/`.
+Screenshots of each are in `docs/screenshots/themes/`.
 
 ## Fonts
 
