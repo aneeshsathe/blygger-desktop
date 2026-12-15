@@ -22,6 +22,7 @@ use super::RSheet;
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme_ext::Selected;
+use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(blygger, [ImportOpml, ExportOpml]);
 
@@ -441,7 +442,7 @@ impl MainView {
                     div()
                         .mt(px(if i == 0 { 0. } else { 8. }))
                         .mb(px(2.))
-                        .text_size(px(11.))
+                        .ui_text(TextSize::Small)
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(p.muted)
                         .child(r.feed.folder.clone().unwrap_or_else(|| "No folder".into())),
@@ -502,7 +503,7 @@ impl MainView {
                         .items_center()
                         .justify_center()
                         .map(|d| crate::theme_ext::chip(d, theme, on))
-                        .text_size(px(11.))
+                        .ui_text(TextSize::Small)
                         .when(on, |d| d.selected_on(&p, p.pick()))
                         .child(if on { "✓" } else { "" }),
                 )
@@ -514,20 +515,20 @@ impl MainView {
                         .child(div().truncate().child(r.feed.title.clone()))
                         .child(
                             div()
-                                .text_size(px(11.))
+                                .ui_text(TextSize::Small)
                                 .text_color(p.muted)
                                 .truncate()
                                 .child(r.feed.xml_url.clone()),
                         )
                         .when_some(status, |d, (text, color)| {
-                            d.child(div().text_size(px(11.5)).text_color(color).child(text))
+                            d.child(div().ui_text(TextSize::Label).text_color(color).child(text))
                         }),
                 )
                 .when(i < 9, |d| {
                     d.child(
                         div()
                             .flex_none()
-                            .text_size(px(10.5))
+                            .ui_text(TextSize::CaptionLarge)
                             .text_color(p.muted)
                             .child(format!("{}", i + 1)),
                     )
@@ -661,7 +662,7 @@ impl MainView {
                     .id("opml-status")
                     .debug_selector(|| "opml-status".into())
                     .mt(px(10.))
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .line_height(relative(1.45))
                     .text_color(p.muted)
                     .child(status_line),

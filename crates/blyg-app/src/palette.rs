@@ -25,6 +25,7 @@ use super::*;
 use crate::a11y::A11y as _;
 use crate::app::extensions::RowAction as ExtAction;
 use crate::theme_ext::Selected;
+use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(
     blygger,
@@ -776,7 +777,7 @@ impl MainView {
                         .pt(px(if n == 0 { 0. } else { 6. }))
                         .pb(px(2.))
                         .px(px(8.))
-                        .text_size(px(10.))
+                        .ui_text(TextSize::Caption)
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(p.muted)
                         .child(group.to_uppercase())
@@ -833,7 +834,7 @@ impl MainView {
                             )
                             .child(
                                 div()
-                                    .text_size(px(11.))
+                                    .ui_text(TextSize::Small)
                                     .text_color(p.muted)
                                     .truncate()
                                     .child(match &e.disabled {
@@ -847,7 +848,7 @@ impl MainView {
                             .flex_none()
                             .px(px(6.))
                             .py(px(1.))
-                            .text_size(px(11.))
+                            .ui_text(TextSize::Small)
                             .when(dim, |d| d.opacity(0.6))
                             .child(k)
                     }))
@@ -862,7 +863,7 @@ impl MainView {
         let kbd = |k: &'static str| {
             crate::theme_ext::kbd(div(), theme)
                 .px(px(5.))
-                .text_size(px(10.5))
+                .ui_text(TextSize::CaptionLarge)
                 .child(crate::keymap::hint(k))
         };
         let hint = |k: &'static str, l: &'static str| {
@@ -883,7 +884,7 @@ impl MainView {
             .px(px(10.))
             .py(px(10.))
             .font_family(ui_font.clone())
-            .text_size(px(13.))
+            .ui_text(TextSize::Body)
             .text_color(p.ink)
             .flex()
             .flex_col()
@@ -938,7 +939,7 @@ impl MainView {
                     .flex_wrap()
                     .gap(px(12.))
                     .px(px(4.))
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .text_color(p.muted)
                     .child(hint("↑↓", "choose (themes and fonts show at once)"))
                     .child(hint("⏎", "run"))

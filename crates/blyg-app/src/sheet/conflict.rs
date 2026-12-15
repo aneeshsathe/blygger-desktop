@@ -7,6 +7,7 @@ use gpui_kit::*;
 
 use super::{Kit, SheetView, Shown};
 use crate::app::MainView;
+use crate::type_scale::{TextSize, UiText as _};
 use crate::vm::DiffOp;
 
 /// A side's pane, at most (it scrolls past this).
@@ -82,14 +83,14 @@ impl SheetView for ConflictSheet {
                             .mb(px(4.))
                             .font_family(kit.theme.chrome_font(&v.prefs))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_size(px(10.5))
+                            .ui_text(TextSize::CaptionLarge)
                             .text_color(p.muted)
                             .child(label),
                     )
                     .child(
                         div()
                             .font_family(kit.body_font.clone())
-                            .text_size(px(13.))
+                            .ui_text(TextSize::Body)
                             .line_height(relative(1.45))
                             .child(StyledText::new(text).with_highlights(hl)),
                     );
@@ -107,7 +108,7 @@ impl SheetView for ConflictSheet {
                                 .debug_selector(move || format!("conflict-more-{side}"))
                                 .mt(px(3.))
                                 .font_family(kit.theme.chrome_font(&v.prefs))
-                                .text_size(px(10.5))
+                                .ui_text(TextSize::CaptionLarge)
                                 .text_color(p.muted)
                                 .child("↓ scroll for the rest"),
                         )

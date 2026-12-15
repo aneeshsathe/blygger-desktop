@@ -18,6 +18,7 @@
 //! `// --- access-ai ---`.
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use blyg_core::access_ai::{
     AccessGate, Authorization, NewAuthorization, SCOPE_DESCRIPTIONS, TokenResource, is_own_grant,
 };
@@ -586,7 +587,7 @@ impl MainView {
                 .min_w(px(18.))
                 .flex()
                 .justify_center()
-                .text_size(px(10.5))
+                .ui_text(TextSize::CaptionLarge)
                 .child(crate::keymap::hint(k))
         };
         let hint = |k: &'static str, label: &'static str| {
@@ -603,7 +604,7 @@ impl MainView {
                 .flex()
                 .flex_wrap()
                 .gap(px(14.))
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .children(items)
         };
@@ -611,7 +612,7 @@ impl MainView {
             crate::theme_ext::field_box(div(), theme)
                 .px(px(10.))
                 .py(px(7.))
-                .text_size(px(13.5))
+                .ui_text(TextSize::BodyLarge)
                 .child(el)
         };
         let muted = |t: String| {
@@ -653,8 +654,8 @@ impl MainView {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(div().font_weight(FontWeight::SEMIBOLD).text_size(px(13.)).child("Client access"))
-                    .child(div().text_size(px(11.)).text_color(p.muted).child(host.clone())),
+                    .child(div().font_weight(FontWeight::SEMIBOLD).ui_text(TextSize::Body).child("Client access"))
+                    .child(div().ui_text(TextSize::Small).text_color(p.muted).child(host.clone())),
             )
             .child(muted(format!(
                 "Apps and tokens that can act as you on {host}, without your password. Revoke any of them here."
@@ -707,7 +708,7 @@ impl MainView {
                             .rounded(px(4.))
                             .border_1()
                             .border_color(if accent { p.accent } else { p.line })
-                            .text_size(px(10.5))
+                            .ui_text(TextSize::CaptionLarge)
                             .text_color(if accent {
                                 p.accent_text()
                             } else if selected {
@@ -776,7 +777,7 @@ impl MainView {
                                 // grant ends is at its end.
                                 .child(
                                     div()
-                                        .text_size(px(11.))
+                                        .ui_text(TextSize::Small)
                                         .text_color(if selected { p.sel_muted } else { p.muted })
                                         .child(format!("{} · {when}", scope_label(&a.scope))),
                                 ),
@@ -786,7 +787,7 @@ impl MainView {
                                 crate::a11y::keyed("access.revoke", a.id.clone()),
                                 format!("Revoke {}…", a.name),
                             )
-                            .text_size(px(11.))
+                            .ui_text(TextSize::Small)
                             .hit_tall(18.)
                             .text_color(if selected { p.sel_muted } else { p.muted })
                             .hover(|d| d.text_color(p.over_text()))
@@ -861,24 +862,26 @@ impl MainView {
                 }
             }
             Stage::NewToken { scope, resource } => {
-                let check =
-                    |i: usize, on: bool, label: &'static str, what: &'static str| {
-                        crate::a11y::checkbox(("access.scope", i), label, on)
-                            .aria_description(what)
-                            .flex()
-                            .gap(px(8.))
-                            .py(px(2.))
-                            .cursor_pointer()
-                            .child(if on { "☑" } else { "☐" })
-                            .child(
-                                div().flex().flex_col().child(label).child(
-                                    div().text_size(px(11.)).text_color(p.muted).child(what),
-                                ),
-                            )
-                            .on_click(
-                                cx.listener(move |this, _, _, cx| this.access_toggle_scope(i, cx)),
-                            )
-                    };
+                let check = |i: usize, on: bool, label: &'static str, what: &'static str| {
+                    crate::a11y::checkbox(("access.scope", i), label, on)
+                        .aria_description(what)
+                        .flex()
+                        .gap(px(8.))
+                        .py(px(2.))
+                        .cursor_pointer()
+                        .child(if on { "☑" } else { "☐" })
+                        .child(
+                            div().flex().flex_col().child(label).child(
+                                div()
+                                    .ui_text(TextSize::Small)
+                                    .text_color(p.muted)
+                                    .child(what),
+                            ),
+                        )
+                        .on_click(
+                            cx.listener(move |this, _, _, cx| this.access_toggle_scope(i, cx)),
+                        )
+                };
                 let radio = |r: TokenResource, label: &'static str| {
                     let on = *resource == r;
                     crate::a11y::radio(
@@ -897,7 +900,7 @@ impl MainView {
                     div()
                         .mt(px(10.))
                         .mb(px(4.))
-                        .text_size(px(10.5))
+                        .ui_text(TextSize::CaptionLarge)
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(p.muted)
                         .child(t)
@@ -944,7 +947,7 @@ impl MainView {
                             .px(px(10.))
                             .py(px(8.))
                             .font_family(if cfg!(target_os = "windows") { "Consolas" } else { "Menlo" })
-                            .text_size(px(12.))
+                            .ui_text(TextSize::Callout)
                             .child(token.clone()),
                     )
                     .child(

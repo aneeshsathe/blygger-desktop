@@ -12,6 +12,7 @@ use gpui_kit::{
 };
 
 use crate::theme::{Palette, Theme, contrast, mix};
+use crate::type_scale::{TextSize, UiText as _};
 
 /// Body text.
 pub const TEXT: f32 = 4.5;
@@ -424,7 +425,7 @@ pub fn more_below(scroll: &gpui_kit::ScrollHandle, p: &Palette) -> Option<gpui_k
                     .bg(p.bg)
                     .border_1()
                     .border_color(p.line)
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .text_color(p.muted)
                     .child("↓ more below"),
             )

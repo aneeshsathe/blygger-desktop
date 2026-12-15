@@ -23,6 +23,7 @@ use super::vm;
 use super::{RSheet, View};
 use crate::app::MainView;
 use crate::composer::picker::{self, Filters, PickKind};
+use crate::type_scale::{TextSize, UiText as _};
 
 impl MainView {
     pub(crate) fn open_quote_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -495,7 +496,7 @@ impl MainView {
                 d.child(
                     div()
                         .mt(px(6.))
-                        .text_size(px(11.))
+                        .ui_text(TextSize::Small)
                         .text_color(p.muted)
                         .child(rows.status()),
                 )

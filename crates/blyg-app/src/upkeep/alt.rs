@@ -8,6 +8,7 @@
 //! reader's screen reader finds them.
 
 use super::*;
+use crate::type_scale::TextSize;
 
 /// The sheet.
 pub(crate) struct AltSheet {
@@ -131,13 +132,13 @@ impl MainView {
                 div()
                     .mb(px(6.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(13.))
+                    .ui_text(TextSize::Body)
                     .child(ALT_TITLE),
             )
             .child(
                 div()
                     .mb(px(8.))
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .line_height(relative(1.45))
                     .text_color(p.muted)
                     .child(
@@ -149,13 +150,13 @@ impl MainView {
                 crate::theme_ext::field_box(div(), &self.theme)
                     .px(px(10.))
                     .py(px(7.))
-                    .text_size(px(13.5))
+                    .ui_text(TextSize::BodyLarge)
                     .child(crate::theme_ext::input(&s.input, &p)),
             )
             .child(
                 div()
                     .mt(px(10.))
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .text_color(p.muted)
                     .child(crate::keymap::hint(
                         "⏎ adds it · esc leaves the image without one",

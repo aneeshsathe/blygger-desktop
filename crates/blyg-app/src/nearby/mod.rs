@@ -31,6 +31,7 @@
 pub mod engine;
 
 use crate::a11y::HitTarget as _;
+use crate::type_scale::{TextSize, UiText as _};
 use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -902,7 +903,7 @@ impl MainView {
             .child(
                 div()
                     .mt(px(2.))
-                    .text_size(px(10.5))
+                    .ui_text(TextSize::CaptionLarge)
                     .text_color(p.muted)
                     .child(crate::keymap::hint("⌥⏎ links it · ⌥⇧⏎ quotes it")),
             );
@@ -1390,10 +1391,10 @@ impl MainView {
                     .font_weight(FontWeight::MEDIUM)
                     .child(s.title.clone()),
             )
-            .child(div().truncate().text_size(px(10.5)).child(sub))
+            .child(div().truncate().ui_text(TextSize::CaptionLarge).child(sub))
             .child(
                 div()
-                    .text_size(px(10.5))
+                    .ui_text(TextSize::CaptionLarge)
                     .line_height(px(14.))
                     .max_h(px(28.))
                     .overflow_hidden()
@@ -1408,7 +1409,7 @@ impl MainView {
             div()
                 .px(px(8.))
                 .py(px(6.))
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .child(if nothing_held {
                     "Nothing to match yet: your published posts, and posts from blygs you \
                      follow, show up here."
@@ -1437,7 +1438,7 @@ impl MainView {
                 // act only while the editor has it).
                 .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                 .font_family(chrome)
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .line_height(relative(1.3))
                 .text_color(p.muted)
                 .child(
@@ -1456,7 +1457,7 @@ impl MainView {
                                     div()
                                         .flex_1()
                                         .font_weight(FontWeight::SEMIBOLD)
-                                        .text_size(px(10.5))
+                                        .ui_text(TextSize::CaptionLarge)
                                         .child("NEARBY"),
                                 )
                                 .child(
@@ -1473,7 +1474,7 @@ impl MainView {
                         )
                         .child(
                             div()
-                                .text_size(px(10.))
+                                .ui_text(TextSize::Caption)
                                 .child(crate::keymap::hint("⌥↑↓ pick · ⌥⏎ link · ⌥⇧⏎ quote")),
                         ),
                 )
@@ -1496,7 +1497,7 @@ impl MainView {
                         .py(px(6.))
                         .border_t_1()
                         .border_color(p.line)
-                        .text_size(px(10.))
+                        .ui_text(TextSize::Caption)
                         .truncate()
                         .debug_selector(|| "nearby-status".into())
                         .child(self.nearby_status_words()),

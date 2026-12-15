@@ -37,6 +37,7 @@ use super::{RSheet, View};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme_ext::Selected;
+use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(blygger, [NewHopper, HopperPicker]);
 
@@ -530,12 +531,17 @@ impl MainView {
                 )
                 .child(div().flex_1().min_w_0().truncate().child(h.name.clone()))
                 .when(h.public, |d| {
-                    d.child(div().text_size(px(11.)).text_color(p.muted).child("public"))
+                    d.child(
+                        div()
+                            .ui_text(TextSize::Small)
+                            .text_color(p.muted)
+                            .child("public"),
+                    )
                 })
                 .child(
                     div()
                         .flex_none()
-                        .text_size(px(11.))
+                        .ui_text(TextSize::Small)
                         .text_color(p.muted)
                         .child(match h.count {
                             1 => "1 post".to_string(),
@@ -556,7 +562,7 @@ impl MainView {
                                     .rounded(px(self.theme.corner(3.)))
                                     .border_1()
                                     .border_color(p.muted.opacity(0.4))
-                                    .text_size(px(10.))
+                                    .ui_text(TextSize::Caption)
                                     .text_color(p.muted)
                                     .child((i + 1).to_string()),
                             )
@@ -588,7 +594,7 @@ impl MainView {
                         .rounded(px(self.theme.corner(3.)))
                         .border_1()
                         .border_color(p.muted.opacity(0.4))
-                        .text_size(px(10.))
+                        .ui_text(TextSize::Caption)
                         .text_color(p.muted)
                         .child("n"),
                 ),

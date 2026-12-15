@@ -82,15 +82,16 @@ mod system_accent; // HIG 03:M-H: the system's accent colour
 mod system_accent_tests;
 #[cfg(test)]
 mod test_wait;
-#[cfg(test)]
-mod text_floor_tests;
 mod theme;
 mod theme_ext; // --- themes --- (chrome surfaces: sheets, popovers, fields)
 mod theme_inactive; // HIG 03:M-G: an inactive window's quiet palette
 mod title_marks; // --- title marks --- (studio 0.80)
 #[cfg_attr(
     not(test),
-    expect(dead_code, reason = "the views move onto it next (HIG 01:A17)")
+    expect(
+        dead_code,
+        reason = "the setting that scales it comes next (HIG 01:A17)"
+    )
 )]
 mod type_scale; // HIG 01:A17: the interface's text sizes and their scale
 #[cfg(test)]

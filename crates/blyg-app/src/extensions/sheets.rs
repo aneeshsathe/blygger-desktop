@@ -3,6 +3,7 @@
 //! the Manage extensions sheet.
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use blyg_ext::protocol::CommandResult;
 use blyg_ext::{CONSENT_CAVEAT, Capability, ConsentReply, ExtError, ExtState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -555,7 +556,7 @@ impl MainView {
                         .px(px(18.))
                         .py(px(16.))
                         .font_family(ui_font.clone())
-                        .text_size(px(13.))
+                        .ui_text(TextSize::Body)
                         .text_color(self.palette.ink)
                         .child(content),
                     ("ext-sheet-in", gen_),
@@ -573,7 +574,7 @@ impl MainView {
             .flex()
             .justify_center()
             .font_weight(FontWeight::MEDIUM)
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .child(k)
     }
 
@@ -599,7 +600,7 @@ impl MainView {
         div()
             .mb(px(8.))
             .font_weight(FontWeight::SEMIBOLD)
-            .text_size(px(13.))
+            .ui_text(TextSize::Body)
             .child(s.into())
     }
 
@@ -653,7 +654,7 @@ impl MainView {
                         .child(div().child(r.label.clone()))
                         .child(
                             div()
-                                .text_size(px(11.5))
+                                .ui_text(TextSize::Label)
                                 .text_color(p.muted)
                                 .truncate()
                                 .child(r.detail.clone()),
@@ -662,7 +663,7 @@ impl MainView {
                 .children(r.from.clone().map(|f| {
                     div()
                         .flex_none()
-                        .text_size(px(11.))
+                        .ui_text(TextSize::Small)
                         .text_color(p.muted)
                         .child(f)
                 }))
@@ -696,7 +697,7 @@ impl MainView {
                 d.child(
                     div()
                         .mt(px(8.))
-                        .text_size(px(11.5))
+                        .ui_text(TextSize::Label)
                         .text_color(p.muted)
                         .line_height(relative(1.45))
                         .child(
@@ -750,7 +751,7 @@ impl MainView {
                     .items_center()
                     .justify_center()
                     .map(|d| crate::theme_ext::chip(d, theme, on))
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .when(on, |d| d.selected_on(&p, p.pick()))
                     .child(if on { "✓" } else { "" }),
             )
@@ -765,7 +766,7 @@ impl MainView {
             .child(
                 div()
                     .flex_none()
-                    .text_size(px(10.5))
+                    .ui_text(TextSize::CaptionLarge)
                     .text_color(p.muted)
                     .child(format!("{}", i + 1)),
             )
@@ -793,7 +794,7 @@ impl MainView {
             .child(
                 div()
                     .mt(px(10.))
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .text_color(p.muted)
                     .line_height(relative(1.45))
                     .child(CONSENT_CAVEAT),
@@ -845,7 +846,7 @@ impl MainView {
         };
         let caps_line = |text: String| {
             div()
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .line_height(relative(1.4))
                 .child(text)
@@ -874,7 +875,7 @@ impl MainView {
                         .when(!s.version.is_empty(), |d| {
                             d.child(
                                 div()
-                                    .text_size(px(11.))
+                                    .ui_text(TextSize::Small)
                                     .text_color(p.muted)
                                     .child(s.version.clone()),
                             )
@@ -885,7 +886,7 @@ impl MainView {
                                     .px(px(5.))
                                     .rounded(px(theme.chip_radius.min(4.)))
                                     .bg(p.pick())
-                                    .text_size(px(10.5))
+                                    .ui_text(TextSize::CaptionLarge)
                                     .text_color(p.muted)
                                     .child("bundled"),
                             )
@@ -893,7 +894,7 @@ impl MainView {
                         .child(div().flex_1())
                         .child(
                             div()
-                                .text_size(px(11.5))
+                                .ui_text(TextSize::Label)
                                 .text_color(if good { p.green_text() } else { p.muted })
                                 .child(word),
                         ),
@@ -901,7 +902,7 @@ impl MainView {
                 .when(!s.description.is_empty(), |d| {
                     d.child(
                         div()
-                            .text_size(px(12.))
+                            .ui_text(TextSize::Callout)
                             .text_color(p.muted)
                             .child(s.description.clone()),
                     )
@@ -935,7 +936,7 @@ impl MainView {
             .children(diagnostics.into_iter().map(|d| {
                 div()
                     .mt(px(6.))
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .text_color(p.warn_text())
                     .child(format!(
                         "{}: {}",
@@ -946,7 +947,7 @@ impl MainView {
             .child(
                 div()
                     .mt(px(8.))
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .text_color(p.muted)
                     .line_height(relative(1.45))
                     .child(
@@ -1018,7 +1019,7 @@ impl MainView {
             .px(px(8.))
             .py(px(1.))
             .map(|d| crate::theme_ext::chip(d, &self.theme, false))
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .cursor_pointer()
             .hover(|s| s.bg(p.hover()))
             .child(label)
@@ -1068,14 +1069,14 @@ impl MainView {
                     .items_center()
                     .gap(px(8.))
                     .min_w_0()
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .child(div().flex_none().child(v.title.clone()))
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
                             .truncate()
-                            .text_size(px(11.5))
+                            .ui_text(TextSize::Label)
                             .text_color(p.muted)
                             .child(v.path.clone()),
                     )
@@ -1087,7 +1088,7 @@ impl MainView {
                         .debug_selector(move || format!("ext-vault-remove-{i}"))
                         .flex_none()
                         .hit_tall(18.5)
-                        .text_size(px(11.5))
+                        .ui_text(TextSize::Label)
                         .text_color(p.muted)
                         .cursor_pointer()
                         .hover(|s| s.underline().text_color(p.ink))
@@ -1122,7 +1123,7 @@ impl MainView {
                             ),
                     ),
                 )
-                .child(crate::app::settings_page::note(&p, now).text_size(px(11.5))),
+                .child(crate::app::settings_page::note(&p, now).ui_text(TextSize::Label)),
         )
         .into_any_element()
     }

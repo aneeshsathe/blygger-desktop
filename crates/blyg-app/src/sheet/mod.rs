@@ -15,6 +15,7 @@ use gpui_kit::*;
 
 use super::MainView;
 use crate::theme::{Palette, Theme};
+use crate::type_scale::{TextSize, UiText as _};
 
 pub(crate) mod conflict;
 pub(crate) mod connect;
@@ -235,7 +236,7 @@ impl Kit<'_> {
             .flex()
             .justify_center()
             .font_weight(FontWeight::MEDIUM)
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .child(k)
     }
 
@@ -278,7 +279,7 @@ impl Kit<'_> {
         div()
             .mb(px(8.))
             .font_weight(FontWeight::SEMIBOLD)
-            .text_size(px(13.))
+            .ui_text(TextSize::Body)
             .child(s)
     }
 
@@ -286,7 +287,7 @@ impl Kit<'_> {
         crate::theme_ext::field_box(div(), self.theme)
             .px(px(10.))
             .py(px(8.))
-            .text_size(px(14.))
+            .ui_text(TextSize::Emphasis)
             .font_family(self.ui_font.clone())
             .child(el)
     }
@@ -348,7 +349,7 @@ impl MainView {
                         .px(px(18.))
                         .py(px(16.))
                         .font_family(ui_font.clone())
-                        .text_size(px(13.))
+                        .ui_text(TextSize::Body)
                         .child(content),
                     ("sheet-in", generation),
                     "sheet",

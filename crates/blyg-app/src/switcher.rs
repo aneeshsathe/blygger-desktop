@@ -29,6 +29,7 @@ use blyg_core::state::{AppState, BlygCard};
 use super::*;
 use crate::a11y::A11y as _;
 use crate::theme_ext::Selected;
+use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(
     blygger,
@@ -446,7 +447,7 @@ impl MainView {
             .cursor_pointer()
             .font_family(ui_font.clone())
             .font_weight(FontWeight::MEDIUM)
-            .text_size(px(12.))
+            .ui_text(TextSize::Callout)
             .text_color(self.palette.bar_ink)
             .when(plate, |d| d.bg(self.palette.bar))
             .when(open, |d| d.selected_over(&p, p.bar, p.sel))
@@ -455,7 +456,7 @@ impl MainView {
             .child(format!("Burrow — {host}"))
             .child(
                 crate::a11y::decorative()
-                    .text_size(px(10.))
+                    .ui_text(TextSize::Caption)
                     .text_color(p.muted)
                     .child(if many { "▾" } else { "▿" }),
             )
@@ -589,7 +590,7 @@ impl MainView {
                 .min_w(px(18.))
                 .flex()
                 .justify_center()
-                .text_size(px(10.5))
+                .ui_text(TextSize::CaptionLarge)
                 .child(k)
         };
         // The sheet's body holds the keyboard: a strict ancestor of the
@@ -611,10 +612,10 @@ impl MainView {
                     .child(
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_size(px(13.))
+                            .ui_text(TextSize::Body)
                             .child(s.heading()),
                     )
-                    .child(div().text_size(px(11.)).text_color(p.muted).child(
+                    .child(div().ui_text(TextSize::Small).text_color(p.muted).child(
                         match s.entries.len() {
                             1 => "1 signed in".to_string(),
                             n => format!("{n} signed in"),
@@ -744,7 +745,7 @@ impl MainView {
                         .child(
                             div()
                                 .truncate()
-                                .text_size(px(11.))
+                                .ui_text(TextSize::Small)
                                 .text_color(if selected { p.sel_muted } else { p.muted })
                                 .child(if e.active {
                                     format!("{} · writing here now", e.host)
@@ -757,7 +758,7 @@ impl MainView {
                     d.child(
                         div()
                             .text_color(p.accent_text())
-                            .text_size(px(12.))
+                            .ui_text(TextSize::Callout)
                             .child("✓"),
                     )
                 })
@@ -765,7 +766,7 @@ impl MainView {
                 .when(manage, |d| {
                     d.child(
                         div()
-                            .text_size(px(11.5))
+                            .ui_text(TextSize::Label)
                             .text_color(p.over_text())
                             .child("Sign out…"),
                     )
@@ -872,7 +873,7 @@ fn avatar(url: Option<&str>, host: &str, size: f32, p: &crate::theme::Palette) -
         .flex()
         .items_center()
         .justify_center()
-        .text_size(px((size * 0.55).round().max(10.)))
+        .content_text((size * 0.55).round())
         .font_weight(FontWeight::SEMIBOLD)
         .child(initial)
         .into_any_element()

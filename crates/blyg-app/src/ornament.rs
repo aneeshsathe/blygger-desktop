@@ -20,6 +20,7 @@ use gpui_kit::*;
 
 use crate::theme::{Palette, Theme, hsla};
 use crate::theme_ext::Selected;
+use crate::type_scale::{TextSize, UiText as _};
 use crate::under_rows::{Ink, RowsEnd, Stack, Strength};
 
 // ------------------------------------------------------------------ helpers
@@ -1039,7 +1040,7 @@ fn gutter_labels(g: f32, color: Hsla, labels: &[&'static str], left: bool) -> Ve
                 .top(px(y))
                 .italic()
                 .font_family("ETBembo")
-                .text_size(px(10.5))
+                .ui_text(TextSize::CaptionLarge)
                 .text_color(color)
                 .child(labels[(i as usize + seed as usize) % labels.len()]);
             if left {
@@ -1475,7 +1476,7 @@ pub fn divider(t: &Theme) -> Option<AnyElement> {
                     .overflow_hidden()
                     .whitespace_nowrap()
                     .font_family("Menlo")
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .line_height(px(16.))
                     .text_color(c)
                     .child(g.repeat(400 / g.chars().count().max(1)))
@@ -1627,7 +1628,7 @@ pub fn empty_art_on(t: &Theme, ground: Hsla) -> Option<AnyElement> {
     let el: AnyElement = match o.kind {
         Kind::None => return None,
         Kind::Glyph => div()
-            .text_size(px(40.))
+            .ui_text(TextSize::Display40)
             .font_family("Menlo")
             .text_color(solid(&o, 0, p.side_accent))
             .child(o.text.clone().unwrap_or_default())
@@ -1821,7 +1822,7 @@ pub fn quote_frame(t: &Theme, d: Stateful<Div>) -> AnyElement {
                 div()
                     .absolute()
                     .font_family("Menlo")
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .line_height(px(12.))
                     .text_color(rule)
                     .child(g)

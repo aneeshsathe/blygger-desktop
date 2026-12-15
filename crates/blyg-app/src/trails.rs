@@ -28,6 +28,7 @@
 
 use crate::a11y::GrowHit as _;
 use crate::a11y::PadHitTarget as _;
+use crate::type_scale::{TextSize, UiText as _};
 use std::collections::HashMap;
 
 use blyg_core::{ReadingItem, Trail, TrailStop};
@@ -190,7 +191,7 @@ impl Render for DraggedStop {
             .rounded(px(6.))
             .bg(crate::theme_ext::drag_chip_ground())
             .text_color(gpui_kit::white())
-            .text_size(px(12.))
+            .ui_text(TextSize::Callout)
             .child(self.label.clone())
     }
 }
@@ -665,7 +666,7 @@ impl MainView {
                                 .p(px(8.))
                                 .rounded(px(6.))
                                 .bg(p.sel)
-                                .text_size(px(12.))
+                                .ui_text(TextSize::Callout)
                                 .font_family(self.chrome())
                                 .text_color(p.muted)
                                 .whitespace_normal()
@@ -678,7 +679,7 @@ impl MainView {
                         .child(
                             div()
                                 .mt(px(8.))
-                                .text_size(px(12.))
+                                .ui_text(TextSize::Callout)
                                 .text_color(p.muted)
                                 .child(
                                     "A new thread draft opens in the editor with the quotes in \
@@ -826,7 +827,7 @@ impl MainView {
                 .py(px(6.))
                 .rule_t(&p)
                 .font_family(self.chrome())
-                .text_size(px(12.))
+                .ui_text(TextSize::Callout)
                 .text_color(p.ink)
                 .child(
                     crate::a11y::button(

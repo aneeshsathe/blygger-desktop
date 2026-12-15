@@ -16,7 +16,8 @@ use gpui_kit::*;
 
 use super::vm;
 use crate::app::MainView;
-use crate::theme::Rule; // --- themes --- dividers
+use crate::theme::Rule;
+use crate::type_scale::{TextSize, UiText as _}; // --- themes --- dividers
 
 /// One line of the list: who · what · when, and where a click goes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -202,11 +203,11 @@ impl MainView {
                 .pb(px(6.))
                 .rule_t(&p)
                 .font_family(self.chrome())
-                .text_size(px(12.))
+                .ui_text(TextSize::Callout)
                 .child(
                     div()
                         .mb(px(4.))
-                        .text_size(px(11.))
+                        .ui_text(TextSize::Small)
                         .text_color(p.muted)
                         .child("↩ Responses"),
                 )

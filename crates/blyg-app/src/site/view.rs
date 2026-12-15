@@ -2,6 +2,7 @@
 //! section on the right, Save at the foot.
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use blyg_core::site::{self, CustomTheme, SiteConfig, THEME_COLOR_LABELS, THEME_COLORS};
 use gpui_kit::base::input::Escape;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -100,7 +101,7 @@ impl MainView {
                                 .items_baseline()
                                 .gap(px(8.))
                                 .child(div().font_weight(FontWeight::SEMIBOLD).child("Site"))
-                                .child(div().text_color(p.muted).text_size(px(12.)).child(
+                                .child(div().text_color(p.muted).ui_text(TextSize::Callout).child(
                                     "How your blyg's public pages look and what they list. Saved to the blyg on Save.",
                                 )),
                         )
@@ -239,7 +240,7 @@ impl MainView {
             .map(|d| crate::ornament::border(d, self.theme.chip_border, p.line))
             .cursor_pointer()
             .font_family(self.chrome())
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .font_weight(FontWeight::MEDIUM)
             .text_color(p.ink)
             .hover(|s| s.border_color(p.accent))
@@ -261,7 +262,7 @@ impl MainView {
                     .border_b_2()
                     .border_color(p.line)
                     .text_color(p.ink)
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .child(crate::keymap::hint(k)),
             )
             .child(label)
@@ -271,7 +272,7 @@ impl MainView {
         div()
             .mt(px(14.))
             .mb(px(4.))
-            .text_size(px(10.5))
+            .ui_text(TextSize::CaptionLarge)
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(p.muted)
             .child(s.to_uppercase())
@@ -280,7 +281,7 @@ impl MainView {
     fn site_hint(&self, s: impl Into<SharedString>, p: Palette) -> Div {
         div()
             .mt(px(2.))
-            .text_size(px(12.))
+            .ui_text(TextSize::Callout)
             .text_color(p.muted)
             .whitespace_normal()
             .child(s.into())
@@ -293,7 +294,7 @@ impl MainView {
             .rounded(px(self.theme.corner(7.)))
             .border_1()
             .border_color(if error { p.over } else { p.line })
-            .text_size(px(13.))
+            .ui_text(TextSize::Body)
             .child(el)
     }
 
@@ -358,7 +359,7 @@ impl MainView {
             .flex()
             .flex_col()
             .gap(px(3.))
-            .child(div().text_size(px(10.5)).text_color(self.palette.on_page().muted).child(label.to_string()))
+            .child(div().ui_text(TextSize::CaptionLarge).text_color(self.palette.on_page().muted).child(label.to_string()))
             .child(
                 div()
                     .p(px(10.))
@@ -377,14 +378,14 @@ impl MainView {
                             .child(
                                 div()
                                     .font_family(face.clone())
-                                    .text_size(px(16.))
+                                    .ui_text(TextSize::Lead)
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(hex(&t.ink))
                                     .child(if title.is_empty() { "Your blyg".to_string() } else { title.to_string() }),
                             )
                             .child(
                                 div()
-                                    .text_size(px(11.))
+                                    .ui_text(TextSize::Small)
                                     .text_color(hex(&t.ink_soft))
                                     .child("7 November · a thread · v3"),
                             )
@@ -392,7 +393,7 @@ impl MainView {
                             .child(
                                 div()
                                     .font_family(face.clone())
-                                    .text_size(px(13.5))
+                                    .ui_text(TextSize::BodyLarge)
                                     .text_color(hex(&t.ink))
                                     .whitespace_normal()
                                     .child("Cutting back is how a garden keeps its shape; what stays is what you chose."),
@@ -400,7 +401,7 @@ impl MainView {
                             .child(
                                 div()
                                     .font_family(face.clone())
-                                    .text_size(px(13.5))
+                                    .ui_text(TextSize::BodyLarge)
                                     .text_color(hex(&t.pencil))
                                     .underline()
                                     .child("Read the whole thread"),
@@ -414,7 +415,7 @@ impl MainView {
                                     .border_1()
                                     .border_color(hex(&t.gen_rule))
                                     .font_family(face)
-                                    .text_size(px(13.))
+                                    .ui_text(TextSize::Body)
                                     .text_color(hex(&t.ink))
                                     .child("A passage written by [TK] generation."),
                             ),
@@ -495,7 +496,7 @@ impl MainView {
         )
         .child(
             div()
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .text_color(if on { p.ink } else { p.muted })
                 .truncate()
                 .max_w(px(76.))
@@ -597,8 +598,8 @@ impl MainView {
                                 .border_1()
                                 .border_color(if on { p.accent } else { p.line })
                                 .cursor_pointer()
-                                .child(div().font_family(face(id)).text_size(px(14.)).truncate().child("The quick brown fox"))
-                                .child(div().text_size(px(11.)).text_color(p.muted).child(fo.label))
+                                .child(div().font_family(face(id)).ui_text(TextSize::Emphasis).truncate().child("The quick brown fox"))
+                                .child(div().ui_text(TextSize::Small).text_color(p.muted).child(fo.label))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.site_edit(cx, |s| s.form.font = Some(id.into()))
                                 }))
@@ -667,7 +668,7 @@ impl MainView {
                 .child(
                     div()
                         .text_color(p.muted)
-                        .text_size(px(12.))
+                        .ui_text(TextSize::Callout)
                         .child(THEME_COLOR_LABELS[i]),
                 )
         });
@@ -681,7 +682,7 @@ impl MainView {
             .child(div().font_weight(FontWeight::MEDIUM).child("Custom theme"))
             .child(self.site_heading("Name (shown when it's shared)", p))
             .child(self.site_field(crate::theme_ext::input(&s.theme_name, &p).into_any_element(), name_err.is_some(), p))
-            .when_some(name_err, |d, e| d.child(div().text_color(p.over_text()).text_size(px(12.)).child(e)))
+            .when_some(name_err, |d, e| d.child(div().text_color(p.over_text()).ui_text(TextSize::Callout).child(e)))
             .child(
                 div()
                     .mt(px(10.))
@@ -740,7 +741,7 @@ impl MainView {
                     .items_center()
                     .gap(px(6.))
                     .text_color(p.muted)
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .child("Start from:")
                     .children(site::PRESETS.iter().map(|pr| {
                         let id = pr.id;
@@ -759,7 +760,7 @@ impl MainView {
                 d.child(
                     div()
                         .mt(px(8.))
-                        .text_size(px(12.))
+                        .ui_text(TextSize::Callout)
                         .text_color(p.amber_text())
                         .child("Low contrast (WCAG AA asks 4.5:1 for text):")
                         .children(warnings.into_iter().map(|(l, r)| div().child(format!("· {l}: {r:.1}:1")))),
@@ -938,7 +939,7 @@ impl MainView {
                 d.child(self.site_heading("Posts path", p))
                     .child(self.site_field(crate::theme_ext::input(&s.posts_path, &p).into_any_element(), path_err.is_some(), p))
                     .child(match path_err {
-                        Some(e) => div().mt(px(2.)).text_size(px(12.)).text_color(p.over_text()).child(e),
+                        Some(e) => div().mt(px(2.)).ui_text(TextSize::Callout).text_color(p.over_text()).child(e),
                         None => self.site_hint(
                             format!(
                                 "Your latest items are always at /{}/, front page or not, so a link to them survives a change.",
@@ -1043,7 +1044,7 @@ impl MainView {
                         .rounded(px(self.theme.corner(7.)))
                         .border_1()
                         .border_color(p.line)
-                        .text_size(px(13.))
+                        .ui_text(TextSize::Body)
                         .child(crate::theme_ext::area(&s.external, &p)),
                 )
             })

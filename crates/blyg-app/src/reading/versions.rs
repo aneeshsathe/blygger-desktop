@@ -3,6 +3,7 @@
 //! restore and a type-to-confirm pin.
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use blyg_core::{LocalId, Version};
 use gpui_kit::base::input::{Escape, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -107,7 +108,7 @@ impl MainView {
                 .border_1()
                 .border_color(p.line)
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .child(arrow("versions.older", "‹", pm.can_older, -1))
                 .child(
                     crate::a11y::button("versions.pill", pm.said.clone())
@@ -429,7 +430,7 @@ impl MainView {
                                         .child(div().italic().truncate().child(r.note))
                                         .child(
                                             div()
-                                                .text_size(px(11.))
+                                                .ui_text(TextSize::Small)
                                                 .text_color(p.muted)
                                                 .child(r.when),
                                         ),
@@ -442,7 +443,7 @@ impl MainView {
                                             .h(px(16.))
                                             .rounded_full()
                                             .border_1()
-                                            .text_size(px(10.5))
+                                            .ui_text(TextSize::CaptionLarge)
                                             .border_color(if r.badge == "📌" {
                                                 pin_color
                                             } else {
@@ -497,7 +498,7 @@ impl MainView {
                                             .px(px(8.))
                                             .py(px(3.))
                                             .opacity(0.5)
-                                            .text_size(px(11.5))
+                                            .ui_text(TextSize::Label)
                                             .child(act.label(v))
                                             .into_any_element(),
                                         vm::OwnAction::Pin => {
@@ -580,7 +581,7 @@ impl MainView {
             .gap(px(8.))
             .mb(px(12.))
             .font_family(self.chrome())
-            .text_size(px(12.))
+            .ui_text(TextSize::Callout)
             .text_color(p.muted)
             .child(format!("{host} · {kind}"))
             .when(is_current, |d| {
@@ -623,7 +624,7 @@ impl MainView {
             div()
                 .mb(px(10.))
                 .font_family(self.chrome())
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .child("The working copy, with unpublished edits")
         });
@@ -679,7 +680,7 @@ impl MainView {
                         .pt(px(22.))
                         .rule_r(&p)
                         .font_family(body_font.clone())
-                        .text_size(px(size))
+                        .content_text(size)
                         .line_height(relative(1.6))
                         .child(
                             div()
@@ -702,13 +703,13 @@ impl MainView {
                         .overflow_y_scroll()
                         .p(px(14.))
                         .font_family(self.chrome())
-                        .text_size(px(13.))
+                        .ui_text(TextSize::Body)
                         .child(
                             div()
                                 .mb(px(10.))
                                 .flex()
                                 .justify_between()
-                                .text_size(px(11.))
+                                .ui_text(TextSize::Small)
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(p.muted)
                                 .child("VERSIONS")

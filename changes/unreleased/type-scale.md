@@ -1,8 +1,8 @@
 section: Development
 
-- **Interface text: a type scale to move onto.** `crates/blyg-app/src/type_scale.rs`
-  names the sizes the interface's text comes in and the one scale they will
-  grow by. Nothing uses it yet and nothing looks different. New text takes a
-  `TextSize`: a check refuses a new `.text_size(…)`, and today's are
-  baselines that only shrink (`crates/blyg-app/fixtures/type-scale/`).
-  `scripts/type-scale-codemod.py` moves the plain ones.
+- **Interface text: one type scale.** Every size the interface's text comes
+  in is a `TextSize` (`crates/blyg-app/src/type_scale.rs`), at 10 pt or more,
+  drawn in rems so that one number can scale them all. Nothing sets that
+  number yet and nothing looks different. Clippy refuses GPUI's
+  `.text_size(…)` anywhere else, which replaces the 10 pt source scan.
+  `scripts/type-scale-codemod.py` moves a branch's plain sizes over.

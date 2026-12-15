@@ -2,6 +2,7 @@
 //! Check page and Remove, "+ Add contact"), or the add / edit form.
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use gpui_kit::base::input::Escape;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -174,7 +175,7 @@ impl MainView {
                                 c.origin.clone(),
                             )
                             .truncate()
-                            .text_size(px(11.5))
+                            .ui_text(TextSize::Label)
                             .hit_tall(18.5)
                             .text_color(p.muted)
                             .cursor_pointer()
@@ -270,12 +271,17 @@ impl MainView {
                 .items_baseline()
                 .child(
                     div()
-                        .text_size(px(10.5))
+                        .ui_text(TextSize::CaptionLarge)
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(p.muted)
                         .child(t),
                 )
-                .child(div().text_size(px(11.)).text_color(p.muted).child(help))
+                .child(
+                    div()
+                        .ui_text(TextSize::Small)
+                        .text_color(p.muted)
+                        .child(help),
+                )
         };
         let field = |e: &gpui_kit::Entity<gpui_kit::base::input::InputState>| {
             self.input_box(crate::theme_ext::input(e, &p).into_any_element(), false)

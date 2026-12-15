@@ -12,6 +12,7 @@ use gpui_kit::*;
 use super::Load;
 use crate::a11y::A11y as _;
 use crate::app::MainView;
+use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(blygger, [RetryReads]);
 
@@ -82,7 +83,7 @@ impl MainView {
                 .debug_selector(|| "retry-reads".into())
                 .flex_none()
                 .pr(px(16.))
-                .text_size(px(12.5))
+                .ui_text(TextSize::CalloutLarge)
                 .text_color(if busy { p.muted } else { p.accent })
                 .when(!busy, |d| d.cursor_pointer())
                 .child(if busy { "Retrying…" } else { RETRY_READS })

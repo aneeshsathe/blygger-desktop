@@ -31,6 +31,7 @@ use crate::app::reading::Tip;
 use crate::app::{MainView, TITLEBAR_H};
 use crate::scenes::Scene;
 use crate::theme_ext::Selected;
+use crate::type_scale::{TextSize, UiText as _};
 
 #[cfg(test)]
 #[path = "reading_slots_tests.rs"]
@@ -264,7 +265,7 @@ impl MainView {
                 .map(|d| crate::ornament::border(d, self.theme.chip_border, p.line))
                 .cursor_pointer()
                 .font_family(self.chrome())
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(p.ink)
                 .hover(|s| s.border_color(p.accent))
@@ -482,7 +483,7 @@ impl MainView {
                         .px(px(18.))
                         .py(px(16.))
                         .font_family(ui_font.clone())
-                        .text_size(px(13.))
+                        .ui_text(TextSize::Body)
                         .text_color(p.ink)
                         .child(content),
                     ("slot-sheet-in", gen_),
@@ -498,7 +499,7 @@ impl MainView {
         let title = crate::app::reading::vm::post_title(r);
         div()
             .mb(px(10.))
-            .text_size(px(12.))
+            .ui_text(TextSize::Callout)
             .text_color(self.palette.muted)
             .truncate()
             .child(format!(
@@ -543,7 +544,7 @@ impl MainView {
                                     .w(px(28.))
                                     .flex_none()
                                     .font_family(mono())
-                                    .text_size(px(12.))
+                                    .ui_text(TextSize::Callout)
                                     .text_color(p.muted)
                                     .child(a.icon.clone().unwrap_or_default()),
                             )
@@ -561,7 +562,7 @@ impl MainView {
                                     .when(!a.detail.is_empty(), |d| {
                                         d.child(
                                             div()
-                                                .text_size(px(12.))
+                                                .ui_text(TextSize::Callout)
                                                 .text_color(p.muted)
                                                 .child(a.detail.clone()),
                                         )
@@ -571,7 +572,7 @@ impl MainView {
                             .child(
                                 div()
                                     .flex_none()
-                                    .text_size(px(11.5))
+                                    .ui_text(TextSize::Label)
                                     .text_color(p.muted)
                                     .child(ext.clone()),
                             )
@@ -635,7 +636,7 @@ impl MainView {
                     .child(div().flex_1())
                     .child(
                         div()
-                            .text_size(px(11.5))
+                            .ui_text(TextSize::Label)
                             .text_color(p.muted)
                             .child(format!("from {ext}")),
                     ),
@@ -675,7 +676,7 @@ impl MainView {
                                         .flex_1()
                                         .min_w_0()
                                         .font_family(mono())
-                                        .text_size(px(11.5))
+                                        .ui_text(TextSize::Label)
                                         .child(f.value.clone()),
                                 )
                         })),
@@ -693,7 +694,7 @@ impl MainView {
                         .border_1()
                         .border_color(p.line)
                         .font_family(mono())
-                        .text_size(px(11.))
+                        .ui_text(TextSize::Small)
                         .line_height(relative(1.35))
                         .child(code),
                 )
@@ -710,7 +711,7 @@ impl MainView {
                                 .rounded(px(self.theme.chip_radius))
                                 .map(|d| crate::ornament::border(d, self.theme.chip_border, p.line))
                                 .cursor_pointer()
-                                .text_size(px(11.5))
+                                .ui_text(TextSize::Label)
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(p.ink)
                                 .hover(|s| s.border_color(p.accent))
@@ -752,7 +753,7 @@ impl MainView {
             .flex()
             .justify_center()
             .font_weight(FontWeight::MEDIUM)
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .child(k)
     }
 
@@ -769,7 +770,7 @@ impl MainView {
         div()
             .mb(px(8.))
             .font_weight(FontWeight::SEMIBOLD)
-            .text_size(px(13.))
+            .ui_text(TextSize::Body)
             .child(s.into())
     }
 

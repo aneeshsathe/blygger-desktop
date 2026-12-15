@@ -5,6 +5,7 @@
 //! opens the response (↗).
 
 use crate::a11y::PadHitTarget as _;
+use crate::type_scale::{TextSize, UiText as _};
 use blyg_core::ResponsesMode;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -401,7 +402,7 @@ impl MainView {
             .flex()
             .flex_col()
             .font_family(self.prefs.ui().family)
-            .text_size(px(13.))
+            .ui_text(TextSize::Body)
             .child(header)
             .child(body)
             .into_any_element()
@@ -429,7 +430,7 @@ impl MainView {
         .gap(px(4.))
         .child(
             div()
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .mr(px(2.))
                 .child(ON_PAGE),
@@ -490,7 +491,7 @@ impl MainView {
                         .child(div().font_weight(FontWeight::MEDIUM).child(LINKED_FROM))
                         .child(
                             div()
-                                .text_size(px(11.5))
+                                .ui_text(TextSize::Label)
                                 .text_color(p.muted)
                                 .child(format!("· {NOTICES}")),
                         )
@@ -605,7 +606,12 @@ impl MainView {
                 ),
         )
         // --- end profiles ---
-        .child(div().text_size(px(11.5)).text_color(p.muted).child(r.when))
+        .child(
+            div()
+                .ui_text(TextSize::Label)
+                .text_color(p.muted)
+                .child(r.when),
+        )
         .children(self.mention_reply_chip(&r.id, &which, cx)) // --- contacts --- Reply
         .child(
             crate::a11y::button(

@@ -10,6 +10,7 @@ use blyg_core::upkeep::{Interaction, Page, Thumb, row_label};
 use super::*;
 use crate::a11y::A11y as _;
 use crate::theme_ext::Selected;
+use crate::type_scale::TextSize;
 
 /// The sheet's three lists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -335,7 +336,7 @@ impl MainView {
                 .debug_selector(move || format!("signals-tab-{t:?}"))
                 .px(px(10.))
                 .py(px(3.))
-                .text_size(px(12.))
+                .ui_text(TextSize::Callout)
                 .cursor_pointer()
                 .when(!on, |d| d.text_color(p.muted))
                 .child(t.label())
@@ -386,7 +387,7 @@ impl MainView {
                         .child(
                             div()
                                 .truncate()
-                                .text_size(px(11.5))
+                                .ui_text(TextSize::Label)
                                 .text_color(muted)
                                 .child(sub.join(" · ")),
                         )
@@ -412,41 +413,39 @@ impl MainView {
                 list.into_any_element()
             }
         };
-        let body = crate::a11y::sheet_body("signals.sheet")
-            .track_focus(&s.focus)
-            .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
-                this.signals_sheet_key(ev, window, cx)
-            }))
-            .flex()
-            .flex_col()
-            .gap(px(6.))
-            .child(
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(13.))
-                    .child("Signals"),
-            )
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .line_height(relative(1.45))
-                    .text_color(p.muted)
-                    .child(
-                        "A private record of what you've liked, disliked, put in hoppers and \
+        let body =
+            crate::a11y::sheet_body("signals.sheet")
+                .track_focus(&s.focus)
+                .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
+                    this.signals_sheet_key(ev, window, cx)
+                }))
+                .flex()
+                .flex_col()
+                .gap(px(6.))
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .ui_text(TextSize::Body)
+                        .child("Signals"),
+                )
+                .child(
+                    div()
+                        .ui_text(TextSize::Callout)
+                        .line_height(relative(1.45))
+                        .text_color(p.muted)
+                        .child(
+                            "A private record of what you've liked, disliked, put in hoppers and \
                          responded to. It's never published, and never counted.",
-                    ),
-            )
-            .child(tabs)
-            .child(list)
-            .child(div().my(px(4.)).h(px(1.)).bg(p.line))
-            .child(
-                div()
-                    .text_size(px(11.))
-                    .text_color(p.muted)
-                    .child(crate::keymap::hint(
+                        ),
+                )
+                .child(tabs)
+                .child(list)
+                .child(div().my(px(4.)).h(px(1.)).bg(p.line))
+                .child(div().ui_text(TextSize::Small).text_color(p.muted).child(
+                    crate::keymap::hint(
                         "1–3 or ←/→ switch · ↑/↓ choose · ⏎ opens in Reading · esc",
-                    )),
-            );
+                    ),
+                ));
         (480., body.into_any_element())
     }
 }

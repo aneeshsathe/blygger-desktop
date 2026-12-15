@@ -9,7 +9,8 @@ use super::vm::{self, Button, Row, Tab};
 use crate::a11y::A11y as _;
 use crate::app::{MainView, TITLEBAR_H};
 use crate::theme::Rule;
-use crate::theme_ext::Selected; // --- themes --- dividers
+use crate::theme_ext::Selected;
+use crate::type_scale::{TextSize, UiText as _}; // --- themes --- dividers
 
 const WIDTH: f32 = 440.;
 
@@ -42,7 +43,7 @@ impl MainView {
             .border_1()
             .cursor_pointer()
             .font_family(self.chrome())
-            .text_size(px(12.5))
+            .ui_text(TextSize::CalloutLarge)
             .font_weight(FontWeight::MEDIUM)
             .map(|d| match look {
                 Look::Plain => d
@@ -80,7 +81,7 @@ impl MainView {
             .justify_center()
             .text_color(p.bg)
             .font_weight(FontWeight::SEMIBOLD)
-            .text_size(px(20.))
+            .ui_text(TextSize::Display20)
             .child(initial.to_string())
             .into_any_element()
     }
@@ -136,7 +137,7 @@ impl MainView {
             .px(px(22.))
             .py(px(20.))
             .font_family(self.prefs.ui().family)
-            .text_size(px(13.))
+            .ui_text(TextSize::Body)
             .text_color(p.ink)
             .child(content);
         let anim =
@@ -228,14 +229,14 @@ impl MainView {
                             .id("pf-name")
                             .font_family(serif.clone())
                             .italic()
-                            .text_size(px(21.))
+                            .ui_text(TextSize::Display21)
                             .line_height(relative(1.1))
                             .truncate()
                             .child(h.name.clone()),
                     )
                     .child(
                         div()
-                            .text_size(px(12.))
+                            .ui_text(TextSize::Callout)
                             .text_color(p.muted)
                             .truncate()
                             .child(h.origin_line.clone()),
@@ -248,7 +249,7 @@ impl MainView {
                 .mt(px(12.))
                 .mb(px(8.))
                 .font_family(serif.clone())
-                .text_size(px(15.))
+                .ui_text(TextSize::Title3)
                 .line_height(relative(1.55))
                 .child(b)
         });
@@ -257,7 +258,7 @@ impl MainView {
                 .flex()
                 .flex_wrap()
                 .gap(px(10.))
-                .text_size(px(12.5))
+                .ui_text(TextSize::CalloutLarge)
                 .text_color(p.muted)
                 .children(prof.links.iter().enumerate().map(|(i, l)| {
                     let url = l.url.clone();
@@ -315,7 +316,7 @@ impl MainView {
             .gap(px(16.))
             .mt(px(14.))
             .rule_b(&p)
-            .text_size(px(13.))
+            .ui_text(TextSize::Body)
             .children(tabs_list.iter().enumerate().map(|(i, &t)| {
                 let on = t == page.tab;
                 let id = format!("pf-tab-{}", t.label());
@@ -341,7 +342,7 @@ impl MainView {
             if rows.is_empty() {
                 div()
                     .pt(px(12.))
-                    .text_size(px(12.5))
+                    .ui_text(TextSize::CalloutLarge)
                     .italic()
                     .text_color(p.muted)
                     .child(vm::empty_note(&prof, page.tab))
@@ -358,7 +359,7 @@ impl MainView {
 
         let note = div()
             .mt(px(14.))
-            .text_size(px(12.))
+            .ui_text(TextSize::Callout)
             .text_color(p.muted)
             .child(if page.loading {
                 format!("{} Checking for changes…", vm::source_note(&prof, self.now))
@@ -380,7 +381,7 @@ impl MainView {
                 d.child(
                     div()
                         .mt(px(4.))
-                        .text_size(px(12.))
+                        .ui_text(TextSize::Callout)
                         .text_color(p.amber_text())
                         .child(e),
                 )
@@ -424,7 +425,7 @@ impl MainView {
         )
         .child(
             div()
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .truncate()
                 .child(r.sub.clone()),
@@ -436,7 +437,7 @@ impl MainView {
                 .rounded(px(4.))
                 .border_1()
                 .border_color(p.line)
-                .text_size(px(10.))
+                .ui_text(TextSize::Caption)
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.muted)
                 .child(t.to_uppercase())
@@ -569,7 +570,7 @@ impl MainView {
                 .flex()
                 .flex_wrap()
                 .gap(px(14.))
-                .text_size(px(12.5))
+                .ui_text(TextSize::CalloutLarge)
                 .text_color(p.muted)
                 .children(parts.into_iter().map(|l| {
                     let url = l.url.clone();
@@ -676,7 +677,7 @@ impl MainView {
                         .border_b_2()
                         .border_color(p.line)
                         .text_color(p.ink)
-                        .text_size(px(11.5))
+                        .ui_text(TextSize::Label)
                         .child(k),
                 )
                 .child(label)
@@ -711,7 +712,7 @@ impl MainView {
                         .rounded(px(self.theme.corner(7.)))
                         .border_1()
                         .border_color(if error.is_some() { p.over } else { p.line })
-                        .text_size(px(13.5))
+                        .ui_text(TextSize::BodyLarge)
                         .child(crate::theme_ext::input(input, &p)),
                 )
                 .when_some(error, |d, e| {

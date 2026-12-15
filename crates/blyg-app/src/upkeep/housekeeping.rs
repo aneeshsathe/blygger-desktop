@@ -14,6 +14,7 @@
 //! opens and after each action (studio reads them on open and on focus).
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::TextSize;
 use std::collections::{BTreeSet, HashMap};
 
 use blyg_core::ServerId;
@@ -378,7 +379,7 @@ impl MainView {
         let muted = |s: String| {
             div()
                 .pt(px(4.))
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .child(s)
                 .into_any_element()
@@ -393,7 +394,7 @@ impl MainView {
                 let how = radios("settings.qr-schedule", "How often quote refresh runs")
                     .child(
                         div()
-                            .text_size(px(11.))
+                            .ui_text(TextSize::Small)
                             .text_color(p.muted)
                             .child("How often"),
                     )
@@ -412,7 +413,7 @@ impl MainView {
                     radios("settings.qr-limit", "Re-bakes per run")
                         .child(
                             div()
-                                .text_size(px(11.))
+                                .ui_text(TextSize::Small)
                                 .text_color(p.muted)
                                 .child("Re-bakes per run"),
                         )
@@ -498,7 +499,7 @@ impl MainView {
             .child(heading(p, "Quote refresh"))
             .child(
                 div()
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .text_color(p.muted)
                     .child(format!("{schedule} · Settings › Housekeeping changes it")),
             )
@@ -558,7 +559,7 @@ impl MainView {
                     .debug_selector(|| "refs-last-run".into())
                     .cursor_pointer()
                     .hit_tall(18.5)
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .text_color(p.ink)
                     .hover(|d| d.text_color(p.accent_text()))
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -581,7 +582,7 @@ impl MainView {
                             .pl(px(12.))
                             .flex()
                             .flex_col()
-                            .text_size(px(11.))
+                            .ui_text(TextSize::Small)
                             .text_color(p.muted)
                             .children(l.iter().skip(1).map(|r| div().child(refs::run_line(r)))),
                     );
@@ -612,7 +613,7 @@ impl MainView {
             .child(heading(p, refs::FLAGS_TITLE))
             .child(
                 div()
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .text_color(p.muted)
                     .child(refs::FLAGS_HINT),
             );
@@ -636,7 +637,7 @@ impl MainView {
                     .pl(px(8.))
                     .border_l_2()
                     .border_color(p.quote_rule)
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .line_height(relative(1.45))
                     .child(super::diff::diff_text(&runs, p))
             });
@@ -735,7 +736,7 @@ impl MainView {
                         div()
                             .px(px(6.))
                             .rounded_full()
-                            .text_size(px(10.5))
+                            .ui_text(TextSize::CaptionLarge)
                             .text_color(p.muted)
                             .border_1()
                             .border_color(p.line)
@@ -746,7 +747,7 @@ impl MainView {
         if let Some(said) = s.hk.acted.get(&sid) {
             el = el.child(
                 div()
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .text_color(p.warn_text())
                     .child(said.clone()),
             );
@@ -851,7 +852,7 @@ impl MainView {
                 .flex_wrap()
                 .items_center()
                 .gap(px(6.))
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .child(format!("{} picked", threads.len()))
                 .child(
@@ -893,7 +894,7 @@ impl MainView {
             .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
             .child(
                 div()
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .line_height(relative(1.45))
                     .text_color(p.muted)
                     .child(body),
@@ -956,7 +957,7 @@ impl MainView {
 /// A section's heading in the sheet.
 pub(crate) fn heading(p: crate::theme::Palette, title: &'static str) -> Div {
     div()
-        .text_size(px(11.5))
+        .ui_text(TextSize::Label)
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(p.muted)
         .child(title)
@@ -967,7 +968,7 @@ pub(crate) fn editorial_chip(p: crate::theme::Palette, label: String) -> Div {
     div()
         .px(px(6.))
         .rounded_full()
-        .text_size(px(10.5))
+        .ui_text(TextSize::CaptionLarge)
         .text_color(p.warn_text())
         .border_1()
         .border_color(p.warn.opacity(0.5))

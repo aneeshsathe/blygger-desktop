@@ -4,6 +4,7 @@
 //! `upload.rs`.
 
 use super::*;
+use crate::type_scale::UiText as _;
 
 #[cfg(test)]
 #[path = "writing_scale_tests.rs"]
@@ -367,7 +368,7 @@ impl MainView {
             .relative()
             .when_some(harbour, |d, (sea, _)| d.bg(sea).p(px(inset)))
             .font_family(body_font.clone())
-            .text_size(px(size))
+            .content_text(size)
             .line_height(relative(1.6))
             // --- composer --- the mention popup / spelling menu keys come first.
             .map(|d| self.composer_keys(d, cx))

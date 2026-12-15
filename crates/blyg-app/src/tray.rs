@@ -25,6 +25,7 @@
 //! A child module of `app`; hooks marked `// --- tray ---`.
 
 use crate::a11y::PadHitTarget as _;
+use crate::type_scale::{TextSize, UiText as _};
 use std::path::PathBuf;
 
 use blyg_core::state::TrayEntry;
@@ -257,7 +258,7 @@ impl Render for DraggedQuote {
             .rounded(px(6.))
             .bg(crate::theme_ext::drag_chip_ground())
             .text_color(gpui_kit::white())
-            .text_size(px(12.))
+            .ui_text(TextSize::Callout)
             .child(format!(
                 "{GLYPH} {}",
                 crate::vm::truncate_chars(&self.title, 40)
@@ -742,7 +743,7 @@ impl MainView {
                 .rule_t(&p)
                 .bg(p.bg)
                 .font_family(self.chrome())
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.ink)
                 .drag_over::<DraggedQuote>(move |s, _, _, _| s.bg(hl))
                 .on_drop(

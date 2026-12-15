@@ -20,6 +20,7 @@
 //! marked `// --- syndication ---`.
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use blyg_core::syndication::{self as synd, SyndicationEntry};
 use blyg_core::{ReadingItem, Status};
 
@@ -321,7 +322,7 @@ impl MainView {
             .flex_none()
             .px(px(8.))
             .py(px(2.))
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .font_weight(FontWeight::MEDIUM)
             .cursor_pointer()
             .text_color(p.ink)
@@ -344,7 +345,7 @@ impl MainView {
                 .gap(px(8.))
                 .py(px(5.))
                 .rule_t(&p)
-                .text_size(px(12.5))
+                .ui_text(TextSize::CalloutLarge)
                 .child(
                     div()
                         .flex_none()
@@ -387,7 +388,7 @@ impl MainView {
             crate::theme_ext::field_box(div(), &self.theme)
                 .px(px(10.))
                 .py(px(7.))
-                .text_size(px(13.))
+                .ui_text(TextSize::Body)
                 .child(el)
         };
         let body = div()
@@ -399,13 +400,13 @@ impl MainView {
                 div()
                     .mb(px(6.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(13.))
+                    .ui_text(TextSize::Body)
                     .child(format!("Copies elsewhere · “{}”", s.title)),
             )
             .child(
                 div()
                     .mb(px(8.))
-                    .text_size(px(12.))
+                    .ui_text(TextSize::Callout)
                     .line_height(relative(1.45))
                     .text_color(p.muted)
                     .child(SHEET_NOTE),
@@ -417,7 +418,7 @@ impl MainView {
                         .px(px(10.))
                         .py(px(6.))
                         .rounded(px(self.theme.corner(7.)))
-                        .text_size(px(12.))
+                        .ui_text(TextSize::Callout)
                         .bg(p.notice_bg)
                         .text_color(p.notice)
                         .child(NOT_SERVED_NOTE),
@@ -427,7 +428,7 @@ impl MainView {
                 d.child(
                     div()
                         .py(px(6.))
-                        .text_size(px(12.5))
+                        .ui_text(TextSize::CalloutLarge)
                         .italic()
                         .text_color(p.muted)
                         .child("None listed yet."),
@@ -460,7 +461,7 @@ impl MainView {
                 d.child(
                     div()
                         .mt(px(6.))
-                        .text_size(px(11.5))
+                        .ui_text(TextSize::Label)
                         .text_color(p.over_text())
                         .child(e),
                 )
@@ -468,7 +469,7 @@ impl MainView {
             .child(
                 div()
                     .mt(px(10.))
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .text_color(p.muted)
                     .child(crate::keymap::hint_owned(format!(
                         "https: addresses only · the version is the one the copy was made from \
@@ -548,7 +549,7 @@ impl MainView {
                 .items_center()
                 .gap(px(6.))
                 .font_family(self.chrome())
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.muted)
                 .tooltip(|_, cx| cx.new(|_| reading::Tip(ALSO_AT_TIP.to_string())).into())
                 .child(ALSO_AT)
@@ -635,7 +636,7 @@ impl MainView {
                 .px(px(8.))
                 .py(px(2.))
                 .rounded(px(5.))
-                .text_size(px(12.))
+                .ui_text(TextSize::Callout)
                 .when(ok, |d| {
                     d.cursor_pointer()
                         .text_color(p.accent_text())

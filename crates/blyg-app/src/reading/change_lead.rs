@@ -22,6 +22,7 @@ use gpui_kit::*;
 
 use super::vm::{self, Key};
 use crate::app::MainView;
+use crate::type_scale::{TextSize, UiText as _};
 
 /// Fetches running at once.
 pub const MAX_IN_FLIGHT: usize = 3;
@@ -185,7 +186,7 @@ impl MainView {
                 .flex_wrap()
                 .gap(px(4.))
                 .font_family(self.chrome())
-                .text_size(px(12.5))
+                .ui_text(TextSize::CalloutLarge)
                 .text_color(p.ink)
                 .child(div().font_weight(FontWeight::SEMIBOLD).child(v))
                 .child(

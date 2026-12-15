@@ -14,6 +14,7 @@ use crate::a11y::A11y as _;
 use crate::app::TITLEBAR_H;
 use crate::theme::Palette;
 use crate::theme_ext::Selected;
+use crate::type_scale::{TextSize, UiText as _};
 
 /// Whether the menu is open (one per app: there is one main window).
 #[derive(Default)]
@@ -61,7 +62,7 @@ pub fn button(p: Palette, cx: &App) -> AnyElement {
                 .px(px(9.))
                 .py(px(3.))
                 .rounded(px(4.))
-                .text_size(px(12.))
+                .ui_text(TextSize::Callout)
                 .text_color(p.ink)
                 .when(open, |d| d.selected_over(&p, p.bar, p.sel))
                 .hover(|s| s.bg(p.sel))
@@ -100,7 +101,7 @@ pub fn panel(p: Palette, window: &Window, cx: &App) -> Option<AnyElement> {
         .rounded(px(6.))
         .shadow_lg()
         .occlude()
-        .text_size(px(12.5))
+        .ui_text(TextSize::CalloutLarge)
         .on_mouse_down_out(|_, window, cx| set_open(false, window, cx))
         .child(list);
     Some(deferred(panel).with_priority(2).into_any_element())
@@ -118,7 +119,7 @@ fn add_menu(
             .px(px(12.))
             .pt(px(8.))
             .pb(px(2.))
-            .text_size(px(11.))
+            .ui_text(TextSize::Small)
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(p.muted)
             .child(menu.name.clone()),
