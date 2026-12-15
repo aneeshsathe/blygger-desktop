@@ -206,6 +206,9 @@ fn a_display_settings_change_reaches_the_window(cx: &mut TestAppContext) {
     use crate::a11y_display::{Changed, Display, force};
     let _off = force(Display::default());
     let (view, cx) = setup(cx, "theme = kumiko\n", None);
+    // In front: a window behind draws its theme's quiet palette (03:M-G).
+    cx.update(|w, _| w.activate_window());
+    frame(cx);
     view.read_with(cx, |v, _| {
         assert_eq!(v.theme.id, "kumiko");
         assert!(!v.palette.increased);

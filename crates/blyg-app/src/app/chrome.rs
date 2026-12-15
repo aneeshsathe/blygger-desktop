@@ -2,6 +2,7 @@
 //! status bar and toasts.
 
 use super::*;
+use crate::a11y::GrowHit as _;
 
 #[cfg(test)]
 #[path = "a11y_core_tests.rs"]
@@ -9,6 +10,9 @@ mod a11y_core_tests;
 #[cfg(test)]
 #[path = "announce_tests.rs"]
 mod announce_tests;
+#[cfg(test)]
+#[path = "inactive_window_tests.rs"]
+mod inactive_window_tests;
 #[cfg(test)]
 #[path = "reduce_motion_sites_tests.rs"]
 pub(crate) mod reduce_motion_sites_tests;
@@ -195,6 +199,29 @@ impl MainView {
         cx.notify();
     }
 
+    /// The theme this window draws in (HIG 03:M-G): the prefs' theme in
+    /// front, its quiet one behind (`theme_inactive.rs`), so every surface
+    /// that reads `palette` or `theme` follows.
+    pub(super) fn frame_theme(
+        prefs: &Prefs,
+        appearance: WindowAppearance,
+        window: &Window,
+        cx: &App,
+    ) -> (Arc<Theme>, Palette) {
+        let theme =
+            crate::theme::resolve(prefs, appearance, crate::theme_inactive::active(window), cx);
+        let palette = theme.palette;
+        (theme, palette)
+    }
+
+    /// The window came to the front or went behind: redraw in the theme's
+    /// own or its quiet palette. Whether it's now in front.
+    pub(super) fn follow_activation(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
+        self.apply_theme(window, cx);
+        cx.notify();
+        window.is_window_active()
+    }
+
     /// The title bar, with the active blyg as its title (on a Mac; Windows
     /// shows the title in its own title bar).
     pub(super) fn render_title_row(
@@ -320,6 +347,7 @@ impl MainView {
                 .child(
                     crate::a11y::button("problems.open", "Open the config file")
                         .flex_none()
+                        .hit_tall(18.5)
                         .cursor_pointer()
                         .hover(|s| s.text_color(p.ink))
                         .on_click(cx.listener(|this, _, _, cx| this.open_config_file_now(cx)))
@@ -328,6 +356,8 @@ impl MainView {
                 .child(
                     crate::a11y::button("problems.dismiss", "Dismiss the config problems")
                         .flex_none()
+                        .hit_slop(6.5, 18.5)
+                        .text_center()
                         .cursor_pointer()
                         .hover(|s| s.text_color(p.ink))
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -416,6 +446,7 @@ impl MainView {
                         "ToggleKind",
                     )
                     .cursor_pointer()
+                    .hit_tall(18.5)
                     .hover(|s| s.text_color(p.ink))
                     .on_click(cx.listener(|this, _, window, cx| this.toggle_kind_now(window, cx)))
                     .child(vm::kind_label(item.kind)),
@@ -463,6 +494,7 @@ impl MainView {
                     crate::a11y::button("status.sync", "Not connected: connect your blyg")
                         .debug_selector(|| "sync-status-connect".into())
                         .cursor_pointer()
+                        .hit_tall(18.5)
                         .hover(|s| s.text_color(p.ink).underline())
                         .tooltip(|_, cx| {
                             cx.new(|_| reading::Tip("Connect your blyg…".into())).into()
@@ -492,6 +524,7 @@ impl MainView {
                 crate::a11y::button("status.conflict", "Sync conflict: resolve…")
                     .text_color(self.palette.on_status_text(self.palette.over))
                     .cursor_pointer()
+                    .hit_tall(18.5)
                     .hover(|d| d.underline())
                     .child("sync conflict · resolve…")
                     .tooltip(|_, cx| {

@@ -2,6 +2,7 @@
 //! AI palette), the consent sheet (the Publish/Delete sheets' chrome) and
 //! the Manage extensions sheet.
 
+use crate::a11y::GrowHit as _;
 use blyg_ext::protocol::CommandResult;
 use blyg_ext::{CONSENT_CAVEAT, Capability, ConsentReply, ExtError, ExtState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -1084,6 +1085,7 @@ impl MainView {
                         )
                         .debug_selector(move || format!("ext-vault-remove-{i}"))
                         .flex_none()
+                        .hit_tall(18.5)
                         .text_size(px(11.5))
                         .text_color(p.muted)
                         .cursor_pointer()

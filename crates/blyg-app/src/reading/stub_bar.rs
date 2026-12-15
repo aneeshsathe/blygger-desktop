@@ -12,6 +12,7 @@
 //! nested quote, or while the preview is behind the draft, offers nothing
 //! ([`pick_passage`]). The text logic is `blyg_render::stub_quote`.
 
+use crate::a11y::GrowHit as _;
 use blyg_render::stub_quote::{
     StubQuoteForm, add_whole_stub_quote, passage_count, quote_count, stub_hint, stub_quote_form,
     with_stub_quote, with_stub_quote_nth,
@@ -281,6 +282,7 @@ impl MainView {
             crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), label)
                 .debug_selector(move || id.into())
                 .cursor_pointer()
+                .hit_tall(16.)
                 .text_color(stub_line_color(StubLine::Action, &p))
                 .hover(|s| s.underline())
                 .child(label)
@@ -296,7 +298,7 @@ impl MainView {
             .flex_wrap()
             .items_center()
             .gap_x(px(8.))
-            .gap_y(px(2.))
+            .gap_y(px(4.)) // what two wrapped links grow by
             // The whole width, so the hint wraps instead of running under
             // the preview.
             .child(div().w_full().text_color(p.muted).child(hint));

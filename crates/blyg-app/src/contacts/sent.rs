@@ -305,6 +305,10 @@ impl MainView {
                                 )
                                 .min_w_0()
                                 .truncate()
+                                // Down only: the post link is right above.
+                                .min_h(px(crate::a11y::MIN_HIT))
+                                .pb(px(1.5))
+                                .mb(px(-1.5))
                                 .cursor_pointer()
                                 .hover(|d| d.text_color(p.accent_text()))
                                 .on_click(move |_, _, cx| cx.open_url(&target))

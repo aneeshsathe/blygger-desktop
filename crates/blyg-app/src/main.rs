@@ -83,6 +83,7 @@ mod test_wait;
 mod text_floor_tests;
 mod theme;
 mod theme_ext; // --- themes --- (chrome surfaces: sheets, popovers, fields)
+mod theme_inactive; // HIG 03:M-G: an inactive window's quiet palette
 mod title_marks; // --- title marks --- (studio 0.80)
 mod update;
 mod vm;

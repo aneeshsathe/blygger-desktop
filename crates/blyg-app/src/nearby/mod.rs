@@ -30,6 +30,7 @@
 
 pub mod engine;
 
+use crate::a11y::HitTarget as _;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -1460,7 +1461,7 @@ impl MainView {
                                 .child(
                                     crate::a11y::button("nearby.close", "Close Nearby")
                                         .debug_selector(|| "nearby-close".into())
-                                        .px(px(4.))
+                                        .min_hit_target(15., 15.)
                                         .cursor_pointer()
                                         .hover(|h| h.text_color(p.ink))
                                         .child("×")

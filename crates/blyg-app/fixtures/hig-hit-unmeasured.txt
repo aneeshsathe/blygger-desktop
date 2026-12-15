@@ -1,0 +1,57 @@
+# `a11y::` controls no demo scene or state of the hit-target walk draws
+# (`crates/blyg-app/src/hig_visual_tests/hit_walk_tests.rs`), each with the
+# reason it isn't measured there. Prefer drawing one in
+# `crates/blyg-app/src/app/hig_hit_states_tests.rs` over a line here.
+# `<file> <fn> <id as written> | <reason>`
+ai/view.rs save_chip ax_id(id) | as `named_chip`
+browser/automation/mod.rs render_macro_preview "macro.cancel" | a `sheet_key_in` key: measured on "macro.post"
+browser/automation/mod.rs render_macro_preview "macro.continue" | a `sheet_key_in` key: measured on "macro.post"
+composer/assist.rs render_menu ("spell.item",i) | needs the OS's spell checker: a menu row, text and 6 pt of padding
+composer/picker.rs tab_chip ax_id(&id) | `chip_look`, as the source chips, which are measured
+composer/picker.rs tab_rows crate::a11y::keyed("picker.ext-row",r.id.clone()) | needs an extension that gives quotes: a row, text and 8 pt of padding
+contacts/sheet.rs render_contacts_sheet SharedString::from(format!("contact.row-{}",c.id)) | not a target itself: its parts are, and they are measured
+dictionary.rs render_dictionary_sheet crate::a11y::keyed("dictionary.word",w.clone()) | not a target itself: its parts are, and they are measured
+extensions/auto_crosspost.rs render_auto_crosspost ("auto-crosspost.site",n) | needs an extension that cross-posts: a chip, text and 4 pt of padding and a border
+extensions/library.rs ext_picker_chip "pick.src-notes" | needs a running extension: measured by `the_notes_librarys_targets_are_20_pt` (extensions/tests.rs)
+extensions/library.rs ext_picker_rows ("pick.note",i) | needs a running extension: a row, text and 8 pt of padding
+extensions/library.rs render_ext_lib_empty "lib.choose" | 22 pt high (`ext_lib_chip`)
+extensions/library.rs render_ext_lib_empty "lib.vault-allow" | 22 pt high (`ext_lib_chip`)
+extensions/library.rs render_ext_library "lib.back" | 22 pt high (`chip_style` in this fn)
+extensions/library.rs render_ext_library "lib.crumb-top" | needs a running extension: measured by `the_notes_librarys_targets_are_20_pt` (extensions/tests.rs)
+extensions/library.rs render_ext_library ("lib.crumb",i) | needs a running extension: measured by `the_notes_librarys_targets_are_20_pt` (extensions/tests.rs)
+extensions/library.rs render_ext_library SharedString::from(id.replacen('-',".",1)) | needs a running extension: measured by `the_notes_librarys_targets_are_20_pt` (extensions/tests.rs)
+extensions/library.rs render_ext_library id | needs a running extension: measured by `the_notes_librarys_targets_are_20_pt` (extensions/tests.rs)
+extensions/library.rs render_ext_tabs SharedString::from(id.replacen('-',".",1)) | 22 pt high
+extensions/library.rs render_ext_vault_switcher "lib.vault-add" | needs a running extension: measured by `the_notes_librarys_targets_are_20_pt` (extensions/tests.rs)
+extensions/library.rs render_ext_vault_switcher "lib.vault-remove" | needs a running extension: measured by `the_notes_librarys_targets_are_20_pt` (extensions/tests.rs)
+extensions/library.rs render_ext_vault_switcher SharedString::from(format!("lib.vault-{id}")) | needs a running extension: measured by `the_notes_librarys_targets_are_20_pt` (extensions/tests.rs)
+extensions/reading_slots.rs render_slots_rows ("slot.row",i) | needs a running extension: a row, text and 12 pt of padding
+extensions/reading_slots.rs render_slots_shown "slot.copy" | needs a running extension: a chip, text and 6 pt of padding
+extensions/reading_slots.rs slots_more_chip "slot.more" | needs a running extension: a chip, text and 6 pt of padding
+extensions/sheets.rs ext_chip SharedString::from(id.replacen('-',".",1)) | a chip, 11.5 pt text (18.5 pt) with 2 pt of padding and a border
+nearby/mod.rs render_nearby_rail SharedString::from(format!("nearby.row-{}",s.id)) | needs a vault on disk (nearby/tests.rs): a two-line row
+platform.rs key_button id | Windows only: macOS draws the other branch, a hint VoiceOver presses
+reading/agentic.rs render_agentic_regenerate "agentic.regenerate" | a `chip_on` chip, 26.5 pt high: measured on the post's actions
+reading/agentic_writer.rs render_agentic_writer_setting SharedString::from(format!("settings.agentic-writer-gap-{h}")) | a settings chip: measured on the settings page's others
+reading/agentic_writer.rs render_agentic_writer_setting SharedString::from(format!("settings.agentic-writer-provider-{name}")) | a settings chip: measured on the settings page's others
+reading/catchup.rs render_catch_up_summary "catchup.ai-settings" | a `chip_on` chip, 26.5 pt high: measured on the post's actions
+reading/list.rs render_post_actions id #2 | a `chip_disabled_on` chip, as high as `chip_on`
+reading/mentions.rs render_mention_row crate::a11y::keyed("responses.row",&r.id) | not a target itself: its parts are, and they are measured
+reading/neighbourhood_view.rs render_lineage_map crate::a11y::keyed("lineage.map-node",format_args!("{}{}",n.origin,n.id),) | sized from its radius, 26 pt and more
+reading/opml.rs render_opml_sheet "opml.retry" | a `key_hint_on` key: measured on "opml.done"
+reading/site_view.rs render_site_pane "site-view.shield" | 24 pt high (`browser::chrome_style`)
+reading/site_view.rs render_site_pane id | 24 pt high (`browser::chrome_style`)
+reading/stub_bar.rs render_stub_bar "stub.only" | drawn once a passage is chosen: text, 8 pt of padding and a border
+reading/versions.rs render_own_versions "versions.own-discard" | a `chip_on` chip, 26.5 pt high: measured on the post's actions
+reading/versions.rs render_own_versions "versions.own-fork" #2 | a `chip_on` chip, 26.5 pt high: measured on the post's actions
+syndication_ui.rs render_record_copy "browser.record-copy" | needs a page in the browser pane: 12 pt text (19.5 pt) and 4 pt of padding
+upkeep/housekeeping.rs render_refs_blocked SharedString::from(format!("refs.mark-{i}")) | an `upkeep_chip_style` chip, 24.5 pt high: measured on the others in upkeep
+upkeep/housekeeping.rs render_refs_bulk "refs.bulk-mark" | an `upkeep_chip_style` chip, 24.5 pt high: measured on the others in upkeep
+upkeep/housekeeping.rs render_refs_bulk "refs.bulk-notice" | an `upkeep_chip_style` chip, 24.5 pt high: measured on the others in upkeep
+upkeep/housekeeping.rs render_refs_confirm "refs.confirm-no" | an `upkeep_chip_style` chip, 24.5 pt high: measured on the others in upkeep
+upkeep/housekeeping.rs render_refs_confirm "refs.confirm-yes" | an `upkeep_chip_style` chip, 24.5 pt high: measured on the others in upkeep
+upkeep/signals.rs render_signals_sheet "signals.more" | an `upkeep_chip_style` chip, 24.5 pt high: measured on the others in upkeep
+upkeep/stale.rs render_stale_row "stale.refresh" | an `upkeep_chip_style` chip, 24.5 pt high: measured on the others in upkeep
+upkeep/stale.rs render_stale_sheet "stale.refresh-all" | an `upkeep_chip_style` chip, 24.5 pt high: measured on the others in upkeep
+windows_menu.rs add_menu ("windows_menu.item",*n) | Windows only: a menu row, text and 8 pt of padding
+windows_menu.rs button "windows_menu.open" | Windows only: 12 pt text (19.5 pt) and 6 pt of padding

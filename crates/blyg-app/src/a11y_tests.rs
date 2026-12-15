@@ -727,3 +727,65 @@ fn a_masked_field_is_named_and_never_gives_its_value(cx: &mut TestAppContext) {
     let _ = field(&t, "API key");
     assert!(!t.to_string().contains(SECRET), "the key leaked: {t:#}");
 }
+
+/// Two lines of text controls and a narrow one, plain or grown.
+struct Grown(bool);
+
+impl Render for Grown {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        use crate::a11y::GrowHit as _;
+        use gpui_kit::prelude::FluentBuilder as _;
+        let on = self.0;
+        div()
+            .flex()
+            .flex_col()
+            .items_start()
+            .p(px(30.))
+            .gap(px(6.))
+            .text_size(px(11.5))
+            .child(
+                a11y::link("grown.tall", "Open the post")
+                    .debug_selector(|| "grown-tall".into())
+                    .when(on, |d| d.hit_tall(18.5))
+                    .child(div().debug_selector(|| "grown-words".into()).child("Open")),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap(px(6.))
+                    .child(
+                        a11y::link("grown.slop", "3 days ago")
+                            .debug_selector(|| "grown-slop".into())
+                            .when(on, |d| d.hit_slop(5., 18.5))
+                            .child(div().debug_selector(|| "grown-date".into()).child("3d")),
+                    )
+                    .child(div().debug_selector(|| "grown-next".into()).child("thread")),
+            )
+    }
+}
+
+/// HIG 03:M-C: `hit_tall` and `hit_slop` bring a line of text to 20 pt
+/// each way, and neither its words nor its neighbours move.
+#[gpui_kit::test]
+fn growing_a_text_control_moves_nothing(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let (view, cx) = cx.add_window_view(|_, _| Grown(false));
+    cx.run_until_parked();
+    const STAY: [&str; 3] = ["grown-words", "grown-date", "grown-next"];
+    let before = STAY.map(|s| cx.debug_bounds(s).expect("drawn"));
+    let plain = cx.debug_bounds("grown-slop").expect("drawn").size;
+    assert!(
+        plain.width < px(20.) && plain.height < px(20.),
+        "the plain one is too small to start with: {plain:?}"
+    );
+    view.update(cx, |v, cx| {
+        v.0 = true;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    for s in ["grown-tall", "grown-slop"] {
+        let b = cx.debug_bounds(s).expect("drawn").size;
+        assert!(b.width >= px(20.) && b.height >= px(20.), "{s}: {b:?}");
+    }
+    assert_eq!(STAY.map(|s| cx.debug_bounds(s).expect("drawn")), before);
+}

@@ -1564,7 +1564,9 @@ impl MainView {
                 .items_center()
                 .gap(px(3.))
                 .pr(px(4.))
-                .h(px(16.))
+                // Drawn 16 tall; the hover ground is the 20 pt target.
+                .h(px(crate::a11y::MIN_HIT))
+                .my(px(-2.))
                 .rounded(px(5.))
                 .cursor_pointer()
                 .hover(|s| s.bg(p.sel))

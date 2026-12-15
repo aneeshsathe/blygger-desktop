@@ -18,6 +18,7 @@
 //! Not done here: an unheld target's opening read live from its blyg, as
 //! studio does when the card shows (a network read per card).
 
+use crate::a11y::GrowHit as _;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -173,6 +174,7 @@ impl MainView {
                     .text_size(px(11.5))
                     .text_color(p.muted)
                     .cursor_pointer()
+                    .hit_tall(18.5)
                     .hover(|s| s.text_color(p.accent_text()))
                     .tooltip(|_, cx| {
                         cx.new(|_| super::Tip("Open what this answers".into()))

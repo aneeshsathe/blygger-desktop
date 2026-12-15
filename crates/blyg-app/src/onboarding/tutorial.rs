@@ -10,6 +10,7 @@
 //! get a canned provider meanwhile, so no AI is ever called, and the browser
 //! step shows a blank sample page, so no web page is loaded.
 
+use crate::a11y::GrowHit as _;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -2209,6 +2210,7 @@ impl MainView {
                             .flex_none()
                             .whitespace_nowrap()
                             .cursor_pointer()
+                            .hit_tall(17.)
                             .hover(|s| s.text_color(p.ink))
                             .child("End tour ✕")
                             .on_click(

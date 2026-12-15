@@ -2,6 +2,7 @@
 //! only, spec §8.4), and your own post's full private history (⌘Y) with
 //! restore and a type-to-confirm pin.
 
+use crate::a11y::GrowHit as _;
 use blyg_core::{LocalId, Version};
 use gpui_kit::base::input::{Escape, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -113,6 +114,7 @@ impl MainView {
                         .aria_expanded(o.dropdown)
                         .relative()
                         .px(px(8.))
+                        .hit_tall(18.)
                         .cursor_pointer()
                         .text_color(if pm.pinned { pin_color } else { p.accent })
                         .on_click(cx.listener(|this, _, _, cx| {

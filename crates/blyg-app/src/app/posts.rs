@@ -26,6 +26,12 @@ mod optimistic_tests;
 #[path = "hig_restoration_tests.rs"]
 mod hig_restoration_tests;
 
+// The states the hit-target walk plays beside the demo scenes: here for
+// the private fields they set.
+#[cfg(test)]
+#[path = "hig_hit_states_tests.rs"]
+mod hig_hit_states_tests;
+
 impl MainView {
     pub(super) fn requery(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settle_search(window, cx);
