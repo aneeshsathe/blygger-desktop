@@ -1549,15 +1549,16 @@ impl MainView {
             return None;
         }
         let p = self.palette.on_page();
-        let (tip, words) = glyph.tip_and_words();
+        let tip = glyph.tip_and_words().0;
+        // --- a11y images --- whose it is, and its counts by kind, in
+        // words (A8): a list draws one per post.
+        let name = glyph.name(&vm::post_title(r));
         let (origin, id) = (r.origin.clone(), r.remote_id.clone());
         let painter = glyph_painter(glyph, &p);
         let ax_id = crate::a11y::keyed("lineage.glyph", format_args!("{origin}-{id}"));
         Some(
-            crate::a11y::button(ax_id, "Lineage")
+            crate::a11y::button(ax_id, name)
                 .shortcut_of("ShowLineage")
-                // --- a11y images --- its counts by kind, in words (A8).
-                .aria_description(words)
                 .debug_selector(|| "lineage-glyph".into())
                 .flex()
                 .items_center()

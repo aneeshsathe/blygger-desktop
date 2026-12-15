@@ -818,7 +818,7 @@ impl MainView {
         // --- a11y --- a row named by who and when, the j/k one the
         // keyboard's (HIG 01:A3).
         let ax_id = entry_id(e);
-        crate::a11y::row(ax_id, name.clone(), selected)
+        crate::a11y::row(ax_id, crate::a11y::spoken(name.clone()), selected)
             // Not a list box's option: it holds words and links (R6).
             .role(Role::ListItem)
             .aria_description(e.link_words())

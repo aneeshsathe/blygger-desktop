@@ -1868,7 +1868,7 @@ impl MainView {
                         .flex()
                         .flex_col()
                         .child(
-                            crate::a11y::dialog("ai.sheet", title)
+                            crate::a11y::dialog("ai.sheet", crate::a11y::spoken(title))
                                 .map(|d| crate::a11y::keeps_tab(d, &self.tab.ai)) // --- tab order ---
                                 .occlude()
                                 .min_h_0()
@@ -2023,9 +2023,10 @@ impl MainView {
                 let on = row.enabled;
                 controls = controls.when(installed || on, |d| {
                     d.child(
-                        chip(
+                        named_chip(
                             &self.theme,
                             format!("ai-toggle-{name}"),
+                            format!("Switch {} {}", if on { "off" } else { "on" }, kind.label()),
                             if on { "Switch off" } else { "Switch on" },
                             false,
                         )
@@ -2045,9 +2046,14 @@ impl MainView {
                             }),
                     )
                     .child(
-                        chip(
+                        named_chip(
                             &self.theme,
                             format!("ai-remove-{name}"),
+                            if kind == ProviderKind::ChatgptAccount {
+                                "Sign out of ChatGPT".to_string()
+                            } else {
+                                format!("Remove {}", kind.label())
+                            },
                             if kind == ProviderKind::ChatgptAccount {
                                 "Sign out"
                             } else {
@@ -2064,6 +2070,7 @@ impl MainView {
                         .children(save_chip(
                             &self.theme,
                             "ai-save-anthropic",
+                            "Save the Anthropic key",
                             cx.listener(|this, _, window, cx| {
                                 this.ai_save_key(ProviderKind::AnthropicApi, window, cx)
                             }),
@@ -2073,6 +2080,7 @@ impl MainView {
                         .children(save_chip(
                             &self.theme,
                             "ai-save-openai",
+                            "Save the OpenAI key",
                             cx.listener(|this, _, window, cx| {
                                 this.ai_save_key(ProviderKind::OpenaiApi, window, cx)
                             }),
@@ -2083,6 +2091,7 @@ impl MainView {
                         .children(save_chip(
                             &self.theme,
                             "ai-save-cloudflare",
+                            "Save the Cloudflare account",
                             cx.listener(|this, _, window, cx| this.ai_save_cloudflare(window, cx)),
                         )),
                     ProviderKind::ChatgptAccount => {
@@ -2132,7 +2141,7 @@ impl MainView {
                     named_chip(
                         &self.theme,
                         format!("ai-use-{name}"),
-                        "Use for generating",
+                        format!("Use {} for generating", kind.label()),
                         crate::keymap::hint("Use for ⌘G"),
                         false,
                     )
@@ -2232,6 +2241,7 @@ impl MainView {
                     .children(save_chip(
                         &self.theme,
                         "ai-save-model",
+                        "Save the model",
                         cx.listener(|this, _, window, cx| this.ai_save_model(window, cx)),
                     )),
             )
@@ -2264,10 +2274,12 @@ impl MainView {
 fn save_chip(
     t: &crate::theme::Theme,
     id: &'static str,
+    // What it saves: each field has one.
+    name: &'static str,
     save: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Option<Stateful<Div>> {
     cfg!(target_os = "windows").then(|| {
-        crate::a11y::button(ax_id(id), "Save")
+        crate::a11y::button(ax_id(id), name)
             .map(|d| chip_style(d, t, "Save", false))
             .on_click(save)
     })
@@ -2311,11 +2323,12 @@ fn chip(
     crate::a11y::button(ax_id(id), label).map(|d| chip_style(d, t, label, primary))
 }
 
-/// A button chip whose label says its key too: named without it.
+/// A button chip named more fully than it's drawn: without the key its
+/// label says, or with which of its kind it is.
 fn named_chip(
     t: &crate::theme::Theme,
     id: impl Into<SharedString>,
-    name: &'static str,
+    name: impl Into<SharedString>,
     label: &'static str,
     primary: bool,
 ) -> Stateful<Div> {

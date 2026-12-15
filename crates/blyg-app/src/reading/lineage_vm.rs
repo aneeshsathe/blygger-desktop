@@ -131,6 +131,12 @@ pub struct Glyph {
     pub down: Kinds,
 }
 
+/// A part of a lineage line ("⑂ forked from", " v3 📌") as it is said: a
+/// pin in words, the marks left out.
+pub fn lineage_said(part: &str) -> gpui_kit::SharedString {
+    crate::a11y::spoken(part.replace('📌', "pinned"))
+}
+
 impl Glyph {
     /// From this Mac's edges, with the node's counts over them when it
     /// serves them.
@@ -168,9 +174,18 @@ impl Glyph {
         self.tip_and_words().1
     }
 
+    /// The glyph's name to a screen reader: whose lineage, and
+    /// [`Glyph::words`] ("Lineage of Tide tables: draws on 1: 1 reply").
+    pub fn name(&self, title: &str) -> String {
+        format!(
+            "Lineage of {}: {}",
+            crate::a11y::brief(title),
+            self.words().replacen("Draws on", "draws on", 1)
+        )
+    }
+
     /// The tooltip (the counts by kind, each side in words, then the key)
-    /// and [`Glyph::words`], from one reading of the sides (a row draws
-    /// both).
+    /// and [`Glyph::words`], from one reading of the sides.
     pub fn tip_and_words(&self) -> (String, String) {
         let mut sides = self.sides();
         let words = if sides.is_empty() {

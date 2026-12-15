@@ -166,7 +166,7 @@ impl MainView {
                     // --- a11y --- a link to what it answers.
                     crate::a11y::link(
                         SharedString::from(format!("reading.{}", link_sel.clone())),
-                        text.clone(),
+                        crate::a11y::spoken(text.clone()),
                     )
                     .aria_description("Open what this answers")
                     .debug_selector(move || link_sel.clone())

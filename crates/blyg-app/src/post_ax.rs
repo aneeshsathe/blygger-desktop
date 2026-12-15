@@ -39,19 +39,11 @@ use gpui_kit::{
     div,
 };
 
+use crate::a11y::HEADING;
 use crate::app::studio::webview::{self, Nav, SurfaceEvent};
 
 /// The Reader says its post through GPUI (see the module docs).
 pub const MIRRORED: bool = cfg!(target_os = "macos");
-
-/// A heading's role. accesskit_macos gives [`Role::Heading`] the AX role
-/// `Heading`, which isn't one; VoiceOver's headings are `AXHeading`, which
-/// it gives only [`Role::DocSubtitle`] (0.27.3, `node.rs`).
-pub const HEADING: Role = if cfg!(target_os = "macos") {
-    Role::DocSubtitle
-} else {
-    Role::Heading
-};
 
 /// What a picture with no description says.
 pub const NO_ALT: &str = "Image without a description";
