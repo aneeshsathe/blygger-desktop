@@ -100,6 +100,11 @@ const WALK: [&[&str]; 3] = [
 const SAME_PLACE: &[(&str, &str)] = &[
     ("stream.author", "opens that blyg's profile"),
     ("stream.quote-origin", "opens that blyg's profile"),
+    (
+        "stream.quote",
+        "named by the words it quotes: two posts can quote the same ones \
+         (two quotes by one author: `reading/a11y_body_tests.rs`)",
+    ),
     ("responses.profile", "opens that blyg's profile"),
     (
         "pf.row",
@@ -112,6 +117,14 @@ const SAME_PLACE: &[(&str, &str)] = &[
     (
         "posts.row",
         "a row is named by its post, and two posts can share a title",
+    ),
+    (
+        "reading.text",
+        "a link in a post's text: the author's words, which two posts can share",
+    ),
+    (
+        "reading.article-part",
+        "a link in a post's text: the author's words, as they wrote them twice",
     ),
 ];
 
@@ -272,9 +285,6 @@ fn the_stream_scenes_names_are_words(cx: &mut TestAppContext) {
 }
 
 /// Every demo scene that needs no real blyg.
-///
-/// One known miss: "Quoted from Lin" on two quote boxes of a page
-/// (`stream.quote`, in rd-stream-quote), which doesn't say which post.
 #[gpui_kit::test]
 #[ignore = "plays every scene, minutes: run by hand after adding a scene"]
 fn every_demo_scenes_names_are_words(cx: &mut TestAppContext) {

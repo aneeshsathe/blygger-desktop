@@ -233,6 +233,13 @@ impl MainView {
             })
     }
 
+    /// --- a11y --- A screen reader asked for row `ix` (`ax_reveal`).
+    pub(crate) fn reveal_posts_row(&mut self, ix: usize, cx: &mut Context<Self>) {
+        let count = self.list.results().len();
+        crate::ax_reveal::in_uniform(&self.list_scroll, ix, count);
+        cx.notify();
+    }
+
     pub(super) fn render_row(
         &self,
         ix: usize,
@@ -309,6 +316,12 @@ impl MainView {
                     .h(px(1.))
                     .bg(self.palette.side_line),
             )
+        })
+        .map(|row| {
+            let reveal = gpui_kit::accesskit::Action::ScrollIntoView;
+            reading::on_ax(row, reveal, cx, move |this, _, cx| {
+                this.reveal_posts_row(ix, cx)
+            })
         })
         .map(|row| crate::ornament::row(&self.theme, row, selected))
         .on_click(cx.listener(move |this, _, window, cx| this.open(&id, window, cx)))

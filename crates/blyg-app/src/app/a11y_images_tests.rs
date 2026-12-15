@@ -309,7 +309,7 @@ mod windows {
         });
         settle(cx);
         let t = ax_tree(cx);
-        let rows = ax_under(&t, "stream.list", "ListBoxOption");
+        let rows = ax_under(&t, "stream.list", "ListItem");
         assert!(!rows.is_empty());
         assert!(
             rows.iter().any(|(_, r)| {

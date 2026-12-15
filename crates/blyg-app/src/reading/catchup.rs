@@ -20,13 +20,15 @@ use blyg_ai::{CancelFlag, Provider};
 use blyg_core::catchup::{self, Conversation, Words};
 use blyg_core::post_key;
 use blyg_render::Block;
+use gpui_kit::accesskit::Action;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::RSheet;
 use super::lineage::rel_color;
+use super::{RSheet, on_ax};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
+use crate::post_ax;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _};
 
@@ -80,6 +82,18 @@ pub struct Sheet {
     pub summary: Summary,
     /// The running summary's cancel flag.
     pub cancel: Option<CancelFlag>,
+}
+
+/// --- a11y --- An entry's node: keyed by its post.
+pub(crate) fn entry_id(e: &catchup::Entry) -> ElementId {
+    match &e.peer {
+        blyg_core::lineage::Peer::Post { origin, id } => {
+            crate::a11y::keyed("catchup.entry", format_args!("{origin}{id}"))
+        }
+        blyg_core::lineage::Peer::Url(u) | blyg_core::lineage::Peer::Bare(u) => {
+            crate::a11y::keyed("catchup.entry", u)
+        }
+    }
 }
 
 fn blocks_of(c: &Conversation) -> Vec<Option<Rc<Vec<Block>>>> {
@@ -572,6 +586,13 @@ impl MainView {
                 .into_any_element()
         } else {
             // --- a11y --- a list box of the conversation's posts.
+            let on = self.studio.reader.ax.on;
+            let tall = if on {
+                crate::ax_reveal::tall(&s.list)
+            } else {
+                Vec::new()
+            };
+            let check = on.then(|| crate::ax_reveal::check(&s.list, tall.clone(), cx.entity_id()));
             crate::a11y::list("catchup.list", "Conversation")
                 .w_full()
                 .h(px(LIST_H))
@@ -580,11 +601,14 @@ impl MainView {
                 .child(
                     list(
                         s.list.clone(),
-                        cx.processor(|this, ix: usize, _, cx| this.render_catch_up_entry(ix, cx)),
+                        cx.processor(move |this, ix: usize, _, cx| {
+                            this.render_catch_up_entry(ix, tall.contains(&ix), cx)
+                        }),
                     )
                     .w_full()
                     .h(px(LIST_H)),
                 )
+                .children(check)
                 .into_any_element()
         };
         // In the tree, so the list's cursor row can be the keyboard's.
@@ -668,7 +692,20 @@ impl MainView {
         )
     }
 
-    fn render_catch_up_entry(&mut self, ix: usize, cx: &mut Context<Self>) -> AnyElement {
+    /// --- a11y --- A screen reader asked for entry `ix` (`ax_reveal`).
+    pub(crate) fn reveal_catch_up_entry(&mut self, ix: usize, cx: &mut Context<Self>) {
+        if let Some(s) = self.catch_up_mut() {
+            crate::ax_reveal::in_list(&s.list, ix);
+        }
+        cx.notify();
+    }
+
+    fn render_catch_up_entry(
+        &mut self,
+        ix: usize,
+        tall: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let Some(RSheet::CatchUp(s)) = self.reading.sheet.as_ref() else {
             return div().into_any_element();
         };
@@ -725,8 +762,18 @@ impl MainView {
                         .child("not held here"),
                 )
             });
+        // --- a11y --- words that aren't a post's blocks, said as drawn.
+        let on = self.studio.reader.ax.on;
+        let ax_row = on.then(|| crate::ax_reveal::Row::new(&s.list, ix));
+        let says = |n: usize, t: &str| {
+            let node = post_ax::Node::<()>::Text(t.to_string().into());
+            let id = crate::a11y::keyed("catchup.words", format_args!("{ix}-{n}"));
+            on.then(|| post_ax::element(id, &node).inset_0())
+        };
         let muted = |t: String| {
             div()
+                .relative()
+                .children(says(0, &t))
                 .mt(px(4.))
                 .ui_text(TextSize::CalloutLarge)
                 .text_color(p.muted)
@@ -737,12 +784,15 @@ impl MainView {
         {
             (_, Some(blocks), Some(post)) => {
                 let post = post.clone();
-                let mut n = 0;
-                self.render_blocks(&blocks, &post, &mut n, cx)
+                let mut drawn = self.drawn(format_args!("catchup-{ix}"), &post);
+                drawn.row = ax_row.clone();
+                self.render_blocks(&blocks, &post, &mut drawn, cx)
             }
             (Words::Own(_), _, _) => vec![muted("(no text)".into())],
             (Words::Cited(x), _, _) => vec![
                 div()
+                    .relative()
+                    .children(says(1, &format!("Quote: {}", x.trim())))
                     .mt(px(4.))
                     .pl(px(8.))
                     .border_l_2()
@@ -771,15 +821,26 @@ impl MainView {
         let count = s.convo.entries.len();
         // --- a11y --- a row named by who and when, the j/k one the
         // keyboard's (HIG 01:A3).
-        let ax_id = match &e.peer {
-            blyg_core::lineage::Peer::Post { origin, id } => {
-                crate::a11y::keyed("catchup.entry", format_args!("{origin}{id}"))
-            }
-            blyg_core::lineage::Peer::Url(u) | blyg_core::lineage::Peer::Bare(u) => {
-                crate::a11y::keyed("catchup.entry", u)
-            }
-        };
+        let ax_id = entry_id(e);
         crate::a11y::row(ax_id, crate::a11y::spoken(name.clone()), selected)
+            // Not a list box's option: it holds words and links (R6).
+            .role(Role::ListItem)
+            .aria_description(e.link_words())
+            .map(|d| {
+                on_ax(d, Action::ScrollIntoView, cx, move |this, _, cx| {
+                    this.reveal_catch_up_entry(ix, cx)
+                })
+            })
+            // A press selects it, and opens it once it is, as ⏎ does.
+            .map(|d| {
+                on_ax(d, Action::Click, cx, move |this, window, cx| {
+                    let Some(s) = this.catch_up_mut() else { return };
+                    if std::mem::replace(&mut s.sel, ix) == ix {
+                        this.catch_up_open_selected(window, cx);
+                    }
+                    cx.notify();
+                })
+            })
             .in_set(ix, count)
             .keyboard_cursor(selected)
             .debug_selector(move || format!("catchup-entry-{ix}"))
@@ -815,6 +876,7 @@ impl MainView {
                 }
                 cx.notify();
             }))
-            .into_any_element()
+            .children(ax_row.as_ref().map(|row| row.mark()))
+            .map(|row| self.with_end(row, ax_row.filter(|_| tall), &format!("catchup-{ix}"), cx))
     }
 }

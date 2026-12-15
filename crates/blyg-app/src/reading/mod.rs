@@ -19,7 +19,15 @@
 //!   the reader's actions on a ring (`lineage.rs`, model in `lineage_vm.rs`).
 
 #[cfg(test)]
+mod a11y_body_tests;
+#[cfg(test)]
+mod a11y_press_tests;
+#[cfg(test)]
 mod a11y_reading_tests;
+#[cfg(test)]
+mod a11y_walk_tests;
+#[cfg(test)]
+pub(crate) mod ax_sent;
 // --- agentic feed --- studio 0.69's edition in the Agentic feed tab.
 pub(crate) mod agentic;
 #[cfg(test)]
@@ -244,15 +252,22 @@ pub(crate) fn ax_post(name: &'static str, key: &Key) -> ElementId {
 /// fallback is a click at the row's centre, which can land on a link or a
 /// quote inside it, or off a list scrolled half out of view.
 pub(crate) fn on_ax<E: StatefulInteractiveElement>(
-    d: E,
+    #[cfg_attr(
+        not(test),
+        expect(unused_mut, reason = "a test reads the element's id")
+    )]
+    mut d: E,
     action: gpui_kit::accesskit::Action,
     cx: &Context<MainView>,
     f: impl Fn(&mut MainView, &mut Window, &mut Context<MainView>) + 'static,
 ) -> E {
     let view = cx.entity().downgrade();
-    d.on_a11y_action(action, move |_, window, cx| {
+    let run = move |window: &mut Window, cx: &mut gpui_kit::App| {
         view.update(cx, |this, cx| f(this, window, cx)).ok();
-    })
+    };
+    #[cfg(test)]
+    let run = ax_sent::keep(d.interactivity().element_id.as_ref(), action, run);
+    d.on_a11y_action(action, move |_, window, cx| run(window, cx))
 }
 
 /// Something fetched from the server on demand.
