@@ -257,6 +257,7 @@ impl MainView {
             .when(!cfg!(target_os = "windows"), |d| {
                 d.window_control_area(WindowControlArea::Drag)
             })
+            .debug_selector(|| "titlebar".into())
             .h(px(TITLEBAR_H))
             .flex_none()
             .relative()
@@ -426,6 +427,7 @@ impl MainView {
 
         let bar = div()
             .id("status")
+            .debug_selector(|| "status".into())
             .h(px(STATUS_H))
             .flex_none()
             .relative()

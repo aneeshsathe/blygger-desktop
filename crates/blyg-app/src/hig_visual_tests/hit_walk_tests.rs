@@ -60,10 +60,10 @@ use crate::test_wait::settle;
 /// The macOS minimum, in points.
 const MIN: f32 = 20.;
 
-const CONNECTED: &str = "# test config\nblyg-url = https://blyg.example.com\n";
+pub(crate) const CONNECTED: &str = "# test config\nblyg-url = https://blyg.example.com\n";
 
 /// The scenes played, a test each group.
-const WALK: [&[&str]; 4] = [
+pub(crate) const WALK: [&[&str]; 4] = [
     // Writing, publishing, settings, the side panes, the other windows.
     &[
         "about",
@@ -204,10 +204,12 @@ pub(crate) type Site = (String, usize);
 /// One control as a scene drew it.
 pub(crate) struct Target {
     pub id: String,
-    role: Role,
+    pub role: Role,
     /// Where it is in its window.
     pub at: Bounds<Pixels>,
-    site: Site,
+    /// What its ancestors clip it to, and which they are.
+    pub place: hit_probe::Place,
+    pub site: Site,
 }
 
 impl Target {
@@ -287,6 +289,7 @@ pub(crate) fn drawn(cx: &mut VisualTestContext) -> Vec<Target> {
                     point(pt(s.bounds.x0), pt(s.bounds.y0)),
                     point(pt(s.bounds.x1), pt(s.bounds.y1)),
                 ),
+                place: s.place,
                 site: site_of(s.built.file(), s.built.line()),
             }
         })
@@ -440,7 +443,7 @@ fn listed(text: &str) -> BTreeMap<String, String> {
 
 /// Every `a11y::` control call in the crate, keyed `<file> <fn> <id as
 /// written>` (and ` #2` for a second with the same key).
-fn source_sites() -> BTreeMap<Site, String> {
+pub(crate) fn source_sites() -> BTreeMap<Site, String> {
     let mut out = BTreeMap::new();
     let mut files = crate_sources();
     files.sort();

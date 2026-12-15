@@ -1,0 +1,350 @@
+# What breaks when the interface's text grows to 150% and 200% (HIG 01:A17);
+# checked, and each law explained, by `src/hig_visual_tests/text_scale_tests.rs`.
+# `<law> <scene> | <element> | <where it misses>`. Only shrinks: fix, then
+# delete the line.
+T3 ct-book | contacts/sheet.rs contact.url-* | wide 150% 200%, least 150% 200%
+T3 ct-sent | contacts/sent.rs sent.target-* | least 150% 200%
+T3 pf-own | profiles/view.rs pf.row-* | wide 150% 200%, least 150% 200%
+T3 pf-reading | profiles/view.rs pf.row-* | wide 150% 200%, least 150% 200%
+T3 rd-responses-keys | reading/mentions.rs responses.profile | least 150% 200%
+T3 tut-tour-extensions-end | extensions/mod.rs ext.notice | least 150% 200%
+T4 about | app/chrome.rs status.kind × app/posts_render.rs posts.row | least 200%
+T4 about | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 ai-checkpoint-details | app/chrome.rs status.kind × app/posts_render.rs posts.row | least 200%
+T4 ai-checkpoint-details | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 ai-palette | app/chrome.rs status.kind × app/posts_render.rs posts.row | least 200%
+T4 ai-palette | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 ai-tk-read | app/chrome.rs status.kind × app/posts_render.rs posts.row | least 200%
+T4 ai-tk-read | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 connect | app/chrome.rs status.kind × app/posts_render.rs posts.row | least 200%
+T4 connect | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 ct-book | app/chrome.rs status.kind × app/posts_render.rs posts.row | least 200%
+T4 ct-book | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 ct-sent | contacts/sent.rs mentions.received × reading/mod.rs view.* | wide 200%, least 200%
+T4 ct-sent | contacts/sent.rs mentions.sent × reading/mod.rs view.* | wide 200%, least 200%
+T4 ct-sent | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 disconnect | app/chrome.rs status.kind × app/posts_render.rs posts.row | least 200%
+T4 disconnect | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 notes-over-browser | reading/feed.rs feed.kind-all × reading/mod.rs view.* | least 200%
+T4 notes-over-browser | reading/feed.rs feed.kind-threads × reading/mod.rs view.* | least 200%
+T4 notes-over-browser | reading/mod.rs view.* × reading/stream.rs reading.mode-* | wide 200%
+T4 notes-over-browser | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 ob-ai | app/chrome.rs status.kind × app/posts_render.rs posts.row | least 200%
+T4 ob-ai | onboarding/mod.rs ob.ai-* × reading/mod.rs view.* | least 150% 200%
+T4 ob-ai | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 pf-own | app/chrome.rs status.kind × app/posts_render.rs posts.row | least 200%
+T4 pf-own | profiles/view.rs pf.scrim × reading/mod.rs view.* | wide 200%, least 200%
+T4 pf-own | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 pf-reading | profiles/view.rs pf.scrim × reading/mod.rs view.* | wide 200%, least 200%
+T4 pf-reading | reading/browse.rs browse.history × reading/stream.rs stream.pane-close | wide 200%
+T4 pf-reading | reading/compose.rs compose.draft × reading/versions.rs versions.pill | least 200%
+T4 pf-reading | reading/compose.rs compose.expand × reading/versions.rs versions.pill | least 200%
+T4 pf-reading | reading/compose.rs compose.post × reading/versions.rs versions.newer | least 200%
+T4 pf-reading | reading/compose.rs compose.post × reading/versions.rs versions.pill | least 200%
+T4 pf-reading | reading/compose.rs compose.quote × reading/list.rs reading.thumb-down | least 150%
+T4 pf-reading | reading/compose.rs compose.quote × reading/list.rs reading.thumb-up | least 150%
+T4 pf-reading | reading/compose.rs compose.quote × reading/versions.rs versions.older | least 200%
+T4 pf-reading | reading/compose.rs compose.quote × reading/versions.rs versions.pill | least 200%
+T4 pf-reading | reading/feed.rs feed.order-newest × reading/mod.rs view.* | wide 200%, least 200%
+T4 pf-reading | reading/feed.rs feed.order-pace-layered × reading/mod.rs view.* | wide 200%, least 200%
+T4 pf-reading | reading/mod.rs view.* × reading/stream.rs reading.mode-* | wide 200%, least 200%
+T4 pf-reading | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 rd-background | reading/compose.rs compose.draft × reading/list.rs reading.thumb-up | least 150%
+T4 rd-background | reading/compose.rs compose.post × reading/list.rs reading.thumb-down | least 150%
+T4 rd-background | reading/compose.rs compose.post × reading/list.rs reading.thumb-up | least 150%
+T4 rd-background | reading/compose.rs compose.quote × reading/lineage.rs lineage.glyph | least 200%
+T4 rd-background | reading/feed.rs feed.order-newest × reading/mod.rs view.* | wide 200%, least 200%
+T4 rd-background | reading/feed.rs feed.order-pace-layered × reading/mod.rs view.* | wide 200%, least 200%
+T4 rd-background | reading/mod.rs view.* × reading/stream.rs reading.mode-* | wide 200%, least 200%
+T4 rd-background | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 rd-browse-peek | profiles/view.rs pf-origin-link × reading/compose.rs compose.draft | least 200%
+T4 rd-browse-peek | profiles/view.rs pf-origin-link × reading/compose.rs compose.expand | least 200%
+T4 rd-browse-peek | profiles/view.rs pf-origin-link × reading/compose.rs compose.post | least 200%
+T4 rd-browse-peek | profiles/view.rs pf-origin-link × reading/compose.rs compose.quote | least 200%
+T4 rd-browse-peek | reading/browse.rs browse.history × reading/compose.rs compose.quote | least 200%
+T4 rd-browse-peek | reading/compose.rs compose.draft × reading/lineage.rs lineage.glyph | least 150%
+T4 rd-browse-peek | reading/compose.rs compose.draft × reading/versions.rs versions.newer | least 150%
+T4 rd-browse-peek | reading/compose.rs compose.expand × reading/versions.rs versions.newer | least 150%
+T4 rd-browse-peek | reading/compose.rs compose.expand × reading/versions.rs versions.pill | least 150%
+T4 rd-browse-peek | reading/compose.rs compose.post × reading/lineage.rs lineage.glyph | least 150%
+T4 rd-browse-peek | reading/compose.rs compose.quote × reading/versions.rs versions.pill | least 150%
+T4 rd-browse-peek | reading/feed.rs feed.kind-all × reading/mod.rs view.* | least 200%
+T4 rd-browse-peek | reading/feed.rs feed.kind-fragments × reading/mod.rs view.* | least 200%
+T4 rd-browse-peek | reading/feed.rs feed.kind-threads × reading/mod.rs view.* | least 200%
+T4 rd-browse-peek | reading/feed.rs feed.order-newest × reading/mod.rs view.* | wide 200%
+T4 rd-browse-peek | reading/feed.rs feed.order-pace-layered × reading/mod.rs view.* | wide 200%, least 200%
+T4 rd-browse-peek | reading/mod.rs view.* × reading/stream.rs reading.mode-* | wide 200%
+T4 rd-browse-peek | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 rd-gen-read | reading/compose.rs compose.draft × reading/site_view.rs reading.* | least 200%
+T4 rd-gen-read | reading/compose.rs compose.expand × reading/site_view.rs reading.* | least 200%
+T4 rd-gen-read | reading/compose.rs compose.post × reading/site_view.rs reading.* | least 200%
+T4 rd-gen-read | reading/compose.rs compose.quote × reading/lineage.rs lineage.glyph | least 200%
+T4 rd-gen-read | reading/compose.rs compose.quote × reading/list.rs reading.thumb-down | least 150%
+T4 rd-gen-read | reading/compose.rs compose.quote × reading/site_view.rs reading.* | least 200%
+T4 rd-gen-read | reading/feed.rs feed.kind-all × reading/mod.rs view.* | least 200%
+T4 rd-gen-read | reading/feed.rs feed.kind-fragments × reading/mod.rs view.* | least 200%
+T4 rd-gen-read | reading/feed.rs feed.kind-threads × reading/mod.rs view.* | least 200%
+T4 rd-gen-read | reading/feed.rs feed.order-newest × reading/mod.rs view.* | wide 200%
+T4 rd-gen-read | reading/feed.rs feed.order-pace-layered × reading/mod.rs view.* | wide 200%, least 200%
+T4 rd-gen-read | reading/mod.rs view.* × reading/stream.rs reading.mode-* | wide 200%
+T4 rd-gen-read | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 rd-responses-keys | contacts/sent.rs mentions.received × reading/mod.rs view.* | wide 200%, least 200%
+T4 rd-responses-keys | contacts/sent.rs mentions.sent × reading/mod.rs view.* | wide 200%, least 200%
+T4 rd-responses-keys | reading/mentions.rs responses.show-hidden × reading/mod.rs view.* | wide 200%, least 200%
+T4 rd-responses-keys | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 rd-stream-fetch | reading/browse.rs browse.history × reading/stream.rs stream.pane-close | wide 200%
+T4 rd-stream-fetch | reading/browse.rs browse.peek-subscribe × reading/compose.rs compose.draft | least 150%
+T4 rd-stream-fetch | reading/browse.rs browse.peek-subscribe × reading/compose.rs compose.expand | least 150%
+T4 rd-stream-fetch | reading/browse.rs browse.peek-subscribe × reading/compose.rs compose.quote | least 150%
+T4 rd-stream-fetch | reading/compose.rs compose.draft × reading/versions.rs versions.pill | least 200%
+T4 rd-stream-fetch | reading/compose.rs compose.expand × reading/versions.rs versions.pill | least 200%
+T4 rd-stream-fetch | reading/compose.rs compose.post × reading/versions.rs versions.newer | least 200%
+T4 rd-stream-fetch | reading/compose.rs compose.post × reading/versions.rs versions.pill | least 200%
+T4 rd-stream-fetch | reading/compose.rs compose.quote × reading/versions.rs versions.older | least 200%
+T4 rd-stream-fetch | reading/compose.rs compose.quote × reading/versions.rs versions.pill | least 200%
+T4 rd-stream-fetch | reading/feed.rs feed.order-newest × reading/mod.rs view.* | wide 200%, least 200%
+T4 rd-stream-fetch | reading/feed.rs feed.order-pace-layered × reading/mod.rs view.* | wide 200%, least 200%
+T4 rd-stream-fetch | reading/mod.rs view.* × reading/stream.rs reading.mode-* | wide 200%, least 200%
+T4 rd-stream-fetch | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 site-links | app/chrome.rs status.kind × app/posts_render.rs posts.row | least 200%
+T4 site-links | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 site-links | site/view.rs site.nav-* × site/view.rs site.save | wide 200%, least 150% 200%
+T4 tb-capture | app/chrome.rs status.kind × app/posts_render.rs posts.row | least 200%
+T4 tb-capture | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 tut-agentic-edition+ | reading/agentic_writer.rs agentic.writer-now × reading/compose.rs compose.draft | least 200%
+T4 tut-agentic-edition+ | reading/agentic_writer.rs agentic.writer-now × reading/compose.rs compose.expand | least 200%
+T4 tut-agentic-edition+ | reading/agentic_writer.rs agentic.writer-now × reading/compose.rs compose.post | least 200%
+T4 tut-agentic-edition+ | reading/mod.rs view.* × reading/stream.rs reading.mode-* | wide 200%, least 200%
+T4 tut-agentic-edition+ | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 tut-catch-up+ | reading/feed.rs feed.order-newest × reading/mod.rs view.* | wide 200%, least 200%
+T4 tut-catch-up+ | reading/feed.rs feed.order-pace-layered × reading/mod.rs view.* | wide 200%, least 200%
+T4 tut-catch-up+ | reading/mod.rs view.* × reading/stream.rs reading.mode-* | wide 200%, least 200%
+T4 tut-catch-up+ | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 tut-conflict | app/chrome.rs status.conflict × lineage_strip.rs lineage.strip | wide 200%
+T4 tut-conflict | app/chrome.rs status.kind × app/posts_render.rs posts.row | least 200%
+T4 tut-conflict | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 tut-discard+ | app/chrome.rs status.kind × app/posts_render.rs posts.row | least 200%
+T4 tut-discard+ | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 tut-focus+ | reading/mod.rs view.* × switcher.rs titlebar.switcher | least 150% 200%
+T4 tut-generated+ | reading/browse.rs browse.history × reading/stream.rs stream.pane-close | wide 200%
+T4 tut-generated+ | reading/compose.rs compose.draft × reading/site_view.rs reading.* | least 150%
+T4 tut-generated+ | reading/compose.rs compose.draft × reading/versions.rs versions.pill | least 200%
+T4 tut-generated+ | reading/compose.rs compose.expand × reading/site_view.rs reading.* | least 150%
+T4 tut-generated+ | reading/compose.rs compose.expand × reading/versions.rs versions.pill | least 200%
+T4 tut-generated+ | reading/compose.rs compose.post × reading/site_view.rs reading.* | least 150%
+T4 tut-generated+ | reading/compose.rs compose.post × reading/versions.rs versions.newer | least 200%
+T4 tut-generated+ | reading/compose.rs compose.post × reading/versions.rs versions.pill | least 200%
+T4 tut-generated+ | reading/compose.rs compose.quote × reading/list.rs reading.thumb-down | least 150%
+T4 tut-generated+ | reading/compose.rs compose.quote × reading/list.rs reading.thumb-up | least 150%
+T4 tut-generated+ | reading/compose.rs compose.quote × reading/site_view.rs reading.* | least 150%
+T4 tut-generated+ | reading/compose.rs compose.quote × reading/versions.rs versions.older | least 200%
+T4 tut-generated+ | reading/compose.rs compose.quote × reading/versions.rs versions.pill | least 200%
+T4 tut-generated+ | reading/feed.rs feed.order-newest × reading/mod.rs view.* | wide 200%, least 200%
+T4 tut-generated+ | reading/feed.rs feed.order-pace-layered × reading/mod.rs view.* | wide 200%, least 200%
+T4 tut-generated+ | reading/mod.rs view.* × reading/stream.rs reading.mode-* | wide 200%, least 200%
+T4 tut-generated+ | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 tut-history+ | reading/feed.rs feed.kind-all × reading/mod.rs view.* | least 200%
+T4 tut-history+ | reading/feed.rs feed.kind-fragments × reading/mod.rs view.* | least 200%
+T4 tut-history+ | reading/feed.rs feed.kind-threads × reading/mod.rs view.* | least 200%
+T4 tut-history+ | reading/feed.rs feed.order-newest × reading/mod.rs view.* | wide 200%
+T4 tut-history+ | reading/feed.rs feed.order-pace-layered × reading/mod.rs view.* | wide 200%, least 200%
+T4 tut-history+ | reading/mod.rs view.* × reading/stream.rs reading.mode-* | wide 200%
+T4 tut-history+ | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 tut-more-menu+ | reading/compose.rs compose.draft × reading/site_view.rs reading.* | least 200%
+T4 tut-more-menu+ | reading/compose.rs compose.expand × reading/site_view.rs reading.* | least 200%
+T4 tut-more-menu+ | reading/compose.rs compose.post × reading/site_view.rs reading.* | least 200%
+T4 tut-more-menu+ | reading/compose.rs compose.quote × reading/lineage.rs lineage.glyph | least 200%
+T4 tut-more-menu+ | reading/compose.rs compose.quote × reading/list.rs reading.thumb-down | least 150%
+T4 tut-more-menu+ | reading/compose.rs compose.quote × reading/site_view.rs reading.* | least 200%
+T4 tut-more-menu+ | reading/feed.rs feed.kind-all × reading/mod.rs view.* | least 200%
+T4 tut-more-menu+ | reading/feed.rs feed.kind-fragments × reading/mod.rs view.* | least 200%
+T4 tut-more-menu+ | reading/feed.rs feed.kind-threads × reading/mod.rs view.* | least 200%
+T4 tut-more-menu+ | reading/feed.rs feed.order-newest × reading/mod.rs view.* | wide 200%
+T4 tut-more-menu+ | reading/feed.rs feed.order-pace-layered × reading/mod.rs view.* | wide 200%, least 200%
+T4 tut-more-menu+ | reading/mod.rs view.* × reading/sources.rs sources.menu-item | least 150% 200%
+T4 tut-more-menu+ | reading/mod.rs view.* × reading/stream.rs reading.mode-* | wide 200%
+T4 tut-more-menu+ | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 tut-more-menu+ | reading/sources.rs sources.menu-item × toolbar.rs toolbar.* | least 150% 200%
+T4 tut-notes-library+ | reading/compose.rs compose.draft × reading/versions.rs versions.older | least 200%
+T4 tut-notes-library+ | reading/compose.rs compose.draft × reading/versions.rs versions.pill | least 200%
+T4 tut-notes-library+ | reading/compose.rs compose.post × reading/lineage.rs lineage.glyph | least 150%
+T4 tut-notes-library+ | reading/compose.rs compose.post × reading/site_view.rs reading.* | least 150%
+T4 tut-notes-library+ | reading/compose.rs compose.post × reading/versions.rs versions.pill | least 200%
+T4 tut-notes-library+ | reading/feed.rs feed.kind-all × reading/mod.rs view.* | least 200%
+T4 tut-notes-library+ | reading/feed.rs feed.kind-threads × reading/mod.rs view.* | least 200%
+T4 tut-notes-library+ | reading/mod.rs view.* × reading/stream.rs reading.mode-* | wide 200%
+T4 tut-notes-library+ | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 tut-own-post+ | app/chrome.rs status.kind × app/posts_render.rs posts.row | least 200%
+T4 tut-own-post+ | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 tut-parts | reading/feed.rs feed.order-newest × reading/mod.rs view.* | wide 200%, least 200%
+T4 tut-parts | reading/feed.rs feed.order-pace-layered × reading/mod.rs view.* | wide 200%, least 200%
+T4 tut-parts | reading/mod.rs view.* × reading/stream.rs reading.mode-* | wide 200%, least 200%
+T4 tut-parts | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 tut-quotes+ | app/chrome.rs status.kind × app/posts_render.rs posts.row | least 200%
+T4 tut-quotes+ | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 tut-switcher+ | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 tut-thicket+ | profiles/view.rs pf-origin-link × reading/compose.rs compose.draft | least 200%
+T4 tut-thicket+ | profiles/view.rs pf-origin-link × reading/compose.rs compose.expand | least 200%
+T4 tut-thicket+ | profiles/view.rs pf-origin-link × reading/compose.rs compose.post | least 200%
+T4 tut-thicket+ | profiles/view.rs pf-origin-link × reading/compose.rs compose.quote | least 200%
+T4 tut-thicket+ | reading/compose.rs compose.draft × reading/lineage.rs lineage.glyph | least 150%
+T4 tut-thicket+ | reading/compose.rs compose.draft × reading/site_view.rs reading.* | least 150%
+T4 tut-thicket+ | reading/compose.rs compose.draft × reading/versions.rs versions.newer | least 150%
+T4 tut-thicket+ | reading/compose.rs compose.expand × reading/site_view.rs reading.* | least 150%
+T4 tut-thicket+ | reading/compose.rs compose.expand × reading/versions.rs versions.newer | least 150%
+T4 tut-thicket+ | reading/compose.rs compose.expand × reading/versions.rs versions.pill | least 150%
+T4 tut-thicket+ | reading/compose.rs compose.post × reading/lineage.rs lineage.glyph | least 150%
+T4 tut-thicket+ | reading/compose.rs compose.post × reading/site_view.rs reading.* | least 150%
+T4 tut-thicket+ | reading/compose.rs compose.quote × reading/site_view.rs reading.* | least 150%
+T4 tut-thicket+ | reading/compose.rs compose.quote × reading/versions.rs versions.pill | least 150%
+T4 tut-thicket+ | reading/feed.rs feed.kind-all × reading/mod.rs view.* | least 200%
+T4 tut-thicket+ | reading/feed.rs feed.kind-fragments × reading/mod.rs view.* | least 200%
+T4 tut-thicket+ | reading/feed.rs feed.kind-threads × reading/mod.rs view.* | least 200%
+T4 tut-thicket+ | reading/feed.rs feed.order-newest × reading/mod.rs view.* | wide 200%
+T4 tut-thicket+ | reading/feed.rs feed.order-pace-layered × reading/mod.rs view.* | wide 200%, least 200%
+T4 tut-thicket+ | reading/mod.rs view.* × reading/stream.rs reading.mode-* | wide 200%
+T4 tut-thicket+ | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 tut-tour-extensions | reading/compose.rs compose.draft × reading/site_view.rs reading.* | least 200%
+T4 tut-tour-extensions | reading/compose.rs compose.expand × reading/site_view.rs reading.* | least 200%
+T4 tut-tour-extensions | reading/compose.rs compose.post × reading/site_view.rs reading.* | least 200%
+T4 tut-tour-extensions | reading/compose.rs compose.quote × reading/lineage.rs lineage.glyph | least 200%
+T4 tut-tour-extensions | reading/compose.rs compose.quote × reading/list.rs reading.thumb-down | least 150%
+T4 tut-tour-extensions | reading/compose.rs compose.quote × reading/site_view.rs reading.* | least 200%
+T4 tut-tour-extensions | reading/feed.rs feed.kind-all × reading/mod.rs view.* | least 200%
+T4 tut-tour-extensions | reading/feed.rs feed.kind-fragments × reading/mod.rs view.* | least 200%
+T4 tut-tour-extensions | reading/feed.rs feed.kind-threads × reading/mod.rs view.* | least 200%
+T4 tut-tour-extensions | reading/feed.rs feed.order-newest × reading/mod.rs view.* | wide 200%
+T4 tut-tour-extensions | reading/feed.rs feed.order-pace-layered × reading/mod.rs view.* | wide 200%, least 200%
+T4 tut-tour-extensions | reading/mod.rs view.* × reading/stream.rs reading.mode-* | wide 200%
+T4 tut-tour-extensions | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 tut-tour-extensions-end | app/chrome.rs status.kind × app/posts_render.rs posts.row | least 200%
+T4 tut-tour-extensions-end | extensions/mod.rs ext.notice × lineage_strip.rs lineage.strip | wide 200%
+T4 tut-tour-extensions-end | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 tut-tour-lineage-end | app/chrome.rs status.kind × reading/stub_bar.rs stub.choose | least 200%
+T4 tut-tour-lineage-end | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 tut-trash+ | reading/mod.rs view.* × reading/subscriptions.rs subscriptions.discover | least 200%
+T4 tut-trash+ | reading/mod.rs view.* × reading/subscriptions.rs subscriptions.opml-export | wide 200%
+T4 tut-trash+ | reading/mod.rs view.* × reading/subscriptions.rs subscriptions.opml-import | wide 200%, least 200%
+T4 tut-trash+ | reading/mod.rs view.* × reading/subscriptions.rs subscriptions.subscribe | wide 200%
+T4 tut-trash+ | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 tut-write-view | app/chrome.rs status.kind × lineage_strip.rs lineage.strip | wide 200%, least 200%
+T4 tut-write-view | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 update | app/chrome.rs status.kind × app/posts_render.rs posts.row | least 200%
+T4 update | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 upkeep-diff | app/chrome.rs status.kind × reading/responses.rs reading.response | least 200%
+T4 upkeep-diff | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 upkeep-housekeeping | app/chrome.rs status.kind × app/posts_render.rs posts.row | least 200%
+T4 upkeep-housekeeping | reading/mod.rs view.* × settings_page.rs settings.close | wide 200%, least 200%
+T4 upkeep-housekeeping | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T4 upkeep-signals | app/chrome.rs status.kind × app/posts_render.rs posts.row | least 200%
+T4 upkeep-signals | reading/mod.rs view.* × toolbar.rs toolbar.* | wide 150% 200%, least 150% 200%
+T5 about | about/mod.rs about.contributors | panel 150% 200%
+T5 about | about/mod.rs about.copy | panel 150% 200%
+T5 about | about/mod.rs about.license | panel 200%
+T5 about | loose_ends.rs loose.* | least 150% 200%
+T5 ai-checkpoint-details | loose_ends.rs loose.* | least 150% 200%
+T5 ai-checkpoint-details | platform.rs tk.checkpoint-cancel | wide 150% 200%
+T5 ai-palette | ai/view.rs ai.hl-* | wide 150% 200%
+T5 ai-palette | loose_ends.rs loose.* | least 150% 200%
+T5 ai-tk-read | ai/checkpoint.rs tk.read-url | wide 200%
+T5 ai-tk-read | loose_ends.rs loose.* | least 150% 200%
+T5 ai-tk-read | platform.rs publish.cancel | wide 150% 200%
+T5 ai-tk-read | sheet/publish.rs publish.privately | wide 200%
+T5 connect | loose_ends.rs loose.* | least 150% 200%
+T5 connect | platform.rs connect.cancel | wide 200%
+T5 connect | sheet/connect.rs connect.by-password | wide 150% 200%
+T5 ct-book | loose_ends.rs loose.* | least 150% 200%
+T5 disconnect | loose_ends.rs loose.* | least 150% 200%
+T5 disconnect | platform.rs disconnect.keep | wide 150% 200%, least 150%
+T5 notes-over-browser | browser/view.rs browser.notes | least 200%
+T5 notes-over-browser | notes/drawer.rs notes.open-editor | wide 200%, least 150% 200%
+T5 notes-over-browser | reading/feed.rs feed.kind-fragments | least 150% 200%
+T5 notes-over-browser | reading/feed.rs feed.kind-threads | least 200%
+T5 ob-ai | loose_ends.rs loose.* | least 150% 200%
+T5 pf-own | loose_ends.rs loose.* | least 150% 200%
+T5 pf-own | profiles/view.rs pf.row | wide 200%
+T5 pf-reading | profiles/view.rs pf.lineage-stub | least 150%
+T5 pf-reading | profiles/view.rs pf.lineage-stub-post | wide 150% 200%
+T5 pf-reading | reading/stream.rs reading.mode-* | least 150% 200%
+T5 rd-background | reading/lineage.rs lineage.glyph | wide 150% 200%
+T5 rd-background | reading/stream.rs reading.mode-* | least 150% 200%
+T5 rd-browse-peek | reading/feed.rs feed.order-newest | least 150% 200%
+T5 rd-browse-peek | reading/feed.rs feed.order-pace-layered | least 200%
+T5 rd-gen-read | profiles/view.rs pf.lineage-fork | least 150%
+T5 rd-gen-read | profiles/view.rs pf.lineage-fork-post | least 150%
+T5 rd-gen-read | reading/feed.rs feed.order-newest | least 150% 200%
+T5 rd-gen-read | reading/feed.rs feed.order-pace-layered | least 200%
+T5 rd-gen-read | reading/site_view.rs reading.* | least 200%
+T5 rd-responses-keys | reading/mentions.rs responses.on-page | least 200%
+T5 rd-stream-fetch | reading/stream.rs reading.mode-* | least 150% 200%
+T5 site-links | loose_ends.rs loose.* | least 150% 200%
+T5 site-links | site/view.rs site.pos-bottom | wide 150% 200%
+T5 site-links | site/view.rs site.pos-right | least 150%
+T5 tb-capture | capture.rs capture.* | panel 150% 200%
+T5 tb-capture | loose_ends.rs loose.* | least 150% 200%
+T5 tut-catch-up+ | reading/catchup.rs catchup.whole | least 150% 200%
+T5 tut-catch-up+ | reading/stream.rs reading.mode-* | least 150% 200%
+T5 tut-conflict | app/chrome.rs status.conflict | least 150% 200%
+T5 tut-conflict | loose_ends.rs loose.* | least 150% 200%
+T5 tut-conflict | platform.rs conflict.keep-both | wide 200%
+T5 tut-conflict | reading/own.rs own.act-* | least 200%
+T5 tut-discard+ | discard.rs sheet.cancel | wide 200%
+T5 tut-discard+ | loose_ends.rs loose.* | least 150% 200%
+T5 tut-discard+ | reading/own.rs own.act-* | least 200%
+T5 tut-generated+ | reading/stream.rs reading.mode-* | least 150% 200%
+T5 tut-generated+ | reading/stream.rs stream.lineage | least 150%
+T5 tut-history+ | reading/browse.rs browse.history-close | wide 200%, least 200%
+T5 tut-history+ | reading/feed.rs feed.order-newest | least 150% 200%
+T5 tut-history+ | reading/feed.rs feed.order-pace-layered | least 200%
+T5 tut-more-menu+ | reading/feed.rs feed.order-newest | least 150% 200%
+T5 tut-more-menu+ | reading/feed.rs feed.order-pace-layered | least 200%
+T5 tut-more-menu+ | reading/site_view.rs reading.* | least 200%
+T5 tut-notes-library+ | notes/drawer.rs notes.open-editor | wide 200%, least 150% 200%
+T5 tut-notes-library+ | reading/browse.rs browse.back | least 200%
+T5 tut-notes-library+ | reading/browse.rs browse.history | least 150% 200%
+T5 tut-notes-library+ | reading/compose.rs compose.post | least 200%
+T5 tut-notes-library+ | reading/feed.rs feed.kind-fragments | least 150% 200%
+T5 tut-notes-library+ | reading/feed.rs feed.kind-threads | least 200%
+T5 tut-own-post+ | loose_ends.rs loose.* | least 150% 200%
+T5 tut-own-post+ | reading/stub_bar.rs stub.choose | least 200%
+T5 tut-parts | reading/stream.rs reading.mode-* | least 150% 200%
+T5 tut-quotes+ | composer/picker.rs picker.sort | least 150% 200%
+T5 tut-quotes+ | composer/picker.rs picker.src-imported | least 150% 200%
+T5 tut-quotes+ | loose_ends.rs loose.* | least 150% 200%
+T5 tut-switcher+ | loose_ends.rs loose.* | least 150% 200%
+T5 tut-switcher+ | switcher.rs switcher.close | wide 150% 200%, least 150% 200%
+T5 tut-thicket+ | reading/feed.rs feed.order-newest | least 150% 200%
+T5 tut-thicket+ | reading/feed.rs feed.order-pace-layered | least 200%
+T5 tut-tour-extensions | browser/view.rs browser.clip | least 200%
+T5 tut-tour-extensions | browser/view.rs browser.close | least 150% 200%
+T5 tut-tour-extensions | browser/view.rs browser.macro-stop | least 200%
+T5 tut-tour-extensions | reading/feed.rs feed.order-newest | least 150% 200%
+T5 tut-tour-extensions | reading/feed.rs feed.order-pace-layered | least 200%
+T5 tut-tour-extensions | reading/site_view.rs reading.* | least 200%
+T5 tut-tour-extensions-end | loose_ends.rs loose.* | least 150% 200%
+T5 tut-tour-extensions-end | reading/own.rs own.act-* | least 200%
+T5 tut-tour-lineage-end | loose_ends.rs loose.* | wide 200%
+T5 tut-trash+ | reading/subscriptions.rs subscriptions.opml-export | least 150% 200%
+T5 tut-trash+ | reading/subscriptions.rs subscriptions.subscribe | least 150% 200%
+T5 tut-trash+ | reading/subscriptions.rs subscriptions.unsubscribe | least 200%
+T5 update | loose_ends.rs loose.* | least 150% 200%
+T5 update | update/view.rs update.action | least 150% 200%
+T5 update | update/view.rs update.link | least 150% 200%
+T5 upkeep-housekeeping | loose_ends.rs loose.* | least 150% 200%
+T5 upkeep-signals | loose_ends.rs loose.* | least 150% 200%
+T5 upkeep-signals | upkeep/signals.rs signals.tab-* | wide 200%, least 200%
+T6 ct-sent | contacts/sent.rs sent.target-* | least 200%
+T6 notes-over-browser | browser/view.rs browser.address | least 150% 200%
+T6 pf-own | profiles/view.rs pf.row-* | wide 200%, least 200%
+T6 pf-reading | profiles/view.rs pf.row-* | wide 200%, least 200%
+T6 rd-responses-keys | reading/mentions.rs responses.post | least 200%
+T6 rd-responses-keys | reading/mentions.rs responses.profile | least 200%
+T6 tut-tour-extensions | browser/view.rs browser.address | least 150% 200%
+T6 tut-tour-extensions-end | extensions/mod.rs ext.notice | least 200%
+T7 pf-reading | screen-hint | wide 150% 200%
+T7 tut-conflict | omnibar | wide 200%
+T7 tut-conflict | status | wide 200%
+T7 tut-conflict | titlebar | wide 200%
+T7 tut-conflict | toolbar | wide 200%
+T7 tut-conflict | view-switcher | wide 200%
+T7 tut-focus+ | focus-bar | wide 150% 200%

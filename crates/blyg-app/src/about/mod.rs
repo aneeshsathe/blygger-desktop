@@ -11,7 +11,7 @@ pub mod info;
 mod tests;
 
 use crate::a11y::GrowHit as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiScale, UiText as _, apply};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -62,6 +62,17 @@ pub fn window(cx: &App) -> Option<WindowHandle<AboutView>> {
 
 /// Open the About window, or bring the open one forward.
 pub fn open(cx: &mut App) {
+    open_with(prefs(cx), cx);
+}
+
+/// The window follows the interface's text size while it is open.
+pub(crate) fn scale_changed(scale: UiScale, cx: &mut App) {
+    if let Some(h) = window(cx) {
+        let _ = h.update(cx, |_, window, _| apply(scale, window));
+    }
+}
+
+fn open_with(prefs: Prefs, cx: &mut App) {
     if let Some(h) = window(cx)
         && h.update(cx, |_, window, _| activate(window)).is_ok()
     {
@@ -70,7 +81,6 @@ pub fn open(cx: &mut App) {
     if cx.default_global::<AboutGlobal>().opening {
         return;
     }
-    let prefs = prefs(cx);
     crate::fonts::ensure(prefs.ui().bundled, cx);
     crate::fonts::ensure(prefs.writing().bundled, cx);
     let opts = WindowOptions {
@@ -92,7 +102,10 @@ pub fn open(cx: &mut App) {
     };
     // GPUI opens it on the event loop's next turn.
     cx.default_global::<AboutGlobal>().opening = true;
-    let opening = cx.open_window(opts, |window, cx| cx.new(|cx| AboutView::new(window, cx)));
+    let opening = cx.open_window(opts, move |window, cx| {
+        apply(prefs.ui_scale, window);
+        cx.new(|cx| AboutView::new(window, cx))
+    });
     cx.spawn(async move |cx| {
         let opened = opening.await;
         cx.update(|cx| {
@@ -165,12 +178,34 @@ fn connection_info(cx: &App) -> ConnectionInfo {
     }
 }
 
+/// How this binary was built. Test builds say the same on every machine and
+/// commit, as the window is laid out around it (`text_scale_tests`).
+fn built() -> BuildInfo {
+    let b = BuildInfo::current();
+    if !cfg!(test) {
+        return b;
+    }
+    BuildInfo {
+        sha: "1a2b3c4d", // and dirty: the longest a commit gets here
+        dirty: true,
+        epoch: Some(1_790_517_780),
+        profile: "debug",
+        arch: "arm64",
+        universal: false,
+        ..b
+    }
+}
+
 /// Everything the window shows (except the paths).
 pub fn report(cx: &App) -> Report {
     let last_check = blyg_core::state::AppState::load(&data_dir(cx)).last_update_check;
     Report {
-        build: BuildInfo::current(),
-        macos: macos_version().to_string(),
+        build: built(),
+        macos: if cfg!(test) {
+            "15.6.1 (Build 24G90)".into() // as `built`
+        } else {
+            macos_version().to_string()
+        },
         update: UpdateInfo {
             auto_update: prefs(cx).auto_update,
             last_check,

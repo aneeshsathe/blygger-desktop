@@ -252,6 +252,21 @@ the grounds they're drawn on. If one ground pulls the other way (a dark
 quote box on a light page), the page wins. The built-in themes are tuned to
 read without any adjustment.
 
+`color-sel` is also the ground of the title bar's active view tab and, unless
+you set `color-quote-bg`, of quote boxes. In a theme of your own, where the
+text there wouldn't read on it (a dark selected row in a light theme), the tab
+gets a faint wash of ink and the quote box a tint of the page instead. A
+`color-quote-bg` you set is kept as you wrote it.
+
+Text you set no colour for is another colour by default: the sidebar's text
+and accent are the page's, the selected row's text is the sidebar's, and a
+toast's is the page's ground. In a theme of your own, Burrow darkens or
+lightens that default until it reads where it's drawn, so a dark `color-side`
+or `color-sel` in a light theme needs no text colours of its own. A
+`color-side-ink`, `color-sel-ink` or `color-toast-ink` you set is kept. The
+"unpublished edits" mark and the accent in the selected row are adjusted the
+same way, whoever set them.
+
 ### Inactive windows
 
 A window that isn't in front (the main window, About and the capture panel)
@@ -419,9 +434,17 @@ colours. What is selected, chosen or active (a row, a view tab, a toolbar
 button) is never fainter than without it, and where its ground is less than
 3:1 from what's around it, it gets a 1 pt edge at 3:1
 (`Palette::selected_edge`). It's an edge, not a deeper ground, because a ground
-at 3:1 from a light page is a mid grey, and no text reads on that at 7:1. The tests hold every built-in to it, with no exceptions. Windows'
-high-contrast colour scheme itself isn't mapped in yet: high contrast takes
-the chosen theme's increased palette.
+at 3:1 from a light page is a mid grey, and no text reads on that at 7:1. The tests hold every built-in to it, with no exceptions.
+
+In a theme of your own the colours can pull against each other, and the page
+wins: its text reads on the page first, and a quote box, editor, notice, diff
+mark or text selection at the other end (a dark quote box on a light page) is
+drawn toward the page until that text can read on it. On a mid-tone page a
+wash can leave even black or white short of 7:1; text there still reads at
+4.5:1.
+
+Windows' high-contrast colour scheme itself isn't mapped in yet: high contrast
+takes the chosen theme's increased palette.
 
 With Reduce Transparency on (macOS), or Transparency effects off (Windows),
 floating chrome (sheets, popovers, toasts, tooltips, chips, the capture panel

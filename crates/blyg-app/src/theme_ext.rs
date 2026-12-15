@@ -61,7 +61,9 @@ impl Palette {
     /// `fg` as text on any ground of the page it may sit on: the page, a
     /// panel, a selected list row, and a menu's hovered and chosen rows.
     /// Made to read on the hardest of them first; on a theme whose grounds
-    /// are all light (or all dark) that one move satisfies the rest.
+    /// are all light (or all dark) that one move satisfies the rest. On one
+    /// where they aren't (a mid-tone page) the page wins: once it reads
+    /// there, a move for another ground that would lose it isn't taken.
     pub fn text_on_page(&self, fg: Hsla) -> Hsla {
         let mut grounds = [
             self.bg,
@@ -71,9 +73,12 @@ impl Palette {
             self.pick(),
         ];
         grounds.sort_by(|a, b| contrast(fg, *a).total_cmp(&contrast(fg, *b)));
-        grounds
-            .iter()
-            .fold(fg, |c, g| readable(c, *g, self.text_min()))
+        let min = self.text_min();
+        grounds.iter().fold(fg, |c, g| {
+            let moved = readable(c, *g, min);
+            let lost = contrast(c, self.bg) >= min && contrast(moved, self.bg) < min;
+            if lost { c } else { moved }
+        })
     }
 
     /// Error text on the page.

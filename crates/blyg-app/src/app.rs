@@ -275,6 +275,8 @@ pub(crate) use sheet::connect::{CancelOnDrop, ConnectSheet, ConnectWay, Disconne
 use sheet::publish::{HeldLabelsSheet, PublishSheet, TangleSheet};
 
 // The main window's features, each a child module extending `MainView`.
+mod bars; // the bars' heights
+pub(crate) use bars::{OMNI_H, STATUS_H, TITLEBAR_H};
 pub(crate) mod chrome; // title bar, config-problems banner, status bar, toasts
 mod connect; // connecting and disconnecting a blyg
 mod core_events; // the first pull, core events, a refused credential
@@ -565,7 +567,7 @@ impl MainView {
         this.loose_ends_refresh(cx); // --- loose ends ---
         this.studio_init(window, cx);
         this.browser_init(window, cx); // --- browser ---
-        this.watch_config(window, cx);
+        this.looks_init(window, cx); // the text's scale, the config file
         this.ext_init(window, cx); // --- extensions ---
         this.nearby_init(cx); // --- nearby ---
         this.site_init(cx); // --- site ---
@@ -643,10 +645,6 @@ enum ListLength {
     Width(Pixels),
     Height(Pixels),
 }
-
-pub(crate) const TITLEBAR_H: f32 = 34.;
-const OMNI_H: f32 = 46.;
-const STATUS_H: f32 = 30.;
 
 impl Render for MainView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

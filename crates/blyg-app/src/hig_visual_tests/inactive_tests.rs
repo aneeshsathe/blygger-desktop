@@ -16,7 +16,7 @@ use std::sync::Arc;
 use gpui_kit::Hsla;
 use proptest::prelude::*;
 
-use super::contrast_tests::{ic_violations, measure, over, pairs, user_themes, washes};
+use super::contrast_tests::{ic_misses, ic_violations, measure, over, pairs, user_themes, washes};
 use crate::a11y_display::Display;
 use crate::theme::{Palette, Theme, Themes, builtins, contrast};
 use crate::theme_inactive::quiet;
@@ -104,9 +104,9 @@ pub(super) fn louder(id: &str, p: &Palette, u: &Palette) -> Vec<String> {
 
 /// The thresholds the look behind (`behind`) misses under Increase Contrast
 /// that the look in front meets. A user theme whose colours pull against
-/// each other (page and quote box at opposite ends, say) misses some in
-/// front already: that is `Palette::increased`'s limit, not the inactive
-/// window's.
+/// each other (a mid-tone page with a wash on it, say) misses some in front
+/// already: that is `Palette::increased`'s limit, not the inactive window's,
+/// and `a_user_theme_reads_under_increase_contrast` says how far it goes.
 pub(super) fn newly_under(front: &Theme, behind: &Theme) -> Vec<String> {
     let pair = |v: &String| {
         v.rsplit_once(": ")
@@ -378,7 +378,7 @@ fn hex(rgb: u32, alpha: Option<u8>) -> String {
 /// A theme file of the user's own: a light or dark base, and any of a page,
 /// ink, muted, accent, selected row (sometimes translucent), title bar and
 /// its ink, and a sidebar of its own with its text.
-fn user_theme_file() -> impl Strategy<Value = String> {
+pub(super) fn user_theme_file() -> impl Strategy<Value = String> {
     let colour = any::<u32>();
     (
         any::<bool>(),
@@ -409,6 +409,27 @@ fn user_theme_file() -> impl Strategy<Value = String> {
         })
 }
 
+/// A bright page whose quote box is the selected row's dark blue. Text that
+/// reads on one of the two can't read on the other, and Increase Contrast
+/// left the page's ink reading in the quote box alone: 1.4:1 on the page.
+const DARK_QUOTE: &str = "base = light\ncolor-bg = #4be2bf\ncolor-ink = #4e88d2\n\
+    color-sel = #464c69\ncolor-bar = #687500\n";
+
+/// Both windows meet every one of Increase Contrast's thresholds there: the
+/// page keeps its ink, and the quote box comes to the page's side.
+#[test]
+fn a_dark_quote_box_doesnt_take_the_pages_ink() {
+    let themes = user_themes(&[("mine", DARK_QUOTE)]);
+    assert_eq!(themes.get("mine").id, "mine");
+    let mut bad = Vec::new();
+    for active in [true, false] {
+        for v in ic_violations(&look(&themes, "mine", true, active)) {
+            bad.push(format!("in front {active}: {v}"));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 /// Themes found by running the law below over thousands: each lost a
 /// threshold behind under Increase Contrast that it met in front, when the
 /// quiet palette was only increased.
@@ -427,6 +448,8 @@ fn themes_that_lost_a_threshold_behind_keep_it() {
         "base = dark\ncolor-bg = #bc74af\ncolor-ink = #644f8f\ncolor-muted = #d89d3b\n\
          color-accent = #36a20a\ncolor-sel = #3dce0c\ncolor-bar = #240d89\n\
          color-side-ink = #95e9ef\ncolor-side-accent = #96d1e1\n",
+        // The page's line and control edges gone with its ink: 1.59.
+        DARK_QUOTE,
     ] {
         let themes = user_themes(&[("mine", text)]);
         assert_eq!(themes.get("mine").id, "mine", "{text}");
@@ -440,6 +463,199 @@ fn themes_that_lost_a_threshold_behind_keep_it() {
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n\n"));
+}
+
+/// What of theme `mine`'s active view tab and derived quote box doesn't
+/// read, in each look (under Increase Contrast, where the page moves, the
+/// quote box is `a_user_theme_reads_under_increase_contrast`'s).
+fn unread_tabs_and_quotes(themes: &Themes) -> Vec<String> {
+    let mut bad = Vec::new();
+    for (increase, active) in [(false, true), (false, false), (true, true), (true, false)] {
+        let p = look(themes, "mine", increase, active).palette;
+        let bar = p.on_bar();
+        let tab = over(bar.sel, p.bar);
+        let mut held = vec![
+            ("the active tab's label", contrast(bar.ink, tab), 4.5),
+            ("the blyg switcher", contrast(p.bar_ink, tab), 4.5),
+        ];
+        // A wash of ink that shows (1.12:1) takes that much off the ink's own
+        // contrast, so page ink with no more than that to spare on a bar near
+        // white or black leaves no ground that does both. It keeps the text.
+        if contrast(bar.ink, p.bar) >= p.text_min() * 1.15 {
+            held.push(("the active tab's ground", contrast(tab, p.bar), 1.1));
+        }
+        if !increase && contrast(p.ink, p.bg) >= 4.5 {
+            let quote = contrast(p.ink, over(p.quote_bg, p.bg));
+            held.push(("quote ink", quote, 4.5));
+        }
+        for (what, c, min) in held {
+            if c < min {
+                bad.push(format!(
+                    "increased {increase}, in front {active}: {what} at {c:.2} < {min}"
+                ));
+            }
+        }
+    }
+    bad
+}
+
+/// A pale selected row in a dark theme: the active view tab's ground is
+/// `sel` only where the bar's text reads on it.
+#[test]
+fn a_pale_selection_doesnt_hide_the_active_tab() {
+    let text = "base = dark\ncolor-bg = #2d2705\ncolor-sel = #c8fd98\n";
+    let bad = unread_tabs_and_quotes(&user_themes(&[("mine", text)]));
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A title ink that only just reads on Paper's near-white bar is darkened
+/// until the active tab's ground can show behind it (1.04:1, it was).
+#[test]
+fn a_faint_title_ink_leaves_the_active_tab_a_ground() {
+    let text = "base = light\ncolor-bar-ink = #15708a\n";
+    let bad = unread_tabs_and_quotes(&user_themes(&[("mine", text)]));
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A light theme with only a dark selected row: its quote boxes take that
+/// colour by default, and the page's ink didn't read there. One the file
+/// writes is kept as written, the selected row's colour too.
+#[test]
+fn a_derived_quote_box_reads_and_a_written_one_is_kept() {
+    let dark_sel = "base = light\ncolor-sel = #8d0000\n";
+    let bad = unread_tabs_and_quotes(&user_themes(&[("mine", dark_sel)]));
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+    let written = format!("{dark_sel}color-quote-bg = #8d0000\n");
+    let p = user_themes(&[("mine", &written)]).get("mine").palette;
+    assert_eq!(p.quote_bg, p.sel, "as the file wrote it");
+    // A derived one that reads is the selected row's colour, as documented.
+    let pale = "base = light\ncolor-sel = #f0e0c0\n";
+    let p = user_themes(&[("mine", pale)]).get("mine").palette;
+    assert_eq!(p.quote_bg, p.sel, "it reads there");
+}
+
+/// The text and marks of theme `mine` (its file is `text`) that take a
+/// colour by default and are drawn on a ground other than the one it was
+/// chosen for, and don't read there, in front and behind: the sidebar's, the
+/// selected row's and a toast's. Colours the file writes are its own.
+fn unread_defaults(themes: &Themes, text: &str) -> Vec<String> {
+    let writes = |key: &str| text.contains(&format!("color-{key} = "));
+    let mut bad = Vec::new();
+    for active in [true, false] {
+        let p = look(themes, "mine", false, active).palette;
+        let (side, sel) = (p.on_side(), p.on_sel());
+        let row = over(p.sel, p.side);
+        let mut held = vec![
+            ("an edited mark in the sidebar", p.side, side.edited, 3.0),
+            ("an edited mark in the selected row", row, sel.edited, 3.0),
+            ("the selected row's accent", row, sel.accent, 4.5),
+            ("its published chip", row, sel.accent_text(), 4.5),
+            ("its draft chip's edge", row, sel.edge(), 1.5),
+            ("its secondary text", row, p.sel_muted, 4.5),
+        ];
+        if !writes("sel-ink") {
+            held.push(("the selected row's text", row, p.sel_ink, 4.5));
+        }
+        if !writes("toast-ink") {
+            held.push(("a toast's text", over(p.toast, p.bg), p.toast_ink, 4.5));
+        }
+        // A sidebar that is the page's colour takes the page's text as the
+        // file has it.
+        if writes("side") {
+            let wash = side.focus_wash();
+            if !writes("side-ink") {
+                held.push(("the sidebar's text", p.side, side.ink, 4.5));
+                // Where its text can: a tint of a mid-tone sidebar can leave
+                // black or white itself, whichever the sidebar wants, short
+                // of 4.5:1, and then no colour reads on both.
+                let (white, black) = (gpui_kit::white(), gpui_kit::black());
+                let light = contrast(white, p.side) >= contrast(black, p.side);
+                let end = if light { white } else { black };
+                for (what, ground) in [
+                    ("it on a hovered row", side.hover()),
+                    ("it on the focused source", wash),
+                ] {
+                    if contrast(end, ground) >= 4.5 {
+                        held.push((what, ground, side.ink, 4.5));
+                    }
+                }
+            }
+            if !writes("side-accent") {
+                held.push(("the sidebar's accent", p.side, side.accent, 4.5));
+            }
+        }
+        // The Reader's focused row, a wash on the page.
+        let focused = over(p.focus_sel(), p.bg);
+        if contrast(p.ink, p.bg) >= 4.5 {
+            held.push(("the Reader's focused row", focused, p.ink, 4.5));
+            held.push(("its secondary text", focused, p.muted, 4.5));
+        }
+        for (what, ground, fg, min) in held {
+            let c = contrast(fg, ground);
+            if c < min {
+                bad.push(format!("in front {active}: {what} at {c:.2} < {min}"));
+            }
+        }
+    }
+    bad
+}
+
+/// A light theme with only a dark selected row: the row's text, its
+/// secondary text, its marks and its chip, all light-page colours by
+/// default, read on it. Text the file writes for the row is kept.
+#[test]
+fn a_selected_rows_default_text_reads_and_written_text_is_kept() {
+    let text = "base = light\ncolor-sel = #8d0000\n";
+    let bad = unread_defaults(&user_themes(&[("mine", text)]), text);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+    let written = format!("{text}color-sel-ink = #444444\n");
+    let p = user_themes(&[("mine", &written)]).get("mine").palette;
+    let grey = crate::theme::hsla(blyg_core::config::theme::Rgba(0x444444ff));
+    assert_eq!(p.sel_ink, grey, "as the file wrote it");
+}
+
+/// The other defaults drawn on a ground of their own: a dark sidebar in a
+/// light theme takes the page's dark ink, a dark toast that ink's page.
+#[test]
+fn a_sidebars_and_a_toasts_default_text_reads() {
+    for text in [
+        "base = light\ncolor-side = #2f1a3a\n",
+        "base = light\ncolor-toast = #fff4d0\n",
+        // A translucent row, measured as it lies on the sidebar.
+        "base = light\ncolor-sel = #00000010\n",
+    ] {
+        let bad = unread_defaults(&user_themes(&[("mine", text)]), text);
+        assert!(bad.is_empty(), "{text}{}", bad.join("\n"));
+    }
+}
+
+/// Status text on a mid-tone page, where a panel or a hovered row could pull
+/// it to the other end from the page: green read there in front at 4.6:1 and
+/// at 2.0:1 behind, since the quieter selected row changed which ground came
+/// last. It reads on the page itself in both.
+#[test]
+fn status_text_on_a_mid_tone_page_reads_behind_too() {
+    let text = "base = light\ncolor-bg = #c85758\ncolor-sel = #9ac05d\n\
+                color-bar = #140000\ncolor-side = #09d791\n";
+    let themes = user_themes(&[("mine", text)]);
+    let th = themes.get("mine");
+    let behind = quiet(&th);
+    assert_eq!(regressions("mine", &th, &behind), Vec::<String>::new());
+    for p in [th.palette, behind.palette] {
+        for c in [p.over_text(), p.warn_text(), p.amber_text(), p.green_text()] {
+            let on_page = contrast(c, p.bg);
+            assert!(on_page >= 4.5, "on the page at {on_page:.2}");
+        }
+    }
+}
+
+/// A selected source's count and Mentions dot are drawn on the selected
+/// row, so in a user's theme they take that row's colours.
+#[test]
+fn a_selected_sources_count_takes_the_rows_colours() {
+    let src = include_str!("../reading/sources.rs");
+    assert!(src.contains(".text_color(on_row.muted)"), "the count");
+    assert!(src.contains(".bg(on_row.accent)"), "the Mentions dot");
 }
 
 proptest! {
@@ -459,6 +675,48 @@ proptest! {
         let behind = look(&themes, "mine", true, false);
         bad.extend(newly_under(&front, &behind));
         bad.extend(louder("increased", &front.palette, &behind.palette));
+        prop_assert!(bad.is_empty(), "{}\n{}", text, bad.join("\n"));
+    }
+
+    /// Under Increase Contrast every text pair of a user theme still reads
+    /// as small text must without it (4.5:1), and every line and edge shows
+    /// (3:1), in front and behind. Not 7:1: on a mid-tone page a wash (the
+    /// focused row, a badge) can leave black or white itself short of that.
+    #[test]
+    fn a_user_theme_reads_under_increase_contrast(text in user_theme_file()) {
+        let themes = user_themes(&[("mine", &text)]);
+        prop_assume!(themes.get("mine").id == "mine");
+        let mut bad = Vec::new();
+        for active in [true, false] {
+            for (what, c, min) in ic_misses(&look(&themes, "mine", true, active)) {
+                let held = if min >= 4.5 { 4.5 } else { min };
+                // Grounds that only stand apart have minimums under 3:1.
+                if held >= 3.0 && c < held {
+                    bad.push(format!("in front {active}: {what} at {c:.2} < {held}"));
+                }
+            }
+        }
+        prop_assert!(bad.is_empty(), "{}\n{}", text, bad.join("\n"));
+    }
+
+    /// In every look a user theme's active view tab reads and stands apart
+    /// from the bar; and in the ordinary one, its page's ink reads in a
+    /// quote box the file sets no colour for, where it reads on the page.
+    #[test]
+    fn a_user_themes_active_tab_and_quotes_read(text in user_theme_file()) {
+        let themes = user_themes(&[("mine", &text)]);
+        prop_assume!(themes.get("mine").id == "mine");
+        let bad = unread_tabs_and_quotes(&themes);
+        prop_assert!(bad.is_empty(), "{}\n{}", text, bad.join("\n"));
+    }
+
+    /// No text of a user theme that is drawn in a default on a ground that
+    /// default wasn't chosen for goes unread.
+    #[test]
+    fn a_user_themes_default_text_reads_on_its_own_ground(text in user_theme_file()) {
+        let themes = user_themes(&[("mine", &text)]);
+        prop_assume!(themes.get("mine").id == "mine");
+        let bad = unread_defaults(&themes, &text);
         prop_assert!(bad.is_empty(), "{}\n{}", text, bad.join("\n"));
     }
 }
