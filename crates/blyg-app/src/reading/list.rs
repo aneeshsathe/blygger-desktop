@@ -994,7 +994,7 @@ impl MainView {
             && self.reading.mode == super::stream_vm::ReadMode::Reader;
         let shaped = self.theme.has(blyg_core::config::theme::Slot::RowSelected);
         let sel_bg = if focused && !shaped {
-            p.accent.opacity(0.14)
+            p.focus_sel()
         } else {
             p.sel
         };

@@ -1062,7 +1062,7 @@ impl Assist {
         let p = self.palette;
         // --- themes --- raised on dark themes, with an edge and a shadow
         // that show there; the chosen row is `pick()`, never a dark `sel`.
-        e.bg(p.raised())
+        e.bg(p.popover_ground())
             .border_1()
             .border_color(p.edge())
             .rounded(px(8.))
