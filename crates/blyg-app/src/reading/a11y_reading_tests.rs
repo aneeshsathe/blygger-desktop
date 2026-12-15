@@ -152,8 +152,8 @@ fn the_sources_pane_is_a_tree_with_its_folders_state(cx: &mut TestAppContext) {
     );
 }
 
-/// The Stream: a list box of the posts, named by their titles, the
-/// selected one the cursor.
+/// The Stream: a list box of the posts, named by their titles (a
+/// fragment by how it starts: its words come next), the selected one the cursor.
 #[gpui_kit::test]
 fn the_stream_is_a_list_of_posts(cx: &mut TestAppContext) {
     let (view, cx) = setup(cx, ReadMode::Stream);
@@ -162,7 +162,11 @@ fn the_stream_is_a_list_of_posts(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("j");
     settle(cx);
     let (titles, sel) = view.read_with(cx, |v, _| {
-        let titles: Vec<String> = v.reading.shown_rows().map(super::vm::post_title).collect();
+        let titles: Vec<String> = v
+            .reading
+            .shown_rows()
+            .map(super::stream::card_name)
+            .collect();
         let sel = v
             .reading
             .shown_rows()

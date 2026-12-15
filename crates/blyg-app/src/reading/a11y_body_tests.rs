@@ -127,6 +127,8 @@ fn a_stream_post_says_its_body(cx: &mut TestAppContext) {
         t["nodes"][&row]["aria"]["role"], "ListItem",
         "a container, not static text: what's in it can be walked"
     );
+    let name = t["nodes"][&row]["aria"]["label"].as_str().expect("a name");
+    assert!(name.ends_with("Harbour notes"), "{name}");
     let all = said(&t, &row);
     let from = all
         .iter()
@@ -276,4 +278,16 @@ fn the_readers_post_is_in_the_tree_and_in_step(cx: &mut TestAppContext) {
         !all.iter().any(|(_, n)| n == "Harbour notes"),
         "the last post's text is gone: {all:?}"
     );
+}
+
+/// A fragment's card is named by how it starts: its words come next.
+#[gpui_kit::test]
+fn a_fragments_card_isnt_named_by_all_of_it(cx: &mut TestAppContext) {
+    let long = "One two three four five six seven eight nine ten eleven.";
+    let (view, cx) = setup_body(cx, ReadMode::Stream, long);
+    let key = key_of(&view, HARBOUR, cx);
+    let t = ax_tree(cx);
+    let name = ax(&t, super::ax_post("stream.post", &key))["label"].to_string();
+    assert!(name.contains("seven eight…"), "{name}");
+    assert!(!name.contains("nine"), "{name}");
 }

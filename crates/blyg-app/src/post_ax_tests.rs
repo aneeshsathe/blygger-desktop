@@ -9,11 +9,15 @@ use crate::app::studio::webview::{SurfaceEvent, parse_ipc};
 const ADA: &str = "https://ada.blyg.example.com/";
 const ID: &str = "01k211n0bench0000000000001";
 
-/// The page the Reader loads for a post of Ada's whose blyg served `html`.
+/// The page the Reader loads for a fragment of Ada's whose blyg served `html`.
 fn page(html: &str) -> String {
+    page_of(html, blyg_render::Kind::Fragment)
+}
+
+fn page_of(html: &str, kind: blyg_render::Kind) -> String {
     let doc = Doc {
         body: Body::Html(html.into()),
-        kind: blyg_render::Kind::Thread,
+        kind,
         base: Some(ADA.into()),
         media: Vec::new(),
         scope: Scope::Remote {
@@ -142,9 +146,8 @@ fn a_quote_boxs_links_are_its_clicks() {
                 "lin.blyg.example.com".into(),
                 SurfaceEvent::OpenOrigin("https://lin.blyg.example.com/".into())
             ),
-            text("· v2 ·"),
             Node::Link(
-                "open original".into(),
+                "open original, v2".into(),
                 SurfaceEvent::OpenQuote {
                     origin: "https://lin.blyg.example.com/".into(),
                     id: ID.into(),
@@ -368,4 +371,31 @@ fn a_numbered_page_reads_the_same() {
         article(&numbered, Some(ADA), &[]),
         article(&plain, Some(ADA), &[])
     );
+}
+
+/// A thread's first line is its title: the page draws it as one and the
+/// Stream says it as one, level 1. A fragment's is its text.
+#[test]
+fn a_threads_first_line_is_its_title() {
+    let html = "<p>On <em>tides</em></p><h1>One</h1><p>Two</p>";
+    let thread = page_of(html, blyg_render::Kind::Thread);
+    let said_as = |page: &str| -> Vec<_> {
+        let a = article(page, Some(ADA), &[]);
+        a.said.into_iter().map(|s| s.node).collect()
+    };
+    assert_eq!(
+        said_as(&thread),
+        [
+            Node::Heading(1, "On tides".into()),
+            Node::Heading(2, "One".into()),
+            text("Two"),
+        ]
+    );
+    assert_eq!(said(html)[0], text("On tides"));
+    // Only a paragraph that comes first is drawn as one.
+    let quote = page_of(
+        "<blockquote><p>Q</p></blockquote><p>P</p>",
+        blyg_render::Kind::Thread,
+    );
+    assert_eq!(said_as(&quote), [text("Quote: Q"), text("P")]);
 }
