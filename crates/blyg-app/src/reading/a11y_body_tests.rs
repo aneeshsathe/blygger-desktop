@@ -39,6 +39,14 @@ impl PreviewSurface for Blank {
 
 /// The main window in `mode`, the harbour post on top of the sample.
 fn setup(cx: &mut TestAppContext, mode: ReadMode) -> (Entity<MainView>, &mut VisualTestContext) {
+    setup_body(cx, mode, BODY)
+}
+
+fn setup_body<'a>(
+    cx: &'a mut TestAppContext,
+    mode: ReadMode,
+    body: &str,
+) -> (Entity<MainView>, &'a mut VisualTestContext) {
     cx.update(|cx| {
         cx.set_global(FactoryGlobal(Rc::new(|_, _| {
             Ok(Box::new(Blank) as Box<dyn PreviewSurface>)
@@ -53,8 +61,8 @@ fn setup(cx: &mut TestAppContext, mode: ReadMode) -> (Entity<MainView>, &mut Vis
             .clone();
         r.remote_id = HARBOUR.into();
         r.kind = blyg_core::Kind::Fragment;
-        r.content_md = BODY.into();
-        r.content_html = blyg_render::render_markdown(BODY);
+        r.content_md = body.into();
+        r.content_html = blyg_render::render_markdown(body);
         rows.insert(0, r);
     });
     let (view, cx) = ax_main_window_with(cx, fake);
@@ -136,6 +144,32 @@ fn a_stream_post_says_its_body(cx: &mut TestAppContext) {
     ]);
     let got: Vec<_> = all[from..].iter().take(want.len()).cloned().collect();
     assert_eq!(got, want);
+}
+
+/// Without a screen reader a card's words are only drawn.
+#[gpui_kit::test]
+fn a_card_works_nothing_out_for_nobody(cx: &mut TestAppContext) {
+    use crate::post_ax::LEAD_WORK;
+    LEAD_WORK.set(0);
+    let (_view, cx) = setup(cx, ReadMode::Stream);
+    assert_eq!(LEAD_WORK.get(), 0, "its list and its quote are on screen");
+    let _ = ax_tree(cx);
+    assert!(LEAD_WORK.get() > 0, "and are what is counted");
+}
+
+/// Someone else decides how long a fragment is, and a card draws it whole.
+#[gpui_kit::test]
+fn a_huge_fragments_card_stops_and_says_so(cx: &mut TestAppContext) {
+    use crate::post_ax::{MAX_SAID, REST};
+    let body = "gull\n\n".repeat(MAX_SAID + 50);
+    let (view, cx) = setup_body(cx, ReadMode::Stream, &body);
+    let key = key_of(&view, HARBOUR, cx);
+    let t = ax_tree(cx);
+    let row = ax_key(&t, super::ax_post("stream.post", &key)).expect("the post's row");
+    let all = said(&t, &row);
+    let gulls = all.iter().filter(|(_, n)| n == "gull").count();
+    assert_eq!(gulls, MAX_SAID - 1);
+    assert_eq!(all.iter().filter(|(_, n)| n == REST).count(), 1);
 }
 
 /// A thread's card starts with its title as a heading, and a quote in it
