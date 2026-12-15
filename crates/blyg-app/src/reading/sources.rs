@@ -1522,12 +1522,16 @@ impl MainView {
         let ps = if wash { p } else { self.palette.on_sel() };
         let sel_bg = if wash { p.focus_wash() } else { ps.bg };
         let theme = self.theme.clone();
+        // The count, the triangle and the Mentions dot: on the selected row
+        // of a user's theme, that row's colours (its ground may be nothing
+        // like the sidebar's). The built-ins are tuned to the sidebar's.
+        let on_row = if selected && p.user { ps } else { p };
         let count = |n: usize| {
             // A private, reader-local number, muted (never social).
             div()
                 .flex_none()
                 .ui_text(TextSize::Small)
-                .text_color(p.muted)
+                .text_color(on_row.muted)
                 .when(n > 0, |d| d.child(n.to_string()))
         };
         // --- a11y --- each row is a tree item, named, at its level, a
@@ -1620,7 +1624,13 @@ impl MainView {
                     .child(sources_vm::MENTIONS_LABEL),
             )
             .when(unread, |d| {
-                d.child(div().flex_none().size(px(6.)).rounded_full().bg(p.accent))
+                d.child(
+                    div()
+                        .flex_none()
+                        .size(px(6.))
+                        .rounded_full()
+                        .bg(on_row.accent),
+                )
             })
             .on_click(cx.listener(move |this, _, window, cx| {
                 window.focus(&this.reading.focus, cx);
@@ -1799,7 +1809,7 @@ impl MainView {
                         move || format!("src-disclose-{id}")
                     })
                     .ui_text(TextSize::Caption)
-                    .text_color(p.muted)
+                    .text_color(on_row.muted)
                     .child(if expanded { "▾" } else { "▸" })
                     // Padded, not blocking: the row keeps its right-click,
                     // drag, drops and hover over the padding.

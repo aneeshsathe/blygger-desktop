@@ -25,7 +25,7 @@
 #               job's 220s twice over, to cover 30 tests. The filters name
 #               what Windows doesn't compile (the updater's tests, which drive
 #               ditto and codesign; keymap::mac_only; the macOS spellchecker;
-#               the verification script), and
+#               the hit-test method's; the verification script), and
 #               crates/blyg-core/tests/it/wording_scan.rs fails when such a
 #               test isn't named here, or a filter names none of them.
 #               Skipped by default on Windows, where it is the normal spelling.
@@ -122,6 +122,7 @@ for step in "${steps[@]}"; do
     test) run cargo test --workspace --locked ;;
     wording) run env BLYGGER_TEST_SPELLING=windows cargo test -p blyg-app --locked -- \
       update::tests:: composer::spell_mac:: keymap::mac_only:: the_verify_script_ \
+      platform::hit_test_tests:: \
       window_menu_tests::the_capture_panel_keeps_the_window_keys \
       window_menu_tests::a_dock_command_reopens_the_main_window_and_runs ;;
     extensions) run "$PY" scripts/community-extensions.py check ;;

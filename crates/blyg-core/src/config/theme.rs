@@ -26,7 +26,7 @@
 //! This module knows nothing about drawing: colours are `0xRRGGBBAA`, fonts
 //! are names (the app checks them), and ornaments are data.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -1355,6 +1355,9 @@ pub struct Resolved {
     /// `color("accent")` is its own, for when the system has none.
     pub accent_follows_system: bool,
     colors: BTreeMap<&'static str, Rgba>,
+    /// The colours no file sets, taken from another's ([`COLORS`]'s
+    /// fallbacks).
+    derived: BTreeSet<&'static str>,
     pub font_writing: Option<String>,
     pub font_ui: Option<String>,
     pub font_chrome: Option<String>,
@@ -1390,6 +1393,12 @@ impl Resolved {
         made_from_accent(name) && self.color(name).rgb() == self.color("accent").rgb()
     }
 
+    /// Whether the colour `name` is set by no file (the theme's, or the ones
+    /// it builds on), so it is another colour by default ([`COLORS`]).
+    pub fn is_derived(&self, name: &str) -> bool {
+        self.derived.contains(name)
+    }
+
     /// The same look under another id and name (compare a copy with its
     /// original).
     pub fn with_identity(mut self, id: &str, name: &str, builtin: bool) -> Resolved {
@@ -1415,15 +1424,19 @@ fn resolve_layers(id: &str, layers: &[&ThemeFile], builtin: bool) -> Resolved {
         _ => None,
     });
     let mut colors: BTreeMap<&'static str, Rgba> = BTreeMap::new();
+    let mut derived = BTreeSet::new();
     for c in COLORS {
         let v = match get(&format!("color-{}", c.name)) {
             _ if c.name == "accent" => own_accent,
             Some(Value::Color(v)) => Some(*v),
-            _ => match c.fallback {
-                Fallback::Required => None,
-                Fallback::Same(o) => colors.get(o).copied(),
-                Fallback::Alpha(o, a) => colors.get(o).map(|c| c.with_alpha(a)),
-            },
+            _ => {
+                derived.insert(c.name);
+                match c.fallback {
+                    Fallback::Required => None,
+                    Fallback::Same(o) => colors.get(o).copied(),
+                    Fallback::Alpha(o, a) => colors.get(o).map(|c| c.with_alpha(a)),
+                }
+            }
         };
         if let Some(v) = v {
             colors.insert(c.name, v);
@@ -1461,6 +1474,7 @@ fn resolve_layers(id: &str, layers: &[&ThemeFile], builtin: bool) -> Resolved {
         builtin,
         accent_follows_system,
         colors,
+        derived,
         font_writing: text("font-writing"),
         font_ui: text("font-ui"),
         font_chrome: text("font-chrome"),

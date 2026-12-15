@@ -18,6 +18,17 @@ must hold a letter or digit ("×" names nothing). It matches a row's name
 exactly, case aside, once a trailing "…" and a trailing key ("⌘⏎",
 "Ctrl+Enter") are dropped: "New folder" is not "New".
 
+And the pointer finds what is under it: asked what is at an element's own
+centre (the dump's `hit`), AX answers with the element or something inside it.
+Anything further up (the window, a container) or nothing at all is the fault
+GPUI had, its view never passing the question on (`platform::
+forward_hit_tests`). Other answers that are right, counted in the summary:
+  web      a web view's content, shown over a container's centre
+  over     another element whose own frame holds the point, drawn over this one
+           (a row scrolled under the compose box)
+  buttons  a title-bar button, for AppKit's own groups inside it
+A dump with no `hits` count (an older one) isn't checked for this.
+
 AppKit's traffic lights (AXButton with a window-button subrole, a direct
 child of the window) are left out of the nameless rule: VoiceOver names
 them by subrole. The same subrole anywhere else is not exempt.
@@ -155,6 +166,36 @@ def toolbar_violations(win_elements, rows):
     return bad
 
 
+def hit_violations(elements):
+    """Returns (Counter of the answers, violation lines)."""
+    tally, bad = Counter(), []
+    by_path = {e.get("path"): e for e in elements}
+    for e in elements:
+        hit, path = e.get("hit"), e.get("path", "")
+        if hit is None:
+            continue
+        got = hit.get("path")
+        if got is not None and (got == path or got.startswith(path + ".")):
+            tally["itself or inside"] += 1
+        elif hit.get("web"):
+            tally["web"] += 1
+        elif got is not None and path.startswith(got + "."):
+            if by_path.get(got, {}).get("subrole") in WINDOW_BUTTONS:
+                tally["buttons"] += 1
+                continue
+            tally["wrong"] += 1
+            what = "the window" if hit.get("window") else f"its container {got}"
+            bad.append((e, f"{what} ({hit.get('role')})"))
+        elif got is not None and hit.get("holds"):
+            tally["over"] += 1
+        else:
+            tally["wrong"] += 1
+            bad.append((e, f"nothing (AX error {hit['error']})" if "error" in hit else
+                        f"{hit.get('role')} {hit.get('identifier') or got or 'outside the dump'}"))
+    return tally, [f"pointer: at the centre of window {e.get('window')} {e.get('path')} {e.get('role')} "
+                   f"{e.get('identifier') or '-'}, AX finds {what}" for e, what in bad]
+
+
 def check(meta, elements, rows):
     """Returns (summary lines, violation lines); raises Inconclusive."""
     trust(meta, elements)
@@ -201,6 +242,14 @@ def check(meta, elements, rows):
                    f"{e.get('role')}{'/' + e['subrole'] if e.get('subrole') else ''}"
                    f" press={'yes' if e.get('press') else 'no'}"
                    f" identifier={e.get('identifier') or '-'}")
+    if "hits" in meta:
+        tally, wrong = hit_violations(elements)
+        if sum(tally.values()) != meta["hits"] or not meta["hits"]:
+            raise Inconclusive(f"the header says {meta['hits']} element(s) were hit-tested, "
+                               f"the dump has {sum(tally.values())}")
+        summary.append(f"pointer: of {meta['hits']} centre(s): "
+                       + ", ".join(f"{k} {n}" for k, n in tally.most_common()))
+        bad += wrong
     return summary, bad
 
 

@@ -392,6 +392,161 @@ pub fn deminiaturize(window: &gpui_kit::Window) {
 #[cfg(not(target_os = "macos"))]
 pub fn deminiaturize(_window: &gpui_kit::Window) {}
 
+/// What [`forward_hit_tests`] did to a view class.
+#[cfg(target_os = "macos")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HitTests {
+    /// The class now passes the question to its superview.
+    Added,
+    /// It, or a class between it and NSView, answers for itself: left alone.
+    AlreadyAnswered,
+    /// Not a subclass of NSView: left alone.
+    NotAView,
+}
+
+/// Let AX find what is under the pointer (VoiceOver's mouse tracking, Hover
+/// Text, Accessibility Inspector): without this, everything GPUI draws
+/// answers as the window. Once, when the first window is open: it changes
+/// the class of the window's view, which every GPUI window shares, so the
+/// later ones (About, the capture panel) are covered too.
+///
+/// The cause is upstream, in gpui-pre-macos 0.3.16 (zed@344bcda): its view
+/// fills the window's content view (`window.rs`, `addSubview: native_view`),
+/// but `a11y_init` attaches AccessKit to the content view
+/// (`SubclassingAdapter::for_window`). AppKit asks the deepest view at the
+/// point, GPUI's, which has no `accessibilityHitTest:`. Remove this, with
+/// `hit_test_tests.rs`, once `burrow-verify.sh ax` passes without it. If
+/// GPUI answers for itself first, this already does nothing.
+#[cfg(target_os = "macos")]
+#[expect(unsafe_code, reason = "Objective-C FFI: the live GPUI view's class")]
+pub fn answer_hit_tests(window: &gpui_kit::Window) {
+    use objc2::runtime::{AnyClass, AnyObject};
+    use objc2::{class, msg_send};
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    // Tests run off the main thread, where AppKit mustn't be touched.
+    if cfg!(test) {
+        return;
+    }
+    ONCE.call_once(|| {
+        let done = match HasWindowHandle::window_handle(window).map(|h| h.as_raw()) {
+            Ok(RawWindowHandle::AppKit(h)) => {
+                let view = h.ns_view.as_ptr() as *const AnyObject;
+                // SAFETY: ns_view is a live NSView owned by this window, and
+                // we're on the main thread (GPUI's foreground executor).
+                // `class` (not the isa pointer) sees past a class that
+                // key-value observing put in front of the view's own.
+                let class: &AnyClass = unsafe { msg_send![view, class] };
+                forward_hit_tests(class, class!(NSView))
+            }
+            _ => HitTests::NotAView,
+        };
+        if done == HitTests::NotAView {
+            eprintln!("blygger: no GPUI view to fix: AX can't find what's under the pointer");
+        }
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn answer_hit_tests(_window: &gpui_kit::Window) {}
+
+/// Give `class`, a subclass of `nsview` with no `accessibilityHitTest:`
+/// before NSView's, one that asks the superview ([`answer_hit_tests`]).
+/// Web views are untouched: GPUI's `hitTest:` already lets a point over one
+/// through to it, so AppKit never asks this class about it.
+#[cfg(target_os = "macos")]
+#[expect(unsafe_code, reason = "Objective-C FFI: class_addMethod")]
+pub fn forward_hit_tests(
+    class: &objc2::runtime::AnyClass,
+    nsview: &objc2::runtime::AnyClass,
+) -> HitTests {
+    use objc2::runtime::{AnyClass, Imp};
+    use objc2::{ffi, sel};
+    let sel = sel!(accessibilityHitTest:);
+    let mut at = Some(class);
+    loop {
+        match at {
+            Some(c) if c == nsview => break,
+            // `instance_methods` is the class's own list, nothing inherited.
+            Some(c) if c.instance_methods().iter().any(|m| m.name() == sel) => {
+                return HitTests::AlreadyAnswered;
+            }
+            Some(c) => at = c.superclass(),
+            None => return HitTests::NotAView,
+        }
+    }
+    let Some(inherited) = nsview.instance_method(sel).filter(|_| class != nsview) else {
+        return HitTests::NotAView;
+    };
+    // SAFETY: `ask_superview` has the selector's signature, whose encoding
+    // is copied from NSView's own method. The class is registered and lives
+    // as long as the process; the runtime locks while it adds a method, and
+    // adds none if the class has one.
+    let added = unsafe {
+        let imp: Imp = std::mem::transmute::<HitTestImp, Imp>(ask_superview);
+        let types = ffi::method_getTypeEncoding(inherited);
+        ffi::class_addMethod(
+            std::ptr::from_ref::<AnyClass>(class).cast_mut(),
+            sel,
+            imp,
+            types,
+        )
+    };
+    if added.as_bool() {
+        HitTests::Added
+    } else {
+        HitTests::AlreadyAnswered
+    }
+}
+
+/// `accessibilityHitTest:`'s signature.
+#[cfg(target_os = "macos")]
+type HitTestImp = unsafe extern "C-unwind" fn(
+    &objc2::runtime::AnyObject,
+    objc2::runtime::Sel,
+    objc2_foundation::NSPoint,
+) -> *mut objc2::runtime::AnyObject;
+
+/// The method [`forward_hit_tests`] adds: the superview's answer (AccessKit's,
+/// on the content view). Only when the superview has one of its own: NSView's
+/// may ask the deepest view, this one, again. Otherwise what this view
+/// answered before, NSView's.
+#[cfg(target_os = "macos")]
+#[expect(unsafe_code, reason = "Objective-C FFI: calls the superview's method")]
+unsafe extern "C-unwind" fn ask_superview(
+    this: &objc2::runtime::AnyObject,
+    sel: objc2::runtime::Sel,
+    point: objc2_foundation::NSPoint,
+) -> *mut objc2::runtime::AnyObject {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject, Imp};
+    let answer = |class: &AnyClass| class.instance_method(sel).map(|m| m.implementation());
+    let ours = ask_superview as *const () as usize;
+    // The first answer below ours in the class chain: NSView's.
+    let mut below = Some(this.class());
+    while below.and_then(answer).is_some_and(|i| i as usize == ours) {
+        below = below.and_then(AnyClass::superclass);
+    }
+    let inherited = below.and_then(answer);
+    // SAFETY: `this` is a live view (its class passed `forward_hit_tests`),
+    // AppKit calls this on the main thread, and a superview outlives the call.
+    let above: Option<&AnyObject> = unsafe {
+        let above: *mut AnyObject = msg_send![this, superview];
+        above.as_ref()
+    };
+    let asked = above.and_then(|above| {
+        let imp = answer(above.class())?;
+        let own = imp as usize != ours && Some(imp as usize) != inherited.map(|i| i as usize);
+        own.then_some((above, imp))
+    });
+    match asked.or(inherited.map(|imp| (this, imp))) {
+        // SAFETY: `imp` is that object's own method for `sel`, so it has
+        // this signature.
+        Some((on, imp)) => unsafe { std::mem::transmute::<Imp, HitTestImp>(imp)(on, sel, point) },
+        None => std::ptr::null_mut(),
+    }
+}
+
 /// Say `text` to VoiceOver (HIG 01:A7, `a11y::announce`): AppKit's
 /// announcement request, at high priority when `urgent`, else medium (what
 /// accesskit_macos uses for an assertive and a polite live region). Posted
@@ -487,3 +642,7 @@ mod tests {
 #[cfg(test)]
 #[path = "verify_bundle_tests.rs"]
 mod verify_bundle_tests;
+
+#[cfg(test)]
+#[path = "hit_test_tests.rs"]
+mod hit_test_tests;
