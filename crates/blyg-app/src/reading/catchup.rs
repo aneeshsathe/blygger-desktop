@@ -735,7 +735,7 @@ impl MainView {
         {
             (_, Some(blocks), Some(post)) => {
                 let post = post.clone();
-                let mut drawn = super::stream::Drawn::default();
+                let mut drawn = self.drawn(format_args!("catchup-{ix}"), &post);
                 self.render_blocks(&blocks, &post, &mut drawn, cx)
             }
             (Words::Own(_), _, _) => vec![muted("(no text)".into())],

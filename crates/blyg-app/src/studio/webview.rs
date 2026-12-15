@@ -61,7 +61,7 @@ pub enum SurfaceEvent {
     // --- a11y ---
     /// Where the Reader's blocks are in its view, for a screen reader
     /// (`post_ax::PLACES_JS`, which only runs while one is on).
-    Places(Vec<crate::post_ax::Place>),
+    Places(crate::post_ax::Places),
     // --- esc ---
     /// Esc while the page had the keyboard (Windows: WebView2 keeps keys
     /// from the app while it is focused, see `webview2_host::on_escape`).

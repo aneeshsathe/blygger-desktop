@@ -241,13 +241,14 @@ pub(crate) fn html_paragraphs(html: &str) -> Vec<String> {
 }
 
 /// How far a post's body is drawn (`render_blocks`).
-#[derive(Default)]
 pub(crate) struct Drawn {
     /// Counts the runs and quote boxes, for their element ids.
     n: usize,
     // --- a11y --- (`MainView::with_said`)
-    /// The post's id, which starts its nodes' ids.
-    root: String,
+    /// A screen reader is on: without one nothing below is worked out.
+    on: bool,
+    /// Where the post is drawn and which it is: starts its nodes' ids.
+    pub(crate) root: String,
     /// Counts the nodes.
     said: usize,
     /// What the next text starts with: "• ", "Quote: ".
@@ -257,11 +258,32 @@ pub(crate) struct Drawn {
 impl Drawn {
     /// Plain text as a node, after what leads it.
     fn text(&mut self, text: &str) -> Vec<Node<Target>> {
+        self.plain(text, post_ax::As::Text)
+    }
+
+    fn add_lead(&mut self, what: &str) {
+        if self.on {
+            post_ax::add_lead(&mut self.lead, what);
+        }
+    }
+
+    /// A list item starts, with `marker`.
+    fn item(&mut self, marker: &str) {
+        if self.on {
+            let marker = format!("{} ", marker.trim_end());
+            self.lead = post_ax::item_lead(&self.lead, &marker);
+        }
+    }
+
+    fn plain(&mut self, text: &str, how: post_ax::As) -> Vec<Node<Target>> {
+        if !self.on {
+            return Vec::new();
+        }
         let run = Run {
             text: text.to_string(),
             to: None,
         };
-        post_ax::nodes(&mut self.lead, vec![run], None)
+        post_ax::nodes(&mut self.lead, vec![run], how)
     }
 }
 
@@ -796,12 +818,12 @@ impl MainView {
         let lineage = self.render_stream_lineage(r, cx);
 
         let blocks = self.reading.stream.blocks_of(r);
-        let mut drawn = Drawn::default();
+        let mut drawn = self.drawn("stream", r);
         let body: Vec<AnyElement> = if tombstone && r.pinned_version_retained.is_none() {
             const GONE: &str = "Withdrawn by the author";
             let el = div().italic().text_color(p.muted).child(GONE);
             let said = drawn.text(GONE);
-            vec![self.with_said(el, said, r, &mut drawn, cx)]
+            vec![self.with_said(el, said, &mut drawn, cx)]
         } else if r.kind == Kind::Thread {
             // --- title marks --- the heading as the row draws it: struck,
             // raised and highlighted words, formulas as their text.
@@ -824,12 +846,12 @@ impl MainView {
                 .line_height(relative(1.3))
                 .child(heading);
             // --- a11y --- a heading, so the rotor goes from post to post.
-            let said = if words.trim().is_empty() {
+            let said = if !drawn.on || words.trim().is_empty() {
                 Vec::new()
             } else {
-                vec![Node::Heading(1, words.clone())]
+                vec![Node::Heading(1, words.clone().into())]
             };
-            let mut v = vec![self.with_said(el, said, r, &mut drawn, cx)];
+            let mut v = vec![self.with_said(el, said, &mut drawn, cx)];
             v.extend(self.render_blocks(&shown, r, &mut drawn, cx));
             // Selected, the action row has "Read more ⏎" instead.
             v.extend((!selected).then(|| {
@@ -1331,13 +1353,13 @@ impl MainView {
                 .gap(px(6.))
                 .children({
                     // --- a11y --- where a quote starts, and a longer one ends.
-                    drawn.lead.push_str(post_ax::QUOTE);
+                    drawn.add_lead(post_ax::QUOTE);
                     let before = drawn.said;
                     let mut quoted = self.render_blocks(inner, post, drawn, cx);
                     drawn.lead.clear();
                     if drawn.said > before + 1 {
                         let end = vec![Node::Text(post_ax::END_OF_QUOTE.into())];
-                        quoted.extend(self.said(end, post, drawn, cx));
+                        quoted.extend(self.said(end, drawn, cx));
                     }
                     quoted
                 })
@@ -1355,14 +1377,11 @@ impl MainView {
                         (None, Some(start)) => format!("{}.", *start as usize + i),
                         (None, None) => "•".to_string(),
                     };
-                    drawn.lead = post_ax::item_lead(
-                        &drawn.lead,
-                        &match &task {
-                            Some((true, _)) => "• Done: ".into(),
-                            Some((false, _)) => "• To do: ".into(),
-                            None => format!("{marker} "),
-                        },
-                    );
+                    drawn.item(match &task {
+                        Some((true, _)) => "• Done: ",
+                        Some((false, _)) => "• To do: ",
+                        None => &marker,
+                    });
                     let item = task.map_or_else(|| item.clone(), |(_, rest)| rest);
                     let said = self.render_blocks(&item, post, drawn, cx);
                     drawn.lead.clear();
@@ -1388,8 +1407,8 @@ impl MainView {
                 }))
                 .into_any_element(),
             Block::Code(code) => {
-                drawn.lead.push_str("Code: ");
-                let said = drawn.text(code);
+                drawn.add_lead(post_ax::CODE);
+                let said = drawn.plain(code, post_ax::As::Code);
                 drawn.lead.clear();
                 let el = div()
                     .px(px(10.))
@@ -1400,7 +1419,7 @@ impl MainView {
                     .text_size(px(12.5))
                     .line_height(relative(1.45))
                     .child(code.clone());
-                self.with_said(el, said, post, drawn, cx)
+                self.with_said(el, said, drawn, cx)
             }
             Block::Rule => div().h(px(1.)).my(px(4.)).bg(p.line).into_any_element(),
             Block::Image {
@@ -1418,21 +1437,32 @@ impl MainView {
                     (None, None) => {}
                 }
                 let said = vec![post_ax::image(alt)];
-                self.with_said(placeholder(p, label), said, post, drawn, cx)
+                self.with_said(placeholder(p, label), said, drawn, cx)
             }
             Block::Embed { url } => {
                 let said = drawn.text(&format!("Video on {}", vm::host(url)));
                 let el = placeholder(p, format!("▶ video · {}", vm::host(url)));
-                self.with_said(el, said, post, drawn, cx)
+                self.with_said(el, said, drawn, cx)
             }
             Block::Table => {
                 let said = drawn.text("A table: open the post to read it");
                 let el = placeholder(p, "▦ table · open the post to see it".into());
-                self.with_said(el, said, post, drawn, cx)
+                self.with_said(el, said, drawn, cx)
             }
             Block::Transclusion { id, excerpt } => {
                 self.render_quote_box(post, id, excerpt.as_deref(), drawn, cx)
             }
+        }
+    }
+
+    /// `post`'s body is to be drawn in `pane`: one post may be in two.
+    pub(crate) fn drawn(&self, pane: impl std::fmt::Display, post: &ReadingItem) -> Drawn {
+        Drawn {
+            n: 0,
+            on: self.studio.reader.ax.on,
+            root: format!("{pane}-{}-{}", post.origin, post.remote_id),
+            said: 0,
+            lead: String::new(),
         }
     }
 
@@ -1441,18 +1471,19 @@ impl MainView {
     fn said(
         &self,
         nodes: Vec<Node<Target>>,
-        post: &ReadingItem,
         drawn: &mut Drawn,
         cx: &Context<Self>,
     ) -> Vec<AnyElement> {
         let first = drawn.said;
-        drawn.said += nodes.len();
-        if !self.studio.reader.ax.on {
+        if !drawn.on || first >= post_ax::MAX_SAID {
             return Vec::new();
         }
-        if drawn.root.is_empty() {
-            drawn.root = post.remote_id.to_string();
+        let mut nodes = nodes;
+        if first + nodes.len() >= post_ax::MAX_SAID {
+            nodes.truncate(post_ax::MAX_SAID - first - 1);
+            nodes.push(Node::Text(post_ax::REST.into()));
         }
+        drawn.said += nodes.len();
         let root = drawn.root.as_str();
         nodes
             .into_iter()
@@ -1478,12 +1509,11 @@ impl MainView {
         &self,
         el: Div,
         nodes: Vec<Node<Target>>,
-        post: &ReadingItem,
         drawn: &mut Drawn,
         cx: &Context<Self>,
     ) -> AnyElement {
         el.relative()
-            .children(self.said(nodes, post, drawn, cx))
+            .children(self.said(nodes, drawn, cx))
             .into_any_element()
     }
 
@@ -1594,10 +1624,12 @@ impl MainView {
                     .and_then(|h| link_target(h, &post.origin))
                     .map(Target::Url),
             };
-            runs.push(Run {
-                text: text[r.clone()].to_string(),
-                to: target.clone(),
-            });
+            if drawn.on {
+                runs.push(Run {
+                    text: text[r.clone()].to_string(),
+                    to: target.clone(),
+                });
+            }
             if let Some(t) = target {
                 st.color = Some(p.accent);
                 st.underline = Some(UnderlineStyle {
@@ -1625,6 +1657,9 @@ impl MainView {
             let (ranges, targets): (Vec<_>, Vec<_>) = links.into_iter().unzip();
             let view = cx.entity().downgrade();
             let nth = drawn.n;
+            // In a quote box, whose click opens the original: a link's
+            // click is only the link's.
+            let quoted = QUOTE_DEPTH.get() > 0;
             let text = InteractiveText::new(("stream-text", nth), styled)
                 .tooltip(self.hover_card_span_tips(cards)) // --- hover cards ---
                 .on_click(ranges, move |i, window, cx| {
@@ -1633,6 +1668,9 @@ impl MainView {
                         let m = window.modifiers();
                         let modified = crate::keymap::secondary_held(&m, cx) || m.alt;
                         if let Some(t) = t {
+                            if quoted {
+                                cx.stop_propagation();
+                            }
                             this.stream_follow(t, modified, window, cx)
                         }
                     });
@@ -1641,8 +1679,9 @@ impl MainView {
                 .debug_selector(|| format!("stream-text-{}-{nth}", post.remote_id))
                 .child(post_ax::Unsaid(text))
         };
-        let said = post_ax::nodes(&mut drawn.lead, runs, heading);
-        self.with_said(el, said, post, drawn, cx)
+        let how = heading.map_or(post_ax::As::Text, post_ax::As::Heading);
+        let said = post_ax::nodes(&mut drawn.lead, runs, how);
+        self.with_said(el, said, drawn, cx)
     }
 
     /// A `![[id]]` quote: a grey box with the quoted text when it's held
@@ -1668,7 +1707,7 @@ impl MainView {
                 .split('\n')
                 .map(|para| {
                     let said = drawn.text(para);
-                    self.with_said(div().child(para.to_string()), said, post, drawn, cx)
+                    self.with_said(div().child(para.to_string()), said, drawn, cx)
                 })
                 .collect(),
             Some(q) if !q.content_md.trim().is_empty() || !q.content_html.trim().is_empty() => {
@@ -1699,7 +1738,7 @@ impl MainView {
                     ),
                 };
                 let said = drawn.text(&text);
-                vec![self.with_said(el.child(text), said, post, drawn, cx)]
+                vec![self.with_said(el.child(text), said, drawn, cx)]
             }
         };
         let name = held
@@ -1708,12 +1747,16 @@ impl MainView {
             .or_else(|| cited.and_then(|c| c.name()).map(str::to_string))
             .unwrap_or_else(|| vm::host(&origin));
         let prof = origin.clone();
+        let by = crate::a11y::keyed(
+            "stream.quote-origin",
+            format_args!("{}-{box_id}", drawn.root),
+        );
         let (q_origin, q_id) = (origin.clone(), id.to_string());
         // --- a11y --- the box's link opens the original; the name, the
         // profile. The link lies under the whole box instead of being the
         // box, so the quoted text and its links aren't inside a link.
         let original = crate::a11y::link(
-            crate::a11y::keyed("stream.quote", format_args!("{origin}{id}")),
+            crate::a11y::keyed("stream.quote", format_args!("{}-{box_id}", drawn.root)),
             format!("Quoted from {name}: open the original"),
         )
         .debug_selector(|| format!("stream-quote-{}-{box_id}", post.remote_id))
@@ -1756,7 +1799,10 @@ impl MainView {
                     .text_color(p.muted)
                     .child("quoted from")
                     .child(
-                        crate::a11y::link(("stream.quote-origin", box_id), name.clone())
+                        crate::a11y::link(by, name.clone())
+                            .debug_selector(|| {
+                                format!("stream-quote-name-{}-{box_id}", post.remote_id)
+                            })
                             .aria_description("Profile")
                             .text_color(p.ink)
                             .border_b_1()

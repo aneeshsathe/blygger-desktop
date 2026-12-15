@@ -28,7 +28,7 @@ use blyg_render::{RenderOpts, ShellOpts};
 use gpui_kit::*;
 
 use crate::fonts::Bundle;
-use crate::post_ax::{self, Article, Place};
+use crate::post_ax::{self, Article, Places};
 use crate::prefs::FontChoice;
 
 use super::super::reading::{View, on_ax};
@@ -88,16 +88,30 @@ pub(crate) struct ReaderAx {
     /// One is on (the window's tree is being built). The Stream's bodies
     /// ask this too.
     pub(crate) on: bool,
-    /// What the page on screen says. Empty where the web view says it
-    /// itself (`post_ax::MIRRORED`).
-    pub(crate) article: Article,
-    /// Counts the pages: each post's nodes are new ones.
-    page: usize,
+    /// What the page on screen says, read once one is on. `None` where the
+    /// web view says it itself (`post_ax::MIRRORED`).
+    pub(crate) article: Option<Rc<Article>>,
+    /// The page and its `<base href>`, to read it from.
+    source: Option<(String, Option<String>)>,
+    /// The post: its nodes keep their ids when its page is loaded again.
+    post: String,
+    /// Counts the pages (`post_ax::numbered`).
+    pub(crate) page: usize,
     /// Where its blocks are, as the page last said.
-    places: Vec<Place>,
+    pub(crate) places: Option<Places>,
     /// The page is there to be asked, and has been.
     ready: bool,
     asked: bool,
+}
+
+impl ReaderAx {
+    /// Read the page, its `<details>` as `open` says.
+    fn read(&mut self, open: &[bool]) {
+        self.article = self
+            .source
+            .as_ref()
+            .map(|(page, base)| Rc::new(post_ax::article(page, base.as_deref(), open)));
+    }
 }
 
 pub struct Reader {
@@ -768,7 +782,11 @@ impl MainView {
     /// GPUI draws would be under it.
     pub(super) fn reader_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let want = self.reader_doc();
-        self.studio.reader.ax.on = window.is_a11y_active(); // --- a11y ---
+        // --- a11y ---
+        let on = window.is_a11y_active();
+        let ax = &mut self.studio.reader.ax;
+        ax.asked &= on; // what it said while off was dropped
+        ax.on = on;
         self.ask_places();
         self.studio.reader.active = want.is_some();
         self.studio.reader.viewport_w = window.viewport_size().width;
@@ -843,22 +861,24 @@ impl MainView {
                     &name_of,
                     &post_name,
                 );
+                // --- a11y --- the page carries its number.
+                let n = self.studio.reader.ax.page + 1;
+                let page = post_ax::numbered(&page, n);
                 self.studio.reader.slot.borrow_mut().with(|s| s.load(&page));
                 self.studio.reader.selected = false; // --- selection ---
-                // --- a11y --- read from the page itself, so the two agree.
-                let ax = &mut self.studio.reader.ax;
-                *ax = ReaderAx {
-                    on: ax.on,
-                    page: ax.page + 1,
-                    article: if post_ax::MIRRORED {
-                        post_ax::article(&page, shown.doc.base.as_deref())
-                    } else {
-                        Article::default()
+                #[cfg(test)]
+                self.studio.reader.pages.push(page.clone());
+                // --- a11y ---
+                self.studio.reader.ax = ReaderAx {
+                    on,
+                    page: n,
+                    post: match &shown.doc.scope {
+                        Scope::Remote { origin, id } => format!("{origin}-{id}"),
+                        Scope::Own(id) => format!("own-{}", id.0),
                     },
+                    source: post_ax::MIRRORED.then(|| (page, shown.doc.base.clone())),
                     ..Default::default()
                 };
-                #[cfg(test)]
-                self.studio.reader.pages.push(page);
                 self.studio.reader.shown = Some(shown);
             }
         }
@@ -877,6 +897,13 @@ impl MainView {
             || self.profile_sheet_open()
             // --- reader folders --- the sources pane's context menu.
             || self.reading.src_menu.is_some();
+        // --- a11y --- read once somebody listens, from the page itself, so
+        // the two agree.
+        if on && !suppressed && self.studio.reader.ax.article.is_none() {
+            let ax = &mut self.studio.reader.ax;
+            let open = ax.places.as_ref().map(|p| p.open.clone());
+            ax.read(&open.unwrap_or_default());
+        }
         let active = self.studio.reader.active;
         let mut slot = self.studio.reader.slot.borrow_mut();
         slot.suppressed = suppressed;
@@ -909,8 +936,17 @@ impl MainView {
             }
             // --- a11y ---
             SurfaceEvent::Places(places) => {
-                if self.studio.reader.ax.places != places {
-                    self.studio.reader.ax.places = places;
+                let ax = &mut self.studio.reader.ax;
+                // Nobody listens, or the last page said it.
+                if !ax.on || places.page != ax.page {
+                    return;
+                }
+                if ax.places.as_ref() != Some(&places) {
+                    // A `<details>` was opened or closed: read it again.
+                    if ax.article.as_ref().is_some_and(|a| a.open != places.open) {
+                        ax.read(&places.open);
+                    }
+                    ax.places = Some(places);
                     cx.notify();
                 }
             }
@@ -1038,30 +1074,49 @@ impl MainView {
     fn reader_article(&self, cx: &Context<Self>) -> Option<AnyElement> {
         use gpui_kit::accesskit::Action;
         let r = &self.studio.reader;
-        if !r.ax.on || r.ax.article.said.is_empty() {
+        let article = r.ax.article.as_ref().filter(|a| !a.said.is_empty())?;
+        // Nothing to read while a sheet or a menu hides the web view.
+        if !r.ax.on || r.slot.borrow().suppressed {
             return None;
         }
         let size = r.slot.borrow().frame.map(|f| f.size);
-        let said = r.ax.article.said.iter().enumerate().map(|(i, s)| {
-            let id = crate::a11y::keyed("reading.article-part", format_args!("{}-{i}", r.ax.page));
+        // A page with other blocks than were read here can't be matched up.
+        let places = r.ax.places.as_ref();
+        let matched = places.is_none_or(|p| p.blocks == article.blocks);
+        let count = article.said.len() as f32;
+        let said = article.said.iter().enumerate().map(|(i, s)| {
+            let id = crate::a11y::keyed("reading.article-part", format_args!("{}-{i}", r.ax.post));
             let el = post_ax::element(id, &s.node);
             // Until the page has said where, over the whole pane.
-            let el = match (r.ax.places.get(s.block), size) {
+            let at = places.filter(|_| matched).and_then(|p| p.at.get(s.block));
+            let el = match (at, size) {
                 (Some(at), Some(z)) => {
                     let [x, y, w, h] = post_ax::in_view(*at, z.width.into(), z.height.into());
                     el.left(px(x)).top(px(y)).w(px(w)).h(px(h))
                 }
                 _ => el.inset_0(),
             };
-            let show = post_ax::show_js(s);
+            let (block, part) = if matched {
+                (Some(s.block), s.part)
+            } else {
+                (None, i as f32 / count)
+            };
             let el = on_ax(el, Action::ScrollIntoView, cx, move |this, _, _| {
-                this.reader_eval(&show);
+                this.reader_eval(&post_ax::show_js(block, part));
             });
             match &s.node {
-                post_ax::Node::Link(_, to) => {
-                    let to = to.clone();
+                post_ax::Node::Link(..) => {
+                    let article = article.clone();
                     on_ax(el, Action::Click, cx, move |this, window, cx| {
-                        this.reader_event(to.clone(), window, cx)
+                        if let post_ax::Node::Link(_, to) = &article.said[i].node {
+                            this.reader_event(to.clone(), window, cx)
+                        }
+                    })
+                }
+                post_ax::Node::Details(_, nth, _) => {
+                    let nth = *nth;
+                    on_ax(el, Action::Click, cx, move |this, _, _| {
+                        this.reader_eval(&post_ax::toggle_js(nth));
                     })
                 }
                 _ => el,

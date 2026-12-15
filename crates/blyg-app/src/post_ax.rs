@@ -66,30 +66,46 @@ pub struct Run<T> {
 /// One thing a screen reader stops at. `T` is where a link goes.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Node<T> {
-    Text(String),
-    Heading(usize, String),
-    Link(String, T),
-    Image(String),
+    Text(SharedString),
+    Heading(usize, SharedString),
+    Link(SharedString, T),
+    Image(SharedString),
+    /// A `<details>`' summary: which of the page's, and whether it's open.
+    Details(SharedString, usize, bool),
 }
+
+/// What a run of text is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum As {
+    Text,
+    /// Its level in the post (1 to 6). It is said one below: the post's
+    /// title is the first level.
+    Heading(usize),
+    /// Code keeps its lines and its indentation.
+    Code,
+}
+
+/// The most nodes one post makes. Each is an element of every frame, and
+/// the post is someone else's.
+pub const MAX_SAID: usize = 2000;
+
+/// Said after the last of them.
+pub const REST: &str = "The rest isn't read here";
 
 fn squash(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Only punctuation: the comma between two links, the stop after one.
-fn only_marks(s: &str) -> bool {
+/// Only what separates two links. Any other mark may mean something.
+fn only_stops(s: &str) -> bool {
     s.chars()
-        .all(|c| c.is_ascii_punctuation() || c.is_whitespace() || "…–—“”‘’·•«»".contains(c))
+        .all(|c| c.is_whitespace() || matches!(c, ',' | '.' | ';' | '·'))
 }
 
 /// A block's nodes. `lead` ("• ", "Quote: ") starts the first text said,
 /// and is kept for the next block when this one says nothing. A heading is
 /// one node with all its words, its links after it.
-pub fn nodes<T: Clone + PartialEq>(
-    lead: &mut String,
-    runs: Vec<Run<T>>,
-    heading: Option<usize>,
-) -> Vec<Node<T>> {
+pub fn nodes<T: Clone + PartialEq>(lead: &mut String, runs: Vec<Run<T>>, how: As) -> Vec<Node<T>> {
     let mut joined: Vec<Run<T>> = Vec::new();
     for r in runs {
         match joined.last_mut() {
@@ -97,56 +113,84 @@ pub fn nodes<T: Clone + PartialEq>(
             _ => joined.push(r),
         }
     }
-    let whole: String = joined.iter().map(|r| r.text.as_str()).collect();
-    let whole = squash(&whole);
     let linked = joined.iter().any(|r| r.to.is_some());
-    if whole.is_empty() && !linked {
+    if !linked && joined.iter().all(|r| r.text.trim().is_empty()) {
         return Vec::new();
     }
     let lead = std::mem::take(lead);
     let mut out: Vec<Node<T>> = Vec::new();
-    if let Some(level) = heading
+    let whole = match how {
+        As::Heading(_) => squash(&joined.iter().map(|r| r.text.as_str()).collect::<String>()),
+        As::Text | As::Code => String::new(),
+    };
+    if let As::Heading(level) = how
         && !whole.is_empty()
     {
-        out.push(Node::Heading(level.clamp(1, 6), format!("{lead}{whole}")));
+        let level = (level + 1).clamp(2, 6);
+        out.push(Node::Heading(level, format!("{lead}{whole}").into()));
         joined.retain(|r| r.to.is_some());
     } else if !lead.is_empty() {
         match joined.iter_mut().find(|r| !r.text.trim().is_empty()) {
             Some(r) if r.to.is_none() => r.text.insert_str(0, &lead),
             // A link keeps its own name: "2." is said before it, "•" isn't.
-            _ if !only_marks(&lead) => out.push(Node::Text(squash(&lead))),
+            _ if lead.contains(char::is_alphanumeric) => out.push(Node::Text(squash(&lead).into())),
             _ => {}
         }
     }
     for r in joined {
-        let text = squash(&r.text);
+        let text = match how {
+            As::Code => r.text.trim_matches('\n').trim_end().to_string(),
+            As::Text | As::Heading(_) => squash(&r.text),
+        };
         match r.to {
-            Some(to) if text.is_empty() => out.push(Node::Link("Link".into(), to)),
-            Some(to) => out.push(Node::Link(text, to)),
-            None if text.is_empty() || (linked && only_marks(&text)) => {}
-            None => out.push(Node::Text(text)),
+            Some(to) if text.trim().is_empty() => out.push(Node::Link("Link".into(), to)),
+            Some(to) => out.push(Node::Link(text.into(), to)),
+            None if text.is_empty() || (linked && only_stops(&text)) => {}
+            None => out.push(Node::Text(text.into())),
         }
     }
     out
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Bytes of leads read and written: a post nested ever deeper must cost
+    /// its length, not its square.
+    pub static LEAD_WORK: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// What starts a list item's text, after the `lead` before it. An item
 /// that opens with a list says only the inner marker; a quote that opens
 /// with one still says it's a quote.
 pub fn item_lead(lead: &str, marker: &str) -> String {
-    match lead.rfind(QUOTE) {
-        Some(at) => format!("{}{marker}", &lead[..at + QUOTE.len()]),
-        None => marker.to_string(),
+    #[cfg(test)]
+    LEAD_WORK.set(LEAD_WORK.get() + lead.len() + marker.len());
+    let quote = if lead.contains(QUOTE) { QUOTE } else { "" };
+    format!("{quote}{marker}")
+}
+
+/// Add `what` ([`QUOTE`], [`CODE`]) to a block's lead, once: a quote that
+/// opens with a quote, however deep, says so once, so a lead stays short.
+pub fn add_lead(lead: &mut String, what: &str) {
+    #[cfg(test)]
+    LEAD_WORK.set(LEAD_WORK.get() + lead.len() + what.len());
+    if !lead.contains(what) {
+        lead.push_str(what);
     }
 }
 
-/// What starts a quote.
+/// What starts a quote, and code.
 pub const QUOTE: &str = "Quote: ";
+pub const CODE: &str = "Code: ";
 
 /// A picture's node: its description, or that it has none.
 pub fn image<T>(alt: &str) -> Node<T> {
     let alt = squash(alt);
-    Node::Image(if alt.is_empty() { NO_ALT.into() } else { alt })
+    Node::Image(if alt.is_empty() {
+        NO_ALT.into()
+    } else {
+        alt.into()
+    })
 }
 
 /// The element that puts `node` in the tree: it draws nothing and takes no
@@ -157,14 +201,9 @@ pub fn element<T>(id: ElementId, node: &Node<T>) -> Stateful<Div> {
     let el = div().id(id).accessibility_id(ax_id).absolute();
     match node {
         // AccessKit reads a label's text from its value.
-        Node::Text(t) => el
-            .role(Role::Label)
-            .aria_value(SharedString::from(t.clone())),
+        Node::Text(t) => el.role(Role::Label).aria_value(t.clone()),
         Node::Heading(level, t) => {
-            let el = el
-                .role(HEADING)
-                .aria_label(SharedString::from(t.clone()))
-                .aria_level(*level);
+            let el = el.role(HEADING).aria_label(t.clone()).aria_level(*level);
             // An AXHeading's value is its level.
             if cfg!(target_os = "macos") {
                 el.aria_numeric_value(*level as f64)
@@ -172,12 +211,13 @@ pub fn element<T>(id: ElementId, node: &Node<T>) -> Stateful<Div> {
                 el
             }
         }
-        Node::Link(t, _) => el
-            .role(Role::Link)
-            .aria_label(SharedString::from(t.clone())),
-        Node::Image(t) => el
-            .role(Role::Image)
-            .aria_label(SharedString::from(t.clone())),
+        Node::Link(t, _) => el.role(Role::Link).aria_label(t.clone()),
+        Node::Image(t) => el.role(Role::Image).aria_label(t.clone()),
+        Node::Details(t, _, open) => el
+            .role(Role::DisclosureTriangle)
+            .aria_label(t.clone())
+            .aria_expanded(*open)
+            .aria_description(if *open { "expanded" } else { "collapsed" }),
     }
 }
 
@@ -243,6 +283,10 @@ impl<E: Element> Element for Unsaid<E> {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Article {
     pub said: Vec<Said>,
+    /// How many child elements `.item-content` has.
+    pub blocks: usize,
+    /// Each `<details>` of the page, in order: whether it was read open.
+    pub open: Vec<bool>,
 }
 
 /// A node, and which of `.item-content`'s child elements it is in: what
@@ -463,27 +507,72 @@ struct Reading {
     quotes: Vec<Quote>,
     /// A list's next number, `None` for a bulleted one.
     lists: Vec<Option<i64>>,
+    /// In a `<pre>`.
+    code: usize,
+    /// How many closed `<details>` this is in the hidden part of.
+    hidden: usize,
+    /// The summary being read: which `<details>`, and whether it's open.
+    summary: Option<(usize, bool)>,
+    /// [`MAX_SAID`] is reached.
+    full: bool,
+}
+
+/// An element the walk is inside.
+struct El {
+    name: String,
+    /// It put a link on `links`.
+    linked: bool,
+    /// A `<details>`' number, until its summary is met.
+    nth: Option<usize>,
+    /// What it adds to `hidden` while it's open: 1 for a closed
+    /// `<details>`, -1 for that one's summary.
+    hides: isize,
 }
 
 impl Reading {
     fn text(&mut self, text: String) {
+        if self.hidden > 0 || self.full {
+            return;
+        }
         let to = self.links.last().cloned().flatten();
         self.runs.push(Run { text, to });
     }
 
     /// Say what's gathered: a block began or ended.
     fn flush(&mut self) {
-        let runs = std::mem::take(&mut self.runs);
-        for node in nodes(&mut self.lead, runs, self.heading) {
+        let mut runs = std::mem::take(&mut self.runs);
+        if let Some((i, open)) = self.summary
+            && runs.iter().any(|r| !r.text.trim().is_empty())
+        {
+            self.summary = None;
+            let text: String = runs.iter().map(|r| r.text.as_str()).collect();
+            let text = format!("{}{}", std::mem::take(&mut self.lead), squash(&text));
+            self.say(Node::Details(text.into(), i, open));
+            runs.retain(|r| r.to.is_some());
+        }
+        let how = match self.heading {
+            _ if self.code > 0 => As::Code,
+            Some(level) => As::Heading(level),
+            None => As::Text,
+        };
+        for node in nodes(&mut self.lead, runs, how) {
             self.say(node);
         }
     }
 
     fn say(&mut self, node: Node<SurfaceEvent>) {
+        if self.hidden > 0 || self.full {
+            return;
+        }
+        self.full = self.out.len() + 1 >= MAX_SAID;
         self.out.push(Said {
             block: self.block,
             part: 0.,
-            node,
+            node: if self.full {
+                Node::Text(REST.into())
+            } else {
+                node
+            },
         });
     }
 
@@ -508,7 +597,10 @@ impl Reading {
                 self.lists.push(Some(start.unwrap_or(1)));
             }
             "ul" => self.lists.push(None),
-            "pre" => self.lead.push_str("Code: "),
+            "pre" => {
+                self.code += 1;
+                add_lead(&mut self.lead, CODE);
+            }
             "blockquote" => {
                 let post = has_class(attrs, "blyg-transclusion")
                     .then(|| attrs.get("data-blyg-id").cloned())
@@ -517,7 +609,7 @@ impl Reading {
                         let v = attrs.get("data-blyg-version").cloned();
                         (id, v.unwrap_or_default())
                     });
-                self.lead.push_str(QUOTE);
+                add_lead(&mut self.lead, QUOTE);
                 self.quotes.push(Quote {
                     post,
                     said: self.out.len(),
@@ -532,7 +624,11 @@ impl Reading {
             "ol" | "ul" => {
                 self.lists.pop();
             }
-            "li" | "pre" => self.lead.clear(),
+            "li" => self.lead.clear(),
+            "pre" => {
+                self.code = self.code.saturating_sub(1);
+                self.lead.clear();
+            }
             "blockquote" => {
                 self.lead.clear();
                 // A quoted post ends with its footer's links; a longer
@@ -550,6 +646,9 @@ impl Reading {
     }
 }
 
+/// What a browser shows for a `<details>` with no summary.
+const NO_SUMMARY: &str = "Details";
+
 /// After a quote of more than one paragraph.
 pub const END_OF_QUOTE: &str = "End of quote";
 
@@ -564,23 +663,31 @@ fn has_class(attrs: &HashMap<String, String>, class: &str) -> bool {
         .is_some_and(|c| c.split_ascii_whitespace().any(|c| c == class))
 }
 
+/// The video facade's poster, as `blyg_render` writes it: an `<a>` in its
+/// `<figure>` with one picture in it, and no words.
+fn own_poster(figure: Option<&El>, attrs: &HashMap<String, String>, inside: &str) -> bool {
+    figure.is_some_and(|f| f.name == "figure")
+        && has_class(attrs, "blyg-yt-poster")
+        && matches!(piece(inside), Some((Piece::Open(n, a, _), rest))
+            if n == "img"
+                && a.get("src").is_some_and(|s| s.starts_with("https://i.ytimg.com/vi/"))
+                && rest.starts_with("</a>"))
+}
+
 /// What `page` (the Reader's whole document, as it is loaded) says, with
 /// each link as the event a click on it sends. `base`: the page's
-/// `<base href>`.
-pub fn article(page: &str, base: Option<&str>) -> Article {
-    const START: &str = "<div class=\"item-content\">";
-    let Some(mut html) = page.find("<article class=\"").and_then(|at| {
-        page[at..]
-            .find(START)
-            .map(|i| &page[at + i + START.len()..])
-    }) else {
+/// `<base href>`. `open_now`: which `<details>` are open now, in order; those
+/// past its end are as the page was written.
+pub fn article(page: &str, base: Option<&str>, open_now: &[bool]) -> Article {
+    let Some(start) = content_at(page) else {
         return Article::default();
     };
+    let mut html = &page[start..];
     let base = base.and_then(|b| url::Url::parse(b).ok());
     let mut r = Reading::default();
     let mut blocks = 0usize;
-    // The elements open, and whether each put a link on `links`.
-    let mut open: Vec<(String, bool)> = Vec::new();
+    let mut details: Vec<bool> = Vec::new();
+    let mut open: Vec<El> = Vec::new();
     // Raised or lowered text (`x<sup>2</sup>` reads x²).
     let mut script: Vec<bool> = Vec::new();
     while let Some((p, rest)) = piece(html) {
@@ -614,10 +721,16 @@ pub fn article(page: &str, base: Option<&str>) -> Article {
                         "Video: {}",
                         attrs.get("title").map_or("untitled", String::as_str)
                     )),
-                    "a" if has_class(&attrs, "blyg-yt-poster") => Some("Video".into()),
+                    // A post may use these classes for words of its own.
+                    "a" if own_poster(open.last(), &attrs, html) => Some("Video".into()),
                     "span" if has_class(&attrs, "task-box") => {
-                        let done = html.starts_with('☑');
-                        Some(if done { "Done: " } else { "To do: " }.into())
+                        if html.starts_with("☑</span>") {
+                            Some("Done: ".into())
+                        } else if html.starts_with("☐</span>") {
+                            Some("To do: ".into())
+                        } else {
+                            None
+                        }
                     }
                     _ => None,
                 };
@@ -627,12 +740,14 @@ pub fn article(page: &str, base: Option<&str>) -> Article {
                     continue;
                 }
                 match name.as_str() {
-                    "br" => r.text(" ".into()),
+                    "br" => r.text(if r.code > 0 { "\n" } else { " " }.into()),
+                    // An empty description says the picture adds nothing.
+                    "img" if attrs.get("alt").is_some_and(|a| a.trim().is_empty()) => {}
                     "img" => {
                         let alt = attrs.get("alt").map_or("", String::as_str);
                         // In a link, the picture's words are the link's.
                         match (image(alt), r.links.last()) {
-                            (Node::Image(t), Some(Some(_))) => r.text(t),
+                            (Node::Image(t), Some(Some(_))) => r.text(t.to_string()),
                             (alt, _) => {
                                 r.flush();
                                 r.say(alt);
@@ -664,10 +779,37 @@ pub fn article(page: &str, base: Option<&str>) -> Article {
                     r.links.push(to);
                 }
                 r.opened(&name, &attrs);
-                open.push((name, linked));
+                let mut el = El {
+                    name,
+                    linked,
+                    nth: None,
+                    hides: 0,
+                };
+                match el.name.as_str() {
+                    "details" => {
+                        let i = details.len();
+                        let now = open_now.get(i).copied();
+                        let shown = now.unwrap_or_else(|| attrs.contains_key("open"));
+                        details.push(shown);
+                        el.nth = Some(i);
+                        el.hides = isize::from(!shown);
+                    }
+                    // Only a `<details>`' first is its summary.
+                    "summary" => {
+                        if let Some(d) = open.last_mut()
+                            && let Some(i) = d.nth.take()
+                        {
+                            el.hides = -d.hides;
+                            r.summary = Some((i, d.hides == 0));
+                        }
+                    }
+                    _ => {}
+                }
+                r.hidden = r.hidden.saturating_add_signed(el.hides);
+                open.push(el);
             }
             Piece::Close(name) => {
-                let Some(at) = open.iter().rposition(|(n, _)| *n == name) else {
+                let Some(at) = open.iter().rposition(|el| el.name == name) else {
                     if open.is_empty() && name == "div" {
                         break; // `.item-content` itself
                     }
@@ -676,9 +818,17 @@ pub fn article(page: &str, base: Option<&str>) -> Article {
                 if is_block(&name) {
                     r.flush();
                 }
-                for (_, linked) in open.drain(at..).rev() {
-                    if linked {
+                for el in open.drain(at..).rev() {
+                    if el.linked {
                         r.links.pop();
+                    }
+                    if let Some((i, now)) = r.summary.filter(|_| el.name == "summary") {
+                        r.summary = None;
+                        r.say(Node::Details(NO_SUMMARY.into(), i, now));
+                    }
+                    r.hidden = r.hidden.saturating_add_signed(-el.hides);
+                    if let Some(i) = el.nth.filter(|_| el.hides == 1) {
+                        r.say(Node::Details(NO_SUMMARY.into(), i, false));
                     }
                 }
                 if name == "sup" || name == "sub" {
@@ -700,7 +850,11 @@ pub fn article(page: &str, base: Option<&str>) -> Article {
         s.part = *n as f32 / count[&s.block] as f32;
         *n += 1;
     }
-    Article { said }
+    Article {
+        said,
+        blocks,
+        open: details,
+    }
 }
 
 /// The origin in the quote footer that ends where `rest` begins: the last
@@ -741,75 +895,120 @@ fn formula(html: &str) -> Option<String> {
     Some(blyg_core::maths_text::tex_text(&decode(tex)))
 }
 
+/// Where the post's own HTML starts in the Reader's page.
+fn content_at(page: &str) -> Option<usize> {
+    const START: &str = "<div class=\"item-content\"";
+    let at = page.find("<article class=\"")?;
+    let at = at + page[at..].find(START)? + START.len();
+    Some(at + page[at..].find('>')? + 1)
+}
+
+/// `page` with its number on `.item-content`, which [`PLACES_JS`] sends
+/// back: a message the last page sent late isn't taken for this one's.
+pub fn numbered(page: &str, n: usize) -> String {
+    match content_at(page) {
+        Some(at) => format!("{} data-page=\"{n}\">{}", &page[..at - 1], &page[at..]),
+        None => page.to_string(),
+    }
+}
+
 /// Run in the Reader's page once a screen reader is on: it reports where
-/// each of `.item-content`'s child elements is in the view (`places:`), now
-/// and as it scrolls, resizes or its pictures load, and adds
-/// `__blyg.axShow(i, part)`, which brings a part of one into view. The
+/// each of `.item-content`'s child elements is in the view and which
+/// `<details>` are open ([`Places`]), now and whenever that changes
+/// (scrolling, a new size, a picture or a late style, a `<details>`
+/// toggled), and adds `__blyg.axShow(i, part)`, which brings a part of one
+/// into view (`-1`: of the whole post), and `__blyg.axToggle(i)`. The
 /// page's own script swaps such an element one for one, so the count holds.
 pub const PLACES_JS: &str = r#"(function () {
   var b = window.__blyg; if (!b) return;
   if (!b.axSend) {
     var wait = 0;
-    var kids = function () {
-      var r = document.querySelector(".item-content");
-      return r ? r.children : [];
-    };
+    var root = function () { return document.querySelector(".item-content"); };
     var send = function () {
       wait = 0;
-      var k = kids(), out = [];
-      for (var i = 0; i < k.length; i++) {
+      var r = root(); if (!r) return;
+      var k = r.children, out = [], open = "";
+      for (var i = 0; i < k.length && i < 20000; i++) {
         var q = k[i].getBoundingClientRect();
         out.push([q.left, q.top, q.width, q.height].map(Math.round).join(","));
       }
-      try { window.ipc.postMessage("places:" + out.join(";")); } catch (e) {}
+      var d = r.querySelectorAll("details");
+      for (var j = 0; j < d.length && j < 20000; j++) open += d[j].open ? "1" : "0";
+      var m = [r.getAttribute("data-page"), k.length, open, out.join(";")];
+      try { window.ipc.postMessage("places:" + m.join(":")); } catch (e) {}
     };
     b.axSend = function () { if (!wait) wait = requestAnimationFrame(send); };
     b.axShow = function (i, part) {
-      var el = kids()[i]; if (!el) return;
+      var r = root(), el = i < 0 ? r : r && r.children[i]; if (!el) return;
       var q = el.getBoundingClientRect(), y = q.top + q.height * part;
       if (y < 0 || y > window.innerHeight - 40) window.scrollBy({ top: y - window.innerHeight / 3 });
+    };
+    b.axToggle = function (i) {
+      var r = root(), d = r && r.querySelectorAll("details")[i];
+      if (d) d.open = !d.open;
     };
     window.addEventListener("scroll", b.axSend, { passive: true });
     window.addEventListener("resize", b.axSend);
     document.addEventListener("load", b.axSend, true);
+    document.addEventListener("toggle", b.axSend, true);
+    if (window.ResizeObserver && root()) new ResizeObserver(b.axSend).observe(root());
   }
   b.axSend();
 })();"#;
 
-/// Bring what `s` says into view.
-pub fn show_js(s: &Said) -> String {
-    format!(
-        "window.__blyg && window.__blyg.axShow && window.__blyg.axShow({}, {:.4});",
-        s.block, s.part
-    )
+/// Bring a `part` (0 to 1) of block `i` into view, or of the whole post.
+pub fn show_js(i: Option<usize>, part: f32) -> String {
+    let i = i.map_or(-1, |i| i as i64);
+    format!("window.__blyg && window.__blyg.axShow && window.__blyg.axShow({i}, {part:.4});")
+}
+
+/// Open or close the page's `i`th `<details>`, as a click on it does.
+pub fn toggle_js(i: usize) -> String {
+    format!("window.__blyg && window.__blyg.axToggle && window.__blyg.axToggle({i});")
 }
 
 /// A block's place in the view: left, top, width, height.
 pub type Place = [i32; 4];
 
-/// The most blocks a page may report.
+/// What the Reader's page says of itself ([`PLACES_JS`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Places {
+    /// Which page ([`numbered`]).
+    pub page: usize,
+    /// `.item-content`'s child elements.
+    pub blocks: usize,
+    /// Its `<details>`, open or not.
+    pub open: Vec<bool>,
+    pub at: Vec<Place>,
+}
+
+/// The most blocks, and `<details>`, taken from a page.
 const MAX_PLACES: usize = 20_000;
 
-/// Decode `places:`' list. `None`: not one.
-pub fn parse_places(m: &str) -> Option<Vec<Place>> {
-    if m.is_empty() {
-        return Some(Vec::new());
-    }
-    if m.split(';').count() > MAX_PLACES {
-        return None;
-    }
-    m.split(';')
-        .map(|p| {
-            let mut n = p.split(',').map(|n| n.parse::<i32>());
-            let place = [
-                n.next()?.ok()?,
-                n.next()?.ok()?,
-                n.next()?.ok()?,
-                n.next()?.ok()?,
-            ];
-            n.next().is_none().then_some(place)
-        })
-        .collect()
+/// Decode `places:`' `<page>:<blocks>:<open>:<x,y,w,h;…>`. A number out
+/// of range is brought into it. `None`: not one.
+pub fn parse_places(m: &str) -> Option<Places> {
+    let mut parts = m.splitn(4, ':');
+    let page = parts.next()?.parse().ok()?;
+    let blocks = parts.next()?.parse().ok()?;
+    let open = parts.next()?.chars().take(MAX_PLACES);
+    let at = parts.next()?;
+    Some(Places {
+        page,
+        blocks,
+        open: open.map(|c| c == '1').collect(),
+        at: at
+            .split(';')
+            .filter(|p| !p.is_empty())
+            .take(MAX_PLACES)
+            .map(|p| {
+                let mut n = p.split(',').map(|n| n.parse::<f64>().ok());
+                let mut next = || Some(n.next()??.clamp(-1e9, 1e9) as i32);
+                let place = [next()?, next()?, next()?, next()?];
+                n.next().is_none().then_some(place)
+            })
+            .collect::<Option<_>>()?,
+    })
 }
 
 /// `place` as far as a view `w`×`h` shows it. One scrolled out is a line
