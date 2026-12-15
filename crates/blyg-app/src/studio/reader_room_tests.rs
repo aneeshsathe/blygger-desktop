@@ -41,20 +41,14 @@ impl PreviewSurface for Stub {
     fn set_dark(&mut self, _: bool) {}
 }
 
+type Puts = Rc<RefCell<Vec<Rc<RefCell<Put>>>>>;
 type View = gpui_kit::Entity<crate::app::MainView>;
 
 /// `scene`, and every web view it made for a post (the preview's, the
 /// reader's: never on screen together).
-fn play<'a>(
-    scene: &str,
-    cx: &'a mut TestAppContext,
-) -> (
-    View,
-    Rc<RefCell<Vec<Rc<RefCell<Put>>>>>,
-    &'a mut VisualTestContext,
-) {
+fn play<'a>(scene: &str, cx: &'a mut TestAppContext) -> (View, Puts, &'a mut VisualTestContext) {
     let (fake, prefs) = init(CONNECTED, cx);
-    let puts: Rc<RefCell<Vec<Rc<RefCell<Put>>>>> = Rc::default();
+    let puts: Puts = Rc::default();
     let made = puts.clone();
     cx.update(|cx| {
         cx.set_global(FactoryGlobal(Rc::new(move |_, _| {
@@ -72,7 +66,7 @@ fn play<'a>(
     (view, puts, cx)
 }
 
-fn shown(puts: &Rc<RefCell<Vec<Rc<RefCell<Put>>>>>) -> Vec<Bounds<Pixels>> {
+fn shown(puts: &Puts) -> Vec<Bounds<Pixels>> {
     (puts.borrow().iter())
         .filter_map(|p| p.borrow().shown())
         .collect()
