@@ -22,6 +22,10 @@
 | Key | What it does | Menu |
 |---|---|---|
 | esc | Dismiss the notice that's waiting for you |  |
+| ⇥ | The next pane or field |  |
+| ⇧⇥ | The previous pane or field |  |
+| ⌃⇥ | The next pane or field, out of the editor too |  |
+| ⌃⇧⇥ | The previous pane or field, out of the editor too |  |
 | ⌘L | Search / the omnibar | Post › Find… |
 | ⌘N | New post | Post › New Post |
 | ⌘⏎ | Publish… (focus outside a text field) |  |

@@ -344,6 +344,7 @@ impl MainView {
                 .items_start()
                 .child(crate::app::delight::sheet_in(
                     crate::a11y::dialog("sheet.dialog", sheet.title())
+                        .map(|d| crate::a11y::keeps_tab(d, &self.tab.sheet)) // --- tab order ---
                         .when_some(sheet.description(), |d, s| d.aria_description(s))
                         .debug_selector(|| "sheet".into())
                         .occlude()

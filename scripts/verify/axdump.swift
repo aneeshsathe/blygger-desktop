@@ -1,0 +1,226 @@
+// The accessibility (AX) tree of one process's windows, read-only, as JSON
+// lines: what VoiceOver and other assistive apps are given.
+//
+//   axdump <pid>              one line per element, after a header line
+//   axdump --trusted          exit 0 when this process may read AX trees
+//
+// Read-only: it copies attributes and action *names*, and never performs an
+// action or sets an attribute (no AXPerformAction, no AXUIElementSetAttribute
+// Value), so nothing reaches the app as input. The only setter it calls,
+// AXUIElementSetMessagingTimeout, is this client's own timeout.
+//
+// GPUI (AccessKit) builds a window's tree lazily, when an AX client first
+// asks for it, and fills it in on its next frame. So it re-counts the tree
+// until the count holds for STABLE reads running, after MIN_READS, within a
+// bounded budget (10 s), and until at least one window's app view (its
+// children other than AppKit's title-bar buttons) has elements: an inactive
+// tree and an empty one read the same from outside. `empty_views` lists the
+// windows whose view is still empty; the checker decides what that means.
+//
+// It needs the TCC Accessibility grant for the terminal that runs it
+// (System Settings › Privacy & Security › Accessibility); without it, it
+// exits 3.
+//
+// Header line: {"meta":true,"pid":…,"windows":n,"reads":n,"settled":bool,
+// "unsettled":"why, when not settled","nodes":n,"capped":bool,"errors":n,
+// "error_codes":{"-25204":n,…},"empty_views":[i,…]}. Element lines: {"window":i,"depth":d,
+// "path":"0.2.1","role":…,"subrole":…,"title":…,"description":…,"help":…,
+// "identifier":…,"value":bool,"value_text":"a string or number value, at most
+// VALUE_MAX characters","titled_by":"its title element's text","enabled":bool|null,
+// "press":bool,"actions":[…]}. `errors` counts the AX calls of the final
+// walk that failed for a reason other than "no such attribute or value".
+import ApplicationServices
+import Foundation
+
+let MAX_DEPTH = 40
+let MAX_NODES = 5000
+let VALUE_MAX = 120  // characters of a value kept: enough for a name or a state
+let TIMEOUT: Float = 2.0
+let READS = 20  // at most this many settle reads, ...
+let READ_GAP: useconds_t = 500_000  // ... this far apart (10 s in all)
+let MIN_READS = 4
+let STABLE = 3
+let WINDOW_BUTTONS: Set<String> = [
+  "AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton",
+]
+
+func fail(_ msg: String, _ code: Int32 = 2) -> Never {
+  FileHandle.standardError.write((msg + "\n").data(using: .utf8)!)
+  exit(code)
+}
+
+let args = CommandLine.arguments
+if args.count == 2 && args[1] == "--trusted" { exit(AXIsProcessTrusted() ? 0 : 3) }
+guard args.count == 2, let pid = Int32(args[1]), pid > 0 else {
+  fail("usage: axdump <pid> (a positive process id) | --trusted")
+}
+guard AXIsProcessTrusted() else {
+  fail(
+    "axdump: this terminal has no Accessibility grant (System Settings › Privacy & Security › Accessibility)",
+    3)
+}
+
+// "No such attribute or value" is an answer, not a failure.
+let BENIGN: Set<AXError> = [
+  .success, .noValue, .attributeUnsupported, .actionUnsupported,
+  .parameterizedAttributeUnsupported,
+]
+var counting = false
+var errorCodes: [String: Int] = [:]
+func note(_ e: AXError) {
+  if counting && !BENIGN.contains(e) { errorCodes[String(e.rawValue), default: 0] += 1 }
+}
+
+func attr(_ el: AXUIElement, _ name: String) -> AnyObject? {
+  var v: AnyObject?
+  let e = AXUIElementCopyAttributeValue(el, name as CFString, &v)
+  note(e)
+  return e == .success ? v : nil
+}
+func string(_ el: AXUIElement, _ name: String) -> String {
+  (attr(el, name) as? String) ?? ""
+}
+func elements(_ el: AXUIElement, _ name: String) -> [AXUIElement] {
+  (attr(el, name) as? [AXUIElement]) ?? []
+}
+func actions(_ el: AXUIElement) -> [String] {
+  var names: CFArray?
+  let e = AXUIElementCopyActionNames(el, &names)
+  note(e)
+  guard e == .success else { return [] }
+  return (names as? [String]) ?? []
+}
+
+AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), TIMEOUT)
+let app = AXUIElementCreateApplication(pid)
+AXUIElementSetMessagingTimeout(app, TIMEOUT)
+
+// Settle.
+func count(_ el: AXUIElement, _ depth: Int, _ seen: inout Int) {
+  seen += 1
+  if seen >= MAX_NODES || depth >= MAX_DEPTH { return }
+  for c in elements(el, kAXChildrenAttribute) { count(c, depth + 1, &seen) }
+}
+/// The windows whose app view (the children other than AppKit's title-bar
+/// buttons) exposes no elements: an inactive AX tree and an empty one read
+/// the same from outside.
+func emptyViews() -> [Int] {
+  elements(app, kAXWindowsAttribute).enumerated().compactMap { (i, w) in
+    let views = elements(w, kAXChildrenAttribute).filter {
+      !WINDOW_BUTTONS.contains(string($0, kAXSubroleAttribute))
+    }
+    let empty = views.isEmpty || views.allSatisfy { elements($0, kAXChildrenAttribute).isEmpty }
+    return empty ? i : nil
+  }
+}
+/// Some window's app view has elements.
+func someView() -> Bool {
+  let n = elements(app, kAXWindowsAttribute).count
+  return n > emptyViews().count
+}
+func shape() -> Int {
+  var n = 0
+  for w in elements(app, kAXWindowsAttribute) { count(w, 0, &n) }
+  return n
+}
+var last = shape()
+var reads = 1
+var same = 0
+var settled = false
+var unsettled = ""
+while reads < READS {
+  usleep(READ_GAP)
+  let now = shape()
+  reads += 1
+  same = (now == last && now > 0) ? same + 1 : 0
+  last = now
+  if same >= STABLE && reads >= MIN_READS && someView() {
+    settled = true
+    break
+  }
+}
+if !settled {
+  unsettled =
+    elements(app, kAXWindowsAttribute).isEmpty
+    ? "no window"
+    : !someView()
+      ? "no window's app view exposes elements (an inactive AX tree and an empty one read the same)"
+      : "the element count kept changing for \(reads) reads"
+}
+
+var lines: [String] = []
+var capped = false
+func json(_ o: Any) -> String {
+  let d = try! JSONSerialization.data(withJSONObject: o, options: [.sortedKeys])
+  return String(data: d, encoding: .utf8)!
+}
+/// The text of the element's title element (AXTitleUIElement), or "".
+func titledBy(_ el: AXUIElement) -> String {
+  guard let t = attr(el, kAXTitleUIElementAttribute), CFGetTypeID(t) == AXUIElementGetTypeID()
+  else { return "" }
+  let te = t as! AXUIElement
+  let v = (attr(te, kAXValueAttribute) as? String) ?? ""
+  return v.isEmpty ? string(te, kAXTitleAttribute) : v
+}
+/// The element's value as text: a string (AccessKit puts a static text's
+/// label there, and VoiceOver reads it as the name), or a number (a toggle's
+/// or a tab's state). At most VALUE_MAX characters; "" for anything else.
+func valueText(_ v: AnyObject?) -> String {
+  let s: String
+  if let t = v as? String {
+    s = t
+  } else if let n = v as? NSNumber {
+    s = n.stringValue
+  } else {
+    return ""
+  }
+  return String(s.prefix(VALUE_MAX))
+}
+func walk(_ el: AXUIElement, window: Int, depth: Int, path: String) {
+  if lines.count >= MAX_NODES {
+    capped = true
+    return
+  }
+  let acts = actions(el)
+  let value = attr(el, kAXValueAttribute)
+  let enabled: Any = (attr(el, kAXEnabledAttribute) as? Bool).map { $0 as Any } ?? NSNull()
+  lines.append(
+    json([
+      "window": window, "depth": depth, "path": path,
+      "role": string(el, kAXRoleAttribute),
+      "subrole": string(el, kAXSubroleAttribute),
+      "title": string(el, kAXTitleAttribute),
+      "description": string(el, kAXDescriptionAttribute),
+      "help": string(el, kAXHelpAttribute),
+      "identifier": string(el, kAXIdentifierAttribute),
+      "value": value != nil,
+      "value_text": valueText(value),
+      "titled_by": titledBy(el),
+      "enabled": enabled,
+      "press": acts.contains(kAXPressAction),
+      "actions": acts,
+    ]))
+  let children = elements(el, kAXChildrenAttribute)
+  if depth >= MAX_DEPTH {
+    // Capped only when something is left unread.
+    if !children.isEmpty { capped = true }
+    return
+  }
+  for (i, c) in children.enumerated() {
+    walk(c, window: window, depth: depth + 1, path: "\(path).\(i)")
+  }
+}
+counting = true
+let windows = elements(app, kAXWindowsAttribute)
+let empty = emptyViews()
+for (i, w) in windows.enumerated() { walk(w, window: i, depth: 0, path: "\(i)") }
+counting = false
+var meta: [String: Any] = [
+  "meta": true, "pid": Int(pid), "windows": windows.count, "reads": reads,
+  "settled": settled, "nodes": lines.count, "capped": capped,
+  "errors": errorCodes.values.reduce(0, +), "error_codes": errorCodes,
+  "empty_views": empty,
+]
+if !settled { meta["unsettled"] = unsettled }
+print(json(meta))
+for l in lines { print(l) }

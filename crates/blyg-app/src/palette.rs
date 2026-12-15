@@ -863,6 +863,7 @@ impl MainView {
                 .child(l)
         };
         let card = crate::a11y::dialog("palette.dialog", "Command palette")
+            .map(|d| crate::a11y::keeps_tab(d, &self.tab.palette)) // --- tab order ---
             .debug_selector(|| "palette".into())
             .occlude()
             .w(px(560.))
