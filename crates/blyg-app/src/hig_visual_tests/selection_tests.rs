@@ -98,6 +98,27 @@ fn the_law_catches_konkans_fainter_tab() {
     assert!(was > 1.5 && now < 1.2, "{was:.2} → {now:.2}");
 }
 
+/// The mark of unpublished edits is 3:1 from a row's ground, selected or
+/// not (Konkan's blue was 1.6:1 on its selected row).
+#[test]
+fn the_edited_mark_shows_on_every_row() {
+    sweep(|own, increased| {
+        let mut bad = Vec::new();
+        for p in [own, increased] {
+            for (what, mark, ground) in [
+                ("a row", p.on_side().edited, p.side),
+                ("the selected row", p.on_sel().edited, over(p.sel, p.side)),
+            ] {
+                let shows = contrast(mark, ground);
+                if shows < 3. - 0.005 {
+                    bad.push(format!("{what}: {shows:.2}"));
+                }
+            }
+        }
+        bad
+    });
+}
+
 /// The selections in an increased palette without a cue at 3:1: neither the
 /// ground itself nor an edge that stands out from it and from around it.
 fn cueless(p: &Palette) -> Vec<String> {

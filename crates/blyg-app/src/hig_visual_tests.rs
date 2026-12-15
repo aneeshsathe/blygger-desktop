@@ -53,4 +53,5 @@ mod surface_tests;
 mod text_dimming_tests;
 pub(crate) mod text_scale_tests;
 mod theme_sites_tests;
+mod tour_scale_tests;
 mod translucency_tests;
