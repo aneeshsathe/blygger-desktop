@@ -11,7 +11,7 @@ pub mod info;
 mod tests;
 
 use crate::a11y::GrowHit as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiScale, UiText as _, apply};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -65,6 +65,13 @@ pub fn open(cx: &mut App) {
     open_with(prefs(cx), cx);
 }
 
+/// The window follows the interface's text size while it is open.
+pub(crate) fn scale_changed(scale: UiScale, cx: &mut App) {
+    if let Some(h) = window(cx) {
+        let _ = h.update(cx, |_, window, _| apply(scale, window));
+    }
+}
+
 fn open_with(prefs: Prefs, cx: &mut App) {
     if let Some(h) = window(cx)
         && h.update(cx, |_, window, _| activate(window)).is_ok()
@@ -95,7 +102,10 @@ fn open_with(prefs: Prefs, cx: &mut App) {
     };
     // GPUI opens it on the event loop's next turn.
     cx.default_global::<AboutGlobal>().opening = true;
-    let opening = cx.open_window(opts, |window, cx| cx.new(|cx| AboutView::new(window, cx)));
+    let opening = cx.open_window(opts, move |window, cx| {
+        apply(prefs.ui_scale, window);
+        cx.new(|cx| AboutView::new(window, cx))
+    });
     cx.spawn(async move |cx| {
         let opened = opening.await;
         cx.update(|cx| {

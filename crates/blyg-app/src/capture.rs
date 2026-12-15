@@ -31,7 +31,7 @@ use crate::app::{MainView, Publish};
 use crate::composer::{Assist, AssistKey}; // --- composer ---
 use crate::prefs::{self, Prefs};
 use crate::theme::Rule;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, apply};
 use crate::vm;
 
 struct CaptureGlobal {
@@ -113,7 +113,13 @@ pub fn main_window(cx: &App) -> Option<WindowHandle<MainView>> {
 pub fn prefs_changed(prefs: &Prefs, cx: &mut App) {
     // (No capture global in headless tests.)
     if cx.has_global::<CaptureGlobal>() {
-        cx.global_mut::<CaptureGlobal>().prefs = prefs.clone();
+        let g = cx.global_mut::<CaptureGlobal>();
+        g.prefs = prefs.clone();
+        if let Some(h) = g.window {
+            // A panel that is open follows the text size; the rest of it
+            // takes the prefs when it next opens.
+            let _ = h.update(cx, |_, window, _| apply(prefs.ui_scale, window));
+        }
     }
 }
 
@@ -324,6 +330,7 @@ impl CaptureView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        apply(prefs.ui_scale, window);
         let editor = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .soft_wrap(true)

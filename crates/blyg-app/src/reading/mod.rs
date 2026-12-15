@@ -595,6 +595,15 @@ pub struct State {
 }
 
 impl State {
+    /// The text changed size: the lists that keep their rows' heights
+    /// measure them again, and stay where they were read to.
+    pub(crate) fn remeasure(&self) {
+        self.stream.list.remeasure();
+        if let Some(RSheet::CatchUp(s)) = &self.sheet {
+            s.list.remeasure();
+        }
+    }
+
     pub fn new(backend: &dyn blyg_core::Backend, cx: &mut App) -> Self {
         let data_dir = cx
             .try_global::<crate::connection::Connection>()

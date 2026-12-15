@@ -12,7 +12,8 @@
 //!
 //! Every view sizes its text here: clippy refuses GPUI's `.text_size(…)`
 //! anywhere else (`clippy.toml`), so no text goes below [`FLOOR_PT`].
-//! Nothing calls [`apply`] yet, and the config has no key for the scale.
+//! [`apply`] gives each window the prefs' scale as it opens and when they
+//! change; the config has no key for it yet, so it is always 100%.
 
 use gpui_kit::{AbsoluteLength, Pixels, Rems, Styled, Window, phi, px, rems};
 
@@ -168,8 +169,13 @@ pub(crate) fn grown(base_pt: f32, text: TextSize, scale: UiScale) -> Pixels {
     px(base_pt) + line(scale) - line(UiScale::DEFAULT)
 }
 
-/// The one place a window learns the scale.
-pub(crate) fn apply(scale: UiScale, window: &mut Window) {
-    window.set_rem_size(px(BASE_REM * scale.0));
+/// The one place a window learns the scale. Whether it was another one.
+pub(crate) fn apply(scale: UiScale, window: &mut Window) -> bool {
+    let rem = px(BASE_REM * scale.0);
+    if window.rem_size() == rem {
+        return false;
+    }
+    window.set_rem_size(rem);
     window.refresh();
+    true
 }
