@@ -11,8 +11,14 @@ mod a11y_core_tests;
 #[path = "announce_tests.rs"]
 mod announce_tests;
 #[cfg(test)]
+#[path = "inactive_window_tests.rs"]
+mod inactive_window_tests;
+#[cfg(test)]
 #[path = "reduce_motion_sites_tests.rs"]
 pub(crate) mod reduce_motion_sites_tests;
+#[cfg(test)]
+#[path = "tab_order_tests.rs"]
+mod tab_order_tests;
 #[cfg(test)]
 #[path = "window_menu_tests.rs"]
 mod window_menu_tests;
@@ -191,6 +197,46 @@ impl MainView {
         self.studio.guards.sticky_toast = None;
         self.toast = None;
         cx.notify();
+    }
+
+    /// The theme this window draws in (HIG 03:M-G): the prefs' theme in
+    /// front, its quiet one behind (`theme_inactive.rs`), so every surface
+    /// that reads `palette` or `theme` follows.
+    pub(super) fn frame_theme(
+        prefs: &Prefs,
+        appearance: WindowAppearance,
+        window: &Window,
+        cx: &App,
+    ) -> (Arc<Theme>, Palette) {
+        let theme =
+            crate::theme::resolve(prefs, appearance, crate::theme_inactive::active(window), cx);
+        let palette = theme.palette;
+        (theme, palette)
+    }
+
+    /// The window came to the front or went behind: redraw in the theme's
+    /// own or its quiet palette. Whether it's now in front.
+    pub(super) fn follow_activation(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
+        self.apply_theme(window, cx);
+        cx.notify();
+        window.is_window_active()
+    }
+
+    /// The title bar, with the active blyg as its title (on a Mac; Windows
+    /// shows the title in its own title bar).
+    pub(super) fn render_title_row(
+        &self,
+        ui_font: &SharedString,
+        show_title: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        self.render_titlebar(
+            ui_font,
+            show_title && cfg!(target_os = "macos"),
+            show_title
+                .then(|| self.render_blyg_title(ui_font, cx))
+                .flatten(),
+        )
     }
 
     pub(super) fn render_titlebar(

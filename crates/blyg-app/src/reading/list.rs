@@ -871,6 +871,7 @@ impl MainView {
             && !self.reading.feed_waiting(); // --- reader order ---
         let list = crate::a11y::group("reading.list-pane", "Posts to read")
             .debug_selector(|| "reader-list-pane".into())
+            .track_focus(&self.tab.reading_list) // --- tab order ---
             .w(relative(if self.reading.sources_open { 0.3 } else { 0.38 }))
             .flex_none()
             .h_full()
@@ -948,6 +949,11 @@ impl MainView {
                             .w_full(),
                         ),
                 )
+            })
+            .map(|d| {
+                let shown = self.ring_shown(&self.tab.reading_list);
+                let ring = crate::a11y::ring_colour(&p);
+                crate::a11y::focus_ring(d, shown, "focus-ring reading.list-pane", ring)
             });
         div()
             .flex_1()
@@ -958,18 +964,14 @@ impl MainView {
             // --- reader folders --- sources | list | post. --- ux 0.28 ---
             // The Agentic feed's edition is a page, as the studio's: with no
             // post open it takes the reading pane, and no list column.
-            .child(if agentic && self.reading.opened.is_none() {
+            .child(if self.agentic_page() {
                 self.render_three_panes(
                     div().into_any_element(),
                     self.render_agentic_page(true, cx),
                     cx,
                 )
             } else {
-                self.render_three_panes(
-                    list.into_any_element(),
-                    self.render_reading_detail(body_font, cx),
-                    cx,
-                )
+                self.render_three_panes(list, self.render_reading_detail(body_font, cx), cx)
             })
             .children(self.render_compose_bar(cx)) // --- reading compose ---
             .into_any_element()

@@ -282,6 +282,7 @@ pub(crate) mod esc; // Esc and clicks take the keyboard back from web views (Win
 mod looks; // config file, prefs, theme, fonts, Settings' hotkey
 #[cfg(test)]
 mod size_cap; // app.rs's line cap
+pub(crate) mod tab_order; // Tab and ⇧Tab between panes and fields
 pub(crate) mod window_title;
 
 struct Toast {
@@ -387,6 +388,7 @@ pub struct MainView {
     upkeep: upkeep::Upkeep,             // --- upkeep ---
     quiet: quiet::Quiet,                // --- quiet ---
     preview: pref_preview::State,       // --- preview ---
+    tab: tab_order::Stops,              // --- tab order ---
     _tasks: Vec<Task<()>>,
     _subs: Vec<Subscription>,
 }
@@ -395,18 +397,14 @@ impl MainView {
     pub fn new(
         backend: Arc<dyn Backend>,
         fake: Option<Arc<FakeBackend>>,
-        prefs: Prefs,
+        mut prefs: Prefs,
         launched: std::time::Instant,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let omni = Self::new_omnibar(window, cx);
         let editor = Self::new_editor(window, cx);
-        let mut prefs = prefs;
-        let theme = crate::theme::resolve(&prefs, window.appearance(), cx);
-        prefs.adopt_theme_fonts(&theme);
-        let palette = theme.palette;
-        crate::theme::set_reader_theme(&theme, prefs.writing());
+        let (theme, palette) = Self::take_theme(&mut prefs, window.appearance(), window, cx);
         // --- composer ---
         let assist = {
             let (editor, backend) = (editor.clone(), backend.clone());
@@ -419,7 +417,7 @@ impl MainView {
         subs.extend(Self::theme_watchers(window, cx)); // the appearance, the display settings
         // Back in front: the keyboard a WebView held or dropped, a rule changed on the web.
         subs.push(cx.observe_window_activation(window, |this, window, cx| {
-            if window.is_window_active() {
+            if this.follow_activation(window, cx) {
                 this.studio.reclaim_keyboard();
                 this.browser.reclaim_lost_keyboard(); // --- browser ---
                 this.count_read_on_front(cx); // --- studio 0.71 --- chosen on the web
@@ -555,6 +553,7 @@ impl MainView {
             upkeep: Default::default(),                        // --- upkeep ---
             quiet: quiet::Quiet::new(cx),                      // --- quiet ---
             preview: Default::default(),                       // --- preview ---
+            tab: tab_order::Stops::new(window, cx),            // --- tab order ---
             _tasks: tasks,
             _subs: subs,
         };
@@ -799,6 +798,7 @@ impl Render for MainView {
             .map(|d| self.nearby_actions(d, cx)) // --- nearby ---
             .map(|d| self.quiet_actions(d, cx)) // --- quiet ---
             .map(|d| self.site_actions(d, cx)) // --- site ---
+            .map(|d| self.tab_frame(d, window, cx)) // --- tab order ---
             .size_full()
             .relative()
             .flex()
@@ -809,15 +809,7 @@ impl Render for MainView {
             // Windows shows the title in its own title bar.
             // --- blyg switcher --- the active blyg is the title (a button),
             // on Windows too.
-            .child(
-                self.render_titlebar(
-                    &ui_font,
-                    show_title && cfg!(target_os = "macos"),
-                    show_title
-                        .then(|| self.render_blyg_title(&ui_font, cx))
-                        .flatten(),
-                ),
-            )
+            .child(self.render_title_row(&ui_font, show_title, cx))
             .children(crate::platform::menu_button(p, cx)) // Windows menu
             .child(self.render_view_switcher(cx)) // --- reading & versions ---
             .children(self.render_toolbar(toolbar, &ui_font, cx)) // --- buttons ---

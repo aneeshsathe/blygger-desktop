@@ -211,14 +211,26 @@ impl MainView {
     pub(super) fn apply_theme(&mut self, window: &Window, cx: &mut Context<Self>) {
         // --- preview --- the window's appearance, or the slot being tried.
         let appearance = self.preview_appearance(window);
-        let theme = crate::theme::resolve(&self.prefs, appearance, cx);
-        self.prefs.adopt_theme_fonts(&theme);
-        crate::fonts::ensure(self.prefs.writing().bundled, cx);
-        crate::fonts::ensure(self.prefs.ui().bundled, cx);
+        (self.theme, self.palette) = Self::take_theme(&mut self.prefs, appearance, window, cx);
+    }
+
+    /// The theme for `prefs`: its suggested fonts and the reader's colours
+    /// set from it, and the look this window draws in now.
+    pub(super) fn take_theme(
+        prefs: &mut Prefs,
+        appearance: WindowAppearance,
+        window: &Window,
+        cx: &App,
+    ) -> (Arc<Theme>, Palette) {
+        // The WebViews keep the theme's own colours (`true`); the window's
+        // chrome goes quiet while it is behind (`chrome.rs`, HIG 03:M-G).
+        let theme = crate::theme::resolve(prefs, appearance, true, cx);
+        prefs.adopt_theme_fonts(&theme);
+        crate::fonts::ensure(prefs.writing().bundled, cx);
+        crate::fonts::ensure(prefs.ui().bundled, cx);
         crate::fonts::ensure(theme.font_chrome.and_then(|f| f.bundled), cx);
-        self.palette = theme.palette;
-        crate::theme::set_reader_theme(&theme, self.prefs.writing());
-        self.theme = theme;
+        crate::theme::set_reader_theme(&theme, prefs.writing());
+        Self::frame_theme(prefs, appearance, window, cx)
     }
 
     pub(super) fn open_settings(

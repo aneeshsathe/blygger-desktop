@@ -19,7 +19,7 @@
 //! - `fixtures/hig-hit-unmeasured.txt`: each `a11y::` control in the source
 //!   that nothing here draws, with the reason. A new control fails until
 //!   something draws it, or it is listed. The last part of the walk to
-//!   finish compares (so a run filtered to some parts doesn't).
+//!   finish compares; a run filtered to some parts says it didn't.
 //!
 //! `every_demo_scene_holds_the_law` plays all the scenes and checks the
 //! first list's claims (minutes, so it is ignored).
@@ -41,6 +41,7 @@
 //!   the panes beside it.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::Write as _;
 use std::sync::{Arc, Mutex};
 
 use blyg_core::config::MemoryTokenStore;
@@ -396,7 +397,17 @@ fn compare_if_last(name: &'static str, scenes: &[(&str, Vec<Target>)]) -> String
     drew.insert(name, sites);
     // Windows draws its own menu panel, and macOS its own key buttons: the
     // list is macOS's.
-    if drew.len() < PARTS.len() || !cfg!(target_os = "macos") {
+    if !cfg!(target_os = "macos") {
+        return String::new();
+    }
+    if drew.len() < PARTS.len() {
+        // Past libtest's capture: in a filtered run this is the last word.
+        let _ = writeln!(
+            std::io::stderr(),
+            "hit walk: {} of {} parts done; hig-hit-unmeasured.txt is compared only after all",
+            drew.len(),
+            PARTS.len()
+        );
         return String::new();
     }
     let all: BTreeSet<Site> = drew.values().flatten().cloned().collect();

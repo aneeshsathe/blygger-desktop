@@ -186,10 +186,14 @@ impl MainView {
         if self.list.move_selection(delta).is_some() || resumed {
             if let Some(ix) = self.list.selected_index() {
                 self.list_scroll.scroll_to_item(ix, ScrollStrategy::Nearest);
-                // The keyboard stays in the omnibar: say the row (HIG 01:A7).
-                let title = self.posts_row_name(&self.list.results()[ix]);
-                let n = self.list.results().len();
-                crate::a11y::FieldList::POSTS.cursor(title, ix, n, cx);
+                // From the omnibar, which keeps the keys, say the row (HIG
+                // 01:A7). With the list's own focus (⇥) the screen reader
+                // follows its cursor row: saying it too would say it twice.
+                if !self.tab.list.is_focused(window) {
+                    let title = self.posts_row_name(&self.list.results()[ix]);
+                    let n = self.list.results().len();
+                    crate::a11y::FieldList::POSTS.cursor(title, ix, n, cx);
+                }
             }
             self.load_selected(window, cx);
         }

@@ -12,7 +12,6 @@ ai/checkpoint.rs render | guard | the checkpoint sheet's d (Details) is a bare k
 access.rs access_key | chord shift-backspace shift-delete | revoke every token; predates the rule; candidate to move into the keymap
 browser/view.rs open_link | mouse | the held modifiers of a link click choose where it opens; the last resort reads keymap::secondary_held (cmd, ctrl on Windows)
 browser/view.rs render_browser_pane | guard | esc closes the pane only with no modifier held
-contacts/sheet.rs contacts_key | chord shift-tab | tab backwards in the contact form; predates the rule; candidate to move into the keymap
 dictionary.rs dictionary_key | chord cmd-backspace | removes the selected word; predates the rule; candidate to move into the keymap
 extensions/reading_slots.rs slots_key | chord cmd-c | copies in the slots sheet, and cmd rejects the plain list keys; predates the rule; candidate to move into the keymap
 extensions/sheets.rs render_consent | chord cmd-backspace | turns the extension off; predates the rule; candidate to move into the keymap
