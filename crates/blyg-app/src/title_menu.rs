@@ -15,7 +15,7 @@ use std::rc::Rc;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{BUTTON_H, Button, ICON, PAD_ICON, Screen, TOGGLES, icon_color, icon_svg};
+use super::{BUTTON_H, Button, Fit, ICON, PAD_ICON, Screen, TOGGLES, icon_color, icon_svg};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::type_scale::{TextSize, UiText as _, len};
@@ -27,42 +27,68 @@ pub(crate) enum TitleMenu {
     Views,
 }
 
-/// The open menu, and its watch for Esc, which closes it before anything
-/// else sees the key (the omnibar's field would take it). One for the app,
-/// as there is one main window.
+/// The open menu. One for the app, as there is one main window.
 #[derive(Default)]
-struct Open(Option<(TitleMenu, Subscription)>);
+struct Open(Option<OpenMenu>);
+
+struct OpenMenu {
+    menu: TitleMenu,
+    /// Its window.
+    window: AnyWindowHandle,
+    /// The view it was opened over.
+    view: Screen,
+    /// Its watch for Esc, which closes it before anything else sees the key
+    /// (the omnibar's field would take it).
+    _esc: Subscription,
+}
 
 impl Global for Open {}
 
 fn open_menu(cx: &App) -> Option<TitleMenu> {
-    cx.try_global::<Open>()?.0.as_ref().map(|(m, _)| *m)
+    let open = cx.try_global::<Open>()?.0.as_ref()?;
+    cx.windows().contains(&open.window).then_some(open.menu)
 }
 
+/// Whether one is open, and so drawn: each frame closes one whose button
+/// isn't there ([`MainView::title_menu_frame`]), and a closed window has
+/// none.
 pub(crate) fn is_open(cx: &App) -> bool {
     open_menu(cx).is_some()
 }
 
-fn set_open(menu: Option<TitleMenu>, window: &mut Window, cx: &mut App) {
-    let open = menu.map(|m| {
-        let esc = cx.intercept_keystrokes(|ev, window, cx| {
-            if ev.keystroke.key == "escape" {
-                set_open(None, window, cx);
-                cx.stop_propagation();
-            }
-        });
-        (m, esc)
-    });
-    cx.set_global(Open(open));
+fn close(window: &mut Window, cx: &mut App) {
+    cx.set_global(Open(None));
     window.refresh();
 }
 
+/// Closes the menu on Esc in its own window, with no modifier held.
+fn watch_esc(menu_in: AnyWindowHandle, cx: &mut App) -> Subscription {
+    cx.intercept_keystrokes(move |ev, window, cx| {
+        let k = &ev.keystroke;
+        let bare = !(k.modifiers.control || k.modifiers.alt || k.modifiers.shift);
+        if bare && k.key == "escape" && window.window_handle() == menu_in {
+            close(window, cx);
+            cx.stop_propagation();
+        }
+    })
+}
+
 /// A click on the button of `which`.
-fn toggle(which: TitleMenu) -> impl Fn(&ClickEvent, &mut Window, &mut App) {
+fn toggle(which: TitleMenu, view: Screen) -> impl Fn(&ClickEvent, &mut Window, &mut App) {
     move |_, window, cx| {
         cx.stop_propagation();
-        let open = open_menu(cx) == Some(which);
-        set_open((!open).then_some(which), window, cx);
+        if open_menu(cx) == Some(which) {
+            return close(window, cx);
+        }
+        let menu_in = window.window_handle();
+        let esc = watch_esc(menu_in, cx);
+        cx.set_global(Open(Some(OpenMenu {
+            menu: which,
+            window: menu_in,
+            view,
+            _esc: esc,
+        })));
+        window.refresh();
     }
 }
 
@@ -76,19 +102,61 @@ struct Entry {
     icon: Option<&'static str>,
     key: Option<String>,
     on: bool,
+    /// One of a choice, as the views are, not a command.
+    choice: bool,
+    /// Something new is there.
+    new: bool,
     /// Why it can't be used.
     reason: Option<String>,
     run: Run,
 }
 
 /// How wide the one button for the views is around its `label`.
+/// (With room for the dot that says something is new.)
 pub(super) fn views_width(label: f32, scale: f32) -> f32 {
-    label + 18. + 4. + CHEVRON * scale
+    label + 18. + 4. + CHEVRON * scale + 9.
 }
 
 const CHEVRON: f32 = 10.;
 
 impl MainView {
+    /// Each frame, before the web views are placed (an open menu hides
+    /// them): closes the open menu if its button isn't drawn now, or the
+    /// user is at something else (another view, a sheet, another window).
+    pub(crate) fn title_menu_frame(&self, window: &Window, cx: &mut App) {
+        let Some(open) = cx.try_global::<Open>().and_then(|o| o.0.as_ref()) else {
+            return;
+        };
+        let has_button = match open.menu {
+            TitleMenu::Tools => {
+                let fit = self.toolbar_fit(window, cx).filter(|_| !self.focus_on());
+                matches!(fit, Some((Fit::More { .. }, _)))
+            }
+            TitleMenu::Views => self.views_fold(window),
+        };
+        let sheet = self.sheet.is_open()
+            || self.cmd_palette.open.is_some()
+            || self.ai.has_overlay()
+            || self.ext.has_overlay()
+            || self.reading.sheet.is_some()
+            || self.onboarding.flow.is_some()
+            || self.profile_sheet_open();
+        let stays = has_button
+            && !sheet
+            && open.view == self.reading.view
+            && open.window == window.window_handle()
+            && crate::theme_inactive::active(window);
+        if !stays {
+            cx.set_global(Open(None));
+        }
+    }
+
+    /// The mark of a view with something new in it.
+    fn new_dot(ink: Hsla, selector: String) -> Div {
+        let dot = div().size(px(5.)).flex_none().rounded_full().bg(ink);
+        dot.debug_selector(move || selector)
+    }
+
     /// "»", with the tools `hidden` from the row.
     pub(super) fn render_more_tools(
         &self,
@@ -101,11 +169,13 @@ impl MainView {
             icon: Some(b.icon),
             key: crate::keymap::action_glyphs(b.action),
             on: b.active && TOGGLES.contains(&b.action),
+            choice: false,
+            new: false,
             reason: b.reason,
             run: Rc::new(move |this, window, cx| this.toolbar_click(b.action, window, cx)),
         });
         let button = crate::a11y::button("toolbar.more", "More tools")
-            .on_click(toggle(TitleMenu::Tools))
+            .on_click(toggle(TitleMenu::Tools, self.reading.view))
             .debug_selector(|| "tb-more".into())
             .px(px(PAD_ICON))
             .ui_text(TextSize::Emphasis)
@@ -123,6 +193,8 @@ impl MainView {
             icon: None,
             key: crate::keymap::action_glyphs(v.action()),
             on: v == now,
+            choice: true,
+            new: self.view_has_new(v),
             reason: None,
             run: Rc::new(move |this, window, cx| {
                 if this.reading.view != v {
@@ -130,12 +202,18 @@ impl MainView {
                 }
             }),
         });
+        let dot_ink = self.palette.on_bar().accent;
+        let new = Screen::ALL.iter().any(|&v| self.view_has_new(v));
         let button = crate::a11y::button("view.menu", format!("View: {}", now.label()))
-            .on_click(toggle(TitleMenu::Views))
+            .on_click(toggle(TitleMenu::Views, now))
             .debug_selector(|| "view-menu".into())
+            .when(new, |d| d.aria_description("new"))
             .px(px(9.))
             .gap(px(4.))
             .child(now.label())
+            .when(new, |d| {
+                d.child(Self::new_dot(dot_ink, "view-menu-new".into()))
+            })
             .child(
                 crate::a11y::decorative()
                     .w(len(CHEVRON))
@@ -172,7 +250,7 @@ impl MainView {
                 // the menu too: closed here, its click would open it again.
                 .on_mouse_down_out(move |ev, window, cx| {
                     if !pressed_at.get().contains(&ev.position) {
-                        set_open(None, window, cx);
+                        close(window, cx);
                     }
                 })
                 .children(entries.into_iter().map(|e| self.title_menu_item(e, cx)));
@@ -213,10 +291,12 @@ impl MainView {
         let p = self.palette.on_page();
         let enabled = e.reason.is_none();
         let icon_ink = icon_color(&p, enabled, e.on);
-        let (id, run) = (e.id.clone(), e.run);
+        let (id, dot_id, run) = (e.id.clone(), format!("{}-new", e.id), e.run);
         crate::a11y::menu_item(SharedString::from(e.id), e.label)
             .debug_selector(move || id.clone())
-            .when(e.on, |d| d.aria_toggled(gpui_kit::accesskit::Toggled::True))
+            .when(e.choice, |d| d.role(Role::MenuItemRadio))
+            .when(e.on || e.choice, |d| d.aria_toggled(e.on.into()))
+            .when(e.new, |d| d.aria_description("new"))
             .ax_disabled(!enabled)
             .when_some(e.reason, |d, why| d.aria_description(why))
             .when_some(e.key.clone(), |d, k| d.aria_keyshortcuts(k))
@@ -231,7 +311,7 @@ impl MainView {
             .on_click(cx.listener(move |this, _, window, cx| {
                 cx.stop_propagation();
                 if enabled {
-                    set_open(None, window, cx);
+                    close(window, cx);
                     run(this, window, cx);
                 }
             }))
@@ -249,6 +329,7 @@ impl MainView {
                     .text_color(icon_ink)
             }))
             .child(div().flex_1().whitespace_nowrap().child(e.label))
+            .when(e.new, |d| d.child(Self::new_dot(p.accent, dot_id)))
             .when_some(e.key, |d, k| {
                 d.child(div().flex_none().pl(px(16.)).text_color(p.muted).child(k))
             })

@@ -698,22 +698,37 @@ impl MainView {
         f32::from(line.width)
     }
 
-    /// The view switcher's width, with its 12 px margin (reading/mod.rs):
+    /// The four views' width, with their 12 px margin (reading/mod.rs):
     /// Inter at `Label`, 9 px padding a side, 2 px gaps, a 5 px dot + 4 px
     /// gap on some tabs.
-    fn switcher_width(&self, window: &Window) -> f32 {
+    fn tabs_width(&self, window: &Window) -> f32 {
         let tabs = Screen::ALL.iter().map(|v| {
             self.text_width(v.label(), LABEL, FontWeight::NORMAL, "Inter", window) + 18. + 9.
         });
         tabs.sum::<f32>() + 2. * (Screen::ALL.len() as f32 - 1.) + 12.
     }
 
-    /// Whether the view switcher is one button (`title_menu`): not even the
-    /// toolbar's "»" has room beside its four.
+    /// Whether the view switcher is one button (`title_menu`): beside its
+    /// four there isn't room for what the row keeps, which is a tool and
+    /// "»", or with no toolbar nothing, only what the window puts there.
     pub(crate) fn views_fold(&self, window: &Window) -> bool {
-        let more = PAD_ICON * 2. + ICON * self.prefs.ui_scale.get();
-        let room = f32::from(window.viewport_size().width) - self.switcher_width(window) - 12.;
-        self.prefs.show_buttons && !self.focus_on() && left(self.prefs.ui_scale) + more > room
+        let tool = PAD_ICON * 2. + ICON * self.prefs.ui_scale.get();
+        let kept = match self.prefs.show_buttons && !self.focus_on() {
+            true => tool + BUTTON_GAP + tool,
+            false => 0.,
+        };
+        let room = f32::from(window.viewport_size().width) - self.tabs_width(window) - 12.;
+        left(self.prefs.ui_scale) + kept > room
+    }
+
+    /// The view switcher's width as it is drawn, with its margin.
+    fn switcher_width(&self, window: &Window) -> f32 {
+        if !self.views_fold(window) {
+            return self.tabs_width(window);
+        }
+        let now = self.reading.view.label();
+        let label = self.text_width(now, LABEL, FontWeight::NORMAL, "Inter", window);
+        title_menu::views_width(label, self.prefs.ui_scale.get()) + 12.
     }
 
     fn title_width(&self, window: &Window, cx: &App) -> f32 {
@@ -755,13 +770,7 @@ impl MainView {
         let left = left(scale);
         let labels = left + row_width(&buttons, Some(&self.label_widths(&buttons, window)), icon);
         let icons = left + row_width(&buttons, None, icon);
-        let switcher = if self.views_fold(window) {
-            let now = self.reading.view.label();
-            let label = self.text_width(now, LABEL, FontWeight::NORMAL, "Inter", window);
-            title_menu::views_width(label, scale.get()) + 12.
-        } else {
-            self.switcher_width(window)
-        };
+        let switcher = self.switcher_width(window);
         let title = self.title_width(window, cx);
         let w = f32::from(window.viewport_size().width);
         let room = w - switcher - 12.;

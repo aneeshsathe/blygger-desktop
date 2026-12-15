@@ -1212,6 +1212,8 @@ impl MainView {
     /// when the pane is closed or covered, and keep the reader's and the
     /// preview's web views out from under the pane.
     pub(crate) fn browser_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // --- buttons --- first: an open menu of the title row covers them.
+        self.title_menu_frame(window, cx);
         // --- browser macros --- a macro's sheet beside the side pane
         // leaves the page in view.
         let sheet_covers = self.sheet.is_open() && self.macro_sheet_right().is_none();

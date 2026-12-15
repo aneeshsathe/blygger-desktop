@@ -1111,6 +1111,15 @@ impl MainView {
         self.reading.own = None;
     }
 
+    /// Something unread or new is in `v`, which its tab marks with a dot.
+    pub(super) fn view_has_new(&self, v: View) -> bool {
+        match v {
+            View::Reading => self.reading.rows.iter().any(|r| r.is_unread()),
+            View::Mentions => self.reading.has_new_mentions(self.now),
+            _ => false,
+        }
+    }
+
     /// Hook: the segmented view switcher, on the right of the title bar.
     pub(super) fn render_view_switcher(
         &self,
@@ -1118,14 +1127,9 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = self.palette.on_bar(); // --- themes --- on the title bar
-        let now = self.now;
         let tabs = View::ALL.iter().enumerate().map(|(i, &v)| {
             let on = self.reading.view == v;
-            let dot = match v {
-                View::Reading => self.reading.rows.iter().any(|r| r.is_unread()),
-                View::Mentions => self.reading.has_new_mentions(now),
-                _ => false,
-            };
+            let dot = self.view_has_new(v);
             // --- a11y --- a tab of the views, saying its key (HIG 01:A2).
             crate::a11y::tab(
                 SharedString::from(format!("view.{}", v.label().to_lowercase())),

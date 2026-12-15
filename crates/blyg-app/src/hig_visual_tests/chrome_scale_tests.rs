@@ -232,7 +232,7 @@ fn a_closed_window_leaves_no_menu_open(cx: &mut TestAppContext) {
     assert!(menu_open(cx));
     cx.update(|window, _| window.remove_window());
     cx.run_until_parked();
-    assert!(!app.read(|cx| crate::platform::menu_open(cx)));
+    assert!(!app.read(crate::platform::menu_open));
 }
 
 /// Esc closes it in its own window and with no modifier held; any other
