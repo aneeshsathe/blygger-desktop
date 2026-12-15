@@ -252,6 +252,12 @@ the grounds they're drawn on. If one ground pulls the other way (a dark
 quote box on a light page), the page wins. The built-in themes are tuned to
 read without any adjustment.
 
+`color-sel` is also the ground of the title bar's active view tab and, unless
+you set `color-quote-bg`, of quote boxes. In a theme of your own, where the
+text there wouldn't read on it (a dark selected row in a light theme), the tab
+gets a faint wash of ink and the quote box a tint of the page instead. A
+`color-quote-bg` you set is kept as you wrote it.
+
 ### Inactive windows
 
 A window that isn't in front (the main window, About and the capture panel)
@@ -426,8 +432,7 @@ wins: its text reads on the page first, and a quote box, editor, notice, diff
 mark or text selection at the other end (a dark quote box on a light page) is
 drawn toward the page until that text can read on it. On a mid-tone page a
 wash can leave even black or white short of 7:1; text there still reads at
-4.5:1. A `color-sel` at the other end from the title bar is the exception: the
-bar's active button takes it as it is, and its label may not read. Windows'
+4.5:1. Windows'
 high-contrast colour scheme itself isn't mapped in yet: high contrast takes
 the chosen theme's increased palette.
 

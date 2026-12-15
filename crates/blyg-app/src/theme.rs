@@ -82,6 +82,10 @@ pub struct Palette {
     pub accented: bool,
     /// The sidebar's accent is that one too, not a colour of the theme's own.
     pub side_accented: bool,
+    /// A theme of the user's own ([`Palette::with_readable_muted`]): a ground
+    /// taken from one of its colours is checked for the text drawn on it.
+    /// The built-ins are tuned, and held by the contrast oracle.
+    pub user: bool,
 }
 
 /// Small text's contrast under Increase Contrast (HIG 03:M-D).
@@ -177,6 +181,16 @@ fn active_ground(surface: Hsla, ink: Hsla, texts: &[Hsla], most: f32, min: f32) 
         .unwrap_or_else(|| mix(surface, away, 0.4))
 }
 
+/// The faintest wash of `ink` that stands apart from a bar (`surface`) as
+/// its active button ([`active_ground`]), if one no deeper than
+/// [`BAR_WASH`] does.
+fn faintest_wash(surface: Hsla, ink: Hsla) -> Option<Hsla> {
+    let ink = Hsla { a: 1.0, ..ink };
+    (1..=(BAR_WASH * 100.).round() as u32)
+        .map(|i| mix(surface, ink, i as f32 / 100.))
+        .find(|g| contrast(*g, surface) >= 1.12)
+}
+
 impl Palette {
     pub fn from_resolved(t: &Resolved) -> Palette {
         let c = |n: &str| hsla(t.color(n));
@@ -224,6 +238,7 @@ impl Palette {
             increased: false,
             accented: false,
             side_accented: false,
+            user: false,
         }
     }
 
@@ -307,7 +322,7 @@ impl Palette {
             bg: surface,
             ink,
             muted,
-            sel: active_ground(surface, ink, &labels, BAR_WASH, min),
+            sel: self.button_ground(surface, ink, &labels, &[ink], BAR_WASH),
             line,
             accent: ink,
             ..*self
@@ -329,19 +344,52 @@ impl Palette {
             // The active button's ground: `sel` when it shows on the bar,
             // else a faint wash of ink (Paper's and Ink's `sel` are nearly
             // their bar's colour), as deep as the labels on it allow (the
-            // blyg switcher's own `bar_ink` among them).
-            if contrast(self.sel, self.bar) < 1.15 {
+            // blyg switcher's own `bar_ink` among them). In a user's theme,
+            // the wash too where the bar's text doesn't read on `sel` (a
+            // pale row in a dark theme).
+            if contrast(self.sel, self.bar) < 1.15 || (self.user && self.sel_hides_bar()) {
                 let most = if self.dark { 0.14 } else { 0.09 };
-                p.sel = active_ground(
+                p.sel = self.button_ground(
                     self.bar,
                     self.ink,
                     &[self.ink, p.muted, self.bar_ink],
+                    &[self.ink, self.bar_ink],
                     most,
-                    min,
                 );
             }
         }
         p
+    }
+
+    /// [`active_ground`] with `texts` reading on it; in a user's theme, where
+    /// that leaves nothing that shows (its dimmed labels only just read on a
+    /// near-white bar, or `most` is too shallow for a dark bar in a light
+    /// theme), with only what an active button is labelled in, and a wash as
+    /// deep as any bar's.
+    fn button_ground(
+        &self,
+        surface: Hsla,
+        ink: Hsla,
+        texts: &[Hsla],
+        active: &[Hsla],
+        most: f32,
+    ) -> Hsla {
+        let min = self.text_min();
+        let ground = active_ground(surface, ink, texts, most, min);
+        if self.user && contrast(ground, surface) < 1.1 {
+            return active_ground(surface, ink, active, BAR_WASH, min);
+        }
+        ground
+    }
+
+    /// Whether `sel`, as it lies on the title bar, leaves the bar's text
+    /// unreadable or (a translucent one) doesn't show there.
+    fn sel_hides_bar(&self) -> bool {
+        let solid = Hsla { a: 1.0, ..self.sel };
+        let ground = mix(self.bar, solid, self.sel.a);
+        let min = self.text_min();
+        let reads = |c: &Hsla| contrast(*c, ground) >= min;
+        contrast(ground, self.bar) < 1.15 || ![self.ink, self.bar_ink].iter().all(reads)
     }
 
     /// A tinted panel inside page content (cards, popovers, banners, the
@@ -684,7 +732,7 @@ impl Palette {
     /// panel, a selected, chosen or hovered row and a toggle's trough;
     /// `side_muted` on the sidebar, a hovered row there and the focus wash;
     /// `sel_muted` on the selected row; the title and status bars' ink on
-    /// their bars. The built-ins are tuned to read as they are (the
+    /// their bars, and the title's on the bar's active button. The built-ins are tuned to read as they are (the
     /// contrast oracle holds them), so this runs on user themes alone,
     /// where it is the same `readable()` adjustment accent and status text
     /// get.
@@ -695,8 +743,24 @@ impl Palette {
     /// dates light). The derived grounds are measured once muted reads on
     /// the page: those that depend on muted (`panel`, `page_sel`) only take
     /// the theme's own colour when muted already reads there.
-    fn with_readable_muted(mut self) -> Palette {
+    ///
+    /// A quote box the files set no colour for (`derived_quote`) is `sel` by
+    /// default. Where the page's ink doesn't read there (a dark selected row
+    /// in a light theme) it is a tint of the page toward `sel` instead, as
+    /// [`Palette::page_sel`] is. One a file sets is kept.
+    fn with_readable_muted(mut self, derived_quote: bool) -> Palette {
         use crate::theme_ext::{TEXT, readable};
+        self.user = true;
+        let reads = |g: Hsla| contrast(self.ink, g) >= TEXT;
+        let sel = Hsla { a: 1.0, ..self.sel };
+        if derived_quote && reads(self.bg) && !reads(mix(self.bg, sel, self.sel.a)) {
+            let most = if self.dark { 14 } else { 10 };
+            self.quote_bg = (1..=most)
+                .rev()
+                .map(|i| mix(self.bg, sel, i as f32 / 100.))
+                .find(|g| reads(*g))
+                .unwrap_or(self.bg);
+        }
         let page_wins = |c: Hsla, page: Hsla, grounds: &[Hsla]| {
             let mut c = readable(c, page, TEXT);
             for g in grounds {
@@ -708,6 +772,19 @@ impl Palette {
             c
         };
         self.bar_ink = readable(self.bar_ink, self.bar, TEXT);
+        // And on the active button, whose faintest ground is a wash of the
+        // ink it is labelled in: the page's where that reads on the bar, else
+        // this one, which moves its own wash (so, a few rounds).
+        for _ in 0..4 {
+            let own = contrast(self.ink, self.bar) < TEXT;
+            let label = if own { self.bar_ink } else { self.ink };
+            if let Some(wash) = faintest_wash(self.bar, label) {
+                let moved = readable(self.bar_ink, wash, TEXT);
+                if contrast(moved, self.bar) >= TEXT {
+                    self.bar_ink = moved;
+                }
+            }
+        }
         self.status_ink = readable(self.status_ink, self.status, TEXT);
         self.muted = readable(self.muted, self.bg, TEXT);
         let grounds = [
@@ -842,7 +919,7 @@ impl Theme {
             name: r.name.clone(),
             family: r.family,
             builtin: r.builtin,
-            palette: Theme::tuned(Palette::from_resolved(&r), r.builtin),
+            palette: Theme::tuned(&r),
             radius: r.radius,
             sheet_radius: r.sheet_radius,
             toast_radius: r.toast_radius,
@@ -858,10 +935,15 @@ impl Theme {
         }
     }
 
-    /// A theme of the user's own has its secondary text made to read; the
-    /// built-ins are tuned.
-    fn tuned(p: Palette, builtin: bool) -> Palette {
-        if builtin { p } else { p.with_readable_muted() }
+    /// A theme of the user's own has its secondary text, and a quote box it
+    /// sets no colour for, made to read; the built-ins are tuned.
+    fn tuned(r: &Resolved) -> Palette {
+        let p = Palette::from_resolved(r);
+        if r.builtin {
+            p
+        } else {
+            p.with_readable_muted(r.is_derived("quote-bg"))
+        }
     }
 
     /// This theme with another accent (the system's, or the config's: HIG
