@@ -1,0 +1,78 @@
+# Text sized off the type scale (HIG 01:A17), checked by
+# `src/text_floor_tests.rs`: the files directly in `src/`, except `split.rs`, `settings_page.rs`, `prefs.rs`,
+# `theme*.rs` and `main.rs`.
+# `<path from crates/blyg-app/src> <fn> <size as written> | <count>`. It only
+# shrinks: move a size onto `src/type_scale.rs` and delete its line
+# (`scripts/type-scale-codemod.py top --write` does the plain ones).
+
+access.rs render_access_sheet px(10.5) | 3
+access.rs render_access_sheet px(11.) | 4
+access.rs render_access_sheet px(11.5) | 1
+access.rs render_access_sheet px(12.) | 1
+access.rs render_access_sheet px(13.) | 1
+access.rs render_access_sheet px(13.5) | 1
+capture.rs render px(10.5) | 1
+capture.rs render px(11.5) | 1
+capture.rs render px(22.) | 1
+capture.rs render px(self.prefs.font_size) | 1
+dictionary.rs render_dictionary_sheet px(11.5) | 1
+dictionary.rs render_dictionary_sheet px(13.) | 3
+excerpt.rs block px((look.size*0.92).max(10.)) | 1
+excerpt.rs view px(look.size) | 1
+focus.rs render_focus_bar px(10.5) | 1
+hover_card.rs card_body px(11.) | 2
+hover_card.rs card_body px(12.) | 1
+hover_card.rs card_body px(13.) | 1
+hover_card.rs render px(10.5) | 1
+hover_card.rs render_hover_card px(10.5) | 1
+hover_card.rs render_hover_card px(11.) | 1
+lineage_strip.rs render_lineage_strip px(10.5) | 2
+lineage_strip.rs render_lineage_strip px(11.5) | 1
+loose_ends.rs render_loose_ends px(11.5) | 1
+note_ai.rs render_note_ai px(11.) | 3
+note_ai.rs render_note_ai px(11.5) | 1
+ornament.rs divider px(12.) | 1
+ornament.rs empty_art_on px(40.) | 1
+ornament.rs gutter_labels px(10.5) | 1
+ornament.rs quote_frame px(12.) | 1
+palette.rs render_cmd_palette px(10.) | 1
+palette.rs render_cmd_palette px(10.5) | 1
+palette.rs render_cmd_palette px(11.) | 3
+palette.rs render_cmd_palette px(13.) | 1
+serendipity.rs render_serendipity px(10.5) | 2
+serendipity.rs render_serendipity px(11.) | 2
+server_ai.rs render_server_ai_sheet px(10.5) | 2
+server_ai.rs render_server_ai_sheet px(11.) | 8
+server_ai.rs render_server_ai_sheet px(11.5) | 6
+server_ai.rs render_server_ai_sheet px(13.) | 4
+shelf.rs render_shelf_sheet px(10.5) | 1
+shelf.rs render_shelf_sheet px(11.) | 4
+shelf.rs render_shelf_sheet px(13.) | 1
+side.rs render_side_tabs px(14.) | 1
+side.rs render_side_tabs px(TAB_LABEL_PT) | 1
+switcher.rs avatar px((size*0.55).round().max(10.)) | 1
+switcher.rs render_blyg_sheet px(10.5) | 1
+switcher.rs render_blyg_sheet px(11.) | 2
+switcher.rs render_blyg_sheet px(11.5) | 1
+switcher.rs render_blyg_sheet px(12.) | 1
+switcher.rs render_blyg_sheet px(13.) | 1
+switcher.rs render_blyg_title px(10.) | 1
+switcher.rs render_blyg_title px(12.) | 1
+syndication_ui.rs copies_chip px(11.5) | 1
+syndication_ui.rs copies_line px(11.5) | 1
+syndication_ui.rs render_copies_sheet px(11.) | 1
+syndication_ui.rs render_copies_sheet px(11.5) | 1
+syndication_ui.rs render_copies_sheet px(12.) | 2
+syndication_ui.rs render_copies_sheet px(12.5) | 2
+syndication_ui.rs render_copies_sheet px(13.) | 2
+syndication_ui.rs render_record_copy px(12.) | 1
+toolbar.rs button_element px(LABEL_SIZE) | 1
+toolbar.rs render px(11.) | 1
+trails.rs render px(12.) | 1
+trails.rs render_trail_publish px(12.) | 2
+trails.rs render_trails_bar px(12.) | 1
+tray.rs render px(12.) | 1
+tray.rs render_tray px(11.5) | 1
+windows_menu.rs add_menu px(11.) | 1
+windows_menu.rs button px(12.) | 1
+windows_menu.rs panel px(12.5) | 1

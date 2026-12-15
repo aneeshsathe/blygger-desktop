@@ -83,6 +83,8 @@ mod theme;
 mod theme_ext; // --- themes --- (chrome surfaces: sheets, popovers, fields)
 mod theme_inactive; // HIG 03:M-G: an inactive window's quiet palette
 mod title_marks; // --- title marks --- (studio 0.80)
+#[cfg(test)]
+mod type_scale_tests;
 mod update;
 mod vm;
 mod window_frame; // --- window frame --- the main window reopens where it was

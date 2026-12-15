@@ -5,6 +5,10 @@
 
 use super::*;
 
+#[cfg(test)]
+#[path = "writing_scale_tests.rs"]
+mod writing_scale_tests;
+
 impl MainView {
     /// The post's editor, named for a screen reader (HIG 01:A5).
     pub(super) fn new_editor(window: &mut Window, cx: &mut Context<Self>) -> Entity<TextareaState> {
