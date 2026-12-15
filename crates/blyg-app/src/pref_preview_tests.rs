@@ -823,6 +823,7 @@ fn a_window_that_closes_takes_its_preview_along(cx: &mut TestAppContext) {
     assert_eq!(sizes(vcx), (110, 110), "tried");
     vcx.update(|window, _| window.remove_window());
     drop(view);
+    vcx.cx.update(|_| {}); // GPUI lets go of it as an update ends
     vcx.run_until_parked();
     assert_eq!(sizes(vcx), (100, 100));
 }

@@ -334,8 +334,6 @@ impl MainView {
         let enabled = e.reason.is_none();
         let icon_ink = icon_color(&p, enabled, e.on);
         let (id, dot_id, run) = (e.id.clone(), format!("{}-new", e.id), e.run);
-        // An address can be wider than the window.
-        let most = self.nearby.window.width - px(90. * self.prefs.ui_scale.get());
         crate::a11y::menu_item(SharedString::from(e.id), e.label.clone())
             .debug_selector(move || id.clone())
             .when(e.choice, |d| d.role(Role::MenuItemRadio))
@@ -346,6 +344,9 @@ impl MainView {
             .when_some(e.key.clone(), |d, k| d.aria_keyshortcuts(k))
             .px(px(8.))
             .py(px(4.))
+            // An address can be wider than the window, less the menu's
+            // margin, padding and edge on both sides.
+            .max_w(self.nearby.window.width - px(2. * (8. + 4. + 1.)))
             .rounded(px(self.theme.corner(5.)))
             .flex()
             .items_center()
@@ -376,7 +377,7 @@ impl MainView {
                 div()
                     .flex_1()
                     .when(e.apart, |d| {
-                        d.max_w(most)
+                        d.min_w_0()
                             .truncate()
                             .debug_selector(|| "title-menu-words".into())
                     })

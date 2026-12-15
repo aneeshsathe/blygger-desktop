@@ -158,6 +158,12 @@ struct SizeRow {
     holding: u8,
 }
 
+/// Another frame, for what this one's layout changed. (GPUI drops a
+/// `refresh` asked for while it draws.)
+fn draw_again(window: &Window, cx: &mut App) {
+    window.defer(cx, |window, _| window.refresh());
+}
+
 #[derive(Default)]
 pub(crate) struct State {
     pub active: Option<Active>,
@@ -363,6 +369,25 @@ impl MainView {
         }
     }
 
+    /// Hook (`apply_prefs`, a config reload): what is kept changed, maybe not
+    /// by the keyboard cursor's row, whose ⏎ would keep what isn't shown.
+    pub(crate) fn preview_cursor_to_kept(&mut self) {
+        if let Some((row, _)) = self.preview.cursor
+            && !matches!(row, Row::Background | Row::CountRead)
+        {
+            self.preview.cursor = Some((row, self.kept_pick(row)));
+        }
+    }
+
+    /// Hook (`looks_init`): the window has closed, with a preview up. What
+    /// outlives it (About, quick capture) goes back to the kept prefs.
+    pub(crate) fn preview_released(&mut self, cx: &mut App) {
+        if let Some(a) = self.preview.active.take() {
+            crate::capture::prefs_changed(&a.committed, cx);
+            crate::about::scale_changed(a.committed.ui_scale, cx);
+        }
+    }
+
     /// Keep `pick` (⏎, a click): apply it and write its key.
     pub(crate) fn commit_pick(&mut self, pick: Pick, window: &mut Window, cx: &mut Context<Self>) {
         self.drop_preview_overlay();
@@ -413,6 +438,7 @@ impl MainView {
         self.preview.cursor = None;
         self.preview.hover = None;
         self.preview.hover_gen += 1;
+        self.preview.size_row.take();
         self.preview.dark_slot = dark_slot_in_effect(os_dark(window), self.committed_prefs(), cx);
     }
 
@@ -442,9 +468,11 @@ impl MainView {
     }
 
     /// Hook (`apply_prefs_live`): the interface's size changed. While its row
-    /// has the keys (a click gives it them) it stays where it is.
+    /// is on screen and has the keys (a click gives it them) it stays where
+    /// it is.
     pub(crate) fn hold_size_row(&self) {
-        if matches!(self.preview.cursor, Some((Row::UiSize, _))) {
+        let open = self.sheet.is::<super::SettingsSheet>();
+        if open && matches!(self.preview.cursor, Some((Row::UiSize, _))) {
             let mut at = self.preview.size_row.get();
             at.holding = 3;
             self.preview.size_row.set(at);
@@ -459,7 +487,7 @@ impl MainView {
         let scroll = sheet.map(|s| s.scroll.clone());
         div()
             .w_full()
-            .on_children_prepainted(move |b, window, _| {
+            .on_children_prepainted(move |b, window, cx| {
                 let (Some(b), Some(scroll)) = (b.first(), scroll.as_ref()) else {
                     return;
                 };
@@ -469,17 +497,18 @@ impl MainView {
                     state.set(at);
                     return;
                 }
-                at.holding -= 1;
-                state.set(at);
                 let view = scroll.bounds();
                 let lowest = (view.bottom() - b.size.height).max(view.top());
                 let dy = at.top.clamp(view.top(), lowest) - b.top();
                 if dy.abs() > px(0.5) {
                     let off = scroll.offset();
                     scroll.set_offset(point(off.x, off.y + dy));
+                    at.holding -= 1;
+                } else {
+                    at.holding = 0;
                 }
-                // The next frame shows it there, or notes where it rests.
-                window.refresh();
+                state.set(at);
+                draw_again(window, cx);
             })
             .child(row)
     }
@@ -506,7 +535,7 @@ impl MainView {
         div()
             .flex_none()
             .debug_selector(move || selector.into())
-            .on_children_prepainted(move |b, window, _| {
+            .on_children_prepainted(move |b, window, cx| {
                 let (Some(b), Some(scroll)) = (b.first(), scroll.as_ref()) else {
                     return;
                 };
@@ -524,7 +553,7 @@ impl MainView {
                     return;
                 };
                 scroll.set_offset(point(off.x, off.y + dy));
-                window.refresh();
+                draw_again(window, cx);
             })
             .child(chip)
             .into_any_element()
@@ -714,7 +743,9 @@ impl MainView {
     /// The pointer entered (`true`) or left a chip that previews. After
     /// [`HOVER_DWELL`] with no other move, the window takes the chip on, or
     /// (left, and on no other chip) goes back to the keyboard cursor's
-    /// option, else the kept value.
+    /// option, else the kept value. While a size is being tried it does
+    /// nothing: in its place the page would reflow, and the chip leave the
+    /// pointer.
     pub(crate) fn settings_hover(
         &mut self,
         pick: Pick,
@@ -737,7 +768,8 @@ impl MainView {
         cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(HOVER_DWELL).await;
             let _ = this.update_in(cx, |v, window, cx| {
-                if v.preview.hover_gen != gen_ || !v.sheet.is::<super::SettingsSheet>() {
+                let sizing = matches!(v.preview.trying(), Some(Pick::Size(_) | Pick::UiSize(_)));
+                if v.preview.hover_gen != gen_ || sizing || !v.sheet.is::<super::SettingsSheet>() {
                     return;
                 }
                 let want = v

@@ -670,7 +670,7 @@ impl MainView {
                 }))
                 .child(
                     div()
-                        .id("own-doc")
+                        .id(crate::a11y::keyed("own-doc", &own.id.0))
                         .debug_selector(|| "own-doc".into())
                         .flex_1()
                         .min_w_0()

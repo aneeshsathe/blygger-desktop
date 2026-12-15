@@ -49,7 +49,9 @@ impl MainView {
     pub(crate) fn omni_h(&self) -> f32 {
         let pt = self.prefs.font_size - 1.;
         let grew: Pixels = line(pt, self.prefs.ui_scale) - line(pt, UiScale::DEFAULT);
-        OMNI_H + f32::from(grew)
+        // (From a writing size of 30 a line is higher than the bar was.)
+        let holds = f32::from(line(pt, self.prefs.ui_scale)) + crate::theme::RULE_W;
+        (OMNI_H + f32::from(grew)).max(holds)
     }
 
     pub(crate) fn status_h(&self) -> f32 {

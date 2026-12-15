@@ -1313,12 +1313,14 @@ impl MainView {
                 ))
                 .into_any_element();
         };
+        // The pane's scrollers are this post's: the next starts at its top.
+        let post = format!("{}/{}", o.key.0, o.key.1);
         // --- reader view --- the author's own page takes the reading pane:
         // the browser pane's chrome (with Burrow reader | Author's site), the
         // page to the foot of the pane, and the action row.
         if self.site_view_shown() {
             return div()
-                .id("reading-detail")
+                .id(crate::a11y::keyed("reading-detail", post.clone()))
                 .flex_1()
                 .min_w_0()
                 .min_h_0()
@@ -1489,6 +1491,22 @@ impl MainView {
                 ))
             });
 
+        // --- background --- a thread's parts, listed (studio 0.64).
+        let parts = self.render_burst_parts(item, true, cx);
+        let parts = parts.map(|e| div().px(px(32.)).pt(px(8.)).flex_none().child(e));
+        // --- responses --- a list, never a count.
+        let responses = self.render_responses(&item.origin, &item.remote_id, &o.responses, cx);
+        let beside: Vec<AnyElement> = (parts.map(IntoElement::into_any_element).into_iter())
+            .chain(responses)
+            .collect();
+        // The actions stay in reach under them, where there is room.
+        let stands = self.actions_have_room(!beside.is_empty());
+        let actions = self.render_post_actions(o, cx);
+        let (outside, inside) = match stands {
+            true => (Some(actions), None),
+            false => (None, Some(actions)),
+        };
+
         // The body: the post as its blyg published it, in the WebView.
         let body = if self.studio.reader.active() {
             self.reader_pane(&p, cx)
@@ -1500,7 +1518,7 @@ impl MainView {
         };
 
         div()
-            .id("reading-detail")
+            .id(crate::a11y::keyed("reading-detail", post))
             .debug_selector(|| "reading-post-pane".into())
             .flex_1()
             .min_w_0()
@@ -1529,23 +1547,15 @@ impl MainView {
                     .child(notes),
             )
             .child(body)
-            .child(
-                beside_post("reading-below")
-                    .min_h(len(40.))
-                    // --- background --- a thread's parts, listed (studio 0.64).
-                    .children(
-                        self.render_burst_parts(item, true, cx)
-                            .map(|e| div().px(px(32.)).pt(px(8.)).flex_none().child(e)),
-                    )
-                    // --- responses --- a list, never a count.
-                    .children(self.render_responses(
-                        &item.origin,
-                        &item.remote_id,
-                        &o.responses,
-                        cx,
-                    ))
-                    .child(self.render_post_actions(o, cx)),
-            )
+            .when(!beside.is_empty() || !stands, |d| {
+                d.child(
+                    beside_post("reading-below")
+                        .min_h(len(40.))
+                        .children(beside)
+                        .children(inside),
+                )
+            })
+            .children(outside)
             .into_any_element()
     }
 
@@ -1589,6 +1599,8 @@ impl MainView {
         });
         div()
             .debug_selector(|| "reading-actions".into())
+            .relative()
+            .child(self.post_actions_probe(cx))
             .flex_none()
             .px(px(32.))
             .pt(px(10.))

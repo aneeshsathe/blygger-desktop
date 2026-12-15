@@ -132,6 +132,8 @@ pub struct Reader {
     pub(crate) ax: ReaderAx,
     /// The height of its pane as last drawn ([`MainView::reader_pane_probe`]).
     pane_h: Rc<Cell<Option<Pixels>>>,
+    /// And of the post's actions, under it.
+    actions_h: Rc<Cell<Option<Pixels>>>,
     /// Pages loaded (tests).
     #[cfg(test)]
     pub(crate) pages: Vec<String>,
@@ -178,6 +180,7 @@ impl Reader {
             selected: false,
             ax: ReaderAx::default(),
             pane_h: Rc::default(),
+            actions_h: Rc::default(),
             #[cfg(test)]
             pages: Vec::new(),
         }
@@ -211,6 +214,27 @@ impl Reader {
             _ => None,
         }
     }
+}
+
+/// The least of an open post's height ([`MainView::post_room`]): of its
+/// pane, with larger text, and else in writing sizes.
+const LEAST_OF_PANE: f32 = 0.4;
+const LEAST_LINES: f32 = 6.5;
+
+/// Notes in `h` how high its parent is, and draws again when that is news.
+fn height_probe(h: &Rc<Cell<Option<Pixels>>>, cx: &Context<MainView>) -> AnyElement {
+    let (h, view) = (h.clone(), cx.entity_id());
+    canvas(
+        move |b, _, cx| {
+            if h.replace(Some(b.size.height)) != Some(b.size.height) {
+                cx.defer(move |cx| cx.notify(view));
+            }
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .inset_0()
+    .into_any_element()
 }
 
 /// `https://a.example/` for an origin with or without its trailing slash.
@@ -1044,18 +1068,29 @@ impl MainView {
     /// Notes how high the pane with the open post is, and draws again when
     /// that is news: the notes above the post take a part of it.
     pub(crate) fn reader_pane_probe(&self, cx: &Context<Self>) -> AnyElement {
-        let (pane_h, view) = (self.studio.reader.pane_h.clone(), cx.entity_id());
-        canvas(
-            move |b, _, cx| {
-                if pane_h.replace(Some(b.size.height)) != Some(b.size.height) {
-                    cx.defer(move |cx| cx.notify(view));
-                }
-            },
-            |_, _, _, _| {},
-        )
-        .absolute()
-        .inset_0()
-        .into_any_element()
+        height_probe(&self.studio.reader.pane_h, cx)
+    }
+
+    /// The same of the post's actions: they take more rows in a narrow pane.
+    pub(crate) fn post_actions_probe(&self, cx: &Context<Self>) -> AnyElement {
+        height_probe(&self.studio.reader.actions_h, cx)
+    }
+
+    /// Whether the pane as last drawn has room for the post's actions, the
+    /// least of the post, and some of what stands over it and (`beside`)
+    /// under it. Where it hasn't, they scroll with the last.
+    pub(crate) fn actions_have_room(&self, beside: bool) -> bool {
+        let r = &self.studio.reader;
+        let (Some(pane), Some(actions)) = (r.pane_h.get(), r.actions_h.get()) else {
+            return true;
+        };
+        let scale = self.prefs.ui_scale;
+        let post = match scale.is_large() {
+            true => pane * LEAST_OF_PANE,
+            false => px(LEAST_LINES * self.prefs.font_size),
+        };
+        let least = if beside { 48. + 40. } else { 48. };
+        actions + post + px(least * scale.get()) <= pane
     }
 
     /// The least height of an open post's text, whatever stands over and
@@ -1063,8 +1098,8 @@ impl MainView {
     /// taller too) two fifths of the pane.
     pub(crate) fn post_room(&self) -> Length {
         match self.prefs.ui_scale.is_large() {
-            true => relative(0.4).into(),
-            false => px(6.5 * self.prefs.font_size).into(),
+            true => relative(LEAST_OF_PANE).into(),
+            false => px(LEAST_LINES * self.prefs.font_size).into(),
         }
     }
 

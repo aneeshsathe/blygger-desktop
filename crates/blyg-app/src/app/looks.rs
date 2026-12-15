@@ -136,8 +136,10 @@ impl MainView {
         let fresh = crate::settings::prefs(cx);
         let hotkey_changed = fresh.hotkey != self.prefs.hotkey;
         self.config.persisted = fresh.clone();
-        self.preview.active = None; // --- preview --- the file wins
+        // --- preview --- the file wins
+        self.preview.active = None;
         self.prefs = fresh;
+        self.preview_cursor_to_kept();
         let mut msg = "Config reloaded".to_string();
         if hotkey_changed && let Err(e) = crate::capture::set_hotkey(&self.prefs.hotkey, cx) {
             msg = format!("Config reloaded, but the hotkey didn't change: {e}");
@@ -181,6 +183,7 @@ impl MainView {
     /// Apply `prefs` to the UI and write the changed keys to the config file.
     pub(super) fn apply_prefs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.drop_preview_overlay(); // --- preview ---
+        self.preview_cursor_to_kept();
         self.apply_prefs_live(window, cx);
         self.save_prefs(cx);
     }
@@ -202,6 +205,7 @@ impl MainView {
         crate::type_scale::apply(self.prefs.ui_scale, window);
         self.centre_traffic_lights(window);
         self.watch_config(window, cx);
+        cx.on_release(|this, cx| this.preview_released(cx)).detach();
     }
 
     /// The window opens with them where the title bar is at 100%.

@@ -94,12 +94,12 @@ impl UiScale {
     /// The sizes Settings offers, in percent.
     pub(crate) const STEPS: &[u16] = &[100, 110, 125, 150, 175, 200];
 
-    /// `p` percent, held between 100 and 200 (a NaN is 100).
+    /// `p` percent, to a whole one, held between 100 and 200 (a NaN is 100).
     pub(crate) fn from_percent(p: f32) -> Self {
         if p.is_nan() {
             return Self::DEFAULT;
         }
-        Self(p.clamp(100., 200.) / 100.)
+        Self(p.round().clamp(100., 200.) / 100.)
     }
 
     /// The percentage to show, rounded.
