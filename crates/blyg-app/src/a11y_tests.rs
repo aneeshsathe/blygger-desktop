@@ -159,12 +159,19 @@ fn rows_tabs_and_tree_items_say_selected_and_where_they_are() {
     );
 }
 
+/// The role a heading has here (`a11y_spoken_tests` says why).
+const HEADING: Role = if cfg!(target_os = "macos") {
+    Role::DocSubtitle
+} else {
+    Role::Heading
+};
+
 #[test]
 fn the_other_roles() {
     let cases: Vec<(accesskit::Node, Role, &str)> = vec![
         (
             node_of(&a11y::heading("x.h", "Reading", 2)),
-            Role::Heading,
+            HEADING,
             "Reading",
         ),
         (
@@ -408,7 +415,7 @@ fn the_window_tree_holds_each_helper_as_built(cx: &mut TestAppContext) {
     assert_eq!(r["size_of_set"], 3);
     assert_eq!(aria(&t, ("probe.row", 12usize))["label"], "Untitled");
     let h = aria(&t, "probe.heading");
-    assert_eq!(h["role"], "Heading");
+    assert_eq!(h["role"], format!("{HEADING:?}"));
     assert_eq!(h["level"], 1);
     assert_eq!(aria(&t, "probe.dialog")["role"], "Dialog");
     // An id is not enough: without a role the ornament is not in the tree.

@@ -346,11 +346,14 @@ pub fn page_url(r: &ReadingItem) -> Option<String> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Pill {
     pub label: String,
+    /// The label in words ("Version 3, pinned, 2d ago"), for a screen reader.
+    pub said: String,
     pub pinned: bool,
     pub can_older: bool,
     pub can_newer: bool,
-    /// Dropdown rows, newest first: (label, date, index into `shown`).
-    pub entries: Vec<(String, String, usize)>,
+    /// Dropdown rows, newest first: (label, date, index into `shown`,
+    /// the row in words).
+    pub entries: Vec<(String, String, usize, String)>,
     pub actions: Vec<&'static str>,
 }
 
@@ -611,6 +614,19 @@ pub fn current_ix(shown: &[RemoteVersion]) -> Option<usize> {
         .or_else(|| shown.len().checked_sub(1))
 }
 
+/// A version in words: "Version 3, pinned, Dec 10".
+fn version_said(v: &RemoteVersion, date: Option<String>) -> String {
+    let mut said = format!("Version {}", v.version);
+    let marks = [(v.pinned || !v.current, "pinned"), (v.current, "current")];
+    for (_, word) in marks.into_iter().filter(|(on, _)| *on) {
+        said.push_str(&format!(", {word}"));
+    }
+    if let Some(d) = date {
+        said.push_str(&format!(", {d}"));
+    }
+    said
+}
+
 pub fn pill(
     shown: &[RemoteVersion],
     ix: usize,
@@ -638,11 +654,12 @@ pub fn pill(
             } else {
                 format!("📌 v{}", v.version)
             };
-            (l, date(v), i)
+            (l, date(v), i, version_said(v, Some(date(v))))
         })
         .collect();
     Some(Pill {
         label,
+        said: version_said(v, pinned_view.then(|| date(v))),
         pinned: pinned_view,
         can_older: ix > 0,
         can_newer: ix + 1 < shown.len(),
@@ -659,7 +676,7 @@ pub fn pill(
 #[cfg(test)]
 pub fn pill_strings(p: &Pill) -> Vec<String> {
     let mut out = vec![p.label.clone()];
-    for (l, d, _) in &p.entries {
+    for (l, d, ..) in &p.entries {
         out.push(l.clone());
         out.push(d.clone());
     }
@@ -1292,7 +1309,7 @@ mod tests {
             );
             // "AI reply" answers the current version only.
             assert_eq!(pm.actions.contains(&"AI reply"), v.current);
-            for (label, _, i) in &pm.entries {
+            for (label, _, i, _) in &pm.entries {
                 assert!(s[*i].pinned || s[*i].current, "{label}");
                 assert!(!label.contains("v1") && !label.contains("v3") && !label.contains("v4"));
             }

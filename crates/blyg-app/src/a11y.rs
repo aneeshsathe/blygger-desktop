@@ -39,6 +39,14 @@
 //!   takes the element to style, and the call site starts the chain here:
 //!   `a11y::action_button(..).map(|d| button_element(d, ..)).on_click(..)`.
 //!
+//! # Names
+//!
+//! A name is words, and one of many says which. A control's label is said
+//! without the marks it's drawn with ([`spoken`]); a button drawn in every
+//! row of a list carries what its row is about ("Pause Ada"), starting
+//! with the words drawn on it, so Voice Control finds it by them.
+//! `a11y_spoken_tests.rs` reads both off the tree.
+//!
 //! # Identifiers
 //!
 //! The element id is also the AX identifier (`accessibility_id`:
@@ -78,7 +86,8 @@
 //!   VoiceOver reads after a delay (often unheard), and `FullDescription`
 //!   on Windows, which Narrator doesn't read by default. So a row's state
 //!   goes in its name ([`row_with_state`]), not its description.
-//! - [`heading`]: no `AXHeading` role and no level on macOS.
+//! - [`heading`]: `AXHeading` through [`HEADING`]'s role, with its level as
+//!   its value.
 //! - [`dialog`]: `AXWindow` with the `AXDialog` subrole; modal only through
 //!   [`Ax::modal`], which it sets.
 //! - Live regions ([`Ax::live`]) are announced on both platforms, and
@@ -145,6 +154,91 @@ pub const UNTITLED: &str = "Untitled";
 /// applies the same rule to literal labels.)
 pub fn names_something(name: &str) -> bool {
     name.chars().any(char::is_alphanumeric)
+}
+
+/// Whether a screen reader would say `c` as a picture's name ("white
+/// bullet", "rightwards arrow"): arrows, shapes, dingbats, emoji. A
+/// key's glyph isn't one: it has a spoken name, and keys are said.
+fn is_glyph(c: char) -> bool {
+    matches!(u32::from(c),
+        0x2190..=0x21FF   // arrows
+        | 0x2300..=0x23FF // technical
+        | 0x2440..=0x245F // OCR (the fork mark)
+        | 0x2500..=0x27BF // boxes, shapes, symbols, dingbats
+        | 0x27F0..=0x27FF | 0x2900..=0x297F | 0x2B00..=0x2BFF // more arrows
+        | 0x2248 | 0x2261 // almost equal, identical: drawn as icons
+        | 0x22EE | 0x22EF // the "more" dots
+        | 0x200D | 0xFE0F // joiners
+        | 0x1F000..=0x1FAFF) // emoji
+        // Command, Option, Shift, Control; Tab, Return, Delete, Escape.
+        && !matches!(u32::from(c),
+            0x2318 | 0x2325 | 0x21E7 | 0x2303 | 0x21E5 | 0x23CE | 0x232B | 0x238B)
+}
+
+/// `text`, which is drawn with marks, as it is said: the words only
+/// ("Kind: ◦ fragment" is "Kind: fragment", "→ Notes" is "Notes"). A mark
+/// on its own is dropped, and so is one at a word's edge; what stands
+/// between two parts ("·", "›") becomes a comma, and "⇄" an "or". Marks
+/// that carry a meaning (a pin) need it in words from the caller. Text
+/// with no mark in it is returned as it is, and so is text with no words.
+///
+/// Every control built here is named through it; give it what else is
+/// named after drawn text (a [`link`], a [`tab`], a [`row`], a
+/// [`disclosure`], a [`dialog`]), not a title from data.
+pub fn spoken(text: impl Into<SharedString>) -> SharedString {
+    let text = text.into();
+    let comma = |w: &str| matches!(w, "·" | "•" | "›" | "‹" | "|");
+    // A sign is a mark only where it leads ("+ Save", not "640 × 480").
+    let sign = |w: &str| matches!(w, "+" | "−" | "×" | "＋");
+    let plain = |w: &str| !comma(w) && !w.starts_with(is_glyph) && !w.ends_with(is_glyph);
+    if text.split_whitespace().all(plain) && !text.split_whitespace().next().is_some_and(sign) {
+        return text;
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut parted = false;
+    for w in text.split_whitespace() {
+        if comma(w) {
+            parted = true;
+            continue;
+        }
+        let w = match w {
+            "⇄" => "or",
+            _ if out.is_empty() && sign(w) => continue,
+            _ => w.trim_matches(is_glyph),
+        };
+        if w.is_empty() {
+            continue;
+        }
+        if !out.is_empty() {
+            if parted && !out.ends_with([',', ':', ';', '.']) {
+                out.push(',');
+            }
+            out.push(' ');
+        }
+        parted = false;
+        out.push_str(w);
+    }
+    if names_something(&out) {
+        out.into()
+    } else {
+        text
+    }
+}
+
+/// A title cut to its first words, for a name that says which of many
+/// something is ("Read more: Tide tables are a kind of promise the…"): a
+/// post's title can be its whole text. A blank one reads [`UNTITLED`].
+pub fn brief(title: &str) -> String {
+    const WORDS: usize = 8;
+    let mut words = title.split_whitespace();
+    let mut out: Vec<&str> = words.by_ref().take(WORDS).collect();
+    if out.is_empty() {
+        return UNTITLED.to_string();
+    }
+    if words.next().is_some() {
+        out.push("…");
+    }
+    out.join(" ").replace(" …", "…")
 }
 
 /// A name from data: as it is, or [`UNTITLED`] when blank.
@@ -251,7 +345,8 @@ pub(crate) mod hit_probe {
     }
 }
 
-/// [`node`] for a control, whose label a developer wrote: checked.
+/// [`node`] for a control, whose label a developer wrote: checked, and
+/// said without its marks ([`spoken`]).
 #[cfg_attr(test, track_caller)]
 fn control(id: impl Into<ElementId>, role: Role, label: impl Into<SharedString>) -> Stateful<Div> {
     let label = label.into();
@@ -259,7 +354,7 @@ fn control(id: impl Into<ElementId>, role: Role, label: impl Into<SharedString>)
         names_something(&label),
         "a11y: the label {label:?} names nothing (it needs a letter or a digit: a glyph or an emoji alone names nothing)"
     );
-    node(id, role, label)
+    node(id, role, spoken(label))
 }
 
 fn toggled(on: bool) -> Toggled {
@@ -372,10 +467,11 @@ pub fn tree_item(
     }
 }
 
-/// An item of a [`menu`], named by data (a trail's, a folder's name).
+/// An item of a [`menu`], named by data (a trail's, a folder's name) or by
+/// the label it's drawn with, said without its marks ([`spoken`]).
 #[cfg_attr(test, track_caller)]
 pub fn menu_item(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
-    node(id, Role::MenuItem, data_name(label))
+    node(id, Role::MenuItem, spoken(data_name(label)))
 }
 
 /// A draggable divider between panes, `Vertical` for one that runs top
@@ -429,8 +525,18 @@ pub fn toolbar(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stat
     control(id, Role::Toolbar, label)
 }
 
+/// A heading's role. accesskit_macos (0.27.3, `node.rs`) gives
+/// [`Role::Heading`] the AX role "Heading", which isn't one; VoiceOver's
+/// headings are `AXHeading`, which it gives only [`Role::DocSubtitle`].
+pub const HEADING: Role = if cfg!(target_os = "macos") {
+    Role::DocSubtitle
+} else {
+    Role::Heading
+};
+
 /// A heading, `level` 1 for a screen's title, 2 for its sections, and so
-/// on. Named by data. macOS publishes neither the role nor the level.
+/// on. Named by data. On macOS its value is its level, as an `AXHeading`'s
+/// is.
 #[cfg_attr(test, track_caller)]
 pub fn heading(
     id: impl Into<ElementId>,
@@ -438,7 +544,12 @@ pub fn heading(
     level: usize,
 ) -> Stateful<Div> {
     debug_assert!((1..=6).contains(&level), "a11y: heading level {level}");
-    node(id, Role::Heading, data_name(text)).aria_level(level)
+    let el = node(id, HEADING, data_name(text)).aria_level(level);
+    if cfg!(target_os = "macos") {
+        el.aria_numeric_value(level as f64)
+    } else {
+        el
+    }
 }
 
 /// A sheet or dialog, named by its title (data), and modal. It uses the
@@ -474,6 +585,19 @@ pub fn image(id: impl Into<ElementId>, description: impl Into<SharedString>) -> 
 #[cfg_attr(test, track_caller)]
 pub fn status(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
     node(id, Role::Status, data_name(text))
+}
+
+/// Text that isn't a control, to be read where it is (a count, a note
+/// beside a control): static text. Nothing is announced when it changes.
+pub fn text(id: impl Into<ElementId>, words: impl Into<SharedString>) -> Stateful<Div> {
+    let id = id.into();
+    let ax_id = id.to_string();
+    // AccessKit reads a label's words from its value.
+    div()
+        .id(id)
+        .role(Role::Label)
+        .aria_value(words)
+        .accessibility_id(ax_id)
 }
 
 /// An element that is only decoration (an ornament, a separator, a glyph

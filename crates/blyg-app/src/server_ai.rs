@@ -77,6 +77,18 @@ pub enum Row {
     AgenticHidden,
 }
 
+/// A row's label to a screen reader: the sections over the rows aren't
+/// said with them, so a "Model" row says whose model it is.
+fn said(row: Row, label: &'static str) -> &'static str {
+    match row {
+        Row::Model(AiFunction::Tk) => "Model for TK",
+        Row::Model(AiFunction::Helpers) => "Model for text helpers",
+        Row::Model(AiFunction::Feed) => "Model for the Agentic feed, not used yet",
+        Row::Model(AiFunction::Changelog) => "Model for change notes",
+        _ => label,
+    }
+}
+
 /// The rows, in order.
 /// Studio 0.69's text helpers and Agentic feed come right after TK, above
 /// the fold (user testing, 0.28: they were at the bottom).
@@ -677,7 +689,8 @@ impl MainView {
         let row = |i: usize, label: &'static str, value: String, enabled: bool| {
             let selected = i == s.sel;
             // The body holds the keyboard: the chosen row is the focus.
-            crate::a11y::row(("server_ai.row", i), format!("{label}: {value}"), selected)
+            let name = crate::a11y::spoken(format!("{}: {value}", said(ROWS[i], label)));
+            crate::a11y::row(("server_ai.row", i), name, selected)
                 .when_some(shown.iter().position(|&x| x == i), |d, at| {
                     d.in_set(at, shown.len())
                 })

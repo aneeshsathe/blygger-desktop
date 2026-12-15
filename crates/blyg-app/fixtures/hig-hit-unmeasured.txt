@@ -3,7 +3,6 @@
 # reason it isn't measured there. Prefer drawing one in
 # `crates/blyg-app/src/app/hig_hit_states_tests.rs` over a line here.
 # `<file> <fn> <id as written> | <reason>`
-ai/view.rs named_chip ax_id(id) | an AI `chip_style` chip, 27.5 pt high: measured on the others in ai/view.rs
 ai/view.rs save_chip ax_id(id) | as `named_chip`
 browser/automation/mod.rs render_macro_preview "macro.cancel" | a `sheet_key_in` key: measured on "macro.post"
 browser/automation/mod.rs render_macro_preview "macro.continue" | a `sheet_key_in` key: measured on "macro.post"

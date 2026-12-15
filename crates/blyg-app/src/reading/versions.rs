@@ -77,11 +77,11 @@ impl MainView {
                 .border_1()
                 .border_color(p.line)
                 .shadow_lg()
-                .children(pm.entries.iter().map(|(label, date, ix)| {
+                .children(pm.entries.iter().map(|(label, date, ix, said)| {
                     let ix = *ix;
                     crate::a11y::menu_item(
                         crate::a11y::keyed("versions.entry", label),
-                        label.clone(),
+                        said.clone(),
                     )
                     .px(px(8.))
                     .py(px(5.))
@@ -110,7 +110,7 @@ impl MainView {
                 .text_size(px(11.))
                 .child(arrow("versions.older", "‹", pm.can_older, -1))
                 .child(
-                    crate::a11y::button("versions.pill", format!("Version {}", pm.label))
+                    crate::a11y::button("versions.pill", pm.said.clone())
                         .shortcut_of("ShowVersions")
                         .aria_expanded(o.dropdown)
                         .relative()

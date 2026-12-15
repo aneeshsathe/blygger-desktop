@@ -542,7 +542,7 @@ impl MainView {
                             .child(
                                 crate::a11y::link(
                                     crate::a11y::keyed("discover.open", &b.origin),
-                                    "Open in browser",
+                                    format!("Open {} in browser", b.title),
                                 )
                                 .map(|d| self.chip_on(d, "open ↗"))
                                 .flex_none()
@@ -552,7 +552,7 @@ impl MainView {
                                 d.child(
                                     crate::a11y::button(
                                         crate::a11y::keyed("discover.subscribe", &b.origin),
-                                        "Subscribe",
+                                        format!("Subscribe to {}", b.title),
                                     )
                                     .ax_disabled(busy)
                                     .map(|d| {

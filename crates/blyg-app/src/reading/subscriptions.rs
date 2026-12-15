@@ -314,7 +314,11 @@ impl MainView {
             .child(
                 crate::a11y::button(
                     crate::a11y::keyed("subscriptions.folder", &s.id),
-                    format!("Folder: {}", folder.as_deref().unwrap_or("none")),
+                    format!(
+                        "Folder for {}: {}",
+                        s.title,
+                        folder.as_deref().unwrap_or("none")
+                    ),
                 )
                 .map(|d| self.chip_on(d, format!("{} ▾", folder.as_deref().unwrap_or("No folder"))))
                 .when(folder.is_none(), |d| d.text_color(p.muted))
@@ -346,7 +350,7 @@ impl MainView {
             .child(
                 crate::a11y::checkbox(
                     crate::a11y::keyed("subscriptions.blogroll", &s.id),
-                    "Blogroll",
+                    format!("Blogroll: {}", s.title),
                     blogroll,
                 )
                 .map(|d| {
@@ -371,7 +375,7 @@ impl MainView {
             .child(
                 crate::a11y::button(
                     crate::a11y::keyed("subscriptions.pause", &s.id),
-                    if paused { "Resume" } else { "Pause" },
+                    format!("{} {}", if paused { "Resume" } else { "Pause" }, s.title),
                 )
                 .map(|d| self.chip_on(d, if paused { "Resume" } else { "Pause" }))
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -381,7 +385,7 @@ impl MainView {
             .child(
                 crate::a11y::button(
                     crate::a11y::keyed("subscriptions.unsubscribe", &s.id),
-                    super::trash::unsubscribe_label(confirming, self.trash_kept()),
+                    super::trash::unsubscribe_name(confirming, self.trash_kept(), &s.title),
                 )
                 .map(|d| {
                     self.chip_on(
