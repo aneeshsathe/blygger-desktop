@@ -25,7 +25,9 @@
 //! AccessKit names a button only from Label or Image descendants. A chain
 //! with only `.on_mouse_down(…)` also needs `.on_click(…)` or
 //! `.on_a11y_action(…)`: GPUI gives a node its Click action only for click
-//! listeners, so without one VoiceOver can find it and not press it.
+//! listeners, so without one VoiceOver can find it and not press it. (A
+//! control answers a press with a click, so its mouse-down will do.) And
+//! the other way round: a control with neither says `.without_press()`.
 //! Today's violations are the reviewed baseline
 //! `fixtures/a11y-unlabelled-allow.txt` (`hig_scan_tests` explains the
 //! keys, `hig_ratchet_tests` the ratchet).
@@ -464,8 +466,12 @@ fn unnamed_targets(orig: &[char], code: &[char]) -> Vec<Found> {
                 any("aria_label", &|a| literal_names_something(a) != Some(false)),
             ),
         };
-        // GPUI gives a node the Click action only for click listeners.
-        let pressable = clicks || any("on_a11y_action", &|_| true);
+        // GPUI gives a node the Click action only for click listeners; a
+        // control answers a press with a click, mouse-down and all.
+        let control = helper.as_ref();
+        let control =
+            control.is_some_and(|h| h.ctor != "splitter" && CONTROLS.contains(&h.ctor.as_str()));
+        let pressable = clicks || control || any("on_a11y_action", &|_| true);
         if !role {
             lacks.push("no role".into());
         }
@@ -599,7 +605,7 @@ fn f(cx: &mut App) {
     let a = div().id("pub").role(Role::Button).child("Publish").on_click(go);
     // An a11y control passes.
     let b = crate::a11y::button("x.close", "Close").on_click(go);
-    // But it still needs a press action: a mouse-down alone gives none.
+    // So does one a mouse-down works: its press is a click, with both.
     let c = a11y::action_button("x.esc", "Close", "Esc").on_mouse_down(MouseButton::Left, go);
     // A handler in a closure is a chain of its own: the role outside
     // doesn't reach it.
@@ -616,7 +622,6 @@ fn f(cx: &mut App) {
         what,
         [
             r#""pub" .on_click: no name"#,
-            ".on_mouse_down: no press action",
             ".on_click: no role, no name",
             r#""arm" .on_mouse_down: no role, no name, no press action"#,
         ]
@@ -624,8 +629,8 @@ fn f(cx: &mut App) {
     let lines: Vec<usize> = scan("x.rs", src).into_iter().map(|h| h.line).collect();
     assert_eq!(
         lines,
-        [4, 8, 11, 14],
-        "the text child (line 4), the helper's mouse-down (8), the closure's handler (11) \
+        [4, 11, 14],
+        "the text child (line 4), the closure's handler (11) \
          and the arm's (14)"
     );
 }
@@ -846,4 +851,222 @@ fn f() {
             ".on_mouse_down: no press action",
         ]
     );
+}
+
+// ------------------------------------------------- what offers a press
+
+/// What an element of its own chain can be given in.
+const ON_ITSELF: [&str; 4] = ["when", "when_some", "when_none", "map"];
+/// What says a control has no press: never, and not now.
+const NO_PRESS: [&str; 2] = ["without_press", "ax_disabled"];
+
+/// Whether the chain at `start` calls one of `names`, itself or in what it
+/// gives itself in a `when` or a `map` (not in its children).
+fn chain_has(code: &[char], start: usize, names: &[&str]) -> bool {
+    chain_calls(code, start).iter().any(|(name, open, close)| {
+        names.contains(&name.as_str())
+            || ON_ITSELF.contains(&name.as_str())
+                && names.iter().any(|n| {
+                    let dots = crate::hig_scan_tests::method_calls(code, n).into_iter();
+                    let mut dots = dots.filter(|d| d > open && d < close);
+                    dots.any(|d| !in_a_child(code, *open, d))
+                })
+    })
+}
+
+/// Whether `at` is in an argument of `.child(…)` or `.children(…)` within
+/// what `open` opens.
+fn in_a_child(code: &[char], open: usize, at: usize) -> bool {
+    ["child", "children"].iter().any(|n| {
+        let dots = crate::hig_scan_tests::method_calls(code, n).into_iter();
+        let mut dots = dots.filter(|&d| d > open && d < at);
+        dots.any(|d| close_of(code, call_open(code, d)) > at)
+    })
+}
+
+/// The name a chain at `start` gets: `let name = <chain>`, or a closure or
+/// a `fn` of that name returns it.
+fn named_as(code: &[char], start: usize) -> Option<(String, bool)> {
+    let word = |from: usize| -> String {
+        let name = code[from..].iter().take_while(|c| is_ident(**c));
+        name.collect()
+    };
+    let mut lets: Vec<usize> = ends_of(code, "let ");
+    lets.retain(|&l| l < start);
+    for &l in lets.iter().rev() {
+        let l = if code[l..].starts_with(&['m', 'u', 't', ' ']) {
+            l + 4
+        } else {
+            l
+        };
+        let name = word(l);
+        let mut i = l + name.len();
+        while code.get(i).is_some_and(|c| c.is_whitespace()) {
+            i += 1;
+        }
+        if name.is_empty() || code.get(i) != Some(&'=') {
+            continue;
+        }
+        i += 1;
+        while code[i].is_whitespace() {
+            i += 1;
+        }
+        if i == start {
+            return Some((name, false));
+        }
+        if code[i..].starts_with(&['m', 'o', 'v', 'e', ' ']) {
+            i += 5;
+        }
+        if code[i] == '|'
+            && let Some(end) = (i + 1..code.len()).find(|&k| code[k] == '|')
+            && tail_of(code, end + 1) == start
+        {
+            return Some((name, true));
+        }
+    }
+    ends_of(code, "fn ").into_iter().find_map(|f| {
+        let name = word(f);
+        let open = fn_bodies(code, &name);
+        open.iter()
+            .any(|&o| tail_of(code, o) == start)
+            .then_some((name, true))
+    })
+}
+
+/// What is wrong with the press of the control whose chain starts at
+/// `start`: `None` when it says what it does.
+fn press_fault(code: &[char], start: usize, deep: usize) -> Option<(usize, String)> {
+    let handled = chain_has(code, start, &HANDLERS);
+    let never = chain_calls(code, start)
+        .iter()
+        .any(|(n, _, _)| n == NO_PRESS[0]);
+    if never && handled {
+        return Some((
+            start,
+            "has a click handler, and says `without_press`".into(),
+        ));
+    }
+    if handled || chain_has(code, start, &NO_PRESS) {
+        return None;
+    }
+    let fault = || Some((start, "offers a press that does nothing".to_string()));
+    let Some((name, built)) = named_as(code, start).filter(|_| deep < 3) else {
+        return fault();
+    };
+    let body = match enclosing_fn_body(code, start) {
+        Some(open) => open..close_of(code, open),
+        None => 0..code.len(),
+    };
+    if !built {
+        // One of the chains that go on from it gives it its handler.
+        let goes_on = ends_of(code, &name).into_iter().filter(|e| {
+            let next = code[*e..].iter().find(|c| !c.is_whitespace());
+            *e > start && body.contains(e) && next == Some(&'.')
+        });
+        let says: Vec<&str> = HANDLERS.into_iter().chain(NO_PRESS).collect();
+        let mut goes_on = goes_on.map(|e| e - name.chars().count());
+        return match goes_on.any(|a| chain_has(code, a, &says)) {
+            true => None,
+            false => fault(),
+        };
+    }
+    let is_fn = !ends_of(code, &format!("let {name} ="))
+        .iter()
+        .any(|l| body.contains(l));
+    let uses: Vec<usize> = ends_of(code, &format!("{name}("))
+        .into_iter()
+        .filter(|e| is_fn || body.contains(e))
+        .filter_map(|e| {
+            let a = back_path(code, e - 1);
+            let path: String = code[a..e - 1].iter().collect();
+            match code[..a] {
+                [.., 's', 'e', 'l', 'f', '.'] if is_fn => Some(chain_start(code, a - 1)),
+                [.., '.'] | [.., 'f', 'n', ' '] => None,
+                _ => (path == name || path == format!("Self::{name}")).then_some(a),
+            }
+        })
+        .collect();
+    if uses.is_empty() {
+        return fault();
+    }
+    uses.into_iter()
+        .find_map(|u| press_fault(code, u, deep + 1))
+}
+
+fn idle_presses(_: &[char], code: &[char]) -> Vec<Found> {
+    let mut out = Vec::new();
+    for end in ends_of(code, "a11y::") {
+        let name: String = code[end..].iter().take_while(|c| is_ident(**c)).collect();
+        if !CONTROLS.contains(&name.as_str()) || name == "splitter" {
+            continue;
+        }
+        let start = back_path(code, end + name.len());
+        if let Some((pos, what)) = press_fault(code, start, 0) {
+            out.push(Found {
+                pos,
+                key: String::new(),
+                what: format!("a11y::{name}: {what}"),
+            });
+        }
+    }
+    out
+}
+
+/// What each control of `body` is told, by the scan's own rules.
+#[cfg(test)]
+fn press_faults(body: &str) -> Vec<String> {
+    let hits = hits_in("x.rs", &format!("fn f() {{\n{body}\n}}\n"), idle_presses);
+    hits.into_iter().map(|h| h.what).collect()
+}
+
+#[test]
+fn a_press_is_offered_by_what_has_one_and_by_nothing_else() {
+    let idle = ["a11y::row: offers a press that does nothing"];
+    let both = ["a11y::row: has a click handler, and says `without_press`"];
+    let row = "a11y::row(\"a.b\", t, on)";
+    let none: [&str; 0] = [];
+    // A child's handler isn't its own.
+    assert_eq!(press_faults(&format!("{row}.child(x.on_click(f))")), idle);
+    assert_eq!(
+        press_faults(&format!("{row}.when(w, |d| d.child(x.on_click(f)))")),
+        idle
+    );
+    assert_eq!(
+        press_faults(&format!("{row}.without_press().on_click(f)")),
+        both
+    );
+    for ok in [
+        ".on_click(f)",
+        ".on_mouse_down(b, f)",
+        ".when(w, |d| d.on_click(f))",
+        ".without_press()",
+        ".ax_disabled(true)",
+        ".when(w, |d| d.without_press()).when(!w, |d| d.on_click(f))",
+    ] {
+        assert_eq!(press_faults(&format!("{row}{ok}")), none, "{ok}");
+    }
+    // Through the closure that builds it, at each call.
+    let chip = format!("let chip = |t| {row}.map(|d| theme_ext::chip(d));");
+    assert_eq!(
+        press_faults(&format!("{chip} chip(1).on_click(f); chip(2)")),
+        idle
+    );
+    assert_eq!(press_faults(&format!("{chip} chip(1).on_click(f)")), none);
+    let later = format!("let r = {row};");
+    assert_eq!(press_faults(&format!("{later} r.child(x)")), idle);
+    assert_eq!(
+        press_faults(&format!("{later} r.child(x).on_click(f)")),
+        none
+    );
+}
+
+/// A control offers a press if it has one, and only then.
+#[test]
+fn every_control_offers_the_press_it_has() {
+    let hits = scan_crate(idle_presses);
+    let all: Vec<String> = hits
+        .iter()
+        .map(|h| format!("{}:{} ({}) {}", h.file, h.line, h.func, h.what))
+        .collect();
+    assert!(all.is_empty(), "{}", all.join("\n"));
 }
