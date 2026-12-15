@@ -598,6 +598,15 @@ pub struct State {
 }
 
 impl State {
+    /// The text changed size: the lists that keep their rows' heights
+    /// measure them again, and stay where they were read to.
+    pub(crate) fn remeasure(&self) {
+        self.stream.list.remeasure();
+        if let Some(RSheet::CatchUp(s)) = &self.sheet {
+            s.list.remeasure();
+        }
+    }
+
     pub fn new(backend: &dyn blyg_core::Backend, cx: &mut App) -> Self {
         let data_dir = cx
             .try_global::<crate::connection::Connection>()
@@ -1151,6 +1160,7 @@ impl MainView {
             .absolute()
             .top_0()
             .right(px(12.))
+            .debug_selector(|| "view-switcher".into())
             .h(px(TITLEBAR_H))
             .flex()
             .items_center()
@@ -1762,6 +1772,7 @@ impl MainView {
     fn screen_header(&self, title: &'static str, hint: String, actions: Vec<AnyElement>) -> Div {
         let p = self.palette.on_page();
         div()
+            .debug_selector(|| "screen-header".into())
             .h(px(super::OMNI_H))
             .flex_none()
             .flex()
