@@ -30,15 +30,15 @@ How often Burrow asks your blyg what changed. normal (the default) asks every mi
 
 ### `theme`
 
-- **Values:** `system`, `light`, `dark`, a built-in theme (`cutaway`, `kumiko`, `shola`, `fortress`, `portolan`, `aizome`, `saltspace`, `konkan`) or a theme file's name (see Themes)
+- **Values:** `system`, `light`, `dark`, a built-in theme (`mac-light`, `mac-dark`, `cutaway`, `kumiko`, `shola`, `fortress`, `portolan`, `aizome`, `saltspace`, `konkan`) or a theme file's name (see Themes)
 - **Default:** `system`
 
-Colour theme: system (follow macOS light and dark), light (Paper), dark (Ink), one of the built-in themes (woody: cutaway, kumiko, shola, fortress; oceanic: portolan, aizome, saltspace, konkan), or the name of a theme file in ~/.config/blygger/themes/. `blygger +list-themes` lists them all, and `blygger +copy-theme &lt;name>` copies a built-in there to edit. Theme files reload when you save them.
+Colour theme: system (follow macOS light and dark), light (Paper), dark (Ink), one of the built-in themes (plain: mac-light, mac-dark; woody: cutaway, kumiko, shola, fortress; oceanic: portolan, aizome, saltspace, konkan), or the name of a theme file in ~/.config/blygger/themes/. `blygger +list-themes` lists them all, and `blygger +copy-theme &lt;name>` copies a built-in there to edit. Theme files reload when you save them.
 
 
 ### `theme-dark`
 
-- **Values:** `system`, `light`, `dark`, a built-in theme (`cutaway`, `kumiko`, `shola`, `fortress`, `portolan`, `aizome`, `saltspace`, `konkan`) or a theme file's name (see Themes)
+- **Values:** `system`, `light`, `dark`, a built-in theme (`mac-light`, `mac-dark`, `cutaway`, `kumiko`, `shola`, `fortress`, `portolan`, `aizome`, `saltspace`, `konkan`) or a theme file's name (see Themes)
 - **Default:** unset
 
 The theme to use while macOS is dark, whatever theme says, e.g. theme = cutaway with theme-dark = fortress. Unset, theme = system switches to dark and every other theme stays as it is.
@@ -49,7 +49,7 @@ The theme to use while macOS is dark, whatever theme says, e.g. theme = cutaway 
 - **Values:** `system` or a colour (`#rrggbb`)
 - **Default:** unset
 
-The accent colour: links, the caret, marks and selected text. system follows the accent you chose in System Settings › Appearance (on Windows, Settings › Personalisation › Colours), and changes with it; while macOS's is Multicolour, the theme's own accent is used. A colour, e.g. color-accent = #2a6f97, is used in every theme, whatever the system says. Unset, Paper and Ink (light and dark) follow the system, as does a theme of yours built on them that sets no accent, and the other themes keep their own. Burrow darkens or lightens the colour where it wouldn't read.
+The accent colour: links, the caret, marks and selected text. system follows the accent you chose in System Settings › Appearance (on Windows, Settings › Personalisation › Colours), and changes with it; while macOS's is Multicolour, the theme's own accent is used. A colour, e.g. color-accent = #2a6f97, is used in every theme, whatever the system says. Unset, the plain themes (light, dark, mac-light and mac-dark) follow the system, as does a theme of yours built on them that sets no accent, and the other themes keep their own. Burrow darkens or lightens the colour where it wouldn't read.
 
 
 ### `layout`

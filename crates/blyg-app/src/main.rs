@@ -74,6 +74,8 @@ mod platform;
 mod platform_text;
 mod prefs;
 #[cfg(test)]
+mod real_fonts_tests;
+#[cfg(test)]
 mod reduce_motion_tests;
 mod scenes;
 mod settings;

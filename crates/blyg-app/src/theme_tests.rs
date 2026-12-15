@@ -70,7 +70,7 @@ fn switch_to(view: &Entity<MainView>, id: &str, cx: &mut VisualTestContext) {
 fn every_theme_renders_every_surface(cx: &mut TestAppContext) {
     let (view, cx) = setup(cx, CONNECTED, None);
     let ids = crate::theme::builtins().registry.ids();
-    assert_eq!(ids.len(), 10);
+    assert_eq!(ids.len(), blyg_core::config::theme::BUILTIN.len());
     for id in &ids {
         switch_to(&view, id, cx);
         view.read_with(cx, |v, _| {
@@ -117,7 +117,15 @@ fn settings_lists_themes_and_writes_the_choice(cx: &mut TestAppContext) {
             .advance_clock(std::time::Duration::from_millis(150));
         frame(cx);
     }
-    for id in ["system", "light", "dark", "cutaway", "konkan"] {
+    for id in [
+        "system",
+        "light",
+        "dark",
+        "mac-light",
+        "mac-dark",
+        "cutaway",
+        "konkan",
+    ] {
         let sel: &'static str = Box::leak(format!("th-{id}").into_boxed_str());
         assert!(cx.debug_bounds(sel).is_some(), "{sel} isn't in Settings");
     }
@@ -324,4 +332,122 @@ fn the_configs_accent_wins_in_the_window(cx: &mut TestAppContext) {
     view.read_with(cx, |v, _| {
         assert_eq!(v.palette.accent, crate::theme::hsla(Rgba(0x225533ff)));
     });
+}
+
+// --- the Mac themes --- (`mac-light`, `mac-dark`)
+
+const MAC: [&str; 2] = ["mac-light", "mac-dark"];
+
+/// They are plain themes, listed after Paper and Ink, one light and one dark.
+#[test]
+fn the_mac_themes_are_listed_after_paper_and_ink() {
+    let groups = crate::theme::builtins().grouped();
+    let plain: Vec<_> = groups[0]
+        .1
+        .iter()
+        .map(|t| (t.id.as_str(), t.name.as_str(), t.palette.dark))
+        .collect();
+    assert_eq!(
+        plain,
+        [
+            ("light", "Paper", false),
+            ("dark", "Ink", true),
+            ("mac-light", "Mac Light", false),
+            ("mac-dark", "Mac Dark", true),
+        ]
+    );
+}
+
+/// Chosen in Settings, one for each of macOS's looks, they follow it as a
+/// pair: the lines are written, and what they say is picked.
+#[gpui_kit::test]
+fn the_mac_themes_pair_in_settings(cx: &mut TestAppContext) {
+    let (view, cx) = setup(cx, CONNECTED, None);
+    cx.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
+    cx.run_until_parked();
+    for (slot, chip) in [
+        ("theme-slot-light", "th-mac-light"),
+        // The dark slot's chips are `thd-…`.
+        ("theme-slot-dark", "thd-mac-dark"),
+    ] {
+        for at in [slot, chip] {
+            crate::app::toolbar::tests::scroll_into_view(cx, at);
+            let b = crate::test_wait::still(cx, at);
+            cx.simulate_click(b.center(), Modifiers::none());
+            cx.run_until_parked();
+        }
+    }
+    view.read_with(cx, |v, _| {
+        let p = v.committed_prefs();
+        assert_eq!(p.theme, "mac-light");
+        assert_eq!(p.theme_dark.as_deref(), Some("mac-dark"));
+    });
+    let text = cx.update(|_, cx| {
+        let store = &crate::settings::get(cx).store;
+        store.text().unwrap_or_default().to_string()
+    });
+    let prefs = Prefs::from_config(ConfigStore::in_memory(&text).config());
+    for (os, id) in [
+        (gpui_kit::WindowAppearance::Light, MAC[0]),
+        (gpui_kit::WindowAppearance::Dark, MAC[1]),
+    ] {
+        let t = crate::theme::builtins().pick_for(&prefs, os, Default::default(), true);
+        assert_eq!(t.id, id, "{text}");
+    }
+}
+
+/// The reader's page takes their colours; only Paper and Ink are drawn with
+/// the stylesheet's own.
+#[test]
+fn the_readers_page_takes_the_mac_themes_paper() {
+    let t = crate::theme::builtins();
+    for (id, paper) in [(MAC[0], "#ffffff"), (MAC[1], "#1e1e1e")] {
+        let css = crate::theme::reader_theme_css(&t.get(id));
+        assert!(css.contains(&format!("--paper: {paper}")), "{id}: {css}");
+    }
+}
+
+/// The posts list's selected row is an inset, rounded rectangle of flat
+/// colour, with every row as far in, so titles line up.
+#[test]
+fn the_mac_themes_selected_row_is_an_inset_rounded_rectangle() {
+    use gpui_kit::{InteractiveElement, Styled, div, px};
+    let t = crate::theme::builtins();
+    for id in MAC {
+        let th = t.get(id);
+        assert_eq!(th.id, id);
+        assert!(crate::ornament::row_inset(&th), "{id}");
+        let mut row = crate::ornament::row(&th, div().id("row"), true);
+        let s = row.style();
+        let r = Some(px(th.radius).into());
+        let c = &s.corner_radii;
+        for got in [c.top_left, c.top_right, c.bottom_left, c.bottom_right] {
+            assert_eq!(got, r, "{id}");
+        }
+        assert_eq!(s.background, Some(th.palette.sel.into()), "{id}");
+        assert!(s.box_shadow.is_none(), "{id}: no glow or shadow");
+        assert!(s.border_color.is_none(), "{id}: no outline");
+    }
+}
+
+/// `inset` shapes the posts list's row and nothing else: the list with the
+/// keys keeps the plain look's accent wash, and a list on the page its
+/// full-width rows.
+#[test]
+fn an_inset_row_keeps_the_plain_looks_grounds() {
+    use gpui_kit::{Styled, div};
+    let mut r = Registry::builtin();
+    let text = "inherit = light\nrow.selected = inset\n";
+    r.add_user("mine", text, std::path::Path::new("/tmp/mine"));
+    assert!(r.diagnostics.is_empty(), "{:?}", r.diagnostics);
+    let t = crate::theme::Themes::new(r);
+    let (mine, paper) = (t.get("mine"), t.get("light"));
+    let page = |th: &crate::theme::Theme| {
+        let mut d = crate::ornament::page_row(th, div(), true);
+        let s = d.style();
+        (s.background.clone(), s.corner_radii.clone())
+    };
+    assert_eq!(page(&mine), page(&paper));
+    assert!(!crate::ornament::row_shaped(&mine));
+    assert!(crate::ornament::row_shaped(&t.get("cutaway")));
 }

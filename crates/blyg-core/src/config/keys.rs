@@ -161,9 +161,9 @@ pub const KEYS: &[KeySpec] = &[
     docs(
         key("theme", ValueKind::ThemeName, Some("system")),
         "Colour theme: system (follow macOS light and dark), light (Paper), dark (Ink), one of \
-         the built-in themes (woody: cutaway, kumiko, shola, fortress; oceanic: portolan, \
-         aizome, saltspace, konkan), or the name of a theme file in \
-         ~/.config/blygger/themes/. `blygger +list-themes` lists them all, and \
+         the built-in themes (plain: mac-light, mac-dark; woody: cutaway, kumiko, shola, \
+         fortress; oceanic: portolan, aizome, saltspace, konkan), or the name of a theme \
+         file in ~/.config/blygger/themes/. `blygger +list-themes` lists them all, and \
          `blygger +copy-theme <name>` copies a built-in there to edit. Theme files reload \
          when you save them.",
     ),
@@ -179,9 +179,10 @@ pub const KEYS: &[KeySpec] = &[
          accent you chose in System Settings › Appearance (on Windows, Settings › \
          Personalisation › Colours), and changes with it; while macOS's is Multicolour, the \
          theme's own accent is used. A colour, e.g. color-accent = #2a6f97, is used in every \
-         theme, whatever the system says. Unset, Paper and Ink (light and dark) follow the \
-         system, as does a theme of yours built on them that sets no accent, and the other \
-         themes keep their own. Burrow darkens or lightens the colour where it wouldn't read.",
+         theme, whatever the system says. Unset, the plain themes (light, dark, mac-light \
+         and mac-dark) follow the system, as does a theme of yours built on them that sets \
+         no accent, and the other themes keep their own. Burrow darkens or lightens the \
+         colour where it wouldn't read.",
     ),
     docs(
         key(

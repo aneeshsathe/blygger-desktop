@@ -28,7 +28,7 @@ fn values(k: &KeySpec) -> String {
         ValueKind::Path => "a file path (`~/` is expanded; a leading `?` makes it optional)".into(),
         ValueKind::ProviderModel => "`provider=model`".into(),
         ValueKind::Accent => "`system` or a colour (`#rrggbb`)".into(),
-        ValueKind::ThemeName => "`system`, `light`, `dark`, a built-in theme (`cutaway`, `kumiko`, `shola`, `fortress`, `portolan`, `aizome`, `saltspace`, `konkan`) or a theme file's name (see Themes)".into(),
+        ValueKind::ThemeName => "`system`, `light`, `dark`, a built-in theme (`mac-light`, `mac-dark`, `cutaway`, `kumiko`, `shola`, `fortress`, `portolan`, `aizome`, `saltspace`, `konkan`) or a theme file's name (see Themes)".into(),
     }
 }
 
