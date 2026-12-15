@@ -29,15 +29,25 @@
 //! name rather than a number, a `let` that is itself a name (one step only), a
 //! parameter, a constant from another file, text drawn
 //! by `shape_line` or a text run, and the editor's own sizes (the writing
-//! text is the user's choice, 12–32 pt). The law's second half, that every
-//! interface size comes from one type scale (`01:A17`), waits for that
-//! scale: until it exists there is nothing to point a new literal at.
+//! text is the user's choice, 12–32 pt).
+//!
+//! The law's second half, that every interface size comes from one type
+//! scale (`type_scale.rs`, `01:A17`), is the second scan here: no
+//! `.text_size(…)` (nor GPUI's `.text_sm()` and the like) outside that file.
+//! Today's are baselines that only shrink, one for each group of files that
+//! migrates together (`COHORTS`, `fixtures/type-scale/<cohort>.txt`), keyed
+//! by the size as written, so a fixed size and a new one in the same
+//! function don't pass as a swap. `scripts/type-scale-codemod.py` migrates
+//! the literal ones. It doesn't see a size set without the method
+//! (`Styled::text_size(d, …)`, a `TextStyle` built by hand). When the
+//! baselines are empty a clippy ban replaces this whole file.
 
 use crate::hig_ratchet_tests::{Baseline, Measure};
 use crate::hig_scan_tests::{
     Found, Hit, call_open, close_of, findings, hits_in, method_calls, scan_crate,
 };
 use crate::key_handlers_tests::is_ident;
+use crate::type_scale::TextSize;
 
 const BASELINE: &str = include_str!("../fixtures/text-floor-allow.txt");
 const BASELINE_PATH: &str = "crates/blyg-app/fixtures/text-floor-allow.txt";
@@ -280,6 +290,197 @@ fn interface_text_is_at_least_ten_points() {
         ),
     );
 }
+
+// ------------------------------------------------- every size is on the scale
+
+/// The file the type scale lives in, the one place `.text_size(…)` belongs.
+const SCALE: &str = "type_scale.rs";
+
+/// The files that migrate to the type scale together, with the raw sizes
+/// left in them. Which file is whose: `cohort_of`.
+const COHORTS: [(&str, &str); 6] = [
+    (
+        "reading-a",
+        include_str!("../fixtures/type-scale/reading-a.txt"),
+    ),
+    (
+        "reading-b",
+        include_str!("../fixtures/type-scale/reading-b.txt"),
+    ),
+    ("top", include_str!("../fixtures/type-scale/top.txt")),
+    (
+        "features-a",
+        include_str!("../fixtures/type-scale/features-a.txt"),
+    ),
+    (
+        "features-b",
+        include_str!("../fixtures/type-scale/features-b.txt"),
+    ),
+    (
+        "settings",
+        include_str!("../fixtures/type-scale/settings.txt"),
+    ),
+];
+
+/// The cohort that migrates `file` (a path from `src/`); none for a file in
+/// a folder made since, whose text starts on the scale.
+fn cohort_of(file: &str) -> Option<&'static str> {
+    Some(match file.split_once('/') {
+        None => match file {
+            "split.rs" => "reading-b",
+            "settings_page.rs" | "prefs.rs" | "theme.rs" | "theme_ext.rs" | "theme_inactive.rs"
+            | "main.rs" => "settings",
+            _ => "top",
+        },
+        Some(("reading", "stream.rs" | "list.rs" | "catchup.rs" | "versions.rs")) => "reading-b",
+        Some(("reading", _)) => "reading-a",
+        Some(("extensions" | "upkeep" | "ai" | "composer" | "notes" | "nearby", _)) => "features-a",
+        Some((
+            "onboarding" | "site" | "profiles" | "app" | "sheet" | "browser" | "contacts" | "about"
+            | "studio",
+            _,
+        )) => "features-b",
+        _ => return None,
+    })
+}
+
+/// Every call that sizes text off the scale, keyed by the call's argument
+/// (or by the name, for one that takes none).
+fn raw_sizes(_orig: &[char], code: &[char]) -> Vec<Found> {
+    let mut out = Vec::new();
+    for name in [
+        "text_size",
+        "text_xs",
+        "text_sm",
+        "text_base",
+        "text_lg",
+        "text_xl",
+        "text_2xl",
+        "text_3xl",
+    ] {
+        for dot in method_calls(code, name) {
+            let open = call_open(code, dot);
+            let arg: String = code[open + 1..close_of(code, open)]
+                .iter()
+                .filter(|c| !c.is_whitespace())
+                .collect();
+            out.push(Found {
+                pos: dot,
+                what: format!("`.{name}({arg})`"),
+                key: if arg.is_empty() { name.into() } else { arg },
+            });
+        }
+    }
+    out
+}
+
+const USE_THE_SCALE: &str = "Use `.ui_text(TextSize::…)` (src/type_scale.rs). The baseline only \
+                             shrinks: new text doesn't get a line.";
+
+#[track_caller]
+fn only_shrinks(cohort: &str) {
+    let hits: Vec<Hit> = scan_crate(raw_sizes)
+        .into_iter()
+        .filter(|h| h.file != SCALE && cohort_of(&h.file) == Some(cohort))
+        .collect();
+    let (_, text) = COHORTS
+        .iter()
+        .find(|(name, _)| *name == cohort)
+        .expect("a cohort");
+    Baseline {
+        oracle: "the type scale (01:A17)",
+        path: &format!("crates/blyg-app/fixtures/type-scale/{cohort}.txt"),
+        text,
+        measure: Measure::Count,
+    }
+    .assert(&findings(&hits), USE_THE_SCALE);
+}
+
+// One test each, so a cohort's run says nothing about another's files.
+#[test]
+fn raw_sizes_only_shrink_in_reading_a() {
+    only_shrinks("reading-a");
+}
+
+#[test]
+fn raw_sizes_only_shrink_in_reading_b() {
+    only_shrinks("reading-b");
+}
+
+#[test]
+fn raw_sizes_only_shrink_in_top() {
+    only_shrinks("top");
+}
+
+#[test]
+fn raw_sizes_only_shrink_in_features_a() {
+    only_shrinks("features-a");
+}
+
+#[test]
+fn raw_sizes_only_shrink_in_features_b() {
+    only_shrinks("features-b");
+}
+
+#[test]
+fn raw_sizes_only_shrink_in_settings() {
+    only_shrinks("settings");
+}
+
+/// A file no cohort migrates has no baseline to be on.
+#[test]
+fn text_in_a_new_folder_starts_on_the_scale() {
+    let raw: Vec<String> = scan_crate(raw_sizes)
+        .iter()
+        .filter(|h| cohort_of(&h.file).is_none())
+        .map(|h| format!("{}:{}: {}", h.file, h.line, h.what))
+        .collect();
+    assert!(raw.is_empty(), "{}\n{USE_THE_SCALE}", raw.join("\n"));
+}
+
+/// Every literal size has its token, so no migration has to pick a nearby one.
+#[test]
+fn every_literal_size_in_use_is_a_token() {
+    for h in scan_crate(raw_sizes) {
+        let number = h.key.strip_prefix("px(").and_then(|k| k.strip_suffix(')'));
+        if let Some(pt) = number.and_then(|n| n.parse::<f32>().ok()) {
+            assert!(
+                TextSize::ALL.iter().any(|t| t.pt() == pt),
+                "{}:{}: {pt} pt has no `TextSize`",
+                h.file,
+                h.line
+            );
+        }
+    }
+}
+
+#[test]
+fn a_size_off_the_scale_is_caught_and_a_swap_is_two_keys() {
+    let keys = |src: &str| -> Vec<String> {
+        hits_in("side.rs", src, raw_sizes)
+            .into_iter()
+            .map(|h| format!("{} {}", h.func, h.key))
+            .collect()
+    };
+    // The side tab: its glyph's size and its label's, not the line height.
+    let tab = ["render_side_tabs px(14.)", "render_side_tabs px(8.5)"];
+    assert_eq!(keys(OLD_SIDE_TAB), tab);
+    // One size made a token and another added: the old line is stale and the
+    // new size has none, though the function still holds two.
+    let swapped = OLD_SIDE_TAB
+        .replace("text_size(px(14.))", "ui_text(TextSize::Emphasis)")
+        .replace(".id(id)", ".id(id).text_size(px(11.))");
+    assert_eq!(
+        keys(&swapped),
+        ["render_side_tabs px(11.)", "render_side_tabs px(8.5)"]
+    );
+    assert_eq!(
+        keys("fn f() { a.text_sm(); b.text_color(c); }"),
+        ["f text_sm"]
+    );
+}
+
+// --------------------------------------------------- the floor's own self-tests
 
 fn scan(file: &str, src: &str) -> Vec<Hit> {
     hits_in(file, src, small_text)
