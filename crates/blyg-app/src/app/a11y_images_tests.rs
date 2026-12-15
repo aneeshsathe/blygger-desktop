@@ -214,7 +214,7 @@ mod windows {
 
     /// The Reader's rows say their read state: an unread row is described
     /// "Unread", a read one isn't; the lineage glyph is a button whose
-    /// description says its counts by kind in words.
+    /// name says the post and its counts by kind in words.
     #[gpui_kit::test]
     fn a_reading_rows_unread_mark_and_lineage_glyph_reach_the_tree(cx: &mut TestAppContext) {
         let (view, cx) = ax_main_window_with(
@@ -246,7 +246,7 @@ mod windows {
                         "lineage.glyph",
                         format_args!("{}-{}", r.origin, r.remote_id),
                     );
-                    (id, g.words())
+                    (id, g.words().replacen("Draws on", "draws on", 1))
                 })
                 .collect();
             (unread, read, glyphs)
@@ -281,18 +281,17 @@ mod windows {
 
         assert!(!glyphs.is_empty(), "the sample has lineage");
         let mut drawn = 0;
-        for (id, words) in &glyphs {
+        for (id, said) in &glyphs {
             let Some(key) = ax_key(&t, id.clone()) else {
                 continue; // a row out of view isn't drawn
             };
             drawn += 1;
             let b = &t["nodes"][key]["aria"];
             assert_eq!(b["role"], "Button", "{b}");
-            assert_eq!(b["label"], "Lineage", "{b}");
-            assert_eq!(
-                b["description"].as_str(),
-                Some(words.as_str()),
-                "the glyph says its own counts, and no key: {b}"
+            let name = b["label"].as_str().unwrap_or_default();
+            assert!(
+                name.starts_with("Lineage of ") && name.ends_with(&format!(": {said}")),
+                "the glyph says whose it is and its own counts, and no key: {b}"
             );
         }
         assert!(drawn > 0, "a glyph is drawn");
