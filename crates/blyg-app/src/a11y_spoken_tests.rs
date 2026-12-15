@@ -72,10 +72,14 @@ const WALK: [&[&str]; 3] = [
         "rd-mentions",
         "rd-more-menu",
         "rd-pill",
+        "rd-site",
         "rd-sub-menu",
         "rd-subs",
         "rd-versions",
+        "tut-history+",
+        "tut-more-menu",
         "tut-palette+",
+        "tut-publish",
         "tut-trash",
     ],
     // The Stream.
@@ -104,6 +108,7 @@ const SAME_PLACE: &[(&str, &str)] = &[
     ("discover.client", "opens that studio's page"),
     ("browse.crumb", "a post walked through twice: opens it"),
     ("browse.here", "a post walked through twice: opens it"),
+    ("browse.step", "a post walked through twice: opens it"),
     (
         "posts.row",
         "a row is named by its post, and two posts can share a title",
@@ -135,7 +140,7 @@ fn play(name: &str, cx: &mut TestAppContext) -> Vec<Value> {
 }
 
 /// The marks in `name` that aren't words or their punctuation. A key's
-/// glyph (⌘ ⌥ ⇧ ⌃) has a spoken name, so it may stay; "+" may too, but not
+/// glyph (⌘ ⌥ ⇧ ⌃ ⏎) has a spoken name, so it may stay; "+" may too, but not
 /// to lead ("+ Save").
 fn marks(name: &str) -> Vec<char> {
     let lead = name.trim_start().starts_with("+ ").then_some('+');
@@ -144,7 +149,7 @@ fn marks(name: &str) -> Vec<char> {
             !(c.is_alphanumeric()
                 || c.is_whitespace()
                 || c.is_ascii_punctuation()
-                || "’‘“”–—…⌘⌥⇧⌃".contains(*c))
+                || "’‘“”–—…⌘⌥⇧⌃⏎".contains(*c))
         })
         .chain(lead)
         .collect()
@@ -153,8 +158,13 @@ fn marks(name: &str) -> Vec<char> {
 /// The code that made an element, from its id: `("subscriptions.pause",
 /// id)`, `"pf.row-3-follow"` and `"ai.toggle-codex"` are one line each.
 fn made_by(element_id: &str) -> String {
-    let name = element_id.split('"').nth(1).unwrap_or(element_id);
+    let name = id_name(element_id);
     name.split('-').next().unwrap_or(name).to_string()
+}
+
+/// An id's name as the code writes it, or the whole id.
+fn id_name(element_id: &str) -> &str {
+    element_id.split('"').nth(1).unwrap_or(element_id)
 }
 
 /// What breaks the law in one tree.
@@ -215,7 +225,9 @@ fn faults(t: &Value) -> BTreeSet<String> {
         }
     }
     for ((by, role, name, _), ids) in named {
-        if ids.len() > 1 && !SAME_PLACE.iter().any(|(s, _)| *s == by) {
+        if ids.len() > 1 && !SAME_PLACE
+            .iter()
+            .any(|(s, _)| ids.iter().all(|id| id_name(id).starts_with(s))) {
             out.insert(format!("{} {role}s named {name:?} ({by})", ids.len()));
         }
     }
@@ -258,6 +270,9 @@ fn the_stream_scenes_names_are_words(cx: &mut TestAppContext) {
 }
 
 /// Every demo scene that needs no real blyg.
+///
+/// One known miss: "Quoted from Lin" on two quote boxes of a page
+/// (`stream.quote`, in rd-stream-quote), which doesn't say which post.
 #[gpui_kit::test]
 #[ignore = "plays every scene, minutes: run by hand after adding a scene"]
 fn every_demo_scenes_names_are_words(cx: &mut TestAppContext) {
