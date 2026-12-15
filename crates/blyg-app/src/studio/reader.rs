@@ -1059,12 +1059,12 @@ impl MainView {
     }
 
     /// The least height of an open post's text, whatever stands over and
-    /// under it: some five lines, or with larger text (which makes all that
+    /// under it: some four lines, or with larger text (which makes all that
     /// taller too) two fifths of the pane.
     pub(crate) fn post_room(&self) -> Length {
         match self.prefs.ui_scale.is_large() {
             true => relative(0.4).into(),
-            false => px(8. * self.prefs.font_size).into(),
+            false => px(6.5 * self.prefs.font_size).into(),
         }
     }
 
