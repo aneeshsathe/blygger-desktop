@@ -178,12 +178,34 @@ fn connection_info(cx: &App) -> ConnectionInfo {
     }
 }
 
+/// How this binary was built. Test builds say the same on every machine and
+/// commit, as the window is laid out around it (`text_scale_tests`).
+fn built() -> BuildInfo {
+    let b = BuildInfo::current();
+    if !cfg!(test) {
+        return b;
+    }
+    BuildInfo {
+        sha: "1a2b3c4d", // and dirty: the longest a commit gets here
+        dirty: true,
+        epoch: Some(1_790_517_780),
+        profile: "debug",
+        arch: "arm64",
+        universal: false,
+        ..b
+    }
+}
+
 /// Everything the window shows (except the paths).
 pub fn report(cx: &App) -> Report {
     let last_check = blyg_core::state::AppState::load(&data_dir(cx)).last_update_check;
     Report {
-        build: BuildInfo::current(),
-        macos: macos_version().to_string(),
+        build: built(),
+        macos: if cfg!(test) {
+            "15.6.1 (Build 24G90)".into() // as `built`
+        } else {
+            macos_version().to_string()
+        },
         update: UpdateInfo {
             auto_update: prefs(cx).auto_update,
             last_check,
