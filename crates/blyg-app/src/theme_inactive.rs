@@ -293,13 +293,18 @@ impl Palette {
     /// Page text (body, secondary, links and the status colours through
     /// their helpers) reads on the grounds `sel` gives the page where it read
     /// on the theme's own: a selected row, a menu's chosen row and a
-    /// toggle's trough.
+    /// toggle's trough; and on the page, a panel and a hovered row, which
+    /// `sel` doesn't change but the status colours, made to read on it too,
+    /// can come out differently for.
     fn page_rows_read(&self, own: &Palette) -> bool {
         let grounds = |p: &Palette| {
             [
                 over(p.page_sel(), p.bg),
                 over(p.pick(), p.raised()),
                 over(p.well(), p.bg),
+                p.bg,
+                over(p.panel(), p.bg),
+                over(p.hover(), p.bg),
             ]
         };
         let texts = |p: &Palette| {
