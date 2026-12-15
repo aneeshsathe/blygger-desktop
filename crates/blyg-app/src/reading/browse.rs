@@ -24,6 +24,8 @@
 //! remembered here for the session; a link not answered yet is asked when
 //! it's clicked.
 
+use crate::a11y::GrowHit as _;
+use crate::a11y::HitTarget as _;
 use std::collections::{HashMap, HashSet};
 
 use blyg_core::browse::{BrowseStep, BrowseVia, ItemRef, NewBrowseStep};
@@ -808,6 +810,7 @@ impl MainView {
                     .ax_disabled(!back)
                     .debug_selector(|| "trail-back".into())
                     .px(px(6.))
+                    .hit_tall(18.5)
                     .rounded(px(self.theme.corner(5.)))
                     .when(back, button)
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -850,6 +853,7 @@ impl MainView {
                     )
                     .max_w(px(180.))
                     .truncate()
+                    .hit_tall(18.5)
                     .child(c)
                     .map(link)
                     .on_click(
@@ -874,6 +878,7 @@ impl MainView {
                 .shortcut_of("ToggleBrowseHistory")
                 .debug_selector(|| "trail-history".into())
                 .px(px(6.))
+                .hit_tall(18.5)
                 .rounded(px(self.theme.corner(5.)))
                 .map(button)
                 .when(self.reading.browse.history_open, |d| {
@@ -1128,6 +1133,7 @@ impl MainView {
                                     .text_color(p.muted)
                                     .hover(|s| s.text_color(p.ink))
                                     .child("✕")
+                                    .min_hit_target(10., 19.5)
                                     .on_click(
                                         cx.listener(|this, _, _, cx| {
                                             this.toggle_browse_history(cx)

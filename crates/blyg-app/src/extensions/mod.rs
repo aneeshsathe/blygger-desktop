@@ -41,6 +41,7 @@ mod test_hosts; // --- test children ---
 #[cfg(test)]
 mod words_tests; // --- ux 0.30 --- the manage sheet's wording, the tour's paths
 
+use crate::a11y::GrowHit as _;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -992,6 +993,7 @@ impl MainView {
                 .max_w(px(360.))
                 .overflow_hidden()
                 .cursor_pointer()
+                .hit_tall(18.5)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     if asks {
                         this.ext_ask_again(&n, window, cx);

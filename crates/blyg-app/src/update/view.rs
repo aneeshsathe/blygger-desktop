@@ -2,6 +2,7 @@
 //! status-bar notice and the manual check's toast. A child module of `app`
 //! (like the other hooks) so it can use `MainView`'s toast.
 
+use crate::a11y::GrowHit as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -22,6 +23,7 @@ impl MainView {
         let link_color = self.palette.on_status_text(self.palette.accent);
         let look = |d: Stateful<Div>| {
             d.cursor_pointer()
+                .hit_tall(18.5)
                 .text_color(link_color)
                 .hover(|s| s.underline())
         };
@@ -32,6 +34,7 @@ impl MainView {
                 .items_center()
                 .gap(px(6.))
                 .min_w_0()
+                .hit_tall(18.5) // it clips its links
                 .overflow_hidden()
                 .child(div().truncate().child(notice.text))
                 .when_some(notice.action, |d, (label, action)| {

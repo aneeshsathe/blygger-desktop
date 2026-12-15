@@ -2,6 +2,7 @@
 //! status bar and toasts.
 
 use super::*;
+use crate::a11y::GrowHit as _;
 
 #[cfg(test)]
 #[path = "a11y_core_tests.rs"]
@@ -346,6 +347,7 @@ impl MainView {
                 .child(
                     crate::a11y::button("problems.open", "Open the config file")
                         .flex_none()
+                        .hit_tall(18.5)
                         .cursor_pointer()
                         .hover(|s| s.text_color(p.ink))
                         .on_click(cx.listener(|this, _, _, cx| this.open_config_file_now(cx)))
@@ -354,6 +356,8 @@ impl MainView {
                 .child(
                     crate::a11y::button("problems.dismiss", "Dismiss the config problems")
                         .flex_none()
+                        .hit_slop(6.5, 18.5)
+                        .text_center()
                         .cursor_pointer()
                         .hover(|s| s.text_color(p.ink))
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -442,6 +446,7 @@ impl MainView {
                         "ToggleKind",
                     )
                     .cursor_pointer()
+                    .hit_tall(18.5)
                     .hover(|s| s.text_color(p.ink))
                     .on_click(cx.listener(|this, _, window, cx| this.toggle_kind_now(window, cx)))
                     .child(vm::kind_label(item.kind)),
@@ -486,6 +491,7 @@ impl MainView {
                     crate::a11y::button("status.sync", "Not connected: connect your blyg")
                         .debug_selector(|| "sync-status-connect".into())
                         .cursor_pointer()
+                        .hit_tall(18.5)
                         .hover(|s| s.text_color(p.ink).underline())
                         .tooltip(|_, cx| {
                             cx.new(|_| reading::Tip("Connect your blyg…".into())).into()
@@ -515,6 +521,7 @@ impl MainView {
                 crate::a11y::button("status.conflict", "Sync conflict: resolve…")
                     .text_color(self.palette.on_status_text(self.palette.over))
                     .cursor_pointer()
+                    .hit_tall(18.5)
                     .hover(|d| d.underline())
                     .child("sync conflict · resolve…")
                     .tooltip(|_, cx| {

@@ -1,6 +1,8 @@
 //! --- notes --- The drawer's `MainView` hooks, the drawer itself and its
 //! demo scenarios (`BLYGGER_DEMO=notes-…`).
 
+use crate::a11y::GrowHit as _;
+use crate::a11y::HitTarget as _;
 use std::time::Duration;
 
 use blyg_core::{Kind, LocalId, Promote, ReadingItem, Status, SubscriptionKind};
@@ -966,6 +968,7 @@ impl MainView {
                     )
                     .debug_selector(|| "notes-quote-selection".into())
                     .cursor_pointer()
+                    .hit_tall(18.)
                     .text_color(p.accent_text())
                     .hover(|s| s.underline())
                     .child(QUOTE_HINT.get())
@@ -1026,8 +1029,7 @@ impl MainView {
                 crate::a11y::button("notes.close", "Close the notes")
                     .shortcut_of("ToggleNotes")
                     .debug_selector(|| "notes-close".into())
-                    .flex_none()
-                    .px(px(4.))
+                    .min_hit_target(18., 26.)
                     .cursor_pointer()
                     .text_color(p.muted)
                     .hover(|h| h.text_color(p.ink))

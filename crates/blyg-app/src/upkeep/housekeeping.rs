@@ -13,6 +13,7 @@
 //! Nothing here polls: the runs and the queue are read when the sheet
 //! opens and after each action (studio reads them on open and on focus).
 
+use crate::a11y::GrowHit as _;
 use std::collections::{BTreeSet, HashMap};
 
 use blyg_core::ServerId;
@@ -555,6 +556,7 @@ impl MainView {
                     )
                     .debug_selector(|| "refs-last-run".into())
                     .cursor_pointer()
+                    .hit_tall(18.5)
                     .text_size(px(11.5))
                     .text_color(p.ink)
                     .hover(|d| d.text_color(p.accent_text()))

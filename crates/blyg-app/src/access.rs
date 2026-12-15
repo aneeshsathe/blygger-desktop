@@ -17,6 +17,7 @@
 //! A child module of `app`; `app.rs` keeps small hooks marked
 //! `// --- access-ai ---`.
 
+use crate::a11y::GrowHit as _;
 use blyg_core::access_ai::{
     AccessGate, Authorization, NewAuthorization, SCOPE_DESCRIPTIONS, TokenResource, is_own_grant,
 };
@@ -795,6 +796,7 @@ impl MainView {
                                 format!("Revoke {}…", a.name),
                             )
                             .text_size(px(11.))
+                            .hit_tall(18.)
                             .text_color(if selected { p.sel_muted } else { p.muted })
                             .hover(|d| d.text_color(p.over_text()))
                             .child("Revoke…")

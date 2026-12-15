@@ -7,7 +7,9 @@
 //!   helpers (O1; `text_dimming_tests`, `status_text_tests`).
 //! - `accent_tests`: the system's accent (03:M-H), or one set in the config,
 //!   reads in every theme and every look, whatever the colour.
-//! - `hit_targets_tests`: every measured click target is at least 20×20 pt (O3).
+//! - `hit_targets_tests`: every measured click target is at least 20×20 pt
+//!   (O3); `hit_walk_tests` holds the `a11y::` controls the demo scenes and
+//!   a list of other states draw to it, and lists those it doesn't measure.
 //! - `translucency_tests`: floating chrome's grounds go through the Reduce
 //!   Transparency helpers; washes over opaque grounds are a reviewed list (O6).
 //! - `concentric_tests`: a listed nested corner is no rounder than its parent
@@ -28,6 +30,7 @@ mod accent_tests;
 mod concentric_tests;
 pub(crate) mod contrast_tests;
 mod hit_targets_tests;
+pub(crate) mod hit_walk_tests;
 mod inactive_tests;
 mod status_text_tests;
 mod text_dimming_tests;

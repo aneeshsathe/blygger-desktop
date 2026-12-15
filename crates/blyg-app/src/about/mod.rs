@@ -10,6 +10,7 @@ pub mod info;
 #[cfg(test)]
 mod tests;
 
+use crate::a11y::GrowHit as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -546,7 +547,8 @@ impl Render for AboutView {
                                         "about.server-help",
                                         crate::app::server_notice::OUTDATED_LINK,
                                     )
-                                    .mt(px(3.))
+                                    .hit_tall(17.5)
+                                    .mt(px(1.5)) // 3, less the growth
                                     .cursor_pointer()
                                     .text_color(p.accent_text())
                                     .hover(|s| s.underline())

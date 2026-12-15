@@ -26,6 +26,8 @@
 //! A child module of `app`; `app.rs` and the reading screen keep small hooks
 //! marked `// --- trails ---`.
 
+use crate::a11y::GrowHit as _;
+use crate::a11y::PadHitTarget as _;
 use std::collections::HashMap;
 
 use blyg_core::{ReadingItem, Trail, TrailStop};
@@ -773,6 +775,7 @@ impl MainView {
                 .child(label)
                 .child(
                     crate::a11y::button(("trails.remove-stop", i), format!("Remove stop {}", i + 1))
+                        .pad_hit_target(8., 19.5)
                         .text_color(p.muted)
                         .hover(|h| h.text_color(p.ink))
                         .child("×")
@@ -834,6 +837,7 @@ impl MainView {
                         },
                     )
                     .flex_none()
+                    .hit_tall(19.5)
                     .cursor_pointer()
                     .font_weight(FontWeight::SEMIBOLD)
                     .hover(|h| h.text_color(p.accent_text()))

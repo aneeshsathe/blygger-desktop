@@ -12,12 +12,11 @@
 //! kind of sources row.
 //!
 //! What it can't see yet: an element is measurable only when it carries a
-//! `debug_selector`, and of the app's ~415 `.on_click(` sites many don't
-//! (the sources pane's folder and subscription rows, for example). The
-//! exhaustive walk waits for the accessibility annotations (01:A2–A6),
-//! which give every click target a role and a name; until then the scenes
-//! below are the oracle's reach, and each one fails if a target it lists
-//! isn't drawn.
+//! `debug_selector`, and many click targets don't (the sources pane's
+//! subscription rows, for example). `hit_walk_tests` measures those: it
+//! reads every `a11y::` control's own size across the demo scenes. This one
+//! stays for what it lists by name: the toolbar's buttons and each kind of
+//! sources row, failing if one isn't drawn.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

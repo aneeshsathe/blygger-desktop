@@ -9,6 +9,7 @@
 //!
 //! A child of `app::ai_view` (declared there), so it works on `MainView`.
 
+use crate::a11y::GrowHit as _;
 use blyg_ai::{AiError, ProviderKind};
 use blyg_core::generate::Checkpoint;
 use blyg_core::{CoreError, LocalId};
@@ -281,6 +282,7 @@ impl MainView {
             crate::a11y::link(SharedString::from(id.replacen('-', ".", 1)), label.clone())
                 .text_color(p.accent_text())
                 .cursor_pointer()
+                .hit_tall(17.)
                 .hover(|s| s.underline())
                 .child(label)
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -294,7 +296,8 @@ impl MainView {
             .overflow_y_scroll()
             .flex()
             .flex_col()
-            .gap(px(2.));
+            .gap(px(3.)) // what two stacked links grow by
+            .pb(px(2.)); // and room for the last one, or the list clips it
         for (scope, entries) in scopes {
             list = list.child(div().text_color(p.muted).child(read::scope_label(scope)));
             for (i, e) in entries.into_iter().enumerate() {
@@ -523,7 +526,8 @@ impl SheetView for TkCheckpointSheet {
                 .child(
                     crate::a11y::disclosure("tk.checkpoint-details", "Details", self.details)
                         .debug_selector(|| "tk-checkpoint-details".into())
-                        .mt(px(8.))
+                        .hit_tall(19.5)
+                        .mt(px(7.5)) // 8, less what it grew
                         .cursor_pointer()
                         .text_size(px(12.))
                         .text_color(p.ink)

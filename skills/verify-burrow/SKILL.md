@@ -95,6 +95,88 @@ GPUI exposes only elements with an id and a role), so most scenes are
 inconclusive; see `docs/hig-plan/01-accessibility-input.md` (O2, A1) for the
 work that makes them pass. Don't weaken the law to pass a scene.
 
+## Bundled runs and the menu bar
+
+```sh
+scripts/verify/burrow-verify.sh launch --bundle <scene>   # or: run --bundle <scene>
+scripts/verify/burrow-verify.sh menu <run dir>
+```
+
+A bare `blygger` has no bundle, so nothing in `packaging/Info.plist.in`
+(Services, URL schemes, the bundle's name and icon) applies to it. `--bundle`
+builds `Burrow Verify.app` inside the run dir around a copy of the debug
+binary (an APFS clone, never a link: signing writes into it), fills the plist
+as `scripts/bundle.sh` does, and signs it ad-hoc (`codesign -s -`, never
+`scripts/sign.sh`, which notarizes when release credentials are set). Its
+bundle ID is the real one plus `.verify` (`org.blygger.desktop.verify`) and
+its name is `Burrow Verify`: the script refuses the real ID, so
+LaunchServices, preferences and saved window state never mix with the
+installed app's. The same refusals hold (a debug build only, fake mode and the throwaway data
+dir and config forced), and `<run dir>/bundle-Info.plist` keeps what the
+system was told, with `~` for your home folder. Other evidence (`run.env`,
+`app.log`) may hold full paths: read it before sharing it.
+
+The bundle stays fake when the script isn't the one starting it.
+LaunchServices can start it by itself: a Services pick, a Dock recent, reopen
+at login, a Finder double-click, a URL scheme it declares. The data dir,
+config and Keychain service are then the real app's, since they're constants.
+So its Info.plist carries an `LSEnvironment` with the same variables `launch`
+forces (`BLYGGER_FAKE=1`, the run's own data, config and extensions dirs, no
+updates, no activation), and the app refuses to start from a bundle whose ID
+ends `.verify` without fake mode, its own data dir and its own config (an
+empty variable, or the default data dir by name, doesn't count). It refuses every
+`+action` there too, except `--version`, `+help`, `+scenes` and `+ext`, which
+read no config or data (`platform::verify_bundle_refusal_for`). `+ext <name>`
+is how the app starts a bundled extension, with every `BLYGGER_*` scrubbed. The paths in
+`LSEnvironment` are absolute: a bundled launch resolves the evidence dir
+first. Only one bundled run lives at a time, since they'd share the
+`.verify` ID; a lock in the account's temp dir holds that across evidence dirs. `launch --bundle` refuses while another is live under
+`BURROW_VERIFY_OUT`, counting one still building its bundle (its `run.env`
+is a marker until the app starts). It first unregisters and deletes the
+bundles of runs whose app is gone.
+
+The script runs the binary inside the bundle directly, not through `open`.
+That keeps the bundle's identity (macOS takes the main bundle from the
+executable's path, so the plist, ID, name and icon all apply). It also keeps
+the PID the script signals, passes the environment, and nothing activates the
+app. `open -g` would launch it unfocused too, but the script would lose the
+PID and the environment, so it isn't used. Expect LaunchServices to know the
+bundle anyway: a GUI app checks in with it when it starts, which very likely
+registers the bundle. The Services menu (built by `pbs`) and URL-scheme
+routing may still not offer it until it's registered properly, so
+`launch --bundle --register <scene>` registers it (`lsregister -f`) for those
+checks. For the run, other apps' Services menus then show "Capture in Burrow
+Verify", and a scheme the bundle declares may route to it rather than the
+installed app.
+
+A `launch` that fails or is interrupted cleans up after itself: before the
+app starts its run dir goes, after that it is stopped and the evidence kept.
+`stop` signals a PID only if it is still the process the run started (path and
+start time) and that is a debug build or the run's own bundle.
+
+`stop` (and Ctrl-C during `run`) cleans up whatever `.app` the run dir holds,
+not what `run.env` names, and only under `BURROW_VERIFY_OUT`. It unregisters
+it (`lsregister -u`), deletes it, refreshes Services (`pbs -update`), and drops
+the `.verify` ID's files: preferences, saved state, and its `Caches`, `WebKit`
+and `HTTPStorages` folders. Never the real ID's. A step that's refused warns,
+and the rest goes on.
+
+`menu` reads the run's app's menu bar through AX (`axdump.swift --menu`:
+titles, key equivalents and glyph keys such as ↩ ⌫ arrows and F-keys, check
+marks, enabled state; it opens and presses nothing) into
+`<run dir>/menu.jsonl`, with an outline in `<run dir>/menu.txt`. It never
+reads into the Apple menu, which is macOS's and holds your recent documents
+and account name, nor into the Services submenu, which lists the tools on this
+Mac (its title is kept). A dump that did, or that holds the account's or the
+Mac's name anywhere, is deleted and the step exits 3, which fails
+`run --bundle` too; it says how many rows, never the text. The enabled
+state is AppKit's last validation, which runs when a menu opens, so a menu
+nobody opened may show it stale. `menu` needs the Accessibility grant, as `ax`
+does, and works on a bundled or bare run. `run --bundle` includes it (a
+missing grant is a note there, not a failure). It exits 2 when there's no
+menu bar, or the read was capped or hit AX errors. `ax` works on a bundled
+run too.
+
 ## Drive
 
 A scene is the driver: `BLYGGER_DEMO=<scene>` calls the same methods the keys
@@ -155,9 +237,10 @@ under the feature's Gotchas; never weaken the journey to make it pass.
 
 - `crates/blyg-app/tests/verify_script.rs` runs `burrow-verify.sh selftest`
   (the scene list and the refusals, a locked screen and a blank shot among
-  them, and the `ax` checker over canned dumps) in `cargo test` on macOS.
-  The live `ax` step itself needs the Accessibility grant, so no test runs
-  it.
+  them, the `ax` checker over canned dumps, a throwaway bundle built and
+  checked but never launched, and the menu outline over a canned dump) in
+  `cargo test` on macOS. The live `ax` and `menu` steps need the
+  Accessibility grant, so no test runs them.
 - `scenes.rs`'s tests fail on a feature file naming a scene that doesn't
   exist, so renaming a scene means updating the feature files with it.
 - Those checks prove the names, not that each feature still renders.

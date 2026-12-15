@@ -606,6 +606,7 @@ impl MainView {
                         .map(|d| crate::app::tray::draggable(d, drag))
                         .flex()
                         .items_center()
+                        .min_h(px(crate::a11y::MIN_HIT))
                         .gap(px(6.))
                         .px(px(4.))
                         .rounded(px(4.))

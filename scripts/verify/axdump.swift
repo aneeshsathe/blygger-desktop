@@ -2,6 +2,7 @@
 // lines: what VoiceOver and other assistive apps are given.
 //
 //   axdump <pid>              one line per element, after a header line
+//   axdump --menu <pid>       the app's menu bar instead, one line per item
 //   axdump --trusted          exit 0 when this process may read AX trees
 //
 // Read-only: it copies attributes and action *names*, and never performs an
@@ -29,6 +30,21 @@
 // VALUE_MAX characters","titled_by":"its title element's text","enabled":bool|null,
 // "press":bool,"actions":[…]}. `errors` counts the AX calls of the final
 // walk that failed for a reason other than "no such attribute or value".
+//
+// --menu reads the app's AXMenuBar (its menus are exposed without opening
+// them, so nothing is pressed). The Apple menu is macOS's and holds the
+// user's own data (Recent Items, the account name): only its title is read,
+// into "menus". The Services submenu lists the tools installed on this Mac:
+// its item is read, what's in it isn't. Header: {"meta":true,"menu":true,"pid":…,
+// "menus":["Burrow","File",…],"items":n,"capped":bool,"errors":n,
+// "error_codes":{…}}. Item lines: {"depth":d,"path":["File","New Draft"],
+// "role":…,"title":…,"identifier":…,"enabled":bool|null,"cmd_char":"N",
+// "cmd_modifiers":n|null (AX's bits: 1 shift, 2 option, 4 control, 8 no
+// command),"cmd_virtual_key":n|null,"cmd_glyph":n|null (a key with no
+// character: ↩ ⌫ arrows ⎋ F-keys, Carbon's kMenu…Glyph numbers),"mark":"✓",
+// "submenu":bool}. A separator is an item with an empty title. "enabled" is
+// what AppKit last validated: it validates a menu's items when the menu
+// opens, so a menu never opened may report a stale state.
 import ApplicationServices
 import Foundation
 
@@ -51,8 +67,10 @@ func fail(_ msg: String, _ code: Int32 = 2) -> Never {
 
 let args = CommandLine.arguments
 if args.count == 2 && args[1] == "--trusted" { exit(AXIsProcessTrusted() ? 0 : 3) }
-guard args.count == 2, let pid = Int32(args[1]), pid > 0 else {
-  fail("usage: axdump <pid> (a positive process id) | --trusted")
+let menuMode = args.count == 3 && args[1] == "--menu"
+let pidArg = menuMode ? args[2] : (args.count == 2 ? args[1] : "")
+guard let pid = Int32(pidArg), pid > 0 else {
+  fail("usage: axdump [--menu] <pid> (a positive process id) | --trusted")
 }
 guard AXIsProcessTrusted() else {
   fail(
@@ -94,6 +112,73 @@ func actions(_ el: AXUIElement) -> [String] {
 AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), TIMEOUT)
 let app = AXUIElementCreateApplication(pid)
 AXUIElementSetMessagingTimeout(app, TIMEOUT)
+func json(_ o: Any) -> String {
+  let d = try! JSONSerialization.data(withJSONObject: o, options: [.sortedKeys])
+  return String(data: d, encoding: .utf8)!
+}
+func optional(_ v: Any?) -> Any { v ?? NSNull() }
+
+// The menu bar: AXMenuBar › AXMenuBarItem › AXMenu › AXMenuItem (› AXMenu ›
+// …). Reads titles, key equivalents, marks and enabled state only.
+if menuMode {
+  counting = true
+  var items: [String] = []
+  var menus: [String] = []
+  var menuCapped = false
+  /// Is the item at `path` the Services submenu, whose contents macOS fills
+  /// from the installed apps? It's the app menu's only submenu, so every
+  /// submenu there is left closed: no title to match, in any language.
+  func filledByTheSystem(_ path: [String]) -> Bool { path.count == 2 && menus.count == 2 }
+  func menuWalk(_ el: AXUIElement, _ path: [String], _ depth: Int) {
+    for c in elements(el, kAXChildrenAttribute) {
+      if items.count >= MAX_NODES {
+        menuCapped = true
+        return
+      }
+      let role = string(c, kAXRoleAttribute)
+      // An AXMenu is the list under an item: its items belong to that item.
+      if role == "AXMenu" {
+        if depth < MAX_DEPTH { menuWalk(c, path, depth + 1) } else { menuCapped = true }
+        continue
+      }
+      let title = string(c, kAXTitleAttribute)
+      // The bar's first item is always macOS's own Apple menu, whatever the
+      // language: named in the header, never opened up. It holds the user's
+      // Recent Items (document names) and account name, not the app's menus.
+      let system = path.isEmpty && menus.isEmpty
+      if path.isEmpty { menus.append(title) }
+      if system { continue }
+      let children = elements(c, kAXChildrenAttribute)
+      items.append(
+        json([
+          "depth": path.count, "path": path + [title], "role": role, "title": title,
+          "identifier": string(c, kAXIdentifierAttribute),
+          "enabled": optional(attr(c, kAXEnabledAttribute) as? Bool),
+          "cmd_char": string(c, kAXMenuItemCmdCharAttribute),
+          "cmd_modifiers": optional(attr(c, kAXMenuItemCmdModifiersAttribute) as? Int),
+          "cmd_virtual_key": optional(attr(c, kAXMenuItemCmdVirtualKeyAttribute) as? Int),
+          "cmd_glyph": optional(attr(c, kAXMenuItemCmdGlyphAttribute) as? Int),
+          "mark": string(c, kAXMenuItemMarkCharAttribute),
+          "submenu": !children.isEmpty,
+        ]))
+      if filledByTheSystem(path + [title]) { continue }
+      if depth < MAX_DEPTH { menuWalk(c, path + [title], depth + 1) } else if !children.isEmpty {
+        menuCapped = true
+      }
+    }
+  }
+  if let bar = attr(app, kAXMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID() {
+    menuWalk(bar as! AXUIElement, [], 0)
+  }
+  counting = false
+  print(
+    json([
+      "meta": true, "menu": true, "pid": Int(pid), "menus": menus, "items": items.count,
+      "capped": menuCapped, "errors": errorCodes.values.reduce(0, +), "error_codes": errorCodes,
+    ]))
+  for l in items { print(l) }
+  exit(0)
+}
 
 // Settle.
 func count(_ el: AXUIElement, _ depth: Int, _ seen: inout Int) {
@@ -150,10 +235,6 @@ if !settled {
 
 var lines: [String] = []
 var capped = false
-func json(_ o: Any) -> String {
-  let d = try! JSONSerialization.data(withJSONObject: o, options: [.sortedKeys])
-  return String(data: d, encoding: .utf8)!
-}
 /// The text of the element's title element (AXTitleUIElement), or "".
 func titledBy(_ el: AXUIElement) -> String {
   guard let t = attr(el, kAXTitleUIElementAttribute), CFGetTypeID(t) == AXUIElementGetTypeID()

@@ -1,0 +1,295 @@
+# Demo scenes the hit-target walk doesn't play
+# (`crates/blyg-app/src/hig_visual_tests/hit_walk_tests.rs`), each with the
+# scenes in its WALK that draw every control the scene draws.
+# `every_demo_scene_holds_the_law` (ignored, minutes) checks the claims.
+# `<scene> | covered by <scene>, …`, or `<scene> | <why it can't be played>`
+aa-confirm | covered by aa-access
+ai-checkpoint | covered by ai-checkpoint-details
+ai-fill | covered by about
+ai-shorten | covered by about
+ai-tk-read | waits for a model on a timer; the states walk draws its sheet ("pages read")
+ai-tk-read-preview | waits for a model on a timer; the states walk draws its list of pages ("pages read")
+br-block | covered by notes-menu, tut-tour-extensions
+br-full | covered by notes-menu, tut-tour-extensions
+br-macro | covered by about
+br-macro-ext | covered by about
+br-reader | covered by tut-tour-extensions
+br-slide | covered by notes-menu, tut-tour-extensions
+br-teardown | covered by notes-menu, tut-tour-extensions
+cm-link | covered by about
+cm-quote | covered by rd-quote
+cm-spell | covered by about
+cm-spell-menu | covered by about
+connect-check | needs a real blyg
+create | covered by about
+ct-subs | covered by rd-discover
+edit | covered by conflict
+empty | covered by about
+ext-auto-crosspost | covered by aa-publish
+ext-auto-crosspost-palette | covered by conflict, ext-palette
+ext-consent | covered by about
+ext-notes | covered by about
+ext-slots | covered by notes-menu
+ext-slots-inspect | covered by notes-menu
+image | covered by conflict, notes-menu
+live-image | needs a real blyg
+live-open | needs a real blyg
+live-preview | needs a real blyg
+live-publish | needs a real blyg
+long | covered by conflict
+new-post | covered by about
+new-post-typed | covered by about
+newer | covered by no-disclosure
+notes-after-add | covered by notes-menu
+notes-open | covered by notes-menu
+notes-over-browser | covered by tut-tour-extensions, notes-menu
+notes-posts | covered by side-writing, notes-menu
+ob-news-go | covered by tut-consent
+offline | covered by about
+pf-ask | covered by about
+pf-feed | covered by pf-connections
+pf-posts | covered by pf-connections
+pf-reading | covered by pf-connections
+preview | covered by conflict, notes-menu
+private-hidden | covered by no-disclosure
+published | covered by conflict
+rd-agentic | covered by tut-agentic-edition+
+rd-agentic-unwritten | covered by tut-agentic-edition+
+rd-agentic-writing | covered by tut-agentic-edition+
+rd-agentic-written | covered by tut-agentic-edition+
+rd-all-read | covered by rd-browse-history
+rd-author-site | covered by rd-browse-history
+rd-background | covered by rd-browse-history
+rd-background-rule-off | covered by rd-browse-history
+rd-browse | covered by rd-browse-history
+rd-browse-peek | covered by rd-browse-history, rd-stream-fetch
+rd-changelog | covered by rd-browse-history
+rd-compose-reader | covered by rd-browse-history
+rd-empty | covered by rd-browse-history
+rd-feed | covered by rd-browse-history
+rd-gen-read | covered by rd-in-response
+rd-hoppers | covered by rd-browse-history
+rd-linked-from | covered by rd-mentions
+rd-mark-all-reader | covered by rd-browse-history
+rd-maths | covered by rd-browse-history
+rd-maths-preview | covered by side-writing
+rd-maths-quote | covered by rd-stub-passage
+rd-mentions-feed | covered by rd-browse-history
+rd-new-folder | covered by rd-browse-history
+rd-nomatch | covered by rd-browse-history
+rd-notes | covered by rd-in-response
+rd-own | covered by rd-browse-history
+rd-own-post | covered by conflict
+rd-picks | covered by rd-browse-history
+rd-pin | covered by upkeep-diff
+rd-provenance | covered by rd-stub-passage
+rd-raw | covered by rd-browse-history
+rd-reading | covered by rd-browse-history
+rd-responses-keys | covered by rd-mentions
+rd-saved | covered by rd-browse-history
+rd-search | covered by rd-browse-history
+rd-smart-today | covered by rd-browse-history
+rd-sources-hidden | covered by rd-in-response
+rd-stream | covered by notes-menu
+rd-stream-author-site | covered by pf-blogroll
+rd-stream-burst | covered by tut-generated, rd-burst
+rd-stream-catchup-summary | covered by rd-stream-catchup, notes-menu
+rd-stream-catchup-whole | covered by rd-stream-catchup
+rd-stream-compose | covered by notes-menu
+rd-stream-compose-hold | covered by notes-menu
+rd-stream-copies | covered by rd-stream-fetch, pf-blogroll
+rd-stream-date | covered by pf-blogroll, notes-menu
+rd-stream-empty | covered by notes-menu
+rd-stream-lead | covered by notes-menu
+rd-stream-lineage-ring | covered by tut-ring+
+rd-stream-link | covered by tut-ring+
+rd-stream-mark-all | covered by notes-menu
+rd-stream-nested | covered by notes-menu
+rd-stream-original | covered by pf-blogroll, upkeep-diff
+rd-stream-pane | covered by pf-blogroll
+rd-stream-quote | covered by tut-ring+
+rd-stream-responses | covered by pf-blogroll, upkeep-diff
+rd-stream-search | covered by notes-menu
+rd-stream-title-marks | covered by notes-menu
+rd-stub | covered by rd-stub-passage
+rd-stub-select | covered by rd-stub-passage
+rd-subs | covered by rd-discover
+rd-subs-empty | covered by rd-discover
+rd-subs-folder | covered by rd-discover, rd-folder-menu
+rd-summary | covered by rd-browse-history
+rd-tangle | covered by conflict, notes-menu
+rd-tangle-preview | covered by conflict, notes-menu
+rd-three-pane | covered by rd-browse-history
+rd-title-marks | covered by rd-browse-history
+rd-title-marks-posts | covered by about
+rd-versions | covered by upkeep-diff
+saved-sheet | covered by about
+search | covered by conflict
+settings | covered by settings-full
+settings-background-keys | covered by settings-full
+settings-background-locked | covered by settings-full
+settings-count-read | covered by settings-full
+settings-preview | covered by settings-full
+side-preview | covered by side-writing
+site-appearance | covered by site-custom
+site-notice | covered by about
+skipped-setup | covered by about
+studio | covered by rd-stub-passage
+studio-edit | covered by rd-stub-passage
+switched | covered by about
+switcher-manage | covered by switcher
+tb-capture | covered by capture
+tb-long | covered by about
+tb-main | covered by about
+tb-settings | covered by settings-full
+tb-tk-warning | covered by about
+toast | covered by about
+tut-agentic-driver | covered by tut-cross-post+
+tut-agentic-edition | covered by tut-cross-post+
+tut-agentic-write | covered by tut-cross-post+
+tut-author-site | covered by tut-ring+
+tut-auto-crosspost | covered by tut-quiet-writing
+tut-auto-crosspost+ | covered by tut-quiet-writing
+tut-autosave | covered by tut-quiet-writing
+tut-background | covered by tut-cross-post+
+tut-background+ | covered by tut-cross-post+
+tut-browser | covered by tut-tour-extensions
+tut-browser-windows | covered by tut-tour-extensions
+tut-browser-windows+ | covered by tut-cross-post+
+tut-browser+ | covered by tut-cross-post+
+tut-capture | covered by tut-quiet-writing
+tut-capture-link | covered by tut-agentic-edition+
+tut-catch-up | covered by tut-generated
+tut-catch-up+ | covered by rd-stream-catchup, tut-agentic-edition+
+tut-client-access | covered by tut-consent
+tut-clip | covered by tut-tour-extensions
+tut-clip+ | covered by tut-quiet-writing
+tut-compose | covered by tut-ring+
+tut-compose+ | covered by tut-ring+
+tut-conflict | covered by tut-quiet-writing, conflict
+tut-contacts | covered by tut-quiet-writing
+tut-contacts-book | covered by tut-consent
+tut-copies-elsewhere | covered by tut-quiet-writing
+tut-count-read | covered by tut-ring+
+tut-count-read+ | covered by pf-blogroll, tut-generated
+tut-create | covered by tut-agentic-edition+
+tut-cross-post | covered by tut-tour-extensions
+tut-discard | covered by tut-quiet-writing
+tut-discard+ | covered by tut-quiet-writing, tb-discard
+tut-discover | covered by tut-discover+
+tut-done | covered by tut-consent
+tut-echoed-quote | covered by tut-tangle+
+tut-echoed-quote+ | covered by tut-tangle+, publish
+tut-extensions | covered by tut-consent
+tut-extensions+ | covered by tut-consent, ext-palette
+tut-feed-order | covered by tut-cross-post+
+tut-feed-order+ | covered by tut-cross-post+
+tut-focus | covered by tut-quiet-writing
+tut-format-row | covered by tut-quiet-writing
+tut-format-row+ | covered by tut-quiet-writing, tb-format-row
+tut-full-editor | covered by tut-quiet-writing
+tut-generated+ | covered by pf-blogroll, tut-generated
+tut-history | covered by tut-cross-post+, rd-browse-history
+tut-history+ | covered by rd-browse-history, tut-agentic-edition+
+tut-hopper-several | covered by tut-cross-post+
+tut-hopper-several+ | covered by tut-cross-post+, rd-hopper-picker
+tut-hoppers | covered by tut-cross-post+
+tut-hoppers+ | covered by tut-cross-post+, rd-hopper-picker
+tut-hover-cards | covered by tut-quiet-writing
+tut-kinds | covered by tut-quiet-writing
+tut-lineage | covered by tut-ring+
+tut-lineage-writing | covered by tut-quiet-writing
+tut-lineage+ | covered by tut-ring+
+tut-loose-ends | covered by tut-quiet-writing
+tut-manage | covered by tut-consent, ext-palette
+tut-manage+ | covered by tut-consent, ext-manage
+tut-maths | covered by tut-tangle+
+tut-maths+ | covered by tut-tangle+
+tut-mentions | covered by tut-quiet-writing
+tut-mentions-feed | covered by tut-cross-post+
+tut-mentions-feed+ | covered by tut-cross-post+
+tut-mentions+ | covered by tut-quiet-writing, cm-mention
+tut-more-menu | covered by tut-cross-post+
+tut-more-menu+ | covered by tut-cross-post+, rd-folder-menu
+tut-nearby | covered by tut-quiet-writing
+tut-neighbourhood | covered by tut-ring+
+tut-new | covered by tut-consent
+tut-new+ | covered by tut-consent
+tut-notebook | covered by tut-quiet-writing
+tut-notes | covered by tut-cross-post+
+tut-notes-library | covered by tut-cross-post+, notes-menu
+tut-notes-library+ | covered by tut-cross-post+, notes-menu
+tut-notes+ | covered by tut-cross-post+, notes-menu
+tut-opml | covered by tut-discover+
+tut-original | covered by tut-ring+
+tut-original+ | covered by pf-blogroll, tut-cross-post+, rd-burst
+tut-own-post | covered by tut-quiet-writing
+tut-own-post+ | covered by tut-quiet-writing, rd-stub-passage
+tut-palette | covered by tut-consent
+tut-parts | covered by tut-generated, rd-burst
+tut-publish | covered by tut-quiet-writing
+tut-publish-note | covered by tut-tangle+, publish
+tut-quick-done | covered by tut-consent, ob-tour
+tut-quiet-writing+ | covered by tut-quiet-writing
+tut-quote-tray | covered by tut-ring+
+tut-quotes | covered by tut-quiet-writing
+tut-quotes+ | covered by rd-quote, tut-agentic-edition+
+tut-raw-tab | covered by tut-cross-post+
+tut-raw-tab+ | covered by tut-cross-post+
+tut-reader | covered by tut-ring+
+tut-reader+ | covered by tut-cross-post+
+tut-ring | covered by tut-ring+
+tut-search | covered by tut-consent
+tut-serendipity | covered by tut-consent
+tut-shelf | covered by tut-quiet-writing
+tut-shelf-add | covered by tut-cross-post+
+tut-shelf-add+ | covered by tut-cross-post+
+tut-shelf-lens | covered by tut-cross-post+
+tut-shelf-lens+ | covered by tut-cross-post+
+tut-shorten | covered by tut-quiet-writing
+tut-side-dock | covered by tut-consent
+tut-site | covered by tut-consent
+tut-slots | covered by tut-ring+
+tut-slots+ | covered by tut-ring+
+tut-split-view | covered by tut-quiet-writing
+tut-stale-needs-you | covered by tut-consent
+tut-stale-quotes | covered by tut-consent
+tut-stale-refs | covered by tut-consent
+tut-stream | covered by tut-generated
+tut-stream+ | covered by pf-blogroll, tut-generated, upkeep-diff
+tut-stub-passage | covered by tut-quiet-writing, rd-stub-passage
+tut-stub-passage+ | covered by tut-quiet-writing, rd-stub-passage
+tut-switcher | covered by tut-consent
+tut-switcher+ | covered by switcher, tut-agentic-edition+
+tut-tangle | covered by tut-tangle+
+tut-thicket | covered by rd-in-response, tut-agentic-edition+
+tut-thicket+ | covered by tut-cross-post+, rd-browse-history
+tut-tk | covered by tut-quiet-writing
+tut-tk-checkpoint | covered by tut-tangle+
+tut-tour-ai | covered by tut-quiet-writing
+tut-tour-ai-end | covered by tut-tangle+
+tut-tour-blyg | covered by tut-quiet-writing
+tut-tour-blyg-end | covered by tut-quiet-writing
+tut-tour-lineage | covered by tut-quiet-writing
+tut-tour-lineage-end | covered by tut-quiet-writing, rd-stub-passage
+tut-tour-notes | covered by tut-quiet-writing
+tut-tour-notes-end | covered by tut-agentic-edition+
+tut-tour-publishing | covered by tut-quiet-writing
+tut-tour-publishing-end | covered by tut-quiet-writing
+tut-tour-quick | covered by tut-consent
+tut-tour-quick-end | covered by tut-quiet-writing, ob-tour
+tut-tour-reading | covered by tut-generated
+tut-tour-reading-end | covered by tut-consent
+tut-tour-workspace | covered by tut-consent
+tut-tour-workspace-end | covered by tut-quiet-writing
+tut-tour-writing | covered by tut-consent
+tut-tour-writing-end | covered by tut-quiet-writing
+tut-trails | covered by tut-ring+
+tut-trash+ | covered by tut-discover+
+tut-versions | covered by tut-quiet-writing
+tut-write-view | covered by tut-quiet-writing, notes-menu
+upkeep-activity | covered by upkeep-signals
+upkeep-alt | covered by conflict
+upkeep-housekeeping | covered by settings-full
+upkeep-needs-you | covered by upkeep-stale-refs
+upkeep-stale | covered by upkeep-stale-refs

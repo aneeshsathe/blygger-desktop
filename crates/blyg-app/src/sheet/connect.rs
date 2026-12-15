@@ -2,6 +2,7 @@
 //! Disconnect (forget this blyg; `1` keeps the local copy, `2` deletes it).
 //! The sign-in itself is `MainView::submit_connect` and its helpers.
 
+use crate::a11y::GrowHit as _;
 use std::sync::Arc;
 
 use gpui_kit::base::input::{Escape, InputState};
@@ -74,6 +75,7 @@ impl SheetView for ConnectSheet {
                 crate::a11y::radio(ElementId::Name(id.replacen('-', ".", 1).into()), text, on)
                     .debug_selector(move || id.into())
                     .cursor_pointer()
+                    .hit_tall(19.5)
                     .text_color(if on { p.ink } else { p.muted })
                     .when(on, |d| d.font_weight(FontWeight::SEMIBOLD))
                     .hover(|s| s.underline())
