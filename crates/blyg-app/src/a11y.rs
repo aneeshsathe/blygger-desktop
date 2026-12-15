@@ -165,11 +165,42 @@ fn node(id: impl Into<ElementId>, role: Role, name: SharedString) -> Stateful<Di
         "a11y: {id:?} is no name for an AX identifier (use \"area.thing\" or (\"area.thing\", id))"
     );
     let ax_id = id.to_string();
-    div()
+    let el = div()
         .id(id)
         .role(role)
         .aria_label(name)
-        .accessibility_id(ax_id)
+        .accessibility_id(ax_id);
+    #[cfg(test)]
+    let el = el.a11y_synthetic_children(|b| hit_probe::see(b.parent_node()));
+    el
+}
+
+/// Tests: the size of every click target the constructors above build, as
+/// it is laid out, for the hit-target oracle
+/// (`hig_visual_tests/hit_walk_tests.rs`). The tree GPUI hands a test
+/// (`debug_a11y_tree_json`) leaves the bounds out, so each element notes
+/// its own node as it enters the tree: only while accessibility is on.
+#[cfg(test)]
+pub(crate) mod hit_probe {
+    use gpui_kit::accesskit::{Action, Node, Rect, Role};
+    use std::cell::RefCell;
+
+    thread_local! {
+        /// What was drawn since a test last took it: the AX identifier, the
+        /// role and the bounds (in device pixels) of each node that can be
+        /// pressed.
+        pub(crate) static SEEN: RefCell<Vec<(String, Role, Rect)>> = const { RefCell::new(Vec::new()) };
+    }
+
+    pub(super) fn see(node: &Node) {
+        if let (true, Some(id), Some(r)) = (
+            node.supports_action(Action::Click),
+            node.author_id(),
+            node.bounds(),
+        ) {
+            SEEN.with_borrow_mut(|s| s.push((id.to_string(), node.role(), r)));
+        }
+    }
 }
 
 /// [`node`] for a control, whose label a developer wrote: checked.
@@ -484,7 +515,11 @@ pub trait A11y: StatefulInteractiveElement + Sized {
         if ax == Ax::default() {
             return self;
         }
-        self.a11y_synthetic_children(move |b| ax.apply(b.parent_node()))
+        self.a11y_synthetic_children(move |b| {
+            ax.apply(b.parent_node());
+            #[cfg(test)]
+            hit_probe::see(b.parent_node());
+        })
     }
 
     /// `ax(Ax::default().disabled(on))`: the element's only flag. (Not
