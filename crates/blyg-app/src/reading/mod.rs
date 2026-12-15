@@ -1147,6 +1147,7 @@ impl MainView {
             .absolute()
             .top_0()
             .right(px(12.))
+            .debug_selector(|| "view-switcher".into())
             .h(px(TITLEBAR_H))
             .flex()
             .items_center()
@@ -1754,6 +1755,7 @@ impl MainView {
     fn screen_header(&self, title: &'static str, hint: String, actions: Vec<AnyElement>) -> Div {
         let p = self.palette.on_page();
         div()
+            .debug_selector(|| "screen-header".into())
             .h(px(super::OMNI_H))
             .flex_none()
             .flex()

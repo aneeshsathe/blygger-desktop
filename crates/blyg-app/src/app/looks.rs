@@ -190,6 +190,19 @@ impl MainView {
         cx.notify();
     }
 
+    /// The interface's text size, as a change of the setting will set it.
+    /// Tests only, until the config has a key for it (HIG 01:A17).
+    #[cfg(test)]
+    pub(crate) fn set_ui_scale(
+        &mut self,
+        scale: crate::type_scale::UiScale,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.prefs.ui_scale = scale;
+        self.apply_prefs_live(window, cx);
+    }
+
     /// Take the theme again when the window's appearance changes, or the
     /// system's display settings do (Increase Contrast, Reduce
     /// Transparency: `a11y_display`, HIG 03:M-D/E).

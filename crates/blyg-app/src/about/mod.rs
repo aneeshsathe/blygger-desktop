@@ -62,6 +62,10 @@ pub fn window(cx: &App) -> Option<WindowHandle<AboutView>> {
 
 /// Open the About window, or bring the open one forward.
 pub fn open(cx: &mut App) {
+    open_with(prefs(cx), cx);
+}
+
+fn open_with(prefs: Prefs, cx: &mut App) {
     if let Some(h) = window(cx)
         && h.update(cx, |_, window, _| activate(window)).is_ok()
     {
@@ -70,7 +74,6 @@ pub fn open(cx: &mut App) {
     if cx.default_global::<AboutGlobal>().opening {
         return;
     }
-    let prefs = prefs(cx);
     crate::fonts::ensure(prefs.ui().bundled, cx);
     crate::fonts::ensure(prefs.writing().bundled, cx);
     let opts = WindowOptions {

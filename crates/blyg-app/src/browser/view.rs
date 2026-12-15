@@ -427,6 +427,7 @@ pub(crate) fn chrome_bar_style(d: Stateful<Div>, p: &Palette, pg: &PageState) ->
     };
     d.relative()
         .flex_none()
+        .debug_selector(|| "chrome-bar".into())
         .h(px(CHROME_H))
         .px(px(8.))
         .flex()
