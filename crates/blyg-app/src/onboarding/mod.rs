@@ -23,6 +23,7 @@ mod caption_tests;
 #[cfg(test)]
 mod tests;
 
+use crate::a11y::GrowHit as _;
 use std::sync::Arc;
 
 use blyg_ai::{AccountRow, ProviderKind};
@@ -542,6 +543,7 @@ impl MainView {
                         crate::a11y::link("ob.blygger-org", "blygger.org")
                             .debug_selector(|| "ob-blygger-org".into())
                             .cursor_pointer()
+                            .hit_tall(19.5)
                             .text_size(px(12.))
                             .text_color(p.accent_text())
                             .hover(|s| s.underline())
@@ -801,6 +803,7 @@ impl MainView {
                 d.child(
                     crate::a11y::button("ob.back", "Back")
                         .cursor_pointer()
+                        .hit_tall(18.5)
                         .hover(|s| s.text_color(p.ink))
                         .child("‹ Back")
                         .on_click(
@@ -996,6 +999,7 @@ impl MainView {
             .items_center()
             .gap(px(7.))
             .cursor_pointer()
+            .hit_tall(18.5)
             .text_size(px(11.5))
             .text_color(p.muted)
             .hover(|s| s.text_color(p.ink))

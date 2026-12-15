@@ -24,6 +24,7 @@
 //!
 //! A child module of `app`; hooks marked `// --- tray ---`.
 
+use crate::a11y::PadHitTarget as _;
 use std::path::PathBuf;
 
 use blyg_core::state::TrayEntry;
@@ -708,6 +709,7 @@ impl MainView {
                         crate::a11y::keyed("tray.drop", e.id.clone()),
                         format!("Drop “{}” from the tray", e.title),
                     )
+                    .pad_hit_target(7., 18.5)
                     .text_color(p.muted)
                     .hover(|h| h.text_color(p.ink))
                     .child("×")

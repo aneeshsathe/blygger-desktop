@@ -315,7 +315,7 @@ fn tab_chip(p: Palette, id: SharedString, label: String, on: bool) -> Stateful<D
 
 fn chip_look(d: Stateful<Div>, p: Palette, label: String, on: bool) -> Stateful<Div> {
     d.px(px(7.))
-        .py(px(1.))
+        .py(px(1.5))
         .rounded(px(5.))
         .border_1()
         .border_color(if on { p.accent } else { p.edge() })

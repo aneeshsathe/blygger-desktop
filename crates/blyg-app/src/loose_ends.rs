@@ -10,6 +10,7 @@
 //! reads them. --- quiet --- Quiet writing hides the line and skips the
 //! work; the operators still filter.
 
+use crate::a11y::GrowHit as _;
 use blyg_core::loose::{Facts, Summary};
 use gpui_kit::*;
 
@@ -68,6 +69,8 @@ impl MainView {
             .flex()
             .flex_wrap()
             .gap_x(px(4.))
+            // Wrapped rows: their targets grow 2 pt into the gap.
+            .gap_y(px(2.))
             .px(px(14.))
             .py(px(6.))
             .text_size(px(11.5))
@@ -87,6 +90,7 @@ impl MainView {
                 .aria_description(Summary::tip(query))
                 .debug_selector(move || format!("loose-{query}"))
                 .cursor_pointer()
+                .hit_tall(18.5)
                 .hover(|s| s.text_color(p.ink))
                 .tooltip(move |_, cx| {
                     cx.new(|_| crate::app::reading::Tip(Summary::tip(query).into()))

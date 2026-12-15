@@ -1,6 +1,7 @@
 //! The reading list (⌘R): one row per post, and the post on the right with
 //! its version pill, "edited since you read it", thumbs and actions.
 
+use crate::a11y::GrowHit as _;
 use blyg_core::{RemoteRef, SubscriptionKind};
 use gpui_kit::base::input::{Escape, Input, InputEvent, InputState, MoveDown, MoveUp};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -1385,7 +1386,8 @@ impl MainView {
             .when_some(tombstone.then(|| item.pin_url()).flatten(), |d, url| {
                 d.child(
                     crate::a11y::link("reading.retained-pin", "The pinned version, attributed")
-                        .mb(px(10.))
+                        .hit_tall(18.5)
+                        .mb(px(9.)) // 10, less the growth
                         .font_family(self.chrome())
                         .text_size(px(11.5))
                         .text_color(p.muted)
