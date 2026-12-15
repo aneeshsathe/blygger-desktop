@@ -3,15 +3,3 @@
 # `<path from crates/blyg-app/src> <fn> <size as written> | <count>`. It only
 # shrinks: move a size onto `src/type_scale.rs` and delete its line
 # (`scripts/type-scale-codemod.py reading-a --write` does the plain ones).
-
-reading/agentic.rs render_agentic_card px(10.5*k) | 1
-reading/agentic.rs render_agentic_card px(11.*k) | 2
-reading/agentic.rs render_agentic_card px(11.5*k) | 1
-reading/agentic.rs render_agentic_card px(12.*k) | 2
-reading/agentic.rs render_agentic_card px(ifbrief{12.5}else{13.5}*k) | 1
-reading/agentic.rs render_agentic_edition ifs.kind==SectionKind::Lead{px(14.*k)}else{px(12.*k)} | 1
-reading/agentic.rs render_agentic_edition px(11.*k) | 1
-reading/agentic.rs render_agentic_edition px(ifwide{26.}else{17.}) | 1
-reading/agentic.rs render_agentic_edition px(size) | 1
-reading/compose.rs render_compose_bar px((self.prefs.font_size-2.).max(13.)) | 1
-reading/neighbourhood_view.rs render_lineage_map px(ifi==0{11.5}else{10.5}) | 1

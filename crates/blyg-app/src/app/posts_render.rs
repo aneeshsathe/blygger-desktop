@@ -49,7 +49,7 @@ impl MainView {
                 div()
                     .flex_1()
                     .font_family(ui_font.clone())
-                    .text_size(px(size - 1.))
+                    .ui_text_pt(size - 1.)
                     .capture_action(cx.listener(|this, _: &MoveUp, window, cx| {
                         cx.stop_propagation();
                         this.move_selection(-1, window, cx);
@@ -116,7 +116,7 @@ impl MainView {
                                 .flex_wrap()
                                 .items_center()
                                 .gap(px(6.))
-                                .text_size(px(lsize))
+                                .ui_text_pt(lsize)
                                 .text_color(p.muted)
                                 .child(
                                     crate::a11y::link("posts.empty-connect", EMPTY_CONNECT.get())
@@ -165,7 +165,7 @@ impl MainView {
                         .child(
                             div()
                                 .italic()
-                                .text_size(px(lsize))
+                                .ui_text_pt(lsize)
                                 .text_color(p.muted)
                                 .child(msg),
                         ),
@@ -289,7 +289,7 @@ impl MainView {
         .on_click(cx.listener(move |this, _, window, cx| this.open(&id, window, cx)))
         .child(
             div()
-                .text_size(px(lsize))
+                .ui_text_pt(lsize)
                 .line_height(relative(1.35))
                 .flex()
                 .items_center()
@@ -300,7 +300,7 @@ impl MainView {
                         div()
                             .id(("row-shelf", ix))
                             .flex_none()
-                            .text_size(px((lsize * 0.8).max(10.)))
+                            .ui_text_pt(lsize * 0.8)
                             .tooltip(|_, cx| {
                                 cx.new(|_| {
                                     reading::Tip(

@@ -900,7 +900,7 @@ impl MainView {
                     .items_center()
                     .gap(px(5.))
                     .font_family(ui)
-                    .text_size(px(list))
+                    .ui_text_pt(list)
                     .child(div().truncate().child(title))
                     .when(unread, |d| d.child(self.unread_marker(rp.accent))),
             )
@@ -966,7 +966,7 @@ impl MainView {
             t,
             div()
                 .id("spec-quote")
-                .text_size(px((body * 0.9).round().max(10.)))
+                .content_text((body * 0.9).round())
                 .child("Every burrow has two doors.")
                 .child(
                     div()
@@ -988,12 +988,12 @@ impl MainView {
             .bg(p.editor)
             .text_color(p.ink)
             .font_family(writing)
-            .text_size(px(body))
+            .content_text(body)
             .line_height(relative(1.35))
             .child(
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px((body * 1.2).round()))
+                    .content_text((body * 1.2).round())
                     .child("Field notes"),
             )
             .child(div().child(StyledText::new(para).with_highlights(hl)))

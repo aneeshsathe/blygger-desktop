@@ -3,13 +3,3 @@
 # `<path from crates/blyg-app/src> <fn> <size as written> | <count>`. It only
 # shrinks: move a size onto `src/type_scale.rs` and delete its line
 # (`scripts/type-scale-codemod.py reading-b --write` does the plain ones).
-
-reading/list.rs render_reading_row px(self.prefs.list_size()) | 1
-reading/stream.rs render_block px(matchlevel{1=>21.,2=>18.5,_=>16.5,}) | 1
-reading/stream.rs render_quote_box px((self.prefs.font_size*15.0/19.0).round().max(10.)) | 1
-reading/stream.rs render_spans px(s) | 1
-reading/stream.rs render_stream_post px(text_px) | 1
-reading/stream.rs render_stream_post px(text_px+3.) | 1
-reading/versions.rs render_own_versions px(size) | 1
-split.rs split_wrap px((self.prefs.font_size*16.0/19.0).round().max(10.)) | 1
-split.rs split_wrap px(self.prefs.font_size) | 1

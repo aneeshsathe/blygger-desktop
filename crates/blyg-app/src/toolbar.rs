@@ -60,7 +60,7 @@ pub fn icon_svg(name: &str) -> Option<&'static [u8]> {
 
 /// Where the row starts: clear of the traffic lights.
 const LEFT: f32 = 78.;
-const LABEL_SIZE: f32 = 11.5;
+const LABEL: TextSize = TextSize::Label;
 const ICON: f32 = 13.;
 /// A button: padding either side, icon, gap, label.
 const PAD_LABEL: f32 = 6.;
@@ -533,7 +533,7 @@ pub fn button_element(
         .items_center()
         .gap(px(ICON_GAP))
         .rounded(px(5.))
-        .text_size(px(LABEL_SIZE))
+        .ui_text(LABEL)
         .text_color(color)
         .when(active, |d| d.bg(sel))
         .when(enabled, |d| {
@@ -656,7 +656,7 @@ impl MainView {
         let buttons = self.toolbar_buttons(cx);
         let widths: Vec<f32> = buttons
             .iter()
-            .map(|b| self.text_width(b.label, LABEL_SIZE, FontWeight::NORMAL, ui, window))
+            .map(|b| self.text_width(b.label, LABEL.pt(), FontWeight::NORMAL, ui, window))
             .collect();
         let labels = row_width(&buttons, Some(&widths));
         let icons = row_width(&buttons, None);
@@ -700,7 +700,7 @@ impl MainView {
                 PAD_LABEL * 2.
                     + ICON
                     + ICON_GAP
-                    + self.text_width(b.label, LABEL_SIZE, FontWeight::NORMAL, ui, window)
+                    + self.text_width(b.label, LABEL.pt(), FontWeight::NORMAL, ui, window)
             } else {
                 PAD_ICON * 2. + ICON
             };
@@ -925,7 +925,7 @@ impl MainView {
                 PAD_LABEL * 2.
                     + ICON
                     + ICON_GAP
-                    + self.text_width(b.label, LABEL_SIZE, FontWeight::NORMAL, ui, window)
+                    + self.text_width(b.label, LABEL.pt(), FontWeight::NORMAL, ui, window)
             } else {
                 PAD_ICON * 2. + ICON
             };

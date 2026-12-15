@@ -772,7 +772,7 @@ impl MainView {
             .map(|d| crate::theme_ext::field_box(d, theme))
             .when(c.focused, |d| d.border_color(p.accent))
             .font_family(SharedString::from(self.prefs.writing().family))
-            .text_size(px((self.prefs.font_size - 2.).max(13.)))
+            .content_text((self.prefs.font_size - 2.).max(13.))
             .line_height(relative(1.45))
             .child(Textarea::new(&editor))
             .child(assist);

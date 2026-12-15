@@ -355,7 +355,11 @@ impl MainView {
                         div()
                             .max_w_full()
                             .truncate()
-                            .text_size(px(if i == 0 { 11.5 } else { 10.5 }))
+                            .ui_text(if i == 0 {
+                                TextSize::Label
+                            } else {
+                                TextSize::CaptionLarge
+                            })
                             .when(i == 0 || selected == Some(i), |d| {
                                 d.font_weight(FontWeight::SEMIBOLD)
                             })

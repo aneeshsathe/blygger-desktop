@@ -32,11 +32,11 @@ use crate::scenes::Scene;
 use crate::type_scale::{TextSize, UiText as _};
 
 /// The tab bar's width: room for the longest label ("Nearby") at
-/// [`TAB_LABEL_PT`] past the 2 pt accent edge (34 held it only at 8.5 pt).
+/// [`TAB_LABEL`] past the 2 pt accent edge (34 held it only at 8.5 pt).
 pub const TAB_BAR_W: f32 = 40.;
 
 /// A side tab's label size: the 10 pt text floor (HIG 01 O4).
-const TAB_LABEL_PT: f32 = 10.;
+const TAB_LABEL: TextSize = TextSize::Caption;
 
 /// A drawer's draggable left edge (or a divider), in points.
 pub const EDGE_W: f32 = 5.;
@@ -472,7 +472,7 @@ impl MainView {
                 .child(
                     div()
                         .debug_selector(move || format!("{id}-label"))
-                        .text_size(px(TAB_LABEL_PT))
+                        .ui_text(TAB_LABEL)
                         // A font too wide for the bar overflows (which the
                         // side tab test sees) rather than breaking the word.
                         .whitespace_nowrap()

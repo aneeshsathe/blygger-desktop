@@ -988,7 +988,7 @@ impl MainView {
             .min_h_0()
             .relative()
             .font_family(body_font)
-            .text_size(px((self.prefs.font_size - 2.).max(12.)))
+            .content_text((self.prefs.font_size - 2.).max(12.))
             .line_height(relative(1.5))
             .on_mouse_down(
                 MouseButton::Left,

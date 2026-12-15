@@ -386,7 +386,7 @@ impl MainView {
                             .flex_1()
                             .min_h_0()
                             .font_family(SharedString::from(self.prefs.writing().family))
-                            .text_size(px(self.prefs.font_size))
+                            .content_text(self.prefs.font_size)
                             .line_height(relative(1.6))
                             .child(gpui_kit::base::input::Textarea::new(editor)),
                     )
@@ -445,7 +445,7 @@ impl MainView {
                             .flex_col()
                             .gap(px(8.))
                             .font_family(SharedString::from(self.prefs.writing().family))
-                            .text_size(px((self.prefs.font_size * 16.0 / 19.0).round().max(10.)))
+                            .content_text((self.prefs.font_size * 16.0 / 19.0).round())
                             .line_height(relative(1.5))
                             .text_color(p.ink)
                             .children(body),

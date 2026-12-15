@@ -800,7 +800,7 @@ impl MainView {
             );
             let mut v = vec![
                 div()
-                    .text_size(px(text_px + 3.))
+                    .content_text(text_px + 3.)
                     .font_weight(FontWeight::SEMIBOLD)
                     .line_height(relative(1.3))
                     .child(heading)
@@ -917,7 +917,7 @@ impl MainView {
                         .flex_col()
                         .gap(px(8.))
                         .font_family(body_font.clone())
-                        .text_size(px(text_px))
+                        .content_text(text_px)
                         .line_height(relative(1.5))
                         .text_color(p.ink)
                         .children(body),
@@ -1289,11 +1289,11 @@ impl MainView {
             Block::Para(spans) => self.render_spans(spans, post, n, None, cx),
             Block::Heading(level, spans) => div()
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_size(px(match level {
+                .content_text(match level {
                     1 => 21.,
                     2 => 18.5,
                     _ => 16.5,
-                }))
+                })
                 .line_height(relative(1.3))
                 .child(self.render_spans(spans, post, n, None, cx))
                 .into_any_element(),
@@ -1517,7 +1517,7 @@ impl MainView {
                 .into_any_element()
         };
         match size {
-            Some(s) => div().text_size(px(s)).child(el).into_any_element(),
+            Some(s) => div().content_text(s).child(el).into_any_element(),
             None => el,
         }
     }
@@ -1593,7 +1593,7 @@ impl MainView {
         .flex()
         .flex_col()
         .gap(px(6.))
-        .text_size(px((self.prefs.font_size * 15.0 / 19.0).round().max(10.)))
+        .content_text((self.prefs.font_size * 15.0 / 19.0).round())
         .cursor_pointer()
         // --- quote targets --- the quoted text opens the original (at
         // the quoted version); the footer's name, the profile.

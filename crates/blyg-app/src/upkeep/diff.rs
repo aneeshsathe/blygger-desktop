@@ -134,7 +134,7 @@ impl MainView {
             Fetch::Ready(runs) => div()
                 .debug_selector(|| "own-diff-text".into())
                 .font_family(body_font.clone())
-                .text_size(px(size))
+                .content_text(size)
                 .line_height(relative(1.6))
                 .child(diff_text(runs, p))
                 .into_any_element(),

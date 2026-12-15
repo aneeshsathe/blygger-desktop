@@ -1135,7 +1135,7 @@ impl MainView {
                 .min_h_0()
                 .relative()
                 .font_family(SharedString::from(self.prefs.writing().family))
-                .text_size(px((self.prefs.font_size - 2.).max(12.)))
+                .content_text((self.prefs.font_size - 2.).max(12.))
                 .line_height(relative(1.5))
                 .child(Textarea::new(&editor))
                 .into_any_element();

@@ -677,7 +677,7 @@ impl MainView {
                         .pt(px(22.))
                         .rule_r(&p)
                         .font_family(body_font.clone())
-                        .text_size(px(size))
+                        .content_text(size)
                         .line_height(relative(1.6))
                         .child(
                             div()

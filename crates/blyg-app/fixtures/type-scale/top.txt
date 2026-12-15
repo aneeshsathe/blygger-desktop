@@ -4,10 +4,3 @@
 # `<path from crates/blyg-app/src> <fn> <size as written> | <count>`. It only
 # shrinks: move a size onto `src/type_scale.rs` and delete its line
 # (`scripts/type-scale-codemod.py top --write` does the plain ones).
-
-capture.rs render px(self.prefs.font_size) | 1
-excerpt.rs block px((look.size*0.92).max(10.)) | 1
-excerpt.rs view px(look.size) | 1
-side.rs render_side_tabs px(TAB_LABEL_PT) | 1
-switcher.rs avatar px((size*0.55).round().max(10.)) | 1
-toolbar.rs button_element px(LABEL_SIZE) | 1

@@ -1199,7 +1199,7 @@ impl MainView {
         .child(
             div()
                 .mt(px(2.))
-                .text_size(px(self.prefs.list_size()))
+                .ui_text_pt(self.prefs.list_size())
                 .line_height(relative(1.35))
                 .truncate()
                 .child(drawn),

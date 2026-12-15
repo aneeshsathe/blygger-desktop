@@ -657,7 +657,7 @@ impl Render for CaptureView {
                     .flex_1()
                     .min_h_0()
                     .font_family(body_font.clone())
-                    .text_size(px(self.prefs.font_size))
+                    .content_text(self.prefs.font_size)
                     .line_height(relative(1.5))
                     .relative()
                     .child(Textarea::new(&self.editor))
