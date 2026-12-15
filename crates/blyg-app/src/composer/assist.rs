@@ -28,6 +28,7 @@ use super::spell::{self, SpellEngine};
 use super::{SpellService, spellcheck_enabled};
 use crate::a11y::A11y as _;
 use crate::theme::Palette;
+use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _};
 use crate::vm;
 
@@ -1107,7 +1108,9 @@ impl Assist {
             .py(px(4.))
             .rounded(px(5.))
             .cursor_pointer()
-            .when(i == m.sel, |d| d.bg(p.pick()))
+            .when(i == m.sel, |d| {
+                d.selected_over(&p, p.popover_ground(), p.pick())
+            })
             .when(i != m.sel, |d| d.hover(|s| s.bg(p.hover())))
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.pick_mention(i, window, cx);
@@ -1243,11 +1246,12 @@ impl Assist {
                     .map(|d| match pk.ext.on_ext() {
                         Some(_) => d.children(picker::tab_rows(
                             p,
+                            p.popover_ground(),
                             pk.ext.rows.rows(),
                             pk.sel,
                             pick,
                         )),
-                        None => d.children(picker::rows(p, pk.kind, &pk.rows, pk.sel, pick)),
+                        None => d.children(picker::rows(p, p.popover_ground(), pk.kind, &pk.rows, pk.sel, pick)),
                     }),
             )
             .when(empty, |d| {
@@ -1327,7 +1331,9 @@ impl Assist {
                     .py(px(3.))
                     .rounded(px(5.))
                     .cursor_pointer()
-                    .when(i == menu.sel, |d| d.bg(p.pick()))
+                    .when(i == menu.sel, |d| {
+                        d.selected_over(&p, p.popover_ground(), p.pick())
+                    })
                     .when(i != menu.sel, |d| d.hover(|s| s.bg(p.hover())))
                     .when(matches!(item, MenuItem::Replace(_)), |d| {
                         d.font_weight(FontWeight::SEMIBOLD)

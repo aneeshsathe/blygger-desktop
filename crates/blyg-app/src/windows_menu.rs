@@ -13,6 +13,7 @@ use gpui_kit::*;
 use crate::a11y::A11y as _;
 use crate::app::TITLEBAR_H;
 use crate::theme::Palette;
+use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _};
 
 /// Whether the menu is open (one per app: there is one main window).
@@ -63,7 +64,7 @@ pub fn button(p: Palette, cx: &App) -> AnyElement {
                 .rounded(px(4.))
                 .ui_text(TextSize::Callout)
                 .text_color(p.ink)
-                .when(open, |d| d.bg(p.sel))
+                .when(open, |d| d.selected_over(&p, p.bar, p.sel))
                 .hover(|s| s.bg(p.sel))
                 .cursor_pointer()
                 .child("Menu")

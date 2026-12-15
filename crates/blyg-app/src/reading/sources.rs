@@ -27,8 +27,10 @@ use super::stream_vm::ReadMode;
 use super::{RSheet, View};
 use crate::a11y::{A11y as _, PadHitTarget as _};
 use crate::app::MainView;
-use crate::theme::Rule;
-use crate::type_scale::{TextSize, UiText as _}; // --- themes --- dividers
+use crate::theme::Rule; // --- themes --- dividers
+use crate::theme_ext::Selected;
+use crate::type_scale::{TextSize, UiText as _};
+use crate::under_rows::RowsEnd;
 
 gpui_kit::actions!(blygger, [ToggleSources, NewFolder, CheckFeeds, MarkAllRead]);
 
@@ -933,7 +935,7 @@ impl MainView {
                 "It goes by a name of your own."
             }))
             .child(self.input_box(
-                gpui_kit::base::input::Input::new(input).into_any_element(),
+                crate::theme_ext::input(input, &p).into_any_element(),
                 error.is_some(),
             ))
             .when_some(error.clone(), |d, e| {
@@ -1092,7 +1094,7 @@ impl MainView {
                 ),
             ))
             .child(self.input_box(
-                gpui_kit::base::input::Input::new(input).into_any_element(),
+                crate::theme_ext::input(input, &p).into_any_element(),
                 error.is_some(),
             ))
             .when_some(error.clone(), |d, e| {
@@ -1460,6 +1462,7 @@ impl MainView {
             .into_iter()
             .map(|e| self.render_source_entry(e, focused, cx))
             .collect();
+        let rows_end = RowsEnd::children(&self.reading.sources_scroll, rows.len());
         // --- a11y --- the sources are a tree (HIG 01:A3).
         crate::a11y::tree("sources.tree", "Sources")
             .debug_selector(|| "sources-pane".into())
@@ -1478,7 +1481,11 @@ impl MainView {
             .ui_text(TextSize::CalloutLarge)
             // --- themes --- the sidebar's ground (strata, moss, waves…)
             // behind the rows, as on the posts list.
-            .children(crate::ornament::sidebar_ground(&self.theme))
+            .pt(crate::ornament::sidebar_inset(&self.theme))
+            .children(crate::ornament::sidebar_ground(
+                &self.theme,
+                rows_end.clone(),
+            ))
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(|this, e: &MouseDownEvent, _, cx| {
@@ -1488,13 +1495,15 @@ impl MainView {
             .child(
                 div()
                     .id("sources-scroll")
+                    .debug_selector(|| "sources-rows".into())
+                    .track_scroll(&self.reading.sources_scroll)
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
                     .pb(px(12.))
                     .children(rows),
             )
-            .children(crate::ornament::scroll_edge(&self.theme))
+            .children(crate::ornament::scroll_edge(&self.theme, rows_end))
             .map(|d| {
                 let shown = self.ring_shown(&self.tab.sources);
                 let ring = crate::a11y::sidebar_ring(&self.theme);
@@ -1535,9 +1544,9 @@ impl MainView {
                 .gap(px(6.))
                 .rounded(px(theme.radius.min(6.)))
                 .cursor_pointer()
-                .when(selected, |d| d.bg(sel_bg).text_color(ps.ink))
+                .when(selected, |d| d.selected_on(&p, sel_bg).text_color(ps.ink))
                 .when(selected && focused && shaped, |d| {
-                    crate::ornament::selected_surface(&theme, d, sel_bg)
+                    crate::ornament::selected_surface(&theme, d, p.bg, sel_bg)
                 })
                 .when(!selected, |d| d.hover(|s| s.bg(p.hover())))
         };
@@ -1867,7 +1876,7 @@ impl MainView {
                 .child(self.source_avatar(&sub))
                 .child(div().flex_1().min_w_0().truncate().child(name.clone()))
                 .when(unread, |d| {
-                    d.child(div().flex_none().child(self.unread_marker(p.accent)))
+                    d.child(div().flex_none().child(self.unread_marker(&p)))
                 })
                 .on_click(cx.listener(move |this, _, window, cx| {
                     window.focus(&this.reading.focus, cx);

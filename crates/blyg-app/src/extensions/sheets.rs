@@ -12,6 +12,7 @@ use gpui_kit::*;
 use super::{Ask, Notice, ShowExtensions};
 use crate::a11y::A11y as _;
 use crate::app::{MainView, TITLEBAR_H};
+use crate::theme_ext::Selected;
 
 /// What a palette row does.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -636,7 +637,7 @@ impl MainView {
                 .rounded(px(6.))
                 .cursor_pointer()
                 .when(last && rows.len() > 1, |d| d.mt(px(4.)))
-                .when(on, |d| d.bg(p.pick()))
+                .when(on, |d| d.selected_on(&p, p.pick()))
                 .when(!on, |d| d.hover(|s| s.bg(p.hover())))
                 .on_click(cx.listener(move |this, _, window, cx| this.ext_run_row(i, window, cx)))
                 .child(
@@ -751,7 +752,7 @@ impl MainView {
                     .justify_center()
                     .map(|d| crate::theme_ext::chip(d, theme, on))
                     .ui_text(TextSize::Small)
-                    .when(on, |d| d.bg(p.pick()))
+                    .when(on, |d| d.selected_on(&p, p.pick()))
                     .child(if on { "✓" } else { "" }),
             )
             .child(

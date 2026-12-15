@@ -346,8 +346,8 @@ fn the_increased_palette_is_settled() {
 #[test]
 fn unread_marks_have_shapes_without_colour() {
     use crate::ax_marks::DotShape;
-    let light = crate::theme::Palette::light();
-    let unread_shape = |edited| crate::ax_marks::unread_shape(edited, &light);
+    let light = builtins().get("light");
+    let unread_shape = |edited| crate::ax_marks::unread_shape(edited, &light, &light.palette);
     let _off = a11y_display::force(Display::default());
     assert_eq!(unread_shape(false), None);
     assert_eq!(unread_shape(true), None);

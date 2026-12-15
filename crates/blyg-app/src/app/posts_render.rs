@@ -4,6 +4,7 @@
 use super::*;
 use crate::a11y::A11y as _;
 use crate::type_scale::{TextSize, UiText as _};
+use crate::under_rows::RowsEnd;
 
 /// The empty list's connect half (`EMPTY_SAMPLE` in app.rs is the other).
 const EMPTY_CONNECT: crate::platform_text::Text =
@@ -63,7 +64,7 @@ impl MainView {
                         cx.stop_propagation();
                         this.set_query_text("", window, cx);
                     }))
-                    .child(gpui_kit::base::input::Input::new(&self.omni)),
+                    .child(crate::theme_ext::input(&self.omni, &p)),
             )
             .when(!hint.is_empty(), |d| {
                 d.child(
@@ -88,6 +89,7 @@ impl MainView {
         let count = self.list.results().len();
         // --- themes --- the sidebar's ground, then the rows, then the mist.
         let base = div()
+            .debug_selector(|| "posts-pane".into())
             .flex_none()
             .relative()
             .overflow_hidden()
@@ -95,7 +97,19 @@ impl MainView {
             .text_color(p.ink)
             .border_color(self.palette.side_line)
             .font_family(ui_font.clone())
-            .children(crate::ornament::sidebar_ground(&self.theme));
+            .pt(crate::ornament::sidebar_inset(&self.theme));
+        // Its ornament is quieter down to where the rows, or the message in
+        // their place, end.
+        let (message_end, probe) = RowsEnd::probe();
+        let rows_end = if count == 0 {
+            message_end
+        } else {
+            RowsEnd::list(&self.list_scroll)
+        };
+        let base = base.children(crate::ornament::sidebar_ground(
+            &self.theme,
+            rows_end.clone(),
+        ));
         let base = match len {
             ListLength::Width(w) => base.w(w).h_full().border_r_1(),
             ListLength::Height(h) => base.h(h).w_full().border_b_1(),
@@ -106,6 +120,7 @@ impl MainView {
                 .child(
                     div()
                         .relative()
+                        .child(probe)
                         .p(px(14.))
                         .flex()
                         .flex_col()
@@ -156,6 +171,7 @@ impl MainView {
                 .child(
                     div()
                         .relative()
+                        .child(probe)
                         .p(px(14.))
                         .flex()
                         .flex_col()
@@ -205,7 +221,7 @@ impl MainView {
                     ),
                 ),
             )
-            .children(crate::ornament::scroll_edge(&self.theme))
+            .children(crate::ornament::scroll_edge(&self.theme, rows_end))
             // --- tab order --- round the whole pane, so over the mist at
             // its foot as well as the rows.
             .map(|d| {
@@ -339,7 +355,7 @@ impl MainView {
                             .child(
                                 // Its own shape where colour can't tell it
                                 // from unread (HIG 03:M-D, M-H).
-                                crate::ax_marks::unread_shape(true, &self.palette)
+                                crate::ax_marks::unread_shape(true, &self.theme, &self.palette)
                                     .map(|s| {
                                         crate::app::focus::dot_shape(s, p.edited).into_any_element()
                                     })
@@ -370,7 +386,7 @@ impl MainView {
                         .rounded(px(self.theme.chip_radius))
                         .border_1()
                         .line_height(px(15.))
-                        .border_color(if pill_pub { p.accent } else { p.line })
+                        .border_color(if pill_pub { p.accent } else { p.edge() })
                         .when_some(pub_tip.clone().filter(|_| !held), |d, tip| {
                             d.text_color(p.accent_text()).tooltip(move |_, cx| {
                                 cx.new(|_| reading::Tip(tip.to_string())).into()

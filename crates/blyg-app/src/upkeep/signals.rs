@@ -9,6 +9,7 @@ use blyg_core::upkeep::{Interaction, Page, Thumb, row_label};
 
 use super::*;
 use crate::a11y::A11y as _;
+use crate::theme_ext::Selected;
 use crate::type_scale::TextSize;
 
 /// The sheet's three lists.
@@ -374,7 +375,7 @@ impl MainView {
                         .py(px(5.))
                         .rounded(px(6.))
                         .cursor_pointer()
-                        .when(selected, |d| d.bg(p.sel))
+                        .when(selected, |d| d.selected_on(&p, p.sel))
                         .hover(|d| d.bg(p.sel))
                         .child(
                             div()

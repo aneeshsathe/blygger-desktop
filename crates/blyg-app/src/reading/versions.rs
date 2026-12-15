@@ -13,7 +13,8 @@ use super::vm::{self, Pill};
 use super::{Load, OwnVersions, RSheet, View};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
-use crate::theme::Rule; // --- themes --- dividers
+use crate::theme::Rule;
+use crate::theme_ext::Selected; // --- themes --- dividers
 
 impl MainView {
     /// The pill for the open reading item, from the shown versions only.
@@ -404,7 +405,9 @@ impl MainView {
                                 .p(px(8.))
                                 .rounded(px(self.theme.radius))
                                 .cursor_pointer()
-                                .when(on, |d| d.bg(p.sel).border_l_2().border_color(p.accent))
+                                .when(on, |d| {
+                                    d.selected_on(&p, p.sel).border_l_2().border_color(p.accent)
+                                })
                                 .hover(|s| s.bg(p.sel))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     if let Some(own) = this.reading.own.as_mut() {
@@ -751,7 +754,7 @@ impl MainView {
                         .child(PIN_FINAL),
                 )
                 .child(self.input_box(
-                    gpui_kit::base::input::Input::new(input).into_any_element(),
+                    crate::theme_ext::input(input, &p).into_any_element(),
                     error.is_some(),
                 ))
                 .when_some(error.clone(), |d, e| {

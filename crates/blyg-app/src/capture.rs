@@ -171,6 +171,15 @@ pub fn toggle(cx: &mut App) {
     open(cx);
 }
 
+/// The card's corner: the theme's sheet corner, and on macOS (`mac`) no
+/// tighter than the corner the system cuts off every titled window, which
+/// the panel's is though it shows no title bar (16 pt on macOS 27, easing
+/// into the sides a little further out). A tighter card lost its edge in
+/// all four corners.
+pub(crate) fn panel_radius(sheet: f32, mac: bool) -> f32 {
+    if mac { sheet.max(18.) } else { sheet }
+}
+
 const W: f32 = 520.;
 const H: f32 = 170.;
 
@@ -602,7 +611,10 @@ impl Render for CaptureView {
             .flex()
             .flex_col()
             // --- themes --- the theme's sheet corners and a visible edge.
-            .rounded(px(theme.sheet_radius))
+            .rounded(px(panel_radius(
+                theme.sheet_radius,
+                cfg!(target_os = "macos"),
+            )))
             .overflow_hidden()
             .bg(p.sheet_ground())
             .border_1()

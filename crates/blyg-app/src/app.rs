@@ -740,11 +740,6 @@ impl Render for MainView {
                 right: side_pad,
             });
         });
-        for input in [&self.omni].into_iter().chain(self.sheet.inputs()) {
-            input.update(cx, |s, _| {
-                s.set_editor_style(p.field());
-            });
-        }
 
         // --- buttons --- how the toolbar fits (None: show-buttons = false)
         let toolbar = self.toolbar_fit(window, cx).filter(|_| !self.focus_on()); // --- focus ---
