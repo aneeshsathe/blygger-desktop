@@ -29,6 +29,7 @@ use std::path::PathBuf;
 use super::*;
 use crate::a11y::A11y;
 use crate::scenes::Scene;
+use crate::type_scale::{TextSize, UiText as _};
 
 /// The tab bar's width: room for the longest label ("Nearby") at
 /// [`TAB_LABEL_PT`] past the 2 pt accent edge (34 held it only at 8.5 pt).
@@ -462,7 +463,12 @@ impl MainView {
                 .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                 .on_click(click)
                 .tooltip(move |_, cx| cx.new(|_| crate::app::reading::Tip(tip.clone())).into())
-                .child(div().text_size(px(14.)).line_height(px(16.)).child(glyph))
+                .child(
+                    div()
+                        .ui_text(TextSize::Emphasis)
+                        .line_height(px(16.))
+                        .child(glyph),
+                )
                 .child(
                     div()
                         .debug_selector(move || format!("{id}-label"))

@@ -24,6 +24,7 @@ use super::*;
 use crate::a11y::A11y;
 use crate::keymap::{self, Keybind};
 use crate::scenes::Scene;
+use crate::type_scale::{TextSize, UiText as _};
 
 macro_rules! icon {
     ($name:literal) => {
@@ -470,7 +471,7 @@ impl Render for ButtonTip {
             .bg(self.bg)
             .text_color(self.ink)
             .font_family(self.font)
-            .text_size(px(11.))
+            .ui_text(TextSize::Small)
             .shadow_md()
             .child(self.text.clone())
             .when_some(self.reason.clone(), |d, r| {

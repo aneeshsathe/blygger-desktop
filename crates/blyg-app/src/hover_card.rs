@@ -17,6 +17,7 @@
 //! A child module of `app` (it reads `MainView`); `app.rs` keeps small hooks
 //! marked `// --- hover cards ---`.
 
+use crate::type_scale::{TextSize, UiText as _};
 use std::ops::Range;
 
 use blyg_core::profile::same_origin;
@@ -439,13 +440,13 @@ pub(crate) fn card_body(card: &Card, p: Palette, ui_font: SharedString) -> Div {
             inset: false,
         }])
         .font_family(ui_font)
-        .text_size(px(12.))
+        .ui_text(TextSize::Callout)
         .line_height(relative(1.4))
         .text_color(p.ink)
         .child(
             div()
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_size(px(13.))
+                .ui_text(TextSize::Body)
                 .line_clamp(2)
                 .map(|d| match &card.title_spans {
                     Some(t) => d.child(crate::excerpt::styled(
@@ -458,7 +459,7 @@ pub(crate) fn card_body(card: &Card, p: Palette, ui_font: SharedString) -> Div {
         .when(!card.meta.is_empty(), |d| {
             d.child(
                 div()
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .text_color(p.muted)
                     .truncate()
                     .child(card.meta.clone()),
@@ -492,7 +493,7 @@ pub(crate) fn card_body(card: &Card, p: Palette, ui_font: SharedString) -> Div {
             d.child(
                 div()
                     .mt(px(2.))
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .italic()
                     .text_color(p.muted)
                     .child(n),
@@ -512,7 +513,7 @@ impl Render for CardTip {
         card_body(&self.card, self.palette, self.font.clone()).child(
             div()
                 .mt(px(2.))
-                .text_size(px(10.5))
+                .ui_text(TextSize::CaptionLarge)
                 .text_color(self.palette.muted)
                 .child(if self.card.opens() {
                     "A click opens it"
@@ -780,7 +781,7 @@ impl MainView {
                 .border_color(p.line)
                 .cursor_pointer()
                 .hover(|s| s.bg(p.hover()))
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .child(label)
         };
         let d = shown.directive.clone();
@@ -811,7 +812,7 @@ impl MainView {
             .when(card.opens(), |b| {
                 b.child(
                     div()
-                        .text_size(px(10.5))
+                        .ui_text(TextSize::CaptionLarge)
                         .text_color(p.muted)
                         .child(open_label),
                 )

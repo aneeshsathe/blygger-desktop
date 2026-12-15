@@ -20,6 +20,7 @@
 //! `// --- access-ai ---`.
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use blyg_core::access_ai::{
     ChangeCategory, NoteHelpers, PublishExtras, compose_note, note_is_generated, recategorize,
 };
@@ -326,7 +327,7 @@ impl MainView {
             .flex_wrap()
             .items_center()
             .gap(px(8.))
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .text_color(p.muted);
         if let Some(c) = &ai.classify {
             line = line.child("Kind");
@@ -429,7 +430,7 @@ impl MainView {
             out = out.child(
                 div()
                     .mt(px(4.))
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .text_color(p.muted)
                     .child(s),
             );
@@ -442,7 +443,7 @@ impl MainView {
             out = out.child(
                 div()
                     .mt(px(4.))
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .text_color(p.muted)
                     .child(match &c.reason {
                         Some(r) => {
@@ -456,7 +457,7 @@ impl MainView {
             out = out.child(
                 div()
                     .mt(px(4.))
-                    .text_size(px(11.))
+                    .ui_text(TextSize::Small)
                     .text_color(p.warn_text())
                     .child(format!("{e}. Write one, or publish without.")),
             );
