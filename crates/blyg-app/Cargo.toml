@@ -114,6 +114,9 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
     "block2",
     "NSNotification",
     "NSOperation",
+    # --- hit tests --- NSPoint (`platform::forward_hit_tests`).
+    "NSGeometry",
+    "objc2-core-foundation",
 ] }
 block2 = "0.6"
 

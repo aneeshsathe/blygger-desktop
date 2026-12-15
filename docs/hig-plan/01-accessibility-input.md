@@ -191,6 +191,10 @@ that keeps the offending shape verbatim, as `chain_scan.rs` does.
   `.accessibility_id`) and its accepted names. A dump that didn't settle, was capped or hit AX
   errors is inconclusive (exit 2), not a pass. XCUITest `performAccessibilityAudit` is not
   built (it needs an Xcode test target).
+- *The pointer (2026-12-15):* the same step checks that AX finds each element, or something
+  inside it, at its own centre. It was red in every window: GPUI's view covers the content view
+  that AccessKit answers on, and kept the question, so AX found only the window.
+  `platform::answer_hit_tests` works around it until GPUI answers for itself **[V]**.
 - *Today (run 2026-12-13): inconclusive, not red, until the main window's view exposes at
   least one element.* `tb-main`, `rd-three-pane` and `settings` expose 7 elements: the window,
   AppKit's three title-bar buttons (and two groups inside one), and GPUI's view as one
