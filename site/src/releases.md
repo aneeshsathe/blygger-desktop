@@ -7,10 +7,12 @@ exceptions). The [Changelog](changelog.md) lists every change in detail.
 
 ## Burrow 0.35.0
 
-This release is about using Burrow with larger text, with a screen reader,
-from the keyboard, and with your system's display settings. It follows Apple's
-Human Interface Guidelines more closely, so on a Mac it also behaves more like
-the other apps there. There is nothing new for your blyg to support.
+This release lets you make all of Burrow's text larger, opens the app to
+screen readers, moves the keyboard between its panes with ⇥, and follows your
+system's display settings and accent colour. On a Mac, its menus, keys and
+window are closer to other apps', and three keys moved. VoiceOver can't read embedded web pages yet, and
+writing with a screen reader hasn't been tried. There is nothing new for your
+blyg to support.
 
 **Interface size.** **Settings (⌘,) › INTERFACE SIZE** makes everything around
 your posts larger, from 100% to 200%: the toolbar, lists, sheets and Settings
@@ -24,7 +26,8 @@ roles that a screen reader can read, and VoiceOver finds the control under the
 pointer. In Reading, a post is read in order: headings, text, lists, quotes,
 links, and pictures by their description. A list row says first whether it is
 unread or edited. Publishing, failures, notices and going offline are
-announced. See [Accessibility](getting-started.md#accessibility), and the
+announced. A control scrolled out of view can be reached and pressed: Burrow
+scrolls to it first. See [Accessibility](getting-started.md#accessibility), and the
 limits below.
 
 **Tab moves through the window.** ⇥ and ⇧⇥ go round the panes and fields:
@@ -98,8 +101,10 @@ quietly.
 - At the largest interface sizes, the words in the lineage and neighbourhood
   drawings may not fit their shapes.
 - Most of the screen reader work has been checked by automated tests, not by
-  listening to every screen. It hasn't been tried with Narrator on Windows.
-- The Windows accent colour hasn't been checked on a Windows computer.
+  listening. VoiceOver has read posts in Reading; the other screens haven't
+  been tried with it.
+- Nothing in this release has been tried by hand on a Windows computer, Narrator
+  and the Windows accent colour included.
 
 ## Burrow 0.34.0
 

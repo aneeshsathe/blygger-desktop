@@ -11,8 +11,7 @@ section: Fixed
   the rotor. A closed `<details>` says its summary and opens from there,
   and a post of thousands of parts stops with "The rest isn't read here".
   A quote in the Stream is no longer a link with another link
-  inside it, and is named by what it quotes. Checked in tests against the tree GPUI builds, not yet with
-  VoiceOver or Narrator (HIG plan 01 R6; `crates/blyg-app/src/post_ax.rs`).
+  inside it, and is named by what it quotes.
 - **A click on a link inside a quote in the Stream follows only the link.**
   It opened the quoted post as well.
 - **A screen reader gets past the last row in view** in the Stream, the

@@ -217,8 +217,8 @@ Some things don't work yet:
 - In the quote picker (⌘K), ↑ and ↓ don't say which post they reach.
 - Keys aren't announced with the buttons that have them.
 
-Most of this has been checked by automated tests, and Narrator hasn't been
-tried. [Reports](faq.md#how-do-i-report-a-bug) of what doesn't work are
+Most of this has been checked by automated tests. VoiceOver has been tried on
+posts in Reading only, and Narrator not at all. [Reports](faq.md#how-do-i-report-a-bug) of what doesn't work are
 welcome.
 
 **Display settings.** Burrow follows these settings of your system, and

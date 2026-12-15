@@ -7,6 +7,4 @@ section: Changed
   already its muted grey and stays as it is). Links keep their colour.
   Bringing the window to the front restores its colours, and text still
   reads in every built-in theme and in themes of your own. With Increase
-  Contrast on, the quieter version still meets its higher contrast
-  (`crates/blyg-app/src/theme_inactive.rs`, `docs/THEMES.md`; HIG plan
-  03:M-G).
+  Contrast on, the quieter version still meets its higher contrast.

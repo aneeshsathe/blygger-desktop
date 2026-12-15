@@ -10,5 +10,4 @@ section: Added
   the status bar's activity sparkline ("3 posts in the last 14 days, 1
   today"). Theme ornaments stay out of the tree. Focus mode's sync dot now
   has a shape for each state (filled, ringed dot, dashed ring, hollow ring,
-  square), so it isn't colour alone, and is named by the sync state (HIG
-  plan 01:A8, A16; `crates/blyg-app/src/ax_marks.rs`).
+  square), so it isn't colour alone, and is named by the sync state.

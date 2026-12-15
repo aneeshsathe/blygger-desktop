@@ -10,6 +10,4 @@ section: Added
   selection, and no ornaments; the reader keeps a blyg's own stylesheet where
   it has one. With macOS's Differentiate Without Colour on, unread and edited
   marks in the Stream are told apart by shape. Burrow notices when a setting
-  changes, without a restart. `BLYGGER_REDUCE_TRANSPARENCY=1` and
-  `BLYGGER_INCREASE_CONTRAST=1` turn each on for a run (`0` turns it off),
-  and Reduce Motion is now read in the same place (`a11y_display.rs`).
+  changes, without a restart.

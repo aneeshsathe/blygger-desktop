@@ -8,5 +8,4 @@ section: Fixed
   ends it). A code block after such a line was then placed in the wrong
   block, and one opened in a quote inside a list item (`- item`, then
   `` > ``` ``) wasn't seen at all, so the button could write `>` into code
-  instead of saying a quote can't go inside a code block
-  (`crates/blyg-app/src/app/text_blocks.rs`).
+  instead of saying a quote can't go inside a code block.

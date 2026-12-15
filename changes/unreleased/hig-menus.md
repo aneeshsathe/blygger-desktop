@@ -11,6 +11,3 @@ section: Added
 - **Dock menu.** Right-click Burrow in the Dock for New Post, Quick
   Capture, Reading and Check All Feeds Now. Each opens the main window if
   you closed it.
-- **`blygger +list-menus [mac|windows]`** (for development) prints the menu
-  bar as macOS or Windows builds it, with each item's key, without starting
-  the app.

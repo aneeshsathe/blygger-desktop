@@ -4,7 +4,8 @@ section: Added
   round the panes and fields: on the Posts screen the omnibar, the Posts
   list (↑/↓ move the selection, Return opens the post, Esc goes back to
   the search field) and the editor; on
-  the Reading screen the sources, the reading list and the open post. The
+  the Reading screen the sources, the reading list, the open post and the
+  compose box. The
   editor keeps Tab for a tab character, as before; Control-Tab and
   Control-Shift-Tab leave it (on Windows too). Settings, the contact form
   and a profile keep their own Tab, and a sheet or dialog keeps Tab inside

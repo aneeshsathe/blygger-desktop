@@ -13,7 +13,4 @@ section: Changed
   read is darkened or lightened just enough, with Increase Contrast and in
   windows behind others too. With a blue or grey accent, the unread and
   edited dots take shapes of their own, as they do under Differentiate
-  Without Colour. `BLYGGER_SYSTEM_ACCENT=#953d96` (or
-  `multicolor`) stands in for the system's accent for a run
-  (`crates/blyg-app/src/system_accent.rs`, `docs/THEMES.md`; HIG plan
-  03:M-H).
+  Without Colour. See `docs/THEMES.md`.
