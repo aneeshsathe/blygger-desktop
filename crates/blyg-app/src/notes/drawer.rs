@@ -3,6 +3,7 @@
 
 use crate::a11y::GrowHit as _;
 use crate::a11y::HitTarget as _;
+use crate::type_scale::{TextSize, UiText as _};
 use std::time::Duration;
 
 use blyg_core::{Kind, LocalId, Promote, ReadingItem, Status, SubscriptionKind};
@@ -821,7 +822,7 @@ impl MainView {
                     .flex()
                     .items_center()
                     .map(|d| crate::theme_ext::chip(d, theme, false))
-                    .text_size(px(11.5))
+                    .ui_text(TextSize::Label)
                     .text_color(p.ink)
                     .cursor_pointer()
                     .hover(|s| s.bg(p.hover()))
@@ -851,7 +852,7 @@ impl MainView {
                             .overflow_hidden()
                             .whitespace_nowrap()
                             .text_ellipsis()
-                            .text_size(px(13.))
+                            .ui_text(TextSize::Body)
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(title),
                     )
@@ -861,7 +862,7 @@ impl MainView {
                             .px(px(5.))
                             .rounded(px(theme.chip_radius.min(4.)))
                             .bg(p.pick())
-                            .text_size(px(10.5))
+                            .ui_text(TextSize::CaptionLarge)
                             .text_color(p.muted)
                             .child("scratch"),
                     )
@@ -907,7 +908,7 @@ impl MainView {
                     .child(div().flex_1())
                     .child(
                         div()
-                            .text_size(px(10.5))
+                            .ui_text(TextSize::CaptionLarge)
                             .text_color(p.muted)
                             .child(crate::keymap::hint("only on this Mac")),
                     ),
@@ -921,7 +922,7 @@ impl MainView {
                         .py(px(4.))
                         .min_w(px(180.))
                         .map(|d| crate::theme_ext::popover(d, theme))
-                        .text_size(px(12.5))
+                        .ui_text(TextSize::CalloutLarge)
                         .child(
                             crate::a11y::menu_item("notes.menu-new", "New notes page")
                                 .px(px(10.))
@@ -953,7 +954,7 @@ impl MainView {
             .px(px(14.))
             .py(px(6.))
             .rule_t(&p)
-            .text_size(px(11.))
+            .ui_text(TextSize::Small)
             .text_color(p.muted)
             .map(|d| {
                 if !selected {
@@ -1019,7 +1020,7 @@ impl MainView {
                     div()
                         .flex_1()
                         .min_w_0()
-                        .text_size(px(10.5))
+                        .ui_text(TextSize::CaptionLarge)
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(p.muted)
                         .child("NOTES"),

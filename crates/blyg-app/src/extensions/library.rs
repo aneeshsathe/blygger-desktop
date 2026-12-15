@@ -12,6 +12,7 @@
 //! as a new note. Frontmatter is kept as it was (the editor shows the body).
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use blyg_ext::LibraryRef;
 use blyg_ext::protocol::{
     LibraryDocument, LibraryEntry, LibraryListParams, LibraryReadParams, LibrarySearchParams,
@@ -817,7 +818,7 @@ impl MainView {
                 .border_1()
                 .border_color(if on { p.accent } else { p.edge() })
                 .when(on, |d| d.text_color(p.accent_text()))
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .cursor_pointer()
                 .hover(|s| s.bg(p.hover()))
                 .child(if lib.ext == super::NOTES {
@@ -893,7 +894,7 @@ impl MainView {
                     .when(!h.excerpt.trim().is_empty(), |d| {
                         d.child(
                             div()
-                                .text_size(px(11.5))
+                                .ui_text(TextSize::Label)
                                 .text_color(p.muted)
                                 .truncate()
                                 .child(h.excerpt.clone()),
@@ -901,7 +902,7 @@ impl MainView {
                     })
                     .child(
                         div()
-                            .text_size(px(10.5))
+                            .ui_text(TextSize::CaptionLarge)
                             .text_color(p.muted)
                             .truncate()
                             .child(format!("note · {from}quoted as text · {when}")),
@@ -939,7 +940,7 @@ impl MainView {
             .items_center()
             .map(|d| crate::theme_ext::chip(d, theme, active))
             .when(active, |d| d.bg(p.pick()))
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .cursor_pointer()
             .hover(|s| s.bg(p.hover()))
             .child(label)
@@ -1001,7 +1002,7 @@ impl MainView {
                 .flex()
                 .items_center()
                 .map(|d| crate::theme_ext::chip(d, theme, false))
-                .text_size(px(11.5))
+                .ui_text(TextSize::Label)
                 .text_color(p.ink)
                 .cursor_pointer()
                 .hover(|s| s.bg(p.hover()))
@@ -1020,7 +1021,7 @@ impl MainView {
                 .px(px(14.))
                 .py(px(6.))
                 .rule_t(&p)
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .text_color(p.muted)
                 .child(hint)
                 .into_any_element()
@@ -1062,14 +1063,14 @@ impl MainView {
                                 .flex_1()
                                 .min_w_0()
                                 .truncate()
-                                .text_size(px(13.))
+                                .ui_text(TextSize::Body)
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .child(note.title.clone()),
                         )
                         .when(dirty, |d| {
                             d.child(
                                 div()
-                                    .text_size(px(10.5))
+                                    .ui_text(TextSize::CaptionLarge)
                                     .text_color(p.muted)
                                     .child("edited"),
                             )
@@ -1105,7 +1106,7 @@ impl MainView {
                             .flex_wrap()
                             .items_center()
                             .gap(px(6.))
-                            .text_size(px(11.5))
+                            .ui_text(TextSize::Label)
                             .text_color(p.warn_text())
                             .child("Changed on disk since you opened it.")
                             .child(chip("lib-reload", "Reload".into()).on_click(
@@ -1123,7 +1124,7 @@ impl MainView {
                 .when(!stale && status.is_some(), |d| {
                     d.child(
                         div()
-                            .text_size(px(11.))
+                            .ui_text(TextSize::Small)
                             .text_color(p.muted)
                             .child(status.clone().unwrap_or_default()),
                     )
@@ -1205,7 +1206,7 @@ impl MainView {
                         .flex()
                         .items_center()
                         .gap(px(6.))
-                        .text_size(px(13.))
+                        .ui_text(TextSize::Body)
                         .child(
                             div()
                                 .flex_1()
@@ -1225,7 +1226,7 @@ impl MainView {
                         .id("lib.search-box")
                         .px(px(9.))
                         .py(px(4.))
-                        .text_size(px(12.5))
+                        .ui_text(TextSize::CalloutLarge)
                         .child(Input::new(&search)),
                 )
                 .into_any_element();
@@ -1246,7 +1247,7 @@ impl MainView {
                 )
                 .children(sub.filter(|s| !s.is_empty()).map(|s| {
                     div()
-                        .text_size(px(11.))
+                        .ui_text(TextSize::Small)
                         .text_color(p.muted)
                         .truncate()
                         .child(s)
@@ -1327,7 +1328,7 @@ impl MainView {
             .min_h_0()
             .overflow_y_scroll()
             .py(px(4.))
-            .text_size(px(12.5))
+            .ui_text(TextSize::CalloutLarge)
             .children(rows)
             .when(empty, |d| {
                 d.child(
@@ -1350,7 +1351,7 @@ impl MainView {
                 .px(px(14.))
                 .py(px(6.))
                 .rule_t(&p)
-                .text_size(px(11.))
+                .ui_text(TextSize::Small)
                 .text_color(p.warn_text())
                 .child(s)
                 .into_any_element(),
@@ -1369,7 +1370,7 @@ impl MainView {
             .items_center()
             .map(|d| crate::theme_ext::chip(d, &self.theme, active))
             .when(active, |d| d.bg(p.pick()))
-            .text_size(px(11.5))
+            .ui_text(TextSize::Label)
             .text_color(p.ink)
             .cursor_pointer()
             .hover(|s| s.bg(p.hover()))
@@ -1447,7 +1448,7 @@ impl MainView {
                         .flex()
                         .items_center()
                         .gap(px(6.))
-                        .text_size(px(10.5))
+                        .ui_text(TextSize::CaptionLarge)
                         .text_color(p.muted)
                         .child(div().flex_1().min_w_0().truncate().child(folder.clone()))
                         .child(
@@ -1481,7 +1482,7 @@ impl MainView {
             .pt(px(8.))
             .pb(px(8.))
             .rule_b(&p)
-            .text_size(px(13.))
+            .ui_text(TextSize::Body)
             .font_weight(FontWeight::SEMIBOLD)
             .child("Notes")
             .into_any_element();
@@ -1519,7 +1520,7 @@ impl MainView {
             .px(px(14.))
             .py(px(6.))
             .rule_t(&p)
-            .text_size(px(11.))
+            .ui_text(TextSize::Small)
             .text_color(p.muted)
             .child("Settings › Notes folders lists them too")
             .into_any_element();
@@ -1552,7 +1553,7 @@ fn message_body(p: &crate::theme::Palette, text: String, button: impl IntoElemen
         .flex_col()
         .items_start()
         .gap(px(10.))
-        .text_size(px(12.5))
+        .ui_text(TextSize::CalloutLarge)
         .child(div().text_color(p.muted).child(text))
         .child(button)
         .into_any_element()

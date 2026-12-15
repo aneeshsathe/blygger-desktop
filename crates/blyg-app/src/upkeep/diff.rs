@@ -3,6 +3,7 @@
 //! from the words the blyg keeps for each (`GET /items/{id}/versions/{v}`).
 //! What came in is shaded green, what went is struck through.
 
+use crate::type_scale::TextSize;
 use blyg_core::Version;
 
 use super::*;
@@ -121,7 +122,7 @@ impl MainView {
         let heading = div()
             .mb(px(8.))
             .font_family(self.chrome())
-            .text_size(px(12.))
+            .ui_text(TextSize::Callout)
             .text_color(p.muted)
             .child(format!("What changed from v{} to v{}", d.from, d.to));
         let content: AnyElement = match &d.runs {

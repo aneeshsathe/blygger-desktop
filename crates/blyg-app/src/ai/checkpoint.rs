@@ -10,6 +10,7 @@
 //! A child of `app::ai_view` (declared there), so it works on `MainView`.
 
 use crate::a11y::GrowHit as _;
+use crate::type_scale::{TextSize, UiText as _};
 use blyg_ai::{AiError, ProviderKind};
 use blyg_core::generate::Checkpoint;
 use blyg_core::{CoreError, LocalId};
@@ -380,7 +381,7 @@ impl MainView {
                 .flex()
                 .flex_col()
                 .gap(px(2.))
-                .text_size(px(12.))
+                .ui_text(TextSize::Callout)
                 .line_height(relative(1.4))
                 .child(
                     div()
@@ -494,7 +495,7 @@ impl SheetView for TkCheckpointSheet {
                 .flex()
                 .flex_col()
                 .gap(px(2.))
-                .text_size(px(12.))
+                .ui_text(TextSize::Callout)
                 .children(c.failed.iter().enumerate().map(|(i, f)| {
                     div()
                         .debug_selector(move || format!("tk-checkpoint-failed-{i}"))
@@ -518,7 +519,7 @@ impl SheetView for TkCheckpointSheet {
                 .child(kit.heading(heading(c)))
                 .child(
                     div()
-                        .text_size(px(12.))
+                        .ui_text(TextSize::Callout)
                         .text_color(p.muted)
                         .line_height(relative(1.45))
                         .child(hint(c)),
@@ -529,7 +530,7 @@ impl SheetView for TkCheckpointSheet {
                         .hit_tall(19.5)
                         .mt(px(7.5)) // 8, less what it grew
                         .cursor_pointer()
-                        .text_size(px(12.))
+                        .ui_text(TextSize::Callout)
                         .text_color(p.ink)
                         .hover(|s| s.text_color(p.accent_text()))
                         .child(if self.details {
