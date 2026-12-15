@@ -65,7 +65,7 @@ pub fn button(p: Palette, cx: &App) -> AnyElement {
                 .ui_text(TextSize::Callout)
                 .text_color(p.ink)
                 .when(open, |d| d.selected_over(&p, p.bar, p.sel))
-                .hover(|s| s.bg(p.sel))
+                .when(!open, |d| d.hover(|s| s.bg(p.hover())))
                 .cursor_pointer()
                 .child("Menu")
                 .on_click(|_, window, cx| set_open(!is_open(cx), window, cx)),
@@ -159,7 +159,7 @@ fn add_menu(
                         .justify_between()
                         .gap(px(12.))
                         .text_color(if disabled { p.muted } else { p.ink })
-                        .when(!disabled, |d| d.cursor_pointer().hover(|s| s.bg(p.sel)))
+                        .when(!disabled, |d| d.cursor_pointer().hover(|s| s.bg(p.hover())))
                         // A disabled item's click does nothing.
                         .on_click(move |_, window, cx| {
                             if disabled {

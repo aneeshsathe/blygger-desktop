@@ -727,7 +727,7 @@ impl MainView {
                 .rounded(px(6.))
                 .cursor_pointer()
                 .when(selected, |d| d.selected_on(&p, p.sel))
-                .hover(|d| d.bg(p.sel))
+                .when(!selected, |d| d.hover(|d| d.bg(p.hover())))
                 .child(avatar(e.avatar.as_deref(), &e.host, 26., &p))
                 .child(
                     div()
@@ -801,7 +801,7 @@ impl MainView {
                 .py(px(5.))
                 .rounded(px(6.))
                 .cursor_pointer()
-                .hover(|d| d.bg(p.sel))
+                .hover(|d| d.bg(p.hover()))
                 .child(kbd(k.into()))
                 .child(label)
         };

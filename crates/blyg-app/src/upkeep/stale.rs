@@ -798,7 +798,7 @@ impl MainView {
         .rounded(px(6.))
         .cursor_pointer()
         .when(selected, |d| d.selected_on(&p, p.sel))
-        .hover(|d| d.bg(p.sel))
+        .when(!selected, |d| d.hover(|d| d.bg(p.hover())))
         .on_click(cx.listener(move |this, _, _, cx| {
             if let Some(s) = this.stale_sheet() {
                 s.sel = i;

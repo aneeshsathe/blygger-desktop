@@ -537,7 +537,7 @@ impl MainView {
                             .rounded(px(self.theme.corner(6.)))
                             .cursor_pointer()
                             .when(on, |d| d.selected_on(&p, p.sel))
-                            .hover(|d| d.bg(p.sel))
+                            .when(!on, |d| d.hover(|d| d.bg(p.hover())))
                             .on_click(cx.listener(move |this, _, _, cx| this.slots_choose(i, cx)))
                             .child(
                                 div()
