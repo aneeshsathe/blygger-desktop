@@ -34,7 +34,8 @@
 // --menu reads the app's AXMenuBar (its menus are exposed without opening
 // them, so nothing is pressed). The Apple menu is macOS's and holds the
 // user's own data (Recent Items, the account name): only its title is read,
-// into "menus". Header: {"meta":true,"menu":true,"pid":…,
+// into "menus". The Services submenu lists the tools installed on this Mac:
+// its item is read, what's in it isn't. Header: {"meta":true,"menu":true,"pid":…,
 // "menus":["Burrow","File",…],"items":n,"capped":bool,"errors":n,
 // "error_codes":{…}}. Item lines: {"depth":d,"path":["File","New Draft"],
 // "role":…,"title":…,"identifier":…,"enabled":bool|null,"cmd_char":"N",
@@ -124,6 +125,10 @@ if menuMode {
   var items: [String] = []
   var menus: [String] = []
   var menuCapped = false
+  /// Is the item at `path` the Services submenu, whose contents macOS fills
+  /// from the installed apps? It's the app menu's only submenu, so every
+  /// submenu there is left closed: no title to match, in any language.
+  func filledByTheSystem(_ path: [String]) -> Bool { path.count == 2 && menus.count == 2 }
   func menuWalk(_ el: AXUIElement, _ path: [String], _ depth: Int) {
     for c in elements(el, kAXChildrenAttribute) {
       if items.count >= MAX_NODES {
@@ -156,6 +161,7 @@ if menuMode {
           "mark": string(c, kAXMenuItemMarkCharAttribute),
           "submenu": !children.isEmpty,
         ]))
+      if filledByTheSystem(path + [title]) { continue }
       if depth < MAX_DEPTH { menuWalk(c, path + [title], depth + 1) } else if !children.isEmpty {
         menuCapped = true
       }

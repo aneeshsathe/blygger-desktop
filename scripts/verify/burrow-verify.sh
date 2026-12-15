@@ -91,6 +91,10 @@ LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchSe
 PBS=/System/Library/CoreServices/pbs
 DEFAULTS=defaults
 LIBRARY="$HOME/Library"
+# Names the one live bundled run of the .verify ID (take_lock): a symlink to
+# its run dir, in this account's own temp dir whatever TMPDIR says, so runs
+# with different evidence dirs see each other.
+VERIFY_LOCK="$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || echo "${TMPDIR:-/tmp}/")burrow-verify$VERIFY_SUFFIX.lock"
 
 warn() { echo "burrow-verify: $*" >&2; }
 
@@ -246,14 +250,36 @@ sweep_bundles() {
   [[ -z "$live" ]] || die "refusing --bundle: $live is a live bundled run, and two would share the $VERIFY_SUFFIX ID; stop it first"
 }
 
+# Takes the .verify ID's lock for run dir $1, or refuses beside a live
+# bundled run. A lock whose run is gone (a crash, a killed script) is taken
+# over. Two launches taking over the same dead lock at the same moment could
+# both win; the sweep still keeps two runs in one evidence dir apart.
+take_lock() {
+  local held
+  ln -sn "$1" "$VERIFY_LOCK" 2>/dev/null && return 0
+  held="$(readlink "$VERIFY_LOCK")" || held=""
+  if [[ -n "$held" ]] && (load_run "$held" && [[ "$BUNDLED" == 1 ]] && ours) 2>/dev/null; then
+    die "refusing --bundle: $held is a live bundled run, and two would share the $VERIFY_SUFFIX ID; stop it first"
+  fi
+  rm -f "$VERIFY_LOCK"
+  ln -sn "$1" "$VERIFY_LOCK" 2>/dev/null || die "can't take $VERIFY_LOCK"
+}
+
+# Gives the lock back, if it is run dir $1's (resolved).
+drop_lock() {
+  if [[ "$(readlink "$VERIFY_LOCK" 2>/dev/null)" == "$1" ]]; then rm -f "$VERIFY_LOCK"; fi
+}
+
 # A bundled launch's run.env until its app starts: the launching shell's
 # PID, BUNDLED=1 and STARTING=1, so a concurrent sweep sees the run as live
 # while its bundle is built. stop never signals a STARTING run's PID (it is
-# the script, not the app). launch overwrites it with the app's.
+# the script, not the app). launch overwrites it with the app's, and removes
+# it when it fails before that.
 write_marker() {
   {
     echo "PID=$$"
     echo "BIN_STARTED=$(printf %q "$(ps -p $$ -o comm=)")"
+    echo "LSTART=$(printf %q "$(started_at $$)")"
     echo "BUNDLED=1"
     echo "STARTING=1"
   } >"$1/run.env"
@@ -330,7 +356,7 @@ load_run() {
   local run="${1:-}"
   [[ -n "$run" && -f "$run/run.env" ]] || die "not a run dir: '$run'"
   # A run dir from before --bundle has none of these.
-  SOURCE_BIN="" BUNDLE="" BUNDLED=0 VERIFY_ID="" STARTING=0
+  LSTART="" SOURCE_BIN="" BUNDLE="" BUNDLED=0 VERIFY_ID="" STARTING=0
   # shellcheck disable=SC1091,SC2153
   source "$run/run.env"
 }
@@ -374,12 +400,73 @@ is_bundled_run() { (load_run "$1" && [[ "$BUNDLED" == 1 ]]); }
 
 alive() { kill -0 "$1" 2>/dev/null; }
 
-# Is $PID still the binary this script started (not a recycled PID)?
+# When PID $1 started, the same text in every locale and time zone.
+started_at() { LC_ALL=C TZ=UTC ps -p "$1" -o lstart= 2>/dev/null | sed 's/ *$//'; }
+
+# Is $PID still the binary this script started (not a recycled PID)? By its
+# path and, when run.env has it, its start time.
 ours() {
-  alive "$PID" && [[ "$(ps -p "$PID" -o comm= 2>/dev/null)" == "$BIN_STARTED" ]]
+  alive "$PID" && [[ "$(ps -p "$PID" -o comm= 2>/dev/null)" == "$BIN_STARTED" ]] &&
+    [[ -z "$LSTART" || "$(started_at "$PID")" == "$LSTART" ]]
 }
 
-launch() {
+# May stop signal what run.env names? Only a debug build, or the binary in
+# a bundle inside the (resolved) run dir $1: never a shell, whatever
+# run.env says.
+may_signal() {
+  case "$BIN_STARTED" in
+    */debug/blygger) return 0 ;;
+    "${1:-/nonexistent}"/*.app/Contents/MacOS/"$(pkg BINARY_NAME)") return 0 ;;
+  esac
+  return 1
+}
+
+# The home folder's path in file $1, as ~: evidence gets shared.
+redact_home() {
+  python3 -c '
+import os, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    b = f.read()
+home = os.environ["HOME"].rstrip("/")
+if home:
+    b = b.replace(os.path.realpath(home).encode(), b"~").replace(home.encode(), b"~")
+with open(p, "wb") as f:
+    f.write(b)
+' "$1"
+}
+
+# What a launch that didn't finish leaves behind, cleaned up from its EXIT
+# trap. Once the app has started, stop does it (and keeps the evidence).
+# Before that there is no evidence: the bundle, the lock and the run dir
+# with its marker go.
+abandon_launch() {
+  local run="$1" started="$2" app
+  [[ -n "$run" ]] || return 0
+  if ((started)); then
+    (stop "$run") >/dev/null 2>&1 || warn "couldn't stop $run"
+    return 0
+  fi
+  for app in "$run"/*.app; do
+    [[ ! -d "$app" ]] || drop_bundle "$app"
+  done
+  drop_lock "$run"
+  rm -rf "$run"
+}
+
+# A subshell, so its traps are its own: whichever way it ends early (a
+# refusal, a timeout, Ctrl-C, a TERM), nothing of the run is left live.
+# Prints the run dir.
+launch() (
+  run="" started=0 finished=0
+  trap '((finished)) || abandon_launch "$run" "$started"' EXIT
+  trap 'exit 130' INT TERM
+  start_run "$@"
+  finished=1
+)
+
+# launch's steps. Sets its run and started.
+start_run() {
   local bundle=0 register=0
   while [[ "${1:-}" == -* ]]; do
     case "$1" in
@@ -404,14 +491,14 @@ launch() {
   # and a bundle's LSEnvironment, where a relative one means nothing.
   mkdir -p "$OUT"
   OUT="$(real_dir "$OUT")" || die "no evidence dir $OUT"
-  local run
   run="$OUT/$(date +%Y%m%d-%H%M%S)-$scene"
   mkdir -p "$run/data" "$run/config" "$run/shots"
   if ((bundle)); then
     # Live from now on to any other launch's sweep; then sweep again, past
     # the window between the first sweep and this marker.
     write_marker "$run"
-    (sweep_bundles "$run") || { rm -rf "$run"; die "not launching beside another bundled run (above)"; }
+    (sweep_bundles "$run") || die "not launching beside another bundled run (above)"
+    (take_lock "$run") || die "not launching beside another bundled run (above)"
   fi
   if [[ -n "${BURROW_VERIFY_CONFIG:-}" ]]; then
     check_config "$BURROW_VERIFY_CONFIG"
@@ -427,14 +514,19 @@ launch() {
     exe="$app/Contents/MacOS/$(pkg BINARY_NAME)"
     # Evidence of what the system was told, kept after stop deletes the bundle.
     cp "$app/Contents/Info.plist" "$run/bundle-Info.plist"
+    redact_home "$run/bundle-Info.plist" || die "can't take the home folder out of $run/bundle-Info.plist"
     if ((register)); then
       # Quiet: launch's stdout is the run dir.
-      "$LSREGISTER" -f "$app" >/dev/null 2>&1 || { drop_bundle "$app"; die "lsregister refused $app"; }
+      "$LSREGISTER" -f "$app" >/dev/null 2>&1 || die "lsregister refused $app"
     fi
   fi
   local -a forced=()
   local line
   while IFS= read -r line; do forced+=("$line"); done < <(forced_env "$run")
+  # A signal from here until run.env names the app waits for it: the trap
+  # must know what to stop.
+  local pending=0
+  trap 'pending=1' INT TERM
   env -u BLYGGER_TEST_TOKEN \
     "${forced[@]}" \
     BLYGGER_DEMO="$scene" \
@@ -444,6 +536,7 @@ launch() {
   {
     echo "PID=$pid"
     echo "BIN_STARTED=$(printf %q "$exe")"
+    echo "LSTART=$(printf %q "$(started_at "$pid")")"
     echo "SOURCE_BIN=$(printf %q "$BIN")"
     echo "BUNDLE=$(printf %q "$app")"
     echo "BUNDLED=$bundle"
@@ -453,19 +546,21 @@ launch() {
     echo "STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     printf 'EXTRA=%q\n' "$*"
   } >"$run/run.env"
+  started=1
+  trap 'exit 130' INT TERM
+  ((pending == 0)) || exit 130
   # Readiness: the scene has played every step (demo.rs prints the line),
   # and the app owns an on-screen window.
   local deadline=$((SECONDS + WAIT))
   until grep -q "blygger: demo $scene ready" "$run/app.log"; do
-    # stop as well: it unregisters and deletes a bundle, if this run made one.
-    alive "$pid" || { tail -20 "$run/app.log" >&2; stop "$run" >/dev/null; die "the app exited before '$scene' was ready ($run)"; }
-    ((SECONDS < deadline)) || { stop "$run" >/dev/null; die "'$scene' not ready after ${WAIT}s ($run/app.log)"; }
+    alive "$pid" || { tail -20 "$run/app.log" >&2; die "the app exited before '$scene' was ready ($run)"; }
+    ((SECONDS < deadline)) || die "'$scene' not ready after ${WAIT}s ($run/app.log)"
     sleep 0.25
   done
   local w
   w="$(winid_bin)" || die "can't build the window lister"
   until [[ -n "$("$w" "$pid")" ]]; do
-    ((SECONDS < deadline)) || { stop "$run" >/dev/null; die "no window after ${WAIT}s"; }
+    ((SECONDS < deadline)) || die "no window after ${WAIT}s"
     sleep 0.25
   done
   sleep "$HOLD"
@@ -539,34 +634,118 @@ ax() {
 # key equivalents, marks, enabled state; nothing is opened or pressed), for
 # HIG plan 04's menu checks. Writes menu.jsonl and menu.txt into the run
 # dir. Needs the same Accessibility grant as ax. Exit 0, or 2 when there's
-# no menu bar to read or the read can't be trusted.
+# no menu bar to read or the read can't be trusted, or 3 when the dump held
+# something personal (it is deleted).
 menu() {
   load_run "${1:-}"
-  local run="$1" d status=0
+  local run="$1" d
   check_run "$run"
   d="$(swift_bin axdump)" || die "can't build the AX dumper"
   ours || die "pid $PID isn't the app this run started"
   "$d" --trusted || die "this terminal has no Accessibility grant (System Settings › Privacy & Security › Accessibility); the menu step only reads, but macOS asks for the grant to read at all"
-  "$d" --menu "$PID" >"$run/menu.jsonl" || die "axdump --menu failed on pid $PID"
-  ours || die "pid $PID stopped being the app during the dump; $run/menu.jsonl is not evidence"
-  own_menus_only "$run/menu.jsonl"
+  take_menu_dump "$run" "$d" --menu "$PID"
+}
+
+# Runs the dumper ($2...) and puts its output in run dir $1 as menu.jsonl,
+# with menu.txt, only once it has passed the checks below: until then it is
+# a hidden file that goes whichever way this ends. A subshell, for its traps.
+take_menu_dump() (
+  run="$1" status=0
+  shift
+  new="$run/.menu.$$"
+  trap 'rm -f "$new"' EXIT
+  trap 'exit 130' INT TERM
+  rm -f "$run/menu.jsonl" "$run/menu.txt"
+  "$@" >"$new" || die "axdump --menu failed on pid $PID"
+  ours || die "pid $PID stopped being the app during the dump: no evidence kept"
+  own_menus_only "$new"
+  no_personal_names "$new"
+  mv "$new" "$run/menu.jsonl"
   menu_text "$run/menu.jsonl" >"$run/menu.txt" || status=$?
   cat "$run/menu.txt"
   echo "menu: dump in $run/menu.jsonl"
-  ((status == 0)) || exit "$status"
+  exit "$status"
+)
+
+# Deletes dump $1 and exits 3: it holds the user's own data ($2 says what
+# kind, never the text itself).
+private_dump() {
+  rm -f "$1"
+  warn "deleted the menu dump: $2"
+  exit 3
 }
 
 # A menu dump holds the app's menus only. The bar's first menu is macOS's
-# Apple menu, with the user's recent documents and account name: axdump never
-# reads into it, and a dump that did is deleted here, before it is evidence.
+# Apple menu, with the user's recent documents and account name, and the app
+# menu's submenu is Services, with the tools this Mac has: axdump never
+# reads into either, and a dump that did is deleted, before it is evidence.
 own_menus_only() {
-  python3 - "$1" <<'PY' || { rm -f "$1"; die "deleted $1: it read into the Apple menu, which holds the user's own data"; }
+  python3 - "$1" <<'PY' || private_dump "$1" "it can't be read, or it goes into the Apple menu or Services, which hold the user's own data"
 import json, sys
 
 rows = [json.loads(l) for l in open(sys.argv[1], encoding="utf-8") if l.strip()]
 bar = (rows[0].get("menus") or []) if rows else []
-sys.exit(1 if bar and any(r.get("path", [None])[0] == bar[0] for r in rows[1:]) else 0)
+
+
+def private(path):
+    return path[:1] == bar[:1] or (len(path) > 2 and path[:1] == bar[1:2])
+
+
+sys.exit(1 if bar and any(private(r.get("path") or []) for r in rows[1:]) else 0)
 PY
+}
+
+# This account's full and short names and this Mac's names, one per line.
+# Asked for at run time; never written anywhere.
+personal_names() {
+  id -F 2>/dev/null || true
+  id -un
+  scutil --get ComputerName 2>/dev/null || true
+  scutil --get LocalHostName 2>/dev/null || true
+}
+
+# Prints how many rows of dump $1 hold any of $NAMES (one per line; case
+# and the kind of apostrophe don't matter). Exit 1 when some do, 2 when
+# there are no names to look for.
+rows_with_names() {
+  python3 - "$1" <<'PY'
+import json, os, sys, unicodedata
+
+
+def plain(s):
+    return unicodedata.normalize("NFKC", s).replace("\u2019", "'").casefold()
+
+
+def texts(v):
+    if isinstance(v, str):
+        yield plain(v)
+    elif isinstance(v, (list, dict)):
+        for x in v if isinstance(v, list) else v.values():
+            yield from texts(x)
+
+
+names = [plain(n.strip()) for n in os.environ["NAMES"].splitlines() if n.strip()]
+if not names:
+    sys.exit(2)
+rows = [json.loads(l) for l in open(sys.argv[1], encoding="utf-8") if l.strip()]
+hits = sum(any(n in t for t in texts(r) for n in names) for r in rows)
+print(hits)
+sys.exit(1 if hits else 0)
+PY
+}
+
+# Deletes a menu dump with any of personal_names in its text, saying how
+# many rows, not what. The names go through the environment: an argument
+# shows in ps.
+no_personal_names() {
+  local names code=0 hits
+  names="$(personal_names)" || names=""
+  hits="$(NAMES="$names" rows_with_names "$1")" || code=$?
+  case "$code" in
+    0) ;;
+    1) private_dump "$1" "${hits:-some} of its rows hold the account's or this Mac's name" ;;
+    *) private_dump "$1" "can't read the names to check it against" ;;
+  esac
 }
 
 # menu.jsonl as an indented outline: one line per item, its key (⌃⌥⇧⌘ and
@@ -635,8 +814,7 @@ ax_all() {
   local scene code worst=0 pass=0 fail=0 other=0
   local -a list
   # Ctrl-C (or a TERM) stops the app this loop started, by its PID, through
-  # stop; an app still inside launch is stopped by launch's own deadline
-  # only, so interrupt between scenes where you can.
+  # stop; one still inside launch is stopped by launch's own traps.
   ax_all_run=""
   trap 'if [[ -n "$ax_all_run" ]]; then stop "$ax_all_run" >/dev/null 2>&1; fi; echo "ax-all: interrupted" >&2; exit 130' INT TERM
   if (($#)); then list=("$@"); else
@@ -695,17 +873,22 @@ shot() {
 stop() {
   load_run "${1:-}"
   local run="$1" out real app bundled="$BUNDLED"
+  real="$(real_dir "$run")" || real=""
   if [[ "$STARTING" != 1 ]] && ours; then
-    kill "$PID"
-    local deadline=$((SECONDS + 10))
-    while alive "$PID" && ((SECONDS < deadline)); do sleep 0.2; done
-    alive "$PID" && kill -9 "$PID"
+    if may_signal "$real"; then
+      kill "$PID"
+      local deadline=$((SECONDS + 10))
+      while ours && ((SECONDS < deadline)); do sleep 0.2; done
+      # Asked again: the PID may have gone to another process meanwhile.
+      if ours; then kill -9 "$PID"; fi
+    else
+      warn "not signalling pid $PID: $BIN_STARTED isn't a build this script starts"
+    fi
   fi
   # The bundles are whatever .app the run dir holds (not what run.env
   # says), and only in a run dir under the evidence dir. Each step warns
   # and goes on: a half-done stop leaves a registered debug app behind.
   out="$(real_dir "$OUT")" || out=""
-  real="$(real_dir "$run")" || real=""
   if [[ -n "$out" && -n "$real" && "$real" == "$out"/* ]]; then
     for app in "$real"/*.app; do
       [[ -d "$app" ]] || continue
@@ -720,6 +903,7 @@ stop() {
     # so Services are always refreshed after it goes.
     "$PBS" -update >/dev/null 2>&1 || warn "pbs -update failed"
     forget_verify_id
+    drop_lock "$real"
   fi
   # The throwaway data goes; the evidence (app.log, shots/, run.env) stays.
   rm -rf "$run/data" "$run/config"
@@ -749,18 +933,22 @@ run_interrupted() {
 }
 
 run_all() {
-  local run status=0
-  run="$(launch "$@")"
-  # Ctrl-C (or a TERM) from here on still stops the app and drops its bundle.
-  run_all_run="$run"
+  local run status=0 code=0
+  # Ctrl-C (or a TERM) stops the app and drops its bundle: in launch by its
+  # own traps, from then on by this one.
   trap run_interrupted INT TERM
+  run_all_run="$(launch "$@")"
+  run="$run_all_run"
   # Subshells: a refusal in doctor or shot (die exits) must still reach stop,
   # or the app is left on screen holding the screen lock.
   (doctor "$run") || status=$?
   # A bundled run is for its menus and Info.plist: dump the menu bar too.
   # Without the Accessibility grant that's a note, not a failure.
   if is_bundled_run "$run"; then
-    (menu "$run") || warn "no menu dump (see above)"
+    (menu "$run") || code=$?
+    ((code == 0)) || warn "no menu dump (see above)"
+    # But a dump that held something personal does fail the run.
+    ((code != 3)) || status=3
   fi
   (shot "$run") || status=$?
   stop "$run"
@@ -1026,7 +1214,7 @@ menu_privacy_selftest() {
     else echo "ok: the refusal doesn't print $what"; fi
   done <<'EOF'
 the account's full name|Log Out ADA EXAMPLE…
-the account's short name|Open /Users/adaex/notes
+the account's short name|Open Notes of adaex
 the computer's name|Send to Ada's Test Mac
 EOF
   said "a menu dump when no name can be read to check it against" "can't read" \
@@ -1299,16 +1487,29 @@ pid_selftest() {
 }
 
 # A bundled launch that fails or is interrupted cleans up after itself: no
-# marker, no bundle, no app. No Burrow starts here: the "app" is a copy of
-# bash reading a few lines from BASH_ENV.
+# marker, no bundle, no app. No Burrow starts here: the "app" is a few lines
+# of C that say the scene is ready and sleep (macOS kills a copied /bin tool).
 launch_failure_selftest() {
-  local lout="$dir/launches" fake="$dir/fakeapp.sh"
+  local lout="$dir/launches" fake="$dir/fakeapp"
   mkdir -p "$lout"
-  cat >"$fake" <<EOF
-echo \$\$ >"$dir/fake.pid"
-echo "blygger: demo tb-main ready"
-while :; do sleep 0.2; done
+  cat >"$fake.c" <<'EOF'
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+int main(void) {
+  FILE *f = fopen(getenv("FAKE_PID"), "w");
+  fprintf(f, "%d\n", getpid());
+  fclose(f);
+  puts("blygger: demo tb-main ready");
+  fflush(stdout);
+  sleep(60);
+}
 EOF
+  if ! cc -o "$fake" "$fake.c" 2>"$dir/err"; then
+    echo "FAIL: can't build the stand-in app: $(cat "$dir/err")"
+    fails=$((fails + 1))
+    return 0
+  fi
   stub() { # the launch under test, off the real system and screen
     OUT="$lout" LSREGISTER=true PBS=true DEFAULTS=true LIBRARY="$dir/lib" VERIFY_LOCK="$dir/lock" HOLD=0 WAIT=10
     check_unlocked() { :; }
@@ -1318,7 +1519,7 @@ EOF
     make_bundle() {
       local a="$1/Burrow Verify.app"
       mkdir -p "$a/Contents/MacOS"
-      cp /bin/bash "$a/Contents/MacOS/blygger"
+      cp "$fake" "$a/Contents/MacOS/blygger"
       : >"$a/Contents/Info.plist"
       echo "$a"
     }
@@ -1331,7 +1532,7 @@ EOF
     check_config() { sh -c 'kill -TERM $PPID'; command sleep 0.2; }
     launch --bundle tb-main
   }
-  no_lister() { stub; fake_bundle; winid_bin() { return 1; }; launch --bundle tb-main "BASH_ENV=$fake"; }
+  no_lister() { stub; fake_bundle; winid_bin() { return 1; }; launch --bundle tb-main "FAKE_PID=$dir/fake.pid"; }
   late_int() {
     stub
     fake_bundle
@@ -1344,7 +1545,7 @@ EOF
       fi
       command sleep 0.2
     }
-    launch --bundle tb-main "BASH_ENV=$fake"
+    launch --bundle tb-main "FAKE_PID=$dir/fake.pid"
   }
   cleaned() { # what, whether a fake app must have run, command
     local what="$1" app="$2" pid="" left

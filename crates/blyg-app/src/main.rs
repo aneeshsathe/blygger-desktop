@@ -153,7 +153,9 @@ fn main() -> ExitCode {
             action,
             platform::main_bundle_id().as_deref(),
             flags.fake.on,
-            flags.data_dir_override,
+            // Not whether they're set: an empty one means the real place.
+            blyg_core::config::paths::own_data_dir(),
+            blyg_core::config::paths::own_config(),
         ) {
             eprintln!("blygger: {e}");
             return ExitCode::from(2);

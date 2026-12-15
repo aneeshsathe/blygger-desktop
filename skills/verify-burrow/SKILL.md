@@ -113,7 +113,8 @@ its name is `Burrow Verify`: the script refuses the real ID, so
 LaunchServices, preferences and saved window state never mix with the
 installed app's. The same refusals hold (a debug build only, fake mode and the throwaway data
 dir and config forced), and `<run dir>/bundle-Info.plist` keeps what the
-system was told.
+system was told, with `~` for your home folder. Other evidence (`run.env`,
+`app.log`) may hold full paths: read it before sharing it.
 
 The bundle stays fake when the script isn't the one starting it.
 LaunchServices can start it by itself: a Services pick, a Dock recent, reopen
@@ -122,12 +123,14 @@ config and Keychain service are then the real app's, since they're constants.
 So its Info.plist carries an `LSEnvironment` with the same variables `launch`
 forces (`BLYGGER_FAKE=1`, the run's own data, config and extensions dirs, no
 updates, no activation), and the app refuses to start from a bundle whose ID
-ends `.verify` without fake mode and its own data dir. It refuses every
-`+action` there too, except `--version`, `+help` and `+scenes`, which read no
-config or data (`platform::verify_bundle_refusal_for`). The paths in
+ends `.verify` without fake mode, its own data dir and its own config (an
+empty variable, or the default data dir by name, doesn't count). It refuses every
+`+action` there too, except `--version`, `+help`, `+scenes` and `+ext`, which
+read no config or data (`platform::verify_bundle_refusal_for`). `+ext <name>`
+is how the app starts a bundled extension, with every `BLYGGER_*` scrubbed. The paths in
 `LSEnvironment` are absolute: a bundled launch resolves the evidence dir
 first. Only one bundled run lives at a time, since they'd share the
-`.verify` ID. `launch --bundle` refuses while another is live under
+`.verify` ID; a lock in the account's temp dir holds that across evidence dirs. `launch --bundle` refuses while another is live under
 `BURROW_VERIFY_OUT`, counting one still building its bundle (its `run.env`
 is a marker until the app starts). It first unregisters and deletes the
 bundles of runs whose app is gone.
@@ -146,6 +149,11 @@ checks. For the run, other apps' Services menus then show "Capture in Burrow
 Verify", and a scheme the bundle declares may route to it rather than the
 installed app.
 
+A `launch` that fails or is interrupted cleans up after itself: before the
+app starts its run dir goes, after that it is stopped and the evidence kept.
+`stop` signals a PID only if it is still the process the run started (path and
+start time) and that is a debug build or the run's own bundle.
+
 `stop` (and Ctrl-C during `run`) cleans up whatever `.app` the run dir holds,
 not what `run.env` names, and only under `BURROW_VERIFY_OUT`. It unregisters
 it (`lsregister -u`), deletes it, refreshes Services (`pbs -update`), and drops
@@ -158,7 +166,10 @@ titles, key equivalents and glyph keys such as ↩ ⌫ arrows and F-keys, check
 marks, enabled state; it opens and presses nothing) into
 `<run dir>/menu.jsonl`, with an outline in `<run dir>/menu.txt`. It never
 reads into the Apple menu, which is macOS's and holds your recent documents
-and account name; a dump that did is deleted and the step fails. The enabled
+and account name, nor into the Services submenu, which lists the tools on this
+Mac (its title is kept). A dump that did, or that holds the account's or the
+Mac's name anywhere, is deleted and the step exits 3, which fails
+`run --bundle` too; it says how many rows, never the text. The enabled
 state is AppKit's last validation, which runs when a menu opens, so a menu
 nobody opened may show it stale. `menu` needs the Accessibility grant, as `ax`
 does, and works on a bundled or bare run. `run --bundle` includes it (a

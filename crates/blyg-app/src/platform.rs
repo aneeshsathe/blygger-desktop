@@ -35,6 +35,7 @@ pub fn verify_bundle_refusal(
     bundle_id: Option<&str>,
     fake: bool,
     own_data_dir: bool,
+    own_config: bool,
 ) -> Option<String> {
     let id = bundle_id.filter(|id| id.ends_with(VERIFY_SUFFIX))?;
     let mut missing = Vec::new();
@@ -42,7 +43,10 @@ pub fn verify_bundle_refusal(
         missing.push("BLYGGER_FAKE=1");
     }
     if !own_data_dir {
-        missing.push("BLYGGER_DATA_DIR");
+        missing.push("its own BLYGGER_DATA_DIR");
+    }
+    if !own_config {
+        missing.push("its own BLYGGER_CONFIG");
     }
     (!missing.is_empty()).then(|| {
         format!(
@@ -54,14 +58,17 @@ pub fn verify_bundle_refusal(
 }
 
 /// The `+actions` a `.verify` bundle runs even without fake mode: they read
-/// no config, data or Keychain.
-const VERIFY_HARMLESS_ACTIONS: &[&str] = &["+version", "+help", "+scenes"];
+/// no config, data or Keychain. `+ext <name>` serves a bundled extension:
+/// the app starts it as this executable with every `BLYGGER_*` scrubbed, so
+/// it never has them. An extension opens only what the app that started it
+/// hands over (markdown-notes: the folders in its settings, if granted).
+const VERIFY_HARMLESS_ACTIONS: &[&str] = &["+version", "+help", "+scenes", "+ext"];
 
 /// [`verify_bundle_refusal`] for a whole command line: `action` is the
 /// `+action` it routes to (`--version` is `+version`), or `None` for an app
 /// start. An action reads the real config and data as an app start does, so
-/// from a `.verify` bundle without fake mode and its own data dir only the
-/// harmless ones run.
+/// from a `.verify` bundle without fake mode and its own data dir and config
+/// only the harmless ones run.
 #[cfg_attr(
     all(not(target_os = "macos"), not(test)),
     expect(dead_code, reason = "the macOS app uses it, and tests")
@@ -71,11 +78,12 @@ pub fn verify_bundle_refusal_for(
     bundle_id: Option<&str>,
     fake: bool,
     own_data_dir: bool,
+    own_config: bool,
 ) -> Option<String> {
     if action.is_some_and(|a| VERIFY_HARMLESS_ACTIONS.contains(&a)) {
         return None;
     }
-    let why = verify_bundle_refusal(bundle_id, fake, own_data_dir)?;
+    let why = verify_bundle_refusal(bundle_id, fake, own_data_dir, own_config)?;
     Some(match action {
         Some(a) => format!("{a}: {why}"),
         None => why,
