@@ -542,6 +542,8 @@ struct El {
     linked: bool,
     /// A `<details>`' number, until its summary is met.
     nth: Option<usize>,
+    /// Where an open `<details>` was said, until its summary is met.
+    at: Option<usize>,
     /// What it adds to `hidden` while it's open: 1 for a closed
     /// `<details>`, -1 for that one's summary.
     hides: isize,
@@ -693,18 +695,32 @@ fn own_poster(figure: Option<&El>, attrs: &HashMap<String, String>, inside: &str
                 && rest.starts_with("</a>"))
 }
 
-/// What `page` (the Reader's whole document, as it is loaded) says, with
-/// each link as the event a click on it sends. `base`: the page's
-/// `<base href>`. `open_now`: which `<details>` are open now, in order; those
-/// past its end are as the page was written.
-pub fn article(page: &str, base: Option<&str>, open_now: &[bool]) -> Article {
-    let Some(start) = content_at(page) else {
-        return Article::default();
-    };
-    let mut html = &page[start..];
-    let thread = page[..start]
-        .rfind("<article class=\"")
-        .is_some_and(|at| page[at..start].contains("\"thread"));
+/// The post in the Reader's page: what [`article`] reads. The rest of the
+/// page (its styles and scripts) is many times a short post's size.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Content {
+    html: String,
+    /// Its first paragraph is drawn as its title.
+    thread: bool,
+}
+
+/// The post in `page`, the Reader's whole document as it is loaded.
+pub fn content(page: &str) -> Option<Content> {
+    let start = content_at(page)?;
+    let article = page[..start].rfind("<article class=\"")?;
+    let html = &page[start..];
+    Some(Content {
+        html: html[..html.rfind("</article>").unwrap_or(html.len())].to_string(),
+        thread: page[article..start].contains("\"thread"),
+    })
+}
+
+/// What `post` says, with each link as the event a click on it sends.
+/// `base`: the page's `<base href>`. `open_now`: which `<details>` are
+/// open now, in order; those past its end are as the page was written.
+pub fn article(post: &Content, base: Option<&str>, open_now: &[bool]) -> Article {
+    let (page, thread) = (post.html.as_str(), post.thread);
+    let mut html = page;
     let base = base.and_then(|b| url::Url::parse(b).ok());
     let mut r = Reading::default();
     let mut blocks = 0usize;
@@ -809,6 +825,7 @@ pub fn article(page: &str, base: Option<&str>, open_now: &[bool]) -> Article {
                     name,
                     linked,
                     nth: None,
+                    at: None,
                     hides: 0,
                 };
                 match el.name.as_str() {
@@ -819,6 +836,11 @@ pub fn article(page: &str, base: Option<&str>, open_now: &[bool]) -> Article {
                         details.push(shown);
                         el.nth = Some(i);
                         el.hides = isize::from(!shown);
+                        // Said first, as it's drawn; a summary says it better.
+                        if shown {
+                            el.at = Some(r.out.len());
+                            r.say(Node::Details(NO_SUMMARY.into(), i, true));
+                        }
                     }
                     // Only a `<details>`' first is its summary.
                     "summary" => {
@@ -826,6 +848,12 @@ pub fn article(page: &str, base: Option<&str>, open_now: &[bool]) -> Article {
                             && let Some(i) = d.nth.take()
                         {
                             el.hides = -d.hides;
+                            if let Some(at) = d.at.take()
+                                && matches!(r.out.get(at), Some(s)
+                                    if matches!(s.node, Node::Details(_, n, _) if n == i))
+                            {
+                                r.out.remove(at);
+                            }
                             r.summary = Some((i, d.hides == 0));
                         }
                     }

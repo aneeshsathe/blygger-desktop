@@ -31,6 +31,7 @@ use super::stream_vm::{self, ReadMode, ReadTracker};
 use super::vm::{self, Key};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
+use crate::ax_reveal;
 use crate::post_ax::{self, Node, Run};
 use crate::theme::Rule; // --- themes --- dividers
 
@@ -267,6 +268,9 @@ pub(crate) struct Drawn {
     said: usize,
     /// What the next text starts with: "• ", "Quote: ".
     lead: String,
+    /// The list's row it is in, which its text scrolls. `None`: the pane
+    /// beside the editor, which isn't a list.
+    pub(crate) row: Option<ax_reveal::Row>,
 }
 
 impl Drawn {
@@ -660,6 +664,10 @@ impl MainView {
         let held = self.reading.rows.len();
         let count = self.reading.shown.len();
         let font = body_font.clone();
+        let on = self.studio.reader.ax.on; // --- a11y ---
+        let tall = on
+            .then(|| ax_reveal::tall(&self.reading.stream.list))
+            .unwrap_or_default();
         let column = div()
             .id("stream-column")
             .flex_1()
@@ -699,7 +707,8 @@ impl MainView {
                             list(
                                 self.reading.stream.list.clone(),
                                 cx.processor(move |this, ix: usize, _, cx| {
-                                    this.render_stream_post(ix, count, &font, cx)
+                                    let tall = tall.contains(&ix);
+                                    this.render_stream_post(ix, count, tall, &font, cx)
                                 }),
                             )
                             .flex_1()
@@ -752,6 +761,7 @@ impl MainView {
         &self,
         ix: usize,
         count: usize,
+        tall: bool,
         body_font: &SharedString,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -836,6 +846,10 @@ impl MainView {
 
         let blocks = self.reading.stream.blocks_of(r);
         let mut drawn = self.drawn("stream", r);
+        let ax_row = drawn
+            .on
+            .then(|| ax_reveal::Row::new(&self.reading.stream.list, ix));
+        drawn.row = ax_row.clone();
         let body: Vec<AnyElement> = if tombstone && r.pinned_version_retained.is_none() {
             const GONE: &str = "Withdrawn by the author";
             let el = div().italic().text_color(p.muted).child(GONE);
@@ -901,6 +915,7 @@ impl MainView {
         };
 
         let k_click = key.clone();
+        let end = ax_row.clone().filter(|_| tall);
         // --- a11y --- a row named by its post, where it is; the selected
         // one is the keyboard's (HIG 01:A3).
         // --- a11y images --- the unread dot's meaning starts the name (A8).
@@ -993,7 +1008,8 @@ impl MainView {
                 .children(self.render_burst_parts(r, false, cx))
                 .when(selected, |d| d.child(self.render_stream_actions(r, cx))),
         )
-        .into_any_element()
+        .children(ax_row.map(|row| row.mark()))
+        .map(|row| self.with_end(row, end, &drawn.root, cx))
     }
 
     /// "↳ stub of …" / "⑂ forked from …" under the byline.
@@ -1484,6 +1500,7 @@ impl MainView {
             root: format!("{pane}-{}-{}", post.origin, post.remote_id),
             said: 0,
             lead: String::new(),
+            row: None,
         }
     }
 
@@ -1496,7 +1513,7 @@ impl MainView {
         cx: &Context<Self>,
     ) -> Vec<AnyElement> {
         let first = drawn.said;
-        if !drawn.on || first >= post_ax::MAX_SAID {
+        if nodes.is_empty() || !drawn.on || first >= post_ax::MAX_SAID {
             return Vec::new();
         }
         let mut nodes = nodes;
@@ -1506,23 +1523,59 @@ impl MainView {
         }
         drawn.said += nodes.len();
         let root = drawn.root.as_str();
-        nodes
-            .into_iter()
-            .enumerate()
-            .map(|(i, node)| {
-                let id = crate::a11y::keyed("reading.text", format_args!("{root}-{}", first + i));
-                let el = post_ax::element(id, &node).inset_0();
-                match node {
-                    // Plain: the keys a screen reader is driven with (⌃⌥)
-                    // aren't a click's modifiers.
-                    Node::Link(_, to) => on_ax(el, Action::Click, cx, move |this, window, cx| {
-                        this.stream_follow(to.clone(), false, window, cx)
-                    })
-                    .into_any_element(),
-                    _ => el.into_any_element(),
-                }
-            })
-            .collect()
+        let of = nodes.len();
+        let block = drawn.row.as_ref().map(ax_reveal::Text::new);
+        let mark = block.as_ref().map(|b| b.mark().into_any_element());
+        let nodes = nodes.into_iter().enumerate().map(|(i, node)| {
+            let id = crate::a11y::keyed("reading.text", format_args!("{root}-{}", first + i));
+            let el = post_ax::element(id, &node).inset_0();
+            let el = match block.clone() {
+                Some(block) => on_ax(el, Action::ScrollIntoView, cx, move |_, _, cx| {
+                    block.show(i, of);
+                    cx.notify();
+                }),
+                None => el,
+            };
+            match node {
+                // Plain: the keys a screen reader is driven with (⌃⌥)
+                // aren't a click's modifiers.
+                Node::Link(_, to) => on_ax(el, Action::Click, cx, move |this, window, cx| {
+                    this.stream_follow(to.clone(), false, window, cx)
+                })
+                .into_any_element(),
+                _ => el.into_any_element(),
+            }
+        });
+        mark.into_iter().chain(nodes).collect()
+    }
+
+    /// --- a11y --- `row`, and after it, when it is `tall`, the stop that
+    /// shows its foot and the next row (`ax_reveal`).
+    pub(super) fn with_end(
+        &self,
+        row: impl IntoElement,
+        tall: Option<ax_reveal::Row>,
+        root: &str,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let Some(at) = tall else {
+            return row.into_any_element();
+        };
+        let id = crate::a11y::keyed("reading.text", format_args!("{root}-end"));
+        let end = post_ax::element(id, &Node::<()>::Text(ax_reveal::END.into()))
+            .bottom_0()
+            .left_0()
+            .w_full()
+            .h(px(ax_reveal::PEEK));
+        div()
+            .relative()
+            .w_full()
+            .child(row)
+            .child(on_ax(end, Action::ScrollIntoView, cx, move |_, _, cx| {
+                at.end();
+                cx.notify();
+            }))
+            .into_any_element()
     }
 
     /// --- a11y --- `el`, which draws what `nodes` say.

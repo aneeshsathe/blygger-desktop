@@ -2,12 +2,17 @@
 //! each link as the event a click on it sends (and none a click would
 //! refuse), and where the page says its blocks are.
 
-use super::post_ax::*;
+use super::post_ax::{article as article_of, *};
 use crate::app::studio::reader::{Body, Doc, Scope, reader_page};
 use crate::app::studio::webview::{SurfaceEvent, parse_ipc};
 
 const ADA: &str = "https://ada.blyg.example.com/";
 const ID: &str = "01k211n0bench0000000000001";
+
+/// What a whole page says.
+fn article(page: &str, base: Option<&str>, open: &[bool]) -> Article {
+    article_of(&content(page).expect("a post in it"), base, open)
+}
 
 /// The page the Reader loads for a fragment of Ada's whose blyg served `html`.
 fn page(html: &str) -> String {

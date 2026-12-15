@@ -584,6 +584,10 @@ impl MainView {
                 .into_any_element()
         } else {
             // --- a11y --- a list box of the conversation's posts.
+            let on = self.studio.reader.ax.on;
+            let tall = on
+                .then(|| crate::ax_reveal::tall(&s.list))
+                .unwrap_or_default();
             crate::a11y::list("catchup.list", "Conversation")
                 .w_full()
                 .h(px(LIST_H))
@@ -592,7 +596,9 @@ impl MainView {
                 .child(
                     list(
                         s.list.clone(),
-                        cx.processor(|this, ix: usize, _, cx| this.render_catch_up_entry(ix, cx)),
+                        cx.processor(move |this, ix: usize, _, cx| {
+                            this.render_catch_up_entry(ix, tall.contains(&ix), cx)
+                        }),
                     )
                     .w_full()
                     .h(px(LIST_H)),
@@ -688,7 +694,12 @@ impl MainView {
         cx.notify();
     }
 
-    fn render_catch_up_entry(&mut self, ix: usize, cx: &mut Context<Self>) -> AnyElement {
+    fn render_catch_up_entry(
+        &mut self,
+        ix: usize,
+        tall: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let Some(RSheet::CatchUp(s)) = self.reading.sheet.as_ref() else {
             return div().into_any_element();
         };
@@ -747,6 +758,7 @@ impl MainView {
             });
         // --- a11y --- words that aren't a post's blocks, said as drawn.
         let on = self.studio.reader.ax.on;
+        let ax_row = on.then(|| crate::ax_reveal::Row::new(&s.list, ix));
         let says = |n: usize, t: &str| {
             let node = post_ax::Node::<()>::Text(t.to_string().into());
             let id = crate::a11y::keyed("catchup.words", format_args!("{ix}-{n}"));
@@ -767,6 +779,7 @@ impl MainView {
             (_, Some(blocks), Some(post)) => {
                 let post = post.clone();
                 let mut drawn = self.drawn(format_args!("catchup-{ix}"), &post);
+                drawn.row = ax_row.clone();
                 self.render_blocks(&blocks, &post, &mut drawn, cx)
             }
             (Words::Own(_), _, _) => vec![muted("(no text)".into())],
@@ -857,6 +870,7 @@ impl MainView {
                 }
                 cx.notify();
             }))
-            .into_any_element()
+            .children(ax_row.as_ref().map(|row| row.mark()))
+            .map(|row| self.with_end(row, ax_row.filter(|_| tall), &format!("catchup-{ix}"), cx))
     }
 }

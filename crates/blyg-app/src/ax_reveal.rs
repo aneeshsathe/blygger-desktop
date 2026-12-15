@@ -2,46 +2,167 @@
 //! draws, and so puts in the accessibility tree, only the rows in its view:
 //! GPUI's `list` measures rows past its edges (its overdraw) and then drops
 //! them, and `uniform_list` has none. A screen reader at the last of them
-//! finds nothing after it, and all it sends is "scroll this row into view",
+//! finds nothing after it, and all it sends is "scroll this into view",
 //! which a row in view has already had. So revealing a row also leaves a
-//! strip of the row after it, or of the one before, which puts that one in
-//! the tree to go on to.
+//! strip of the rows on both sides of it, which puts them in the tree.
+//!
+//! A row taller than its view can't have both in at once. It shows its
+//! top, with the row before it, and is followed by a stop of its own, "End
+//! of the post", which shows its foot with the row after it (GPUI draws a
+//! whole row, so that stop is in the tree as soon as the row is). Between
+//! the two, each text of the row brings itself into view ([`Text`]).
+//!
+//! Where a request scrolls to is worked out from its target alone, not
+//! from where the view was or how often it's asked: how many requests a
+//! screen reader sends on a stop isn't ours to know.
 
-use gpui_kit::{ListState, Pixels, UniformListScrollHandle, point, px};
+use std::cell::Cell;
+use std::rc::Rc;
+
+use gpui_kit::{
+    Bounds, IntoElement, ListState, Pixels, Styled, UniformListScrollHandle, canvas, point, px,
+};
 
 /// How much of a neighbour is left showing.
-const PEEK: f32 = 24.;
+pub const PEEK: f32 = 24.;
 
-/// How far to scroll (down is positive) for a row from `top` to `bottom`,
-/// measured from the top of a view `height` high. The end below comes
-/// first; a row taller than its view shows its other end when asked again.
-fn by(top: Pixels, bottom: Pixels, height: Pixels, first: bool, last: bool) -> Pixels {
-    let peek = |none: bool| if none { px(0.) } else { px(PEEK) };
-    let (top, bottom) = (top - peek(first), bottom + peek(last));
-    if bottom > height {
-        bottom - height
-    } else if top < px(0.) {
+/// What the stop after a tall row says.
+pub const END: &str = "End of the post";
+
+/// The strips to show above and below row `ix`, `row` high: less than
+/// [`PEEK`] where the view has no more to spare, down to a few points.
+fn strips(ix: usize, count: usize, row: Pixels, height: Pixels) -> (Pixels, Pixels) {
+    let spare = (height - row) / 2.;
+    let peek = if spare < px(4.) {
+        px(PEEK)
+    } else {
+        spare.min(px(PEEK))
+    };
+    let peek = |none: bool| if none { px(0.) } else { peek };
+    (peek(ix == 0), peek(ix + 1 >= count))
+}
+
+/// How far to scroll (down is positive) to show what goes from `top` to
+/// `bottom`, measured from the top of a view `height` high: no further
+/// than it takes, and the top of what is taller than the view.
+fn by(top: Pixels, bottom: Pixels, height: Pixels) -> Pixels {
+    if top < px(0.) || bottom - top > height {
         top
+    } else if bottom > height {
+        bottom - height
     } else {
         px(0.)
     }
 }
 
-/// Bring row `ix` of `list` into view, with a strip of its neighbour.
+/// Row `ix`'s top and bottom, measured from the top of the view.
+fn span(list: &ListState, ix: usize) -> Option<(Pixels, Pixels)> {
+    let row = list.bounds_for_item(ix)?;
+    let view = list.viewport_bounds().top();
+    Some((row.top() - view, row.bottom() - view))
+}
+
+/// Bring row `ix` of `list` into view, with a strip of its neighbours.
 pub fn in_list(list: &ListState, ix: usize) {
-    let Some(row) = list.bounds_for_item(ix) else {
+    let Some((top, bottom)) = span(list, ix) else {
         list.scroll_to_reveal_item(ix);
         return;
     };
-    let view = list.viewport_bounds();
-    let last = ix + 1 >= list.item_count();
-    list.scroll_by(by(
-        row.top() - view.top(),
-        row.bottom() - view.top(),
-        view.size.height,
-        ix == 0,
-        last,
-    ));
+    let height = list.viewport_bounds().size.height;
+    let (before, after) = strips(ix, list.item_count(), bottom - top, height);
+    list.scroll_by(by(top - before, bottom + after, height));
+}
+
+/// The rows in view that are too tall to show with both neighbours: they
+/// need the stop after them ([`Row::end`]). Asked before the list is drawn
+/// (it can't be asked while it draws), of the rows as they were last.
+pub fn tall(list: &ListState) -> Vec<usize> {
+    let height = list.viewport_bounds().size.height;
+    let count = list.item_count();
+    (list.logical_scroll_top().item_ix..count)
+        .map_while(|ix| Some((ix, span(list, ix).filter(|(top, _)| *top < height)?)))
+        .filter(|(ix, (top, bottom))| {
+            let (before, after) = strips(*ix, count, *bottom - *top, height);
+            *bottom - *top + before + after > height
+        })
+        .map(|(ix, _)| ix)
+        .collect()
+}
+
+/// A row of a list as it is being drawn.
+#[derive(Clone)]
+pub struct Row {
+    list: ListState,
+    ix: usize,
+    /// Where it was drawn.
+    top: Rc<Cell<Pixels>>,
+}
+
+impl Row {
+    pub fn new(list: &ListState, ix: usize) -> Self {
+        Self {
+            list: list.clone(),
+            ix,
+            top: Rc::default(),
+        }
+    }
+
+    /// Goes at the top of the row, and notes where that is.
+    pub fn mark(&self) -> impl IntoElement + use<> {
+        let top = self.top.clone();
+        canvas(move |b, _, _| top.set(b.top()), |_, _, _, _| {})
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_0()
+    }
+
+    /// Show the row's foot, with a strip of the row after it.
+    pub fn end(&self) {
+        if let Some((top, bottom)) = span(&self.list, self.ix) {
+            let height = self.list.viewport_bounds().size.height;
+            let (_, after) = strips(self.ix, self.list.item_count(), bottom - top, height);
+            self.list.scroll_by(bottom + after - height);
+        }
+    }
+}
+
+/// A block of a row's text, which brings its parts into view.
+#[derive(Clone)]
+pub struct Text {
+    row: Row,
+    at: Rc<Cell<Bounds<Pixels>>>,
+}
+
+impl Text {
+    pub fn new(row: &Row) -> Self {
+        Self {
+            row: row.clone(),
+            at: Rc::default(),
+        }
+    }
+
+    /// Lies under the block, and notes where it is.
+    pub fn mark(&self) -> impl IntoElement + use<> {
+        let at = self.at.clone();
+        canvas(move |b, _, _| at.set(b), |_, _, _, _| {})
+            .absolute()
+            .inset_0()
+    }
+
+    /// Show its `i`th part of `of`. The list says where the row is now:
+    /// it may have scrolled since it was drawn.
+    pub fn show(&self, i: usize, of: usize) {
+        let list = &self.row.list;
+        let Some((row, _)) = span(list, self.row.ix) else {
+            return;
+        };
+        let at = self.at.get();
+        let part = at.size.height / of.max(1) as f32;
+        let top = row + at.top() - self.row.top.get() + part * i as f32;
+        let height = list.viewport_bounds().size.height;
+        list.scroll_by(by(top, top + part, height));
+    }
 }
 
 /// [`in_list`] for a list of `count` rows of one height.
@@ -53,6 +174,7 @@ pub fn in_uniform(list: &UniformListScrollHandle, ix: usize, count: usize) {
     let row = size.contents.height / count as f32;
     let at = state.base_handle.offset();
     let top = row * ix as f32 + at.y;
-    let down = by(top, top + row, size.item.height, ix == 0, ix + 1 == count);
+    let (before, after) = strips(ix, count, row, size.item.height);
+    let down = by(top - before, top + row + after, size.item.height);
     state.base_handle.set_offset(point(at.x, at.y - down));
 }

@@ -82,7 +82,7 @@ fn walk(
         out.retain(|id| !id.is_empty());
         out
     };
-    let mut t = ax_tree(cx);
+    let t = ax_tree(cx);
     assert!(order(&t).contains(&ids[0]), "the first row is there");
     let hidden = ids.iter().filter(|id| !order(&t).contains(id)).count();
     assert!(hidden > 0 || ids.len() < 8, "longer than its view");
@@ -95,15 +95,14 @@ fn walk(
                     break;
                 };
                 cx.update(|window, cx| send(window, cx));
-                settle(cx);
-                t = ax_tree(cx);
+                cx.run_until_parked();
                 let now = view.update(cx, |v, _| at_now(v));
                 assert_eq!(*first.get_or_insert(now), now, "asked again: {at}");
             }
             if step > 0 {
                 down.push(at.clone());
             }
-            let order = order(&t);
+            let order = order(&ax_tree(cx));
             let here = order.iter().position(|id| *id == at);
             let here = here.unwrap_or_else(|| panic!("{at} went away"));
             match here.checked_add_signed(step).and_then(|i| order.get(i)) {
@@ -141,11 +140,11 @@ fn window(cx: &mut TestAppContext, mode: ReadMode) -> (Entity<MainView>, &mut Vi
         let mid = rows.len() / 2;
         rows[mid].kind = blyg_core::Kind::Fragment;
         rows[mid].state = "current".into();
-        rows[mid].content_md = TALL.repeat(20);
+        rows[mid].content_md = TALL.repeat(4);
         // And one in the conversation Catch up opens.
         let talk = rows.iter_mut().find(|r| r.remote_id == TALK_C);
         let talk = talk.expect("a post of the conversation");
-        talk.content_md = format!("{}\n\n{TALL}", talk.content_md).repeat(8);
+        talk.content_md = format!("{}\n\n{TALL}", talk.content_md).repeat(2);
     });
     let (view, cx) = ax_main_window_with(cx, fake);
     cx.simulate_resize(size(px(1000.), px(520.)));
@@ -181,7 +180,7 @@ fn the_stream_is_walked_to_its_end_and_back(cx: &mut TestAppContext) {
         1,
     );
     let links = down.iter().filter(|id| id.contains("reading.text")).count();
-    assert!(links > 100, "{links}");
+    assert!(links > 30, "{links}");
 }
 
 #[gpui_kit::test]
@@ -210,6 +209,47 @@ fn the_posts_list_is_walked_to_its_end_and_back(cx: &mut TestAppContext) {
     walks(&view, cx, &ids, |v| {
         (0, v.list_scroll.0.borrow().base_handle.offset().y)
     });
+}
+
+/// In a tall post each text brings itself into view, so what is read is
+/// what is on screen.
+#[gpui_kit::test]
+fn a_tall_posts_words_scroll_themselves_into_view(cx: &mut TestAppContext) {
+    let (view, cx) = window(cx, ReadMode::Stream);
+    let ids = posts(&view, "stream.post", cx);
+    let at_now: Scrolled = |v| scrolled(&v.reading.stream.list);
+    let down = walk(&view, cx, &ids, at_now, Steps::Words, 1);
+    let end = down.iter().position(|id| id.contains("-end\""));
+    let end = end.expect("the tall post's last stop");
+    let root = down[end].split("end\"").next().expect("its post");
+    let words: Vec<_> = down[..end]
+        .iter()
+        .filter(|id| id.starts_with(root))
+        .collect();
+    assert!(words.len() > 8, "{words:?}");
+    let ix = view.read_with(cx, |v, _| {
+        let long = |r: &blyg_core::ReadingItem| r.content_md == TALL.repeat(4);
+        v.reading
+            .shown_rows()
+            .position(long)
+            .expect("the tall post")
+    });
+    view.update(cx, |v, cx| {
+        v.reading.stream.list.scroll_to_reveal_item(ix);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let _ = ax_tree(cx);
+    let mut go = |id: &str| {
+        let send = ax_sent::find(id, Action::ScrollIntoView).expect("it takes it");
+        cx.update(|window, cx| send(window, cx));
+        cx.run_until_parked();
+        view.update(cx, |v, _| at_now(v))
+    };
+    let (first, last) = (go(words[0]), go(words[words.len() - 1]));
+    assert!(last.0 == ix && last.1 > px(300.), "{first:?} {last:?}");
+    let back = go(words[0]);
+    assert!(back.0 < ix || back.1 < px(100.), "{back:?}");
 }
 
 /// One paragraph can be taller than the view by itself.

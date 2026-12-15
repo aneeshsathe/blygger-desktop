@@ -17,6 +17,8 @@ section: Fixed
   It opened the quoted post as well.
 - **A screen reader gets past the last row in view** in the Stream, the
   Reader's list, Posts and Catch up: scrolling to a row brings the next one
-  in with it. They stopped at the window's edge.
+  in with it. They stopped at the window's edge. A post taller than the
+  window shows its top, each of its texts scrolls itself into view, and a
+  last stop, "End of the post", brings in the next post.
 - **Catch up's posts and the Agentic feed's cards** no longer hold their
   links inside a line of text or another link.

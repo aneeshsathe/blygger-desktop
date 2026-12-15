@@ -91,8 +91,8 @@ pub(crate) struct ReaderAx {
     /// What the page on screen says, read once one is on. `None` where the
     /// web view says it itself (`post_ax::MIRRORED`).
     pub(crate) article: Option<Rc<Article>>,
-    /// The page and its `<base href>`, to read it from.
-    source: Option<(String, Option<String>)>,
+    /// The post in the page and the page's `<base href>`, to read it from.
+    source: Option<(post_ax::Content, Option<String>)>,
     /// The post: its nodes keep their ids when its page is loaded again.
     post: String,
     /// Counts the pages (`post_ax::numbered`).
@@ -110,7 +110,7 @@ impl ReaderAx {
         self.article = self
             .source
             .as_ref()
-            .map(|(page, base)| Rc::new(post_ax::article(page, base.as_deref(), open)));
+            .map(|(post, base)| Rc::new(post_ax::article(post, base.as_deref(), open)));
     }
 }
 
@@ -876,7 +876,8 @@ impl MainView {
                         Scope::Remote { origin, id } => format!("{origin}-{id}"),
                         Scope::Own(id) => format!("own-{}", id.0),
                     },
-                    source: post_ax::MIRRORED.then(|| (page, shown.doc.base.clone())),
+                    source: (post_ax::MIRRORED.then(|| post_ax::content(&page)).flatten())
+                        .map(|post| (post, shown.doc.base.clone())),
                     ..Default::default()
                 };
                 self.studio.reader.shown = Some(shown);
@@ -943,7 +944,12 @@ impl MainView {
                 }
                 if ax.places.as_ref() != Some(&places) {
                     // A `<details>` was opened or closed: read it again.
-                    if ax.article.as_ref().is_some_and(|a| a.open != places.open) {
+                    // The page counts only so many: the rest don't differ.
+                    let changed = |a: &Rc<Article>| {
+                        let mut both = a.open.iter().zip(&places.open);
+                        both.any(|(was, now)| was != now)
+                    };
+                    if ax.article.as_ref().is_some_and(changed) {
                         ax.read(&places.open);
                     }
                     ax.places = Some(places);
