@@ -370,5 +370,8 @@ and the toolbar's hover) is opaque (`a11y_display::surface`). The veil behind
 a modal card stays a translucent dim, as it carries no text, and so do the
 washes drawn over the app's own opaque grounds (a hovered or picked row, a
 badge), which a reviewed list holds (`crates/blyg-app/src/hig_visual_tests/translucency_tests.rs`).
+A window behind another under Increase Contrast draws its quiet palette (see
+"Inactive windows") increased: quieted first, so 7:1 has the last word. In
+the built-in themes, links keep the colour they have in front.
 `BLYGGER_INCREASE_CONTRAST=1` and `BLYGGER_REDUCE_TRANSPARENCY=1` turn either
 on for one run.

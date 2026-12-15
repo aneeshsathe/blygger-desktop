@@ -318,7 +318,9 @@ impl Palette {
 
 /// `theme` as an inactive window draws it: its palette
 /// [unemphasized](Palette::unemphasized), so the ornaments that read the
-/// theme's palette go quiet with the rest.
+/// theme's palette go quiet with the rest. `Themes` builds it once per
+/// theme, and once more increased after (`Theme::increased`) for an inactive
+/// window under Increase Contrast.
 pub fn quiet(theme: &Theme) -> Theme {
     let mut quiet = theme.clone();
     quiet.palette = theme.palette.unemphasized();

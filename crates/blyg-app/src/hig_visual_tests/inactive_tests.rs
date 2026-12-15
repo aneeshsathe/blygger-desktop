@@ -258,7 +258,7 @@ fn a_translucent_selection_stays_quiet() {
 
 /// The four looks of a theme: its own, quiet behind another window,
 /// increased under Increase Contrast, and both, quieted first and increased
-/// after.
+/// after (from the links' colour in front, which they keep).
 #[test]
 fn pick_for_composes_quiet_then_increased() {
     let themes = user_themes(&[("mine", "base = dark\ncolor-sel = #7a5cff\n")]);
@@ -274,7 +274,11 @@ fn pick_for_composes_quiet_then_increased() {
         assert_eq!(pick(true, true), own.palette.increased(), "{id}: increased");
         assert_eq!(
             pick(true, false),
-            own.palette.unemphasized().increased(),
+            Palette {
+                accent: own.palette.increased().accent,
+                ..own.palette.unemphasized()
+            }
+            .increased(),
             "{id}: behind and increased"
         );
     }

@@ -746,35 +746,75 @@ impl Theme {
     }
 }
 
+/// A theme as each kind of window draws it, built once: {its own,
+/// increased} × {in front, behind}.
+#[derive(Clone)]
+struct Looks {
+    own: Arc<Theme>,
+    /// For Increase Contrast ([`Theme::increased`]).
+    increased: Arc<Theme>,
+    /// Behind another window (`theme_inactive::quiet`).
+    quiet: Arc<Theme>,
+    /// Both: quieted first and increased after, so Increase Contrast's 7:1
+    /// has the last word (the quiet title ink is muted to 4.5:1).
+    quiet_increased: Arc<Theme>,
+}
+
+impl Looks {
+    fn new(own: Theme) -> Looks {
+        let quiet = crate::theme_inactive::quiet(&own);
+        let increased = own.increased();
+        // Links keep the colour they have in front: start from that accent,
+        // not the theme's own, which the quieter selected row would let stop
+        // short of it (Fortress). It still moves on if it doesn't read.
+        let mut both = quiet.clone();
+        both.palette.accent = increased.palette.accent;
+        Looks {
+            increased: Arc::new(increased),
+            quiet_increased: Arc::new(both.increased()),
+            quiet: Arc::new(quiet),
+            own: Arc::new(own),
+        }
+    }
+
+    fn get(&self, increase_contrast: bool, active: bool) -> &Arc<Theme> {
+        match (increase_contrast, active) {
+            (false, true) => &self.own,
+            (false, false) => &self.quiet,
+            (true, true) => &self.increased,
+            (true, false) => &self.quiet_increased,
+        }
+    }
+}
+
 /// The loaded themes (a GPUI global): the registry plus every theme
-/// resolved once.
+/// resolved once, in each of its looks.
 pub struct Themes {
     pub registry: Registry,
-    resolved: HashMap<String, Arc<Theme>>,
-    /// Each theme for Increase Contrast ([`Theme::increased`]).
-    increased: HashMap<String, Arc<Theme>>,
+    looks: HashMap<String, Looks>,
+    /// The plain light theme, for an id that isn't loaded.
+    fallback: Looks,
 }
 
 impl Global for Themes {}
 
 impl Themes {
     pub fn new(registry: Registry) -> Themes {
-        let resolved = registry
+        let looks = registry
             .ids()
             .into_iter()
             .filter_map(|id| {
                 let r = registry.resolve(&id)?;
-                Some((id, Arc::new(Theme::from_resolved(r))))
+                Some((id, Looks::new(Theme::from_resolved(r))))
             })
             .collect::<HashMap<_, _>>();
-        let increased = resolved
-            .iter()
-            .map(|(id, t)| (id.clone(), Arc::new(t.increased())))
-            .collect();
+        let fallback = looks.get("light").cloned().unwrap_or_else(|| {
+            Looks::new(Theme::from_resolved(registry.pick("light", None, false)))
+        });
         Themes {
+            fallback,
             registry,
-            resolved,
-            increased,
+            looks,
         }
     }
 
@@ -788,32 +828,17 @@ impl Themes {
 
     /// A theme by id (never `system`); the plain light theme if unknown.
     pub fn get(&self, id: &str) -> Arc<Theme> {
-        self.resolved
-            .get(id)
-            .or_else(|| self.resolved.get("light"))
-            .cloned()
-            .unwrap_or_else(|| {
-                Arc::new(Theme::from_resolved(
-                    Registry::builtin().pick("light", None, false),
-                ))
-            })
+        self.looks(id).own.clone()
     }
 
-    /// The theme `prefs` asks for under this appearance.
-    pub fn pick(&self, prefs: &Prefs, appearance: WindowAppearance) -> Arc<Theme> {
-        let dark = matches!(
-            appearance,
-            WindowAppearance::Dark | WindowAppearance::VibrantDark
-        );
-        let id = self
-            .registry
-            .pick_id(&prefs.theme, prefs.theme_dark.as_deref(), dark);
-        self.get(id)
+    fn looks(&self, id: &str) -> &Looks {
+        self.looks.get(id).unwrap_or(&self.fallback)
     }
 
-    /// [`Themes::pick`] under the display settings `d`, for a window that is
-    /// `active` (in front) or not: the increased theme while Increase
-    /// Contrast is on, quieted behind (`theme_inactive`).
+    /// The theme `prefs` asks for under this appearance and the display
+    /// settings `d`, for a window that is `active` (in front) or not: the
+    /// increased theme while Increase Contrast is on, the quiet one behind,
+    /// and quieted then increased when both hold.
     pub fn pick_for(
         &self,
         prefs: &Prefs,
@@ -821,18 +846,14 @@ impl Themes {
         d: crate::a11y_display::Display,
         active: bool,
     ) -> Arc<Theme> {
-        let mut t = self.pick(prefs, appearance);
-        if d.increase_contrast {
-            t = self
-                .increased
-                .get(&t.id)
-                .cloned()
-                .unwrap_or_else(|| Arc::new(t.increased()));
-        }
-        if !active {
-            t = Arc::new(crate::theme_inactive::quiet(&t));
-        }
-        t
+        let dark = matches!(
+            appearance,
+            WindowAppearance::Dark | WindowAppearance::VibrantDark
+        );
+        let id = self
+            .registry
+            .pick_id(&prefs.theme, prefs.theme_dark.as_deref(), dark);
+        self.looks(id).get(d.increase_contrast, active).clone()
     }
 
     /// Every theme, grouped for Settings: Plain, Woody, Oceanic (built-ins
@@ -1063,12 +1084,13 @@ mod tests {
             theme_dark: Some("fortress".into()),
             ..Prefs::default()
         };
-        assert_eq!(t.pick(&p, WindowAppearance::Light).id, "cutaway");
-        assert_eq!(t.pick(&p, WindowAppearance::Dark).id, "fortress");
+        let pick = |p: &Prefs, a| t.pick_for(p, a, Default::default(), true);
+        assert_eq!(pick(&p, WindowAppearance::Light).id, "cutaway");
+        assert_eq!(pick(&p, WindowAppearance::Dark).id, "fortress");
         p.theme = "system".into();
         p.theme_dark = None;
-        assert_eq!(t.pick(&p, WindowAppearance::VibrantDark).id, "dark");
-        assert_eq!(t.pick(&p, WindowAppearance::VibrantLight).id, "light");
+        assert_eq!(pick(&p, WindowAppearance::VibrantDark).id, "dark");
+        assert_eq!(pick(&p, WindowAppearance::VibrantLight).id, "light");
     }
 
     // The contrast law over every built-in theme is the HIG oracle O1:
