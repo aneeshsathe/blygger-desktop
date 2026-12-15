@@ -15,3 +15,8 @@ section: Fixed
   VoiceOver or Narrator (HIG plan 01 R6; `crates/blyg-app/src/post_ax.rs`).
 - **A click on a link inside a quote in the Stream follows only the link.**
   It opened the quoted post as well.
+- **A screen reader gets past the last row in view** in the Stream, the
+  Reader's list, Posts and Catch up: scrolling to a row brings the next one
+  in with it. They stopped at the window's edge.
+- **Catch up's posts and the Agentic feed's cards** no longer hold their
+  links inside a line of text or another link.

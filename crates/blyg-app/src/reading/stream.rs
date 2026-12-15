@@ -240,6 +240,19 @@ pub(crate) fn html_paragraphs(html: &str) -> Vec<String> {
         .collect()
 }
 
+/// --- a11y --- A card's name: a thread's title; a fragment by how it
+/// starts, since its words are what is said next.
+pub(crate) fn card_name(r: &ReadingItem) -> String {
+    const WORDS: usize = 8;
+    let title = vm::post_title(r);
+    let mut words = title.split_whitespace();
+    let start: Vec<&str> = words.by_ref().take(WORDS).collect();
+    if r.kind == Kind::Thread || words.next().is_none() {
+        return title;
+    }
+    format!("{}…", start.join(" "))
+}
+
 /// How far a post's body is drawn (`render_blocks`).
 pub(crate) struct Drawn {
     /// Counts the runs and quote boxes, for their element ids.
@@ -888,7 +901,7 @@ impl MainView {
         // --- a11y images --- the unread dot's meaning starts the name (A8).
         crate::a11y::row_with_state(
             super::ax_post("stream.post", &key),
-            vm::post_title(r),
+            card_name(r),
             crate::ax_marks::read_state(unread, edited, tombstone),
             selected,
         )
@@ -925,12 +938,10 @@ impl MainView {
                 this.stream_post_click(k.clone(), stream_vm::PostClick::Select, window, cx)
             })
         })
-        // Walked to while it's off screen (the list draws a little past
-        // its edges): brought in, which draws the ones after it.
+        // A screen reader's way on: the next row comes in too.
         .map(|d| {
             on_ax(d, Action::ScrollIntoView, cx, move |this, _, cx| {
-                this.reading.stream.list.scroll_to_reveal_item(ix);
-                cx.notify()
+                this.reveal_stream_post(ix, cx)
             })
         })
         .when(unread, |d| {
@@ -1515,6 +1526,12 @@ impl MainView {
         el.relative()
             .children(self.said(nodes, drawn, cx))
             .into_any_element()
+    }
+
+    /// --- a11y --- A screen reader asked for post `ix` (`ax_reveal`).
+    pub(crate) fn reveal_stream_post(&mut self, ix: usize, cx: &mut Context<Self>) {
+        crate::ax_reveal::in_list(&self.reading.stream.list, ix);
+        cx.notify();
     }
 
     /// A link in a post's text was clicked, or pressed by a screen reader.

@@ -30,6 +30,7 @@ mod about; // --- about ---
 mod ai;
 mod app;
 mod ax_marks; // HIG 01:A8: the marks and small pictures in words
+mod ax_reveal; // HIG 01 R6: a screen reader walks past a long list's view
 mod capture;
 mod capture_service; // --- capture --- Services (macOS), clipboard chip (Windows)
 mod cli;

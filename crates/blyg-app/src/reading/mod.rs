@@ -24,6 +24,8 @@ mod a11y_body_tests;
 mod a11y_press_tests;
 #[cfg(test)]
 mod a11y_reading_tests;
+#[cfg(test)]
+mod a11y_walk_tests;
 // --- agentic feed --- studio 0.69's edition in the Agentic feed tab.
 pub(crate) mod agentic;
 #[cfg(test)]

@@ -976,6 +976,13 @@ impl MainView {
             .into_any_element()
     }
 
+    /// --- a11y --- A screen reader asked for row `ix` (`ax_reveal`).
+    pub(crate) fn reveal_reading_row(&mut self, ix: usize, cx: &mut Context<Self>) {
+        let count = self.reading.shown.len();
+        crate::ax_reveal::in_uniform(&self.reading.list_scroll, ix, count);
+        cx.notify();
+    }
+
     fn render_reading_row(&self, ix: usize, count: usize, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette.on_page();
         // `ix` is a position in the shown (searched) rows.
@@ -1085,6 +1092,14 @@ impl MainView {
                     .bottom_0()
                     .w(px(3.))
                     .bg(p.accent),
+            )
+        })
+        .map(|d| {
+            super::on_ax(
+                d,
+                gpui_kit::accesskit::Action::ScrollIntoView,
+                cx,
+                move |this, _, cx| this.reveal_reading_row(ix, cx),
             )
         })
         // A screen reader's press opens the post, as a click does.

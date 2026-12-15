@@ -78,8 +78,8 @@ pub enum Node<T> {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum As {
     Text,
-    /// Its level in the post (1 to 6). It is said one below: the post's
-    /// title is the first level.
+    /// Its level in the post (1 to 6), or 0 for the post's title. It is
+    /// said one below: the title is the first level.
     Heading(usize),
     /// Code keeps its lines and its indentation.
     Code,
@@ -126,7 +126,7 @@ pub fn nodes<T: Clone + PartialEq>(lead: &mut String, runs: Vec<Run<T>>, how: As
     if let As::Heading(level) = how
         && !whole.is_empty()
     {
-        let level = (level + 1).clamp(2, 6);
+        let level = (level + 1).min(6);
         out.push(Node::Heading(level, format!("{lead}{whole}").into()));
         joined.retain(|r| r.to.is_some());
     } else if !lead.is_empty() {
@@ -135,6 +135,20 @@ pub fn nodes<T: Clone + PartialEq>(lead: &mut String, runs: Vec<Run<T>>, how: As
             // A link keeps its own name: "2." is said before it, "•" isn't.
             _ if lead.contains(char::is_alphanumeric) => out.push(Node::Text(squash(&lead).into())),
             _ => {}
+        }
+    }
+    // "· v2 ·" between two links is no stop of its own: the next says it.
+    for i in 1..joined.len().saturating_sub(1) {
+        if joined[i].to.is_none()
+            && let Some(between) = joined[i].text.trim().strip_prefix('·')
+            && let Some(between) = between.strip_suffix('·')
+        {
+            let between = squash(between);
+            joined[i].text.clear();
+            if !between.is_empty() && !joined[i + 1].text.trim().is_empty() {
+                let name = squash(&joined[i + 1].text);
+                joined[i + 1].text = format!("{name}, {between}");
+            }
         }
     }
     for r in joined {
@@ -640,6 +654,7 @@ impl Reading {
                     self.say(Node::Text(END_OF_QUOTE.into()));
                 }
             }
+            "p" if self.heading == Some(0) => self.heading = None,
             _ if heading_level(name).is_some() => self.heading = None,
             _ => {}
         }
@@ -683,6 +698,9 @@ pub fn article(page: &str, base: Option<&str>, open_now: &[bool]) -> Article {
         return Article::default();
     };
     let mut html = &page[start..];
+    let thread = page[..start]
+        .rfind("<article class=\"")
+        .is_some_and(|at| page[at..start].contains("\"thread"));
     let base = base.and_then(|b| url::Url::parse(b).ok());
     let mut r = Reading::default();
     let mut blocks = 0usize;
@@ -779,6 +797,10 @@ pub fn article(page: &str, base: Option<&str>, open_now: &[bool]) -> Article {
                     r.links.push(to);
                 }
                 r.opened(&name, &attrs);
+                // The page draws a thread's first paragraph as its title.
+                if thread && name == "p" && blocks == 1 && open.is_empty() {
+                    r.heading = Some(0);
+                }
                 let mut el = El {
                     name,
                     linked,
