@@ -58,7 +58,7 @@ fn palettes(
     cx: &mut VisualTestContext,
 ) -> (Palette, Palette, Palette, Palette) {
     view.update_in(cx, |v, window, cx| {
-        let own = crate::theme::resolve(&v.prefs, window.appearance(), cx);
+        let own = crate::theme::resolve(&v.prefs, window.appearance(), true, cx);
         let quiet = crate::theme_inactive::quiet(&own).palette;
         (v.palette, v.theme.palette, own.palette, quiet)
     })
@@ -146,7 +146,7 @@ fn a_new_main_view_built_behind_holds_the_quiet_palette(cx: &mut TestAppContext)
     let seen2 = seen.clone();
     let _ = cx.add_window_view(move |window, cx| {
         let active = window.is_window_active();
-        let own = crate::theme::resolve(&prefs, window.appearance(), cx);
+        let own = crate::theme::resolve(&prefs, window.appearance(), true, cx);
         let v = MainView::new(
             backend,
             Some(fake),

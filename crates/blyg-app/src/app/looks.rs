@@ -211,7 +211,7 @@ impl MainView {
     pub(super) fn apply_theme(&mut self, window: &Window, cx: &mut Context<Self>) {
         // --- preview --- the window's appearance, or the slot being tried.
         let appearance = self.preview_appearance(window);
-        let theme = crate::theme::resolve(&self.prefs, appearance, cx);
+        let theme = crate::theme::resolve(&self.prefs, appearance, true, cx);
         self.prefs.adopt_theme_fonts(&theme);
         crate::fonts::ensure(self.prefs.writing().bundled, cx);
         crate::fonts::ensure(self.prefs.ui().bundled, cx);
@@ -219,9 +219,7 @@ impl MainView {
         // The WebViews keep the theme's own colours; the window's chrome
         // goes quiet while it is behind (`chrome.rs`, HIG 03:M-G).
         crate::theme::set_reader_theme(&theme, self.prefs.writing());
-        let theme = Self::frame_theme(theme, window);
-        self.palette = theme.palette;
-        self.theme = theme;
+        (self.theme, self.palette) = Self::frame_theme(&self.prefs, appearance, window, cx);
     }
 
     pub(super) fn open_settings(

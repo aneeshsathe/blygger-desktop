@@ -403,10 +403,11 @@ impl MainView {
         let omni = Self::new_omnibar(window, cx);
         let editor = Self::new_editor(window, cx);
         let mut prefs = prefs;
-        let theme = crate::theme::resolve(&prefs, window.appearance(), cx);
+        let look = window.appearance();
+        let theme = crate::theme::resolve(&prefs, look, true, cx);
         prefs.adopt_theme_fonts(&theme);
         crate::theme::set_reader_theme(&theme, prefs.writing());
-        let (theme, palette) = Self::framed(theme, window); // HIG 03:M-G, chrome.rs
+        let (theme, palette) = Self::frame_theme(&prefs, look, window, cx); // chrome.rs
         // --- composer ---
         let assist = {
             let (editor, backend) = (editor.clone(), backend.clone());

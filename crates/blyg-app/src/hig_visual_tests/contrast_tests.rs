@@ -666,13 +666,13 @@ fn increase_contrast_picks_the_increased_theme() {
             theme: id.into(),
             ..crate::prefs::Prefs::default()
         };
-        let plain = themes.pick_for(&prefs, WindowAppearance::Light, Display::default());
+        let plain = themes.pick_for(&prefs, WindowAppearance::Light, Display::default(), true);
         assert_eq!(plain.palette, themes.get(id).palette, "{id}: as drawn");
         let ic = Display {
             increase_contrast: true,
             ..Display::default()
         };
-        let got = themes.pick_for(&prefs, WindowAppearance::Light, ic);
+        let got = themes.pick_for(&prefs, WindowAppearance::Light, ic, true);
         assert_eq!(got.id, id);
         assert_eq!(got.palette, themes.get(id).increased().palette, "{id}");
         assert!(got.palette.increased);

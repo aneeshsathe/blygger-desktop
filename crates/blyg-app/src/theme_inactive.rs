@@ -28,15 +28,14 @@
 //! (`hig_visual_tests/contrast_tests.rs`) holds every built-in's quiet
 //! palette to every pair.
 //!
-//! The theme for a frame is picked by [`for_window`]: the main window in
+//! The theme for a frame is picked by `theme::resolve`, told whether the
+//! window draws as the one in front ([`active`]): the main window in
 //! `app/chrome.rs` (`MainView::frame_theme`, on opening and on every change
 //! of activation), About and the capture panel in their own render (GPUI
 //! redraws a window whose activation changed). What isn't covered: a
 //! theme's `row.selected` ornament keeps the colours its file names (part
 //! of the theme's look; it draws on the quiet `sel`), and the WebViews
 //! (reader, browser) keep the active colours. THEMES.md says both.
-
-use std::sync::Arc;
 
 use gpui_kit::{Hsla, Rgba, Window};
 
@@ -331,12 +330,4 @@ pub fn quiet(theme: &Theme) -> Theme {
 /// so their shots show the theme's own colours).
 pub fn active(window: &Window) -> bool {
     window.is_window_active() || crate::no_activate()
-}
-
-/// `theme` as `window` draws it: its own in front, else [`quiet`].
-pub fn for_window(theme: Arc<Theme>, window: &Window) -> Arc<Theme> {
-    if active(window) {
-        return theme;
-    }
-    Arc::new(quiet(&theme))
 }

@@ -195,16 +195,17 @@ impl MainView {
         cx.notify();
     }
 
-    /// The theme this window draws in (HIG 03:M-G): the resolved one in
-    /// front, its unemphasized palette behind (`theme_inactive.rs`), so
-    /// every surface that reads `palette` or `theme` follows.
-    pub(super) fn frame_theme(theme: Arc<Theme>, window: &Window) -> Arc<Theme> {
-        crate::theme_inactive::for_window(theme, window)
-    }
-
-    /// [`MainView::frame_theme`] and its palette, for a window being built.
-    pub(super) fn framed(theme: Arc<Theme>, window: &Window) -> (Arc<Theme>, Palette) {
-        let theme = Self::frame_theme(theme, window);
+    /// The theme this window draws in (HIG 03:M-G): the prefs' theme in
+    /// front, its quiet one behind (`theme_inactive.rs`), so every surface
+    /// that reads `palette` or `theme` follows.
+    pub(super) fn frame_theme(
+        prefs: &Prefs,
+        appearance: WindowAppearance,
+        window: &Window,
+        cx: &App,
+    ) -> (Arc<Theme>, Palette) {
+        let active = crate::theme_inactive::active(window);
+        let theme = crate::theme::resolve(prefs, appearance, active, cx);
         let palette = theme.palette;
         (theme, palette)
     }

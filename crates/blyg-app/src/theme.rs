@@ -811,22 +811,28 @@ impl Themes {
         self.get(id)
     }
 
-    /// [`Themes::pick`] under the display settings `d`: the increased
-    /// theme while Increase Contrast is on.
+    /// [`Themes::pick`] under the display settings `d`, for a window that is
+    /// `active` (in front) or not: the increased theme while Increase
+    /// Contrast is on, quieted behind (`theme_inactive`).
     pub fn pick_for(
         &self,
         prefs: &Prefs,
         appearance: WindowAppearance,
         d: crate::a11y_display::Display,
+        active: bool,
     ) -> Arc<Theme> {
-        let t = self.pick(prefs, appearance);
-        if !d.increase_contrast {
-            return t;
+        let mut t = self.pick(prefs, appearance);
+        if d.increase_contrast {
+            t = self
+                .increased
+                .get(&t.id)
+                .cloned()
+                .unwrap_or_else(|| Arc::new(t.increased()));
         }
-        self.increased
-            .get(&t.id)
-            .cloned()
-            .unwrap_or_else(|| Arc::new(t.increased()))
+        if !active {
+            t = Arc::new(crate::theme_inactive::quiet(&t));
+        }
+        t
     }
 
     /// Every theme, grouped for Settings: Plain, Woody, Oceanic (built-ins
@@ -870,9 +876,10 @@ pub fn themes(cx: &App) -> &Themes {
 }
 
 /// The theme for `prefs` in this window's appearance, under the system's
-/// display settings (Increase Contrast: `a11y_display`).
-pub fn resolve(prefs: &Prefs, appearance: WindowAppearance, cx: &App) -> Arc<Theme> {
-    themes(cx).pick_for(prefs, appearance, crate::a11y_display::get())
+/// display settings (Increase Contrast: `a11y_display`), for a window that
+/// draws as `active` or not (`theme_inactive::active`).
+pub fn resolve(prefs: &Prefs, appearance: WindowAppearance, active: bool, cx: &App) -> Arc<Theme> {
+    themes(cx).pick_for(prefs, appearance, crate::a11y_display::get(), active)
 }
 
 /// The reader's CSS variables for the current theme (empty for the plain

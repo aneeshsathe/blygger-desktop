@@ -332,7 +332,8 @@ impl CaptureView {
         editor.update(cx, |s, cx| s.focus(window, cx));
         let assist = {
             let (editor, backend) = (editor.clone(), backend.clone());
-            let p = crate::theme::resolve(&prefs, window.appearance(), cx).palette;
+            let active = crate::theme_inactive::active(window);
+            let p = crate::theme::resolve(&prefs, window.appearance(), active, cx).palette;
             cx.new(|cx| Assist::new(editor, backend, p, window, cx))
         };
         let subs = vec![
@@ -459,8 +460,8 @@ impl CaptureView {
 impl Render for CaptureView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // --- themes --- the theme's palette and (unless set) fonts.
-        let theme = crate::theme::resolve(&self.prefs, window.appearance(), cx);
-        let theme = crate::theme_inactive::for_window(theme, window);
+        let active = crate::theme_inactive::active(window);
+        let theme = crate::theme::resolve(&self.prefs, window.appearance(), active, cx);
         let p = theme.palette;
         self.prefs.adopt_theme_fonts(&theme);
         crate::fonts::ensure(self.prefs.writing().bundled, cx);
