@@ -280,9 +280,6 @@ fn the_stream_scenes_names_are_words(cx: &mut TestAppContext) {
 }
 
 /// Every demo scene that needs no real blyg.
-///
-/// One known miss: "Quoted from Lin" on two quote boxes of a page
-/// (`stream.quote`, in rd-stream-quote), which doesn't say which post.
 #[gpui_kit::test]
 #[ignore = "plays every scene, minutes: run by hand after adding a scene"]
 fn every_demo_scenes_names_are_words(cx: &mut TestAppContext) {

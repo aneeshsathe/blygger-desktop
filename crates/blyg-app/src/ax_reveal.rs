@@ -73,6 +73,12 @@ pub fn in_list(list: &ListState, ix: usize) {
     list.scroll_by(by(top - before, bottom + after, height));
 }
 
+/// Whether row `ix`, `row` high, can't show both its strips.
+pub(crate) fn too_tall(ix: usize, count: usize, row: Pixels, height: Pixels) -> bool {
+    let (before, after) = strips(ix, count, row, height);
+    row + before + after > height
+}
+
 /// The rows in view that are too tall to show with both neighbours: they
 /// need the stop after them ([`Row::end`]). Asked before the list is drawn
 /// (it can't be asked while it draws), of the rows as they were last.
@@ -81,10 +87,7 @@ pub fn tall(list: &ListState) -> Vec<usize> {
     let count = list.item_count();
     (list.logical_scroll_top().item_ix..count)
         .map_while(|ix| Some((ix, span(list, ix).filter(|(top, _)| *top < height)?)))
-        .filter(|(ix, (top, bottom))| {
-            let (before, after) = strips(*ix, count, *bottom - *top, height);
-            *bottom - *top + before + after > height
-        })
+        .filter(|(ix, (top, bottom))| too_tall(*ix, count, *bottom - *top, height))
         .map(|(ix, _)| ix)
         .collect()
 }

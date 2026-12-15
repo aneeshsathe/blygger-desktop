@@ -47,6 +47,15 @@ fn setup_body<'a>(
     mode: ReadMode,
     body: &str,
 ) -> (Entity<MainView>, &'a mut VisualTestContext) {
+    setup_post(cx, mode, blyg_core::Kind::Fragment, body)
+}
+
+fn setup_post<'a>(
+    cx: &'a mut TestAppContext,
+    mode: ReadMode,
+    kind: blyg_core::Kind,
+    body: &str,
+) -> (Entity<MainView>, &'a mut VisualTestContext) {
     cx.update(|cx| {
         cx.set_global(FactoryGlobal(Rc::new(|_, _| {
             Ok(Box::new(Blank) as Box<dyn PreviewSurface>)
@@ -60,7 +69,7 @@ fn setup_body<'a>(
             .expect("a post of Ada's")
             .clone();
         r.remote_id = HARBOUR.into();
-        r.kind = blyg_core::Kind::Fragment;
+        r.kind = kind;
         r.content_md = body.into();
         r.content_html = blyg_render::render_markdown(body);
         rows.insert(0, r);
@@ -206,7 +215,10 @@ fn a_stream_thread_says_its_title_and_its_quote(cx: &mut TestAppContext) {
             "Label",
             "Lin's bench note made me think about how often I tear a post down to the studs.",
         ),
-        ("Link", "Quoted from Lin: open the original"),
+        (
+            "Link",
+            "Quoted from Lin: open “Three things on the bench this week: seed…”",
+        ),
         (
             "Label",
             "Three things on the bench this week: seed trays, a borrowed dibber, and twine that refuses to stay wound. Notes at",
@@ -216,6 +228,27 @@ fn a_stream_thread_says_its_title_and_its_quote(cx: &mut TestAppContext) {
     ]);
     let got: Vec<_> = all[from..].iter().take(want.len()).cloned().collect();
     assert_eq!(got, want);
+}
+
+/// Two quotes by one author are told apart by what they quote, whole or a
+/// passage.
+#[gpui_kit::test]
+fn two_quotes_by_one_author_have_two_names(cx: &mut TestAppContext) {
+    let body = format!("# Two quotes\n\n![[{LIN_BENCH}]]\n\n![[{LIN_BENCH}]]\n> seed trays");
+    let (view, cx) = setup_post(cx, ReadMode::Stream, blyg_core::Kind::Thread, &body);
+    let key = key_of(&view, HARBOUR, cx);
+    let t = ax_tree(cx);
+    let row = ax_key(&t, super::ax_post("stream.post", &key)).expect("the post's row");
+    let mut all = said(&t, &row);
+    all.retain(|(r, n)| r == "Link" && n.starts_with("Quoted from"));
+    let want = pairs(&[
+        (
+            "Link",
+            "Quoted from Lin: open “Three things on the bench this week: seed…”",
+        ),
+        ("Link", "Quoted from Lin: open “seed trays”"),
+    ]);
+    assert_eq!(all, want);
 }
 
 /// A quote box is no link: the links in it are beside each other.

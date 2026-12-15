@@ -259,6 +259,103 @@ fn a_text_taller_than_the_view_is_walked_past(cx: &mut TestAppContext) {
     walks(&view, cx, &ids, |v| scrolled(&v.reading.stream.list));
 }
 
+/// The stops of the last frame drawn: nothing here draws another.
+fn last_drawn(cx: &mut VisualTestContext) -> String {
+    let t = cx.update(|window, _| window.debug_a11y_tree_json());
+    t.expect("accessibility is on")
+}
+
+/// A row can become taller than the view with nothing else to draw the
+/// list again: the window is made smaller, or a press selects the post and
+/// its actions appear under it. Its last stop is there all the same.
+#[gpui_kit::test]
+fn a_post_that_outgrows_the_view_gets_its_end_at_once(cx: &mut TestAppContext) {
+    let (view, cx) = window(cx, ReadMode::Stream);
+    let (ix, end) = view.read_with(cx, |v, _| {
+        let mut rows = v.reading.shown_rows().enumerate();
+        let long = rows.find(|(_, r)| r.remote_id == ADA_REPLY);
+        let (ix, r) = long.expect("the tall post");
+        (ix, format!("stream-{}-{}-end", r.origin, r.remote_id))
+    });
+    let show = |view: &Entity<MainView>, cx: &mut VisualTestContext| {
+        view.update(cx, |v, cx| v.reveal_stream_post(ix, cx));
+        cx.run_until_parked();
+    };
+    let sizes = |view: &Entity<MainView>, cx: &mut VisualTestContext| {
+        view.read_with(cx, |v, _| {
+            let list = &v.reading.stream.list;
+            let row = list.bounds_for_item(ix).expect("in view").size.height;
+            (row, list.viewport_bounds().size.height)
+        })
+    };
+    cx.simulate_resize(size(px(1000.), px(3000.)));
+    let _ = ax_tree(cx);
+    show(&view, cx);
+    assert!(!last_drawn(cx).contains(&end), "it fits");
+
+    cx.simulate_resize(size(px(1000.), px(520.)));
+    cx.run_until_parked();
+    show(&view, cx);
+    assert!(last_drawn(cx).contains(&end), "the window is smaller");
+
+    // As high as it takes, and a little: no more than its actions are.
+    let (row, height) = sizes(&view, cx);
+    let fits = px(520.) + row + px(2. * crate::ax_reveal::PEEK + 6.) - height;
+    cx.simulate_resize(size(px(1000.), fits));
+    let _ = ax_tree(cx);
+    show(&view, cx);
+    assert!(!last_drawn(cx).contains(&end), "{:?}", sizes(&view, cx));
+    view.update_in(cx, |v, window, cx| v.stream_select(ix, window, cx));
+    cx.run_until_parked();
+    let (row, height) = sizes(&view, cx);
+    assert!(
+        row + px(2. * crate::ax_reveal::PEEK) > height,
+        "{row} {height}"
+    );
+    assert!(last_drawn(cx).contains(&end), "its actions appeared");
+}
+
+/// Stacked, the Posts list is a third of the window, and large type makes
+/// a row as high as that: there is still a way down.
+#[gpui_kit::test]
+fn a_list_no_higher_than_a_row_is_walked_down(cx: &mut TestAppContext) {
+    let (view, cx) = window(cx, ReadMode::Reader);
+    view.update_in(cx, |v, window, cx| {
+        v.show_view(super::View::Posts, window, cx)
+    });
+    let ids: Vec<ElementId> = view.read_with(cx, |v, _| {
+        let items = v.list.results().iter();
+        items
+            .map(|i| crate::a11y::keyed("posts.row", i.local_id.0.clone()))
+            .collect()
+    });
+    let mut short = 0;
+    for height in (120..360).rev().step_by(6) {
+        cx.simulate_resize(size(px(1000.), px(height as f32)));
+        cx.run_until_parked();
+        let (row, list) = view.read_with(cx, |v, _| {
+            let sizes = v.list_scroll.0.borrow().last_item_size.expect("drawn");
+            (sizes.contents.height / ids.len() as f32, sizes.item.height)
+        });
+        if list > row + px(8.) || list < px(30.) {
+            continue;
+        }
+        short += 1;
+        for ix in 0..ids.len() - 1 {
+            view.update(cx, |v, cx| v.reveal_posts_row(ix, cx));
+            cx.run_until_parked();
+            let t = ax_tree(cx);
+            let there = |ix: usize| ax_key(&t, ids[ix].clone()).is_some();
+            assert!(there(ix), "row {ix} itself: {row} in {list}");
+            assert!(there(ix + 1), "after row {ix}: {row} in {list}");
+            if ix > 0 && list > row + px(1.) {
+                assert!(there(ix - 1), "before row {ix}: {row} in {list}");
+            }
+        }
+    }
+    assert!(short > 2, "{short} heights were short");
+}
+
 /// The catch-up sheet: its entries can be walked, hold their words and
 /// links (a list box's option is static text to AppKit), and while it's
 /// open the window behind is not what a screen reader is in.
