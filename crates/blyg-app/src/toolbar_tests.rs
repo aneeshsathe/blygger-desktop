@@ -552,7 +552,7 @@ const SETTINGS_ROWS: &[&str] = &[
 
 /// Chips with long labels, or in long rows, that once ran off the edge.
 const SETTINGS_CHIPS: &[&str] = &[
-    "usz+",
+    "usz-200",
     "th-aizome",
     "show-buttons-off",
     "sounds-quiet",
