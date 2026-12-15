@@ -16,7 +16,7 @@
 //! Every navigation is refused; an http(s) link goes to the default browser.
 
 use async_channel::Sender;
-use gpui_kit::{Bounds, Pixels, Window};
+use gpui_kit::{Bounds, Pixels, Window, px};
 
 /// What the page tells the host.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -191,6 +191,26 @@ pub type Factory = std::rc::Rc<
 /// Overrides the surface factory (tests install a stub).
 pub struct FactoryGlobal(pub Factory);
 impl gpui_kit::Global for FactoryGlobal {}
+
+/// Where a native view laid out at `bounds` goes: the part of it that is in
+/// `shown`, its pane's clip, from top to bottom (a pane that scrolls), and
+/// left of `right`, the edge of what is open over it. `None` when that is no
+/// room for a page: hidden, since a native view draws over everything GPUI
+/// does. (Not from side to side: the browser pane slides in from outside the
+/// window, and its page would be laid out again at each step.)
+pub(crate) fn room(
+    bounds: Bounds<Pixels>,
+    shown: Bounds<Pixels>,
+    right: Option<Pixels>,
+) -> Option<Bounds<Pixels>> {
+    let mut b = bounds;
+    b.origin.y = bounds.top().max(shown.top());
+    b.size.height = bounds.bottom().min(shown.bottom()) - b.origin.y;
+    if let Some(edge) = right {
+        b.size.width = b.size.width.min(edge - b.origin.x);
+    }
+    (b.size.width >= px(40.) && b.size.height >= px(24.)).then_some(b)
+}
 
 /// The default factory: a real WKWebView (WebView2 on Windows), except in
 /// unit tests (no surface at all, so no test ever needs a WebView).

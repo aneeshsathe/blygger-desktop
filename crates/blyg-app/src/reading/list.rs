@@ -1310,8 +1310,18 @@ impl MainView {
                 .min_h_0()
                 .flex()
                 .flex_col()
+                .overflow_y_scroll()
                 .child(self.render_site_pane(o, cx))
-                .child(self.render_post_actions(o, cx))
+                .child(
+                    div()
+                        .id("reading-below")
+                        .flex()
+                        .flex_col()
+                        .overflow_y_scroll()
+                        .flex_shrink(1.)
+                        .min_h(len(40.))
+                        .child(self.render_post_actions(o, cx)),
+                )
                 .into_any_element();
         }
         let item = &o.item;
@@ -1413,14 +1423,15 @@ impl MainView {
                     })
                     .into_any_element(),
             });
+        let notes_max = self.studio.reader.notes_max();
         let notes = div()
             .id("reading-notes")
             .px(px(32.))
             .flex_none()
             .overflow_y_scroll()
-            .when(diffing, |d| d.flex_1().min_h_0())
+            .when(diffing, |d| d.flex_1().min_h(len(60.)))
             // Room for the body: a long diff scrolls here instead.
-            .when(!diffing, |d| d.max_h(relative(0.45)))
+            .when_some(notes_max.filter(|_| !diffing), |d, h| d.max_h(h))
             .children(self.render_peek_note(o, cx)) // --- browse ---
             .children(self.render_in_response(item, true, cx)) // --- in response to ---
             .children(self.render_reading_copies(item)) // --- syndication ---
@@ -1487,31 +1498,60 @@ impl MainView {
             .flex()
             .flex_col()
             // What is over and under the post can be taller than a low
-            // window's pane: it scrolls, and stays off the bar below. (Its
-            // clip reaches over the pane's room for the ring, as its row
-            // did: in a pane this narrow a button can need it.)
+            // window's pane, or one of larger text: each scrolls, so the
+            // post keeps its room between them (`post_room`). In the lowest
+            // windows the pane scrolls too, and stays off the bar below.
+            // (Its clip reaches over the pane's room for the ring, as its
+            // row did: in a pane this narrow a button can need it.)
             .overflow_y_scroll()
             .mr(px(-crate::a11y::RING_W))
             .pr(px(crate::a11y::RING_W))
-            .pt(px(14.))
-            // --- browse --- ‹ back, the breadcrumb, history.
+            .child(self.reader_pane_probe(cx))
             .child(
                 div()
-                    .px(px(32.))
-                    .flex_none()
-                    .child(self.render_trail_bar(cx)),
+                    .id("reading-above")
+                    .flex()
+                    .flex_col()
+                    .overflow_y_scroll()
+                    .map(|d| match diffing {
+                        true => d.flex_1(),
+                        false => d.flex_shrink(1.),
+                    })
+                    .min_h(len(48.))
+                    .pt(px(super::ABOVE_POST))
+                    // --- browse --- ‹ back, the breadcrumb, history.
+                    .child(
+                        div()
+                            .px(px(32.))
+                            .flex_none()
+                            .child(self.render_trail_bar(cx)),
+                    )
+                    .child(div().px(px(32.)).flex_none().child(header))
+                    .child(notes),
             )
-            .child(div().px(px(32.)).flex_none().child(header))
-            .child(notes)
             .child(body)
-            // --- background --- a thread's parts, listed (studio 0.64).
-            .children(
-                self.render_burst_parts(item, true, cx)
-                    .map(|e| div().px(px(32.)).pt(px(8.)).flex_none().child(e)),
+            .child(
+                div()
+                    .id("reading-below")
+                    .flex()
+                    .flex_col()
+                    .overflow_y_scroll()
+                    .flex_shrink(1.)
+                    .min_h(len(40.))
+                    // --- background --- a thread's parts, listed (studio 0.64).
+                    .children(
+                        self.render_burst_parts(item, true, cx)
+                            .map(|e| div().px(px(32.)).pt(px(8.)).flex_none().child(e)),
+                    )
+                    // --- responses --- a list, never a count.
+                    .children(self.render_responses(
+                        &item.origin,
+                        &item.remote_id,
+                        &o.responses,
+                        cx,
+                    ))
+                    .child(self.render_post_actions(o, cx)),
             )
-            // --- responses --- a list, never a count.
-            .children(self.render_responses(&item.origin, &item.remote_id, &o.responses, cx))
-            .child(self.render_post_actions(o, cx))
             .into_any_element()
     }
 

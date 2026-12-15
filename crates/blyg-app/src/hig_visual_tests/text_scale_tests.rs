@@ -291,7 +291,13 @@ impl Ctl {
     fn escapes(&self) -> bool {
         let (a, c) = (&self.at, &self.clip);
         let rows = a.bottom().min(c.bottom()) - a.top().max(c.top());
-        rows > px(1.) && (a.left() < c.left() - px(0.6) || a.right() > c.right() + px(0.6))
+        rows > px(1.) && self.too_wide()
+    }
+
+    /// The same, scrolled into view or not.
+    fn too_wide(&self) -> bool {
+        let (a, c) = (&self.at, &self.clip);
+        a.left() < c.left() - px(0.6) || a.right() > c.right() + px(0.6)
     }
 
     fn in_title_row(&self) -> bool {
@@ -570,7 +576,7 @@ fn broken(was: &[Ctl], now: &[Ctl], scale: f32) -> Vec<(&'static str, String)> {
         let veil = VEILS.contains(&&*c.id);
         // One that ran out of its pane at 100% was never that wide to see:
         // it may be brought back inside.
-        let was_cut = b.is_some_and(|b| b.escapes());
+        let was_cut = b.is_some_and(|b| b.too_wide());
         if let Some((bw, bh)) = b.map(|b| b.size())
             && ((h < bh - 0.51 && !veil)
                 || (w < bw - gives_up(bw) - 0.51

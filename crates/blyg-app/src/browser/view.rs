@@ -87,23 +87,19 @@ struct Placed {
 }
 
 impl Placed {
-    fn place(&mut self, bounds: Bounds<Pixels>) {
+    /// `shown`: what the window clips its pane to.
+    fn place(&mut self, bounds: Bounds<Pixels>, shown: Bounds<Pixels>) {
         let Some(s) = self.surface.as_mut() else {
             return;
         };
         self.parked = false;
-        // --- notes ---
-        let mut bounds = bounds;
-        if let Some(edge) = self.clip_right {
-            bounds.size.width = bounds.size.width.min(edge - bounds.origin.x);
-            if bounds.size.width < px(40.) {
-                if self.visible {
-                    s.set_visible(false);
-                    self.visible = false;
-                }
-                return;
+        let Some(bounds) = crate::app::studio::webview::room(bounds, shown, self.clip_right) else {
+            if self.visible {
+                s.set_visible(false);
+                self.visible = false;
             }
-        }
+            return;
+        };
         if self.frame != Some(bounds) {
             s.set_frame(bounds);
             self.frame = Some(bounds);
@@ -1277,7 +1273,10 @@ impl MainView {
         // --- notes --- the pane makes room for the drawer (`notes_wrap_browser`),
         // and the drawer cuts the web views off at its edge too.
         let room = self.side_room();
-        let edge = showing.then(|| self.browser.left_edge(self.browser.viewport_w - room));
+        // (Covered or not: without a page of its own to show, as in the
+        // tour, the pane is still drawn, and they would lie over it.)
+        let open = self.browser.open;
+        let edge = open.then(|| self.browser.left_edge(self.browser.viewport_w - room));
         let side = self.side_room();
         let notes_edge = self
             .notes
@@ -1381,7 +1380,11 @@ impl MainView {
                     .child(
                         canvas(
                             |bounds, _, _| bounds,
-                            move |_, bounds, _, _| placed.borrow_mut().place(bounds),
+                            move |_, bounds, window, _| {
+                                placed
+                                    .borrow_mut()
+                                    .place(bounds, window.content_mask().bounds)
+                            },
                         )
                         .size_full(),
                     )
@@ -1528,7 +1531,7 @@ impl MainView {
                 // How high it is, with the lines its buttons took (and the
                 // rule along its foot, which this lies over).
                 canvas(
-                    move |b, _, _| bar_h.set(Some(f32::from(b.size.height) + 1.)),
+                    move |b, _, _| bar_h.set(Some(f32::from(b.size.height) + crate::theme::RULE_W)),
                     |_, _, _, _| {},
                 )
                 .absolute()

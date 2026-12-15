@@ -677,14 +677,19 @@ impl MainView {
                         .min_h_0()
                         .flex()
                         .flex_col()
-                        .pt(px(22.))
+                        .overflow_y_scroll()
                         .rule_r(&p)
                         .font_family(body_font.clone())
                         .content_text(size)
                         .line_height(relative(1.6))
                         .child(
+                            // Scrolls where the post would have no room.
                             div()
-                                .flex_none()
+                                .id("own-above")
+                                .overflow_y_scroll()
+                                .flex_shrink(1.)
+                                .min_h(len(48.))
+                                .pt(px(22.))
                                 .px(px(32.))
                                 .child(doc_header)
                                 .children(dirty_note),

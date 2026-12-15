@@ -481,6 +481,9 @@ pub enum RSheet {
     },
 }
 
+/// The space over an open post's header.
+pub(crate) const ABOVE_POST: f32 = 14.;
+
 pub struct State {
     pub view: View,
     pub focus: FocusHandle,

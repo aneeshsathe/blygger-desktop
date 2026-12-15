@@ -19,7 +19,7 @@
 //!   screen and in ⌘Y, where the studio preview is suppressed; both hide
 //!   under sheets, overlays and the version dropdown.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::OnceLock;
 
@@ -130,6 +130,8 @@ pub struct Reader {
     selected: bool,
     /// --- a11y --- What a screen reader is told of it.
     pub(crate) ax: ReaderAx,
+    /// The height of its pane as last drawn ([`MainView::reader_pane_probe`]).
+    pane_h: Rc<Cell<Option<Pixels>>>,
     /// Pages loaded (tests).
     #[cfg(test)]
     pub(crate) pages: Vec<String>,
@@ -175,6 +177,7 @@ impl Reader {
             viewport_w: px(0.),
             selected: false,
             ax: ReaderAx::default(),
+            pane_h: Rc::default(),
             #[cfg(test)]
             pages: Vec::new(),
         }
@@ -192,6 +195,12 @@ impl Reader {
     #[cfg(test)]
     pub fn visible(&self) -> bool {
         self.slot.borrow().visible
+    }
+
+    /// The most the notes over the post take of the pane as last drawn.
+    pub(crate) fn notes_max(&self) -> Option<Pixels> {
+        let rest = self.pane_h.get()? - px(crate::app::reading::ABOVE_POST);
+        Some(rest * 0.45)
     }
 
     /// Where a toast goes so this view doesn't cover it (to its left).
@@ -1032,13 +1041,40 @@ impl MainView {
         true
     }
 
+    /// Notes how high the pane with the open post is, and draws again when
+    /// that is news: the notes above the post take a part of it.
+    pub(crate) fn reader_pane_probe(&self, cx: &Context<Self>) -> AnyElement {
+        let (pane_h, view) = (self.studio.reader.pane_h.clone(), cx.entity_id());
+        canvas(
+            move |b, _, cx| {
+                if pane_h.replace(Some(b.size.height)) != Some(b.size.height) {
+                    cx.defer(move |cx| cx.notify(view));
+                }
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .inset_0()
+        .into_any_element()
+    }
+
+    /// The least height of an open post's text, whatever stands over and
+    /// under it: some five lines, or with larger text (which makes all that
+    /// taller too) two fifths of the pane.
+    pub(crate) fn post_room(&self) -> Length {
+        match self.prefs.ui_scale.is_large() {
+            true => relative(0.4).into(),
+            false => px(8. * self.prefs.font_size).into(),
+        }
+    }
+
     /// The body: the WebView is placed over this element's bounds.
     pub(crate) fn reader_pane(&self, p: &Palette, cx: &Context<Self>) -> AnyElement {
         let base = div()
             .id("reader-body")
             .relative()
             .flex_1()
-            .min_h_0()
+            .min_h(self.post_room())
             .min_w_0()
             .w_full()
             .bg(p.bg);
@@ -1058,7 +1094,10 @@ impl MainView {
         base.child(
             canvas(
                 |bounds, _, _| bounds,
-                move |_, bounds, _, _| slot.borrow_mut().place(bounds),
+                move |_, bounds, window, _| {
+                    slot.borrow_mut()
+                        .place(bounds, window.content_mask().bounds)
+                },
             )
             .size_full(),
         )
@@ -1088,6 +1127,7 @@ impl MainView {
             return None;
         }
         let size = r.slot.borrow().frame.map(|f| f.size);
+        let cut_top = r.slot.borrow().cut_top;
         // A page with other blocks than were read here can't be matched up.
         let places = r.ax.places.as_ref();
         let matched = places.is_none_or(|p| p.blocks == article.blocks);
@@ -1138,6 +1178,7 @@ impl MainView {
                 .aria_label("Post text")
                 .absolute()
                 .inset_0()
+                .top(cut_top)
                 .children(said)
                 .into_any_element(),
         )

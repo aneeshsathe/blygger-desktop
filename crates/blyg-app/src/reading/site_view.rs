@@ -146,21 +146,18 @@ struct Placed {
 }
 
 impl Placed {
-    fn place(&mut self, bounds: Bounds<Pixels>) {
+    /// `shown`: what the window clips its pane to.
+    fn place(&mut self, bounds: Bounds<Pixels>, shown: Bounds<Pixels>) {
         let Some(s) = self.surface.as_mut() else {
             return;
         };
-        let mut bounds = bounds;
-        if let Some(edge) = self.clip_right {
-            bounds.size.width = bounds.size.width.min(edge - bounds.origin.x);
-            if bounds.size.width < px(40.) {
-                if self.visible {
-                    s.set_visible(false);
-                    self.visible = false;
-                }
-                return;
+        let Some(bounds) = crate::app::studio::webview::room(bounds, shown, self.clip_right) else {
+            if self.visible {
+                s.set_visible(false);
+                self.visible = false;
             }
-        }
+            return;
+        };
         if self.frame != Some(bounds) {
             s.set_frame(bounds);
             self.frame = Some(bounds);
@@ -801,7 +798,11 @@ impl MainView {
             .id("site-body")
             .debug_selector(|| "site-body".into())
             .flex_1()
-            .min_h_0()
+            // Room for its page, under the chrome (as `post_room`).
+            .min_h(match self.prefs.ui_scale.is_large() {
+                true => relative(0.5).into(),
+                false => Length::from(px(8. * self.prefs.font_size + 38.)),
+            })
             .min_w_0()
             .w_full()
             .flex()
@@ -811,7 +812,11 @@ impl MainView {
                 div().flex_1().min_h_0().bg(p.bg).child(
                     canvas(
                         |bounds, _, _| bounds,
-                        move |_, bounds, _, _| placed.borrow_mut().place(bounds),
+                        move |_, bounds, window, _| {
+                            placed
+                                .borrow_mut()
+                                .place(bounds, window.content_mask().bounds)
+                        },
                     )
                     .size_full(),
                 ),
