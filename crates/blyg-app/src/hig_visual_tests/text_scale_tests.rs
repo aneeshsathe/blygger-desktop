@@ -61,6 +61,7 @@ const SCENES: [&[&str]; 4] = [
         "ai-tk-read",
         "edit",
         "notes-over-browser",
+        "rd-browse-history",
         "rd-gen-read",
         "rd-responses-keys",
         "side-writing",
@@ -80,6 +81,7 @@ const SCENES: [&[&str]; 4] = [
         "pf-reading",
         "preview",
         "rd-browse-peek",
+        "rd-mentions-feed",
         "tb-format-row",
         "tut-agentic-edition+",
         "tut-consent",
@@ -101,6 +103,7 @@ const SCENES: [&[&str]; 4] = [
         "tut-opml+",
         "tut-own-post+",
         "tut-quotes+",
+        "tut-raw-tab+",
         "tut-tour-extensions",
         "tut-trash+",
         "tut-write-view",
@@ -118,6 +121,7 @@ const SCENES: [&[&str]; 4] = [
         "tut-more-menu+",
         "tut-notes-library+",
         "tut-quick-done",
+        "tut-stream+",
         "tut-tour-lineage-end",
         "upkeep-signals",
         "update",
@@ -146,6 +150,7 @@ const BARS: &[(&str, &str, f32)] = &[
 /// when the rest of it grows (T6 still holds them): the start of the id.
 const FLUID: &[&str] = &[
     "browser.address", // the page's address, cut with "…"
+    "browse.crumb-",   // a post's title on the trail, the same
     "responses.post",  // a post's title, the same
     "stream.quote-",   // a passage, which wraps
 ];
@@ -359,6 +364,22 @@ fn spill(c: &Bounds<Pixels>, line: &Bounds<Pixels>, clip: &Bounds<Pixels>) -> f3
     out.into_iter().map(f32::from).fold(0., f32::max)
 }
 
+/// Each line of `lines` to its control. A post drawn twice (in the list and
+/// open beside it) has two controls of one id: a line is the nearer one's.
+fn give_lines(ctls: &mut [Ctl], lines: &BTreeMap<String, Vec<Line>>) {
+    for (id, (line, clip)) in lines
+        .iter()
+        .flat_map(|(id, l)| l.iter().map(move |l| (id, l)))
+    {
+        let nearest = (ctls.iter_mut().filter(|c| &c.id == id))
+            .map(|c| (spill(&c.at, line, clip), c))
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((out, c)) = nearest {
+            c.spill = c.spill.max(out);
+        }
+    }
+}
+
 /// A scene's frames, and its bars' heights.
 #[derive(Default)]
 struct Played {
@@ -400,12 +421,7 @@ fn play(scene: &str, sites: &BTreeMap<Site, String>, cx: &mut TestAppContext) ->
                 let ctls = drawn(cx).into_iter();
                 let mut ctls: Vec<_> = ctls.map(|t| Ctl::of(t, viewport, sites)).collect();
                 let lines = words(cx);
-                for c in &mut ctls {
-                    let mine = lines.get(&c.id).into_iter().flatten();
-                    c.spill = mine
-                        .map(|(l, clip)| spill(&c.at, l, clip))
-                        .fold(0., f32::max);
-                }
+                give_lines(&mut ctls, &lines);
                 out.frames.insert(((named, percent), n), ctls);
             }
         }
@@ -794,6 +810,17 @@ fn words_that_run_out_of_their_control_are_caught() {
     let was = [of(line(604., 60., 32., 16.))];
     assert_eq!(was[0].spill, 0.);
     let t8 = [("T8", "a.rs side.nearby".to_string())];
+    // Drawn twice: each has its own line, and neither has the other's.
+    let at = |x| ctl("a.twice", x, 40., 40., 47.);
+    let of_both = |second| {
+        let mut both = [at(0.), at(300.)];
+        let lines = [line(0., 40., 40., 18.), line(300., 40., second, 18.)];
+        let lines = lines.map(|l| (l, window)).to_vec();
+        give_lines(&mut both, &BTreeMap::from([("a.twice".to_string(), lines)]));
+        both.map(|c| c.spill)
+    };
+    assert_eq!(of_both(40.), [0., 0.]);
+    assert_eq!(of_both(70.), [0., 30.]);
     assert_eq!(broken(&was, &[of(line(592., 50., 64., 32.))], 2.), t8);
     assert_eq!(broken(&was, &[of(line(604., 30., 32., 64.))], 2.), t8);
     // Cut at the side by what clips it.
