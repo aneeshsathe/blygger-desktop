@@ -1058,6 +1058,7 @@ impl MainView {
         let opens = |c: &Card| c.held || !matches!(c.opens, Opens::Reading | Opens::Nothing);
         let open = |ei: usize| {
             cx.listener(move |this: &mut MainView, _: &ClickEvent, window, cx| {
+                cx.stop_propagation(); // another post's line isn't the card
                 this.agentic_open(si, ei, window, cx)
             })
         };
@@ -1092,40 +1093,60 @@ impl MainView {
             None => div().child(c.byline.clone()).into_any_element(),
         };
         // --- a11y --- a card opens its post: a link named by its headline.
-        let mut d = crate::a11y::link(
+        // It lies under the whole card instead of being the card, so the
+        // links in it aren't inside a link.
+        let whole = crate::a11y::link(
             crate::a11y::keyed("agentic.card", format_args!("{}-{}", id.0, id.1)),
             c.headline.clone(),
         )
         // macOS doesn't say a link's selected state: words instead.
         .when(selected, |d| d.aria_description("selected"))
-        .px(px(8.))
-        .py(px(6.))
-        .rounded(px(6.))
-        .flex()
-        .flex_col()
-        .gap(px(2.))
-        .when(selected, |d| d.selected_on(&p, p.sel))
-        .when(opens(&c), |d| d.cursor_pointer().hover(|d| d.bg(p.sel)))
+        .absolute()
+        .inset_0()
+        .when(opens(&c), |d| d.cursor_pointer())
         .on_click(open(lead_ix))
-        .child(
-            div()
-                .ui_text_pt(if brief { 12.5 } else { 13.5 } * k)
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(if c.headline_generated {
-                    p.accent
-                } else {
-                    p.ink
-                })
-                .when(c.headline_generated, |d| d.italic())
-                .child(c.headline.clone()),
-        )
-        .child(
-            div()
-                .font_family(self.chrome())
-                .ui_text_pt(10.5 * k)
-                .text_color(p.muted)
-                .child(byline),
-        );
+        // GPUI's own press is a click at the centre, where another link
+        // may be.
+        .map(|d| {
+            let press = gpui_kit::accesskit::Action::Click;
+            super::on_ax(d, press, cx, move |this, window, cx| {
+                this.agentic_open(si, lead_ix, window, cx)
+            })
+        });
+        let mut d = div()
+            .id(SharedString::from(format!(
+                "agentic.card-box-{}-{}",
+                id.0, id.1
+            )))
+            .relative()
+            .px(px(8.))
+            .py(px(6.))
+            .rounded(px(6.))
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .when(selected, |d| d.selected_on(&p, p.sel))
+            .when(opens(&c), |d| d.hover(|d| d.bg(p.sel)))
+            .child(whole)
+            .child(
+                div()
+                    .ui_text_pt(if brief { 12.5 } else { 13.5 } * k)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(if c.headline_generated {
+                        p.accent
+                    } else {
+                        p.ink
+                    })
+                    .when(c.headline_generated, |d| d.italic())
+                    .child(c.headline.clone()),
+            )
+            .child(
+                div()
+                    .font_family(self.chrome())
+                    .ui_text_pt(10.5 * k)
+                    .text_color(p.muted)
+                    .child(byline),
+            );
         if let Some(s) = &c.summary {
             d = d.child(
                 div()

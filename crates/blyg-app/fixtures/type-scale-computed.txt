@@ -15,7 +15,6 @@ reading/compose.rs render_compose_bar content_text | 1
 reading/list.rs render_reading_row ui_text_pt | 1
 reading/stream.rs render_block content_text | 1
 reading/stream.rs render_quote_box content_text | 1
-reading/stream.rs render_spans content_text | 1
 reading/stream.rs render_stream_post content_text | 2
 reading/versions.rs render_own_versions content_text | 1
 split.rs split_wrap content_text | 2

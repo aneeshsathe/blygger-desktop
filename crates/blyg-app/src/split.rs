@@ -410,8 +410,8 @@ impl MainView {
             }
             Beside::Held { row, focus } => {
                 let blocks = self.reading.stream.blocks_of(row);
-                let mut n = 0usize;
-                let body = self.render_blocks(&blocks, row, &mut n, cx);
+                let mut drawn = self.drawn("beside", row);
+                let body = self.render_blocks(&blocks, row, &mut drawn, cx);
                 let who = row
                     .author
                     .as_ref()

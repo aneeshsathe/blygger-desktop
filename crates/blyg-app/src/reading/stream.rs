@@ -23,13 +23,17 @@ use std::time::{Duration, Instant};
 
 use blyg_core::{Kind, ReadingItem};
 use blyg_render::{Block, Span};
+use gpui_kit::accesskit::Action;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use super::on_ax;
 use super::stream_vm::{self, ReadMode, ReadTracker};
 use super::vm::{self, Key};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
+use crate::ax_reveal;
+use crate::post_ax::{self, Node, Run};
 use crate::theme::Rule;
 use crate::theme_ext::Selected; // --- themes --- dividers
 
@@ -240,9 +244,72 @@ pub(crate) fn html_paragraphs(html: &str) -> Vec<String> {
         .collect()
 }
 
+/// --- a11y --- A card's name: a thread's title; a fragment by how it
+/// starts, since its words are what is said next.
+pub(crate) fn card_name(r: &ReadingItem) -> String {
+    const WORDS: usize = 8;
+    let title = vm::post_title(r);
+    let mut words = title.split_whitespace();
+    let start: Vec<&str> = words.by_ref().take(WORDS).collect();
+    if r.kind == Kind::Thread || words.next().is_none() {
+        return title;
+    }
+    format!("{}…", start.join(" "))
+}
+
+/// How far a post's body is drawn (`render_blocks`).
+pub(crate) struct Drawn {
+    /// Counts the runs and quote boxes, for their element ids.
+    n: usize,
+    // --- a11y --- (`MainView::with_said`)
+    /// A screen reader is on: without one nothing below is worked out.
+    on: bool,
+    /// Where the post is drawn and which it is: starts its nodes' ids.
+    pub(crate) root: String,
+    /// Counts the nodes.
+    said: usize,
+    /// What the next text starts with: "• ", "Quote: ".
+    lead: String,
+    /// The list's row it is in, which its text scrolls. `None`: the pane
+    /// beside the editor, which isn't a list.
+    pub(crate) row: Option<ax_reveal::Row>,
+}
+
+impl Drawn {
+    /// Plain text as a node, after what leads it.
+    fn text(&mut self, text: &str) -> Vec<Node<Target>> {
+        self.plain(text, post_ax::As::Text)
+    }
+
+    fn add_lead(&mut self, what: &str) {
+        if self.on {
+            post_ax::add_lead(&mut self.lead, what);
+        }
+    }
+
+    /// A list item starts, with `marker`.
+    fn item(&mut self, marker: &str) {
+        if self.on {
+            let marker = format!("{} ", marker.trim_end());
+            self.lead = post_ax::item_lead(&self.lead, &marker);
+        }
+    }
+
+    fn plain(&mut self, text: &str, how: post_ax::As) -> Vec<Node<Target>> {
+        if !self.on {
+            return Vec::new();
+        }
+        let run = Run {
+            text: text.to_string(),
+            to: None,
+        };
+        post_ax::nodes(&mut self.lead, vec![run], how)
+    }
+}
+
 /// What a clickable run opens.
-#[derive(Clone)]
-enum Target {
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Target {
     Url(String),
     /// An `[[id]]` link: (origin, id).
     Post(String, String),
@@ -599,6 +666,14 @@ impl MainView {
         let held = self.reading.rows.len();
         let count = self.reading.shown.len();
         let font = body_font.clone();
+        let on = self.studio.reader.ax.on; // --- a11y ---
+        let tall = if on {
+            ax_reveal::tall(&self.reading.stream.list)
+        } else {
+            Vec::new()
+        };
+        let check =
+            on.then(|| ax_reveal::check(&self.reading.stream.list, tall.clone(), cx.entity_id()));
         let column = div()
             .id("stream-column")
             .flex_1()
@@ -638,13 +713,15 @@ impl MainView {
                             list(
                                 self.reading.stream.list.clone(),
                                 cx.processor(move |this, ix: usize, _, cx| {
-                                    this.render_stream_post(ix, count, &font, cx)
+                                    let tall = tall.contains(&ix);
+                                    this.render_stream_post(ix, count, tall, &font, cx)
                                 }),
                             )
                             .flex_1()
                             .min_h_0()
                             .w_full(),
-                        ),
+                        )
+                        .children(check),
                 )
             });
         let pane = self.reading.opened.as_ref().map(|_| {
@@ -691,6 +768,7 @@ impl MainView {
         &self,
         ix: usize,
         count: usize,
+        tall: bool,
         body_font: &SharedString,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -776,15 +854,16 @@ impl MainView {
         let lineage = self.render_stream_lineage(r, cx);
 
         let blocks = self.reading.stream.blocks_of(r);
-        let mut n = 0usize;
+        let mut drawn = self.drawn("stream", r);
+        let ax_row = drawn
+            .on
+            .then(|| ax_reveal::Row::new(&self.reading.stream.list, ix));
+        drawn.row = ax_row.clone();
         let body: Vec<AnyElement> = if tombstone && r.pinned_version_retained.is_none() {
-            vec![
-                div()
-                    .italic()
-                    .text_color(p.muted)
-                    .child("Withdrawn by the author")
-                    .into_any_element(),
-            ]
+            const GONE: &str = "Withdrawn by the author";
+            let el = div().italic().text_color(p.muted).child(GONE);
+            let said = drawn.text(GONE);
+            vec![self.with_said(el, said, &mut drawn, cx)]
         } else if r.kind == Kind::Thread {
             // --- title marks --- the heading as the row draws it: struck,
             // raised and highlighted words, formulas as their text.
@@ -801,15 +880,19 @@ impl MainView {
                     ..crate::excerpt::look(p, text_px + 3., 1., p.ink)
                 },
             );
-            let mut v = vec![
-                div()
-                    .content_text(text_px + 3.)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .line_height(relative(1.3))
-                    .child(heading)
-                    .into_any_element(),
-            ];
-            v.extend(self.render_blocks(&shown, r, &mut n, cx));
+            let el = div()
+                .content_text(text_px + 3.)
+                .font_weight(FontWeight::SEMIBOLD)
+                .line_height(relative(1.3))
+                .child(heading);
+            // --- a11y --- a heading, so the rotor goes from post to post.
+            let said = if !drawn.on || words.trim().is_empty() {
+                Vec::new()
+            } else {
+                vec![Node::Heading(1, words.clone().into())]
+            };
+            let mut v = vec![self.with_said(el, said, &mut drawn, cx)];
+            v.extend(self.render_blocks(&shown, r, &mut drawn, cx));
             // Selected, the action row has "Read more ⏎" instead.
             v.extend((!selected).then(|| {
                 let name = format!("Read more: {}", crate::a11y::brief(&words));
@@ -838,19 +921,23 @@ impl MainView {
             }));
             v
         } else {
-            self.render_blocks(&blocks, r, &mut n, cx)
+            self.render_blocks(&blocks, r, &mut drawn, cx)
         };
 
         let k_click = key.clone();
+        let end = ax_row.clone().filter(|_| tall);
         // --- a11y --- a row named by its post, where it is; the selected
         // one is the keyboard's (HIG 01:A3).
         // --- a11y images --- the unread dot's meaning starts the name (A8).
         crate::a11y::row_with_state(
             super::ax_post("stream.post", &key),
-            vm::post_title(r),
+            card_name(r),
             crate::ax_marks::read_state(unread, edited, tombstone),
             selected,
         )
+        // A list box's option is static text to AppKit, with nothing in it
+        // to walk; a post holds its body, links and buttons (HIG 01 R6).
+        .role(Role::ListItem)
         .in_set(ix, count)
         .keyboard_cursor(selected)
         .relative()
@@ -877,14 +964,15 @@ impl MainView {
         // A screen reader's press selects the post, as a click does.
         .map(|d| {
             let k = key.clone();
-            super::on_ax(
-                d,
-                gpui_kit::accesskit::Action::Click,
-                cx,
-                move |this, window, cx| {
-                    this.stream_post_click(k.clone(), stream_vm::PostClick::Select, window, cx)
-                },
-            )
+            on_ax(d, Action::Click, cx, move |this, window, cx| {
+                this.stream_post_click(k.clone(), stream_vm::PostClick::Select, window, cx)
+            })
+        })
+        // A screen reader's way on: the next row comes in too.
+        .map(|d| {
+            on_ax(d, Action::ScrollIntoView, cx, move |this, _, cx| {
+                this.reveal_stream_post(ix, cx)
+            })
         })
         .when(unread, |d| {
             // Unread: a small dot, never a count (the theme's
@@ -932,7 +1020,8 @@ impl MainView {
                 .children(self.render_burst_parts(r, false, cx))
                 .when(selected, |d| d.child(self.render_stream_actions(r, cx))),
         )
-        .into_any_element()
+        .children(ax_row.map(|row| row.mark()))
+        .map(|row| self.with_end(row, end, &drawn.root, cx))
     }
 
     /// "↳ stub of …" / "⑂ forked from …" under the byline.
@@ -1284,12 +1373,12 @@ impl MainView {
         &self,
         blocks: &[Block],
         post: &ReadingItem,
-        n: &mut usize,
+        drawn: &mut Drawn,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         blocks
             .iter()
-            .map(|b| self.render_block(b, post, n, cx))
+            .map(|b| self.render_block(b, post, drawn, cx))
             .collect()
     }
 
@@ -1297,12 +1386,13 @@ impl MainView {
         &self,
         b: &Block,
         post: &ReadingItem,
-        n: &mut usize,
+        drawn: &mut Drawn,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = self.palette.on_page();
+        let large = self.prefs.ui_scale.is_large();
         match b {
-            Block::Para(spans) => self.render_spans(spans, post, n, None, cx),
+            Block::Para(spans) => self.render_spans(spans, post, drawn, None, cx),
             Block::Heading(level, spans) => div()
                 .font_weight(FontWeight::SEMIBOLD)
                 .content_text(match level {
@@ -1311,7 +1401,7 @@ impl MainView {
                     _ => 16.5,
                 })
                 .line_height(relative(1.3))
-                .child(self.render_spans(spans, post, n, None, cx))
+                .child(self.render_spans(spans, post, drawn, Some(*level as usize), cx))
                 .into_any_element(),
             Block::Quote(inner) => div()
                 .pl(px(12.))
@@ -1321,7 +1411,18 @@ impl MainView {
                 .flex()
                 .flex_col()
                 .gap(px(6.))
-                .children(self.render_blocks(inner, post, n, cx))
+                .children({
+                    // --- a11y --- where a quote starts, and a longer one ends.
+                    drawn.add_lead(post_ax::QUOTE);
+                    let before = drawn.said;
+                    let mut quoted = self.render_blocks(inner, post, drawn, cx);
+                    drawn.lead.clear();
+                    if drawn.said > before + 1 {
+                        let end = vec![Node::Text(post_ax::END_OF_QUOTE.into())];
+                        quoted.extend(self.said(end, drawn, cx));
+                    }
+                    quoted
+                })
                 .into_any_element(),
             Block::List { ordered, items } => div()
                 .flex()
@@ -1334,9 +1435,16 @@ impl MainView {
                     let marker = match (&task, ordered) {
                         (Some((done, _)), _) => if *done { "☑" } else { "☐" }.into(),
                         (None, Some(start)) => format!("{}.", *start as usize + i),
-                        (None, None) => "•".into(),
+                        (None, None) => "•".to_string(),
                     };
+                    drawn.item(match &task {
+                        Some((true, _)) => "• Done: ",
+                        Some((false, _)) => "• To do: ",
+                        None => &marker,
+                    });
                     let item = task.map_or_else(|| item.clone(), |(_, rest)| rest);
+                    let said = self.render_blocks(&item, post, drawn, cx);
+                    drawn.lead.clear();
                     div()
                         .flex()
                         .gap(px(8.))
@@ -1354,20 +1462,25 @@ impl MainView {
                                 .flex()
                                 .flex_col()
                                 .gap(px(4.))
-                                .children(self.render_blocks(&item, post, n, cx)),
+                                .children(said),
                         )
                 }))
                 .into_any_element(),
-            Block::Code(code) => div()
-                .px(px(10.))
-                .py(px(7.))
-                .rounded(px(self.theme.corner(6.)))
-                .bg(p.sel)
-                .font_family("Menlo")
-                .ui_text(TextSize::CalloutLarge)
-                .line_height(relative(1.45))
-                .child(code.clone())
-                .into_any_element(),
+            Block::Code(code) => {
+                drawn.add_lead(post_ax::CODE);
+                let said = drawn.plain(code, post_ax::As::Code);
+                drawn.lead.clear();
+                let el = div()
+                    .px(px(10.))
+                    .py(px(7.))
+                    .rounded(px(self.theme.corner(6.)))
+                    .bg(p.sel)
+                    .font_family("Menlo")
+                    .ui_text(TextSize::CalloutLarge)
+                    .line_height(relative(1.45))
+                    .child(code.clone());
+                self.with_said(el, said, drawn, cx)
+            }
             Block::Rule => div().h(px(1.)).my(px(4.)).bg(p.line).into_any_element(),
             Block::Image {
                 alt, width, height, ..
@@ -1383,21 +1496,146 @@ impl MainView {
                     (None, Some(h)) => label.push_str(&format!(" · {h} high")),
                     (None, None) => {}
                 }
-                placeholder(p, self.prefs.ui_scale.is_large(), label)
+                let said = vec![post_ax::image(alt)];
+                self.with_said(placeholder(p, large, label), said, drawn, cx)
             }
-            Block::Embed { url } => placeholder(
-                p,
-                self.prefs.ui_scale.is_large(),
-                format!("▶ video · {}", vm::host(url)),
-            ),
-            Block::Table => placeholder(
-                p,
-                self.prefs.ui_scale.is_large(),
-                "▦ table · open the post to see it".into(),
-            ),
+            Block::Embed { url } => {
+                let said = drawn.text(&format!("Video on {}", vm::host(url)));
+                let el = placeholder(p, large, format!("▶ video · {}", vm::host(url)));
+                self.with_said(el, said, drawn, cx)
+            }
+            Block::Table => {
+                let said = drawn.text("A table: open the post to read it");
+                let el = placeholder(p, large, "▦ table · open the post to see it".into());
+                self.with_said(el, said, drawn, cx)
+            }
             Block::Transclusion { id, excerpt } => {
-                self.render_quote_box(post, id, excerpt.as_deref(), n, cx)
+                self.render_quote_box(post, id, excerpt.as_deref(), drawn, cx)
             }
+        }
+    }
+
+    /// `post`'s body is to be drawn in `pane`: one post may be in two.
+    pub(crate) fn drawn(&self, pane: impl std::fmt::Display, post: &ReadingItem) -> Drawn {
+        Drawn {
+            n: 0,
+            on: self.studio.reader.ax.on,
+            root: format!("{pane}-{}-{}", post.origin, post.remote_id),
+            said: 0,
+            lead: String::new(),
+            row: None,
+        }
+    }
+
+    /// --- a11y --- `nodes` as elements over what they say: in the tree
+    /// only while a screen reader is on, and never drawn.
+    fn said(
+        &self,
+        nodes: Vec<Node<Target>>,
+        drawn: &mut Drawn,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
+        let first = drawn.said;
+        if nodes.is_empty() || !drawn.on || first >= post_ax::MAX_SAID {
+            return Vec::new();
+        }
+        let mut nodes = nodes;
+        if first + nodes.len() >= post_ax::MAX_SAID {
+            nodes.truncate(post_ax::MAX_SAID - first - 1);
+            nodes.push(Node::Text(post_ax::REST.into()));
+        }
+        drawn.said += nodes.len();
+        let root = drawn.root.as_str();
+        let of = nodes.len();
+        let block = drawn.row.as_ref().map(ax_reveal::Text::new);
+        let mark = block.as_ref().map(|b| b.mark().into_any_element());
+        let nodes = nodes.into_iter().enumerate().map(|(i, node)| {
+            let id = crate::a11y::keyed("reading.text", format_args!("{root}-{}", first + i));
+            let el = post_ax::element(id, &node).inset_0();
+            let el = match block.clone() {
+                Some(block) => on_ax(el, Action::ScrollIntoView, cx, move |_, _, cx| {
+                    block.show(i, of);
+                    cx.notify();
+                }),
+                None => el,
+            };
+            match node {
+                // Plain: the keys a screen reader is driven with (⌃⌥)
+                // aren't a click's modifiers.
+                Node::Link(_, to) => on_ax(el, Action::Click, cx, move |this, window, cx| {
+                    this.stream_follow(to.clone(), false, window, cx)
+                })
+                .into_any_element(),
+                _ => el.into_any_element(),
+            }
+        });
+        mark.into_iter().chain(nodes).collect()
+    }
+
+    /// --- a11y --- `row`, and after it, when it is `tall`, the stop that
+    /// shows its foot and the next row (`ax_reveal`).
+    pub(super) fn with_end(
+        &self,
+        row: impl IntoElement,
+        tall: Option<ax_reveal::Row>,
+        root: &str,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let Some(at) = tall else {
+            return row.into_any_element();
+        };
+        let id = crate::a11y::keyed("reading.text", format_args!("{root}-end"));
+        let end = post_ax::element(id, &Node::<()>::Text(ax_reveal::END.into()))
+            .bottom_0()
+            .left_0()
+            .w_full()
+            .h(px(ax_reveal::PEEK));
+        div()
+            .relative()
+            .w_full()
+            .child(row)
+            .child(on_ax(end, Action::ScrollIntoView, cx, move |_, _, cx| {
+                at.end();
+                cx.notify();
+            }))
+            .into_any_element()
+    }
+
+    /// --- a11y --- `el`, which draws what `nodes` say.
+    fn with_said(
+        &self,
+        el: Div,
+        nodes: Vec<Node<Target>>,
+        drawn: &mut Drawn,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        el.relative()
+            .children(self.said(nodes, drawn, cx))
+            .into_any_element()
+    }
+
+    /// --- a11y --- A screen reader asked for post `ix` (`ax_reveal`).
+    pub(crate) fn reveal_stream_post(&mut self, ix: usize, cx: &mut Context<Self>) {
+        crate::ax_reveal::in_list(&self.reading.stream.list, ix);
+        cx.notify();
+    }
+
+    /// A link in a post's text was clicked, or pressed by a screen reader.
+    /// It goes where the reader's do: the browser pane, or the default
+    /// browser (click modifiers and `open-links` decide). An `[[id]]` link
+    /// opens the post like a quote box does.
+    pub(crate) fn stream_follow(
+        &mut self,
+        to: Target,
+        modified: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match to {
+            // --- browse --- a link that names a blyg item opens in the
+            // reader; ⌘/⌥ (Ctrl/Alt on Windows) keep it a link.
+            Target::Url(u) => self.browse_link(u, modified, false, window, cx),
+            Target::Post(o, id) => self.open_original(o, id, None, window, cx),
         }
     }
 
@@ -1416,14 +1654,15 @@ impl MainView {
         &self,
         spans: &[Span],
         post: &ReadingItem,
-        n: &mut usize,
-        size: Option<f32>,
+        drawn: &mut Drawn,
+        heading: Option<usize>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = self.palette.on_page();
         let mut text = String::new();
         let mut hl: Vec<(std::ops::Range<usize>, HighlightStyle)> = Vec::new();
         let mut links: Vec<(std::ops::Range<usize>, Target)> = Vec::new();
+        let mut runs: Vec<Run<Target>> = Vec::new(); // --- a11y ---
         // --- hover cards --- each `[[id]]` link's card, by its text range.
         let mut cards: Vec<(std::ops::Range<usize>, crate::app::hover_card::Card)> = Vec::new();
         for s in spans {
@@ -1488,6 +1727,12 @@ impl MainView {
                     .and_then(|h| link_target(h, &post.origin))
                     .map(Target::Url),
             };
+            if drawn.on {
+                runs.push(Run {
+                    text: text[r.clone()].to_string(),
+                    to: target.clone(),
+                });
+            }
             if let Some(t) = target {
                 st.color = Some(p.accent);
                 st.underline = Some(UnderlineStyle {
@@ -1502,7 +1747,7 @@ impl MainView {
                 hl.push((r, st));
             }
         }
-        *n += 1;
+        drawn.n += 1;
         // --- stream search --- the search's matches marked over the styles.
         if !self.reading.query.trim().is_empty() {
             let matches = crate::vm::highlight_ranges(&text, &self.reading.query);
@@ -1510,40 +1755,36 @@ impl MainView {
         }
         let styled = StyledText::new(text).with_highlights(hl);
         let el = if links.is_empty() {
-            div().child(styled).into_any_element()
+            div().child(styled)
         } else {
             let (ranges, targets): (Vec<_>, Vec<_>) = links.into_iter().unzip();
-            // Links go where the reader's do: the browser pane, or the
-            // default browser (click modifiers and `open-links` decide). An
-            // `[[id]]` link opens the post like a quote box does.
             let view = cx.entity().downgrade();
-            let nth = *n;
-            let text = InteractiveText::new(("stream-text", *n), styled)
+            let nth = drawn.n;
+            // In a quote box, whose click opens the original: a link's
+            // click is only the link's.
+            let quoted = QUOTE_DEPTH.get() > 0;
+            let text = InteractiveText::new(("stream-text", nth), styled)
                 .tooltip(self.hover_card_span_tips(cards)) // --- hover cards ---
                 .on_click(ranges, move |i, window, cx| {
                     let t = targets.get(i).cloned();
-                    let _ = view.update(cx, |this, cx| match t {
-                        // --- browse --- a link that names a blyg item
-                        // opens in the reader; ⌘/⌥ (Ctrl/Alt on
-                        // Windows) keep it a link.
-                        Some(Target::Url(u)) => {
-                            let m = window.modifiers();
-                            let modified = crate::keymap::secondary_held(&m, cx) || m.alt;
-                            this.browse_link(u, modified, false, window, cx)
+                    let _ = view.update(cx, |this, cx| {
+                        let m = window.modifiers();
+                        let modified = crate::keymap::secondary_held(&m, cx) || m.alt;
+                        if let Some(t) = t {
+                            if quoted {
+                                cx.stop_propagation();
+                            }
+                            this.stream_follow(t, modified, window, cx)
                         }
-                        Some(Target::Post(o, id)) => this.open_original(o, id, None, window, cx),
-                        None => {}
                     });
                 });
             div()
                 .debug_selector(|| format!("stream-text-{}-{nth}", post.remote_id))
-                .child(text)
-                .into_any_element()
+                .child(post_ax::Unsaid(text))
         };
-        match size {
-            Some(s) => div().content_text(s).child(el).into_any_element(),
-            None => el,
-        }
+        let how = heading.map_or(post_ax::As::Text, post_ax::As::Heading);
+        let said = post_ax::nodes(&mut drawn.lead, runs, how);
+        self.with_said(el, said, drawn, cx)
     }
 
     /// A `![[id]]` quote: a grey box with the quoted text when it's held
@@ -1554,20 +1795,23 @@ impl MainView {
         post: &ReadingItem,
         id: &str,
         excerpt: Option<&str>,
-        n: &mut usize,
+        drawn: &mut Drawn,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = self.palette.on_page();
         let held = stream_vm::quoted(&self.reading.rows, post, id);
         let (origin, version) = stream_vm::quote_ref(post, id, held);
         let cited = stream_vm::cited(post, id);
-        *n += 1;
-        let box_id = *n;
+        drawn.n += 1;
+        let box_id = drawn.n;
         let quoted: Vec<AnyElement> = match held {
             // A partial quote (§16.4): only the passage, never the whole post.
             _ if let Some(e) = excerpt => e
                 .split('\n')
-                .map(|para| div().child(para.to_string()).into_any_element())
+                .map(|para| {
+                    let said = drawn.text(para);
+                    self.with_said(div().child(para.to_string()), said, drawn, cx)
+                })
                 .collect(),
             Some(q) if !q.content_md.trim().is_empty() || !q.content_html.trim().is_empty() => {
                 // --- browse --- quotes inside quotes are boxes too, each
@@ -1583,41 +1827,54 @@ impl MainView {
                     .collect();
                 let (shown, _) = stream_vm::preview(&blocks);
                 QUOTE_DEPTH.set(depth + 1);
-                let inner = self.render_blocks(&shown, q, n, cx);
+                let inner = self.render_blocks(&shown, q, drawn, cx);
                 QUOTE_DEPTH.set(depth);
                 inner
             }
             // Not held: the citation the quoting blyg froze, when it sent one.
-            _ => vec![
-                match cited.and_then(|c| c.excerpt.as_deref()).map(str::trim) {
-                    Some(e) if !e.is_empty() => div().child(format!("“{e}”")).into_any_element(),
-                    _ => div()
-                        .italic()
-                        .text_color(p.muted)
-                        .child(crate::keymap::hint(
-                            "The quoted post isn't held on this Mac.",
-                        ))
-                        .into_any_element(),
-                },
-            ],
+            _ => {
+                let (el, text) = match cited.and_then(|c| c.excerpt.as_deref()).map(str::trim) {
+                    Some(e) if !e.is_empty() => (div(), format!("“{e}”")),
+                    _ => (
+                        div().italic().text_color(p.muted),
+                        crate::keymap::hint("The quoted post isn't held on this Mac.").to_string(),
+                    ),
+                };
+                let said = drawn.text(&text);
+                vec![self.with_said(el.child(text), said, drawn, cx)]
+            }
         };
         let name = held
             .and_then(|q| q.author.as_ref().and_then(|a| a.name.clone()))
             .filter(|s| !s.trim().is_empty())
             .or_else(|| cited.and_then(|c| c.name()).map(str::to_string))
             .unwrap_or_else(|| vm::host(&origin));
+        // Two quotes by one author are told apart by what they quote.
+        let words = excerpt
+            .map(str::to_string)
+            .or_else(|| held.filter(|_| drawn.on).map(vm::post_title))
+            .filter(|w| !matches!(w.trim(), "" | "…"))
+            .or_else(|| cited.and_then(|c| c.excerpt.clone()))
+            .filter(|w| !w.trim().is_empty() && drawn.on)
+            .map_or("the original".into(), |w| {
+                format!("“{}”", crate::a11y::brief(&w))
+            });
         let prof = origin.clone();
+        let by = crate::a11y::keyed(
+            "stream.quote-origin",
+            format_args!("{}-{box_id}", drawn.root),
+        );
         let (q_origin, q_id) = (origin.clone(), id.to_string());
-        // --- a11y --- the box opens the original; the name, the profile.
-        crate::a11y::link(
-            crate::a11y::keyed("stream.quote", format_args!("{origin}{id}")),
-            format!("Quoted from {name}"),
+        // --- a11y --- the box's link opens the original; the name, the
+        // profile. The link lies under the whole box instead of being the
+        // box, so the quoted text and its links aren't inside a link.
+        let original = crate::a11y::link(
+            crate::a11y::keyed("stream.quote", format_args!("{}-{box_id}", drawn.root)),
+            format!("Quoted from {name}: open {words}"),
         )
-        .aria_description("Open the original")
-        .flex()
-        .flex_col()
-        .gap(px(6.))
-        .content_text((self.prefs.font_size * 15.0 / 19.0).round())
+        .debug_selector(|| format!("stream-quote-{}-{box_id}", post.remote_id))
+        .absolute()
+        .inset_0()
         .cursor_pointer()
         // --- quote targets --- the quoted text opens the original (at
         // the quoted version); the footer's name, the profile.
@@ -1625,42 +1882,61 @@ impl MainView {
             cx.stop_propagation();
             this.open_original(q_origin.clone(), q_id.clone(), version, window, cx);
         }))
+        .map(|d| {
+            // GPUI's own press is a click at the centre, where another
+            // link may be.
+            let (o, i) = (origin.clone(), id.to_string());
+            on_ax(d, Action::Click, cx, move |this, window, cx| {
+                this.open_original(o.clone(), i.clone(), version, window, cx)
+            })
+        })
         // --- hover cards --- what it quotes, before the click.
         .tooltip(self.hover_card_tip(self.stream_card(post, id, true)))
-        .tooltip_show_delay(crate::app::hover_card::DELAY)
-        .children(quoted)
-        .child(
-            div()
-                .flex()
-                .flex_wrap()
-                .gap(px(4.))
-                .font_family(self.chrome())
-                .ui_text(TextSize::Small)
-                .text_color(p.muted)
-                .child("quoted from")
-                .child(
-                    crate::a11y::link(("stream.quote-origin", box_id), name.clone())
-                        .aria_description("Profile")
-                        // Up only, so the dashed rule stays under the name.
-                        .min_h(px(crate::a11y::MIN_HIT))
-                        .pt(px(2.5))
-                        .mt(px(-2.5))
-                        .text_color(p.ink)
-                        .border_b_1()
-                        .border_dashed()
-                        .border_color(p.muted.opacity(0.6))
-                        .hover(|s| s.text_color(p.accent_text()))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            cx.stop_propagation();
-                            this.open_profile(prof.clone(), window, cx)
-                        }))
-                        .child(name),
-                )
-                .when_some(version, |d, v| d.child(format!("· v{v}")))
-                .child("· open original"),
-        )
-        // --- themes --- the frame (the classic box when unset).
-        .map(|d| crate::ornament::quote_frame(&self.theme, d))
+        .tooltip_show_delay(crate::app::hover_card::DELAY);
+        div()
+            .id(("stream.quote-box", box_id))
+            .relative()
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .content_text((self.prefs.font_size * 15.0 / 19.0).round())
+            .child(original)
+            .children(quoted)
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(4.))
+                    .font_family(self.chrome())
+                    .ui_text(TextSize::Small)
+                    .text_color(p.muted)
+                    .child("quoted from")
+                    .child(
+                        crate::a11y::link(by, name.clone())
+                            .debug_selector(|| {
+                                format!("stream-quote-name-{}-{box_id}", post.remote_id)
+                            })
+                            .aria_description("Profile")
+                            // Up only, so the dashed rule stays under the name.
+                            .min_h(px(crate::a11y::MIN_HIT))
+                            .pt(px(2.5))
+                            .mt(px(-2.5))
+                            .text_color(p.ink)
+                            .border_b_1()
+                            .border_dashed()
+                            .border_color(p.muted.opacity(0.6))
+                            .hover(|s| s.text_color(p.accent_text()))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                cx.stop_propagation();
+                                this.open_profile(prof.clone(), window, cx)
+                            }))
+                            .child(name),
+                    )
+                    .when_some(version, |d, v| d.child(format!("· v{v}")))
+                    .child("· open original"),
+            )
+            // --- themes --- the frame (the classic box when unset).
+            .map(|d| crate::ornament::quote_frame(&self.theme, d))
     }
 }
 
@@ -1722,23 +1998,20 @@ fn badge(p: crate::theme::Palette, s: String) -> Div {
         .child(s)
 }
 
-fn placeholder(p: crate::theme::Palette, large: bool, label: String) -> AnyElement {
-    div()
-        .flex()
-        .child(
-            div()
-                .when(large, |d| d.max_w_full())
-                .px(px(8.))
-                .py(px(3.))
-                .rounded(px(5.))
-                .border_1()
-                .border_color(p.line)
-                .font_family("Inter")
-                .ui_text(TextSize::Label)
-                .text_color(p.muted)
-                .child(label),
-        )
-        .into_any_element()
+fn placeholder(p: crate::theme::Palette, large: bool, label: String) -> Div {
+    div().flex().child(
+        div()
+            .when(large, |d| d.max_w_full())
+            .px(px(8.))
+            .py(px(3.))
+            .rounded(px(5.))
+            .border_1()
+            .border_color(p.line)
+            .font_family("Inter")
+            .ui_text(TextSize::Label)
+            .text_color(p.muted)
+            .child(label),
+    )
 }
 
 #[cfg(test)]
