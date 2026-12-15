@@ -10,8 +10,9 @@
 //!   specks of one family never overlap at any size a pane has.
 //! - Below the last row an ornament is as strong as its theme says. The
 //!   pane knows where its rows end from the frame's own layout.
-//! - Mist (`scroll.edge`) lies over the rows while there are more below, and
-//!   is gone once the last one is up.
+//! - Mist (`scroll.edge`) lies over the rows while there are more below, is
+//!   gone while the last one rests in it, and stays under a short list.
+//! - A draft chip's outline stands out of whatever it crosses.
 //! - No row lies over the grass along the top of Cutaway's soil.
 //!
 //! Increase Contrast puts the ornaments away (`accent_tests`).
@@ -28,6 +29,7 @@ use gpui_kit::{
 };
 
 use super::contrast_tests::over;
+use super::hit_walk_tests::{CONNECTED, drawn, init, window};
 use crate::app::MainView;
 use crate::app::reading::stream_vm::ReadMode;
 use crate::fake::{FakeBackend, Timing};
@@ -380,7 +382,11 @@ fn the_last_row_is_clear_of_the_mist(cx: &mut TestAppContext) {
                 .map(|rows| mist(&shola, &rows, foot).expect("Shola has mist"))
         })
     };
-    for (n, scrolled, what) in [(40, 600., "at its end"), (4, 0., "with room to spare")] {
+    for (n, scrolled, what) in [
+        (40, 600., "at its end"),
+        (10, 0., "that just fits"),
+        (7, 0., "that reaches into it"),
+    ] {
         for c in mists(n, scrolled) {
             let reads = contrast(over(c, p.side_muted), over(c, p.side));
             assert!(reads >= 4.5, "a list {what}: {reads:.2}");
@@ -395,7 +401,110 @@ fn the_last_row_is_clear_of_the_mist(cx: &mut TestAppContext) {
             assert!((c.a - full * share).abs() < 0.001, "{scrolled}: {}", c.a);
         }
     }
+    // A list that ends well above the mist has nothing in it to hide: there
+    // it is atmosphere, at the theme's own strength.
+    for c in mists(1, 0.) {
+        assert_eq!(c.a, full, "a short list");
+    }
+    // Rows added one by one take it down by degrees, and it is gone before
+    // one of them lies in it (the panes end at 207, the mist starts at 137).
+    let mut was = full;
+    for n in 1..=10 {
+        for c in mists(n, 0.) {
+            let end = 7. + 20. * n as f32;
+            assert!(end <= 137. || c.a == 0., "{n} rows: {}", c.a);
+            assert!(
+                c.a <= was && was - c.a <= full * 0.3,
+                "{n} rows: {was} → {}",
+                c.a
+            );
+        }
+        was = mists(n, 0.)[0].a;
+    }
     assert!(mist(&builtins().get("konkan"), &RowsEnd::probe().0, foot).is_none());
+}
+
+/// Aizome's waves were as strong as the outline of the `draft` chip they
+/// cross, which the contrast oracle measures on the plain ground. As the
+/// posts list draws it, the outline stands apart from the ground with every
+/// ornament that can lie there on it, too.
+#[gpui_kit::test]
+fn a_draft_chips_outline_stands_out_of_the_ornament_under_it(cx: &mut TestAppContext) {
+    let mut bad = Vec::new();
+    for id in builtins().registry.ids() {
+        let config = format!("{CONNECTED}theme = {id}\n");
+        let (fake, prefs) = init(&config, cx);
+        let (_, cx) = window(fake.clone(), Some(fake), prefs, cx);
+        for front in [true, false] {
+            if front {
+                cx.update(|w, _| w.activate_window());
+            } else {
+                cx.deactivate_window();
+            }
+            cx.run_until_parked();
+            let rows: Vec<_> = drawn(cx)
+                .into_iter()
+                .filter(|t| t.id.starts_with("posts.row"))
+                .map(|t| t.at)
+                .collect();
+            let (quads, scale) = cx.update(|w, _| (w.painted_quads(), w.scale_factor()));
+            let own = builtins().get(&id);
+            let th = if front {
+                (*own).clone()
+            } else {
+                crate::theme_inactive::quiet(&own)
+            };
+            let p = th.palette.on_side();
+            // The first row is selected, on a ground of its own.
+            let chips: Vec<_> = quads
+                .iter()
+                .filter(|q| q.border_widths.left.as_f32() > 0. && q.border_color != p.accent)
+                .filter(|q| {
+                    rows[1..]
+                        .iter()
+                        .any(|r| r.scale(scale).contains(&q.bounds.center()))
+                })
+                .collect();
+            assert!(!chips.is_empty(), "{id}: an unselected draft");
+            let shares = shares(&th);
+            for stack in stacks(&th) {
+                let pile: Vec<Ink> = stack
+                    .inks
+                    .iter()
+                    .zip(shares)
+                    .flat_map(|(inks, share)| {
+                        inks.iter().map(move |i| Ink {
+                            color: i.color.opacity(share),
+                            ..*i
+                        })
+                    })
+                    .collect();
+                for some in 0..1u32 << pile.len() {
+                    let here: Vec<Ink> = pile
+                        .iter()
+                        .enumerate()
+                        .filter(|(n, _)| some >> n & 1 == 1)
+                        .map(|(_, i)| *i)
+                        .collect();
+                    let under = laid(stack.ground, &here);
+                    for c in &chips {
+                        let edge = contrast(over(c.border_color, under), under);
+                        let w: Vec<f32> = here.iter().map(|i| i.width).collect();
+                        if edge < 1.5 - 0.005 {
+                            bad.push(format!("{id}, in front {front}: {edge:.2} over {w:?}"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    bad.sort();
+    bad.dedup();
+    assert!(
+        bad.is_empty(),
+        "a draft chip's outline is lost in the ornament under it:\n{}",
+        bad.join("\n")
+    );
 }
 
 /// Dates over the grass read at 2.38:1.

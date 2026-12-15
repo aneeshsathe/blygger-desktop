@@ -91,7 +91,7 @@ pub(super) struct Pair {
 
 /// A translucent `c` laid over an opaque `ground`. (`Hsla::opacity`
 /// scales alpha rather than setting it, so the opaque `c` is built here.)
-pub(super) fn over(c: Hsla, ground: Hsla) -> Hsla {
+pub(crate) fn over(c: Hsla, ground: Hsla) -> Hsla {
     mix(ground, Hsla { a: 1.0, ..c }, c.a)
 }
 
