@@ -100,6 +100,11 @@ const WALK: [&[&str]; 3] = [
 const SAME_PLACE: &[(&str, &str)] = &[
     ("stream.author", "opens that blyg's profile"),
     ("stream.quote-origin", "opens that blyg's profile"),
+    (
+        "stream.quote",
+        "named by the words it quotes: two posts can quote the same ones \
+         (two quotes by one author: `reading/a11y_body_tests.rs`)",
+    ),
     ("responses.profile", "opens that blyg's profile"),
     (
         "pf.row",

@@ -298,9 +298,9 @@ fn a_post_that_outgrows_the_view_gets_its_end_at_once(cx: &mut TestAppContext) {
     show(&view, cx);
     assert!(last_drawn(cx).contains(&end), "the window is smaller");
 
-    // As high as it takes, and a little: no more than its actions are.
+    // As high as the post and a little: less than its actions are.
     let (row, height) = sizes(&view, cx);
-    let fits = px(520.) + row + px(2. * crate::ax_reveal::PEEK + 6.) - height;
+    let fits = px(520.) + row + px(12.) - height;
     cx.simulate_resize(size(px(1000.), fits));
     let _ = ax_tree(cx);
     show(&view, cx);
@@ -308,10 +308,7 @@ fn a_post_that_outgrows_the_view_gets_its_end_at_once(cx: &mut TestAppContext) {
     view.update_in(cx, |v, window, cx| v.stream_select(ix, window, cx));
     cx.run_until_parked();
     let (row, height) = sizes(&view, cx);
-    assert!(
-        row + px(2. * crate::ax_reveal::PEEK) > height,
-        "{row} {height}"
-    );
+    assert!(row > height, "{row} {height}");
     assert!(last_drawn(cx).contains(&end), "its actions appeared");
 }
 

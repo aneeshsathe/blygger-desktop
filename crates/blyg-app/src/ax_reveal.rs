@@ -20,7 +20,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui_kit::{
-    Bounds, IntoElement, ListState, Pixels, Styled, UniformListScrollHandle, canvas, point, px,
+    Bounds, EntityId, IntoElement, ListState, Pixels, Styled, UniformListScrollHandle, canvas,
+    point, px,
 };
 
 /// How much of a neighbour is left showing.
@@ -76,7 +77,8 @@ pub fn in_list(list: &ListState, ix: usize) {
 /// Whether row `ix`, `row` high, can't show both its strips.
 pub(crate) fn too_tall(ix: usize, count: usize, row: Pixels, height: Pixels) -> bool {
     let (before, after) = strips(ix, count, row, height);
-    row + before + after > height
+    // The strips are often all the room there is: sums may round over it.
+    row + before + after > height + px(0.5)
 }
 
 /// The rows in view that are too tall to show with both neighbours: they
@@ -90,6 +92,25 @@ pub fn tall(list: &ListState) -> Vec<usize> {
         .filter(|(ix, (top, bottom))| too_tall(*ix, count, *bottom - *top, height))
         .map(|(ix, _)| ix)
         .collect()
+}
+
+/// Goes after `list`, drawn with stops for the rows in `drawn`: once it is
+/// laid out, asks for another frame when [`tall`] says others now. (A row
+/// grew, the view shrank, or it's the first time they are measured, and
+/// nothing else need draw it again.) The stops take no room, so the next
+/// frame's answer is this one's and it ends there.
+pub fn check(list: &ListState, drawn: Vec<usize>, view: EntityId) -> impl IntoElement + use<> {
+    let list = list.clone();
+    canvas(
+        move |_, _, cx| {
+            if tall(&list) != drawn {
+                cx.defer(move |cx| cx.notify(view));
+            }
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .size_0()
 }
 
 /// A row of a list as it is being drawn.
@@ -177,7 +198,20 @@ pub fn in_uniform(list: &UniformListScrollHandle, ix: usize, count: usize) {
     let row = size.contents.height / count as f32;
     let at = state.base_handle.offset();
     let top = row * ix as f32 + at.y;
-    let (before, after) = strips(ix, count, row, size.item.height);
-    let down = by(top - before, top + row + after, size.item.height);
+    let (height, first, last) = (size.item.height, ix == 0, ix + 1 == count);
+    let spare = (height - row) / 2.;
+    let down = if spare < px(0.5) {
+        // A view no higher than a row (stacked in a small window, in large
+        // type) can't hold a strip on both sides: there is a way on.
+        let after = if last {
+            px(0.)
+        } else {
+            px(PEEK).min(height / 2.)
+        };
+        top + row + after - height
+    } else {
+        let strip = |none: bool| if none { px(0.) } else { spare.min(px(PEEK)) };
+        by(top - strip(first), top + row + strip(last), height)
+    };
     state.base_handle.set_offset(point(at.x, at.y - down));
 }

@@ -590,6 +590,7 @@ impl MainView {
             } else {
                 Vec::new()
             };
+            let check = on.then(|| crate::ax_reveal::check(&s.list, tall.clone(), cx.entity_id()));
             crate::a11y::list("catchup.list", "Conversation")
                 .w_full()
                 .h(px(LIST_H))
@@ -605,6 +606,7 @@ impl MainView {
                     .w_full()
                     .h(px(LIST_H)),
                 )
+                .children(check)
                 .into_any_element()
         };
         // In the tree, so the list's cursor row can be the keyboard's.

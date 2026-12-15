@@ -670,6 +670,8 @@ impl MainView {
         } else {
             Vec::new()
         };
+        let check =
+            on.then(|| ax_reveal::check(&self.reading.stream.list, tall.clone(), cx.entity_id()));
         let column = div()
             .id("stream-column")
             .flex_1()
@@ -716,7 +718,8 @@ impl MainView {
                             .flex_1()
                             .min_h_0()
                             .w_full(),
-                        ),
+                        )
+                        .children(check),
                 )
             });
         let pane = self.reading.opened.as_ref().map(|_| {
@@ -1833,6 +1836,16 @@ impl MainView {
             .filter(|s| !s.trim().is_empty())
             .or_else(|| cited.and_then(|c| c.name()).map(str::to_string))
             .unwrap_or_else(|| vm::host(&origin));
+        // Two quotes by one author are told apart by what they quote.
+        let words = excerpt
+            .map(str::to_string)
+            .or_else(|| held.filter(|_| drawn.on).map(vm::post_title))
+            .filter(|w| !matches!(w.trim(), "" | "…"))
+            .or_else(|| cited.and_then(|c| c.excerpt.clone()))
+            .filter(|w| !w.trim().is_empty() && drawn.on)
+            .map_or("the original".into(), |w| {
+                format!("“{}”", crate::a11y::brief(&w))
+            });
         let prof = origin.clone();
         let by = crate::a11y::keyed(
             "stream.quote-origin",
@@ -1844,7 +1857,7 @@ impl MainView {
         // box, so the quoted text and its links aren't inside a link.
         let original = crate::a11y::link(
             crate::a11y::keyed("stream.quote", format_args!("{}-{box_id}", drawn.root)),
-            format!("Quoted from {name}: open the original"),
+            format!("Quoted from {name}: open {words}"),
         )
         .debug_selector(|| format!("stream-quote-{}-{box_id}", post.remote_id))
         .absolute()
