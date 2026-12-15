@@ -30,7 +30,8 @@ use super::stream_vm::{self, ReadMode, ReadTracker};
 use super::vm::{self, Key};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
-use crate::theme::Rule; // --- themes --- dividers
+use crate::theme::Rule;
+use crate::theme_ext::Selected; // --- themes --- dividers
 
 gpui_kit::actions!(blygger, [StreamMode, ReaderMode]);
 
@@ -862,7 +863,7 @@ impl MainView {
             crate::ornament::divider(&self.theme)
                 .map(|band| div().absolute().bottom_0().left_0().w_full().child(band)),
         )
-        .when(selected, |d| d.bg(p.sel))
+        .when(selected, |d| d.selected_on(&p, p.sel))
         // --- themes --- the selected post takes the theme's row shape.
         .map(|d| crate::ornament::page_row(&self.theme, d, selected))
         .when(opened && !selected, |d| d.bg(p.sel.opacity(0.5)))
@@ -899,7 +900,7 @@ impl MainView {
                     .items_center()
                     .justify_center()
                     .ui_text(TextSize::Callout)
-                    .child(self.read_marker(p.accent, edited)),
+                    .child(self.read_marker(&p, edited)),
             )
         })
         .child(

@@ -47,6 +47,7 @@ use super::sources_vm::{Smart, Source};
 use super::vm::{self, Key};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
+use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(
@@ -1103,7 +1104,7 @@ impl MainView {
         .flex()
         .flex_col()
         .gap(px(2.))
-        .when(selected, |d| d.bg(p.sel))
+        .when(selected, |d| d.selected_on(&p, p.sel))
         .when(opens(&c), |d| d.cursor_pointer().hover(|d| d.bg(p.sel)))
         .on_click(open(lead_ix))
         .child(

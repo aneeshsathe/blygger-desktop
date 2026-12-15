@@ -3,13 +3,14 @@
 
 use crate::a11y::GrowHit as _;
 use crate::type_scale::{TextSize, UiText as _};
-use gpui_kit::base::input::{Escape, Input};
+use gpui_kit::base::input::Escape;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{ContactsSheet, Form, NOT_SERVED};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
+use crate::theme_ext::Selected;
 
 /// What the sheet says about handles (Studio's address-book hint).
 pub(crate) const ABOUT: &str = "Type @handle while writing. When you publish, it becomes a link \
@@ -81,11 +82,10 @@ impl MainView {
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    .child(
-                        div()
-                            .flex_1()
-                            .child(self.input_box(Input::new(&s.search).into_any_element(), false)),
-                    )
+                    .child(div().flex_1().child(self.input_box(
+                        crate::theme_ext::input(&s.search, &p).into_any_element(),
+                        false,
+                    )))
                     .child(
                         crate::a11y::button("contact.add", "Add contact")
                             .child(self.chip("contact-add", "+ Add contact"))
@@ -143,7 +143,7 @@ impl MainView {
                 .px(px(8.))
                 .py(px(6.))
                 .rounded(px(6.))
-                .when(selected, |d| d.bg(p.sel))
+                .when(selected, |d| d.selected_on(&p, p.sel))
                 .hover(|d| d.bg(p.sel))
                 .child(
                     div()
@@ -284,7 +284,7 @@ impl MainView {
                 )
         };
         let field = |e: &gpui_kit::Entity<gpui_kit::base::input::InputState>| {
-            self.input_box(Input::new(e).into_any_element(), false)
+            self.input_box(crate::theme_ext::input(e, &p).into_any_element(), false)
         };
         let save = if s.offer.is_some() || f.editing.is_none() {
             "add contact"

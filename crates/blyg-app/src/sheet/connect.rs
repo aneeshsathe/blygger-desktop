@@ -139,7 +139,7 @@ impl SheetView for ConnectSheet {
                             .child(CONNECT_INTRO),
                     )
                     .child(label("BLYG ADDRESS"))
-                    .child(kit.input_box(gpui_kit::base::input::Input::new(url).into_any_element()))
+                    .child(kit.input_box(crate::theme_ext::input(url, &p).into_any_element()))
                     .child(
                         crate::a11y::radio_group("connect.ways", "Sign in with")
                             .mt(px(10.))
@@ -167,11 +167,7 @@ impl SheetView for ConnectSheet {
                         } else {
                             "API TOKEN"
                         }))
-                        .child(
-                            kit.input_box(
-                                gpui_kit::base::input::Input::new(token).into_any_element(),
-                            ),
-                        )
+                        .child(kit.input_box(crate::theme_ext::input(token, &p).into_any_element()))
                     })
                     .when_some(error.clone(), |d, e| {
                         d.child(div().mt(px(8.)).text_color(p.over_text()).child(e))
@@ -210,10 +206,6 @@ impl SheetView for ConnectSheet {
                     .into_any_element(),
             )
         })
-    }
-
-    fn inputs(&self) -> Vec<&Entity<InputState>> {
-        vec![&self.url, &self.token]
     }
 
     fn submit(&self) -> Option<Submit> {

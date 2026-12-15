@@ -6,8 +6,10 @@
 //! at least 4.5:1 for all small text, secondary labels and placeholders
 //! included, and 3:1 for marks that aren't text (icons, field edges).
 
-use gpui_kit::base::input::InputEditorStyle;
-use gpui_kit::{BoxShadow, Hsla, Styled, black, point, px, white};
+use gpui_kit::base::input::{Input, InputEditorStyle, InputState, Textarea, TextareaState};
+use gpui_kit::{
+    App, BoxShadow, Entity, Hsla, IntoElement, RenderOnce, Styled, Window, black, point, px, white,
+};
 
 use crate::theme::{Palette, Theme, contrast, mix};
 use crate::type_scale::{TextSize, UiText as _};
@@ -107,11 +109,25 @@ impl Palette {
             },
             self.wash_depth(0.12),
         );
-        if self.increased {
-            crate::theme::ground_for(wash, crate::theme::IC_TEXT + 0.5)
-        } else {
-            wash
+        if !self.increased {
+            return wash;
         }
+        // Dark or light enough for 7:1 text; where that took it back to the
+        // ground it lies on (a mid-tone sidebar), as far off the other way.
+        let ground = crate::theme::ground_for(wash, crate::theme::IC_TEXT + 0.5);
+        let stood = contrast(wash, self.bg);
+        if contrast(ground, self.bg) >= stood {
+            return ground;
+        }
+        let away = if contrast(white(), self.ink) >= contrast(black(), self.ink) {
+            white()
+        } else {
+            black()
+        };
+        (1..=40)
+            .map(|i| mix(self.bg, away, i as f32 / 100.))
+            .find(|g| contrast(*g, self.bg) >= stood)
+            .unwrap_or(ground)
     }
 
     /// `fg` as text on the status bar's ground.
@@ -248,10 +264,117 @@ impl Palette {
         }
     }
 
+    /// The edge round what is selected under Increase Contrast: `ground`
+    /// drawn on `around`, less than 3:1 from it. The least of this palette's
+    /// ink (else of black or white) laid over the ground that is 3:1 from
+    /// both. An edge, not a deeper ground: one at 3:1 from a light page
+    /// would be a mid grey, where no text reads at 7:1. `None` in the
+    /// ordinary look, and where the ground itself stands out.
+    pub fn selected_edge(&self, around: Hsla, ground: Hsla) -> Option<Hsla> {
+        if !self.increased || contrast(ground, around) >= MARK {
+            return None;
+        }
+        let least = |c: Hsla| contrast(c, ground).min(contrast(c, around));
+        let toward = |ink: Hsla| {
+            (1..=40)
+                .map(move |i| mix(ground, Hsla { a: 1.0, ..ink }, i as f32 / 40.))
+                .find(|c| least(*c) >= MARK)
+        };
+        let ends = [white(), black()];
+        [self.ink, ends[0], ends[1]]
+            .into_iter()
+            .find_map(toward)
+            .or_else(|| {
+                ends.into_iter()
+                    .max_by(|a, b| least(*a).total_cmp(&least(*b)))
+            })
+    }
+
     /// A tooltip's ground and text: the theme's toast colours.
     pub fn tip(&self) -> (Hsla, Hsla) {
         let ground = self.toast_ground();
         (ground, readable(self.toast_ink, ground, self.text_min()))
+    }
+}
+
+/// The ground of what is selected, chosen or active: a list's row, a tab, a
+/// button. Under Increase Contrast it comes with an edge
+/// ([`Palette::selected_edge`]), so every such ground is drawn through here
+/// (`hig_visual_tests/selection_tests.rs` scans for one that isn't); a
+/// hover's is a plain `.bg(…)`.
+pub trait Selected: Styled + Sized {
+    /// `ground`, on the palette's own surface (`p.bg`).
+    fn selected_on(self, p: &Palette, ground: Hsla) -> Self {
+        self.selected_over(p, p.bg, ground)
+    }
+
+    /// `ground`, with `around` the surface it sits on (the title bar's, when
+    /// `p.bg` is still the page's).
+    fn selected_over(self, p: &Palette, around: Hsla, ground: Hsla) -> Self {
+        let el = self.bg(ground);
+        match p.selected_edge(around, ground) {
+            // An inset shadow, not a border: nothing in it moves.
+            Some(color) => el.shadow(vec![BoxShadow {
+                color,
+                offset: point(px(0.), px(0.)),
+                blur_radius: px(0.),
+                spread_radius: px(1.),
+                inset: true,
+            }]),
+            None => el,
+        }
+    }
+}
+
+impl<E: Styled> Selected for E {}
+
+/// A text field drawn in the theme's colours: it gives its state the style
+/// as it renders, before the field reads it.
+#[derive(IntoElement)]
+pub struct Field {
+    state: FieldState,
+    style: InputEditorStyle,
+}
+
+enum FieldState {
+    Line(Entity<InputState>),
+    Area(Entity<TextareaState>),
+}
+
+impl RenderOnce for Field {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let style = self.style;
+        match self.state {
+            FieldState::Line(s) => {
+                s.update(cx, |s, _| s.set_editor_style(style));
+                Input::new(&s).into_any_element()
+            }
+            FieldState::Area(s) => {
+                s.update(cx, |s, _| s.set_editor_style(style));
+                Textarea::new(&s).into_any_element()
+            }
+        }
+    }
+}
+
+/// A single-line text field on the page, in the theme's colours
+/// ([`Palette::field`]). Every field is drawn through here: one that nothing
+/// styles draws its placeholder, caret and selection in gpui-base's own
+/// colours, the same in every theme
+/// (`hig_visual_tests/surface_tests.rs` scans for one).
+pub fn input(state: &Entity<InputState>, p: &Palette) -> Field {
+    Field {
+        state: FieldState::Line(state.clone()),
+        style: p.field(),
+    }
+}
+
+/// [`input`], for a text area in a field box. One with a ground or margins
+/// of its own (the editor, the notes, a reply) sets its style itself.
+pub fn area(state: &Entity<TextareaState>, p: &Palette) -> Field {
+    Field {
+        state: FieldState::Area(state.clone()),
+        style: p.field(),
     }
 }
 

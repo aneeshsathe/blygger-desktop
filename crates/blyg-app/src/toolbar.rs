@@ -24,6 +24,7 @@ use super::*;
 use crate::a11y::A11y;
 use crate::keymap::{self, Keybind};
 use crate::scenes::Scene;
+use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _};
 
 macro_rules! icon {
@@ -535,7 +536,7 @@ pub fn button_element(
         .rounded(px(5.))
         .ui_text(LABEL)
         .text_color(color)
-        .when(active, |d| d.bg(sel))
+        .when(active, |d| d.selected_over(p, p.bar, sel))
         .when(enabled, |d| {
             d.cursor_pointer()
                 .hover(move |s| s.text_color(ink).bg(if active { sel } else { hover }))

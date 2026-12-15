@@ -20,6 +20,7 @@ use gpui_kit::*;
 use super::text::{in_code_fence, in_inline_code};
 use crate::a11y::A11y as _;
 use crate::theme::Palette;
+use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _};
 
 /// What the picker inserts.
@@ -462,8 +463,10 @@ pub fn row_blocks(r: &Pickable) -> Vec<blyg_render::Block> {
 }
 
 /// The result rows: title, what a link shows, excerpt, and where it's from.
+/// `around` is the ground they lie on (a popup's, or the sheet's).
 pub fn rows(
     p: Palette,
+    around: Hsla,
     kind: PickKind,
     rows: &[Pickable],
     sel: usize,
@@ -492,7 +495,7 @@ pub fn rows(
             .py(px(4.))
             .rounded(px(5.))
             .cursor_pointer()
-            .when(i == sel, |d| d.bg(p.pick()))
+            .when(i == sel, |d| d.selected_over(&p, around, p.pick()))
             .when(i != sel, |d| d.hover(|s| s.bg(p.hover())))
             .on_click(move |_, window, cx| pick(i, window, cx))
             // --- title marks --- the title's own words drawn with
@@ -716,7 +719,14 @@ pub fn tab_row(p: Palette, tabs: &[PickerTab], on: Option<usize>, set: OnTab) ->
 }
 
 /// An extension tab's rows: the excerpt, and its note below.
-pub fn tab_rows(p: Palette, rows: &[PickerResult], sel: usize, pick: OnPick) -> Vec<AnyElement> {
+/// `around` as for [`rows`].
+pub fn tab_rows(
+    p: Palette,
+    around: Hsla,
+    rows: &[PickerResult],
+    sel: usize,
+    pick: OnPick,
+) -> Vec<AnyElement> {
     rows.iter()
         .enumerate()
         .map(|(i, r)| {
@@ -731,7 +741,7 @@ pub fn tab_rows(p: Palette, rows: &[PickerResult], sel: usize, pick: OnPick) -> 
             .py(px(4.))
             .rounded(px(5.))
             .cursor_pointer()
-            .when(i == sel, |d| d.bg(p.pick()))
+            .when(i == sel, |d| d.selected_over(&p, around, p.pick()))
             .when(i != sel, |d| d.hover(|s| s.bg(p.hover())))
             .on_click(move |_, window, cx| pick(i, window, cx))
             .child(div().truncate().child(r.excerpt.clone()))

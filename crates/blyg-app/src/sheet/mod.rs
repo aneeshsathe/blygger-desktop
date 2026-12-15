@@ -10,7 +10,6 @@
 //! can't match a variant: it asks the slot (`is::<T>()`, `get::<T>()`,
 //! `take::<T>()`, `open(..)`, `inputs()`, …) instead.
 
-use gpui_kit::base::input::InputState;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -140,10 +139,6 @@ pub(crate) type Submit = fn(&mut MainView, &mut Window, &mut Context<MainView>);
 pub(crate) trait SheetView {
     /// The sheet's content, with its key handlers (`esc`, `⏎`, …).
     fn render(&self, v: &MainView, kit: &Kit, cx: &mut Context<MainView>) -> Shown;
-    /// Its text fields, which follow the theme's field style.
-    fn inputs(&self) -> Vec<&Entity<InputState>> {
-        Vec::new()
-    }
     /// Its title, when it changes with its state (the registry has the
     /// usual one).
     fn title(&self) -> Option<SharedString> {
@@ -216,13 +211,6 @@ impl SheetSlot {
     /// Bumped by every `open`.
     pub(crate) fn generation(&self) -> usize {
         self.generation
-    }
-
-    /// The open sheet's text fields.
-    pub(crate) fn inputs(&self) -> Vec<&Entity<InputState>> {
-        self.open
-            .as_ref()
-            .map_or_else(Vec::new, |s| s.view().inputs())
     }
 
     /// What ⌘⏎ does under the open sheet (`None` also when none is open).

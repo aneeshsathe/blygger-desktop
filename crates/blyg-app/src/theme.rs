@@ -148,6 +148,9 @@ pub fn contrast(a: Hsla, b: Hsla) -> f32 {
     (hi + 0.05) / (lo + 0.05)
 }
 
+/// How deep a wash of its ink a dark bar's active button is, at most.
+const BAR_WASH: f32 = 0.16;
+
 /// The ground of an active or hovered button on a bar (`surface`): a wash
 /// of `ink` as deep as `most`, or shallower, where every one of `texts`
 /// still reads on it and it still stands apart from the bar (1.12:1); when
@@ -296,11 +299,15 @@ impl Palette {
         } else {
             ink.opacity(0.3)
         };
+        // What is active is labelled in the ink. Ordinarily the dimmed
+        // labels read on its ground too; at Increase Contrast's 7:1 that
+        // left a fainter ground than without it, so there the ink alone does.
+        let labels = [ink, if self.increased { ink } else { muted }];
         Palette {
             bg: surface,
             ink,
             muted,
-            sel: active_ground(surface, ink, &[ink, muted], 0.16, min),
+            sel: active_ground(surface, ink, &labels, BAR_WASH, min),
             line,
             accent: ink,
             ..*self
@@ -398,11 +405,11 @@ impl Palette {
     }
 
     /// The focused list's selected row in the plain look (the Reader's
-    /// post list with the keys): a wash of the accent
-    /// ([`Palette::wash_depth`]), or under Increase Contrast that wash laid
-    /// solid on the page.
+    /// post list with the keys): a wash of the accent, as deep as 0.14 where
+    /// its dates and hints still read on it, or under Increase Contrast that
+    /// wash laid solid on the page.
     pub fn focus_sel(&self) -> Hsla {
-        let wash = self.accent.opacity(self.wash_depth(0.14));
+        let wash = self.accent.opacity(self.readable_wash(0.14));
         if self.increased {
             mix(
                 self.bg,
@@ -417,12 +424,21 @@ impl Palette {
         }
     }
 
-    /// How deep a wash of the accent on this ground is: `most`, or with an
-    /// accent that isn't the theme's own, less where this palette's text
-    /// stops reading on it (a near-black accent on a light page). Where text
-    /// doesn't read on the bare ground either, and under Increase Contrast
-    /// (which moves the text), `most`.
+    /// How deep the focused Sources row's wash is: `most` with the theme's
+    /// own accent, tuned beside its sidebar, else [`Palette::readable_wash`].
     pub(crate) fn wash_depth(&self, most: f32) -> f32 {
+        if self.accented {
+            self.readable_wash(most)
+        } else {
+            most
+        }
+    }
+
+    /// How deep a wash of the accent on this ground is: `most`, or less
+    /// where this palette's text stops reading on it (a near-black accent on
+    /// a light page). Where text doesn't read on the bare ground either, and
+    /// under Increase Contrast (which moves the text), `most`.
+    fn readable_wash(&self, most: f32) -> f32 {
         let solid = Hsla {
             a: 1.0,
             ..self.accent
@@ -433,7 +449,7 @@ impl Palette {
                 .iter()
                 .all(|c| contrast(*c, ground) >= self.text_min())
         };
-        if !self.accented || self.increased || !reads(0.0) {
+        if self.increased || !reads(0.0) {
             return most;
         }
         let steps = (most * 100.).round() as u32;
@@ -596,11 +612,15 @@ impl Palette {
             p.side_accent = on_all(p.side_accent, &[p.side], t);
             p.sel_ink = on_all(p.sel_ink, &[p.sel], t);
             p.sel_muted = on_all(p.sel_muted, &[p.sel], t);
-            p.bar_ink = on_all(
-                p.bar_ink,
-                &[p.bar, over(p.on_bar().sel, p.bar), bar_wash],
-                t,
-            );
+            let mut barred = vec![p.bar, over(p.on_bar().sel, p.bar), bar_wash];
+            // A dark bar's ink reads on the full wash of itself, so its
+            // active button needn't be fainter than without Increase
+            // Contrast; not on a bar too pale for any ink to.
+            let full = mix(p.bar, solid(p.bar_ink), BAR_WASH);
+            if contrast(p.ink, p.bar) < t && ground_for(full, t) == full {
+                barred.push(full);
+            }
+            p.bar_ink = on_all(p.bar_ink, &barred, t);
             p.status_ink = on_all(p.status_ink, &[p.status], t);
             p.toast_ink = on_all(p.toast_ink, &[p.toast], t);
             // The page's line is the title bar's too where page text reads
