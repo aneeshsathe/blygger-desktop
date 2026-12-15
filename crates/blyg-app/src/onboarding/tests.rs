@@ -2790,7 +2790,6 @@ fn the_0_30_card_starts_at_notebook_mode() {
             "“Private”",
             "“Make public”",
             "“Add a private version of …”",
-            &format!("Press {key}."),
         ] {
             assert!(caption.contains(words), "{p:?}: {words}: {caption}");
         }
@@ -2826,7 +2825,6 @@ fn the_0_31_card_starts_at_who_writes_the_feed() {
             "built-in digest",
             "external agent",
             "Blyg › AI on Your Blyg…",
-            &format!("Press {key}."),
         ] {
             assert!(caption.contains(words), "{p:?}: {words}: {caption}");
         }
@@ -2855,7 +2853,7 @@ fn the_0_35_card_starts_at_the_interface_size(cx: &mut TestAppContext) {
             "“INTERFACE SIZE”",
             "“WRITING SIZE”",
             "100% to 200%",
-            &format!("Press {key}"),
+            "Mac Light and Mac Dark",
         ] {
             assert!(caption.contains(words), "{p:?}: {words}: {caption}");
         }
@@ -2932,4 +2930,59 @@ fn the_slots_sheet_fades_in_place_under_reduce_motion(cx: &mut TestAppContext) {
             v.slots_open(item, window, cx)
         })
     });
+}
+
+/// The chooser's "9 steps" and the card's "1 OF 9" are one count: the steps,
+/// without the end card, which has no number of its own. (The card counted
+/// it: "1 of 10" for a tour of 9.)
+#[test]
+fn the_chooser_and_the_card_count_a_tour_alike() {
+    for tour in TOURS.iter().chain([&steps::QUICK]) {
+        let run = steps::run(tour);
+        let n = steps::step_count(&run);
+        assert_eq!(n, tour.steps.len(), "{}", tour.id);
+        assert_eq!(steps::place(&run, 0), format!("1 OF {n}"), "{}", tour.id);
+        assert_eq!(steps::place(&run, n - 1), format!("{n} OF {n}"));
+        assert_eq!(steps::place(&run, n), "THE END", "{}", tour.id);
+    }
+    let news = steps::news_run(&["0.35.0"]);
+    assert_eq!(steps::place(&news, 0), "1 OF 1");
+    // Nothing in the card or the chooser counts for itself.
+    let drawn = include_str!("tutorial.rs");
+    assert!(!drawn.contains("steps.len()"), "use steps::step_count");
+    assert!(drawn.contains("steps::step_count(") && drawn.contains("steps::place("));
+}
+
+/// The card's last row is "Press" and the step's key, so a caption that ends
+/// "Press ⌥⌘2." says it twice ("Read it as its author made it" did).
+#[test]
+fn no_caption_repeats_the_cards_press_row() {
+    for p in [
+        crate::platform_text::Platform::Mac,
+        crate::platform_text::Platform::Windows,
+    ] {
+        let twice: Vec<_> = STEPS
+            .iter()
+            .filter(|s| !s.keys.is_empty())
+            .filter(|s| {
+                let press = format!("Press {}.", s.key_label.on(p));
+                s.caption.on(p).contains(&press)
+            })
+            .map(|s| s.id)
+            .collect();
+        assert!(twice.is_empty(), "{p:?}: {twice:?}");
+    }
+}
+
+/// The Stream follows the order chosen over it, and starts pace-layered, so
+/// the step names both and doesn't promise "newest first" for either.
+#[test]
+fn the_stream_step_is_true_in_both_orders() {
+    let step = &STEPS[steps::index("stream").expect("the stream step")];
+    let caption = step.caption.get();
+    for o in blyg_core::order::ReaderOrder::ALL {
+        let label = crate::reading::feed_vm::order_label(o);
+        assert!(caption.contains(label), "{label}: {caption}");
+    }
+    assert!(!caption.contains("follow, newest first"), "{caption}");
 }
