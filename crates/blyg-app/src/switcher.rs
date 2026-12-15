@@ -583,8 +583,8 @@ impl MainView {
     ) -> (f32, AnyElement) {
         let p = self.palette;
         let theme = &*self.theme;
-        let kbd = |k: String| {
-            crate::theme_ext::kbd(div(), theme)
+        let kbd_in = |k: String, p: &crate::theme::Palette| {
+            crate::theme_ext::kbd_in(div(), theme, p)
                 .px(px(5.))
                 .py(px(1.))
                 .min_w(px(18.))
@@ -593,6 +593,7 @@ impl MainView {
                 .ui_text(TextSize::CaptionLarge)
                 .child(k)
         };
+        let kbd = |k: String| kbd_in(k, &p);
         // The sheet's body holds the keyboard: a strict ancestor of the
         // rows in the tree, so the cursor row is the accessibility focus.
         let mut body = crate::a11y::group("switcher.body", "Choices")
@@ -705,6 +706,7 @@ impl MainView {
             let url = e.url.clone();
             let manage = s.manage;
             let selected = i == s.sel;
+            let r = p.in_row(selected);
             rows.push(
                 crate::a11y::row(
                     crate::a11y::keyed("switcher.row", e.url.clone()),
@@ -727,7 +729,7 @@ impl MainView {
                 .rounded(px(6.))
                 .cursor_pointer()
                 .when(selected, |d| d.selected_on(&p, p.sel))
-                .hover(|d| d.bg(p.sel))
+                .when(!selected, |d| d.hover(|d| d.bg(p.hover())))
                 .child(avatar(e.avatar.as_deref(), &e.host, 26., &p))
                 .child(
                     div()
@@ -739,14 +741,14 @@ impl MainView {
                             div()
                                 .truncate()
                                 .font_weight(FontWeight::MEDIUM)
-                                .text_color(if selected { p.sel_ink } else { p.ink })
+                                .text_color(r.ink)
                                 .child(e.label().to_string()),
                         )
                         .child(
                             div()
                                 .truncate()
                                 .ui_text(TextSize::Small)
-                                .text_color(if selected { p.sel_muted } else { p.muted })
+                                .text_color(r.muted)
                                 .child(if e.active {
                                     format!("{} · writing here now", e.host)
                                 } else {
@@ -757,17 +759,17 @@ impl MainView {
                 .when(e.active && !manage, |d| {
                     d.child(
                         div()
-                            .text_color(p.accent_text())
+                            .text_color(r.accent_text())
                             .ui_text(TextSize::Callout)
                             .child("✓"),
                     )
                 })
-                .when(!manage, |d| d.children(shortcut(i).map(kbd)))
+                .when(!manage, |d| d.children(shortcut(i).map(|k| kbd_in(k, &r))))
                 .when(manage, |d| {
                     d.child(
                         div()
                             .ui_text(TextSize::Label)
-                            .text_color(p.over_text())
+                            .text_color(r.over_text())
                             .child("Sign out…"),
                     )
                 })
@@ -801,7 +803,7 @@ impl MainView {
                 .py(px(5.))
                 .rounded(px(6.))
                 .cursor_pointer()
-                .hover(|d| d.bg(p.sel))
+                .hover(|d| d.bg(p.hover()))
                 .child(kbd(k.into()))
                 .child(label)
         };

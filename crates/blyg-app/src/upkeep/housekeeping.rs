@@ -701,15 +701,15 @@ impl MainView {
     }
 
     /// A blocked row's classes (warn colour: editorial work), its backlog
-    /// mark, what the last action said, and its actions.
+    /// mark, what the last action said, and its actions, in the row's palette.
     pub(crate) fn render_refs_blocked(
         &self,
         s: &StaleSheet,
         i: usize,
         row: &super::stale::Row,
+        p: &crate::theme::Palette,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let p = self.palette;
         let sid = row.report.id.clone();
         let queue = s.hk.queue.as_ref().and_then(Fetch::ready);
         let marked = queue.is_some_and(|q| refs::on_backlog(q, &sid));
@@ -729,7 +729,7 @@ impl MainView {
                 .children(
                     classes
                         .into_iter()
-                        .map(|c| editorial_chip(p, c.to_string())),
+                        .map(|c| editorial_chip(*p, c.to_string())),
                 )
                 .when(marked, |d| {
                     d.child(
@@ -774,7 +774,7 @@ impl MainView {
                         picked,
                     )
                     .map(|d| {
-                        self.upkeep_chip_style(d, if picked { "☑ picked" } else { "☐ pick" }, true)
+                        self.upkeep_chip_in(p, d, if picked { "☑ picked" } else { "☐ pick" }, true)
                     })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
@@ -786,7 +786,7 @@ impl MainView {
                         SharedString::from(format!("refs.notice-{i}")),
                         format!("Notice: {title}"),
                     )
-                    .map(|d| self.upkeep_chip_style(d, "Notice", !s.hk.busy))
+                    .map(|d| self.upkeep_chip_in(p, d, "Notice", !s.hk.busy))
                     .tooltip(|_, cx| {
                         cx.new(|_| {
                             reading::Tip(
@@ -806,7 +806,7 @@ impl MainView {
                             SharedString::from(format!("refs.mark-{i}")),
                             format!("Mark: {title}"),
                         )
-                        .map(|d| self.upkeep_chip_style(d, "Mark", !s.hk.busy))
+                        .map(|d| self.upkeep_chip_in(p, d, "Mark", !s.hk.busy))
                         .tooltip(|_, cx| cx.new(|_| reading::Tip("Mark for editing".into())).into())
                         .on_click(cx.listener(
                             move |this, _, window, cx| {
@@ -821,7 +821,7 @@ impl MainView {
                         SharedString::from(format!("refs.withdraw-{i}")),
                         format!("Withdraw: {title}…"),
                     )
-                    .map(|d| self.upkeep_chip_style(d, "Withdraw…", !s.hk.busy))
+                    .map(|d| self.upkeep_chip_in(p, d, "Withdraw…", !s.hk.busy))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         this.refs_act(EditorialAction::Withdraw, vec![t3.clone()], window, cx)

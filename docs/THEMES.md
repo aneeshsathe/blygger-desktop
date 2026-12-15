@@ -340,6 +340,12 @@ theme gives them, with a short fade between. A `gradient`'s colours, and the ear
 `strata`, are the ground itself and stay as they are. `strata`'s grass is a
 strip of its own: the rows start below it.
 
+`scroll.edge`'s `mist` is drawn over the rows, so it thins out as the last row
+comes up at the end of a list, and is gone while that row rests in it. Under a
+list that ends above it, it is as strong as the theme says. The outline of a
+`draft` chip, `color-side-line` by default, is made to stand 1.5:1 from the
+ornaments it crosses as well as from the sidebar.
+
 ### The vocabulary
 
 | Ornament | Slots | Colours | Notes |

@@ -137,6 +137,9 @@ impl Strength {
 /// can't fill a letter's stroke and the gaps beside it.
 pub const THIN: f32 = 2.5;
 
+/// How far an outline stands apart from what it lies on.
+const EDGE: f32 = 1.5;
+
 /// The contrast text needs against a thin mark it crosses.
 const ON_THIN: f32 = 3.;
 
@@ -219,6 +222,42 @@ fn some_of(inks: &[Ink], share: f32) -> Vec<Vec<Ink>> {
                 .collect()
         })
         .collect()
+}
+
+/// The outline of a chip on a sidebar's rows (`draft`): the sidebar's
+/// [`Palette::edge`], taken just far enough to stand out as much from the
+/// ornaments it crosses, at their strength behind the rows, as from the
+/// plain ground. Aizome's waves were as strong as the outline.
+pub fn edge(t: &Theme) -> Hsla {
+    let shares = shares(t);
+    let mut grounds: Vec<Hsla> = crate::ornament::stacks(t)
+        .iter()
+        .flat_map(|s| {
+            let pile: Vec<Ink> = s
+                .inks
+                .iter()
+                .zip(shares)
+                .flat_map(|(inks, share)| {
+                    inks.iter().map(move |i| Ink {
+                        color: i.color.opacity(share),
+                        ..*i
+                    })
+                })
+                .collect();
+            (0..1u32 << pile.len()).map(move |some| {
+                let here: Vec<Ink> = (0..pile.len())
+                    .filter(|n| some >> n & 1 == 1)
+                    .map(|n| pile[n])
+                    .collect();
+                laid(s.ground, &here)
+            })
+        })
+        .collect();
+    let own = t.palette.on_side().edge();
+    grounds.sort_by(|a, b| contrast(own, *a).total_cmp(&contrast(own, *b)));
+    grounds
+        .iter()
+        .fold(own, |c, g| crate::theme_ext::readable(c, *g, EDGE))
 }
 
 /// Each ornament's strongest share, up to all of its own opacity, at which

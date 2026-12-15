@@ -189,6 +189,8 @@ impl MainView {
                 )
                 .into_any_element();
         }
+        // A draft chip's outline, over the ornament: once a frame.
+        let outline = crate::under_rows::edge(&self.theme);
         // --- loose ends --- the summary in words, over the rows.
         base.flex()
             .flex_col()
@@ -209,7 +211,7 @@ impl MainView {
                                     cx.processor(
                                         move |this, range: std::ops::Range<usize>, _window, cx| {
                                             range
-                                                .map(|ix| this.render_row(ix, lsize, cx))
+                                                .map(|ix| this.render_row(ix, lsize, outline, cx))
                                                 .collect::<Vec<_>>()
                                         },
                                     ),
@@ -238,7 +240,13 @@ impl MainView {
         cx.notify();
     }
 
-    pub(super) fn render_row(&self, ix: usize, lsize: f32, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_row(
+        &self,
+        ix: usize,
+        lsize: f32,
+        outline: Hsla,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let item = &self.list.results()[ix];
         let selected = self.list.selected() == Some(&item.local_id);
         // --- themes --- sidebar colours; the selected row's own.
@@ -399,7 +407,12 @@ impl MainView {
                         .rounded(px(self.theme.chip_radius))
                         .border_1()
                         .line_height(px(15.))
-                        .border_color(if pill_pub { p.accent } else { p.edge() })
+                        .border_color(match (pill_pub, selected) {
+                            (true, _) => p.accent,
+                            // The selected row has a ground of its own.
+                            (_, true) => p.edge(),
+                            _ => outline,
+                        })
                         .when_some(pub_tip.clone().filter(|_| !held), |d, tip| {
                             d.text_color(p.accent_text()).tooltip(move |_, cx| {
                                 cx.new(|_| reading::Tip(tip.to_string())).into()

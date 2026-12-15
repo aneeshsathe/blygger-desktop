@@ -355,7 +355,7 @@ impl MainView {
                     .gap(px(1.));
                 for (i, r) in l.rows.iter().enumerate() {
                     let selected = i == s.sel;
-                    let muted = if selected { p.sel_muted } else { p.muted };
+                    let row = p.in_row(selected);
                     let mut sub = Vec::new();
                     if let Some(w) = &r.what {
                         sub.push(w.clone());
@@ -376,19 +376,19 @@ impl MainView {
                         .rounded(px(6.))
                         .cursor_pointer()
                         .when(selected, |d| d.selected_on(&p, p.sel))
-                        .hover(|d| d.bg(p.sel))
+                        .when(!selected, |d| d.hover(|d| d.bg(p.hover())))
                         .child(
                             div()
                                 .truncate()
                                 .font_weight(FontWeight::MEDIUM)
-                                .text_color(if selected { p.sel_ink } else { p.ink })
+                                .text_color(row.ink)
                                 .child(r.label.clone()),
                         )
                         .child(
                             div()
                                 .truncate()
                                 .ui_text(TextSize::Label)
-                                .text_color(muted)
+                                .text_color(row.muted)
                                 .child(sub.join(" · ")),
                         )
                         .on_click(cx.listener(

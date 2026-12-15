@@ -41,7 +41,7 @@ mod hit_targets_tests;
 pub(crate) mod hit_walk_tests;
 mod inactive_tests;
 mod ornament_tests;
-mod selection_tests;
+pub(crate) mod selection_tests;
 mod status_text_tests;
 mod surface_tests;
 mod text_dimming_tests;
