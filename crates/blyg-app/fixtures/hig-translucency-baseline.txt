@@ -1,0 +1,29 @@
+# O6 translucency: translucent fills written where they are drawn (`.bg(…)` with
+# an `.opacity(…)`, an alpha hex, or a bare `raised()`), outside theme.rs,
+# theme_ext.rs and a11y_display.rs
+# (`crates/blyg-app/src/hig_visual_tests/translucency_tests.rs`). Each is a
+# wash over the app's own opaque ground (a hovered or picked row, a badge, a
+# track), reviewed as acceptable under Reduce Transparency; floating chrome
+# goes through the helpers instead.
+# Lines only go. A better figure fails until its line is updated; a worse
+# one fails and is fixed in the code, never by lowering the line.
+# `<file under src> | <colour> | <count> site(s)`
+browser/automation/mod.rs | if info.differs { p.warn.opacity(0.08) } else { p.panel() } | 1 site
+browser/automation/mod.rs | p.amber.opacity(0.14) | 1 site
+focus.rs | p.accent.opacity(0.55) | 1 site
+focus.rs | p.line.opacity(0.5) | 1 site
+onboarding/tutorial.rs | p.accent.opacity(0.035) | 1 site
+ornament.rs | linear_gradient( 180., linear_color_stop(c.opacity(0.), 0.), linear_color_stop(c, 1.), ) | 1 site
+ornament.rs | linear_gradient( 90., linear_color_stop(c, 0.), linear_color_stop(c.opacity(0.), 1.), ) | 2 sites
+ornament.rs | linear_gradient( 90., linear_color_stop(c.opacity(0.), 0.), linear_color_stop(c, 1.), ) | 2 sites
+ornament.rs | p.muted.opacity(0.09) | 1 site
+profiles/view.rs | p.accent.opacity(0.85) | 1 site
+reading/compose.rs | p.accent.opacity(0.08) | 1 site
+reading/hoppers.rs | p.accent.opacity(0.08) | 1 site
+reading/lineage.rs | if ghost { p.bg.opacity(0.0) } else { p.bg } | 1 site
+reading/lineage.rs | p.sel.opacity(0.35) | 1 site
+reading/list.rs | p.accent.opacity(0.22) | 1 site
+reading/neighbourhood_view.rs | p.sel.opacity(0.35) | 1 site
+reading/sources.rs | p.accent.opacity(0.6) | 1 site
+reading/stream.rs | p.sel.opacity(0.5) | 1 site
+settings_page.rs | bar.muted.opacity(0.5) | 1 site

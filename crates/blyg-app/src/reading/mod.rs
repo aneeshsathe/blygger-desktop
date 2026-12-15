@@ -1621,6 +1621,16 @@ impl MainView {
     /// The mark on something new (an unread post, a new mention): the
     /// theme's `marker.new` (Fortress's `*`), else a small dot in `color`.
     pub(crate) fn unread_marker(&self, color: Hsla) -> AnyElement {
+        self.read_marker(color, false)
+    }
+
+    /// An unread row's mark, or (`edited`) one edited since you read it:
+    /// under Differentiate Without Colour each its own shape
+    /// (`ax_marks::unread_shape`), else the theme's marker or a dot.
+    pub(crate) fn read_marker(&self, color: Hsla, edited: bool) -> AnyElement {
+        if let Some(shape) = crate::ax_marks::unread_shape(edited) {
+            return crate::app::focus::dot_shape(shape, color).into_any_element();
+        }
         crate::ornament::marker(
             &self.theme,
             blyg_core::config::theme::Slot::MarkerNew,

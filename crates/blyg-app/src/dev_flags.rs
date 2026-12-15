@@ -4,7 +4,7 @@
 //!
 //! A process-wide value rather than a field threaded through GPUI entities:
 //! the readers include free functions with no `App` at hand
-//! (`delight::reduce_motion`, `browser::teardown_after`, the update check,
+//! (`a11y_display::get`, `browser::teardown_after`, the update check,
 //! the command line before GPUI starts), and the environment is fixed for
 //! the life of the process anyway.
 //!
@@ -32,6 +32,12 @@ pub struct DevFlags {
     /// `BLYGGER_REDUCE_MOTION`: `Some(true)` unless it is `0`; unset follows
     /// the system setting.
     pub reduce_motion: Option<bool>,
+    /// `BLYGGER_REDUCE_TRANSPARENCY`: as `reduce_motion`, for the system's
+    /// Reduce Transparency (`a11y_display`; HIG 03:M-E).
+    pub reduce_transparency: Option<bool>,
+    /// `BLYGGER_INCREASE_CONTRAST`: as `reduce_motion`, for the system's
+    /// Increase Contrast (`a11y_display`; HIG 03:M-D).
+    pub increase_contrast: Option<bool>,
     /// `BLYGGER_THEME=<name>`: a theme override for screenshots.
     pub theme: Option<String>,
     /// `BLYGGER_VERSION_AS=<version>` (debug builds): what's new counts this
@@ -190,6 +196,8 @@ impl DevFlags {
             timing: is_set(get, "BLYGGER_TIMING"),
             no_activate: is_set(get, "BLYGGER_NO_ACTIVATE"),
             reduce_motion: get("BLYGGER_REDUCE_MOTION").map(|v| v != "0"),
+            reduce_transparency: get("BLYGGER_REDUCE_TRANSPARENCY").map(|v| v != "0"),
+            increase_contrast: get("BLYGGER_INCREASE_CONTRAST").map(|v| v != "0"),
             theme: text(get, "BLYGGER_THEME"),
             version_as: text(get, "BLYGGER_VERSION_AS"),
             spelling: text(get, "BLYGGER_TEST_SPELLING")
@@ -362,6 +370,8 @@ pub const CLASSES: &[(&str, Class)] = &[
     ("BLYGGER_TIMING", Always),
     ("BLYGGER_NO_ACTIVATE", Always),
     ("BLYGGER_REDUCE_MOTION", Always),
+    ("BLYGGER_REDUCE_TRANSPARENCY", Always),
+    ("BLYGGER_INCREASE_CONTRAST", Always),
     ("BLYGGER_THEME", Always),
     ("BLYGGER_NO_UPDATE", Always),
     ("BLYGGER_NO_BLOCKLIST_DOWNLOAD", Always),

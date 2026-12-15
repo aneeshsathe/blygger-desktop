@@ -190,6 +190,22 @@ impl MainView {
         cx.notify();
     }
 
+    /// Take the theme again when the window's appearance changes, or the
+    /// system's display settings do (Increase Contrast, Reduce
+    /// Transparency: `a11y_display`, HIG 03:M-D/E).
+    pub(super) fn theme_watchers(window: &mut Window, cx: &mut Context<Self>) -> [Subscription; 2] {
+        [
+            cx.observe_window_appearance(window, |this, window, cx| {
+                this.apply_theme(window, cx);
+                cx.notify();
+            }),
+            cx.observe_global_in::<crate::a11y_display::Changed>(window, |this, window, cx| {
+                this.apply_theme(window, cx);
+                cx.notify();
+            }),
+        ]
+    }
+
     /// Resolve the theme for the prefs and this window's appearance, and
     /// take its palette and suggested fonts.
     pub(super) fn apply_theme(&mut self, window: &Window, cx: &mut Context<Self>) {

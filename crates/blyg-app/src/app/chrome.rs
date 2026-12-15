@@ -615,7 +615,7 @@ impl MainView {
         .px(px(12.))
         .py(px(9.))
         .rounded(px(self.theme.toast_radius))
-        .bg(p.toast)
+        .bg(p.toast_ground())
         .text_color(p.toast_ink)
         .map(|d| crate::ornament::border(d, self.theme.toast_border, p.toast_ink.opacity(0.4)))
         .font_family(self.theme.chrome_font(&self.prefs))
