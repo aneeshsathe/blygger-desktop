@@ -16,7 +16,7 @@ use std::sync::Arc;
 use gpui_kit::Hsla;
 use proptest::prelude::*;
 
-use super::contrast_tests::{ic_violations, measure, over, pairs, user_themes, washes};
+use super::contrast_tests::{ic_misses, ic_violations, measure, over, pairs, user_themes, washes};
 use crate::a11y_display::Display;
 use crate::theme::{Palette, Theme, Themes, builtins, contrast};
 use crate::theme_inactive::quiet;
@@ -104,9 +104,9 @@ pub(super) fn louder(id: &str, p: &Palette, u: &Palette) -> Vec<String> {
 
 /// The thresholds the look behind (`behind`) misses under Increase Contrast
 /// that the look in front meets. A user theme whose colours pull against
-/// each other (page and quote box at opposite ends, say) misses some in
-/// front already: that is `Palette::increased`'s limit, not the inactive
-/// window's.
+/// each other (a mid-tone page with a wash on it, say) misses some in front
+/// already: that is `Palette::increased`'s limit, not the inactive window's,
+/// and `a_user_theme_reads_under_increase_contrast` says how far it goes.
 pub(super) fn newly_under(front: &Theme, behind: &Theme) -> Vec<String> {
     let pair = |v: &String| {
         v.rsplit_once(": ")
@@ -409,6 +409,27 @@ fn user_theme_file() -> impl Strategy<Value = String> {
         })
 }
 
+/// A bright page whose quote box is the selected row's dark blue. Text that
+/// reads on one of the two can't read on the other, and Increase Contrast
+/// left the page's ink reading in the quote box alone: 1.4:1 on the page.
+const DARK_QUOTE: &str = "base = light\ncolor-bg = #4be2bf\ncolor-ink = #4e88d2\n\
+    color-sel = #464c69\ncolor-bar = #687500\n";
+
+/// Both windows meet every one of Increase Contrast's thresholds there: the
+/// page keeps its ink, and the quote box comes to the page's side.
+#[test]
+fn a_dark_quote_box_doesnt_take_the_pages_ink() {
+    let themes = user_themes(&[("mine", DARK_QUOTE)]);
+    assert_eq!(themes.get("mine").id, "mine");
+    let mut bad = Vec::new();
+    for active in [true, false] {
+        for v in ic_violations(&look(&themes, "mine", true, active)) {
+            bad.push(format!("in front {active}: {v}"));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 /// Themes found by running the law below over thousands: each lost a
 /// threshold behind under Increase Contrast that it met in front, when the
 /// quiet palette was only increased.
@@ -427,6 +448,8 @@ fn themes_that_lost_a_threshold_behind_keep_it() {
         "base = dark\ncolor-bg = #bc74af\ncolor-ink = #644f8f\ncolor-muted = #d89d3b\n\
          color-accent = #36a20a\ncolor-sel = #3dce0c\ncolor-bar = #240d89\n\
          color-side-ink = #95e9ef\ncolor-side-accent = #96d1e1\n",
+        // The page's line and control edges gone with its ink: 1.59.
+        DARK_QUOTE,
     ] {
         let themes = user_themes(&[("mine", text)]);
         assert_eq!(themes.get("mine").id, "mine", "{text}");
@@ -459,6 +482,31 @@ proptest! {
         let behind = look(&themes, "mine", true, false);
         bad.extend(newly_under(&front, &behind));
         bad.extend(louder("increased", &front.palette, &behind.palette));
+        prop_assert!(bad.is_empty(), "{}\n{}", text, bad.join("\n"));
+    }
+
+    /// Under Increase Contrast every text pair of a user theme still reads
+    /// as small text must without it (4.5:1), and every line and edge shows
+    /// (3:1), in front and behind. Not 7:1: on a mid-tone page a wash (the
+    /// focused row, a badge) can leave black or white itself short of that.
+    /// Two pairs aren't held: a `sel` at the other end from the bar is drawn
+    /// as its active button as it is, with or without Increase Contrast.
+    #[test]
+    fn a_user_theme_reads_under_increase_contrast(text in user_theme_file()) {
+        let themes = user_themes(&[("mine", &text)]);
+        prop_assume!(themes.get("mine").id == "mine");
+        let mut bad = Vec::new();
+        for active in [true, false] {
+            for (what, c, min) in ic_misses(&look(&themes, "mine", true, active)) {
+                let on_active = ["title-bar active ink", "blyg switcher on its active ground"]
+                    .contains(&what.as_str());
+                let held = if min >= 4.5 { 4.5 } else { min };
+                // Grounds that only stand apart have minimums under 3:1.
+                if !on_active && held >= 3.0 && c < held {
+                    bad.push(format!("in front {active}: {what} at {c:.2} < {held}"));
+                }
+            }
+        }
         prop_assert!(bad.is_empty(), "{}\n{}", text, bad.join("\n"));
     }
 }
