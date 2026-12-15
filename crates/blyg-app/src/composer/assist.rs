@@ -29,7 +29,7 @@ use super::{SpellService, spellcheck_enabled};
 use crate::a11y::A11y as _;
 use crate::theme::Palette;
 use crate::theme_ext::Selected;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use crate::vm;
 
 /// How long typing must pause before a check.
@@ -162,6 +162,9 @@ pub struct Assist {
     recheck: bool,
     _subs: Vec<Subscription>,
 }
+
+/// A popup is no wider than the narrowest window, with its margins.
+const POPUP_MAX_W: f32 = crate::window_frame::MIN_SIZE.0 - 16.;
 
 impl Assist {
     pub fn new(
@@ -1132,7 +1135,8 @@ impl Assist {
         let empty = m.all.is_some() && m.shown.is_empty();
         let card = crate::a11y::list("mention.popup", "Blygs to mention")
             .map(|d| self.popup_card(d))
-            .w(px(300.))
+            .w(len(300.))
+            .max_w(px(POPUP_MAX_W))
             .on_mouse_down(MouseButton::Left, |_, window, cx| {
                 // Keep the editor focused (and the popup open) on a click.
                 window.prevent_default();
@@ -1205,7 +1209,8 @@ impl Assist {
         let tab_row = pk.ext.row(p, on_tab);
         let card = crate::a11y::group("picker.popup", pk.kind.heading())
             .map(|d| self.popup_card(d))
-            .w(px(440.))
+            .w(len(440.))
+            .max_w(px(POPUP_MAX_W))
             .on_mouse_down(MouseButton::Left, |_, window, cx| {
                 // Keep the editor focused (and the picker open) on a click.
                 window.prevent_default();

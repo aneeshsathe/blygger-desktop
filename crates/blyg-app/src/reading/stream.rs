@@ -15,7 +15,7 @@
 //! - The search (⌘F, `/`) filters the stream like the list.
 
 use crate::a11y::GrowHit as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -980,10 +980,12 @@ impl MainView {
             d.child(
                 div()
                     .absolute()
-                    .left(px(10.))
+                    // Its box ends 8 short of the name, at every text size.
+                    .debug_selector(|| "stream-unread".into())
+                    .left(px(20. - 10. * self.prefs.ui_scale.get()))
                     .top(px(15.))
-                    .w(px(10.))
-                    .h(px(16.))
+                    .w(len(10.))
+                    .h(len(16.))
                     .flex()
                     .items_center()
                     .justify_center()
@@ -1034,6 +1036,7 @@ impl MainView {
         }
         let p = self.palette.on_page();
         let key = vm::key(r);
+        let large = self.prefs.ui_scale.is_large();
         Some(
             div()
                 .flex()
@@ -1055,7 +1058,8 @@ impl MainView {
                         match l.target.clone() {
                             Some((o, i, v)) => {
                                 crate::a11y::link(id, super::lineage_vm::lineage_said(&text))
-                                    .when(which == "rest", |d| d.ml(px(-4.)))
+                                    .when(large, |d| d.max_w_full())
+                                    .when(which == "rest" && !large, |d| d.ml(px(-4.)))
                                     .cursor_pointer()
                                     .hit_tall(19.5)
                                     .hover(|s| s.text_color(p.accent_text()))
@@ -1067,13 +1071,15 @@ impl MainView {
                                     .into_any_element()
                             }
                             None => div()
-                                .when(which == "rest", |d| d.ml(px(-4.)))
+                                .when(large, |d| d.max_w_full())
+                                .when(which == "rest" && !large, |d| d.ml(px(-4.)))
                                 .child(text)
                                 .into_any_element(),
                         }
                     };
                     div()
                         .flex()
+                        .when(large, |d| d.flex_wrap().max_w_full())
                         .gap(px(4.))
                         .child(part("lead", l.lead.into()))
                         .child(
@@ -1115,6 +1121,7 @@ impl MainView {
         let p = self.palette.on_page();
         let key = vm::key(r);
         let k_more = key.clone();
+        let large = self.prefs.ui_scale.is_large();
         let (shown, _) = vm::split_chips(self.stream_chips(r));
         let mut row: Vec<AnyElement> = vec![
             crate::a11y::button("stream.act-open", "Read more")
@@ -1219,12 +1226,15 @@ impl MainView {
             .debug_selector(|| "stream-actions".into())
             .mt(px(4.))
             .flex()
+            .when(large, |d| d.flex_wrap())
             .items_start()
             .gap(px(6.))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
+                    // Larger text: the thumbs go under the chips.
+                    .when(large, |d| d.flex_basis(len(320.)))
                     .flex()
                     .flex_wrap()
                     .items_center()
@@ -1380,6 +1390,7 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = self.palette.on_page();
+        let large = self.prefs.ui_scale.is_large();
         match b {
             Block::Para(spans) => self.render_spans(spans, post, drawn, None, cx),
             Block::Heading(level, spans) => div()
@@ -1486,16 +1497,16 @@ impl MainView {
                     (None, None) => {}
                 }
                 let said = vec![post_ax::image(alt)];
-                self.with_said(placeholder(p, label), said, drawn, cx)
+                self.with_said(placeholder(p, large, label), said, drawn, cx)
             }
             Block::Embed { url } => {
                 let said = drawn.text(&format!("Video on {}", vm::host(url)));
-                let el = placeholder(p, format!("▶ video · {}", vm::host(url)));
+                let el = placeholder(p, large, format!("▶ video · {}", vm::host(url)));
                 self.with_said(el, said, drawn, cx)
             }
             Block::Table => {
                 let said = drawn.text("A table: open the post to read it");
-                let el = placeholder(p, "▦ table · open the post to see it".into());
+                let el = placeholder(p, large, "▦ table · open the post to see it".into());
                 self.with_said(el, said, drawn, cx)
             }
             Block::Transclusion { id, excerpt } => {
@@ -1987,9 +1998,10 @@ fn badge(p: crate::theme::Palette, s: String) -> Div {
         .child(s)
 }
 
-fn placeholder(p: crate::theme::Palette, label: String) -> Div {
+fn placeholder(p: crate::theme::Palette, large: bool, label: String) -> Div {
     div().flex().child(
         div()
+            .when(large, |d| d.max_w_full())
             .px(px(8.))
             .py(px(3.))
             .rounded(px(5.))

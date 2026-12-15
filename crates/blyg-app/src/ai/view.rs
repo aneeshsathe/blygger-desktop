@@ -26,7 +26,7 @@ use crate::ai::palette::{self, Action};
 use crate::ai::settings as ais;
 use crate::ai::{self, AiGenerate, AiShorten, Failure, Picked};
 use crate::theme::Rule;
-use crate::type_scale::{TextSize, UiText as _}; // --- themes --- dividers
+use crate::type_scale::{TextSize, UiText as _, len}; // --- themes --- dividers
 
 #[cfg(test)]
 #[path = "view_tests.rs"]
@@ -1235,6 +1235,7 @@ impl MainView {
     fn render_highlight_row(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         use blyg_core::HighlightMode as M;
         let (mode, on) = self.highlight_state()?;
+        let large = self.prefs.ui_scale.is_large();
         let p = self.palette;
         // What `default` means now: with the post on default, the effective
         // state is the blyg's default.
@@ -1264,11 +1265,13 @@ impl MainView {
                 .border_t_1()
                 .border_color(p.edge())
                 .flex()
+                .when(large, |d| d.flex_wrap())
                 .items_center()
                 .gap(px(6.))
                 .child(
                     div()
                         .flex_1()
+                        .when(large, |d| d.flex_basis(len(240.)))
                         .ui_text(TextSize::Callout)
                         .text_color(p.muted)
                         .child("Highlight generated text on its page"),
@@ -1363,6 +1366,7 @@ impl MainView {
             format!("On: {}", enabled.join(", "))
         };
         crate::app::settings_page::row(
+            self.prefs.ui_scale,
             &p,
             "AI",
             crate::app::settings_page::chips()
@@ -1864,7 +1868,7 @@ impl MainView {
                 .child(
                     div()
                         .relative()
-                        .w(px(width))
+                        .w(len(width))
                         .max_w(relative(0.92))
                         .max_h(relative(0.86))
                         .flex()
@@ -1927,7 +1931,7 @@ impl MainView {
                 }))
                 .child(
                     div()
-                        .w(px(14.))
+                        .w(crate::type_scale::len(14.))
                         .text_color(p.muted)
                         .child(format!("{}", i + 1)),
                 )
@@ -2223,7 +2227,7 @@ impl MainView {
                     .mt(px(10.))
                     .child(
                         div()
-                            .w(px(150.))
+                            .w(crate::type_scale::len(150.))
                             .flex_none()
                             .ui_text(TextSize::CaptionLarge)
                             .font_weight(FontWeight::SEMIBOLD)

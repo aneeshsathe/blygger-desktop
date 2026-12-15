@@ -818,7 +818,7 @@ impl MainView {
                 crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), name)
                     .flex_none()
                     .px(px(7.))
-                    .h(px(22.))
+                    .h(len(22.))
                     .flex()
                     .items_center()
                     .map(|d| crate::theme_ext::chip(d, theme, false))

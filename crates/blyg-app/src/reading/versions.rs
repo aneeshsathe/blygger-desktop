@@ -3,7 +3,7 @@
 //! restore and a type-to-confirm pin.
 
 use crate::a11y::GrowHit as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_core::{LocalId, Version};
 use gpui_kit::base::input::{Escape, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -49,8 +49,8 @@ impl MainView {
                 },
             )
             .ax_disabled(!enabled)
-            .w(px(22.))
-            .h(px(20.))
+            .w(len(22.))
+            .h(len(20.))
             .flex()
             .items_center()
             .justify_center()
@@ -69,7 +69,7 @@ impl MainView {
             crate::a11y::menu("versions.menu", "Versions")
                 .occlude()
                 .absolute()
-                .top(px(22.))
+                .top(len(22.))
                 .left_0()
                 .min_w(px(190.))
                 .p(px(4.))
@@ -417,7 +417,7 @@ impl MainView {
                                 }))
                                 .child(
                                     div()
-                                        .w(px(30.))
+                                        .w(crate::type_scale::len(30.))
                                         .flex_none()
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(p.muted)
@@ -440,7 +440,7 @@ impl MainView {
                                         div()
                                             .flex_none()
                                             .px(px(6.))
-                                            .h(px(16.))
+                                            .h(len(16.))
                                             .rounded_full()
                                             .border_1()
                                             .ui_text(TextSize::CaptionLarge)
@@ -708,6 +708,9 @@ impl MainView {
                             div()
                                 .mb(px(10.))
                                 .flex()
+                                .when(self.prefs.ui_scale.is_large(), |d| {
+                                    d.flex_wrap().gap_x(px(8.))
+                                })
                                 .justify_between()
                                 .ui_text(TextSize::Small)
                                 .font_weight(FontWeight::SEMIBOLD)

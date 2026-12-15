@@ -18,3 +18,12 @@ section: Development
   fold into one button last (`title_menu.rs`). At 100% nothing moves in a
   window 720 points wide or more; in a narrower one, where the last button
   could lie under the Posts tab, » shows too.
+- **Rows, panes and sheets follow the interface's text.** Icons, avatars,
+  chips and one-line boxes grow with the words beside them, the side tabs'
+  bar with its names, and sheets with their text. Above 100%, rows of
+  buttons wrap, the compose bar's buttons go under its field, and in a
+  narrow window the Blyg settings' sections go above the section. The
+  traffic lights stay in the middle of the taller title bar. Labels in
+  Settings grow with their column, or go above it. The laws now also hold
+  that words aren't cut and that no control goes, at a third window size too,
+  and their list of misses is down to the lineage graph's shapes. At 100% nothing moves.

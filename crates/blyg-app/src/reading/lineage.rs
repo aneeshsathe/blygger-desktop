@@ -18,7 +18,7 @@ use super::{RSheet, vm};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Palette;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 
 /// The newest pinned version of the centre, for Fork.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -712,8 +712,10 @@ impl MainView {
             .chain(std::iter::once(s.model.centre.title.clone()))
             .collect::<Vec<_>>()
             .join("  ›  ");
+        let large = self.prefs.ui_scale.is_large();
         let head = div()
             .flex()
+            .when(large, |d| d.flex_wrap())
             .items_center()
             .gap(px(10.))
             .mb(px(8.))
@@ -1270,7 +1272,13 @@ impl MainView {
                     div()
                         .flex()
                         .gap(px(8.))
-                        .child(div().w(px(56.)).flex_none().text_color(p.ink).child(k))
+                        .child(
+                            div()
+                                .w(crate::type_scale::len(56.))
+                                .flex_none()
+                                .text_color(p.ink)
+                                .child(k),
+                        )
                         .child(div().flex_1().min_w_0().child(what))
                 }))
         };
@@ -1372,7 +1380,11 @@ impl MainView {
                                     .flex_wrap()
                                     .gap_x(px(8.))
                                     .child(
-                                        div().w(px(150.)).flex_none().text_color(p.muted).child(*q),
+                                        div()
+                                            .w(crate::type_scale::len(150.))
+                                            .flex_none()
+                                            .text_color(p.muted)
+                                            .child(*q),
                                     )
                                     .child(
                                         div()
@@ -1550,6 +1562,27 @@ impl MainView {
         r: &blyg_core::ReadingItem,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        self.lineage_glyph_in(r, true, cx)
+    }
+
+    /// The glyph in a row of the reading list. Larger text in a narrow list
+    /// leaves room for its counts alone.
+    pub(super) fn render_lineage_glyph_in_list(
+        &self,
+        r: &blyg_core::ReadingItem,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let scale = self.prefs.ui_scale;
+        let drawn = !scale.is_large() || self.reading_list_w() >= 210. * scale.get();
+        self.lineage_glyph_in(r, drawn, cx)
+    }
+
+    fn lineage_glyph_in(
+        &self,
+        r: &blyg_core::ReadingItem,
+        drawn: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let glyph = self.lineage_glyph_of(r);
         if glyph.is_empty() {
             return None;
@@ -1571,12 +1604,12 @@ impl MainView {
                 .gap(px(3.))
                 .pr(px(4.))
                 // Drawn 16 tall; the hover ground is the 20 pt target.
-                .h(px(crate::a11y::MIN_HIT))
-                .my(px(-2.))
+                .h(len(crate::a11y::MIN_HIT))
+                .my(len(-2.))
                 .rounded(px(5.))
                 .cursor_pointer()
                 .hover(|s| s.bg(p.sel))
-                .child(painter)
+                .when(drawn, |d| d.child(painter))
                 .child(
                     div()
                         .debug_selector(|| "lineage-glyph-counts".into())
@@ -1611,7 +1644,9 @@ pub(crate) fn glyph_painter(glyph: Glyph, p: &Palette) -> AnyElement {
     canvas(
         |_, _, _| (),
         move |b, (), window, _| {
-            let at = |x: f32, y: f32| point(b.origin.x + px(x), b.origin.y + px(y));
+            // Drawn on 46×16 points, as many times larger as the text is.
+            let k = b.size.height / px(16.);
+            let at = |x: f32, y: f32| point(b.origin.x + px(x * k), b.origin.y + px(y * k));
             let (cx_, cy_) = (23., 8.);
             for (rel, color, y) in colors {
                 for (kinds, left) in [(up, true), (down, false)] {
@@ -1619,9 +1654,9 @@ pub(crate) fn glyph_painter(glyph: Glyph, p: &Palette) -> AnyElement {
                     if mark == Mark::None {
                         continue;
                     }
-                    let mut pb = PathBuilder::stroke(px(1.5));
+                    let mut pb = PathBuilder::stroke(px(1.5 * k));
                     if mark == Mark::Partial {
-                        pb = pb.dash_array(&[px(1.5), px(2.5)]);
+                        pb = pb.dash_array(&[px(1.5 * k), px(2.5 * k)]);
                     }
                     let (x0, x1) = if left {
                         (3., cx_ - 5.)
@@ -1637,11 +1672,11 @@ pub(crate) fn glyph_painter(glyph: Glyph, p: &Palette) -> AnyElement {
                         fill(
                             Bounds {
                                 origin: at(x0 - 2., y - 2.),
-                                size: size(px(4.), px(4.)),
+                                size: size(px(4. * k), px(4. * k)),
                             },
                             color,
                         )
-                        .corner_radii(px(2.)),
+                        .corner_radii(px(2. * k)),
                     );
                 }
             }
@@ -1658,15 +1693,15 @@ pub(crate) fn glyph_painter(glyph: Glyph, p: &Palette) -> AnyElement {
             if let Ok(path) = f.build() {
                 window.paint_path(path, bg);
             }
-            let mut l = PathBuilder::stroke(px(1.1));
+            let mut l = PathBuilder::stroke(px(1.1 * k));
             poly(&mut l);
             if let Ok(path) = l.build() {
                 window.paint_path(path, ink);
             }
         },
     )
-    .w(px(46.))
-    .h(px(16.))
+    .w(len(46.))
+    .h(len(16.))
     .flex_none()
     .into_any_element()
 }

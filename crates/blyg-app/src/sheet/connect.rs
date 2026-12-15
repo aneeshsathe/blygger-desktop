@@ -144,6 +144,7 @@ impl SheetView for ConnectSheet {
                         crate::a11y::radio_group("connect.ways", "Sign in with")
                             .mt(px(10.))
                             .flex()
+                            .when(kit.large, |d| d.flex_wrap())
                             .gap(px(6.))
                             .ui_text(TextSize::Callout)
                             .child(choice(

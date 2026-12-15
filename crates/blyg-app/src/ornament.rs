@@ -20,7 +20,7 @@ use gpui_kit::*;
 
 use crate::theme::{Palette, Theme, hsla};
 use crate::theme_ext::Selected;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use crate::under_rows::{Ink, RowsEnd, Stack, Strength};
 
 // ------------------------------------------------------------------ helpers
@@ -1309,12 +1309,12 @@ pub fn editor_margins(t: &Theme, gutter: f32) -> Option<AnyElement> {
 pub fn divider(t: &Theme) -> Option<AnyElement> {
     let o = t.slot(Slot::Divider).clone();
     let p = t.palette;
-    let (h, el): (f32, AnyElement) = match o.kind {
+    let (h, el): (AbsoluteLength, AnyElement) = match o.kind {
         Kind::None | Kind::Line => return None,
         Kind::Kintsugi => {
             let c = col(&o, 0, p.amber, 1.0);
             (
-                10.,
+                px(10.).into(),
                 painter(move |b, w, _| {
                     let (bw, _) = wh(&b);
                     stroke(w, 1.6, c, |pb| {
@@ -1345,7 +1345,7 @@ pub fn divider(t: &Theme) -> Option<AnyElement> {
         Kind::Roots => {
             let c = col(&o, 0, p.line, 1.0);
             (
-                12.,
+                px(12.).into(),
                 painter(move |b, w, _| {
                     let (bw, _) = wh(&b);
                     stroke(w, 1., c, |pb| {
@@ -1372,7 +1372,7 @@ pub fn divider(t: &Theme) -> Option<AnyElement> {
             let c0 = col(&o, 0, p.line, 1.0);
             let c1 = col(&o, 1, c0.opacity(0.6), 1.0);
             (
-                14.,
+                px(14.).into(),
                 painter(move |b, w, _| {
                     let (bw, _) = wh(&b);
                     for (c, y, a, wd, seed) in [(c0, 6., 3., 1.2, 0u32), (c1, 10., 2., 1.0, 40)] {
@@ -1398,7 +1398,7 @@ pub fn divider(t: &Theme) -> Option<AnyElement> {
         Kind::Seigaiha => {
             let paper = p.editor;
             (
-                18.,
+                px(18.).into(),
                 painter(move |b, w, _| {
                     let o = Ornament {
                         opacity: Some(o.opacity.unwrap_or(0.9)),
@@ -1448,7 +1448,7 @@ pub fn divider(t: &Theme) -> Option<AnyElement> {
         Kind::Sashiko => {
             let c = col(&o, 0, p.ink, 0.8);
             (
-                6.,
+                px(6.).into(),
                 painter(move |b, w, _| {
                     let (bw, _) = wh(&b);
                     let mut pb = PathBuilder::stroke(px(1.5)).dash_array(&[px(6.), px(4.)]);
@@ -1464,7 +1464,7 @@ pub fn divider(t: &Theme) -> Option<AnyElement> {
         Kind::Horizon => {
             let c = solid(&o, 0, p.muted);
             (
-                1.,
+                px(1.).into(),
                 div()
                     .size_full()
                     .flex()
@@ -1484,15 +1484,17 @@ pub fn divider(t: &Theme) -> Option<AnyElement> {
         Kind::GlyphDivider => {
             let c = col(&o, 0, p.muted, 0.8);
             let g = o.text.clone().unwrap_or_else(|| "≈".into());
+            // A line of text, so it grows with the text as the drawn ones
+            // don't.
             (
-                16.,
+                len(16.).into(),
                 div()
                     .size_full()
                     .overflow_hidden()
                     .whitespace_nowrap()
                     .font_family("Menlo")
                     .ui_text(TextSize::Callout)
-                    .line_height(px(16.))
+                    .line_height(len(16.))
                     .text_color(c)
                     .child(g.repeat(400 / g.chars().count().max(1)))
                     .into_any_element(),
@@ -1501,7 +1503,7 @@ pub fn divider(t: &Theme) -> Option<AnyElement> {
         Kind::Svg => {
             let c = col(&o, 0, p.muted, 0.6);
             (
-                16.,
+                px(16.).into(),
                 painter(move |b, w, cx| paint_svg_art(&o, b, c, w, cx)).into_any_element(),
             )
         }
@@ -1511,7 +1513,7 @@ pub fn divider(t: &Theme) -> Option<AnyElement> {
         div()
             .flex_none()
             .w_full()
-            .h(px(h))
+            .h(h)
             .overflow_hidden()
             .child(el)
             .into_any_element(),
@@ -1838,7 +1840,7 @@ pub fn quote_frame(t: &Theme, d: Stateful<Div>) -> AnyElement {
                     .absolute()
                     .font_family("Menlo")
                     .ui_text(TextSize::Callout)
-                    .line_height(px(12.))
+                    .line_height(len(12.))
                     .text_color(rule)
                     .child(g)
             };

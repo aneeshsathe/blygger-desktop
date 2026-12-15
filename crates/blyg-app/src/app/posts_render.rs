@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::a11y::A11y as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use crate::under_rows::RowsEnd;
 
 /// The empty list's connect half (`EMPTY_SAMPLE` in app.rs is the other).
@@ -256,6 +256,7 @@ impl MainView {
             self.palette.on_side()
         };
         let chrome = self.theme.chrome_font(&self.prefs);
+        let large = self.prefs.ui_scale.is_large();
         // --- title marks --- struck, raised and highlighted words drawn,
         // with the search's matches over them.
         let spans = crate::title_marks::item(item);
@@ -398,15 +399,21 @@ impl MainView {
                             ),
                     )
                 })
-                .child(vm::kind_label(item.kind))
+                // Larger text in a narrow list: the kind gives way, never
+                // the status or the time.
+                .map(|d| match large {
+                    true => d.child(div().min_w_0().truncate().child(vm::kind_label(item.kind))),
+                    false => d.child(vm::kind_label(item.kind)),
+                })
                 .children(self.upkeep_row_marker(item, ix, p.muted)) // --- upkeep ---
                 .child(
                     div()
                         .id(("row-pill", ix))
+                        .when(large, |d| d.flex_none())
                         .px(px(6.))
                         .rounded(px(self.theme.chip_radius))
                         .border_1()
-                        .line_height(px(15.))
+                        .line_height(len(15.))
                         .border_color(match (pill_pub, selected) {
                             (true, _) => p.accent,
                             // The selected row has a ground of its own.
@@ -453,7 +460,13 @@ impl MainView {
                         }),
                     )
                 })
-                .child(vm::relative_time(&item.updated, self.now)),
+                .map(|d| {
+                    let when = vm::relative_time(&item.updated, self.now);
+                    match large {
+                        true => d.child(div().flex_none().whitespace_nowrap().child(when)),
+                        false => d.child(when),
+                    }
+                }),
         )
         .map(|cell| crate::ornament::row_wrap(&self.theme, cell));
         self.delight_row(el, &settle_id) // --- delight ---

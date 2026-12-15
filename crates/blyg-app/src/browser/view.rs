@@ -19,9 +19,10 @@ use super::surface::{self, BrowserEvent, BrowserSurface, PageState};
 use super::{OpenMode, rules_handle};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
+use crate::app::bars::{page_bar_h, pane_words};
 use crate::theme::Palette;
 use crate::theme::Rule;
-use crate::type_scale::{TextSize, UiText as _}; // --- themes --- dividers
+use crate::type_scale::{TextSize, UiScale, UiText as _, len}; // --- themes --- dividers
 
 gpui_kit::actions!(
     blygger,
@@ -162,6 +163,8 @@ pub struct Browser {
     pub open: bool,
     pub mode: OpenMode,
     placed: Rc<RefCell<Placed>>,
+    /// How high its bar was drawn (`browser_rects`).
+    bar_h: Rc<std::cell::Cell<Option<f32>>>,
     /// Why there's no web view (shown in the pane).
     failed: Option<String>,
     pub page: PageState,
@@ -222,6 +225,7 @@ impl Browser {
             open: false,
             mode: OpenMode::Slide,
             placed: Rc::default(),
+            bar_h: Rc::default(),
             failed: None,
             page: PageState::default(),
             events: tx,
@@ -353,7 +357,7 @@ pub(crate) fn chrome_style(
         .ax_disabled(!enabled)
         .flex_none()
         .px(px(7.))
-        .h(px(24.))
+        .h(len(24.))
         .flex()
         .items_center()
         .rounded(px(5.))
@@ -365,9 +369,14 @@ pub(crate) fn chrome_style(
 }
 
 /// The address: the page's title (else its address) and its host.
-pub(crate) fn chrome_address(p: &Palette, id: &'static str, pg: &PageState) -> Stateful<Div> {
+pub(crate) fn chrome_address(
+    p: &Palette,
+    id: &'static str,
+    pg: &PageState,
+    scale: UiScale,
+) -> Stateful<Div> {
     let label = super::display_label(&pg.title, &pg.url);
-    chrome_address_style(div().id(id), p, id, pg, label)
+    chrome_address_style(div().id(id), p, id, pg, label, scale)
 }
 
 /// [`chrome_address`]'s look on a control its call site built.
@@ -377,12 +386,18 @@ pub(crate) fn chrome_address_style(
     id: &'static str,
     pg: &PageState,
     label: String,
+    scale: UiScale,
 ) -> Stateful<Div> {
     let host = super::host_of(&pg.url).unwrap_or_default();
     d.debug_selector(move || id.into())
         .flex_1()
-        .min_w_0()
-        .h(px(26.))
+        // In a bar that wraps it keeps room for some of its words, or the
+        // rest of the bar would leave it none.
+        .map(|d| match scale.is_large() {
+            true => d.min_w(len(120.)),
+            false => d.min_w_0(),
+        })
+        .h(len(26.))
         .px(px(8.))
         .flex()
         .items_center()
@@ -411,9 +426,15 @@ pub(crate) fn chrome_address_style(
         })
 }
 
-/// The chrome's bar, `h` high (`page_bar_h`), with the load's progress along its foot.
-pub(crate) fn chrome_bar(p: &Palette, h: f32, id: &'static str, pg: &PageState) -> Stateful<Div> {
-    chrome_bar_style(div().id(id), p, h, pg)
+/// The chrome's bar, `page_bar_h` high, with the load's progress along its
+/// foot. Larger text: higher, when its buttons take a second line.
+pub(crate) fn chrome_bar(
+    p: &Palette,
+    scale: UiScale,
+    id: &'static str,
+    pg: &PageState,
+) -> Stateful<Div> {
+    chrome_bar_style(div().id(id), p, scale, pg)
 }
 
 /// [`chrome_bar`]'s look on an element its call site built (the site
@@ -421,7 +442,7 @@ pub(crate) fn chrome_bar(p: &Palette, h: f32, id: &'static str, pg: &PageState) 
 pub(crate) fn chrome_bar_style(
     d: Stateful<Div>,
     p: &Palette,
-    h: f32,
+    scale: UiScale,
     pg: &PageState,
 ) -> Stateful<Div> {
     let progress = if pg.loading {
@@ -432,7 +453,13 @@ pub(crate) fn chrome_bar_style(
     d.relative()
         .flex_none()
         .debug_selector(|| "chrome-bar".into())
-        .h(px(h))
+        .map(|d| {
+            let h = px(page_bar_h(scale));
+            match scale.is_large() {
+                true => d.min_h(h).flex_wrap(),
+                false => d.h(h),
+            }
+        })
         .px(px(8.))
         .flex()
         .items_center()
@@ -1204,7 +1231,15 @@ impl MainView {
         let left = f32::from(self.browser.left_edge(px(room_w)));
         let top = self.titlebar_h();
         let pane = (left, top, room_w - left, h - top);
-        let chrome = (left, top, room_w - left, self.page_bar_h());
+        let chrome = (
+            left,
+            top,
+            room_w - left,
+            self.browser
+                .bar_h
+                .get()
+                .unwrap_or(page_bar_h(self.prefs.ui_scale)),
+        );
         Some([pane, chrome])
     }
 
@@ -1319,7 +1354,7 @@ impl MainView {
                 .justify_center()
                 .text_color(p.muted)
                 .ui_text(TextSize::Body)
-                .child(msg.clone())
+                .child(pane_words(msg.clone(), self.prefs.ui_scale))
                 .into_any_element(),
             None => {
                 let placed = b.placed.clone();
@@ -1340,7 +1375,7 @@ impl MainView {
                                 .justify_center()
                                 .text_color(p.muted)
                                 .ui_text(TextSize::Body)
-                                .child(TOUR_BODY),
+                                .child(pane_words(TOUR_BODY, self.prefs.ui_scale)),
                         )
                     })
                     .child(
@@ -1470,7 +1505,16 @@ impl MainView {
             _ => {
                 let label = super::display_label(&pg.title, &pg.url);
                 crate::a11y::button("browser.address", format!("Address, {label}"))
-                    .map(|d| chrome_address_style(d, p, "browser-address", pg, label))
+                    .map(|d| {
+                        chrome_address_style(
+                            d,
+                            p,
+                            "browser-address",
+                            pg,
+                            label,
+                            self.prefs.ui_scale,
+                        )
+                    })
                     .cursor_text()
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.browser_edit_address(window, cx);
@@ -1478,7 +1522,18 @@ impl MainView {
                     .into_any_element()
             }
         };
-        chrome_bar(p, self.page_bar_h(), "browser-chrome", pg)
+        let bar_h = b.bar_h.clone();
+        chrome_bar(p, self.prefs.ui_scale, "browser-chrome", pg)
+            .child(
+                // How high it is, with the lines its buttons took (and the
+                // rule along its foot, which this lies over).
+                canvas(
+                    move |b, _, _| bar_h.set(Some(f32::from(b.size.height) + 1.)),
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .inset_0(),
+            )
             .child(
                 button(
                     "browser-back",

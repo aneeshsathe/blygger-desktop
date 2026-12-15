@@ -323,6 +323,7 @@ impl MainView {
         let p = self.palette;
         let tabs = crate::a11y::tab_list("signals.tabs", "Kinds of signal")
             .flex()
+            .when(self.prefs.ui_scale.is_large(), |d| d.flex_wrap())
             .gap(px(6.))
             .children(Tab::ALL.into_iter().enumerate().map(|(i, t)| {
                 let on = t == s.tab;

@@ -30,10 +30,11 @@ use super::*;
 use crate::a11y::A11y;
 use crate::scenes::Scene;
 use crate::theme_ext::Selected;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 
 /// The tab bar's width: room for the longest label ("Nearby") at
-/// [`TAB_LABEL`] past the 2 pt accent edge (34 held it only at 8.5 pt).
+/// [`TAB_LABEL`] past the 2 pt accent edge (34 held it only at 8.5 pt), at
+/// 100%; it grows with the label ([`MainView::tab_bar_w`]).
 pub const TAB_BAR_W: f32 = 40.;
 
 /// A side tab's label size: the 10 pt text floor (HIG 01 O4).
@@ -270,10 +271,14 @@ impl MainView {
     /// The tab bar's width (none in focus mode).
     fn side_tabs_w(&self) -> f32 {
         if self.side_tabs_shown() {
-            TAB_BAR_W
+            self.tab_bar_w()
         } else {
             0.
         }
+    }
+
+    fn tab_bar_w(&self) -> f32 {
+        TAB_BAR_W * self.prefs.ui_scale.get()
     }
 
     fn side_tabs_shown(&self) -> bool {
@@ -467,7 +472,7 @@ impl MainView {
                 .child(
                     div()
                         .ui_text(TextSize::Emphasis)
-                        .line_height(px(16.))
+                        .line_height(len(16.))
                         .child(glyph),
                 )
                 .child(
@@ -487,7 +492,7 @@ impl MainView {
                 .id("side-tabs")
                 .debug_selector(|| "side-tabs".into())
                 .flex_none()
-                .w(px(TAB_BAR_W))
+                .w(px(self.tab_bar_w()))
                 .h_full()
                 .flex()
                 .flex_col()

@@ -24,7 +24,7 @@
 //! A child module of `app` (it reads `MainView`); `app.rs` keeps small hooks
 //! marked `// --- lineage ---`.
 
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
@@ -498,6 +498,7 @@ impl MainView {
         } else {
             crate::a11y::spoken(format!("{} · {}", strip.line(), strip.glyph.words()))
         };
+        let large = self.prefs.ui_scale.is_large();
         let line = crate::a11y::disclosure("lineage.strip", name, open)
             .debug_selector(|| "lineage-strip".into())
             .relative()
@@ -505,7 +506,7 @@ impl MainView {
             .flex()
             .items_center()
             .gap(px(8.))
-            .h(px(26.))
+            .h(len(26.))
             .px(px(14.))
             .cursor_pointer()
             .hover(|s| s.bg(p.hover()))
@@ -523,12 +524,14 @@ impl MainView {
             .child(
                 div()
                     .debug_selector(|| "lineage-strip-line".into())
+                    .when(large, |d| d.min_w_0().truncate())
                     .whitespace_nowrap()
                     .child(strip.line()),
             )
             .child(div().flex_1())
             .child(
                 div()
+                    .when(large, |d| d.min_w_0().truncate())
                     .whitespace_nowrap()
                     .ui_text(TextSize::CaptionLarge)
                     .child(crate::keymap::hint(if strip.published {

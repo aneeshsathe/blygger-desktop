@@ -188,6 +188,7 @@ impl MainView {
         .absolute()
         .inset_0();
         row(
+            self.prefs.ui_scale,
             &p,
             "QUIET WRITING",
             div()

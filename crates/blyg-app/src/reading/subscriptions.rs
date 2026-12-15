@@ -13,7 +13,7 @@ use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Rule;
 use crate::theme_ext::Selected;
-use crate::type_scale::{TextSize, UiText as _}; // --- themes --- dividers
+use crate::type_scale::{TextSize, UiText as _, len}; // --- themes --- dividers
 
 impl MainView {
     pub(super) fn open_subscribe(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -203,6 +203,7 @@ impl MainView {
         let n = self.reading.subs.len();
         let rows = self.reading.subs.iter().enumerate().map(|(i, s)| {
             let paused = s.status == "paused";
+            let large = self.prefs.ui_scale.is_large();
             let selected = i == self.reading.sub_sel;
             let confirming = self.reading.unsub_confirm.as_deref() == Some(s.id.as_str());
             let (id1, id2, id3) = (s.id.clone(), s.id.clone(), s.id.clone());
@@ -225,6 +226,7 @@ impl MainView {
             .in_set(i, n)
             .keyboard_cursor(selected)
             .flex()
+            .when(large, |d| d.flex_wrap())
             .items_center()
             .gap(px(10.))
             .px(px(16.))
@@ -252,6 +254,7 @@ impl MainView {
                 div()
                     .flex_1()
                     .min_w_0()
+                    .when(large, |d| d.flex_basis(len(260.)))
                     .child(
                         div()
                             .flex()

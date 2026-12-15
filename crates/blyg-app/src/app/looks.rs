@@ -188,6 +188,7 @@ impl MainView {
         self.apply_theme(window, cx);
         if crate::type_scale::apply(self.prefs.ui_scale, window) {
             self.reading.remeasure();
+            self.centre_traffic_lights(window);
         }
         crate::capture::prefs_changed(&self.prefs, cx);
         crate::about::scale_changed(self.prefs.ui_scale, cx);
@@ -197,7 +198,14 @@ impl MainView {
     /// The window opens at the prefs' text size, and follows the config file.
     pub(super) fn looks_init(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         crate::type_scale::apply(self.prefs.ui_scale, window);
+        self.centre_traffic_lights(window);
         self.watch_config(window, cx);
+    }
+
+    /// The window opens with them where the title bar is at 100%.
+    fn centre_traffic_lights(&self, _window: &Window) {
+        #[cfg(target_os = "macos")]
+        _window.set_traffic_light_position(super::bars::traffic_lights(self.prefs.ui_scale));
     }
 
     /// The interface's text size, as a change of the setting will set it.

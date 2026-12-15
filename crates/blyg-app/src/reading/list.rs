@@ -2,7 +2,7 @@
 //! its version pill, "edited since you read it", thumbs and actions.
 
 use crate::a11y::GrowHit as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_core::{RemoteRef, SubscriptionKind};
 use gpui_kit::base::input::{Escape, InputEvent, InputState, MoveDown, MoveUp};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -198,7 +198,7 @@ impl MainView {
         div()
             .id("reading-search")
             .flex_none()
-            .h(px(34.))
+            .h(len(34.))
             .flex()
             .items_center()
             .gap(px(6.))
@@ -842,6 +842,17 @@ impl MainView {
             actions.insert(0, self.render_sources_button(cx));
         }
         let header = self.screen_header("Reading", hint, actions);
+        // Larger text beside docked notes in a small window: the header's
+        // lines scroll before the compose bar leaves the window.
+        let header = match self.prefs.ui_scale.is_large() {
+            true => div()
+                .id("reading-header")
+                .min_h(px(self.omni_h()))
+                .overflow_y_scroll()
+                .child(header)
+                .into_any_element(),
+            false => header.into_any_element(),
+        };
         if !self.reading.available {
             return div()
                 .flex_1()
@@ -1047,7 +1058,22 @@ impl MainView {
         let when = vm::when_label(r, self.now);
         // --- read/unread --- picked rows (⌘-click, ⇧-click, ⌘A).
         let picked = self.reading.picked.contains(&key);
-        let parts = self.render_parts_count(&key); // --- background ---
+        let large = self.prefs.ui_scale.is_large();
+        // --- background --- why it's in Background, and "+N parts"; ---
+        // lineage --- which kinds of relation, and how many.
+        let marks: Vec<AnyElement> = [
+            self.render_background_why(r),
+            self.render_parts_count(&key),
+            self.render_lineage_glyph_in_list(r, cx),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        // Larger text: the source's line has no room for them.
+        let (beside_source, beside_title) = match large {
+            true => (vec![], marks),
+            false => (marks, vec![]),
+        };
         // --- private items --- built before the row's closures take `key`.
         let private = self.render_private_badge(&key);
         let menu_key = key.clone();
@@ -1137,7 +1163,7 @@ impl MainView {
             div()
                 .flex()
                 .items_center()
-                .gap(px(6.))
+                .gap(px(if large { 4. } else { 6. }))
                 .font_family(self.chrome())
                 .ui_text(TextSize::Small)
                 .text_color(p.muted)
@@ -1163,6 +1189,7 @@ impl MainView {
                     };
                     d.child(
                         div()
+                            .when(large, |d| d.min_w_0().truncate())
                             .px(px(6.))
                             .rounded_full()
                             .ui_text(TextSize::CaptionLarge)
@@ -1172,15 +1199,28 @@ impl MainView {
                     )
                 })
                 // --- private items --- only you can see this one.
-                .children(private)
+                .children(private.map(|b| {
+                    match large {
+                        true => div()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .child(b)
+                            .into_any_element(),
+                        false => b,
+                    }
+                }))
                 // --- contacts --- in the Mentions feed: why it's
                 // there ("named you", "quoted you"…).
                 // One tag, the strongest reason, kept whole: in a narrow
-                // list the source line gives way, never the tag or the time.
+                // list the source line gives way, never the tag or the time
+                // (larger text cuts the tag too, so the time is whole).
                 .children(why.into_iter().take(1).map(|t| {
                     let (fg, bg) = p.quiet_badge();
                     div()
-                        .flex_none()
+                        .map(|d| match large {
+                            true => d.min_w_0().truncate(),
+                            false => d.flex_none(),
+                        })
                         .whitespace_nowrap()
                         .px(px(6.))
                         .rounded_full()
@@ -1191,10 +1231,7 @@ impl MainView {
                 }))
                 // --- background --- why it's in Background, and a
                 // thread's "+N parts" (listed when it's open).
-                .children(self.render_background_why(r))
-                .children(parts)
-                // --- lineage --- which kinds, and how many.
-                .children(self.render_lineage_glyph(r, cx))
+                .children(beside_source)
                 .child(div().flex_1())
                 // --- studio 0.71 --- the date opens the post (the row
                 // does): it looks it, as in the Stream.
@@ -1217,8 +1254,15 @@ impl MainView {
                 .mt(px(2.))
                 .ui_text_pt(self.prefs.list_size())
                 .line_height(relative(1.35))
-                .truncate()
-                .child(drawn),
+                .map(|d| match large {
+                    true => d
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(div().flex_1().min_w(len(30.)).truncate().child(drawn))
+                        .children(beside_title),
+                    false => d.truncate().child(drawn),
+                }),
         )
         .into_any_element()
     }
@@ -1238,17 +1282,21 @@ impl MainView {
         let Some(o) = self.reading.opened.as_ref() else {
             return div()
                 .flex_1()
+                .when(self.prefs.ui_scale.is_large(), |d| d.min_w_0())
                 .flex()
                 .items_center()
                 .justify_center()
                 .text_color(p.muted)
                 .italic()
                 .ui_text(TextSize::Body)
-                .child(if self.reading.shown.is_empty() {
-                    ""
-                } else {
-                    "Pick a post · ↓ starts at the top"
-                })
+                .child(crate::app::bars::pane_words(
+                    if self.reading.shown.is_empty() {
+                        ""
+                    } else {
+                        "Pick a post · ↓ starts at the top"
+                    },
+                    self.prefs.ui_scale,
+                ))
                 .into_any_element();
         };
         // --- reader view --- the author's own page takes the reading pane:

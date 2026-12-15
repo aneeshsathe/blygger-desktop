@@ -339,6 +339,7 @@ pub fn filter_row(p: Palette, f: &Filters, subs: &[(SubId, String)], set: OnFilt
         .ui_text(TextSize::Small);
     let mut sources = crate::a11y::radio_group("picker.source", "Source")
         .flex()
+        .flex_wrap()
         .items_center()
         .gap(px(5.));
     for (src, label) in [

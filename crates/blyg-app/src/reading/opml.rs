@@ -22,7 +22,7 @@ use super::RSheet;
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme_ext::Selected;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 
 gpui_kit::actions!(blygger, [ImportOpml, ExportOpml]);
 
@@ -498,7 +498,7 @@ impl MainView {
                     div()
                         .flex_none()
                         .mt(px(1.))
-                        .size(px(15.))
+                        .size(len(15.))
                         .flex()
                         .items_center()
                         .justify_center()

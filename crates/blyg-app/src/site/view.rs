@@ -2,7 +2,7 @@
 //! section on the right, Save at the foot.
 
 use crate::a11y::GrowHit as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_core::site::{self, CustomTheme, SiteConfig, THEME_COLOR_LABELS, THEME_COLORS};
 use gpui_kit::base::input::Escape;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -91,8 +91,12 @@ impl MainView {
                             cx.stop_propagation();
                             this.close_site(window, cx);
                         }))
-                        .w(px(780.))
+                        .w(len(780.))
                         .max_w(relative(0.94))
+                        .when(self.site_nav_above(), |d| {
+                            d.max_h(window.viewport_size().height - px(self.titlebar_h() + self.sheet_bottom_gap()))
+                                .overflow_y_scroll()
+                        })
                         .map(|d| self.sheet_style(d))
                         .text_color(p.ink)
                         .child(
@@ -101,7 +105,7 @@ impl MainView {
                                 .items_baseline()
                                 .gap(px(8.))
                                 .child(div().font_weight(FontWeight::SEMIBOLD).child("Site"))
-                                .child(div().text_color(p.muted).ui_text(TextSize::Callout).child(
+                                .child(div().when(self.prefs.ui_scale.is_large(), |d| d.min_w_0()).text_color(p.muted).ui_text(TextSize::Callout).child(
                                     "How your blyg's public pages look and what they list. Saved to the blyg on Save.",
                                 )),
                         )
@@ -113,20 +117,28 @@ impl MainView {
         )
     }
 
+    /// Larger text in a narrow window: the sections' names go above the
+    /// section, which keeps its width, and the whole sheet scrolls.
+    fn site_nav_above(&self) -> bool {
+        let scale = self.prefs.ui_scale;
+        scale.is_large() && f32::from(self.nearby.window.width) < 780. * scale.get()
+    }
+
     fn site_body(&self, s: &Sheet, p: Palette, h: Pixels, cx: &mut Context<Self>) -> AnyElement {
         let shown: Vec<Section> = Section::ALL
             .into_iter()
             .filter(|x| x.shown(&s.form))
             .collect();
         let n = shown.len();
+        let above = self.site_nav_above();
         let nav = crate::a11y::tab_list("site.nav", "Site sections")
             .flex_none()
-            .w(px(128.))
             .flex()
-            .flex_col()
             .gap(px(2.))
-            .pr(px(10.))
-            .border_r_1()
+            .map(|d| match above {
+                true => d.flex_wrap().pb(px(6.)).border_b_1(),
+                false => d.w(len(128.)).flex_col().pr(px(10.)).border_r_1(),
+            })
             .border_color(p.line)
             .children(shown.into_iter().enumerate().map(|(i, x)| {
                 let on = s.section == x;
@@ -136,6 +148,7 @@ impl MainView {
                     on,
                 )
                 .in_set(i, n)
+                .when(above, |d| d.min_w(px(118.)))
                 .px(px(8.))
                 .py(px(4.))
                 .rounded(px(self.theme.corner(5.)))
@@ -169,16 +182,22 @@ impl MainView {
             .flex()
             .flex_col()
             .child(
-                div().h(h - px(110.)).flex().child(nav).child(
-                    div()
-                        .id("site-section")
-                        .flex_1()
-                        .min_w_0()
-                        .pl(px(14.))
-                        .pr(px(6.))
-                        .overflow_y_scroll()
-                        .child(section),
-                ),
+                div()
+                    .flex()
+                    .map(|d| match above {
+                        true => d.flex_col(),
+                        false => d.h(h - px(110. * self.prefs.ui_scale.get())),
+                    })
+                    .child(nav)
+                    .child(
+                        div()
+                            .id("site-section")
+                            .min_w_0()
+                            // Above it, the sheet scrolls as one.
+                            .when(!above, |d| d.flex_1().pl(px(14.)).overflow_y_scroll())
+                            .pr(px(6.))
+                            .child(section),
+                    ),
             )
             .when_some(s.error.clone(), |d, e| {
                 d.child(div().mt(px(8.)).text_color(p.over_text()).child(e))
@@ -966,7 +985,7 @@ impl MainView {
             ))
             .when(f.links_position.is_some(), |d| {
                 d.child(self.site_heading("Where it sits", p))
-                    .child(crate::a11y::radio_group("site.position", "Where it sits").flex().gap(px(16.)).children(site::LINKS_POSITIONS.iter().map(|(v, label)| {
+                    .child(crate::a11y::radio_group("site.position", "Where it sits").flex().when(self.prefs.ui_scale.is_large(), |d| d.flex_wrap()).gap(px(16.)).children(site::LINKS_POSITIONS.iter().map(|(v, label)| {
                         let v = *v;
                         self.site_radio(SharedString::from(format!("site-pos-{v}")), pos == v, *label)
                             .on_click(cx.listener(move |this, _, _, cx| this.site_edit(cx, |s| s.form.links_position = Some(v.into()))))
@@ -1038,7 +1057,7 @@ impl MainView {
             .when(f.links_external.is_some(), |d| {
                 d.child(self.site_heading("Your links · one per line: Label | https://…", p)).child(
                     div()
-                        .h(px(72.))
+                        .h(len(72.))
                         .px(px(10.))
                         .py(px(6.))
                         .rounded(px(self.theme.corner(7.)))
@@ -1220,6 +1239,7 @@ impl MainView {
 
     fn site_extensions(&self, s: &Sheet, p: Palette, cx: &mut Context<Self>) -> AnyElement {
         let on: Vec<String> = s.form.extensions.clone().unwrap_or_default();
+        let large = self.prefs.ui_scale.is_large();
         div()
             .child(self.site_heading("Studio extensions", p))
             .child(self.site_hint(
@@ -1248,6 +1268,7 @@ impl MainView {
                         div()
                             .flex()
                             .flex_col()
+                            .when(large, |d| d.flex_1().min_w_0())
                             .child(if compiled { label.to_string() } else { format!("{label} · not in this build") })
                             .when(!desc.is_empty(), |d| d.child(self.site_hint(desc, p))),
                     )

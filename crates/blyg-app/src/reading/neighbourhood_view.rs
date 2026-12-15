@@ -531,7 +531,13 @@ impl MainView {
                     div()
                         .flex()
                         .gap(px(8.))
-                        .child(div().w(px(56.)).flex_none().text_color(p.ink).child(k))
+                        .child(
+                            div()
+                                .w(crate::type_scale::len(56.))
+                                .flex_none()
+                                .text_color(p.ink)
+                                .child(k),
+                        )
                         .child(div().flex_1().min_w_0().child(what))
                 })),
         )

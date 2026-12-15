@@ -21,10 +21,13 @@ impl MainView {
         let notice = update::notice(cx)?;
         // --- themes --- links on the status bar's own ground.
         let link_color = self.palette.on_status_text(self.palette.accent);
+        let scale = self.prefs.ui_scale;
+        let narrow = scale.is_large() && f32::from(self.nearby.window.width) < 600. * scale.get();
         let look = |d: Stateful<Div>| {
             d.cursor_pointer()
                 .hit_tall(18.5)
                 .text_color(link_color)
+                .flex_none()
                 .hover(|s| s.underline())
         };
         Some(
@@ -51,7 +54,9 @@ impl MainView {
                             })),
                     )
                 })
-                .when_some(notice.link, |d, (label, url)| {
+                // Larger text in a narrow window: what it's for and what to
+                // do about it. (About links to the release notes.)
+                .when_some(notice.link.filter(|_| !narrow), |d, (label, url)| {
                     d.child("·").child(
                         crate::a11y::link("update.link", label)
                             .map(look)

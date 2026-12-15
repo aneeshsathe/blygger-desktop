@@ -332,6 +332,7 @@ impl MainView {
         use crate::app::settings_page::{note, radios, row};
         let on = self.prefs.author_site;
         let site_row = row(
+            self.prefs.ui_scale,
             &p,
             "READING",
                 div()
@@ -424,20 +425,25 @@ impl MainView {
                 .into_any_element(),
         };
         // --- reader order --- the Feed's order (studio 0.68's readerOrder).
-        let order = row(&p, "READER ORDER", self.render_reader_order_settings(cx));
+        let order = row(
+            self.prefs.ui_scale,
+            &p,
+            "READER ORDER",
+            self.render_reader_order_settings(cx),
+        );
         // --- studio 0.71 --- "Count an entry as read", when offered.
         let marks = self
             .render_count_read_settings(cx)
-            .map(|el| row(&p, super::count_read::ROW_LABEL, el));
+            .map(|el| row(self.prefs.ui_scale, &p, super::count_read::ROW_LABEL, el));
         // --- background --- the blyg's Background rules (studio 0.61).
         let background = self
             .render_background_settings(cx)
-            .map(|el| row(&p, "BACKGROUND", el));
+            .map(|el| row(self.prefs.ui_scale, &p, "BACKGROUND", el));
         div()
             .flex()
             .flex_col()
             .child(site_row)
-            .child(row(&p, "CHANGELOG", changelog))
+            .child(row(self.prefs.ui_scale, &p, "CHANGELOG", changelog))
             .child(order)
             .children(marks)
             .children(background)

@@ -12,7 +12,7 @@
 //! as a new note. Frontmatter is kept as it was (the editor shows the body).
 
 use crate::a11y::GrowHit as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_ext::LibraryRef;
 use blyg_ext::protocol::{
     LibraryDocument, LibraryEntry, LibraryListParams, LibraryReadParams, LibrarySearchParams,
@@ -936,7 +936,7 @@ impl MainView {
             )
             .debug_selector(move || id.into())
             .px(px(9.))
-            .h(px(22.))
+            .h(len(22.))
             .flex()
             .items_center()
             .map(|d| crate::theme_ext::chip(d, theme, active))
@@ -999,7 +999,7 @@ impl MainView {
         let chip_style = |d: Stateful<Div>| {
             d.flex_none()
                 .px(px(7.))
-                .h(px(22.))
+                .h(len(22.))
                 .flex()
                 .items_center()
                 .map(|d| crate::theme_ext::chip(d, theme, false))
@@ -1365,7 +1365,7 @@ impl MainView {
         let p = self.palette;
         d.flex_none()
             .px(px(7.))
-            .h(px(22.))
+            .h(len(22.))
             .flex()
             .items_center()
             .map(|d| crate::theme_ext::chip(d, &self.theme, active))

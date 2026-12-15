@@ -16,6 +16,8 @@
 //!   allows (O4).
 //! - `chrome_scale_tests`: the title row at every size of text and width of
 //!   window, and what hangs under the bars (01:A17).
+//! - `pane_scale_tests`: what the panes draw beside their controls grows
+//!   with the text, and stays with it (HIG `01:A17`).
 //! - `text_scale_tests`: the interface holds together at 150% and 200% text
 //!   (01:A17).
 //! - `selection_tests`: a selection is never fainter under Increase Contrast
@@ -44,6 +46,7 @@ mod hit_targets_tests;
 pub(crate) mod hit_walk_tests;
 mod inactive_tests;
 mod ornament_tests;
+mod pane_scale_tests;
 pub(crate) mod selection_tests;
 mod status_text_tests;
 mod surface_tests;

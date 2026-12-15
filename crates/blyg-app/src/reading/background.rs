@@ -796,7 +796,12 @@ impl MainView {
         let (fg, bg) = self.palette.on_page().quiet_badge();
         Some(
             div()
-                .flex_none()
+                // Larger text in the list's column: it is cut, so the title
+                // beside it isn't.
+                .map(|d| match self.prefs.ui_scale.is_large() {
+                    true => d.min_w_0().truncate(),
+                    false => d.flex_none(),
+                })
                 .whitespace_nowrap()
                 .px(px(6.))
                 .rounded_full()
@@ -821,7 +826,10 @@ impl MainView {
         let (fg, bg) = self.palette.on_page().quiet_badge();
         Some(
             div()
-                .flex_none()
+                .map(|d| match self.prefs.ui_scale.is_large() {
+                    true => d.min_w_0().truncate(),
+                    false => d.flex_none(),
+                })
                 .whitespace_nowrap()
                 .px(px(6.))
                 .rounded_full()

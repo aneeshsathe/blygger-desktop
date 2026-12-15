@@ -31,7 +31,7 @@ use crate::app::{MainView, Publish};
 use crate::composer::{Assist, AssistKey}; // --- composer ---
 use crate::prefs::{self, Prefs};
 use crate::theme::Rule;
-use crate::type_scale::{TextSize, UiText as _, apply};
+use crate::type_scale::{TextSize, UiScale, UiText as _, apply};
 use crate::vm;
 
 struct CaptureGlobal {
@@ -118,7 +118,11 @@ pub fn prefs_changed(prefs: &Prefs, cx: &mut App) {
         if let Some(h) = g.window {
             // A panel that is open follows the text size; the rest of it
             // takes the prefs when it next opens.
-            let _ = h.update(cx, |_, window, _| apply(prefs.ui_scale, window));
+            let _ = h.update(cx, |_, window, _| {
+                if apply(prefs.ui_scale, window) {
+                    window.resize(panel_size(prefs.ui_scale));
+                }
+            });
         }
     }
 }
@@ -183,12 +187,19 @@ pub(crate) fn panel_radius(sheet: f32, mac: bool) -> f32 {
 const W: f32 = 520.;
 const H: f32 = 170.;
 
+/// The panel's size: larger text takes a second line under the writing, and
+/// the panel grows by it, so there is as much room to write in.
+fn panel_size(scale: UiScale) -> Size<Pixels> {
+    size(px(W), px(H + 90. * (scale.get() - 1.)))
+}
+
 fn open(cx: &mut App) {
     let g = cx.global::<CaptureGlobal>();
     let backend = g.backend.clone();
     let prefs = g.prefs.clone();
     crate::fonts::ensure(prefs.writing().bundled, cx);
     crate::fonts::ensure(prefs.ui().bundled, cx);
+    let panel = panel_size(prefs.ui_scale);
     let bounds = cx
         .primary_display()
         .map(|d| {
@@ -198,10 +209,10 @@ fn open(cx: &mut App) {
                     b.origin.x + (b.size.width - px(W)) / 2.,
                     b.origin.y + b.size.height * 0.22,
                 ),
-                size: size(px(W), px(H)),
+                size: panel,
             }
         })
-        .unwrap_or_else(|| Bounds::centered(None, size(px(W), px(H)), cx));
+        .unwrap_or_else(|| Bounds::centered(None, panel, cx));
     let opts = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: None,
@@ -523,6 +534,7 @@ impl Render for CaptureView {
         };
 
         // --- buttons --- the Scratch · Draft · Publish row replaces the key hints.
+        let large = UiScale::of(window).is_large();
         let buttons = self.prefs.show_buttons.then(|| {
             let empty = self.editor.read(cx).value().trim().is_empty() || self.done.is_some();
             let row = capture_buttons(empty, self.prefs.capture_default)
@@ -557,11 +569,17 @@ impl Render for CaptureView {
                             }
                         })
                 });
-            div().flex().items_center().gap(px(2.)).children(row)
+            div()
+                .flex()
+                .when(large, |d| d.flex_wrap())
+                .items_center()
+                .gap(px(2.))
+                .children(row)
         });
         let footer = div()
             .flex_none()
             .flex()
+            .when(large, |d| d.flex_wrap().gap_y(px(4.)))
             .justify_between()
             .items_center()
             .px(px(16.))

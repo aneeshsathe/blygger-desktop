@@ -136,6 +136,7 @@
 //!   as its words. [`GrowHit::hit_slop`] when the words can be one or two
 //!   letters ("3d").
 
+use crate::type_scale::len;
 use gpui_kit::accesskit::{Live, Node, Orientation, Toggled};
 use gpui_kit::{
     Div, ElementId, InteractiveElement, Role, SharedString, Stateful, StatefulInteractiveElement,
@@ -285,11 +286,12 @@ fn node(id: impl Into<ElementId>, role: Role, name: SharedString) -> Stateful<Di
 /// inside [`hit_probe::watch`]. (Test builds mark the constructors
 /// `#[track_caller]` for this.) It also notes what the element is inside:
 /// the constructors' elements around it, and the part of the window its
-/// ancestors leave it to show in.
+/// ancestors leave it to show in. And each line of text says which of them
+/// it is in ([`hit_probe::words_of`]).
 #[cfg(test)]
 pub(crate) mod hit_probe {
     use gpui_kit::accesskit::{Action, Node, Rect, Role};
-    use gpui_kit::{Bounds, Div, Pixels};
+    use gpui_kit::{Bounds, Div, Hsla, Pixels, Styled as _, hsla};
     use std::cell::RefCell;
     use std::collections::HashMap;
     use std::panic::Location;
@@ -322,7 +324,13 @@ pub(crate) mod hit_probe {
         /// The elements being prepainted, outermost first.
         open: Vec<(String, Role)>,
         seen: Vec<Seen>,
+        /// The ids of the elements built, in order ([`words_of`]).
+        ids: Vec<String>,
     }
+
+    /// The saturation and lightness of a mark, and its alpha at full
+    /// opacity: unlike any theme's, and exact in `f32`.
+    const MARK: (f32, f32, f32) = (0.515625, 0.328125, 0.015625);
 
     /// More children than any element has: GPUI asks for the order to
     /// prepaint them in, and skips the ones there aren't.
@@ -330,41 +338,60 @@ pub(crate) mod hit_probe {
 
     thread_local! {
         static WATCH: RefCell<Option<Watch>> = const { RefCell::new(None) };
+        static IDS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// The element whose text was painted on `ground` in the last
+    /// [`watch`]: while watching, GPUI fills each line of an element's text
+    /// with a mark that counts the elements, and hands a test the fills
+    /// (`Window::painted_quads`), though not the text.
+    pub(crate) fn words_of(ground: Hsla) -> Option<String> {
+        if (ground.s, ground.l) != (MARK.0, MARK.1) {
+            return None;
+        }
+        let n = (ground.h * 65536.).round() as usize;
+        IDS.with_borrow(|ids| ids.get(n).cloned())
     }
 
     /// Every pressable control drawn while `draw` runs.
     pub(crate) fn watch(draw: impl FnOnce()) -> Vec<Seen> {
         WATCH.set(Some(Watch::default()));
         draw();
-        WATCH.take().expect("watching").seen
+        let watched = WATCH.take().expect("watching");
+        IDS.set(watched.ids);
+        watched.seen
     }
 
     /// Notes the call that built `id`, and has `el` note its place as its
     /// children are prepainted (in their own order).
     pub(super) fn built(el: Div, id: &str, role: Role, at: &'static Location<'static>) -> Div {
-        let watching = WATCH.with_borrow_mut(|w| {
-            w.as_mut()
-                .map(|w| w.built.insert(id.to_string(), at))
-                .is_some()
+        let nth = WATCH.with_borrow_mut(|w| {
+            let w = w.as_mut()?;
+            w.built.insert(id.to_string(), at);
+            w.ids.push(id.to_string());
+            Some(w.ids.len() - 1)
         });
-        if !watching {
+        let Some(nth) = nth else {
             return el;
-        }
+        };
+        assert!(nth < 65536, "more elements than marks");
+        let mark = hsla(nth as f32 / 65536., MARK.0, MARK.1, MARK.2);
         let id = id.to_string();
-        el.with_dynamic_prepaint_order(move |window, _| {
-            let clip = window.content_mask().bounds;
-            WATCH.with_borrow_mut(|w| {
-                if let Some(w) = w {
-                    let inside = w.open.clone();
-                    w.places.insert(id.clone(), Place { clip, inside });
-                    w.open.push((id.clone(), role));
-                }
-            });
-            (0..CHILDREN).collect()
-        })
-        .on_children_prepainted(|_, _, _| {
-            WATCH.with_borrow_mut(|w| w.as_mut().map(|w| w.open.pop()));
-        })
+        el.text_bg(mark)
+            .with_dynamic_prepaint_order(move |window, _| {
+                let clip = window.content_mask().bounds;
+                WATCH.with_borrow_mut(|w| {
+                    if let Some(w) = w {
+                        let inside = w.open.clone();
+                        w.places.insert(id.clone(), Place { clip, inside });
+                        w.open.push((id.clone(), role));
+                    }
+                });
+                (0..CHILDREN).collect()
+            })
+            .on_children_prepainted(|_, _, _| {
+                WATCH.with_borrow_mut(|w| w.as_mut().map(|w| w.open.pop()));
+            })
     }
 
     pub(super) fn see(node: &Node) {
@@ -806,7 +833,7 @@ impl<E: StatefulInteractiveElement> A11y for E {}
 pub trait HitTarget: Styled + InteractiveElement + Sized {
     /// For a glyph control drawn `w`×`h` points: its box becomes at least
     /// 20×20, centred on the glyph, and negative margins give back the
-    /// extra, so nothing moves.
+    /// extra, so nothing moves. All of it grows with the text.
     ///
     /// - `w`×`h` must be the control's natural size (what it lays out at
     ///   without this), or its neighbours shift. Call it last among its
@@ -830,10 +857,10 @@ pub trait HitTarget: Styled + InteractiveElement + Sized {
             .flex()
             .items_center()
             .justify_center()
-            .w(px(tw))
-            .h(px(th))
-            .mx(px(-(tw - w) / 2.))
-            .my(px(-(th - h) / 2.))
+            .w(len(tw))
+            .h(len(th))
+            .mx(len(-(tw - w) / 2.))
+            .my(len(-(th - h) / 2.))
             .block_mouse_except_scroll()
     }
 }
@@ -859,10 +886,10 @@ pub trait PadHitTarget: Styled + Sized {
             .flex()
             .items_center()
             .justify_center()
-            .w(px(tw))
-            .h(px(th))
-            .mx(px(-(tw - w) / 2.))
-            .my(px(-(th - h) / 2.))
+            .w(len(tw))
+            .h(len(th))
+            .mx(len(-(tw - w) / 2.))
+            .my(len(-(th - h) / 2.))
     }
 }
 

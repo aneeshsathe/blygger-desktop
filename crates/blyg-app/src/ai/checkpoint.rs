@@ -279,11 +279,14 @@ impl MainView {
             return None;
         }
         let p = self.palette;
+        let large = self.prefs.ui_scale.is_large();
         let link = |id: String, label: String, open: read::Open, cx: &mut Context<Self>| {
             crate::a11y::link(SharedString::from(id.replacen('-', ".", 1)), label.clone())
                 .text_color(p.accent_text())
                 .cursor_pointer()
                 .hit_tall(17.)
+                // An address has no spaces to wrap at.
+                .when(large, |d| d.max_w_full().truncate())
                 .hover(|s| s.underline())
                 .child(label)
                 .on_click(cx.listener(move |this, _, window, cx| {

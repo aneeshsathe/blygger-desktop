@@ -161,12 +161,14 @@ impl MainView {
             return None;
         }
         let p = self.palette.on_page();
+        let large = self.prefs.ui_scale.is_large();
         let corner = self.theme.corner(5.);
         // `group`: the control's name, for the label's selector (tests).
         // --- a11y --- each segment a radio, the chosen one on.
         let seg = |group: &'static str, id: String, label: &'static str, on: bool| {
             crate::a11y::radio(SharedString::from(id.replacen('-', ".", 1)), label, on)
                 .debug_selector(move || id.clone())
+                .when(large, |d| d.max_w_full())
                 .px(px(9.))
                 .py(px(2.))
                 .rounded(px(corner))
@@ -184,6 +186,7 @@ impl MainView {
         let group = |id: &'static str, name: &'static str| {
             crate::a11y::radio_group(id, name)
                 .flex()
+                .when(large, |d| d.flex_wrap().max_w_full())
                 .p(px(2.))
                 .gap(px(2.))
                 .rounded(px(self.theme.corner(7.)))
@@ -192,6 +195,7 @@ impl MainView {
         let mut row = div()
             .id("feed-controls")
             .flex()
+            .when(large, |d| d.flex_wrap().max_w_full())
             .items_center()
             .gap(px(6.))
             .font_family(self.chrome())

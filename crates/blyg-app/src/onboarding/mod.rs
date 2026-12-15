@@ -24,7 +24,7 @@ mod caption_tests;
 mod tests;
 
 use crate::a11y::GrowHit as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use std::sync::Arc;
 
 use blyg_ai::{AccountRow, ProviderKind};
@@ -634,7 +634,7 @@ impl MainView {
                         .rule_b(&p)
                         .child(
                             div()
-                                .w(px(150.))
+                                .w(crate::type_scale::len(150.))
                                 .flex_none()
                                 .text_color(p.ink)
                                 .child(kind.label()),
@@ -951,6 +951,7 @@ impl MainView {
                 .child(label)
         };
         crate::app::settings_page::row(
+            self.prefs.ui_scale,
             &p,
             "HELP",
             div()
@@ -1006,7 +1007,7 @@ impl MainView {
             .hover(|s| s.text_color(p.ink))
             .child(
                 div()
-                    .size(px(13.))
+                    .size(len(13.))
                     .flex_none()
                     .flex()
                     .items_center()

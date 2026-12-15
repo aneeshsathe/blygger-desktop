@@ -532,7 +532,15 @@ impl MainView {
                                                         .child(l),
                                                 )
                                             })
-                                            .child(discover::activity_line(b, now)),
+                                            .map(|d| {
+                                                let line = discover::activity_line(b, now);
+                                                match self.prefs.ui_scale.is_large() {
+                                                    true => d
+                                                        .flex_wrap()
+                                                        .child(div().max_w_full().child(line)),
+                                                    false => d.child(line),
+                                                }
+                                            }),
                                     )
                                     .when_some(status, |d, (text, color)| {
                                         d.child(

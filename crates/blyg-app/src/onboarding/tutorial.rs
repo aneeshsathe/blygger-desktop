@@ -11,7 +11,7 @@
 //! step shows a blank sample page, so no web page is loaded.
 
 use crate::a11y::GrowHit as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -2132,6 +2132,7 @@ impl MainView {
         let key_row = if done {
             div()
                 .flex()
+                .when(self.prefs.ui_scale.is_large(), |d| d.flex_wrap())
                 .items_center()
                 .gap(px(6.))
                 .text_color(p.green_text())
@@ -2565,6 +2566,7 @@ impl MainView {
     /// `compact` (the quick tour's end card): the feature tours' names only.
     pub(super) fn render_tour_list(&self, compact: bool, cx: &mut Context<Self>) -> Div {
         let p = self.palette;
+        let large = self.prefs.ui_scale.is_large();
         let row = |id: String,
                    key: Option<String>,
                    tour: &'static steps::Tour,
@@ -2586,7 +2588,7 @@ impl MainView {
                 .children(key.map(|k| {
                     div()
                         .px(px(6.))
-                        .min_w(px(22.))
+                        .min_w(len(22.))
                         .flex()
                         .flex_none()
                         .justify_center()
@@ -2609,10 +2611,12 @@ impl MainView {
                         .child(
                             div()
                                 .flex()
+                                .when(large, |d| d.flex_wrap())
                                 .items_baseline()
                                 .gap(px(7.))
                                 .child(
                                     div()
+                                        .when(large, |d| d.max_w_full())
                                         .font_weight(FontWeight::MEDIUM)
                                         .text_color(if primary { p.accent_text() } else { p.ink })
                                         .child(tour.title),
@@ -2702,7 +2706,7 @@ impl MainView {
                 cx.stop_propagation();
             }))
             .occlude()
-            .w(px(660.))
+            .w(len(660.))
             .max_w(relative(0.92))
             .map(|d| crate::theme_ext::card(d, &self.theme))
             .px(px(20.))
