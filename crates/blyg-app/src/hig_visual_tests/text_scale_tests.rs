@@ -48,6 +48,7 @@ use gpui_kit::{Bounds, Entity, Pixels, Role, TestAppContext, VisualTestContext, 
 use super::hit_walk_tests::{
     CONNECTED, Site, Target, demo, drawn, drawn_everywhere, init, source_sites, window,
 };
+use crate::a11y::RING_W;
 use crate::a11y::hit_probe;
 use crate::app::side::TAB_BAR_W;
 use crate::hig_ratchet_tests::{Baseline, Finding, Measure};
@@ -85,6 +86,7 @@ const SCENES: [&[&str]; 4] = [
         "pf-reading",
         "preview",
         "rd-browse-peek",
+        "rd-burst",
         "rd-mentions-feed",
         "tb-format-row",
         "tut-agentic-edition+",
@@ -189,17 +191,33 @@ const BARS_OF: &[&str] = &["compose.", "titlebar.", "browser."];
 
 /// What may go as the text grows, by the start of its id, and why (T9).
 const MAY_GO: &[(&str, &str)] = &[
-    ("posts.", "a list draws the rows that fit"),
+    ("posts.row", "a list draws the rows that fit"),
+    ("stream.post", "the same: the stream's posts"),
+    ("stream.author", "in one of them"),
+    ("stream.date", "the same"),
+    ("stream.quote", "the same"),
+    ("stream.read-more", "the same"),
+    ("stream.lineage", "the same"),
+    ("stream.act-", "the same"),
+    ("stream.thumb-", "the same"),
+    (
+        "sources.heading",
+        "the Reader's sources make way for the open post",
+    ),
+    ("sources.disclose", "the same: a row of them"),
+    ("sources.smart", "the same"),
+    ("sources.mentions", "the same"),
+    ("sources.own", "the same"),
+    ("sources.private", "the same"),
+    ("sources.folder", "the same"),
+    ("sources.sub", "the same"),
+    ("sources.hopper", "the same"),
+    ("sources.trail", "the same"),
     ("reading.row", "the same"),
     ("lineage.glyph", "the same: one a row"),
     ("catchup.entry", "the same"),
-    ("stream.", "the same: the stream's posts"),
     ("reading.irt-", "the same: what a post answers"),
     ("background.burst", "the same: a post's parts"),
-    (
-        "sources.",
-        "the Reader's sources make way for the open post",
-    ),
     ("toolbar.", "to the \"»\" menu (`chrome_scale_tests`)"),
     ("view.", "into the views' one button (`chrome_scale_tests`)"),
     (
@@ -212,12 +230,26 @@ const MAY_GO: &[(&str, &str)] = &[
     ),
 ];
 
-/// How much narrower than at 100% a control `w` points wide may be. The
-/// side tabs' bar grows with its names, up to twice its width, and the panes
-/// give that up between them: what is as wide as its pane loses at most as
-/// much, if that is a small part of it. (That its words still fit is T8's.)
-fn gives_up(w: f32) -> f32 {
-    TAB_BAR_W.min(w / 6.)
+/// Rows as wide as their pane that [`gives_up`] can't tell are, and why.
+const PANE_WIDE: &[(&str, &str)] = &[(
+    "lineage.strip",
+    "along the editor's foot, which only the window clips",
+)];
+
+/// The widest margins a pane has, both sides.
+const MARGINS: f32 = 2. * (32. + RING_W);
+
+/// How much narrower than at 100% a control `w` points wide may be, in a
+/// pane that shows `pane` of it. The side tabs' bar grows with its names, up
+/// to twice its width, and the panes give that up between them: what is
+/// about as wide as its pane, or fills it but for its margins, loses at most
+/// as much, if that is a small part of it. (That its words still fit is
+/// T8's.) Anything narrower that gives way has been squeezed.
+fn gives_up(w: f32, pane: f32) -> f32 {
+    match w >= 0.8 * pane || w >= pane - MARGINS {
+        true => TAB_BAR_W.min(w / 6.),
+        false => 0.,
+    }
 }
 
 const SCALES: [u16; 2] = [150, 200];
@@ -577,9 +609,11 @@ fn broken(was: &[Ctl], now: &[Ctl], scale: f32) -> Vec<(&'static str, String)> {
         // One that ran out of its pane at 100% was never that wide to see:
         // it may be brought back inside.
         let was_cut = b.is_some_and(|b| b.too_wide());
+        let wide = PANE_WIDE.iter().any(|(id, _)| c.id.starts_with(id));
+        let pane = b.map_or(0., |b| if wide { 0. } else { b.clip.size.width.into() });
         if let Some((bw, bh)) = b.map(|b| b.size())
             && ((h < bh - 0.51 && !veil)
-                || (w < bw - gives_up(bw) - 0.51
+                || (w < bw - gives_up(bw, pane) - 0.51
                     && !fluid
                     && !was_cut
                     && !c.id.starts_with(TO_ICONS)))

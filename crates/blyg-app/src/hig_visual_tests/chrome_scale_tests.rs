@@ -272,7 +272,7 @@ fn what_the_row_has_no_room_for_is_in_its_menu(cx: &mut TestAppContext) {
     let items = |cx: &mut VisualTestContext| -> Vec<String> {
         let ids = drawn(cx).into_iter().map(|t| t.id);
         let items = ids.filter_map(|id| Some(id.strip_prefix("more-tools.")?.to_string()));
-        items.filter(|i| i != "menu").collect()
+        items.filter(|i| i != "menu" && i != "blyg").collect()
     };
     assert_eq!(items(cx), Vec::<String>::new());
     press("tb-more", cx);
@@ -303,6 +303,76 @@ fn what_the_row_has_no_room_for_is_in_its_menu(cx: &mut TestAppContext) {
         b.any(|b| b.action == "ViewStudio" && b.active)
     });
     assert!(on, "Full Editor shows");
+}
+
+/// What an open menu of the title row says, from the top: each item's id,
+/// role and name.
+fn menu_says(start: &str, cx: &mut VisualTestContext) -> Vec<(String, Role)> {
+    let items = drawn(cx).into_iter().filter(|t| {
+        matches!(t.role, Role::MenuItem | Role::MenuItemRadio) && t.id.starts_with(start)
+    });
+    let mut items: Vec<_> = items.collect();
+    items.sort_by_key(|t| f32::from(t.at.top()) as i32);
+    items.into_iter().map(|t| (t.id, t.role)).collect()
+}
+
+/// The title names the active blyg and switches it. Where there is no room
+/// for it, the first of the row's menus that shows does, at its top.
+#[gpui_kit::test]
+fn the_hidden_titles_blyg_is_in_the_rows_menu(cx: &mut TestAppContext) {
+    let menus = [("tb-more", "more-tools."), ("view-menu", "views.")];
+    for (config, percent, has) in [
+        (CONNECTED, MORE_AT, 0),
+        (CONNECTED, 200, 1), // folded, the views make room for every tool
+        (NO_BUTTONS, 200, 1),
+    ] {
+        let (view, cx) = main_with(config, cx);
+        lay_out(&view, MIN_SIZE.0, percent, cx);
+        assert!(cx.debug_bounds("blyg-switcher").is_none(), "{percent}%");
+        for (n, (button, start)) in menus.into_iter().enumerate() {
+            if cx.debug_bounds(button).is_none() {
+                assert_ne!(n, has, "{percent}%: no {button}");
+                continue;
+            }
+            press(button, cx);
+            let items = menu_says(start, cx);
+            let blyg = (format!("{start}blyg"), Role::MenuItem);
+            let found = items.iter().position(|i| *i == blyg);
+            let want = (n == has).then_some(0);
+            assert_eq!(found, want, "{percent}%, {button}: {items:?}");
+            if want.is_none() {
+                press(button, cx);
+                continue;
+            }
+            let tree = ax_tree(cx);
+            let names = ax_with_role(&tree, "MenuItem").into_iter();
+            let mut names = names.filter_map(|(_, n)| n["label"].as_str().map(str::to_string));
+            assert!(names.any(|l| l.contains("blyg.example.com")));
+            let item = format!("{start}blyg").leak();
+            let at = bounds(cx, item);
+            assert!(at.left() >= px(0.) && at.right() <= px(MIN_SIZE.0));
+            press(item, cx);
+            assert!(!menu_open(cx));
+            assert!(cx.debug_bounds("blyg-row-0").is_some(), "the switcher");
+            cx.simulate_keystrokes("escape");
+            settle(cx);
+        }
+    }
+}
+
+/// No blyg, nothing to name.
+#[gpui_kit::test]
+fn with_no_blyg_the_rows_menu_has_only_its_tools(cx: &mut TestAppContext) {
+    let (view, cx) = main(cx);
+    cx.update(|_, cx| {
+        let none = blyg_core::config::Change::Remove;
+        crate::settings::write(&[("blyg-url", none)], cx).expect("a config");
+    });
+    lay_out(&view, MIN_SIZE.0, MORE_AT, cx);
+    press("tb-more", cx);
+    let items = menu_says("more-tools.", cx);
+    assert!(!items.is_empty());
+    assert!(items.iter().all(|(id, _)| id != "more-tools.blyg"));
 }
 
 /// At the largest text the narrowest window has no room for the four views
