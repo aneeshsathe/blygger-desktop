@@ -268,6 +268,64 @@ fn the_reader_webview_is_told_a_light_themes_light(cx: &mut TestAppContext) {
     assert!(log.borrow().pages(Which::Reader).len() > pages);
 }
 
+/// HIG 03:M-H, M-D: the open post is loaded again in the new colours when
+/// the system's accent or Increase Contrast changes (it was kept, its links
+/// in the old accent, as the page went by the theme's id), and only then:
+/// another display setting, or the window going behind and coming back,
+/// leaves it where it was scrolled to.
+#[gpui_kit::test]
+fn the_open_post_follows_the_accent(cx: &mut TestAppContext) {
+    use crate::a11y_display::{Changed, Display, force};
+    use crate::system_accent::SystemAccent;
+    let _off = force(Display::default());
+    let (view, _, log, cx) = setup_with("theme = light\n", cx);
+    cx.update(|w, _| w.activate_window());
+    reading(&view, cx);
+    open_row(&view, LIN_GARDENS, cx);
+    let change = |d: Display, cx: &mut VisualTestContext| {
+        let on = force(d);
+        cx.update(|_, cx| cx.set_global(Changed));
+        settle(cx);
+        on
+    };
+    let pages = || log.borrow().pages(Which::Reader);
+    let first = pages();
+    assert!(!first.last().unwrap().contains("--accent: #953d96"));
+
+    let purple = blyg_core::config::theme::Rgba(0x953d96ff);
+    let accent = Display {
+        accent: Some(SystemAccent::same(purple)),
+        ..Display::default()
+    };
+    let _accent = change(accent, cx);
+    assert_eq!(pages().len(), first.len() + 1, "loaded again, once");
+    assert!(pages().last().unwrap().contains("--accent: #953d96"));
+
+    let _unrelated = change(
+        Display {
+            reduce_transparency: true,
+            differentiate_without_color: true,
+            reduce_motion: true,
+            ..accent
+        },
+        cx,
+    );
+    cx.deactivate_window();
+    settle(cx);
+    cx.update(|w, _| w.activate_window());
+    settle(cx);
+    assert_eq!(pages().len(), first.len() + 1, "nothing on the page moved");
+
+    let _contrast = change(
+        Display {
+            increase_contrast: true,
+            ..accent
+        },
+        cx,
+    );
+    assert_eq!(pages().len(), first.len() + 2, "Increase Contrast");
+}
+
 #[gpui_kit::test]
 fn the_reader_webview_is_told_a_dark_themes_dark(cx: &mut TestAppContext) {
     // The test window's appearance is light: `theme = dark` under light macOS.

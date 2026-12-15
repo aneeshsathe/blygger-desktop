@@ -1,0 +1,46 @@
+# Text whose size isn't a `TextSize` token (HIG 01:A17), reviewed; checked by
+# `src/type_scale_tests.rs`. `<path from crates/blyg-app/src> <fn> <method> | <count>`:
+# - `ui_text_pt`: interface text at a computed size. It follows the setting.
+# - `content_text`: the writing text and what derives from it, or part of a
+#   fixed drawing. It doesn't.
+# The lines were written before the code moved: one holds while its function
+# still has that many computed `.text_size(…)`, so migrating needs no edit
+# here. Four computed sizes become tokens instead: the Agentic masthead
+# (`LargeTitle` or `Title2`), `side.rs`'s `TAB_LABEL_PT`, `toolbar.rs`'s
+# `LABEL_SIZE`, and the neighbourhood map's names.
+
+# --- reading-a
+reading/agentic.rs render_agentic_card ui_text_pt | 7
+reading/agentic.rs render_agentic_edition ui_text_pt | 3
+reading/compose.rs render_compose_bar content_text | 1
+
+# --- reading-b (the list's size is the posts list's)
+reading/list.rs render_reading_row ui_text_pt | 1
+reading/stream.rs render_block content_text | 1
+reading/stream.rs render_quote_box content_text | 1
+reading/stream.rs render_spans content_text | 1
+reading/stream.rs render_stream_post content_text | 2
+reading/versions.rs render_own_versions content_text | 1
+split.rs split_wrap content_text | 2
+
+# --- top (an excerpt is 12 or 12.5 pt, in a hover card or a panel)
+capture.rs render content_text | 1
+excerpt.rs block ui_text_pt | 1
+excerpt.rs view ui_text_pt | 1
+switcher.rs avatar content_text | 1
+
+# --- features-a
+extensions/library.rs render_ext_library content_text | 1
+notes/drawer.rs render_notes_drawer content_text | 1
+upkeep/diff.rs upkeep_diff_body content_text | 1
+
+# --- features-b (the omnibar and the posts list: interface text, though
+# their size derives from the writing size)
+app/posts_render.rs render_list ui_text_pt | 2
+app/posts_render.rs render_omnibar ui_text_pt | 1
+app/posts_render.rs render_row ui_text_pt | 2
+app/writing.rs render_editor_pane content_text | 1
+
+# --- settings (the specimen: a small model of the window)
+settings_page.rs render_specimen content_text | 3
+settings_page.rs render_specimen ui_text_pt | 1

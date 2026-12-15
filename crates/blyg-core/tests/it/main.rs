@@ -51,6 +51,7 @@ mod studio071;
 mod studio080; // studio 0.79-0.80: quote refresh, the editorial queue, in response to
 mod sync;
 mod syndication_contract;
+mod system_accent; // HIG 03:M-H
 mod test_first_script;
 mod timing_scan;
 mod typing;

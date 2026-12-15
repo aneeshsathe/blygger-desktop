@@ -132,6 +132,37 @@ pub fn parse_color(s: &str) -> Result<Rgba, String> {
         .map_err(|_| format!("`{t}` isn't a colour"))
 }
 
+/// The config's `color-accent`: which accent every theme draws with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AccentChoice {
+    /// The system's accent, or the theme's own while the system has none.
+    System,
+    /// This colour (opaque), whatever the system's is.
+    Color(Rgba),
+}
+
+impl AccentChoice {
+    /// `system`, or an opaque colour.
+    pub fn parse(s: &str) -> Result<AccentChoice, String> {
+        let t = s.trim();
+        if t.eq_ignore_ascii_case(SYSTEM) {
+            return Ok(AccentChoice::System);
+        }
+        match parse_color(t) {
+            Ok(c) if c.alpha() == 0xff => Ok(AccentChoice::Color(c)),
+            _ => Err(format!("`{t}` must be system or a colour like #a4271b")),
+        }
+    }
+
+    /// As the config file writes it.
+    pub fn value(self) -> String {
+        match self {
+            AccentChoice::System => SYSTEM.into(),
+            AccentChoice::Color(c) => c.hex(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Family {
     #[default]
@@ -306,6 +337,16 @@ pub const COLORS: &[ColorKey] = &[
     ck("toast", Same("ink"), "A toast."),
     ck("toast-ink", Same("bg"), "Text in a toast."),
 ];
+
+/// Whether a colour is the accent, or falls back to it (the sidebar's
+/// marks, the quote rule, selected text).
+fn made_from_accent(name: &str) -> bool {
+    name == "accent"
+        || match color_key(name).map(|k| k.fallback) {
+            Some(Same(o) | Alpha(o, _)) => made_from_accent(o),
+            _ => false,
+        }
+}
 
 pub fn color_key(name: &str) -> Option<&'static ColorKey> {
     COLORS.iter().find(|c| c.name == name)
@@ -1154,6 +1195,9 @@ enum Value {
     Family(Family),
     Base(Base),
     Color(Rgba),
+    /// `color-accent = system`, with the colour for when the system has none
+    /// (`None`: the layers' below).
+    SystemAccent(Option<Rgba>),
     Radius(f32),
     Border(Border),
     Ornament(Ornament),
@@ -1256,7 +1300,13 @@ pub fn parse_theme(
                     ))
                 }
             }
-            KeyKind::Color => parse_color(raw).map(Value::Color),
+            KeyKind::Color => match raw.split_once(char::is_whitespace).unwrap_or((raw, "")) {
+                (word, rest) if key == "color-accent" && word.eq_ignore_ascii_case(SYSTEM) => {
+                    let own = (!rest.is_empty()).then(|| parse_color(rest)).transpose();
+                    own.map(Value::SystemAccent)
+                }
+                _ => parse_color(raw).map(Value::Color),
+            },
             KeyKind::Radius => raw
                 .parse::<f32>()
                 .ok()
@@ -1300,6 +1350,10 @@ pub struct Resolved {
     pub family: Family,
     pub base: Base,
     pub builtin: bool,
+    /// The theme takes the system's accent unless the config says otherwise
+    /// (`color-accent = system` in its file, as Paper's and Ink's say);
+    /// `color("accent")` is its own, for when the system has none.
+    pub accent_follows_system: bool,
     colors: BTreeMap<&'static str, Rgba>,
     pub font_writing: Option<String>,
     pub font_ui: Option<String>,
@@ -1329,6 +1383,13 @@ impl Resolved {
         self.base == Base::Dark
     }
 
+    /// Whether the colour `name` is the accent here: made from it by default
+    /// ([`COLORS`]'s fallbacks) and not set to another colour by the theme.
+    /// Its alpha may differ (selected text).
+    pub fn takes_accent(&self, name: &str) -> bool {
+        made_from_accent(name) && self.color(name).rgb() == self.color("accent").rgb()
+    }
+
     /// The same look under another id and name (compare a copy with its
     /// original).
     pub fn with_identity(mut self, id: &str, name: &str, builtin: bool) -> Resolved {
@@ -1345,9 +1406,18 @@ fn resolve_layers(id: &str, layers: &[&ThemeFile], builtin: bool) -> Resolved {
         Some(Value::Base(b)) => *b,
         _ => Base::Light,
     };
+    // The topmost layer naming an accent says whether the theme follows the
+    // system's; the topmost naming a colour says which accent is its own.
+    let accents = || layers.iter().rev().filter_map(|l| l.get("color-accent"));
+    let accent_follows_system = matches!(accents().next(), Some(Value::SystemAccent(_)));
+    let own_accent = accents().find_map(|v| match v {
+        Value::Color(c) | Value::SystemAccent(Some(c)) => Some(*c),
+        _ => None,
+    });
     let mut colors: BTreeMap<&'static str, Rgba> = BTreeMap::new();
     for c in COLORS {
         let v = match get(&format!("color-{}", c.name)) {
+            _ if c.name == "accent" => own_accent,
             Some(Value::Color(v)) => Some(*v),
             _ => match c.fallback {
                 Fallback::Required => None,
@@ -1389,6 +1459,7 @@ fn resolve_layers(id: &str, layers: &[&ThemeFile], builtin: bool) -> Resolved {
         },
         base,
         builtin,
+        accent_follows_system,
         colors,
         font_writing: text("font-writing"),
         font_ui: text("font-ui"),

@@ -38,6 +38,10 @@ pub struct DevFlags {
     /// `BLYGGER_INCREASE_CONTRAST`: as `reduce_motion`, for the system's
     /// Increase Contrast (`a11y_display`; HIG 03:M-D).
     pub increase_contrast: Option<bool>,
+    /// `BLYGGER_SYSTEM_ACCENT=multicolor|#rrggbb`: the system's accent
+    /// colour for this run, `Some(None)` for none (Multicolour); unset
+    /// follows the system (`system_accent`; HIG 03:M-H).
+    pub system_accent: Option<Option<crate::system_accent::SystemAccent>>,
     /// `BLYGGER_THEME=<name>`: a theme override for screenshots.
     pub theme: Option<String>,
     /// `BLYGGER_VERSION_AS=<version>` (debug builds): what's new counts this
@@ -198,6 +202,10 @@ impl DevFlags {
             reduce_motion: get("BLYGGER_REDUCE_MOTION").map(|v| v != "0"),
             reduce_transparency: get("BLYGGER_REDUCE_TRANSPARENCY").map(|v| v != "0"),
             increase_contrast: get("BLYGGER_INCREASE_CONTRAST").map(|v| v != "0"),
+            system_accent: text(get, "BLYGGER_SYSTEM_ACCENT")
+                .map(|v| crate::system_accent::SystemAccent::parse_flag(&v))
+                .transpose()
+                .map_err(|e| format!("BLYGGER_SYSTEM_ACCENT={e}"))?,
             theme: text(get, "BLYGGER_THEME"),
             version_as: text(get, "BLYGGER_VERSION_AS"),
             spelling: text(get, "BLYGGER_TEST_SPELLING")
@@ -372,6 +380,7 @@ pub const CLASSES: &[(&str, Class)] = &[
     ("BLYGGER_REDUCE_MOTION", Always),
     ("BLYGGER_REDUCE_TRANSPARENCY", Always),
     ("BLYGGER_INCREASE_CONTRAST", Always),
+    ("BLYGGER_SYSTEM_ACCENT", Always),
     ("BLYGGER_THEME", Always),
     ("BLYGGER_NO_UPDATE", Always),
     ("BLYGGER_NO_BLOCKLIST_DOWNLOAD", Always),
