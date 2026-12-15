@@ -151,6 +151,10 @@ fn the_verify_script_builds_a_throwaway_bundle() {
         "ok: the bundled binary runs (--version)",
         "ok: refused to unregister a bundle outside the evidence dir",
         "ok: menu text renders a canned menu dump",
+        "ok: refused a menu dump holding the Apple menu's items",
+        "ok: deleted a menu dump holding the Apple menu's items",
+        "ok: kept a menu dump of the app's own menus",
+        "ok: stop dropped the .verify id's preferences file and kept the real one",
         "ok: refused menu on a missing run dir",
         "ok: refused axdump --menu without a pid",
     ]);

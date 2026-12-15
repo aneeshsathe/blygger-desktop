@@ -936,6 +936,25 @@ JSON
     echo "FAIL: menu text: no glyph key: $(cat "$dir/menu.txt")"
     fails=$((fails + 1))
   fi
+  # The Apple menu is macOS's: its Recent Items name the user's documents and
+  # its last items the account. A dump holding any of it is deleted.
+  cat >"$dir/apple.jsonl" <<'JSON'
+{"meta":true,"menu":true,"pid":1,"menus":["Apple","Burrow"],"items":3,"capped":false,"errors":0,"error_codes":{}}
+{"depth":0,"path":["Apple"],"role":"AXMenuBarItem","title":"Apple","submenu":true,"enabled":true}
+{"depth":2,"path":["Apple","Recent Items","private.pdf"],"role":"AXMenuItem","title":"private.pdf","submenu":false,"enabled":true}
+{"depth":0,"path":["Burrow"],"role":"AXMenuBarItem","title":"Burrow","submenu":true,"enabled":true}
+JSON
+  said "a menu dump holding the Apple menu's items" "the user's own" own_menus_only "$dir/apple.jsonl"
+  if [[ ! -e "$dir/apple.jsonl" ]]; then echo "ok: deleted a menu dump holding the Apple menu's items"; else
+    echo "FAIL: kept a menu dump holding the Apple menu's items"
+    fails=$((fails + 1))
+  fi
+  if (own_menus_only "$dir/menu.jsonl") && [[ -s "$dir/menu.jsonl" ]]; then
+    echo "ok: kept a menu dump of the app's own menus"
+  else
+    echo "FAIL: refused a menu dump of the app's own menus"
+    fails=$((fails + 1))
+  fi
   bundle_safety_selftest
   said "menu on a missing run dir" "not a run dir" menu /nonexistent
   local d
@@ -1005,7 +1024,16 @@ bundle_safety_selftest() {
   local lib="$dir/lib" id="$real$VERIFY_SUFFIX"
   mkdir -p "$lib/Caches/$id" "$lib/WebKit/$id" "$lib/HTTPStorages/$id" \
     "$lib/Saved Application State/$id.savedState" "$lib/Caches/$real" "$lib/WebKit/$real"
+  mkdir -p "$lib/Preferences"
+  : >"$lib/Preferences/$id.plist"
+  : >"$lib/Preferences/$real.plist"
   (in_out forget_verify_id) >/dev/null 2>&1 || true
+  if [[ ! -e "$lib/Preferences/$id.plist" && -e "$lib/Preferences/$real.plist" ]]; then
+    echo "ok: stop dropped the .verify id's preferences file and kept the real one"
+  else
+    echo "FAIL: stop left the .verify id's preferences file, or took the real one"
+    fails=$((fails + 1))
+  fi
   if [[ ! -e "$lib/Caches/$id" && ! -e "$lib/WebKit/$id" && ! -e "$lib/HTTPStorages/$id" &&
     ! -e "$lib/Saved Application State/$id.savedState" && -d "$lib/Caches/$real" && -d "$lib/WebKit/$real" ]]; then
     echo "ok: forgot the .verify ID's files and kept the real ID's"
