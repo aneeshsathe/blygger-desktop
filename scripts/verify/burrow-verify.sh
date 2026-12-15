@@ -549,10 +549,24 @@ menu() {
   "$d" --trusted || die "this terminal has no Accessibility grant (System Settings › Privacy & Security › Accessibility); the menu step only reads, but macOS asks for the grant to read at all"
   "$d" --menu "$PID" >"$run/menu.jsonl" || die "axdump --menu failed on pid $PID"
   ours || die "pid $PID stopped being the app during the dump; $run/menu.jsonl is not evidence"
+  own_menus_only "$run/menu.jsonl"
   menu_text "$run/menu.jsonl" >"$run/menu.txt" || status=$?
   cat "$run/menu.txt"
   echo "menu: dump in $run/menu.jsonl"
   ((status == 0)) || exit "$status"
+}
+
+# A menu dump holds the app's menus only. The bar's first menu is macOS's
+# Apple menu, with the user's recent documents and account name: axdump never
+# reads into it, and a dump that did is deleted here, before it is evidence.
+own_menus_only() {
+  python3 - "$1" <<'PY' || { rm -f "$1"; die "deleted $1: it read into the Apple menu, which holds the user's own data"; }
+import json, sys
+
+rows = [json.loads(l) for l in open(sys.argv[1], encoding="utf-8") if l.strip()]
+bar = (rows[0].get("menus") or []) if rows else []
+sys.exit(1 if bar and any(r.get("path", [None])[0] == bar[0] for r in rows[1:]) else 0)
+PY
 }
 
 # menu.jsonl as an indented outline: one line per item, its key (⌃⌥⇧⌘ and
@@ -719,6 +733,8 @@ forget_verify_id() {
   id="$(pkg BUNDLE_ID)$VERIFY_SUFFIX"
   (check_bundle_id "$id") 2>/dev/null || return 0
   "$DEFAULTS" delete "$id" >/dev/null 2>&1 || true
+  # `defaults delete` empties the domain but leaves its file.
+  rm -f "$LIBRARY/Preferences/$id.plist"
   rm -rf "$LIBRARY/Saved Application State/$id.savedState" \
     "$LIBRARY/Caches/$id" "$LIBRARY/WebKit/$id" \
     "$LIBRARY/HTTPStorages/$id" "$LIBRARY/HTTPStorages/$id.binarycookies"

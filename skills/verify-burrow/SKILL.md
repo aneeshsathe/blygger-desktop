@@ -156,7 +156,9 @@ and the rest goes on.
 `menu` reads the run's app's menu bar through AX (`axdump.swift --menu`:
 titles, key equivalents and glyph keys such as ↩ ⌫ arrows and F-keys, check
 marks, enabled state; it opens and presses nothing) into
-`<run dir>/menu.jsonl`, with an outline in `<run dir>/menu.txt`. The enabled
+`<run dir>/menu.jsonl`, with an outline in `<run dir>/menu.txt`. It never
+reads into the Apple menu, which is macOS's and holds your recent documents
+and account name; a dump that did is deleted and the step fails. The enabled
 state is AppKit's last validation, which runs when a menu opens, so a menu
 nobody opened may show it stale. `menu` needs the Accessibility grant, as `ax`
 does, and works on a bundled or bare run. `run --bundle` includes it (a

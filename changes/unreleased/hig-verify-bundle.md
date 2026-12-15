@@ -12,4 +12,5 @@ section: Development
   `--register` also registers it with LaunchServices for Services and
   URL-scheme checks, and `stop` unregisters and deletes it. The new `menu`
   step reads the app's menu bar through AX (read-only,
-  `scripts/verify/axdump.swift --menu`) into `menu.jsonl` and `menu.txt`.
+  `scripts/verify/axdump.swift --menu`) into `menu.jsonl` and `menu.txt`. It
+  leaves out the Apple menu, which holds the user's recent documents.

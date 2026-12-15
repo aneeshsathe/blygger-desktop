@@ -32,7 +32,9 @@
 // walk that failed for a reason other than "no such attribute or value".
 //
 // --menu reads the app's AXMenuBar (its menus are exposed without opening
-// them, so nothing is pressed). Header: {"meta":true,"menu":true,"pid":…,
+// them, so nothing is pressed). The Apple menu is macOS's and holds the
+// user's own data (Recent Items, the account name): only its title is read,
+// into "menus". Header: {"meta":true,"menu":true,"pid":…,
 // "menus":["Burrow","File",…],"items":n,"capped":bool,"errors":n,
 // "error_codes":{…}}. Item lines: {"depth":d,"path":["File","New Draft"],
 // "role":…,"title":…,"identifier":…,"enabled":bool|null,"cmd_char":"N",
@@ -135,7 +137,12 @@ if menuMode {
         continue
       }
       let title = string(c, kAXTitleAttribute)
+      // The bar's first item is always macOS's own Apple menu, whatever the
+      // language: named in the header, never opened up. It holds the user's
+      // Recent Items (document names) and account name, not the app's menus.
+      let system = path.isEmpty && menus.isEmpty
       if path.isEmpty { menus.append(title) }
+      if system { continue }
       let children = elements(c, kAXChildrenAttribute)
       items.append(
         json([
