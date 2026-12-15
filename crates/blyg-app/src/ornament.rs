@@ -1108,12 +1108,19 @@ pub fn scroll_edge(t: &Theme, rows: RowsEnd) -> Option<AnyElement> {
     )
 }
 
+/// Whether the theme draws the selected row of the list with the keys in a
+/// shape and ground of its own. `inset` doesn't: it places the posts list's
+/// rows, and leaves the plain look's grounds (the accent wash among them).
+pub fn row_shaped(t: &Theme) -> bool {
+    !matches!(t.slot(Slot::RowSelected).kind, Kind::None | Kind::Inset)
+}
+
 /// Whether rows are drawn as inset cells (then every row gets the same
 /// inset, so titles line up).
 pub fn row_inset(t: &Theme) -> bool {
     matches!(
         t.slot(Slot::RowSelected).kind,
-        Kind::LitCell | Kind::Cushion | Kind::Outline | Kind::Lantern
+        Kind::LitCell | Kind::Cushion | Kind::Outline | Kind::Inset | Kind::Lantern
     )
 }
 
@@ -1127,6 +1134,10 @@ pub fn row(t: &Theme, d: Stateful<Div>, selected: bool) -> Stateful<Div> {
     if !selected {
         return d;
     }
+    let d = match t.slot(Slot::RowSelected).kind {
+        Kind::Inset => d.rounded(px(t.radius)),
+        _ => d,
+    };
     selected_surface(t, d, t.palette.side, t.palette.sel)
 }
 
@@ -1947,17 +1958,18 @@ mod tests {
     #[test]
     fn plain_themes_have_no_ornaments() {
         let t = crate::theme::builtins();
-        for id in ["light", "dark"] {
+        for id in ["light", "dark", "mac-light", "mac-dark"] {
             let th = t.get(id);
             assert!(titlebar_band(&th).is_none());
             assert!(sidebar_ground(&th, RowsEnd::probe().0).is_none());
             assert!(divider(&th).is_none());
             assert!(editor_margins(&th, 100.).is_none());
             assert!(harbour(&th).is_none());
-            assert!(!row_inset(&th));
+            assert_eq!(row_inset(&th), id.starts_with("mac-"));
+            assert!(!super::row_shaped(&th));
         }
         assert!(harbour(&t.get("konkan")).is_some());
-        assert!(row_inset(&t.get("cutaway")));
+        assert!(row_inset(&t.get("cutaway")) && super::row_shaped(&t.get("cutaway")));
         assert!(divider(&t.get("kumiko")).is_some());
     }
 

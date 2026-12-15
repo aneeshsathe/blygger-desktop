@@ -367,7 +367,8 @@ fn the_mac_themes_pair_in_settings(cx: &mut TestAppContext) {
     cx.run_until_parked();
     for (slot, chip) in [
         ("theme-slot-light", "th-mac-light"),
-        ("theme-slot-dark", "th-mac-dark"),
+        // The dark slot's chips are `thd-…`.
+        ("theme-slot-dark", "thd-mac-dark"),
     ] {
         for at in [slot, chip] {
             crate::app::toolbar::tests::scroll_into_view(cx, at);
@@ -447,4 +448,6 @@ fn an_inset_row_keeps_the_plain_looks_grounds() {
         (s.background.clone(), s.corner_radii.clone())
     };
     assert_eq!(page(&mine), page(&paper));
+    assert!(!crate::ornament::row_shaped(&mine));
+    assert!(crate::ornament::row_shaped(&t.get("cutaway")));
 }

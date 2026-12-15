@@ -167,7 +167,8 @@ tutorial (Help). Everything is also in the plain-text
 [config file](config.md), which Settings writes back to without touching your
 comments.
 
-Burrow comes with a Tufte-style light and dark look that follows macOS (see
+Burrow comes with a Tufte-style light and dark look that follows macOS, and
+other themes, among them a pair that looks like the Mac's own apps (see
 [Themes](themes.md)), and switchable writing and interface fonts: Literata,
 Inter, Source Serif 4, iA Writer Quattro and ET Book are bundled, and system
 fonts such as New York, Charter, SF Pro and Menlo work too

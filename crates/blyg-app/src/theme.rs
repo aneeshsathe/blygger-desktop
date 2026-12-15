@@ -1310,9 +1310,10 @@ thread_local! {
 /// The CSS variables the reader's fallback stylesheet takes for `t`.
 pub fn reader_theme_css(t: &Theme) -> String {
     let p = &t.palette;
-    if t.builtin && t.family == Family::Plain && !p.increased {
-        // The fallback stylesheet's own colours, pinned to this theme's
-        // light or dark rather than the WebView's `prefers-color-scheme`.
+    if t.builtin && matches!(t.id.as_str(), "light" | "dark") && !p.increased {
+        // Paper and Ink are the fallback stylesheet's own colours, pinned to
+        // this theme's light or dark rather than the WebView's
+        // `prefers-color-scheme`.
         let own = crate::app::studio::style_cache::builtin_scheme_css(p.dark);
         if !p.accented {
             return own;
@@ -1484,7 +1485,7 @@ mod tests {
         assert_eq!(t.get("fortress").font_ui.unwrap().family, menlo);
         let groups = t.grouped();
         let names = |f: usize| groups[f].1.iter().map(|t| t.id.clone()).collect::<Vec<_>>();
-        assert_eq!(names(0), ["light", "dark"]);
+        assert_eq!(names(0), ["light", "dark", "mac-light", "mac-dark"]);
         assert_eq!(names(1), ["cutaway", "kumiko", "shola", "fortress"]);
         assert_eq!(names(2), ["portolan", "aizome", "saltspace", "konkan"]);
     }

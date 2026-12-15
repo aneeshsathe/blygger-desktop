@@ -1517,7 +1517,7 @@ impl MainView {
         // Focused, the row is the theme's `row.selected` (the plain look:
         // an accent wash on the sidebar, with sidebar ink); otherwise it's
         // the selected-row surface, with that row's ink.
-        let shaped = self.theme.has(blyg_core::config::theme::Slot::RowSelected);
+        let shaped = crate::ornament::row_shaped(&self.theme);
         let wash = focused && !shaped;
         let ps = if wash { p } else { self.palette.on_sel() };
         let sel_bg = if wash { p.focus_wash() } else { ps.bg };

@@ -1,8 +1,9 @@
 # Themes
 
-The app ships ten themes: the two plain looks, four **woody** ones (place:
-warm, enclosed, textured) and four **oceanic** ones (space: horizon, charts,
-salt). A theme is a plain-text file in the config file's `key = value`
+The app ships twelve themes: four plain looks (Paper and Ink, and Mac Light
+and Mac Dark, which look like one of the Mac's own apps), four **woody** ones
+(place: warm, enclosed, textured) and four **oceanic** ones (space: horizon,
+charts, salt). A theme is a plain-text file in the config file's `key = value`
 syntax, so you can copy one, edit it and share it.
 
 Themes change the app around your writing: the window, the lists, the editor
@@ -51,6 +52,16 @@ theme = cutaway
 theme-dark = fortress
 ```
 
+**Mac Light and Mac Dark, following macOS.** They are two themes, and
+`theme = system` goes on meaning Paper and Ink, so choose one for each slot:
+in Settings, **Mac Light** under For: ☀ Light, then **Mac Dark** under
+☾ Dark. Or in the config file:
+
+```
+theme = mac-light
+theme-dark = mac-dark
+```
+
 | Key | Values |
 | --- | --- |
 | `theme` | `system` (the default: follows macOS light and dark), `light` (Paper), `dark` (Ink), a built-in theme, or the name of a file in `~/.config/blygger/themes/` |
@@ -65,12 +76,13 @@ for one run without saving it.
 
 ## The accent colour
 
-Paper and Ink take the accent colour you chose for the system (macOS: System
-Settings › Appearance; Windows: Settings › Personalisation › Colours), and
-change with it while Burrow runs. While macOS's is set to Multicolour, which
-leaves the choice to each app, they use Burrow's own: Paper's red and Ink's
-coral. Windows has no such setting, so there they always take its accent. The
-woody and oceanic themes keep the accent that belongs to them.
+The plain themes (Paper, Ink, Mac Light and Mac Dark) take the accent colour
+you chose for the system (macOS: System Settings › Appearance; Windows:
+Settings › Personalisation › Colours), and change with it while Burrow runs.
+While macOS's is set to Multicolour, which leaves the choice to each app, they
+use one of their own: Paper's red, Ink's coral, and the Mac's blue in Mac Light
+and Mac Dark. Windows has no such setting, so there they always take its
+accent. The woody and oceanic themes keep the accent that belongs to them.
 
 `color-accent` in the config file changes that for every theme:
 
@@ -99,6 +111,8 @@ accent for one run.
 | --- | --- | --- |
 | `light` (Paper) | plain | none: the original cream-paper look |
 | `dark` (Ink) | plain | none: the original dark look |
+| `mac-light` (Mac Light) | plain | none but the selected row, an inset rounded rectangle as in a Mac sidebar; white page, system greys, the system's accent; SF Pro for the interface, New York for writing (Segoe UI and Georgia on Windows) |
+| `mac-dark` (Mac Dark) | plain | the same on the Mac's dark greys |
 | `cutaway` | woody | a meadow-green title bar; a soil cross-section behind the posts list (a grass band, then earth strata with pebbles) with root hairlines along its top; the selected post is a lit burrow room with a warm glow; arched quote boxes; a root line under the editor |
 | `kumiko` | woody | an asanoha lattice in the title bar; hinoki woodgrain on the posts list; a shoji grid in the editor's margins; hairline-boxed rows and quotes; a gold kintsugi crack under the editor; Source Serif 4 for writing |
 | `shola` | woody | soft moss cushions on a forest-green posts list, with mist at its foot; moss-cushion rows and quotes; laterite pitting in the editor's margins; a laterite status bar |
@@ -108,7 +122,7 @@ accent for one run.
 | `saltspace` | oceanic | corrosive greys, never pure black or white; a horizon line through the title bar; salt grain on the posts list and the editor's margins; tide lines under the editor; squared quotes with a buoy-orange top edge |
 | `konkan` (Konkan harbour) | oceanic | a night sea with contour lines and soundings behind the posts list; the editor as a lit harbour, warm paper glowing in the sea; lantern rows; a tide sparkline of your last two weeks' writing in the status bar |
 
-Screenshots of each are in `docs/screenshots/themes/`.
+Screenshots of each but the two Mac ones are in `docs/screenshots/themes/`.
 
 ## Fonts
 
@@ -119,7 +133,8 @@ in the config, and from then on it wins over every theme.
 
 Themes can use the fonts the app bundles (Literata, Source Serif 4, Inter,
 iA Writer Quattro, ET Book) or the ones macOS has (New York, Charter, Menlo,
-SF Pro). `blygger +list-fonts` lists them.
+SF Pro). `blygger +list-fonts` lists them. On a Mac, New York is the system's
+own, so there's nothing to install.
 
 ## Make your own theme
 
@@ -377,6 +392,7 @@ strip of its own: the rows start below it.
 | `arch` | quote.frame | 1 | an arched room |
 | `cushion` | row.selected, quote.frame | 1 | a moss-cushion shape |
 | `outline` | row.selected, quote.frame | 1 | a hairline box |
+| `inset` | row.selected | 0 | a flat rounded rectangle (`radius`) in `color-sel`, in from the posts list's sides. It shapes that list only: the sources list's rows are inset in every theme, lists on the page keep their full-width rows, and the list with the keys keeps the plain look's wash of the accent |
 | `double-rule` | quote.frame | 1 | a chart's double rule |
 | `buoy` | quote.frame | 1 | squared, with a coloured top edge |
 | `inset-bar` | row.selected, quote.frame | 1 | a bar down the left edge |

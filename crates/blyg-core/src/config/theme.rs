@@ -38,6 +38,8 @@ use super::parse::{Diagnostic, Severity, parse_text, resolve_path};
 pub const BUILTIN: &[(&str, &str)] = &[
     ("light", include_str!("../../themes/light")),
     ("dark", include_str!("../../themes/dark")),
+    ("mac-light", include_str!("../../themes/mac-light")),
+    ("mac-dark", include_str!("../../themes/mac-dark")),
     ("cutaway", include_str!("../../themes/cutaway")),
     ("kumiko", include_str!("../../themes/kumiko")),
     ("shola", include_str!("../../themes/shola")),
@@ -474,6 +476,7 @@ pub enum Kind {
     Arch,
     Cushion,
     Outline,
+    Inset,
     DoubleRule,
     Buoy,
     InsetBar,
@@ -760,6 +763,13 @@ const KINDS: &[KindSpec] = &[
         &[S::RowSelected, S::QuoteFrame],
         (1, 1),
         "A plain hairline box.",
+    ),
+    k(
+        Kind::Inset,
+        "inset",
+        &[S::RowSelected],
+        (0, 0),
+        "A flat rounded rectangle, in from the posts list's sides.",
     ),
     k(
         Kind::DoubleRule,
@@ -1716,6 +1726,7 @@ mod tests {
         }
         let fam = |id: &str| r.resolve(id).unwrap().family;
         assert_eq!(fam("light"), Family::Plain);
+        assert_eq!(fam("mac-dark"), Family::Plain);
         assert_eq!(fam("cutaway"), Family::Woody);
         assert_eq!(fam("konkan"), Family::Oceanic);
         assert!(r.resolve("fortress").unwrap().is_dark());

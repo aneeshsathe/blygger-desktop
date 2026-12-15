@@ -1,0 +1,39 @@
+# Mac Light: the Mac's own light look. White page, system greys, SF Pro and
+# New York.
+name = Mac Light
+family = plain
+base = light
+
+color-bg = #ffffff
+color-ink = #1d1d1f
+color-muted = #626267
+color-line = #dededf
+# The system's accent, or the Mac's blue while macOS's is Multicolour, deep
+# enough to read as text on the selected row.
+color-accent = system #005fc7
+color-sel = #dfdfe3
+color-sel-ink = #1d1d1f
+color-sel-muted = #5a5a5f
+color-bar = #f6f6f7
+color-bar-ink = #3a3a3c
+color-side = #f1f1f3
+color-side-ink = #1d1d1f
+color-side-muted = #5e5e63
+color-side-line = #dadadc
+color-status = #f6f6f7
+color-quote-bg = #f4f4f6
+color-over = #ff3b30
+color-warn = #ff9500
+color-amber = #ffcc00
+color-green = #34c759
+color-grey = #8e8e93
+color-shadow = #00000040
+
+font-writing = New York
+font-ui = SF Pro
+font-chrome = SF Pro
+radius = 8
+sheet.radius = 17
+
+# A Mac sidebar's selected row: inset and rounded.
+row.selected = inset
