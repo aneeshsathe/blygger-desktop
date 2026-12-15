@@ -84,7 +84,11 @@ The accent colours links, the caret, marks, quote rules and selected text. A
 `color-side-accent`, `color-quote-rule` or `color-text-selection` that a
 theme sets to a colour of its own stays, and so do its ornaments' colours.
 Where the colour wouldn't read, Burrow darkens or lightens it just enough: a
-yellow accent is a deep gold on Paper.
+yellow accent is a deep gold on Paper. Its hue stays. Where that is close to
+the blue of the edited mark (`color-edited`), or the accent is a grey, the
+unread and edited dots take shapes as well, the ones they have under macOS's
+Differentiate Without Colour: a filled dot for unread, a ring with a dot in it
+for edited.
 
 `BLYGGER_SYSTEM_ACCENT=#953d96` (or `multicolor`) stands in for the system's
 accent for one run.
