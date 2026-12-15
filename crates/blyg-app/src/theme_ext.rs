@@ -206,6 +206,19 @@ impl Palette {
         crate::a11y_display::surface(self.ink.opacity(0.1), self.bar)
     }
 
+    /// Whether an unread mark (the accent) could be taken for an edited one
+    /// (`edited`): an accent that isn't the theme's own (its own was chosen
+    /// beside its marks) and is within 30° of `edited`'s hue, or so grey
+    /// that it looks like secondary text. The two marks then take shapes
+    /// (`ax_marks::unread_shape`); the accent keeps its hue.
+    pub fn marks_alike(&self) -> bool {
+        let rgb = self.accent.to_rgb();
+        let most = rgb.r.max(rgb.g).max(rgb.b);
+        let chroma = most - rgb.r.min(rgb.g).min(rgb.b);
+        let apart = (self.accent.h - self.edited.h).abs();
+        self.accented && (chroma < 0.1 || apart.min(1. - apart) < 30. / 360.)
+    }
+
     /// The text caret: the accent when it shows on the page, else ink.
     pub fn caret(&self) -> Hsla {
         if contrast(self.accent, self.bg) >= MARK {

@@ -279,13 +279,28 @@ fn a_blue_accent_gives_the_edited_mark_its_shape(cx: &mut TestAppContext) {
         })
     };
     let _red = with(0xe0383eff);
-    let (_view, cx) = setup(
+    let (view, cx) = setup(
         cx,
         "blyg-url = https://blyg.example.com\ntheme = light\n",
         None,
     );
     frame(cx);
+    // A published post, edited since.
+    let id = blyg_core::LocalId("01J9PX1".into());
+    view.update_in(cx, |v, window, cx| {
+        v.open(&id, window, cx);
+        v.editor.update(cx, |s, cx| s.focus(window, cx));
+    });
+    cx.run_until_parked();
+    cx.simulate_input("So ");
+    crate::test_wait::settle(cx);
+    let edited = view.read_with(cx, |v, _| {
+        let item = v.backend.item(&id).expect("held");
+        crate::vm::has_unpublished_edits(&item)
+    });
+    assert!(edited);
     let shape = crate::ax_marks::DotShape::Centre.selector();
+    frame(cx);
     assert!(cx.debug_bounds(shape).is_none(), "red: the plain dot");
     let _blue = with(0x007affff);
     cx.update(|_, cx| cx.set_global(Changed));

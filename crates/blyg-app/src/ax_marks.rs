@@ -16,6 +16,7 @@
 use blyg_core::Status;
 use gpui_kit::SharedString;
 
+use crate::theme::Palette;
 use crate::vm::SyncDot;
 
 /// A reading row never read (the Reader's accent bar, the Stream's dot).
@@ -121,9 +122,11 @@ pub fn sync_shape(dot: SyncDot) -> DotShape {
 /// An unread reading row's mark under Differentiate Without Colour (HIG
 /// 03:M-D, `color.md § Inclusive color`): a filled dot for unread, a ring
 /// with a dot for edited since you read it, so the two are told apart by
-/// shape. `None` with the setting off: the theme's own marker.
-pub fn unread_shape(edited: bool) -> Option<DotShape> {
-    if !crate::a11y_display::differentiate_without_color() {
+/// shape. They take the shapes too where the window's palette `p` has an
+/// accent that would draw unread like edited (`Palette::marks_alike`,
+/// 03:M-H). Otherwise `None`: the theme's own marker.
+pub fn unread_shape(edited: bool, p: &Palette) -> Option<DotShape> {
+    if !crate::a11y_display::differentiate_without_color() && !p.marks_alike() {
         return None;
     }
     Some(if edited {

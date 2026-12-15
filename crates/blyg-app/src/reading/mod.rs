@@ -1619,10 +1619,11 @@ impl MainView {
     }
 
     /// An unread row's mark, or (`edited`) one edited since you read it:
-    /// under Differentiate Without Colour each its own shape
-    /// (`ax_marks::unread_shape`), else the theme's marker or a dot.
+    /// under Differentiate Without Colour, or an accent like the edited
+    /// colour, each its own shape (`ax_marks::unread_shape`), else the
+    /// theme's marker or a dot.
     pub(crate) fn read_marker(&self, color: Hsla, edited: bool) -> AnyElement {
-        if let Some(shape) = crate::ax_marks::unread_shape(edited) {
+        if let Some(shape) = crate::ax_marks::unread_shape(edited, &self.palette) {
             return crate::app::focus::dot_shape(shape, color).into_any_element();
         }
         crate::ornament::marker(
