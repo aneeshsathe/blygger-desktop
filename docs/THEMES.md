@@ -258,6 +258,15 @@ text there wouldn't read on it (a dark selected row in a light theme), the tab
 gets a faint wash of ink and the quote box a tint of the page instead. A
 `color-quote-bg` you set is kept as you wrote it.
 
+Text you set no colour for is another colour by default: the sidebar's text
+and accent are the page's, the selected row's text is the sidebar's, and a
+toast's is the page's ground. In a theme of your own, Burrow darkens or
+lightens that default until it reads where it's drawn, so a dark `color-side`
+or `color-sel` in a light theme needs no text colours of its own. A
+`color-side-ink`, `color-sel-ink` or `color-toast-ink` you set is kept. The
+"unpublished edits" mark and the accent in the selected row are adjusted the
+same way, whoever set them.
+
 ### Inactive windows
 
 A window that isn't in front (the main window, About and the capture panel)

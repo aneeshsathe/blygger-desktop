@@ -152,6 +152,14 @@ pub fn contrast(a: Hsla, b: Hsla) -> f32 {
     (hi + 0.05) / (lo + 0.05)
 }
 
+/// `c` as it lies on `ground`: itself when opaque, else laid over it.
+fn laid(c: Hsla, ground: Hsla) -> Hsla {
+    if c.a >= 1.0 {
+        return c;
+    }
+    mix(ground, Hsla { a: 1.0, ..c }, c.a)
+}
+
 /// How deep a wash of its ink a dark bar's active button is, at most.
 const BAR_WASH: f32 = 0.16;
 
@@ -261,13 +269,42 @@ impl Palette {
             accent: self.side_accent,
             accented: self.side_accented,
             line: self.side_line,
+            edited: self.edited_on(self.side),
             ..*self
+        }
+    }
+
+    /// The edited mark's colour on `ground`: in a user's theme, where the
+    /// sidebar or its selected row may be nothing like the page it was
+    /// chosen for, made to show there.
+    fn edited_on(&self, ground: Hsla) -> Hsla {
+        if self.user {
+            crate::theme_ext::readable(self.edited, ground, crate::theme_ext::MARK)
+        } else {
+            self.edited
         }
     }
 
     /// The palette inside the selected row.
     pub fn on_sel(&self) -> Palette {
         let side = self.on_side();
+        if self.user && !self.increased {
+            // Measured as the row lies on the sidebar, and the accent (a
+            // search match, a published chip) made to read there.
+            let row = laid(self.sel, self.side);
+            let shows = [self.accent, side.accent]
+                .into_iter()
+                .find(|a| contrast(*a, row) >= crate::theme_ext::MARK)
+                .unwrap_or(side.accent);
+            return Palette {
+                bg: row,
+                ink: self.sel_ink,
+                muted: self.sel_muted,
+                accent: crate::theme_ext::readable(shows, row, self.text_min()),
+                edited: self.edited_on(row),
+                ..side
+            };
+        }
         Palette {
             bg: self.sel,
             ink: self.sel_ink,
@@ -286,6 +323,7 @@ impl Palette {
                     .find(|a| contrast(*a, self.sel) >= self.text_min())
                     .unwrap_or(self.sel_ink)
             },
+            edited: self.edited_on(self.sel),
             ..side
         }
     }
@@ -385,8 +423,7 @@ impl Palette {
     /// Whether `sel`, as it lies on the title bar, leaves the bar's text
     /// unreadable or (a translucent one) doesn't show there.
     fn sel_hides_bar(&self) -> bool {
-        let solid = Hsla { a: 1.0, ..self.sel };
-        let ground = mix(self.bar, solid, self.sel.a);
+        let ground = laid(self.sel, self.bar);
         let min = self.text_min();
         let reads = |c: &Hsla| contrast(*c, ground) >= min;
         contrast(ground, self.bar) < 1.15 || ![self.ink, self.bar_ink].iter().all(reads)
@@ -744,16 +781,20 @@ impl Palette {
     /// the page: those that depend on muted (`panel`, `page_sel`) only take
     /// the theme's own colour when muted already reads there.
     ///
-    /// A quote box the files set no colour for (`derived_quote`) is `sel` by
-    /// default. Where the page's ink doesn't read there (a dark selected row
-    /// in a light theme) it is a tint of the page toward `sel` instead, as
-    /// [`Palette::page_sel`] is. One a file sets is kept.
-    fn with_readable_muted(mut self, derived_quote: bool) -> Palette {
+    /// Colours no file sets (`derived`) are another's by default, and are
+    /// held where that one wasn't chosen for the ground they are drawn on: a
+    /// quote box is `sel`, and where the page's ink doesn't read there (a
+    /// dark selected row in a light theme) a tint of the page toward `sel`
+    /// instead, as [`Palette::page_sel`] is; the sidebar's text and accent
+    /// are the page's, the selected row's text the sidebar's, and a toast's
+    /// the page's ground, each made to read on its own. One a file sets is
+    /// kept.
+    fn with_readable_muted(mut self, derived: impl Fn(&str) -> bool) -> Palette {
         use crate::theme_ext::{TEXT, readable};
         self.user = true;
         let reads = |g: Hsla| contrast(self.ink, g) >= TEXT;
-        let sel = Hsla { a: 1.0, ..self.sel };
-        if derived_quote && reads(self.bg) && !reads(mix(self.bg, sel, self.sel.a)) {
+        if derived("quote-bg") && reads(self.bg) && !reads(laid(self.sel, self.bg)) {
+            let sel = Hsla { a: 1.0, ..self.sel };
             let most = if self.dark { 14 } else { 10 };
             self.quote_bg = (1..=most)
                 .rev()
@@ -761,15 +802,31 @@ impl Palette {
                 .find(|g| reads(*g))
                 .unwrap_or(self.bg);
         }
-        let page_wins = |c: Hsla, page: Hsla, grounds: &[Hsla]| {
-            let mut c = readable(c, page, TEXT);
-            for g in grounds {
-                let moved = readable(c, *g, TEXT);
-                if contrast(moved, page) >= TEXT {
-                    c = moved;
-                }
+        // Toward the end (black or white) that reads better on the page, so
+        // a mid-tone wash, which the other end may suit better, doesn't send
+        // it where the page would refuse it.
+        let end_for = |page: Hsla| {
+            let (white, black) = (gpui_kit::white(), gpui_kit::black());
+            if contrast(white, page) >= contrast(black, page) {
+                white
+            } else {
+                black
             }
-            c
+        };
+        let page_wins = |c: Hsla, page: Hsla, grounds: &[Hsla]| {
+            let end = end_for(page);
+            grounds.iter().fold(readable(c, page, TEXT), |c, g| {
+                (0..=40)
+                    .map(|i| {
+                        if i == 0 {
+                            c
+                        } else {
+                            mix(c, end, i as f32 / 40.)
+                        }
+                    })
+                    .find(|m| contrast(*m, *g) >= TEXT && contrast(*m, page) >= TEXT)
+                    .unwrap_or(c)
+            })
         };
         self.bar_ink = readable(self.bar_ink, self.bar, TEXT);
         // And on the active button, whose faintest ground is a wash of the
@@ -797,13 +854,44 @@ impl Palette {
             self.hover(),
         ];
         self.muted = page_wins(self.muted, self.bg, &grounds);
+        // A sidebar of the page's own colour takes its text as it is.
+        if self.side != self.bg {
+            if derived("side-accent") {
+                self.side_accent = readable(self.side_accent, self.side, TEXT);
+            }
+            if derived("side-ink") {
+                self.side_ink = readable(self.side_ink, self.side, TEXT);
+                // Until it settles: a hovered row is a tint toward this ink.
+                for _ in 0..12 {
+                    let (side, before) = (self.on_side(), self.side_ink);
+                    let grounds = [side.hover(), side.focus_wash()];
+                    self.side_ink = page_wins(self.side_ink, self.side, &grounds);
+                    if self.side_ink == before {
+                        // A wash of a mid-tone sidebar on which nothing the
+                        // sidebar takes reads: as near to it as there is.
+                        let faint = |g: &Hsla| contrast(before, *g) < TEXT;
+                        if grounds.iter().any(faint) {
+                            self.side_ink = end_for(self.side);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
         let side = self.on_side();
         self.side_muted = page_wins(
             self.side_muted,
             self.side,
             &[side.hover(), side.focus_wash()],
         );
-        self.sel_muted = readable(self.sel_muted, self.sel, TEXT);
+        let row = laid(self.sel, self.side);
+        self.sel_muted = readable(self.sel_muted, row, TEXT);
+        if derived("sel-ink") {
+            self.sel_ink = readable(self.sel_ink, row, TEXT);
+        }
+        if derived("toast-ink") {
+            self.toast_ink = readable(self.toast_ink, laid(self.toast, self.bg), TEXT);
+        }
         self
     }
 
@@ -935,14 +1023,14 @@ impl Theme {
         }
     }
 
-    /// A theme of the user's own has its secondary text, and a quote box it
-    /// sets no colour for, made to read; the built-ins are tuned.
+    /// A theme of the user's own has its secondary text, and what it leaves
+    /// to a default, made to read; the built-ins are tuned.
     fn tuned(r: &Resolved) -> Palette {
         let p = Palette::from_resolved(r);
         if r.builtin {
             p
         } else {
-            p.with_readable_muted(r.is_derived("quote-bg"))
+            p.with_readable_muted(|name| r.is_derived(name))
         }
     }
 
