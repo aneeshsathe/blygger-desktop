@@ -612,7 +612,7 @@ impl MainView {
                         .px(px(4.))
                         .rounded(px(4.))
                         .cursor_pointer()
-                        .hover(|s| s.bg(p.sel))
+                        .hover(|s| s.bg(p.hover()))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.lineage_strip_open(en.clone(), window, cx)
                         }))

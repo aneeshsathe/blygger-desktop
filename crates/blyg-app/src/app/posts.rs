@@ -31,6 +31,9 @@ mod hig_restoration_tests;
 #[cfg(test)]
 #[path = "hig_hit_states_tests.rs"]
 mod hig_hit_states_tests;
+#[cfg(test)]
+#[path = "hig_selected_row_tests.rs"]
+mod hig_selected_row_tests;
 
 impl MainView {
     pub(super) fn requery(&mut self, window: &mut Window, cx: &mut Context<Self>) {

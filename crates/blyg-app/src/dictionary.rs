@@ -505,6 +505,7 @@ impl MainView {
         }
         for (i, w) in words.iter().enumerate() {
             let selected = i == s.sel;
+            let r = p.in_row(selected);
             list = list.child(
                 crate::a11y::row(
                     crate::a11y::keyed("dictionary.word", w.clone()),
@@ -513,6 +514,7 @@ impl MainView {
                 )
                 .in_set(i, n)
                 .keyboard_cursor(selected)
+                .debug_selector(move || format!("dictionary-word-{i}"))
                 .flex()
                 .items_center()
                 .px(px(8.))
@@ -523,7 +525,7 @@ impl MainView {
                     div()
                         .flex_1()
                         .ui_text(TextSize::Body)
-                        .text_color(if selected { p.sel_ink } else { p.ink })
+                        .text_color(r.ink)
                         .child(w.clone()),
                 )
                 .when(writable, |row| {
@@ -534,7 +536,7 @@ impl MainView {
                         )
                         .px(px(6.))
                         .cursor_pointer()
-                        .text_color(if selected { p.sel_muted } else { p.muted })
+                        .text_color(r.muted)
                         .child("×")
                         .on_click(cx.listener(
                             move |this, _, window, cx| this.dictionary_remove(i, window, cx),

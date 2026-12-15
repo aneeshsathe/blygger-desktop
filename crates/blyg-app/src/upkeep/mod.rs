@@ -211,9 +211,20 @@ impl MainView {
         label: impl Into<SharedString>,
         enabled: bool,
     ) -> Stateful<Div> {
+        self.upkeep_chip_in(&self.palette, d, label, enabled)
+    }
+
+    /// [`Self::upkeep_chip_style`] in a row that may be the selected one,
+    /// with that row's palette (`Palette::in_row`).
+    pub(crate) fn upkeep_chip_in(
+        &self,
+        p: &crate::theme::Palette,
+        d: Stateful<Div>,
+        label: impl Into<SharedString>,
+        enabled: bool,
+    ) -> Stateful<Div> {
         use crate::a11y::A11y as _;
-        let p = self.palette;
-        crate::theme_ext::chip(d, &self.theme, false)
+        crate::theme_ext::chip_in(d, &self.theme, p, false)
             .ax_disabled(!enabled)
             .flex_none()
             .px(px(8.))
