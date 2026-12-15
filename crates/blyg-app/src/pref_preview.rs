@@ -1,8 +1,8 @@
 //! --- preview --- Try a theme, a font or a size before keeping it
 //! (docs/SPEC.md § Themes and fonts: trying before keeping).
 //!
-//! Moving through the THEME, WRITING FONT, INTERFACE FONT and SIZE options in
-//! Settings (arrow keys, or resting the pointer on a chip) and through the
+//! Moving through the THEME, WRITING FONT, INTERFACE FONT and the two
+//! SIZE options in Settings (arrow keys, or resting the pointer on a chip) and through the
 //! command palette's theme and font rows applies the option to the whole
 //! window at once, **without writing the config file**. ⏎ (or a click) keeps
 //! it and writes the key, as before; esc, moving back, or leaving Settings or
@@ -24,6 +24,7 @@
 //! `// --- preview ---`.
 
 use super::*;
+use crate::type_scale::UiScale;
 
 /// How long the pointer rests on a chip before the window takes it on, and
 /// how long after it leaves before the kept value comes back: sweeping
@@ -43,6 +44,8 @@ pub(crate) enum Pick {
     UiFont(&'static str),
     /// `font-size`.
     Size(f32),
+    /// `ui-text-size`.
+    UiSize(UiScale),
     /// A Background rule (Settings › BACKGROUND): never tried, only
     /// turned off or on with space or ⏎ (`save_background_rule`).
     Rule(&'static str),
@@ -72,6 +75,7 @@ impl Pick {
             Pick::Size(s) => {
                 p.font_size = s.clamp(prefs::MIN_SIZE, prefs::MAX_SIZE);
             }
+            Pick::UiSize(s) => p.ui_scale = *s,
             Pick::Rule(_) | Pick::CountRead(_) => {}
         }
     }
@@ -92,6 +96,7 @@ impl Pick {
                 p.ui_font_set = kept.ui_font_set;
             }
             Pick::Size(_) => p.font_size = kept.font_size,
+            Pick::UiSize(_) => p.ui_scale = kept.ui_scale,
             Pick::Rule(_) | Pick::CountRead(_) => {}
         }
     }
@@ -116,7 +121,7 @@ pub(crate) struct Active {
 }
 
 /// The rows of Settings that take ⇥ and the arrow keys, in the page's
-/// order. The first four preview; READ MARKS' choices (lower on the page,
+/// order. The first five preview; READ MARKS' choices (lower on the page,
 /// when the blyg offers the setting) are saved and BACKGROUND's rules (when
 /// it offers any) turned off and on, with space or ⏎.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,20 +129,39 @@ pub(crate) enum Row {
     WritingFont,
     UiFont,
     Size,
+    UiSize,
     Theme,
     CountRead,
     Background,
 }
 
 impl Row {
-    pub const ALL: [Row; 6] = [
+    pub const ALL: [Row; 7] = [
         Row::WritingFont,
         Row::UiFont,
         Row::Size,
+        Row::UiSize,
         Row::Theme,
         Row::CountRead,
         Row::Background,
     ];
+}
+
+/// Where INTERFACE SIZE is in the window. Choosing a size grows what stands
+/// over the row, and the row is to stay where the pointer is.
+#[derive(Clone, Copy, Default)]
+struct SizeRow {
+    /// Its top as last drawn, or as it was when the size changed.
+    top: Pixels,
+    /// How many more frames may scroll it back there: one does, unless the
+    /// page has to grow first.
+    holding: u8,
+}
+
+/// Another frame, for what this one's layout changed. (GPUI drops a
+/// `refresh` asked for while it draws.)
+fn draw_again(window: &Window, cx: &mut App) {
+    window.defer(cx, |window, _| window.refresh());
 }
 
 #[derive(Default)]
@@ -155,6 +179,7 @@ pub(crate) struct State {
     /// Scroll the BACKGROUND rule under the cursor into view at the next
     /// frame (it sits below the fold).
     pub reveal: std::rc::Rc<std::cell::Cell<bool>>,
+    size_row: std::rc::Rc<std::cell::Cell<SizeRow>>,
 }
 
 impl State {
@@ -208,7 +233,7 @@ pub fn theme_options(dark: bool, cx: &App) -> Vec<Pick> {
     out
 }
 
-/// A row's options (`Size` has none: it steps).
+/// A row's options (the sizes have none: they step).
 pub fn options(row: Row, dark: bool, cx: &App) -> Vec<Pick> {
     match row {
         Row::WritingFont => prefs::WRITING_FONTS
@@ -220,12 +245,12 @@ pub fn options(row: Row, dark: bool, cx: &App) -> Vec<Pick> {
             .map(|f| Pick::UiFont(f.label))
             .collect(),
         Row::Theme => theme_options(dark, cx),
-        // Steps (Size), or the blyg's rules (`MainView::background_rule_picks`).
+        // Steps (the sizes), or the blyg's rules (`MainView::background_rule_picks`).
         Row::CountRead => blyg_core::mark_read::MarkRead::ALL
             .into_iter()
             .map(Pick::CountRead)
             .collect(),
-        Row::Size | Row::Background => Vec::new(),
+        Row::Size | Row::UiSize | Row::Background => Vec::new(),
     }
 }
 
@@ -344,6 +369,25 @@ impl MainView {
         }
     }
 
+    /// Hook (`apply_prefs`, a config reload): what is kept changed, maybe not
+    /// by the keyboard cursor's row, whose ⏎ would keep what isn't shown.
+    pub(crate) fn preview_cursor_to_kept(&mut self) {
+        if let Some((row, _)) = self.preview.cursor
+            && !matches!(row, Row::Background | Row::CountRead)
+        {
+            self.preview.cursor = Some((row, self.kept_pick(row)));
+        }
+    }
+
+    /// Hook (`looks_init`): the window has closed, with a preview up. What
+    /// outlives it (About, quick capture) goes back to the kept prefs.
+    pub(crate) fn preview_released(&mut self, cx: &mut App) {
+        if let Some(a) = self.preview.active.take() {
+            crate::capture::prefs_changed(&a.committed, cx);
+            crate::about::scale_changed(a.committed.ui_scale, cx);
+        }
+    }
+
     /// Keep `pick` (⏎, a click): apply it and write its key.
     pub(crate) fn commit_pick(&mut self, pick: Pick, window: &mut Window, cx: &mut Context<Self>) {
         self.drop_preview_overlay();
@@ -394,6 +438,7 @@ impl MainView {
         self.preview.cursor = None;
         self.preview.hover = None;
         self.preview.hover_gen += 1;
+        self.preview.size_row.take();
         self.preview.dark_slot = dark_slot_in_effect(os_dark(window), self.committed_prefs(), cx);
     }
 
@@ -404,6 +449,7 @@ impl MainView {
             Row::WritingFont => Pick::WritingFont(p.writing().label),
             Row::UiFont => Pick::UiFont(p.ui().label),
             Row::Size => Pick::Size(p.font_size),
+            Row::UiSize => Pick::UiSize(p.ui_scale),
             Row::Theme if self.preview.dark_slot => Pick::Theme {
                 dark: true,
                 id: p.theme_dark.clone(),
@@ -421,8 +467,60 @@ impl MainView {
         }
     }
 
-    /// The chip under Settings' keyboard cursor, below the fold (READ
-    /// MARKS, BACKGROUND): `selector` names it for tests, and the page
+    /// Hook (`apply_prefs_live`): the interface's size changed. While its row
+    /// is on screen and has the keys (a click gives it them) it stays where
+    /// it is.
+    pub(crate) fn hold_size_row(&self) {
+        let open = self.sheet.is::<super::SettingsSheet>();
+        if open && matches!(self.preview.cursor, Some((Row::UiSize, _))) {
+            let mut at = self.preview.size_row.get();
+            at.holding = 3;
+            self.preview.size_row.set(at);
+        }
+    }
+
+    /// INTERFACE SIZE's row, held where it was when the size changed
+    /// (`hold_size_row`), and then wholly in view.
+    pub(crate) fn held_size_row(&self, row: impl IntoElement) -> Div {
+        let state = self.preview.size_row.clone();
+        let sheet = self.sheet.get::<super::SettingsSheet>();
+        let scroll = sheet.map(|s| s.scroll.clone());
+        div()
+            .w_full()
+            .on_children_prepainted(move |b, window, cx| {
+                let (Some(b), Some(scroll)) = (b.first(), scroll.as_ref()) else {
+                    return;
+                };
+                let mut at = state.get();
+                if at.holding == 0 {
+                    at.top = b.top();
+                    state.set(at);
+                    return;
+                }
+                let view = scroll.bounds();
+                let lowest = (view.bottom() - b.size.height).max(view.top());
+                let dy = at.top.clamp(view.top(), lowest) - b.top();
+                if dy.abs() > px(0.5) {
+                    let off = scroll.offset();
+                    scroll.set_offset(point(off.x, off.y + dy));
+                    at.holding -= 1;
+                } else {
+                    at.holding = 0;
+                }
+                state.set(at);
+                draw_again(window, cx);
+            })
+            .child(row)
+    }
+
+    /// Whether `row` can be out of view when the keys reach it: the lower
+    /// rows are, and with larger text any row can be.
+    pub(crate) fn row_needs_reveal(&self, row: Row) -> bool {
+        matches!(row, Row::Background | Row::CountRead) || self.prefs.ui_scale.is_large()
+    }
+
+    /// What is under Settings' keyboard cursor, where that can be out of
+    /// view (`row_needs_reveal`): `selector` names it for tests, and the page
     /// scrolls to it after ⇥ or an arrow (`State::reveal`).
     pub(crate) fn settings_focused_chip(
         &self,
@@ -437,7 +535,7 @@ impl MainView {
         div()
             .flex_none()
             .debug_selector(move || selector.into())
-            .on_children_prepainted(move |b, window, _| {
+            .on_children_prepainted(move |b, window, cx| {
                 let (Some(b), Some(scroll)) = (b.first(), scroll.as_ref()) else {
                     return;
                 };
@@ -455,7 +553,7 @@ impl MainView {
                     return;
                 };
                 scroll.set_offset(point(off.x, off.y + dy));
-                window.refresh();
+                draw_again(window, cx);
             })
             .child(chip)
             .into_any_element()
@@ -501,9 +599,10 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.preview.cursor = None; // the size row isn't held: ⇥ scrolls
         self.end_preview_from(Origin::Settings, window, cx);
         self.preview.cursor = row.map(|r| (r, self.kept_pick(r)));
-        if matches!(row, Some(Row::Background | Row::CountRead)) {
+        if row.is_some_and(|r| self.row_needs_reveal(r)) {
             self.preview.reveal.set(true);
         } else if row.is_some()
             // The appearance rows sit at the top of the page.
@@ -578,6 +677,16 @@ impl MainView {
                         let s = if back { s - 1.0 } else { s + 1.0 };
                         Some(Pick::Size(s.clamp(prefs::MIN_SIZE, prefs::MAX_SIZE)))
                     }
+                    // Not round from 200% to 100%.
+                    (Row::UiSize, Pick::UiSize(s)) => {
+                        let kept = self.committed_prefs().ui_scale;
+                        let all = UiScale::offered(kept).into_iter();
+                        let next = match back {
+                            true => all.rev().find(|n| n < s),
+                            false => all.into_iter().find(|n| n > s),
+                        };
+                        Some(Pick::UiSize(next.unwrap_or(*s)))
+                    }
                     _ => step(
                         &options(row, self.preview.dark_slot, cx),
                         &pick,
@@ -587,6 +696,8 @@ impl MainView {
                 if let Some(next) = next {
                     self.preview.cursor = Some((row, next.clone()));
                     self.preview_pick(next, Origin::Settings, window, cx);
+                    let held = row == Row::UiSize;
+                    self.preview.reveal.set(!held && self.row_needs_reveal(row));
                 }
                 cx.notify();
                 true
@@ -632,7 +743,9 @@ impl MainView {
     /// The pointer entered (`true`) or left a chip that previews. After
     /// [`HOVER_DWELL`] with no other move, the window takes the chip on, or
     /// (left, and on no other chip) goes back to the keyboard cursor's
-    /// option, else the kept value.
+    /// option, else the kept value. While a size is being tried it does
+    /// nothing: in its place the page would reflow, and the chip leave the
+    /// pointer.
     pub(crate) fn settings_hover(
         &mut self,
         pick: Pick,
@@ -640,6 +753,9 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if matches!(pick, Pick::UiSize(_)) {
+            return; // the page would grow under the pointer
+        }
         if hovered {
             self.preview.hover = Some(pick);
         } else if self.preview.hover.as_ref() == Some(&pick) {
@@ -652,7 +768,8 @@ impl MainView {
         cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(HOVER_DWELL).await;
             let _ = this.update_in(cx, |v, window, cx| {
-                if v.preview.hover_gen != gen_ || !v.sheet.is::<super::SettingsSheet>() {
+                let sizing = matches!(v.preview.trying(), Some(Pick::Size(_) | Pick::UiSize(_)));
+                if v.preview.hover_gen != gen_ || sizing || !v.sheet.is::<super::SettingsSheet>() {
                     return;
                 }
                 let want = v

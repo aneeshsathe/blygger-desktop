@@ -49,6 +49,7 @@ impl MainView {
             )
             .child(
                 div()
+                    .debug_selector(|| "omnibar-text".into())
                     .flex_1()
                     .font_family(ui_font.clone())
                     .ui_text_pt(size - 1.)

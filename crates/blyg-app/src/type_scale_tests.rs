@@ -72,33 +72,26 @@ fn a_scale_is_between_100_and_200_percent() {
         (0., 100),
         (99.9, 100),
         (112.4, 112),
+        (110.4, 110), // a whole percent: its chip is 110%'s
         (125., 125),
         (200., 200),
         (1000., 200),
         (f32::INFINITY, 200),
     ] {
         assert_eq!(percent(given).percent(), kept, "{given}");
+        assert_eq!(percent(given), percent(f32::from(kept)), "{given}");
     }
 }
 
 #[test]
-fn a_step_goes_to_the_next_size_up_or_down_and_stops_at_the_ends() {
-    let walk = |from: f32, up: bool| {
-        let mut at = percent(from);
-        let mut seen = vec![at.percent()];
-        while at.step(up) != at {
-            at = at.step(up);
-            seen.push(at.percent());
-        }
-        seen
+fn settings_offers_the_steps_and_the_kept_size_in_order() {
+    let offered = |kept: f32| -> Vec<u16> {
+        let all = UiScale::offered(percent(kept)).into_iter();
+        all.map(UiScale::percent).collect()
     };
-    assert_eq!(walk(100., true), UiScale::STEPS);
-    let mut down = UiScale::STEPS.to_vec();
-    down.reverse();
-    assert_eq!(walk(200., false), down);
-    // A size the config gives between two steps.
-    assert_eq!(percent(130.).step(true).percent(), 150);
-    assert_eq!(percent(130.).step(false).percent(), 125);
+    assert_eq!(offered(100.), UiScale::STEPS);
+    assert_eq!(offered(200.), UiScale::STEPS);
+    assert_eq!(offered(130.), [100, 110, 125, 130, 150, 175, 200]);
 }
 
 /// The size for arithmetic (`px`) and the size the window resolves (`rems`)
@@ -128,7 +121,7 @@ fn a_grown_box_keeps_its_padding() {
 }
 
 #[test]
-fn the_config_doesnt_set_the_scale_yet() {
+fn the_interface_opens_at_100_percent() {
     assert_eq!(Prefs::default().ui_scale, UiScale::DEFAULT);
 }
 

@@ -28,7 +28,7 @@ name. Each row shows its key, so it's also a way to learn them. ⏎ runs a row,
 shows it on the whole window at once; ⏎ keeps it, esc puts yours back.
 
 **In Settings** (⌘,), ⇥ and ⇧⇥ move between Writing font, Interface font,
-Size and Theme, and the arrow keys try each option on the whole window. ⏎ or
+Writing size, Interface size and Theme, and the arrow keys try each option on the whole window. ⏎ or
 Space keeps it; esc puts yours back (a second esc leaves the row, a third
 closes Settings). Focus mode (⌥⌘F) is Ctrl+Shift+F on
 Windows, because Ctrl+Alt is AltGr there.

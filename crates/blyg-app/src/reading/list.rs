@@ -51,6 +51,20 @@ pub fn reading_hint(stream: bool, picked: usize, unread: usize, found: Option<us
     }
 }
 
+/// Scrolls down, its clip reaching over the pane's room for the focus ring
+/// as its row's did: in a narrow pane a button can need it.
+fn scrolls_with_ring(d: Stateful<Div>) -> Stateful<Div> {
+    d.overflow_y_scroll()
+        .mr(px(-crate::a11y::RING_W))
+        .pr(px(crate::a11y::RING_W))
+}
+
+/// What stands over or under an open post: where the post would have no
+/// room (`post_room`), it gives way, and scrolls.
+fn beside_post(id: &'static str) -> Stateful<Div> {
+    scrolls_with_ring(div().id(id).flex().flex_col().flex_shrink(1.))
+}
+
 impl MainView {
     /// Every reading row, in display order (a search doesn't change these).
     #[cfg(test)]
@@ -1299,19 +1313,26 @@ impl MainView {
                 ))
                 .into_any_element();
         };
+        // The pane's scrollers are this post's: the next starts at its top.
+        let post = format!("{}/{}", o.key.0, o.key.1);
         // --- reader view --- the author's own page takes the reading pane:
         // the browser pane's chrome (with Burrow reader | Author's site), the
         // page to the foot of the pane, and the action row.
         if self.site_view_shown() {
             return div()
-                .id("reading-detail")
+                .id(crate::a11y::keyed("reading-detail", post.clone()))
                 .flex_1()
                 .min_w_0()
                 .min_h_0()
                 .flex()
                 .flex_col()
+                .overflow_y_scroll()
                 .child(self.render_site_pane(o, cx))
-                .child(self.render_post_actions(o, cx))
+                .child(
+                    beside_post("reading-below")
+                        .min_h(len(40.))
+                        .child(self.render_post_actions(o, cx)),
+                )
                 .into_any_element();
         }
         let item = &o.item;
@@ -1413,14 +1434,15 @@ impl MainView {
                     })
                     .into_any_element(),
             });
+        let notes_max = self.studio.reader.notes_max();
         let notes = div()
             .id("reading-notes")
             .px(px(32.))
             .flex_none()
             .overflow_y_scroll()
-            .when(diffing, |d| d.flex_1().min_h_0())
+            .when(diffing, |d| d.flex_1().min_h(len(60.)))
             // Room for the body: a long diff scrolls here instead.
-            .when(!diffing, |d| d.max_h(relative(0.45)))
+            .when_some(notes_max.filter(|_| !diffing), |d, h| d.max_h(h))
             .children(self.render_peek_note(o, cx)) // --- browse ---
             .children(self.render_in_response(item, true, cx)) // --- in response to ---
             .children(self.render_reading_copies(item)) // --- syndication ---
@@ -1469,6 +1491,22 @@ impl MainView {
                 ))
             });
 
+        // --- background --- a thread's parts, listed (studio 0.64).
+        let parts = self.render_burst_parts(item, true, cx);
+        let parts = parts.map(|e| div().px(px(32.)).pt(px(8.)).flex_none().child(e));
+        // --- responses --- a list, never a count.
+        let responses = self.render_responses(&item.origin, &item.remote_id, &o.responses, cx);
+        let beside: Vec<AnyElement> = (parts.map(IntoElement::into_any_element).into_iter())
+            .chain(responses)
+            .collect();
+        // The actions stay in reach under them, where there is room.
+        let stands = self.actions_have_room(!beside.is_empty());
+        let actions = self.render_post_actions(o, cx);
+        let (outside, inside) = match stands {
+            true => (Some(actions), None),
+            false => (None, Some(actions)),
+        };
+
         // The body: the post as its blyg published it, in the WebView.
         let body = if self.studio.reader.active() {
             self.reader_pane(&p, cx)
@@ -1480,38 +1518,44 @@ impl MainView {
         };
 
         div()
-            .id("reading-detail")
+            .id(crate::a11y::keyed("reading-detail", post))
+            .debug_selector(|| "reading-post-pane".into())
             .flex_1()
             .min_w_0()
             .min_h_0()
             .flex()
             .flex_col()
             // What is over and under the post can be taller than a low
-            // window's pane: it scrolls, and stays off the bar below. (Its
-            // clip reaches over the pane's room for the ring, as its row
-            // did: in a pane this narrow a button can need it.)
-            .overflow_y_scroll()
-            .mr(px(-crate::a11y::RING_W))
-            .pr(px(crate::a11y::RING_W))
-            .pt(px(14.))
-            // --- browse --- ‹ back, the breadcrumb, history.
+            // window's pane, or one of larger text: each scrolls, so the
+            // post keeps its room between them (`post_room`). In the lowest
+            // windows the pane scrolls too, and stays off the bar below.
+            .map(scrolls_with_ring)
+            .child(self.reader_pane_probe(cx))
             .child(
-                div()
-                    .px(px(32.))
-                    .flex_none()
-                    .child(self.render_trail_bar(cx)),
+                beside_post("reading-above")
+                    .when(diffing, |d| d.flex_1())
+                    .min_h(len(48.))
+                    .pt(px(super::ABOVE_POST))
+                    // --- browse --- ‹ back, the breadcrumb, history.
+                    .child(
+                        div()
+                            .px(px(32.))
+                            .flex_none()
+                            .child(self.render_trail_bar(cx)),
+                    )
+                    .child(div().px(px(32.)).flex_none().child(header))
+                    .child(notes),
             )
-            .child(div().px(px(32.)).flex_none().child(header))
-            .child(notes)
             .child(body)
-            // --- background --- a thread's parts, listed (studio 0.64).
-            .children(
-                self.render_burst_parts(item, true, cx)
-                    .map(|e| div().px(px(32.)).pt(px(8.)).flex_none().child(e)),
-            )
-            // --- responses --- a list, never a count.
-            .children(self.render_responses(&item.origin, &item.remote_id, &o.responses, cx))
-            .child(self.render_post_actions(o, cx))
+            .when(!beside.is_empty() || !stands, |d| {
+                d.child(
+                    beside_post("reading-below")
+                        .min_h(len(40.))
+                        .children(beside)
+                        .children(inside),
+                )
+            })
+            .children(outside)
             .into_any_element()
     }
 
@@ -1554,6 +1598,9 @@ impl MainView {
                 .into_any_element()
         });
         div()
+            .debug_selector(|| "reading-actions".into())
+            .relative()
+            .child(self.post_actions_probe(cx))
             .flex_none()
             .px(px(32.))
             .pt(px(10.))

@@ -160,7 +160,7 @@ pub const UI_FONTS: &[FontChoice] = &[
 
 pub const DEFAULT_SIZE: f32 = 19.0;
 pub const MIN_SIZE: f32 = 12.0;
-pub const MAX_SIZE: f32 = 32.0;
+pub const MAX_SIZE: f32 = 38.0;
 pub const DEFAULT_HOTKEY: &str = "ctrl+alt+b";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -176,8 +176,8 @@ pub struct Prefs {
     pub theme_writing: Option<FontChoice>,
     pub theme_ui: Option<FontChoice>,
     pub font_size: f32,
-    /// How much larger than designed the interface's text is (HIG 01:A17).
-    /// No config key sets it yet ([`ui_scale`]).
+    /// How much larger than designed the interface's text is (HIG 01:A17):
+    /// `ui-text-size`.
     pub ui_scale: crate::type_scale::UiScale,
     /// `theme`: `system`, `light`, `dark`, or a theme's name.
     pub theme: String,
@@ -236,14 +236,12 @@ fn lang_of(v: Option<&str>) -> String {
 }
 // --- end lang ---
 
-/// The interface's text size: 100%, until the config has a key for it. A
-/// debug build takes `BLYGGER_UI_SCALE` (percent), to look at another.
-fn ui_scale() -> crate::type_scale::UiScale {
-    use crate::type_scale::UiScale;
+/// The interface's text size: the config's, unless a debug build has
+/// `BLYGGER_UI_SCALE` (percent), to look at another.
+fn ui_scale(c: &Config) -> crate::type_scale::UiScale {
     let asked = crate::dev_flags::get().ui_scale;
-    asked
-        .filter(|_| cfg!(debug_assertions))
-        .map_or(UiScale::DEFAULT, UiScale::from_percent)
+    let asked = asked.filter(|_| cfg!(debug_assertions));
+    crate::type_scale::UiScale::from_percent(asked.unwrap_or_else(|| c.ui_text_size()))
 }
 
 impl Default for Prefs {
@@ -286,7 +284,7 @@ impl Prefs {
             theme_writing: None,
             theme_ui: None,
             font_size: clamp_size(c.font_size()),
-            ui_scale: ui_scale(),
+            ui_scale: ui_scale(c),
             theme: c.theme().to_string(),
             theme_dark: c.theme_dark().map(str::to_string),
             accent: c.color_accent(),
@@ -327,6 +325,12 @@ impl Prefs {
             out.push((
                 "font-size",
                 Change::Set(blyg_core::config::parse::fmt_num(self.font_size)),
+            ));
+        }
+        if self.ui_scale != old.ui_scale {
+            out.push((
+                "ui-text-size",
+                Change::Set(self.ui_scale.percent().to_string()),
             ));
         }
         if self.theme != old.theme {

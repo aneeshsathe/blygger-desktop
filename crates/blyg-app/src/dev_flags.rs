@@ -48,7 +48,7 @@ pub struct DevFlags {
     /// launch as that version.
     pub version_as: Option<String>,
     /// `BLYGGER_UI_SCALE=<percent>` (debug builds): the interface's text
-    /// size for this run, 100 to 200, until the config has a key for it
+    /// size for this run, 100 to 200, over the config's `ui-text-size`
     /// (HIG 01:A17).
     pub ui_scale: Option<f32>,
     /// `BLYGGER_TEST_SPELLING=windows|mac`: the platform whose wording the

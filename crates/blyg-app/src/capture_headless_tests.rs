@@ -22,3 +22,8 @@ pub(crate) fn init_without_hotkey(backend: Arc<dyn Backend>, prefs: &Prefs, cx: 
         opening: None,
     });
 }
+
+/// The interface's size a panel opened now would have, in percent.
+pub(crate) fn next_ui_size(cx: &App) -> u16 {
+    cx.global::<CaptureGlobal>().prefs.ui_scale.percent()
+}

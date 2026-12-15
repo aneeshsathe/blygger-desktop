@@ -712,8 +712,8 @@ fn tab_reaches_read_marks_and_space_or_enter_saves(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(fake(), cx);
     settings(&view, cx);
     assert_eq!(fake.reader_mark_read(), Some(MarkRead::Seen));
-    // WRITING FONT, INTERFACE FONT, SIZE, THEME, then READ MARKS.
-    for _ in 0..5 {
+    // WRITING and INTERFACE FONT, then SIZE, THEME, READ MARKS.
+    for _ in 0..6 {
         cx.simulate_keystrokes("tab");
     }
     settle(cx);

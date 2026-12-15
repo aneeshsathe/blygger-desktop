@@ -635,8 +635,8 @@ fn background_rule_chips_take_tab_space_and_enter(cx: &mut TestAppContext) {
     crate::test_wait::until(cx, "Settings to read READ MARKS", |cx| {
         view.read_with(cx, |v, _| v.reading.count_read.setting.is_some())
     });
-    // WRITING FONT, INTERFACE FONT, SIZE, THEME, READ MARKS, then BACKGROUND.
-    for _ in 0..6 {
+    // WRITING and INTERFACE FONT, then SIZE, THEME, READ MARKS, BACKGROUND.
+    for _ in 0..7 {
         keys(cx, "tab");
     }
     frame(cx);

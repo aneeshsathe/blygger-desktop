@@ -145,6 +145,7 @@ macOS doesn't support Dynamic Type. Sources: Apple Developer Forums threads 8188
 engineer's accepted answer gives no API) and 771719 (macOS 15), and Apple's support page on changing the text size of
 listed apps. No `NSApplication` or public `UserDefaults` key was found. So A17 takes the fallback: a Settings › Appearance
 "Interface text size" control, with ⌘= kept for the writing text. Re-check with each macOS release.
+Built: `ui-text-size` (percent), Settings › INTERFACE SIZE; SIZE is now WRITING SIZE and goes to 38 px.
 
 ### Blocked or later
 | Task | What | Days | Depends |

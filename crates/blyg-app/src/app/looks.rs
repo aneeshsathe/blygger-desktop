@@ -57,6 +57,7 @@ impl MainView {
                             p.ui_font_set = self.prefs.ui_font_set;
                         }
                         "font-size" => p.font_size = self.prefs.font_size,
+                        "ui-text-size" => p.ui_scale = self.prefs.ui_scale,
                         "theme" => p.theme = self.prefs.theme.clone(),
                         "theme-dark" => p.theme_dark = self.prefs.theme_dark.clone(),
                         "layout" => p.layout = self.prefs.layout,
@@ -135,8 +136,10 @@ impl MainView {
         let fresh = crate::settings::prefs(cx);
         let hotkey_changed = fresh.hotkey != self.prefs.hotkey;
         self.config.persisted = fresh.clone();
-        self.preview.active = None; // --- preview --- the file wins
+        // --- preview --- the file wins
+        self.preview.active = None;
         self.prefs = fresh;
+        self.preview_cursor_to_kept();
         let mut msg = "Config reloaded".to_string();
         if hotkey_changed && let Err(e) = crate::capture::set_hotkey(&self.prefs.hotkey, cx) {
             msg = format!("Config reloaded, but the hotkey didn't change: {e}");
@@ -180,6 +183,7 @@ impl MainView {
     /// Apply `prefs` to the UI and write the changed keys to the config file.
     pub(super) fn apply_prefs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.drop_preview_overlay(); // --- preview ---
+        self.preview_cursor_to_kept();
         self.apply_prefs_live(window, cx);
         self.save_prefs(cx);
     }
@@ -188,6 +192,7 @@ impl MainView {
         self.apply_theme(window, cx);
         if crate::type_scale::apply(self.prefs.ui_scale, window) {
             self.reading.remeasure();
+            self.hold_size_row();
             self.centre_traffic_lights(window);
         }
         crate::capture::prefs_changed(&self.prefs, cx);
@@ -200,6 +205,7 @@ impl MainView {
         crate::type_scale::apply(self.prefs.ui_scale, window);
         self.centre_traffic_lights(window);
         self.watch_config(window, cx);
+        cx.on_release(|this, cx| this.preview_released(cx)).detach();
     }
 
     /// The window opens with them where the title bar is at 100%.
@@ -208,8 +214,8 @@ impl MainView {
         _window.set_traffic_light_position(super::bars::traffic_lights(self.prefs.ui_scale));
     }
 
-    /// The interface's text size, as a change of the setting will set it.
-    /// Tests only, until the config has a key for it (HIG 01:A17).
+    /// The interface's text size, as a change of the setting sets it, for
+    /// tests of the layout (nothing is kept).
     #[cfg(test)]
     pub(crate) fn set_ui_scale(
         &mut self,

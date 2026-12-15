@@ -108,8 +108,8 @@ fn settings_arrows_try_themes_and_enter_keeps_one(cx: &mut TestAppContext) {
     let (view, cx) = setup(cx, "theme = light\n");
     open_settings(cx);
     let before = config_text(cx);
-    // ⇥ walks the rows: writing font, interface font, size, theme.
-    for _ in 0..4 {
+    // ⇥ walks the rows: writing font, interface font, their sizes, theme.
+    for _ in 0..5 {
         keys(cx, "tab");
     }
     view.read_with(cx, |v, _| {
@@ -219,7 +219,9 @@ fn fonts_and_size_are_tried_and_put_back_on_leaving(cx: &mut TestAppContext) {
     assert_eq!(config_text(cx), before);
     // ⏎ on a tried size keeps it.
     open_settings(cx);
-    // ⇧⇥ from nothing: BACKGROUND's rules, READ MARKS, THEME, then SIZE.
+    // ⇧⇥ from nothing: BACKGROUND's rules, READ MARKS, THEME, INTERFACE
+    // SIZE, then WRITING SIZE.
+    keys(cx, "shift-tab");
     keys(cx, "shift-tab");
     keys(cx, "shift-tab");
     keys(cx, "shift-tab");
@@ -358,7 +360,7 @@ fn the_dark_slot_tries_and_writes_theme_dark(cx: &mut TestAppContext) {
     cx.simulate_click(slot.center(), Modifiers::none());
     frame(cx);
     view.read_with(cx, |v, _| assert!(v.preview.dark_slot));
-    for _ in 0..4 {
+    for _ in 0..5 {
         keys(cx, "tab");
     }
     view.read_with(cx, |v, _| {
@@ -412,7 +414,7 @@ fn the_dark_slot_tries_and_writes_theme_dark(cx: &mut TestAppContext) {
 fn a_kept_change_elsewhere_never_writes_what_is_being_tried(cx: &mut TestAppContext) {
     let (view, cx) = setup(cx, "theme = light\n");
     open_settings(cx);
-    for _ in 0..4 {
+    for _ in 0..5 {
         keys(cx, "tab");
     }
     keys(cx, "right");
@@ -427,4 +429,401 @@ fn a_kept_change_elsewhere_never_writes_what_is_being_tried(cx: &mut TestAppCont
         assert_eq!(v.prefs.theme, "light");
         assert!(v.preview.active.is_none());
     });
+}
+
+/// The interface's size as `view` draws it, as it is kept, and as its window
+/// has it, in percent.
+fn ui_size(view: &Entity<MainView>, cx: &mut VisualTestContext) -> [u16; 3] {
+    let (shown, kept) = view.read_with(cx, |v, _| {
+        (
+            v.prefs.ui_scale.percent(),
+            v.committed_prefs().ui_scale.percent(),
+        )
+    });
+    let window = cx.update(|w, _| crate::type_scale::UiScale::of(w).percent());
+    [shown, kept, window]
+}
+
+/// INTERFACE SIZE: the arrows try a step on every open window and write
+/// nothing, esc puts yours back, ⏎ and a click keep one.
+#[gpui_kit::test]
+fn the_interface_size_is_tried_on_every_window_and_kept(cx: &mut TestAppContext) {
+    let (view, cx) = setup(cx, "");
+    cx.update(|_, cx| crate::about::open(cx));
+    cx.run_until_parked();
+    let main = cx.update(|w, _| w.window_handle());
+    let windows = cx.update(|_, cx| cx.windows());
+    let about = *windows.iter().find(|w| **w != main).expect("About");
+    let in_about = |cx: &mut VisualTestContext| {
+        about
+            .update(cx, |_, w, _| crate::type_scale::UiScale::of(w).percent())
+            .expect("About is open")
+    };
+    cx.update(|window, _| window.activate_window());
+    open_settings(cx);
+    let before = config_text(cx);
+    for _ in 0..4 {
+        keys(cx, "tab");
+    }
+    assert_eq!(ui_size(&view, cx), [100; 3]);
+    let bar = |cx: &mut VisualTestContext| settled_bounds(cx, "titlebar").size.height;
+    let low = bar(cx);
+    keys(cx, "right");
+    keys(cx, "right");
+    assert_eq!(ui_size(&view, cx), [125, 100, 125], "tried");
+    assert_eq!(in_about(cx), 125);
+    assert!(bar(cx) > low, "on the whole window");
+    assert_eq!(config_text(cx), before, "trying writes nothing");
+    keys(cx, "escape");
+    assert_eq!(ui_size(&view, cx), [100; 3], "esc puts yours back");
+    assert_eq!((in_about(cx), bar(cx)), (100, low));
+
+    // Up to 200%, and no further. The row stays in view as the page grows.
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(900.), gpui_kit::px(700.)));
+    for _ in 0..7 {
+        keys(cx, "right");
+        assert_size_row_in_view(cx);
+    }
+    assert_eq!(ui_size(&view, cx), [200, 100, 200]);
+    keys(cx, "enter");
+    assert_eq!(ui_size(&view, cx), [200; 3], "⏎ keeps it");
+    assert!(config_text(cx).contains("ui-text-size = 200\n"));
+    // (The writing size is another setting, untouched.)
+    assert!(!config_text(cx).contains("font-size"));
+    click_size(cx, "usz-175");
+    assert_eq!(ui_size(&view, cx), [175; 3], "a click keeps one");
+    let text = config_text(cx);
+    assert!(text.contains("ui-text-size = 175\n"), "{text}");
+
+    // The next launch opens with it.
+    let next = ConfigStore::in_memory(&text);
+    assert_eq!(Prefs::from_config(next.config()).ui_scale.percent(), 175);
+}
+
+const SIZE_ROW: &str = "settings-row-INTERFACE SIZE";
+
+/// A real click where the size's chip is drawn.
+fn click_size(cx: &mut VisualTestContext, chip: &'static str) {
+    let at = settled_bounds(cx, chip).center();
+    cx.simulate_mouse_move(at, None, Modifiers::none());
+    cx.simulate_click(at, Modifiers::none());
+    frame(cx);
+}
+
+/// INTERFACE SIZE is wholly in the page's view; its top, and whether it
+/// rests on an edge of that view or the page is at an end.
+fn assert_size_row_in_view(cx: &mut VisualTestContext) -> (gpui_kit::Pixels, bool) {
+    let px = gpui_kit::px;
+    let row = settled_bounds(cx, SIZE_ROW);
+    let view = settled_bounds(cx, "settings-scroll");
+    let page = settled_bounds(cx, "settings-content");
+    assert!(
+        row.top() >= view.top() - px(1.) && row.bottom() <= view.bottom() + px(1.),
+        "{row:?} isn't wholly in {view:?}"
+    );
+    let near = |a: gpui_kit::Pixels, b: gpui_kit::Pixels| (a - b).abs() <= px(1.);
+    let clamped = near(row.top(), view.top())
+        || near(row.bottom(), view.bottom())
+        || near(page.top(), view.top())
+        || page.bottom() <= view.bottom() + px(1.);
+    (row.top(), clamped)
+}
+
+/// The sizes are chips, and the row stays where it is in the window as the
+/// page grows around it: − and + ran away from the pointer (25 to 39 pt a
+/// step) and, at 150%, under the window's foot.
+#[gpui_kit::test]
+fn the_interface_size_row_stays_under_the_pointer(cx: &mut TestAppContext) {
+    let least = crate::window_frame::MIN_SIZE;
+    for (w, h) in [(1100., 800.), (900., 700.), least] {
+        let (view, cx) = setup(cx, "");
+        cx.simulate_resize(gpui_kit::size(gpui_kit::px(w), gpui_kit::px(h)));
+        open_settings(cx);
+        scroll_into_view(cx, SIZE_ROW);
+        let (mut top, _) = assert_size_row_in_view(cx);
+        let mut held = |cx: &mut VisualTestContext, what: &str| {
+            let (now, clamped) = assert_size_row_in_view(cx);
+            assert!(
+                clamped || (now - top).abs() <= gpui_kit::px(2.),
+                "{w}x{h}, {what}: the row went from {top:?} to {now:?}"
+            );
+            top = now;
+        };
+        for (chip, percent) in [("usz-200", 200), ("usz-100", 100), ("usz-125", 125)] {
+            click_size(cx, chip);
+            assert_eq!(ui_size(&view, cx), [percent; 3], "{w}x{h}, {chip}");
+            held(cx, chip);
+        }
+        // An arrow's try and esc, the same.
+        keys(cx, "right");
+        assert_eq!(ui_size(&view, cx), [150, 125, 150]);
+        held(cx, "right");
+        keys(cx, "right");
+        held(cx, "right");
+        keys(cx, "escape");
+        assert_eq!(ui_size(&view, cx), [125; 3]);
+        held(cx, "escape");
+    }
+}
+
+/// Resting on a size tries nothing; a size the config has between two steps
+/// has a chip of its own while it is the kept one, and the keys stop at it.
+#[gpui_kit::test]
+fn a_size_between_steps_has_its_chip_while_it_is_kept(cx: &mut TestAppContext) {
+    let (view, cx) = setup(cx, "ui-text-size = 130\n");
+    open_settings(cx);
+    let chips = ["usz-100", "usz-110", "usz-125", "usz-130", "usz-150"];
+    let at = chips.map(|c| settled_bounds(cx, c).origin);
+    assert!(at.is_sorted_by_key(|p| (p.y, p.x)), "in order: {at:?}");
+    let rest = settled_bounds(cx, "usz-150").center();
+    cx.simulate_mouse_move(rest, None, Modifiers::none());
+    cx.executor()
+        .advance_clock(super::pref_preview::HOVER_DWELL * 3);
+    frame(cx);
+    assert_eq!(ui_size(&view, cx), [130; 3], "resting tries nothing");
+    for _ in 0..4 {
+        keys(cx, "tab");
+    }
+    for (key, percent) in [("left", 125), ("right", 130), ("right", 150)] {
+        keys(cx, key);
+        assert_eq!(ui_size(&view, cx)[0], percent, "{key}");
+    }
+    keys(cx, "enter");
+    frame(cx);
+    assert!(cx.debug_bounds("usz-130").is_none(), "no longer kept");
+}
+
+/// With larger text a row can be below the fold: the keys bring the chip
+/// they reach into view.
+#[gpui_kit::test]
+fn larger_text_keeps_the_chip_under_the_keys_in_view(cx: &mut TestAppContext) {
+    let (_view, cx) = setup(cx, "ui-text-size = 200\ntheme = light\n");
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(900.), gpui_kit::px(700.)));
+    open_settings(cx);
+    for _ in 0..5 {
+        keys(cx, "tab");
+    }
+    let chip = settled_bounds(cx, "th-light");
+    let view = settled_bounds(cx, "settings-scroll");
+    assert!(
+        chip.top() >= view.top() && chip.bottom() <= view.bottom(),
+        "{chip:?} in {view:?}"
+    );
+}
+
+/// ⌘+, ⌘− and ⌘0 are the writing size's alone.
+#[gpui_kit::test]
+fn the_size_keys_leave_the_interface_alone(cx: &mut TestAppContext) {
+    let (view, cx) = setup(cx, "ui-text-size = 150\n");
+    assert_eq!(ui_size(&view, cx), [150; 3], "the window opens with it");
+    for (key, size) in [
+        ("cmd-=", 20.),
+        ("cmd--", 19.),
+        ("cmd-=", 20.),
+        ("cmd-0", 19.),
+    ] {
+        keys(cx, key);
+        assert_eq!(view.read_with(cx, |v, _| v.prefs.font_size), size, "{key}");
+        assert_eq!(ui_size(&view, cx), [150; 3], "{key}");
+    }
+}
+
+/// A config file read again sets it at once; a value that can't be is said
+/// and held to the nearest that can.
+#[gpui_kit::test]
+fn a_bad_interface_size_is_held_to_one_that_works(cx: &mut TestAppContext) {
+    for (value, percent, says) in [
+        ("125", 125, false),
+        ("130", 130, false), // not a step of Settings', and fine
+        ("500", 200, true),
+        ("20", 100, true),
+        ("-3", 100, true),
+        ("NaN", 100, true),
+        ("inf", 100, true),
+        ("huge", 100, true),
+    ] {
+        let store = ConfigStore::in_memory(&format!("ui-text-size = {value}\n"));
+        let scale = Prefs::from_config(store.config()).ui_scale;
+        assert_eq!(scale.percent(), percent, "{value}");
+        let (view, cx) = setup(cx, &format!("ui-text-size = {value}\n"));
+        assert_eq!(ui_size(&view, cx), [percent; 3], "{value}");
+        let said = view.read_with(cx, |v, _| !v.config.problems.is_empty());
+        assert_eq!(said, says, "{value}");
+    }
+}
+
+/// Tab to INTERFACE SIZE, and → to try 110%.
+fn try_a_size(cx: &mut VisualTestContext) {
+    for _ in 0..4 {
+        keys(cx, "tab");
+    }
+    keys(cx, "right");
+}
+
+/// Resting on a theme or a font while a size is being tried leaves the size:
+/// the page would reflow, the chip leave the pointer, and the two previews
+/// take turns at the dwell's pace.
+#[gpui_kit::test]
+fn resting_on_a_chip_leaves_the_size_being_tried(cx: &mut TestAppContext) {
+    let (view, cx) = setup(cx, "theme = light\n");
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1100.), gpui_kit::px(800.)));
+    open_settings(cx);
+    try_a_size(cx);
+    keys(cx, "right");
+    assert_eq!(ui_size(&view, cx), [125, 100, 125]);
+    let chips = [Pick::UiFont("Menlo"), Pick::WritingFont("Charter")];
+    for (chip, sel) in chips.iter().zip(["uf3", "wf3"]) {
+        let at = settled_bounds(cx, sel);
+        cx.simulate_mouse_move(at.center(), None, Modifiers::none());
+        for _ in 0..6 {
+            dwell(cx);
+            assert_eq!(ui_size(&view, cx), [125, 100, 125], "{chip:?}");
+            assert_eq!(settled_bounds(cx, sel), at, "{chip:?} moved");
+        }
+    }
+    // A chip rested on just before the key doesn't come after it.
+    keys(cx, "escape");
+    let at = settled_bounds(cx, "uf3").center();
+    cx.simulate_mouse_move(at, None, Modifiers::none());
+    keys(cx, "right");
+    dwell(cx);
+    assert_eq!(ui_size(&view, cx), [110, 100, 110]);
+}
+
+/// Scrolls Settings down by `by`.
+fn wheel(cx: &mut VisualTestContext, by: f32) {
+    let at = settled_bounds(cx, "settings-scroll").center();
+    cx.simulate_event(gpui_kit::ScrollEvent {
+        position: at,
+        delta: gpui_kit::ScrollDelta::Pixels(gpui_kit::point(gpui_kit::px(0.), gpui_kit::px(-by))),
+        ..Default::default()
+    });
+    cx.run_until_parked();
+}
+
+/// The row is put back by the size's change alone: nothing else has to draw
+/// the window again.
+#[gpui_kit::test]
+fn the_size_row_settles_by_itself(cx: &mut TestAppContext) {
+    let (_view, cx) = setup(cx, "");
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1100.), gpui_kit::px(800.)));
+    open_settings(cx);
+    let top = settled_bounds(cx, SIZE_ROW).top();
+    let at = settled_bounds(cx, "usz-200").center();
+    cx.simulate_click(at, Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(cx.debug_bounds(SIZE_ROW).expect("the row").top(), top);
+}
+
+/// The row is held for the size's change only: the next scroll is yours.
+#[gpui_kit::test]
+fn a_chosen_size_leaves_the_page_free_to_scroll(cx: &mut TestAppContext) {
+    let (_view, cx) = setup(cx, "");
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1100.), gpui_kit::px(800.)));
+    open_settings(cx);
+    click_size(cx, "usz-125");
+    let before = settled_bounds(cx, SIZE_ROW).top();
+    wheel(cx, 60.);
+    let after = settled_bounds(cx, SIZE_ROW).top();
+    assert_eq!(after, before - gpui_kit::px(60.));
+}
+
+/// Settings closed while a size was being tried, or the size changed with it
+/// closed: it opens at its top.
+#[gpui_kit::test]
+fn settings_opens_at_its_top_after_a_size_was_tried(cx: &mut TestAppContext) {
+    let (view, cx) = setup(cx, "");
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(900.), gpui_kit::px(700.)));
+    let at_top = |cx: &mut VisualTestContext| {
+        let page = settled_bounds(cx, "settings-content").top();
+        assert_eq!(page, settled_bounds(cx, "settings-scroll").top());
+    };
+    // With the page scrolled, the row is higher than it opens.
+    let try_scrolled = |cx: &mut VisualTestContext| {
+        wheel(cx, 200.);
+        click_size(cx, "usz-110");
+        keys(cx, "right");
+        assert_eq!(ui_size(&view, cx), [125, 110, 125]);
+        keys(cx, "cmd-,");
+        assert!(cx.debug_bounds("settings-scroll").is_none(), "closed");
+        assert_eq!(ui_size(&view, cx), [110; 3]);
+    };
+    open_settings(cx);
+    at_top(cx);
+    try_scrolled(cx);
+    open_settings(cx);
+    at_top(cx);
+    // The config's size changes while it is closed.
+    try_scrolled(cx);
+    for size in ["200", "100"] {
+        reload_with(&view, &format!("ui-text-size = {size}\n"), cx);
+    }
+    open_settings(cx);
+    at_top(cx);
+}
+
+/// The config file says `extra` now, and is read again.
+fn reload_with(view: &Entity<MainView>, extra: &str, cx: &mut VisualTestContext) {
+    let store = ConfigStore::in_memory(&format!("{CONNECTED}{extra}"));
+    view.update_in(cx, |v, window, cx| {
+        cx.global_mut::<crate::settings::AppConfig>().store = store;
+        v.reload_config_now(window, cx);
+    });
+    frame(cx);
+}
+
+/// What the keys would keep is what is shown: after the config is read
+/// again, or another setting is kept, the cursor is on the kept option.
+#[gpui_kit::test]
+fn enter_never_keeps_a_size_that_is_no_longer_shown(cx: &mut TestAppContext) {
+    let (view, cx) = setup(cx, "");
+    open_settings(cx);
+    try_a_size(cx);
+    reload_with(&view, "ui-text-size = 150\n", cx);
+    assert_eq!(ui_size(&view, cx), [150; 3]);
+    keys(cx, "enter");
+    assert_eq!(ui_size(&view, cx), [150; 3], "after a reload");
+    keys(cx, "right");
+    assert_eq!(ui_size(&view, cx), [175, 150, 175]);
+    keys(cx, "cmd-=");
+    assert_eq!(ui_size(&view, cx), [150; 3]);
+    keys(cx, "enter");
+    assert_eq!(ui_size(&view, cx), [150; 3], "after ⌘+");
+}
+
+/// The window closed while a size was being tried: About and the capture
+/// panel, which outlive it, go back to the kept one.
+#[gpui_kit::test]
+fn a_window_that_closes_takes_its_preview_along(cx: &mut TestAppContext) {
+    let (view, vcx) = setup(cx, "");
+    vcx.update(|_, cx| {
+        let backend: Arc<dyn Backend> = Arc::new(FakeBackend::with_timing(Timing::instant()));
+        let prefs = crate::settings::prefs(cx);
+        crate::capture::headless_tests::init_without_hotkey(backend, &prefs, cx);
+        crate::about::open(cx);
+    });
+    vcx.run_until_parked();
+    let main = vcx.update(|w, _| w.window_handle());
+    let windows = vcx.update(|_, cx| cx.windows());
+    let about = *windows.iter().find(|w| **w != main).expect("About");
+    vcx.update(|window, _| window.activate_window());
+    open_settings(vcx);
+    try_a_size(vcx);
+    let sizes = |cx: &mut VisualTestContext| {
+        let size = |_, w: &mut gpui_kit::Window, _: &mut gpui_kit::App| {
+            crate::type_scale::UiScale::of(w).percent()
+        };
+        let about = about.update(cx, size).expect("About is open");
+        (
+            about,
+            cx.cx
+                .update(|cx| crate::capture::headless_tests::next_ui_size(cx)),
+        )
+    };
+    assert_eq!(sizes(vcx), (110, 110), "tried");
+    vcx.update(|window, _| window.remove_window());
+    drop(view);
+    vcx.cx.update(|_| {}); // GPUI lets go of it as an update ends
+    vcx.run_until_parked();
+    assert_eq!(sizes(vcx), (100, 100));
 }

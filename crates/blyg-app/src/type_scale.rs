@@ -13,7 +13,7 @@
 //! Every view sizes its text here: clippy refuses GPUI's `.text_size(…)`
 //! anywhere else (`clippy.toml`), so no text goes below [`FLOOR_PT`].
 //! [`apply`] gives each window the prefs' scale as it opens and when they
-//! change; the config has no key for it yet, so it is always 100%.
+//! change: `ui-text-size`, Settings › INTERFACE SIZE.
 
 use gpui_kit::{AbsoluteLength, Pixels, Rems, Styled, Window, phi, px, rems};
 
@@ -91,15 +91,15 @@ pub struct UiScale(f32);
 impl UiScale {
     pub(crate) const DEFAULT: Self = Self(1.);
 
-    /// The sizes Settings steps through, in percent.
+    /// The sizes Settings offers, in percent.
     pub(crate) const STEPS: &[u16] = &[100, 110, 125, 150, 175, 200];
 
-    /// `p` percent, held between 100 and 200 (a NaN is 100).
+    /// `p` percent, to a whole one, held between 100 and 200 (a NaN is 100).
     pub(crate) fn from_percent(p: f32) -> Self {
         if p.is_nan() {
             return Self::DEFAULT;
         }
-        Self(p.clamp(100., 200.) / 100.)
+        Self(p.round().clamp(100., 200.) / 100.)
     }
 
     /// The percentage to show, rounded.
@@ -121,15 +121,16 @@ impl UiScale {
         self > Self::DEFAULT
     }
 
-    /// The next of [`Self::STEPS`] up or down; itself at the end.
-    pub(crate) fn step(self, up: bool) -> Self {
-        let at = self.percent();
-        let next = if up {
-            Self::STEPS.iter().find(|s| **s > at)
-        } else {
-            Self::STEPS.iter().rev().find(|s| **s < at)
-        };
-        next.map_or(self, |s| Self::from_percent(f32::from(*s)))
+    /// The sizes Settings offers, smallest first: [`Self::STEPS`], and the
+    /// `kept` one where the config file has another.
+    pub(crate) fn offered(kept: Self) -> Vec<Self> {
+        let steps = Self::STEPS.iter();
+        let mut all: Vec<_> = steps.map(|s| Self::from_percent(f32::from(*s))).collect();
+        if !all.contains(&kept) {
+            let at = all.iter().filter(|s| **s < kept).count();
+            all.insert(at, kept);
+        }
+        all
     }
 }
 

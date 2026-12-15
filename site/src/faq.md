@@ -158,6 +158,14 @@ Copy; Burrow never keeps it. Your blyg shows client access to its own sign-in
 only, so if Burrow signs in with the browser or a token it asks for the
 studio password once, and keeps that sign-in in memory until it quits.
 
+### How do I make the interface's text larger?
+
+**Settings (⌘,) › Interface size** takes the toolbar, lists, sheets and
+Settings from 100% up to 200%. Writing size, just above it, is the text of
+the posts themselves. The Mac's own **System Settings › Accessibility ›
+Display › Text size** reaches only the Apple apps it lists: macOS doesn't
+tell other apps what it's set to, so Burrow has its own setting.
+
 ### Can I bring my feeds from another reader?
 
 Yes. **Blyg › Import Subscriptions from OPML…** (or **Import OPML…** on the

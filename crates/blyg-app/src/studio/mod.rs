@@ -27,6 +27,9 @@ pub mod webview;
 mod ui_tests;
 
 #[cfg(test)]
+#[path = "reader_room_tests.rs"]
+mod reader_room_tests;
+#[cfg(test)]
 #[path = "reader_tests.rs"]
 mod reader_tests;
 
@@ -144,25 +147,25 @@ struct Slot {
     /// view is cut off there (hidden if nothing is left), since a native
     /// view would cover the pane's GPUI chrome.
     clip_right: Option<Pixels>,
+    /// How much of its pane is scrolled away above it.
+    cut_top: Pixels,
 }
 
 impl Slot {
-    fn place(&mut self, bounds: Bounds<Pixels>) {
+    /// `shown`: what the window clips its pane to.
+    fn place(&mut self, bounds: Bounds<Pixels>, shown: Bounds<Pixels>) {
         let Some(s) = self.surface.as_mut() else {
             return;
         };
-        // --- browser ---
-        let mut bounds = bounds;
-        if let Some(edge) = self.clip_right {
-            bounds.size.width = bounds.size.width.min(edge - bounds.origin.x);
-            if bounds.size.width < px(40.) {
-                if self.visible {
-                    s.set_visible(false);
-                    self.visible = false;
-                }
-                return;
+        let top = bounds.origin.y;
+        let Some(bounds) = webview::room(bounds, shown, self.clip_right) else {
+            if self.visible {
+                s.set_visible(false);
+                self.visible = false;
             }
-        }
+            return;
+        };
+        self.cut_top = bounds.origin.y - top;
         if self.frame != Some(bounds) {
             s.set_frame(bounds);
             self.frame = Some(bounds);
@@ -1064,7 +1067,10 @@ impl MainView {
         let slot = self.studio.slot.clone();
         let page = canvas(
             |bounds, _, _| bounds,
-            move |_, bounds, _, _| slot.borrow_mut().place(bounds),
+            move |_, bounds, window, _| {
+                slot.borrow_mut()
+                    .place(bounds, window.content_mask().bounds)
+            },
         );
         // --- studio 0.71 --- under the page, what its generated text read
         // (the studio's TK panel lists it; the page itself never shows it).

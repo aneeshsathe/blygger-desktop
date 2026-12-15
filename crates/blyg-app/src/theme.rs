@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use blyg_core::config::theme::{
     AccentChoice, Border, Family, Ornament, Registry, Resolved, Rgba as CoreRgba, Slot,
 };
-use gpui_kit::{App, Global, Hsla, Rgba, Styled, WindowAppearance, rgba};
+use gpui_kit::{App, Global, Hsla, Rgba, Styled, WindowAppearance, px, rgba};
 
 use crate::prefs::{FontChoice, Prefs};
 use crate::system_accent::SystemAccent;
@@ -1431,20 +1431,23 @@ pub fn reader_look() -> u64 {
     h.finish()
 }
 
+/// How thick a [`Rule`] is.
+pub const RULE_W: f32 = 1.;
+
 /// A divider: one hairline in the theme's divider colour. Every pane edge
 /// goes through these, so a theme recolours them all in one place.
 pub trait Rule: Styled + Sized {
     fn rule_b(self, p: &Palette) -> Self {
-        self.border_b_1().border_color(p.divider)
+        self.border_b(px(RULE_W)).border_color(p.divider)
     }
     fn rule_t(self, p: &Palette) -> Self {
-        self.border_t_1().border_color(p.divider)
+        self.border_t(px(RULE_W)).border_color(p.divider)
     }
     fn rule_l(self, p: &Palette) -> Self {
-        self.border_l_1().border_color(p.divider)
+        self.border_l(px(RULE_W)).border_color(p.divider)
     }
     fn rule_r(self, p: &Palette) -> Self {
-        self.border_r_1().border_color(p.divider)
+        self.border_r(px(RULE_W)).border_color(p.divider)
     }
 }
 

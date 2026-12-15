@@ -162,7 +162,7 @@ Every shortcut is listed in [Keyboard shortcuts](keys.md).
 
 Settings (⌘,) is a page that fills the window below the title bar (esc or ⌘,
 closes it) and covers the common options: the writing and interface fonts and
-size, theme, layout, the quick-capture hotkey, buttons, AI accounts, and the
+sizes, theme, layout, the quick-capture hotkey, buttons, AI accounts, and the
 tutorial (Help). Everything is also in the plain-text
 [config file](config.md), which Settings writes back to without touching your
 comments.
@@ -172,7 +172,11 @@ other themes, among them a pair that looks like the Mac's own apps (see
 [Themes](themes.md)), and switchable writing and interface fonts: Literata,
 Inter, Source Serif 4, iA Writer Quattro and ET Book are bundled, and system
 fonts such as New York, Charter, SF Pro and Menlo work too
-(`blygger +list-fonts` lists them). ⌘+ and ⌘− change the text size.
+(`blygger +list-fonts` lists them).
+
+There are two sizes. **Writing size** is the posts you write and read, and
+⌘+, ⌘− and ⌘0 change it from anywhere. **Interface size** is everything
+around them (the toolbar, lists, sheets and Settings), from 100% to 200%.
 
 You can try a font, size or theme before keeping it: rest the pointer on it,
 or move with ⇥ and the arrow keys, and the whole window and the Preview at

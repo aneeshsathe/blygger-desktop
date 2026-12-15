@@ -272,7 +272,7 @@ fn what_the_row_has_no_room_for_is_in_its_menu(cx: &mut TestAppContext) {
     let items = |cx: &mut VisualTestContext| -> Vec<String> {
         let ids = drawn(cx).into_iter().map(|t| t.id);
         let items = ids.filter_map(|id| Some(id.strip_prefix("more-tools.")?.to_string()));
-        items.filter(|i| i != "menu").collect()
+        items.filter(|i| i != "menu" && i != "blyg").collect()
     };
     assert_eq!(items(cx), Vec::<String>::new());
     press("tb-more", cx);
@@ -303,6 +303,132 @@ fn what_the_row_has_no_room_for_is_in_its_menu(cx: &mut TestAppContext) {
         b.any(|b| b.action == "ViewStudio" && b.active)
     });
     assert!(on, "Full Editor shows");
+}
+
+/// What an open menu of the title row says, from the top: each item's id,
+/// role and name.
+fn menu_says(start: &str, cx: &mut VisualTestContext) -> Vec<(String, Role)> {
+    let items = drawn(cx).into_iter().filter(|t| {
+        matches!(t.role, Role::MenuItem | Role::MenuItemRadio) && t.id.starts_with(start)
+    });
+    let mut items: Vec<_> = items.collect();
+    items.sort_by_key(|t| f32::from(t.at.top()) as i32);
+    items.into_iter().map(|t| (t.id, t.role)).collect()
+}
+
+/// The title names the active blyg and switches it. Where there is no room
+/// for it, the first of the row's menus that shows does, at its top.
+#[gpui_kit::test]
+fn the_hidden_titles_blyg_is_in_the_rows_menu(cx: &mut TestAppContext) {
+    let menus = [("tb-more", "more-tools."), ("view-menu", "views.")];
+    let cases = [(CONNECTED, MORE_AT), (CONNECTED, 200), (NO_BUTTONS, 200)];
+    for (config, percent) in cases {
+        let (view, cx) = main_with(config, cx);
+        lay_out(&view, MIN_SIZE.0, percent, cx);
+        assert!(cx.debug_bounds("blyg-switcher").is_none(), "{percent}%");
+        let shows = |(button, _): &(&'static str, _)| cx.debug_bounds(button).is_some();
+        let has = menus.iter().position(shows).expect("a menu");
+        // On a Mac the folded views make room for every tool. On Windows
+        // the Menu button takes it, and "»" still shows.
+        #[cfg(target_os = "macos")]
+        assert_eq!(has, usize::from(percent == 200), "{percent}%");
+        for (n, (button, start)) in menus.into_iter().enumerate() {
+            if cx.debug_bounds(button).is_none() {
+                continue;
+            }
+            press(button, cx);
+            let items = menu_says(start, cx);
+            let blyg = (format!("{start}blyg"), Role::MenuItem);
+            let found = items.iter().position(|i| *i == blyg);
+            let want = (n == has).then_some(0);
+            assert_eq!(found, want, "{percent}%, {button}: {items:?}");
+            if want.is_none() {
+                press(button, cx);
+                continue;
+            }
+            let tree = ax_tree(cx);
+            let names = ax_with_role(&tree, "MenuItem").into_iter();
+            let mut names = names.filter_map(|(_, n)| n["label"].as_str().map(str::to_string));
+            assert!(names.any(|l| l.contains("blyg.example.com")));
+            let item = format!("{start}blyg").leak();
+            let at = bounds(cx, item);
+            assert!(at.left() >= px(0.) && at.right() <= px(MIN_SIZE.0));
+            press(item, cx);
+            assert!(!menu_open(cx));
+            assert!(cx.debug_bounds("blyg-row-0").is_some(), "the switcher");
+            cx.simulate_keystrokes("escape");
+            settle(cx);
+        }
+    }
+}
+
+/// A long address is cut, and its key stays, in either platform's spelling.
+#[gpui_kit::test]
+fn a_long_address_keeps_the_rows_menu_in_the_window(cx: &mut TestAppContext) {
+    use crate::platform_text::{Platform, spelled_as};
+    let host = "a-very-long-name-for-a-blyg-that-goes-on-and-on-and-on.blyg.example.com";
+    let menus = [
+        (CONNECTED, MORE_AT, "tb-more", "more-tools.blyg"),
+        (NO_BUTTONS, 200, "view-menu", "views.blyg"),
+    ];
+    for p in [Platform::Mac, Platform::Windows] {
+        for (config, percent, button, item) in menus {
+            let config = config.replace("blyg.example.com", host);
+            let (view, cx) = main_with(&config, cx);
+            spelled_as(p, || {
+                lay_out(&view, MIN_SIZE.0, percent, cx);
+                press(button, cx);
+                let at = bounds(cx, item);
+                let words = bounds(cx, "title-menu-words");
+                let key = bounds(cx, "title-menu-key");
+                assert!(
+                    at.left() >= px(8.) && at.right() <= px(MIN_SIZE.0 - 8.),
+                    "{p:?}, {item}: {at:?}"
+                );
+                assert!(
+                    words.right() <= key.left() && key.right() <= at.right(),
+                    "{p:?}, {item}: {words:?}, {key:?} in {at:?}"
+                );
+            });
+        }
+    }
+}
+
+/// The search's text is a point under the writing size, and the bar holds a
+/// line of it at every size of both.
+#[gpui_kit::test]
+fn the_omnibar_holds_its_text_at_every_writing_size(cx: &mut TestAppContext) {
+    let (view, cx) = main(cx);
+    for writing in [12., 19., 28., 32., 38.] {
+        for percent in [100, 200] {
+            view.update(cx, |v, _| v.prefs.font_size = writing);
+            lay_out(&view, 1100., percent, cx);
+            let bar = bounds(cx, "omnibar");
+            let text = bounds(cx, "omnibar-text");
+            assert!(
+                text.top() >= bar.top() && text.bottom() <= bar.bottom(),
+                "{writing} px at {percent}%: {text:?} in {bar:?}"
+            );
+            if percent == 100 && writing <= 28. {
+                assert_eq!(bar.size.height, px(crate::app::bars::OMNI_H));
+            }
+        }
+    }
+}
+
+/// No blyg, nothing to name.
+#[gpui_kit::test]
+fn with_no_blyg_the_rows_menu_has_only_its_tools(cx: &mut TestAppContext) {
+    let (view, cx) = main(cx);
+    cx.update(|_, cx| {
+        let none = blyg_core::config::Change::Remove;
+        crate::settings::write(&[("blyg-url", none)], cx).expect("a config");
+    });
+    lay_out(&view, MIN_SIZE.0, MORE_AT, cx);
+    press("tb-more", cx);
+    let items = menu_says("more-tools.", cx);
+    assert!(!items.is_empty());
+    assert!(items.iter().all(|(id, _)| id != "more-tools.blyg"));
 }
 
 /// At the largest text the narrowest window has no room for the four views

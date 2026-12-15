@@ -481,6 +481,9 @@ pub enum RSheet {
     },
 }
 
+/// The space over an open post's header.
+pub(crate) const ABOVE_POST: f32 = 14.;
+
 pub struct State {
     pub view: View,
     pub focus: FocusHandle,
@@ -1180,7 +1183,7 @@ impl MainView {
             }))
         });
         let row = if self.views_fold(window) {
-            let button = self.render_views_button(cx);
+            let button = self.render_views_button(window, cx);
             crate::a11y::group("view.switcher", "Views").child(button)
         } else {
             crate::a11y::tab_list("view.switcher", "Views").children(tabs)

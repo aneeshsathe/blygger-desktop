@@ -573,6 +573,13 @@ impl Config {
             .unwrap_or(19.0)
     }
 
+    /// The interface's text size, in percent.
+    pub fn ui_text_size(&self) -> f32 {
+        self.get("ui-text-size")
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(100.0)
+    }
+
     pub fn capture_hotkey(&self) -> &str {
         self.get("capture-hotkey").unwrap_or("ctrl+alt+b")
     }
