@@ -477,8 +477,13 @@ fn unread_tabs_and_quotes(themes: &Themes) -> Vec<String> {
         let mut held = vec![
             ("the active tab's label", contrast(bar.ink, tab), 4.5),
             ("the blyg switcher", contrast(p.bar_ink, tab), 4.5),
-            ("the active tab's ground", contrast(tab, p.bar), 1.1),
         ];
+        // A wash of ink that shows (1.12:1) takes that much off the ink's own
+        // contrast, so page ink with no more than that to spare on a bar near
+        // white or black leaves no ground that does both. It keeps the text.
+        if contrast(bar.ink, p.bar) >= p.text_min() * 1.15 {
+            held.push(("the active tab's ground", contrast(tab, p.bar), 1.1));
+        }
         if !increase && contrast(p.ink, p.bg) >= 4.5 {
             let quote = contrast(p.ink, over(p.quote_bg, p.bg));
             held.push(("quote ink", quote, 4.5));
@@ -499,6 +504,15 @@ fn unread_tabs_and_quotes(themes: &Themes) -> Vec<String> {
 #[test]
 fn a_pale_selection_doesnt_hide_the_active_tab() {
     let text = "base = dark\ncolor-bg = #2d2705\ncolor-sel = #c8fd98\n";
+    let bad = unread_tabs_and_quotes(&user_themes(&[("mine", text)]));
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A title ink that only just reads on Paper's near-white bar is darkened
+/// until the active tab's ground can show behind it (1.04:1, it was).
+#[test]
+fn a_faint_title_ink_leaves_the_active_tab_a_ground() {
+    let text = "base = light\ncolor-bar-ink = #15708a\n";
     let bad = unread_tabs_and_quotes(&user_themes(&[("mine", text)]));
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
