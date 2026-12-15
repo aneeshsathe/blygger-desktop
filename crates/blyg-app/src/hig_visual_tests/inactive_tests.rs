@@ -11,11 +11,14 @@
 //! palette to every pair outright; the window half (the main window swaps
 //! the quiet palette in and out) is `app/inactive_window_tests.rs`.
 
+use std::sync::Arc;
+
 use gpui_kit::Hsla;
 use proptest::prelude::*;
 
 use super::contrast_tests::{measure, over, pairs, user_themes, washes};
-use crate::theme::{Palette, Theme, builtins, contrast};
+use crate::a11y_display::Display;
+use crate::theme::{Palette, Theme, Themes, builtins, contrast};
 use crate::theme_inactive::quiet;
 
 /// Themes whose title-bar ink can't be muted at all: Paper's is already its
@@ -25,7 +28,7 @@ use crate::theme_inactive::quiet;
 const TITLE_INK_EXEMPT: &[&str] = &["light"];
 
 /// Every built-in theme, by id.
-fn every_builtin() -> Vec<(String, std::sync::Arc<Theme>)> {
+fn every_builtin() -> Vec<(String, Arc<Theme>)> {
     let t = builtins();
     t.registry
         .ids()
@@ -35,6 +38,20 @@ fn every_builtin() -> Vec<(String, std::sync::Arc<Theme>)> {
             (id, th)
         })
         .collect()
+}
+
+/// Theme `id` as the app picks it for a window, with Increase Contrast on
+/// or off, in front or behind.
+pub(super) fn look(themes: &Themes, id: &str, increase: bool, active: bool) -> Arc<Theme> {
+    let prefs = crate::prefs::Prefs {
+        theme: id.into(),
+        ..crate::prefs::Prefs::default()
+    };
+    let display = Display {
+        increase_contrast: increase,
+        ..Display::default()
+    };
+    themes.pick_for(&prefs, gpui_kit::WindowAppearance::Light, display, active)
 }
 
 /// HSL saturation, for the "lost most of its colour" laws.
@@ -235,6 +252,69 @@ fn a_translucent_selection_stays_quiet() {
             bad.push(format!("{id}: selected-row ink at {ink:.2}"));
         }
         bad.extend(regressions(id, &th, &q));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// The four looks of a theme: its own, quiet behind another window,
+/// increased under Increase Contrast, and both, quieted first and increased
+/// after.
+#[test]
+fn pick_for_composes_quiet_then_increased() {
+    let themes = user_themes(&[("mine", "base = dark\ncolor-sel = #7a5cff\n")]);
+    for id in themes.registry.ids() {
+        let own = themes.get(&id);
+        let pick = |increase, active| look(&themes, &id, increase, active).palette;
+        assert_eq!(pick(false, true), own.palette, "{id}: in front");
+        assert_eq!(
+            pick(false, false),
+            own.palette.unemphasized(),
+            "{id}: behind"
+        );
+        assert_eq!(pick(true, true), own.palette.increased(), "{id}: increased");
+        assert_eq!(
+            pick(true, false),
+            own.palette.unemphasized().increased(),
+            "{id}: behind and increased"
+        );
+    }
+}
+
+/// `Themes` builds each look once: a window picking its theme every frame
+/// (About, the capture panel) gets the same one back, not a fresh palette.
+#[test]
+fn each_look_is_built_once() {
+    let themes = user_themes(&[("mine", "base = dark\n")]);
+    for id in ["light", "konkan", "mine"] {
+        for (increase, active) in [(false, true), (false, false), (true, true), (true, false)] {
+            let pick = || look(&themes, id, increase, active);
+            assert!(
+                Arc::ptr_eq(&pick(), &pick()),
+                "{id}: increased {increase}, active {active}: built again"
+            );
+        }
+    }
+}
+
+/// Behind another window under Increase Contrast: links keep the colour
+/// they have in front, and the sidebar's marks are still the quieter ones.
+#[test]
+fn links_keep_their_colour_behind_under_increase_contrast() {
+    let t = builtins();
+    let mut bad = Vec::new();
+    for id in t.registry.ids() {
+        let front = look(t, &id, true, true).palette;
+        let behind = look(t, &id, true, false).palette;
+        if behind.accent != front.accent {
+            bad.push(format!("{id}: the page accent (links) changed"));
+        }
+        let (was, now) = (
+            saturation(front.side_accent),
+            saturation(behind.side_accent),
+        );
+        if was > 0.1 && now > was * 0.6 {
+            bad.push(format!("{id}: side accent saturation {was:.2} → {now:.2}"));
+        }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }

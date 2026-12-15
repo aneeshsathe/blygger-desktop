@@ -34,7 +34,8 @@
 //! every pair with no baseline.
 //!
 //! Increase Contrast (03:M-D) runs the same pairs over
-//! `Theme::increased()` at its own thresholds ([`ic_min`]: 7:1 for small
+//! `Theme::increased()`, and over an inactive window's quiet theme
+//! increased (as `Themes::pick_for` picks it), at its own thresholds ([`ic_min`]: 7:1 for small
 //! text, 4.5:1 for large or bold), adds the lines, control edges and the
 //! solid selection ([`ic_pairs`], 3:1 for a line or edge), and has no
 //! baseline: every built-in theme meets it.
@@ -628,8 +629,36 @@ fn a_user_theme_meets_increase_contrast() {
         let t = themes.get(id);
         assert_eq!(t.id, id, "the user theme resolved");
         bad.extend(ic_violations(&t.increased()));
+        // And behind another window.
+        let behind = super::inactive_tests::look(&themes, id, true, false);
+        bad.extend(ic_violations(&behind));
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// An inactive window under Increase Contrast (03:M-G with M-D) meets the
+/// same thresholds in every built-in, as the app picks it: the theme is
+/// quieted first and increased after, so 7:1 has the last word. (Quieted
+/// after, the muted title ink fell back under it.)
+#[test]
+fn every_inactive_builtin_meets_increase_contrast() {
+    use blyg_core::config::theme::Slot;
+    let t = builtins();
+    let mut bad = Vec::new();
+    for id in t.registry.ids() {
+        let th = super::inactive_tests::look(t, &id, true, false);
+        assert_eq!(th.id, id);
+        assert!(th.palette.increased, "{id}: marked increased");
+        for slot in Slot::ALL {
+            assert!(!th.has(slot), "{id}: ornament {slot:?} is still on");
+        }
+        bad.extend(ic_violations(&th));
+    }
+    assert!(
+        bad.is_empty(),
+        "inactive, under Increase Contrast's thresholds:\n{}",
+        bad.join("\n")
+    );
 }
 
 /// The instance Increase Contrast's oracle lands on: Paper's divider,

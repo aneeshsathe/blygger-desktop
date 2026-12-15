@@ -165,3 +165,40 @@ fn a_new_main_view_built_behind_holds_the_quiet_palette(cx: &mut TestAppContext)
         "(active, palette quiet, theme quiet) as built"
     );
 }
+
+/// Increase Contrast turned on while the window is behind: it draws the
+/// quiet palette increased (quiet first, so 7:1 has the last word), and
+/// its own palette increased once it is in front.
+#[gpui_kit::test]
+fn a_window_behind_under_increase_contrast_draws_both(cx: &mut TestAppContext) {
+    use crate::a11y_display::{Changed, Display, force};
+    let _off = force(Display::default());
+    let (view, cx) = setup(cx);
+    let kumiko = crate::theme::builtins().get("kumiko").palette;
+    let on = force(Display {
+        increase_contrast: true,
+        ..Display::default()
+    });
+    cx.update(|_, cx| cx.set_global(Changed));
+    settle(cx);
+    let drawn = view.read_with(cx, |v, _| (v.palette, v.theme.palette));
+    let both = kumiko.unemphasized().increased();
+    assert_eq!(drawn, (both, both), "behind: quiet, then increased");
+
+    activate(cx);
+    let drawn = view.read_with(cx, |v, _| (v.palette, v.theme.palette));
+    let front = kumiko.increased();
+    assert_ne!(front, both);
+    assert_eq!(drawn, (front, front), "in front: increased");
+
+    cx.deactivate_window();
+    drop(on);
+    cx.update(|_, cx| cx.set_global(Changed));
+    settle(cx);
+    let drawn = view.read_with(cx, |v, _| v.palette);
+    assert_eq!(
+        drawn,
+        kumiko.unemphasized(),
+        "behind, the setting off again"
+    );
+}
