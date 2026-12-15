@@ -974,25 +974,48 @@ fn gutters(b: Bounds<Pixels>, g: f32) -> Vec<Bounds<Pixels>> {
     vec![rect(&b, 0., 0., g, h), rect(&b, w - g, 0., g, h)]
 }
 
-/// `scroll.edge`: a fade at the bottom of the posts list.
-pub fn scroll_edge(t: &Theme) -> Option<AnyElement> {
+/// How high `scroll.edge`'s mist stands, in points.
+const MIST: f32 = 70.;
+
+/// The colour of `scroll.edge`'s mist at the foot of a pane that ends at
+/// `bottom` (`None`: the theme has no mist). It says more rows lie below and
+/// is drawn over them, so it goes as the last of them comes up: at the end
+/// of the list, and where everything fits, there is none.
+pub fn mist(t: &Theme, rows: &RowsEnd, bottom: Pixels) -> Option<Hsla> {
     let o = t.slot(Slot::ScrollEdge);
     if o.kind != Kind::Mist {
         return None;
     }
-    let c = col(o, 0, t.palette.side, 0.55);
+    let below = rows.get().map_or(MIST, |end| f32::from(end - bottom));
+    let share = (below / MIST).clamp(0., 1.);
+    Some(col(o, 0, t.palette.side, 0.55).opacity(share))
+}
+
+/// `scroll.edge`: a fade at the bottom of the posts list while it has more
+/// rows below.
+pub fn scroll_edge(t: &Theme, rows: RowsEnd) -> Option<AnyElement> {
+    if t.slot(Slot::ScrollEdge).kind != Kind::Mist {
+        return None;
+    }
+    let t = t.clone();
     Some(
         div()
             .absolute()
             .bottom_0()
             .left_0()
             .w_full()
-            .h(px(70.))
-            .bg(linear_gradient(
-                180.,
-                linear_color_stop(c.opacity(0.), 0.),
-                linear_color_stop(c, 1.),
-            ))
+            .h(px(MIST))
+            .child(painter(move |b, w, _| {
+                let Some(c) = mist(&t, &rows, b.bottom()).filter(|c| c.a > 0.) else {
+                    return;
+                };
+                let fade = linear_gradient(
+                    180.,
+                    linear_color_stop(c.opacity(0.), 0.),
+                    linear_color_stop(c, 1.),
+                );
+                w.paint_quad(fill(b, fade));
+            }))
             .into_any_element(),
     )
 }

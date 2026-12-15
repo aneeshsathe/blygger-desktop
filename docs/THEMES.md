@@ -307,7 +307,7 @@ spaces both separate arguments, and double quotes keep a glyph together.
 | `marker.new` | the mark on an unread post in the stream, an unread subscription and a new mention |
 | `marker.edited` | the mark on a post with unpublished edits in the posts list (unset: a dot in `color-edited`); its tooltip says how to publish or discard them |
 | `texture` | a faint texture on the posts list, the Reader's subscriptions column and the editor's margins |
-| `scroll.edge` | a fade at the bottom of the posts list and the Reader's subscriptions column |
+| `scroll.edge` | a fade at the bottom of the posts list and the Reader's subscriptions column while more rows lie below; it goes as the last of them comes up |
 | `empty.art` | a small picture above an empty posts list, and above the reading side's empty states (nothing to read, all read, no subscriptions, no mentions) |
 
 Ornaments never sit behind the text you're writing: the editor's ornaments

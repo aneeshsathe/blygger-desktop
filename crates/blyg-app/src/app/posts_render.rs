@@ -104,7 +104,10 @@ impl MainView {
         } else {
             RowsEnd::list(&self.list_scroll)
         };
-        let base = base.children(crate::ornament::sidebar_ground(&self.theme, rows_end));
+        let base = base.children(crate::ornament::sidebar_ground(
+            &self.theme,
+            rows_end.clone(),
+        ));
         let base = match len {
             ListLength::Width(w) => base.w(w).h_full().border_r_1(),
             ListLength::Height(h) => base.h(h).w_full().border_b_1(),
@@ -216,7 +219,7 @@ impl MainView {
                     ),
                 ),
             )
-            .children(crate::ornament::scroll_edge(&self.theme))
+            .children(crate::ornament::scroll_edge(&self.theme, rows_end))
             // --- tab order --- round the whole pane, so over the mist at
             // its foot as well as the rows.
             .map(|d| {

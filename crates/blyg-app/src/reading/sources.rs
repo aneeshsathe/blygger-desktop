@@ -1481,7 +1481,10 @@ impl MainView {
             // --- themes --- the sidebar's ground (strata, moss, waves…)
             // behind the rows, as on the posts list.
             .pt(crate::ornament::sidebar_inset(&self.theme))
-            .children(crate::ornament::sidebar_ground(&self.theme, rows_end))
+            .children(crate::ornament::sidebar_ground(
+                &self.theme,
+                rows_end.clone(),
+            ))
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(|this, e: &MouseDownEvent, _, cx| {
@@ -1499,7 +1502,7 @@ impl MainView {
                     .pb(px(12.))
                     .children(rows),
             )
-            .children(crate::ornament::scroll_edge(&self.theme))
+            .children(crate::ornament::scroll_edge(&self.theme, rows_end))
             .map(|d| {
                 let shown = self.ring_shown(&self.tab.sources);
                 let ring = crate::a11y::sidebar_ring(&self.theme);

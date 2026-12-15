@@ -5,7 +5,8 @@ section: Fixed
   Saltspace's salt grains are fainter behind the rows of the posts list and
   the Reader's sources, and as strong as ever below the last one. Shola's
   cushions lie side by side instead of piling up, and Cutaway's rows start
-  under its strip of grass.
+  under its strip of grass. Shola's mist at the foot of a list clears as you
+  reach the last row, and a list that fits has none.
 - **Themes: small colour fixes.** Reading's search, and the fields in the
   contacts, subscription, hopper, trail, site and upkeep sheets, take the
   theme's colours for their placeholder, caret and selected text; they were
