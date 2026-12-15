@@ -4,6 +4,7 @@
 //! over every row (link notices too), h hides or unhides, r replies, o or ⏎
 //! opens the response (↗).
 
+use crate::a11y::PadHitTarget as _;
 use blyg_core::ResponsesMode;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -584,7 +585,7 @@ impl MainView {
                         crate::a11y::keyed("responses.page", &r.id),
                         "Open in browser",
                     )
-                    .flex_none()
+                    .pad_hit_target(8., 22.)
                     .text_color(p.muted)
                     .cursor_pointer()
                     .hover(|s| s.text_color(p.accent_text()))

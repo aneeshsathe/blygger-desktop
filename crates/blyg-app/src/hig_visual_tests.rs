@@ -5,7 +5,8 @@
 //! - `contrast_tests`: the listed text/ground pairs read, text isn't dimmed
 //!   at the call site, and status colours reach text only through their
 //!   helpers (O1; `text_dimming_tests`, `status_text_tests`).
-//! - `hit_targets_tests`: every measured click target is at least 20×20 pt (O3).
+//! - `hit_targets_tests`: every measured click target is at least 20×20 pt
+//!   (O3); `hit_walk_tests` holds every `a11y::` control in 84 demo scenes to it.
 //! - `translucency_tests`: floating chrome's grounds go through the Reduce
 //!   Transparency helpers; washes over opaque grounds are a reviewed list (O6).
 //! - `concentric_tests`: a listed nested corner is no rounder than its parent

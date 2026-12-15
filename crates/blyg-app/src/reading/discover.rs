@@ -14,6 +14,7 @@
 //! Every text in a row is remote input and is drawn as plain text; links
 //! are https only (`discover::safe_url`).
 
+use crate::a11y::GrowHit as _;
 use std::collections::{HashMap, HashSet};
 
 use blyg_core::CoreError;
@@ -358,6 +359,7 @@ impl MainView {
                     .child(n.name.clone())
                     .underline()
                     .cursor_pointer()
+                    .hit_tall(18.5)
                     .hover(|s| s.text_color(p.ink))
                     .on_click(move |_, _, cx| cx.open_url(&url))
                     .into_any_element(),

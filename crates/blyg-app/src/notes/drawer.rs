@@ -1,6 +1,7 @@
 //! --- notes --- The drawer's `MainView` hooks, the drawer itself and its
 //! demo scenarios (`BLYGGER_DEMO=notes-…`).
 
+use crate::a11y::HitTarget as _;
 use std::time::Duration;
 
 use blyg_core::{Kind, LocalId, Promote, ReadingItem, Status, SubscriptionKind};
@@ -1026,8 +1027,7 @@ impl MainView {
                 crate::a11y::button("notes.close", "Close the notes")
                     .shortcut_of("ToggleNotes")
                     .debug_selector(|| "notes-close".into())
-                    .flex_none()
-                    .px(px(4.))
+                    .min_hit_target(18., 26.)
                     .cursor_pointer()
                     .text_color(p.muted)
                     .hover(|h| h.text_color(p.ink))

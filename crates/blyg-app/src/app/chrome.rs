@@ -2,6 +2,7 @@
 //! status bar and toasts.
 
 use super::*;
+use crate::a11y::GrowHit as _;
 
 #[cfg(test)]
 #[path = "a11y_core_tests.rs"]
@@ -396,6 +397,7 @@ impl MainView {
                         "ToggleKind",
                     )
                     .cursor_pointer()
+                    .hit_tall(18.5)
                     .hover(|s| s.text_color(p.ink))
                     .on_click(cx.listener(|this, _, window, cx| this.toggle_kind_now(window, cx)))
                     .child(vm::kind_label(item.kind)),
@@ -469,6 +471,7 @@ impl MainView {
                 crate::a11y::button("status.conflict", "Sync conflict: resolve…")
                     .text_color(self.palette.on_status_text(self.palette.over))
                     .cursor_pointer()
+                    .hit_tall(18.5)
                     .hover(|d| d.underline())
                     .child("sync conflict · resolve…")
                     .tooltip(|_, cx| {

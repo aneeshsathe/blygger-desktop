@@ -122,6 +122,10 @@
 //!   drag or drop: the sources pane's folder triangle). Same size, no
 //!   block: the glyph's click must stop propagation, and an overlapping
 //!   neighbour's click runs too.
+//! - [`GrowHit::hit_tall`] for a line of text that is a control (a link, a
+//!   word in the status bar): it is only a point or two short, and as wide
+//!   as its words. [`GrowHit::hit_slop`] when the words can be one or two
+//!   letters ("3d").
 
 use gpui_kit::accesskit::{Live, Node, Orientation, Toggled};
 use gpui_kit::{
@@ -553,10 +557,6 @@ pub trait A11y: StatefulInteractiveElement + Sized {
 impl<E: StatefulInteractiveElement> A11y for E {}
 
 /// A click target at least [`MIN_HIT`] points each way.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the hit targets (HIG 01:A13)")
-)]
 pub trait HitTarget: Styled + InteractiveElement + Sized {
     /// For a glyph control drawn `w`×`h` points: its box becomes at least
     /// 20×20, centred on the glyph, and negative margins give back the
@@ -621,6 +621,37 @@ pub trait PadHitTarget: Styled + Sized {
 }
 
 impl<E: Styled> PadHitTarget for E {}
+
+/// A text control at least [`MIN_HIT`] points tall with nothing moved:
+/// padding above and below the words, given back by negative margins.
+pub trait GrowHit: Styled + Sized {
+    /// For a control laid out `h` points tall without this (a line of text
+    /// is its size × 1.618, rounded down to the half point).
+    ///
+    /// - It sets the vertical padding and margins: call it before a margin
+    ///   of the control's own, and take the growth, half of `20 - h` rounded up, off it.
+    /// - Its own hover ground, if it has one, grows with it.
+    /// - It doesn't block the mouse (a row keeps its hover): where two
+    ///   such controls would stack closer than they grow, give the rows
+    ///   that much gap, or both clicks run in the overlap.
+    /// - An `overflow_hidden` parent clips the growth: call it on the
+    ///   parent too.
+    fn hit_tall(self, h: f32) -> Self {
+        // Whole half points: a padding and a margin GPUI rounds to
+        // different device pixels would move the words by one.
+        let d = (MIN_HIT - h).max(0.).ceil() / 2.;
+        self.min_h(px(MIN_HIT)).py(px(d)).my(px(-d))
+    }
+
+    /// [`GrowHit::hit_tall`], and `x` points wider on each side, for words
+    /// that can be narrower than [`MIN_HIT`]. Leave at least `x` of room
+    /// beside it.
+    fn hit_slop(self, x: f32, h: f32) -> Self {
+        self.hit_tall(h).min_w(px(MIN_HIT)).px(px(x)).mx(px(-x))
+    }
+}
+
+impl<E: Styled> GrowHit for E {}
 
 /// A sheet's keyboard root inside its [`dialog`]: a group with an id and a
 /// role, so the focus it takes is a node in the tree and a list's cursor

@@ -1,6 +1,7 @@
 //! --- contacts --- The Contacts sheet: the book (search, rows with Edit,
 //! Check page and Remove, "+ Add contact"), or the add / edit form.
 
+use crate::a11y::GrowHit as _;
 use gpui_kit::base::input::{Escape, Input};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -165,6 +166,7 @@ impl MainView {
                             )
                             .truncate()
                             .text_size(px(11.5))
+                            .hit_tall(18.5)
                             .text_color(p.muted)
                             .cursor_pointer()
                             .hover(|d| d.text_color(p.accent_text()))

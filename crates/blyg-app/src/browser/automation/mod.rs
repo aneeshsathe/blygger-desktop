@@ -19,6 +19,7 @@ pub mod runner;
 #[path = "tests.rs"]
 mod tests;
 
+use crate::a11y::GrowHit as _;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -1077,6 +1078,7 @@ impl MainView {
                 .items_center()
                 .gap(px(5.))
                 .cursor_pointer()
+                .hit_tall(18.5)
                 .text_color(self.palette.on_status_text(p.accent))
                 .hover(|s| s.text_color(p.ink))
                 .tooltip(|_, cx| {
