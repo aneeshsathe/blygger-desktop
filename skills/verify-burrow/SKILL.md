@@ -69,7 +69,11 @@ says it's disabled. Every row marked `always` must be there, and one of the
 Delete/Withdraw slot. And no actionable element (a press action, or a
 button-like role) is nameless; a name needs a letter or digit. AppKit's
 traffic lights, the window's own buttons, are left out: VoiceOver names them
-by subrole.
+by subrole. Last, the pointer finds what is under it: AX, asked what is at an
+element's own centre, answers with the element or something inside it, not the
+window, its container or nothing (`platform::forward_hit_tests`). The summary
+counts the answers that are right for another reason: a web view's content, an
+element drawn over this one, a title-bar button's own groups.
 
 Exit 0 `PASS`, 1 `FAIL` (one line per violation), 2 `INCONCLUSIVE` or
 refused. A dump that didn't settle, was capped, hit AX errors, or whose count

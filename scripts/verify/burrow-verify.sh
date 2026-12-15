@@ -605,7 +605,8 @@ doctor() {
 
 # HIG plan 01, O2: the running window's accessibility tree names the
 # toolbar's buttons (this build's `blygger +toolbar`, with the run's own
-# config) and every actionable element. Read-only: axdump.swift copies
+# config) and every actionable element, and the pointer finds each element at
+# its own centre (what AX hit-tests there). Read-only: axdump.swift copies
 # attributes and action names, and never performs an action or sets an
 # attribute, so nothing reaches the app as input. Needs the TCC
 # Accessibility grant for the terminal, so it runs locally, never on CI.
@@ -1723,6 +1724,29 @@ ax_selftest() {
   ax_case "called a dump with AX errors inconclusive" 2 "INCONCLUSIVE: 2 AX error"
   { meta 1; win 0; buttons 0; } | dump wrong-count
   ax_case "called a dump whose count disagrees inconclusive" 2 "INCONCLUSIVE: the header says"
+  { meta 1; win 0; buttons 0; } | dump
+  # The pointer law: "hit" is what AX finds at the element's own centre.
+  hit() { printf ',"hit":{"path":%s,"window":%s,"web":%s,"role":"%s","identifier":"","holds":%s}' "$@"; }
+  local tab=(el 0 2 0.0.50 AXRadioButton "" view.posts Posts true)
+  { meta 1 ',"hits":1'; win 0; buttons 0; "${tab[@]}" "$(hit '"0"' true false AXWindow true)"; } | dump
+  ax_case "failed a tab the pointer finds only the window at" 1 "view.posts, AX finds the window (AXWindow)"
+  { meta 1 ',"hits":1'; win 0; buttons 0; "${tab[@]}" "$(hit '"0.0"' false false AXGroup true)"; } | dump
+  ax_case "failed a tab the pointer finds only its container at" 1 "view.posts, AX finds its container 0.0"
+  { meta 1 ',"hits":1'; win 0; buttons 0; "${tab[@]}" ',"hit":{"error":-25208}'; } | dump
+  ax_case "failed a tab the pointer finds nothing at" 1 "view.posts, AX finds nothing (AX error -25208)"
+  { meta 1 ',"hits":1'; win 0; buttons 0; "${tab[@]}" "$(hit '"0.0.51"' false false AXButton false)"; } | dump
+  ax_case "failed a tab the pointer finds a button elsewhere at" 1 "view.posts, AX finds AXButton 0.0.51"
+  {
+    meta 1 ',"hits":5'; win 0; buttons 0; echo "$close"
+    "${tab[@]}" "$(hit '"0.0.50"' false false AXRadioButton true)"
+    el 0 2 0.0.60 AXGroup "" reading.body Reading false "$(hit '"0.0.60.1"' false false AXList true)"
+    el 0 2 0.0.61 AXGroup "" reading.post-pane Post false "$(hit null false true AXStaticText true)"
+    el 0 2 0.0.62 AXStaticText "" sources.sub-x "" false "$(hit '"0.0.63"' false false AXTextArea true)"
+    el 0 2 0.9.0 AXGroup "" "" "" false "$(hit '"0.9"' false false AXButton true)"
+  } | dump
+  ax_case "passed itself, inside, a web view, one drawn over, and a title-bar button" 0 "pointer: of 5 centre(s): itself or inside 2"
+  { meta 1 ',"hits":0'; win 0; buttons 0; } | dump
+  ax_case "called a dump with nothing hit-tested inconclusive" 2 "INCONCLUSIVE: the header says 0"
   { meta 1; win 0; buttons 0; } | dump
   sed 's/\talways\t/\tsometimes\t/' "$tsv" >"$dir/odd.tsv"
   tsv_case="$dir/odd.tsv" ax_case "refused a toolbar list with an unknown presence" 2 "unknown presence"
