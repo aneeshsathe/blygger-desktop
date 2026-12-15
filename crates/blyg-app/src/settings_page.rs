@@ -116,6 +116,18 @@ pub(crate) fn radios(id: &'static str, label: &'static str) -> Stateful<Div> {
 }
 
 impl MainView {
+    /// --- tab order --- ⇥ / ⇧⇥ on Settings: the page's rows while the
+    /// page has the keys (`settings_preview_key`), else the next field.
+    fn settings_tab(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let page_has_keys = self
+            .sheet
+            .get::<SettingsSheet>()
+            .is_some_and(|s| s.focus.is_focused(window));
+        if !(page_has_keys && self.settings_preview_key("tab", back, window, cx)) {
+            cx.propagate();
+        }
+    }
+
     /// `BLYGGER_DEMO=settings-full` (fake mode, screenshots): Settings open,
     /// with the blyg's changelog choices shown as a studio 0.58 has them.
     /// `BLYGGER_SNAPSHOT_WIDTH` / `BLYGGER_SNAPSHOT_HEIGHT` resize the window
@@ -291,6 +303,18 @@ impl MainView {
             .font_family(ui_font.clone())
             .text_size(px(13.))
             .track_focus(focus)
+            // --- tab order --- ⇥ and ⇧⇥ move through the page's rows while
+            // the page itself has the keys (a field passes them on).
+            .on_action(
+                cx.listener(|this, _: &crate::app::tab_order::FocusNext, window, cx| {
+                    this.settings_tab(false, window, cx)
+                }),
+            )
+            .on_action(cx.listener(
+                |this, _: &crate::app::tab_order::FocusPrevious, window, cx| {
+                    this.settings_tab(true, window, cx)
+                },
+            ))
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 // --- preview --- the page's own keys (not a field's): move
                 // through the fonts, size and themes, trying each.

@@ -39,7 +39,7 @@
 
 use gpui_kit::{Hsla, Rgba, Window};
 
-use crate::theme::{Palette, Theme, contrast, mix};
+use crate::theme::{IC_EDGE, Palette, Theme, contrast, mix};
 use crate::theme_ext::{TEXT, readable};
 
 /// How much of its colour a sidebar accent keeps.
@@ -60,6 +60,18 @@ const PAGE_SEL_APART: f32 = 1.04;
 const BAR_APART: f32 = 1.1;
 /// Rounding room when a quiet ground is compared with the theme's own.
 const SAME: f32 = 0.005;
+/// How much further a colour may end from its surface behind than in front
+/// under Increase Contrast, which moves colours in steps.
+const LOUDER: f32 = 0.01;
+/// How much of its colour the front look's selected row keeps when
+/// [`quiet_increased`] falls back on it, step by step; then all of it.
+const FRONT_SATURATION: [f32; 2] = [0.3, 0.6];
+/// The steps in which its sidebar accent and title ink go to the front's.
+const NEARER_STEPS: usize = 8;
+/// The oracle's least for the page's selected ground and the title bar's
+/// active button.
+const PAGE_SEL_FLOOR: f32 = 1.03;
+const BAR_FLOOR: f32 = BAR_APART;
 
 /// sRGB to linear light, as `theme::contrast` reads it.
 fn linear(v: f32) -> f32 {
@@ -169,7 +181,6 @@ impl Palette {
     /// that takes the sidebar's accent) and the sidebar's text still reads
     /// on the wash where it did.
     fn quiet_side_accent(&self, p: &Palette) -> Hsla {
-        let wash = |c: &Palette| contrast(over(c.on_side().focus_wash(), c.side), c.side);
         let reads = |c: &Palette, a: Hsla| {
             let row = over(c.sel, c.side);
             let own_row = over(self.sel, self.side);
@@ -189,7 +200,7 @@ impl Palette {
                     contrast(self.on_sel().accent, own_row),
                 )
         };
-        let was = wash(self);
+        let was = self.focus_contrast();
         (0..=14)
             .flat_map(|k| (0..=5).map(move |n| (k, n)))
             .map(|(k, n)| {
@@ -208,7 +219,7 @@ impl Palette {
                     side_accent: *a,
                     ..*p
                 };
-                wash(&c) <= was + SAME && reads(&c, *a)
+                c.focus_contrast() <= was + SAME && reads(&c, *a)
             })
             .unwrap_or(self.side_accent)
     }
@@ -227,7 +238,9 @@ impl Palette {
     fn title_ink_step(&self, p: &Palette, t: f32) -> Option<Hsla> {
         let mut c = *p;
         c.bar_ink = readable(mix(self.bar_ink, self.bar, t), self.bar, TEXT);
-        (c.settles(self) && c.bar_buttons_read()).then_some(c.bar_ink)
+        // `readable` moves in steps, and can end past the theme's own.
+        let louder = contrast(c.bar_ink, self.bar) > contrast(self.bar_ink, self.bar) + SAME;
+        (!louder && c.settles(self) && c.bar_buttons_read()).then_some(c.bar_ink)
     }
 
     /// The title-bar ink drawn `t` of the way toward the bar in this
@@ -237,35 +250,44 @@ impl Palette {
         self.title_ink_step(&self.quiet_selection(), t)
     }
 
+    /// How far each ground `sel` gives stands from its surface: the selected
+    /// row on the sidebar, a selected row on the page, a menu's chosen row
+    /// and the title bar's active button.
+    fn sel_contrasts(&self) -> [f32; 4] {
+        let raised = self.raised();
+        [
+            contrast(over(self.sel, self.side), self.side),
+            contrast(over(self.page_sel(), self.bg), self.bg),
+            contrast(over(self.pick(), raised), raised),
+            contrast(self.bar_active(), self.bar),
+        ]
+    }
+
+    /// How far the sidebar's focused row stands from the sidebar.
+    fn focus_contrast(&self) -> f32 {
+        contrast(over(self.on_side().focus_wash(), self.side), self.side)
+    }
+
     /// Every selection ground ends no further from its surface than in the
     /// theme's own palette (`own`), and still stands apart from it as well as
     /// that did, up to the oracle's minimums.
     fn settles(&self, own: &Palette) -> bool {
-        // (ground's contrast with its surface, the apartness wanted, the
-        // oracle's floor for it)
-        let grounds = |p: &Palette| {
-            let raised = p.raised();
-            [
-                (contrast(over(p.sel, p.side), p.side), SEL_APART, 1.0),
-                (
-                    contrast(over(p.page_sel(), p.bg), p.bg),
-                    PAGE_SEL_APART,
-                    1.03,
-                ),
-                (contrast(over(p.pick(), raised), raised), 1.0, 1.0),
-                (contrast(p.bar_active(), p.bar), BAR_APART, BAR_APART),
-            ]
-        };
-        grounds(self)
-            .iter()
-            .zip(grounds(own))
-            .all(|((now, min, floor), (was, _, _))| {
-                // No further than it was; apart by the minimum, or (where the
-                // theme's own was under it) by what it was, never crossing
-                // the oracle's floor the theme's own met.
-                let kept = *now + SAME >= was && (*now >= *floor || was < *floor);
-                *now <= was + SAME && (*now >= *min || kept)
-            })
+        // For each of `sel_contrasts`: the apartness wanted, the oracle's
+        // floor for it.
+        let wanted = [
+            (SEL_APART, 1.0),
+            (PAGE_SEL_APART, PAGE_SEL_FLOOR),
+            (1.0, 1.0),
+            (BAR_APART, BAR_FLOOR),
+        ];
+        let grounds = self.sel_contrasts().into_iter().zip(own.sel_contrasts());
+        grounds.zip(wanted).all(|((now, was), (min, floor))| {
+            // No further than it was; apart by the minimum, or (where the
+            // theme's own was under it) by what it was, never crossing the
+            // oracle's floor the theme's own met.
+            let kept = now + SAME >= was && (now >= floor || was < floor);
+            now <= was + SAME && (now >= min || kept)
+        })
     }
 
     /// Page text (body, secondary, links and the status colours through
@@ -292,15 +314,36 @@ impl Palette {
             ]
         };
         let (now_texts, was_texts) = (texts(self), texts(own));
+        let min = self.text_min();
         grounds(self)
             .iter()
             .zip(grounds(own))
             .all(|(g_now, g_was)| {
                 now_texts.iter().zip(was_texts).all(|(t_now, t_was)| {
                     let (now, was) = (contrast(*t_now, *g_now), contrast(t_was, g_was));
-                    now >= TEXT || (was < TEXT && now + SAME >= was)
+                    now >= min || (was < min && now + SAME >= was)
                 })
             })
+    }
+
+    /// Under Increase Contrast, what `sel` gives the page and the title bar
+    /// still meets what the look in front (`front`) meets there: text on the
+    /// selected, chosen and recessed grounds and on the bar's active button,
+    /// those grounds' least apartness, and the bar's separator.
+    fn keeps_increased(&self, front: &Palette) -> bool {
+        let floors = |p: &Palette| {
+            let [_, page, _, bar] = p.sel_contrasts();
+            let (inks, g) = (p.on_bar(), p.bar_active());
+            [
+                (page, PAGE_SEL_FLOOR),
+                (bar, BAR_FLOOR),
+                (contrast(inks.ink, g), p.text_min()),
+                (contrast(p.bar_ink, g), p.text_min()),
+                (contrast(over(inks.line, p.bar), p.bar), IC_EDGE),
+            ]
+        };
+        let mut both = floors(self).into_iter().zip(floors(front));
+        self.page_rows_read(front) && both.all(|((now, min), (was, _))| now >= min || was < min)
     }
 
     /// The title bar's active button's ground, laid over the bar.
@@ -327,9 +370,81 @@ pub fn quiet(theme: &Theme) -> Theme {
     quiet
 }
 
+/// `quiet` (a theme's [`quiet`] look) for an inactive window under Increase
+/// Contrast, where the theme draws as `front` when it isn't behind.
+///
+/// Links keep the colour they have in front: the increase starts from that
+/// accent, not the theme's own, which the quieter selected row would let
+/// stop short of it (Fortress). It still moves on if it doesn't read.
+///
+/// Increasing moves grounds and inks in steps, and from the quiet colours
+/// it can step past where the front look stopped (Ink's title, Konkan's
+/// focused row), or short of what reads there. So what ends louder than in
+/// front, or loses a threshold the front look meets, is started nearer to
+/// the front look and increased again, until nothing is: the selected row
+/// from the front look's greyed, which keeps its lightness and so its
+/// contrasts, then from that as it is; the sidebar's accent and the title's
+/// ink a step of the way at a time.
+pub fn quiet_increased(quiet: &Theme, front: &Theme) -> Theme {
+    let (q, f) = (&quiet.palette, &front.palette);
+    // `a` drawn `step` of the way to `b`, ending on it exactly.
+    let nearer = |a: Hsla, b: Hsla, step: usize| match step {
+        NEARER_STEPS => b,
+        n => mix(a, b, n as f32 / NEARER_STEPS as f32),
+    };
+    let (mut sel, mut mark, mut title) = (0, 0, 0);
+    loop {
+        let mut both = quiet.clone();
+        both.palette = Palette {
+            accent: f.accent,
+            sel: match sel {
+                0 => q.sel,
+                n => FRONT_SATURATION
+                    .get(n - 1)
+                    .map_or(f.sel, |keep| grey(f.sel, *keep)),
+            },
+            side_accent: nearer(q.side_accent, f.side_accent, mark),
+            bar_ink: nearer(q.bar_ink, f.bar_ink, title),
+            ..*q
+        };
+        if sel > 0 {
+            (both.palette.sel_ink, both.palette.sel_muted) = (f.sel_ink, f.sel_muted);
+        }
+        let both = both.increased();
+        let b = &both.palette;
+        let further = |now: f32, was: f32| now > was + LOUDER;
+        let mut grounds = b.sel_contrasts().into_iter().zip(f.sel_contrasts());
+        let wrong = [
+            grounds.any(|(now, was)| further(now, was)) || !b.keeps_increased(f),
+            further(b.focus_contrast(), f.focus_contrast()),
+            further(contrast(b.bar_ink, b.bar), contrast(f.bar_ink, f.bar)),
+        ];
+        if wrong == [false; 3] {
+            return both;
+        }
+        let mut moved = false;
+        let steps = [
+            (&mut sel, FRONT_SATURATION.len() + 1),
+            (&mut mark, NEARER_STEPS),
+            (&mut title, NEARER_STEPS),
+        ];
+        for (wrong, (step, last)) in wrong.into_iter().zip(steps) {
+            if wrong && *step < last {
+                *step += 1;
+                moved = true;
+            }
+        }
+        if !moved {
+            return front.clone();
+        }
+    }
+}
+
 /// Whether `window` draws as the one in front: it is, or the app was told
 /// never to take focus (`BLYGGER_NO_ACTIVATE`, which verification runs set,
-/// so their shots show the theme's own colours).
+/// so their shots show the theme's own colours). The focus ring asks it too
+/// (`app/tab_order.rs`); `theme_sites_tests.rs` lists the few places that
+/// ask the window itself.
 pub fn active(window: &Window) -> bool {
     window.is_window_active() || crate::no_activate()
 }

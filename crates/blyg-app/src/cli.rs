@@ -177,6 +177,20 @@ pub fn exec(action: &str, args: &[&str], load: &mut dyn FnMut() -> ConfigStore) 
         // Development (not in +help): every `BLYGGER_DEMO` scene, one per
         // line, from the registry (`scenes.rs`). `burrow-verify.sh` reads it.
         "+scenes" => o.stdout = crate::scenes::Scene::all().join("\n") + "\n",
+        // Development (not in +help): the toolbar's buttons and the names
+        // the window's AX tree should give them (`burrow-verify.sh ax`).
+        // With show-buttons = false no toolbar is drawn: refuse, rather
+        // than list buttons the window can't have.
+        "+toolbar" => {
+            if load().config().show_buttons() {
+                o.stdout = crate::app::toolbar::ax_expectations();
+            } else {
+                o.stderr =
+                    "blygger +toolbar: show-buttons = false, so the window draws no toolbar\n"
+                        .into();
+                o.code = 1;
+            }
+        }
         // Development (not in +help): the menu bar and Dock menu, as macOS
         // or Windows builds them (`menu_bar.rs`), this platform's by default.
         "+list-menus" => match args {

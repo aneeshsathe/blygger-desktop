@@ -872,14 +872,10 @@ impl Looks {
     fn new(own: Theme) -> Looks {
         let quiet = crate::theme_inactive::quiet(&own);
         let increased = own.increased();
-        // Links keep the colour they have in front: start from that accent,
-        // not the theme's own, which the quieter selected row would let stop
-        // short of it (Fortress). It still moves on if it doesn't read.
-        let mut both = quiet.clone();
-        both.palette.accent = increased.palette.accent;
+        let both = crate::theme_inactive::quiet_increased(&quiet, &increased);
         Looks {
             increased: Arc::new(increased),
-            quiet_increased: Arc::new(both.increased()),
+            quiet_increased: Arc::new(both),
             quiet: Arc::new(quiet),
             own: Arc::new(own),
         }

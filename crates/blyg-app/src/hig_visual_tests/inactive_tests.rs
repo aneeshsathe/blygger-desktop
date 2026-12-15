@@ -16,7 +16,7 @@ use std::sync::Arc;
 use gpui_kit::Hsla;
 use proptest::prelude::*;
 
-use super::contrast_tests::{measure, over, pairs, user_themes, washes};
+use super::contrast_tests::{ic_violations, measure, over, pairs, user_themes, washes};
 use crate::a11y_display::Display;
 use crate::theme::{Palette, Theme, Themes, builtins, contrast};
 use crate::theme_inactive::quiet;
@@ -78,14 +78,19 @@ fn selection_grounds(p: &Palette) -> Vec<(&'static str, Hsla, Hsla)> {
     ]
 }
 
-/// What went wrong between a theme's own palette and its quiet one: a
-/// selection ground further from its surface, a text pair that read and
-/// no longer does.
-fn regressions(id: &str, own: &Theme, quiet: &Theme) -> Vec<String> {
+/// What gets louder between a theme in front (`p`) and behind (`u`): a
+/// selection ground further from its surface, or the title ink further
+/// from the bar.
+fn louder(id: &str, p: &Palette, u: &Palette) -> Vec<String> {
     let mut bad = Vec::new();
-    let (p, u) = (own.palette, quiet.palette);
+    let (was, now) = (contrast(p.bar_ink, p.bar), contrast(u.bar_ink, u.bar));
+    if now > was + 0.01 {
+        bad.push(format!(
+            "{id}: the title ink went louder ({was:.3} → {now:.3})"
+        ));
+    }
     for ((what, was, under), (_, now, under_now)) in
-        selection_grounds(&p).into_iter().zip(selection_grounds(&u))
+        selection_grounds(p).into_iter().zip(selection_grounds(u))
     {
         let (was, now) = (contrast(was, under), contrast(now, under_now));
         if now > was + 0.01 {
@@ -94,6 +99,30 @@ fn regressions(id: &str, own: &Theme, quiet: &Theme) -> Vec<String> {
             ));
         }
     }
+    bad
+}
+
+/// The thresholds the look behind (`behind`) misses under Increase Contrast
+/// that the look in front meets. A user theme whose colours pull against
+/// each other (page and quote box at opposite ends, say) misses some in
+/// front already: that is `Palette::increased`'s limit, not the inactive
+/// window's.
+fn newly_under(front: &Theme, behind: &Theme) -> Vec<String> {
+    let pair = |v: &String| {
+        v.rsplit_once(": ")
+            .map_or(v.clone(), |(p, _)| p.to_string())
+    };
+    let already: Vec<String> = ic_violations(front).iter().map(pair).collect();
+    let mut bad = ic_violations(behind);
+    bad.retain(|v| !already.contains(&pair(v)));
+    bad
+}
+
+/// What went wrong between a theme's own palette and its quiet one: what
+/// got [`louder`], and a text pair that read and no longer does.
+fn regressions(id: &str, own: &Theme, quiet: &Theme) -> Vec<String> {
+    let (p, u) = (own.palette, quiet.palette);
+    let mut bad = louder(id, &p, &u);
     let quiet_pairs = pairs(&u, washes(quiet));
     for pr in pairs(&p, washes(own)) {
         let min = pr.need.min();
@@ -272,15 +301,16 @@ fn pick_for_composes_quiet_then_increased() {
             "{id}: behind"
         );
         assert_eq!(pick(true, true), own.palette.increased(), "{id}: increased");
-        assert_eq!(
-            pick(true, false),
-            Palette {
-                accent: own.palette.increased().accent,
-                ..own.palette.unemphasized()
-            }
-            .increased(),
-            "{id}: behind and increased"
-        );
+        let both = Palette {
+            accent: own.palette.increased().accent,
+            ..own.palette.unemphasized()
+        }
+        .increased();
+        // Where increasing the quiet palette overshot the look in front, it
+        // is drawn back toward that: the `louder` laws' matter, not this one's.
+        if louder(&id, &pick(true, true), &both).is_empty() {
+            assert_eq!(pick(true, false), both, "{id}: behind and increased");
+        }
     }
 }
 
@@ -298,6 +328,20 @@ fn each_look_is_built_once() {
             );
         }
     }
+}
+
+/// Nor under Increase Contrast, whose grounds and title ink are moved
+/// again after the quieting: behind is never louder than in front.
+#[test]
+fn no_builtin_gets_louder_behind_under_increase_contrast() {
+    let t = builtins();
+    let mut bad = Vec::new();
+    for id in t.registry.ids() {
+        let front = look(t, &id, true, true).palette;
+        let behind = look(t, &id, true, false).palette;
+        bad.extend(louder(&id, &front, &behind));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
 /// Behind another window under Increase Contrast: links keep the colour
@@ -365,17 +409,56 @@ fn user_theme_file() -> impl Strategy<Value = String> {
         })
 }
 
+/// Themes found by running the law below over thousands: each lost a
+/// threshold behind under Increase Contrast that it met in front, when the
+/// quiet palette was only increased.
+#[test]
+fn themes_that_lost_a_threshold_behind_keep_it() {
+    let mut bad = Vec::new();
+    for text in [
+        // Muted text on a toggle's trough: 6.16.
+        "base = dark\ncolor-bg = #576643\ncolor-accent = #9ac853\ncolor-bar = #e97d66\n\
+         color-side = #d4f384\n",
+        // Text on a chosen row (6.24) and on a page-selected one (6.78).
+        "base = dark\ncolor-bg = #845d88\ncolor-accent = #5cfd5e\ncolor-bar = #3300f2\n\
+         color-bar-ink = #558478\ncolor-side = #b673de\ncolor-side-ink = #f0d459\n\
+         color-side-accent = #739245\n",
+        // The page's selected ground gone into the page: 1.00.
+        "base = dark\ncolor-bg = #bc74af\ncolor-ink = #644f8f\ncolor-muted = #d89d3b\n\
+         color-accent = #36a20a\ncolor-sel = #3dce0c\ncolor-bar = #240d89\n\
+         color-side-ink = #95e9ef\ncolor-side-accent = #96d1e1\n",
+    ] {
+        let themes = user_themes(&[("mine", text)]);
+        assert_eq!(themes.get("mine").id, "mine", "{text}");
+        let (front, behind) = (
+            look(&themes, "mine", true, true),
+            look(&themes, "mine", true, false),
+        );
+        let lost = newly_under(&front, &behind);
+        if !lost.is_empty() {
+            bad.push(format!("{text}{}", lost.join("\n")));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n\n"));
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(96))]
 
     /// A theme of the user's own: what read still reads when the window is
-    /// behind, and no selection ground ends further from its surface.
+    /// behind, and no selection ground or title ink ends further from its
+    /// surface; under Increase Contrast it meets every threshold behind
+    /// that it meets in front, and is no louder than in front.
     #[test]
     fn a_user_theme_stays_readable_and_no_louder_when_inactive(text in user_theme_file()) {
         let themes = user_themes(&[("mine", &text)]);
         let th = themes.get("mine");
         prop_assume!(th.id == "mine");
-        let bad = regressions("mine", &th, &quiet(&th));
+        let mut bad = regressions("mine", &th, &quiet(&th));
+        let front = look(&themes, "mine", true, true);
+        let behind = look(&themes, "mine", true, false);
+        bad.extend(newly_under(&front, &behind));
+        bad.extend(louder("increased", &front.palette, &behind.palette));
         prop_assert!(bad.is_empty(), "{}\n{}", text, bad.join("\n"));
     }
 }

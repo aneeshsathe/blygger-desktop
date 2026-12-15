@@ -1175,7 +1175,15 @@ impl MainView {
             // say its cursor row (`A11y::keyboard_cursor`).
             crate::a11y::group("reading.body", self.reading.view.label())
                 .key_context(CONTEXT)
-                .track_focus(&self.reading.focus)
+                // --- tab order --- a stop itself where it has no panes
+                // (Mentions, Subscriptions, the stream).
+                .track_focus(
+                    &self
+                        .reading
+                        .focus
+                        .clone()
+                        .tab_stop(!self.reader_has_panes()),
+                )
                 .on_action(cx.listener(Self::on_pick_all)) // --- read/unread ---
                 .on_key_down(cx.listener(Self::reading_key_down))
                 .flex_1()
@@ -1184,26 +1192,30 @@ impl MainView {
                 .flex_col()
                 .child(inner)
                 .children(self.render_trails_bar(cx)) // --- trails ---
-                .into_any_element(),
+                .map(|d| {
+                    let shown = self.ring_shown(&self.reading.focus);
+                    let ring = crate::a11y::ring_colour(&self.palette.on_page());
+                    crate::a11y::focus_ring(d, shown, "focus-ring reading.body", ring)
+                }),
         )
+    }
+
+    /// A field of the reading screen has the keys, so the screen's own
+    /// keys ([`Self::reading_key_down`]) aren't read: the search field (its
+    /// esc, ↑/↓ and ⏎ are handled in `render_reading_search`), the compose
+    /// box (its esc and ⌘⏎ are its own, `compose.rs`), or the trail bar's
+    /// field and publish sheet.
+    pub(crate) fn reading_field_focused(&self, window: &Window, cx: &App) -> bool {
+        self.reading_search_focused(window, cx)
+            || self.reading.compose.has_keyboard(window, cx)
+            || self.trail_field_focused(window, cx)
     }
 
     fn reading_key_down(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.reading.sheet.is_some() {
             return;
         }
-        // Typing in the search field is the field's business (its own
-        // esc, ↑/↓ and ⏎ are handled in `render_reading_search`).
-        if self.reading_search_focused(window, cx) {
-            return;
-        }
-        // --- reading compose --- typing in the compose box is the box's
-        // business too (its esc and ⌘⏎ are its own, `compose.rs`).
-        if self.reading.compose.has_keyboard(window, cx) {
-            return;
-        }
-        // --- trails --- and the trail bar's field and publish sheet.
-        if self.trail_field_focused(window, cx) {
+        if self.reading_field_focused(window, cx) {
             return;
         }
         let k = &ev.keystroke;
@@ -1537,6 +1549,7 @@ impl MainView {
             .child(crate::app::delight::sheet_in(
                 // --- a11y --- a modal dialog named by its title (HIG 01:A4).
                 crate::a11y::dialog("reading.sheet", title)
+                    .map(|d| crate::a11y::keeps_tab(d, &self.tab.reading_sheet)) // --- tab order ---
                     .when_some(about, |d, about| d.aria_description(about))
                     .debug_selector(|| "reading-sheet".into())
                     .occlude()

@@ -127,6 +127,7 @@ use crate::app::chrome::DismissToast; // --- private items --- (sticky notices)
 use crate::app::command_palette::ShowPalette;
 use crate::app::focus::ToggleFocus;
 use crate::app::quiet::ToggleQuietWriting; // --- quiet ---
+use crate::app::tab_order::{FocusNext, FocusPrevious}; // --- tab order ---
 
 pub const MAIN: &str = crate::app::CONTEXT;
 /// Our own inputs inside the main window (deeper than gpui-base's `Input`).
@@ -310,6 +311,34 @@ pub fn mac_table() -> Vec<Keybind> {
             MainInput,
             DismissToast,
             "Dismiss the notice (while typing)",
+            None
+        ),
+        // --- tab order --- Tab and Shift-Tab between the panes and fields
+        // (HIG 01:A9). The editor keeps Tab (gpui-base's `Input` binds it
+        // deeper, to indent); Control-Tab and Control-Shift-Tab leave it, as
+        // they leave a Mac text view, and Windows reads them alike. A view
+        // with its own Tab (Settings' rows, the contact form, a profile's
+        // tabs) takes the action first. `app/tab_order.rs`.
+        kb!("tab", Main, FocusNext, "The next pane or field", None),
+        kb!(
+            "shift-tab",
+            Main,
+            FocusPrevious,
+            "The previous pane or field",
+            None
+        ),
+        kb!(
+            "ctrl-tab",
+            Main,
+            FocusNext,
+            "The next pane or field, out of the editor too",
+            None
+        ),
+        kb!(
+            "ctrl-shift-tab",
+            Main,
+            FocusPrevious,
+            "The previous pane or field, out of the editor too",
             None
         ),
         kb!(
@@ -2251,6 +2280,16 @@ pub const OUTRANKS_INPUT: &[&str] = &["cmd-enter", "escape"];
 #[cfg(all(test, target_os = "windows"))]
 pub const OUTRANKS_INPUT: &[&str] = &["ctrl-enter", "escape"];
 
+/// --- tab order --- Keys we bind on purpose *under* one of gpui-base's own
+/// `Input` bindings, to have them only where a field doesn't: ⇥ and ⇧⇥
+/// are `IndentInline`/`OutdentInline` there, which the editor (a field
+/// gpui-base indents) keeps, and a single-line field or an auto-growing
+/// box (the compose box) passes on, so ⇥ leaves the omnibar but types a
+/// tab in the post (`app/tab_order.rs`). Only `Main` rows, to the focus
+/// walk (`the_keys_that_yield_to_inputs_are_the_focus_walk`).
+#[cfg(test)]
+pub const YIELDS_TO_INPUT: &[&str] = &["tab", "shift-tab"];
+
 /// `blygger +list-keybinds`.
 pub fn list() -> String {
     let mut out = String::from("# key        action              where        what\n");
@@ -2500,7 +2539,7 @@ mod tests {
             })
         {
             let shadowed = input_keys.contains(&normalize(k.key));
-            let deliberate = OUTRANKS_INPUT.contains(&k.key);
+            let deliberate = OUTRANKS_INPUT.contains(&k.key) || YIELDS_TO_INPUT.contains(&k.key);
             assert!(
                 !shadowed || deliberate,
                 "{} ({}) is also a gpui-base Input key: it would stop working while a text \
@@ -2508,7 +2547,7 @@ mod tests {
                 k.key,
                 k.action
             );
-            if deliberate {
+            if OUTRANKS_INPUT.contains(&k.key) {
                 // Out-ranking needs a MainInput binding for the same key.
                 assert!(
                     live()
@@ -2518,6 +2557,33 @@ mod tests {
                     k.key
                 );
             }
+        }
+    }
+
+    /// --- tab order --- The keys that yield to gpui-base's `Input` are the
+    /// focus walk and nothing else: in `Main` only (a `MainInput` row would
+    /// out-rank the editor's own ⇥ and take it from the post).
+    #[test]
+    fn the_keys_that_yield_to_inputs_are_the_focus_walk() {
+        for key in YIELDS_TO_INPUT {
+            let rows: Vec<_> = live().into_iter().filter(|k| k.key == *key).collect();
+            let want = if *key == "tab" {
+                "FocusNext"
+            } else {
+                "FocusPrevious"
+            };
+            let scopes: Vec<_> = rows.iter().map(|k| (k.action, k.scope)).collect();
+            assert_eq!(rows.len(), 1, "{key}: {scopes:?}");
+            assert_eq!(rows[0].action, want, "{key}");
+            assert!(rows[0].scope == Scope::Main, "{key}: {:?}", rows[0].scope);
+        }
+        for key in YIELDS_TO_INPUT {
+            assert!(
+                !live()
+                    .iter()
+                    .any(|k| k.key == *key && k.scope == Scope::MainInput),
+                "{key} has a MainInput row"
+            );
         }
     }
 

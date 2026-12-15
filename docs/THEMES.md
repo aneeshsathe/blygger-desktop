@@ -266,11 +266,21 @@ windows. Burrow derives it; there are no keys for it.
 - Links and the page's accent keep their colour, so they're still easy to
   find in a window you're reading beside the active one.
 
+Under Increase Contrast the quiet version is increased in turn. It's never
+louder than the window in front, and text that meets the higher contrast there
+meets it here too; where increasing the quiet colours would break either,
+Burrow draws them nearer to the front window's.
+
 In a theme of your own, text that reads in the theme's own colours still
 reads in its quiet version. Two things keep their active colours: a
 `row.selected` ornament's own colours (an inset bar's stripe, a lantern's
 edge and glow), which are part of the theme's look and are drawn on the
 quiet row, and the reader and browser panes, which are web pages.
+
+The main window also goes quiet while another of Burrow's own windows has
+the keyboard: About, a file panel or the update prompt. AppKit would keep the
+main window's title active then, since it tells the main window from the key
+one. GPUI reports only which window is key, so Burrow can't.
 
 ### Ornament slots
 

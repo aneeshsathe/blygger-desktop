@@ -182,7 +182,13 @@ fn a_window_behind_under_increase_contrast_draws_both(cx: &mut TestAppContext) {
     cx.update(|_, cx| cx.set_global(Changed));
     settle(cx);
     let drawn = view.read_with(cx, |v, _| (v.palette, v.theme.palette));
-    let both = kumiko.unemphasized().increased();
+    let both = cx.update(|window, cx| {
+        let prefs = view.read(cx).prefs.clone();
+        let (look, display) = (window.appearance(), crate::a11y_display::get());
+        crate::theme::builtins().pick_for(&prefs, look, display, false)
+    });
+    let both = both.palette;
+    assert!(both.increased, "the setting is on");
     assert_eq!(drawn, (both, both), "behind: quiet, then increased");
 
     activate(cx);

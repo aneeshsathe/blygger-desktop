@@ -26,9 +26,10 @@
 
 mod accent_tests;
 mod concentric_tests;
-mod contrast_tests;
+pub(crate) mod contrast_tests;
 mod hit_targets_tests;
 mod inactive_tests;
 mod status_text_tests;
 mod text_dimming_tests;
+mod theme_sites_tests;
 mod translucency_tests;
