@@ -28,7 +28,17 @@
 // "path":"0.2.1","role":…,"subrole":…,"title":…,"description":…,"help":…,
 // "identifier":…,"value":bool,"value_text":"a string or number value, at most
 // VALUE_MAX characters","titled_by":"its title element's text","enabled":bool|null,
-// "press":bool,"actions":[…]}. `errors` counts the AX calls of the final
+// "press":bool,"actions":[…],"frame":[x,y,w,h]|null,"hit":…}. `frame` is in
+// screen points from the main display's top left. `hit` is what AX finds at
+// the element's own centre, as a pointer-driven assistive app asks it
+// (VoiceOver's mouse tracking, Hover Text, Accessibility Inspector): absent
+// when the frame is under HIT_MIN points or its centre is outside its
+// window; else {"path":"0.2.1"|null (an element not in this dump),
+// "window":bool (the window itself),"web":bool (a web view's content),
+// "role":…,"identifier":…,"holds":bool (its frame holds the point)} or
+// {"error":code}. The header's "hits" counts the elements asked about. A web
+// view answers only once its content is asked for, so failed ones are asked
+// again, HIT_TRIES times. `errors` counts the AX calls of the final
 // walk that failed for a reason other than "no such attribute or value".
 //
 // --menu reads the app's AXMenuBar (its menus are exposed without opening
@@ -56,6 +66,8 @@ let READS = 20  // at most this many settle reads, ...
 let READ_GAP: useconds_t = 500_000  // ... this far apart (10 s in all)
 let MIN_READS = 4
 let STABLE = 3
+let HIT_MIN: CGFloat = 4  // points: an element smaller than this isn't hit-tested
+let HIT_TRIES = 4
 let WINDOW_BUTTONS: Set<String> = [
   "AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton",
 ]
@@ -234,6 +246,18 @@ if !settled {
 }
 
 var lines: [String] = []
+var objects: [[String: Any]] = []
+var found: [(el: AXUIElement, path: String, frame: CGRect?, window: CGRect?)] = []
+func frame(_ el: AXUIElement) -> CGRect? {
+  guard let p = attr(el, kAXPositionAttribute), CFGetTypeID(p) == AXValueGetTypeID(),
+    let s = attr(el, kAXSizeAttribute), CFGetTypeID(s) == AXValueGetTypeID()
+  else { return nil }
+  var r = CGRect.zero
+  guard AXValueGetValue(p as! AXValue, .cgPoint, &r.origin),
+    AXValueGetValue(s as! AXValue, .cgSize, &r.size)
+  else { return nil }
+  return r
+}
 var capped = false
 /// The text of the element's title element (AXTitleUIElement), or "".
 func titledBy(_ el: AXUIElement) -> String {
@@ -257,16 +281,19 @@ func valueText(_ v: AnyObject?) -> String {
   }
   return String(s.prefix(VALUE_MAX))
 }
-func walk(_ el: AXUIElement, window: Int, depth: Int, path: String) {
-  if lines.count >= MAX_NODES {
+func walk(_ el: AXUIElement, window: Int, depth: Int, path: String, in bounds: CGRect?) {
+  if objects.count >= MAX_NODES {
     capped = true
     return
   }
   let acts = actions(el)
   let value = attr(el, kAXValueAttribute)
   let enabled: Any = (attr(el, kAXEnabledAttribute) as? Bool).map { $0 as Any } ?? NSNull()
-  lines.append(
-    json([
+  let r = frame(el)
+  let bounds = depth == 0 ? r : bounds
+  found.append((el, path, r, bounds))
+  objects.append(
+    [
       "window": window, "depth": depth, "path": path,
       "role": string(el, kAXRoleAttribute),
       "subrole": string(el, kAXSubroleAttribute),
@@ -280,7 +307,8 @@ func walk(_ el: AXUIElement, window: Int, depth: Int, path: String) {
       "enabled": enabled,
       "press": acts.contains(kAXPressAction),
       "actions": acts,
-    ]))
+      "frame": optional(r.map { [$0.minX, $0.minY, $0.width, $0.height].map(Double.init) }),
+    ])
   let children = elements(el, kAXChildrenAttribute)
   if depth >= MAX_DEPTH {
     // Capped only when something is left unread.
@@ -288,19 +316,67 @@ func walk(_ el: AXUIElement, window: Int, depth: Int, path: String) {
     return
   }
   for (i, c) in children.enumerated() {
-    walk(c, window: window, depth: depth + 1, path: "\(path).\(i)")
+    walk(c, window: window, depth: depth + 1, path: "\(path).\(i)", in: bounds)
   }
+}
+/// Is `el` in a web view's content (which this dump may not hold)?
+func inWeb(_ el: AXUIElement) -> Bool {
+  var at: AXUIElement? = el
+  for _ in 0..<MAX_DEPTH {
+    guard let e = at else { return false }
+    if string(e, kAXRoleAttribute) == "AXWebArea" { return true }
+    guard let p = attr(e, kAXParentAttribute), CFGetTypeID(p) == AXUIElementGetTypeID() else {
+      return false
+    }
+    at = (p as! AXUIElement)
+  }
+  return false
+}
+/// Asks what is at the centre of each element walked, into its "hit".
+/// Reads only: AXUIElementCopyElementAtPosition moves no pointer.
+func hitTest() -> Int {
+  var paths: [AXUIElement: String] = [:]
+  for f in found where paths[f.el] == nil { paths[f.el] = f.path }
+  var asked: [(Int, CGPoint)] = []
+  for (i, f) in found.enumerated() {
+    guard let r = f.frame, let w = f.window, r.width >= HIT_MIN, r.height >= HIT_MIN else { continue }
+    let c = CGPoint(x: r.midX, y: r.midY)
+    if w.contains(c) { asked.append((i, c)) }
+  }
+  var left = asked
+  for attempt in 0..<HIT_TRIES where !left.isEmpty {
+    if attempt > 0 { usleep(READ_GAP * 2) }
+    left = left.filter { (i, c) in
+      var hit: AXUIElement?
+      let e = AXUIElementCopyElementAtPosition(app, Float(c.x), Float(c.y), &hit)
+      guard e == .success, let h = hit else {
+        objects[i]["hit"] = ["error": Int(e.rawValue)]
+        return true
+      }
+      let path = paths[h]
+      objects[i]["hit"] = [
+        "path": optional(path), "window": path.map { !$0.contains(".") } ?? false,
+        "web": path == nil && inWeb(h), "role": string(h, kAXRoleAttribute),
+        "identifier": string(h, kAXIdentifierAttribute),
+        "holds": frame(h)?.contains(c) ?? false,
+      ]
+      return false
+    }
+  }
+  return asked.count
 }
 counting = true
 let windows = elements(app, kAXWindowsAttribute)
 let empty = emptyViews()
-for (i, w) in windows.enumerated() { walk(w, window: i, depth: 0, path: "\(i)") }
+for (i, w) in windows.enumerated() { walk(w, window: i, depth: 0, path: "\(i)", in: nil) }
 counting = false
+let hits = hitTest()
+lines = objects.map(json)
 var meta: [String: Any] = [
   "meta": true, "pid": Int(pid), "windows": windows.count, "reads": reads,
   "settled": settled, "nodes": lines.count, "capped": capped,
   "errors": errorCodes.values.reduce(0, +), "error_codes": errorCodes,
-  "empty_views": empty,
+  "empty_views": empty, "hits": hits,
 ]
 if !settled { meta["unsettled"] = unsettled }
 print(json(meta))
