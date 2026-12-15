@@ -38,6 +38,11 @@ const NO_BUTTONS: &str = "blyg-url = https://blyg.example.com\nshow-buttons = fa
 /// Menu button on Windows).
 const ROW_LEFT: f32 = 78.;
 
+/// The text size at which the narrowest window has "»" on both platforms.
+/// At 150% it has on a Mac, but on Windows the Menu button has grown too,
+/// and the views have folded already, which makes room for every tool.
+const MORE_AT: u16 = 125;
+
 fn lay_out(view: &Entity<MainView>, width: f32, percent: u16, cx: &mut VisualTestContext) {
     cx.simulate_resize(size(px(width), px(800.)));
     let scale = UiScale::from_percent(percent.into());
@@ -213,7 +218,7 @@ fn the_tools_menu_closes_with_its_button(cx: &mut TestAppContext) {
         OPENS_A_SHEET,
         DEACTIVATES,
     ];
-    closes_on(150, "tb-more", acts, cx);
+    closes_on(MORE_AT, "tb-more", acts, cx);
 }
 
 #[gpui_kit::test]
@@ -227,7 +232,7 @@ fn the_views_menu_closes_with_its_button(cx: &mut TestAppContext) {
 fn a_closed_window_leaves_no_menu_open(cx: &mut TestAppContext) {
     let app = cx.clone();
     let (view, cx) = main(cx);
-    lay_out(&view, MIN_SIZE.0, 150, cx);
+    lay_out(&view, MIN_SIZE.0, MORE_AT, cx);
     press("tb-more", cx);
     assert!(menu_open(cx));
     cx.update(|window, _| window.remove_window());
@@ -240,7 +245,7 @@ fn a_closed_window_leaves_no_menu_open(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn only_its_own_windows_bare_esc_closes_a_title_menu(cx: &mut TestAppContext) {
     let (view, cx) = main(cx);
-    lay_out(&view, MIN_SIZE.0, 150, cx);
+    lay_out(&view, MIN_SIZE.0, MORE_AT, cx);
     press("tb-more", cx);
     cx.simulate_keystrokes("shift-escape");
     settle(cx);
@@ -262,7 +267,7 @@ fn only_its_own_windows_bare_esc_closes_a_title_menu(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn what_the_row_has_no_room_for_is_in_its_menu(cx: &mut TestAppContext) {
     let (view, cx) = main(cx);
-    lay_out(&view, MIN_SIZE.0, 150, cx);
+    lay_out(&view, MIN_SIZE.0, MORE_AT, cx);
     let (all, in_row) = tools(&view, cx);
     let items = |cx: &mut VisualTestContext| -> Vec<String> {
         let ids = drawn(cx).into_iter().map(|t| t.id);
