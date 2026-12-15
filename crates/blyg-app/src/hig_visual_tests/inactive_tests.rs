@@ -378,7 +378,7 @@ fn hex(rgb: u32, alpha: Option<u8>) -> String {
 /// A theme file of the user's own: a light or dark base, and any of a page,
 /// ink, muted, accent, selected row (sometimes translucent), title bar and
 /// its ink, and a sidebar of its own with its text.
-fn user_theme_file() -> impl Strategy<Value = String> {
+pub(super) fn user_theme_file() -> impl Strategy<Value = String> {
     let colour = any::<u32>();
     (
         any::<bool>(),
@@ -465,6 +465,61 @@ fn themes_that_lost_a_threshold_behind_keep_it() {
     assert!(bad.is_empty(), "{}", bad.join("\n\n"));
 }
 
+/// What of theme `mine`'s active view tab and derived quote box doesn't
+/// read, in each look (under Increase Contrast, where the page moves, the
+/// quote box is `a_user_theme_reads_under_increase_contrast`'s).
+fn unread_tabs_and_quotes(themes: &Themes) -> Vec<String> {
+    let mut bad = Vec::new();
+    for (increase, active) in [(false, true), (false, false), (true, true), (true, false)] {
+        let p = look(themes, "mine", increase, active).palette;
+        let bar = p.on_bar();
+        let tab = over(bar.sel, p.bar);
+        let mut held = vec![
+            ("the active tab's label", contrast(bar.ink, tab), 4.5),
+            ("the blyg switcher", contrast(p.bar_ink, tab), 4.5),
+            ("the active tab's ground", contrast(tab, p.bar), 1.1),
+        ];
+        if !increase && contrast(p.ink, p.bg) >= 4.5 {
+            let quote = contrast(p.ink, over(p.quote_bg, p.bg));
+            held.push(("quote ink", quote, 4.5));
+        }
+        for (what, c, min) in held {
+            if c < min {
+                bad.push(format!(
+                    "increased {increase}, in front {active}: {what} at {c:.2} < {min}"
+                ));
+            }
+        }
+    }
+    bad
+}
+
+/// A pale selected row in a dark theme: the active view tab's ground is
+/// `sel` only where the bar's text reads on it.
+#[test]
+fn a_pale_selection_doesnt_hide_the_active_tab() {
+    let text = "base = dark\ncolor-bg = #2d2705\ncolor-sel = #c8fd98\n";
+    let bad = unread_tabs_and_quotes(&user_themes(&[("mine", text)]));
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A light theme with only a dark selected row: its quote boxes take that
+/// colour by default, and the page's ink didn't read there. One the file
+/// writes is kept as written, the selected row's colour too.
+#[test]
+fn a_derived_quote_box_reads_and_a_written_one_is_kept() {
+    let dark_sel = "base = light\ncolor-sel = #8d0000\n";
+    let bad = unread_tabs_and_quotes(&user_themes(&[("mine", dark_sel)]));
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+    let written = format!("{dark_sel}color-quote-bg = #8d0000\n");
+    let p = user_themes(&[("mine", &written)]).get("mine").palette;
+    assert_eq!(p.quote_bg, p.sel, "as the file wrote it");
+    // A derived one that reads is the selected row's colour, as documented.
+    let pale = "base = light\ncolor-sel = #f0e0c0\n";
+    let p = user_themes(&[("mine", pale)]).get("mine").palette;
+    assert_eq!(p.quote_bg, p.sel, "it reads there");
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(96))]
 
@@ -489,8 +544,6 @@ proptest! {
     /// as small text must without it (4.5:1), and every line and edge shows
     /// (3:1), in front and behind. Not 7:1: on a mid-tone page a wash (the
     /// focused row, a badge) can leave black or white itself short of that.
-    /// Two pairs aren't held: a `sel` at the other end from the bar is drawn
-    /// as its active button as it is, with or without Increase Contrast.
     #[test]
     fn a_user_theme_reads_under_increase_contrast(text in user_theme_file()) {
         let themes = user_themes(&[("mine", &text)]);
@@ -498,15 +551,24 @@ proptest! {
         let mut bad = Vec::new();
         for active in [true, false] {
             for (what, c, min) in ic_misses(&look(&themes, "mine", true, active)) {
-                let on_active = ["title-bar active ink", "blyg switcher on its active ground"]
-                    .contains(&what.as_str());
                 let held = if min >= 4.5 { 4.5 } else { min };
                 // Grounds that only stand apart have minimums under 3:1.
-                if !on_active && held >= 3.0 && c < held {
+                if held >= 3.0 && c < held {
                     bad.push(format!("in front {active}: {what} at {c:.2} < {held}"));
                 }
             }
         }
+        prop_assert!(bad.is_empty(), "{}\n{}", text, bad.join("\n"));
+    }
+
+    /// In every look a user theme's active view tab reads and stands apart
+    /// from the bar; and in the ordinary one, its page's ink reads in a
+    /// quote box the file sets no colour for, where it reads on the page.
+    #[test]
+    fn a_user_themes_active_tab_and_quotes_read(text in user_theme_file()) {
+        let themes = user_themes(&[("mine", &text)]);
+        prop_assume!(themes.get("mine").id == "mine");
+        let bad = unread_tabs_and_quotes(&themes);
         prop_assert!(bad.is_empty(), "{}\n{}", text, bad.join("\n"));
     }
 }

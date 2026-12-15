@@ -13,7 +13,8 @@
 //! ground, through `theme_ext::Selected` ([`bare`], a source scan).
 //!
 //! The first two hold in every built-in theme, in front and behind, with
-//! the theme's own accent and with every listed one.
+//! the theme's own accent and with every listed one; the 3:1 cue in themes
+//! of the user's own too.
 //!
 //! Limits of the scan: it reads text. It sees a `.when(…)` whose closure
 //! sets `.bg(…)` to a selection's colour by name (`sel`, `pick()`,
@@ -22,9 +23,11 @@
 //! isn't a selection.
 
 use gpui_kit::Hsla;
+use proptest::prelude::*;
 
 use super::accent_tests::{accents, look};
-use super::contrast_tests::{IC_EDGE, over};
+use super::contrast_tests::{IC_EDGE, over, user_themes};
+use super::inactive_tests::user_theme_file;
 use crate::hig_scan_tests::{Found, call_open, close_of, hits_in, method_calls, scan_crate};
 use crate::theme::{Palette, builtins, contrast};
 
@@ -95,25 +98,58 @@ fn the_law_catches_konkans_fainter_tab() {
     assert!(was > 1.5 && now < 1.2, "{was:.2} → {now:.2}");
 }
 
+/// The selections in an increased palette without a cue at 3:1: neither the
+/// ground itself nor an edge that stands out from it and from around it.
+fn cueless(p: &Palette) -> Vec<String> {
+    grounds(p)
+        .into_iter()
+        .filter_map(|(what, ground, around)| {
+            let stands = contrast(ground, around);
+            if stands >= IC_EDGE {
+                return None;
+            }
+            let Some(edge) = p.selected_edge(around, ground) else {
+                return Some(format!("{what}: {stands:.2} and no edge"));
+            };
+            let (inner, outer) = (contrast(edge, ground), contrast(edge, around));
+            (inner < IC_EDGE || outer < IC_EDGE || edge.a < 1.0)
+                .then(|| format!("{what}: its edge is {inner:.2} on it, {outer:.2} around it"))
+        })
+        .collect()
+}
+
 #[test]
 fn a_selection_has_a_cue_at_three_to_one_under_increase_contrast() {
-    sweep(|_, p| {
-        grounds(p)
-            .into_iter()
-            .filter_map(|(what, ground, around)| {
-                let stands = contrast(ground, around);
-                if stands >= IC_EDGE {
-                    return None;
-                }
-                let Some(edge) = p.selected_edge(around, ground) else {
-                    return Some(format!("{what}: {stands:.2} and no edge"));
-                };
-                let (inner, outer) = (contrast(edge, ground), contrast(edge, around));
-                (inner < IC_EDGE || outer < IC_EDGE || edge.a < 1.0)
-                    .then(|| format!("{what}: its edge is {inner:.2} on it, {outer:.2} around it"))
-            })
-            .collect()
-    });
+    sweep(|_, p| cueless(p));
+}
+
+/// A page whose selected row has the page's own lightness (1.00:1) is
+/// marked by the edge alone.
+#[test]
+fn a_selected_row_as_light_as_its_page_has_an_edge() {
+    let text = "base = light\ncolor-bg = #319acb\ncolor-accent = #b59312\n\
+                color-sel = #fc3e0d\ncolor-bar = #1179d6\n";
+    let themes = user_themes(&[("mine", text)]);
+    let p = look(&themes, "mine", None, true, true).palette;
+    let stands = contrast(p.page_sel(), p.bg);
+    assert!(stands < 1.03, "the ground alone: {stands:.2}");
+    assert!(p.selected_edge(p.bg, p.page_sel()).is_some());
+    assert_eq!(cueless(&p), Vec::<String>::new());
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(96))]
+
+    /// The same in a theme of the user's own, in front and behind.
+    #[test]
+    fn a_user_themes_selection_has_a_cue_under_increase_contrast(text in user_theme_file()) {
+        let themes = user_themes(&[("mine", &text)]);
+        prop_assume!(themes.get("mine").id == "mine");
+        for active in [true, false] {
+            let bad = cueless(&look(&themes, "mine", None, true, active).palette);
+            prop_assert!(bad.is_empty(), "{}in front {}:\n{}", text, active, bad.join("\n"));
+        }
+    }
 }
 
 /// The ordinary look has no edge: only Increase Contrast asks for one.
