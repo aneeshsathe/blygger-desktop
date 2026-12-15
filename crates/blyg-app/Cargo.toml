@@ -179,5 +179,11 @@ gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pr
 # text system gives every letter the same width). Already in the tree.
 skrifa = "0.44"
 
+# The text system the app runs on, to check that every font it offers is there
+# (`real_fonts_tests.rs`): GPUI's own test one has no fonts. The version is the
+# one gpui-kit pins.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+gpui_apple = { package = "gpui-pre-apple", version = "=0.3.16", features = ["font-kit"] }
+
 [lints]
 workspace = true
