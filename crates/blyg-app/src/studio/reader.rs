@@ -77,8 +77,9 @@ pub struct Doc {
 struct Shown {
     doc: Doc,
     font_px: u32,
-    /// --- themes --- the theme the page was coloured with.
-    theme: String,
+    /// --- themes --- the colours and font the page was made with
+    /// (`theme::reader_look`).
+    look: u64,
 }
 
 pub struct Reader {
@@ -782,7 +783,7 @@ impl MainView {
             let shown = Shown {
                 font_px: self.prefs.font_size.round() as u32,
                 doc,
-                theme: self.theme.id.clone(), // --- themes ---
+                look: crate::theme::reader_look(), // --- themes ---
             };
             let has_surface = self.studio.reader.slot.borrow().surface.is_some();
             if has_surface && self.studio.reader.shown.as_ref() != Some(&shown) {

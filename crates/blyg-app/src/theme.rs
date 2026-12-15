@@ -6,6 +6,7 @@
 //! The registry is a GPUI global ([`Themes`]), loaded at launch from the
 //! built-ins and `~/.config/blygger/themes/`, and reloaded with the config.
 
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -79,6 +80,8 @@ pub struct Palette {
     /// ([`Theme::with_accent`]): washes of it are only as deep as text on
     /// them allows ([`Palette::wash_depth`]).
     pub accented: bool,
+    /// The sidebar's accent is that one too, not a colour of the theme's own.
+    pub side_accented: bool,
 }
 
 /// Small text's contrast under Increase Contrast (HIG 03:M-D).
@@ -217,6 +220,7 @@ impl Palette {
             notice_bg: c("notice-bg"),
             increased: false,
             accented: false,
+            side_accented: false,
         }
     }
 
@@ -237,6 +241,7 @@ impl Palette {
             ink: self.side_ink,
             muted: self.side_muted,
             accent: self.side_accent,
+            accented: self.side_accented,
             line: self.side_line,
             ..*self
         }
@@ -445,13 +450,15 @@ impl Palette {
     /// `accent` as text (4.5:1) on the page and the grounds on it, and
     /// `side_accent` on the sidebar, the page and the sidebar winning over a
     /// ground that pulls the other way (as [`Palette::with_readable_muted`]).
-    /// What is made from the accent takes the adjusted one, so a pale
-    /// accent's selection still shows: the quote rule when `quote_rule`, the
-    /// selected text (at its own alpha, less where ink stops reading on it)
-    /// when `selection`.
-    fn with_readable_accent(mut self, quote_rule: bool, selection: bool) -> Palette {
+    /// `takes` says which colours take the accent here, so one the theme set
+    /// itself is left as it is. What is made from the accent takes the
+    /// adjusted one, so a pale accent's selection still shows: the quote
+    /// rule, and the selected text (at its own alpha, less where ink stops
+    /// reading on it).
+    fn with_readable_accent(mut self, accent: Hsla, takes: impl Fn(&str) -> bool) -> Palette {
         use crate::theme_ext::{TEXT, readable};
         self.accented = true;
+        self.side_accented = takes("side-accent");
         let wins = |c: Hsla, home: Hsla, grounds: &[Hsla]| {
             let mut c = readable(c, home, TEXT);
             for g in grounds {
@@ -463,7 +470,7 @@ impl Palette {
             c
         };
         self.accent = wins(
-            self.accent,
+            accent,
             self.bg,
             &[
                 self.editor,
@@ -475,11 +482,13 @@ impl Palette {
                 self.hover(),
             ],
         );
-        self.side_accent = wins(self.side_accent, self.side, &[self.sel]);
-        if quote_rule {
+        if self.side_accented {
+            self.side_accent = wins(accent, self.side, &[self.sel]);
+        }
+        if takes("quote-rule") {
             self.quote_rule = self.accent;
         }
-        if selection {
+        if takes("text-selection") {
             let solid = self.accent;
             let alpha = self.text_selection.a;
             let reads = |a: f32| contrast(self.ink, mix(self.editor, solid, a)) >= TEXT;
@@ -569,7 +578,16 @@ impl Palette {
                 muted.push(bar_wash);
             }
             p.muted = on_all(p.muted, &muted, t);
-            p.accent = on_all(p.accent, &[p.bg, p.editor, p.quote_bg, p.page_sel()], t);
+            let linked = [
+                p.bg,
+                p.editor,
+                p.quote_bg,
+                p.page_sel(),
+                p.panel(),
+                p.pick(),
+                p.hover(),
+            ];
+            p.accent = on_all(p.accent, &linked, t);
             p.notice = on_all(p.notice, &[p.bg, over(p.notice_bg, p.bg)], t);
             p.edited = on_all(p.edited, &[over(p.edited_bg, p.bg)], t);
             let side_grounds = [p.side, side.hover(), side.focus_wash()];
@@ -792,16 +810,14 @@ impl Theme {
     }
 
     /// This theme with another accent (the system's, or the config's: HIG
-    /// 03:M-H), made to read wherever the theme draws its accent. Its
-    /// ornaments keep the colours its file names.
+    /// 03:M-H), made to read wherever the theme draws its accent. It goes
+    /// over the palette as [tuned](Theme::tuned), so secondary text is the
+    /// same whatever the accent. Its ornaments keep the colours its file
+    /// names.
     fn with_accent(&self, accent: CoreRgba) -> Theme {
-        let r = &self.resolved;
-        let palette = Palette::from_resolved(&r.with_accent(accent)).with_readable_accent(
-            r.takes_accent("quote-rule"),
-            r.takes_accent("text-selection"),
-        );
+        let takes = |name: &str| self.resolved.takes_accent(name);
         Theme {
-            palette: Theme::tuned(palette, r.builtin),
+            palette: self.palette.with_readable_accent(hsla(accent), takes),
             ..self.clone()
         }
     }
@@ -1055,13 +1071,16 @@ pub fn resolve(prefs: &Prefs, appearance: WindowAppearance, active: bool, cx: &A
     themes(cx).pick_for(prefs, appearance, crate::a11y_display::get(), active)
 }
 
-/// The reader's CSS variables for the current theme (empty for the plain
-/// built-ins, whose colours the fallback stylesheet already has).
-static READER_VARS: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+// What the reader's page is drawn with, the main thread's, which alone
+// draws: a test, on a thread of its own, never sees another's.
+thread_local! {
+    /// The reader's CSS variables for the current theme.
+    static READER_VARS: RefCell<String> = const { RefCell::new(String::new()) };
 
-/// The reader's text font: the writing font (the theme's, unless the
-/// config sets one). `None`: the fallback stylesheet's own (Literata).
-static READER_FONT: std::sync::Mutex<Option<FontChoice>> = std::sync::Mutex::new(None);
+    /// The reader's text font: the writing font (the theme's, unless the
+    /// config sets one). `None`: the fallback stylesheet's own (Literata).
+    static READER_FONT: Cell<Option<FontChoice>> = const { Cell::new(None) };
+}
 
 /// The CSS variables the reader's fallback stylesheet takes for `t`.
 pub fn reader_theme_css(t: &Theme) -> String {
@@ -1089,9 +1108,8 @@ pub fn reader_theme_css(t: &Theme) -> String {
 /// the writing font (`Prefs::writing`, after `adopt_theme_fonts`) its text
 /// is set in.
 pub fn set_reader_theme(t: &Theme, writing: FontChoice) {
-    *READER_VARS.lock().unwrap_or_else(|e| e.into_inner()) = reader_theme_css(t);
-    *READER_FONT.lock().unwrap_or_else(|e| e.into_inner()) =
-        (writing.family != "Literata").then_some(writing);
+    READER_VARS.set(reader_theme_css(t));
+    READER_FONT.set((writing.family != "Literata").then_some(writing));
     // The same colours as `Palette::tip()` (theme_ext), which the toolbar
     // and composer tooltips use: toast ground, ink made to read on it.
     let (tip_bg, tip_ink) = t.palette.tip();
@@ -1160,15 +1178,23 @@ pub fn reader_quote_css(t: &Theme) -> String {
 
 /// The font [`set_reader_theme`] chose (`None`: Literata).
 pub fn reader_font() -> Option<FontChoice> {
-    *READER_FONT.lock().unwrap_or_else(|e| e.into_inner())
+    READER_FONT.get()
 }
 
 /// The CSS [`set_reader_theme`] chose.
 pub fn reader_vars() -> String {
-    READER_VARS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone()
+    READER_VARS.with_borrow(String::clone)
+}
+
+/// What [`set_reader_theme`] chose, as one number: a page made under another
+/// is loaded again. It moves with the theme, the accent, Increase Contrast
+/// and the font, and not with what the page doesn't show.
+pub fn reader_look() -> u64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut h = DefaultHasher::new();
+    READER_VARS.with_borrow(|css| css.hash(&mut h));
+    READER_FONT.get().map(|f| f.family).hash(&mut h);
+    h.finish()
 }
 
 /// A divider: one hairline in the theme's divider colour. Every pane edge

@@ -576,10 +576,18 @@ pub(super) fn ic_misses(th: &crate::theme::Theme) -> Vec<(String, f32, f32)> {
         }
     }
     if p.text_selection.a < 1.0 {
-        bad.push(("the text selection's alpha".into(), p.text_selection.a, 1.0));
+        bad.push((
+            "the text selection isn't solid".into(),
+            p.text_selection.a,
+            1.0,
+        ));
     }
     if p.focus_sel().a < 1.0 {
-        bad.push(("the focused list row's alpha".into(), p.focus_sel().a, 1.0));
+        bad.push((
+            "the focused list row isn't solid".into(),
+            p.focus_sel().a,
+            1.0,
+        ));
     }
     bad
 }

@@ -100,30 +100,21 @@ fn a_theme_file_says_whether_it_follows() {
     }
 }
 
-/// An accent put over a theme reaches every colour that is the theme's
-/// accent (marks, the quote rule, selected text at its own alpha), and no
-/// colour the theme chose for itself.
+/// An accent put over a theme goes to every colour that is the theme's
+/// accent (marks, the quote rule, selected text, which keeps an alpha of its
+/// own), and to no colour the theme chose for itself.
 #[test]
 fn an_accent_reaches_what_is_made_from_it() {
-    let new = Rgba(0x0a7affff);
-    let r = Registry::builtin();
-    let ink = r.resolve("dark").unwrap();
-    let t = ink.with_accent(new);
-    for name in ["accent", "side-accent", "quote-rule"] {
+    let ink = Registry::builtin().resolve("dark").unwrap();
+    for name in ["accent", "side-accent", "quote-rule", "text-selection"] {
         assert!(ink.takes_accent(name), "{name}");
-        assert_eq!(t.color(name), new, "{name}");
     }
-    assert_eq!(
-        t.color("text-selection"),
-        Rgba(0x0a7aff40),
-        "Ink's selection keeps its alpha"
-    );
     for name in ["bg", "ink", "over", "warn", "sel", "edited"] {
         assert!(!ink.takes_accent(name), "{name}");
-        assert_eq!(t.color(name), ink.color(name), "{name}");
     }
     let mine = registry("base = light\ncolor-side-accent = #225533\n")
         .resolve("mine")
         .unwrap();
-    assert_eq!(mine.with_accent(new).color("side-accent"), Rgba(0x225533ff));
+    assert!(!mine.takes_accent("side-accent"));
+    assert!(mine.takes_accent("quote-rule"));
 }

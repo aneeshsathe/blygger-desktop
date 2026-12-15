@@ -1390,18 +1390,6 @@ impl Resolved {
         made_from_accent(name) && self.color(name).rgb() == self.color("accent").rgb()
     }
 
-    /// This theme with another accent, in every colour that
-    /// [takes it](Resolved::takes_accent), each at its own alpha.
-    pub fn with_accent(&self, accent: Rgba) -> Resolved {
-        let mut t = self.clone();
-        for (name, c) in &mut t.colors {
-            if self.takes_accent(name) {
-                *c = accent.with_alpha(c.alpha());
-            }
-        }
-        t
-    }
-
     /// The same look under another id and name (compare a copy with its
     /// original).
     pub fn with_identity(mut self, id: &str, name: &str, builtin: bool) -> Resolved {
