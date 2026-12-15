@@ -1137,7 +1137,7 @@ impl MainView {
             div()
                 .flex()
                 .items_center()
-                .gap(px(6.))
+                .gap(px(if large { 4. } else { 6. }))
                 .font_family(self.chrome())
                 .ui_text(TextSize::Small)
                 .text_color(p.muted)
@@ -1163,6 +1163,7 @@ impl MainView {
                     };
                     d.child(
                         div()
+                            .when(large, |d| d.min_w_0().truncate())
                             .px(px(6.))
                             .rounded_full()
                             .ui_text(TextSize::CaptionLarge)
@@ -1172,15 +1173,28 @@ impl MainView {
                     )
                 })
                 // --- private items --- only you can see this one.
-                .children(private)
+                .children(private.map(|b| {
+                    match large {
+                        true => div()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .child(b)
+                            .into_any_element(),
+                        false => b,
+                    }
+                }))
                 // --- contacts --- in the Mentions feed: why it's
                 // there ("named you", "quoted you"…).
                 // One tag, the strongest reason, kept whole: in a narrow
-                // list the source line gives way, never the tag or the time.
+                // list the source line gives way, never the tag or the time
+                // (larger text cuts the tag too, so the time is whole).
                 .children(why.into_iter().take(1).map(|t| {
                     let (fg, bg) = p.quiet_badge();
                     div()
-                        .flex_none()
+                        .map(|d| match large {
+                            true => d.min_w_0().truncate(),
+                            false => d.flex_none(),
+                        })
                         .whitespace_nowrap()
                         .px(px(6.))
                         .rounded_full()
