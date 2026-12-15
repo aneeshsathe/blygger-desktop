@@ -1,0 +1,54 @@
+# Text sized off the type scale (HIG 01:A17), checked by
+# `src/text_floor_tests.rs`: `reading/{stream,list,catchup,versions}.rs` and `split.rs`.
+# `<path from crates/blyg-app/src> <fn> <size as written> | <count>`. It only
+# shrinks: move a size onto `src/type_scale.rs` and delete its line
+# (`scripts/type-scale-codemod.py reading-b --write` does the plain ones).
+
+reading/catchup.rs render_catch_up_entry px(10.5) | 3
+reading/catchup.rs render_catch_up_entry px(12.) | 1
+reading/catchup.rs render_catch_up_entry px(12.5) | 2
+reading/catchup.rs render_catch_up_entry px(13.5) | 1
+reading/catchup.rs render_catch_up_sheet px(11.) | 1
+reading/catchup.rs render_catch_up_sheet px(11.5) | 1
+reading/catchup.rs render_catch_up_sheet px(13.) | 1
+reading/catchup.rs render_catch_up_summary px(10.5) | 1
+reading/catchup.rs render_catch_up_summary px(11.) | 1
+reading/catchup.rs render_catch_up_summary px(12.5) | 1
+reading/list.rs render_diff px(12.) | 1
+reading/list.rs render_diff px(14.) | 1
+reading/list.rs render_opened_post px(11.5) | 1
+reading/list.rs render_opened_post px(12.) | 1
+reading/list.rs render_opened_post px(12.5) | 2
+reading/list.rs render_opened_post px(13.) | 1
+reading/list.rs render_reading_row px(10.5) | 2
+reading/list.rs render_reading_row px(11.) | 1
+reading/list.rs render_reading_row px(self.prefs.list_size()) | 1
+reading/list.rs render_reading_screen px(11.5) | 1
+reading/list.rs render_reading_screen px(13.) | 1
+reading/list.rs render_reading_search px(12.5) | 1
+reading/list.rs render_reading_search px(14.) | 1
+reading/stream.rs badge px(10.5) | 1
+reading/stream.rs placeholder px(11.5) | 1
+reading/stream.rs render_block px(12.5) | 1
+reading/stream.rs render_block px(matchlevel{1=>21.,2=>18.5,_=>16.5,}) | 1
+reading/stream.rs render_mode_toggle px(11.5) | 1
+reading/stream.rs render_quote_box px((self.prefs.font_size*15.0/19.0).round().max(10.)) | 1
+reading/stream.rs render_quote_box px(11.) | 1
+reading/stream.rs render_stream_body px(11.) | 1
+reading/stream.rs render_stream_body px(13.) | 1
+reading/stream.rs render_stream_lineage px(11.5) | 1
+reading/stream.rs render_stream_post px(11.5) | 1
+reading/stream.rs render_stream_post px(12.) | 2
+reading/stream.rs render_stream_post px(text_px) | 1
+reading/stream.rs render_stream_post px(text_px+3.) | 1
+reading/versions.rs render_own_versions px(10.5) | 1
+reading/versions.rs render_own_versions px(11.) | 2
+reading/versions.rs render_own_versions px(11.5) | 2
+reading/versions.rs render_own_versions px(12.) | 1
+reading/versions.rs render_own_versions px(13.) | 1
+reading/versions.rs render_own_versions px(size) | 1
+reading/versions.rs render_pill px(11.) | 1
+split.rs split_header px(11.5) | 1
+split.rs split_wrap px((self.prefs.font_size*16.0/19.0).round().max(10.)) | 1
+split.rs split_wrap px(11.) | 1
+split.rs split_wrap px(self.prefs.font_size) | 1
