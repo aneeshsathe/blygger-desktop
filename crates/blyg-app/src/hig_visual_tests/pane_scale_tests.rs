@@ -24,29 +24,64 @@ fn lay_out(view: &Entity<MainView>, width: f32, percent: u16, cx: &mut VisualTes
     settle(cx);
 }
 
-/// The "·" between two loose ends is never a line of its own: each one is
-/// on the line of the one before, or on the next.
+/// The "·" between two loose ends shows only where they share a line: each
+/// one's dot comes before it, and at the start of a line it lies outside the
+/// row, which clips it.
 #[gpui_kit::test]
-fn the_loose_ends_dots_stay_with_their_words(cx: &mut TestAppContext) {
+fn the_loose_ends_dots_stay_between_words(cx: &mut TestAppContext) {
     let (view, cx) = main(cx);
-    let mut alone = Vec::new();
+    let mut wrong = Vec::new();
+    let (mut shared, mut apart) = (0, 0);
     for percent in [110, 125, 150, 175, 200] {
         for width in [640., 660., 760., 900., 1100., 1600.] {
             lay_out(&view, width, percent, cx);
             let mut ends = drawn(cx);
             ends.retain(|t| t.id.starts_with("loose."));
             assert!(ends.len() > 1, "the sample has loose ends");
-            for two in ends.windows(2) {
-                // Their targets reach 1 pt past their lines, so a line apart
-                // leaves less than half a line between them.
-                let gap = two[1].at.top() - two[0].at.bottom();
-                if gap > two[0].at.size.height * 0.4 {
-                    alone.push(format!("{width} at {percent}%: before {}", two[1].id));
+            let words = cx.debug_bounds("loose-ends-words").expect("their row");
+            let mut line = None;
+            for end in &ends {
+                let selector = end.id.replace("loose.", "loose-dot-");
+                let dot = cx.debug_bounds(selector.leak()).expect("its dot");
+                assert!(
+                    dot.right() <= end.at.left() + px(0.5),
+                    "the dot is before it"
+                );
+                let shows = dot.right() > words.left() + px(0.5);
+                let follows = line.is_some_and(|y: Pixels| (y - end.at.top()).abs() < px(1.));
+                if shows != follows {
+                    wrong.push(format!("{width} at {percent}%: {}", end.id));
                 }
+                line = Some(end.at.top());
+                if follows { shared += 1 } else { apart += 1 }
             }
         }
     }
-    assert_eq!(alone, Vec::<String>::new());
+    assert_eq!(wrong, Vec::<String>::new());
+    assert!(
+        shared > 0 && apart > 30,
+        "both are drawn: {shared}, {apart}"
+    );
+}
+
+/// The unread dot of a post in the stream stays clear of its author's name.
+#[gpui_kit::test]
+fn the_streams_unread_dot_is_clear_of_the_name(cx: &mut TestAppContext) {
+    let (view, cx) = main(cx);
+    demo(&view, "rd-stream", cx);
+    for percent in [100, 150, 200] {
+        lay_out(&view, 1200., percent, cx);
+        let dot = cx.debug_bounds("stream-unread").expect("an unread post");
+        let posts = drawn(cx);
+        let name = (posts.iter().find(|t| t.id.starts_with("stream.author"))).expect("a name");
+        // The box the mark is in the middle of, and the name's target, which
+        // reaches 3 pt past it.
+        assert!(
+            dot.right() + px(4.) <= name.at.left(),
+            "{percent}%: {dot:?}"
+        );
+        assert!(dot.left() >= px(0.), "{percent}%: {dot:?}");
+    }
 }
 
 /// A source's avatar is as big beside its name at every size.

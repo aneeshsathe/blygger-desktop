@@ -377,6 +377,69 @@ fn fixed_boxes(_orig: &[char], code: &[char]) -> Vec<Found> {
     out
 }
 
+/// A `div()` that says how its words look and is a fixed number of points
+/// wide, up to 200: a column of labels. When they outgrow it, a word breaks
+/// in two.
+fn fixed_columns(_orig: &[char], code: &[char]) -> Vec<Found> {
+    let word: Vec<char> = "div()".chars().collect();
+    let words = ["ui_text", "text_color", "font_weight"];
+    let mut out = Vec::new();
+    for at in 0..code.len().saturating_sub(word.len()) {
+        let whole = at == 0 || !(code[at - 1].is_alphanumeric() || code[at - 1] == '_');
+        if !whole || code[at..at + word.len()] != word[..] {
+            continue;
+        }
+        let calls = chain_from(code, at);
+        if !calls.iter().any(|(n, _)| words.contains(&&**n)) {
+            continue;
+        }
+        for (_, arg) in calls.iter().filter(|(n, _)| n == "w") {
+            let Some(inner) = arg.strip_prefix("px(").and_then(|a| a.strip_suffix(")")) else {
+                continue;
+            };
+            let narrow = match inner.trim_end_matches('.').parse::<f32>() {
+                Ok(n) => n <= 200.,
+                Err(_) => inner.contains("LABEL"),
+            };
+            if narrow {
+                out.push(Found {
+                    pos: at,
+                    key: format!("div().w({arg})"),
+                    what: format!("`div().w({arg})` breaks a word the text has outgrown it by"),
+                });
+            }
+        }
+    }
+    out
+}
+
+/// A column of labels is as wide as they need at every text size.
+#[test]
+fn columns_of_labels_grow_with_the_text() {
+    Baseline {
+        oracle: "columns of words that keep their width (01:A17)",
+        path: "",
+        text: "",
+        measure: Measure::Count,
+    }
+    .assert(
+        &findings(&scan_crate(fixed_columns)),
+        "Size it with `type_scale::len(N)`: N points at 100%.",
+    );
+}
+
+#[test]
+fn settings_label_column_is_caught() {
+    let src = "fn f() { div().w(px(LABEL_W)).ui_text(TextSize::Small).child(x); \
+               div().w(px(30.)).flex_none().text_color(c).child(v); \
+               div().w(len(30.)).text_color(c); div().w(px(8.)); \
+               div().w(px(560.)).text_color(c); }";
+    let hits = hits_in("a.rs", src, fixed_columns).into_iter();
+    let mut seen: Vec<_> = hits.map(|h| h.key).collect();
+    seen.sort();
+    assert_eq!(seen, ["div().w(px(30.))", "div().w(px(LABEL_W))"]);
+}
+
 /// An icon is as big as the words beside it, and a small box is as tall as
 /// the words in it, at every text size.
 #[test]

@@ -1,6 +1,6 @@
 //! What the interface does when its text grows (HIG `01:A17`): laws about
 //! the laid-out demo scenes at 150% and 200%, each against the same scene at
-//! 100%, at 1600×1000 and at the window's least size.
+//! 100%, at 1600×1000, 900×700 and the window's least size.
 //!
 //! | Law | A miss |
 //! |---|---|
@@ -9,7 +9,8 @@
 //! | T5 no new escape | a control runs out of the side of its window or of what clips it, and didn't at 100% |
 //! | T6 still 20 pt | a click target is under 20×20 pt |
 //! | T7 a bar holds its line | a bar ([`BARS`]) is lower than a line of its text |
-//! | T8 words stay in | a line of a control's own text runs out of the control, or is cut at the side by what clips it, further than it did at 100% |
+//! | T8 words stay in | a line of a control's own text runs out of the control, or is cut at the side by what clips it, further than it did at 100%; or a line that is in no control is cut so (named by the group, list or dialog it is in) |
+//! | T9 nothing goes | a control that showed at 100% isn't drawn, or ([`BARS_OF`]) is laid out where it is clipped away |
 //!
 //! (T10, the writing text holds still, is [`writing_holds`], used where each
 //! editor is; T11, the rows of a list, is `rows_of_a_list_hold_their_line`.
@@ -25,13 +26,16 @@
 //! (ignored, minutes) plays them all and holds that.
 //!
 //! What these don't see:
-//! - Text that isn't in a control has no bounds here, so a label that is
-//!   cut, or drawn over another, shows only if it squeezes or pushes a
-//!   control.
+//! - Text that isn't in a control and runs over another, uncut, shows only
+//!   if it squeezes or pushes a control.
+//! - A word broken over two lines: GPUI says where a line is, not its words.
+//!   What breaks one is a column of a fixed width, which
+//!   `type_scale_tests.rs` refuses.
 //! - A box inside a control (a pill in a row) whose line height is fixed:
 //!   T8 measures lines by their line height. `type_scale_tests.rs` refuses
 //!   fixed ones, and icons that don't grow.
-//! - A control below the foot of what clips it: that may scroll.
+//! - A control below the foot of what clips it: that may scroll, unless it
+//!   is in a bar ([`BARS_OF`]).
 //! - Widths are the test platform's stand-in font's: close, not exact.
 //! - Drawings (the lineage and Nearby canvases), web views, and the Windows
 //!   menu panel.
@@ -85,6 +89,7 @@ const SCENES: [&[&str]; 4] = [
         "tb-format-row",
         "tut-agentic-edition+",
         "tut-consent",
+        "tut-discover+",
         "tut-focus+",
         "tut-parts",
         "tut-ring+",
@@ -111,6 +116,7 @@ const SCENES: [&[&str]; 4] = [
     &[
         "ai-palette",
         "br-block",
+        "ct-author",
         "ob-ai",
         "rd-background",
         "rd-stream-fetch",
@@ -151,6 +157,7 @@ const BARS: &[(&str, &str, f32)] = &[
 const FLUID: &[&str] = &[
     "browser.address", // the page's address, cut with "…"
     "browse.crumb-",   // a post's title on the trail, the same
+    "lineage.glyph",   // in a narrow list, its counts without its drawing
     "responses.post",  // a post's title, the same
     "stream.quote-",   // a passage, which wraps
 ];
@@ -175,6 +182,35 @@ const VEILS: &[&str] = &["pf.scrim"];
 /// (`chrome_scale_tests` holds that each is somewhere). Anything else that
 /// is narrower at a larger size has been squeezed (T3).
 const TO_ICONS: &str = "toolbar.";
+
+/// The controls of the bars that don't scroll: one that is clipped away is as
+/// gone as one that isn't drawn (T9).
+const BARS_OF: &[&str] = &["compose.", "titlebar.", "browser."];
+
+/// What may go as the text grows, by the start of its id, and why (T9).
+const MAY_GO: &[(&str, &str)] = &[
+    ("posts.", "a list draws the rows that fit"),
+    ("reading.row", "the same"),
+    ("lineage.glyph", "the same: one a row"),
+    ("catchup.entry", "the same"),
+    ("stream.", "the same: the stream's posts"),
+    ("reading.irt-", "the same: what a post answers"),
+    ("background.burst", "the same: a post's parts"),
+    (
+        "sources.",
+        "the Reader's sources make way for the open post",
+    ),
+    ("toolbar.", "to the \"»\" menu (`chrome_scale_tests`)"),
+    ("view.", "into the views' one button (`chrome_scale_tests`)"),
+    (
+        "titlebar.switcher",
+        "the title makes way for the tools (the same)",
+    ),
+    (
+        "update.link",
+        "the action stays, and About has the release notes",
+    ),
+];
 
 /// How much narrower than at 100% a control `w` points wide may be. The
 /// side tabs' bar grows with its names, up to twice its width, and the panes
@@ -326,7 +362,7 @@ fn name(site: &str, id: &str) -> String {
     format!("{file} {id}")
 }
 
-/// Where a frame was laid out: the window ("wide", "least", or "panel" for
+/// Where a frame was laid out: the window ("wide", "middle", "least", or "panel" for
 /// About and quick capture, whose sizes are fixed) and the scale.
 type Where = (&'static str, u16);
 
@@ -364,6 +400,20 @@ fn spill(c: &Bounds<Pixels>, line: &Bounds<Pixels>, clip: &Bounds<Pixels>) -> f3
     out.into_iter().map(f32::from).fold(0., f32::max)
 }
 
+/// What cuts the lines that are in no control, at its sides: how far, by what
+/// they are in (its id).
+fn cut(ctls: &[Ctl], lines: &BTreeMap<String, Vec<Line>>) -> BTreeMap<String, f32> {
+    (lines.iter())
+        .filter(|(id, _)| !ctls.iter().any(|c| c.id == **id))
+        .map(|(id, l)| {
+            // Clipped to less than a letter, it gave way to its neighbours.
+            let shown = (l.iter()).filter(|(line, clip)| clip.size.width > line.size.height / 2.);
+            let most = shown.map(|(line, clip)| spill(line, line, clip));
+            (id.clone(), most.fold(0., f32::max))
+        })
+        .collect()
+}
+
 /// Each line of `lines` to its control. A post drawn twice (in the list and
 /// open beside it) has two controls of one id: a line is the nearer one's.
 fn give_lines(ctls: &mut [Ctl], lines: &BTreeMap<String, Vec<Line>>) {
@@ -380,10 +430,13 @@ fn give_lines(ctls: &mut [Ctl], lines: &BTreeMap<String, Vec<Line>>) {
     }
 }
 
+/// The controls of a frame, and [`cut`].
+type Frame = (Vec<Ctl>, BTreeMap<String, f32>);
+
 /// A scene's frames, and its bars' heights.
 #[derive(Default)]
 struct Played {
-    frames: BTreeMap<(Where, usize), Vec<Ctl>>,
+    frames: BTreeMap<(Where, usize), Frame>,
     bars: Vec<(&'static str, f32, Where, Option<f32>)>,
 }
 
@@ -393,7 +446,12 @@ fn play(scene: &str, sites: &BTreeMap<Site, String>, cx: &mut TestAppContext) ->
     let (view, cx) = window(fake.clone(), Some(fake), prefs, cx);
     demo(&view, scene, cx);
     let main = cx.update(|window, _| window.window_handle());
-    for (named, w, h) in [("wide", 1600., 1000.), ("least", MIN_SIZE.0, MIN_SIZE.1)] {
+    let windows = [
+        ("wide", 1600., 1000.),
+        ("middle", 900., 700.),
+        ("least", MIN_SIZE.0, MIN_SIZE.1),
+    ];
+    for (named, w, h) in windows {
         cx.simulate_resize(size(px(w), px(h)));
         settle(cx);
         for percent in [100].into_iter().chain(SCALES) {
@@ -422,7 +480,8 @@ fn play(scene: &str, sites: &BTreeMap<Site, String>, cx: &mut TestAppContext) ->
                 let mut ctls: Vec<_> = ctls.map(|t| Ctl::of(t, viewport, sites)).collect();
                 let lines = words(cx);
                 give_lines(&mut ctls, &lines);
-                out.frames.insert(((named, percent), n), ctls);
+                let cut = cut(&ctls, &lines);
+                out.frames.insert(((named, percent), n), (ctls, cut));
             }
         }
     }
@@ -438,12 +497,13 @@ type Misses = BTreeMap<(&'static str, String), BTreeSet<Where>>;
 
 fn misses(played: &Played) -> Misses {
     let mut out = Misses::new();
-    for (&((named, percent), n), now) in &played.frames {
+    for (&((named, percent), n), (now, cut)) in &played.frames {
         if percent == 100 {
             continue;
         }
-        let was = &played.frames[&((named, 100), n)];
-        for (law, element) in broken(was, now, f32::from(percent) / 100.) {
+        let (was, was_cut) = &played.frames[&((named, 100), n)];
+        let found = broken(was, now, f32::from(percent) / 100.).into_iter();
+        for (law, element) in found.chain(gone(was, now)).chain(newly_cut(was_cut, cut)) {
             out.entry((law, element))
                 .or_default()
                 .insert((named, percent));
@@ -463,6 +523,39 @@ fn misses(played: &Played) -> Misses {
         }
     }
     out
+}
+
+/// T9, in one window.
+fn gone(was: &[Ctl], now: &[Ctl]) -> Vec<(&'static str, String)> {
+    let starts = |c: &Ctl, with: &[&str]| with.iter().any(|w| c.id.starts_with(w));
+    let shows = |c: &Ctl| {
+        let shown = c.at.intersect(&c.clip).size;
+        shown.width > px(1.) && shown.height > px(1.)
+    };
+    (was.iter().filter(|b| shows(b)))
+        .filter(|b| !MAY_GO.iter().any(|(id, _)| b.id.starts_with(id)))
+        .filter(|b| {
+            let mut still = now.iter().filter(|c| c.id == b.id);
+            !still.any(|c| shows(c) || !starts(c, BARS_OF))
+        })
+        .map(|b| ("T9", b.name.clone()))
+        .collect()
+}
+
+/// T8, for the lines that are in no control.
+fn newly_cut(
+    was: &BTreeMap<String, f32>,
+    now: &BTreeMap<String, f32>,
+) -> Vec<(&'static str, String)> {
+    (now.iter())
+        .filter(|(id, cut)| **cut > was.get(*id).copied().unwrap_or(0.) + 2.)
+        .map(|(id, _)| {
+            (
+                "T8",
+                format!("words in {}", id.trim_end_matches(char::is_numeric)),
+            )
+        })
+        .collect()
 }
 
 /// T3 to T6 and T8, in one window: `was` at 100%, `now` at `scale`.
@@ -519,7 +612,7 @@ fn broken(was: &[Ctl], now: &[Ctl], scale: f32) -> Vec<(&'static str, String)> {
 /// "wide 150% 200%, least 200%".
 fn places(at: &BTreeSet<Where>) -> String {
     let mut out: Vec<String> = Vec::new();
-    for named in ["wide", "least", "panel"] {
+    for named in ["wide", "middle", "least", "panel"] {
         let scales: Vec<_> = at
             .iter()
             .filter(|w| w.0 == named)
@@ -675,7 +768,7 @@ fn rows_of_a_list_hold_their_line(cx: &mut TestAppContext) {
         ("rd-background", "reading.row"),
     ] {
         let played = play(scene, &sites, cx);
-        for (((named, percent), _), ctls) in &played.frames {
+        for (((named, percent), _), (ctls, _)) in &played.frames {
             let rows = || ctls.iter().filter(|c| c.id.starts_with(row));
             // (The least window may hide the list, or show a row of it.)
             assert!(
@@ -794,6 +887,48 @@ fn each_law_catches_its_miss() {
         broken(&[], &[ctl("a.new", 0., 0., 30., 18.)], 2.),
         [("T6", "a.rs a.new".into())]
     );
+}
+
+/// T9: a button left out, one wrapped out of its bar, and a row a list
+/// scrolled.
+#[test]
+fn a_control_that_goes_is_caught() {
+    let was = [
+        ctl("compose.post", 500., 300., 60., 26.),
+        ctl("subscriptions.add", 20., 300., 60., 26.),
+        ctl("posts.row-x", 20., 40., 200., 40.),
+    ];
+    let below = |n: usize| {
+        let mut now = was.clone();
+        now[n].at.origin.y = px(400.);
+        now
+    };
+    let post = [("T9", "a.rs compose.post".to_string())];
+    assert_eq!(gone(&was, &was), []);
+    assert_eq!(gone(&was, &was[1..]), post);
+    assert_eq!(gone(&was, &below(0)), post);
+    assert_eq!(gone(&was, &below(1)), [], "it may scroll");
+    assert_eq!(gone(&was, &was[..2]), []);
+}
+
+/// T8: words of no control, cut at the side of the pane they are in.
+#[test]
+fn loose_words_that_are_cut_are_caught() {
+    let pane = Bounds::new(Default::default(), size(px(200.), px(360.)));
+    let of = |w| {
+        let line = Bounds::new(gpui_kit::point(px(14.), px(0.)), size(px(w), px(20.)));
+        cut(
+            &[],
+            &BTreeMap::from([("a.side".to_string(), vec![(line, pane)])]),
+        )
+    };
+    assert_eq!(newly_cut(&of(186.), &of(186.)), []);
+    assert_eq!(
+        newly_cut(&of(186.), &of(230.)),
+        [("T8", "words in a.side".to_string())]
+    );
+    // As far out as it was.
+    assert_eq!(newly_cut(&of(230.), &of(230.)), []);
 }
 
 /// T8: a label wider than its tab (the side rail's "Nearby" over the rail's

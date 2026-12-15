@@ -4,8 +4,8 @@
 # delete the line.
 # What is left is the lineage sheet's drawing: a canvas of a fixed size, with
 # its words placed on it.
-T8 rd-stream-lineage | reading/lineage.rs lineage.centre | wide 150% 200%, least 150% 200%
-T8 rd-stream-lineage | reading/lineage.rs lineage.down | wide 150% 200%
-T8 tut-ring+ | reading/lineage.rs lineage.centre | wide 150% 200%, least 150% 200%
-T8 tut-ring+ | reading/lineage.rs lineage.up | wide 150% 200%, least 150% 200%
-T8 tut-ring+ | reading/lineage.rs lineage.wedge | wide 150% 200%, least 150% 200%
+T8 rd-stream-lineage | reading/lineage.rs lineage.centre | wide 150% 200%, middle 150% 200%, least 150%
+T8 rd-stream-lineage | reading/lineage.rs lineage.down | wide 150% 200%, middle 150% 200%
+T8 tut-ring+ | reading/lineage.rs lineage.centre | wide 150% 200%, middle 150% 200%, least 150%
+T8 tut-ring+ | reading/lineage.rs lineage.up | wide 150% 200%, middle 150% 200%, least 150% 200%
+T8 tut-ring+ | reading/lineage.rs lineage.wedge | wide 150% 200%, middle 150% 200%, least 150% 200%
