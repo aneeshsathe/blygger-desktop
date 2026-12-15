@@ -246,7 +246,7 @@ const MARGINS: f32 = 2. * (32. + RING_W);
 /// as much, if that is a small part of it. (That its words still fit is
 /// T8's.) Anything narrower that gives way has been squeezed.
 fn gives_up(w: f32, pane: f32) -> f32 {
-    match w >= 0.8 * pane || w >= pane - MARGINS {
+    match w >= 0.8 * pane || w >= (pane - MARGINS).max(0.7 * pane) {
         true => TAB_BAR_W.min(w / 6.),
         false => 0.,
     }
@@ -906,14 +906,24 @@ fn each_law_catches_its_miss() {
     assert_eq!(found(&two(90., 120., 44.)), []);
     assert_eq!(found(&two(80., 40., 22.)), [("T3", "a.rs a.two".into())]);
     // What the tabs' bar grew is given up, and no more: 40 of a wide row, a
-    // sixth of a narrow one.
+    // sixth of one in a narrow pane.
     let row = |x, w| [ctl("a.row", x, 40., w, 22.)];
     let found_row = |was: &[Ctl], now: &[Ctl]| broken(was, now, 2.);
     let short = [("T3", "a.rs a.row".to_string())];
     assert_eq!(found_row(&row(0., 600.), &row(0., 560.)), []);
     assert_eq!(found_row(&row(0., 600.), &row(0., 558.)), short);
-    assert_eq!(found_row(&row(0., 60.), &row(0., 50.)), []);
-    assert_eq!(found_row(&row(0., 60.), &row(0., 48.)), short);
+    let narrow = |w, pane| {
+        let mut row = row(0., w);
+        row[0].clip.size.width = px(pane);
+        row
+    };
+    assert_eq!(found_row(&narrow(60., 64.), &narrow(50., 64.)), []);
+    assert_eq!(found_row(&narrow(60., 64.), &narrow(48., 64.)), short);
+    // A row but for its pane's margins; not one that only half fills it, nor
+    // a button in a wide pane.
+    assert_eq!(found_row(&narrow(185., 250.), &narrow(160., 250.)), []);
+    assert_eq!(found_row(&narrow(60., 110.), &narrow(58., 110.)), short);
+    assert_eq!(found_row(&narrow(60., 640.), &narrow(52., 640.)), short);
     // One that ran out of the window at 100% may come back inside.
     assert_eq!(found_row(&row(300., 600.), &row(300., 300.)), []);
     assert_eq!(
