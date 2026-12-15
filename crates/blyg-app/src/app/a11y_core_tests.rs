@@ -482,3 +482,37 @@ fn the_connect_sheets_ways_are_radios(cx: &mut TestAppContext) {
         token.1
     );
 }
+
+/// The status bar's count is text a screen reader can go to. It says the
+/// count in words, and typing announces none of it.
+#[gpui_kit::test]
+fn the_character_count_is_read_not_announced(cx: &mut TestAppContext) {
+    let (view, cx) = ax_main_window(cx);
+    let said = cx.update(|_, cx| crate::a11y::announce_tests::Recorder::install(cx));
+    let count = |cx: &mut gpui_kit::VisualTestContext| {
+        let t = ax_tree(cx);
+        let a = ax(&t, "status.count").clone();
+        assert_eq!(a["role"], "Label", "{a}");
+        a["value"].as_str().unwrap_or_default().to_string()
+    };
+    let before = count(cx);
+    assert!(before.ends_with(" of 1,000 characters"), "{before}");
+    for c in ["o", "n", "e"] {
+        view.update_in(cx, |v, window, cx| v.demo_type(c, window, cx));
+    }
+    crate::test_wait::settle(cx);
+    let after = count(cx);
+    assert_ne!(before, after);
+    assert!(after.ends_with(" of 1,000 characters"), "{after}");
+    view.update_in(cx, |v, window, cx| {
+        v.demo_type(&"x".repeat(1200), window, cx)
+    });
+    crate::test_wait::settle(cx);
+    let over = count(cx);
+    assert!(over.ends_with(" over"), "{over}");
+    assert!(
+        !said.texts().iter().any(|t| t.contains("characters")),
+        "{:?}",
+        said.texts()
+    );
+}

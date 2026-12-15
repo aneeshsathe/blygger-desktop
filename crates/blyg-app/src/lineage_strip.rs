@@ -493,9 +493,9 @@ impl MainView {
         // name (A8): a disclosure is a leaf to VoiceOver, so a node inside
         // it would be out of reach, and the drawing itself is decoration.
         let name = if strip.glyph.is_empty() {
-            strip.line()
+            crate::a11y::spoken(strip.line())
         } else {
-            format!("{} · {}", strip.line(), strip.glyph.words())
+            crate::a11y::spoken(format!("{} · {}", strip.line(), strip.glyph.words()))
         };
         let line = crate::a11y::disclosure("lineage.strip", name, open)
             .debug_selector(|| "lineage-strip".into())
