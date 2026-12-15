@@ -453,18 +453,21 @@ impl MainView {
                     .child(vm::kind_label(item.kind)),
                 )
                 // --- delight --- the counter's colour eases.
+                // --- a11y --- said in words, when a screen reader goes to it.
                 .child(
-                    self.delight_counter(
-                        div()
-                            .when(level == vm::Level::Over, |d| {
-                                d.font_weight(FontWeight::SEMIBOLD)
-                            })
-                            .child(count),
-                        match level {
-                            vm::Level::Warn => self.palette.on_status_text(p.warn),
-                            vm::Level::Over => self.palette.on_status_text(p.over),
-                            _ => p.muted,
-                        },
+                    crate::a11y::text("status.count", vm::counter_words(item.kind, chars)).child(
+                        self.delight_counter(
+                            div()
+                                .when(level == vm::Level::Over, |d| {
+                                    d.font_weight(FontWeight::SEMIBOLD)
+                                })
+                                .child(count),
+                            match level {
+                                vm::Level::Warn => self.palette.on_status_text(p.warn),
+                                vm::Level::Over => self.palette.on_status_text(p.over),
+                                _ => p.muted,
+                            },
+                        ),
                     ),
                 )
             })

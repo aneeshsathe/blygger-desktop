@@ -2154,7 +2154,7 @@ impl MainView {
 
         // Not modal: the tour is walked in the window around it. Live: a
         // new step is announced as the card changes.
-        let card = crate::a11y::group("tutorial.card", title.clone())
+        let card = crate::a11y::group("tutorial.card", crate::a11y::spoken(title.clone()))
             .ax(crate::a11y::Ax::default().live(gpui_kit::accesskit::Live::Polite))
             .debug_selector(|| "tutorial-card".into())
             .occlude()

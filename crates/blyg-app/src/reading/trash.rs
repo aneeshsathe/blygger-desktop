@@ -30,6 +30,17 @@ pub(super) fn unsubscribe_label(confirming: bool, trash: bool) -> &'static str {
     }
 }
 
+/// The button's name to a screen reader: the same, with the blyg.
+pub(super) fn unsubscribe_name(confirming: bool, trash: bool, title: &str) -> String {
+    match (confirming, trash) {
+        (false, _) => format!("Unsubscribe from {title}"),
+        (true, true) => {
+            format!("Unsubscribe from {title}? To the trash for 30 days. Press again")
+        }
+        (true, false) => format!("Unsubscribe from {title}? Press again"),
+    }
+}
+
 /// What unsubscribing says once done.
 pub(super) fn unsubscribed_toast(trash: bool) -> &'static str {
     if trash {
@@ -147,12 +158,17 @@ impl MainView {
                 )
                 .when(trash.writes, |d| {
                     d.child(
-                        crate::a11y::button(crate::a11y::keyed("trash.restore", &t.id), "Restore")
-                            .map(|d| self.chip_on(d, "Restore"))
-                            .debug_selector(move || format!("trash-restore-{i}"))
-                            .on_click(cx.listener(move |this, _, window, cx| {
+                        crate::a11y::button(
+                            crate::a11y::keyed("trash.restore", &t.id),
+                            format!("Restore {}", t.name()),
+                        )
+                        .map(|d| self.chip_on(d, "Restore"))
+                        .debug_selector(move || format!("trash-restore-{i}"))
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| {
                                 this.trash_restore_clicked(id1.clone(), window, cx)
-                            })),
+                            },
+                        )),
                     )
                     .child({
                         let label = if confirming {
@@ -160,15 +176,18 @@ impl MainView {
                         } else {
                             "Delete now"
                         };
-                        crate::a11y::button(crate::a11y::keyed("trash.purge", &t.id), label)
-                            .map(|d| self.chip_on(d, label))
-                            .debug_selector(move || format!("trash-purge-{i}"))
-                            .when(confirming, |d| {
-                                d.border_color(p.over).text_color(p.over_text())
-                            })
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.trash_purge_clicked(id2.clone(), cx)
-                            }))
+                        crate::a11y::button(
+                            crate::a11y::keyed("trash.purge", &t.id),
+                            format!("{label}: {}", t.name()),
+                        )
+                        .map(|d| self.chip_on(d, label))
+                        .debug_selector(move || format!("trash-purge-{i}"))
+                        .when(confirming, |d| {
+                            d.border_color(p.over).text_color(p.over_text())
+                        })
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.trash_purge_clicked(id2.clone(), cx)
+                        }))
                     })
                 })
         });

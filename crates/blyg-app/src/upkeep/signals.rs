@@ -327,7 +327,7 @@ impl MainView {
                 let on = t == s.tab;
                 crate::a11y::tab(
                     SharedString::from(format!("signals.tab-{t:?}")),
-                    t.label(),
+                    crate::a11y::spoken(t.label()),
                     on,
                 )
                 .in_set(i, Tab::ALL.len())

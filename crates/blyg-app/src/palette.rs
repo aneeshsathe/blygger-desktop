@@ -77,6 +77,17 @@ pub(crate) struct Entry {
     pub disabled: Option<String>,
 }
 
+impl Entry {
+    /// The label as a screen reader says it: a command's without its
+    /// marks, a post's title as it is.
+    fn said(&self) -> SharedString {
+        match self.cmd {
+            Cmd::Post(_) => self.label.clone().into(),
+            _ => crate::a11y::spoken(self.label.clone()),
+        }
+    }
+}
+
 /// The open palette.
 pub(crate) struct Open {
     pub input: Entity<InputState>,
@@ -642,7 +653,7 @@ impl MainView {
             if n > 0 {
                 o.sel = (o.sel as isize + delta).rem_euclid(n) as usize;
                 // The keyboard stays in the field: say the row (HIG 01:A7).
-                let label = o.entries[o.shown[o.sel]].label.clone();
+                let label = o.entries[o.shown[o.sel]].said();
                 crate::a11y::FieldList::PALETTE.cursor(label, o.sel, o.shown.len(), cx);
             }
             cx.notify();
@@ -779,7 +790,7 @@ impl MainView {
                 // the highlighted row is only selected (`a11y.rs`, core wave).
                 // Keyed by place: two entries can share an id (two blygs
                 // on one host, an extension's command and macro).
-                let row = crate::a11y::row(("palette.row", n), e.label.clone(), on)
+                let row = crate::a11y::row(("palette.row", n), e.said(), on)
                     .in_set(n, shown_n)
                     .ax_disabled(dim)
                     .when_some(
@@ -787,7 +798,7 @@ impl MainView {
                             .clone()
                             .or_else(|| Some(e.detail.clone()))
                             .filter(|d| !d.is_empty()),
-                        |d, why| d.aria_description(why),
+                        |d, why| d.aria_description(crate::a11y::spoken(why)),
                     )
                     .when_some(e.key.clone(), |d, k| d.aria_keyshortcuts(k))
                     .debug_selector(move || format!("palette-row-{n}"))

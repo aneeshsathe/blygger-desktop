@@ -23,6 +23,8 @@ mod a11y_display_tests;
 #[cfg(test)]
 mod a11y_names_tests;
 #[cfg(test)]
+mod a11y_spoken_tests;
+#[cfg(test)]
 mod a11y_support_tests;
 #[cfg(test)]
 mod a11y_tests;

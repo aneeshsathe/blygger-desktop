@@ -697,7 +697,8 @@ impl MainView {
                 "background.burst",
                 format_args!("{}-{}-{}", key.0, key.1, if open { "open" } else { "card" }),
             ),
-            label.clone(),
+            // "+2 parts", without its sign.
+            label.trim_start_matches(['+', '−']).to_string(),
             listed,
         )
         .debug_selector(move || {

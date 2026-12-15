@@ -745,7 +745,9 @@ impl MainView {
             .child({
                 let k = key.clone();
                 let when = vm::when_label(r, self.now);
-                crate::a11y::link(super::ax_post("stream.date", &key), when.clone())
+                // Named with its post: every post has a date like it.
+                let name = format!("{when}: {}", crate::a11y::brief(&vm::post_title(r)));
+                crate::a11y::link(super::ax_post("stream.date", &key), name)
                     .aria_description(OPEN_ENTRY)
                     .debug_selector(move || format!("stream-date-{ix}"))
                     .cursor_pointer()
@@ -809,7 +811,8 @@ impl MainView {
             v.extend(self.render_blocks(&shown, r, &mut n, cx));
             // Selected, the action row has "Read more ⏎" instead.
             v.extend((!selected).then(|| {
-                crate::a11y::button(super::ax_post("stream.read-more", &key), "Read more")
+                let name = format!("Read more: {}", crate::a11y::brief(&words));
+                crate::a11y::button(super::ax_post("stream.read-more", &key), name)
                     .debug_selector(move || format!("stream-read-more-{ix}"))
                     .hit_tall(18.)
                     .mt(px(1.)) // 2, less what it grew
@@ -960,17 +963,19 @@ impl MainView {
                             format_args!("{}-{}-{}-{which}", key.0, key.1, l.id),
                         );
                         match l.target.clone() {
-                            Some((o, i, v)) => crate::a11y::link(id, text.clone())
-                                .when(which == "rest", |d| d.ml(px(-4.)))
-                                .cursor_pointer()
-                                .hit_tall(19.5)
-                                .hover(|s| s.text_color(p.accent_text()))
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    cx.stop_propagation();
-                                    this.open_original(o.clone(), i.clone(), v, window, cx)
-                                }))
-                                .child(text)
-                                .into_any_element(),
+                            Some((o, i, v)) => {
+                                crate::a11y::link(id, super::lineage_vm::lineage_said(&text))
+                                    .when(which == "rest", |d| d.ml(px(-4.)))
+                                    .cursor_pointer()
+                                    .hit_tall(19.5)
+                                    .hover(|s| s.text_color(p.accent_text()))
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        cx.stop_propagation();
+                                        this.open_original(o.clone(), i.clone(), v, window, cx)
+                                    }))
+                                    .child(text)
+                                    .into_any_element()
+                            }
                             None => div()
                                 .when(which == "rest", |d| d.ml(px(-4.)))
                                 .child(text)

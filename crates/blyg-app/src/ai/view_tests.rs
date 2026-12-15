@@ -1262,10 +1262,10 @@ fn ai_settings_hold_focus_in_a_named_group(cx: &mut TestAppContext) {
         key.update(cx, |s, cx| s.set_value(SECRET, window, cx))
     });
     let t = ax_tree(e.cx);
-    assert_eq!(ax(&t, "ai.sheet")["label"], "Settings › AI");
+    assert_eq!(ax(&t, "ai.sheet")["label"], "Settings, AI");
     let g = ax(&t, "ai.settings");
     assert_eq!(g["role"], "Group");
-    assert_ne!(g["label"], "Settings › AI", "not the dialog's name again");
+    assert_ne!(g["label"], "Settings, AI", "not the dialog's name again");
     let fields = ax_with_role(&t, "TextInput");
     assert!(
         fields

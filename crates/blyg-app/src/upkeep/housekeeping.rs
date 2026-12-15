@@ -357,12 +357,13 @@ impl MainView {
         &self,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        use crate::app::settings_page::{chips, note};
+        use crate::app::settings_page::{note, radios};
         let p = self.palette;
         let theme = &*self.theme;
         let chip = |id: String, label: String, on: bool| {
             let sel = id.clone();
-            crate::a11y::toggle(
+            // --- a11y --- each row is one choice: a radio in its group.
+            crate::a11y::radio(
                 SharedString::from(id.replacen('-', ".", 1)),
                 label.clone(),
                 on,
@@ -390,7 +391,7 @@ impl MainView {
                 "Couldn't read your blyg's housekeeping settings: {e}"
             )),
             Load::Ready(cur) => {
-                let how = chips()
+                let how = radios("settings.qr-schedule", "How often quote refresh runs")
                     .child(
                         div()
                             .ui_text(TextSize::Small)
@@ -409,7 +410,7 @@ impl MainView {
                         }))
                     }));
                 let per_run =
-                    chips()
+                    radios("settings.qr-limit", "Re-bakes per run")
                         .child(
                             div()
                                 .ui_text(TextSize::Small)
@@ -552,7 +553,7 @@ impl MainView {
                 el = el.child(
                     crate::a11y::disclosure(
                         "refs.last-run",
-                        format!("Last run: {}", refs::run_line(&l[0])),
+                        crate::a11y::spoken(format!("Last run: {}", refs::run_line(&l[0]))),
                         open,
                     )
                     .debug_selector(|| "refs-last-run".into())

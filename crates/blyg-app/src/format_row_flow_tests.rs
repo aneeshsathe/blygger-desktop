@@ -52,7 +52,9 @@ fn the_aa_row_opens_from_the_menu_and_its_buttons_edit_the_post(cx: &mut TestApp
         "table",
         "blockquote",
         "code block",
-        "image size",
+        "image size: small",
+        "image size: medium",
+        "image size: full",
     ] {
         assert!(labels.iter().any(|l| l == want), "{want}: {labels:?}");
     }

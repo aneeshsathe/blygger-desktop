@@ -311,7 +311,7 @@ impl MainView {
             .child(
                 crate::a11y::link(
                     "blyg-settings.more",
-                    "Theme, front page, menus, avatar and more: Blyg › Site…",
+                    crate::a11y::spoken("Theme, front page, menus, avatar and more: Blyg › Site…"),
                 )
                 .cursor_pointer()
                 .text_color(p.accent_text())

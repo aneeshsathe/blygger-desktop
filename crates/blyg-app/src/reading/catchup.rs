@@ -778,7 +778,7 @@ impl MainView {
                 crate::a11y::keyed("catchup.entry", u)
             }
         };
-        crate::a11y::row(ax_id, name.clone(), selected)
+        crate::a11y::row(ax_id, crate::a11y::spoken(name.clone()), selected)
             .in_set(ix, count)
             .keyboard_cursor(selected)
             .debug_selector(move || format!("catchup-entry-{ix}"))
