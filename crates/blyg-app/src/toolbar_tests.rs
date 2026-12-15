@@ -531,7 +531,8 @@ fn settings_toggle_writes_show_buttons_and_reload_reads_it(cx: &mut TestAppConte
 const SETTINGS_ROWS: &[&str] = &[
     "WRITING FONT",
     "INTERFACE FONT",
-    "SIZE",
+    "WRITING SIZE",
+    "INTERFACE SIZE",
     "THEME",
     "LAYOUT",
     "QUIET WRITING", // --- quiet ---
@@ -551,6 +552,7 @@ const SETTINGS_ROWS: &[&str] = &[
 
 /// Chips with long labels, or in long rows, that once ran off the edge.
 const SETTINGS_CHIPS: &[&str] = &[
+    "usz+",
     "th-aizome",
     "show-buttons-off",
     "sounds-quiet",

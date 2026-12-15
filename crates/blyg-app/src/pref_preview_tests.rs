@@ -108,8 +108,8 @@ fn settings_arrows_try_themes_and_enter_keeps_one(cx: &mut TestAppContext) {
     let (view, cx) = setup(cx, "theme = light\n");
     open_settings(cx);
     let before = config_text(cx);
-    // ⇥ walks the rows: writing font, interface font, size, theme.
-    for _ in 0..4 {
+    // ⇥ walks the rows: writing font, interface font, their sizes, theme.
+    for _ in 0..5 {
         keys(cx, "tab");
     }
     view.read_with(cx, |v, _| {
@@ -219,7 +219,9 @@ fn fonts_and_size_are_tried_and_put_back_on_leaving(cx: &mut TestAppContext) {
     assert_eq!(config_text(cx), before);
     // ⏎ on a tried size keeps it.
     open_settings(cx);
-    // ⇧⇥ from nothing: BACKGROUND's rules, READ MARKS, THEME, then SIZE.
+    // ⇧⇥ from nothing: BACKGROUND's rules, READ MARKS, THEME, INTERFACE
+    // SIZE, then WRITING SIZE.
+    keys(cx, "shift-tab");
     keys(cx, "shift-tab");
     keys(cx, "shift-tab");
     keys(cx, "shift-tab");
@@ -358,7 +360,7 @@ fn the_dark_slot_tries_and_writes_theme_dark(cx: &mut TestAppContext) {
     cx.simulate_click(slot.center(), Modifiers::none());
     frame(cx);
     view.read_with(cx, |v, _| assert!(v.preview.dark_slot));
-    for _ in 0..4 {
+    for _ in 0..5 {
         keys(cx, "tab");
     }
     view.read_with(cx, |v, _| {
@@ -412,7 +414,7 @@ fn the_dark_slot_tries_and_writes_theme_dark(cx: &mut TestAppContext) {
 fn a_kept_change_elsewhere_never_writes_what_is_being_tried(cx: &mut TestAppContext) {
     let (view, cx) = setup(cx, "theme = light\n");
     open_settings(cx);
-    for _ in 0..4 {
+    for _ in 0..5 {
         keys(cx, "tab");
     }
     keys(cx, "right");
@@ -427,4 +429,120 @@ fn a_kept_change_elsewhere_never_writes_what_is_being_tried(cx: &mut TestAppCont
         assert_eq!(v.prefs.theme, "light");
         assert!(v.preview.active.is_none());
     });
+}
+
+/// The interface's size as `view` draws it, as it is kept, and as its window
+/// has it, in percent.
+fn ui_size(view: &Entity<MainView>, cx: &mut VisualTestContext) -> [u16; 3] {
+    let (shown, kept) = view.read_with(cx, |v, _| {
+        (
+            v.prefs.ui_scale.percent(),
+            v.committed_prefs().ui_scale.percent(),
+        )
+    });
+    let window = cx.update(|w, _| crate::type_scale::UiScale::of(w).percent());
+    [shown, kept, window]
+}
+
+/// INTERFACE SIZE: the arrows try a step on every open window and write
+/// nothing, esc puts yours back, ⏎ and the − and + keep one.
+#[gpui_kit::test]
+fn the_interface_size_is_tried_on_every_window_and_kept(cx: &mut TestAppContext) {
+    let (view, cx) = setup(cx, "");
+    cx.update(|_, cx| crate::about::open(cx));
+    cx.run_until_parked();
+    let main = cx.update(|w, _| w.window_handle());
+    let windows = cx.update(|_, cx| cx.windows());
+    let about = *windows.iter().find(|w| **w != main).expect("About");
+    let in_about = |cx: &mut VisualTestContext| {
+        about
+            .update(cx, |_, w, _| crate::type_scale::UiScale::of(w).percent())
+            .expect("About is open")
+    };
+    cx.update(|window, _| window.activate_window());
+    open_settings(cx);
+    let before = config_text(cx);
+    for _ in 0..4 {
+        keys(cx, "tab");
+    }
+    assert_eq!(ui_size(&view, cx), [100; 3]);
+    let bar = |cx: &mut VisualTestContext| settled_bounds(cx, "titlebar").size.height;
+    let low = bar(cx);
+    keys(cx, "right");
+    keys(cx, "right");
+    assert_eq!(ui_size(&view, cx), [125, 100, 125], "tried");
+    assert_eq!(in_about(cx), 125);
+    assert!(bar(cx) > low, "on the whole window");
+    assert_eq!(config_text(cx), before, "trying writes nothing");
+    keys(cx, "escape");
+    assert_eq!(ui_size(&view, cx), [100; 3], "esc puts yours back");
+    assert_eq!((in_about(cx), bar(cx)), (100, low));
+
+    // Up to 200%, and no further. The row stays in view as the page grows.
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(900.), gpui_kit::px(700.)));
+    for _ in 0..7 {
+        keys(cx, "right");
+        let at = settled_bounds(cx, "usz-value");
+        assert!(
+            at.top() > bar(cx) && at.bottom() < gpui_kit::px(700.),
+            "{at:?}"
+        );
+    }
+    assert_eq!(ui_size(&view, cx), [200, 100, 200]);
+    keys(cx, "enter");
+    assert_eq!(ui_size(&view, cx), [200; 3], "⏎ keeps it");
+    assert!(config_text(cx).contains("ui-text-size = 200\n"));
+    // (The writing size is another setting, untouched.)
+    assert!(!config_text(cx).contains("font-size"));
+    let minus = settled_bounds(cx, "usz-").center();
+    cx.simulate_click(minus, Modifiers::none());
+    frame(cx);
+    assert_eq!(ui_size(&view, cx), [175; 3], "a click keeps a step");
+    let text = config_text(cx);
+    assert!(text.contains("ui-text-size = 175\n"), "{text}");
+
+    // The next launch opens with it.
+    let next = ConfigStore::in_memory(&text);
+    assert_eq!(Prefs::from_config(next.config()).ui_scale.percent(), 175);
+}
+
+/// ⌘+, ⌘− and ⌘0 are the writing size's alone.
+#[gpui_kit::test]
+fn the_size_keys_leave_the_interface_alone(cx: &mut TestAppContext) {
+    let (view, cx) = setup(cx, "ui-text-size = 150\n");
+    assert_eq!(ui_size(&view, cx), [150; 3], "the window opens with it");
+    for (key, size) in [
+        ("cmd-=", 20.),
+        ("cmd--", 19.),
+        ("cmd-=", 20.),
+        ("cmd-0", 19.),
+    ] {
+        keys(cx, key);
+        assert_eq!(view.read_with(cx, |v, _| v.prefs.font_size), size, "{key}");
+        assert_eq!(ui_size(&view, cx), [150; 3], "{key}");
+    }
+}
+
+/// A config file read again sets it at once; a value that can't be is said
+/// and held to the nearest that can.
+#[gpui_kit::test]
+fn a_bad_interface_size_is_held_to_one_that_works(cx: &mut TestAppContext) {
+    for (value, percent, says) in [
+        ("125", 125, false),
+        ("130", 130, false), // not a step of Settings', and fine
+        ("500", 200, true),
+        ("20", 100, true),
+        ("-3", 100, true),
+        ("NaN", 100, true),
+        ("inf", 100, true),
+        ("huge", 100, true),
+    ] {
+        let store = ConfigStore::in_memory(&format!("ui-text-size = {value}\n"));
+        let scale = Prefs::from_config(store.config()).ui_scale;
+        assert_eq!(scale.percent(), percent, "{value}");
+        let (view, cx) = setup(cx, &format!("ui-text-size = {value}\n"));
+        assert_eq!(ui_size(&view, cx), [percent; 3], "{value}");
+        let said = view.read_with(cx, |v, _| !v.config.problems.is_empty());
+        assert_eq!(said, says, "{value}");
+    }
 }

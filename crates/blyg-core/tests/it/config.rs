@@ -113,7 +113,7 @@ fn errors_carry_line_numbers_and_the_rest_still_loads() {
     );
     assert!(l.diagnostics[0].message.contains("key = value"));
     assert!(l.diagnostics[3].message.contains("side, stacked"));
-    assert_eq!(l.config.font_size(), 32.0, "out of range is clamped");
+    assert_eq!(l.config.font_size(), 38.0, "out of range is clamped");
     assert_eq!(l.config.theme(), "dark");
     assert_eq!(
         l.config.edited_posts(),
