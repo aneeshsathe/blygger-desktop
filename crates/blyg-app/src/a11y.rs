@@ -104,6 +104,13 @@
 //!   is why the toasts and the sync state aren't live regions: their news
 //!   is said once through [`announce`] (see *Announcements* below).
 //!
+//! # Out of view
+//!
+//! A control in something that scrolls answers "scroll this into view",
+//! and is shown before it is pressed (`a11y_scroll.rs`). For that, what
+//! scrolls is made to with [`Scrolls::scrolls_y`], a virtual list is put in
+//! [`in_list`], and each window calls [`frame`] as it renders.
+//!
 //! # Testing
 //!
 //! gpui-pre 0.3.16 can switch a test window's accessibility on
@@ -136,11 +143,15 @@
 //!   as its words. [`GrowHit::hit_slop`] when the words can be one or two
 //!   letters ("3d").
 
+use crate::a11y_scroll::{Answers, reachable};
+pub use crate::a11y_scroll::{Scroller, Scrolls, frame, in_list, in_uniform_list};
+#[cfg(test)]
+pub(crate) use crate::a11y_scroll::{noted, unanswered};
 use crate::type_scale::len;
-use gpui_kit::accesskit::{Live, Node, Orientation, Toggled};
+use gpui_kit::accesskit::{Action, Live, Node, Orientation, Toggled};
 use gpui_kit::{
-    Div, ElementId, InteractiveElement, Role, SharedString, Stateful, StatefulInteractiveElement,
-    Styled, div, px,
+    App, Div, ElementId, InteractiveElement, Role, SharedString, Stateful,
+    StatefulInteractiveElement, Styled, Window, div, px,
 };
 
 /// The macOS minimum for a click target, in points (one GPUI pixel).
@@ -415,16 +426,40 @@ pub(crate) mod hit_probe {
     }
 }
 
-/// [`node`] for a control, whose label a developer wrote: checked, and
-/// said without its marks ([`spoken`]).
+/// [`node`] with a label a developer wrote: checked, and said without its
+/// marks ([`spoken`]).
 #[cfg_attr(test, track_caller)]
-fn control(id: impl Into<ElementId>, role: Role, label: impl Into<SharedString>) -> Stateful<Div> {
+fn worded(id: impl Into<ElementId>, role: Role, label: impl Into<SharedString>) -> Stateful<Div> {
     let label = label.into();
     debug_assert!(
         names_something(&label),
         "a11y: the label {label:?} names nothing (it needs a letter or a digit: a glyph or an emoji alone names nothing)"
     );
     node(id, role, spoken(label))
+}
+
+/// [`worded`] for a control, which a screen reader can scroll to and press.
+#[cfg_attr(test, track_caller)]
+fn control(id: impl Into<ElementId>, role: Role, label: impl Into<SharedString>) -> Stateful<Div> {
+    let id = id.into();
+    let answers = match role {
+        // A divider has no click; one that answers a press says how.
+        Role::Splitter => Answers::Shown,
+        _ => Answers::All,
+    };
+    reachable(worded(id.clone(), role, label), id, answers)
+}
+
+/// [`node`] for a control named by data.
+#[cfg_attr(test, track_caller)]
+fn data_control(
+    id: impl Into<ElementId>,
+    role: Role,
+    name: SharedString,
+    answers: Answers,
+) -> Stateful<Div> {
+    let id = id.into();
+    reachable(node(id.clone(), role, name), id, answers)
 }
 
 fn toggled(on: bool) -> Toggled {
@@ -437,6 +472,20 @@ fn toggled(on: bool) -> Toggled {
 #[cfg_attr(test, track_caller)]
 pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     control(id, Role::Button, label)
+}
+
+/// A [`button`] that only a screen reader presses, which `press` answers:
+/// a click on it does nothing.
+#[cfg_attr(test, track_caller)]
+#[cfg_attr(windows, expect(dead_code, reason = "a key hint takes a click there"))]
+pub fn said_button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    press: impl Fn(&mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    let id = id.into();
+    reachable(worded(id.clone(), Role::Button, label), id, Answers::Shown)
+        .on_a11y_action(Action::Click, move |_, window, cx| press(window, cx))
 }
 
 /// A button that does a keymap action (a toolbar button): a [`button`]
@@ -483,7 +532,7 @@ pub fn disclosure(
     label: impl Into<SharedString>,
     expanded: bool,
 ) -> Stateful<Div> {
-    node(id, Role::DisclosureTriangle, data_name(label))
+    data_control(id, Role::DisclosureTriangle, data_name(label), Answers::All)
         .aria_expanded(expanded)
         .aria_description(if expanded { "expanded" } else { "collapsed" })
 }
@@ -491,7 +540,7 @@ pub fn disclosure(
 /// A link: it goes somewhere (a post, a blyg, a web page).
 #[cfg_attr(test, track_caller)]
 pub fn link(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
-    node(id, Role::Link, data_name(text))
+    data_control(id, Role::Link, data_name(text), Answers::All)
 }
 
 /// A row of a [`list`], named by its title (data: never checked; blank
@@ -504,7 +553,7 @@ pub fn row(
     title: impl Into<SharedString>,
     selected: bool,
 ) -> Stateful<Div> {
-    node(id, Role::ListBoxOption, data_name(title)).aria_selected(selected)
+    data_control(id, Role::ListBoxOption, data_name(title), Answers::Row).aria_selected(selected)
 }
 
 /// A tab of a [`tab_list`], named by data (a profile's, a vault's name).
@@ -514,7 +563,7 @@ pub fn tab(
     label: impl Into<SharedString>,
     selected: bool,
 ) -> Stateful<Div> {
-    node(id, Role::Tab, data_name(label)).aria_selected(selected)
+    data_control(id, Role::Tab, data_name(label), Answers::All).aria_selected(selected)
 }
 
 /// An item of a [`tree`] (the sources sidebar): `level` counts from 1;
@@ -528,7 +577,7 @@ pub fn tree_item(
     expanded: Option<bool>,
 ) -> Stateful<Div> {
     debug_assert!(level >= 1, "a11y: tree levels count from 1");
-    let item = node(id, Role::TreeItem, data_name(name))
+    let item = data_control(id, Role::TreeItem, data_name(name), Answers::All)
         .aria_selected(selected)
         .aria_level(level);
     match expanded {
@@ -541,7 +590,7 @@ pub fn tree_item(
 /// the label it's drawn with, said without its marks ([`spoken`]).
 #[cfg_attr(test, track_caller)]
 pub fn menu_item(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
-    node(id, Role::MenuItem, spoken(data_name(label)))
+    data_control(id, Role::MenuItem, spoken(data_name(label)), Answers::All)
 }
 
 /// A draggable divider between panes, `Vertical` for one that runs top
@@ -562,37 +611,37 @@ pub fn splitter(
 /// a list box, so its [`row`]s' selection is the list's.
 #[cfg_attr(test, track_caller)]
 pub fn list(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
-    control(id, Role::ListBox, label)
+    worded(id, Role::ListBox, label)
 }
 
 /// A row of [`tab`]s.
 #[cfg_attr(test, track_caller)]
 pub fn tab_list(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
-    control(id, Role::TabList, label)
+    worded(id, Role::TabList, label)
 }
 
 /// A tree of [`tree_item`]s (the sources sidebar).
 #[cfg_attr(test, track_caller)]
 pub fn tree(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
-    control(id, Role::Tree, label)
+    worded(id, Role::Tree, label)
 }
 
 /// A popover menu of [`menu_item`]s.
 #[cfg_attr(test, track_caller)]
 pub fn menu(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
-    control(id, Role::Menu, label)
+    worded(id, Role::Menu, label)
 }
 
 /// A named group of controls.
 #[cfg_attr(test, track_caller)]
 pub fn group(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
-    control(id, Role::Group, label)
+    worded(id, Role::Group, label)
 }
 
 /// A toolbar: a row of buttons.
 #[cfg_attr(test, track_caller)]
 pub fn toolbar(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
-    control(id, Role::Toolbar, label)
+    worded(id, Role::Toolbar, label)
 }
 
 /// A heading's role. accesskit_macos (0.27.3, `node.rs`) gives
@@ -725,6 +774,7 @@ pub struct Ax {
     modal: bool,
     hidden: bool,
     multiselectable: bool,
+    without_press: bool,
     live: Option<Live>,
 }
 
@@ -750,6 +800,11 @@ impl Ax {
         self.multiselectable = true;
         self
     }
+    /// A control that has no click of its own.
+    pub fn without_press(mut self) -> Self {
+        self.without_press = true;
+        self
+    }
     /// Its changes are announced.
     pub fn live(mut self, live: Live) -> Self {
         self.live = Some(live);
@@ -759,6 +814,10 @@ impl Ax {
     pub fn apply(self, node: &mut Node) {
         if self.disabled {
             node.set_disabled();
+        }
+        // (GPUI offers one for a click handler, usable or not.)
+        if self.disabled || self.without_press {
+            node.remove_action(Action::Click);
         }
         if self.modal {
             node.set_modal();
@@ -793,9 +852,12 @@ pub trait A11y: StatefulInteractiveElement + Sized {
             return self;
         }
         self.a11y_synthetic_children(move |b| {
-            ax.apply(b.parent_node());
+            // (One that can't be used now is still a target.)
             #[cfg(test)]
-            hit_probe::see(b.parent_node());
+            if !ax.without_press {
+                hit_probe::see(b.parent_node());
+            }
+            ax.apply(b.parent_node());
         })
     }
 
@@ -803,6 +865,14 @@ pub trait A11y: StatefulInteractiveElement + Sized {
     /// `disabled`, which gpui-kit's widgets have.)
     fn ax_disabled(self, on: bool) -> Self {
         self.ax(Ax::default().disabled(on))
+    }
+
+    /// A control with no click handler of its own: a row whose buttons do
+    /// it all, the chosen one of a choice. It offers no press; every other
+    /// control does (`a11y_names_tests.rs` holds both). The element's only
+    /// flag, as [`A11y::ax_disabled`].
+    fn without_press(self) -> Self {
+        self.ax(Ax::default().without_press())
     }
 
     /// Where a row, a tab or a tree item is: `index` counts from 0, as
@@ -1038,7 +1108,7 @@ pub fn radio(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool)
 /// The [`radio`] buttons of one choice, named for what they choose.
 #[cfg_attr(test, track_caller)]
 pub fn radio_group(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
-    control(id, Role::RadioGroup, label)
+    worded(id, Role::RadioGroup, label)
 }
 
 // --- images ---

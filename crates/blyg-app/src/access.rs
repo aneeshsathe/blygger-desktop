@@ -18,6 +18,7 @@
 //! `// --- access-ai ---`.
 
 use crate::a11y::GrowHit as _;
+use crate::a11y::Scrolls as _;
 use crate::type_scale::{TextSize, UiText as _};
 use blyg_core::access_ai::{
     AccessGate, Authorization, NewAuthorization, SCOPE_DESCRIPTIONS, TokenResource, is_own_grant,
@@ -690,7 +691,7 @@ impl MainView {
                     .flex_1()
                     .min_h_0()
                     .max_h(px(360.))
-                    .overflow_y_scroll()
+                    .scrolls_y()
                     .flex()
                     .flex_col()
                     .gap(px(2.));

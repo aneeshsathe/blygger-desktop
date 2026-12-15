@@ -205,7 +205,8 @@ impl MainView {
                             .track_focus(&self.tab.list)
                             .on_key_down(cx.listener(Self::posts_list_key))
                             .size_full()
-                            .child(
+                            .child(crate::a11y::in_uniform_list(
+                                &self.list_scroll,
                                 uniform_list(
                                     "items",
                                     count,
@@ -219,7 +220,7 @@ impl MainView {
                                 )
                                 .track_scroll(&self.list_scroll)
                                 .size_full(),
-                            )
+                            ))
                             .into_any_element(),
                     ),
                 ),

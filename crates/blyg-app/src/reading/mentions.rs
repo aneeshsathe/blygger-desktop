@@ -5,6 +5,7 @@
 //! opens the response (↗).
 
 use crate::a11y::PadHitTarget as _;
+use crate::a11y::Scrolls as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_core::ResponsesMode;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -334,7 +335,7 @@ impl MainView {
                     div()
                         .id("mentions-list")
                         .flex_1()
-                        .overflow_y_scroll()
+                        .scrolls_y()
                         .children(groups.into_iter().enumerate().map(
                             |(gi, (title, id, show, rows))| {
                                 // --- a11y --- a post's responses: a list
@@ -533,6 +534,7 @@ impl MainView {
             selected,
         )
         .in_set(i, n)
+        .without_press() // its buttons do it all
         .keyboard_cursor(selected)
         .when(hidden, |d| d.aria_description("hidden"))
         .flex()

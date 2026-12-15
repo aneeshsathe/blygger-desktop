@@ -601,7 +601,8 @@ impl MainView {
                 .h(px(LIST_H))
                 .flex()
                 .flex_col()
-                .child(
+                .child(crate::a11y::in_list(
+                    &s.list,
                     list(
                         s.list.clone(),
                         cx.processor(move |this, ix: usize, _, cx| {
@@ -610,7 +611,7 @@ impl MainView {
                     )
                     .w_full()
                     .h(px(LIST_H)),
-                )
+                ))
                 .children(check)
                 .into_any_element()
         };

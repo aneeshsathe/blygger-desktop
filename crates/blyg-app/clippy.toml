@@ -13,6 +13,12 @@ disallowed-methods = [
     { path = "std::env::var_os", reason = "read the environment through crate::dev_flags::get() (add a typed field to DevFlags in src/dev_flags.rs)" },
     { path = "std::env::vars", reason = "read the environment through crate::dev_flags::get() (src/dev_flags.rs)" },
     { path = "std::env::vars_os", reason = "read the environment through crate::dev_flags::get() (src/dev_flags.rs)" },
+    # A control in a scroller nobody knew of couldn't be scrolled to by a
+    # screen reader, and its press landed on what was drawn there.
+    { path = "gpui::StatefulInteractiveElement::overflow_scroll", reason = "scroll with .scrolls_y() or .scrolls_x() (crate::a11y::Scrolls)" },
+    { path = "gpui::StatefulInteractiveElement::overflow_x_scroll", reason = "scroll with .scrolls_x() (crate::a11y::Scrolls)" },
+    { path = "gpui::StatefulInteractiveElement::overflow_y_scroll", reason = "scroll with .scrolls_y() (crate::a11y::Scrolls)" },
+    { path = "gpui::StatefulInteractiveElement::track_scroll", reason = "call it on what .scrolls_y() returns, which keeps the handle (crate::a11y::Scroller)" },
     # 608 call sites each wrote their own size, some below 10 pt, and none
     # could follow a setting. windows_menu.rs is checked by the Windows job.
     { path = "gpui::Styled::text_size", reason = "size text on the type scale: .ui_text(TextSize::…) (src/type_scale.rs)" },

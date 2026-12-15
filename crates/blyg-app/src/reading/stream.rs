@@ -709,7 +709,8 @@ impl MainView {
                         .w_full()
                         .flex()
                         .flex_col()
-                        .child(
+                        .child(crate::a11y::in_list(
+                            &self.reading.stream.list,
                             list(
                                 self.reading.stream.list.clone(),
                                 cx.processor(move |this, ix: usize, _, cx| {
@@ -720,7 +721,7 @@ impl MainView {
                             .flex_1()
                             .min_h_0()
                             .w_full(),
-                        )
+                        ))
                         .children(check),
                 )
             });

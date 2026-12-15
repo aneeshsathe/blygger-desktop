@@ -27,6 +27,7 @@ use super::picker::{self, Filters, PickKind};
 use super::spell::{self, SpellEngine};
 use super::{SpellService, spellcheck_enabled};
 use crate::a11y::A11y as _;
+use crate::a11y::Scrolls as _;
 use crate::theme::Palette;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _, len};
@@ -1246,7 +1247,7 @@ impl Assist {
             .child(
                 crate::a11y::list("picker.rows", pk.kind.heading())
                     .max_h(px(300.))
-                    .overflow_y_scroll()
+                    .scrolls_y()
                     .track_scroll(&pk.scroll)
                     .map(|d| match pk.ext.on_ext() {
                         Some(_) => d.children(picker::tab_rows(

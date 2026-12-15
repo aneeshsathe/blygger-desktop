@@ -11,6 +11,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::a11y::A11y as _;
+use crate::a11y::Scrolls as _;
 use crate::app::bars::titlebar_h;
 use crate::theme::Palette;
 use crate::theme_ext::Selected;
@@ -88,7 +89,7 @@ pub fn panel(p: Palette, window: &Window, cx: &App) -> Option<AnyElement> {
         .flex()
         .flex_col()
         .max_h(max_h)
-        .overflow_y_scroll()
+        .scrolls_y()
         .py(px(4.));
     let mut n = 0;
     for menu in &menus {

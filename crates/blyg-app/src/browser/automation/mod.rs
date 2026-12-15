@@ -20,6 +20,7 @@ pub mod runner;
 mod tests;
 
 use crate::a11y::GrowHit as _;
+use crate::a11y::Scrolls as _;
 use crate::type_scale::{TextSize, UiText as _};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
@@ -979,7 +980,7 @@ impl MainView {
                     .id("macro-readback")
                     .debug_selector(|| "macro-readback".into())
                     .max_h(px(180.))
-                    .overflow_y_scroll()
+                    .scrolls_y()
                     .px(px(10.))
                     .py(px(8.))
                     .rounded(px(6.))

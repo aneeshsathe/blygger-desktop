@@ -3,6 +3,7 @@
 //! the Manage extensions sheet.
 
 use crate::a11y::GrowHit as _;
+use crate::a11y::Scrolls as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_ext::protocol::CommandResult;
 use blyg_ext::{CONSENT_CAVEAT, Capability, ConsentReply, ExtError, ExtState};
@@ -547,7 +548,7 @@ impl MainView {
                         .w(len(width))
                         .max_w(relative(0.92))
                         .max_h(relative(0.86))
-                        .overflow_y_scroll()
+                        .scrolls_y()
                         // A palette's list scrolls inside it, under its
                         // heading and above its keys (`render_ext_palette`).
                         .flex()
@@ -687,7 +688,7 @@ impl MainView {
                     .debug_selector(|| "ext-pal-list".into())
                     .flex_shrink(1.)
                     .min_h_0()
-                    .overflow_y_scroll()
+                    .scrolls_y()
                     .track_scroll(scroll)
                     .flex()
                     .flex_col()

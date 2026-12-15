@@ -10,6 +10,7 @@ use gpui_kit::*;
 
 use super::RSheet;
 use crate::a11y::A11y as _;
+use crate::a11y::Scrolls as _;
 use crate::app::MainView;
 use crate::theme::Rule;
 use crate::theme_ext::Selected;
@@ -419,7 +420,7 @@ impl MainView {
                 div()
                     .id("subs-list")
                     .flex_1()
-                    .overflow_y_scroll()
+                    .scrolls_y()
                     .when(self.reading.subs.is_empty(), |d| {
                         d.child(self.empty_note(
                             "No subscriptions yet. + Subscribe… adds a blyg or a feed.",

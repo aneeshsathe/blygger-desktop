@@ -15,6 +15,7 @@
 //! are https only (`discover::safe_url`).
 
 use crate::a11y::GrowHit as _;
+use crate::a11y::Scrolls as _;
 use crate::type_scale::{TextSize, UiText as _};
 use std::collections::{HashMap, HashSet};
 
@@ -407,7 +408,7 @@ impl MainView {
                         .flex()
                         .flex_col()
                         .max_h(px(380.))
-                        .overflow_y_scroll()
+                        .scrolls_y()
                         .track_scroll(&s.scroll);
                     // Read once, not per row.
                     let (over, green) = (p.over_text(), p.green_text());

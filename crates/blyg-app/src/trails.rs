@@ -28,6 +28,7 @@
 
 use crate::a11y::GrowHit as _;
 use crate::a11y::PadHitTarget as _;
+use crate::a11y::Scrolls as _;
 use crate::type_scale::{TextSize, UiText as _};
 use std::collections::HashMap;
 
@@ -859,7 +860,7 @@ impl MainView {
                         .min_w_0()
                         .flex()
                         .gap(px(5.))
-                        .overflow_x_scroll()
+                        .scrolls_x()
                         .children(chips)
                         .when(stops.is_empty() && !naming, |d| {
                             d.child(

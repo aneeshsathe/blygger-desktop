@@ -10,6 +10,7 @@
 //! The list sits at the bottom of the reading pane (and under your own post
 //! in ⌘Y); the stream shows only a small "↩" marker on posts that have any.
 
+use crate::a11y::Scrolls as _;
 use blyg_core::profile::Relation;
 use blyg_core::{Mention, Response};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -199,7 +200,7 @@ impl MainView {
                 .debug_selector(|| "responses".into())
                 .flex_none()
                 .max_h(px(180.))
-                .overflow_y_scroll()
+                .scrolls_y()
                 .px(px(32.))
                 .pt(px(10.))
                 .pb(px(6.))

@@ -25,6 +25,7 @@
 //! A child module of `app`; hooks marked `// --- tray ---`.
 
 use crate::a11y::PadHitTarget as _;
+use crate::a11y::Scrolls as _;
 use crate::type_scale::{TextSize, UiText as _};
 use std::path::PathBuf;
 
@@ -761,7 +762,7 @@ impl MainView {
                         .min_w_0()
                         .flex()
                         .gap(px(5.))
-                        .overflow_x_scroll()
+                        .scrolls_x()
                         .children(chips)
                         .when(self.tray.items.is_empty(), |d| {
                             d.child(

@@ -23,6 +23,7 @@
 //! A child module of `app`; hooks marked `// --- split ---`.
 
 use crate::a11y::HitTarget as _;
+use crate::a11y::Scrolls as _;
 use crate::type_scale::{TextSize, UiText as _};
 use std::path::PathBuf;
 
@@ -438,7 +439,7 @@ impl MainView {
                             .id("split-held-body")
                             .flex_1()
                             .min_h_0()
-                            .overflow_y_scroll()
+                            .scrolls_y()
                             .px(px(24.))
                             .py(px(18.))
                             .flex()

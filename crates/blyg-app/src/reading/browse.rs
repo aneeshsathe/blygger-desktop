@@ -26,6 +26,7 @@
 
 use crate::a11y::GrowHit as _;
 use crate::a11y::HitTarget as _;
+use crate::a11y::Scrolls as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use std::collections::{HashMap, HashSet};
 
@@ -1117,7 +1118,7 @@ impl MainView {
             .flex()
             .flex_col()
             // (Its head and foot alone can be taller than a low window.)
-            .overflow_y_scroll()
+            .scrolls_y()
             .rule_l(&p)
             .font_family(self.chrome())
             .ui_text(TextSize::Callout)
@@ -1167,7 +1168,7 @@ impl MainView {
                     .id("browse-history-list")
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
+                    .scrolls_y()
                     .px(px(14.))
                     .pb(px(12.))
                     .children(this_walk)

@@ -176,6 +176,7 @@ use gpui_kit::*;
 
 use super::MainView;
 use crate::a11y::A11y as _;
+use crate::a11y::Scrolls as _;
 use crate::theme::Rule;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _, len};
@@ -1605,7 +1606,7 @@ impl MainView {
                     })
                     .max_w(relative(0.92))
                     .max_h_full()
-                    .overflow_y_scroll()
+                    .scrolls_y()
                     .flex()
                     .flex_col()
                     .map(|d| self.sheet_style(d))

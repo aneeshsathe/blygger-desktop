@@ -11,7 +11,7 @@ thread_local! {
     static KEPT: RefCell<HashMap<(String, Action), Run>> = RefCell::default();
 }
 
-pub(super) fn keep(
+pub(crate) fn keep(
     id: Option<&ElementId>,
     action: Action,
     run: impl Fn(&mut Window, &mut App) + 'static,

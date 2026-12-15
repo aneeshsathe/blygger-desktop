@@ -46,6 +46,7 @@ use gpui_kit::*;
 use super::sources_vm::{Smart, Source};
 use super::vm::{self, Key};
 use crate::a11y::A11y as _;
+use crate::a11y::Scrolls as _;
 use crate::app::MainView;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _};
@@ -1019,7 +1020,7 @@ impl MainView {
             .flex_1()
             .min_w_0()
             .min_h_0()
-            .overflow_y_scroll()
+            .scrolls_y()
             .child(col)
             .into_any_element()
     }

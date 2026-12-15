@@ -43,7 +43,6 @@ reading/site_view.rs render_site_pane "site-view.shield" | 24 pt high (`browser:
 reading/site_view.rs render_site_pane id | 24 pt high (`browser::chrome_style`)
 reading/stub_bar.rs render_stub_bar "stub.only" | drawn once a passage is chosen: text, 8 pt of padding and a border
 reading/versions.rs render_own_versions "versions.own-discard" | a `chip_on` chip, 26.5 pt high: measured on the post's actions
-reading/versions.rs render_own_versions "versions.own-fork" #2 | a `chip_on` chip, 26.5 pt high: measured on the post's actions
 syndication_ui.rs render_record_copy "browser.record-copy" | needs a page in the browser pane: 12 pt text (19.5 pt) and 4 pt of padding
 upkeep/housekeeping.rs render_refs_blocked SharedString::from(format!("refs.mark-{i}")) | an `upkeep_chip_style` chip, 24.5 pt high: measured on the others in upkeep
 upkeep/housekeeping.rs render_refs_bulk "refs.bulk-mark" | an `upkeep_chip_style` chip, 24.5 pt high: measured on the others in upkeep

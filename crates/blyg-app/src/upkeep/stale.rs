@@ -35,6 +35,7 @@ use blyg_core::upkeep::{QuoteFreshness, Refreshed, StaleSummary, ThreadFreshness
 
 use super::*;
 use crate::a11y::A11y as _;
+use crate::a11y::Scrolls as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::TextSize;
 use blyg_core::quote_refresh::RunScope;
@@ -650,7 +651,7 @@ impl MainView {
             Fetch::Ready(rows) => {
                 let mut list = crate::a11y::list("stale.list", "Threads")
                     .max_h(px(380.))
-                    .overflow_y_scroll()
+                    .scrolls_y()
                     .flex()
                     .flex_col()
                     .gap(px(2.));

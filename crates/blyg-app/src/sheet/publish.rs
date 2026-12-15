@@ -115,7 +115,6 @@ impl SheetView for PublishSheet {
                             // that publishes publicly by default, kept to
                             // yourself: ⇧⏎ in the note field, or a click.
                             choice.offers_private.then(|| {
-                                let view = cx.entity().downgrade();
                                 div().child(
                                     crate::a11y::button(
                                         "publish.privately",
@@ -128,16 +127,6 @@ impl SheetView for PublishSheet {
                                             crate::app::reading::private::PUBLISH_PRIVATELY,
                                         )
                                     })
-                                    // A screen reader's press: the mouse-down's work.
-                                    .on_a11y_action(
-                                        gpui_kit::accesskit::Action::Click,
-                                        move |_, window, cx| {
-                                            view.update(cx, |this, cx| {
-                                                this.publish_privately(window, cx)
-                                            })
-                                            .ok();
-                                        },
-                                    )
                                     .debug_selector(|| "publish-privately".into())
                                     .text_color(p.accent_text())
                                     .cursor_pointer()

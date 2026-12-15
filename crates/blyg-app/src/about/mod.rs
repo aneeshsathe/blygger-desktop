@@ -11,6 +11,7 @@ pub mod info;
 mod tests;
 
 use crate::a11y::GrowHit as _;
+use crate::a11y::Scrolls as _;
 use crate::type_scale::{TextSize, UiScale, UiText as _, apply, len};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -329,6 +330,7 @@ impl AboutView {
 
 impl Render for AboutView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::a11y::frame(window);
         let mut prefs = prefs(cx);
         // --- themes ---
         let look = window.appearance();
@@ -539,7 +541,7 @@ impl Render for AboutView {
                     .id("about-body")
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
+                    .scrolls_y()
                     .px(px(28.))
                     .pb(px(12.))
                     .child(header)

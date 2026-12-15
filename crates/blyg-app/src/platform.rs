@@ -202,12 +202,11 @@ pub fn key_button(
             .child(hint)
             .on_click(on_click)
     } else {
-        crate::a11y::button(id, name)
-            .max_w_full()
-            .child(hint)
-            .on_a11y_action(gpui_kit::accesskit::Action::Click, move |_, window, cx| {
-                on_click(&gpui_kit::ClickEvent::default(), window, cx)
-            })
+        crate::a11y::said_button(id, name, move |window, cx| {
+            on_click(&gpui_kit::ClickEvent::default(), window, cx)
+        })
+        .max_w_full()
+        .child(hint)
     }
 }
 
