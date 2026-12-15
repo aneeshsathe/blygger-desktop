@@ -309,7 +309,7 @@ pub struct Notes {
     /// Where the keyboard was before the drawer took it.
     return_focus: Option<FocusHandle>,
     /// The header's ⋯ menu.
-    menu: bool,
+    pub(crate) menu: bool,
     /// The width the user chose (dragged), before [`dock_width`] fits it to
     /// the window.
     pub width: f32,

@@ -538,7 +538,7 @@ impl MainView {
                 .items_start()
                 .child(crate::app::delight::sheet_in(
                     crate::a11y::dialog("ext.sheet", title)
-                        .track_focus(&self.tab.ext) // --- tab order --- ⇥ stays in
+                        .map(|d| crate::a11y::keeps_tab(d, &self.tab.ext)) // --- tab order ---
                         .debug_selector(|| "ext-sheet".into())
                         .occlude()
                         .w(px(width))

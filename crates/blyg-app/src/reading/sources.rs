@@ -1232,7 +1232,7 @@ impl MainView {
 
     /// --- ux 0.29 --- Which of the sources pane and the list column fit
     /// beside the open post (`pane_fit`), in the room the drawers leave.
-    fn reader_fit(&self) -> super::pane_fit::Fit {
+    pub(crate) fn reader_fit(&self) -> super::pane_fit::Fit {
         use super::pane_fit::{POST_MIN, SITE_MIN, fit};
         let room = self.nearby.window_w - f32::from(self.side_room());
         let opened = self.reading.opened.is_some();
@@ -1308,11 +1308,6 @@ impl MainView {
                             .clone()
                             .tab_stop(self.reading.opened.is_some()),
                     )
-                    .map(|d| {
-                        let shown = self.ring_shown(&self.tab.reading_post);
-                        let ring = crate::a11y::ring_colour(&p);
-                        crate::a11y::focus_ring(d, shown, "focus-ring reading.post-pane", ring)
-                    })
                     // The post's WebView draws over the ring: room for it.
                     .p(px(crate::a11y::RING_W))
                     .flex_1()
@@ -1340,6 +1335,12 @@ impl MainView {
                                 .h(px(2.))
                                 .bg(p.accent.opacity(0.6)),
                         )
+                    })
+                    // (Last, so over the accent line too.)
+                    .map(|d| {
+                        let shown = self.ring_shown(&self.tab.reading_post);
+                        let ring = crate::a11y::ring_colour(&p);
+                        crate::a11y::focus_ring(d, shown, "focus-ring reading.post-pane", ring)
                     }),
             )
             .children(self.render_source_menu(cx))
@@ -1452,11 +1453,6 @@ impl MainView {
         crate::a11y::tree("sources.tree", "Sources")
             .debug_selector(|| "sources-pane".into())
             .track_focus(&self.tab.sources) // --- tab order ---
-            .map(|d| {
-                let shown = self.ring_shown(&self.tab.sources);
-                let ring = crate::a11y::sidebar_ring(&self.theme);
-                crate::a11y::focus_ring(d, shown, "focus-ring sources.tree", ring)
-            })
             .w(px(self.reading.sources_w))
             .flex_none()
             .h_full()
@@ -1488,7 +1484,11 @@ impl MainView {
                     .children(rows),
             )
             .children(crate::ornament::scroll_edge(&self.theme))
-            .into_any_element()
+            .map(|d| {
+                let shown = self.ring_shown(&self.tab.sources);
+                let ring = crate::a11y::sidebar_ring(&self.theme);
+                crate::a11y::focus_ring(d, shown, "focus-ring sources.tree", ring)
+            })
     }
 
     fn render_source_entry(&self, e: Entry, focused: bool, cx: &mut Context<Self>) -> AnyElement {

@@ -80,7 +80,7 @@ impl MainView {
         len: ListLength,
         ui_font: &SharedString,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    ) -> AnyElement {
         let p = self.palette.on_side();
         let lsize = self.prefs.list_size();
         let count = self.list.results().len();
@@ -100,46 +100,48 @@ impl MainView {
         };
         if count == 0 && self.offers_connect(cx) {
             // Setup was skipped: say how to connect, or try sample data.
-            return base.child(
-                div()
-                    .relative()
-                    .p(px(14.))
-                    .flex()
-                    .flex_col()
-                    .gap(px(10.))
-                    .children(crate::ornament::empty_art(&self.theme))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .items_center()
-                            .gap(px(6.))
-                            .text_size(px(lsize))
-                            .text_color(p.muted)
-                            .child(
-                                crate::a11y::link("posts.empty-connect", EMPTY_CONNECT.get())
-                                    .debug_selector(|| "empty-connect".into())
-                                    .cursor_pointer()
-                                    .text_color(p.ink)
-                                    .hover(|s| s.underline())
-                                    .child(EMPTY_CONNECT.get())
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.open_connect(window, cx)
-                                    })),
-                            )
-                            .child("·")
-                            .child(
-                                crate::a11y::link("posts.empty-sample", EMPTY_SAMPLE)
-                                    .debug_selector(|| "empty-sample".into())
-                                    .cursor_pointer()
-                                    .hover(|s| s.underline())
-                                    .child(EMPTY_SAMPLE)
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.onboarding_sample_data(window, cx)
-                                    })),
-                            ),
-                    ),
-            );
+            return base
+                .child(
+                    div()
+                        .relative()
+                        .p(px(14.))
+                        .flex()
+                        .flex_col()
+                        .gap(px(10.))
+                        .children(crate::ornament::empty_art(&self.theme))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .items_center()
+                                .gap(px(6.))
+                                .text_size(px(lsize))
+                                .text_color(p.muted)
+                                .child(
+                                    crate::a11y::link("posts.empty-connect", EMPTY_CONNECT.get())
+                                        .debug_selector(|| "empty-connect".into())
+                                        .cursor_pointer()
+                                        .text_color(p.ink)
+                                        .hover(|s| s.underline())
+                                        .child(EMPTY_CONNECT.get())
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.open_connect(window, cx)
+                                        })),
+                                )
+                                .child("·")
+                                .child(
+                                    crate::a11y::link("posts.empty-sample", EMPTY_SAMPLE)
+                                        .debug_selector(|| "empty-sample".into())
+                                        .cursor_pointer()
+                                        .hover(|s| s.underline())
+                                        .child(EMPTY_SAMPLE)
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.onboarding_sample_data(window, cx)
+                                        })),
+                                ),
+                        ),
+                )
+                .into_any_element();
         }
         if count == 0 {
             let q = self.list.trimmed_query().to_string();
@@ -148,24 +150,26 @@ impl MainView {
                 .list
                 .empty_message()
                 .unwrap_or_else(|| "Nothing here yet. Type to start writing.".to_string());
-            return base.child(
-                div()
-                    .relative()
-                    .p(px(14.))
-                    .flex()
-                    .flex_col()
-                    .gap(px(10.))
-                    .when(q.is_empty(), |d| {
-                        d.children(crate::ornament::empty_art(&self.theme))
-                    })
-                    .child(
-                        div()
-                            .italic()
-                            .text_size(px(lsize))
-                            .text_color(p.muted)
-                            .child(msg),
-                    ),
-            );
+            return base
+                .child(
+                    div()
+                        .relative()
+                        .p(px(14.))
+                        .flex()
+                        .flex_col()
+                        .gap(px(10.))
+                        .when(q.is_empty(), |d| {
+                            d.children(crate::ornament::empty_art(&self.theme))
+                        })
+                        .child(
+                            div()
+                                .italic()
+                                .text_size(px(lsize))
+                                .text_color(p.muted)
+                                .child(msg),
+                        ),
+                )
+                .into_any_element();
         }
         // --- loose ends --- the summary in words, over the rows.
         base.flex()
@@ -178,11 +182,6 @@ impl MainView {
                         crate::a11y::list("posts.list", "Posts")
                             // --- tab order --- a stop of its own: ↑/↓ and ⏎.
                             .track_focus(&self.tab.list)
-                            .map(|d| {
-                                let shown = self.ring_shown(&self.tab.list);
-                                let ring = crate::a11y::sidebar_ring(&self.theme);
-                                crate::a11y::focus_ring(d, shown, "focus-ring posts.list", ring)
-                            })
                             .on_key_down(cx.listener(Self::posts_list_key))
                             .size_full()
                             .child(
@@ -205,6 +204,13 @@ impl MainView {
                 ),
             )
             .children(crate::ornament::scroll_edge(&self.theme))
+            // --- tab order --- round the whole pane, so over the mist at
+            // its foot as well as the rows.
+            .map(|d| {
+                let shown = self.ring_shown(&self.tab.list);
+                let ring = crate::a11y::sidebar_ring(&self.theme);
+                crate::a11y::focus_ring(d, shown, "focus-ring posts.list", ring)
+            })
     }
 
     pub(super) fn render_row(&self, ix: usize, lsize: f32, cx: &mut Context<Self>) -> AnyElement {

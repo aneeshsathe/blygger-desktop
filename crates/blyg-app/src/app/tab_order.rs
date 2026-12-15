@@ -33,7 +33,11 @@
 //!   (`profiles/view.rs`).
 //! - A sheet, a dialog or a palette keeps ⇥ inside itself (`tab_trap`):
 //!   the step goes on until the focus is back inside it, and with no other
-//!   stop there the focus stays where it was.
+//!   stop there the focus stays where it was. With the focus behind an
+//!   open sheet (a click beside it), ⇥ goes into the sheet.
+//! - An open menu (the sources', the versions', the notes' ⋯, Windows' Menu) keeps
+//!   the focus where it is while Esc would close it: ⇥ does nothing until
+//!   then.
 //!
 //! # Where the keys go when their pane goes
 //!
@@ -42,9 +46,9 @@
 //! column, a search empties the list). GPUI then dispatches from the
 //! window's root, under which `Main`'s keys don't match: nothing would
 //! answer until a click. `tab_focus_lost` (GPUI's focus-lost listener)
-//! hands them on, in one place: the reading body on a reading screen,
-//! else the editor when a post is open (or the omnibar is hidden), else
-//! the omnibar.
+//! hands them on, in one place, to the first of these that is drawn: the
+//! reading body on a reading screen, the editor when a post is open, the
+//! omnibar, the editor, the window itself.
 //!
 //! # The Reader's pane and the keys
 //!
@@ -52,7 +56,9 @@
 //! (`reading.pane`) and the focus move together (`reader_pane_sync`, each
 //! frame): ←/→ choose a pane and the keys follow it (so its ring shows,
 //! and the reading list's cursor row is told: GPUI tells it only under a
-//! focused ancestor); a click that focuses a pane makes it the pane.
+//! focused ancestor); a click that focuses a pane makes it the pane (the
+//! post's only with a post open). With the keys on the reading body (a
+//! click on a row), the ring is still on the pane they act on.
 //!
 //! # What it doesn't do
 //!
@@ -108,9 +114,15 @@ pub(crate) struct Stops {
     /// The focus was in one of the panes (a stop, or a field inside one,
     /// such as the reading list's search) at the last frame.
     in_pane: bool,
+    /// What had the focus at the last few frames, the latest last: where ⇥
+    /// goes back to in a sheet with no stop of its own (`focus_step`).
+    recent: Vec<WeakFocusHandle>,
     /// `tab_focus_lost`, while the window lives.
     _lost: Subscription,
 }
+
+/// How many of the last focused handles are kept (`Stops::recent`).
+const RECENT: usize = 8;
 
 impl Stops {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<MainView>) -> Self {
@@ -128,6 +140,7 @@ impl Stops {
             ring: None,
             pane: None,
             in_pane: false,
+            recent: Vec::new(),
             _lost: cx.on_focus_lost(window, MainView::tab_focus_lost),
         }
     }
@@ -159,9 +172,18 @@ impl MainView {
             .panes()
             .iter()
             .any(|h| h.contains_focused(window, cx));
-        self.tab.ring = window
-            .focused(cx)
-            .filter(|_| window.last_input_was_keyboard() && window.is_window_active());
+        let focused = window.focused(cx);
+        if let Some(f) = &focused {
+            let f = f.downgrade();
+            self.tab.recent.retain(|r| *r != f);
+            if self.tab.recent.len() == RECENT {
+                self.tab.recent.remove(0);
+            }
+            self.tab.recent.push(f);
+        }
+        self.tab.ring = focused
+            .filter(|_| window.last_input_was_keyboard() && window.is_window_active())
+            .map(|f| self.ring_for(f));
         d.on_action(
             cx.listener(|this, _: &FocusNext, window, cx| this.focus_step(true, window, cx)),
         )
@@ -170,8 +192,44 @@ impl MainView {
         )
     }
 
-    /// ⇥ or ⇧⇥: the next or previous stop, inside the sheet the focus is
-    /// in, if any.
+    /// What the ring goes round when `f` has the keys: `f` itself, but for
+    /// the reading body over the Reader's panes (a click on a row leaves
+    /// the keys there), the pane they act on, where it is drawn.
+    fn ring_for(&self, f: FocusHandle) -> FocusHandle {
+        if f != self.reading.focus || !self.reader_has_panes() {
+            return f;
+        }
+        let fit = self.reader_fit();
+        match self.reading.pane {
+            Pane::Sources if fit.sources => self.tab.sources.clone(),
+            Pane::List if fit.list => self.tab.reading_list.clone(),
+            Pane::Post => self.tab.reading_post.clone(),
+            _ => f,
+        }
+    }
+
+    /// A menu drawn in the window is open, and Esc from where the focus is
+    /// would close it. It has no focus of its own, so ⇥ would move the
+    /// focus underneath it. (With the focus where Esc doesn't reach the
+    /// menu, such as a field beside it, ⇥ moves on: never a dead end.)
+    fn menu_open(&self, window: &Window, cx: &App) -> bool {
+        let reading = &self.reading;
+        let reading_menu = match reading.view {
+            reading::View::Reading => {
+                reading.src_menu.is_some() || reading.opened.as_ref().is_some_and(|o| o.dropdown)
+            }
+            reading::View::Subscriptions => reading.src_menu.is_some(),
+            _ => false,
+        };
+        (reading_menu
+            && reading.focus.contains_focused(window, cx)
+            && !self.reading_field_focused(window, cx))
+            || (self.notes.open && self.notes.menu && self.notes.has_keyboard(window, cx))
+            || crate::platform::menu_open(cx)
+    }
+
+    /// ⇥ or ⇧⇥: the next or previous stop, inside the sheet that is up, if
+    /// any. Nothing while a menu is open ([`Self::menu_open`]).
     fn focus_step(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
         let step = |window: &mut Window, cx: &mut App| {
             if forward {
@@ -180,8 +238,11 @@ impl MainView {
                 window.focus_prev(cx)
             }
         };
-        self.reader_tab_from_pane(window, cx);
         let trap = self.tab_trap(window, cx);
+        if trap.is_none() && self.menu_open(window, cx) {
+            return;
+        }
+        self.reader_tab_from_pane(window, cx);
         let from = window.focused(cx);
         step(window, cx);
         if let Some(trap) = trap {
@@ -191,13 +252,16 @@ impl MainView {
             while !trap.contains_focused(window, cx) {
                 let now = window.focused(cx);
                 if seen.contains(&now) {
-                    // No other stop inside: the focus stays where it was.
-                    // (gpui-base's trap leaves it on the last stop it
-                    // reached, outside; this one puts it back on `from`,
-                    // inside, so a sheet with one stop or none keeps it.)
-                    if let Some(from) = &from {
-                        window.focus(from, cx);
-                    }
+                    // No stop inside. The focus goes to what last had it in
+                    // there: where it was (gpui-base's trap leaves it on
+                    // the last stop it reached, outside), or, if it was
+                    // behind the sheet, what reads the sheet's keys.
+                    let inside = from
+                        .iter()
+                        .cloned()
+                        .chain(self.tab.recent.iter().rev().filter_map(|r| r.upgrade()))
+                        .find(|h| trap.contains(h, window));
+                    window.focus(&inside.unwrap_or(trap), cx);
                     break;
                 }
                 seen.push(now);
@@ -225,10 +289,12 @@ impl MainView {
     }
 
     /// A pane that had the keys (its stop, or a field in it) left the
-    /// window (GPUI's focus-lost listener: nothing drawn has the focus). The keys go where the view
-    /// has them: the reading body, the editor with a post open (or with
-    /// the omnibar hidden), else the omnibar. Anything else losing the
-    /// focus is left to its own code.
+    /// window (GPUI's focus-lost listener: nothing drawn has the focus).
+    /// The keys go where the view has them, to the first of these that is
+    /// drawn: the reading body; on Posts, the editor with a post open, the
+    /// omnibar, the editor; at last the window's own handle, under which
+    /// `Main`'s keys work. Anything else losing the focus is left to its
+    /// own code.
     fn tab_focus_lost(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(f) = window.focused(cx) else {
             return;
@@ -236,23 +302,35 @@ impl MainView {
         if !self.tab.in_pane && !self.tab.panes().contains(&&f) {
             return;
         }
-        if self.reading.view != reading::View::Posts {
+        let editor = self.editor.read(cx).focus_handle(cx);
+        let omni = self.omni.read(cx).focus_handle(cx);
+        let drawn = |h: &FocusHandle| h.is_rendered(window);
+        if self.reading.view != reading::View::Posts && drawn(&self.reading.focus) {
             window.focus(&self.reading.focus, cx);
-        } else if self.current.is_some() || self.new_post.is_some() || self.focus_hides_omnibar() {
+        } else if drawn(&editor)
+            && (self.current.is_some() || self.new_post.is_some() || !drawn(&omni))
+        {
             // Edit first, so the editor's focus never runs the omnibar's create.
             self.mode = Mode::Edit;
             self.editor.update(cx, |s, cx| s.focus(window, cx));
-        } else {
+        } else if drawn(&omni) {
             self.omni.update(cx, |s, cx| s.focus(window, cx));
+        } else {
+            window.focus(&self.focus, cx);
         }
-        cx.notify();
+        // This runs inside the window's draw, where neither the focus nor a
+        // `notify` asks for a frame: without one, no caret, ring or screen
+        // reader's focus shows until something else redraws.
+        window.defer(cx, |window, _| window.refresh());
     }
 
     /// While a Reader pane has the keys, it is the pane they act on: ←/→
     /// (⏎, esc) chose another since the last frame → the keys go to it;
     /// else a click focused a pane (GPUI focuses a stop on a mouse-down)
-    /// → it becomes the pane. A pane's field (the list's search) keeps
-    /// the keys: only a stop itself is moved.
+    /// → it becomes the pane, unless it's the post's with nothing open: ↑/↓
+    /// have nothing to act on there, so the keys go back to the pane they
+    /// were in. A pane's field (the list's search) keeps the keys: only a
+    /// stop itself is moved.
     fn reader_pane_sync(&mut self, window: &mut Window, cx: &mut App) {
         if !self.reader_has_panes() {
             self.tab.pane = None;
@@ -266,7 +344,7 @@ impl MainView {
             .find(|(_, h)| h.is_focused(window))
             .map(|(p, _)| p);
         match held {
-            Some(held) if held != pane && chosen => {
+            Some(held) if held != pane && (chosen || !self.pane_takes_keys(held)) => {
                 let to = self
                     .reader_panes()
                     .into_iter()
@@ -282,21 +360,22 @@ impl MainView {
         self.tab.pane = Some(self.reading.pane);
     }
 
-    /// The innermost sheet or dialog holding the focus, whose ⇥ stays in it.
+    /// Whether the Reader's keys can act on `pane`: the post's needs a post.
+    fn pane_takes_keys(&self, pane: Pane) -> bool {
+        pane != Pane::Post || self.reading.opened.is_some()
+    }
+
+    /// The sheet or dialog ⇥ stays in: the innermost that has the focus,
+    /// else (the focus is behind it: a click beside a sheet) the topmost
+    /// that is drawn.
     fn tab_trap(&self, window: &Window, cx: &App) -> Option<FocusHandle> {
         let t = &self.tab;
-        let mut traps = vec![
-            t.sheet.clone(),
-            t.reading_sheet.clone(),
-            t.palette.clone(),
-            t.ext.clone(),
-            t.ai.clone(),
-            self.onboarding.focus.clone(),
-        ];
+        // In the order the window paints them (`MainView::render`).
+        let mut traps = vec![t.sheet.clone()];
         traps.extend(self.sheet.get::<SettingsSheet>().map(|s| s.focus.clone()));
-        traps.extend(self.profiles.focus.clone());
-        traps.extend(self.site.sheet.as_ref().map(|s| s.focus.clone()));
+        traps.extend([t.ai.clone(), t.ext.clone(), t.palette.clone()]);
         traps.extend(self.ext.slots.sheet.as_ref().map(|s| s.focus.clone()));
+        traps.push(t.reading_sheet.clone());
         traps.extend(
             self.reading
                 .trails
@@ -304,15 +383,18 @@ impl MainView {
                 .as_ref()
                 .map(|s| s.focus.clone()),
         );
+        traps.extend(self.site.sheet.as_ref().map(|s| s.focus.clone()));
+        traps.extend(self.profiles.focus.clone());
+        traps.push(self.onboarding.focus.clone());
         let mut active: Option<FocusHandle> = None;
-        for trap in traps {
+        for trap in &traps {
             if trap.contains_focused(window, cx)
-                && active.as_ref().is_none_or(|a| a.contains(&trap, window))
+                && active.as_ref().is_none_or(|a| a.contains(trap, window))
             {
-                active = Some(trap);
+                active = Some(trap.clone());
             }
         }
-        active
+        active.or_else(|| traps.into_iter().rev().find(|t| t.is_rendered(window)))
     }
 
     /// The Reader's panes, with their stops.
@@ -361,7 +443,8 @@ impl MainView {
             .reader_panes()
             .into_iter()
             .find(|(_, h)| h.contains_focused(window, cx))
-            .map(|(p, _)| p);
+            .map(|(p, _)| p)
+            .filter(|p| self.pane_takes_keys(*p));
         if let Some(pane) = reached {
             self.set_pane(pane, cx);
         }

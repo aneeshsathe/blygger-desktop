@@ -348,6 +348,18 @@ pub fn dialog(id: impl Into<ElementId>, title: impl Into<SharedString>) -> State
     node(id, Role::Dialog, data_name(title)).ax(Ax::default().modal())
 }
 
+/// A [`dialog`] whose focus handle `trap` only marks what ⇥ stays inside
+/// (`app/tab_order.rs`); its keys are read by something within it (a field,
+/// a confirm sheet's body). GPUI gives a tracked handle the focus on a
+/// click anywhere in its element, which would take the keys from what reads
+/// them and leave Enter and Esc dead, so a click that nothing inside took
+/// (the padding, plain text) leaves the focus where it was. What's inside
+/// sees the click first: fields, buttons and selectable text work as ever.
+pub fn keeps_tab(d: Stateful<Div>, trap: &gpui_kit::FocusHandle) -> Stateful<Div> {
+    d.track_focus(trap)
+        .on_any_mouse_down(|_, window, _| window.prevent_default())
+}
+
 /// An image or chart, described in words (data: a blank one reads
 /// [`UNTITLED`]).
 pub fn image(id: impl Into<ElementId>, description: impl Into<SharedString>) -> Stateful<Div> {
@@ -730,6 +742,10 @@ pub fn row_with_state(
 /// The focus ring's width, in points.
 pub const RING_W: f32 = 2.;
 
+/// The least contrast a focus ring has with what it is drawn on (WCAG 2.2
+/// 1.4.11, as any edge that carries meaning).
+const RING_CONTRAST: f32 = 3.0;
+
 /// The focus ring's colour on a palette's ground: the accent, unless it
 /// reads under 3:1 there (a focus indicator's floor, WCAG 2.2 1.4.11),
 /// then the ground's own ink. Only existing tokens: no theme is retuned.
@@ -751,7 +767,7 @@ pub fn ring_colour_on(p: &crate::theme::Palette, also: &[gpui_kit::Hsla]) -> gpu
     picks
         .iter()
         .copied()
-        .find(|c| worst(*c) >= 3.0)
+        .find(|c| worst(*c) >= RING_CONTRAST)
         .unwrap_or_else(|| {
             picks
                 .iter()
@@ -779,38 +795,40 @@ pub fn sidebar_ring(t: &crate::theme::Theme) -> gpui_kit::Hsla {
     ring_colour_on(&side, &grounds)
 }
 
-/// The keyboard focus ring on a pane that tracks a focus handle, while
-/// `shown` (`MainView::ring_shown`: the pane has the focus *from the
-/// keyboard*, in the active window; a click doesn't show it, and a window
-/// in the background shows none, as macOS draws its own). It is a border
+/// The keyboard focus ring round a pane, while `shown`
+/// (`MainView::ring_shown`: the pane has the focus *from the keyboard*, in
+/// the active window; a click doesn't show it, and a window in the
+/// background shows none, as macOS draws its own). It is a border
 /// [`RING_W`] wide in `ring` ([`ring_colour`] on the ground under it,
-/// [`sidebar_ring`] on the sidebar), on an overlay laid
-/// over the pane as its last child, so it paints above the pane's rows (a
-/// selected row's ground doesn't cut it); the overlay has no listeners, so
-/// clicks go through to what is under it. The pane is made `relative` to
-/// hold it. A native view (the post's WebView) still draws over anything
-/// GPUI paints: such a pane keeps a [`RING_W`] margin round it. `selector`
-/// names the overlay for tests (`debug_bounds`). A text field has its own
-/// caret and border, and a list row its own highlight: this is for what
-/// has neither.
-pub fn focus_ring<E: gpui_kit::ParentElement + Styled>(
+/// [`sidebar_ring`] on the sidebar), on an overlay over the pane, which is
+/// made `relative` to hold it.
+///
+/// GPUI paints children in the order they were added, so the overlay is
+/// above only what `el` already has. Call this **last**, once the pane is
+/// whole: the result is an [`AnyElement`], so nothing can be added after it.
+///
+/// The overlay has no listeners, so clicks go through to what is under it.
+/// A native view (the post's WebView) still draws over anything GPUI
+/// paints: such a pane keeps a [`RING_W`] margin round it. `selector` names
+/// the overlay for tests (`debug_bounds`). A text field has its own caret
+/// and border, and a list row its own highlight: this is for what has
+/// neither.
+pub fn focus_ring<E: gpui_kit::ParentElement + Styled + gpui_kit::IntoElement>(
     el: E,
     shown: bool,
     selector: &'static str,
     ring: gpui_kit::Hsla,
-) -> E {
-    let el = el.relative();
-    if !shown {
-        return el;
-    }
-    el.child(
-        div()
-            .absolute()
-            .inset_0()
-            .border(gpui_kit::px(RING_W))
-            .border_color(ring)
-            .debug_selector(move || selector.to_string()),
-    )
+) -> gpui_kit::AnyElement {
+    el.relative()
+        .children(shown.then(|| {
+            div()
+                .absolute()
+                .inset_0()
+                .border(px(RING_W))
+                .border_color(ring)
+                .debug_selector(move || selector.to_string())
+        }))
+        .into_any_element()
 }
 
 // --- announce wave (HIG 01:A7) ---
