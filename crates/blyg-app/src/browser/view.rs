@@ -59,8 +59,6 @@ pub fn slide_left_edge(width: f32) -> f32 {
     }
 }
 
-const CHROME_H: f32 = 38.;
-
 /// --- onboarding --- The tutorial's sample page.
 const TOUR_TITLE: &str = "Sample page · a link from a post";
 const TOUR_BODY: &str = "A link you click in a post opens here. (Tour sample: nothing is loaded.)";
@@ -413,14 +411,19 @@ pub(crate) fn chrome_address_style(
         })
 }
 
-/// The chrome's bar, with the load's progress along its foot.
-pub(crate) fn chrome_bar(p: &Palette, id: &'static str, pg: &PageState) -> Stateful<Div> {
-    chrome_bar_style(div().id(id), p, pg)
+/// The chrome's bar, `h` high (`page_bar_h`), with the load's progress along its foot.
+pub(crate) fn chrome_bar(p: &Palette, h: f32, id: &'static str, pg: &PageState) -> Stateful<Div> {
+    chrome_bar_style(div().id(id), p, h, pg)
 }
 
 /// [`chrome_bar`]'s look on an element its call site built (the site
 /// view's `a11y::toolbar`, which takes a mouse-down of its own).
-pub(crate) fn chrome_bar_style(d: Stateful<Div>, p: &Palette, pg: &PageState) -> Stateful<Div> {
+pub(crate) fn chrome_bar_style(
+    d: Stateful<Div>,
+    p: &Palette,
+    h: f32,
+    pg: &PageState,
+) -> Stateful<Div> {
     let progress = if pg.loading {
         pg.progress.clamp(0.05, 1.0)
     } else {
@@ -429,7 +432,7 @@ pub(crate) fn chrome_bar_style(d: Stateful<Div>, p: &Palette, pg: &PageState) ->
     d.relative()
         .flex_none()
         .debug_selector(|| "chrome-bar".into())
-        .h(px(CHROME_H))
+        .h(px(h))
         .px(px(8.))
         .flex()
         .items_center()
@@ -1199,9 +1202,9 @@ impl MainView {
         }
         let room_w = w - f32::from(self.side_room());
         let left = f32::from(self.browser.left_edge(px(room_w)));
-        let top = crate::app::TITLEBAR_H;
+        let top = self.titlebar_h();
         let pane = (left, top, room_w - left, h - top);
-        let chrome = (left, top, room_w - left, CHROME_H);
+        let chrome = (left, top, room_w - left, self.page_bar_h());
         Some([pane, chrome])
     }
 
@@ -1473,7 +1476,7 @@ impl MainView {
                     .into_any_element()
             }
         };
-        chrome_bar(p, "browser-chrome", pg)
+        chrome_bar(p, self.page_bar_h(), "browser-chrome", pg)
             .child(
                 button(
                     "browser-back",

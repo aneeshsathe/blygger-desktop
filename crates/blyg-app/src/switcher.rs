@@ -29,7 +29,7 @@ use blyg_core::state::{AppState, BlygCard};
 use super::*;
 use crate::a11y::A11y as _;
 use crate::theme_ext::Selected;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiScale, UiText as _};
 
 gpui_kit::actions!(
     blygger,
@@ -140,9 +140,9 @@ fn active_url(cx: &App) -> Option<String> {
 
 /// What the switcher button adds to the plain title's width: the avatar,
 /// the chevron, their gaps and the padding.
-pub fn title_extra(cx: &App) -> f32 {
+pub fn title_extra(scale: UiScale, cx: &App) -> f32 {
     if active_url(cx).is_some() {
-        16. + 6. + 6. + 8. + 16.
+        16. + 6. + 6. + 8. * scale.get() + 16.
     } else {
         0.
     }

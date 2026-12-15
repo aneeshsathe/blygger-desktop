@@ -3,7 +3,7 @@
 
 use crate::a11y::GrowHit as _;
 use crate::a11y::HitTarget as _;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use std::time::Duration;
 
 use blyg_core::{Kind, LocalId, Promote, ReadingItem, Status, SubscriptionKind};
@@ -17,7 +17,7 @@ use gpui_kit::*;
 use super::{CONTEXT, PostRef, SLIDE_MS, TITLE};
 use crate::a11y::A11y as _;
 use crate::app::scratch::MakeDraft;
-use crate::app::{MainView, Publish, TITLEBAR_H};
+use crate::app::{MainView, Publish};
 use crate::composer::AssistKey;
 use crate::scenes::Scene;
 use crate::theme::Rule;
@@ -879,6 +879,7 @@ impl MainView {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .gap(px(6.))
                     .child(
@@ -917,7 +918,7 @@ impl MainView {
                 d.child(
                     crate::a11y::menu("notes.menu-pop", "More")
                         .absolute()
-                        .top(px(34.))
+                        .top(len(34.))
                         .right(px(10.))
                         .py(px(4.))
                         .min_w(px(180.))
@@ -1182,7 +1183,7 @@ impl MainView {
         div()
             .debug_selector(|| "browser-room".into())
             .absolute()
-            .top(px(TITLEBAR_H))
+            .top(px(self.titlebar_h()))
             .bottom_0()
             .left_0()
             .right(self.side_room_at(now))

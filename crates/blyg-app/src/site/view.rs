@@ -10,7 +10,7 @@ use gpui_kit::*;
 
 use super::{Load, Pick, Section, Sheet};
 use crate::a11y::A11y as _;
-use crate::app::{MainView, TITLEBAR_H};
+use crate::app::MainView;
 use crate::theme::Palette;
 use crate::theme_ext::Selected;
 
@@ -40,7 +40,7 @@ impl MainView {
     ) -> Option<AnyElement> {
         let s = self.site.sheet.as_ref()?;
         let p = self.palette.on_page();
-        let h = (window.viewport_size().height - px(TITLEBAR_H) - px(40.)).min(px(640.));
+        let h = (window.viewport_size().height - px(self.titlebar_h()) - px(40.)).min(px(640.));
         let body: AnyElement = match &s.load {
             Load::Loading => div()
                 .mt(px(12.))
@@ -67,7 +67,7 @@ impl MainView {
         Some(
             div()
                 .absolute()
-                .top(px(TITLEBAR_H))
+                .top(px(self.titlebar_h()))
                 .left_0()
                 .right_0()
                 .flex()

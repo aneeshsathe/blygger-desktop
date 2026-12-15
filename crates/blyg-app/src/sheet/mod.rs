@@ -293,11 +293,13 @@ impl Kit<'_> {
     }
 }
 
-/// The room a sheet leaves under itself, at most: the status bar stays in
-/// view (--- ux 0.29 --- AI on your blyg's keys sat on it).
-pub(crate) const SHEET_BOTTOM_GAP: f32 = super::STATUS_H + 8.;
-
 impl MainView {
+    /// The room a sheet leaves under itself, at most: the status bar stays
+    /// in view (--- ux 0.29 --- AI on your blyg's keys sat on it).
+    pub(crate) fn sheet_bottom_gap(&self) -> f32 {
+        self.status_h() + 8.
+    }
+
     /// The open sheet in its frame (or the Settings page), if one is up.
     pub(super) fn render_sheet(
         &self,
@@ -321,13 +323,13 @@ impl MainView {
         Some(
             div()
                 .absolute()
-                .top(px(super::TITLEBAR_H))
+                .top(px(self.titlebar_h()))
                 .left_0()
                 // --- browser macros --- beside the side pane, not over it
                 .right(self.macro_sheet_right().unwrap_or(px(0.)))
                 // A tall sheet stops short of the window's bottom and
                 // scrolls, so its keys stay reachable.
-                .bottom(px(SHEET_BOTTOM_GAP))
+                .bottom(px(self.sheet_bottom_gap()))
                 .flex()
                 .justify_center()
                 .items_start()

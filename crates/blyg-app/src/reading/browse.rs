@@ -1115,6 +1115,8 @@ impl MainView {
             .bg(p.bg)
             .flex()
             .flex_col()
+            // (Its head and foot alone can be taller than a low window.)
+            .overflow_y_scroll()
             .rule_l(&p)
             .font_family(self.chrome())
             .ui_text(TextSize::Callout)

@@ -47,6 +47,10 @@ pub struct DevFlags {
     /// `BLYGGER_VERSION_AS=<version>` (debug builds): what's new counts this
     /// launch as that version.
     pub version_as: Option<String>,
+    /// `BLYGGER_UI_SCALE=<percent>` (debug builds): the interface's text
+    /// size for this run, 100 to 200, until the config has a key for it
+    /// (HIG 01:A17).
+    pub ui_scale: Option<f32>,
     /// `BLYGGER_TEST_SPELLING=windows|mac`: the platform whose wording the
     /// app's text uses. Tests start every thread with it
     /// (`platform_text::spelled_as` still picks one for a test); a debug
@@ -208,6 +212,7 @@ impl DevFlags {
                 .map_err(|e| format!("BLYGGER_SYSTEM_ACCENT={e}"))?,
             theme: text(get, "BLYGGER_THEME"),
             version_as: text(get, "BLYGGER_VERSION_AS"),
+            ui_scale: number(get, "BLYGGER_UI_SCALE"),
             spelling: text(get, "BLYGGER_TEST_SPELLING")
                 .map(|v| {
                     use crate::platform_text::Platform;
@@ -406,6 +411,8 @@ pub const CLASSES: &[(&str, Class)] = &[
     ("BLYGGER_TEST_SPELLING", DebugOnly),
     // `onboarding/whats_new.rs:130`.
     ("BLYGGER_VERSION_AS", DebugOnly),
+    // `prefs.rs` (`Prefs::from_config`).
+    ("BLYGGER_UI_SCALE", DebugOnly),
     // `update/mod.rs:298` (`debug_overrides`; the release twin at `:315`
     // reads neither).
     ("BLYGGER_UPDATE_URL", DebugOnly),
@@ -591,6 +598,7 @@ mod tests {
             ("BLYGGER_REDUCE_MOTION", "0"),
             ("BLYGGER_UPDATE_SMOKE", "quit"),
             ("BLYGGER_SNAPSHOT_WIDTH", "800"),
+            ("BLYGGER_UI_SCALE", "150"),
             ("BLYGGER_DEMO_SCROLL", "bottom"),
             ("BLYGGER_DEMO_SLOT", "light"),
             ("BLYGGER_DEMO_HOLD_MS", "x"),
@@ -600,6 +608,7 @@ mod tests {
         assert_eq!(f.reduce_motion, Some(false));
         assert_eq!(f.update.smoke, Some(UpdateSmoke::Quit));
         assert_eq!(f.snapshot.width, Some(800.0));
+        assert_eq!(f.ui_scale, Some(150.));
         assert!(f.demo.scroll_bottom);
         assert!(!f.demo.slot_dark);
         assert_eq!(f.demo.hold_ms, 0);

@@ -890,7 +890,7 @@ impl MainView {
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(card)
+                .child(self.centred_card(card))
                 .into_any_element(),
         )
     }

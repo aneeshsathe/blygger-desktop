@@ -34,7 +34,7 @@ impl MainView {
             .id("omnibar")
             .map(|d| self.omnibar_quote_drop(d, cx)) // --- tray ---
             .debug_selector(|| "omnibar".into())
-            .h(px(OMNI_H))
+            .h(px(self.omni_h()))
             .flex_none()
             .flex()
             .items_center()

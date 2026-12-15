@@ -640,7 +640,7 @@ impl MainView {
         Some(
             div()
                 .absolute()
-                .top(px(TITLEBAR_H))
+                .top(px(self.titlebar_h()))
                 .left_0()
                 .right_0()
                 .flex()

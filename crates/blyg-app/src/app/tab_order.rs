@@ -35,7 +35,7 @@
 //!   the step goes on until the focus is back inside it, and with no other
 //!   stop there the focus stays where it was. With the focus behind an
 //!   open sheet (a click beside it), ⇥ goes into the sheet.
-//! - An open menu (the sources', the versions', the notes' ⋯, Windows' Menu) keeps
+//! - An open menu (the sources', the versions', the notes' ⋯, the toolbar's », Windows' Menu) keeps
 //!   the focus where it is while Esc would close it: ⇥ does nothing until
 //!   then.
 //!

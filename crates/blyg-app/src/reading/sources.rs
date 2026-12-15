@@ -1239,7 +1239,7 @@ impl MainView {
     /// Agentic feed's page, which has no list column, says so here.
     pub(crate) fn reader_fit(&self) -> super::pane_fit::Fit {
         use super::pane_fit::{POST_MIN, SITE_MIN, fit};
-        let room = self.nearby.window_w - f32::from(self.side_room());
+        let room = f32::from(self.nearby.window.width) - f32::from(self.side_room());
         let opened = self.reading.opened.is_some();
         let side = if opened && self.reading.browse.history_open {
             super::browse::HISTORY_W
@@ -2038,16 +2038,7 @@ impl MainView {
                 cx.notify();
             }))
             .children(items);
-        Some(
-            deferred(
-                anchored()
-                    .position(m.at)
-                    .snap_to_window_with_margin(px(8.))
-                    .child(menu),
-            )
-            .with_priority(2)
-            .into_any_element(),
-        )
+        Some(self.drop_menu(Some(m.at), menu).into_any_element())
     }
 }
 

@@ -1102,12 +1102,14 @@ impl MainView {
         Some(
             div()
                 .id("studio-stats")
+                .map(super::chrome::gives_way)
                 .flex()
                 .gap(px(10.))
-                .children(label)
+                .children(label.map(|l| div().map(super::chrome::cut_short).child(l)))
                 .when_some(warn, |d, w| {
                     d.child(
                         div()
+                            .map(super::chrome::cut_short)
                             .text_color(self.palette.on_status_text(p.warn))
                             .child(w),
                     )
@@ -1196,7 +1198,7 @@ impl MainView {
             // --- ux 0.29 --- from the view's left edge: its width alone
             // left out the drawers and tab bar right of it, and the toast's
             // end went under the view.
-            (true, Some(f)) => toast_right_of(px(self.nearby.window_w), f.origin.x),
+            (true, Some(f)) => toast_right_of(self.nearby.window.width, f.origin.x),
             _ => px(14.),
         }
     }

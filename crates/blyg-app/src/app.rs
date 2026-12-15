@@ -275,8 +275,7 @@ pub(crate) use sheet::connect::{CancelOnDrop, ConnectSheet, ConnectWay, Disconne
 use sheet::publish::{HeldLabelsSheet, PublishSheet, TangleSheet};
 
 // The main window's features, each a child module extending `MainView`.
-mod bars; // the bars' heights
-pub(crate) use bars::{OMNI_H, STATUS_H, TITLEBAR_H};
+pub(crate) mod bars; // the bars' heights
 pub(crate) mod chrome; // title bar, config-problems banner, status bar, toasts
 mod connect; // connecting and disconnecting a blyg
 mod core_events; // the first pull, core events, a refused credential
@@ -677,7 +676,7 @@ impl Render for MainView {
         self.focus_frame(window, cx); // --- focus ---
         self.serendipity_frame(cx); // --- serendipity ---
         self.notes_frame(window, cx); // --- notes ---
-        self.nearby.window_w = f32::from(window.viewport_size().width); // --- side ---
+        self.nearby.window = window.viewport_size(); // --- side ---
         self.nearby.dock_w = self.nearby_dock_w(cx); // --- side ---
         self.browser_frame(window, cx); // --- browser --- (after the drawers fit)
         self.site_frame(window, cx); // --- reader view --- the author's site
@@ -743,7 +742,7 @@ impl Render for MainView {
 
         // --- buttons --- how the toolbar fits (None: show-buttons = false)
         let toolbar = self.toolbar_fit(window, cx).filter(|_| !self.focus_on()); // --- focus ---
-        let show_title = toolbar.as_ref().is_none_or(|(fit, _)| fit.title());
+        let show_title = self.title_shown(toolbar.as_ref(), window, cx);
         div()
             .id("blygger")
             .key_context(CONTEXT)
@@ -803,8 +802,8 @@ impl Render for MainView {
             // --- blyg switcher --- the active blyg is the title (a button),
             // on Windows too.
             .child(self.render_title_row(&ui_font, show_title, cx))
-            .children(crate::platform::menu_button(p, cx)) // Windows menu
-            .child(self.render_view_switcher(cx)) // --- reading & versions ---
+            .children(crate::platform::menu_button(p, window, cx)) // Windows menu
+            .child(self.render_view_switcher(window, cx)) // --- reading & versions ---
             .children(self.render_toolbar(toolbar, &ui_font, cx)) // --- buttons ---
             // --- side --- the screen, with the docked drawers (notes,
             // Nearby) and their tab bar to its right.

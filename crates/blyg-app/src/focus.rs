@@ -29,7 +29,7 @@ use std::ops::Range;
 
 use super::*;
 use crate::app::studio::ViewMode;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, grown};
 use gpui_kit::base::input::RopeExt as _;
 
 gpui_kit::actions!(
@@ -348,10 +348,11 @@ impl MainView {
             vm::SyncDot::Red => p.over,
         };
         let fill = (n as f32 / METER_FULL as f32).min(1.);
+        let h: f32 = grown(BAR_H, TextSize::CaptionLarge, self.prefs.ui_scale).into();
         let bar = div()
             .id("focus-bar")
             .debug_selector(|| "focus-bar".into())
-            .h(px(BAR_H))
+            .h(px(h))
             .flex_none()
             .relative()
             .bg(p.editor)
@@ -403,7 +404,7 @@ impl MainView {
             bar.with_animation(
                 ("focus-bar-in", gen_),
                 Animation::new(Duration::from_millis(220)).with_easing(ease_out_quint()),
-                |d, t| d.opacity(t).mb(px(-(BAR_H) * (1. - t))),
+                move |d, t| d.opacity(t).mb(px(-h * (1. - t))),
             )
             .into_any_element()
         })

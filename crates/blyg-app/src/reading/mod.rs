@@ -166,11 +166,11 @@ use gpui_kit::base::input::{InputState, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{MainView, TITLEBAR_H};
+use super::MainView;
 use crate::a11y::A11y as _;
 use crate::theme::Rule;
 use crate::theme_ext::Selected;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiText as _, len};
 use vm::Key; // --- themes --- dividers
 
 gpui_kit::actions!(
@@ -1112,7 +1112,11 @@ impl MainView {
     }
 
     /// Hook: the segmented view switcher, on the right of the title bar.
-    pub(super) fn render_view_switcher(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_view_switcher(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let p = self.palette.on_bar(); // --- themes --- on the title bar
         let now = self.now;
         let tabs = View::ALL.iter().enumerate().map(|(i, &v)| {
@@ -1156,19 +1160,23 @@ impl MainView {
                 this.show_view(v, window, cx)
             }))
         });
-        crate::a11y::tab_list("view.switcher", "Views")
-            .absolute()
+        let row = if self.views_fold(window) {
+            let button = self.render_views_button(cx);
+            crate::a11y::group("view.switcher", "Views").child(button)
+        } else {
+            crate::a11y::tab_list("view.switcher", "Views").children(tabs)
+        };
+        row.absolute()
             .top_0()
             .right(px(12.))
             .debug_selector(|| "view-switcher".into())
-            .h(px(TITLEBAR_H))
+            .h(px(self.titlebar_h()))
             .flex()
             .items_center()
             .gap(px(2.))
             .font_family("Inter")
             .ui_text(TextSize::Label)
             .text_color(p.muted)
-            .children(tabs)
             .into_any_element()
     }
 
@@ -1547,12 +1555,12 @@ impl MainView {
         let gen_ = self.reading.sheet_gen;
         div()
             .absolute()
-            .top(px(TITLEBAR_H))
+            .top(px(self.titlebar_h()))
             .left_0()
             .right_0()
             // --- ux 0.29 --- a tall sheet stops above the status bar and
             // scrolls (as the main sheets do), so its keys stay in view.
-            .bottom(px(crate::app::sheet::SHEET_BOTTOM_GAP))
+            .bottom(px(self.sheet_bottom_gap()))
             .flex()
             .justify_center()
             .items_start()
@@ -1773,7 +1781,7 @@ impl MainView {
         let p = self.palette.on_page();
         div()
             .debug_selector(|| "screen-header".into())
-            .h(px(super::OMNI_H))
+            .h(px(self.omni_h()))
             .flex_none()
             .flex()
             .items_center()
@@ -1800,14 +1808,14 @@ impl MainView {
             .debug_selector(|| "screen-hint".into())
             .flex_1()
             .min_w_0()
-            .h(px(HINT_LINE_H))
+            .h(len(HINT_LINE_H))
             .overflow_hidden()
             .flex()
             .flex_wrap()
             .gap_x(px(5.))
             .font_family(self.chrome())
             .ui_text(TextSize::Callout)
-            .line_height(px(HINT_LINE_H))
+            .line_height(len(HINT_LINE_H))
             .text_color(p.muted)
             .children(
                 hint.split(" · ")

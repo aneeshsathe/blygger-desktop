@@ -128,8 +128,8 @@ pub struct State {
     pub width: f32,
     /// The latest drag of its edge (the width is saved once it stops).
     width_gen: u64,
-    /// The window's width this frame (`side.rs` fits the drawer to it).
-    pub window_w: f32,
+    /// The window this frame (`side.rs` fits the drawer to it).
+    pub window: gpui_kit::Size<gpui_kit::Pixels>,
     /// The width it takes this frame (0 when it's not on screen).
     pub dock_w: f32,
     /// The caret when last looked at (the watch ignores a blink).
@@ -380,7 +380,7 @@ impl MainView {
         if !self.nearby_shown(cx) {
             return 0.;
         }
-        let window_w = self.nearby.window_w;
+        let window_w = f32::from(self.nearby.window.width);
         SPAN.fit(self.nearby.width, window_w, MAX_SHARE)
     }
 

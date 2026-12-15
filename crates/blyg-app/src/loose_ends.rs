@@ -90,6 +90,8 @@ impl MainView {
                 )
                 .aria_description(Summary::tip(query))
                 .debug_selector(move || format!("loose-{query}"))
+                // Its words wrap where the list is narrower than they are.
+                .max_w_full()
                 .cursor_pointer()
                 .hit_tall(18.5)
                 .hover(|s| s.text_color(p.ink))

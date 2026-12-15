@@ -11,10 +11,10 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::a11y::A11y as _;
-use crate::app::TITLEBAR_H;
+use crate::app::bars::titlebar_h;
 use crate::theme::Palette;
 use crate::theme_ext::Selected;
-use crate::type_scale::{TextSize, UiText as _};
+use crate::type_scale::{TextSize, UiScale, UiText as _, len};
 
 /// Whether the menu is open (one per app: there is one main window).
 #[derive(Default)]
@@ -47,14 +47,14 @@ pub fn init(cx: &mut App) {
 }
 
 /// The "Menu" button, over the left end of the title strip.
-pub fn button(p: Palette, cx: &App) -> AnyElement {
+pub fn button(p: Palette, window: &Window, cx: &App) -> AnyElement {
     let open = is_open(cx);
     div()
         .id("windows-menu-button")
         .absolute()
         .top_0()
         .left(px(8.))
-        .h(px(TITLEBAR_H))
+        .h(px(titlebar_h(UiScale::of(window))))
         .flex()
         .items_center()
         .child(
@@ -79,7 +79,9 @@ pub fn panel(p: Palette, window: &Window, cx: &App) -> Option<AnyElement> {
         return None;
     }
     let menus = cx.get_menus().unwrap_or_default();
-    let max_h = (window.viewport_size().height - px(TITLEBAR_H + 16.)).max(px(120.));
+    let top = titlebar_h(UiScale::of(window));
+    let viewport = window.viewport_size();
+    let max_h = (viewport.height - px(top + 16.)).max(px(120.));
     let mut list = crate::a11y::menu("windows_menu.list", "Menu")
         .flex()
         .flex_col()
@@ -92,9 +94,10 @@ pub fn panel(p: Palette, window: &Window, cx: &App) -> Option<AnyElement> {
     }
     let panel = div()
         .absolute()
-        .top(px(TITLEBAR_H))
+        .top(px(top))
         .left(px(8.))
-        .w(px(300.))
+        .w(len(300.))
+        .max_w(viewport.width - px(16.))
         .bg(p.bg)
         .border_1()
         .border_color(p.line)
