@@ -507,6 +507,37 @@ mod ui {
         view.update_in(cx, |v, window, cx| v.notes.has_keyboard(window, cx))
     }
 
+    /// Tab doesn't move the focus underneath the open ⋯ menu, and Esc still
+    /// answers there (HIG 01:A9, `app/tab_order.rs`).
+    #[gpui_kit::test]
+    fn tab_stays_put_under_the_notes_menu(cx: &mut TestAppContext) {
+        let (view, _, _, cx) = setup(cx);
+        cx.simulate_keystrokes(&crate::keymap::keys("cmd-shift-n"));
+        settle(cx);
+        let menu = |open: bool, cx: &mut VisualTestContext| {
+            view.update(cx, |v, cx| {
+                v.notes.menu = open;
+                cx.notify();
+            });
+            settle(cx);
+        };
+        menu(true, cx);
+        cx.simulate_keystrokes("ctrl-tab");
+        settle(cx);
+        assert!(has_keyboard(&view, cx), "under the menu");
+        menu(false, cx);
+        cx.simulate_keystrokes("ctrl-tab");
+        settle(cx);
+        assert!(!has_keyboard(&view, cx), "the menu closed: Tab moves on");
+        cx.simulate_keystrokes(&crate::keymap::keys("cmd-shift-n"));
+        settle(cx);
+        menu(true, cx);
+        cx.simulate_keystrokes("escape");
+        settle(cx);
+        assert!(!view.read_with(cx, |v, _| v.notes.menu), "Esc closes it");
+        assert!(has_keyboard(&view, cx), "the notes keep the keys");
+    }
+
     /// The point of the pane: write in the draft while it's open. A click in
     /// the editor and typing there leave it open; esc in the pane puts the
     /// keyboard back in the draft, where it was.

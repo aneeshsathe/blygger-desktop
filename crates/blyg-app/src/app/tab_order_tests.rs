@@ -298,27 +298,52 @@ fn ax_tree_as_drawn(cx: &mut VisualTestContext) -> Value {
     serde_json::from_str(&json).expect("the tree is JSON")
 }
 
-/// The keys went to `to`, in a frame the app itself drew, and Tab (a
-/// `Main` binding, under the root) still moves them.
-fn assert_keys_work(cx: &mut VisualTestContext, to: Target, what: &str) {
+/// The keys went to `to`, in a frame the app itself drew.
+fn assert_keys_at(cx: &mut VisualTestContext, to: Target, what: &str) {
     let t = ax_tree_as_drawn(cx);
     assert!(
         has_observed_focus(&t, to),
         "{what}: drawn with the focus on {}, not {to:?}",
         t["gpui_focus"]
     );
+}
+
+/// The keys went to the omnibar, the only stop the window has left (no
+/// editor drawn, so Tab has nowhere to go): what is typed lands in it.
+fn assert_omnibar_alone_works(view: &Entity<MainView>, cx: &mut VisualTestContext, what: &str) {
+    assert_keys_at(cx, Target::Omnibar, what);
+    view.update_in(cx, |v, window, cx| {
+        let editor = v.editor.read(cx).focus_handle(cx);
+        assert!(!editor.is_rendered(window), "{what}: an editor is drawn");
+    });
+    cx.simulate_keystrokes("tab");
+    settle(cx);
+    assert_keys_at(cx, Target::Omnibar, what);
+    cx.simulate_input("zq");
+    settle(cx);
+    let typed = view.read_with(cx, |v, cx| v.omni.read(cx).value().to_string());
+    assert!(typed.ends_with("zq"), "{what}: typed into {typed:?}");
+}
+
+/// The keys went to `to` ([`assert_keys_at`]), and Tab (a `Main` binding,
+/// under the root) still moves them.
+fn assert_keys_work(cx: &mut VisualTestContext, to: Target, what: &str) {
+    assert_keys_at(cx, to, what);
+    // (The handles: the tree's keys count its nodes, so one node's can be
+    // another's in the next frame.)
+    let before = cx.update(|window, cx| window.focused(cx));
     cx.simulate_keystrokes(if to == Target::Editor {
         "ctrl-tab"
     } else {
         "tab"
     });
     settle(cx);
-    let after = ax_tree(cx);
+    let after = cx.update(|window, cx| window.focused(cx).filter(|f| f.is_rendered(window)));
     assert!(
-        after["gpui_focus"].is_string() && after["gpui_focus"] != t["gpui_focus"],
-        "{what}: Tab went nowhere: {}",
-        after["gpui_focus"]
+        after.is_some(),
+        "{what}: after Tab nothing drawn has the focus"
     );
+    assert_ne!(after, before, "{what}: Tab went nowhere");
 }
 
 /// B1: ⌥⌘S hides the sources pane that had the keys.
@@ -1122,7 +1147,15 @@ fn a_fallback_that_isnt_drawn_is_passed_over(cx: &mut TestAppContext) {
         view.read_with(cx, |v, _| v.current.is_some() && v.reading.own.is_some()),
         "a post is open, its history in the editor's place"
     );
-    assert_keys_work(cx, Target::Omnibar, "history, narrow");
+    assert_omnibar_alone_works(&view, cx, "history, narrow");
+}
+
+/// Presses `key`; whether it moved the focus.
+fn moves_focus(cx: &mut VisualTestContext, key: &str) -> bool {
+    let before = cx.update(|window, cx| window.focused(cx));
+    cx.simulate_keystrokes(key);
+    settle(cx);
+    cx.update(|window, cx| window.focused(cx)) != before
 }
 
 /// M3: Tab doesn't move the focus underneath an open menu, which keeps its
@@ -1143,18 +1176,39 @@ fn tab_stays_put_under_an_open_menu(cx: &mut TestAppContext) {
             cx.notify();
         });
         settle(cx);
-        let t = ax_tree(cx);
-        assert!(ax_key(&t, menu).is_some(), "{menu} is open");
+        assert!(ax_key(&ax_tree(cx), menu).is_some(), "{menu} is open");
         for key in ["tab", "shift-tab", "shift-tab"] {
-            cx.simulate_keystrokes(key);
-            settle(cx);
-            assert_eq!(ax_tree(cx)["gpui_focus"], t["gpui_focus"], "{menu}: {key}");
+            assert!(!moves_focus(cx, key), "{menu}: {key}");
         }
         cx.simulate_keystrokes("escape");
         settle(cx);
         assert!(ax_key(&ax_tree(cx), menu).is_none(), "{menu}: Esc");
-        cx.simulate_keystrokes("tab");
-        settle(cx);
-        assert_ne!(ax_tree(cx)["gpui_focus"], t["gpui_focus"], "{menu} closed");
+        assert!(moves_focus(cx, "tab"), "{menu} closed");
     }
+}
+
+/// M3: a menu Esc can't close from where the focus is (the list's search
+/// field keeps its own Esc) doesn't hold Tab: the keyboard is never stuck.
+#[gpui_kit::test]
+fn a_menu_beside_a_field_doesnt_hold_tab(cx: &mut TestAppContext) {
+    let (view, cx) = reading_window(cx);
+    tab_to(cx, READING, Target::ReadingList);
+    cx.simulate_keystrokes(&crate::keymap::keys("cmd-f"));
+    settle(cx);
+    view.update_in(cx, |v, window, cx| {
+        assert!(
+            !v.tab.reading_list.is_focused(window),
+            "the search field has the keys"
+        );
+        if let Some(o) = v.reading.opened.as_mut() {
+            o.dropdown = true;
+        }
+        cx.notify();
+    });
+    settle(cx);
+    assert!(
+        ax_key(&ax_tree(cx), "versions.menu").is_some(),
+        "the menu is open"
+    );
+    assert!(moves_focus(cx, "tab"), "Tab leaves the field");
 }
