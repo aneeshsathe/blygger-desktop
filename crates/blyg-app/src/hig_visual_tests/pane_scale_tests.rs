@@ -103,12 +103,12 @@ fn the_sources_avatars_grow_with_their_names(cx: &mut TestAppContext) {
 /// beside why it is in Background ("published with ‘A morning on the…’").
 #[gpui_kit::test]
 fn a_background_posts_title_keeps_half_its_row(cx: &mut TestAppContext) {
-    let (view, cx) = main(cx);
     let mut short = Vec::new();
     for source in [
         crate::app::reading::sources_vm::Smart::Background,
         crate::app::reading::sources_vm::Smart::Raw,
     ] {
+        let (view, cx) = main(cx);
         demo(&view, "rd-background", cx);
         view.update_in(cx, |v, _, cx| {
             let source = crate::app::reading::sources_vm::Source::Smart(source);
@@ -119,7 +119,7 @@ fn a_background_posts_title_keeps_half_its_row(cx: &mut TestAppContext) {
             // (In a narrower window an open post hides the list.)
             for width in [1000., 1100., 1600.] {
                 lay_out(&view, width, percent, cx);
-                for i in 0..4 {
+                for i in 0..40 {
                     let row = cx.debug_bounds(format!("reading-row-{i}").leak());
                     let title = cx.debug_bounds(format!("reading-row-title-{i}").leak());
                     let (Some(row), Some(title)) = (row, title) else {

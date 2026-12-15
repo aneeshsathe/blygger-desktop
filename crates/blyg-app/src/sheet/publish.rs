@@ -99,18 +99,20 @@ impl SheetView for PublishSheet {
                 .child(
                     kit.keys_row(
                         [
-                            Some(div().child(crate::platform::key_button(
-                                kit.key_hint("⏎", choice.verb),
-                                "publish.confirm",
-                                sentence_case(choice.verb),
-                                cx.listener(|this, _, window, cx| {
-                                    let Some(s) = this.sheet.get::<PublishSheet>() else {
-                                        return;
-                                    };
-                                    let text = s.note.read(cx).value().to_string();
-                                    this.do_publish(text, window, cx);
-                                }),
-                            ))),
+                            Some(div().debug_selector(|| "publish-confirm".into()).child(
+                                crate::platform::key_button(
+                                    kit.main_hint("⏎", choice.verb),
+                                    "publish.confirm",
+                                    sentence_case(choice.verb),
+                                    cx.listener(|this, _, window, cx| {
+                                        let Some(s) = this.sheet.get::<PublishSheet>() else {
+                                            return;
+                                        };
+                                        let text = s.note.read(cx).value().to_string();
+                                        this.do_publish(text, window, cx);
+                                    }),
+                                ),
+                            )),
                             // --- private items --- the other choice on a blyg
                             // that publishes publicly by default, kept to
                             // yourself: ⇧⏎ in the note field, or a click.
@@ -139,7 +141,6 @@ impl SheetView for PublishSheet {
                                         },
                                     )
                                     .debug_selector(|| "publish-privately".into())
-                                    .text_color(p.accent_text())
                                     .cursor_pointer()
                                     .hover(|s| s.underline())
                                     .on_mouse_down(
@@ -299,7 +300,7 @@ impl SheetView for TangleSheet {
                 .child(
                     kit.keys_row(vec![])
                         .child(crate::platform::key_button(
-                            kit.key_hint("⏎", "publish all"),
+                            kit.main_hint("⏎", "publish all"),
                             "tangle.publish-all",
                             "Publish all",
                             cx.listener(|this, _, window, cx| this.publish_tangled(window, cx)),
@@ -347,7 +348,7 @@ impl SheetView for HeldLabelsSheet {
                 .child(
                     kit.keys_row(vec![])
                         .child(crate::platform::key_button(
-                            kit.key_hint("⏎", server_notice::HELD_FIX),
+                            kit.main_hint("⏎", server_notice::HELD_FIX),
                             "held.fix",
                             server_notice::HELD_FIX,
                             cx.listener(|this, _, window, cx| {

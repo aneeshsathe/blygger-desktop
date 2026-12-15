@@ -114,6 +114,13 @@ fn the_tours_cards_stay_in_the_window(cx: &mut TestAppContext) {
                     Some(t) if inside(&t, &at.intersect(&window)) => {}
                     t => miss(format!("its title isn't in view: {t:?} in {at:?}")),
                 }
+                // Some of its words, to read and to scroll.
+                if *card == "tutorial-card" {
+                    let body = cx.debug_bounds("tutorial-body").expect("its words");
+                    if body.size.height < px(0.2 * f32::from(percent)) {
+                        miss(format!("no room for a line of its words: {body:?}"));
+                    }
+                }
                 let controls = drawn(cx);
                 for id in *buttons {
                     let b = controls.iter().find(|t| t.id == *id);

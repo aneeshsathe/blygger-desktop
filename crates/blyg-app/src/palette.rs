@@ -180,6 +180,10 @@ fn skipped(action: &str, fake: bool) -> bool {
             // nothing to run from here, since opening the palette replaces
             // the notice it would have dismissed.
             | "DismissToast"
+            // --- tab order --- Tab moves the keys from where they are, and
+            // the palette has them: a key to press, nothing to run.
+            | "FocusNext"
+            | "FocusPrevious"
             // marks.rs adds its own, richer row (the source by name).
             | "MarkAllRead"
             | "TutorialNext"

@@ -433,7 +433,11 @@ impl MainView {
     /// A chip's click: open that stop (when it's held here).
     fn open_stop(&mut self, key: rvm::Key, window: &mut Window, cx: &mut Context<Self>) {
         if !self.reading.rows.iter().any(|r| rvm::key(r) == key) {
-            return self.show_toast("That post isn't held on this Mac", None, cx);
+            return self.show_toast(
+                crate::keymap::hint("That post isn't held on this Mac"),
+                None,
+                cx,
+            );
         }
         self.reading.sel = Some(key.clone());
         self.open_reading(key, window, cx);

@@ -332,7 +332,7 @@ pub fn unheld_card(id: &str, origin: Option<&str>, cited: Option<&Cited>, quote:
         id: id.to_string(),
         title: match &host {
             Some(h) => format!("A post on {h}"),
-            None => "A post not held on this Mac".to_string(),
+            None => crate::keymap::hint("A post not held on this Mac").to_string(),
         },
         title_spans: None,
         meta,
@@ -341,8 +341,12 @@ pub fn unheld_card(id: &str, origin: Option<&str>, cited: Option<&Cited>, quote:
             .filter(|e| !e.trim().is_empty()),
         blocks: Vec::new(),
         note: Some(match origin {
-            Some(_) => "Not held on this Mac. A click opens it from its blyg.".to_string(),
-            None => "Not held on this Mac, so it can't be shown or opened from here.".to_string(),
+            Some(_) => crate::keymap::hint("Not held on this Mac. A click opens it from its blyg.")
+                .to_string(),
+            None => crate::keymap::hint(
+                "Not held on this Mac, so it can't be shown or opened from here.",
+            )
+            .to_string(),
         }),
         place: Place::Elsewhere {
             origin: origin.map(str::to_string),
@@ -518,7 +522,7 @@ impl Render for CardTip {
                 .child(if self.card.opens() {
                     "A click opens it"
                 } else {
-                    "Not held on this Mac"
+                    crate::keymap::hint("Not held on this Mac")
                 }),
         )
     }
@@ -712,7 +716,7 @@ impl MainView {
                 self.open_original(o, d.id.clone(), None, window, cx)
             }
             Place::Elsewhere { origin: None } => self.show_toast(
-                "That post isn't held on this Mac",
+                crate::keymap::hint("That post isn't held on this Mac"),
                 Some("A link names no blyg, so there's nowhere to open it from".into()),
                 cx,
             ),

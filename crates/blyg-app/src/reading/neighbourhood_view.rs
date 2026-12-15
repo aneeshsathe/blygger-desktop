@@ -493,12 +493,9 @@ impl MainView {
         )
         .child(div().mt(px(4.)).ui_text(TextSize::Callout).child(how))
         .when(!n.held && n.is_post(), |d| {
-            d.child(
-                div()
-                    .ui_text(TextSize::Callout)
-                    .text_color(p.muted)
-                    .child("Not held on this Mac · o opens it from its blyg"),
-            )
+            d.child(div().ui_text(TextSize::Callout).text_color(p.muted).child(
+                crate::keymap::hint("Not held on this Mac · o opens it from its blyg"),
+            ))
         })
         .child(
             div()
@@ -517,7 +514,9 @@ impl MainView {
                 .mt(px(2.))
                 .ui_text(TextSize::Small)
                 .text_color(p.muted)
-                .child("Dashed: two hops out, from what this Mac holds · shaded: yours"),
+                .child(crate::keymap::hint(
+                    "Dashed: two hops out, from what this Mac holds · shaded: yours",
+                )),
         )
         .child(
             div()
