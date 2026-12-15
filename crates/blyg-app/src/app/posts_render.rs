@@ -335,19 +335,27 @@ impl MainView {
                             .id(("row-edited", ix))
                             .tooltip(move |_, cx| cx.new(|_| reading::Tip(tip.clone())).into())
                             .child(
-                                crate::ornament::marker(
-                                    &self.theme,
-                                    blyg_core::config::theme::Slot::MarkerEdited,
-                                    p.edited,
-                                    chrome,
-                                )
-                                .unwrap_or_else(|| {
-                                    div()
-                                        .size(px(6.))
-                                        .rounded_full()
-                                        .bg(p.edited)
-                                        .into_any_element()
-                                }),
+                                // Its own shape where colour can't tell it
+                                // from unread (HIG 03:M-D, M-H).
+                                crate::ax_marks::unread_shape(true, &self.palette)
+                                    .map(|s| {
+                                        crate::app::focus::dot_shape(s, p.edited).into_any_element()
+                                    })
+                                    .or_else(|| {
+                                        crate::ornament::marker(
+                                            &self.theme,
+                                            blyg_core::config::theme::Slot::MarkerEdited,
+                                            p.edited,
+                                            chrome,
+                                        )
+                                    })
+                                    .unwrap_or_else(|| {
+                                        div()
+                                            .size(px(6.))
+                                            .rounded_full()
+                                            .bg(p.edited)
+                                            .into_any_element()
+                                    }),
                             ),
                     )
                 })

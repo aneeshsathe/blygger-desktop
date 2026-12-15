@@ -177,6 +177,9 @@ pub struct Prefs {
     pub theme: String,
     /// `theme-dark`: the theme while macOS is dark.
     pub theme_dark: Option<String>,
+    /// `color-accent`: the accent over the theme's (read-only here: set in
+    /// the config file). `None`: each theme's choice.
+    pub accent: Option<blyg_core::config::theme::AccentChoice>,
     pub layout: LayoutPref,
     pub hotkey: String,
     // --- scratch notes --- (read-only here: set in the config file)
@@ -270,6 +273,7 @@ impl Prefs {
             ui_scale: crate::type_scale::UiScale::DEFAULT,
             theme: c.theme().to_string(),
             theme_dark: c.theme_dark().map(str::to_string),
+            accent: c.color_accent(),
             layout: c.layout().into(),
             hotkey: c.capture_hotkey().to_string(),
             capture_default: c.capture_default(),
