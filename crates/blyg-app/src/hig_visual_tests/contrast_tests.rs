@@ -27,12 +27,17 @@
 //! translucent foreground is laid over its ground before measuring; every
 //! ground must be opaque. What it doesn't: a colour dimmed where it is
 //! drawn (`text_dimming_tests.rs` keeps those from growing), text on a
-//! ground a theme can't name (a blyg's own stylesheet, an image), and
-//! Increase Contrast, which Burrow doesn't read yet: 03:M-D adds the
-//! variant palette and runs these pairs over it at its own threshold,
-//! beside `violations`. An inactive window's palette
-//! (`theme_inactive::quiet`, 03:M-G) is measured beside each theme's own,
-//! as `<theme> (inactive)`, and must hold every pair with no baseline.
+//! ground a theme can't name (a blyg's own stylesheet, an image).
+//!
+//! An inactive window's palette (`theme_inactive::quiet`, 03:M-G) is
+//! measured beside each theme's own, as `<theme> (inactive)`, and must hold
+//! every pair with no baseline.
+//!
+//! Increase Contrast (03:M-D) runs the same pairs over
+//! `Theme::increased()` at its own thresholds ([`ic_min`]: 7:1 for small
+//! text, 4.5:1 for large or bold), adds the lines, control edges and the
+//! solid selection ([`ic_pairs`], 3:1 for a line or edge), and has no
+//! baseline: every built-in theme meets it.
 //!
 //! Misses are a shrink-only baseline (empty since 03:M-A). The pairs the
 //! old test in `theme.rs` held (`text_reads_on_every_surface_of_every_builtin`,
@@ -482,5 +487,194 @@ fn the_plain_readers_colours_are_the_palettes() {
             let want = format!("{var}: {}", hex(c));
             assert!(css.contains(&want), "dark {dark}: {want} not in {css}");
         }
+    }
+}
+
+// ---- Increase Contrast (03:M-D) ----
+
+/// Small text under Increase Contrast (WCAG AAA, the plan's O1 under IC).
+const IC_TEXT: f32 = 7.0;
+/// Large or bold text under Increase Contrast.
+const IC_LARGE: f32 = 4.5;
+/// A line or a control's edge against its ground under Increase Contrast.
+const IC_EDGE: f32 = 3.0;
+
+/// A pair's minimum under Increase Contrast.
+fn ic_min(need: Need) -> f32 {
+    match need {
+        Need::Text => IC_TEXT,
+        Need::Large => IC_LARGE,
+        Need::Apart(m) => m,
+    }
+}
+
+/// What Increase Contrast adds to [`pairs`]: lines and control edges that
+/// show (3:1), and a selection that is solid, with text that reads on it.
+fn ic_pairs(p: &Palette) -> Vec<Pair> {
+    use Need::*;
+    let side = p.on_side();
+    let bar = p.on_bar();
+    let pair = |what: &str, fg, bg, need| Pair {
+        what: what.to_string(),
+        fg,
+        bg,
+        need,
+        floor: None,
+    };
+    let selection = over(p.text_selection, p.editor);
+    let focused = over(p.focus_sel(), p.bg);
+    vec![
+        pair("line on the page", p.line, p.bg, Apart(IC_EDGE)),
+        pair("divider on the page", p.divider, p.bg, Apart(IC_EDGE)),
+        pair("divider on the editor", p.divider, p.editor, Apart(IC_EDGE)),
+        pair("sidebar line", side.line, side.bg, Apart(IC_EDGE)),
+        pair("control edge", p.edge(), p.bg, Apart(IC_EDGE)),
+        pair(
+            "control edge in a popover",
+            p.edge(),
+            p.raised(),
+            Apart(IC_EDGE),
+        ),
+        pair("title-bar edge", p.bar_line, p.bar, Apart(IC_EDGE)),
+        pair(
+            "title-bar separator",
+            over(bar.line, p.bar),
+            p.bar,
+            Apart(IC_EDGE),
+        ),
+        pair("status-bar edge", p.status_line, p.status, Apart(IC_EDGE)),
+        pair("quote rule", p.quote_rule, p.quote_bg, Apart(IC_EDGE)),
+        pair("ink on the text selection", p.ink, selection, Text),
+        pair("ink on the focused list row", p.ink, focused, Text),
+        pair("muted on the focused list row", p.muted, focused, Text),
+    ]
+}
+
+/// Every pair under its Increase Contrast minimum, for `theme`'s palette
+/// as it is drawn (callers pass the increased theme).
+fn ic_violations(th: &crate::theme::Theme) -> Vec<String> {
+    let p = &th.palette;
+    let mut bad = Vec::new();
+    for pr in pairs(p, washes(th)).into_iter().chain(ic_pairs(p)) {
+        assert!(
+            pr.bg.a >= 1.0,
+            "{}: {}'s ground is translucent (alpha {})",
+            th.id,
+            pr.what,
+            pr.bg.a
+        );
+        let (c, min) = (measure(&pr), ic_min(pr.need));
+        if c < min {
+            bad.push(format!("{} | {}: {c:.2} < {min}", th.id, pr.what));
+        }
+    }
+    if p.text_selection.a < 1.0 {
+        bad.push(format!("{} | the text selection isn't solid", th.id));
+    }
+    if p.focus_sel().a < 1.0 {
+        bad.push(format!("{} | the focused list row isn't solid", th.id));
+    }
+    bad
+}
+
+/// O1 under Increase Contrast: every built-in theme's increased palette
+/// reads at 7:1 (small text) and 4.5:1 (large), its lines and edges show
+/// at 3:1, its selection is solid, and its ornaments are off. No baseline.
+#[test]
+fn every_builtin_meets_increase_contrast() {
+    use blyg_core::config::theme::Slot;
+    let t = builtins();
+    let mut bad = Vec::new();
+    for id in t.registry.ids() {
+        let th = t.get(&id).increased();
+        assert!(th.palette.increased, "{id}: marked increased");
+        for slot in Slot::ALL {
+            assert!(!th.has(slot), "{id}: ornament {slot:?} is still on");
+        }
+        bad.extend(ic_violations(&th));
+    }
+    assert!(
+        bad.is_empty(),
+        "under Increase Contrast's thresholds:\n{}",
+        bad.join("\n")
+    );
+}
+
+/// A theme of the user's own meets Increase Contrast too, however faint
+/// its file sets things.
+#[test]
+fn a_user_theme_meets_increase_contrast() {
+    let files = [
+        (
+            "faint-light",
+            "base = light\ncolor-muted = #d8d4ca\ncolor-line = #f4f2ea\n",
+        ),
+        ("faint-dark", "base = dark\ncolor-muted = #3a3732\n"),
+        (
+            "faint-side",
+            "base = light\ncolor-side = #2f4a2a\ncolor-side-ink = #e9f1dc\n\
+             color-side-muted = #4a6a44\ncolor-sel = #fff8e8\n\
+             color-sel-ink = #1f2a1c\ncolor-sel-muted = #e8e0cc\n",
+        ),
+        (
+            "faint-chrome",
+            "base = light\ncolor-bar = #26356b\ncolor-bar-ink = #3a4a80\n\
+             color-status = #1a2550\ncolor-status-ink = #2a3560\n",
+        ),
+    ];
+    let themes = user_themes(&files);
+    let mut bad = Vec::new();
+    for (id, _) in files {
+        let t = themes.get(id);
+        assert_eq!(t.id, id, "the user theme resolved");
+        bad.extend(ic_violations(&t.increased()));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// The instance Increase Contrast's oracle lands on: Paper's divider,
+/// #ebe6d6 on #fffff8, 1.24:1, which the normal law never asked about.
+/// Its text selection is translucent too.
+#[test]
+fn the_ic_oracle_catches_papers_faint_divider() {
+    let th = builtins().get("light");
+    let p = th.palette;
+    let pr = ic_pairs(&p)
+        .into_iter()
+        .find(|pr| pr.what == "line on the page")
+        .expect("the line pair");
+    let c = measure(&pr);
+    assert_eq!(format!("{:.2}", (c * 100.).floor() / 100.), "1.24");
+    let bad = ic_violations(&th);
+    assert!(
+        bad.iter().any(|b| b.contains("line on the page")),
+        "{bad:?}"
+    );
+    assert!(bad.iter().any(|b| b.contains("isn't solid")), "{bad:?}");
+}
+
+/// The palette the app draws with is the increased one while Increase
+/// Contrast is on (built-in and user themes alike), and the theme's own
+/// otherwise.
+#[test]
+fn increase_contrast_picks_the_increased_theme() {
+    use crate::a11y_display::Display;
+    use gpui_kit::WindowAppearance;
+    let themes = user_themes(&[("mine", "base = dark\ncolor-accent = #7a5cff\n")]);
+    for id in ["light", "kumiko", "mine"] {
+        let prefs = crate::prefs::Prefs {
+            theme: id.into(),
+            ..crate::prefs::Prefs::default()
+        };
+        let plain = themes.pick_for(&prefs, WindowAppearance::Light, Display::default());
+        assert_eq!(plain.palette, themes.get(id).palette, "{id}: as drawn");
+        let ic = Display {
+            increase_contrast: true,
+            ..Display::default()
+        };
+        let got = themes.pick_for(&prefs, WindowAppearance::Light, ic);
+        assert_eq!(got.id, id);
+        assert_eq!(got.palette, themes.get(id).increased().palette, "{id}");
+        assert!(got.palette.increased);
     }
 }

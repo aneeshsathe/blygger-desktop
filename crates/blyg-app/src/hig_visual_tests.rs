@@ -6,6 +6,8 @@
 //!   at the call site, and status colours reach text only through their
 //!   helpers (O1; `text_dimming_tests`, `status_text_tests`).
 //! - `hit_targets_tests`: every measured click target is at least 20×20 pt (O3).
+//! - `translucency_tests`: floating chrome's grounds go through the Reduce
+//!   Transparency helpers; washes over opaque grounds are a reviewed list (O6).
 //! - `concentric_tests`: a listed nested corner is no rounder than its parent
 //!   allows (O4).
 //! - `inactive_tests`: an inactive window's palette (03:M-G) is quieter
@@ -26,3 +28,4 @@ mod hit_targets_tests;
 mod inactive_tests;
 mod status_text_tests;
 mod text_dimming_tests;
+mod translucency_tests;

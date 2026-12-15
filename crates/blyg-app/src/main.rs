@@ -17,6 +17,9 @@
 )]
 
 mod a11y; // HIG 01:A1: roles, names and keys for hand-built controls
+mod a11y_display; // HIG 03:M-D, M-E: Reduce Transparency, Increase Contrast…
+#[cfg(test)]
+mod a11y_display_tests;
 #[cfg(test)]
 mod a11y_names_tests;
 #[cfg(test)]
@@ -262,6 +265,7 @@ fn main() -> ExitCode {
     }
     app.run(move |cx: &mut App| {
         gpui_kit::init(cx);
+        a11y_display::watch(cx); // HIG 03:M-D, M-E
         platform::set_dock_icon_unless_bundled();
         platform::init(cx); // Windows: Esc closes the Menu panel
         settings::init(store, tokens, notice, cx);
@@ -361,7 +365,7 @@ fn open_main(
     }
     let (done, open) = async_channel::bounded::<()>(1);
     cx.set_global(MainOpening(Some(open.clone())));
-    let title = vm::window_title(settings::blyg_url(cx).as_deref());
+    let title = app::window_title::opening(settings::blyg_url(cx).as_deref());
     let opts = main_window_options(window_frame::opening(cx), title, !no_activate());
     let opening = cx.open_window(opts, move |window, cx| {
         let view = cx.new(|cx| MainView::new(backend, fake, prefs, launched, window, cx));

@@ -282,6 +282,7 @@ pub(crate) mod esc; // Esc and clicks take the keyboard back from web views (Win
 mod looks; // config file, prefs, theme, fonts, Settings' hotkey
 #[cfg(test)]
 mod size_cap; // app.rs's line cap
+pub(crate) mod window_title;
 
 struct Toast {
     id: usize,
@@ -342,8 +343,8 @@ pub struct MainView {
     config: looks::ConfigFile,
     /// `Burrow — <host>` from the config's `blyg-url`.
     title: String,
-    /// The title last given to the native window (Window menu, Mission Control).
-    native_title: String,
+    /// The native window's title (Window menu, Mission Control): app/window_title.rs.
+    native_title: window_title::NativeTitle,
     palette: Palette,
     /// The resolved theme (`palette` is `theme.palette`), for ornaments.
     theme: Arc<Theme>,
@@ -415,10 +416,7 @@ impl MainView {
         let mut subs = Vec::new();
         subs.push(cx.subscribe_in(&omni, window, Self::on_omni_event));
         subs.push(cx.subscribe_in(&editor, window, Self::on_editor_event));
-        subs.push(cx.observe_window_appearance(window, |this, window, cx| {
-            this.apply_theme(window, cx);
-            cx.notify();
-        }));
+        subs.extend(Self::theme_watchers(window, cx)); // the appearance, the display settings
         // Back in front: the keyboard a WebView held or dropped, a rule changed on the web.
         subs.push(cx.observe_window_activation(window, |this, window, cx| {
             if this.follow_activation(window, cx) {
@@ -524,7 +522,7 @@ impl MainView {
             prefs,
             config,
             title,
-            native_title: String::new(),
+            native_title: Default::default(),
             palette,
             theme,
             now: chrono::Utc::now(),
@@ -675,10 +673,7 @@ impl Render for MainView {
         let onboarding = self.onboarding_frame(window, cx); // --- onboarding ---
         let profile_overlay = self.render_profile_overlay(cx); // --- profiles ---
 
-        if self.native_title != self.title {
-            window.set_window_title(&self.title);
-            self.native_title = self.title.clone();
-        }
+        self.window_title_frame(window, cx); // --- window title ---
 
         // --- full editor: which panes are on screen (⌘1/⌘2/⌘3/⌘E) ---
         self.studio_frame(window, cx);

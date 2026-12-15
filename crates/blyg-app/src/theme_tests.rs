@@ -195,3 +195,40 @@ fn accent_coloured_text_goes_through_accent_text() {
         bad.join("\n")
     );
 }
+
+/// HIG 03:M-D: a change of the system's display settings reaches the main
+/// window. With Increase Contrast forced and the `Changed` global set (as
+/// `a11y_display::watch` does on the notification), the window draws with
+/// the increased palette and no ornaments; with it gone and the global set
+/// again, it is back to the theme's own.
+#[gpui_kit::test]
+fn a_display_settings_change_reaches_the_window(cx: &mut TestAppContext) {
+    use crate::a11y_display::{Changed, Display, force};
+    let _off = force(Display::default());
+    let (view, cx) = setup(cx, "theme = kumiko\n", None);
+    // In front: a window behind draws its theme's quiet palette (03:M-G).
+    cx.update(|w, _| w.activate_window());
+    frame(cx);
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.theme.id, "kumiko");
+        assert!(!v.palette.increased);
+    });
+    let on = force(Display {
+        increase_contrast: true,
+        ..Display::default()
+    });
+    cx.update(|_, cx| cx.set_global(Changed));
+    frame(cx);
+    view.read_with(cx, |v, _| {
+        assert!(v.palette.increased, "the window took the increased palette");
+        assert_eq!(v.palette, v.theme.palette);
+        assert!(!v.theme.has(blyg_core::config::theme::Slot::SidebarGround));
+    });
+    drop(on);
+    cx.update(|_, cx| cx.set_global(Changed));
+    frame(cx);
+    view.read_with(cx, |v, _| {
+        assert!(!v.palette.increased, "and back");
+        assert_eq!(v.palette, crate::theme::builtins().get("kumiko").palette);
+    });
+}

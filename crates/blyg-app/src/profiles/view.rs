@@ -152,7 +152,7 @@ impl MainView {
                 profile_scrim()
                     .absolute()
                     .size_full()
-                    .bg(gpui_kit::black().opacity(if p.dark { 0.35 } else { 0.18 }))
+                    .bg(p.veil(gpui_kit::black().opacity(if p.dark { 0.35 } else { 0.18 })))
                     .on_click(cx.listener(|this, _, window, cx| this.close_profile(window, cx))),
             )
             .child(panel)

@@ -447,7 +447,7 @@ pub fn button_element(
 ) -> Stateful<Div> {
     let enabled = reason.is_none();
     // --- themes --- hover: a wash of the ink, which reads on this ground.
-    let (ink, muted, sel, hover) = (p.ink, p.muted, p.sel, p.ink.opacity(0.1));
+    let (ink, muted, sel, hover) = (p.ink, p.muted, p.sel, p.bar_hover());
     let (tip_bg, tip_ink) = p.tip();
     let color = if !enabled {
         muted.opacity(0.45)

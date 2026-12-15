@@ -2491,7 +2491,7 @@ impl MainView {
             .flex()
             .items_center()
             .justify_center()
-            .bg(p.shadow.opacity(0.25))
+            .bg(p.veil(p.shadow.opacity(0.25)))
             .child(card)
             .into_any_element()
     }
@@ -2749,7 +2749,7 @@ impl MainView {
             .flex()
             .items_center()
             .justify_center()
-            .bg(p.shadow.opacity(0.25))
+            .bg(p.veil(p.shadow.opacity(0.25)))
             .child(card)
             .into_any_element()
     }

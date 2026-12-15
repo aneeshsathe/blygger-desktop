@@ -488,7 +488,7 @@ impl MainView {
                 .items_center()
                 .gap(px(8.))
                 .cursor_pointer()
-                .when(sel, |d| d.bg(p.accent.opacity(0.14)))
+                .when(sel, |d| d.bg(p.focus_sel()))
                 .hover(|s| s.bg(p.accent.opacity(0.08)))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.pick_hopper_row(i, window, cx);

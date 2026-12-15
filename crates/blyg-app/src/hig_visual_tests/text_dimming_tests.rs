@@ -65,7 +65,7 @@ fn dimmed(text: &str) -> Vec<String> {
 /// A file's product code: everything before an inline `#[cfg(test)]` test
 /// module. A test module in its own file (`mod tests;`, as `about/mod.rs`
 /// declares at its top) cuts nothing: cutting there hid the whole file.
-fn product(text: &str) -> &str {
+pub(super) fn product(text: &str) -> &str {
     let cut = ["#[cfg(test)]\nmod tests {", "#[cfg(test)]\nmod test {"]
         .iter()
         .filter_map(|m| text.find(m))
