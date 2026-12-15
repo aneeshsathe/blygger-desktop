@@ -27,8 +27,9 @@ use super::stream_vm::ReadMode;
 use super::{RSheet, View};
 use crate::a11y::{A11y as _, PadHitTarget as _};
 use crate::app::MainView;
-use crate::theme::Rule;
-use crate::theme_ext::Selected; // --- themes --- dividers
+use crate::theme::Rule; // --- themes --- dividers
+use crate::theme_ext::Selected;
+use crate::under_rows::RowsEnd;
 
 gpui_kit::actions!(blygger, [ToggleSources, NewFolder, CheckFeeds, MarkAllRead]);
 
@@ -1460,6 +1461,7 @@ impl MainView {
             .into_iter()
             .map(|e| self.render_source_entry(e, focused, cx))
             .collect();
+        let rows_end = RowsEnd::children(&self.reading.sources_scroll, rows.len());
         // --- a11y --- the sources are a tree (HIG 01:A3).
         crate::a11y::tree("sources.tree", "Sources")
             .debug_selector(|| "sources-pane".into())
@@ -1478,7 +1480,8 @@ impl MainView {
             .text_size(px(12.5))
             // --- themes --- the sidebar's ground (strata, moss, waves…)
             // behind the rows, as on the posts list.
-            .children(crate::ornament::sidebar_ground(&self.theme))
+            .pt(crate::ornament::sidebar_inset(&self.theme))
+            .children(crate::ornament::sidebar_ground(&self.theme, rows_end))
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(|this, e: &MouseDownEvent, _, cx| {
@@ -1488,6 +1491,8 @@ impl MainView {
             .child(
                 div()
                     .id("sources-scroll")
+                    .debug_selector(|| "sources-rows".into())
+                    .track_scroll(&self.reading.sources_scroll)
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()

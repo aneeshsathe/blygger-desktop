@@ -86,6 +86,7 @@ mod theme;
 mod theme_ext; // --- themes --- (chrome surfaces: sheets, popovers, fields)
 mod theme_inactive; // HIG 03:M-G: an inactive window's quiet palette
 mod title_marks; // --- title marks --- (studio 0.80)
+mod under_rows; // the sidebar ornaments' strength under rows (HIG 03)
 mod update;
 mod vm;
 mod window_frame; // --- window frame --- the main window reopens where it was

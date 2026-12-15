@@ -545,6 +545,8 @@ pub struct State {
     /// The sources pane is shown (⌥⌘S), and its width (drag its edge).
     pub sources_open: bool,
     pub sources_w: f32,
+    /// The sources pane's scroll (its ornament asks where the rows end).
+    pub sources_scroll: ScrollHandle,
     /// Folders whose subscriptions are hidden.
     pub collapsed: HashSet<String>,
     /// Posts opened since the source was picked: they stay listed even when
@@ -649,6 +651,7 @@ impl State {
             source: sources_vm::Source::default(),
             pane: sources_vm::Pane::default(),
             sources_open: sources::load_open(data_dir.as_deref()),
+            sources_scroll: ScrollHandle::new(),
             sources_w: sources::load_width(data_dir.as_deref()),
             collapsed: HashSet::new(),
             sticky: HashSet::new(),
