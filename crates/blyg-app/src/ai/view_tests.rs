@@ -1188,3 +1188,139 @@ fn a_post_held_here_is_listed_by_its_title(cx: &mut TestAppContext) {
     let entry = crate::ai::read::post(&far, None, true);
     assert_eq!(entry.what, "drew on a post on kit.blyg.example.com");
 }
+
+/// HIG 01 O3: with Reduce Motion on, a running job's dot holds still
+/// instead of breathing (`app/reduce_motion_sites_tests.rs`).
+#[gpui_kit::test]
+fn a_running_jobs_dot_holds_still_under_reduce_motion(cx: &mut TestAppContext) {
+    let e = setup(cx, None);
+    crate::app::chrome::reduce_motion_sites_tests::cuts("ai-pulse", &e.view, e.cx, |view, cx| {
+        view.update(cx, |v, cx| {
+            v.ai.job = Some(super::Job {
+                id: 999,
+                provider: blyg_ai::ProviderKind::BlygServer,
+                cancel: Default::default(),
+                verb: "generating",
+            });
+            cx.notify();
+        })
+    });
+    e.view.update(e.cx, |v, _| v.ai.job = None);
+}
+
+#[cfg(debug_assertions)]
+use crate::a11y_support_tests::*;
+
+/// ⌘G's palette is a modal dialog; its helpers a list whose first row is
+/// the cursor, each said with its place in the list.
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn the_ai_palette_is_a_dialog_with_a_cursor_row(cx: &mut TestAppContext) {
+    let mut e = setup(cx, Some(FakeProvider::replying(&["Fog."])));
+    e.open_with("The harbour was quiet.");
+    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.run_until_parked();
+    let t = ax_tree(e.cx);
+    let d = ax(&t, "ai.sheet");
+    assert_eq!(d["role"], "Dialog");
+    assert_eq!(d["label"], "AI helpers");
+    assert_eq!(ax(&t, "ai.palette-list")["role"], "ListBox");
+    let first = ax(&t, ("ai.palette-row", 0usize));
+    assert_eq!(first["role"], "ListBoxOption");
+    assert_eq!(first["selected"], true);
+    assert_eq!(first["position_in_set"], 1);
+    let n = first["size_of_set"].as_u64().expect("a set size");
+    assert!(n >= 3, "{first}");
+    let second = ax(&t, ("ai.palette-row", 1usize));
+    assert_ne!(second["selected"], true);
+    assert!(
+        second["label"].as_str().is_some_and(|l| !l.is_empty()),
+        "{second}"
+    );
+    assert_eq!(
+        t["active_descendant_focus"].as_str(),
+        ax_key(&t, ("ai.palette-row", 0usize)).as_deref(),
+        "the cursor row"
+    );
+}
+
+/// Settings › AI holds the keyboard on a named group inside its dialog (so
+/// the accessibility focus stays in it); the key fields are named and a
+/// key typed in one is never read out.
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn ai_settings_hold_focus_in_a_named_group(cx: &mut TestAppContext) {
+    let e = setup(cx, None);
+    e.view
+        .update_in(e.cx, |v, window, cx| v.ai_open_settings(window, cx));
+    e.cx.run_until_parked();
+    let key = e.view.read_with(e.cx, |v, _| match &v.ai.overlay {
+        Some(Overlay::Settings(s)) => s.anthropic_key.clone(),
+        _ => panic!("no settings"),
+    });
+    e.view.update_in(e.cx, |_, window, cx| {
+        key.update(cx, |s, cx| s.set_value(SECRET, window, cx))
+    });
+    let t = ax_tree(e.cx);
+    assert_eq!(ax(&t, "ai.sheet")["label"], "Settings › AI");
+    let g = ax(&t, "ai.settings");
+    assert_eq!(g["role"], "Group");
+    assert_ne!(g["label"], "Settings › AI", "not the dialog's name again");
+    let fields = ax_with_role(&t, "TextInput");
+    assert!(
+        fields
+            .iter()
+            .any(|(_, a)| a["label"] == "Anthropic API key"),
+        "{fields:?}"
+    );
+    assert!(!t.to_string().contains(SECRET), "the key leaked");
+}
+
+/// The checkpoint's question is the dialog's title, said once (HIG 01:A4).
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn the_checkpoint_says_its_question_once(cx: &mut TestAppContext) {
+    let mut e = setup(cx, Some(on_blyg()));
+    e.on_the_blyg(UNREAD);
+    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.wait("the checkpoint", |v| {
+        v.sheet.is::<super::checkpoint::TkCheckpointSheet>()
+    });
+    let (heading, _, _) = e.checkpoint().unwrap();
+    ax_sheet_titled_once(&ax_tree(e.cx), &heading);
+}
+
+/// HIG 01:A7: an AI helper that writes at the caret without a toast says
+/// it's done, once and politely; one with a toast is said by the toast.
+#[gpui_kit::test]
+fn a_helper_done_is_said_once(cx: &mut TestAppContext) {
+    use crate::a11y::announce_tests::{Recorder, polite};
+    let mut e = setup(
+        cx,
+        Some(FakeProvider::replying(&["And then the fog lifted."])),
+    );
+    e.open_with("The harbour was quiet.");
+    let r = e.cx.update(|_, cx| Recorder::install(cx));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.run_until_parked();
+    e.cx.simulate_keystrokes("3"); // continue this thought
+    e.wait_idle();
+    crate::test_wait::settle(e.cx);
+    assert_eq!(r.said(), [polite("Continued with fake-model-1")]);
+    // A gap filled: its toast is what's said.
+    r.clear();
+    e.view.update_in(e.cx, |v, window, cx| {
+        let old = v.editor.read(cx).value().to_string();
+        let tk = "[TK]write something[/TK]";
+        v.splice_editor(&old, tk, Some(6), window, cx); // inside the scope
+    });
+    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.wait_idle();
+    crate::test_wait::settle(e.cx);
+    let said = r.said();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].text.starts_with("Generated with fake-model-1"),
+        "{said:?}"
+    );
+}

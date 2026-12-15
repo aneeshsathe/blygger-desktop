@@ -435,3 +435,19 @@ fn the_new_smart_feeds_filter_by_kind_and_thumb() {
         );
     }
 }
+
+/// Stale Refs and Signals are named once, by the host's dialog (HIG
+/// 01:A4): their bodies are unnamed roots.
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn the_upkeep_sheets_say_their_titles_once(cx: &mut TestAppContext) {
+    use crate::a11y_support_tests::{ax_sheet_titled_once, ax_tree};
+    let (view, _, cx) = setup(cx);
+    cx.dispatch_action(super::ShowStaleQuotes);
+    cx.run_until_parked();
+    ax_sheet_titled_once(&ax_tree(cx), super::refs::TITLE);
+    view.update_in(cx, |v, window, cx| v.close_sheet(window, cx));
+    cx.dispatch_action(super::ShowSignals);
+    cx.run_until_parked();
+    ax_sheet_titled_once(&ax_tree(cx), "Signals");
+}

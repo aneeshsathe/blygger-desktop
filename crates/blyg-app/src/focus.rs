@@ -372,12 +372,15 @@ impl MainView {
                     .debug_selector(|| "focus-meter".into())
                     .child(meter_label(n)),
             )
+            // --- a11y images --- the sync state as a shape, not colour
+            // alone (A16), and in words for a screen reader (A8): the
+            // status bar that says it is folded away.
             .child(
-                div()
-                    .id("focus-dot")
-                    .size(px(6.))
-                    .rounded_full()
-                    .bg(dot_color)
+                crate::a11y::image("focus.sync", sync_text.clone())
+                    .debug_selector(|| "focus-dot".into())
+                    .size(px(DOT))
+                    .flex_none()
+                    .child(dot_shape(crate::ax_marks::sync_shape(dot), dot_color))
                     .tooltip(move |_, cx| cx.new(|_| reading::Tip(sync_text.clone())).into()),
             )
             // The hairline itself, along the bottom: the session's words.
@@ -403,6 +406,39 @@ impl MainView {
             )
             .into_any_element()
         })
+    }
+}
+
+/// The sync dot's side, in points: a fixed box, so the meter beside it
+/// never moves when the state changes.
+const DOT: f32 = 7.;
+
+/// The sync dot drawn as its state's shape (HIG 01:A16), from boxes and
+/// borders: no font, so every shape has the same size and baseline. The
+/// unread marks take it too under Differentiate Without Colour.
+pub(crate) fn dot_shape(shape: crate::ax_marks::DotShape, color: Hsla) -> Div {
+    use crate::ax_marks::DotShape;
+    let d = div()
+        .debug_selector(move || shape.selector().into())
+        .size(px(DOT))
+        .flex_none();
+    match shape {
+        DotShape::Filled => d.rounded_full().bg(color),
+        DotShape::Centre => d
+            .rounded_full()
+            .border_1()
+            .border_color(color)
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(div().size(px(3.)).rounded_full().bg(color)),
+        DotShape::Dashed => d
+            .rounded_full()
+            .border_1()
+            .border_dashed()
+            .border_color(color),
+        DotShape::Ring => d.rounded_full().border_1().border_color(color),
+        DotShape::Square => d.rounded(px(1.)).bg(color),
     }
 }
 

@@ -37,7 +37,9 @@
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 
-use crate::app::format::blocks::{QUOTE_IN_CODE, blockquote_edit, code_block_edit, in_fence};
+use crate::app::format::blocks::{
+    QUOTE_IN_CODE, blockquote_edit, code_block_edit, fence_model, in_fence,
+};
 use crate::app::format::text::FormatEdit;
 
 // ------------------------------------------------------------ examples
@@ -183,6 +185,33 @@ fn a_line_continues_an_item_lazily_only_after_a_paragraph() {
     assert!(!in_fence(t, t.len()), "{t:?}");
 }
 
+/// A fence opened in a quote inside a list item (the `>` indented to the
+/// item's content) is code until the quote or the item ends, as
+/// markdown-it reads it (an expert review's case).
+#[test]
+fn a_fence_in_a_quote_in_a_list_item_is_code() {
+    for (t, fenced) in [
+        ("- item\n  text\n  > ```", true),
+        ("- item\n  > ```", true),
+        ("- item\n  > ~~~\n  > code", true),
+        ("- item\n  > ```\n  >", true),
+        ("- item\n\n  > ```\n  > code", true),
+        ("1. item\n   > ```\n   > code", true),
+        ("- item\n  > ```\n  > code\n  > ```", true),
+        ("- item\n  > ```\n  > code\n  > ```\n  > after", false),
+        ("- item\n  > ```\n  code", false),
+        ("- item\n  > ```\nx", false),
+        ("- item\n  > ```\n> code", false),
+    ] {
+        assert_eq!(
+            markdown_it_in_fence(t, t.len()),
+            fenced,
+            "markdown-it: {t:?}"
+        );
+        assert_eq!(in_fence(t, t.len()), fenced, "{t:?}");
+    }
+}
+
 #[test]
 fn the_quote_is_refused_in_code_blocks_and_says_why() {
     assert_eq!(QUOTE_IN_CODE, "A quote cannot go inside a code block.");
@@ -291,7 +320,26 @@ fn lines_and_selection(
 /// no code spans, no line indented four or more past its container.
 const FENCE_LINES: &[&str] = &[
     "```", "````", "~~~", "```js", "text", "", "> ```", "> text", ">", "> > ```", "- ```",
-    "- item", "  ```", "  text", "1. ```", "   ```", "  >", "  > text",
+    "- item", "  ```", "  text", "1. ```", "   ```", "  >", "  > text", "  > ```", "  > ~~~",
+];
+
+/// List items with quotes inside them, some holding a fence, among
+/// top-level fences and prose: a smaller alphabet than [`FENCE_LINES`], so
+/// `- item` then `  > ```` ` turns up on every seed.
+const ITEM_QUOTE_LINES: &[&str] = &[
+    "- item",
+    "1. item",
+    "  > ```",
+    "  > ~~~",
+    "  > text",
+    "  >",
+    "  text",
+    "   > ```",
+    "  > > ```",
+    "text",
+    "",
+    "> ```",
+    "```",
 ];
 
 /// Prose with quotes, a transclusion, fences, list items and wide
@@ -547,6 +595,11 @@ fn law_the_fence_model_is_markdown_its() {
         law_fence_model(in_fence, c)
     });
     holds(
+        "fence model (quotes in items)",
+        lines_and_selection(ITEM_QUOTE_LINES),
+        |c| law_fence_model(in_fence, c),
+    );
+    holds(
         "fence model (prose)",
         lines_and_selection(PROSE_NO_INDENTED),
         |c| law_fence_model(in_fence, c),
@@ -620,6 +673,12 @@ fn top_level_only(text: &str, at: usize) -> bool {
     open.is_some() || last
 }
 
+/// The fence model as it was before it saw a fence in a quote inside a
+/// list item (`- item` then `` > ``` ``).
+fn in_fence_without_quotes_in_items(text: &str, at: usize) -> bool {
+    fence_model(text, at, false)
+}
+
 /// A quote that never pads and never unquotes.
 fn bare_quote(text: &str, from: usize, to: usize) -> Option<FormatEdit> {
     let (start, end) = touched(text, from, to);
@@ -671,6 +730,13 @@ fn the_laws_catch_their_mutants() {
             c
         )),
         "the fence law can't tell a top-level-only model"
+    );
+    assert!(
+        breaks(lines_and_selection(ITEM_QUOTE_LINES), |c| law_fence_model(
+            in_fence_without_quotes_in_items,
+            c
+        )),
+        "the fence law can't tell a model blind to a fence in a quote in a list item"
     );
     assert!(
         breaks(lines_and_selection(PROSE_NO_INDENTED), |c| law_refused(

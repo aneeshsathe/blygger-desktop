@@ -71,6 +71,38 @@ pub struct Palette {
     /// Notices in the reader (a withdrawn post).
     pub notice: Hsla,
     pub notice_bg: Hsla,
+    /// Drawn for Increase Contrast ([`Palette::increased`]): the derived
+    /// grounds and text helpers hold text to [`IC_TEXT`] instead of 4.5:1.
+    pub increased: bool,
+}
+
+/// Small text's contrast under Increase Contrast (HIG 03:M-D).
+pub const IC_TEXT: f32 = 7.0;
+/// A line's or a control edge's contrast under Increase Contrast.
+pub const IC_EDGE: f32 = 3.0;
+
+/// A ground `g` on which black or white text can read at `min`: as it is
+/// when one of them already does, else moved away from the one that reads
+/// better until it reads at `min` (a mid-tone bar or wash, where no text
+/// colour could reach Increase Contrast's 7:1).
+pub(crate) fn ground_for(g: Hsla, min: f32) -> Hsla {
+    let (white, black) = (gpui_kit::white(), gpui_kit::black());
+    let (best, away) = if contrast(white, g) >= contrast(black, g) {
+        (white, black)
+    } else {
+        (black, white)
+    };
+    // Untouched when it reads (a mix at 0 would round-trip it through RGB).
+    if contrast(best, g) >= min {
+        return g;
+    }
+    for i in 1..=40 {
+        let c = mix(g, away, i as f32 / 40.);
+        if contrast(best, c) >= min {
+            return c;
+        }
+    }
+    away
 }
 
 /// A core colour as GPUI's.
@@ -106,6 +138,32 @@ pub fn contrast(a: Hsla, b: Hsla) -> f32 {
     let (x, y) = (lum(a), lum(b));
     let (hi, lo) = if x > y { (x, y) } else { (y, x) };
     (hi + 0.05) / (lo + 0.05)
+}
+
+/// The ground of an active or hovered button on a bar (`surface`): a wash
+/// of `ink` as deep as `most`, or shallower, where every one of `texts`
+/// still reads on it and it still stands apart from the bar (1.12:1); when
+/// no wash of ink does both (a cream label on Cutaway's mid-green meadow),
+/// a wash away from the ink, which only raises the labels' contrast.
+fn active_ground(surface: Hsla, ink: Hsla, texts: &[Hsla], most: f32, min: f32) -> Hsla {
+    let ink = Hsla { a: 1.0, ..ink };
+    let apart = |g: Hsla| contrast(g, surface) >= 1.12;
+    let steps = (most * 100.).round() as u32;
+    for i in (1..=steps).rev() {
+        let g = mix(surface, ink, i as f32 / 100.);
+        if apart(g) && texts.iter().all(|t| contrast(*t, g) >= min) {
+            return g;
+        }
+    }
+    let away = if contrast(gpui_kit::white(), ink) > contrast(gpui_kit::black(), ink) {
+        gpui_kit::white()
+    } else {
+        gpui_kit::black()
+    };
+    (1..=40)
+        .map(|i| mix(surface, away, i as f32 / 100.))
+        .find(|g| apart(*g))
+        .unwrap_or_else(|| mix(surface, away, 0.4))
 }
 
 impl Palette {
@@ -152,6 +210,17 @@ impl Palette {
             edited_rule: c("edited-rule"),
             notice: c("notice"),
             notice_bg: c("notice-bg"),
+            increased: false,
+        }
+    }
+
+    /// The contrast small text needs on this palette: 4.5:1, or
+    /// [`IC_TEXT`] when it is drawn for Increase Contrast.
+    pub fn text_min(&self) -> f32 {
+        if self.increased {
+            IC_TEXT
+        } else {
+            crate::theme_ext::TEXT
         }
     }
 
@@ -174,11 +243,19 @@ impl Palette {
             bg: self.sel,
             ink: self.sel_ink,
             muted: self.sel_muted,
-            // The page's accent when it reads on the row, else the sidebar's.
-            accent: if contrast(self.accent, self.sel) >= 3.0 {
-                self.accent
+            // The page's accent when it reads on the row, else the sidebar's
+            // (under Increase Contrast, else the row's own ink).
+            accent: if !self.increased {
+                if contrast(self.accent, self.sel) >= 3.0 {
+                    self.accent
+                } else {
+                    side.accent
+                }
             } else {
-                side.accent
+                [self.accent, side.accent]
+                    .into_iter()
+                    .find(|a| contrast(*a, self.sel) >= self.text_min())
+                    .unwrap_or(self.sel_ink)
             },
             ..side
         }
@@ -188,18 +265,32 @@ impl Palette {
     /// same palette when body text already reads there, otherwise text,
     /// hover and selection derived from `ink` (a dark title bar).
     fn on_chrome(&self, surface: Hsla, ink: Hsla) -> Palette {
-        if contrast(self.ink, surface) >= 4.5 {
+        let min = self.text_min();
+        if contrast(self.ink, surface) >= min {
             return Palette {
                 muted: ink,
                 ..*self
             };
         }
+        // Labels are the ink a little dimmed, but never below the text
+        // floor: on a mid-tone bar (Cutaway's meadow, Shola's laterite)
+        // 78% of the ink didn't read.
+        let dimmed = mix(surface, Hsla { a: 1.0, ..ink }, 0.78);
+        let muted = crate::theme_ext::readable(dimmed, surface, min);
+        // Separators: a wash of the ink, or under Increase Contrast a
+        // solid line that shows at 3:1.
+        let line = if self.increased {
+            let solid = mix(surface, Hsla { a: 1.0, ..ink }, 0.5);
+            crate::theme_ext::readable(solid, surface, IC_EDGE)
+        } else {
+            ink.opacity(0.3)
+        };
         Palette {
             bg: surface,
             ink,
-            muted: ink.opacity(0.78),
-            sel: ink.opacity(0.16),
-            line: ink.opacity(0.3),
+            muted,
+            sel: active_ground(surface, ink, &[ink, muted], 0.16, min),
+            line,
             accent: ink,
             ..*self
         }
@@ -208,19 +299,28 @@ impl Palette {
     /// The palette on the title bar (the toolbar and the view switcher).
     pub fn on_bar(&self) -> Palette {
         let mut p = self.on_chrome(self.bar, self.bar_ink);
+        let min = self.text_min();
         // The plain look keeps its muted title-bar labels, when they read
         // there; on a patterned or deeper bar they take the bar's own ink.
-        if contrast(self.ink, self.bar) >= 4.5 {
-            p.muted = if contrast(self.muted, self.bar) >= 4.5 {
+        if contrast(self.ink, self.bar) >= min {
+            p.muted = if contrast(self.muted, self.bar) >= min {
                 self.muted
             } else {
                 self.bar_ink
             };
             // The active button's ground: `sel` when it shows on the bar,
             // else a faint wash of ink (Paper's and Ink's `sel` are nearly
-            // their bar's colour).
+            // their bar's colour), as deep as the labels on it allow (the
+            // blyg switcher's own `bar_ink` among them).
             if contrast(self.sel, self.bar) < 1.15 {
-                p.sel = mix(self.bar, self.ink, if self.dark { 0.14 } else { 0.09 });
+                let most = if self.dark { 0.14 } else { 0.09 };
+                p.sel = active_ground(
+                    self.bar,
+                    self.ink,
+                    &[self.ink, p.muted, self.bar_ink],
+                    most,
+                    min,
+                );
             }
         }
         p
@@ -231,7 +331,8 @@ impl Palette {
     /// else a faint tint of the page, so a dark title bar never puts
     /// dark text on dark.
     pub fn panel(&self) -> Hsla {
-        if contrast(self.ink, self.bar) >= 4.5 && contrast(self.muted, self.bar) >= 3.0 {
+        let min = self.text_min();
+        if contrast(self.ink, self.bar) >= min && contrast(self.muted, self.bar) >= min {
             self.bar
         } else {
             let toward = if self.dark {
@@ -256,7 +357,8 @@ impl Palette {
     /// lantern row (Konkan) would otherwise put dark text on dark.
     pub fn page_sel(&self) -> Hsla {
         let apart = contrast(self.sel, self.bg) >= 1.04;
-        if apart && contrast(self.ink, self.sel) >= 4.5 && contrast(self.muted, self.sel) >= 3.0 {
+        let min = self.text_min();
+        if apart && contrast(self.ink, self.sel) >= min && contrast(self.muted, self.sel) >= min {
             return self.sel;
         }
         let toward = if apart { self.sel } else { self.side };
@@ -273,11 +375,198 @@ impl Palette {
     }
 
     /// A small badge's text and ground (`new`, `edited`, `paused`): the
-    /// accent on a wash of it, which reads on every theme (amber on a light
-    /// row did not).
+    /// accent on a wash of it (amber on a light row did not read), the
+    /// accent taken just far enough to read on its own wash.
     pub fn badge(&self) -> (Hsla, Hsla) {
-        let ground = mix(self.bg, self.accent, if self.dark { 0.18 } else { 0.12 });
-        (self.accent, ground)
+        let mut ground = mix(self.bg, self.accent, if self.dark { 0.18 } else { 0.12 });
+        if self.increased {
+            ground = ground_for(ground, IC_TEXT);
+        }
+        let text = crate::theme_ext::readable(self.accent, ground, self.text_min());
+        (text, ground)
+    }
+
+    /// The focused list's selected row in the plain look (the Reader's
+    /// post list with the keys): a wash of the accent, or under Increase
+    /// Contrast that wash laid solid on the page.
+    pub fn focus_sel(&self) -> Hsla {
+        let wash = self.accent.opacity(0.14);
+        if self.increased {
+            mix(
+                self.bg,
+                Hsla {
+                    a: 1.0,
+                    ..self.accent
+                },
+                wash.a,
+            )
+        } else {
+            wash
+        }
+    }
+
+    /// This palette for Increase Contrast (HIG 03:M-D): every ground
+    /// opaque; ink, muted and every other text token at least [`IC_TEXT`]
+    /// on each ground it is drawn on; lines, dividers and control edges at
+    /// least [`IC_EDGE`]; the text selection solid. The derived grounds and
+    /// helpers then hold their text to `IC_TEXT` too ([`Palette::text_min`]).
+    /// Colours move toward black or white only as far as they must
+    /// (`readable`), so each theme keeps its hues. The contrast oracle holds
+    /// every built-in to it, with no baseline.
+    pub fn increased(&self) -> Palette {
+        use crate::theme_ext::readable;
+        // `c` made to read on every one of `grounds`, the hardest first.
+        let on_all = |c: Hsla, grounds: &[Hsla], min: f32| {
+            let mut g = grounds.to_vec();
+            g.sort_by(|a, b| contrast(c, *a).total_cmp(&contrast(c, *b)));
+            g.iter().fold(c, |c, g| readable(c, *g, min))
+        };
+        let solid = |c: Hsla| Hsla { a: 1.0, ..c };
+        let over = |c: Hsla, g: Hsla| {
+            if c.a >= 1.0 {
+                c
+            } else {
+                mix(solid(g), solid(c), c.a)
+            }
+        };
+        let mut p = Palette {
+            increased: true,
+            ..*self
+        };
+        // Grounds opaque, and dark or light enough that text can reach
+        // 7:1 on them (with room for the washes drawn over them).
+        for g in [
+            &mut p.bg,
+            &mut p.editor,
+            &mut p.side,
+            &mut p.sel,
+            &mut p.bar,
+            &mut p.status,
+            &mut p.quote_bg,
+            &mut p.toast,
+        ] {
+            *g = ground_for(solid(*g), IC_TEXT + 1.0);
+        }
+        p.text_selection = ground_for(over(p.text_selection, p.editor), IC_TEXT + 1.0);
+        // Text moves the derived grounds (a hovered row is a tint toward
+        // the ink), so settle: rounds until nothing moves (two or three for
+        // the built-ins; `the_increased_palette_is_settled` holds that it
+        // ends settled, not cut off).
+        for _ in 0..12 {
+            let before = p;
+            let (t, e) = (IC_TEXT, IC_EDGE);
+            let side = p.on_side();
+            let focused = over(p.focus_sel(), p.bg);
+            let page = [
+                p.bg,
+                p.editor,
+                p.quote_bg,
+                p.panel(),
+                p.page_sel(),
+                p.well(),
+                p.pick(),
+                p.hover(),
+                p.raised(),
+                focused,
+            ];
+            let mut inked = page.to_vec();
+            inked.extend([over(p.ins_bg, p.bg), over(p.del_bg, p.bg), p.text_selection]);
+            p.ink = on_all(p.ink, &inked, t);
+            // The title bar's active button: a faint wash of ink its
+            // labels must read on.
+            let bar_wash = mix(p.bar, solid(p.ink), if p.dark { 0.14 } else { 0.09 });
+            let mut muted = page.to_vec();
+            muted.push(p.quiet_badge().1);
+            if contrast(p.ink, p.bar) >= t {
+                muted.push(bar_wash);
+            }
+            p.muted = on_all(p.muted, &muted, t);
+            p.accent = on_all(p.accent, &[p.bg, p.editor, p.quote_bg, p.page_sel()], t);
+            p.notice = on_all(p.notice, &[p.bg, over(p.notice_bg, p.bg)], t);
+            p.edited = on_all(p.edited, &[over(p.edited_bg, p.bg)], t);
+            let side_grounds = [p.side, side.hover(), side.focus_wash()];
+            p.side_ink = on_all(p.side_ink, &side_grounds, t);
+            p.side_muted = on_all(p.side_muted, &side_grounds, t);
+            p.side_accent = on_all(p.side_accent, &[p.side], t);
+            p.sel_ink = on_all(p.sel_ink, &[p.sel], t);
+            p.sel_muted = on_all(p.sel_muted, &[p.sel], t);
+            p.bar_ink = on_all(
+                p.bar_ink,
+                &[p.bar, over(p.on_bar().sel, p.bar), bar_wash],
+                t,
+            );
+            p.status_ink = on_all(p.status_ink, &[p.status], t);
+            p.toast_ink = on_all(p.toast_ink, &[p.toast], t);
+            // The page's line is the title bar's too where page text reads
+            // there (`on_chrome`); the divider is the page's and editor's
+            // edge (the sidebar has its own line).
+            let mut lined = vec![p.bg, p.raised()];
+            if contrast(p.ink, p.bar) >= t {
+                lined.push(p.bar);
+            }
+            p.line = on_all(solid(p.line), &lined, e);
+            p.divider = on_all(solid(p.divider), &[p.bg, p.editor], e);
+            p.side_line = on_all(solid(p.side_line), &[p.side], e);
+            p.bar_line = on_all(solid(p.bar_line), &[p.bar], e);
+            p.status_line = on_all(solid(p.status_line), &[p.status], e);
+            p.quote_rule = on_all(solid(p.quote_rule), &[p.quote_bg], e);
+            if p == before {
+                break;
+            }
+        }
+        p
+    }
+
+    /// A theme of the user's own with its secondary text made to read
+    /// (4.5:1, as dates, hints and labels are small) on the grounds it is
+    /// drawn on: `muted` on the page, the editor's paper, quote boxes, a
+    /// panel, a selected, chosen or hovered row and a toggle's trough;
+    /// `side_muted` on the sidebar, a hovered row there and the focus wash;
+    /// `sel_muted` on the selected row; the title and status bars' ink on
+    /// their bars. The built-ins are tuned to read as they are (the
+    /// contrast oracle holds them), so this runs on user themes alone,
+    /// where it is the same `readable()` adjustment accent and status text
+    /// get.
+    ///
+    /// The page wins: muted is first made to read on the page, and a move
+    /// for another ground is taken only if the page still reads after it
+    /// (a dark quote box on a light page would otherwise pull the page's
+    /// dates light). The derived grounds are measured once muted reads on
+    /// the page: those that depend on muted (`panel`, `page_sel`) only take
+    /// the theme's own colour when muted already reads there.
+    fn with_readable_muted(mut self) -> Palette {
+        use crate::theme_ext::{TEXT, readable};
+        let page_wins = |c: Hsla, page: Hsla, grounds: &[Hsla]| {
+            let mut c = readable(c, page, TEXT);
+            for g in grounds {
+                let moved = readable(c, *g, TEXT);
+                if contrast(moved, page) >= TEXT {
+                    c = moved;
+                }
+            }
+            c
+        };
+        self.bar_ink = readable(self.bar_ink, self.bar, TEXT);
+        self.status_ink = readable(self.status_ink, self.status, TEXT);
+        self.muted = readable(self.muted, self.bg, TEXT);
+        let grounds = [
+            self.quote_bg,
+            self.editor,
+            self.panel(),
+            self.page_sel(),
+            self.well(),
+            self.pick(),
+            self.hover(),
+        ];
+        self.muted = page_wins(self.muted, self.bg, &grounds);
+        let side = self.on_side();
+        self.side_muted = page_wins(
+            self.side_muted,
+            self.side,
+            &[side.hover(), side.focus_wash()],
+        );
+        self.sel_muted = readable(self.sel_muted, self.sel, TEXT);
+        self
     }
 
     /// A recessed ground on the page (a segmented toggle's trough):
@@ -375,6 +664,8 @@ pub struct Theme {
     pub font_ui: Option<FontChoice>,
     pub font_chrome: Option<FontChoice>,
     resolved: Resolved,
+    /// Ornaments switched off (Increase Contrast: [`Theme::increased`]).
+    ornaments_off: bool,
 }
 
 impl Theme {
@@ -387,7 +678,11 @@ impl Theme {
             name: r.name.clone(),
             family: r.family,
             builtin: r.builtin,
-            palette: Palette::from_resolved(&r),
+            palette: if r.builtin {
+                Palette::from_resolved(&r)
+            } else {
+                Palette::from_resolved(&r).with_readable_muted()
+            },
             radius: r.radius,
             sheet_radius: r.sheet_radius,
             toast_radius: r.toast_radius,
@@ -399,11 +694,28 @@ impl Theme {
             font_ui: find(crate::prefs::UI_FONTS, &r.font_ui),
             font_chrome: find(crate::prefs::UI_FONTS, &r.font_chrome),
             resolved: r,
+            ornaments_off: false,
         }
     }
 
-    /// The ornament in `slot` (`none` when unset).
+    /// This theme for Increase Contrast (HIG 03:M-D): its palette
+    /// [`Palette::increased`], and its ornaments off (a pattern behind
+    /// text, a tinted band or a shaped row lowers the contrast the palette
+    /// was raised for), so it draws in the plain look with its own colours.
+    pub fn increased(&self) -> Theme {
+        Theme {
+            palette: self.palette.increased(),
+            ornaments_off: true,
+            ..self.clone()
+        }
+    }
+
+    /// The ornament in `slot` (`none` when unset or switched off).
     pub fn slot(&self, slot: Slot) -> &Ornament {
+        static NONE: OnceLock<Ornament> = OnceLock::new();
+        if self.ornaments_off {
+            return NONE.get_or_init(Ornament::none);
+        }
         self.resolved.slot(slot)
     }
 
@@ -439,6 +751,8 @@ impl Theme {
 pub struct Themes {
     pub registry: Registry,
     resolved: HashMap<String, Arc<Theme>>,
+    /// Each theme for Increase Contrast ([`Theme::increased`]).
+    increased: HashMap<String, Arc<Theme>>,
 }
 
 impl Global for Themes {}
@@ -452,8 +766,16 @@ impl Themes {
                 let r = registry.resolve(&id)?;
                 Some((id, Arc::new(Theme::from_resolved(r))))
             })
+            .collect::<HashMap<_, _>>();
+        let increased = resolved
+            .iter()
+            .map(|(id, t)| (id.clone(), Arc::new(t.increased())))
             .collect();
-        Themes { registry, resolved }
+        Themes {
+            registry,
+            resolved,
+            increased,
+        }
     }
 
     /// Built-ins, plus the user's themes when `dir` is given.
@@ -487,6 +809,24 @@ impl Themes {
             .registry
             .pick_id(&prefs.theme, prefs.theme_dark.as_deref(), dark);
         self.get(id)
+    }
+
+    /// [`Themes::pick`] under the display settings `d`: the increased
+    /// theme while Increase Contrast is on.
+    pub fn pick_for(
+        &self,
+        prefs: &Prefs,
+        appearance: WindowAppearance,
+        d: crate::a11y_display::Display,
+    ) -> Arc<Theme> {
+        let t = self.pick(prefs, appearance);
+        if !d.increase_contrast {
+            return t;
+        }
+        self.increased
+            .get(&t.id)
+            .cloned()
+            .unwrap_or_else(|| Arc::new(t.increased()))
     }
 
     /// Every theme, grouped for Settings: Plain, Woody, Oceanic (built-ins
@@ -529,9 +869,10 @@ pub fn themes(cx: &App) -> &Themes {
     cx.try_global::<Themes>().unwrap_or_else(|| builtins())
 }
 
-/// The theme for `prefs` in this window's appearance.
+/// The theme for `prefs` in this window's appearance, under the system's
+/// display settings (Increase Contrast: `a11y_display`).
 pub fn resolve(prefs: &Prefs, appearance: WindowAppearance, cx: &App) -> Arc<Theme> {
-    themes(cx).pick(prefs, appearance)
+    themes(cx).pick_for(prefs, appearance, crate::a11y_display::get())
 }
 
 /// The reader's CSS variables for the current theme (empty for the plain
@@ -546,7 +887,7 @@ static READER_FONT: std::sync::Mutex<Option<FontChoice>> = std::sync::Mutex::new
 /// the writing font (`Prefs::writing`, after `adopt_theme_fonts`) its text
 /// is set in.
 pub fn set_reader_theme(t: &Theme, writing: FontChoice) {
-    let vars = if t.builtin && t.family == Family::Plain {
+    let vars = if t.builtin && t.family == Family::Plain && !t.palette.increased {
         // The fallback stylesheet's own colours, pinned to this theme's
         // light or dark rather than the WebView's `prefers-color-scheme`.
         crate::app::studio::style_cache::builtin_scheme_css(t.palette.dark)
@@ -588,7 +929,7 @@ static TIP: std::sync::Mutex<Option<TipStyle>> = std::sync::Mutex::new(None);
 /// pill before any theme is applied).
 pub fn tip_style() -> TipStyle {
     (*TIP.lock().unwrap_or_else(|e| e.into_inner())).unwrap_or(TipStyle {
-        bg: gpui_kit::black().opacity(0.85),
+        bg: crate::a11y_display::surface(gpui_kit::black().opacity(0.85), gpui_kit::black()),
         ink: gpui_kit::white(),
         font: "Inter",
         radius: 5.,

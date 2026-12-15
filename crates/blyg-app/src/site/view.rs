@@ -7,6 +7,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{Load, Pick, Section, Sheet};
+use crate::a11y::A11y as _;
 use crate::app::{MainView, TITLEBAR_H};
 use crate::theme::Palette;
 
@@ -55,7 +56,7 @@ impl MainView {
                 .into_any_element(),
             Load::Failed(e) => div()
                 .mt(px(12.))
-                .text_color(p.over)
+                .text_color(p.over_text())
                 .child(format!("Couldn't load them: {e}"))
                 .into_any_element(),
             Load::Ready => self.site_body(s, p, h, cx),
@@ -68,9 +69,8 @@ impl MainView {
                 .right_0()
                 .flex()
                 .justify_center()
-                .child(
-                    div()
-                        .id("site-sheet")
+                .child(crate::app::delight::sheet_in(
+                    crate::a11y::dialog("site.sheet", "Site")
                         .key_context(super::SHEET_CONTEXT)
                         .occlude()
                         .track_focus(&s.focus)
@@ -102,20 +102,21 @@ impl MainView {
                                     "How your blyg's public pages look and what they list. Saved to the blyg on Save.",
                                 )),
                         )
-                        .child(body)
-                        .with_animation(
-                            ("site-sheet-in", self.site.sheet_gen),
-                            Animation::new(std::time::Duration::from_millis(220))
-                                .with_easing(ease_out_quint()),
-                            |d, t| d.mt(px(-240.0 * (1.0 - t))).opacity(t.min(1.0) * 0.4 + 0.6),
-                        ),
-                )
+                        .child(body),
+                    ("site-sheet-in", self.site.sheet_gen),
+                    "site-sheet",
+                ))
                 .into_any_element(),
         )
     }
 
     fn site_body(&self, s: &Sheet, p: Palette, h: Pixels, cx: &mut Context<Self>) -> AnyElement {
-        let nav = div()
+        let shown: Vec<Section> = Section::ALL
+            .into_iter()
+            .filter(|x| x.shown(&s.form))
+            .collect();
+        let n = shown.len();
+        let nav = crate::a11y::tab_list("site.nav", "Site sections")
             .flex_none()
             .w(px(128.))
             .flex()
@@ -124,31 +125,30 @@ impl MainView {
             .pr(px(10.))
             .border_r_1()
             .border_color(p.line)
-            .children(
-                Section::ALL
-                    .into_iter()
-                    .filter(|x| x.shown(&s.form))
-                    .map(|x| {
-                        let on = s.section == x;
-                        div()
-                            .id(SharedString::from(format!("site-nav-{}", x.label())))
-                            .px(px(8.))
-                            .py(px(4.))
-                            .rounded(px(self.theme.corner(5.)))
-                            .cursor_pointer()
-                            .when(on, |d| d.bg(p.sel).font_weight(FontWeight::MEDIUM))
-                            .text_color(if on { p.ink } else { p.muted })
-                            .hover(|d| d.text_color(p.ink))
-                            .child(x.label())
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Some(s) = this.site.sheet.as_mut() {
-                                    s.section = x;
-                                    s.picking = None;
-                                }
-                                cx.notify();
-                            }))
-                    }),
-            );
+            .children(shown.into_iter().enumerate().map(|(i, x)| {
+                let on = s.section == x;
+                crate::a11y::tab(
+                    SharedString::from(format!("site.nav-{}", x.label())),
+                    x.label(),
+                    on,
+                )
+                .in_set(i, n)
+                .px(px(8.))
+                .py(px(4.))
+                .rounded(px(self.theme.corner(5.)))
+                .cursor_pointer()
+                .when(on, |d| d.bg(p.sel).font_weight(FontWeight::MEDIUM))
+                .text_color(if on { p.ink } else { p.muted })
+                .hover(|d| d.text_color(p.ink))
+                .child(x.label())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(s) = this.site.sheet.as_mut() {
+                        s.section = x;
+                        s.picking = None;
+                    }
+                    cx.notify();
+                }))
+            }));
         let section = match s.section {
             Section::Appearance => self.site_appearance(s, p, cx),
             Section::HomePage => self.site_home(s, p, cx),
@@ -176,7 +176,7 @@ impl MainView {
                 ),
             )
             .when_some(s.error.clone(), |d, e| {
-                d.child(div().mt(px(8.)).text_color(p.over).child(e))
+                d.child(div().mt(px(8.)).text_color(p.over_text()).child(e))
             })
             .child(
                 div()
@@ -198,7 +198,7 @@ impl MainView {
                     .child(self.site_key("esc", "close"))
                     .child(div().flex_1())
                     .child(if s.saved && !dirty {
-                        div().text_color(p.green).child("Saved")
+                        div().text_color(p.green_text()).child("Saved")
                     } else if dirty {
                         div().child("Unsaved changes")
                     } else {
@@ -227,8 +227,8 @@ impl MainView {
         label: impl Into<SharedString>,
         p: Palette,
     ) -> Stateful<Div> {
-        div()
-            .id(id)
+        let label = label.into();
+        crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), label.clone())
             .px(px(10.))
             .py(px(3.))
             .rounded(px(self.theme.chip_radius))
@@ -239,7 +239,7 @@ impl MainView {
             .font_weight(FontWeight::MEDIUM)
             .text_color(p.ink)
             .hover(|s| s.border_color(p.accent))
-            .child(label.into())
+            .child(label)
     }
 
     fn site_key(&self, k: &'static str, label: &'static str) -> Div {
@@ -304,8 +304,7 @@ impl MainView {
         f: fn(&mut SiteConfig),
     ) -> Stateful<Div> {
         let p = self.palette.on_page();
-        div()
-            .id(id)
+        crate::a11y::checkbox(SharedString::from(id.replacen('-', ".", 1)), label, on)
             .mt(px(8.))
             .flex()
             .gap(px(8.))
@@ -329,13 +328,18 @@ impl MainView {
         on: bool,
         label: impl Into<SharedString>,
     ) -> Stateful<Div> {
-        div()
-            .id(id)
-            .flex()
-            .gap(px(6.))
-            .cursor_pointer()
-            .child(if on { "◉" } else { "○" })
-            .child(label.into())
+        // `id` is the tests' (`site-…`); a screen reader's is `site.…`.
+        let label = label.into();
+        crate::a11y::radio(
+            SharedString::from(id.replacen('-', ".", 1)),
+            label.clone(),
+            on,
+        )
+        .flex()
+        .gap(px(6.))
+        .cursor_pointer()
+        .child(if on { "◉" } else { "○" })
+        .child(label)
     }
 
     // ------------------------------------------------------------ Appearance
@@ -434,67 +438,68 @@ impl MainView {
         };
         let d = dark.as_ref();
         let id_owned = id.to_string();
-        div()
-            .id(SharedString::from(format!("site-theme-{id}")))
-            .w(px(76.))
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(3.))
-            .cursor_pointer()
-            .child(
-                div()
-                    .w(px(72.))
-                    .h(px(48.))
-                    .rounded(px(5.))
-                    .border_2()
-                    .border_color(if on { p.accent } else { p.line })
-                    .overflow_hidden()
-                    .relative()
-                    .child(half(&light.page, d.map(|t| t.page.as_str())))
-                    .child(
-                        div()
-                            .absolute()
-                            .top(px(8.))
-                            .left(px(12.))
-                            .w(px(44.))
-                            .h(px(30.))
-                            .rounded(px(2.))
-                            .overflow_hidden()
-                            .child(half(&light.paper, d.map(|t| t.paper.as_str())))
-                            .child(
-                                div()
-                                    .absolute()
-                                    .top(px(8.))
-                                    .left(px(6.))
-                                    .w(px(30.))
-                                    .h(px(3.))
-                                    .bg(hex(&light.ink)),
-                            )
-                            .child(
-                                div()
-                                    .absolute()
-                                    .top(px(16.))
-                                    .left(px(6.))
-                                    .w(px(18.))
-                                    .h(px(3.))
-                                    .bg(hex(&light.pencil)),
-                            ),
-                    ),
-            )
-            .child(
-                div()
-                    .text_size(px(11.))
-                    .text_color(if on { p.ink } else { p.muted })
-                    .truncate()
-                    .max_w(px(76.))
-                    .child(label.to_string()),
-            )
-            .on_click(
-                cx.listener(move |this, _, window, cx| {
-                    this.site_choose_theme(&id_owned, window, cx)
-                }),
-            )
+        crate::a11y::radio(
+            SharedString::from(format!("site.theme-{id}")),
+            label.to_string(),
+            on,
+        )
+        .w(px(76.))
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(px(3.))
+        .cursor_pointer()
+        .child(
+            div()
+                .w(px(72.))
+                .h(px(48.))
+                .rounded(px(5.))
+                .border_2()
+                .border_color(if on { p.accent } else { p.line })
+                .overflow_hidden()
+                .relative()
+                .child(half(&light.page, d.map(|t| t.page.as_str())))
+                .child(
+                    div()
+                        .absolute()
+                        .top(px(8.))
+                        .left(px(12.))
+                        .w(px(44.))
+                        .h(px(30.))
+                        .rounded(px(2.))
+                        .overflow_hidden()
+                        .child(half(&light.paper, d.map(|t| t.paper.as_str())))
+                        .child(
+                            div()
+                                .absolute()
+                                .top(px(8.))
+                                .left(px(6.))
+                                .w(px(30.))
+                                .h(px(3.))
+                                .bg(hex(&light.ink)),
+                        )
+                        .child(
+                            div()
+                                .absolute()
+                                .top(px(16.))
+                                .left(px(6.))
+                                .w(px(18.))
+                                .h(px(3.))
+                                .bg(hex(&light.pencil)),
+                        ),
+                ),
+        )
+        .child(
+            div()
+                .text_size(px(11.))
+                .text_color(if on { p.ink } else { p.muted })
+                .truncate()
+                .max_w(px(76.))
+                .child(label.to_string()),
+        )
+        .on_click(
+            cx.listener(move |this, _, window, cx| this.site_choose_theme(&id_owned, window, cx)),
+        )
     }
 
     fn site_appearance(&self, s: &Sheet, p: Palette, cx: &mut Context<Self>) -> AnyElement {
@@ -564,7 +569,7 @@ impl MainView {
             .when(f.theme.is_some(), |d| {
                 d.child(self.site_heading("Theme", p))
                     .child(self.site_hint("Your public pages (and Studio). Burrow's own look is in Settings.", p))
-                    .child(div().mt(px(6.)).flex().flex_wrap().gap(px(8.)).children(swatches))
+                    .child(crate::a11y::radio_group("site.themes", "Theme").mt(px(6.)).flex().flex_wrap().gap(px(8.)).children(swatches))
                     .child(preview)
             })
             .when(theme == site::CUSTOM_THEME_ID && custom.is_some(), |d| {
@@ -577,11 +582,10 @@ impl MainView {
                         p,
                     ))
                     .child(
-                        div().mt(px(6.)).flex().flex_wrap().gap(px(8.)).children(site::FONTS.iter().map(|fo| {
+                        crate::a11y::radio_group("site.fonts", "Typeface").mt(px(6.)).flex().flex_wrap().gap(px(8.)).children(site::FONTS.iter().map(|fo| {
                             let on = font == fo.id;
                             let id = fo.id;
-                            div()
-                                .id(SharedString::from(format!("site-font-{id}")))
+                            crate::a11y::radio(SharedString::from(format!("site.font-{id}")), fo.label, on)
                                 .w(px(140.))
                                 .px(px(8.))
                                 .py(px(6.))
@@ -618,22 +622,23 @@ impl MainView {
         };
         let warnings = site::contrast_warnings(&t);
         let name_err = site::theme_name_error(s.theme_name.read(cx).value().as_ref());
-        let tab = |id: &'static str, label: &'static str, on: bool, dark: bool| {
-            div()
-                .id(id)
-                .px(px(8.))
-                .py(px(2.))
-                .rounded(px(4.))
-                .cursor_pointer()
-                .when(on, |d| d.bg(p.sel).text_color(p.ink))
-                .child(label)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if let Some(s) = this.site.sheet.as_mut() {
-                        s.editing_dark = dark;
-                    }
-                    cx.notify();
-                }))
-        };
+        let tab =
+            |sel: &'static str, id: &'static str, label: &'static str, on: bool, dark: bool| {
+                crate::a11y::tab(id, label, on)
+                    .debug_selector(move || sel.into())
+                    .px(px(8.))
+                    .py(px(2.))
+                    .rounded(px(4.))
+                    .cursor_pointer()
+                    .when(on, |d| d.bg(p.sel).text_color(p.ink))
+                    .child(label)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(s) = this.site.sheet.as_mut() {
+                            s.editing_dark = dark;
+                        }
+                        cx.notify();
+                    }))
+            };
         let rows = THEME_COLORS.iter().enumerate().map(|(i, slot)| {
             let v = t.get(slot).to_string();
             let typed = fields[i].read(cx).value().to_string();
@@ -672,7 +677,7 @@ impl MainView {
             .child(div().font_weight(FontWeight::MEDIUM).child("Custom theme"))
             .child(self.site_heading("Name (shown when it's shared)", p))
             .child(self.site_field(Input::new(&s.theme_name).into_any_element(), name_err.is_some(), p))
-            .when_some(name_err, |d, e| d.child(div().text_color(p.over).text_size(px(12.)).child(e)))
+            .when_some(name_err, |d, e| d.child(div().text_color(p.over_text()).text_size(px(12.)).child(e)))
             .child(
                 div()
                     .mt(px(10.))
@@ -680,8 +685,14 @@ impl MainView {
                     .items_center()
                     .gap(px(6.))
                     .text_color(p.muted)
-                    .child(tab("site-edit-light", if has_dark { "Light" } else { "Palette" }, !s.editing_dark || !has_dark, false))
-                    .when(has_dark, |d| d.child(tab("site-edit-dark", "Dark companion", s.editing_dark, true)))
+                    .child(
+                        crate::a11y::tab_list("site.edit-tabs", "Palette to edit")
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .child(tab("site-edit-light", "site.edit-light", if has_dark { "Light" } else { "Palette" }, !s.editing_dark || !has_dark, false))
+                            .when(has_dark, |d| d.child(tab("site-edit-dark", "site.edit-dark", "Dark companion", s.editing_dark, true))),
+                    )
                     .child(div().flex_1())
                     .child(
                         self.site_chip("site-dark-companion", if has_dark { "Remove dark companion" } else { "Add a dark companion" }, p)
@@ -697,8 +708,11 @@ impl MainView {
             .children(rows)
             .when(!has_dark, |d| {
                 d.child(
-                    div()
-                        .id("site-palette-dark")
+                    crate::a11y::checkbox(
+                        "site.palette-dark",
+                        "A dark palette (pins the page's colour scheme to dark)",
+                        dark_flag,
+                    )
                         .mt(px(8.))
                         .flex()
                         .gap(px(8.))
@@ -726,8 +740,10 @@ impl MainView {
                     .child("Start from:")
                     .children(site::PRESETS.iter().map(|pr| {
                         let id = pr.id;
-                        div()
-                            .id(SharedString::from(format!("site-from-{id}")))
+                        crate::a11y::button(
+                            SharedString::from(format!("site.from-{id}")),
+                            format!("Start from {}", pr.label),
+                        )
                             .cursor_pointer()
                             .text_color(p.accent_text())
                             .hover(|d| d.underline())
@@ -740,7 +756,7 @@ impl MainView {
                     div()
                         .mt(px(8.))
                         .text_size(px(12.))
-                        .text_color(p.amber)
+                        .text_color(p.amber_text())
                         .child("Low contrast (WCAG AA asks 4.5:1 for text):")
                         .children(warnings.into_iter().map(|(l, r)| div().child(format!("· {l}: {r:.1}:1")))),
                 )
@@ -768,6 +784,7 @@ impl MainView {
             .take(8)
             .collect();
         let empty = threads.is_empty();
+        let n = threads.len();
         div()
             .mt(px(6.))
             .p(px(8.))
@@ -775,22 +792,35 @@ impl MainView {
             .border_1()
             .border_color(p.line)
             .child(self.site_field(Input::new(&s.thread_q).into_any_element(), false, p))
-            .children(threads.into_iter().map(|(id, title)| {
-                let id2 = id.clone();
-                div()
-                    .id(SharedString::from(format!("site-pick-{id}")))
-                    .mt(px(3.))
-                    .px(px(6.))
-                    .py(px(2.))
-                    .rounded(px(4.))
-                    .cursor_pointer()
-                    .hover(|d| d.bg(p.sel))
-                    .truncate()
-                    .child(title)
-                    .on_click(
-                        cx.listener(move |this, _, _, cx| this.site_pick_thread(id2.clone(), cx)),
-                    )
-            }))
+            // The search field keeps the keyboard: no row is the cursor.
+            .child(
+                crate::a11y::list("site.pick-list", "Published threads").children(
+                    threads.into_iter().enumerate().map(|(i, (id, title))| {
+                        let id2 = id.clone();
+                        // A row: a thread's title is data, which may name nothing
+                        // (the row then reads "Untitled").
+                        crate::a11y::row(
+                            SharedString::from(format!("site.pick-{id}")),
+                            title.clone(),
+                            false,
+                        )
+                        .in_set(i, n)
+                        .mt(px(3.))
+                        .px(px(6.))
+                        .py(px(2.))
+                        .rounded(px(4.))
+                        .cursor_pointer()
+                        .hover(|d| d.bg(p.sel))
+                        .truncate()
+                        .child(title)
+                        .on_click(
+                            cx.listener(move |this, _, _, cx| {
+                                this.site_pick_thread(id2.clone(), cx)
+                            }),
+                        )
+                    }),
+                ),
+            )
             .when(empty, |d| {
                 d.child(
                     div()
@@ -800,8 +830,7 @@ impl MainView {
                 )
             })
             .child(
-                div()
-                    .id("site-pick-cancel")
+                crate::a11y::button("site.pick-cancel", "Cancel")
                     .mt(px(4.))
                     .cursor_pointer()
                     .text_color(p.muted)
@@ -839,7 +868,7 @@ impl MainView {
         let front = f.front_page.clone().unwrap_or_default();
         div()
             .when(f.feed_order.is_some(), |d| {
-                d.child(self.site_heading("Order of your home page", p)).children(orders.into_iter().map(|o| {
+                d.child(self.site_heading("Order of your home page", p)).child(crate::a11y::radio_group("site.order", "Order of your home page").children(orders.into_iter().map(|o| {
                     let on = now == o.id;
                     let id = o.id.clone();
                     let rec = if o.id == site::DEFAULT_FEED_ORDER { " (recommended)" } else { "" };
@@ -853,7 +882,7 @@ impl MainView {
                                 })),
                         )
                         .child(div().pl(px(18.)).child(self.site_hint(o.description, p)))
-                }))
+                })))
                 .child(self.site_hint(
                     "Feeds and the archive stay newest first whichever you choose. An order a studio extension adds shows here once it's on and saved.",
                     p,
@@ -901,7 +930,7 @@ impl MainView {
                 d.child(self.site_heading("Posts path", p))
                     .child(self.site_field(Input::new(&s.posts_path).into_any_element(), path_err.is_some(), p))
                     .child(match path_err {
-                        Some(e) => div().mt(px(2.)).text_size(px(12.)).text_color(p.over).child(e),
+                        Some(e) => div().mt(px(2.)).text_size(px(12.)).text_color(p.over_text()).child(e),
                         None => self.site_hint(
                             format!(
                                 "Your latest items are always at /{}/, front page or not, so a link to them survives a change.",
@@ -928,7 +957,7 @@ impl MainView {
             ))
             .when(f.links_position.is_some(), |d| {
                 d.child(self.site_heading("Where it sits", p))
-                    .child(div().flex().gap(px(16.)).children(site::LINKS_POSITIONS.iter().map(|(v, label)| {
+                    .child(crate::a11y::radio_group("site.position", "Where it sits").flex().gap(px(16.)).children(site::LINKS_POSITIONS.iter().map(|(v, label)| {
                         let v = *v;
                         self.site_radio(SharedString::from(format!("site-pos-{v}")), pos == v, *label)
                             .on_click(cx.listener(move |this, _, _, cx| this.site_edit(cx, |s| s.form.links_position = Some(v.into()))))
@@ -939,34 +968,34 @@ impl MainView {
                 d.child(self.site_heading("Threads, listed first", p))
                     .children(threads.into_iter().enumerate().map(|(i, id)| {
                         let id2 = id.clone();
+                        let title = self.site_title_of(&id);
                         div()
                             .mt(px(3.))
                             .flex()
                             .items_center()
                             .gap(px(8.))
-                            .child(div().flex_1().min_w_0().truncate().child(self.site_title_of(&id)))
+                            .child(div().flex_1().min_w_0().truncate().child(title.clone()))
                             .child(
-                                div()
-                                    .id(SharedString::from(format!("site-up-{i}")))
+                                crate::a11y::button(SharedString::from(format!("site.up-{id}")), format!("Move up: {title}"))
+                                    .ax_disabled(i == 0)
                                     .cursor_pointer()
                                     .text_color(if i == 0 { p.line } else { p.muted })
                                     .child("↑")
                                     .on_click(cx.listener(move |this, _, _, cx| this.site_move_thread(i, -1, cx))),
                             )
                             .child(
-                                div()
-                                    .id(SharedString::from(format!("site-down-{i}")))
+                                crate::a11y::button(SharedString::from(format!("site.down-{id}")), format!("Move down: {title}"))
+                                    .ax_disabled(i + 1 == n)
                                     .cursor_pointer()
                                     .text_color(if i + 1 == n { p.line } else { p.muted })
                                     .child("↓")
                                     .on_click(cx.listener(move |this, _, _, cx| this.site_move_thread(i, 1, cx))),
                             )
                             .child(
-                                div()
-                                    .id(SharedString::from(format!("site-remove-{i}")))
+                                crate::a11y::button(SharedString::from(format!("site.remove-{id}")), format!("Remove: {title}"))
                                     .cursor_pointer()
                                     .text_color(p.muted)
-                                    .hover(|d| d.text_color(p.over))
+                                    .hover(|d| d.text_color(p.over_text()))
                                     .child("×")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         let id = id2.clone();
@@ -1153,11 +1182,10 @@ impl MainView {
                         .mt(px(8.))
                         .flex()
                         .gap(px(8.))
-                        .child(div().text_color(if u.behind() { p.amber } else { p.muted }).child(line))
+                        .child(div().text_color(if u.behind() { p.amber_text() } else { p.muted }).child(line))
                         .when(u.behind(), |d| {
                             d.child(
-                                div()
-                                    .id("site-release-notes")
+                                crate::a11y::link("site.release-notes", "Release notes")
                                     .cursor_pointer()
                                     .text_color(p.accent_text())
                                     .hover(|d| d.underline())
@@ -1194,8 +1222,13 @@ impl MainView {
                 let checked = on.contains(&e.name);
                 let name = e.name.clone();
                 let compiled = e.compiled;
-                div()
-                    .id(SharedString::from(format!("site-ext-{}", e.name)))
+                crate::a11y::checkbox(
+                    SharedString::from(format!("site.ext-{}", e.name)),
+                    format!("{label} extension"),
+                    checked,
+                )
+                .ax_disabled(!compiled)
+                .when(!compiled, |d| d.aria_description("not in this build"))
                     .mt(px(8.))
                     .flex()
                     .gap(px(8.))
@@ -1209,8 +1242,11 @@ impl MainView {
                             .child(if compiled { label.to_string() } else { format!("{label} · not in this build") })
                             .when(!desc.is_empty(), |d| d.child(self.site_hint(desc, p))),
                     )
-                    .when(compiled, |d| {
-                        d.on_click(cx.listener(move |this, _, _, cx| {
+                    // Only an extension in this build can be turned on.
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                            if !compiled {
+                                return;
+                            }
                             let name = name.clone();
                             this.site_edit(cx, |s| {
                                 let list = s.form.extensions.get_or_insert_with(Vec::new);
@@ -1222,7 +1258,6 @@ impl MainView {
                                 }
                             })
                         }))
-                    })
             }))
             .into_any_element()
     }

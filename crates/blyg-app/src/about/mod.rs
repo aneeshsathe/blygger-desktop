@@ -38,6 +38,9 @@ const H: f32 = 770.;
 #[derive(Default)]
 pub struct AboutGlobal {
     pub window: Option<WindowHandle<AboutView>>,
+    /// It's on its way (GPUI opens a window on the event loop's next
+    /// turn): another request opens no second one.
+    opening: bool,
 }
 
 impl Global for AboutGlobal {}
@@ -62,6 +65,9 @@ pub fn open(cx: &mut App) {
     {
         return;
     }
+    if cx.default_global::<AboutGlobal>().opening {
+        return;
+    }
     let prefs = prefs(cx);
     crate::fonts::ensure(prefs.ui().bundled, cx);
     crate::fonts::ensure(prefs.writing().bundled, cx);
@@ -82,13 +88,23 @@ pub fn open(cx: &mut App) {
         app_id: Some(blyg_core::config::APP_ID.into()),
         ..Default::default()
     };
-    match cx.open_window(opts, |window, cx| cx.new(|cx| AboutView::new(window, cx))) {
-        Ok(h) => {
-            let _ = h.update(cx, |_, window, _| activate(window));
-            cx.default_global::<AboutGlobal>().window = Some(h);
-        }
-        Err(e) => eprintln!("blygger: couldn't open the About window: {e}"),
-    }
+    // GPUI opens it on the event loop's next turn.
+    cx.default_global::<AboutGlobal>().opening = true;
+    let opening = cx.open_window(opts, |window, cx| cx.new(|cx| AboutView::new(window, cx)));
+    cx.spawn(async move |cx| {
+        let opened = opening.await;
+        cx.update(|cx| {
+            cx.default_global::<AboutGlobal>().opening = false;
+            match opened {
+                Ok(h) => {
+                    let _ = h.update(cx, |_, window, _| activate(window));
+                    cx.default_global::<AboutGlobal>().window = Some(h);
+                }
+                Err(e) => eprintln!("blygger: couldn't open the About window: {e}"),
+            }
+        });
+    })
+    .detach();
 }
 
 fn activate(window: &mut Window) {
@@ -323,9 +339,10 @@ impl Render for AboutView {
                 ))
                 .child(title)
         };
+        // `about-x` is the debug selector; `about.x` the AX identifier.
+        let ax_id = |id: &'static str| ElementId::Name(id.replacen('-', ".", 1).into());
         let link = |id: &'static str, s: &'static str| {
-            div()
-                .id(id)
+            crate::a11y::link(ax_id(id), s)
                 .debug_selector(move || id.to_string())
                 .cursor_pointer()
                 .text_color(crate::theme_ext::readable(
@@ -337,8 +354,7 @@ impl Render for AboutView {
                 .child(s)
         };
         let button = |id: &'static str, s: SharedString| {
-            div()
-                .id(id)
+            crate::a11y::button(ax_id(id), s.clone())
                 .debug_selector(move || id.to_string())
                 .px(px(10.))
                 .py(px(3.))
@@ -374,6 +390,7 @@ impl Render for AboutView {
                         .when_some(path, |d, path| {
                             d.child(
                                 link(id, "Reveal in Finder")
+                                    .aria_label(format!("Reveal {l} in Finder"))
                                     .text_size(px(11.))
                                     .on_click(move |_, _, _| reveal(&path)),
                             )
@@ -449,8 +466,8 @@ impl Render for AboutView {
         });
 
         let version = b.version;
-        div()
-            .id("about")
+        // Its own window, not a sheet over one: a group, not a modal dialog.
+        crate::a11y::group("about.window", "About Burrow")
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             .on_action(cx.listener(|_, _: &CloseAbout, window, _| {
@@ -517,23 +534,25 @@ impl Render for AboutView {
                                 .line_height(relative(1.4))
                                 .child(
                                     div()
-                                        .text_color(p.warn)
+                                        .text_color(p.warn_text())
                                         .child(crate::app::server_notice::OUTDATED_TOAST),
                                 )
                                 .child(div().text_color(p.muted).child(crate::keymap::hint(
                                     crate::app::server_notice::OUTDATED_ABOUT,
                                 )))
                                 .child(
-                                    div()
-                                        .id("about-server-help")
-                                        .mt(px(3.))
-                                        .cursor_pointer()
-                                        .text_color(p.accent_text())
-                                        .hover(|s| s.underline())
-                                        .child(crate::app::server_notice::OUTDATED_LINK)
-                                        .on_click(|_, _, cx| {
-                                            cx.open_url(crate::app::server_notice::SERVER_HELP_URL)
-                                        }),
+                                    crate::a11y::link(
+                                        "about.server-help",
+                                        crate::app::server_notice::OUTDATED_LINK,
+                                    )
+                                    .mt(px(3.))
+                                    .cursor_pointer()
+                                    .text_color(p.accent_text())
+                                    .hover(|s| s.underline())
+                                    .child(crate::app::server_notice::OUTDATED_LINK)
+                                    .on_click(|_, _, cx| {
+                                        cx.open_url(crate::app::server_notice::SERVER_HELP_URL)
+                                    }),
                                 ),
                         )
                     })

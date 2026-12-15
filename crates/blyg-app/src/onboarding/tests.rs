@@ -2804,3 +2804,53 @@ fn the_0_31_card_starts_at_who_writes_the_feed() {
         assert_eq!(step.key_label.on(p), key);
     }
 }
+
+/// HIG 01 O3: with Reduce Motion on, the tour's ring holds still instead of
+/// breathing (`app/reduce_motion_sites_tests.rs`).
+#[gpui_kit::test]
+fn the_tours_ring_holds_still_under_reduce_motion(cx: &mut TestAppContext) {
+    let e = setup_tour(cx, Samples::Without);
+    let search = STEPS.iter().position(|s| s.id == "search").expect("search");
+    assert_eq!(STEPS[search].region, Region::Search, "a step with a ring");
+    crate::app::chrome::reduce_motion_sites_tests::cuts(
+        "tutorial-ring",
+        &e.view,
+        e.cx,
+        |view, cx| {
+            cx.dispatch_action(super::ShowTutorial);
+            cx.run_until_parked();
+            view.update_in(cx, |v, window, cx| v.tutorial_enter(search, window, cx));
+            cx.run_until_parked();
+        },
+    );
+}
+
+/// HIG 01 O3: with Reduce Motion on, the reading slots' sheet fades in
+/// where it rests (`app/reduce_motion_sites_tests.rs`).
+#[gpui_kit::test]
+fn the_slots_sheet_fades_in_place_under_reduce_motion(cx: &mut TestAppContext) {
+    let mut e = setup_tour(cx, Samples::Run);
+    e.cx.dispatch_action(super::ShowTutorial);
+    e.cx.run_until_parked();
+    tour_extensions_ready(&mut e);
+    enter(&mut e, "slots");
+    wait_drawn(&mut e, "slots", "slot-byline-reading-time");
+    let view = e.view.clone();
+    crate::app::chrome::reduce_motion_sites_tests::cuts("slot-sheet", &view, e.cx, |view, cx| {
+        view.update_in(cx, |v, window, cx| {
+            let item = v
+                .reading
+                .sel
+                .as_ref()
+                .and_then(|k| {
+                    v.reading
+                        .rows
+                        .iter()
+                        .find(|r| r.subscription_id == k.0 && r.remote_id == k.1)
+                })
+                .cloned()
+                .expect("a post is selected");
+            v.slots_open(item, window, cx)
+        })
+    });
+}

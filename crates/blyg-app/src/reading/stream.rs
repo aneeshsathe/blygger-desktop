@@ -26,6 +26,7 @@ use gpui_kit::*;
 
 use super::stream_vm::{self, ReadMode, ReadTracker};
 use super::vm::{self, Key};
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Rule; // --- themes --- dividers
 
@@ -325,26 +326,33 @@ impl MainView {
         let p = self.palette.on_page();
         let seg = |m: ReadMode| {
             let on = self.reading.mode == m;
-            div()
-                .id(SharedString::from(format!("mode-{}", m.as_str())))
-                .debug_selector(move || format!("mode-{}", m.as_str()))
-                .px(px(10.))
-                .py(px(2.))
-                .rounded(px(self.theme.corner(5.)))
-                .cursor_pointer()
-                .when(on, |d| d.bg(p.bg).text_color(p.ink).shadow_sm())
-                .when(!on, |d| {
-                    d.text_color(p.muted).hover(|s| s.text_color(p.ink))
-                })
-                .child(m.label())
-                .tooltip(move |_, cx| {
-                    cx.new(|_| super::Tip(format!("{} · {}", m.label(), m.key())))
-                        .into()
-                })
-                .on_click(cx.listener(move |this, _, window, cx| this.set_read_mode(m, window, cx)))
+            // --- a11y --- a radio with its key (HIG 01:A2).
+            crate::a11y::radio(
+                SharedString::from(format!("reading.mode-{}", m.as_str())),
+                m.label(),
+                on,
+            )
+            .shortcut_of(match m {
+                ReadMode::Stream => "StreamMode",
+                ReadMode::Reader => "ReaderMode",
+            })
+            .debug_selector(move || format!("mode-{}", m.as_str()))
+            .px(px(10.))
+            .py(px(2.))
+            .rounded(px(self.theme.corner(5.)))
+            .cursor_pointer()
+            .when(on, |d| d.bg(p.bg).text_color(p.ink).shadow_sm())
+            .when(!on, |d| {
+                d.text_color(p.muted).hover(|s| s.text_color(p.ink))
+            })
+            .child(m.label())
+            .tooltip(move |_, cx| {
+                cx.new(|_| super::Tip(format!("{} · {}", m.label(), m.key())))
+                    .into()
+            })
+            .on_click(cx.listener(move |this, _, window, cx| this.set_read_mode(m, window, cx)))
         };
-        div()
-            .id("read-mode")
+        crate::a11y::radio_group("reading.mode", "Read as")
             .flex()
             .p(px(2.))
             .gap(px(2.))
@@ -615,16 +623,25 @@ impl MainView {
                 },
             )
             .when(count > 0, |d| {
+                // --- a11y --- a list box of the posts (HIG 01:A3).
                 d.child(
-                    list(
-                        self.reading.stream.list.clone(),
-                        cx.processor(move |this, ix: usize, _, cx| {
-                            this.render_stream_post(ix, &font, cx)
-                        }),
-                    )
-                    .flex_1()
-                    .min_h_0()
-                    .w_full(),
+                    crate::a11y::list("stream.list", "Stream")
+                        .flex_1()
+                        .min_h_0()
+                        .w_full()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            list(
+                                self.reading.stream.list.clone(),
+                                cx.processor(move |this, ix: usize, _, cx| {
+                                    this.render_stream_post(ix, count, &font, cx)
+                                }),
+                            )
+                            .flex_1()
+                            .min_h_0()
+                            .w_full(),
+                        ),
                 )
             });
         let pane = self.reading.opened.as_ref().map(|_| {
@@ -638,8 +655,7 @@ impl MainView {
                 .rule_l(&p)
                 .child(self.render_reading_detail(body_font, cx))
                 .child(
-                    div()
-                        .id("stream-pane-close")
+                    crate::a11y::button("stream.pane-close", "Close the post")
                         .debug_selector(|| "stream-pane-close".into())
                         .absolute()
                         .top(px(3.))
@@ -670,6 +686,7 @@ impl MainView {
     fn render_stream_post(
         &self,
         ix: usize,
+        count: usize,
         body_font: &SharedString,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -683,7 +700,7 @@ impl MainView {
         let tombstone = r.state == "tombstone";
         let edited = r.edited_since_read() && !tombstone;
         let unread = (r.is_unread() || edited) && !tombstone;
-        let text_px = (self.prefs.font_size * 16.0 / 19.0).round();
+        let text_px = (self.prefs.font_size * 16.0 / 19.0).round().max(10.);
 
         let name = r
             .author
@@ -701,8 +718,8 @@ impl MainView {
             .text_size(px(11.5))
             .text_color(p.muted)
             .child(
-                div()
-                    .id("stream-author")
+                crate::a11y::link(super::ax_post("stream.author", &key), name.clone())
+                    .aria_description("Profile")
                     .cursor_pointer()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.ink)
@@ -723,8 +740,9 @@ impl MainView {
             // studio's permalink convention), short posts included.
             .child({
                 let k = key.clone();
-                div()
-                    .id("stream-date")
+                let when = vm::when_label(r, self.now);
+                crate::a11y::link(super::ax_post("stream.date", &key), when.clone())
+                    .aria_description(OPEN_ENTRY)
                     .debug_selector(move || format!("stream-date-{ix}"))
                     .cursor_pointer()
                     .hover(|s| s.text_color(p.accent_text()).underline())
@@ -733,7 +751,7 @@ impl MainView {
                         cx.stop_propagation();
                         this.stream_read_more(k.clone(), window, cx)
                     }))
-                    .child(vm::when_label(r, self.now))
+                    .child(when)
             })
             .child("·")
             .child(stream_vm::kind_word(r.kind))
@@ -786,8 +804,7 @@ impl MainView {
             v.extend(self.render_blocks(&shown, r, &mut n, cx));
             // Selected, the action row has "Read more ⏎" instead.
             v.extend((!selected).then(|| {
-                div()
-                    .id("stream-read-more")
+                crate::a11y::button(super::ax_post("stream.read-more", &key), "Read more")
                     .debug_selector(move || format!("stream-read-more-{ix}"))
                     .mt(px(2.))
                     .font_family(self.chrome())
@@ -815,74 +832,95 @@ impl MainView {
         };
 
         let k_click = key.clone();
-        div()
-            .id(("stream-post", ix))
-            .relative()
-            .w_full()
-            .px(px(28.))
-            .py(px(14.))
-            .rule_b(&p)
-            // --- themes --- the divider band along the post's foot.
-            .children(
-                crate::ornament::divider(&self.theme)
-                    .map(|band| div().absolute().bottom_0().left_0().w_full().child(band)),
+        // --- a11y --- a row named by its post, where it is; the selected
+        // one is the keyboard's (HIG 01:A3).
+        // --- a11y images --- the unread dot's meaning starts the name (A8).
+        crate::a11y::row_with_state(
+            super::ax_post("stream.post", &key),
+            vm::post_title(r),
+            crate::ax_marks::read_state(unread, edited, tombstone),
+            selected,
+        )
+        .in_set(ix, count)
+        .keyboard_cursor(selected)
+        .relative()
+        .w_full()
+        .px(px(28.))
+        .py(px(14.))
+        .rule_b(&p)
+        // --- themes --- the divider band along the post's foot.
+        .children(
+            crate::ornament::divider(&self.theme)
+                .map(|band| div().absolute().bottom_0().left_0().w_full().child(band)),
+        )
+        .when(selected, |d| d.bg(p.sel))
+        // --- themes --- the selected post takes the theme's row shape.
+        .map(|d| crate::ornament::page_row(&self.theme, d, selected))
+        .when(opened && !selected, |d| d.bg(p.sel.opacity(0.5)))
+        // --- tray --- picked up, it's a quote to drop in a post.
+        .when_some(self.row_quote_drag(r, vm::post_title(r)), |d, q| {
+            crate::app::tray::draggable(d, q)
+        })
+        .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
+            this.stream_post_click(k_click.clone(), post_click_of(ev), window, cx)
+        }))
+        // A screen reader's press selects the post, as a click does.
+        .map(|d| {
+            let k = key.clone();
+            super::on_ax(
+                d,
+                gpui_kit::accesskit::Action::Click,
+                cx,
+                move |this, window, cx| {
+                    this.stream_post_click(k.clone(), stream_vm::PostClick::Select, window, cx)
+                },
             )
-            .when(selected, |d| d.bg(p.sel))
-            // --- themes --- the selected post takes the theme's row shape.
-            .map(|d| crate::ornament::page_row(&self.theme, d, selected))
-            .when(opened && !selected, |d| d.bg(p.sel.opacity(0.5)))
-            // --- tray --- picked up, it's a quote to drop in a post.
-            .when_some(self.row_quote_drag(r, vm::post_title(r)), |d, q| {
-                crate::app::tray::draggable(d, q)
-            })
-            .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
-                this.stream_post_click(k_click.clone(), post_click_of(ev), window, cx)
-            }))
-            .when(unread, |d| {
-                // Unread: a small dot, never a count (the theme's
-                // `marker.new` when it has one).
-                d.child(
-                    div()
-                        .absolute()
-                        .left(px(10.))
-                        .top(px(15.))
-                        .w(px(10.))
-                        .h(px(16.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .text_size(px(12.))
-                        .child(self.unread_marker(p.accent)),
-                )
-            })
-            .child(
+        })
+        .when(unread, |d| {
+            // Unread: a small dot, never a count (the theme's
+            // `marker.new` when it has one).
+            d.child(
                 div()
-                    .max_w(px(680.))
+                    .absolute()
+                    .left(px(10.))
+                    .top(px(15.))
+                    .w(px(10.))
+                    .h(px(16.))
                     .flex()
-                    .flex_col()
-                    .gap(px(6.))
-                    .child(meta)
-                    .children(self.render_stream_copies(r)) // --- syndication ---
-                    .children(self.render_in_response(r, false, cx)) // --- in response to ---
-                    .children(lineage)
-                    // --- background --- a revised post's "V3: …" first.
-                    .children(self.render_change_lead(r, cx))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(8.))
-                            .font_family(body_font.clone())
-                            .text_size(px(text_px))
-                            .line_height(relative(1.5))
-                            .text_color(p.ink)
-                            .children(body),
-                    )
-                    // --- background --- "+N parts", folded (studio 0.64).
-                    .children(self.render_burst_parts(r, false, cx))
-                    .when(selected, |d| d.child(self.render_stream_actions(r, cx))),
+                    .items_center()
+                    .justify_center()
+                    .text_size(px(12.))
+                    .child(self.read_marker(p.accent, edited)),
             )
-            .into_any_element()
+        })
+        .child(
+            div()
+                .max_w(px(680.))
+                .flex()
+                .flex_col()
+                .gap(px(6.))
+                .child(meta)
+                .children(self.render_stream_copies(r)) // --- syndication ---
+                .children(self.render_in_response(r, false, cx)) // --- in response to ---
+                .children(lineage)
+                // --- background --- a revised post's "V3: …" first.
+                .children(self.render_change_lead(r, cx))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.))
+                        .font_family(body_font.clone())
+                        .text_size(px(text_px))
+                        .line_height(relative(1.5))
+                        .text_color(p.ink)
+                        .children(body),
+                )
+                // --- background --- "+N parts", folded (studio 0.64).
+                .children(self.render_burst_parts(r, false, cx))
+                .when(selected, |d| d.child(self.render_stream_actions(r, cx))),
+        )
+        .into_any_element()
     }
 
     /// "↳ stub of …" / "⑂ forked from …" under the byline.
@@ -896,6 +934,7 @@ impl MainView {
             return None;
         }
         let p = self.palette.on_page();
+        let key = vm::key(r);
         Some(
             div()
                 .flex()
@@ -906,52 +945,58 @@ impl MainView {
                 .text_color(p.muted)
                 .children(parts.into_iter().map(|l| {
                     let url = l.url.clone();
-                    // The name opens the profile; the rest, the post itself.
-                    let post =
-                        |el: Stateful<Div>, target: Option<(String, String, Option<u32>)>| {
-                            el.when_some(target, |d, (o, i, v)| {
-                                d.cursor_pointer()
-                                    .hover(|s| s.text_color(p.accent_text()))
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        cx.stop_propagation();
-                                        this.open_original(o.clone(), i.clone(), v, window, cx)
-                                    }))
-                            })
-                        };
-                    div()
-                        .flex()
-                        .gap(px(4.))
-                        .child(
-                            post(
-                                div().id(SharedString::from(format!("{}-lead", l.id))),
-                                l.target.clone(),
-                            )
-                            .child(l.lead),
-                        )
-                        .child(
-                            div()
-                                .id(l.id)
+                    // --- a11y --- (HIG 01:A6) the lead and the rest open
+                    // the post when there's one to open, as links; the
+                    // name opens the profile.
+                    let part = |which: &str, text: SharedString| -> AnyElement {
+                        let id = crate::a11y::keyed(
+                            "stream.lineage",
+                            format_args!("{}-{}-{}-{which}", key.0, key.1, l.id),
+                        );
+                        match l.target.clone() {
+                            Some((o, i, v)) => crate::a11y::link(id, text.clone())
+                                .when(which == "rest", |d| d.ml(px(-4.)))
                                 .cursor_pointer()
-                                .text_color(p.ink)
-                                .border_b_1()
-                                .border_dashed()
-                                .border_color(p.muted.opacity(0.6))
                                 .hover(|s| s.text_color(p.accent_text()))
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     cx.stop_propagation();
-                                    this.open_profile(url.clone(), window, cx)
+                                    this.open_original(o.clone(), i.clone(), v, window, cx)
                                 }))
-                                .child(l.name),
+                                .child(text)
+                                .into_any_element(),
+                            None => div()
+                                .when(which == "rest", |d| d.ml(px(-4.)))
+                                .child(text)
+                                .into_any_element(),
+                        }
+                    };
+                    div()
+                        .flex()
+                        .gap(px(4.))
+                        .child(part("lead", l.lead.into()))
+                        .child(
+                            crate::a11y::link(
+                                crate::a11y::keyed(
+                                    "stream.lineage",
+                                    format_args!("{}-{}-{}", key.0, key.1, l.id),
+                                ),
+                                l.name.clone(),
+                            )
+                            .aria_description("Profile")
+                            .cursor_pointer()
+                            .text_color(p.ink)
+                            .border_b_1()
+                            .border_dashed()
+                            .border_color(p.muted.opacity(0.6))
+                            .hover(|s| s.text_color(p.accent_text()))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                cx.stop_propagation();
+                                this.open_profile(url.clone(), window, cx)
+                            }))
+                            .child(l.name.clone()),
                         )
                         .when(!l.rest.is_empty(), |d| {
-                            d.child(
-                                post(
-                                    div().id(SharedString::from(format!("{}-rest", l.id))),
-                                    l.target.clone(),
-                                )
-                                .ml(px(-4.))
-                                .child(l.rest),
-                            )
+                            d.child(part("rest", l.rest.clone().into()))
                         })
                 }))
                 .into_any_element(),
@@ -966,7 +1011,8 @@ impl MainView {
         let k_more = key.clone();
         let (shown, _) = vm::split_chips(self.stream_chips(r));
         let mut row: Vec<AnyElement> = vec![
-            self.chip("stream-act-open", crate::keymap::hint("Read more ⏎"))
+            crate::a11y::button("stream.act-open", "Read more")
+                .map(|d| self.chip_on(d, crate::keymap::hint("Read more ⏎")))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
                     this.stream_read_more(k_more.clone(), window, cx)
@@ -980,7 +1026,8 @@ impl MainView {
                 let tip = chip.tip.clone();
                 let k = key.clone();
                 row.push(
-                    self.chip(format!("stream-act-{id}"), chip.label)
+                    crate::a11y::button(format!("stream.act-{id}"), chip.label.clone())
+                        .map(|d| self.chip_on(d, chip.label))
                         .debug_selector(move || format!("stream-act-{id}")) // --- notes ---
                         .tooltip(move |_, cx| cx.new(|_| super::Tip(tip.clone())).into())
                         .on_click(cx.listener(move |this, _, window, cx| {
@@ -992,7 +1039,8 @@ impl MainView {
             }
             let k_menu = key.clone();
             row.push(
-                self.chip("stream-act-more", "⋯ More")
+                crate::a11y::button("stream.act-more", "More")
+                    .map(|d| self.chip_on(d, "⋯ More"))
                     .debug_selector(|| "stream-act-more".into())
                     .tooltip(|_, cx| {
                         cx.new(|_| {
@@ -1025,8 +1073,12 @@ impl MainView {
         let t = |id: &'static str, glyph: &'static str, want: i8| {
             let k = key.clone();
             let on = thumb == Some(want);
-            div()
-                .id(id)
+            let name = if want == 1 {
+                "Thumbs up"
+            } else {
+                "Thumbs down"
+            };
+            crate::a11y::toggle(id, name, on)
                 .px(px(6.))
                 .py(px(1.))
                 .rounded_full()
@@ -1053,8 +1105,8 @@ impl MainView {
                 .flex_none()
                 .flex()
                 .gap(px(6.))
-                .child(t("stream-thumb-up", "👍", 1))
-                .child(t("stream-thumb-down", "👎", -1))
+                .child(t("stream.thumb-up", "👍", 1))
+                .child(t("stream.thumb-down", "👎", -1))
         });
         div()
             .id("stream-actions")
@@ -1441,7 +1493,7 @@ impl MainView {
                         // Windows) keep it a link.
                         Some(Target::Url(u)) => {
                             let m = window.modifiers();
-                            let modified = crate::keymap::secondary_held(&m) || m.alt;
+                            let modified = crate::keymap::secondary_held(&m, cx) || m.alt;
                             this.browse_link(u, modified, false, window, cx)
                         }
                         Some(Target::Post(o, id)) => this.open_original(o, id, None, window, cx),
@@ -1521,51 +1573,55 @@ impl MainView {
             .unwrap_or_else(|| vm::host(&origin));
         let prof = origin.clone();
         let (q_origin, q_id) = (origin.clone(), id.to_string());
-        div()
-            .id(("stream-quote", box_id))
-            .flex()
-            .flex_col()
-            .gap(px(6.))
-            .text_size(px((self.prefs.font_size * 15.0 / 19.0).round()))
-            .cursor_pointer()
-            // --- quote targets --- the quoted text opens the original (at
-            // the quoted version); the footer's name, the profile.
-            .on_click(cx.listener(move |this, _, window, cx| {
-                cx.stop_propagation();
-                this.open_original(q_origin.clone(), q_id.clone(), version, window, cx);
-            }))
-            // --- hover cards --- what it quotes, before the click.
-            .tooltip(self.hover_card_tip(self.stream_card(post, id, true)))
-            .tooltip_show_delay(crate::app::hover_card::DELAY)
-            .children(quoted)
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(4.))
-                    .font_family(self.chrome())
-                    .text_size(px(11.))
-                    .text_color(p.muted)
-                    .child("quoted from")
-                    .child(
-                        div()
-                            .id(("stream-quote-origin", box_id))
-                            .text_color(p.ink)
-                            .border_b_1()
-                            .border_dashed()
-                            .border_color(p.muted.opacity(0.6))
-                            .hover(|s| s.text_color(p.accent_text()))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                cx.stop_propagation();
-                                this.open_profile(prof.clone(), window, cx)
-                            }))
-                            .child(name),
-                    )
-                    .when_some(version, |d, v| d.child(format!("· v{v}")))
-                    .child("· open original"),
-            )
-            // --- themes --- the frame (the classic box when unset).
-            .map(|d| crate::ornament::quote_frame(&self.theme, d))
+        // --- a11y --- the box opens the original; the name, the profile.
+        crate::a11y::link(
+            crate::a11y::keyed("stream.quote", format_args!("{origin}{id}")),
+            format!("Quoted from {name}"),
+        )
+        .aria_description("Open the original")
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .text_size(px((self.prefs.font_size * 15.0 / 19.0).round().max(10.)))
+        .cursor_pointer()
+        // --- quote targets --- the quoted text opens the original (at
+        // the quoted version); the footer's name, the profile.
+        .on_click(cx.listener(move |this, _, window, cx| {
+            cx.stop_propagation();
+            this.open_original(q_origin.clone(), q_id.clone(), version, window, cx);
+        }))
+        // --- hover cards --- what it quotes, before the click.
+        .tooltip(self.hover_card_tip(self.stream_card(post, id, true)))
+        .tooltip_show_delay(crate::app::hover_card::DELAY)
+        .children(quoted)
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .gap(px(4.))
+                .font_family(self.chrome())
+                .text_size(px(11.))
+                .text_color(p.muted)
+                .child("quoted from")
+                .child(
+                    crate::a11y::link(("stream.quote-origin", box_id), name.clone())
+                        .aria_description("Profile")
+                        .text_color(p.ink)
+                        .border_b_1()
+                        .border_dashed()
+                        .border_color(p.muted.opacity(0.6))
+                        .hover(|s| s.text_color(p.accent_text()))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            cx.stop_propagation();
+                            this.open_profile(prof.clone(), window, cx)
+                        }))
+                        .child(name),
+                )
+                .when_some(version, |d, v| d.child(format!("· v{v}")))
+                .child("· open original"),
+        )
+        // --- themes --- the frame (the classic box when unset).
+        .map(|d| crate::ornament::quote_frame(&self.theme, d))
     }
 }
 

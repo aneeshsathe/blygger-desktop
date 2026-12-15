@@ -73,6 +73,23 @@ impl crate::app::sheet::SheetView for ContactsSheet {
     ) -> crate::app::sheet::Shown {
         v.render_contacts_sheet(self, cx).into()
     }
+
+    fn title(&self) -> Option<SharedString> {
+        Some(self.heading().into())
+    }
+}
+
+impl ContactsSheet {
+    /// The sheet's heading, which is its dialog's title: the offer's, the
+    /// form's, or the book's.
+    pub(crate) fn heading(&self) -> String {
+        match (&self.offer, &self.form) {
+            (Some(o), _) => o.heading.clone(),
+            (None, Some(f)) if f.editing.is_some() => "Edit contact".into(),
+            (None, Some(_)) => "Add a contact".into(),
+            (None, None) => "Contacts".into(),
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -161,8 +178,12 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let search = cx
-            .new(|cx| InputState::new(window, cx).placeholder("Search by handle, name or address"));
+        let search = cx.new(|cx| {
+            let mut s =
+                InputState::new(window, cx).placeholder("Search by handle, name or address");
+            crate::a11y::text_field(&mut s, "contacts.search", "Search contacts");
+            s
+        });
         let sub = cx.subscribe_in(&search, window, |this, _, ev, window, cx| match ev {
             InputEvent::Change => {
                 if let Some(s) = this.sheet.get_mut::<ContactsSheet>() {
@@ -243,24 +264,40 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Form {
-        let mut field =
-            |ph: &'static str, value: String, window: &mut Window, cx: &mut Context<Self>| {
-                let e = cx.new(|cx| {
-                    let mut s = InputState::new(window, cx).placeholder(ph);
-                    s.set_value(value, window, cx);
-                    s
-                });
-                let sub = cx.subscribe_in(&e, window, |this, _, ev, window, cx| {
-                    if let InputEvent::PressEnter { .. } = ev {
-                        this.save_contact(window, cx);
-                    }
-                });
-                self._subs.push(sub);
-                e
-            };
-        let handle = field("lin", input.handle, window, cx);
-        let name = field("Lin Okafor", input.name, window, cx);
-        let url = field("https://", input.url, window, cx);
+        let mut field = |ph: &'static str,
+                         (id, label): (&'static str, &'static str),
+                         value: String,
+                         window: &mut Window,
+                         cx: &mut Context<Self>| {
+            let e = cx.new(|cx| {
+                let mut s = InputState::new(window, cx).placeholder(ph);
+                s.set_value(value, window, cx);
+                crate::a11y::text_field(&mut s, id, label);
+                s
+            });
+            let sub = cx.subscribe_in(&e, window, |this, _, ev, window, cx| {
+                if let InputEvent::PressEnter { .. } = ev {
+                    this.save_contact(window, cx);
+                }
+            });
+            self._subs.push(sub);
+            e
+        };
+        let handle = field(
+            "lin",
+            ("contacts.handle", "Handle"),
+            input.handle,
+            window,
+            cx,
+        );
+        let name = field(
+            "Lin Okafor",
+            ("contacts.name", "Display name"),
+            input.name,
+            window,
+            cx,
+        );
+        let url = field("https://", ("contacts.url", "URL"), input.url, window, cx);
         Form {
             editing,
             handle,

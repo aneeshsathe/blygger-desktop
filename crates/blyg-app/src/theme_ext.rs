@@ -3,7 +3,8 @@
 //! a theme. `theme.rs` owns the palette itself; these helpers derive what
 //! the chrome needs from it, so that every theme (a dark selected row, a
 //! laterite status bar, a pale accent) still gives text that reads:
-//! at least 4.5:1 for text and 3:1 for secondary marks.
+//! at least 4.5:1 for all small text, secondary labels and placeholders
+//! included, and 3:1 for marks that aren't text (icons, field edges).
 
 use gpui_kit::base::input::InputEditorStyle;
 use gpui_kit::{BoxShadow, Hsla, Styled, black, point, px, white};
@@ -12,7 +13,8 @@ use crate::theme::{Palette, Theme, contrast, mix};
 
 /// Body text.
 pub const TEXT: f32 = 4.5;
-/// Secondary labels, icons and component edges that carry meaning.
+/// Marks that aren't text but carry meaning: icons and component edges.
+/// (Secondary labels are text, and take [`TEXT`].)
 pub const MARK: f32 = 3.0;
 
 /// `fg` if it reads on `bg` at `min`; otherwise `fg` moved toward black or
@@ -50,27 +52,70 @@ fn tint(bg: Hsla, ink: Hsla, min: f32) -> Hsla {
 impl Palette {
     /// The accent as text on the page (links, a chosen chip).
     pub fn accent_text(&self) -> Hsla {
-        readable(self.accent, self.bg, TEXT)
+        readable(self.accent, self.bg, self.text_min())
+    }
+
+    /// `fg` as text on any ground of the page it may sit on: the page, a
+    /// panel, a selected list row, and a menu's hovered and chosen rows.
+    /// Made to read on the hardest of them first; on a theme whose grounds
+    /// are all light (or all dark) that one move satisfies the rest.
+    pub fn text_on_page(&self, fg: Hsla) -> Hsla {
+        let mut grounds = [
+            self.bg,
+            self.panel(),
+            self.page_sel(),
+            self.hover(),
+            self.pick(),
+        ];
+        grounds.sort_by(|a, b| contrast(fg, *a).total_cmp(&contrast(fg, *b)));
+        grounds
+            .iter()
+            .fold(fg, |c, g| readable(c, *g, self.text_min()))
     }
 
     /// Error text on the page.
     pub fn over_text(&self) -> Hsla {
-        readable(self.over, self.bg, TEXT)
+        self.text_on_page(self.over)
     }
 
     /// Warning text on the page (`warn` is a pale amber in light themes).
     pub fn warn_text(&self) -> Hsla {
-        readable(self.warn, self.bg, TEXT)
+        self.text_on_page(self.warn)
+    }
+
+    /// "Waiting" text on the page (`amber` is the sync dot's colour, 2:1 on
+    /// Paper's page).
+    pub fn amber_text(&self) -> Hsla {
+        self.text_on_page(self.amber)
     }
 
     /// Success text on the page.
     pub fn green_text(&self) -> Hsla {
-        readable(self.green, self.bg, TEXT)
+        self.text_on_page(self.green)
+    }
+
+    /// The focused row in the sidebar's Sources list, for a theme without
+    /// a `row.selected` ornament: a wash of the accent on the ground, with
+    /// the ground's own text on it.
+    pub fn focus_wash(&self) -> Hsla {
+        let wash = mix(
+            self.bg,
+            Hsla {
+                a: 1.0,
+                ..self.accent
+            },
+            0.12,
+        );
+        if self.increased {
+            crate::theme::ground_for(wash, crate::theme::IC_TEXT + 0.5)
+        } else {
+            wash
+        }
     }
 
     /// `fg` as text on the status bar's ground.
     pub fn on_status_text(&self, fg: Hsla) -> Hsla {
-        readable(fg, self.status, TEXT)
+        readable(fg, self.status, self.text_min())
     }
 
     /// The chosen row in a menu, popup or palette on the page. The theme's
@@ -79,7 +124,7 @@ impl Palette {
     pub fn pick(&self) -> Hsla {
         // Measured against the raised ground too, so it shows in a popover.
         let raised = self.raised();
-        if contrast(self.ink, self.sel) >= TEXT
+        if contrast(self.ink, self.sel) >= self.text_min()
             && contrast(self.sel, self.bg) >= 1.08
             && contrast(self.sel, raised) >= 1.08
         {
@@ -123,7 +168,42 @@ impl Palette {
     /// The veil behind a modal card: always a darkening (a light veil
     /// over a dark theme washes it out).
     pub fn scrim(&self) -> Hsla {
-        black().opacity(if self.dark { 0.45 } else { 0.14 })
+        self.veil(black().opacity(if self.dark { 0.45 } else { 0.14 }))
+    }
+
+    /// A veil of `c` over the window behind a modal card or sheet. It
+    /// stays a translucent dim under Reduce Transparency: no text sits on
+    /// it and it is no material, and laid solid it hid the whole app behind
+    /// every modal (HIG plan 03:M-E). Every veil goes through here, so the
+    /// translucency scan can tell a veil from a ground.
+    pub fn veil(&self, c: Hsla) -> Hsla {
+        c
+    }
+
+    /// A sheet's, a card's and the capture panel's ground: the page,
+    /// opaque under Reduce Transparency (a theme of the user's own may
+    /// give its page an alpha).
+    pub fn sheet_ground(&self) -> Hsla {
+        crate::a11y_display::surface(self.bg, self.bg)
+    }
+
+    /// A menu's or popover's ground ([`Palette::raised`]), opaque under
+    /// Reduce Transparency.
+    pub fn popover_ground(&self) -> Hsla {
+        crate::a11y_display::surface(self.raised(), self.bg)
+    }
+
+    /// A toast's ground, opaque under Reduce Transparency.
+    pub fn toast_ground(&self) -> Hsla {
+        crate::a11y_display::surface(self.toast, self.bg)
+    }
+
+    /// A toolbar button's hover on this bar palette (`on_bar`): a wash of
+    /// the ink, laid solid on the bar under Reduce Transparency. (The bar,
+    /// not `bg`: where page text reads on the bar, `on_bar` keeps the
+    /// page's `bg`.)
+    pub fn bar_hover(&self) -> Hsla {
+        crate::a11y_display::surface(self.ink.opacity(0.1), self.bar)
     }
 
     /// The text caret: the accent when it shows on the page, else ink.
@@ -135,9 +215,9 @@ impl Palette {
         }
     }
 
-    /// Placeholder text in a field (a secondary label, 3:1 or better).
+    /// Placeholder text in a field: text, so 4.5:1 like any other.
     pub fn placeholder(&self) -> Hsla {
-        readable(self.muted, self.bg, MARK)
+        readable(self.muted, self.bg, self.text_min())
     }
 
     /// How a single-line field on the page draws (transparent: the field
@@ -156,7 +236,8 @@ impl Palette {
 
     /// A tooltip's ground and text: the theme's toast colours.
     pub fn tip(&self) -> (Hsla, Hsla) {
-        (self.toast, readable(self.toast_ink, self.toast, TEXT))
+        let ground = self.toast_ground();
+        (ground, readable(self.toast_ink, ground, self.text_min()))
     }
 }
 
@@ -168,7 +249,7 @@ pub fn sheet<E: Styled>(e: E, t: &Theme) -> E {
     // The edge and the drop shadow go together: a double rule is drawn as
     // rings in the same shadow list, so a later `.shadow()` would erase it.
     crate::ornament::border_with_shadow(
-        e.bg(p.bg).text_color(p.ink),
+        e.bg(p.sheet_ground()).text_color(p.ink),
         t.sheet_border,
         p.edge(),
         p.bg,
@@ -219,7 +300,7 @@ pub fn more_below(scroll: &gpui_kit::ScrollHandle, p: &Palette) -> Option<gpui_k
 pub fn card<E: Styled>(e: E, t: &Theme) -> E {
     let p = &t.palette;
     crate::ornament::border_with_shadow(
-        e.bg(p.bg).text_color(p.ink),
+        e.bg(p.sheet_ground()).text_color(p.ink),
         t.sheet_border,
         p.edge(),
         p.bg,
@@ -238,7 +319,7 @@ pub fn card<E: Styled>(e: E, t: &Theme) -> E {
 /// theme's radius and a shadow that falls below.
 pub fn popover<E: Styled>(e: E, t: &Theme) -> E {
     let p = &t.palette;
-    e.bg(p.raised())
+    e.bg(p.popover_ground())
         .text_color(p.ink)
         .border_1()
         .border_color(p.edge())
@@ -250,6 +331,12 @@ pub fn popover<E: Styled>(e: E, t: &Theme) -> E {
             spread_radius: px(-6.),
             inset: false,
         }])
+}
+
+/// What follows the pointer while a row, a quote or a stop is dragged: a
+/// dark pill, opaque under Reduce Transparency.
+pub fn drag_chip_ground() -> Hsla {
+    crate::a11y_display::surface(black().opacity(0.78), black())
 }
 
 /// A chip (a choice, a small button): `chip.radius`, `chip.border`, and
@@ -285,8 +372,8 @@ mod tests {
     use crate::theme::builtins;
 
     /// Every chrome pair these helpers hand out reads in every built-in:
-    /// text 4.5:1, secondary marks 3:1, and hover / chosen grounds that
-    /// show against the page.
+    /// text 4.5:1 (secondary labels too), the caret 3:1, and hover / chosen
+    /// grounds that show against the page.
     #[test]
     fn chrome_pairs_read_in_every_builtin() {
         let t = builtins();
@@ -303,11 +390,11 @@ mod tests {
             need("error text", p.over_text(), p.bg, TEXT);
             need("warning text", p.warn_text(), p.bg, TEXT);
             need("success text", p.green_text(), p.bg, TEXT);
-            need("muted on page", p.muted, p.bg, MARK);
-            need("placeholder", p.placeholder(), p.bg, MARK);
+            need("muted on page", p.muted, p.bg, TEXT);
+            need("placeholder", p.placeholder(), p.bg, TEXT);
             need("caret", p.caret(), p.bg, MARK);
             need("ink on chosen row", p.ink, p.pick(), TEXT);
-            need("muted on chosen row", p.muted, p.pick(), MARK);
+            need("muted on chosen row", p.muted, p.pick(), TEXT);
             need("ink on hover", p.ink, p.hover(), TEXT);
             need("chosen row shows", p.pick(), p.bg, 1.08);
             need("chosen row shows in a popover", p.pick(), p.raised(), 1.08);
@@ -315,13 +402,13 @@ mod tests {
             need("hover shows in a popover", p.hover(), p.raised(), 1.05);
             need("edge shows", p.edge(), p.bg, 1.5);
             need("ink on popover", p.ink, p.raised(), TEXT);
-            need("muted on popover", p.muted, p.raised(), MARK);
+            need("muted on popover", p.muted, p.raised(), TEXT);
             need("ink on panel", p.ink, p.panel(), TEXT);
             let (tip, tip_ink) = p.tip();
             need("tooltip", tip_ink, tip, TEXT);
             need("toast", p.toast_ink, p.toast, TEXT);
             let st = p.on_status();
-            need("status text", st.muted, p.status, MARK);
+            need("status text", st.muted, p.status, TEXT);
             need("status error", p.on_status_text(p.over), p.status, TEXT);
             need("status warning", p.on_status_text(p.warn), p.status, TEXT);
             need("status link", p.on_status_text(p.accent), p.status, TEXT);

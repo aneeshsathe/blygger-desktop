@@ -5,7 +5,7 @@
 //! its author styled it, in the browser pane's chrome docked in the reading
 //! pane: the pane's place in the layout (the list or stream beside it), its
 //! size, moving and resizing with the splits. Along its top is the browser
-//! pane's chrome (`browser::chrome_bar` / `chrome_button` /
+//! pane's chrome (`browser::chrome_bar_style` / `chrome_style` /
 //! `chrome_address`: "Burrow reader | Author's site", ←, →, ↻ / ✕, the
 //! address, 🛡 and ↗), then the page down to the post's action row. The
 //! post's header, notes and responses are Burrow reader's; the page has its
@@ -677,7 +677,7 @@ impl MainView {
     /// along its top, then the web view to the action row, sized to the
     /// pane and moving with the layout's splits.
     pub(crate) fn render_site_pane(&self, o: &super::Opened, cx: &mut Context<Self>) -> AnyElement {
-        use crate::app::browser::{chrome_address, chrome_bar, chrome_button};
+        use crate::app::browser::{chrome_address, chrome_bar_style, chrome_style};
         let p = self.palette.on_page();
         let pg = &self.reading.site.page;
         let has_page = crate::app::browser::is_web_url(&pg.url);
@@ -686,7 +686,18 @@ impl MainView {
         let placed = self.reading.site.placed.clone();
         // The stream's side pane has its ✕ esc in the top right corner.
         let stream = self.reading.mode == super::stream_vm::ReadMode::Stream;
-        let chrome = chrome_bar(&p, "site-chrome", pg)
+        // A chrome button named in words (its glyph names nothing): `sel`
+        // for the tests, `id` for a screen reader (HIG 01:A6).
+        let button = |sel: &'static str,
+                      id: &'static str,
+                      name: &'static str,
+                      label: &'static str,
+                      enabled: bool,
+                      tip: &'static str| {
+            crate::a11y::button(id, name).map(|d| chrome_style(d, &p, sel, label, enabled, tip))
+        };
+        let chrome = crate::a11y::toolbar("site-view.chrome", "The post's page")
+            .map(|d| chrome_bar_style(d, &p, pg))
             .when(stream, |d| d.pr(px(64.)))
             // Clicks on the chrome take the keyboard back from the page.
             .on_mouse_down(
@@ -700,17 +711,32 @@ impl MainView {
                     .map(|t| div().flex_none().mr(px(6.)).child(t)),
             )
             .child(
-                chrome_button(&p, "site-back", "←", pg.can_back, "Back")
-                    .on_click(cx.listener(|this, _, _, cx| this.site_nav(Nav::Back, cx))),
+                button(
+                    "site-back",
+                    "site-view.back",
+                    "Back",
+                    "←",
+                    pg.can_back,
+                    "Back",
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.site_nav(Nav::Back, cx))),
             )
             .child(
-                chrome_button(&p, "site-forward", "→", pg.can_forward, "Forward")
-                    .on_click(cx.listener(|this, _, _, cx| this.site_nav(Nav::Forward, cx))),
+                button(
+                    "site-forward",
+                    "site-view.forward",
+                    "Forward",
+                    "→",
+                    pg.can_forward,
+                    "Forward",
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.site_nav(Nav::Forward, cx))),
             )
             .child(
-                chrome_button(
-                    &p,
+                button(
                     "site-reload",
+                    "site-view.reload",
+                    if pg.loading { "Stop" } else { "Reload" },
                     if pg.loading { "✕" } else { "↻" },
                     has_page,
                     if pg.loading { "Stop" } else { "Reload" },
@@ -729,28 +755,33 @@ impl MainView {
             }))
             .child(div().w(px(4.)))
             .child(
-                chrome_button(
-                    &p,
-                    "site-shield",
-                    if shield_on { "🛡 On" } else { "🛡 Off" },
-                    has_page && blocking,
-                    if blocking {
-                        "Content blocking for this site (the browser pane's shields)"
-                    } else {
-                        "Content blocking isn't on Windows yet"
-                    },
-                )
-                .when(!shield_on, |d| d.text_color(p.muted))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    if crate::app::browser::blocking_available() {
-                        this.site_toggle_shield(cx);
-                    }
-                })),
+                crate::a11y::toggle("site-view.shield", "Content blocking", shield_on)
+                    .map(|d| {
+                        chrome_style(
+                            d,
+                            &p,
+                            "site-shield",
+                            if shield_on { "🛡 On" } else { "🛡 Off" },
+                            has_page && blocking,
+                            if blocking {
+                                "Content blocking for this site (the browser pane's shields)"
+                            } else {
+                                "Content blocking isn't on Windows yet"
+                            },
+                        )
+                    })
+                    .when(!shield_on, |d| d.text_color(p.muted))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if crate::app::browser::blocking_available() {
+                            this.site_toggle_shield(cx);
+                        }
+                    })),
             )
             .child(
-                chrome_button(
-                    &p,
+                button(
                     "site-open-browser",
+                    "site-view.open-browser",
+                    "Open in default browser",
                     "↗",
                     has_page,
                     "Open in default browser",
@@ -813,9 +844,9 @@ impl MainView {
         }
         page_url(&o.item)?;
         let on = matches!(shows, Shows::Site(_)) && embeddable();
+        // --- a11y --- a pair of radios, the one shown on.
         let seg = |id: &'static str, label: &'static str, active: bool| {
-            div()
-                .id(id)
+            crate::a11y::radio(SharedString::from(format!("reading.{id}")), label, active)
                 .debug_selector(move || id.into())
                 .px(px(7.))
                 .py(px(1.))
@@ -826,7 +857,7 @@ impl MainView {
                 .child(label)
         };
         Some(
-            div()
+            crate::a11y::radio_group("reading.site-shows", "Show the post in")
                 .flex()
                 .items_center()
                 .gap(px(2.))

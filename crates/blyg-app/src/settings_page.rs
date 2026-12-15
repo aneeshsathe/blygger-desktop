@@ -105,6 +105,16 @@ pub(crate) fn chips() -> Div {
     div().flex().flex_wrap().items_center().gap(px(6.))
 }
 
+/// [`chips`] that are one choice (HIG 01:A6): a radio group named for what
+/// it chooses, its chips `a11y::radio`s.
+pub(crate) fn radios(id: &'static str, label: &'static str) -> Stateful<Div> {
+    crate::a11y::radio_group(id, label)
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap(px(6.))
+}
+
 impl MainView {
     /// `BLYGGER_DEMO=settings-full` (fake mode, screenshots): Settings open,
     /// with the blyg's changelog choices shown as a studio 0.58 has them.
@@ -253,8 +263,7 @@ impl MainView {
                     .child("toggle"),
             )
             .child(
-                div()
-                    .id("settings-close")
+                crate::a11y::button("settings.close", "Close Settings")
                     .debug_selector(|| "settings-close".into())
                     .flex_none()
                     .flex()
@@ -267,8 +276,7 @@ impl MainView {
                     .child("close")
                     .on_click(cx.listener(|this, _, window, cx| this.close_sheet(window, cx))),
             );
-        div()
-            .id("settings-page")
+        crate::a11y::dialog("settings.dialog", "Settings")
             .debug_selector(|| "settings-page".into())
             .occlude()
             .absolute()
@@ -342,11 +350,10 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> Div {
         let p = self.palette;
+        // The look of a chip the caller made (`a11y::radio`, `button`).
         let chip =
-            |id: SharedString, label: SharedString, on: bool, family: Option<&'static str>| {
-                div()
-                    .id(id)
-                    .px(px(10.))
+            |d: Stateful<Div>, label: SharedString, on: bool, family: Option<&'static str>| {
+                d.px(px(10.))
                     .py(px(3.))
                     .map(|d| crate::theme_ext::chip(d, &self.theme, on))
                     .cursor_pointer()
@@ -359,12 +366,13 @@ impl MainView {
         let appearance = self.render_appearance(cx);
         let layouts = LayoutPref::ALL.iter().map(|l| {
             let l = *l;
-            chip(
-                format!("ly{}", l.value()).into(),
-                l.label().into(),
-                self.prefs.layout == l,
-                None,
+            let on = self.prefs.layout == l;
+            crate::a11y::radio(
+                ElementId::Name(format!("settings.layout-{}", l.value()).into()),
+                l.label(),
+                on,
             )
+            .map(|d| chip(d, l.label().into(), on, None))
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.prefs.layout = l;
                 this.apply_prefs(window, cx);
@@ -377,7 +385,11 @@ impl MainView {
             .flex_col()
             // --- preview --- the fonts, size and theme, with the specimen.
             .child(appearance)
-            .child(row(&p, "LAYOUT", chips().children(layouts)))
+            .child(row(
+                &p,
+                "LAYOUT",
+                radios("settings.layout", "Layout").children(layouts),
+            ))
             .child(self.render_quiet_setting(cx)) // --- quiet ---
             .child(self.render_buttons_setting(cx)) // --- buttons ---
             .child(self.render_flow_settings(cx)) // --- flow ---
@@ -433,18 +445,21 @@ impl MainView {
                     .child(
                         chips()
                             .child(
-                                chip("open-config".into(), "Open config file".into(), false, None)
+                                crate::a11y::button("settings.open-config", "Open config file")
+                                    .map(|d| chip(d, "Open config file".into(), false, None))
                                     .on_click(
                                         cx.listener(|this, _, _, cx| this.open_config_file_now(cx)),
                                     ),
                             )
                             .child(
-                                chip(
-                                    "reload-config".into(),
-                                    crate::keymap::hint("Reload  ⌘⇧,").into(),
-                                    false,
-                                    None,
+                                crate::a11y::action_button(
+                                    "settings.reload-config",
+                                    "Reload the config file",
+                                    "ReloadConfig",
                                 )
+                                .map(|d| {
+                                    chip(d, crate::keymap::hint("Reload  ⌘⇧,").into(), false, None)
+                                })
                                 .on_click(cx.listener(
                                     |this, _, window, cx| {
                                         this.reload_config(&ReloadConfig, window, cx)
@@ -515,6 +530,8 @@ impl MainView {
         for f in crate::prefs::WRITING_FONTS {
             crate::fonts::ensure(f.bundled, cx);
         }
+        // A chip that tries an option on hover and keeps it on a click: a
+        // radio named "<row>: <option>" in its row's group (HIG 01:A6).
         let pick_chip = |row: Row,
                          pick: Pick,
                          id: String,
@@ -522,13 +539,14 @@ impl MainView {
                          on: bool,
                          family: Option<&'static str>,
                          swatch: Option<AnyElement>| {
+            // Bare: its group (`radios`) says the row.
+            let name = label.clone();
             let focused = cursor
                 .as_ref()
                 .is_some_and(|(r, c)| *r == row && *c == pick);
             let sel = id.clone();
             let hover_pick = pick.clone();
-            div()
-                .id(SharedString::from(id))
+            crate::a11y::radio(ElementId::Name(format!("settings.{id}").into()), name, on)
                 .debug_selector(move || sel.clone())
                 .px(px(10.))
                 .py(px(3.))
@@ -581,9 +599,8 @@ impl MainView {
         // --- size --- ± keep a step from what's shown; ←/→ try one.
         let shown = self.prefs.font_size;
         let size_focused = matches!(cursor, Some((Row::Size, _)));
-        let step_chip = |id: &'static str, label: &'static str, to: f32| {
-            div()
-                .id(id)
+        let step_chip = |id: &'static str, name: &'static str, label: &'static str, to: f32| {
+            crate::a11y::button(ElementId::Name(format!("settings.{id}").into()), name)
                 .debug_selector(move || id.into())
                 .px(px(10.))
                 .py(px(3.))
@@ -596,7 +613,7 @@ impl MainView {
                 }))
         };
         let size = chips()
-            .child(step_chip("sz-", "−", shown - 1.))
+            .child(step_chip("sz-", "Smaller text", "−", shown - 1.))
             .child(
                 div()
                     .debug_selector(|| "sz-value".into())
@@ -609,7 +626,7 @@ impl MainView {
                     .when(shown != kept.font_size, |d| d.text_color(p.accent_text()))
                     .child(format!("{} px", shown)),
             )
-            .child(step_chip("sz+", "+", shown + 1.))
+            .child(step_chip("sz+", "Larger text", "+", shown + 1.))
             .child(
                 div()
                     .ml(px(8.))
@@ -634,18 +651,26 @@ impl MainView {
                 (true, true) => "☾ Dark · in use",
                 (true, false) => "☾ Dark",
             };
-            div()
-                .id(id)
-                .debug_selector(move || id.into())
-                .px(px(10.))
-                .py(px(3.))
-                .map(|d| crate::theme_ext::chip(d, &self.theme, dark == slot_dark))
-                .cursor_pointer()
-                .hover(|s| s.border_color(p.accent).bg(p.hover()))
-                .child(label)
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.set_theme_slot(slot_dark, window, cx)
-                }))
+            crate::a11y::radio(
+                ElementId::Name(format!("settings.{id}").into()),
+                if slot_dark {
+                    "Theme for dark mode"
+                } else {
+                    "Theme for light mode"
+                },
+                dark == slot_dark,
+            )
+            .when(now, |d| d.aria_description("in use"))
+            .debug_selector(move || id.into())
+            .px(px(10.))
+            .py(px(3.))
+            .map(|d| crate::theme_ext::chip(d, &self.theme, dark == slot_dark))
+            .cursor_pointer()
+            .hover(|s| s.border_color(p.accent).bg(p.hover()))
+            .child(label)
+            .on_click(
+                cx.listener(move |this, _, window, cx| this.set_theme_slot(slot_dark, window, cx)),
+            )
         };
         let slot_note = if dark {
             format!(
@@ -695,7 +720,7 @@ impl MainView {
             )
         };
         let groups = crate::theme::themes(cx).grouped();
-        let themes = div()
+        let themes = crate::a11y::radio_group("settings.theme", "Theme")
             .flex()
             .flex_col()
             .gap(px(6.))
@@ -736,7 +761,8 @@ impl MainView {
             .flex_col()
             .gap(px(6.))
             .child(
-                chips()
+                // The row as it was (`chips`), now the slot's radio group.
+                radios("settings.theme-slot", "Theme for")
                     .child(
                         div()
                             .w(px(52.))
@@ -771,8 +797,16 @@ impl MainView {
                     .child(specimen)
                     .child(keys),
             ))
-            .child(row(&p, "WRITING FONT", chips().children(writing)))
-            .child(row(&p, "INTERFACE FONT", chips().children(ui)))
+            .child(row(
+                &p,
+                "WRITING FONT",
+                radios("settings.writing-font", "Writing font").children(writing),
+            ))
+            .child(row(
+                &p,
+                "INTERFACE FONT",
+                radios("settings.ui-font", "Interface font").children(ui),
+            ))
             .child(row(&p, "SIZE", size))
             .child(row(&p, "THEME", theme))
             .into_any_element()
@@ -792,8 +826,8 @@ impl MainView {
         let writing = self.prefs.writing().family;
         let ui = self.prefs.ui().family;
         // The editor's size, at three quarters: a model of the window.
-        let body = (self.prefs.font_size * 0.75).round().max(9.);
-        let list = (self.prefs.list_size() * 0.8).round().max(9.);
+        let body = (self.prefs.font_size * 0.75).round().max(10.);
+        let list = (self.prefs.list_size() * 0.8).round().max(10.);
         let side = p.on_side();
         let sel = p.on_sel();
         let status = p.on_status();
@@ -845,7 +879,7 @@ impl MainView {
             .child(
                 div()
                     .font_family(chrome)
-                    .text_size(px(9.5))
+                    .text_size(px(10.))
                     .text_color(rp.muted)
                     .child(meta),
             );
@@ -904,13 +938,13 @@ impl MainView {
             t,
             div()
                 .id("spec-quote")
-                .text_size(px((body * 0.9).round()))
+                .text_size(px((body * 0.9).round().max(10.)))
                 .child("Every burrow has two doors.")
                 .child(
                     div()
                         .pt(px(2.))
                         .font_family(chrome)
-                        .text_size(px(9.5))
+                        .text_size(px(10.))
                         .text_color(p.muted)
                         .child("— rue.example.org"),
                 ),
@@ -971,7 +1005,7 @@ impl MainView {
             .border_t_1()
             .border_color(p.status_line)
             .font_family(chrome)
-            .text_size(px(9.5))
+            .text_size(px(10.))
             .text_color(status.muted)
             .child("Thread")
             .child("1,204")

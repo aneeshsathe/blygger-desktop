@@ -45,6 +45,7 @@ use gpui_kit::*;
 
 use super::sources_vm::{Smart, Source};
 use super::vm::{self, Key};
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 
 gpui_kit::actions!(
@@ -848,15 +849,25 @@ impl MainView {
             .gap(px(4.))
             .child(
                 div().flex().child(
-                    self.chip("agentic-regenerate", label)
-                        .debug_selector(|| "agentic-regenerate".into())
-                        .font_family(self.chrome())
-                        .text_size(px(11.5))
-                        .when(!busy, |d| {
-                            d.cursor_pointer()
-                                .on_click(cx.listener(|this, _, _, cx| this.agentic_regenerate(cx)))
-                        })
-                        .when(busy, |d| d.opacity(0.6)),
+                    // --- a11y --- a button with its key; busy, it says so
+                    // and does nothing.
+                    crate::a11y::button(
+                        "agentic.regenerate",
+                        if busy { REGENERATING } else { REGENERATE },
+                    )
+                    .shortcut_of("RegenerateAgentic")
+                    .ax_disabled(busy)
+                    .map(|d| self.chip_on(d, label))
+                    .debug_selector(|| "agentic-regenerate".into())
+                    .font_family(self.chrome())
+                    .text_size(px(11.5))
+                    .when(!busy, |d| d.cursor_pointer())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if !busy {
+                            this.agentic_regenerate(cx)
+                        }
+                    }))
+                    .when(busy, |d| d.opacity(0.6)),
                 ),
             )
             .when_some(
@@ -1048,56 +1059,58 @@ impl MainView {
                     .flex_wrap()
                     .child(before)
                     .child(
-                        div()
-                            .id(SharedString::from(format!(
-                                "agentic-your-post-{si}-{lead_ix}"
-                            )))
-                            .cursor_pointer()
-                            .underline()
-                            .hover(|d| d.text_color(p.accent_text()))
-                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                                cx.stop_propagation();
-                                this.agentic_open_your_post(&sid, window, cx)
-                            }))
-                            .child(YOUR_POST),
+                        crate::a11y::link(
+                            SharedString::from(format!("agentic.your-post-{si}-{lead_ix}")),
+                            YOUR_POST,
+                        )
+                        .cursor_pointer()
+                        .underline()
+                        .hover(|d| d.text_color(p.accent_text()))
+                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                            cx.stop_propagation();
+                            this.agentic_open_your_post(&sid, window, cx)
+                        }))
+                        .child(YOUR_POST),
                     )
                     .into_any_element()
             }
             None => div().child(c.byline.clone()).into_any_element(),
         };
-        let mut d = div()
-            .id(SharedString::from(format!(
-                "agentic-card-{}-{}",
-                id.0, id.1
-            )))
-            .px(px(8.))
-            .py(px(6.))
-            .rounded(px(6.))
-            .flex()
-            .flex_col()
-            .gap(px(2.))
-            .when(selected, |d| d.bg(p.sel))
-            .when(opens(&c), |d| d.cursor_pointer().hover(|d| d.bg(p.sel)))
-            .on_click(open(lead_ix))
-            .child(
-                div()
-                    .text_size(px(if brief { 12.5 } else { 13.5 } * k))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(if c.headline_generated {
-                        p.accent
-                    } else {
-                        p.ink
-                    })
-                    .when(c.headline_generated, |d| d.italic())
-                    .child(c.headline.clone()),
-            )
-            .child(
-                div()
-                    .font_family(self.chrome())
-                    .text_size(px(10.5 * k))
-                    .text_color(p.muted)
-                    .child(byline),
-            );
+        // --- a11y --- a card opens its post: a link named by its headline.
+        let mut d = crate::a11y::link(
+            crate::a11y::keyed("agentic.card", format_args!("{}-{}", id.0, id.1)),
+            c.headline.clone(),
+        )
+        // macOS doesn't say a link's selected state: words instead.
+        .when(selected, |d| d.aria_description("selected"))
+        .px(px(8.))
+        .py(px(6.))
+        .rounded(px(6.))
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .when(selected, |d| d.bg(p.sel))
+        .when(opens(&c), |d| d.cursor_pointer().hover(|d| d.bg(p.sel)))
+        .on_click(open(lead_ix))
+        .child(
+            div()
+                .text_size(px(if brief { 12.5 } else { 13.5 } * k))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(if c.headline_generated {
+                    p.accent
+                } else {
+                    p.ink
+                })
+                .when(c.headline_generated, |d| d.italic())
+                .child(c.headline.clone()),
+        )
+        .child(
+            div()
+                .font_family(self.chrome())
+                .text_size(px(10.5 * k))
+                .text_color(p.muted)
+                .child(byline),
+        );
         if let Some(s) = &c.summary {
             d = d.child(
                 div()
@@ -1136,46 +1149,44 @@ impl MainView {
         }) {
             d = d.child(
                 div().flex().pt(px(2.)).child(
-                    self.chip(
-                        format!("agentic-subscribe-{si}-{lead_ix}"),
-                        format!("Subscribe…  {}", crate::keymap::hint("⇧⌘U")),
-                    )
-                    .debug_selector(|| "agentic-subscribe".into())
-                    .font_family(self.chrome())
-                    .text_size(px(11. * k))
-                    .cursor_pointer()
-                    .on_click(cx.listener(
-                        move |this, _: &ClickEvent, window, cx| {
+                    crate::a11y::button(format!("agentic.subscribe-{si}-{lead_ix}"), "Subscribe…")
+                        .shortcut_of("SubscribeToThisBlyg")
+                        .map(|d| {
+                            self.chip_on(d, format!("Subscribe…  {}", crate::keymap::hint("⇧⌘U")))
+                        })
+                        .debug_selector(|| "agentic-subscribe".into())
+                        .font_family(self.chrome())
+                        .text_size(px(11. * k))
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                             cx.stop_propagation();
                             this.reading.agentic.select_outside(Some((si, lead_ix)));
                             this.subscribe_prefilled(origin.clone(), window, cx)
-                        },
-                    )),
+                        })),
                 ),
             );
         }
         for (i, (oi, o)) in also.iter().enumerate() {
             let oc = self.agentic_card(si, *oi, o);
             d = d.child(
-                div()
-                    .id(SharedString::from(format!(
-                        "agentic-also-{}-{}-{i}",
-                        id.0, id.1
-                    )))
-                    .pl(px(10.))
-                    .text_size(px(11.5 * k))
-                    .text_color(if oc.headline_generated {
-                        p.accent
-                    } else {
-                        p.ink
-                    })
-                    .when(opens(&oc), |d| d.cursor_pointer())
-                    .on_click(open(*oi))
-                    .child(format!(
-                        "· {}  {}",
-                        oc.headline,
-                        oc.byline.split(" · ").next().unwrap_or("")
-                    )),
+                crate::a11y::link(
+                    crate::a11y::keyed("agentic.also", format_args!("{}-{}-{i}", id.0, id.1)),
+                    oc.headline.clone(),
+                )
+                .pl(px(10.))
+                .text_size(px(11.5 * k))
+                .text_color(if oc.headline_generated {
+                    p.accent
+                } else {
+                    p.ink
+                })
+                .when(opens(&oc), |d| d.cursor_pointer())
+                .on_click(open(*oi))
+                .child(format!(
+                    "· {}  {}",
+                    oc.headline,
+                    oc.byline.split(" · ").next().unwrap_or("")
+                )),
             );
         }
         d.into_any_element()

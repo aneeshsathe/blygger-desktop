@@ -185,18 +185,39 @@ Colours are `#rgb`, `#rrggbb` or `#rrggbbaa`.
 | `color-quote-bg`, `color-quote-rule` | a quote box | `sel`, `accent` |
 | `color-toast`, `color-toast-ink` | a toast | `ink`, `bg` |
 
-When the title bar or status bar is dark, the buttons and tabs on it take
+When body text doesn't read on the title bar or status bar (a dark bar,
+or a mid-tone one like Cutaway's meadow), the buttons and tabs on it take
 their colour from `color-bar-ink` and `color-status-ink`.
 
 Sheets, menus, popups, fields and chips are drawn from the same colours, and
-Burrow adjusts them where a theme's choice wouldn't read there: an accent,
-warning or error colour used as text is darkened (or lightened) until it
-reaches 4.5:1 on its ground, status bar text and links against
-`color-status` too; a menu's chosen row uses `color-sel` only when body text
+Burrow adjusts them where a theme's choice wouldn't read there. Where any of
+these is drawn as text, Burrow darkens it (or lightens it) just enough to
+reach 4.5:1 on its ground:
+
+- the accent;
+- `color-over`, `color-warn`, `color-amber` and `color-green`, on every
+  ground of the page they can sit on (the page, a panel, a selected row, a
+  menu's hovered and chosen rows), and on `color-status` in the status bar;
+- the labels on a title or status bar that body text doesn't read on
+  (Konkan's near-black bar, Cutaway's mid-green one, Shola's laterite status
+  bar);
+- the "new" badge's accent, on its own wash.
+
+The status colours themselves stay as the theme sets them for the marks
+they colour, such as the sync dot. An active or hovered button on the title
+bar is shaded only as deeply as its label still reads. A menu's chosen row uses `color-sel` only when body text
 reads on it (a dark selected row, meant for a dark sidebar, becomes a tint of
 the page there); borders of fields and popups are kept visible on dark
 grounds; and the veil behind a setup card always darkens. Tooltips take
 `color-toast` and `color-toast-ink`.
+
+Secondary text (`color-muted`, `color-side-muted`, `color-sel-muted`, and
+`color-bar-ink` and `color-status-ink` on their bars) is text too. Dates,
+hints, counts and labels are small, so they need 4.5:1 like body text. In a
+theme of your own, Burrow darkens (or lightens) them just enough to read on
+the grounds they're drawn on. If one ground pulls the other way (a dark
+quote box on a light page), the page wins. The built-in themes are tuned to
+read without any adjustment.
 
 ### Ornament slots
 
@@ -297,7 +318,32 @@ leave that key as the layers below set it. Nothing in a theme file can stop
 the app from starting.
 
 The built-in themes are tested: each parses cleanly, copies out with
-`+copy-theme` and reads back the same, and keeps body text at a contrast of at
-least 4.5:1 against its background (and the sidebar's and selected row's text
-against theirs, as well as the reading side's: selected rows on the page,
-badges, notices, quote boxes and the reader's paper).
+`+copy-theme` and reads back the same, and keeps text at a contrast of at
+least 4.5:1 against its background, secondary text included (and the
+sidebar's and selected row's text against theirs, as well as the reading
+side's: selected rows on the page, badges, notices, quote boxes, links in
+them, menus' chosen and hovered rows, status text, and the reader's paper).
+The rule is the HIG's contrast table: text drawn at 18 pt or larger, or bold
+at any size, may be 3:1. WCAG counts bold as large only from 14 pt.
+
+## Increase Contrast and Reduce Transparency
+
+With the system's Increase Contrast on (macOS; Windows' high contrast counts
+too), every theme, built-in or your own, is drawn through
+`Palette::increased()` (`crates/blyg-app/src/theme.rs`): its ink, secondary
+text, links and status text move toward black or white just far enough to
+read at 7:1 on every ground they are drawn on (4.5:1 for large or bold text),
+its lines, dividers and control edges show at 3:1, the text selection is
+solid, and its ornaments are off, so it draws in the plain look with its own
+colours. The tests hold every built-in to it, with no exceptions. Windows'
+high-contrast colour scheme itself isn't mapped in yet: high contrast takes
+the chosen theme's increased palette.
+
+With Reduce Transparency on (macOS), or Transparency effects off (Windows),
+floating chrome (sheets, popovers, toasts, tooltips, chips, the capture panel
+and the toolbar's hover) is opaque (`a11y_display::surface`). The veil behind
+a modal card stays a translucent dim, as it carries no text, and so do the
+washes drawn over the app's own opaque grounds (a hovered or picked row, a
+badge), which a reviewed list holds (`crates/blyg-app/src/hig_visual_tests/translucency_tests.rs`).
+`BLYGGER_INCREASE_CONTRAST=1` and `BLYGGER_REDUCE_TRANSPARENCY=1` turn either
+on for one run.

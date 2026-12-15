@@ -983,8 +983,7 @@ impl MainView {
         let n = name.clone();
         let asks = matches!(notice, Notice::NeedsPermission);
         Some(
-            div()
-                .id("ext-notice")
+            crate::a11y::button("ext.notice", format!("{text}: {action}"))
                 .debug_selector(|| "ext-notice".into())
                 .flex()
                 .items_center()

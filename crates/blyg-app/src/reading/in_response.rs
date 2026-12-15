@@ -162,27 +162,31 @@ impl MainView {
                 .flex_col()
                 .gap(px(3.))
                 .child(
-                    div()
-                        .id(SharedString::from(link_sel.clone()))
-                        .debug_selector(move || link_sel.clone())
-                        .font_family(self.chrome())
-                        .text_size(px(11.5))
-                        .text_color(p.muted)
-                        .cursor_pointer()
-                        .hover(|s| s.text_color(p.accent_text()))
-                        .tooltip(|_, cx| {
-                            cx.new(|_| super::Tip("Open what this answers".into()))
-                                .into()
-                        })
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            cx.stop_propagation();
-                            if let Some(u) = &url {
-                                cx.open_url(u);
-                            } else if let Some((o, id, v)) = open.clone() {
-                                this.open_original(o, id, v, window, cx);
-                            }
-                        }))
-                        .child(text),
+                    // --- a11y --- a link to what it answers.
+                    crate::a11y::link(
+                        SharedString::from(format!("reading.{}", link_sel.clone())),
+                        text.clone(),
+                    )
+                    .aria_description("Open what this answers")
+                    .debug_selector(move || link_sel.clone())
+                    .font_family(self.chrome())
+                    .text_size(px(11.5))
+                    .text_color(p.muted)
+                    .cursor_pointer()
+                    .hover(|s| s.text_color(p.accent_text()))
+                    .tooltip(|_, cx| {
+                        cx.new(|_| super::Tip("Open what this answers".into()))
+                            .into()
+                    })
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        if let Some(u) = &url {
+                            cx.open_url(u);
+                        } else if let Some((o, id, v)) = open.clone() {
+                            this.open_original(o, id, v, window, cx);
+                        }
+                    }))
+                    .child(text),
                 )
                 .children(excerpt)
                 .when(full, |d| d.mb(px(10.)))

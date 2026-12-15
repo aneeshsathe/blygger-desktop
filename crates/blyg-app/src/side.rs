@@ -27,10 +27,15 @@
 use std::path::PathBuf;
 
 use super::*;
+use crate::a11y::A11y;
 use crate::scenes::Scene;
 
-/// The tab bar's width.
-pub const TAB_BAR_W: f32 = 34.;
+/// The tab bar's width: room for the longest label ("Nearby") at
+/// [`TAB_LABEL_PT`] past the 2 pt accent edge (34 held it only at 8.5 pt).
+pub const TAB_BAR_W: f32 = 40.;
+
+/// A side tab's label size: the 10 pt text floor (HIG 01 O4).
+const TAB_LABEL_PT: f32 = 10.;
 
 /// A drawer's draggable left edge (or a divider), in points.
 pub const EDGE_W: f32 = 5.;
@@ -127,6 +132,9 @@ pub fn share_from_saved(saved: Option<u32>) -> f32 {
         .unwrap_or(PREVIEW_DEFAULT)
 }
 
+/// What a side tab's click does.
+type TabClick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
 /// A drawer's left edge, being dragged (one type per drawer, so a drag
 /// moves only its own).
 #[derive(Debug, Clone)]
@@ -138,6 +146,17 @@ pub enum Which {
     Notes,
     Nearby,
     Preview,
+}
+
+impl Which {
+    /// Its edge's AX identifier and name.
+    fn edge(self) -> (&'static str, &'static str) {
+        match self {
+            Which::Notes => ("side.notes-edge", "Resize the notes drawer"),
+            Which::Nearby => ("side.nearby-edge", "Resize Nearby thoughts"),
+            Which::Preview => ("side.preview-divider", "Resize the preview"),
+        }
+    }
 }
 
 impl Render for DraggedEdge {
@@ -183,8 +202,10 @@ pub fn edge_handle(
     reset: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
     let line = p.line;
-    div()
-        .id(id)
+    let (ax_id, label) = which.edge();
+    let reset = std::rc::Rc::new(reset);
+    let press = reset.clone();
+    crate::a11y::splitter(ax_id, label, gpui_kit::accesskit::Orientation::Vertical)
         .debug_selector(move || id.into())
         .flex_none()
         .w(px(EDGE_W))
@@ -195,6 +216,16 @@ pub fn edge_handle(
             if e.click_count() == 2 {
                 reset(e, window, cx);
             }
+        })
+        // A screen reader's press does what a double-click does; without
+        // this, GPUI's press is a single click at the centre, which does
+        // nothing here.
+        .on_a11y_action(gpui_kit::accesskit::Action::Click, move |_, window, cx| {
+            press(
+                &ClickEvent::Keyboard(gpui_kit::KeyboardClickEvent::default()),
+                window,
+                cx,
+            )
         })
         .on_drag(DraggedEdge(which), |d, _, _, cx| cx.new(|_| d.clone()))
 }
@@ -401,30 +432,47 @@ impl MainView {
         }
         let p = self.palette;
         let chrome = self.theme.chrome_font(&self.prefs);
-        let tab =
-            |id: &'static str, glyph: &'static str, label: &'static str, tip: String, on: bool| {
-                div()
-                    .id(id)
-                    .debug_selector(move || id.into())
-                    .w_full()
-                    .py(px(7.))
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .gap(px(2.))
-                    .cursor_pointer()
-                    .border_l_2()
-                    .border_color(if on { p.accent } else { transparent_black() })
-                    .when(on, |d| d.bg(p.pick()))
-                    .hover(|s| s.bg(p.hover()))
-                    .text_color(if on { p.ink } else { p.muted })
-                    // A click on a tab leaves the keyboard where it is (the
-                    // editor keeps it while you open a drawer to read).
-                    .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-                    .tooltip(move |_, cx| cx.new(|_| crate::app::reading::Tip(tip.clone())).into())
-                    .child(div().text_size(px(14.)).line_height(px(16.)).child(glyph))
-                    .child(div().text_size(px(8.5)).child(label))
-            };
+        // A toggle per drawer, named by its label and saying its key; the
+        // click handler stays on the `a11y::` chain.
+        let tab = |ax_id: &'static str,
+                   id: &'static str,
+                   glyph: &'static str,
+                   label: &'static str,
+                   action: &'static str,
+                   tip: String,
+                   on: bool,
+                   click: TabClick| {
+            crate::a11y::toggle(ax_id, label, on)
+                .shortcut_of(action)
+                .debug_selector(move || id.into())
+                .w_full()
+                .py(px(7.))
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(2.))
+                .cursor_pointer()
+                .border_l_2()
+                .border_color(if on { p.accent } else { transparent_black() })
+                .when(on, |d| d.bg(p.pick()))
+                .hover(|s| s.bg(p.hover()))
+                .text_color(if on { p.ink } else { p.muted })
+                // A click on a tab leaves the keyboard where it is (the
+                // editor keeps it while you open a drawer to read).
+                .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+                .on_click(click)
+                .tooltip(move |_, cx| cx.new(|_| crate::app::reading::Tip(tip.clone())).into())
+                .child(div().text_size(px(14.)).line_height(px(16.)).child(glyph))
+                .child(
+                    div()
+                        .debug_selector(move || format!("{id}-label"))
+                        .text_size(px(TAB_LABEL_PT))
+                        // A font too wide for the bar overflows (which the
+                        // side tab test sees) rather than breaking the word.
+                        .whitespace_nowrap()
+                        .child(label),
+                )
+        };
         let notes_tip = format!("Notes · {}", crate::keymap::hint("⇧⌘N"));
         let nearby_tip = format!("Nearby thoughts · {}", crate::keymap::hint("⌥⌘U"));
         Some(
@@ -441,22 +489,27 @@ impl MainView {
                 .rule_l(&p)
                 .bg(p.bg)
                 .font_family(chrome)
-                .child(
-                    tab("side-tab-notes", "✎", "Notes", notes_tip, self.notes.open).on_click(
-                        cx.listener(|this, _, window, cx| this.notes_tab_click(window, cx)),
-                    ),
-                )
+                .child(tab(
+                    "side.notes",
+                    "side-tab-notes",
+                    "✎",
+                    "Notes",
+                    "ToggleNotes",
+                    notes_tip,
+                    self.notes.open,
+                    Box::new(cx.listener(|this, _, window, cx| this.notes_tab_click(window, cx))),
+                ))
                 .when(self.nearby_available(cx), |d| {
-                    d.child(
-                        tab(
-                            "side-tab-nearby",
-                            "≈",
-                            "Nearby",
-                            nearby_tip,
-                            self.nearby_open_now(cx),
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| this.nearby_toggle(cx))),
-                    )
+                    d.child(tab(
+                        "side.nearby",
+                        "side-tab-nearby",
+                        "≈",
+                        "Nearby",
+                        "ToggleNearby",
+                        nearby_tip,
+                        self.nearby_open_now(cx),
+                        Box::new(cx.listener(|this, _, _, cx| this.nearby_toggle(cx))),
+                    ))
                 })
                 .into_any_element(),
         )

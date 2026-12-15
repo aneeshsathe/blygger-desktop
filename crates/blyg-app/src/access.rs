@@ -22,6 +22,7 @@ use blyg_core::access_ai::{
 };
 
 use super::*;
+use crate::a11y::A11y as _;
 use crate::scenes::Scene;
 
 gpui_kit::actions!(
@@ -174,6 +175,9 @@ impl MainView {
         let name = cx.new(|cx| {
             InputState::new(window, cx).placeholder("A name for the token, e.g. “Feed checker”")
         });
+        // HIG 01:A5 (the password is masked: never its value).
+        crate::a11y::text_field_in(&password, "access.password", "Studio password", cx);
+        crate::a11y::text_field_in(&name, "access.token-name", "Token name", cx);
         self._subs.push(
             cx.subscribe_in(&password, window, |this, _, ev, window, cx| {
                 if let InputEvent::PressEnter { .. } = ev {
@@ -629,7 +633,9 @@ impl MainView {
             .base_url()
             .map(|u| super::reading::vm::host(&u))
             .unwrap_or_else(|| "your blyg".into());
-        let mut body = div()
+        // The body holds the keyboard: a strict ancestor of the rows in the
+        // tree, so the cursor row is the accessibility focus.
+        let mut body = crate::a11y::group("access.body", "Choices")
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| this.access_key(ev, window, cx)))
             .capture_action(cx.listener(|this, _: &Escape, window, cx| {
@@ -685,8 +691,8 @@ impl MainView {
                     Stage::Confirm(w) => Some(w),
                     _ => None,
                 };
-                let mut list = div()
-                    .id("access-list")
+                let n = s.rows.len();
+                let mut list = crate::a11y::list("access.list", "Apps and tokens")
                     .mt(px(10.))
                     .flex_1()
                     .min_h_0()
@@ -726,81 +732,87 @@ impl MainView {
                         None => format!("made {}", days(a.created_at, now)),
                     };
                     list = list.child(
-                        div()
-                            .id(SharedString::from(format!("access-row-{i}")))
-                            .debug_selector(move || format!("access-row-{i}"))
-                            .flex()
-                            .items_center()
-                            .gap(px(10.))
-                            .px(px(8.))
-                            .py(px(6.))
-                            .rounded(px(6.))
-                            .cursor_pointer()
-                            .when(selected, |d| d.bg(p.sel))
-                            .hover(|d| d.bg(p.sel))
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .flex()
-                                    .flex_col()
-                                    .gap(px(1.))
-                                    .child(
-                                        div()
-                                            .flex()
-                                            .items_center()
-                                            .gap(px(6.))
-                                            .child(
-                                                div()
-                                                    .truncate()
-                                                    .font_weight(FontWeight::MEDIUM)
-                                                    .text_color(if selected {
-                                                        p.sel_ink
-                                                    } else {
-                                                        p.ink
-                                                    })
-                                                    .child(a.name.clone()),
-                                            )
-                                            .when(own, |d| d.child(badge("this Burrow", true)))
-                                            .child(badge(
-                                                if a.manual { "token" } else { "sign-in" },
-                                                false,
-                                            ))
-                                            .child(badge(resource_label(&a.resource), false)),
-                                    )
-                                    // --- ux 0.29 --- wraps: when the
-                                    // grant ends is at its end.
-                                    .child(
-                                        div()
-                                            .text_size(px(11.))
-                                            .text_color(if selected {
-                                                p.sel_muted
-                                            } else {
-                                                p.muted
-                                            })
-                                            .child(format!("{} · {when}", scope_label(&a.scope))),
-                                    ),
+                        crate::a11y::row(
+                            crate::a11y::keyed("access.row", a.id.clone()),
+                            a.name.clone(),
+                            selected,
+                        )
+                        .in_set(i, n)
+                        .keyboard_cursor(selected)
+                        .aria_description(format!("{} · {when}", scope_label(&a.scope)))
+                        .debug_selector(move || format!("access-row-{i}"))
+                        .flex()
+                        .items_center()
+                        .gap(px(10.))
+                        .px(px(8.))
+                        .py(px(6.))
+                        .rounded(px(6.))
+                        .cursor_pointer()
+                        .when(selected, |d| d.bg(p.sel))
+                        .hover(|d| d.bg(p.sel))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .flex_col()
+                                .gap(px(1.))
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(6.))
+                                        .child(
+                                            div()
+                                                .truncate()
+                                                .font_weight(FontWeight::MEDIUM)
+                                                .text_color(if selected {
+                                                    p.sel_ink
+                                                } else {
+                                                    p.ink
+                                                })
+                                                .child(a.name.clone()),
+                                        )
+                                        .when(own, |d| d.child(badge("this Burrow", true)))
+                                        .child(badge(
+                                            if a.manual { "token" } else { "sign-in" },
+                                            false,
+                                        ))
+                                        .child(badge(resource_label(&a.resource), false)),
+                                )
+                                // --- ux 0.29 --- wraps: when the
+                                // grant ends is at its end.
+                                .child(
+                                    div()
+                                        .text_size(px(11.))
+                                        .text_color(if selected { p.sel_muted } else { p.muted })
+                                        .child(format!("{} · {when}", scope_label(&a.scope))),
+                                ),
+                        )
+                        .child(
+                            crate::a11y::button(
+                                crate::a11y::keyed("access.revoke", a.id.clone()),
+                                format!("Revoke {}…", a.name),
                             )
-                            .child(
-                                div()
-                                    .id(SharedString::from(format!("access-revoke-{i}")))
-                                    .text_size(px(11.))
-                                    .text_color(if selected { p.sel_muted } else { p.muted })
-                                    .hover(|d| d.text_color(p.over))
-                                    .child("Revoke…")
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        if let Some(s) = this.sheet.get_mut::<ClientAccessSheet>() {
-                                            s.sel = i;
-                                        }
-                                        this.access_confirm(Some(i), window, cx)
-                                    })),
-                            )
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Some(s) = this.sheet.get_mut::<ClientAccessSheet>() {
-                                    s.sel = i;
-                                    cx.notify();
-                                }
-                            })),
+                            .text_size(px(11.))
+                            .text_color(if selected { p.sel_muted } else { p.muted })
+                            .hover(|d| d.text_color(p.over_text()))
+                            .child("Revoke…")
+                            .on_click(cx.listener(
+                                move |this, _, window, cx| {
+                                    if let Some(s) = this.sheet.get_mut::<ClientAccessSheet>() {
+                                        s.sel = i;
+                                    }
+                                    this.access_confirm(Some(i), window, cx)
+                                },
+                            )),
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if let Some(s) = this.sheet.get_mut::<ClientAccessSheet>() {
+                                s.sel = i;
+                                cx.notify();
+                            }
+                        })),
                     );
                 }
                 body = body.child(list);
@@ -843,8 +855,8 @@ impl MainView {
                             hint("esc", "close"),
                         ])
                         .child(
-                            crate::theme_ext::chip(div(), theme, false)
-                                .id("access-new")
+                            crate::a11y::button("access.new", "New token…")
+                                .map(|d| crate::theme_ext::chip(d, theme, false))
                                 .px(px(8.))
                                 .cursor_pointer()
                                 .child("New token…")
@@ -858,8 +870,8 @@ impl MainView {
             Stage::NewToken { scope, resource } => {
                 let check =
                     |i: usize, on: bool, label: &'static str, what: &'static str| {
-                        div()
-                            .id(SharedString::from(format!("access-scope-{i}")))
+                        crate::a11y::checkbox(("access.scope", i), label, on)
+                            .aria_description(what)
                             .flex()
                             .gap(px(8.))
                             .py(px(2.))
@@ -876,16 +888,17 @@ impl MainView {
                     };
                 let radio = |r: TokenResource, label: &'static str| {
                     let on = *resource == r;
-                    div()
-                        .id(SharedString::from(format!("access-res-{}", r.as_str())))
-                        .flex()
-                        .gap(px(6.))
-                        .cursor_pointer()
-                        .child(if on { "◉" } else { "○" })
-                        .child(label)
-                        .on_click(
-                            cx.listener(move |this, _, _, cx| this.access_set_resource(r, cx)),
-                        )
+                    crate::a11y::radio(
+                        ElementId::Name(format!("access.res-{}", r.as_str()).into()),
+                        format!("For {label}"),
+                        on,
+                    )
+                    .flex()
+                    .gap(px(6.))
+                    .cursor_pointer()
+                    .child(if on { "◉" } else { "○" })
+                    .child(label)
+                    .on_click(cx.listener(move |this, _, _, cx| this.access_set_resource(r, cx)))
                 };
                 let label = |t: &'static str| {
                     div()
@@ -901,7 +914,7 @@ impl MainView {
                     .child(field(gpui_kit::base::input::Input::new(&s.name).into_any_element()))
                     .child(label("FOR"))
                     .child(
-                        div()
+                        crate::a11y::radio_group("access.resource", "What the token is for")
                             .flex()
                             .gap(px(16.))
                             .child(radio(TokenResource::Api, "the REST API"))
@@ -943,8 +956,8 @@ impl MainView {
                     )
                     .child(
                         keys(vec![hint("c", "copy"), hint("⏎", "done")]).child(
-                            crate::theme_ext::chip(div(), theme, true)
-                                .id("access-copy")
+                            crate::a11y::button("access.copy", "Copy the token")
+                                .map(|d| crate::theme_ext::chip(d, theme, true))
                                 .px(px(8.))
                                 .cursor_pointer()
                                 .child("Copy")

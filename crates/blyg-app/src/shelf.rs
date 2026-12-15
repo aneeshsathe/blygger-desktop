@@ -18,6 +18,7 @@
 //! marked `// --- shelf ---`.
 
 use super::*;
+use crate::a11y::A11y as _;
 
 gpui_kit::actions!(blygger, [ShowShelf, ToggleShelf]);
 
@@ -235,7 +236,10 @@ impl MainView {
                 .text_size(px(10.5))
                 .child(k)
         };
-        let mut body = div()
+        // The body holds the keyboard, a strict ancestor of the list: its
+        // cursor row is the focus (as in the switcher).
+        let n = s.posts.len();
+        let mut body = crate::a11y::group("shelf.body", "Choices")
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 this.shelf_sheet_key(ev, window, cx)
@@ -288,52 +292,67 @@ impl MainView {
                     )),
             );
         }
+        let mut rows = Vec::new();
         for (i, item) in s.posts.iter().enumerate() {
             let selected = i == s.sel;
             let id = item.local_id.clone();
+            rows.push(
+                crate::a11y::row(
+                    crate::a11y::keyed("shelf.row", id.0.clone()),
+                    vm::item_title(item),
+                    selected,
+                )
+                .in_set(i, n)
+                .keyboard_cursor(selected)
+                .debug_selector(move || format!("shelf-row-{i}"))
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .px(px(8.))
+                .py(px(6.))
+                .rounded(px(6.))
+                .cursor_pointer()
+                .when(selected, |d| d.bg(p.sel))
+                .hover(|d| d.bg(p.sel))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .truncate()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(if selected { p.sel_ink } else { p.ink })
+                                .child(vm::item_title(item)),
+                        )
+                        .child(
+                            div()
+                                .truncate()
+                                .text_size(px(11.))
+                                .text_color(if selected { p.sel_muted } else { p.muted })
+                                .child(format!(
+                                    "{} · {} · {}",
+                                    vm::kind_label(item.kind),
+                                    vm::pill(item).0,
+                                    vm::relative_time(&item.updated, self.now)
+                                )),
+                        ),
+                )
+                .when(i < NUMBERED, |d| d.child(kbd((i + 1).to_string())))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.open_from_shelf(id.clone(), window, cx)
+                })),
+            );
+        }
+        if !rows.is_empty() {
             body = body.child(
-                div()
-                    .id(SharedString::from(format!("shelf-row-{i}")))
-                    .debug_selector(move || format!("shelf-row-{i}"))
+                crate::a11y::list("shelf.list", "Saved posts")
                     .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .px(px(8.))
-                    .py(px(6.))
-                    .rounded(px(6.))
-                    .cursor_pointer()
-                    .when(selected, |d| d.bg(p.sel))
-                    .hover(|d| d.bg(p.sel))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .flex_col()
-                            .child(
-                                div()
-                                    .truncate()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(if selected { p.sel_ink } else { p.ink })
-                                    .child(vm::item_title(item)),
-                            )
-                            .child(
-                                div()
-                                    .truncate()
-                                    .text_size(px(11.))
-                                    .text_color(if selected { p.sel_muted } else { p.muted })
-                                    .child(format!(
-                                        "{} · {} · {}",
-                                        vm::kind_label(item.kind),
-                                        vm::pill(item).0,
-                                        vm::relative_time(&item.updated, self.now)
-                                    )),
-                            ),
-                    )
-                    .when(i < NUMBERED, |d| d.child(kbd((i + 1).to_string())))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.open_from_shelf(id.clone(), window, cx)
-                    })),
+                    .flex_col()
+                    .gap(px(2.))
+                    .children(rows),
             );
         }
         let hints = if s.posts.is_empty() {

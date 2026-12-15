@@ -31,6 +31,7 @@ use blyg_core::config::Change;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 
 gpui_kit::actions!(
@@ -406,8 +407,8 @@ impl MainView {
                 )
                 .when_some(action, |d, label| {
                     d.child(
-                        div()
-                            .id(id)
+                        crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), label)
+                            .shortcut_of("WriteAgenticEdition")
                             .debug_selector(move || id.into())
                             .flex_none()
                             .px(px(8.))
@@ -443,10 +444,10 @@ impl MainView {
             }
             None => (false, None, 3.0, Vec::new()),
         };
-        let chip = |id: SharedString, label: String, sel: bool| {
-            div()
-                .id(id.clone())
-                .debug_selector(move || id.to_string())
+        // --- a11y --- the look of a chip the caller made: the auto line a
+        // checkbox, the provider and the gap radios in their groups.
+        let chip = |d: Stateful<Div>, id: SharedString, label: String, sel: bool| {
+            d.debug_selector(move || id.to_string())
                 .px(px(10.))
                 .py(px(3.))
                 .map(|d| crate::theme_ext::chip(d, theme, sel))
@@ -460,11 +461,19 @@ impl MainView {
             })
         };
         let mut providers = vec![
-            chip(
-                "agentic-writer-provider-default".into(),
-                "Writing default".into(),
+            crate::a11y::radio(
+                "settings.agentic-writer-provider-default",
+                "Writing default",
                 provider.is_none(),
             )
+            .map(|d| {
+                chip(
+                    d,
+                    "agentic-writer-provider-default".into(),
+                    "Writing default".into(),
+                    provider.is_none(),
+                )
+            })
             .on_click(set("agentic-writer-provider", "default".into())),
         ];
         for name in enabled.iter().filter(|n| n.as_str() != "server") {
@@ -472,20 +481,36 @@ impl MainView {
                 continue;
             };
             providers.push(
-                chip(
-                    format!("agentic-writer-provider-{name}").into(),
-                    kind.label().into(),
+                crate::a11y::radio(
+                    SharedString::from(format!("settings.agentic-writer-provider-{name}")),
+                    kind.label(),
                     provider.as_deref() == Some(name.as_str()),
                 )
+                .map(|d| {
+                    chip(
+                        d,
+                        format!("agentic-writer-provider-{name}").into(),
+                        kind.label().into(),
+                        provider.as_deref() == Some(name.as_str()),
+                    )
+                })
                 .on_click(set("agentic-writer-provider", name.clone())),
             );
         }
         let gaps = [1.0_f32, 3.0, 6.0, 12.0, 24.0].map(|h| {
-            chip(
-                format!("agentic-writer-gap-{h}").into(),
+            crate::a11y::radio(
+                SharedString::from(format!("settings.agentic-writer-gap-{h}")),
                 format!("every {h} h at most"),
                 (gap - h).abs() < 0.01,
             )
+            .map(|d| {
+                chip(
+                    d,
+                    format!("agentic-writer-gap-{h}").into(),
+                    format!("every {h} h at most"),
+                    (gap - h).abs() < 0.01,
+                )
+            })
             .on_click(set("agentic-writer-gap", format!("{h}")))
         });
         crate::app::settings_page::row(
@@ -497,20 +522,40 @@ impl MainView {
                 .gap(px(6.))
                 .child(
                     crate::app::settings_page::chips().child(
-                        chip(
-                            "agentic-writer-auto".into(),
-                            "Write the edition after a sync".into(),
+                        crate::a11y::checkbox(
+                            "settings.agentic-writer-auto",
+                            "Write the edition after a sync",
                             on,
                         )
+                        .map(|d| {
+                            chip(
+                                d,
+                                "agentic-writer-auto".into(),
+                                "Write the edition after a sync".into(),
+                                on,
+                            )
+                        })
                         .on_click(set(
                             "agentic-writer",
                             if on { "off" } else { "after-sync" }.into(),
                         )),
                     ),
                 )
-                .child(crate::app::settings_page::chips().children(providers))
+                .child(
+                    crate::app::settings_page::radios(
+                        "settings.agentic-writer-provider",
+                        "Write with",
+                    )
+                    .children(providers),
+                )
                 .when(on, |d| {
-                    d.child(crate::app::settings_page::chips().children(gaps))
+                    d.child(
+                        crate::app::settings_page::radios(
+                            "settings.agentic-writer-gap",
+                            "How often",
+                        )
+                        .children(gaps),
+                    )
                 })
                 .child(crate::app::settings_page::note(
                     &p,

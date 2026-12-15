@@ -26,6 +26,7 @@ use super::mention::{self, Candidate};
 use super::picker::{self, Filters, PickKind};
 use super::spell::{self, SpellEngine};
 use super::{SpellService, spellcheck_enabled};
+use crate::a11y::A11y as _;
 use crate::theme::Palette;
 use crate::vm;
 
@@ -80,6 +81,39 @@ impl PickerPopup {
         match self.ext.on_ext() {
             Some(_) => self.ext.rows.rows().len(),
             None => self.rows.len(),
+        }
+    }
+
+    /// New rows came: the highlight stays in them, and a screen reader
+    /// hears what typing found (HIG 01:A7) once it pauses, or at once the
+    /// row the highlight was pushed back to, when fewer came.
+    fn rows_landed(&mut self, cx: &mut App) {
+        let n = self.len();
+        let sel = self.sel.min(n.saturating_sub(1));
+        let moved = sel != self.sel;
+        self.sel = sel;
+        if moved {
+            crate::a11y::FieldList::PICKER.cursor(self.title(sel), sel, n, cx);
+        } else {
+            crate::a11y::FieldList::PICKER.count(n, cx);
+        }
+    }
+
+    /// Row `i`'s name, as its row is named in the tree.
+    fn title(&self, i: usize) -> String {
+        match self.ext.on_ext() {
+            Some(_) => self
+                .ext
+                .rows
+                .rows()
+                .get(i)
+                .map(|r| r.excerpt.to_string())
+                .unwrap_or_default(),
+            None => self
+                .rows
+                .get(i)
+                .map(|r| picker::row_text(r, self.kind).title)
+                .unwrap_or_default(),
         }
     }
 }
@@ -203,9 +237,9 @@ impl Assist {
     /// The host replaced the text without an event (`set_value`).
     pub fn reset(&mut self, cx: &mut Context<Self>) {
         self.last = self.editor.read(cx).value().to_string();
-        self.mention = None;
+        self.close_mention(cx);
         self.pick_mark = None;
-        self.picker = None;
+        self.close_picker(cx);
         self.menu = None;
         self.misspelled.clear();
         self.schedule_check(Duration::ZERO, cx);
@@ -229,8 +263,8 @@ impl Assist {
             InputEvent::Blur
                 if self.mention.is_some() || self.menu.is_some() || self.picker.is_some() =>
             {
-                self.mention = None;
-                self.picker = None;
+                self.close_mention(cx);
+                self.close_picker(cx);
                 self.menu = None;
                 cx.notify();
             }
@@ -249,7 +283,8 @@ impl Assist {
         spell::shift(&mut self.misspelled, &edit, inserted.len());
         self.menu = None;
         let old = std::mem::replace(&mut self.last, text);
-        let text = &self.last;
+        // A copy: closing a popup below needs `self` (HIG 01:A7).
+        let text = &self.last.clone();
         // A contact pick's close-up (`PickMark`): the pick's own change keeps
         // the mark; the edit after it reads it once, and punctuation typed
         // there is undone and written again over the pick's space, so the
@@ -297,6 +332,7 @@ impl Assist {
         }
 
         let mut search = false;
+        let mut picker_gone = false;
         if let Some(pk) = self.picker.as_mut() {
             match picker::query(text, pk.at, pk.kind, cursor) {
                 Some(q) if q != pk.query => {
@@ -305,9 +341,13 @@ impl Assist {
                     search = true;
                 }
                 Some(_) => {}
-                None => self.picker = None,
+                None => picker_gone = true,
             }
         }
+        if picker_gone {
+            self.close_picker(cx);
+        }
+        let mut mention_gone = false;
         if let Some(m) = self.mention.as_mut() {
             match mention::query(text, m.at, cursor) {
                 Some(q) => {
@@ -316,11 +356,17 @@ impl Assist {
                     if let Some(all) = &m.all {
                         m.shown = mention::filter(all, q);
                         if m.shown.is_empty() && q.contains(char::is_whitespace) {
-                            self.mention = None;
+                            mention_gone = true;
+                        } else {
+                            // What the typing found, once it pauses (HIG 01:A7).
+                            crate::a11y::FieldList::MENTIONS.count(m.shown.len(), cx);
                         }
                     }
                 }
-                None => self.mention = None,
+                None => mention_gone = true,
+            }
+            if mention_gone {
+                self.close_mention(cx);
             }
         } else if !pasting && let Some(at) = mention::trigger(&old, text, cursor) {
             self.open_mentions(at, cx);
@@ -339,6 +385,42 @@ impl Assist {
         }
         self.schedule_check(SPELL_DEBOUNCE, cx);
         cx.notify();
+    }
+
+    // ------------------------------------------------------------ closing
+
+    /// Close the mention popup: a count it waited to say isn't said.
+    fn close_mention(&mut self, cx: &mut App) {
+        self.take_mention(cx);
+    }
+
+    fn take_mention(&mut self, cx: &mut App) -> Option<MentionPopup> {
+        let m = self.mention.take();
+        if m.is_some() {
+            crate::a11y::FieldList::MENTIONS.closed(cx);
+        }
+        m
+    }
+
+    /// Close the link picker: a count it waited to say isn't said.
+    fn close_picker(&mut self, cx: &mut App) {
+        self.take_picker(cx);
+    }
+
+    fn take_picker(&mut self, cx: &mut App) -> Option<PickerPopup> {
+        let p = self.picker.take();
+        if p.is_some() {
+            crate::a11y::FieldList::PICKER.closed(cx);
+        }
+        p
+    }
+
+    /// The link picker's rows as they're named (tests).
+    #[cfg(test)]
+    pub fn picker_titles(&self) -> Option<Vec<String>> {
+        self.picker
+            .as_ref()
+            .map(|pk| (0..pk.len()).map(|i| pk.title(i)).collect())
     }
 
     // ------------------------------------------------------------ keys
@@ -373,16 +455,23 @@ impl Assist {
             let n = pk.len();
             match key {
                 // The typed brackets and query stay as plain text.
-                AssistKey::Escape => self.picker = None,
+                AssistKey::Escape => self.close_picker(cx),
                 _ if n == 0 => {
                     if key != AssistKey::Tab {
-                        self.picker = None;
+                        self.close_picker(cx);
                         cx.notify();
                         return false;
                     }
                 }
-                AssistKey::Up => pk.sel = pk.sel.saturating_sub(1),
-                AssistKey::Down => pk.sel = (pk.sel + 1).min(n - 1),
+                AssistKey::Up | AssistKey::Down => {
+                    pk.sel = match key {
+                        AssistKey::Up => pk.sel.saturating_sub(1),
+                        _ => (pk.sel + 1).min(n - 1),
+                    };
+                    // The keyboard stays in the editor: say the row (HIG 01:A7).
+                    let title = pk.title(pk.sel);
+                    crate::a11y::FieldList::PICKER.cursor(title, pk.sel, n, cx);
+                }
                 AssistKey::Enter | AssistKey::Tab => {
                     let sel = pk.sel;
                     self.pick_row(sel, window, cx);
@@ -401,18 +490,25 @@ impl Assist {
         match key {
             AssistKey::Escape => {
                 // The typed `@query` stays as plain text.
-                self.mention = None;
+                self.close_mention(cx);
             }
             _ if n == 0 => {
                 // Nothing to choose: the key does what it always does.
                 if key != AssistKey::Tab {
-                    self.mention = None;
+                    self.close_mention(cx);
                     cx.notify();
                     return false;
                 }
             }
-            AssistKey::Up => m.sel = m.sel.saturating_sub(1),
-            AssistKey::Down => m.sel = (m.sel + 1).min(n - 1),
+            AssistKey::Up | AssistKey::Down => {
+                m.sel = match key {
+                    AssistKey::Up => m.sel.saturating_sub(1),
+                    _ => (m.sel + 1).min(n - 1),
+                };
+                // The keyboard stays in the editor: say the row (HIG 01:A7).
+                let title = m.shown[m.sel].label().to_string();
+                crate::a11y::FieldList::MENTIONS.cursor(title, m.sel, n, cx);
+            }
             AssistKey::Enter | AssistKey::Tab => {
                 let sel = m.sel;
                 self.pick_mention(sel, window, cx);
@@ -433,8 +529,9 @@ impl Assist {
         exclude: Option<String>,
         cx: &mut Context<Self>,
     ) {
-        self.mention = None;
+        self.close_mention(cx);
         self.menu = None;
+        crate::a11y::FieldList::PICKER.closed(cx); // a new picker's count is news
         let subs = picker::blyg_subs(&self.backend.subscriptions());
         let ext = picker::TabState::open(self.ext_host.as_ref(), kind, cx);
         self.picker = Some(PickerPopup {
@@ -484,7 +581,7 @@ impl Assist {
                     }
                     if let Some(pk) = a.picker.as_mut() {
                         pk.ext.rows = picker::TabRows::of(found, &ext);
-                        pk.sel = pk.sel.min(pk.len().saturating_sub(1));
+                        pk.rows_landed(cx);
                         cx.notify();
                     }
                 });
@@ -504,7 +601,7 @@ impl Assist {
                 if let Some(pk) = a.picker.as_mut() {
                     pk.rows = rows;
                     pk.searched = true;
-                    pk.sel = pk.sel.min(pk.rows.len().saturating_sub(1));
+                    pk.rows_landed(cx);
                     cx.notify();
                 }
             });
@@ -513,7 +610,9 @@ impl Assist {
     }
 
     fn pick_row(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(pk) = self.picker.take() else { return };
+        let Some(pk) = self.take_picker(cx) else {
+            return;
+        };
         // An extension tab's result is an id and the label it gives (or
         // none); Burrow's own, the text the link would show anyway.
         let (id, label) = match pk.ext.on_ext() {
@@ -574,6 +673,7 @@ impl Assist {
     // ------------------------------------------------------------ mentions
 
     fn open_mentions(&mut self, at: usize, cx: &mut Context<Self>) {
+        crate::a11y::FieldList::MENTIONS.closed(cx); // a new popup's count is news
         self.mention = Some(MentionPopup {
             at,
             all: None,
@@ -622,6 +722,7 @@ impl Assist {
                 if let Some(m) = a.mention.as_mut().filter(|m| m.at == at) {
                     m.shown = mention::filter(&all, &m.query);
                     m.all = Some(all);
+                    crate::a11y::FieldList::MENTIONS.count(m.shown.len(), cx);
                     cx.notify();
                 }
             });
@@ -653,7 +754,9 @@ impl Assist {
     }
 
     fn pick_mention(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(m) = self.mention.take() else { return };
+        let Some(m) = self.take_mention(cx) else {
+            return;
+        };
         let Some(c) = m.shown.get(i) else { return };
         let (text, cursor) = {
             let s = self.editor.read(cx);
@@ -779,7 +882,7 @@ impl Assist {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.mention = None;
+        self.close_mention(cx);
         let Some(engine) = Self::engine(cx) else {
             return;
         };
@@ -953,12 +1056,13 @@ impl Assist {
         });
     }
 
-    fn popup_card(&self) -> Div {
+    /// A popup's look on the container the caller made (`a11y::list`,
+    /// `menu`, `group`), so it's in the tree with its role and name.
+    fn popup_card<E: Styled>(&self, e: E) -> E {
         let p = self.palette;
         // --- themes --- raised on dark themes, with an edge and a shadow
         // that show there; the chosen row is `pick()`, never a dark `sel`.
-        div()
-            .bg(p.raised())
+        e.bg(p.popover_ground())
             .border_1()
             .border_color(p.edge())
             .rounded(px(8.))
@@ -988,36 +1092,42 @@ impl Assist {
         let m = self.mention.as_ref()?;
         let pos = self.anchor_below(m.at, cx)?;
         let p = self.palette;
+        let n = m.shown.len();
+        // The keyboard is in the editor, no ancestor of the rows: the
+        // chosen row is only selected (`a11y.rs`, core wave).
         let rows = m.shown.iter().enumerate().map(|(i, c)| {
-            div()
-                .id(("mention", i))
-                .px(px(8.))
-                .py(px(4.))
-                .rounded(px(5.))
-                .cursor_pointer()
-                .when(i == m.sel, |d| d.bg(p.pick()))
-                .when(i != m.sel, |d| d.hover(|s| s.bg(p.hover())))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.pick_mention(i, window, cx);
-                    cx.notify();
-                }))
-                .child(div().truncate().child(c.label().to_string()))
-                .child(
-                    div()
-                        .text_size(px(11.))
-                        .text_color(p.muted)
-                        .truncate()
-                        .child(match &c.handle {
-                            // --- contacts --- what the blyg will publish.
-                            Some(h) => format!("@{h} → {} · {}", c.host, c.why),
-                            None => format!("{} · {}", c.host, c.why),
-                        }),
-                )
+            crate::a11y::row(
+                crate::a11y::keyed("mention.row", c.url.clone()),
+                c.label().to_string(),
+                i == m.sel,
+            )
+            .in_set(i, n)
+            .px(px(8.))
+            .py(px(4.))
+            .rounded(px(5.))
+            .cursor_pointer()
+            .when(i == m.sel, |d| d.bg(p.pick()))
+            .when(i != m.sel, |d| d.hover(|s| s.bg(p.hover())))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.pick_mention(i, window, cx);
+                cx.notify();
+            }))
+            .child(div().truncate().child(c.label().to_string()))
+            .child(
+                div()
+                    .text_size(px(11.))
+                    .text_color(p.muted)
+                    .truncate()
+                    .child(match &c.handle {
+                        // --- contacts --- what the blyg will publish.
+                        Some(h) => format!("@{h} → {} · {}", c.host, c.why),
+                        None => format!("{} · {}", c.host, c.why),
+                    }),
+            )
         });
         let empty = m.all.is_some() && m.shown.is_empty();
-        let card = self
-            .popup_card()
-            .id("mention-popup")
+        let card = crate::a11y::list("mention.popup", "Blygs to mention")
+            .map(|d| self.popup_card(d))
             .w(px(300.))
             .on_mouse_down(MouseButton::Left, |_, window, cx| {
                 // Keep the editor focused (and the popup open) on a click.
@@ -1089,9 +1199,8 @@ impl Assist {
         let filters = Filters::get(cx);
         let empty = pk.ext.tab.is_none() && pk.searched && pk.rows.is_empty();
         let tab_row = pk.ext.row(p, on_tab);
-        let card = self
-            .popup_card()
-            .id("picker-popup")
+        let card = crate::a11y::group("picker.popup", pk.kind.heading())
+            .map(|d| self.popup_card(d))
             .w(px(440.))
             .on_mouse_down(MouseButton::Left, |_, window, cx| {
                 // Keep the editor focused (and the picker open) on a click.
@@ -1126,8 +1235,7 @@ impl Assist {
                     }),
             )
             .child(
-                div()
-                    .id("picker-rows")
+                crate::a11y::list("picker.rows", pk.kind.heading())
                     .max_h(px(300.))
                     .overflow_y_scroll()
                     .track_scroll(&pk.scroll)
@@ -1187,9 +1295,8 @@ impl Assist {
             .iter()
             .filter(|i| matches!(i, MenuItem::Replace(_)))
             .count();
-        let mut card = self
-            .popup_card()
-            .id("spell-menu")
+        let mut card = crate::a11y::menu("spell.menu", "Spelling")
+            .map(|d| self.popup_card(d))
             .min_w(px(180.))
             .on_mouse_down(MouseButton::Left, |_, window, cx| {
                 window.prevent_default();
@@ -1214,8 +1321,7 @@ impl Assist {
                 card = card.child(div().my(px(3.)).h(px(1.)).bg(p.edge()));
             }
             card = card.child(
-                div()
-                    .id(("spell", i))
+                crate::a11y::menu_item(("spell.item", i), item_label(item).to_string())
                     .px(px(8.))
                     .py(px(3.))
                     .rounded(px(5.))

@@ -80,7 +80,10 @@ fn the_verify_script_refuses_a_locked_screen_and_a_blank_shot() {
 /// "×") fails; a dump it can't trust (not settled, capped, AX errors, a
 /// count that disagrees, an empty view in the window it checks, AX errors
 /// even with no window) is inconclusive, not a pass, while an empty second
-/// window doesn't hide the main window's failures; and `ax` refuses a run
+/// window doesn't hide the main window's failures; a list row AccessKit
+/// gives as static text (a `ListBoxOption`, the posts and stream rows) is
+/// named by its value, as VoiceOver reads it, while a button's value names
+/// nothing; and `ax` refuses a run
 /// it didn't start, outside the evidence dir, or not a debug build.
 #[cfg(target_os = "macos")]
 #[test]
@@ -111,6 +114,9 @@ fn the_verify_script_checks_the_ax_tree() {
         "ok: axcheck called an empty toolbar window inconclusive",
         "ok: axcheck called a dump with AX errors and no window inconclusive",
         "ok: axcheck didn't take an empty title element as a name",
+        "ok: axcheck passed a pressable static text named by its value",
+        "ok: axcheck failed a pressable static text with no value text",
+        "ok: axcheck didn't take a button's value as its name",
         "ok: axcheck refused a toolbar list with an unknown presence",
         "ok: axcheck refused a toolbar list with no always rows",
         "ok: refused ax on a missing run dir",

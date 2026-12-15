@@ -10,6 +10,7 @@
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::a11y::A11y as _;
 use crate::app::TITLEBAR_H;
 use crate::theme::Palette;
 
@@ -55,8 +56,7 @@ pub fn button(p: Palette, cx: &App) -> AnyElement {
         .flex()
         .items_center()
         .child(
-            div()
-                .id("windows-menu-label")
+            crate::a11y::toggle("windows_menu.open", "Menu", open)
                 .px(px(9.))
                 .py(px(3.))
                 .rounded(px(4.))
@@ -78,8 +78,7 @@ pub fn panel(p: Palette, window: &Window, cx: &App) -> Option<AnyElement> {
     }
     let menus = cx.get_menus().unwrap_or_default();
     let max_h = (window.viewport_size().height - px(TITLEBAR_H + 16.)).max(px(120.));
-    let mut list = div()
-        .id("windows-menu-list")
+    let mut list = crate::a11y::menu("windows_menu.list", "Menu")
         .flex()
         .flex_col()
         .max_h(max_h)
@@ -142,14 +141,14 @@ fn add_menu(
                     .and_then(|b| {
                         b.keystrokes()
                             .first()
-                            .map(|k| crate::keymap::glyphs(&k.unparse()))
+                            .map(|k| crate::keymap::glyphs(&k.unparse(OperatingSystem::Windows)))
                     })
                     .unwrap_or_default();
                 let run = action.boxed_clone();
                 let disabled = *disabled;
                 list = list.child(
-                    div()
-                        .id(("windows-menu-item", *n))
+                    crate::a11y::menu_item(("windows_menu.item", *n), name.clone())
+                        .ax_disabled(disabled)
                         .mx(px(4.))
                         .px(px(8.))
                         .py(px(4.))
@@ -158,13 +157,14 @@ fn add_menu(
                         .justify_between()
                         .gap(px(12.))
                         .text_color(if disabled { p.muted } else { p.ink })
-                        .when(!disabled, |d| {
-                            d.cursor_pointer().hover(|s| s.bg(p.sel)).on_click(
-                                move |_, window, cx| {
-                                    set_open(false, window, cx);
-                                    window.dispatch_action(run.boxed_clone(), cx);
-                                },
-                            )
+                        .when(!disabled, |d| d.cursor_pointer().hover(|s| s.bg(p.sel)))
+                        // A disabled item's click does nothing.
+                        .on_click(move |_, window, cx| {
+                            if disabled {
+                                return;
+                            }
+                            set_open(false, window, cx);
+                            window.dispatch_action(run.boxed_clone(), cx);
                         })
                         .child(name.clone())
                         .child(div().text_color(p.muted).child(key)),

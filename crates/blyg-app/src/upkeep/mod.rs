@@ -199,16 +199,21 @@ impl MainView {
         )
     }
 
-    /// A small chip for these sheets (`chip.radius`, `chip.border`); greyed
-    /// when it can't be used now.
-    pub(crate) fn upkeep_chip(
+    /// A small chip's look for these sheets (`chip.radius`, `chip.border`)
+    /// on a control a call site built
+    /// (`a11y::button(..).map(|d| self.upkeep_chip_style(d, ..))`: the O1
+    /// oracle reads one file at a time, so each call site starts the chain
+    /// itself); one that can't be used now is greyed and says it's disabled.
+    pub(crate) fn upkeep_chip_style(
         &self,
-        id: impl Into<SharedString>,
+        d: Stateful<Div>,
         label: impl Into<SharedString>,
         enabled: bool,
     ) -> Stateful<Div> {
+        use crate::a11y::A11y as _;
         let p = self.palette;
-        crate::theme_ext::chip(div().id(ElementId::Name(id.into())), &self.theme, false)
+        crate::theme_ext::chip(d, &self.theme, false)
+            .ax_disabled(!enabled)
             .flex_none()
             .px(px(8.))
             .py(px(2.))

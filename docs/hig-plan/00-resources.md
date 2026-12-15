@@ -34,7 +34,7 @@ From a research subagent; V = it checked (gh api, crates.io API, local `~/.cargo
 - gpui-pre-macos already restores the window frame; app state belongs in SQLite.
 
 **System settings**
-- NSWorkspace flags plus `NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification`, done the same way as `delight.rs:110`.
+- NSWorkspace flags plus `NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification`, now read in one place, `crates/blyg-app/src/a11y_display.rs` (03:M-D/E), which `delight.rs`'s Reduce Motion asks too.
 - Contrast tests: `palette` crate, or the ~20-line WCAG formula.
 
 **Writing Tools**

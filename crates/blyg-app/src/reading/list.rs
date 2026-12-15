@@ -8,6 +8,7 @@ use gpui_kit::*;
 
 use super::vm::{self, Key};
 use super::{Load, Opened};
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Rule;
 use crate::vm::DiffOp; // --- themes --- dividers
@@ -97,8 +98,10 @@ impl MainView {
             return;
         }
         let input = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder(crate::keymap::hint("Search your reading…  (⌘F or /)"))
+            let mut s = InputState::new(window, cx)
+                .placeholder(crate::keymap::hint("Search your reading…  (⌘F or /)"));
+            crate::a11y::text_field(&mut s, "reading.search", "Search reading");
+            s
         });
         let sub = cx.subscribe_in(&input, window, |this, input, ev, window, cx| match ev {
             InputEvent::Change => {
@@ -596,9 +599,11 @@ impl MainView {
                     vm::quote_directive(&item, self.backend.server_outdated())
                 } else {
                     // RSS items aren't transcludable: quote with a link.
-                    let text = vm::title(&item.content_md);
-                    let link = vm::web_url(&item).unwrap_or_default();
-                    format!("> {text}\n>\n> — [{}]({link})", vm::host(&item.origin))
+                    vm::feed_quote(
+                        &vm::title(&item.content_md),
+                        &vm::host(&item.origin),
+                        vm::web_url(&item).as_deref(),
+                    )
                 };
                 self.quote_into_thread(snippet, window, cx);
             }
@@ -863,8 +868,7 @@ impl MainView {
             && count == 0
             && self.reading.query.trim().is_empty()
             && !self.reading.feed_waiting(); // --- reader order ---
-        let list = div()
-            .id("reader-list-pane")
+        let list = crate::a11y::group("reading.list-pane", "Posts to read")
             .debug_selector(|| "reader-list-pane".into())
             .w(relative(if self.reading.sources_open { 0.3 } else { 0.38 }))
             .flex_none()
@@ -919,20 +923,29 @@ impl MainView {
                 },
             )
             .when(count > 0, |d| {
+                // --- a11y --- a list box of the rows (HIG 01:A3).
                 d.child(
-                    uniform_list(
-                        "reading-rows",
-                        count,
-                        cx.processor(move |this, range: std::ops::Range<usize>, _, cx| {
-                            range
-                                .map(|ix| this.render_reading_row(ix, cx))
-                                .collect::<Vec<_>>()
-                        }),
-                    )
-                    .track_scroll(&self.reading.list_scroll)
-                    .flex_1()
-                    .min_h_0()
-                    .w_full(),
+                    crate::a11y::list("reading.list", "Reading list")
+                        .flex_1()
+                        .min_h_0()
+                        .w_full()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            uniform_list(
+                                "reading-rows",
+                                count,
+                                cx.processor(move |this, range: std::ops::Range<usize>, _, cx| {
+                                    range
+                                        .map(|ix| this.render_reading_row(ix, count, cx))
+                                        .collect::<Vec<_>>()
+                                }),
+                            )
+                            .track_scroll(&self.reading.list_scroll)
+                            .flex_1()
+                            .min_h_0()
+                            .w_full(),
+                        ),
                 )
             });
         div()
@@ -961,7 +974,7 @@ impl MainView {
             .into_any_element()
     }
 
-    fn render_reading_row(&self, ix: usize, cx: &mut Context<Self>) -> AnyElement {
+    fn render_reading_row(&self, ix: usize, count: usize, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette.on_page();
         // `ix` is a position in the shown (searched) rows.
         let Some(r) = self
@@ -981,7 +994,7 @@ impl MainView {
             && self.reading.mode == super::stream_vm::ReadMode::Reader;
         let shaped = self.theme.has(blyg_core::config::theme::Slot::RowSelected);
         let sel_bg = if focused && !shaped {
-            p.accent.opacity(0.14)
+            p.focus_sel()
         } else {
             p.sel
         };
@@ -1021,139 +1034,168 @@ impl MainView {
         // --- private items --- built before the row's closures take `key`.
         let private = self.render_private_badge(&key);
         let menu_key = key.clone();
-        div()
-            .id(("reading-row", ix))
-            .debug_selector(move || format!("reading-row-{ix}"))
-            .px(px(14.))
-            .py(px(7.))
-            .relative()
-            .rule_b(&p)
-            .cursor_pointer()
-            .when(selected, |d| d.bg(sel_bg))
-            .when(picked, |d| d.bg(p.accent.opacity(0.22)))
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                    cx.stop_propagation();
-                    this.open_post_menu(menu_key.clone(), e.position, cx)
-                }),
-            )
-            // --- themes --- the theme's selected-row shape (lit cell,
-            // outline, lantern…) on the page's selected ground.
-            .map(|d| crate::ornament::page_row(&self.theme, d, selected && focused && shaped))
-            // --- tray --- picked up, it's a quote to drop in a post.
-            .when_some(self.row_quote_drag(r, title.clone()), |d, q| {
-                crate::app::tray::draggable(d, q)
-            })
-            .when(r.is_unread() || edited, |d| {
-                // Unread / edited: an accent bar on the left, as in the mock.
-                d.child(
-                    div()
-                        .absolute()
-                        .left_0()
-                        .top_0()
-                        .bottom_0()
-                        .w(px(3.))
-                        .bg(p.accent),
-                )
-            })
-            .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
-                window.focus(&this.reading.focus, cx);
-                this.set_pane(super::sources_vm::Pane::List, cx);
-                // --- read/unread --- ⌘ / ⇧ pick instead of opening.
-                if this.pick_click(&key, e.modifiers(), cx) {
-                    return;
-                }
-                this.open_reading(key.clone(), window, cx)
-            }))
-            .child(
+        // --- a11y --- a row named by its post, where it is, and the
+        // cursor while the list holds the keys (HIG 01:A3).
+        // --- a11y images --- the unread bar's meaning starts the name
+        // (A8); a withdrawn post whose title says so isn't told twice.
+        let state = crate::ax_marks::read_state(
+            r.is_unread(),
+            edited,
+            r.state == "tombstone" && !withdrawn,
+        );
+        crate::a11y::row_with_state(
+            super::ax_post("reading.row", &key),
+            title.clone(),
+            state,
+            selected,
+        )
+        .in_set(ix, count)
+        .keyboard_cursor(selected && focused)
+        .debug_selector(move || format!("reading-row-{ix}"))
+        .px(px(14.))
+        .py(px(7.))
+        .relative()
+        .rule_b(&p)
+        .cursor_pointer()
+        .when(selected, |d| d.bg(sel_bg))
+        .when(picked, |d| d.bg(p.accent.opacity(0.22)))
+        .on_mouse_down(
+            MouseButton::Right,
+            cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                cx.stop_propagation();
+                this.open_post_menu(menu_key.clone(), e.position, cx)
+            }),
+        )
+        // --- themes --- the theme's selected-row shape (lit cell,
+        // outline, lantern…) on the page's selected ground.
+        .map(|d| crate::ornament::page_row(&self.theme, d, selected && focused && shaped))
+        // --- tray --- picked up, it's a quote to drop in a post.
+        .when_some(self.row_quote_drag(r, title.clone()), |d, q| {
+            crate::app::tray::draggable(d, q)
+        })
+        .when(r.is_unread() || edited, |d| {
+            // Unread / edited: an accent bar on the left, as in the mock.
+            d.child(
                 div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .font_family(self.chrome())
-                    .text_size(px(11.))
-                    .text_color(p.muted)
-                    // The source gives way first in a narrow list.
-                    .child(div().min_w_0().truncate().child(if r.version > 1 {
-                        format!(
-                            "{} · v{}",
-                            vm::source_line(r, &self.reading.subs),
-                            r.version
-                        )
+                    .absolute()
+                    .left_0()
+                    .top_0()
+                    .bottom_0()
+                    .w(px(3.))
+                    .bg(p.accent),
+            )
+        })
+        // A screen reader's press opens the post, as a click does.
+        .map(|d| {
+            let key = key.clone();
+            super::on_ax(
+                d,
+                gpui_kit::accesskit::Action::Click,
+                cx,
+                move |this, window, cx| {
+                    window.focus(&this.reading.focus, cx);
+                    this.set_pane(super::sources_vm::Pane::List, cx);
+                    this.open_reading(key.clone(), window, cx)
+                },
+            )
+        })
+        .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
+            window.focus(&this.reading.focus, cx);
+            this.set_pane(super::sources_vm::Pane::List, cx);
+            // --- read/unread --- ⌘ / ⇧ pick instead of opening.
+            if this.pick_click(&key, e.modifiers(), cx) {
+                return;
+            }
+            this.open_reading(key.clone(), window, cx)
+        }))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .font_family(self.chrome())
+                .text_size(px(11.))
+                .text_color(p.muted)
+                // The source gives way first in a narrow list.
+                .child(div().min_w_0().truncate().child(if r.version > 1 {
+                    format!(
+                        "{} · v{}",
+                        vm::source_line(r, &self.reading.subs),
+                        r.version
+                    )
+                } else {
+                    vm::source_line(r, &self.reading.subs)
+                }))
+                .when_some(badge, |d, b| {
+                    // --- themes --- badges that read on the row and
+                    // on the selected ground alike.
+                    let (fg, bg): (Hsla, Hsla) = if edited {
+                        (p.edited, p.edited_bg)
+                    } else if b == "new" {
+                        p.badge()
                     } else {
-                        vm::source_line(r, &self.reading.subs)
-                    }))
-                    .when_some(badge, |d, b| {
-                        // --- themes --- badges that read on the row and
-                        // on the selected ground alike.
-                        let (fg, bg): (Hsla, Hsla) = if edited {
-                            (p.edited, p.edited_bg)
-                        } else if b == "new" {
-                            p.badge()
-                        } else {
-                            p.quiet_badge()
-                        };
-                        d.child(
-                            div()
-                                .px(px(6.))
-                                .rounded_full()
-                                .text_size(px(10.5))
-                                .text_color(fg)
-                                .bg(bg)
-                                .child(b),
-                        )
-                    })
-                    // --- private items --- only you can see this one.
-                    .children(private)
-                    // --- contacts --- in the Mentions feed: why it's
-                    // there ("named you", "quoted you"…).
-                    // One tag, the strongest reason, kept whole: in a narrow
-                    // list the source line gives way, never the tag or the time.
-                    .children(why.into_iter().take(1).map(|t| {
-                        let (fg, bg) = p.quiet_badge();
+                        p.quiet_badge()
+                    };
+                    d.child(
                         div()
-                            .flex_none()
-                            .whitespace_nowrap()
                             .px(px(6.))
                             .rounded_full()
                             .text_size(px(10.5))
                             .text_color(fg)
                             .bg(bg)
-                            .child(t)
-                    }))
-                    // --- background --- why it's in Background, and a
-                    // thread's "+N parts" (listed when it's open).
-                    .children(self.render_background_why(r))
-                    .children(parts)
-                    // --- lineage --- which kinds, and how many.
-                    .children(self.render_lineage_glyph(r, cx))
-                    .child(div().flex_1())
-                    // --- studio 0.71 --- the date opens the post (the row
-                    // does): it looks it, as in the Stream.
-                    .child(
-                        div()
-                            .id("reading-row-date")
-                            .debug_selector(move || format!("reading-row-date-{ix}"))
-                            .flex_none()
-                            .whitespace_nowrap()
-                            .hover(|s| s.text_color(p.accent_text()).underline())
-                            .tooltip(|_, cx| {
-                                cx.new(|_| super::Tip(super::stream::OPEN_ENTRY.into()))
-                                    .into()
-                            })
-                            .child(when),
-                    ),
-            )
-            .child(
-                div()
-                    .mt(px(2.))
-                    .text_size(px(self.prefs.list_size()))
-                    .line_height(relative(1.35))
-                    .truncate()
-                    .child(drawn),
-            )
-            .into_any_element()
+                            .child(b),
+                    )
+                })
+                // --- private items --- only you can see this one.
+                .children(private)
+                // --- contacts --- in the Mentions feed: why it's
+                // there ("named you", "quoted you"…).
+                // One tag, the strongest reason, kept whole: in a narrow
+                // list the source line gives way, never the tag or the time.
+                .children(why.into_iter().take(1).map(|t| {
+                    let (fg, bg) = p.quiet_badge();
+                    div()
+                        .flex_none()
+                        .whitespace_nowrap()
+                        .px(px(6.))
+                        .rounded_full()
+                        .text_size(px(10.5))
+                        .text_color(fg)
+                        .bg(bg)
+                        .child(t)
+                }))
+                // --- background --- why it's in Background, and a
+                // thread's "+N parts" (listed when it's open).
+                .children(self.render_background_why(r))
+                .children(parts)
+                // --- lineage --- which kinds, and how many.
+                .children(self.render_lineage_glyph(r, cx))
+                .child(div().flex_1())
+                // --- studio 0.71 --- the date opens the post (the row
+                // does): it looks it, as in the Stream.
+                .child(
+                    div()
+                        .id("reading-row-date")
+                        .debug_selector(move || format!("reading-row-date-{ix}"))
+                        .flex_none()
+                        .whitespace_nowrap()
+                        .hover(|s| s.text_color(p.accent_text()).underline())
+                        .tooltip(|_, cx| {
+                            cx.new(|_| super::Tip(super::stream::OPEN_ENTRY.into()))
+                                .into()
+                        })
+                        .child(when),
+                ),
+        )
+        .child(
+            div()
+                .mt(px(2.))
+                .text_size(px(self.prefs.list_size()))
+                .line_height(relative(1.35))
+                .truncate()
+                .child(drawn),
+        )
+        .into_any_element()
     }
 
     /// The open post, with the browsing history pane beside it when shown.
@@ -1325,8 +1367,7 @@ impl MainView {
             })
             .when_some(tombstone.then(|| item.pin_url()).flatten(), |d, url| {
                 d.child(
-                    div()
-                        .id("retained-pin")
+                    crate::a11y::link("reading.retained-pin", "The pinned version, attributed")
                         .mb(px(10.))
                         .font_family(self.chrome())
                         .text_size(px(11.5))
@@ -1401,7 +1442,8 @@ impl MainView {
         let (actions, _) = self.reading_chip_rows();
         // (Nothing more for a withdrawn post.)
         let more_chip = (!self.post_more_items().is_empty()).then(|| {
-            self.chip("act-more", "⋯ More")
+            crate::a11y::button("reading.act-more", "More")
+                .map(|d| self.chip_on(d, "⋯ More"))
                 .debug_selector(|| "act-more".into())
                 .tooltip(|_, cx| {
                     cx.new(|_| {
@@ -1425,6 +1467,9 @@ impl MainView {
                         )
                     }),
                 )
+                // A press (a screen reader's lands at the centre) opens it
+                // as the mouse-down does.
+                .on_click(|_, _, cx| cx.stop_propagation())
                 .into_any_element()
         });
         div()
@@ -1439,9 +1484,11 @@ impl MainView {
             .children(actions.into_iter().map(|chip| {
                 let a = chip.id;
                 let tip = chip.tip;
-                let id = format!("act-{a}");
+                let id = format!("reading.act-{a}");
+                let name = chip.label.clone();
                 let el = if chip.enabled {
-                    self.chip(id, chip.label)
+                    crate::a11y::button(id, name)
+                        .map(|d| self.chip_on(d, chip.label))
                         .when(a == "Diff vs now" && o.diff_vs_now, |d| {
                             d.border_color(p.accent).text_color(p.accent_text())
                         })
@@ -1450,7 +1497,10 @@ impl MainView {
                         }))
                 } else {
                     // Greyed, not hidden: it says where the action lives.
-                    self.chip_disabled(id, chip.label)
+                    crate::a11y::button(id, name)
+                        .ax_disabled(true)
+                        .when(!tip.is_empty(), |d| d.aria_description(tip.clone()))
+                        .map(|d| self.chip_disabled_on(d, chip.label))
                 };
                 el.when(!tip.is_empty(), |d| {
                     d.tooltip(move |_, cx| cx.new(|_| super::Tip(tip.clone())).into())
@@ -1525,8 +1575,8 @@ impl MainView {
     fn render_thumbs(&self, thumb: Option<i8>, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette.on_page();
         let t = |id: &'static str, glyph: &'static str, on: bool, up: bool| {
-            div()
-                .id(id)
+            let name = if up { "Thumbs up" } else { "Thumbs down" };
+            crate::a11y::toggle(id, name, on)
                 .px(px(6.))
                 .py(px(1.))
                 .rounded_full()
@@ -1541,8 +1591,8 @@ impl MainView {
         div()
             .flex()
             .gap(px(4.))
-            .child(t("thumb-up", "👍", thumb == Some(1), true))
-            .child(t("thumb-down", "👎", thumb == Some(-1), false))
+            .child(t("reading.thumb-up", "👍", thumb == Some(1), true))
+            .child(t("reading.thumb-down", "👎", thumb == Some(-1), false))
             .into_any_element()
     }
 }

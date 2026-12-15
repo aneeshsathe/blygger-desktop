@@ -21,6 +21,7 @@ use gpui_kit::base::input::{Input, InputEvent, InputState, Textarea, TextareaSta
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Rule;
 
@@ -223,7 +224,11 @@ impl MainView {
     fn ext_lib_ensure(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.ext_lib_load_choice();
         if self.ext.lib.search.is_none() {
-            let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search notes…"));
+            let search = cx.new(|cx| {
+                let mut s = InputState::new(window, cx).placeholder("Search notes…");
+                crate::a11y::text_field(&mut s, "lib.search", "Search notes");
+                s
+            });
             self._subs.push(cx.subscribe_in(
                 &search,
                 window,
@@ -251,9 +256,11 @@ impl MainView {
         }
         if self.ext.lib.editor.is_none() {
             let editor = cx.new(|cx| {
-                TextareaState::new(window, cx)
+                let mut s = TextareaState::new(window, cx)
                     .soft_wrap(true)
-                    .placeholder("Write the note…")
+                    .placeholder("Write the note…");
+                crate::a11y::text_field(&mut s, "lib.note", "Note");
+                s
             });
             self._subs.push(
                 cx.subscribe_in(&editor, window, |this, _, ev: &InputEvent, _, cx| {
@@ -799,9 +806,9 @@ impl MainView {
         let lib = self.ext_library()?;
         let p = self.palette.on_page();
         let on = self.ext.lib.picker;
+        let name = format!("Quote from {}", lib.library.title);
         Some(
-            div()
-                .id("pick-src-notes")
+            crate::a11y::toggle("pick.src-notes", name, on)
                 .debug_selector(|| "pick-src-notes".into())
                 .px(px(7.))
                 .py(px(1.))
@@ -849,6 +856,7 @@ impl MainView {
             ];
         }
         let several = self.ext_libraries().len() > 1;
+        let n = self.ext.lib.picker_hits.len();
         self.ext
             .lib
             .picker_hits
@@ -865,8 +873,11 @@ impl MainView {
                     h.at.as_deref()
                         .map(|t| crate::vm::relative_time(t, now))
                         .unwrap_or_default();
-                div()
-                    .id(("pick-note", i))
+                // Keyed by place: a note's id is the extension's, unique only
+                // in its own library (and only if the extension keeps it
+                // so), and two nodes with one id are a GPUI panic.
+                crate::a11y::row(("pick.note", i), h.title.clone(), i == sel)
+                    .in_set(i, n)
                     .debug_selector(move || format!("pick-note-{i}"))
                     .px(px(8.))
                     .py(px(4.))
@@ -915,22 +926,25 @@ impl MainView {
         let theme = &*self.theme;
         let on = self.ext.lib.tab;
         let tab = |id: &'static str, label: SharedString, active: bool| {
-            div()
-                .id(id)
-                .debug_selector(move || id.into())
-                .px(px(9.))
-                .h(px(22.))
-                .flex()
-                .items_center()
-                .map(|d| crate::theme_ext::chip(d, theme, active))
-                .when(active, |d| d.bg(p.pick()))
-                .text_size(px(11.5))
-                .cursor_pointer()
-                .hover(|s| s.bg(p.hover()))
-                .child(label)
+            crate::a11y::tab(
+                SharedString::from(id.replacen('-', ".", 1)),
+                label.clone(),
+                active,
+            )
+            .debug_selector(move || id.into())
+            .px(px(9.))
+            .h(px(22.))
+            .flex()
+            .items_center()
+            .map(|d| crate::theme_ext::chip(d, theme, active))
+            .when(active, |d| d.bg(p.pick()))
+            .text_size(px(11.5))
+            .cursor_pointer()
+            .hover(|s| s.bg(p.hover()))
+            .child(label)
         };
         Some(
-            div()
+            crate::a11y::tab_list("notes.tabs", "Notes")
                 .flex()
                 .items_center()
                 .gap(px(6.))
@@ -979,11 +993,8 @@ impl MainView {
         let editor = self.ext.lib.editor.clone()?;
         let p = self.palette;
         let theme = &*self.theme;
-        let chip = |id: &'static str, label: SharedString| {
-            div()
-                .id(id)
-                .debug_selector(move || id.into())
-                .flex_none()
+        let chip_style = |d: Stateful<Div>| {
+            d.flex_none()
                 .px(px(7.))
                 .h(px(22.))
                 .flex()
@@ -993,6 +1004,11 @@ impl MainView {
                 .text_color(p.ink)
                 .cursor_pointer()
                 .hover(|s| s.bg(p.hover()))
+        };
+        let chip = |id: &'static str, label: SharedString| {
+            crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), label.clone())
+                .debug_selector(move || id.into())
+                .map(chip_style)
                 .child(label)
         };
         let status = self.ext.lib.status.clone();
@@ -1029,7 +1045,10 @@ impl MainView {
                         .items_center()
                         .gap(px(8.))
                         .child(
-                            chip("lib-back", "←".into())
+                            crate::a11y::button("lib.back", "Back")
+                                .debug_selector(|| "lib-back".into())
+                                .map(chip_style)
+                                .child("←")
                                 .border_color(transparent_black())
                                 .on_click(
                                     cx.listener(|this, _, window, cx| {
@@ -1064,6 +1083,7 @@ impl MainView {
                         .child(
                             chip("lib-save", "Save".into())
                                 .when(!dirty || stale, |d| d.opacity(0.5))
+                                .ax_disabled(!dirty || stale)
                                 .on_click(
                                     cx.listener(|this, _, window, cx| {
                                         this.ext_lib_save(window, cx)
@@ -1108,8 +1128,7 @@ impl MainView {
                     )
                 })
                 .into_any_element();
-            let body = div()
-                .id("lib-note-body")
+            let body = crate::a11y::group("lib.note-body", "Note")
                 .flex_1()
                 .min_h_0()
                 .relative()
@@ -1144,8 +1163,7 @@ impl MainView {
         // ---------------------------------------------------- browsing
         search.update(cx, |s, _| s.set_editor_style(p.field()));
         let mut crumbs: Vec<AnyElement> = vec![
-            div()
-                .id("lib-crumb-top")
+            crate::a11y::link("lib.crumb-top", lib_title.clone())
                 .cursor_pointer()
                 .hover(|s| s.underline())
                 .font_weight(FontWeight::SEMIBOLD)
@@ -1159,8 +1177,7 @@ impl MainView {
                 let to = parts[..=i].join("/");
                 crumbs.push(div().text_color(p.muted).child("›").into_any_element());
                 crumbs.push(
-                    div()
-                        .id(("lib-crumb", i))
+                    crate::a11y::link(("lib.crumb", i), part.to_string())
                         .cursor_pointer()
                         .hover(|s| s.underline())
                         .child(part.to_string())
@@ -1204,7 +1221,7 @@ impl MainView {
                 )
                 .child(
                     crate::theme_ext::field_box(div(), theme)
-                        .id("lib-search")
+                        .id("lib.search-box")
                         .px(px(9.))
                         .py(px(4.))
                         .text_size(px(12.5))
@@ -1213,8 +1230,7 @@ impl MainView {
                 .into_any_element();
         let now = chrono::Utc::now();
         let row = |id: ElementId, title: String, sub: Option<String>, dir: bool| {
-            div()
-                .id(id)
+            crate::a11y::row(id, title.clone(), false)
                 .px(px(14.))
                 .py(px(5.))
                 .cursor_pointer()
@@ -1241,12 +1257,15 @@ impl MainView {
                 .enumerate()
                 .map(|(i, h)| {
                     let id = h.id.clone();
+                    // Keyed by place: the hits' ids are the extension's, and
+                    // two nodes with one id are a GPUI panic.
                     row(
-                        ElementId::NamedInteger("lib-hit".into(), i as u64),
+                        ("lib.hit", i).into(),
                         h.title.clone(),
                         Some(h.excerpt.clone()),
                         false,
                     )
+                    .in_set(i, hits.len())
                     .debug_selector(move || format!("lib-hit-{i}"))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.ext_lib_open(id.clone(), window, cx)
@@ -1269,11 +1288,13 @@ impl MainView {
                         .filter(|_| !dir)
                         .map(|t| crate::vm::relative_time(t, now));
                     row(
-                        ElementId::NamedInteger("lib-entry".into(), i as u64),
+                        // By place, as the hits are.
+                        ("lib.entry", i).into(),
                         e.title.clone(),
                         when,
                         dir,
                     )
+                    .in_set(i, self.ext.lib.entries.len())
                     .debug_selector(move || format!("lib-entry-{i}"))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         if dir {
@@ -1300,8 +1321,7 @@ impl MainView {
             let footer = footer_hint("Your other notes folders work meanwhile");
             return Some((header, body, footer));
         }
-        let body = div()
-            .id("lib-list")
+        let body = crate::a11y::list("lib.list", "Notes")
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
@@ -1339,11 +1359,9 @@ impl MainView {
     }
 
     /// A small chip for the drawer (`active`: the chosen one).
-    fn ext_lib_chip(&self, id: ElementId, label: SharedString, active: bool) -> Stateful<Div> {
+    fn ext_lib_chip(&self, d: Stateful<Div>, label: SharedString, active: bool) -> Stateful<Div> {
         let p = self.palette;
-        div()
-            .id(id)
-            .flex_none()
+        d.flex_none()
             .px(px(7.))
             .h(px(22.))
             .flex()
@@ -1382,12 +1400,15 @@ impl MainView {
             let active = l.library.id == lib.library.id;
             let id = l.library.id.clone();
             let warn = denied.contains(&l.library.id);
+            let title: SharedString = l.library.title.clone().into();
             chips.push(
-                self.ext_lib_chip(
-                    ElementId::NamedInteger("lib-vault".into(), i as u64),
-                    l.library.title.clone().into(),
+                crate::a11y::tab(
+                    SharedString::from(format!("lib.vault-{id}")),
+                    title.clone(),
                     active,
                 )
+                .in_set(i, libs.len())
+                .map(|d| self.ext_lib_chip(d, title, active))
                 .debug_selector(move || format!("lib-vault-{i}"))
                 .when(warn, |d| d.text_color(p.warn_text()))
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -1397,7 +1418,8 @@ impl MainView {
             );
         }
         chips.push(
-            self.ext_lib_chip("lib-vault-add".into(), "Add folder…".into(), false)
+            crate::a11y::button("lib.vault-add", "Add folder…")
+                .map(|d| self.ext_lib_chip(d, "Add folder…".into(), false))
                 .debug_selector(|| "lib-vault-add".into())
                 .text_color(p.muted)
                 .on_click(cx.listener(|this, _, window, cx| this.ext_pick_vaults(window, cx)))
@@ -1410,7 +1432,7 @@ impl MainView {
                 .flex_col()
                 .gap(px(4.))
                 .child(
-                    div()
+                    crate::a11y::tab_list("lib.vaults", "Notes folders")
                         .flex()
                         .flex_wrap()
                         .items_center()
@@ -1419,30 +1441,27 @@ impl MainView {
                 )
                 .children(spec.map(|v| {
                     let key = v.key.clone();
+                    let folder = super::words::path_label(&v.path, self.ext_tour_dir());
                     div()
                         .flex()
                         .items_center()
                         .gap(px(6.))
                         .text_size(px(10.5))
                         .text_color(p.muted)
+                        .child(div().flex_1().min_w_0().truncate().child(folder.clone()))
                         .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .child(super::words::path_label(&v.path, self.ext_tour_dir())),
-                        )
-                        .child(
-                            div()
-                                .id("lib-vault-remove")
-                                .debug_selector(|| "lib-vault-remove".into())
-                                .flex_none()
-                                .cursor_pointer()
-                                .hover(|s| s.underline().text_color(p.ink))
-                                .child("Remove from Burrow")
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.ext_remove_vault(&key, window, cx)
-                                })),
+                            crate::a11y::button(
+                                "lib.vault-remove",
+                                format!("Remove {folder} from Burrow"),
+                            )
+                            .debug_selector(|| "lib-vault-remove".into())
+                            .flex_none()
+                            .cursor_pointer()
+                            .hover(|s| s.underline().text_color(p.ink))
+                            .child("Remove from Burrow")
+                            .on_click(cx.listener(
+                                move |this, _, window, cx| this.ext_remove_vault(&key, window, cx),
+                            )),
                         )
                 }))
                 .into_any_element(),
@@ -1470,7 +1489,8 @@ impl MainView {
                 "Pick a folder of Markdown notes, an Obsidian vault say. Burrow reads and \
                  writes only the folders you choose, and you can add more later."
                     .to_string(),
-                self.ext_lib_chip("lib-choose".into(), "Choose a folder…".into(), false)
+                crate::a11y::button("lib.choose", "Choose a folder…")
+                    .map(|d| self.ext_lib_chip(d, "Choose a folder…".into(), false))
                     .debug_selector(|| "lib-choose".into())
                     .on_click(cx.listener(|this, _, window, cx| this.ext_pick_vaults(window, cx))),
             )
@@ -1485,7 +1505,8 @@ impl MainView {
                     "Notes isn't running yet. It's waiting for your permission to use {}.",
                     names.join(", ")
                 ),
-                self.ext_lib_chip("lib-vault-allow".into(), "Allow…".into(), false)
+                crate::a11y::button("lib.vault-allow", "Allow…")
+                    .map(|d| self.ext_lib_chip(d, "Allow…".into(), false))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.ext_ask_again(super::NOTES, window, cx)
                     })),
@@ -1520,7 +1541,7 @@ impl MainView {
 /// The drawer's body for a message and one button under it.
 fn message_body(p: &crate::theme::Palette, text: String, button: impl IntoElement) -> AnyElement {
     div()
-        .id("lib-message")
+        .id("lib.message")
         .flex_1()
         .min_h_0()
         .px(px(14.))

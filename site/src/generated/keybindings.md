@@ -9,6 +9,11 @@
 | ⇧⌘, | Reload the config file | Burrow › Reload Config |
 | ⌘< | Reload the config file |  |
 | ⌘Q | Quit | Burrow › Quit Burrow |
+| ⌘H | Hide Burrow (macOS only) | Burrow › Hide Burrow |
+| ⌥⌘H | Hide the other apps (macOS only) | Burrow › Hide Others |
+| ⌘W | Close the main window (the Dock icon opens it again); in quick capture, keep the note (macOS only) | File › Close Window |
+| ⌃⌘F | Full screen on/off (macOS only) | View › Enter Full Screen |
+| ⌘M | Minimize the window into the Dock (macOS only) | Window › Minimize |
 | ⌘D | Make draft (a scratch note → a draft on the blyg) | Post › Make Draft |
 | ⌘S | Quick capture: keep it (scratch, or a draft per capture-default) |  |
 
@@ -150,6 +155,9 @@
 | Image size: medium, two thirds ({width=66%}) | Edit › Format › Image Medium |
 | Image size: full width (no size) | Edit › Format › Image Full Width |
 | Formatting buttons: show or hide the Aa row above the text | Edit › Format › Formatting Buttons |
+| Show every hidden app (macOS only) | Burrow › Show All |
+| Zoom the window (as large as it goes, and back) (macOS only) | Window › Zoom |
+| Bring all of Burrow's windows to the front (macOS only) | Window › Bring All to Front |
 | Disconnect from this blyg | Burrow › Disconnect… |
 | Open the config file | Burrow › Open Config File |
 | Connect your blyg: the Connect sheet (address, then sign in or a token) | Burrow › Connect… |

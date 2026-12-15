@@ -213,10 +213,11 @@ fn every_measured_click_target_is_at_least_20_pt(cx: &mut TestAppContext) {
 
 /// The instance the oracle landed on: the sources pane's folder
 /// disclosure triangle (`reading/sources.rs`, `src-disclose-<folder>`),
-/// a 10 pt-wide `▸`, measured in the Reader. When 03:M-C makes it 20×20,
-/// this test changes with its baseline line.
+/// a 10 pt-wide `▸`, measured in the Reader. HIG 01:A13 made it 20×20
+/// (`min_hit_target`) and deleted its baseline lines, so the oracle now
+/// measures it at the floor and finds nothing.
 #[gpui_kit::test]
-fn the_oracle_catches_the_folder_disclosure(cx: &mut TestAppContext) {
+fn the_folder_disclosure_is_20_pt(cx: &mut TestAppContext) {
     let found = measured(cx);
     let key = format!(
         "reader | src-disclose-{}",
@@ -225,6 +226,16 @@ fn the_oracle_catches_the_folder_disclosure(cx: &mut TestAppContext) {
     let b = found
         .get(&key)
         .unwrap_or_else(|| panic!("{key} isn't measured"));
-    assert_eq!(f32::from(b.size.width), 10., "{b:?}");
-    assert_eq!(too_small(b), Some(figure(b)));
+    assert_eq!(f32::from(b.size.width), 20., "{b:?}");
+    assert_eq!(f32::from(b.size.height), 20., "{b:?}");
+    assert_eq!(too_small(b), None);
+}
+
+/// The oracle's measure on the triangle's old box and on its new one: a
+/// 10×16 target is too small and says its size, a 20×20 one is not.
+#[test]
+fn too_small_tells_the_old_triangle_from_the_new() {
+    let at = |w: f32, h: f32| Bounds::new(gpui_kit::point(px(0.), px(0.)), size(px(w), px(h)));
+    assert_eq!(too_small(&at(10., 16.)).as_deref(), Some("10.0×16.0 pt"));
+    assert_eq!(too_small(&at(20., 20.)), None);
 }

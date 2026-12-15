@@ -431,6 +431,15 @@ impl MainView {
             .map(|(_, s)| s.clone())
     }
 
+    /// Show `strip` for the open post, as if built (tests: a strip the
+    /// sample data doesn't make).
+    #[cfg(test)]
+    pub(crate) fn lineage_strip_pin(&self, strip: Strip, cx: &App) {
+        if let Some((key, ..)) = self.lineage_strip_key(cx) {
+            *self.lineage_strip.cache.borrow_mut() = Some((key, Rc::new(strip)));
+        }
+    }
+
     /// Open `e`: your post in the editor, anyone else's in Reading.
     fn lineage_strip_open(&mut self, e: Entry, window: &mut Window, cx: &mut Context<Self>) {
         if e.origin.is_empty() {
@@ -480,8 +489,15 @@ impl MainView {
         let p = self.palette;
         let open = self.lineage_strip.open;
         let chrome = self.theme.chrome_font(&self.prefs);
-        let line = div()
-            .id("lineage-strip")
+        // --- a11y images --- the glyph's kinds and counts join the line's
+        // name (A8): a disclosure is a leaf to VoiceOver, so a node inside
+        // it would be out of reach, and the drawing itself is decoration.
+        let name = if strip.glyph.is_empty() {
+            strip.line()
+        } else {
+            format!("{} · {}", strip.line(), strip.glyph.words())
+        };
+        let line = crate::a11y::disclosure("lineage.strip", name, open)
             .debug_selector(|| "lineage-strip".into())
             .relative()
             .child(self.toast_floor_probe()) // --- ux 0.29 ---
@@ -491,13 +507,17 @@ impl MainView {
             .h(px(26.))
             .px(px(14.))
             .cursor_pointer()
-            .hover(|s| s.bg(p.sel.opacity(0.5)))
+            .hover(|s| s.bg(p.hover()))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.lineage_strip.open = !this.lineage_strip.open;
                 cx.notify();
             }))
             .when(!strip.glyph.is_empty(), |d| {
-                d.child(super::reading::lineage::glyph_painter(strip.glyph, &p))
+                d.child(
+                    crate::a11y::decorative()
+                        .flex_none()
+                        .child(super::reading::lineage::glyph_painter(strip.glyph, &p)),
+                )
             })
             .child(
                 div()
@@ -524,7 +544,14 @@ impl MainView {
             );
         let column = |title: &'static str, entries: &[Entry], key: &'static str| {
             let more = entries.len().saturating_sub(LIST_MAX);
-            div()
+            // --- a11y images --- a column is a group named by its title
+            // (the title itself is plain text, which makes no node).
+            let group = match key {
+                "up" => "lineage.list-draws-on",
+                "down" => "lineage.list-drawn-on-by",
+                _ => "lineage.list-links-to",
+            };
+            crate::a11y::group(group, title)
                 .flex_1()
                 .min_w_0()
                 .flex()
@@ -567,8 +594,15 @@ impl MainView {
                         }),
                         from_tray: false,
                     };
-                    div()
-                        .id((key, i))
+                    let ax = match key {
+                        "up" => "lineage.up",
+                        "down" => "lineage.down",
+                        _ => "lineage.link",
+                    };
+                    // Keyed by place: a page has no id, and an id can
+                    // repeat across blygs.
+                    crate::a11y::link((ax, i), e.title.clone())
+                        .aria_description(sub.clone())
                         .map(|d| crate::app::tray::draggable(d, drag))
                         .flex()
                         .items_center()

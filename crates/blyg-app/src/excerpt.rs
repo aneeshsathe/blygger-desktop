@@ -228,7 +228,7 @@ fn block(b: &Block, look: &Look) -> AnyElement {
             .into_any_element(),
         Block::Code(code) => div()
             .font_family("Menlo")
-            .text_size(px(look.size * 0.92))
+            .text_size(px((look.size * 0.92).max(10.)))
             .child(code.lines().next().unwrap_or("").to_string())
             .into_any_element(),
         Block::Rule => div().h(px(1.)).bg(p.line).into_any_element(),

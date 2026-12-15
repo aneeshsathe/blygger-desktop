@@ -1663,10 +1663,10 @@ mod tests {
                 ("side-ink", "side", 4.5),
                 ("sel-ink", "sel", 4.5),
                 ("toast-ink", "toast", 4.5),
-                ("muted", "bg", 3.0),
-                ("side-muted", "side", 3.0),
-                ("bar-ink", "bar", 3.0),
-                ("status-ink", "status", 3.0),
+                ("muted", "bg", 4.5),
+                ("side-muted", "side", 4.5),
+                ("bar-ink", "bar", 4.5),
+                ("status-ink", "status", 4.5),
             ] {
                 let c = t.color(fg).contrast(t.color(bg));
                 assert!(c >= min, "{id}: {fg} on {bg} is {c:.2}:1 (< {min})");

@@ -497,8 +497,7 @@ impl MainView {
         };
         // A clickable choice with its key.
         let choice = |id: &'static str, key: &'static str, label: SharedString, primary: bool| {
-            div()
-                .id(id)
+            crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), label.clone())
                 .flex()
                 .items_center()
                 .gap(px(8.))
@@ -540,8 +539,7 @@ impl MainView {
                     ))
                     .child(para(WELCOME_BLYG.into()))
                     .child(
-                        div()
-                            .id("ob-blygger-org")
+                        crate::a11y::link("ob.blygger-org", "blygger.org")
                             .debug_selector(|| "ob-blygger-org".into())
                             .cursor_pointer()
                             .text_size(px(12.))
@@ -648,22 +646,25 @@ impl MainView {
                                 .child(status),
                         )
                         .child(if free {
-                            div()
-                                .id(SharedString::from(format!("ob-ai-{}", kind.config_name())))
-                                .px(px(9.))
-                                .py(px(2.))
-                                .rounded_full()
-                                .border_1()
-                                .cursor_pointer()
-                                .text_size(px(11.5))
-                                .border_color(if on { p.accent } else { p.edge() })
-                                .when(on, |d| d.text_color(p.accent_text()))
-                                .hover(|s| s.border_color(p.accent))
-                                .child(if on { "On" } else { "Off" })
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.onboarding_toggle_ai(kind, !on, cx)
-                                }))
-                                .into_any_element()
+                            crate::a11y::switch(
+                                SharedString::from(format!("ob.ai-{}", kind.config_name())),
+                                kind.label(),
+                                on,
+                            )
+                            .px(px(9.))
+                            .py(px(2.))
+                            .rounded_full()
+                            .border_1()
+                            .cursor_pointer()
+                            .text_size(px(11.5))
+                            .border_color(if on { p.accent } else { p.edge() })
+                            .when(on, |d| d.text_color(p.accent_text()))
+                            .hover(|s| s.border_color(p.accent))
+                            .child(if on { "On" } else { "Off" })
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.onboarding_toggle_ai(kind, !on, cx)
+                            }))
+                            .into_any_element()
                         } else {
                             div()
                                 .text_size(px(11.5))
@@ -798,8 +799,7 @@ impl MainView {
             .child(div().flex_1())
             .when(step.prev().is_some(), |d| {
                 d.child(
-                    div()
-                        .id("ob-back")
+                    crate::a11y::button("ob.back", "Back")
                         .cursor_pointer()
                         .hover(|s| s.text_color(p.ink))
                         .child("‹ Back")
@@ -809,26 +809,31 @@ impl MainView {
                 )
             })
             .child(
-                div()
-                    .id("ob-skip")
-                    .flex()
-                    .items_center()
-                    .gap(px(5.))
-                    .cursor_pointer()
-                    .hover(|s| s.text_color(p.ink))
-                    .child(kbd("esc"))
-                    .child(if step == FlowStep::Tutorial {
-                        "skip"
+                crate::a11y::button(
+                    "ob.skip",
+                    if step == FlowStep::Tutorial {
+                        "Skip"
                     } else {
-                        "skip setup"
-                    })
-                    .on_click(
-                        cx.listener(|this, _, window, cx| this.finish_onboarding(None, window, cx)),
-                    ),
+                        "Skip setup"
+                    },
+                )
+                .flex()
+                .items_center()
+                .gap(px(5.))
+                .cursor_pointer()
+                .hover(|s| s.text_color(p.ink))
+                .child(kbd("esc"))
+                .child(if step == FlowStep::Tutorial {
+                    "skip"
+                } else {
+                    "skip setup"
+                })
+                .on_click(
+                    cx.listener(|this, _, window, cx| this.finish_onboarding(None, window, cx)),
+                ),
             );
 
-        let card = div()
-            .id("onboarding")
+        let card = crate::a11y::dialog("onboarding.card", title)
             .occlude()
             .track_focus(&self.onboarding.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
@@ -931,8 +936,7 @@ impl MainView {
     pub(super) fn render_help_settings(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette;
         let chip = |id: &'static str, label: &'static str| {
-            div()
-                .id(id)
+            crate::a11y::button(id, label)
                 .px(px(10.))
                 .py(px(3.))
                 .rounded_full()
@@ -954,14 +958,14 @@ impl MainView {
                         .flex()
                         .flex_wrap()
                         .gap(px(6.))
-                        .child(chip("help-replay", "Take a tour…").on_click(
+                        .child(chip("help.replay", "Take a tour…").on_click(
                             cx.listener(|this, _, window, cx| this.help_replay(window, cx)),
                         ))
-                        .child(chip("help-onboarding", "Show onboarding again").on_click(
+                        .child(chip("help.onboarding", "Show onboarding again").on_click(
                             cx.listener(|this, _, window, cx| this.help_onboarding(window, cx)),
                         )),
                 )
-                .child(self.render_tutorial_checkbox("help-on-launch", cx)),
+                .child(self.render_tutorial_checkbox("help.on-launch", cx)),
         )
         .into_any_element()
     }
@@ -987,8 +991,7 @@ impl MainView {
     ) -> AnyElement {
         let p = self.palette;
         let on = tutorial_on_launch(cx);
-        div()
-            .id(id)
+        crate::a11y::checkbox(id, "Show this tutorial every time I open Burrow", on)
             .flex()
             .items_center()
             .gap(px(7.))

@@ -264,3 +264,58 @@ fn the_save_key_saves_on_the_mac_key_table(cx: &mut TestAppContext) {
 fn the_save_key_saves_on_the_windows_key_table(cx: &mut TestAppContext) {
     the_save_key_saves_with(Platform::Windows, cx);
 }
+
+#[cfg(debug_assertions)]
+use crate::a11y_support_tests::*;
+
+/// The Site sheet is a dialog, its sections tabs (the open one selected),
+/// its themes and typefaces radio buttons, one of each chosen.
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn the_site_sheet_is_a_dialog_with_section_tabs(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup(cx);
+    open(&view, cx);
+    let t = ax_tree(cx);
+    let d = ax(&t, "site.sheet");
+    assert_eq!(d["role"], "Dialog");
+    assert_eq!(d["label"], "Site");
+    assert_eq!(ax(&t, "site.nav")["role"], "TabList");
+    let (open_now, shown) = view.read_with(cx, |v, _| {
+        let s = v.site.sheet.as_ref().unwrap();
+        let shown: Vec<Section> = Section::ALL
+            .into_iter()
+            .filter(|x| x.shown(&s.form))
+            .collect();
+        (s.section, shown)
+    });
+    assert!(shown.len() > 1, "{shown:?}");
+    for (i, s) in shown.into_iter().enumerate() {
+        let tab = ax(
+            &t,
+            gpui_kit::SharedString::from(format!("site.nav-{}", s.label())),
+        );
+        assert_eq!(tab["role"], "Tab");
+        assert_eq!(tab["label"], s.label());
+        assert_eq!(tab["selected"], s == open_now, "{}", s.label());
+        assert_eq!(tab["position_in_set"], i + 1);
+        assert!(ax_pressable(tab), "{tab}");
+    }
+    // Appearance: one theme and one typeface chosen, each in its group.
+    for group in ["site.themes", "site.fonts"] {
+        assert_eq!(ax(&t, group)["role"], "RadioGroup", "{group}");
+    }
+    let radios = ax_with_role(&t, "RadioButton");
+    let on = |prefix: &str| {
+        radios
+            .iter()
+            .filter(|(k, a)| {
+                a["toggled"] == "True"
+                    && t["nodes"][*k]["element_id"]
+                        .as_str()
+                        .is_some_and(|e| e.contains(prefix))
+            })
+            .count()
+    };
+    assert_eq!(on("site.theme-"), 1, "{radios:?}");
+    assert_eq!(on("site.font-"), 1, "{radios:?}");
+}

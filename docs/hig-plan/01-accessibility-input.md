@@ -107,13 +107,13 @@ means after the gpui-kit 0.13 upgrade. **#274** means upstream GPUI.
 | Task | What | Days | Depends |
 |---|---|---|---|
 | A0 | **Spike: the headless a11y route.** (a) Does `TestSupportExt::test_support()` give role and label on a hand-built `div().id().role().aria_label()` under `VisualTestContext`? (b) Can a test drive activation (`debug_a11y_tree_json()` ≠ None)? (c) Does AXorcist dump Burrow's window under `burrow-verify` (needs TCC Accessibility for the terminal)? Write up which to use. | 1 | ⟂ |
-| A1 | **`a11y.rs` primitives.** `button(id, label)`, `icon_button(id, label, key)`, `toggle`, `disclosure(expanded)`, `list`/`row(selected, pos, size)`, `heading(level)`, `dialog(title)`, `decorative()`. Each sets the role and name, adds `aria_keyshortcuts` from `keymap` (spelled by `keymap::hint`, so Windows gets Ctrl), and `.test_support()` under `cfg(test)`. Also folds in a minimum hit-area padding (A13). | 1.5 | A0 |
+| A1 | **`a11y.rs` primitives.** `button(id, label)`, `icon_button(id, label, key)`, `toggle`, `disclosure(expanded)`, `list`/`row(selected, pos, size)`, `heading(level)`, `dialog(title)`, `decorative()`. Each sets the role and name, adds `aria_keyshortcuts` from `keymap` (spelled by `keymap::hint`, so Windows gets Ctrl), and `.test_support()` under `cfg(test)`. Also folds in a minimum hit-area padding (A13). **As built** (`crates/blyg-app/src/a11y.rs`): control constructors (`button`, `action_button`, `toggle`, `checkbox`, `switch`, `disclosure`, `link`, `row`, `tab`, `tree_item`, `menu_item`, `splitter`) and containers (`list`, `tab_list`, `tree`, `menu`, `group`, `toolbar`, `heading`, `dialog`, `image`, `status`) that start the chain; the AX identifier is the element id, `area.thing` or `(area.thing, entity id)`; `action_button`'s third argument is the keymap action, spelled by `keymap::action_glyphs`; disabled, modal, live and hidden go through `Ax` (one per element, GPUI's `a11y_synthetic_children` slot); no `.test_support()`, because gpui-pre 0.3.16's `simulate_accessibility_activation` makes `debug_a11y_tree_json()` a headless whole-tree oracle (fact 2 holds for 0.3.6 only). | 1.5 | A0 |
 
 ### Annotation (VoiceOver, Voice Control, Switch Control, FKA, and Narrator on Windows)
 | Task | What | Days | Depends |
 |---|---|---|---|
 | A2 | Toolbar, title-bar labels, status bar (sync text as the dot's label), side tabs (`side.rs`): from `keymap` rows | 1 | A1, O1 |
-| A3 | Lists: Posts list, Reading list and stream, sources sidebar with disclosure `aria_expanded`, palette, switcher. Role List/ListItem, `aria_selected`, position/size, active descendant for the keyboard cursor. GPUI #230 may affect this (per 00-resources). | 3 | A1, O1 |
+| A3 | Lists: Posts list, Reading list and stream, sources sidebar with disclosure `aria_expanded`, palette, switcher. Settled roles: the Posts and Reading lists are `a11y::list`/`row` (AccessKit ListBox/ListBoxOption) with `.in_set`, and `.keyboard_cursor` on the cursor row only (the focused list must be in the tree); the sources sidebar is `a11y::tree`/`tree_item`. GPUI #230 may affect this (per 00-resources). | 3 | A1, O1 |
 | A4 | Sheets, dialogs and popovers (`sheet/`, `extensions/sheets.rs`, reading sheets, palette, About, access, contacts): Dialog role plus title, modal containment, Escape. | 3 | A1, O1 |
 | A5 | Label all 51 text fields (`accessibility_label` or the field's visible caption) | 1 | ⟂ (O1 covers it) |
 | A6 | Ratchet the remaining click targets to zero, in about four area PRs (reading/, notes+nearby+trails+tray, profiles+settings+site+access, browser+ai+onboarding+extensions) | 6 | A1, O1 |
@@ -136,6 +136,15 @@ means after the gpui-kit 0.13 upgrade. **#274** means upstream GPUI.
 | A15 | Increase Contrast and Reduce Transparency: read the NSWorkspace flags (objc2-app-kit 0.3.2), plus Windows `SPI_GETHIGHCONTRAST` **[I]**. Derive a contrast palette (text ≥ 7:1, marks ≥ 4.5:1, edges ≥ 3:1) from every built-in and user theme. Re-render when the setting changes. | 4 | O6 |
 | A16 | Colour-only state: give the focus-mode dot a shape or text (R20) | 0.5 | A2 |
 | A17 | **Chrome text scale.** Replace about 560 literal `text_size(px(N))` with a type scale (`ChromeSize::{Caption, Footnote, Body, Title…}`, after *typography § macOS built-in text styles*). Scale it with a new `ui-size` setting (or with the existing ⌘= when focus is outside the editor; Q3). Floor at 10 pt. Test at 200%: truncation, layout. This is the biggest single task, so split it into about three PRs (tokens plus the floor first). | 5 | O4, Q3 |
+
+*A17, decided 2026-12-14:* the scale follows the macOS system text size where an app can read it. Finding (2026-12-14): a
+third-party app can't. The Accessibility › Display › Text size setting (macOS 14+) applies only to the Apple apps its
+sheet lists; there is no API to read it and no notification when it changes, and `NSFont.preferredFont(forTextStyle:)`
+returns the same sizes whatever it says (it gives optical sizes, not the user's size). The HIG's *typography* page says
+macOS doesn't support Dynamic Type. Sources: Apple Developer Forums threads 818858 (March 2026, macOS 26; a DTS
+engineer's accepted answer gives no API) and 771719 (macOS 15), and Apple's support page on changing the text size of
+listed apps. No `NSApplication` or public `UserDefaults` key was found. So A17 takes the fallback: a Settings › Appearance
+"Interface text size" control, with ⌘= kept for the writing text. Re-check with each macOS release.
 
 ### Blocked or later
 | Task | What | Days | Depends |

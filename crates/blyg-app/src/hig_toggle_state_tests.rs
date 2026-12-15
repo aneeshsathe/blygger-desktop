@@ -13,9 +13,10 @@
 //!
 //! What this covers, and what it doesn't:
 //! - It covers the menu builder: whether each toggle's state reaches its
-//!   own item and only that. Today `crate::menus` takes only the spell
-//!   checker's state, so `build` can turn on only that one; when the
-//!   builder takes the rest (the HIG plan's `02:T5`), `build` passes them.
+//!   own item and only that. Today `menu_bar::MenuState` holds only the
+//!   spell checker's and full screen's states, so `build` can turn on only
+//!   those; when it holds the rest (the HIG plan's `02:T5`), `build` passes
+//!   them. It reads the Mac's bar, which has every toggle.
 //! - It doesn't run the app: that the state passed in is the one the view
 //!   draws from, and that the bar is rebuilt when it changes, needs a GPUI
 //!   test once there's a state to pass.
@@ -52,6 +53,7 @@ const TOGGLES: &[&str] = &[
     "ToggleNearby",
     "ToggleBrowser",
     "ToggleNotes",
+    "ToggleFullScreen",
 ];
 
 /// `Toggle…` actions in the bar that aren't a state (none today).
@@ -59,7 +61,14 @@ const NOT_TOGGLES: &[&str] = &[];
 
 /// The bar with the toggles in `on` on and every other off.
 fn build(on: &[&str]) -> Vec<Menu> {
-    crate::menus(on.contains(&"ToggleSpellcheck"))
+    crate::menu_bar::bar(
+        crate::platform_text::Platform::Mac,
+        &crate::menu_bar::MenuState {
+            spellcheck: on.contains(&"ToggleSpellcheck"),
+            full_screen: on.contains(&"ToggleFullScreen"),
+            ..Default::default()
+        },
+    )
 }
 
 /// The bar's shape: every node with an item's label and check dropped.

@@ -70,11 +70,7 @@ pub(crate) fn remember(data_dir: Option<&std::path::Path>, open: bool) {
 struct Tool {
     id: &'static str,
     glyph: &'static str,
-    /// What a screen reader would say (studio's `sr-only` label).
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "GPUI has no accessible name yet; tests read it")
-    )]
+    /// What a screen reader says (studio's `sr-only` label).
     label: &'static str,
     tip: &'static str,
     style: Glyph,
@@ -351,10 +347,10 @@ impl MainView {
         }
         let p = self.palette.on_page();
         let theme = &self.theme;
-        let button = |id: SharedString, tip: String| {
-            div()
-                .id(ElementId::Name(id))
-                .min_w(px(28.))
+        // The look of a button the caller made (`a11y::`, so it has its
+        // role and name).
+        let button = |d: Stateful<Div>, tip: String| {
+            d.min_w(px(28.))
                 .h(px(22.))
                 .px(px(6.))
                 .flex()
@@ -378,7 +374,9 @@ impl MainView {
             };
             let make = t.action;
             let id = t.id;
-            button(format!("fmt-{id}").into(), tool_tip(t))
+            let tip = tool_tip(t);
+            crate::a11y::button(ElementId::Name(format!("format.{id}").into()), t.label)
+                .map(|d| button(d, tip))
                 .debug_selector(move || format!("fmt-{id}"))
                 .child(glyph)
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -395,7 +393,8 @@ impl MainView {
             } else {
                 TOGGLE_TIP_CLOSED
             };
-            button("fmt-more".into(), tip.to_string())
+            crate::a11y::toggle("format.more", "Formatting buttons", open)
+                .map(|d| button(d, tip.to_string()))
                 .debug_selector(|| "fmt-more".into())
                 .text_color(p.muted)
                 .child(if open { "Aa ▴" } else { "Aa ▾" })
@@ -405,8 +404,7 @@ impl MainView {
                 }))
         });
         Some(
-            div()
-                .id("format-row")
+            crate::a11y::toolbar("format.row", "Formatting")
                 .debug_selector(|| "format-row".into())
                 .flex_none()
                 .flex()

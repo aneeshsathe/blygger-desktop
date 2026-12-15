@@ -496,8 +496,8 @@ impl MainView {
         let theme = &*self.theme;
         let muted = c.held.is_some();
         let key = |k: &'static str, label: &'static str| {
-            div()
-                .id(SharedString::from(format!("seren-{k}")))
+            crate::a11y::button(ElementId::Name(format!("serendipity.{k}").into()), label)
+                .aria_keyshortcuts(k)
                 .debug_selector(move || format!("seren-{k}"))
                 .flex()
                 .items_center()
@@ -515,8 +515,7 @@ impl MainView {
                     this.serendipity_act(k, window, cx);
                 }))
         };
-        let el = div()
-            .id("serendipity")
+        let el = crate::a11y::group("serendipity.card", "An older post")
             .debug_selector(|| "serendipity".into())
             .absolute()
             .top(px(84.))
@@ -602,9 +601,9 @@ impl MainView {
     pub(super) fn render_flow_settings(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette;
         let theme = &*self.theme;
+        // Named bare: its group says Serendipity or Sounds.
         let chip = |id: &'static str, label: &'static str, on: bool| {
-            div()
-                .id(id)
+            crate::a11y::radio(ElementId::Name(format!("settings.{id}").into()), label, on)
                 .debug_selector(move || id.into())
                 .px(px(10.))
                 .py(px(3.))
@@ -637,7 +636,13 @@ impl MainView {
                     .flex()
                     .flex_col()
                     .gap(px(6.))
-                    .child(div().flex().flex_wrap().gap(px(6.)).children(seren))
+                    .child(
+                        crate::a11y::radio_group("settings.serendipity", "Serendipity")
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(6.))
+                            .children(seren),
+                    )
                     .child(note(crate::keymap::hint(
                         "⌘N's empty editor shows an older post: q quote, l link, o open, r another",
                     ))),
@@ -649,7 +654,7 @@ impl MainView {
                     .flex_col()
                     .gap(px(6.))
                     .child(
-                        div()
+                        crate::a11y::radio_group("settings.sounds", "Sounds")
                             .flex()
                             .flex_wrap()
                             .gap(px(6.))

@@ -27,7 +27,9 @@ and 18 separators (V, counted). The menus are, in order: **Burrow** (411), **Edi
 **Format** as a *submenu* at 442 and **Spelling** at 467), **Post** (478), **Blyg** (530),
 **View** (613) and **Help** (644). Windows shows the same tree through the title-strip "Menu" button,
 `windows_menu.rs:1-8`, which reads `get_menus` (V). `menu_tests::menus_match_the_keymap_table`
-(main.rs:658) ties every item to `keymap::table()` (V).
+(main.rs:658) ties every item to `keymap::table()` (V). (Since T0 the bar is
+`menu_bar::bar`, one tree per platform, and that test is
+`menu_bar_tests::menus_match_the_keymap_table`.)
 
 **Menu order** (*the-menu-bar › Anatomy*: App, File, Edit, Format, View, app-specific, Window, Help)
 

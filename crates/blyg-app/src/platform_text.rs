@@ -849,7 +849,7 @@ mod tests {
 
     /// Editing keys the text field binds per platform, where the Windows key
     /// is not the plain Ctrl respelling: (Mac key, naive Windows key, what a
-    /// test calls instead). gpui-base 0.6.6, `input/base/state.rs`: redo is
+    /// test calls instead). gpui-base 0.13, `input/base/state.rs`: redo is
     /// Cmd+Shift+Z on the Mac but only Ctrl+Y on Windows. Undo, cut, copy,
     /// paste and select-all respell plainly, so they are not here. Cmd+Backspace
     /// and Cmd+Delete also differ (Windows' Ctrl+Backspace deletes a word), but

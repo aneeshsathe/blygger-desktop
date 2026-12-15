@@ -146,27 +146,29 @@ impl MainView {
                 )
                 .when(trash.writes, |d| {
                     d.child(
-                        self.chip(format!("trash-restore-{i}"), "Restore")
+                        crate::a11y::button(crate::a11y::keyed("trash.restore", &t.id), "Restore")
+                            .map(|d| self.chip_on(d, "Restore"))
                             .debug_selector(move || format!("trash-restore-{i}"))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.trash_restore_clicked(id1.clone(), window, cx)
                             })),
                     )
-                    .child(
-                        self.chip(
-                            format!("trash-purge-{i}"),
-                            if confirming {
-                                blyg_core::trash::PURGE_CONFIRM
-                            } else {
-                                "Delete now"
-                            },
-                        )
-                        .debug_selector(move || format!("trash-purge-{i}"))
-                        .when(confirming, |d| d.border_color(p.over).text_color(p.over))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.trash_purge_clicked(id2.clone(), cx)
-                        })),
-                    )
+                    .child({
+                        let label = if confirming {
+                            blyg_core::trash::PURGE_CONFIRM
+                        } else {
+                            "Delete now"
+                        };
+                        crate::a11y::button(crate::a11y::keyed("trash.purge", &t.id), label)
+                            .map(|d| self.chip_on(d, label))
+                            .debug_selector(move || format!("trash-purge-{i}"))
+                            .when(confirming, |d| {
+                                d.border_color(p.over).text_color(p.over_text())
+                            })
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.trash_purge_clicked(id2.clone(), cx)
+                            }))
+                    })
                 })
         });
         Some(

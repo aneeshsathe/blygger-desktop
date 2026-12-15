@@ -54,6 +54,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{View, vm};
+use crate::a11y::A11y as _;
 use crate::app::scratch::MakeDraft;
 use crate::app::{MainView, Publish};
 use crate::composer::picker::PickKind;
@@ -277,10 +278,12 @@ impl MainView {
             return;
         }
         let editor = cx.new(|cx| {
-            TextareaState::new(window, cx)
+            let mut s = TextareaState::new(window, cx)
                 .auto_grow(1, MAX_ROWS)
                 .soft_wrap(true)
-                .placeholder(PLACEHOLDER.get())
+                .placeholder(PLACEHOLDER.get());
+            crate::a11y::text_field(&mut s, "compose.field", "Write a post");
+            s
         });
         let kept = load_draft(self.reading.compose.data_dir.as_deref());
         if !kept.is_empty() {
@@ -670,10 +673,17 @@ impl MainView {
         let show_footer = c.focused || !empty || c.error.is_some() || c.busy || c.holding.is_some();
         let holding = c.holding.as_ref().map(|h| h.left);
         let chrome = self.chrome();
-        let button = |id: &'static str, label: &'static str, tip: String, on: bool, off: bool| {
-            div()
-                .id(id)
-                .debug_selector(move || id.into())
+        // --- a11y --- each is a button named by what it does; one that
+        // can't act now is disabled (HIG 01:A6).
+        let button = |id: &'static str,
+                      name: &'static str,
+                      label: &'static str,
+                      tip: String,
+                      on: bool,
+                      off: bool| {
+            crate::a11y::button(id, name)
+                .ax_disabled(off)
+                .debug_selector(move || id.replace('.', "-"))
                 .flex_none()
                 .h(px(26.))
                 .px(px(9.))
@@ -704,7 +714,8 @@ impl MainView {
             .gap(px(6.))
             .child(
                 button(
-                    "compose-expand",
+                    "compose.expand",
+                    "Open in the editor",
                     "⤢",
                     crate::keymap::hint_owned(
                         "Open in the editor, as a draft, for longer writing".into(),
@@ -712,27 +723,31 @@ impl MainView {
                     false,
                     off,
                 )
-                .when(!off, |d| {
-                    d.on_click(cx.listener(|this, _, window, cx| this.compose_expand(window, cx)))
-                }),
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if !off {
+                        this.compose_expand(window, cx)
+                    }
+                })),
             )
             .child(
                 button(
-                    "compose-draft",
+                    "compose.draft",
+                    "Save as a draft",
                     "Draft",
                     crate::keymap::hint_owned("Save as a draft on your blyg  ⌘D".into()),
                     false,
                     off,
                 )
-                .when(!off, |d| {
-                    d.on_click(
-                        cx.listener(|this, _, window, cx| this.compose_save_draft(window, cx)),
-                    )
-                }),
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if !off {
+                        this.compose_save_draft(window, cx)
+                    }
+                })),
             )
             .child(
                 button(
-                    "compose-post",
+                    "compose.post",
+                    post_label,
                     post_label,
                     crate::keymap::hint_owned(if holding.is_some() {
                         "Don't post it: it stays in the box  esc".into()
@@ -742,13 +757,11 @@ impl MainView {
                     holding.is_none(),
                     off,
                 )
-                .when(!off, |d| {
-                    d.on_click(cx.listener(|this, _, window, cx| {
-                        if !this.compose_cancel_hold("Not posted", cx) {
-                            this.compose_post(window, cx)
-                        }
-                    }))
-                }),
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if !off && !this.compose_cancel_hold("Not posted", cx) {
+                        this.compose_post(window, cx)
+                    }
+                })),
             );
         let field = div()
             .id("compose-field")
@@ -802,16 +815,20 @@ impl MainView {
         });
         // ❝ Quote: the open post into the box (a blyg post only).
         let quote_chip = quote.map(|_| {
+            let busy = c.busy;
             button(
-                "compose-quote",
+                "compose.quote",
+                "Quote the open post",
                 "❝ Quote",
                 "Quote the open post here (![[…]]; the post becomes a thread)".into(),
                 false,
-                c.busy,
+                busy,
             )
-            .when(!c.busy, |d| {
-                d.on_click(cx.listener(|this, _, window, cx| this.compose_quote_open(window, cx)))
-            })
+            .on_click(cx.listener(move |this, _, window, cx| {
+                if !busy {
+                    this.compose_quote_open(window, cx)
+                }
+            }))
         });
         let at = c.bounds.clone();
         // Records where the bar is drawn (for the tour's ring).
