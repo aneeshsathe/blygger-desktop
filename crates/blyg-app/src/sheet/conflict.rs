@@ -136,7 +136,7 @@ impl SheetView for ConflictSheet {
                             .flex()
                             .gap(px(10.))
                             .my(px(8.))
-                            .child(col("ON THIS MAC", "mine", mine))
+                            .child(col(crate::keymap::hint("ON THIS MAC"), "mine", mine))
                             .child(col("ON THE SERVER", "theirs", theirs)),
                     )
                     .child(

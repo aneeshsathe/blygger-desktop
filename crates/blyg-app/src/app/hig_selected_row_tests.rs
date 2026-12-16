@@ -244,7 +244,12 @@ struct Text {
 fn texts(rows: &str, i: usize, cx: &mut VisualTestContext) -> Option<Vec<Text>> {
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
-    let row = cx.debug_bounds(format!("{rows}-{i}").leak())?;
+    texts_in(format!("{rows}-{i}").leak(), cx)
+}
+
+/// [`texts`], of what has the debug selector `what`, as last drawn.
+fn texts_in(what: &'static str, cx: &mut VisualTestContext) -> Option<Vec<Text>> {
+    let row = cx.debug_bounds(what)?;
     let (quads, lines, scale) =
         cx.update(|w, _| (w.painted_quads(), w.painted_underlines(), w.scale_factor()));
     let row = row.scale(scale);
@@ -394,6 +399,71 @@ fn the_stale_lists_selected_row_reads(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_extension_actions_selected_row_reads(cx: &mut TestAppContext) {
     holds("extensions/reading_slots.rs", cx);
+}
+
+/// The publish sheet's ⏎ is its prominent choice, and the other one isn't:
+/// "Publish privately" was the only accented word beside a muted "publish".
+#[gpui_kit::test]
+fn the_publish_sheets_return_key_is_the_prominent_one(cx: &mut TestAppContext) {
+    let _plain = force(Display::default());
+    let (view, _, cx) = window(cx);
+    demo(&view, "publish", cx);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(2));
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let accent = view.read_with(cx, |v, _| v.palette.accent_text());
+    let mut accented = |what| {
+        let texts = texts_in(what, cx).unwrap_or_else(|| panic!("no {what}"));
+        assert!(!texts.is_empty(), "{what} has words");
+        texts.iter().any(|t| t.colour == accent)
+    };
+    assert!(accented("publish-confirm"), "⏎ is the prominent one");
+    assert!(!accented("publish-privately"), "the other is plain");
+}
+
+/// A menu that opens under a pointer at rest has a hovered row nothing has
+/// moved over yet: GPUI gives it the hover's ground and not its text
+/// colour, so every word must read on that ground in its own colour.
+#[gpui_kit::test]
+fn a_menu_row_under_a_still_pointer_reads(cx: &mut TestAppContext) {
+    use crate::app::reading::sources::MenuTarget;
+    let _plain = force(Display::default());
+    let (view, _, cx) = window(cx);
+    demo(&view, "rd-more-menu", cx);
+    let mut bad = Vec::new();
+    for id in builtins().registry.ids() {
+        view.update_in(cx, |v, window, cx| {
+            v.prefs.theme = id.clone();
+            v.apply_prefs_live(window, cx);
+        });
+        for (i, keyed) in [(0, false), (2, true)] {
+            // Where the row is, then the menu again, under the pointer.
+            let open = |v: &mut MainView, cx: &mut Context<MainView>| {
+                let at = gpui_kit::point(px(500.), px(500.));
+                v.open_source_menu(MenuTarget::PostMore, at, false, cx);
+            };
+            view.update(cx, open);
+            cx.run_until_parked();
+            let row: &'static str = format!("src-menu-{i}").leak();
+            let at = cx.debug_bounds(row).expect("the row").center();
+            view.update(cx, |v, cx| {
+                v.reading.src_menu = None;
+                cx.notify();
+            });
+            cx.run_until_parked();
+            cx.simulate_mouse_move(at, None, gpui_kit::Modifiers::none());
+            view.update(cx, open);
+            cx.run_until_parked();
+            let p = view.read_with(cx, |v, _| v.palette);
+            let texts = texts_in(row, cx).expect("the row again");
+            assert!(texts.len() > usize::from(keyed), "{id}: row {i}'s words");
+            for t in texts.iter().filter(|t| t.contrast < p.text_min() - 0.005) {
+                bad.push(format!("{id}: row {i} at {:?}: {:.2}", t.at, t.contrast));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
 /// Each selected row on a `p.sel` whose palette isn't bound in the same

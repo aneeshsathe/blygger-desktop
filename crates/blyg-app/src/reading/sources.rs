@@ -2011,7 +2011,10 @@ impl MainView {
                 .items_center()
                 .gap(px(6.))
                 .cursor_pointer()
-                .hover(|s| s.bg(p.accent).text_color(p.bg))
+                // A ground the row's own words read on: under a pointer that
+                // hasn't moved since the menu opened, GPUI gives a row its
+                // hover's ground and not its text colour.
+                .hover(|s| s.bg(p.hover()))
                 .child(
                     div()
                         .w(px(10.))
@@ -2020,15 +2023,14 @@ impl MainView {
                 )
                 .child(div().flex_1().child(label))
                 // The key that does the same, right-aligned, as a menu
-                // bar shows it: dimmed, in the row's own colour, so it
-                // follows the hover highlight.
+                // bar shows it.
                 .when_some(key, |d, key| {
                     d.child(
                         div()
                             .flex_none()
                             .pl(px(16.))
                             .ui_text(TextSize::Label)
-                            .opacity(0.6)
+                            .text_color(p.muted)
                             .child(key),
                     )
                 })

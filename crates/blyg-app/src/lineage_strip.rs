@@ -254,7 +254,7 @@ pub fn compute<R: std::borrow::Borrow<ReadingItem>>(
             None => Entry {
                 origin: String::new(),
                 id: id.clone(),
-                title: "A post not held on this Mac".into(),
+                title: crate::keymap::hint("A post not held on this Mac").into(),
                 who: String::new(),
                 relation: None,
                 partial: false,
@@ -446,7 +446,7 @@ impl MainView {
     fn lineage_strip_open(&mut self, e: Entry, window: &mut Window, cx: &mut Context<Self>) {
         if e.origin.is_empty() {
             self.show_toast(
-                "That post isn't held on this Mac",
+                crate::keymap::hint("That post isn't held on this Mac"),
                 Some("A link names no blyg; quote it or follow it on the web".into()),
                 cx,
             );

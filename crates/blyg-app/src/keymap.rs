@@ -1892,6 +1892,7 @@ const WINDOWS_WORDS: &[(&str, &str)] = &[
     ("your other Macs", "your other PCs"),
     ("this Mac", "this PC"),
     ("This Mac", "This PC"),
+    ("THIS MAC", "THIS PC"),
     ("your Mac", "your PC"),
     ("another Mac", "another PC"),
     // Windows has no menu bar; the Menu button lists the same items.

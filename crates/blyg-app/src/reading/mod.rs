@@ -305,6 +305,8 @@ pub const CONTEXT: &str = "Reading";
 
 /// The header hints' one line (`MainView::header_hints`).
 const HINT_LINE_H: f32 = 18.;
+/// Between two of them.
+const HINT_GAP: f32 = 5.;
 
 pub const NOT_AVAILABLE: &str = "Not available on this server";
 pub const NOT_AVAILABLE_SUB: &str = "This blyg doesn't have the owner-API read extensions \
@@ -1839,6 +1841,7 @@ impl MainView {
     /// fit on it (the last, least-used ones) wrap out of sight rather than
     /// being cut mid-hint with "…".
     fn header_hints(&self, hint: &str) -> Div {
+        let large = self.prefs.ui_scale.is_large();
         let p = self.palette.on_page();
         div()
             .debug_selector(|| "screen-hint".into())
@@ -1848,11 +1851,17 @@ impl MainView {
             .overflow_hidden()
             .flex()
             .flex_wrap()
-            .gap_x(px(5.))
+            .gap_x(px(HINT_GAP))
             .font_family(self.chrome())
             .ui_text(TextSize::Callout)
             .line_height(len(HINT_LINE_H))
             .text_color(p.muted)
+            // Of no width, and first: in larger text a first hint that
+            // doesn't fit wraps out of sight like any other (there was a
+            // "." left of one).
+            .when(large, |d| {
+                d.child(div().mr(px(-HINT_GAP)).h(len(HINT_LINE_H)))
+            })
             .children(
                 hint.split(" · ")
                     .filter(|h| !h.is_empty())
@@ -1861,9 +1870,11 @@ impl MainView {
                         div()
                             .debug_selector(move || format!("screen-hint-{i}"))
                             .whitespace_nowrap()
-                            // The first stays even in a sliver, cut.
-                            .when(i == 0, |d| d.min_w_0().truncate())
-                            .when(i > 0, |d| d.flex_none())
+                            // At 100% it stays, cut.
+                            .map(|d| match i == 0 && !large {
+                                true => d.min_w_0().truncate(),
+                                false => d.flex_none(),
+                            })
                             .child(if i == 0 {
                                 h.to_string()
                             } else {

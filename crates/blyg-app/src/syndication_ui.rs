@@ -41,8 +41,9 @@ pub const SHEET_NOTE: &str = "Where you've posted this elsewhere. It's listed on
      your claim; changing it never publishes a new version.";
 
 /// Said when the blyg doesn't keep the list (yet).
-pub const NOT_SERVED_NOTE: &str =
-    "Your blyg doesn't keep this list yet (it needs a newer studio): it stays on this Mac.";
+pub const NOT_SERVED_NOTE: crate::platform_text::Text = crate::platform_text::ui_text(
+    "Your blyg doesn't keep this list yet (it needs a newer studio): it stays on this Mac.",
+);
 
 /// The reader's label, as Studio words it (`CopiesElsewhere`, 0.67.1).
 pub const ALSO_AT: &str = "the author says it is also at";
@@ -421,7 +422,7 @@ impl MainView {
                         .ui_text(TextSize::Callout)
                         .bg(p.notice_bg)
                         .text_color(p.notice)
-                        .child(NOT_SERVED_NOTE),
+                        .child(NOT_SERVED_NOTE.get()),
                 )
             })
             .when(s.entries.is_empty(), |d| {

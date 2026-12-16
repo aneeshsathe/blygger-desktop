@@ -390,7 +390,7 @@ pub(crate) fn chrome_address_style(
         // In a bar that wraps it keeps room for some of its words, or the
         // rest of the bar would leave it none.
         .map(|d| match scale.is_large() {
-            true => d.min_w(len(120.)),
+            true => d.min_w(len(100.)),
             false => d.min_w_0(),
         })
         .h(len(26.))
@@ -1526,17 +1526,16 @@ impl MainView {
             }
         };
         let bar_h = b.bar_h.clone();
-        chrome_bar(p, self.prefs.ui_scale, "browser-chrome", pg)
-            .child(
-                // How high it is, with the lines its buttons took (and the
-                // rule along its foot, which this lies over).
-                canvas(
-                    move |b, _, _| bar_h.set(Some(f32::from(b.size.height) + crate::theme::RULE_W)),
-                    |_, _, _, _| {},
-                )
-                .absolute()
-                .inset_0(),
-            )
+        // All but ×, which is at the end of the bar whatever lines, in larger
+        // text, these take.
+        let tools = div()
+            .flex_1()
+            .min_w_0()
+            .overflow_hidden()
+            .flex()
+            .when(self.prefs.ui_scale.is_large(), |d| d.flex_wrap())
+            .items_center()
+            .gap(px(2.))
             .child(
                 button(
                     "browser-back",
@@ -1689,10 +1688,29 @@ impl MainView {
                     .text_color(p.warn_text())
                     .on_click(cx.listener(|this, _, window, cx| this.macro_stop(window, cx))),
                 )
-            })
+            });
+        chrome_bar(p, self.prefs.ui_scale, "browser-chrome", pg)
             .child(
-                button("browser-close","browser.close", "Close", "×", true, "Close  esc")
-                    .on_click(cx.listener(|this, _, window, cx| this.close_browser(window, cx))),
+                // How high it is, with the lines its buttons took (and the
+                // rule along its foot, which this lies over).
+                canvas(
+                    move |b, _, _| bar_h.set(Some(f32::from(b.size.height) + crate::theme::RULE_W)),
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .inset_0(),
+            )
+            .child(tools)
+            .child(
+                button(
+                    "browser-close",
+                    "browser.close",
+                    "Close",
+                    "×",
+                    true,
+                    "Close  esc",
+                )
+                .on_click(cx.listener(|this, _, window, cx| this.close_browser(window, cx))),
             )
     }
 

@@ -192,6 +192,7 @@ impl MainView {
         self.apply_theme(window, cx);
         if crate::type_scale::apply(self.prefs.ui_scale, window) {
             self.reading.remeasure();
+            self.reading_search_scaled(window, cx);
             self.hold_size_row();
             self.centre_traffic_lights(window);
         }

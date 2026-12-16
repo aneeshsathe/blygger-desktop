@@ -84,6 +84,19 @@ pub(crate) fn row(
         )
 }
 
+/// What the capture key is, and how to type another (spelled with keys this
+/// platform has).
+fn hotkey_words(hotkey: &str) -> String {
+    let other = match crate::platform_text::Platform::spelling() {
+        crate::platform_text::Platform::Mac => "cmd+shift+space",
+        crate::platform_text::Platform::Windows => "ctrl+shift+space",
+    };
+    crate::keymap::hint_owned(format!(
+        "Now {} · type e.g. ctrl+alt+b or {other}, then ⏎",
+        prefs::hotkey_glyphs(hotkey)
+    ))
+}
+
 /// A muted explanation under a row's chips. It wraps; it is never truncated.
 pub(crate) fn note(p: &Palette, text: impl IntoElement) -> Div {
     div()
@@ -456,10 +469,7 @@ impl MainView {
                             &p,
                             match hotkey_error {
                                 Some(e) => e.to_string(),
-                                None => crate::keymap::hint_owned(format!(
-                                    "Now {} · type e.g. ctrl+alt+b or cmd+shift+space, then ⏎",
-                                    prefs::hotkey_glyphs(&self.prefs.hotkey)
-                                )),
+                                None => hotkey_words(&self.prefs.hotkey),
                             },
                         )
                         .ui_text(TextSize::Label)
@@ -492,7 +502,7 @@ impl MainView {
                                     "ReloadConfig",
                                 )
                                 .map(|d| {
-                                    chip(d, crate::keymap::hint("Reload  ⌘⇧,").into(), false, None)
+                                    chip(d, crate::keymap::hint("Reload  ⇧⌘,").into(), false, None)
                                 })
                                 .on_click(cx.listener(
                                     |this, _, window, cx| {
@@ -698,7 +708,8 @@ impl MainView {
             .child(radios("settings.ui-size", "Interface size").children(ui_sizes))
             .child(note(
                 &p,
-                "Everything around them: the toolbar, lists, sheets and this page.",
+                "Everything around them: the toolbar, lists, sheets and this page. Posts have \
+                 their own size: WRITING SIZE, above.",
             ));
 
         // --- themes --- one slot at a time: `theme` (light) or `theme-dark`.
@@ -741,7 +752,7 @@ impl MainView {
         };
         let slot_note = if dark {
             format!(
-                "Writes theme-dark: the theme while macOS is dark{}",
+                "Saved as your dark theme, for while macOS is dark{}",
                 if os_dark {
                     ", as it is now."
                 } else {
@@ -751,11 +762,11 @@ impl MainView {
         } else {
             match kept.theme_dark.as_deref() {
                 Some(d) => format!(
-                    "Writes theme: the theme while macOS is light. {} is your dark-mode theme.",
+                    "Saved as your light theme, for while macOS is light. {} is your dark theme.",
                     super::pref_preview::theme_label(Some(d), cx)
                 ),
-                None => "Writes theme. With no dark-mode theme it stays in dark mode too \
-                         (System switches to Ink)."
+                None => "Saved as your light theme. It stays in dark mode too, until you \
+                         choose a dark theme (System switches to Ink)."
                     .to_string(),
             }
         };
@@ -801,11 +812,7 @@ impl MainView {
                     });
                 }
                 for t in list {
-                    let label = match t.id.as_str() {
-                        "light" => "Light".to_string(),
-                        "dark" => "Dark".to_string(),
-                        _ => t.name.clone(),
-                    };
+                    let label = super::pref_preview::theme_label(Some(&t.id), cx);
                     row_chips.push(theme_chip(
                         Some(t.id.clone()),
                         label,
