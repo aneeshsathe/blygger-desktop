@@ -72,7 +72,7 @@ pub fn frame(window: &Window) {
 
 /// While `draw` runs, controls offer what GPUI has them offer: a press for
 /// a click handler.
-#[cfg(test)]
+#[cfg(all(test, debug_assertions))]
 pub(crate) fn unanswered<R>(draw: impl FnOnce() -> R) -> R {
     UNREAD.set(true);
     let out = draw();
@@ -81,7 +81,7 @@ pub(crate) fn unanswered<R>(draw: impl FnOnce() -> R) -> R {
 }
 
 /// How many controls' places have been noted.
-#[cfg(test)]
+#[cfg(all(test, debug_assertions))]
 pub(crate) fn noted() -> usize {
     NOTED.get()
 }
@@ -448,7 +448,7 @@ pub fn on_action<E: StatefulInteractiveElement>(
 
 /// The controls of `window` that show and that a press has nowhere to
 /// click, for the controls inside them.
-#[cfg(test)]
+#[cfg(all(test, debug_assertions))]
 pub(crate) fn stuck(window: &Window) -> Vec<String> {
     let here = window.window_handle().window_id();
     let all: Vec<Rc<Control>> = PLACES.with_borrow(|p| {

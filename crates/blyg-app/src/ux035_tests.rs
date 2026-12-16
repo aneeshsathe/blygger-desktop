@@ -1,5 +1,9 @@
 //! User testing of 0.35.0: what each of these was found doing is said on it.
 //! (What depends on the interface's size is in `hig_visual_tests/`.)
+//!
+//! It reads the accessibility tree, so debug builds only.
+
+#![cfg(debug_assertions)]
 
 use gpui_kit::{TestAppContext, px, size};
 

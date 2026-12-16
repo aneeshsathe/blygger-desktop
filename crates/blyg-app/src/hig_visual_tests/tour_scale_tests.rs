@@ -7,6 +7,10 @@
 //! `text_scale_tests` plays the tour's scenes too, but a card that floats
 //! meets other controls by design, and one that runs off the top or the
 //! foot of the window may scroll there for all it knows.
+//!
+//! It reads the accessibility tree, so debug builds only.
+
+#![cfg(debug_assertions)]
 
 use gpui_kit::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext, px, size};
 
@@ -108,7 +112,14 @@ fn cards_stay_in_the_window(cx: &mut TestAppContext) {
     let mut out = Vec::new();
     for (scene, card, title, buttons) in CARDS {
         let (view, cx) = play(scene, cx);
-        for size in [(1600., 1000.), FIRST, (900., 600.), MIN_SIZE] {
+        for size in [
+            (1600., 1000.),
+            FIRST,
+            (900., 600.),
+            (640., 480.),
+            (640., 479.),
+            MIN_SIZE,
+        ] {
             for percent in SCALES {
                 lay_out(&view, size, percent, cx);
                 let mut miss =

@@ -147,7 +147,7 @@ use crate::a11y_scroll::reachable;
 pub use crate::a11y_scroll::{
     Answers, Scroller, Scrolls, frame, in_list, in_uniform_list, on_action,
 };
-#[cfg(test)]
+#[cfg(all(test, debug_assertions))]
 pub(crate) use crate::a11y_scroll::{noted, stuck, unanswered};
 use crate::type_scale::len;
 use gpui_kit::accesskit::{Action, Live, Node, Orientation, Toggled};

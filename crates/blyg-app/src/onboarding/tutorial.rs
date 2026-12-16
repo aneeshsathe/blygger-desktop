@@ -2193,6 +2193,14 @@ impl MainView {
         // Too low for all of it: the words scroll, and "Show this tutorial…"
         // with them, so the title, the step's key and the buttons stay.
         let low = room < CARD_H * scale;
+        // In a low window Back and Next don't name their keys, at any text
+        // size: where those are long ("Ctrl+Alt+→") larger text gave the
+        // buttons a second line, and the words had none.
+        let short = f32::from(window.viewport_size().height) < CARD_KEYS_H;
+        let named = |keyed: SharedString, plain: &'static str| match short {
+            true => plain.to_string(),
+            false => keyed.to_string(),
+        };
 
         let ring = |(x, y, w, h): (f32, f32, f32, f32), id: &'static str, strong: bool| {
             let el = div()
@@ -2420,7 +2428,7 @@ impl MainView {
                                     link(
                                         "tutorial.back",
                                         "Back",
-                                        crate::keymap::hint("‹ Back  ⌥⌘←").into(),
+                                        named(crate::keymap::hint("‹ Back  ⌥⌘←").into(), "‹ Back"),
                                     )
                                     .on_click(cx.listener(
                                         |this, _, window, cx| this.tutorial_back(window, cx),
@@ -2446,9 +2454,9 @@ impl MainView {
                                     "tutorial.next",
                                     if last { "Done" } else { "Next" },
                                     if last {
-                                        crate::keymap::hint("Done  ⌥⌘→").into()
+                                        named(crate::keymap::hint("Done  ⌥⌘→").into(), "Done")
                                     } else {
-                                        crate::keymap::hint("Next ›  ⌥⌘→").into()
+                                        named(crate::keymap::hint("Next ›  ⌥⌘→").into(), "Next ›")
                                     },
                                 )
                                 .when(last || (done && step.stay), |d| {
@@ -2962,6 +2970,8 @@ const CARD_FOOT: f32 = 14.;
 /// few of its words between its title and its buttons.
 const CARD_H: f32 = 340.;
 const CARD_LEAST_H: f32 = 215.;
+/// The least window, in height, whose card names the keys of its buttons.
+const CARD_KEYS_H: f32 = 480.;
 
 /// The steps whose `tut-<id>+` scene does the step's key: each has an arm
 /// in `tutorial_demo_act` (`every_after_key_scene_does_its_steps_key`
