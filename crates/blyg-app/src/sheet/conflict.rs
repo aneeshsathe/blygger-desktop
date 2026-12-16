@@ -1,6 +1,7 @@
 //! The resolve sheet for a post edited here and elsewhere: both sides as a
 //! word diff; `1` keeps mine, `2` takes the server's, `3` keeps both.
 
+use crate::a11y::Scrolls as _;
 use blyg_core::{LocalId, Resolution};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -73,7 +74,7 @@ impl SheetView for ConflictSheet {
                 let pane = div()
                     .id(label)
                     .max_h(px(PANE_MAX_H))
-                    .overflow_y_scroll()
+                    .scrolls_y()
                     .p(px(8.))
                     .rounded(px(kit.theme.radius.min(8.)))
                     .border_1()

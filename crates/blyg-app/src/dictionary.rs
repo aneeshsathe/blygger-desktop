@@ -497,7 +497,7 @@ impl MainView {
         let n = words.len();
         let mut list = crate::a11y::list("dictionary.words", "Your words")
             .max_h(px(300.))
-            .overflow_y_scroll()
+            .scrolls_y()
             .flex()
             .flex_col();
         if words.is_empty() {
@@ -513,6 +513,7 @@ impl MainView {
                     selected,
                 )
                 .in_set(i, n)
+                .without_press() // its button does it
                 .keyboard_cursor(selected)
                 .debug_selector(move || format!("dictionary-word-{i}"))
                 .flex()

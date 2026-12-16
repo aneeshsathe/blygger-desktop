@@ -3,6 +3,7 @@
 //! `note`, so nothing runs past the page's right edge: the content column
 //! shrinks with the window (`min_w_0`), chip rows wrap, and prose wraps.
 
+use crate::a11y::Scrolls as _;
 use gpui_kit::base::input::{Escape, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -352,10 +353,10 @@ impl MainView {
                     // The rows (fonts, buttons, AI, help…) outgrow the window.
                     .id("settings-scroll")
                     .debug_selector(|| "settings-scroll".into())
-                    .track_scroll(scroll)
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
+                    .scrolls_y()
+                    .track_scroll(scroll)
                     .flex()
                     .flex_col()
                     .items_center()

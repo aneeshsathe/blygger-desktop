@@ -24,6 +24,7 @@
 //! A child module of `app` (it reads `MainView`); `app.rs` keeps small hooks
 //! marked `// --- lineage ---`.
 
+use crate::a11y::Scrolls as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
@@ -658,7 +659,7 @@ impl MainView {
                 .px(px(14.))
                 .pb(px(8.))
                 .max_h(px(150.))
-                .overflow_y_scroll()
+                .scrolls_y()
                 .when(!strip.draws_on.is_empty(), |d| {
                     d.child(column("Draws on", &strip.draws_on, "up"))
                 })

@@ -22,6 +22,9 @@ mod a11y_display; // HIG 03:M-D, M-E: Reduce Transparency, Increase Contrast…
 mod a11y_display_tests;
 #[cfg(test)]
 mod a11y_names_tests;
+mod a11y_scroll; // HIG 01: a control out of view, for a screen reader
+#[cfg(test)]
+mod a11y_scroll_tests;
 #[cfg(test)]
 mod a11y_spoken_tests;
 #[cfg(test)]

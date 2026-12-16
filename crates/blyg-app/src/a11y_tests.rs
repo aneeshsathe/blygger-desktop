@@ -579,8 +579,8 @@ fn the_toolbar_and_side_tabs_are_named_in_the_tree(cx: &mut TestAppContext) {
         let a = aria(&t, id.clone());
         assert_eq!(a["role"], "Button", "{id}");
         assert_eq!(a["label"], b.label, "{id}");
-        assert!(has_click(a), "{id} can be pressed: {a}");
-        // A disabled button says why.
+        assert_eq!(has_click(a), b.enabled(), "{id}: {a}");
+        // A disabled button says why, and offers no press.
         assert_eq!(a["description"].as_str(), b.reason.as_deref(), "{id}");
         // A view's button is a toggle; the others aren't.
         let toggle = crate::app::toolbar::TOGGLES.contains(&b.action);

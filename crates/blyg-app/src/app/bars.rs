@@ -3,6 +3,7 @@
 //! and the status bar. Each holds one line of text, and grows with it (HIG
 //! `01:A17`). In points, for the arithmetic they go into.
 
+use crate::a11y::{Scroller, Scrolls as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -73,9 +74,9 @@ impl MainView {
             Some(top) => {
                 margin.top = px(top);
                 menu.max_h(self.nearby.window.height - margin.top - margin.bottom)
-                    .overflow_y_scroll()
+                    .scrolls_y()
             }
-            None => menu,
+            None => menu.scrolls_y_when(false),
         };
         let mut place = anchored().snap_to_window_with_margin(margin);
         if let Some(at) = at {
@@ -86,12 +87,12 @@ impl MainView {
 
     /// A card in the middle of the window, clear of the title bar. One the
     /// window is too low for scrolls.
-    pub(crate) fn centred_card(&self, card: Stateful<Div>) -> Stateful<Div> {
+    pub(crate) fn centred_card(&self, card: Stateful<Div>) -> Scroller {
         match self.kept_for_titlebar() {
             Some(top) => card
                 .max_h(self.nearby.window.height - px(top * 2.))
-                .overflow_y_scroll(),
-            None => card,
+                .scrolls_y(),
+            None => card.scrolls_y_when(false),
         }
     }
 }

@@ -223,12 +223,14 @@ pub fn edge_handle(
         // A screen reader's press does what a double-click does; without
         // this, GPUI's press is a single click at the centre, which does
         // nothing here.
-        .on_a11y_action(gpui_kit::accesskit::Action::Click, move |_, window, cx| {
-            press(
-                &ClickEvent::Keyboard(gpui_kit::KeyboardClickEvent::default()),
-                window,
-                cx,
-            )
+        .map(|d| {
+            crate::a11y::on_action(d, gpui_kit::accesskit::Action::Click, move |window, cx| {
+                press(
+                    &ClickEvent::Keyboard(gpui_kit::KeyboardClickEvent::default()),
+                    window,
+                    cx,
+                )
+            })
         })
         .on_drag(DraggedEdge(which), |d, _, _, cx| cx.new(|_| d.clone()))
 }

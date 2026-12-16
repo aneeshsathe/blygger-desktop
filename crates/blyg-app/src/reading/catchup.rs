@@ -20,12 +20,11 @@ use blyg_ai::{CancelFlag, Provider};
 use blyg_core::catchup::{self, Conversation, Words};
 use blyg_core::post_key;
 use blyg_render::Block;
-use gpui_kit::accesskit::Action;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::lineage::rel_color;
-use super::{RSheet, on_ax};
+use super::{RSheet, on_view};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::post_ax;
@@ -601,7 +600,8 @@ impl MainView {
                 .h(px(LIST_H))
                 .flex()
                 .flex_col()
-                .child(
+                .child(crate::a11y::in_list(
+                    &s.list,
                     list(
                         s.list.clone(),
                         cx.processor(move |this, ix: usize, _, cx| {
@@ -610,7 +610,7 @@ impl MainView {
                     )
                     .w_full()
                     .h(px(LIST_H)),
-                )
+                ))
                 .children(check)
                 .into_any_element()
         };
@@ -828,25 +828,24 @@ impl MainView {
         // --- a11y --- a row named by who and when, the j/k one the
         // keyboard's (HIG 01:A3).
         let ax_id = entry_id(e);
-        crate::a11y::row(ax_id, crate::a11y::spoken(name.clone()), selected)
+        let answers = crate::a11y::Answers::default()
+            .show(on_view(cx, move |this, _, cx| {
+                this.reveal_catch_up_entry(ix, cx)
+            }))
+            // A press selects it, and opens it once it is, as ⏎ does. (Its
+            // words may be links all over.)
+            .press(on_view(cx, move |this, window, cx| {
+                let Some(s) = this.catch_up_mut() else { return };
+                if std::mem::replace(&mut s.sel, ix) == ix {
+                    this.catch_up_open_selected(window, cx);
+                }
+                cx.notify();
+            }));
+        let said = crate::a11y::spoken(name.clone());
+        crate::a11y::row_answering(ax_id, said, None, selected, answers)
             // Not a list box's option: it holds words and links (R6).
             .role(Role::ListItem)
             .aria_description(e.link_words())
-            .map(|d| {
-                on_ax(d, Action::ScrollIntoView, cx, move |this, _, cx| {
-                    this.reveal_catch_up_entry(ix, cx)
-                })
-            })
-            // A press selects it, and opens it once it is, as ⏎ does.
-            .map(|d| {
-                on_ax(d, Action::Click, cx, move |this, window, cx| {
-                    let Some(s) = this.catch_up_mut() else { return };
-                    if std::mem::replace(&mut s.sel, ix) == ix {
-                        this.catch_up_open_selected(window, cx);
-                    }
-                    cx.notify();
-                })
-            })
             .in_set(ix, count)
             .keyboard_cursor(selected)
             .debug_selector(move || format!("catchup-entry-{ix}"))

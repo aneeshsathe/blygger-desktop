@@ -46,7 +46,7 @@ fn strips(ix: usize, count: usize, row: Pixels, height: Pixels) -> (Pixels, Pixe
 /// How far to scroll (down is positive) to show what goes from `top` to
 /// `bottom`, measured from the top of a view `height` high: no further
 /// than it takes, and the top of what is taller than the view.
-fn by(top: Pixels, bottom: Pixels, height: Pixels) -> Pixels {
+pub(crate) fn by(top: Pixels, bottom: Pixels, height: Pixels) -> Pixels {
     if top < px(0.) || bottom - top > height {
         top
     } else if bottom > height {

@@ -467,7 +467,8 @@ fn sites_in(file: &str, src: &str, out: &mut BTreeMap<Site, String>) {
             .find(|&i| !crate::key_handlers_tests::is_ident(chars[i]))
             .unwrap_or(chars.len());
         let name: String = chars[start..end].iter().collect();
-        if chars.get(end) == Some(&'(') && CONTROLS.contains(&name.as_str()) {
+        let control = CONTROLS.contains(&name.as_str()) || name == "said_button";
+        if chars.get(end) == Some(&'(') && control {
             calls.push((at, end));
         }
     }

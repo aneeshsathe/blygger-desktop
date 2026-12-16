@@ -1,6 +1,7 @@
 //! The blyg's own site settings (title, author, bio, links), saved to the
 //! server with `save_settings`. Not the app's Settings (⌘,).
 
+use crate::a11y::Scrolls as _;
 use blyg_core::Settings;
 use gpui_kit::base::input::{Escape, InputEvent, InputState, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -374,7 +375,7 @@ impl MainView {
             .id("site-fields")
             .flex_1()
             .min_h_0()
-            .overflow_y_scroll()
+            .scrolls_y()
             .child(label("SITE TITLE"))
             .child(self.input_box(
                 crate::theme_ext::input(title, &p).into_any_element(),

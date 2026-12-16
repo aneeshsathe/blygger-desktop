@@ -15,6 +15,7 @@
 //! are https only (`discover::safe_url`).
 
 use crate::a11y::GrowHit as _;
+use crate::a11y::Scrolls as _;
 use crate::type_scale::{TextSize, UiText as _};
 use std::collections::{HashMap, HashSet};
 
@@ -407,7 +408,7 @@ impl MainView {
                         .flex()
                         .flex_col()
                         .max_h(px(380.))
-                        .overflow_y_scroll()
+                        .scrolls_y()
                         .track_scroll(&s.scroll);
                     // Read once, not per row.
                     let (over, green) = (p.over_text(), p.green_text());
@@ -454,24 +455,6 @@ impl MainView {
                                     cx.notify();
                                 }
                             }))
-                            // A screen reader's press selects it, as a click does.
-                            .map(|d| {
-                                let o = b.origin.clone();
-                                super::on_ax(
-                                    d,
-                                    gpui_kit::accesskit::Action::Click,
-                                    cx,
-                                    move |this, _, cx| {
-                                        if let Some(s) = this.discover_sheet()
-                                            && let Some(i) =
-                                                s.shown().iter().position(|b| b.origin == o)
-                                        {
-                                            s.sel = i;
-                                            cx.notify();
-                                        }
-                                    },
-                                )
-                            })
                             .child(
                                 div()
                                     .flex_1()

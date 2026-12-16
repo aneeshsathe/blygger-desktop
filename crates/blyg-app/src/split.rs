@@ -23,6 +23,7 @@
 //! A child module of `app`; hooks marked `// --- split ---`.
 
 use crate::a11y::HitTarget as _;
+use crate::a11y::Scrolls as _;
 use crate::type_scale::{TextSize, UiText as _};
 use std::path::PathBuf;
 
@@ -438,7 +439,7 @@ impl MainView {
                             .id("split-held-body")
                             .flex_1()
                             .min_h_0()
-                            .overflow_y_scroll()
+                            .scrolls_y()
                             .px(px(24.))
                             .py(px(18.))
                             .flex()
@@ -498,13 +499,16 @@ impl MainView {
                     }
                 }))
                 // A screen reader's press does what a double-click does.
-                .on_a11y_action(gpui_kit::accesskit::Action::Click, move |_, _, cx| {
-                    view.update(cx, |this, cx| {
-                        this.split.left = 0.5;
-                        this.split.save_width();
-                        cx.notify();
+                .map(|d| {
+                    let click = gpui_kit::accesskit::Action::Click;
+                    crate::a11y::on_action(d, click, move |_, cx| {
+                        view.update(cx, |this, cx| {
+                            this.split.left = 0.5;
+                            this.split.save_width();
+                            cx.notify();
+                        })
+                        .ok();
                     })
-                    .ok();
                 })
                 .on_drag(DraggedDivider, |_, _, _, cx| cx.new(|_| DraggedDivider))
             })

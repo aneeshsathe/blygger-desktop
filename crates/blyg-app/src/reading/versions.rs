@@ -3,6 +3,7 @@
 //! restore and a type-to-confirm pin.
 
 use crate::a11y::GrowHit as _;
+use crate::a11y::Scrolls as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_core::{LocalId, Version};
 use gpui_kit::base::input::{Escape, InputEvent, InputState};
@@ -677,7 +678,7 @@ impl MainView {
                         .min_h_0()
                         .flex()
                         .flex_col()
-                        .overflow_y_scroll()
+                        .scrolls_y()
                         .rule_r(&p)
                         .font_family(body_font.clone())
                         .content_text(size)
@@ -686,7 +687,7 @@ impl MainView {
                             // Scrolls where the post would have no room.
                             div()
                                 .id("own-above")
-                                .overflow_y_scroll()
+                                .scrolls_y()
                                 .flex_shrink(1.)
                                 .min_h(len(48.))
                                 .pt(px(22.))
@@ -705,7 +706,7 @@ impl MainView {
                         .id("own-side")
                         .w(px(crate::app::side::VERSIONS_SIDE_PX))
                         .flex_none()
-                        .overflow_y_scroll()
+                        .scrolls_y()
                         .p(px(14.))
                         .font_family(self.chrome())
                         .ui_text(TextSize::Body)

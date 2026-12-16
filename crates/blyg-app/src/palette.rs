@@ -23,6 +23,7 @@ use std::path::Path;
 
 use super::*;
 use crate::a11y::A11y as _;
+use crate::a11y::Scrolls as _;
 use crate::app::extensions::RowAction as ExtAction;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _};
@@ -919,7 +920,7 @@ impl MainView {
             .child(
                 crate::a11y::list("palette.list", "Commands")
                     .max_h(px(380.))
-                    .overflow_y_scroll()
+                    .scrolls_y()
                     .flex()
                     .flex_col()
                     .children(rows)

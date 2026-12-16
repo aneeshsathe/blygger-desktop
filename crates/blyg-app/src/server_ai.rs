@@ -32,6 +32,7 @@ use blyg_core::agentic::{Driver, Frequency};
 
 use super::*;
 use crate::a11y::A11y as _;
+use crate::a11y::Scrolls as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _};
 
@@ -769,7 +770,7 @@ impl MainView {
             .flex_1()
             .min_h_0()
             .max_h(px(470.))
-            .overflow_y_scroll()
+            .scrolls_y()
             .flex()
             .flex_col();
         rows = rows

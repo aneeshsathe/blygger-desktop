@@ -20,6 +20,7 @@ use gpui_kit::*;
 
 use super::RSheet;
 use crate::a11y::A11y as _;
+use crate::a11y::Scrolls as _;
 use crate::app::MainView;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _, len};
@@ -431,7 +432,7 @@ impl MainView {
             .flex()
             .flex_col()
             .max_h(px(340.))
-            .overflow_y_scroll()
+            .scrolls_y()
             .track_scroll(&s.scroll);
         // Read once, not per row.
         let (over, green) = (p.over_text(), p.green_text());

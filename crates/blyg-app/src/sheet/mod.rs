@@ -10,6 +10,7 @@
 //! can't match a variant: it asks the slot (`is::<T>()`, `get::<T>()`,
 //! `take::<T>()`, `open(..)`, `inputs()`, …) instead.
 
+use crate::a11y::Scrolls as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -352,7 +353,7 @@ impl MainView {
                         .w(len(width))
                         .max_w(relative(0.92))
                         .max_h_full()
-                        .overflow_y_scroll()
+                        .scrolls_y()
                         // A sheet whose body scrolls on its own (`min_h_0`)
                         // shrinks to fit, so its keys stay in view.
                         .flex()

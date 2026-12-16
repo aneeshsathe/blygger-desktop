@@ -488,6 +488,7 @@ impl CaptureView {
 
 impl Render for CaptureView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::a11y::frame(window);
         // --- themes --- the theme's palette and (unless set) fonts.
         let look = window.appearance();
         let theme =

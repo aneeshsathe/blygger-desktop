@@ -647,6 +647,7 @@ enum ListLength {
 
 impl Render for MainView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::a11y::frame(window);
         if let Some(t0) = self.first_frame.take() {
             window.on_next_frame(move |_, _| {
                 if crate::dev_flags::get().timing {
@@ -682,9 +683,7 @@ impl Render for MainView {
         self.site_frame(window, cx); // --- reader view --- the author's site
         self.tray_frame(cx); // --- tray ---
         self.split_frame(cx); // --- split ---
-        // --- reading compose ---
-        self.compose_frame(window, cx);
-        // --- end reading compose ---
+        self.compose_frame(window, cx); // --- reading compose ---
         let show_list = self.side_list_shown(window); // --- side ---
         let show_preview = self.studio.view.preview_visible();
         let viewport = window.viewport_size();

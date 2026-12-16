@@ -7,7 +7,7 @@
 //! Words say the state, not the look ("Unread", not "accent bar"). The
 //! Posts and Reading lists draw thousands of rows, so a row's words are a
 //! `&'static str`: nothing is formatted for a row with no marks. Where they
-//! go: a row's state starts its name (`a11y::row_with_state`: a
+//! go: a row's state starts its name (`a11y::row_answering`: a
 //! description is a delayed hint on macOS and unread by default on
 //! Windows); a Posts row's status, which is long, is its description; a
 //! picture that stands alone is a [`crate::a11y::image`]. Ornaments, which mean nothing, stay out of the tree
@@ -55,7 +55,7 @@ pub fn status_words(status: Status) -> &'static str {
 }
 
 /// A Posts row's marks beside its title, as the state its name starts
-/// with (`a11y::row_with_state`): saved, unpublished edits, a stale quote.
+/// with (`a11y::row_answering`): saved, unpublished edits, a stale quote.
 /// `None` with none. Every combination is a static string.
 pub fn post_state(saved: bool, edits: bool, stale: bool) -> Option<&'static str> {
     Some(match (saved, edits, stale) {
