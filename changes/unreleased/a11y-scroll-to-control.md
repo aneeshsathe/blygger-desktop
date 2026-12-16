@@ -7,6 +7,5 @@ section: Fixed
   then presses it; before, it could press whatever was drawn at that place
   instead. A control under a sheet isn't pressed through it. Buttons that
   can't be used now, and rows that do nothing when clicked, no longer offer
-  a press. Nothing changes for the pointer or the keyboard. Checked in
-  tests, not yet with VoiceOver or Narrator; text fields don't answer a
-  request to scroll to them yet.
+  a press. Nothing changes for the pointer or the keyboard. Text fields
+  don't answer a request to scroll to them yet.

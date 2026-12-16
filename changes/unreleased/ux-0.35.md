@@ -3,17 +3,14 @@ section: Fixed
 - **Tour: its cards fit the window at every interface size.** A card and the
   tours' chooser grow with the text, stop at the window, and scroll their
   words, so the title, the step's key and the buttons stay in view. The ring
-  goes round the sheet or the Stream | Reader switch where it is drawn, and
-  the card keeps off the sheet's keys where the window has room.
-- **Command palette: it opens on Find… again.** Tab and Shift-Tab are keys to
-  press, not commands, and were at its top.
-- **Reading: titles in Background keep their room with larger text.** Why a
-  post is there has a line of its own above the title, which it had cut to a
-  letter or two.
+  goes round the sheet or the Stream | Reader switch where it is drawn, the
+  conflict sheet included, and the card keeps off a sheet's keys where the
+  window has room.
+- **Tour: the steps add up and hold.** A card counts its steps as the list of
+  tours does ("1 of 9", where it said "1 of 10"), the Stream step is true in
+  both orders, and seven steps no longer say twice which key to press.
 - **Publishing: ⏎ is the sheet's prominent choice**, and "Publish privately" a
   plain one. The keys do what they did.
-- **Browser pane: × stays at the end of the bar** when larger text gives the
-  bar a second line.
 - **Posts: the mark of unpublished edits shows in every theme.** It was 1.6:1
   in Konkan's selected row and 1.2:1 in Cutaway's list.
 - **Reading's menus: the row under the pointer reads** when the menu opens
@@ -21,6 +18,5 @@ section: Fixed
 - **Settings: a theme has one name** (Paper and Ink, as in the preview), the
   notes say what a choice does and not what it writes, and the interface's
   size says that posts have their own.
-- **Larger text: a hint with no room is left out whole**, not cut.
 - **Windows: more places say "this PC"**, the conflict sheet and the hover
   card among them, and the capture key's example is one Windows has.

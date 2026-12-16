@@ -1055,8 +1055,7 @@ pub const STEPS: &[Step] = &[
         ),
         keys: &[Key::ConflictAnswered],
         key_label: ui_text("1 2 3"),
-        // The sheet is taller than `Region::Sheet`'s ring.
-        region: Region::Whole,
+        region: Region::Sheet,
         button: None,
         setup: Setup::Conflict,
         pause_ms: 1600,

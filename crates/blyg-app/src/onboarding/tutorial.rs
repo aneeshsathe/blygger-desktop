@@ -2159,14 +2159,25 @@ impl MainView {
             };
             let room = room_over(foot);
             let card_h = card_h_for(caption.chars().count(), card_w, scale).min(room);
+            let under = ring.map_or(0., |r| h - bars.1 - CARD_FOOT - r.1 - r.3 - 8.);
             let (corner, room) = match clear_corner(ring, &web, (w, h), bars, (card_w, card_h)) {
                 Some(Corner::BottomLeft) if lineage => (Corner::BottomRight, room),
                 Some(c @ (Corner::TopLeft | Corner::TopRight)) => (c, room - CARD_GAP + CARD_TOP),
-                Some(c) => (c, room),
+                Some(c) => {
+                    // `card_h` is a guess: under its ring, a card that turns
+                    // out taller scrolls its words and doesn't cover it.
+                    let left = match c {
+                        Corner::BottomAt(x) => x,
+                        Corner::BottomRight => w - CARD_LEFT - card_w,
+                        _ => CARD_LEFT,
+                    };
+                    let below = under >= CARD_LEAST_H * scale
+                        && ring.is_some_and(|r| left < r.0 + r.2 && r.0 < left + card_w);
+                    (c, if below { under.min(room) } else { room })
+                }
                 None => {
                     // Nowhere is clear: under the ring, lower, if that still
                     // leaves the card room for some of its words.
-                    let under = ring.map_or(0., |r| h - bars.1 - CARD_FOOT - r.1 - r.3 - 8.);
                     let corner = match lineage {
                         true => Corner::BottomRight,
                         false => Corner::BottomLeft,
@@ -2576,6 +2587,7 @@ impl MainView {
             .child(
                 div()
                     .id("whats-new-body")
+                    .debug_selector(|| "whats-new-body".into())
                     .min_h_0()
                     .scrolls_y()
                     .child(
@@ -2881,6 +2893,7 @@ impl MainView {
             .child(
                 div()
                     .id("tour-chooser-body")
+                    .debug_selector(|| "tour-chooser-body".into())
                     .min_h_0()
                     .scrolls_y()
                     .child(

@@ -8,4 +8,6 @@ section: Changed
 - **The interface makes room for larger text.** The bars, icons, avatars and
   one-line boxes grow with the words beside them. Above 100%, rows of buttons
   wrap, the compose bar's buttons go under its field, and in a narrow window
-  the Blyg settings' sections go above the section.
+  the Blyg settings' sections go above the section. In Background, why a post
+  is there gets a line of its own above the title. A hint with no room is left
+  out whole.

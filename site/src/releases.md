@@ -10,8 +10,8 @@ exceptions). The [Changelog](changelog.md) lists every change in detail.
 This release lets you make all of Burrow's text larger, opens the app to
 screen readers, moves the keyboard between its panes with ⇥, and follows your
 system's display settings and accent colour. On a Mac, its menus, keys and
-window are closer to other apps', and three keys moved. VoiceOver can't read embedded web pages yet, and
-writing with a screen reader hasn't been tried. There is nothing new for your
+window are closer to other apps', and three keys moved. VoiceOver can't read
+embedded web pages yet, and writing with a screen reader hasn't been tried. There is nothing new for your
 blyg to support.
 
 **Interface size.** **Settings (⌘,) › INTERFACE SIZE** makes everything around
@@ -47,7 +47,8 @@ something else. On Windows they stay as they were.
 **Mac Light and Mac Dark.** Two new [themes](themes.md) that look like the
 Mac's own apps: system greys, SF Pro for the interface and New York for
 writing. Choose Mac Light under **For: ☀ Light** and Mac Dark under **☾ Dark**
-to have them follow macOS. Paper and Ink are still the defaults.
+to have them follow macOS. Paper and Ink are still the defaults, and Settings
+now calls them that (it said Light and Dark).
 
 **Your accent colour.** Paper, Ink and the two Mac themes take the accent
 colour you chose for your system. On a Mac set to Multicolour, Paper and Ink
@@ -58,7 +59,8 @@ config file brings the red back. See
 
 **Text you can read in every theme.** Dates, hints, counts, warnings and
 placeholders are darker or lighter where they were too faint, also on selected
-and hovered rows and over a sidebar's drawings. No interface text is smaller
+and hovered rows and over a sidebar's drawings. The mark of unpublished edits
+shows in every theme. No interface text is smaller
 than 10 pt. In a theme of your own, Burrow adjusts text that wouldn't read on
 the colours you chose.
 
@@ -81,6 +83,12 @@ quietly.
 
 **Also:**
 
+- In the Publish sheet, ⏎ is the choice that stands out, and Publish privately is
+  a plain one. The keys do what they did.
+- The tour's cards fit the window at every interface size, and count their steps
+  as the list of tours does. A new step, "Larger text, all over", is about the
+  interface's size.
+- On Windows, the conflict sheet and other places say "this PC".
 - Small buttons and links take clicks over at least 20×20 points.
 - An open post in the Reader has room to be read in a low window.
 - A click on a link inside a quote in the Stream follows only that link; it
