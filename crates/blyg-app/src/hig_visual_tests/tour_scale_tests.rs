@@ -164,7 +164,11 @@ fn fits(ring: &Bounds<Pixels>, around: &Bounds<Pixels>) -> bool {
 #[gpui_kit::test]
 fn the_tours_rings_are_round_what_is_drawn(cx: &mut TestAppContext) {
     let mut out = Vec::new();
-    for (scene, what) in [("tut-publish-note", "sheet"), ("tut-reader", "mode-toggle")] {
+    for (scene, what) in [
+        ("tut-publish-note", "sheet"),
+        ("tut-conflict", "sheet"),
+        ("tut-reader", "mode-toggle"),
+    ] {
         let (view, cx) = play(scene, cx);
         for size in [(1600., 1000.), FIRST, (900., 700.)] {
             for percent in SCALES {
@@ -205,6 +209,65 @@ fn the_tours_card_is_clear_of_the_sheets_keys(cx: &mut TestAppContext) {
             "{size:?} at {percent}%: the card {card:?} covers the keys {keys:?}"
         );
     }
+}
+
+/// The step about the interface's size leaves the two rows it names free,
+/// in view or scrolled to, in a window with room for both.
+#[gpui_kit::test]
+fn the_tours_card_is_clear_of_the_two_sizes(cx: &mut TestAppContext) {
+    let (view, cx) = play("tut-interface-size+", cx);
+    let mut out = Vec::new();
+    for (size, percent) in [
+        ((1600., 1000.), 100),
+        ((1600., 1000.), 150),
+        ((1600., 1000.), 200),
+        (FIRST, 100),
+    ] {
+        lay_out(&view, size, percent, cx);
+        let to = gpui_kit::accesskit::Action::ScrollIntoView;
+        crate::a11y_support_tests::ax_send(cx, "settings.usz-200", to);
+        settle(cx);
+        let card = cx.debug_bounds("tutorial-card").expect("the card");
+        let page = cx.debug_bounds("settings-scroll").expect("Settings");
+        for chip in ["sz-value", "usz-100", "usz-150", "usz-200"] {
+            let at = cx.debug_bounds(chip);
+            let at = at.unwrap_or_else(|| panic!("no {chip}"));
+            if card.intersects(&at) || !inside(&at, &page) {
+                out.push(format!(
+                    "{size:?} at {percent}%: {chip} {at:?}, the card {card:?}, the page {page:?}"
+                ));
+            }
+        }
+    }
+    assert!(out.is_empty(), "{} misses:\n{}", out.len(), out.join("\n"));
+}
+
+/// The conflict step's card leaves the sheet's three answers free.
+#[gpui_kit::test]
+fn the_tours_card_is_clear_of_the_conflicts_answers(cx: &mut TestAppContext) {
+    let (view, cx) = play("tut-conflict", cx);
+    let mut out = Vec::new();
+    for (size, percent) in [
+        ((1600., 1000.), 100),
+        ((1600., 1000.), 150),
+        ((1600., 1000.), 200),
+        (FIRST, 100),
+    ] {
+        lay_out(&view, size, percent, cx);
+        let card = cx.debug_bounds("tutorial-card").expect("the card");
+        let controls = drawn(cx);
+        for id in ["keep-mine", "take-server", "keep-both"] {
+            let id = format!("conflict.{id}");
+            let b = controls.iter().find(|t| t.id == id).map(|t| t.at);
+            let b = b.unwrap_or_else(|| panic!("no {id}"));
+            if card.intersects(&b) {
+                out.push(format!(
+                    "{size:?} at {percent}%: {card:?} covers {id} {b:?}"
+                ));
+            }
+        }
+    }
+    assert!(out.is_empty(), "{} misses:\n{}", out.len(), out.join("\n"));
 }
 
 /// The browser pane's × is at the end of its bar, whatever lines the rest
