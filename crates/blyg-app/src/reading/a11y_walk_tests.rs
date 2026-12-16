@@ -394,6 +394,28 @@ fn a_catch_up_is_walked_and_holds_its_words(cx: &mut TestAppContext) {
     });
 }
 
+/// A press on a catch-up entry selects it, as a click does; one on the
+/// selected entry opens it, as ⏎ does.
+#[gpui_kit::test]
+fn a_press_on_a_catch_up_entry_selects_before_it_opens(cx: &mut TestAppContext) {
+    let (view, cx) = window(cx, ReadMode::Stream);
+    view.update_in(cx, |v, window, cx| {
+        v.open_catch_up(RUE.into(), TALK_D.into(), window, cx)
+    });
+    settle(cx);
+    let (ix, id) = view.update(cx, |v, _| {
+        let s = v.catch_up_mut().expect("open");
+        let ix = usize::from(s.sel == 0);
+        (ix, super::catchup::entry_id(&s.convo.entries[ix]))
+    });
+    ax_send(cx, id.clone(), Action::Click);
+    let sel = view.update(cx, |v, _| v.catch_up_mut().map(|s| s.sel));
+    assert_eq!(sel, Some(ix), "selected, and the sheet still open");
+    ax_send(cx, id, Action::Click);
+    let open = view.update(cx, |v, _| v.catch_up_mut().is_some());
+    assert!(!open, "the entry is open in the reader");
+}
+
 /// An Agentic card opens its post and holds other links: they are beside
 /// each other, and each goes its own way.
 #[gpui_kit::test]
