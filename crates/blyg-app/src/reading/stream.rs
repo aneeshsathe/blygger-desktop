@@ -422,7 +422,8 @@ impl MainView {
             })
             .on_click(cx.listener(move |this, _, window, cx| this.set_read_mode(m, window, cx)))
         };
-        crate::a11y::radio_group("reading.mode", "Read as")
+        let toggle = crate::a11y::radio_group("reading.mode", "Read as")
+            .debug_selector(|| "mode-toggle".into())
             .flex()
             .p(px(2.))
             .gap(px(2.))
@@ -432,7 +433,8 @@ impl MainView {
             .ui_text(TextSize::Label)
             .font_weight(FontWeight::MEDIUM)
             .children(ReadMode::ALL.map(seg))
-            .into_any_element()
+            .into_any_element();
+        self.tour_marked_toggle(toggle, cx) // --- onboarding --- the tour's ring
     }
 
     // ------------------------------------------------------------ keys

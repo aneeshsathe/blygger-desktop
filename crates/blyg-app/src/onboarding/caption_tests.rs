@@ -55,6 +55,7 @@ fn key_actions(k: Key) -> &'static [&'static str] {
         Key::Discover => &["ShowDiscover"],
         Key::Nearby => &["ToggleNearby"],
         Key::QuietWriting => &["ToggleQuietWriting"],
+        Key::Settings => &["OpenSettings"], // --- 0.35.0 ---
         // --- 0.27.0 --- ⌘⏎ (then ⏎) reaches the confirm step.
         Key::Tangle => &["Publish"],
         Key::Formula => &["InsertFormula"],

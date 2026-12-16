@@ -274,15 +274,11 @@ impl Palette {
         }
     }
 
-    /// The edited mark's colour on `ground`: in a user's theme, where the
-    /// sidebar or its selected row may be nothing like the page it was
-    /// chosen for, made to show there.
+    /// The edited mark's colour on `ground`, made to show there: the sidebar
+    /// and its selected row may be nothing like the page it was chosen for
+    /// (a user's theme, Konkan's lantern).
     fn edited_on(&self, ground: Hsla) -> Hsla {
-        if self.user {
-            crate::theme_ext::readable(self.edited, ground, crate::theme_ext::MARK)
-        } else {
-            self.edited
-        }
+        crate::theme_ext::readable(self.edited, ground, crate::theme_ext::MARK)
     }
 
     /// The palette inside the selected row.

@@ -26,6 +26,11 @@ pub struct Release {
 }
 
 pub const RELEASES: &[Release] = &[
+    // --- 0.35.0 --- the interface's own text size.
+    Release {
+        version: "0.35.0",
+        first_step: Some("interface-size"),
+    },
     // --- 0.34.0 --- studio 0.79/0.80: Stale Refs and quote refresh.
     Release {
         version: "0.34.0",

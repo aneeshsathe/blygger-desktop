@@ -22,6 +22,437 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.35.0] - 2026-12-15
+
+This release lets you make all of Burrow's text larger, opens the app to
+screen readers, moves the keyboard between its panes with ⇥, and follows your
+system's display settings and accent colour. On a Mac, its menus, keys and
+window are closer to other apps', and three keys moved: the command palette is
+⌃⌘P, Publish Trail is ⇧⌘T and Clip Page is ⌃⌘K. VoiceOver can't read embedded
+web pages yet, and writing with a screen reader hasn't been tried.
+
+### Added
+- **Interface size.** Settings (⌘,) › Interface size makes the interface's
+  text larger, from 100% to 200%: the toolbar, lists, sheets and Settings, in
+  every window at once. The arrow keys try a size on the whole window before
+  you keep it. In the config file it is `ui-text-size`. ⌘+, ⌘− and ⌘0 still
+  change the size of the posts you write and read, which Settings now calls
+  Writing size.
+- **Accessibility: the whole app is exposed to screen readers.** Every
+  button, row, tab and field in the main window, its sheets and popovers,
+  Settings, the reading screens, the palette, the drawers, profiles,
+  contacts and onboarding has a name and a role that VoiceOver, Voice
+  Control and Full Keyboard Access (and Narrator on Windows) can read.
+  - **The toolbar and the side tabs.** A toolbar button has its name even
+    when only its icon shows, and a disabled one says why. The view buttons
+    and the Notes and Nearby tabs say whether they are on, and the drawers'
+    edges are splitters.
+  - **Lists and trees.** Rows are named by their posts or blygs and say
+    which is selected. Where the list itself holds the keyboard, the chosen
+    row is the screen reader's focus. The sources pane is a tree whose
+    folders say whether they are open; their triangles are now 20 pt to
+    click.
+  - **Sheets and choices.** Sheets and dialogs are named by their titles,
+    and a confirm sheet carries its question. One choice among several is a
+    group of radio buttons, and an on/off option is a checkbox or a switch.
+    A sheet's key hints (`⏎ connect`, `esc cancel`) are buttons.
+  - **Fields.** Every text field has a name. A key, token or password typed
+    into one is never read out.
+- **Accessibility: Tab moves between the panes.** Tab and Shift-Tab go
+  round the panes and fields: on the Posts screen the omnibar, the Posts
+  list (↑/↓ move the selection, Return opens the post, Esc goes back to
+  the search field) and the editor; on
+  the Reading screen the sources, the reading list, the open post and the
+  compose box. The
+  editor keeps Tab for a tab character, as before; Control-Tab and
+  Control-Shift-Tab leave it (on Windows too). Settings, the contact form
+  and a profile keep their own Tab, and a sheet or dialog keeps Tab inside
+  itself. A pane that has the keyboard from Tab shows a ring in the accent
+  colour (only after a key, not a click, and not while the window is in
+  the background). A click in the empty margin of a sheet no longer stops
+  Return and Esc working there, and Tab does nothing while a menu is
+  open over the pane. Tabbing into the editor from a search that matches
+  nothing starts a new post without creating it; typing creates it. When
+  a pane with the keyboard is hidden (the sources pane, Full Editor, a
+  narrow window), the keyboard moves to the search field, the editor or
+  the reading screen instead of going dead. In the Reader, ← and → move the
+  keyboard focus with the pane.
+- **Themes: Mac Light and Mac Dark (`mac-light`, `mac-dark`), which look like
+  one of the Mac's own apps.** System greys, the system's accent, SF Pro for
+  the interface and New York for writing (Segoe UI and Georgia on Windows), and
+  a selected row that is an inset rounded rectangle. To have them follow
+  macOS, choose Mac Light under Settings › Theme › For: Light and Mac Dark
+  under Dark, or write `theme = mac-light` and `theme-dark = mac-dark`. The
+  defaults are still Paper and Ink.
+- **Accessibility: announcements.** A screen reader now hears the results
+  that matter without the focus moving there, once each and without being
+  flooded. Toasts are said as they come; a failed publish is said at once,
+  a published one when the screen reader is free. The sync state is said as it goes
+  offline or fails and as it recovers, no longer at every change of the
+  waiting count. An AI helper that writes at the caret says it's done. In
+  the lists the keyboard drives from a field (Posts from the omnibar, the
+  command palette, the mention popup, the link picker), ↑/↓ say the row
+  reached ("Harbour notes, 3 of 20"), and typing says how many are left
+  ("4 posts") once it pauses.
+- **Accessibility: marks and small pictures say what they mean.** A screen
+  reader now hears a row's state first, in its name: a reading row's
+  "Unread", "Edited since you read it" or "Withdrawn", and a Posts row's
+  "Saved", "Unpublished edits" or "Has a stale quote" (its published
+  status is its description). It also hears the lineage glyph's counts by
+  kind in words, the lineage line's glyph (in the line's name) and its
+  columns, the lineage map's authors and relations and its "+N more", and
+  the status bar's activity sparkline ("3 posts in the last 14 days, 1
+  today"). Theme ornaments stay out of the tree. Focus mode's sync dot now
+  has a shape for each state (filled, ringed dot, dashed ring, hollow ring,
+  square), so it isn't colour alone, and is named by the sync state.
+- **Accessibility: Burrow follows Reduce Transparency and Increase Contrast.**
+  With macOS's Reduce Transparency on, or Windows' Transparency effects off,
+  floating chrome (sheets, popovers, toasts, tooltips, chips, the capture
+  panel and the toolbar's hover) is opaque; the veil behind a modal card
+  stays a light dim. With macOS's Increase Contrast or Windows' high contrast
+  on, every theme, your own included, draws small text at 7:1 or better
+  (large or bold text at 4.5:1), lines and control edges at 3:1, a solid text
+  selection, and no ornaments; the reader keeps a blyg's own stylesheet where
+  it has one. With macOS's Differentiate Without Colour on, unread and edited
+  marks in the Stream are told apart by shape. Burrow notices when a setting
+  changes, without a restart.
+- **Menus: the Mac's standard items.** The Burrow menu has Services, Hide
+  Burrow (⌘H), Hide Others (⌥⌘H) and Show All. A File menu has Close Window
+  (⌘W), which closes the main window (not while a sheet is up); the Dock
+  icon opens it again. In quick capture ⌘W keeps the note, as esc does. View
+  ends with Enter Full Screen (⌃⌘F), which reads Exit Full Screen while the
+  window is full screen. A Window menu has Minimize (⌘M), Zoom and Bring All
+  to Front, then the open windows; they're greyed out while About is in
+  front. Windows keeps its own Menu, without them.
+- **Dock menu.** Right-click Burrow in the Dock for New Post, Quick
+  Capture, Reading and Check All Feeds Now. Each opens the main window if
+  you closed it.
+- **Window: Burrow reopens where you left it.** The main window's size and
+  place, and the display it was on, are kept in `state.json`
+  (`window_frame`) when it moves or resizes (once the drag stops) and when
+  you quit, and the next launch opens it there, on the same display. On
+  Windows a maximized window reopens maximized. A window whose display is
+  no longer connected reopens on the main one, and one too big for its
+  display shrinks to fit. Which screen and post the window shows still
+  starts on Reading.
+- **Themes: `row.selected = inset`** gives a theme of your own that row: a flat
+  rounded rectangle in `color-sel`, in from the posts list's sides.
+- **Tour: the interface's size.** "Larger text, all over" ends the Workspace
+  tour and is what's new in 0.35.0. It names the Mac Light and Mac Dark themes.
+
+### Changed
+- **Keys: three commands leave keys Mac apps use for standard commands.**
+  On a Mac the command palette is now ⌃⌘P (was ⇧⌘P, Page Setup's key), Blyg ›
+  Publish Trail… is ⇧⌘T (was ⌥⌘T, Show/Hide Toolbar's) and Post › Clip
+  Page to Draft is ⌃⌘K in the browser pane (was ⇧⌘C, Show Colors'). The
+  menus, the tour and the docs show the new keys. Windows keeps Ctrl+Shift+P,
+  Ctrl+Alt+T and Ctrl+Shift+C.
+- **Themes: Paper and Ink take your system's accent colour.** Links, the
+  caret, marks, selected text and the post you're reading follow the accent
+  chosen in macOS's or Windows' settings, and change with it without a
+  restart. On a Mac set to Multicolour, they keep Burrow's own red and coral.
+  **On Windows, which has no such setting, Paper and Ink now take the Windows
+  accent, which is blue unless you changed it**; to keep Burrow's red or
+  coral, set `color-accent = #a4271b` or `#e0775a`. The woody and
+  oceanic themes keep their own. The new `color-accent` config key
+  decides for every theme: `system` makes any theme follow, and a colour
+  (`color-accent = #a4271b`) wins over the system. A colour that wouldn't
+  read is darkened or lightened just enough, with Increase Contrast and in
+  windows behind others too. With a blue or grey accent, the unread and
+  edited dots take shapes of their own, as they do under Differentiate
+  Without Colour. See `docs/THEMES.md`.
+- **The toolbar has a » menu.** Where the window has no room for every
+  toolbar button, the last ones go into », each with its name, its key, a
+  tick when it is on, and why it can't be used when it can't. If there is
+  still no room, the four views fold into one button. At the usual text size
+  you meet » only in a narrow window.
+- **The interface makes room for larger text.** The bars, icons, avatars and
+  one-line boxes grow with the words beside them. Above 100%, rows of buttons
+  wrap, the compose bar's buttons go under its field, and in a narrow window
+  the Blyg settings' sections go above the section. In Background, why a post
+  is there gets a line of its own above the title. A hint with no room is left
+  out whole.
+- **Accessibility: secondary text reads in every built-in theme.** Dates,
+  hints, counts and labels now reach 4.5:1 against their ground, as small
+  text should. Paper's muted grey is a little darker and Ink's a little
+  lighter: both are now the greys the reader already used. The woody and
+  oceanic themes' muted greys move slightly, and the links in Cutaway,
+  Aizome, Saltspace and Konkan are a shade deeper. Error text is a touch
+  darker on the light themes and lighter on the dark ones.
+- **Accessibility: warnings, errors and "Saved" read wherever they appear.**
+  Warning, waiting, error and success text is darkened (or lightened) just
+  enough to read on the page, in panels and on selected, hovered and chosen
+  rows. The sync dot keeps its colour.
+- **Accessibility: hovered and focused rows keep their text readable.**
+  This covers Sources rows under the pointer or focused, menu rows, and the
+  title bar's active buttons. Labels on a coloured title or status bar no
+  longer fade below readable, and the "new" badge reads on its own wash.
+  Placeholders in fields reach 4.5:1 too.
+- **Your own themes are adjusted too.** In a theme of your own, secondary
+  text, title-bar text and status-bar text are now adjusted to read, as
+  links and error text already were.
+- **Writing size goes to 38 px** (`font-size`), twice the usual 19. It
+  stopped at 32. The search box grows with it: from 30 px its text was cut.
+- **Interface: no text below 10 pt.** The smallest print is now at 10 pt: the Notes and Nearby tab labels on
+  the right edge, the switcher's ▾, the sources sidebar's folder
+  triangles and letter avatars, the Profile sheet's tags, the
+  neighbourhood map's author line, and the captions in Settings' theme
+  preview. Text drawn smaller than the font size (the switcher's avatar
+  initial, the Saved mark in the posts list, quoted posts, the reading
+  stream's and split view's post text, an excerpt's code line, the
+  Settings preview) now stops at 10 pt at the smallest font sizes. The right-hand
+  tab bar is 6 pt wider (40 pt) so "Nearby" still fits at the new size.
+- **The window's title names what's open, not the app.** The Window menu,
+  Mission Control and VoiceOver now call the main window by the post open
+  in the editor (`Untitled` when it's empty), or, with nothing open, by
+  your blyg's title (its address when it has none). On Reading it's the
+  post being read, else "Reading"; the other screens say their name. On
+  Windows the taskbar reads "<title> - Burrow".
+- **Windows: a window behind another looks inactive.** When the main window,
+  About or the capture panel isn't in front, it draws in a quieter version of
+  its theme. The selected row and the sidebar's accent marks are greyed, with
+  their lightness kept, and the title-bar ink is muted (Paper's title is
+  already its muted grey and stays as it is). Links keep their colour.
+  Bringing the window to the front restores its colours, and text still
+  reads in every built-in theme and in themes of your own. With Increase
+  Contrast on, the quieter version still meets its higher contrast.
+- **Small controls are easier to hit.** Some eighty small buttons and links
+  now take clicks over at least the macOS minimum of 20×20 points: the × that
+  closes Nearby, the notes, a split or the browsing history, or drops a post
+  from the tray or a trail; a post's author and date in the Stream, its
+  lineage mark, "Read more", the status bar's words and notices, and others
+  like them. Most look as they did. In Site, the arrows that order the
+  threads are wider, so they sit 6 to 14 points further left and a thread's
+  title has 16 points less room. A few rows and chips are a point or two
+  taller or further apart: the lineage list under the editor, the link
+  preview's buttons, and a blyg's author and client in Discover where they
+  wrap.
+- **Long lines may wrap at different places.** Text wraps by Unicode's
+  line-breaking rules, which changes where URLs, paths, words joined by `-`
+  or `/`, brackets and Chinese, Japanese and Korean text break.
+- **In the Mac's Low Power Mode Burrow draws fewer frames a second.**
+- **The menu shows Delete Draft's key as ⇧⌘⌫,** the key that runs it.
+- **The web app** starts in the same Paper greys and error red.
+
+### Fixed
+- **Accessibility: the text of a post can be read in Reading.** A screen
+  reader reached a post's title and buttons and none of its words. In the
+  Stream each card now says its body in order: headings, text, list items,
+  quotes, pictures by their description, and links. On macOS the Reader's
+  post does too: it's a web view, which VoiceOver couldn't reach at all, so
+  Burrow says it from the same page, changes with the post on screen, and
+  scrolls the page when VoiceOver asks to see a part of it. A link pressed there goes
+  where a click on it goes. Headings are exposed as headings on macOS, for
+  the rotor. A closed `<details>` says its summary and opens from there,
+  and a post of thousands of parts stops with "The rest isn't read here".
+  A quote in the Stream is no longer a link with another link
+  inside it, and is named by what it quotes.
+- **A screen reader gets past the last row in view** in the Stream, the
+  Reader's list, Posts and Catch up: scrolling to a row brings the next one
+  in with it. They stopped at the window's edge. A post taller than the
+  window shows its top, each of its texts scrolls itself into view, and a
+  last stop, "End of the post", brings in the next post.
+- **Accessibility: a control out of view can be reached and pressed.** When
+  a screen reader asks for a control that is scrolled out of view, in
+  Settings, a sheet, the Reader or a list inside a page, Burrow now scrolls
+  to it, no further than it takes. A press on one scrolls to it first and
+  then presses it; before, it could press whatever was drawn at that place
+  instead. A control under a sheet isn't pressed through it. Buttons that
+  can't be used now, and rows that do nothing when clicked, no longer offer
+  a press. Nothing changes for the pointer or the keyboard. Text fields
+  don't answer a request to scroll to them yet.
+- **VoiceOver and Narrator: buttons say what they do, and which one they are.**
+  Names no longer read out the symbols drawn on a button: "Kind: fragment",
+  "Notes", "Add to trail", "Version 5, current". What you see is unchanged.
+  Buttons repeated in a list say which row they belong to: "Pause Ada",
+  "Unsubscribe from Ada", "Restore …", "Subscribe to …", "Read more: …". A
+  post's lineage button says whose lineage it is and what it holds, instead of
+  "Lineage" every time.
+- **Accessibility: VoiceOver finds what's under the pointer.** On the Mac,
+  anything that asks for the element at a point (VoiceOver's mouse tracking,
+  Hover Text, Accessibility Inspector) got the whole window for everything
+  Burrow draws itself: tabs, the toolbar, lists, fields and buttons. It now
+  gets the element. Web pages and a post's text in the Reader already
+  answered.
+- **Reduce Motion: animations that slide, resize or repeat now fade or
+  hold still.** With Reduce Motion on (System Settings › Accessibility ›
+  Motion), the syncing dot, an AI job's dot
+  and the tour's ring hold still instead of breathing; the status bar
+  flashes its over-limit colour instead of shaking; toasts, quick capture,
+  the Publish, Site, Reading and extension sheets, the reading slots and a
+  profile fade in where they rest instead of sliding; the notes pane opens
+  at its width and fades; and the browser pane's page appears at once. With
+  it off, nothing changes. Windows' own setting isn't read yet.
+- **An open post always has room to be read.** In a low window, what stands
+  above and below a post in the Reader (its header, "Edited since you read",
+  notes) scrolls instead of taking the whole pane, and Reply, Quote and the
+  rest stay in view under it where there is room. Each post starts at its top. And a web view keeps to
+  its pane: it was drawn across the status bar when it had no room, and over
+  the browser pane's page in the tour.
+- **An address or a title from elsewhere stays in its one link.** A quote's
+  source line, a link captured from the omnibar, the browser's link for your
+  notes, a mention and the web app's links take an address and a title from a
+  feed, a page or another blyg. A space, a line break, `<`, `>`, a backslash,
+  a backtick or a `$` in either could end the link early and leave the rest in
+  your note as Markdown, a link of its own included. Those characters are now
+  encoded or escaped, so the link goes where the address said and the title
+  reads as written. A link you paste over your own words keeps your words'
+  Markdown.
+- **Capture in Burrow (macOS Services) keeps the sending app's address in
+  its link too.** One with unusual characters (anything but plain
+  printable ASCII, or a `<`, `>`, backtick or backslash) is left out, and the
+  quote arrives alone.
+- **A click on a link inside a quote in the Stream follows only the link.**
+  It opened the quoted post as well.
+- **Fonts: New York is New York (macOS).** Chosen in Settings, in the config
+  or by a theme, it was drawn as Helvetica in the editor, the compose field and
+  the lists; only the reader's page had it. `font-family-writing = New York`
+  needs no change.
+- **Publishing: ⏎ is the sheet's prominent choice**, and "Publish privately" a
+  plain one. The keys do what they did.
+- **Posts: the mark of unpublished edits shows in every theme.** It was 1.6:1
+  in Konkan's selected row and 1.2:1 in Cutaway's list.
+- **Catch up's posts and the Agentic feed's cards** no longer hold their
+  links inside a line of text or another link.
+- **Settings › Housekeeping: "How often" and "Re-bakes per run" are named radio
+  groups**, so a screen reader says what is being chosen and that only one can
+  be.
+- **The status bar's character count can be read by a screen reader** ("214 of
+  1,000 characters"). It isn't announced as you type.
+- **macOS: headings are headings to VoiceOver**, with their level, so its
+  headings list finds them.
+- **Cross-post: escaped characters read as themselves.** A backslash
+  before punctuation (`\_`, `\*`, `\&`, `\[`) was copied into the
+  cross-posted text, in a link's text and outside one; it now gives the
+  character alone, as the post itself shows it. A link whose address is
+  wrapped in `<…>` (one with parentheses) no longer leaves `>)` behind,
+  and a link whose text holds escaped brackets reads as its text.
+- **Themes: titles and dates read over a sidebar's ornaments.** Shola's
+  moss, Cutaway's roots and Konkan's contour lines are fainter behind the rows
+  of the posts list and the Reader's sources, and as strong as ever below the
+  last one. Shola's
+  cushions lie side by side instead of piling up, and Cutaway's rows start
+  under its strip of grass. Shola's mist at the foot of a list clears as you
+  reach the last row, and where the last row would lie in it; under a short list
+  it stays.
+- **Themes: small colour fixes.** Reading's search, and the fields in the
+  contacts, subscription, hopper, trail, site and upkeep sheets, take the
+  theme's colours for their placeholder, caret and selected text; they were
+  the same grey and near-black in every theme. The outline of the `draft`
+  chip in the posts list shows in every theme, over a sidebar's ornament too
+  (Aizome's waves swallowed it). The wash on the Reader's selected post is a
+  touch lighter in Paper, Cutaway, Shola, Portolan and Aizome, so its date
+  reads at 4.5:1. On macOS the capture panel's corners are as round as its
+  window's, so its border no longer breaks there.
+- **Increase Contrast: what's selected stands out.** Selected rows, the
+  active view tab, pressed toolbar buttons and chosen menu rows have a thin
+  edge at 3:1. The active tab in Konkan and Aizome, which got fainter with
+  the setting on, is as strong as without it.
+- **Themes: a theme with its own unread and edited marks keeps them**
+  (Fortress's `*` and `Δ`) when your accent colour is close to its edited
+  colour. With Differentiate Without Colour on, shapes replace them as before.
+- **Themes: rows in sheets read under the pointer.** Hovering a row in the blyg
+  switcher, Saved, the server AI settings, app access, signals, stale quotes
+  and the extension actions, a link in the lineage strip, or an item in the
+  Windows menu drew it on the selected row's colour. In Konkan that is dark, so
+  the row's text all but vanished (1.4:1), and in Aizome it is the page's own
+  white, so nothing showed. Hovered rows now have a faint tint of their own, and
+  a selected row keeps its colour under the pointer.
+- **Themes: all of a selected row reads in sheets.** In Konkan the tick, the
+  key caps and "Sign out…" in the blyg switcher, Saved's key caps, the "this
+  Burrow" badge, the buttons and warnings in Stale Refs and the extension
+  actions were dark on the dark selected row (1.4:1 to 2:1). They take the
+  row's own colours now.
+- **Increase Contrast: a theme of your own keeps its page readable.** In a
+  light theme with a dark selected row or quote box (or the other way round),
+  the page's text took the colour that reads in the quote box and all but
+  vanished from the page, and in a window behind another its lines and control
+  edges did too. The page's text now reads on the page first, and a quote box,
+  editor, notice or diff mark at the other end is lightened or darkened until
+  that text reads there as well. The built-in themes are as they were.
+- **Themes: a strong `color-sel` in a theme of your own no longer hides text.**
+  In a light theme with a dark selected row, or a dark one with a pale row,
+  the active view tab's label and the text in quote boxes could vanish into
+  that colour. The tab now takes a faint wash of ink there, and a quote box a
+  tint of the page. The selected row's title, its published chip and its
+  "unpublished edits" mark are lightened or darkened until they read.
+- **Themes: a dark `color-side` or a pale `color-toast` in a light theme needs
+  no text colours of its own.** The sidebar's and the toast's text, left to
+  their defaults, are made to read there. Colours you set yourself
+  (`color-quote-bg`, `color-sel-ink`, `color-side-ink`, `color-toast-ink`) are
+  kept, and the built-in themes are as they were.
+- **Command line: a `blygger:` address only starts the app.** An argument that
+  looked like a `+action` beside one could run that action. Nothing
+  registers such addresses yet, so no link reaches Burrow this way today.
+- **Format row: the blockquote button finds code blocks after list items
+  as the Markdown renderer does.** It's refused inside a fenced code block,
+  and it misread where a list item ends in three cases: a bare `>` line
+  under an item (which ends the item), a `>` line indented under it (which
+  doesn't), and a line right after the item's own closed code block (which
+  ends it). A code block after such a line was then placed in the wrong
+  block, and one opened in a quote inside a list item (`- item`, then
+  `` > ``` ``) wasn't seen at all, so the button could write `>` into code
+  instead of saying a quote can't go inside a code block.
+- **The active blyg is in the » menu** where the window has no room for the
+  title: the item names it and opens the switcher. Where there is no », it is
+  in the folded views' menu.
+- **Tour: its cards fit the window at every interface size.** A card and the
+  tours' chooser grow with the text, stop at the window, and scroll their
+  words, so the title, the step's key and the buttons stay in view. The ring
+  goes round the sheet or the Stream | Reader switch where it is drawn, the
+  conflict sheet included, and the card keeps off a sheet's keys where the
+  window has room.
+- **Tour: the steps add up and hold.** A card counts its steps as the list of
+  tours does ("1 of 9", where it said "1 of 10"), the Stream step is true in
+  both orders, and seven steps no longer say twice which key to press.
+- **Reading's menus: the row under the pointer reads** when the menu opens
+  under a pointer that hasn't moved.
+- **Settings: a theme has one name** (Paper and Ink, as in the preview), the
+  notes say what a choice does and not what it writes, and the interface's
+  size says that posts have their own.
+- **Windows: more places say "this PC"**, the conflict sheet and the hover
+  card among them, and the capture key's example is one Windows has.
+
+### Development
+- **GPUI: gpui-kit 0.6.6 → 0.13.0** (gpui-pre 0.3.6 → 0.3.16, with taffy
+  0.16, resvg 0.49 and accesskit 0.25.2). Windows open on the event loop's
+  next turn, so `open_main` hands back a task. Animations follow GPUI's
+  executor clock: in tests they move only while a test waits
+  (`test_wait::settle`, `still`).
+- **Checks for Apple's Human Interface Guidelines.** The tests hold names
+  and roles, contrast, 20×20 pt click targets, concentric corners, Reduce
+  Motion, menus and standard keys, toggle states, window restoration, the
+  interface's layout at 150% and 200%, entry points for outside addresses,
+  notifications and AI disclosure. Where the app still misses one, the
+  misses are a reviewed list that only shrinks (`crates/blyg-app/fixtures/`,
+  `crates/blyg-core/tests/fixtures/`). Interface text comes in one scale
+  (`type_scale.rs`), and clippy refuses GPUI's own text sizes.
+- **`scripts/verify/burrow-verify.sh` reads the running app's accessibility
+  tree** (`ax`, `ax-all`) and menu bar (`menu`), and can run the app as a
+  throwaway bundle (`--bundle`) for what only a bundle has. `blygger
+  +toolbar` and `blygger +list-menus [mac|windows]` print the toolbar and
+  the menus without starting the app.
+
+### Known issues
+- **Accessibility: what a screen reader doesn't get yet.** On a Mac,
+  VoiceOver can't read web pages inside Burrow (the browser pane, a post on
+  its author's site, the editor's preview). In the quote picker (⌘K), ↑ and
+  ↓ don't say which post they reach. Keys aren't announced with the buttons
+  that have them.
+- **Larger text: the lineage and neighbourhood drawings.** At the largest
+  interface sizes their words may not fit their shapes.
+
+### Not verified
+- **Accessibility: mostly checked by tests, not by listening.** VoiceOver has
+  read posts in Reading, once; how it does with headings, links and stepping
+  back wasn't reported. Writing with a screen reader hasn't been tried.
+  Scrolling to a control out of view and pressing it was checked through the
+  Mac's accessibility interface, not with VoiceOver.
+- **Windows: nothing in this release was tried by hand on a Windows
+  computer,** Narrator and the Windows accent colour included.
+- **Themes: the system accent changing while Burrow runs** hasn't been watched
+  on a Mac. Reading it was checked for every accent.
+
 ## [0.34.0] - 2026-12-13
 
 Parity with blygger-studio 0.80.0, on the desktop and the web. Blyg › Stale

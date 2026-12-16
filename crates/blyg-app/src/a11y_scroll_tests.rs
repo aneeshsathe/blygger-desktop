@@ -310,6 +310,27 @@ fn the_readers_strips_show_their_controls(cx: &mut TestAppContext) {
     assert!(shows(id, scroller, cx));
 }
 
+/// In the least window the tour's card and its list of tours scroll.
+#[gpui_kit::test]
+fn the_tours_cards_show_their_controls(cx: &mut TestAppContext) {
+    for (scene, scroller, id) in [
+        ("tut-reader", "tutorial-body", "tutorial.on-launch"),
+        ("tut-tours", "tour-chooser-body", "tour.workspace"),
+    ] {
+        let (fake, prefs) = init(CONNECTED, cx);
+        let (view, cx) = window(fake.clone(), Some(fake), prefs, cx);
+        demo(&view, scene, cx);
+        cx.simulate_resize(size(px(640.), px(360.)));
+        settle(cx);
+        assert!(!shows(id, scroller, cx), "{id} is in view already");
+        ax_send(cx, id, Action::ScrollIntoView);
+        assert!(shows(id, scroller, cx), "{id} isn't shown");
+        drop(view);
+        cx.update(|window, _| window.remove_window());
+        cx.run_until_parked();
+    }
+}
+
 // ------------------------------------------------ every scene, every window
 
 /// What offers `action` in the window of `cx`, by element.

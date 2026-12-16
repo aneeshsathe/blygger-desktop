@@ -255,6 +255,14 @@ impl Kit<'_> {
             })
     }
 
+    /// [`Kit::key_hint`] for what the sheet is for: the one its key does,
+    /// in the accent beside the plain ones.
+    pub(crate) fn main_hint(&self, k: &'static str, label: &'static str) -> Div {
+        self.key_hint(k, label)
+            .text_color(self.p.accent_text())
+            .font_weight(FontWeight::SEMIBOLD)
+    }
+
     /// [`Kit::key_hint`]'s look on a control the caller made, so a click
     /// target has its role and name (HIG 01:A6):
     /// `a11y::button("sheet.delete", "Delete").map(|d| kit.key_button(d, "⏎", "delete"))`.
@@ -331,8 +339,15 @@ impl MainView {
         };
 
         let generation = self.sheet.generation;
+        let mark = self.tour_mark(&self.onboarding.sheet_at, cx);
         Some(
             div()
+                // --- onboarding --- the tour's ring goes round it.
+                .on_children_prepainted(move |bounds, _, cx| {
+                    if let Some(b) = bounds.first() {
+                        mark(*b, cx);
+                    }
+                })
                 .absolute()
                 .top(px(self.titlebar_h()))
                 .left_0()

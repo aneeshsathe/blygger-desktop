@@ -134,6 +134,8 @@ mod title_marks_tests;
 #[cfg(test)]
 #[path = "app/tk_position_tests.rs"]
 mod tk_position_tests;
+#[cfg(test)]
+mod ux035_tests;
 // The WebView2 hosting shared by the preview and the browser pane.
 #[cfg(all(target_os = "windows", not(test)))]
 mod webview2_host;

@@ -551,7 +551,7 @@ impl MainView {
             Ok(out) => {
                 let sub = Some(
                     if delete_local {
-                        "Its sign-in and its posts on this Mac are gone"
+                        crate::keymap::hint("Its sign-in and its posts on this Mac are gone")
                     } else {
                         crate::keymap::hint("Its sign-in is gone; its posts stay on this Mac")
                     }

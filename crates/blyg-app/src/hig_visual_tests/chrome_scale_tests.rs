@@ -3,6 +3,10 @@
 //! parts never meet, at any width and size; what hangs under a bar starts
 //! at its foot. `text_scale_tests` holds the scenes; this holds the widths
 //! between, and the menu.
+//!
+//! It reads the accessibility tree, so debug builds only.
+
+#![cfg(debug_assertions)]
 
 use gpui_kit::{
     Bounds, Entity, Modifiers, Pixels, Role, TestAppContext, VisualTestContext, px, size,

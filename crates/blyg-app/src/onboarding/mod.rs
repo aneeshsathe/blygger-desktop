@@ -128,8 +128,15 @@ pub struct State {
     pub(crate) finished_tours: Vec<String>,
     /// --- 0.26.0 --- Where the reading pane last drew the open post's
     /// ⋯ More chip (the tour's ring, `Region::MoreChip`).
-    pub(crate) more_chip: std::rc::Rc<std::cell::Cell<Option<Bounds<Pixels>>>>,
+    pub(crate) more_chip: Mark,
+    /// Where the open sheet was last drawn (`Region::Sheet`).
+    pub(crate) sheet_at: Mark,
+    /// Where the Stream | Reader toggle was (`Region::Reader`).
+    pub(crate) mode_toggle: Mark,
 }
+
+/// Where something the tour points at was last drawn.
+pub(crate) type Mark = std::rc::Rc<std::cell::Cell<Option<Bounds<Pixels>>>>;
 
 impl State {
     pub fn new(cx: &mut App) -> State {
@@ -148,6 +155,8 @@ impl State {
             },
             finished_tours: Vec::new(),
             more_chip: Default::default(),
+            sheet_at: Default::default(),
+            mode_toggle: Default::default(),
         }
     }
 }

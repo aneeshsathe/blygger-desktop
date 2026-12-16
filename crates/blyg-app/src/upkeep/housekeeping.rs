@@ -938,7 +938,11 @@ impl MainView {
         cx: &mut Context<Self>,
     ) {
         let Some(item) = self.backend.own_item(sid) else {
-            return self.show_toast("This thread isn't on this Mac yet", None, cx);
+            return self.show_toast(
+                crate::keymap::hint("This thread isn't on this Mac yet"),
+                None,
+                cx,
+            );
         };
         self.sheet.close();
         self.leave_reading();

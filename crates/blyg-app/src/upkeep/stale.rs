@@ -173,7 +173,7 @@ pub const NEEDS_YOU_HINT: &str = "A republish of these would fail until the thre
 /// Why `row` can't be refreshed now, if it can't.
 pub fn why_not(row: &Row) -> Option<&'static str> {
     if row.id.is_none() {
-        return Some("This thread isn't on this Mac yet");
+        return Some(crate::keymap::hint("This thread isn't on this Mac yet"));
     }
     if row.report.blocking > 0 {
         return Some("A quote no longer matches its post: edit the thread first");

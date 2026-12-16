@@ -5,6 +5,115 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.35.0
+
+This release lets you make all of Burrow's text larger, opens the app to
+screen readers, moves the keyboard between its panes with ⇥, and follows your
+system's display settings and accent colour. On a Mac, its menus, keys and
+window are closer to other apps', and three keys moved. VoiceOver can't read
+embedded web pages yet, and writing with a screen reader hasn't been tried. There is nothing new for your
+blyg to support.
+
+**Interface size.** **Settings (⌘,) › INTERFACE SIZE** makes everything around
+your posts larger, from 100% to 200%: the toolbar, lists, sheets and Settings
+itself, in every window at once. **WRITING SIZE**, above it, is the text of the
+posts you write and read. ⌘+, ⌘− and ⌘0 still change that one, which now goes
+up to 38 px. In a window with no room for the whole toolbar, the last buttons
+go into a **»** menu. See [Settings](getting-started.md#settings).
+
+**VoiceOver.** Burrow's buttons, lists, tabs and sheets now have names and
+roles that a screen reader can read, and VoiceOver finds the control under the
+pointer. In Reading, a post is read in order: headings, text, lists, quotes,
+links, and pictures by their description. A list row says first whether it is
+unread or edited. Publishing, failures, notices and going offline are
+announced. A control scrolled out of view can be reached and pressed: Burrow
+scrolls to it first. See [Accessibility](getting-started.md#accessibility), and the
+limits below.
+
+**Tab moves through the window.** ⇥ and ⇧⇥ go round the panes and fields:
+on Posts, the search, the list and the editor; in the Reader, the sources, the
+list and the post. A ring shows which pane has the keyboard. In the editor ⇥
+still types a tab; ⌃⇥ leaves it.
+
+**Three keys moved on the Mac,** because Mac apps use the old ones for
+something else. On Windows they stay as they were.
+
+| Command | Now | Was |
+|---|---|---|
+| Command palette | ⌃⌘P | ⇧⌘P |
+| Publish Trail… | ⇧⌘T | ⌥⌘T |
+| Clip Page to Draft | ⌃⌘K | ⇧⌘C |
+
+**Mac Light and Mac Dark.** Two new [themes](themes.md) that look like the
+Mac's own apps: system greys, SF Pro for the interface and New York for
+writing. Choose Mac Light under **For: ☀ Light** and Mac Dark under **☾ Dark**
+to have them follow macOS. Paper and Ink are still the defaults, and Settings
+now calls them that (it said Light and Dark).
+
+**Your accent colour.** Paper, Ink and the two Mac themes take the accent
+colour you chose for your system. On a Mac set to Multicolour, Paper and Ink
+keep Burrow's red and coral. **On Windows, Paper and Ink now take the Windows
+accent,** which is blue unless you changed it; `color-accent = #a4271b` in the
+config file brings the red back. See
+[The accent colour](themes.md#the-accent-colour).
+
+**Text you can read in every theme.** Dates, hints, counts, warnings and
+placeholders are darker or lighter where they were too faint, also on selected
+and hovered rows and over a sidebar's drawings. The mark of unpublished edits
+shows in every theme. No interface text is smaller
+than 10 pt. In a theme of your own, Burrow adjusts text that wouldn't read on
+the colours you chose.
+
+**Your display settings.** Burrow follows Increase Contrast (stronger text,
+lines and edges, no ornaments), Reduce Transparency (solid sheets and menus)
+and, on a Mac, Differentiate Without Colour (unread and edited marks get
+shapes) and Reduce Motion (things fade or hold still instead of sliding). On
+Windows, high contrast counts as Increase Contrast, and turning Transparency
+effects off as Reduce Transparency.
+
+**The Mac's standard menus.** The Burrow menu has Services, Hide Burrow (⌘H)
+and Hide Others (⌥⌘H). There is a File menu with Close Window (⌘W), a Window
+menu, and View › Enter Full Screen (⌃⌘F). The Dock icon's menu has New Post,
+Quick Capture, Reading and Check All Feeds Now.
+
+**The window reopens where you left it,** at the same size and on the same
+display. It still opens on Reading, not on the post you had open. Its title now
+names the post or blyg you're in, and a window behind another one is drawn more
+quietly.
+
+**Also:**
+
+- In the Publish sheet, ⏎ is the choice that stands out, and Publish privately is
+  a plain one. The keys do what they did.
+- The tour's cards fit the window at every interface size, and count their steps
+  as the list of tours does. A new step, "Larger text, all over", is about the
+  interface's size.
+- On Windows, the conflict sheet and other places say "this PC".
+- Small buttons and links take clicks over at least 20×20 points.
+- An open post in the Reader has room to be read in a low window.
+- A click on a link inside a quote in the Stream follows only that link; it
+  opened the quoted post as well.
+- New York is drawn as New York in the editor and the lists. It was Helvetica.
+- An address or a title from another blyg, a page or another app stays inside
+  its one link when you quote, capture or mention it, and can't add Markdown of
+  its own to your note.
+- A cross-post no longer carries the backslashes of escaped characters.
+
+**What doesn't work yet:**
+
+- Writing with a screen reader hasn't been tried. The editor gives VoiceOver its
+  text and caret, but we don't know yet how well writing that way works.
+- VoiceOver can't read the web pages Burrow shows on a Mac: the browser pane,
+  a post opened on its author's site, and the editor's preview.
+- In the quote picker (⌘K), ↑ and ↓ don't say which post they reach.
+- At the largest interface sizes, the words in the lineage and neighbourhood
+  drawings may not fit their shapes.
+- Most of the screen reader work has been checked by automated tests, not by
+  listening. VoiceOver has read posts in Reading; the other screens haven't
+  been tried with it.
+- Nothing in this release has been tried by hand on a Windows computer, Narrator
+  and the Windows accent colour included.
+
 ## Burrow 0.34.0
 
 **Stale Refs, and quote refresh.** On a blyg running studio 0.79 or later,

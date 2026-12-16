@@ -172,7 +172,7 @@ fn someone_elses_post_shows_now_and_withdrawn_shows_nothing() {
 
     // Not held: no text, and nowhere to open a bare link from.
     let c = editor_card(&link(ID), &[], &[] as &[ReadingItem], None);
-    assert_eq!(c.title, "A post not held on this Mac");
+    assert_eq!(c.title, crate::keymap::hint("A post not held on this Mac"));
     assert!(!c.opens());
     let cited = blyg_core::Cited {
         source: Some("Rue's Notebook".into()),

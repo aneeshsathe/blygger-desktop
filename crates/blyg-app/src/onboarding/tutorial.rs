@@ -10,7 +10,7 @@
 //! get a canned provider meanwhile, so no AI is ever called, and the browser
 //! step shows a blank sample page, so no web page is loaded.
 
-use crate::a11y::GrowHit as _;
+use crate::a11y::{GrowHit as _, Scrolls as _};
 use crate::type_scale::{TextSize, UiText as _, len};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -781,6 +781,7 @@ impl MainView {
             (Key::Focus, self.focus_on()),
             (Key::Serendipity, self.serendipity_shown(cx)),
             (Key::QuietWriting, crate::app::quiet::on(cx)), // --- 0.26.0 ---
+            (Key::Settings, self.sheet.is::<crate::app::SettingsSheet>()), // --- 0.35.0 ---
             // --- 0.27.0 --- the sample thread's parts listed, or one open.
             (
                 Key::Parts,
@@ -1584,6 +1585,7 @@ impl MainView {
             "quiet-writing" => {
                 self.set_quiet_writing(true, cx);
             } // --- 0.26.0 ---
+            "interface-size" => self.open_settings(&crate::app::OpenSettings, window, cx), // --- 0.35.0 ---
             "more-menu" => self.tutorial_open_more(cx),
             // --- 0.27.0 --- the publish sheet, then its ⏎: the confirm step.
             "tangle" => {
@@ -1691,7 +1693,19 @@ impl MainView {
                 230. * self.prefs.ui_scale.get(),
                 self.status_h(),
             ),
-            Region::Sheet => ((full - 468.) / 2., top, 468., 132.),
+            // Where the open sheet rests (it slides in from above).
+            Region::Sheet => {
+                if !self.sheet.is_open() {
+                    return None;
+                }
+                let b = self.onboarding.sheet_at.get()?;
+                (
+                    f32::from(b.left()),
+                    top,
+                    f32::from(b.size.width),
+                    f32::from(b.size.height),
+                )
+            }
             Region::NotesDrawer => {
                 if !self.notes.drawn() {
                     return None;
@@ -1779,6 +1793,40 @@ impl MainView {
             .into_any_element()
     }
 
+    /// Notes where something was drawn in `at`, and while the tour is up
+    /// draws again when that changed, so the step's ring is round it.
+    pub(crate) fn tour_mark(
+        &self,
+        at: &super::Mark,
+        cx: &Context<Self>,
+    ) -> impl Fn(Bounds<Pixels>, &mut App) + 'static {
+        let at = at.clone();
+        let view = (self.onboarding.tutorial.is_some()).then(|| cx.entity().downgrade());
+        move |b, cx| {
+            if at.replace(Some(b)) != Some(b)
+                && let Some(view) = view.clone()
+            {
+                cx.defer(move |cx| {
+                    view.update(cx, |_, cx| cx.notify()).ok();
+                });
+            }
+        }
+    }
+
+    /// The Stream | Reader toggle, marked for the tour's ring.
+    pub(crate) fn tour_marked_toggle(&self, toggle: AnyElement, cx: &Context<Self>) -> AnyElement {
+        let mark = self.tour_mark(&self.onboarding.mode_toggle, cx);
+        div()
+            .relative()
+            .child(toggle)
+            .child(
+                canvas(move |b, _, cx| mark(b, cx), |_, _, _, _| {})
+                    .absolute()
+                    .inset_0(),
+            )
+            .into_any_element()
+    }
+
     /// `BLYGGER_DEMO=tut-more-menu+`: ⋯ More's menu, as a click on the
     /// chip opens it (below the chip, or at the pane's corner before it's
     /// drawn).
@@ -1812,14 +1860,6 @@ impl MainView {
         let top = self.titlebar_h() + self.omni_h();
         let body_h = (h - self.status_h() - top - self.tutorial_compose_h()).max(0.);
         let stream = self.reading.mode == ReadMode::Stream;
-        // The Stream | Reader toggle, at the header's right end.
-        let toggle_w = TOGGLE_W * self.prefs.ui_scale.get();
-        let toggle = (
-            (w - 14. - toggle_w - 4.).max(0.),
-            self.titlebar_h() + 4.,
-            toggle_w + 8.,
-            self.omni_h() - 8.,
-        );
         let sources_w = if self.reading.sources_open {
             self.reading.sources_w
         } else {
@@ -1847,7 +1887,16 @@ impl MainView {
                 let y1 = f32::from(b.bottom().min(vp.bottom()));
                 (y1 - y0 > 8.).then(|| (f32::from(b.left()), y0, f32::from(b.size.width), y1 - y0))
             }
-            Region::Reader if stream || !self.reading.sources_open => Some(toggle),
+            // The Stream | Reader toggle, where the header drew it.
+            Region::Reader if stream || !self.reading.sources_open => {
+                let b = self.onboarding.mode_toggle.get()?;
+                Some((
+                    f32::from(b.left()) - 4.,
+                    f32::from(b.top()) - 4.,
+                    f32::from(b.size.width) + 8.,
+                    f32::from(b.size.height) + 8.,
+                ))
+            }
             Region::Reader => Some((0., top, sources_w, body_h)),
             Region::ReaderPost if !stream => {
                 let list_w = w * if self.reading.sources_open { 0.3 } else { 0.38 };
@@ -1926,18 +1975,46 @@ impl MainView {
         if t.on_card() || self.lineage_open() || self.reading.view != View::Reading {
             return true;
         }
+        self.tutorial_reader_left(window)
+            .is_none_or(|x| x < CARD_LEFT + self.tutorial_card_w(window) + 8.)
+    }
+
+    /// The left edge of the reading pane's web view, hidden or not.
+    fn tutorial_reader_left(&self, window: &Window) -> Option<f32> {
         let vp = window.viewport_size();
         let (w, h) = (
             self.tutorial_content_w(f32::from(vp.width)),
             f32::from(vp.height),
         );
-        let left = match self.reading.mode {
+        match self.reading.mode {
             ReadMode::Stream => Some(w - stream_pane_w(w)),
             ReadMode::Reader => self
                 .tutorial_reading_region(Region::ReaderPost, w, h)
                 .map(|r| r.0),
-        };
-        left.is_none_or(|x| x < CARD_LEFT + CARD_W + 8.)
+        }
+    }
+
+    /// The card's width: [`CARD_W`], larger with the interface's text as far
+    /// as the window has room. A web view draws over the card, so it stops
+    /// short of one that left room for the card at 100%; a reading sheet is
+    /// beside it and keeps its own room (`tutorial_card_inset`).
+    fn tutorial_card_w(&self, window: &Window) -> f32 {
+        let vp = window.viewport_size();
+        let (w, h) = (f32::from(vp.width), f32::from(vp.height));
+        let least = CARD_W.min(w * 0.9);
+        if self.reading.sheet.is_some() {
+            return least;
+        }
+        let wide = (CARD_W * self.prefs.ui_scale.get()).min(w * 0.9);
+        let pane = self.browser_rects(w, h).map(|[pane, _]| pane.0);
+        let reader = (self.reading.view == View::Reading && !self.lineage_open())
+            .then(|| self.tutorial_reader_left(window))
+            .flatten();
+        pane.into_iter()
+            .chain(reader)
+            .map(|left| left - CARD_LEFT - 8.)
+            .filter(|room| *room >= least)
+            .fold(wide, f32::min)
     }
 
     /// What covers the panes right now: the browser pane, the notes drawer
@@ -2046,8 +2123,16 @@ impl MainView {
         // --- ux 0.29 --- a chord in the caption never breaks across lines
         // ("⌥" at a line's end, "⌘U" on the next).
         let caption = keep_chords_together(&caption);
-        let corner = {
-            let lineage = self.lineage_open() || step.region == Region::QuietSetting;
+        let scale = self.prefs.ui_scale.get();
+        let card_w = self.tutorial_card_w(window);
+        let compose_h = match step.region {
+            Region::Compose => self.tutorial_compose_h(),
+            _ => 0.,
+        };
+        // The card's corner, and the height it may have there.
+        let (corner, room, foot) = {
+            // Bottom right too over Settings, whose rows start at the left.
+            let lineage = self.lineage_open() || self.sheet.is::<crate::app::SettingsSheet>();
             let vp = window.viewport_size();
             let (w, h) = (f32::from(vp.width), f32::from(vp.height));
             // A web view (the reader, the browser pane, the preview) draws
@@ -2065,15 +2150,61 @@ impl MainView {
                 .tutorial_ring(step.region, window, cx)
                 .filter(|_| !preview);
             let bars = (self.titlebar_h(), self.status_h());
-            let card_h = card_h_for(caption.chars().count());
-            match card_corner(ring, &web, (w, h), bars, card_h) {
-                Corner::BottomLeft if lineage => Corner::BottomRight,
-                c => c,
-            }
+            let room_over = |foot: f32| (h - bars.0 - CARD_TOP - foot - compose_h).max(0.);
+            // In a window too low for a few of its words it lies over the
+            // status bar.
+            let (bars, foot) = match room_over(bars.1 + CARD_FOOT) < CARD_LEAST_H * scale {
+                true => ((bars.0, CARD_TOP - CARD_FOOT), CARD_TOP),
+                false => (bars, bars.1 + CARD_FOOT),
+            };
+            let room = room_over(foot);
+            let card_h = card_h_for(caption.chars().count(), card_w, scale).min(room);
+            let under = ring.map_or(0., |r| h - bars.1 - CARD_FOOT - r.1 - r.3 - 8.);
+            let (corner, room) = match clear_corner(ring, &web, (w, h), bars, (card_w, card_h)) {
+                Some(Corner::BottomLeft) if lineage => (Corner::BottomRight, room),
+                Some(c @ (Corner::TopLeft | Corner::TopRight)) => (c, room - CARD_GAP + CARD_TOP),
+                Some(c) => {
+                    // `card_h` is a guess: under its ring, a card that turns
+                    // out taller scrolls its words and doesn't cover it.
+                    let left = match c {
+                        Corner::BottomAt(x) => x,
+                        Corner::BottomRight => w - CARD_LEFT - card_w,
+                        _ => CARD_LEFT,
+                    };
+                    let below = under >= CARD_LEAST_H * scale
+                        && ring.is_some_and(|r| left < r.0 + r.2 && r.0 < left + card_w);
+                    (c, if below { under.min(room) } else { room })
+                }
+                None => {
+                    // Nowhere is clear: under the ring, lower, if that still
+                    // leaves the card room for some of its words.
+                    let corner = match lineage {
+                        true => Corner::BottomRight,
+                        false => Corner::BottomLeft,
+                    };
+                    match under >= CARD_LEAST_H * scale {
+                        true => (corner, under.min(room)),
+                        false => (corner, room),
+                    }
+                }
+            };
+            (corner, room, foot)
+        };
+        // Too low for all of it: the words scroll, and "Show this tutorial…"
+        // with them, so the title, the step's key and the buttons stay.
+        let low = room < CARD_H * scale;
+        // In a low window Back and Next don't name their keys, at any text
+        // size: where those are long ("Ctrl+Alt+→") larger text gave the
+        // buttons a second line, and the words had none.
+        let short = f32::from(window.viewport_size().height) < CARD_KEYS_H;
+        let named = |keyed: SharedString, plain: &'static str| match short {
+            true => plain.to_string(),
+            false => keyed.to_string(),
         };
 
         let ring = |(x, y, w, h): (f32, f32, f32, f32), id: &'static str, strong: bool| {
             let el = div()
+                .debug_selector(move || id.into())
                 .absolute()
                 .left(px(x + 2.))
                 .top(px(y + 2.))
@@ -2165,6 +2296,11 @@ impl MainView {
                 .into_any_element()
         };
 
+        let on_launch = self.render_tutorial_checkbox("tutorial.on-launch", cx);
+        let (in_body, at_foot) = match low {
+            true => (Some(on_launch), None),
+            false => (None, Some(on_launch)),
+        };
         // Not modal: the tour is walked in the window around it. Live: a
         // new step is announced as the card changes.
         let card = crate::a11y::group("tutorial.card", crate::a11y::spoken(title.clone()))
@@ -2183,17 +2319,13 @@ impl MainView {
                 Corner::TopLeft | Corner::TopRight => d.top(px(self.titlebar_h() + CARD_GAP)),
                 // Above the compose box when the step is about it.
                 Corner::BottomLeft | Corner::BottomRight | Corner::BottomAt(_) => {
-                    d.bottom(px(self.status_h()
-                        + 14.
-                        + if step.region == Region::Compose {
-                            self.tutorial_compose_h()
-                        } else {
-                            0.
-                        }))
+                    d.bottom(px(foot + compose_h))
                 }
             })
-            .w(px(CARD_W))
-            .max_w(relative(0.9))
+            .w(px(card_w))
+            .max_h(px(room))
+            .flex()
+            .flex_col()
             // --- themes --- the theme's card.
             .map(|d| crate::theme_ext::card(d, &self.theme))
             .px(px(16.))
@@ -2202,6 +2334,7 @@ impl MainView {
             .ui_text(TextSize::CalloutLarge)
             .child(
                 div()
+                    .flex_none()
                     .flex()
                     .items_center()
                     .gap(px(10.))
@@ -2209,9 +2342,8 @@ impl MainView {
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.muted)
                     .child(div().min_w_0().flex_1().truncate().child(format!(
-                        "{tour_name} · {} OF {}{} · SAMPLE DATA",
-                        pos + 1,
-                        count,
+                        "{tour_name} · {}{} · SAMPLE DATA",
+                        steps::place(&t.run, pos),
                         // What this version added says so.
                         if step.since == super::whats_new::running_version() {
                             format!(" · NEW IN {}", step.since)
@@ -2234,26 +2366,38 @@ impl MainView {
             )
             .child(
                 div()
+                    .debug_selector(|| "tutorial-title".into())
+                    .flex_none()
                     .mt(px(5.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .ui_text(TextSize::Title3)
                     .child(title),
             )
             .child(
+                // A step's own, so the next starts at its top.
                 div()
+                    .id(crate::a11y::keyed("tutorial-body", step.id))
+                    .debug_selector(|| "tutorial-body".into())
                     .mt(px(4.))
-                    .text_color(p.ink.opacity(0.8))
-                    .line_height(relative(1.45))
-                    .child(caption),
+                    .min_h_0()
+                    .scrolls_y()
+                    .child(
+                        div()
+                            .text_color(p.ink.opacity(0.8))
+                            .line_height(relative(1.45))
+                            .child(caption),
+                    )
+                    // The quick tour's end card lists the feature tours.
+                    .when(end_card && pick == Pick::Quick, |d| {
+                        d.child(self.render_tour_list(true, cx).mt(px(8.)))
+                    })
+                    .children(in_body.map(|c| div().mt(px(9.)).child(c))),
             )
-            // The quick tour's end card lists the feature tours.
-            .when(end_card && pick == Pick::Quick, |d| {
-                d.child(self.render_tour_list(true, cx).mt(px(8.)))
-            })
-            .child(div().mt(px(9.)).child(key_row))
+            .child(div().flex_none().mt(px(9.)).child(key_row))
             .when_some(step.button.filter(|_| buttons), |d, b| {
                 d.child(
                     div()
+                        .flex_none()
                         .mt(px(5.))
                         .ui_text(TextSize::Label)
                         .text_color(p.muted)
@@ -2262,27 +2406,29 @@ impl MainView {
             })
             .child(
                 div()
+                    .flex_none()
                     .mt(px(12.))
                     .pt(px(9.))
                     .rule_t(&p)
                     .flex()
                     .flex_col()
                     .gap(px(8.))
-                    .child(self.render_tutorial_checkbox("tutorial.on-launch", cx))
+                    .children(at_foot)
                     .child(
                         div()
                             .flex()
+                            .when(self.prefs.ui_scale.is_large(), |d| d.flex_wrap())
                             .items_center()
+                            .justify_end()
                             .gap(px(6.))
                             .ui_text(TextSize::Label)
                             .text_color(p.muted)
-                            .child(div().flex_1())
                             .when(pos > 0 && !end_card, |d| {
                                 d.child(
                                     link(
                                         "tutorial.back",
                                         "Back",
-                                        crate::keymap::hint("‹ Back  ⌥⌘←").into(),
+                                        named(crate::keymap::hint("‹ Back  ⌥⌘←").into(), "‹ Back"),
                                     )
                                     .on_click(cx.listener(
                                         |this, _, window, cx| this.tutorial_back(window, cx),
@@ -2308,9 +2454,9 @@ impl MainView {
                                     "tutorial.next",
                                     if last { "Done" } else { "Next" },
                                     if last {
-                                        crate::keymap::hint("Done  ⌥⌘→").into()
+                                        named(crate::keymap::hint("Done  ⌥⌘→").into(), "Done")
                                     } else {
-                                        crate::keymap::hint("Next ›  ⌥⌘→").into()
+                                        named(crate::keymap::hint("Next ›  ⌥⌘→").into(), "Next ›")
                                     },
                                 )
                                 .when(last || (done && step.stay), |d| {
@@ -2417,9 +2563,13 @@ impl MainView {
                 }
                 cx.stop_propagation();
             }))
+            .debug_selector(|| "whats-new".into())
             .occlude()
-            .w(px(480.))
+            .w(len(480.))
             .max_w(relative(0.92))
+            .max_h_full()
+            .flex()
+            .flex_col()
             .map(|d| crate::theme_ext::card(d, &self.theme))
             .px(px(20.))
             .py(px(16.))
@@ -2430,10 +2580,13 @@ impl MainView {
                     .ui_text(TextSize::CaptionLarge)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.muted)
+                    .flex_none()
                     .child("UPDATED"),
             )
             .child(
                 div()
+                    .debug_selector(|| "whats-new-title".into())
+                    .flex_none()
                     .mt(px(4.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .ui_text(TextSize::Title2)
@@ -2441,26 +2594,35 @@ impl MainView {
             )
             .child(
                 div()
-                    .mt(px(8.))
-                    .line_height(relative(1.45))
-                    .text_color(p.ink.opacity(0.85))
-                    .child(if has_new_step {
-                        "The release notes say what changed. The tour shows you the new parts."
-                    } else {
-                        "The release notes say what changed."
-                    }),
-            )
-            .child(
-                crate::a11y::link("whats.new-notes", "Read the release notes")
-                    .mt(px(8.))
-                    .cursor_pointer()
-                    .text_color(p.accent_text())
-                    .hover(|s| s.underline())
-                    .child("Read the release notes ↗")
-                    .on_click(move |_, _, cx| cx.open_url(&notes)),
+                    .id("whats-new-body")
+                    .debug_selector(|| "whats-new-body".into())
+                    .min_h_0()
+                    .scrolls_y()
+                    .child(
+                        div()
+                            .mt(px(8.))
+                            .line_height(relative(1.45))
+                            .text_color(p.ink.opacity(0.85))
+                            .child(if has_new_step {
+                                "The release notes say what changed. The tour shows you the \
+                                 new parts."
+                            } else {
+                                "The release notes say what changed."
+                            }),
+                    )
+                    .child(
+                        crate::a11y::link("whats.new-notes", "Read the release notes")
+                            .mt(px(8.))
+                            .cursor_pointer()
+                            .text_color(p.accent_text())
+                            .hover(|s| s.underline())
+                            .child("Read the release notes ↗")
+                            .on_click(move |_, _, cx| cx.open_url(&notes)),
+                    ),
             )
             .child(
                 div()
+                    .flex_none()
                     .mt(px(14.))
                     .pt(px(10.))
                     .rule_t(&p)
@@ -2504,6 +2666,9 @@ impl MainView {
         div()
             .absolute()
             .inset_0()
+            // In the middle of what the title bar leaves.
+            .pt(px(self.titlebar_h() + CARD_TOP))
+            .pb(px(CARD_TOP))
             .flex()
             .items_center()
             .justify_center()
@@ -2572,7 +2737,7 @@ impl MainView {
                    tour: &'static steps::Tour,
                    ticked: bool,
                    primary: bool| {
-            let count = tour.steps.len();
+            let count = steps::step_count(&steps::run(tour));
             crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), tour.title)
                 .debug_selector(move || id)
                 .flex()
@@ -2708,6 +2873,9 @@ impl MainView {
             .occlude()
             .w(len(660.))
             .max_w(relative(0.92))
+            .max_h_full()
+            .flex()
+            .flex_col()
             .map(|d| crate::theme_ext::card(d, &self.theme))
             .px(px(20.))
             .py(px(16.))
@@ -2718,10 +2886,13 @@ impl MainView {
                     .ui_text(TextSize::CaptionLarge)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.muted)
+                    .flex_none()
                     .child("TOURS · SAMPLE DATA"),
             )
             .child(
                 div()
+                    .debug_selector(|| "tour-chooser-title".into())
+                    .flex_none()
                     .mt(px(4.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .ui_text(TextSize::Title2)
@@ -2729,18 +2900,27 @@ impl MainView {
             )
             .child(
                 div()
-                    .mt(px(6.))
-                    .mb(px(10.))
-                    .line_height(relative(1.45))
-                    .text_color(p.ink.opacity(0.85))
+                    .id("tour-chooser-body")
+                    .debug_selector(|| "tour-chooser-body".into())
+                    .min_h_0()
+                    .scrolls_y()
                     .child(
-                        "A walk through the real window: you press the keys, it shows what \
-                         they do. It runs on sample data, so your blyg isn't touched.",
-                    ),
+                        div()
+                            .mt(px(6.))
+                            .mb(px(10.))
+                            .line_height(relative(1.45))
+                            .text_color(p.ink.opacity(0.85))
+                            .child(
+                                "A walk through the real window: you press the keys, it \
+                                 shows what they do. It runs on sample data, so your blyg \
+                                 isn't touched.",
+                            ),
+                    )
+                    .child(self.render_tour_list(false, cx)),
             )
-            .child(self.render_tour_list(false, cx))
             .child(
                 div()
+                    .flex_none()
                     .mt(px(12.))
                     .pt(px(10.))
                     .rule_t(&p)
@@ -2765,6 +2945,9 @@ impl MainView {
         div()
             .absolute()
             .inset_0()
+            // In the middle of what the title bar leaves.
+            .pt(px(self.titlebar_h() + CARD_TOP))
+            .pb(px(CARD_TOP))
             .flex()
             .items_center()
             .justify_center()
@@ -2780,6 +2963,15 @@ type Rect = (f32, f32, f32, f32);
 /// The tour card's margin from the window's left edge, and its width.
 const CARD_LEFT: f32 = 14.;
 const CARD_W: f32 = 380.;
+/// Its gaps to the title bar, at the most, and to the status bar.
+const CARD_TOP: f32 = 8.;
+const CARD_FOOT: f32 = 14.;
+/// The height the longest card wants at 100%, and the least that shows a
+/// few of its words between its title and its buttons.
+const CARD_H: f32 = 340.;
+const CARD_LEAST_H: f32 = 215.;
+/// The least window, in height, whose card names the keys of its buttons.
+const CARD_KEYS_H: f32 = 480.;
 
 /// The steps whose `tut-<id>+` scene does the step's key: each has an arm
 /// in `tutorial_demo_act` (`every_after_key_scene_does_its_steps_key`
@@ -2817,6 +3009,7 @@ pub(crate) const DEMO_ACTS: &[&str] = &[
     "agentic-edition",
     "discover",
     "quiet-writing",
+    "interface-size", // --- 0.35.0 ---
     "more-menu",
     "tangle",
     "maths",
@@ -2859,19 +3052,31 @@ const CARD_GAP: f32 = 40.;
 /// ring at the bottom (ux 0.30: with the reader up, a ring down the left
 /// side left no corner). Nowhere clear: bottom left, which the reader
 /// keeps clear of.
+#[cfg(test)]
 pub(crate) fn card_corner(
     ring: Option<Rect>,
     web: &[Rect],
     (w, h): (f32, f32),
-    (titlebar, status): (f32, f32),
+    bars: (f32, f32),
     card_h: f32,
 ) -> Corner {
+    clear_corner(ring, web, (w, h), bars, (CARD_W.min(w * 0.9), card_h))
+        .unwrap_or(Corner::BottomLeft)
+}
+
+/// [`card_corner`] for a card of `(card_w, card_h)`; `None`: nowhere is clear.
+fn clear_corner(
+    ring: Option<Rect>,
+    web: &[Rect],
+    (w, h): (f32, f32),
+    (titlebar, status): (f32, f32),
+    (card_w, card_h): (f32, f32),
+) -> Option<Corner> {
     let Some(ring) = ring else {
-        return Corner::BottomLeft;
+        return Some(Corner::BottomLeft);
     };
-    let card_w = CARD_W.min(w * 0.9);
     let top = titlebar + CARD_GAP;
-    let bottom = h - status - 14. - card_h;
+    let bottom = h - status - CARD_FOOT - card_h;
     let at = |c: Corner| match c {
         Corner::BottomLeft => (CARD_LEFT, bottom, card_w, card_h),
         Corner::BottomRight => (w - CARD_LEFT - card_w, bottom, card_w, card_h),
@@ -2892,7 +3097,6 @@ pub(crate) fn card_corner(
         let r = at(*c);
         !overlaps(ring, r) && !web.iter().any(|v| overlaps(*v, r))
     })
-    .unwrap_or(Corner::BottomLeft)
 }
 
 /// `text` with a word joiner after each modifier glyph that has a key after
@@ -2911,14 +3115,12 @@ pub(crate) fn keep_chords_together(text: &str) -> String {
     out
 }
 
-/// About how tall the card draws for a caption of `chars` characters (its
-/// header, title, key row and footer, and the caption's lines).
-fn card_h_for(chars: usize) -> f32 {
-    170. + (chars as f32 / 54.).ceil() * 19.
+/// About how tall a card `w` wide draws for a caption of `chars` characters
+/// (its header, title, key row and footer, and the caption's lines).
+fn card_h_for(chars: usize, w: f32, scale: f32) -> f32 {
+    let line = 54. * w / (CARD_W * scale);
+    (170. + (chars as f32 / line).ceil() * 19.) * scale
 }
-
-/// The Stream | Reader toggle's width (two segments, 11.5 px Inter).
-const TOGGLE_W: f32 = 124.;
 
 /// The stream's side pane: 54% of the window (`render_stream_body`).
 fn stream_pane_w(w: f32) -> f32 {

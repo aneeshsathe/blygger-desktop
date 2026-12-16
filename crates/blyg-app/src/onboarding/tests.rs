@@ -896,6 +896,7 @@ fn do_step(e: &mut Env, id: &str) {
             e.cx.dispatch_action(crate::app::upkeep::ShowStaleQuotes)
         }
         "client-access" => e.cx.dispatch_action(crate::app::access::ShowClientAccess),
+        "interface-size" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-,")), // --- 0.35.0 ---
         "quote-tray" => e.cx.simulate_keystrokes("q"),
         "split-view" => {
             e.cx.simulate_keystrokes(&crate::keymap::keys("alt-cmd-enter"))
@@ -2789,7 +2790,6 @@ fn the_0_30_card_starts_at_notebook_mode() {
             "“Private”",
             "“Make public”",
             "“Add a private version of …”",
-            &format!("Press {key}."),
         ] {
             assert!(caption.contains(words), "{p:?}: {words}: {caption}");
         }
@@ -2825,11 +2825,60 @@ fn the_0_31_card_starts_at_who_writes_the_feed() {
             "built-in digest",
             "external agent",
             "Blyg › AI on Your Blyg…",
-            &format!("Press {key}."),
         ] {
             assert!(caption.contains(words), "{p:?}: {words}: {caption}");
         }
         assert_eq!(step.key_label.on(p), key);
+    }
+}
+
+/// --- 0.35.0 --- What's new starts at the interface's size, in the
+/// Workspace tour: ⌘, opens Settings, and the card keeps clear of the two
+/// sizes it talks about, which are in view.
+#[gpui_kit::test]
+fn the_0_35_card_starts_at_the_interface_size(cx: &mut TestAppContext) {
+    let news = super::whats_new::since(Some("0.34.0"), "0.35.0");
+    assert_eq!(news.len(), 1);
+    assert_eq!(news[0].version, "0.35.0");
+    assert_eq!(news[0].first_step, Some("interface-size"));
+    let step = &STEPS[steps::index("interface-size").expect("the interface size step")];
+    assert_eq!(step.since, "0.35.0");
+    assert_eq!(steps::tour_of("interface-size"), Some(feature("workspace")));
+    for (p, key) in [
+        (crate::platform_text::Platform::Mac, "⌘,"),
+        (crate::platform_text::Platform::Windows, "Ctrl+,"),
+    ] {
+        let caption = step.caption.on(p);
+        for words in [
+            "“INTERFACE SIZE”",
+            "“WRITING SIZE”",
+            "100% to 200%",
+            "Mac Light and Mac Dark",
+        ] {
+            assert!(caption.contains(words), "{p:?}: {words}: {caption}");
+        }
+        assert_eq!(step.key_label.on(p), key);
+    }
+
+    let mut e = setup_tour(cx, Samples::Without);
+    show_tutorial(&mut e, Samples::Without);
+    enter(&mut e, "interface-size");
+    settle(&mut e);
+    do_step(&mut e, "interface-size");
+    settle(&mut e);
+    assert!(tour_done(&mut e), "⌘, is the step's key");
+    assert_eq!(tour_step(&mut e), Some("interface-size"), "it stays");
+    let height = e.cx.update(|window, _| window.viewport_size().height);
+    let card = e.cx.debug_bounds("tutorial-card").expect("the card");
+    for chip in ["sz-value", "usz-100", "usz-200"] {
+        let b =
+            e.cx.debug_bounds(chip)
+                .unwrap_or_else(|| panic!("no {chip}"));
+        assert!(b.bottom() <= height, "{chip} is below the window: {b:?}");
+        assert!(
+            !b.intersects(&card),
+            "the card {card:?} covers {chip} {b:?}"
+        );
     }
 }
 
@@ -2881,4 +2930,59 @@ fn the_slots_sheet_fades_in_place_under_reduce_motion(cx: &mut TestAppContext) {
             v.slots_open(item, window, cx)
         })
     });
+}
+
+/// The chooser's "9 steps" and the card's "1 OF 9" are one count: the steps,
+/// without the end card, which has no number of its own. (The card counted
+/// it: "1 of 10" for a tour of 9.)
+#[test]
+fn the_chooser_and_the_card_count_a_tour_alike() {
+    for tour in TOURS.iter().chain([&steps::QUICK]) {
+        let run = steps::run(tour);
+        let n = steps::step_count(&run);
+        assert_eq!(n, tour.steps.len(), "{}", tour.id);
+        assert_eq!(steps::place(&run, 0), format!("1 OF {n}"), "{}", tour.id);
+        assert_eq!(steps::place(&run, n - 1), format!("{n} OF {n}"));
+        assert_eq!(steps::place(&run, n), "THE END", "{}", tour.id);
+    }
+    let news = steps::news_run(&["0.35.0"]);
+    assert_eq!(steps::place(&news, 0), "1 OF 1");
+    // Nothing in the card or the chooser counts for itself.
+    let drawn = include_str!("tutorial.rs");
+    assert!(!drawn.contains("steps.len()"), "use steps::step_count");
+    assert!(drawn.contains("steps::step_count(") && drawn.contains("steps::place("));
+}
+
+/// The card's last row is "Press" and the step's key, so a caption that ends
+/// "Press ⌥⌘2." says it twice ("Read it as its author made it" did).
+#[test]
+fn no_caption_repeats_the_cards_press_row() {
+    for p in [
+        crate::platform_text::Platform::Mac,
+        crate::platform_text::Platform::Windows,
+    ] {
+        let twice: Vec<_> = STEPS
+            .iter()
+            .filter(|s| !s.keys.is_empty())
+            .filter(|s| {
+                let press = format!("Press {}.", s.key_label.on(p));
+                s.caption.on(p).contains(&press)
+            })
+            .map(|s| s.id)
+            .collect();
+        assert!(twice.is_empty(), "{p:?}: {twice:?}");
+    }
+}
+
+/// The Stream follows the order chosen over it, and starts pace-layered, so
+/// the step names both and doesn't promise "newest first" for either.
+#[test]
+fn the_stream_step_is_true_in_both_orders() {
+    let step = &STEPS[steps::index("stream").expect("the stream step")];
+    let caption = step.caption.get();
+    for o in blyg_core::order::ReaderOrder::ALL {
+        let label = crate::app::reading::feed_vm::order_label(o);
+        assert!(caption.contains(label), "{label}: {caption}");
+    }
+    assert!(!caption.contains("follow, newest first"), "{caption}");
 }

@@ -263,7 +263,7 @@ impl MainView {
         });
         let Some(key) = held else {
             return self.show_toast(
-                "That post isn't held on this Mac",
+                crate::keymap::hint("That post isn't held on this Mac"),
                 Some(blyg_core::upkeep::host(&row.origin).into()),
                 cx,
             );

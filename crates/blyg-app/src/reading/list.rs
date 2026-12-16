@@ -66,6 +66,15 @@ fn beside_post(id: &'static str) -> Scroller {
     scrolls_with_ring(div().id(id).flex().flex_col().flex_shrink(1.))
 }
 
+/// The reading search's placeholder. Larger text has no room for its keys,
+/// which would be cut.
+fn search_words(scale: crate::type_scale::UiScale) -> &'static str {
+    match scale.get() > 1.25 {
+        true => "Search your reading…",
+        false => crate::keymap::hint("Search your reading…  (⌘F or /)"),
+    }
+}
+
 impl MainView {
     /// Every reading row, in display order (a search doesn't change these).
     #[cfg(test)]
@@ -110,14 +119,21 @@ impl MainView {
 
     // ------------------------------------------------------------ search
 
+    /// The interface's text is another size.
+    pub(crate) fn reading_search_scaled(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let words = search_words(self.prefs.ui_scale);
+        if let Some(search) = &self.reading.search {
+            search.update(cx, |s, cx| s.set_placeholder(words, window, cx));
+        }
+    }
+
     /// Make the search field once there's a window (the first ⌘R).
     pub(super) fn ensure_reading_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.reading.search.is_some() {
             return;
         }
         let input = cx.new(|cx| {
-            let mut s = InputState::new(window, cx)
-                .placeholder(crate::keymap::hint("Search your reading…  (⌘F or /)"));
+            let mut s = InputState::new(window, cx).placeholder(search_words(self.prefs.ui_scale));
             crate::a11y::text_field(&mut s, "reading.search", "Search reading");
             s
         });
@@ -1077,8 +1093,18 @@ impl MainView {
         let large = self.prefs.ui_scale.is_large();
         // --- background --- why it's in Background, and "+N parts"; ---
         // lineage --- which kinds of relation, and how many.
+        let why_here = self.render_background_why(r);
+        // Larger text, in Background: every row has a reason, and it takes a
+        // line of its own (the list's rows are all one height), or it would
+        // leave the title a letter or two.
+        let in_background = self.reading.source
+            == super::sources_vm::Source::Smart(super::sources_vm::Smart::Background);
+        let (reason, why_here) = match large && in_background {
+            true => (Some(div().children(why_here)), None),
+            false => (None, why_here),
+        };
         let marks: Vec<AnyElement> = [
-            self.render_background_why(r),
+            why_here,
             self.render_parts_count(&key),
             self.render_lineage_glyph_in_list(r, cx),
         ]
@@ -1245,19 +1271,36 @@ impl MainView {
                         .child(when),
                 ),
         )
+        .children(reason.map(|d| {
+            d.flex()
+                .mt(px(2.))
+                .min_h(len(17.))
+                .font_family(self.chrome())
+        }))
         .child(
             div()
                 .mt(px(2.))
                 .ui_text_pt(self.prefs.list_size())
                 .line_height(relative(1.35))
                 .map(|d| match large {
+                    // The title has half the line at the least.
                     true => d
                         .flex()
                         .items_center()
                         .gap(px(6.))
-                        .child(div().flex_1().min_w(len(30.)).truncate().child(drawn))
+                        .child(
+                            div()
+                                .debug_selector(move || format!("reading-row-title-{ix}"))
+                                .flex_1()
+                                .min_w(relative(0.5))
+                                .truncate()
+                                .child(drawn),
+                        )
                         .children(beside_title),
-                    false => d.truncate().child(drawn),
+                    false => d
+                        .debug_selector(move || format!("reading-row-title-{ix}"))
+                        .truncate()
+                        .child(drawn),
                 }),
         )
         .into_any_element()

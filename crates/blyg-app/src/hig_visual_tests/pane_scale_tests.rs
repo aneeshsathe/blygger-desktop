@@ -99,6 +99,47 @@ fn the_sources_avatars_grow_with_their_names(cx: &mut TestAppContext) {
     assert_eq!(sizes, [px(16.), px(24.), px(32.)]);
 }
 
+/// A post's title has at least about half of its row in the reading list,
+/// beside why it is in Background ("published with ‘A morning on the…’").
+#[gpui_kit::test]
+fn a_background_posts_title_keeps_half_its_row(cx: &mut TestAppContext) {
+    let mut short = Vec::new();
+    for source in [
+        crate::app::reading::sources_vm::Smart::Background,
+        crate::app::reading::sources_vm::Smart::Raw,
+    ] {
+        let (view, cx) = main(cx);
+        demo(&view, "rd-background", cx);
+        view.update_in(cx, |v, _, cx| {
+            let source = crate::app::reading::sources_vm::Source::Smart(source);
+            v.select_source(source, cx)
+        });
+        for percent in [100, 110, 150, 200] {
+            let mut seen = 0;
+            // (In a narrower window an open post hides the list.)
+            for width in [1000., 1100., 1600.] {
+                lay_out(&view, width, percent, cx);
+                for i in 0..40 {
+                    let row = cx.debug_bounds(format!("reading-row-{i}").leak());
+                    let title = cx.debug_bounds(format!("reading-row-title-{i}").leak());
+                    let (Some(row), Some(title)) = (row, title) else {
+                        continue;
+                    };
+                    seen += 1;
+                    if title.size.width < (row.size.width - px(28.)) * 0.48 {
+                        short.push(format!(
+                            "{source:?}, {width} at {percent}%, row {i}: {:?} of {:?}",
+                            title.size.width, row.size.width
+                        ));
+                    }
+                }
+            }
+            assert!(seen > 0, "{source:?} at {percent}%: no rows");
+        }
+    }
+    assert!(short.is_empty(), "{}", short.join("\n"));
+}
+
 /// The window's close, minimise and zoom buttons don't grow (macOS draws
 /// them), so they keep to the middle of the taller title bar.
 #[test]
