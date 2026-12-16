@@ -455,24 +455,6 @@ impl MainView {
                                     cx.notify();
                                 }
                             }))
-                            // A screen reader's press selects it, as a click does.
-                            .map(|d| {
-                                let o = b.origin.clone();
-                                super::on_ax(
-                                    d,
-                                    gpui_kit::accesskit::Action::Click,
-                                    cx,
-                                    move |this, _, cx| {
-                                        if let Some(s) = this.discover_sheet()
-                                            && let Some(i) =
-                                                s.shown().iter().position(|b| b.origin == o)
-                                        {
-                                            s.sel = i;
-                                            cx.notify();
-                                        }
-                                    },
-                                )
-                            })
                             .child(
                                 div()
                                     .flex_1()

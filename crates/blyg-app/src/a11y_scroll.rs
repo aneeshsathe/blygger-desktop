@@ -19,20 +19,20 @@
 //!   the top of each window's `render`): otherwise a control costs a look at
 //!   a flag, and nothing is added to it.
 //!
-//! A press is still a click, at the control's middle or, where something in
-//! the control or its scroller covers that, at a part of it that can be
-//! clicked. One that shows none after scrolling (under a sheet) isn't
-//! pressed.
+//! A press is still a click, at the control's middle or, where another
+//! control or its scroller covers that, at a part of it that is free. One
+//! that has none after scrolling (under a sheet) isn't pressed. What other
+//! controls can cover all over (a post, a quote) takes its press itself
+//! ([`Answers::press`]), as a row of a virtual list shows itself
+//! ([`Answers::show`]).
 //!
 //! # What it doesn't do
 //!
 //! - A text field isn't a constructor's element ([`crate::a11y::text_field`]
 //!   names the editor's own), so it doesn't answer "scroll this into view".
-//! - A row of a virtual list leaves "scroll into view" to the list
-//!   (`ax_reveal`), which also shows a strip of its neighbours.
 
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use gpui_kit::accesskit::Action;
 use gpui_kit::{
@@ -49,7 +49,10 @@ thread_local! {
     /// What scrolls around the element being prepainted, outermost first.
     static AROUND: RefCell<Vec<Around>> = const { RefCell::new(Vec::new()) };
     /// A press waiting for the frame that shows its control.
-    static NEXT: RefCell<Option<(WindowId, ElementId)>> = const { RefCell::new(None) };
+    static NEXT: RefCell<Option<Due>> = const { RefCell::new(None) };
+    /// The controls of each window's last frame, in the order they were
+    /// drawn: a later one is over an earlier one.
+    static PLACES: RefCell<Vec<(WindowId, Weak<Control>)>> = const { RefCell::new(Vec::new()) };
     #[cfg(test)]
     static NOTED: Cell<usize> = const { Cell::new(0) };
     /// Windows are drawn as if no screen reader read them.
@@ -63,6 +66,8 @@ pub fn frame(window: &Window) {
     #[cfg(test)]
     let read = read && !UNREAD.get();
     READ.set(read);
+    // Those a frame no longer draws.
+    PLACES.with_borrow_mut(|p| p.retain(|(_, c)| c.strong_count() > 0));
 }
 
 /// While `draw` runs, controls offer what GPUI has them offer: a press for
@@ -172,6 +177,7 @@ const BORDER: Pixels = px(1.);
 
 /// Where a control was drawn.
 struct Place {
+    id: GlobalElementId,
     /// Within its border.
     at: Bounds<Pixels>,
     hitbox: Hitbox,
@@ -200,143 +206,271 @@ impl Place {
         moved
     }
 
-    /// Where a click lands on it: its middle, or else a part that nothing
-    /// covers.
-    fn clickable(&self, window: &Window) -> Option<Point<Pixels>> {
-        let shown = self.at.intersect(&self.hitbox.content_mask.bounds);
-        let within = |b: Bounds<Pixels>, x: f32, y: f32| {
-            b.origin + point(b.size.width * x, b.size.height * y)
-        };
-        let middle = within(self.at, 0.5, 0.5);
-        let parts = [0.5, 0.1, 0.9].map(|y| [0.5, 0.1, 0.9].map(|x| within(shown, x, y)));
-        std::iter::once(middle)
-            .chain(parts.into_iter().flatten())
-            .find(|p| self.hitbox.is_hovered_at(*p, window))
-    }
-
-    fn click(&self, window: &mut Window, cx: &mut App) {
-        let Some(position) = self.clickable(window) else {
-            return;
-        };
-        let (button, click_count) = (MouseButton::Left, 1);
-        let down = MouseDownEvent {
-            button,
-            position,
-            click_count,
-            ..Default::default()
-        };
-        let up = MouseUpEvent {
-            button,
-            position,
-            click_count,
-            ..Default::default()
-        };
-        window.dispatch_event(PlatformInput::MouseDown(down), cx);
-        window.dispatch_event(PlatformInput::MouseUp(up), cx);
+    /// What shows of it.
+    fn shown(&self) -> Bounds<Pixels> {
+        self.at.intersect(&self.hitbox.content_mask.bounds)
     }
 }
 
-/// Presses the control `id`, at `place`, or once it shows there.
-fn press(id: &ElementId, place: &Place, window: &mut Window, cx: &mut App) {
-    NEXT.set(None);
-    let shows = place
-        .hitbox
-        .content_mask
-        .bounds
-        .contains(&place.at.center());
-    if shows || !place.reveal() {
-        return place.click(window, cx);
+/// A control's answers to a screen reader, when it does more than the
+/// constructor has it do: a press that isn't a click, for one that other
+/// controls may cover all over (a post, full of links), and a way of its
+/// own into view (a row of a virtual list, which also shows a strip of its
+/// neighbours). One of each: what GPUI is given twice, it does twice.
+#[derive(Default)]
+pub struct Answers {
+    press: Press,
+    show: Option<Run>,
+}
+
+type Run = Rc<dyn Fn(&mut Window, &mut App)>;
+
+#[derive(Default)]
+enum Press {
+    /// A click on it.
+    #[default]
+    Click,
+    /// This, whatever is over it.
+    Own(Run),
+    /// None of the constructor's.
+    Not,
+}
+
+impl Answers {
+    /// Pressed, it does `press`.
+    pub fn press(mut self, press: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.press = Press::Own(Rc::new(press));
+        self
     }
-    let next = (window.window_handle().window_id(), id.clone());
-    NEXT.set(Some(next.clone()));
-    window.refresh();
-    // Gone by the next frame: it isn't pressed when it comes back.
-    window.on_next_frame(move |window, _| {
-        window.on_next_frame(move |_, _| {
-            NEXT.with_borrow_mut(|n| n.take_if(|n| *n == next));
+
+    /// Asked into view, it does `show`.
+    pub fn show(mut self, show: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.show = Some(Rc::new(show));
+        self
+    }
+
+    /// The constructor gives it no press.
+    pub(super) fn no_press(mut self) -> Self {
+        self.press = Press::Not;
+        self
+    }
+}
+
+/// A control as it was drawn last.
+struct Control {
+    answers: Answers,
+    place: RefCell<Option<Place>>,
+}
+
+/// A press that waits for its control, which its whole path names: two
+/// controls can share an id.
+#[derive(Clone, PartialEq)]
+struct Due(WindowId, GlobalElementId);
+
+impl Control {
+    /// Scrolls it into view. Whether that moved anything.
+    fn reveal(&self) -> bool {
+        self.place.borrow().as_ref().is_some_and(Place::reveal)
+    }
+
+    /// Presses it, once it shows.
+    fn press(&self, window: &mut Window, cx: &mut App) {
+        NEXT.set(None);
+        let Some((shows, id)) = self.place.borrow().as_ref().map(|p| {
+            let shows = match self.answers.press {
+                Press::Own(_) => !p.shown().is_empty(),
+                _ => p.shown().contains(&p.at.center()),
+            };
+            (shows, p.id.clone())
+        }) else {
+            return;
+        };
+        if shows || !self.reveal() {
+            return self.act(window, cx);
+        }
+        let next = Due(window.window_handle().window_id(), id);
+        NEXT.set(Some(next.clone()));
+        window.refresh();
+        // Gone by the next frame: it isn't pressed when it comes back.
+        window.on_next_frame(move |window, _| {
+            window.on_next_frame(move |_, _| {
+                NEXT.with_borrow_mut(|n| n.take_if(|n| *n == next));
+            });
         });
-    });
+    }
+
+    /// Does its press where it is, unless something covers it.
+    fn act(&self, window: &mut Window, cx: &mut App) {
+        let Some(at) = self.free(window) else { return };
+        match &self.answers.press {
+            Press::Own(run) => run(window, cx),
+            _ => click(at, window, cx),
+        }
+    }
+
+    /// Where a click lands on it and on no other control: its middle, or
+    /// else another part. (For a press of its own, where it isn't covered.)
+    fn free(&self, window: &Window) -> Option<Point<Pixels>> {
+        let place = self.place.borrow();
+        let place = place.as_ref()?;
+        let shown = place.shown();
+        let own = matches!(self.answers.press, Press::Own(_));
+        // What is over it, where that takes a click.
+        let here = window.window_handle().window_id();
+        let over: Vec<(Bounds<Pixels>, Hitbox)> = PLACES.with_borrow(|all| {
+            let later = all.iter().filter(|(w, _)| *w == here);
+            let later = later.filter_map(|(_, c)| c.upgrade());
+            let later = later.skip_while(|c| !std::ptr::eq(&**c, self)).skip(1);
+            let places = later.filter_map(|c| {
+                let p = c.place.borrow();
+                p.as_ref().map(|p| (p.shown(), p.hitbox.clone()))
+            });
+            places.collect()
+        });
+        let over: Vec<_> = over
+            .into_iter()
+            .filter(|(b, _)| !own || b.union(&shown) == *b)
+            .collect();
+        let within = |b: Bounds<Pixels>, x: f32, y: f32| {
+            b.origin + point(b.size.width * x, b.size.height * y)
+        };
+        const PARTS: [f32; 5] = [0.5, 0.1, 0.9, 0.3, 0.7];
+        let parts = PARTS.map(|y| PARTS.map(|x| within(shown, x, y)));
+        std::iter::once(within(place.at, 0.5, 0.5))
+            .chain(parts.into_iter().flatten())
+            .find(|at| {
+                place.hitbox.is_hovered_at(*at, window)
+                    && !over.iter().any(|(_, h)| h.is_hovered_at(*at, window))
+            })
+    }
+}
+
+fn click(position: Point<Pixels>, window: &mut Window, cx: &mut App) {
+    let (button, click_count) = (MouseButton::Left, 1);
+    let down = MouseDownEvent {
+        button,
+        position,
+        click_count,
+        ..Default::default()
+    };
+    let up = MouseUpEvent {
+        button,
+        position,
+        click_count,
+        ..Default::default()
+    };
+    window.dispatch_event(PlatformInput::MouseDown(down), cx);
+    window.dispatch_event(PlatformInput::MouseUp(up), cx);
 }
 
 /// Notes a control's place as it is drawn, and presses it if it was waited
 /// for.
-fn note(
-    id: ElementId,
-    place: Rc<RefCell<Option<Place>>>,
-) -> impl Fn(Bounds<Pixels>, &mut Window, &mut App) {
-    move |at, window, cx| {
-        #[cfg(test)]
-        NOTED.set(NOTED.get() + 1);
-        let around = AROUND.with_borrow(Clone::clone);
-        let hitbox = window.insert_hitbox(at, HitboxBehavior::Normal);
-        place.replace(Some(Place { at, hitbox, around }));
-        let here = window.window_handle().window_id();
-        let due = NEXT.with_borrow_mut(|n| n.take_if(|n| n.0 == here && n.1 == id).is_some());
-        if due {
-            let place = place.clone();
-            window.defer(cx, move |window, cx| {
-                if let Some(place) = &*place.borrow() {
-                    place.click(window, cx);
-                }
-            });
-        }
+fn note(control: &Rc<Control>, at: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+    #[cfg(test)]
+    NOTED.set(NOTED.get() + 1);
+    let around = AROUND.with_borrow(Clone::clone);
+    let hitbox = window.insert_hitbox(at, HitboxBehavior::Normal);
+    let id = window.with_global_id("a11y.place".into(), |id, _| id.clone());
+    let here = Due(window.window_handle().window_id(), id.clone());
+    control.place.replace(Some(Place {
+        id,
+        at,
+        hitbox,
+        around,
+    }));
+    PLACES.with_borrow_mut(|p| p.push((here.0, Rc::downgrade(control))));
+    let due = NEXT.with_borrow_mut(|n| n.take_if(|n| *n == here).is_some());
+    if due {
+        let control = control.clone();
+        window.defer(cx, move |window, cx| control.act(window, cx));
     }
-}
-
-/// What a control answers of a screen reader's requests.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Answers {
-    /// Both.
-    All,
-    /// A row's: its list shows it, when that is a virtual one.
-    Row,
-    /// What its own handler does is its press.
-    Shown,
 }
 
 /// `el`, the control `id`, answering a screen reader's requests when one
 /// reads the window.
-pub(super) fn reachable(el: Stateful<Div>, id: ElementId, answers: Answers) -> Stateful<Div> {
+pub(super) fn reachable(el: Stateful<Div>, answers: Answers) -> Stateful<Div> {
     if !READ.get() {
+        // The press it has all the same.
+        #[cfg(test)]
+        if let (true, Press::Own(press)) = (UNREAD.get(), answers.press) {
+            return on_action(el, Action::Click, move |window, cx| press(window, cx));
+        }
         return el;
     }
-    let place: Rc<RefCell<Option<Place>>> = Rc::default();
-    let (noted, shown, pressed) = (note(id.clone(), place.clone()), place.clone(), place);
-    let show = move |window: &mut Window, _: &mut App| {
-        let place = shown.borrow();
-        let Some(place) = place.as_ref() else { return };
-        let listed = matches!(
-            place.around.last().map(|a| &a.scroll),
-            Some(Scroll::Rows(_) | Scroll::List(_))
-        );
-        if !(answers == Answers::Row && listed) && place.reveal() {
-            window.refresh();
-        }
-    };
-    #[cfg(test)]
-    let show = crate::app::reading::ax_sent::keep(Some(&id), Action::ScrollIntoView, show);
-    let el = el
-        .child(
-            canvas(move |b, window, cx| noted(b, window, cx), |_, _, _, _| {})
-                .absolute()
-                .inset_0(),
+    let control = Rc::new(Control {
+        answers,
+        place: RefCell::default(),
+    });
+    let (noted, shown) = (control.clone(), control.clone());
+    let el = el.child(
+        canvas(
+            move |at, window, cx| note(&noted, at, window, cx),
+            |_, _, _, _| {},
         )
-        .on_a11y_action(Action::ScrollIntoView, move |_, window, cx| {
-            show(window, cx)
-        });
-    if answers == Answers::Shown {
+        .absolute()
+        .inset_0(),
+    );
+    let el = on_action(el, Action::ScrollIntoView, move |window, cx| {
+        match &shown.answers.show {
+            Some(show) => show(window, cx),
+            None => {
+                if shown.reveal() {
+                    window.refresh();
+                }
+            }
+        }
+    });
+    if matches!(control.answers.press, Press::Not) {
         return el;
     }
+    on_action(el, Action::Click, move |window, cx| {
+        control.press(window, cx)
+    })
+}
+
+/// `el` doing `run` for a screen reader's `action`. One for each action:
+/// GPUI runs every one it is given.
+#[cfg_attr(
+    not(test),
+    expect(unused_mut, reason = "a test reads the element's id")
+)]
+#[expect(clippy::disallowed_methods, reason = "the one place that calls it")]
+pub fn on_action<E: StatefulInteractiveElement>(
+    mut el: E,
+    action: Action,
+    run: impl Fn(&mut Window, &mut App) + 'static,
+) -> E {
     #[cfg(test)]
-    let key = id.clone();
-    let go = move |window: &mut Window, cx: &mut App| {
-        if let Some(place) = &*pressed.borrow() {
-            press(&id, place, window, cx);
+    let run =
+        crate::app::reading::ax_sent::keep(el.interactivity().element_id.as_ref(), action, run);
+    el.on_a11y_action(action, move |_, window, cx| run(window, cx))
+}
+
+/// The controls of `window` that show and that a press has nowhere to
+/// click, for the controls inside them.
+#[cfg(test)]
+pub(crate) fn stuck(window: &Window) -> Vec<String> {
+    let here = window.window_handle().window_id();
+    let all: Vec<Rc<Control>> = PLACES.with_borrow(|p| {
+        let own = p.iter().filter(|(w, _)| *w == here);
+        own.filter_map(|(_, c)| c.upgrade()).collect()
+    });
+    let mut out = Vec::new();
+    for (n, c) in all.iter().enumerate() {
+        let place = c.place.borrow();
+        let Some(p) = place.as_ref() else { continue };
+        let (center, within) = (p.at.center(), &p.id[..p.id.len() - 1]);
+        let covered = all[n + 1..].iter().any(|o| {
+            let o = o.place.borrow();
+            o.as_ref()
+                .is_some_and(|o| !o.id.starts_with(within) && o.shown().contains(&center))
+        });
+        let shows = p.shown().contains(&center) && p.hitbox.is_hovered_at(center, window);
+        if shows && !covered && c.free(window).is_none() {
+            out.push(format!("{}", p.id));
         }
-    };
-    #[cfg(test)]
-    let go = crate::app::reading::ax_sent::keep(Some(&key), Action::Click, go);
-    el.on_a11y_action(Action::Click, move |_, window, cx| go(window, cx))
+    }
+    out
 }
 
 // ---------------------------------------------------------------- scrollers

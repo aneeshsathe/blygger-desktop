@@ -85,7 +85,7 @@
 //! - A description (`aria_description`) is `AXHelp` on macOS, a hint
 //!   VoiceOver reads after a delay (often unheard), and `FullDescription`
 //!   on Windows, which Narrator doesn't read by default. So a row's state
-//!   goes in its name ([`row_with_state`]), not its description.
+//!   goes in its name ([`row_answering`]), not its description.
 //! - [`heading`]: `AXHeading` through [`HEADING`]'s role, with its level as
 //!   its value.
 //! - [`dialog`]: `AXWindow` with the `AXDialog` subrole; modal only through
@@ -143,10 +143,12 @@
 //!   as its words. [`GrowHit::hit_slop`] when the words can be one or two
 //!   letters ("3d").
 
-use crate::a11y_scroll::{Answers, reachable};
-pub use crate::a11y_scroll::{Scroller, Scrolls, frame, in_list, in_uniform_list};
+use crate::a11y_scroll::reachable;
+pub use crate::a11y_scroll::{
+    Answers, Scroller, Scrolls, frame, in_list, in_uniform_list, on_action,
+};
 #[cfg(test)]
-pub(crate) use crate::a11y_scroll::{noted, unanswered};
+pub(crate) use crate::a11y_scroll::{noted, stuck, unanswered};
 use crate::type_scale::len;
 use gpui_kit::accesskit::{Action, Live, Node, Orientation, Toggled};
 use gpui_kit::{
@@ -441,25 +443,18 @@ fn worded(id: impl Into<ElementId>, role: Role, label: impl Into<SharedString>) 
 /// [`worded`] for a control, which a screen reader can scroll to and press.
 #[cfg_attr(test, track_caller)]
 fn control(id: impl Into<ElementId>, role: Role, label: impl Into<SharedString>) -> Stateful<Div> {
-    let id = id.into();
     let answers = match role {
         // A divider has no click; one that answers a press says how.
-        Role::Splitter => Answers::Shown,
-        _ => Answers::All,
+        Role::Splitter => Answers::default().no_press(),
+        _ => Answers::default(),
     };
-    reachable(worded(id.clone(), role, label), id, answers)
+    reachable(worded(id, role, label), answers)
 }
 
 /// [`node`] for a control named by data.
 #[cfg_attr(test, track_caller)]
-fn data_control(
-    id: impl Into<ElementId>,
-    role: Role,
-    name: SharedString,
-    answers: Answers,
-) -> Stateful<Div> {
-    let id = id.into();
-    reachable(node(id.clone(), role, name), id, answers)
+fn data_control(id: impl Into<ElementId>, role: Role, name: SharedString) -> Stateful<Div> {
+    reachable(node(id, role, name), Answers::default())
 }
 
 fn toggled(on: bool) -> Toggled {
@@ -482,9 +477,10 @@ pub fn said_button(
     label: impl Into<SharedString>,
     press: impl Fn(&mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
-    let id = id.into();
-    reachable(worded(id.clone(), Role::Button, label), id, Answers::Shown)
-        .on_a11y_action(Action::Click, move |_, window, cx| press(window, cx))
+    reachable(
+        worded(id, Role::Button, label),
+        Answers::default().press(press),
+    )
 }
 
 /// A button that does a keymap action (a toolbar button): a [`button`]
@@ -531,7 +527,7 @@ pub fn disclosure(
     label: impl Into<SharedString>,
     expanded: bool,
 ) -> Stateful<Div> {
-    data_control(id, Role::DisclosureTriangle, data_name(label), Answers::All)
+    data_control(id, Role::DisclosureTriangle, data_name(label))
         .aria_expanded(expanded)
         .aria_description(if expanded { "expanded" } else { "collapsed" })
 }
@@ -539,7 +535,17 @@ pub fn disclosure(
 /// A link: it goes somewhere (a post, a blyg, a web page).
 #[cfg_attr(test, track_caller)]
 pub fn link(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
-    data_control(id, Role::Link, data_name(text), Answers::All)
+    data_control(id, Role::Link, data_name(text))
+}
+
+/// A [`link`] with [`Answers`] of its own.
+#[cfg_attr(test, track_caller)]
+pub fn link_answering(
+    id: impl Into<ElementId>,
+    text: impl Into<SharedString>,
+    answers: Answers,
+) -> Stateful<Div> {
+    reachable(node(id, Role::Link, data_name(text)), answers)
 }
 
 /// A row of a [`list`], named by its title (data: never checked; blank
@@ -552,7 +558,7 @@ pub fn row(
     title: impl Into<SharedString>,
     selected: bool,
 ) -> Stateful<Div> {
-    data_control(id, Role::ListBoxOption, data_name(title), Answers::Row).aria_selected(selected)
+    data_control(id, Role::ListBoxOption, data_name(title)).aria_selected(selected)
 }
 
 /// A tab of a [`tab_list`], named by data (a profile's, a vault's name).
@@ -562,7 +568,7 @@ pub fn tab(
     label: impl Into<SharedString>,
     selected: bool,
 ) -> Stateful<Div> {
-    data_control(id, Role::Tab, data_name(label), Answers::All).aria_selected(selected)
+    data_control(id, Role::Tab, data_name(label)).aria_selected(selected)
 }
 
 /// An item of a [`tree`] (the sources sidebar): `level` counts from 1;
@@ -576,7 +582,7 @@ pub fn tree_item(
     expanded: Option<bool>,
 ) -> Stateful<Div> {
     debug_assert!(level >= 1, "a11y: tree levels count from 1");
-    let item = data_control(id, Role::TreeItem, data_name(name), Answers::All)
+    let item = data_control(id, Role::TreeItem, data_name(name))
         .aria_selected(selected)
         .aria_level(level);
     match expanded {
@@ -589,11 +595,11 @@ pub fn tree_item(
 /// the label it's drawn with, said without its marks ([`spoken`]).
 #[cfg_attr(test, track_caller)]
 pub fn menu_item(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
-    data_control(id, Role::MenuItem, spoken(data_name(label)), Answers::All)
+    data_control(id, Role::MenuItem, spoken(data_name(label)))
 }
 
 /// A draggable divider between panes, `Vertical` for one that runs top
-/// to bottom. Offer a press (`on_a11y_action(Click, ..)`) only if it does
+/// to bottom. Offer a press (`on_action(d, Click, ..)`) only if it does
 /// something without a drag, as a double-click does.
 #[cfg_attr(test, track_caller)]
 pub fn splitter(
@@ -1124,17 +1130,23 @@ pub fn stated_name(state: Option<&str>, title: impl Into<SharedString>) -> Share
     }
 }
 
-/// A [`row`] whose name carries its state ([`stated_name`]): what an
-/// unread bar or a saved mark shows, said first, where a screen reader
-/// reads it at once.
+/// A [`row`] with [`Answers`] of its own: one of a virtual list, which
+/// shows itself, and one full of links, which is pressed itself. Its name
+/// carries its state ([`stated_name`]): what an unread bar or a saved mark
+/// shows, said first, where a screen reader reads it at once.
 #[cfg_attr(test, track_caller)]
-pub fn row_with_state(
+pub fn row_answering(
     id: impl Into<ElementId>,
     title: impl Into<SharedString>,
     state: Option<&str>,
     selected: bool,
+    answers: Answers,
 ) -> Stateful<Div> {
-    row(id, stated_name(state, title), selected)
+    reachable(
+        node(id, Role::ListBoxOption, stated_name(state, title)),
+        answers,
+    )
+    .aria_selected(selected)
 }
 
 // --- tab order --- the keyboard focus ring (HIG 01:A9, R9).

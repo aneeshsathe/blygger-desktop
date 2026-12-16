@@ -499,13 +499,16 @@ impl MainView {
                     }
                 }))
                 // A screen reader's press does what a double-click does.
-                .on_a11y_action(gpui_kit::accesskit::Action::Click, move |_, _, cx| {
-                    view.update(cx, |this, cx| {
-                        this.split.left = 0.5;
-                        this.split.save_width();
-                        cx.notify();
+                .map(|d| {
+                    let click = gpui_kit::accesskit::Action::Click;
+                    crate::a11y::on_action(d, click, move |_, cx| {
+                        view.update(cx, |this, cx| {
+                            this.split.left = 0.5;
+                            this.split.save_width();
+                            cx.notify();
+                        })
+                        .ok();
                     })
-                    .ok();
                 })
                 .on_drag(DraggedDivider, |_, _, _, cx| cx.new(|_| DraggedDivider))
             })

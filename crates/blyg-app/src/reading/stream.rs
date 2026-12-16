@@ -27,9 +27,9 @@ use gpui_kit::accesskit::Action;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::on_ax;
 use super::stream_vm::{self, ReadMode, ReadTracker};
 use super::vm::{self, Key};
+use super::{on_ax, on_view};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::ax_reveal;
@@ -930,11 +930,23 @@ impl MainView {
         // --- a11y --- a row named by its post, where it is; the selected
         // one is the keyboard's (HIG 01:A3).
         // --- a11y images --- the unread dot's meaning starts the name (A8).
-        crate::a11y::row_with_state(
+        let k = key.clone();
+        let answers = crate::a11y::Answers::default()
+            // A press selects the post, as a click does: its own, for its
+            // body can be links and quotes all over.
+            .press(on_view(cx, move |this, window, cx| {
+                this.stream_post_click(k.clone(), stream_vm::PostClick::Select, window, cx)
+            }))
+            // A screen reader's way on: the next row comes in too.
+            .show(on_view(cx, move |this, _, cx| {
+                this.reveal_stream_post(ix, cx)
+            }));
+        crate::a11y::row_answering(
             super::ax_post("stream.post", &key),
             card_name(r),
             crate::ax_marks::read_state(unread, edited, tombstone),
             selected,
+            answers,
         )
         // A list box's option is static text to AppKit, with nothing in it
         // to walk; a post holds its body, links and buttons (HIG 01 R6).
@@ -962,19 +974,6 @@ impl MainView {
         .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
             this.stream_post_click(k_click.clone(), post_click_of(ev), window, cx)
         }))
-        // A screen reader's press selects the post, as a click does.
-        .map(|d| {
-            let k = key.clone();
-            on_ax(d, Action::Click, cx, move |this, window, cx| {
-                this.stream_post_click(k.clone(), stream_vm::PostClick::Select, window, cx)
-            })
-        })
-        // A screen reader's way on: the next row comes in too.
-        .map(|d| {
-            on_ax(d, Action::ScrollIntoView, cx, move |this, _, cx| {
-                this.reveal_stream_post(ix, cx)
-            })
-        })
         .when(unread, |d| {
             // Unread: a small dot, never a count (the theme's
             // `marker.new` when it has one).
@@ -1869,9 +1868,15 @@ impl MainView {
         // --- a11y --- the box's link opens the original; the name, the
         // profile. The link lies under the whole box instead of being the
         // box, so the quoted text and its links aren't inside a link.
-        let original = crate::a11y::link(
+        // Those can be all over it, so its press is its own.
+        let (o, i) = (origin.clone(), id.to_string());
+        let press = on_view(cx, move |this, window, cx| {
+            this.open_original(o.clone(), i.clone(), version, window, cx)
+        });
+        let original = crate::a11y::link_answering(
             crate::a11y::keyed("stream.quote", format_args!("{}-{box_id}", drawn.root)),
             format!("Quoted from {name}: open {words}"),
+            crate::a11y::Answers::default().press(press),
         )
         .debug_selector(|| format!("stream-quote-{}-{box_id}", post.remote_id))
         .absolute()
@@ -1883,14 +1888,6 @@ impl MainView {
             cx.stop_propagation();
             this.open_original(q_origin.clone(), q_id.clone(), version, window, cx);
         }))
-        .map(|d| {
-            // GPUI's own press is a click at the centre, where another
-            // link may be.
-            let (o, i) = (origin.clone(), id.to_string());
-            on_ax(d, Action::Click, cx, move |this, window, cx| {
-                this.open_original(o.clone(), i.clone(), version, window, cx)
-            })
-        })
         // --- hover cards --- what it quotes, before the click.
         .tooltip(self.hover_card_tip(self.stream_card(post, id, true)))
         .tooltip_show_delay(crate::app::hover_card::DELAY);

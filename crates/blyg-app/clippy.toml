@@ -18,6 +18,7 @@ disallowed-methods = [
     { path = "gpui::StatefulInteractiveElement::overflow_scroll", reason = "scroll with .scrolls_y() or .scrolls_x() (crate::a11y::Scrolls)" },
     { path = "gpui::StatefulInteractiveElement::overflow_x_scroll", reason = "scroll with .scrolls_x() (crate::a11y::Scrolls)" },
     { path = "gpui::StatefulInteractiveElement::overflow_y_scroll", reason = "scroll with .scrolls_y() (crate::a11y::Scrolls)" },
+    { path = "gpui::StatefulInteractiveElement::on_a11y_action", reason = "a control's constructor answers already and GPUI runs every handler: crate::a11y::Answers for its own, crate::a11y::on_action elsewhere" },
     { path = "gpui::StatefulInteractiveElement::track_scroll", reason = "call it on what .scrolls_y() returns, which keeps the handle (crate::a11y::Scroller)" },
     # 608 call sites each wrote their own size, some below 10 pt, and none
     # could follow a setting. windows_menu.rs is checked by the Windows job.

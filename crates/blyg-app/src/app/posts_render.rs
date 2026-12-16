@@ -295,11 +295,13 @@ impl MainView {
         // its status (long when published) is its description (A8).
         let shelved = self.list.is_on_shelf(&item.local_id);
         let state = self.posts_row_state(item);
-        let el = crate::a11y::row_with_state(
+        let reveal = reading::on_view(cx, move |this, _, cx| this.reveal_posts_row(ix, cx));
+        let el = crate::a11y::row_answering(
             crate::a11y::keyed("posts.row", id.0.clone()),
             name,
             state,
             selected,
+            crate::a11y::Answers::default().show(reveal),
         )
         .in_set(ix, self.list.results().len())
         .keyboard_cursor(selected)
@@ -319,12 +321,6 @@ impl MainView {
                     .h(px(1.))
                     .bg(self.palette.side_line),
             )
-        })
-        .map(|row| {
-            let reveal = gpui_kit::accesskit::Action::ScrollIntoView;
-            reading::on_ax(row, reveal, cx, move |this, _, cx| {
-                this.reveal_posts_row(ix, cx)
-            })
         })
         .map(|row| crate::ornament::row(&self.theme, row, selected))
         .on_click(cx.listener(move |this, _, window, cx| this.open(&id, window, cx)))

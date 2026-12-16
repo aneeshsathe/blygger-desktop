@@ -1096,24 +1096,21 @@ impl MainView {
         // --- a11y --- a card opens its post: a link named by its headline.
         // It lies under the whole card instead of being the card, so the
         // links in it aren't inside a link.
-        let whole = crate::a11y::link(
+        // Those can be all over it, so its press is its own.
+        let press = super::on_view(cx, move |this, window, cx| {
+            this.agentic_open(si, lead_ix, window, cx)
+        });
+        let whole = crate::a11y::link_answering(
             crate::a11y::keyed("agentic.card", format_args!("{}-{}", id.0, id.1)),
             c.headline.clone(),
+            crate::a11y::Answers::default().press(press),
         )
         // macOS doesn't say a link's selected state: words instead.
         .when(selected, |d| d.aria_description("selected"))
         .absolute()
         .inset_0()
         .when(opens(&c), |d| d.cursor_pointer())
-        .on_click(open(lead_ix))
-        // GPUI's own press is a click at the centre, where another link
-        // may be.
-        .map(|d| {
-            let press = gpui_kit::accesskit::Action::Click;
-            super::on_ax(d, press, cx, move |this, window, cx| {
-                this.agentic_open(si, lead_ix, window, cx)
-            })
-        });
+        .on_click(open(lead_ix));
         let mut d = div()
             .id(SharedString::from(format!(
                 "agentic.card-box-{}-{}",

@@ -1102,11 +1102,13 @@ impl MainView {
             edited,
             r.state == "tombstone" && !withdrawn,
         );
-        crate::a11y::row_with_state(
+        let reveal = super::on_view(cx, move |this, _, cx| this.reveal_reading_row(ix, cx));
+        crate::a11y::row_answering(
             super::ax_post("reading.row", &key),
             title.clone(),
             state,
             selected,
+            crate::a11y::Answers::default().show(reveal),
         )
         .in_set(ix, count)
         .keyboard_cursor(selected && focused)
@@ -1142,28 +1144,6 @@ impl MainView {
                     .bottom_0()
                     .w(px(3.))
                     .bg(p.accent),
-            )
-        })
-        .map(|d| {
-            super::on_ax(
-                d,
-                gpui_kit::accesskit::Action::ScrollIntoView,
-                cx,
-                move |this, _, cx| this.reveal_reading_row(ix, cx),
-            )
-        })
-        // A screen reader's press opens the post, as a click does.
-        .map(|d| {
-            let key = key.clone();
-            super::on_ax(
-                d,
-                gpui_kit::accesskit::Action::Click,
-                cx,
-                move |this, window, cx| {
-                    window.focus(&this.reading.focus, cx);
-                    this.set_pane(super::sources_vm::Pane::List, cx);
-                    this.open_reading(key.clone(), window, cx)
-                },
             )
         })
         .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
