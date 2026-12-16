@@ -19,6 +19,11 @@
 //!   (`deadline - Instant::now() > d`);
 //! - a timing test not named `timing_…`, which the CI job's filter misses.
 //!
+//! The reports are built in release, where what is behind
+//! `cfg(debug_assertions)` isn't there; one test using it ungated stops them
+//! all from compiling, in a job that blocks nothing
+//! (`what_only_a_debug_build_has_is_used_behind_its_cfg`).
+//!
 //! A lower bound (`started.elapsed() >= d`: the code under test waited, as
 //! a pacing test checks) can't fail on a slow machine, and is allowed. So is
 //! a deadline that only stops a polling loop (`while t.elapsed() < limit`):
@@ -634,4 +639,91 @@ fn the_timing_job_runs_one_report_at_a_time() {
              times the others:\n{run}"
         );
     }
+}
+
+/// Whether line `at` of `code` is built with debug assertions only: its file
+/// is, or it or an item around it has the attribute. Around it: the lines
+/// above with less indent (the sources are formatted).
+fn debug_only(code: &str, at: usize) -> bool {
+    let gate = |l: &str| l.contains("cfg(debug_assertions)");
+    let lines: Vec<&str> = code.lines().collect();
+    if lines.iter().any(|l| l.starts_with("#![") && gate(l)) {
+        return true;
+    }
+    let indent = |l: &str| l.len() - l.trim_start().len();
+    let attribute = |l: &str| l.trim_start().starts_with("#[");
+    let mut depth = indent(lines[at]);
+    let mut on_item = true;
+    for l in lines[..at].iter().rev().filter(|l| !l.trim().is_empty()) {
+        if attribute(l) && indent(l) == depth && on_item {
+            if gate(l) {
+                return true;
+            }
+        } else if indent(l) < depth && !l.trim_start().starts_with([')', '}', ']']) {
+            depth = indent(l);
+            on_item = true;
+        } else {
+            on_item = false;
+        }
+    }
+    false
+}
+
+/// The lines of `src` that use blyg-app's `a11y_support_tests`, a module of
+/// debug builds (GPUI gives the accessibility tree there only), in a release
+/// build too.
+fn ungated_support(src: &str) -> Vec<usize> {
+    let code = code_only(src);
+    let used = code.lines().enumerate();
+    used.filter(|(_, l)| l.contains("a11y_support_tests::"))
+        .filter(|(at, _)| !debug_only(&code, *at))
+        .map(|(at, _)| at + 1)
+        .collect()
+}
+
+#[test]
+fn what_only_a_debug_build_has_is_used_behind_its_cfg() {
+    let root = crates_dir();
+    let mut out = vec![];
+    for f in workspace_files(root) {
+        let src = std::fs::read_to_string(root.join(&f)).unwrap();
+        out.extend(
+            ungated_support(&src)
+                .iter()
+                .map(|l| format!("crates/{f}:{l}")),
+        );
+    }
+    assert!(
+        out.is_empty(),
+        "a11y_support_tests isn't in a release build, so these stop the timing reports from\n\
+         compiling. Put #![cfg(debug_assertions)] at the top of the file, or\n\
+         #[cfg(debug_assertions)] on the test or its `use`:\n\n{}",
+        out.join("\n")
+    );
+}
+
+#[test]
+fn the_scan_tells_a_gated_use_from_an_ungated_one() {
+    // As `ux035_tests.rs` had it when the timing job stopped compiling.
+    let bare = "\
+#[gpui_kit::test]
+fn named(cx: &mut TestAppContext) {
+    let tree = crate::a11y_support_tests::ax_tree(cx);
+}
+";
+    assert_eq!(ungated_support(bare), [3]);
+    let import = "use crate::a11y_support_tests::{ax_tree, ax_with_role};\n";
+    assert_eq!(ungated_support(import), [1]);
+    for gated in [
+        format!("#![cfg(debug_assertions)]\n{bare}"),
+        format!("#[cfg(debug_assertions)]\n{bare}"),
+        format!("#[cfg(debug_assertions)]\n{import}"),
+        format!("#[cfg(debug_assertions)]\nmod tree {{\n    {import}}}\n"),
+        "// crate::a11y_support_tests::ax_tree\n".to_string(),
+    ] {
+        assert!(ungated_support(&gated).is_empty(), "{gated}");
+    }
+    // The attribute of the test before it isn't its own.
+    let next = format!("#[cfg(debug_assertions)]\nfn other() {{\n    a();\n}}\n{bare}");
+    assert_eq!(ungated_support(&next), [7]);
 }

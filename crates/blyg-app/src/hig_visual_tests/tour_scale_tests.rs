@@ -93,6 +93,18 @@ const CARDS: &[(&str, &str, &str, &[&str])] = &[
 
 #[gpui_kit::test]
 fn the_tours_cards_stay_in_the_window(cx: &mut TestAppContext) {
+    cards_stay_in_the_window(cx);
+}
+
+/// Keys have longer names on Windows ("Ctrl+Alt+→"): in the least window at
+/// 200% the buttons took a line more, and the words had none.
+#[gpui_kit::test]
+fn the_tours_cards_stay_in_the_window_in_windows_words(cx: &mut TestAppContext) {
+    let windows = crate::platform_text::Platform::Windows;
+    crate::platform_text::spelled_as(windows, || cards_stay_in_the_window(cx));
+}
+
+fn cards_stay_in_the_window(cx: &mut TestAppContext) {
     let mut out = Vec::new();
     for (scene, card, title, buttons) in CARDS {
         let (view, cx) = play(scene, cx);
