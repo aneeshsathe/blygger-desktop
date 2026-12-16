@@ -244,3 +244,56 @@ pub(crate) fn ax_one_chosen_radio(t: &serde_json::Value, group: &'static str) {
         assert!(ax_pressable(r), "{r}");
     }
 }
+
+/// Sends `action` to the element with GPUI id `id`, as a screen reader
+/// would, which wants it offered. A test window can't be sent one, so this
+/// does what GPUI's `Window::handle_a11y_action` would: it runs the
+/// element's own handler, or else, for a press, clicks the middle of where
+/// the element is laid out, in view or not.
+pub(crate) fn ax_send(
+    cx: &mut VisualTestContext,
+    id: impl Into<gpui_kit::ElementId>,
+    action: gpui_kit::accesskit::Action,
+) {
+    use crate::app::reading::ax_sent;
+    let id = id.into();
+    let t = ax_tree(cx);
+    let node = ax(&t, id.clone());
+    let offered = node["on_action"].as_array().into_iter().flatten();
+    let offered = offered.into_iter().any(|a| *a == format!("{action:?}"));
+    assert!(offered, "{id} doesn't offer {action:?}: {node}");
+    if let Some(run) = ax_sent::find(&format!("{id:?}"), action) {
+        cx.update(|window, cx| run(window, cx));
+    } else {
+        assert_eq!(action, gpui_kit::accesskit::Action::Click, "{id}");
+        let at = ax_at(cx, id).center();
+        cx.update(|window, cx| {
+            let down = gpui_kit::MouseDownEvent {
+                button: gpui_kit::MouseButton::Left,
+                position: at,
+                click_count: 1,
+                ..Default::default()
+            };
+            let up = gpui_kit::MouseUpEvent {
+                button: gpui_kit::MouseButton::Left,
+                position: at,
+                click_count: 1,
+                ..Default::default()
+            };
+            window.dispatch_event(gpui_kit::PlatformInput::MouseDown(down), cx);
+            window.dispatch_event(gpui_kit::PlatformInput::MouseUp(up), cx);
+        });
+    }
+    crate::test_wait::settle(cx);
+}
+
+/// Where the control with GPUI id `id` is laid out, in view or not.
+pub(crate) fn ax_at(
+    cx: &mut VisualTestContext,
+    id: impl Into<gpui_kit::ElementId>,
+) -> gpui_kit::Bounds<gpui_kit::Pixels> {
+    let id = id.into().to_string();
+    let drawn = crate::hig_visual_tests::hit_walk_tests::drawn(cx);
+    let found = drawn.into_iter().find(|t| t.id == id);
+    found.unwrap_or_else(|| panic!("{id} isn't drawn")).at
+}

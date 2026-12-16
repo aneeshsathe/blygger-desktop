@@ -2,6 +2,7 @@
 //! its version pill, "edited since you read it", thumbs and actions.
 
 use crate::a11y::GrowHit as _;
+use crate::a11y::{Scroller, Scrolls as _};
 use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_core::{RemoteRef, SubscriptionKind};
 use gpui_kit::base::input::{Escape, InputEvent, InputState, MoveDown, MoveUp};
@@ -53,15 +54,15 @@ pub fn reading_hint(stream: bool, picked: usize, unread: usize, found: Option<us
 
 /// Scrolls down, its clip reaching over the pane's room for the focus ring
 /// as its row's did: in a narrow pane a button can need it.
-fn scrolls_with_ring(d: Stateful<Div>) -> Stateful<Div> {
-    d.overflow_y_scroll()
+fn scrolls_with_ring(d: Stateful<Div>) -> Scroller {
+    d.scrolls_y()
         .mr(px(-crate::a11y::RING_W))
         .pr(px(crate::a11y::RING_W))
 }
 
 /// What stands over or under an open post: where the post would have no
 /// room (`post_room`), it gives way, and scrolls.
-fn beside_post(id: &'static str) -> Stateful<Div> {
+fn beside_post(id: &'static str) -> Scroller {
     scrolls_with_ring(div().id(id).flex().flex_col().flex_shrink(1.))
 }
 
@@ -862,7 +863,7 @@ impl MainView {
             true => div()
                 .id("reading-header")
                 .min_h(px(self.omni_h()))
-                .overflow_y_scroll()
+                .scrolls_y()
                 .child(header)
                 .into_any_element(),
             false => header.into_any_element(),
@@ -965,7 +966,8 @@ impl MainView {
                         .w_full()
                         .flex()
                         .flex_col()
-                        .child(
+                        .child(crate::a11y::in_uniform_list(
+                            &self.reading.list_scroll,
                             uniform_list(
                                 "reading-rows",
                                 count,
@@ -979,7 +981,7 @@ impl MainView {
                             .flex_1()
                             .min_h_0()
                             .w_full(),
-                        ),
+                        )),
                 )
             })
             .map(|d| {
@@ -1100,11 +1102,13 @@ impl MainView {
             edited,
             r.state == "tombstone" && !withdrawn,
         );
-        crate::a11y::row_with_state(
+        let reveal = super::on_view(cx, move |this, _, cx| this.reveal_reading_row(ix, cx));
+        crate::a11y::row_answering(
             super::ax_post("reading.row", &key),
             title.clone(),
             state,
             selected,
+            crate::a11y::Answers::default().show(reveal),
         )
         .in_set(ix, count)
         .keyboard_cursor(selected && focused)
@@ -1140,28 +1144,6 @@ impl MainView {
                     .bottom_0()
                     .w(px(3.))
                     .bg(p.accent),
-            )
-        })
-        .map(|d| {
-            super::on_ax(
-                d,
-                gpui_kit::accesskit::Action::ScrollIntoView,
-                cx,
-                move |this, _, cx| this.reveal_reading_row(ix, cx),
-            )
-        })
-        // A screen reader's press opens the post, as a click does.
-        .map(|d| {
-            let key = key.clone();
-            super::on_ax(
-                d,
-                gpui_kit::accesskit::Action::Click,
-                cx,
-                move |this, window, cx| {
-                    window.focus(&this.reading.focus, cx);
-                    this.set_pane(super::sources_vm::Pane::List, cx);
-                    this.open_reading(key.clone(), window, cx)
-                },
             )
         })
         .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
@@ -1326,7 +1308,7 @@ impl MainView {
                 .min_h_0()
                 .flex()
                 .flex_col()
-                .overflow_y_scroll()
+                .scrolls_y()
                 .child(self.render_site_pane(o, cx))
                 .child(
                     beside_post("reading-below")
@@ -1439,7 +1421,7 @@ impl MainView {
             .id("reading-notes")
             .px(px(32.))
             .flex_none()
-            .overflow_y_scroll()
+            .scrolls_y()
             .when(diffing, |d| d.flex_1().min_h(len(60.)))
             // Room for the body: a long diff scrolls here instead.
             .when_some(notes_max.filter(|_| !diffing), |d, h| d.max_h(h))

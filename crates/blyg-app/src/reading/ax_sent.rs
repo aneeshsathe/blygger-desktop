@@ -1,17 +1,25 @@
 //! What a test sends instead of an accessibility action, which a test
-//! window can't be sent: the handler the element with that id got last.
+//! window can't be sent: the handlers the elements with that id have now.
 
-use std::{cell::RefCell, collections::HashMap, rc::Rc};
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, HashMap},
+    rc::{Rc, Weak},
+};
 
 use gpui_kit::{App, ElementId, Window, accesskit::Action};
 
-type Run = Rc<dyn Fn(&mut Window, &mut App)>;
+type Handler = dyn Fn(&mut Window, &mut App);
+type Run = Rc<Handler>;
+type Kept = HashMap<(String, Action), Vec<Weak<Handler>>>;
 
 thread_local! {
-    static KEPT: RefCell<HashMap<(String, Action), Run>> = RefCell::default();
+    /// A window holds the handlers of the elements in its last frame, so
+    /// those of others (measured and not drawn, or gone) are dropped.
+    static KEPT: RefCell<Kept> = RefCell::default();
 }
 
-pub(super) fn keep(
+pub(crate) fn keep(
     id: Option<&ElementId>,
     action: Action,
     run: impl Fn(&mut Window, &mut App) + 'static,
@@ -19,12 +27,40 @@ pub(super) fn keep(
     let run: Run = Rc::new(run);
     if let Some(id) = id {
         let key = (format!("{id:?}"), action);
-        KEPT.with_borrow_mut(|k| k.insert(key, run.clone()));
+        KEPT.with_borrow_mut(|k| {
+            let kept = k.entry(key).or_default();
+            kept.retain(|r| r.strong_count() > 0);
+            kept.push(Rc::downgrade(&run));
+        });
     }
     run
 }
 
-/// `id`: as the tree names the element. `None`: it takes no such action.
+/// Every handler of `action` on an element named `id`, in the order they
+/// were made.
+pub(crate) fn each(id: &str, action: Action) -> Vec<Run> {
+    KEPT.with_borrow(|k| {
+        let kept = k.get(&(id.to_string(), action)).into_iter().flatten();
+        kept.filter_map(Weak::upgrade).collect()
+    })
+}
+
+/// `id`: as the tree names the element. What GPUI does with `action` sent
+/// to it: every one of its handlers. `None`: it takes no such action.
 pub(crate) fn find(id: &str, action: Action) -> Option<Run> {
-    KEPT.with_borrow(|k| k.get(&(id.to_string(), action)).cloned())
+    let all = each(id, action);
+    (!all.is_empty()).then(|| -> Run {
+        Rc::new(move |window: &mut Window, cx: &mut App| all.iter().for_each(|run| run(window, cx)))
+    })
+}
+
+/// How many handlers each action of each element's id has.
+pub(crate) fn tally() -> BTreeMap<(String, String), usize> {
+    KEPT.with_borrow(|k| {
+        let live = k.iter().map(|((id, action), kept)| {
+            let n = kept.iter().filter(|r| r.strong_count() > 0).count();
+            ((id.clone(), format!("{action:?}")), n)
+        });
+        live.filter(|(_, n)| *n > 0).collect()
+    })
 }

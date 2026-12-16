@@ -31,6 +31,7 @@
 pub mod engine;
 
 use crate::a11y::HitTarget as _;
+use crate::a11y::Scrolls as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use std::ops::Range;
 use std::path::PathBuf;
@@ -1301,12 +1302,16 @@ impl MainView {
                                     .on_click(set("nearby-embedder", "local")),
                                 )
                                 .when(emb == "endpoint", |d| {
-                                    d.child(chip(
-                                        "nearby-endpoint",
-                                        "nearby.endpoint",
-                                        "Endpoint".into(),
-                                        true,
-                                    ))
+                                    // Set in the config: here it only shows.
+                                    d.child(
+                                        chip(
+                                            "nearby-endpoint",
+                                            "nearby.endpoint",
+                                            "Endpoint".into(),
+                                            true,
+                                        )
+                                        .without_press(),
+                                    )
                                 }),
                         )
                         .child(
@@ -1483,7 +1488,7 @@ impl MainView {
                     crate::a11y::list("nearby.rows", "Nearby posts")
                         .flex_1()
                         .min_h_0()
-                        .overflow_y_scroll()
+                        .scrolls_y()
                         .px(px(4.))
                         .flex()
                         .flex_col()

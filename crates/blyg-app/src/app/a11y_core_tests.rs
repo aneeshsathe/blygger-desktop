@@ -153,8 +153,12 @@ fn the_palette_is_a_dialog_with_a_named_field_and_a_list(cx: &mut TestAppContext
     let selected: Vec<_> = rows.iter().filter(|(_, r)| r["selected"] == true).collect();
     assert_eq!(selected.len(), 1, "{selected:?}");
     assert_eq!(selected[0].1["position_in_set"], 1);
-    for (_, r) in &rows {
-        assert!(ax_pressable(r), "{r}");
+    // One that can't be run says why, and offers no press.
+    let (can, cant): (Vec<_>, Vec<_>) = rows.iter().partition(|(_, r)| ax_pressable(r));
+    assert!(can.len() > 3, "{can:?}");
+    assert!(cant.iter().any(|(_, r)| r["label"] == "Make Draft"));
+    for (_, r) in &cant {
+        assert!(r["description"].is_string(), "{r}");
     }
 }
 

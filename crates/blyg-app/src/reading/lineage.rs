@@ -1052,6 +1052,7 @@ impl MainView {
                     false,
                     true,
                 )
+                .without_press() // what the sheet would add
                 .into_any_element(),
             );
         }

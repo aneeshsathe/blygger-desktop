@@ -11,6 +11,7 @@
 //! picker (`picker::link_trigger`); esc then puts the typed brackets back.
 //! The `bracket-picker` config key turns either typed trigger off.
 
+use crate::a11y::Scrolls as _;
 use gpui_kit::base::input::{Escape, InputEvent, InputState, MoveDown, MoveUp};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -518,7 +519,7 @@ impl MainView {
                     .id("quote-list")
                     .mt(px(8.))
                     .max_h(px(260.))
-                    .overflow_y_scroll()
+                    .scrolls_y()
                     .map(|d| {
                         if let Some(rows) = &tab {
                             return d.children(picker::tab_rows(p, p.bg, rows.rows(), sel, pick.clone()));

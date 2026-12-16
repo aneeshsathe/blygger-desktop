@@ -9,6 +9,7 @@ use blyg_core::upkeep::{Interaction, Page, Thumb, row_label};
 
 use super::*;
 use crate::a11y::A11y as _;
+use crate::a11y::Scrolls as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::TextSize;
 
@@ -350,7 +351,7 @@ impl MainView {
             Some(Fetch::Ready(l)) => {
                 let mut list = crate::a11y::list("signals.list", s.tab.label())
                     .max_h(px(380.))
-                    .overflow_y_scroll()
+                    .scrolls_y()
                     .flex()
                     .flex_col()
                     .gap(px(1.));

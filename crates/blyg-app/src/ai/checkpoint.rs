@@ -10,6 +10,7 @@
 //! A child of `app::ai_view` (declared there), so it works on `MainView`.
 
 use crate::a11y::GrowHit as _;
+use crate::a11y::Scrolls as _;
 use crate::type_scale::{TextSize, UiText as _};
 use blyg_ai::{AiError, ProviderKind};
 use blyg_core::generate::Checkpoint;
@@ -297,7 +298,7 @@ impl MainView {
             .id("tk-read-list")
             .debug_selector(|| "tk-read-list".into())
             .max_h(px(READ_LIST_MAX_H))
-            .overflow_y_scroll()
+            .scrolls_y()
             .flex()
             .flex_col()
             .gap(px(3.)) // what two stacked links grow by

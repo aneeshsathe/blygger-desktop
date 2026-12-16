@@ -27,6 +27,7 @@ use gpui_kit::*;
 
 use super::Launch;
 use crate::a11y::A11y as _;
+use crate::a11y::Scrolls as _;
 use crate::app::MainView;
 use crate::app::reading::Tip;
 use crate::scenes::Scene;
@@ -478,7 +479,7 @@ impl MainView {
                         .w(px(560.))
                         .max_w(relative(0.92))
                         .max_h(relative(0.86))
-                        .overflow_y_scroll()
+                        .scrolls_y()
                         .map(|d| crate::theme_ext::sheet(d, &self.theme))
                         .px(px(18.))
                         .py(px(16.))
@@ -690,7 +691,7 @@ impl MainView {
                         .id("slot-code")
                         .debug_selector(|| "slot-code".into())
                         .max_h(px(340.))
-                        .overflow_y_scroll()
+                        .scrolls_y()
                         .p(px(8.))
                         .rounded(px(self.theme.corner(8.)))
                         .border_1()

@@ -21,6 +21,7 @@ use gpui_kit::*;
 
 use super::MainView;
 use crate::a11y::A11y as _;
+use crate::a11y::Scrolls as _;
 use crate::ai::generate::{self, Under};
 use crate::ai::palette::{self, Action};
 use crate::ai::settings as ais;
@@ -1878,8 +1879,8 @@ impl MainView {
                                 .map(|d| crate::a11y::keeps_tab(d, &self.tab.ai)) // --- tab order ---
                                 .occlude()
                                 .min_h_0()
+                                .scrolls_y()
                                 .track_scroll(&self.ai.scroll)
-                                .overflow_y_scroll()
                                 // --- themes --- the theme's sheet box.
                                 .map(|d| crate::theme_ext::sheet(d, &self.theme))
                                 .px(px(18.))
@@ -2418,7 +2419,7 @@ fn diff_col(
         .flex_1()
         .min_w_0()
         .max_h(px(300.))
-        .overflow_y_scroll()
+        .scrolls_y()
         .p(px(8.))
         .rounded(px(7.))
         .border_1()

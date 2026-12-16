@@ -3,6 +3,7 @@
 //! from the words the blyg keeps for each (`GET /items/{id}/versions/{v}`).
 //! What came in is shaded green, what went is struck through.
 
+use crate::a11y::Scrolls as _;
 use crate::type_scale::TextSize;
 use blyg_core::Version;
 
@@ -144,7 +145,7 @@ impl MainView {
                 .id("own-diff-body")
                 .flex_1()
                 .min_h_0()
-                .overflow_y_scroll()
+                .scrolls_y()
                 .px(px(32.))
                 .pb(px(24.))
                 .child(heading)

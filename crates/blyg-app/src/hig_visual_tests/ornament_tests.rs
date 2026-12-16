@@ -17,6 +17,7 @@
 //!
 //! Increase Contrast puts the ornaments away (`accent_tests`).
 
+use crate::a11y::Scrolls as _;
 use std::sync::Arc;
 
 use blyg_core::config::MemoryTokenStore;
@@ -298,7 +299,7 @@ impl Render for Panes {
                     .id("rows")
                     .w(px(100.))
                     .h(px(200.))
-                    .overflow_y_scroll()
+                    .scrolls_y()
                     .track_scroll(&self.rows)
                     .children((0..self.n).map(|ix| row(ix, "last-row").flex_none())),
             )

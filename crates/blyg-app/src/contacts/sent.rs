@@ -21,6 +21,7 @@ use gpui_kit::*;
 
 use super::super::{Load, RSheet, View};
 use crate::a11y::A11y as _;
+use crate::a11y::Scrolls as _;
 use crate::app::MainView;
 use crate::theme::Rule;
 use crate::type_scale::{TextSize, UiText as _, len};
@@ -227,7 +228,7 @@ impl MainView {
             Load::Ready(l) => div()
                 .id("sent-list")
                 .flex_1()
-                .overflow_y_scroll()
+                .scrolls_y()
                 .children(
                     l.iter()
                         .enumerate()

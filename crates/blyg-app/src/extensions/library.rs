@@ -12,6 +12,7 @@
 //! as a new note. Frontmatter is kept as it was (the editor shows the body).
 
 use crate::a11y::GrowHit as _;
+use crate::a11y::Scrolls as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_ext::LibraryRef;
 use blyg_ext::protocol::{
@@ -1326,7 +1327,7 @@ impl MainView {
         let body = crate::a11y::list("lib.list", "Notes")
             .flex_1()
             .min_h_0()
-            .overflow_y_scroll()
+            .scrolls_y()
             .py(px(4.))
             .ui_text(TextSize::CalloutLarge)
             .children(rows)

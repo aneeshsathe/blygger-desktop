@@ -2,6 +2,7 @@
 //! section on the right, Save at the foot.
 
 use crate::a11y::GrowHit as _;
+use crate::a11y::Scrolls as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_core::site::{self, CustomTheme, SiteConfig, THEME_COLOR_LABELS, THEME_COLORS};
 use gpui_kit::base::input::Escape;
@@ -95,8 +96,8 @@ impl MainView {
                         .max_w(relative(0.94))
                         .when(self.site_nav_above(), |d| {
                             d.max_h(window.viewport_size().height - px(self.titlebar_h() + self.sheet_bottom_gap()))
-                                .overflow_y_scroll()
                         })
+                        .scrolls_y_when(self.site_nav_above())
                         .map(|d| self.sheet_style(d))
                         .text_color(p.ink)
                         .child(
@@ -194,7 +195,8 @@ impl MainView {
                             .id("site-section")
                             .min_w_0()
                             // Above it, the sheet scrolls as one.
-                            .when(!above, |d| d.flex_1().pl(px(14.)).overflow_y_scroll())
+                            .when(!above, |d| d.flex_1().pl(px(14.)))
+                            .scrolls_y_when(!above)
                             .pr(px(6.))
                             .child(section),
                     ),

@@ -176,6 +176,7 @@ use gpui_kit::*;
 
 use super::MainView;
 use crate::a11y::A11y as _;
+use crate::a11y::Scrolls as _;
 use crate::theme::Rule;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _, len};
@@ -248,26 +249,26 @@ pub(crate) fn ax_post(name: &'static str, key: &Key) -> ElementId {
 }
 
 /// --- a11y --- (HIG 01:A3) What a screen reader's `action` on `d` does:
-/// `f` on the view. A row's press does the row's own thing this way; GPUI's
-/// fallback is a click at the row's centre, which can land on a link or a
-/// quote inside it, or off a list scrolled half out of view.
+/// `f` on the view. (A control's own press and way into view are its
+/// [`crate::a11y::Answers`]: a second handler would run as well.)
 pub(crate) fn on_ax<E: StatefulInteractiveElement>(
-    #[cfg_attr(
-        not(test),
-        expect(unused_mut, reason = "a test reads the element's id")
-    )]
-    mut d: E,
+    d: E,
     action: gpui_kit::accesskit::Action,
     cx: &Context<MainView>,
     f: impl Fn(&mut MainView, &mut Window, &mut Context<MainView>) + 'static,
 ) -> E {
+    crate::a11y::on_action(d, action, on_view(cx, f))
+}
+
+/// `f` on the view, for [`crate::a11y::Answers`].
+pub(crate) fn on_view(
+    cx: &Context<MainView>,
+    f: impl Fn(&mut MainView, &mut Window, &mut Context<MainView>) + 'static,
+) -> impl Fn(&mut Window, &mut gpui_kit::App) + 'static {
     let view = cx.entity().downgrade();
-    let run = move |window: &mut Window, cx: &mut gpui_kit::App| {
+    move |window, cx| {
         view.update(cx, |this, cx| f(this, window, cx)).ok();
-    };
-    #[cfg(test)]
-    let run = ax_sent::keep(d.interactivity().element_id.as_ref(), action, run);
-    d.on_a11y_action(action, move |_, window, cx| run(window, cx))
+    }
 }
 
 /// Something fetched from the server on demand.
@@ -1605,7 +1606,7 @@ impl MainView {
                     })
                     .max_w(relative(0.92))
                     .max_h_full()
-                    .overflow_y_scroll()
+                    .scrolls_y()
                     .flex()
                     .flex_col()
                     .map(|d| self.sheet_style(d))

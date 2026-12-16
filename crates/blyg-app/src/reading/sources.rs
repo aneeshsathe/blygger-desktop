@@ -25,6 +25,7 @@ use gpui_kit::*;
 use super::sources_vm::{self, Entry, Pane, Smart, Source};
 use super::stream_vm::ReadMode;
 use super::{RSheet, View};
+use crate::a11y::Scrolls as _;
 use crate::a11y::{A11y as _, PadHitTarget as _};
 use crate::app::MainView;
 use crate::theme::Rule; // --- themes --- dividers
@@ -1506,10 +1507,10 @@ impl MainView {
                 div()
                     .id("sources-scroll")
                     .debug_selector(|| "sources-rows".into())
-                    .track_scroll(&self.reading.sources_scroll)
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
+                    .scrolls_y()
+                    .track_scroll(&self.reading.sources_scroll)
                     .pb(px(12.))
                     .children(rows),
             )
