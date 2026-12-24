@@ -487,7 +487,9 @@ each selected, and the bar says which of how many. **esc** closes it, the
 keyboard back in the post with the match selected. **⌘E** takes the selection
 to find without opening the bar, and **⌘J** scrolls back to the caret.
 Searching all your posts is the omnibar, ⌘L or ⌥⌘F. On Windows, Ctrl+F opens
-the bar and F3 isn't bound; use ⏎ and Shift+Enter in it.
+the bar, and F3 and Shift+F3 find the next and previous match (Ctrl+G is
+Generate there); Use Selection for Find and Jump to Selection have no key, and
+are in Menu › Edit › Find.
 
 ## Bold, italic and formulas
 

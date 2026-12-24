@@ -16,7 +16,8 @@ Ctrl+Shift+P, Publish Trail (⇧⌘T) Ctrl+Alt+T, and Clip Page (⌃⌘K)
 Ctrl+Shift+C. The ⌃⌘ keys that would land on Ctrl alone move too: Saved
 (⌃⌘B) is Alt+B, the profile (⌃⌘I) Alt+I, a formula (⌃⌘M) Alt+M and Open on
 the Web (⌃⌘O) Ctrl+Shift+O. Help (⌘?) is F1, and Paste and Match Style
-(⌥⇧⌘V) Ctrl+Shift+V. Discard changes has no key, nor have Use Selection for
+(⌥⇧⌘V) Ctrl+Shift+V. Find Next (⌘G) and Find Previous (⇧⌘G) are F3 and
+Shift+F3, so Ctrl+G stays Generate (⌃⌘G on a Mac) and Ctrl+Shift+G Shorten. Discard changes has no key, nor have Use Selection for
 Find (⌘E) and Jump to Selection (⌘J): use Menu › Post › Discard Changes…,
 Menu › Edit › Find, or the toolbar.
 The app's tooltips, menu and `+list-keybinds` show the Windows
@@ -104,7 +105,7 @@ These belong to one screen or sheet, so they aren't in the table above.
 | ⏎, Space | Open the post (stream); Space pages through it, then the next unread one (Reader) |
 | ⌘-click, ⇧-click, ⌘A | Pick posts in the Reader's list (esc lets go) |
 | r / u | Mark the picked posts, or the open one, read / unread |
-| ⇧R | Mark all read in this source, at once (⌘Z undoes it; also Blyg › Feeds › Mark All Read…) |
+| ⇧R | Mark all read in this source, at once (⌘Z undoes it; also Blyg › Feeds › Mark All Read) |
 | ← / → | Move between the Reader's panes |
 | [ / ] | Step through a post's versions (current and pinned) |
 | ⌘F, / | Search what you're reading |
