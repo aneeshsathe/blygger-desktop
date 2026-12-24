@@ -309,5 +309,8 @@ mod ui_tests;
 // --- quote refresh --- Stale Refs and Settings › HOUSEKEEPING (studio 0.79).
 #[cfg(test)]
 mod housekeeping_tests;
+// --- video clips --- Settings › VIDEO CLIPS (studio 0.81-0.82).
+#[cfg(test)]
+mod clips_tests;
 #[cfg(test)]
 mod stale_refs_tests;

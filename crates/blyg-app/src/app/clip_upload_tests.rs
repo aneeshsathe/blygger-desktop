@@ -38,6 +38,11 @@ fn clip_files_are_media() {
 #[gpui_kit::test]
 fn a_dropped_clip_uploads_with_the_poster_beside_it(cx: &mut gpui_kit::TestAppContext) {
     let (view, fake, cx) = setup(cx);
+    fake.set_clip_settings(Some(ClipSettings {
+        mb: Some(7),
+        max: Some(100),
+        ceiling: Some(49),
+    }));
     let dir = tempfile::tempdir().unwrap();
     let clip = dir.path().join("walk.mp4");
     std::fs::write(&clip, mp4(4096)).unwrap();
