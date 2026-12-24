@@ -1403,3 +1403,17 @@ fn a_helper_done_is_said_once(cx: &mut TestAppContext) {
         "{said:?}"
     );
 }
+
+/// A name in generated text the blyg couldn't resolve is a quiet note in
+/// the status bar, never a refusal: the text is saved as written.
+#[gpui_kit::test]
+fn an_unresolved_source_is_a_quiet_note(cx: &mut TestAppContext) {
+    let mut e = setup(cx, None);
+    let text = "Fog. [TK]impyrt m ![[0000000000000000000000zzzz]][=]Grey.[/TK]";
+    e.open_with(text);
+    assert!(e.view.read_with(e.cx, |v, _| v.render_ai_unresolved().is_none()));
+    e.fake
+        .set_unresolved_sources(&LocalId(DRAFT.into()), &["0000000000000000000000zzzz"]);
+    assert!(e.view.read_with(e.cx, |v, _| v.render_ai_unresolved().is_some()));
+    assert_eq!(e.text(), text, "nothing was changed or refused");
+}
