@@ -9,6 +9,9 @@
 #[cfg(test)]
 #[path = "generate_tests.rs"]
 mod generate_tests;
+#[cfg(test)]
+#[path = "proofread_tests.rs"]
+mod proofread_tests;
 
 use blyg_ai::AiError;
 use blyg_ai::hydrate::{Held, Hydration};

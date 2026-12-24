@@ -281,12 +281,13 @@ fn proofread_fixes_are_disclosed(cx: &mut TestAppContext) {
     });
     e.cx.simulate_keystrokes("enter");
     e.cx.run_until_parked();
+    // The two fixes are a few words apart: one scope (user testing, 0.36).
     assert_eq!(
         e.text(),
-        "[TK]impyrt fake-model-1[=]The cat[/TK] sat on [TK]impyrt fake-model-1[=]the mat[/TK]."
+        "[TK]impyrt fake-model-1[=]The cat sat on the mat[/TK]."
     );
     let saves = e.fake.provenance_saves();
-    assert_eq!(saves.last(), Some(&(LocalId(DRAFT.into()), 2)), "{saves:?}");
+    assert_eq!(saves.last(), Some(&(LocalId(DRAFT.into()), 1)), "{saves:?}");
     let (keyed, scopes) = e.tracked().expect("tracked");
     assert_eq!(keyed, e.text());
     assert!(
@@ -295,6 +296,54 @@ fn proofread_fixes_are_disclosed(cx: &mut TestAppContext) {
             .all(|p| p.as_ref().is_some_and(|p| p.model == "fake-model-1")),
         "{scopes:?}"
     );
+}
+
+/// The disclosure stays in the text, as the studio needs it, and the
+/// editor draws its markers quietly: `[TK]impyrt …[=]` and `[/TK]` faded,
+/// the generated words as the rest (user testing before 0.36).
+#[gpui_kit::test]
+fn the_editor_draws_the_impyrt_markers_quietly(cx: &mut TestAppContext) {
+    let mut e = setup(cx, None);
+    let text = "Morning at [TK]impyrt fake-model-1[=]the harbour[/TK]. [TK]say why[/TK]";
+    e.open_with(text);
+    let open = text.find("[TK]").unwrap();
+    let words = text.find("the harbour").unwrap();
+    let close = text.find("[/TK]").unwrap();
+    let drawn = |e: &mut Env| {
+        e.view.read_with(e.cx, |v, cx| {
+            v.editor
+                .read(cx)
+                .decorations()
+                .iter()
+                .map(|d| (d.range.clone(), d.style.fade_out))
+                .collect::<Vec<_>>()
+        })
+    };
+    let faded = Some(crate::app::writing::IMPYRT_MARK.fade_out.expect("faded"));
+    assert_eq!(
+        drawn(&mut e),
+        [(open..words, faded), (close..close + 5, faded)],
+        "the markers, and not the words or a plain TK"
+    );
+    // An edit that takes the markers out takes their marks too.
+    e.view.update_in(e.cx, |v, window, cx| {
+        let old = v.editor.read(cx).value().to_string();
+        v.splice_editor(&old, "Morning at the harbour.", None, window, cx);
+    });
+    e.cx.run_until_parked();
+    assert!(drawn(&mut e).is_empty());
+}
+
+#[test]
+fn impyrt_marks_are_the_generated_scopes_markers_only() {
+    use crate::app::writing::impyrt_marks;
+    assert!(impyrt_marks("plain words").is_empty());
+    assert!(impyrt_marks("[TK]say why[/TK] and [TK]x[=]y[/TK]").is_empty());
+    let md = "a [TK]impyrt m[=]b[/TK] c";
+    assert_eq!(impyrt_marks(md), [2..17, 18..23]);
+    assert_eq!(&md[2..17], "[TK]impyrt m[=]");
+    assert_eq!(&md[18..23], "[/TK]");
+    assert!(impyrt_marks("[TK]impyrt m[=]open").is_empty(), "unclosed");
 }
 
 /// A proofread fix inside a scope that's already generated text, or one
