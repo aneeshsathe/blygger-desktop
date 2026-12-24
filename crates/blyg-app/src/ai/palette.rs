@@ -1,6 +1,7 @@
-//! The ⌘G palette: what ⌘G offers when the caret isn't inside a TK scope.
-//! Every generating helper is a TK under the hood (disclosed); proofread
-//! isn't generated prose and isn't disclosed.
+//! The ⌃⌘G palette: what ⌃⌘G offers when the caret isn't inside a TK scope.
+//! Every generating helper is a TK under the hood (disclosed); proofread's
+//! fixes are disclosed too (HIG plan 04:T7), each as a scope naming the
+//! model.
 
 use blyg_core::Kind;
 
@@ -44,7 +45,7 @@ pub fn entries(kind: Kind, empty: bool, reading_open: bool) -> Vec<Entry> {
         Entry {
             action: Action::NewGap,
             label: "Fill a gap here",
-            detail: crate::keymap::hint("Inserts [TK][/TK]: type an instruction, then ⌘G"),
+            detail: crate::keymap::hint("Inserts [TK][/TK]: type an instruction, then ⌃⌘G"),
             key: None,
             disabled: None,
         },
@@ -52,7 +53,7 @@ pub fn entries(kind: Kind, empty: bool, reading_open: bool) -> Vec<Entry> {
             action: Action::Shorten,
             label: "Shorten to fit 1000",
             detail: "Proposes a shorter version; you accept or reject it",
-            key: Some(crate::keymap::hint("⇧⌘G")),
+            key: Some(crate::keymap::hint("⌃⇧⌘G")),
             disabled: (!fragment)
                 .then_some("Threads have no length limit")
                 .or(empty.then_some("Nothing to shorten yet")),
@@ -74,7 +75,7 @@ pub fn entries(kind: Kind, empty: bool, reading_open: bool) -> Vec<Entry> {
         Entry {
             action: Action::Proofread,
             label: "Proofread",
-            detail: "Typos and grammar only, as suggestions · not disclosed",
+            detail: "Typos and grammar only, as suggestions · fixes disclosed",
             key: None,
             disabled: empty.then_some("Nothing to proofread yet"),
         },
@@ -119,7 +120,8 @@ mod tests {
         assert!(!get(Action::Shorten).enabled());
         assert!(get(Action::Continue).enabled());
         assert!(!get(Action::Reply).enabled());
-        assert!(get(Action::Proofread).detail.contains("not disclosed"));
+        assert!(get(Action::Proofread).detail.contains("disclosed"));
+        assert!(!get(Action::Proofread).detail.contains("not disclosed"));
         let e = entries(Kind::Thread, false, true);
         assert!(
             e.iter()

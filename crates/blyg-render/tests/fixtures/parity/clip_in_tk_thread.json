@@ -1,0 +1,19 @@
+{
+  "name": "clip_in_tk_thread",
+  "kind": "thread",
+  "md": "Before.\n\n[TK]a clip[=]![made](https://cdn.example.org/made.mp4)[/TK]\n\nAfter ![inline](https://cdn.example.org/i.webm).",
+  "html": "<p>Before.</p>\n<div class=\"blyg-tk-gen\"><p><video src=\"https://cdn.example.org/made.mp4\" controls=\"\" preload=\"metadata\" playsinline=\"\"><a href=\"https://cdn.example.org/made.mp4\">made</a></video></p>\n</div>\n<p>After <video src=\"https://cdn.example.org/i.webm\" controls=\"\" preload=\"metadata\" playsinline=\"\"><a href=\"https://cdn.example.org/i.webm\">inline</a></video>.</p>\n",
+  "tk": {
+    "scopes": [
+      {
+        "instruction": "a clip",
+        "generated": true,
+        "block": true,
+        "source_ids": []
+      }
+    ],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

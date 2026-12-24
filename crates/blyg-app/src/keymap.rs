@@ -180,9 +180,6 @@ pub enum Scope {
     Reading,
     /// `About`: the About window (its own window: only global keys reach it).
     About,
-    /// --- find --- `FindBar`: the find bar over the post (its
-    /// own place: ⌘G there is Find Next, which the editor's ⌘G isn't yet).
-    FindBar,
 }
 
 impl Scope {
@@ -198,7 +195,6 @@ impl Scope {
             Scope::SiteSheetInput => Some(SITE_SHEET_INPUT),
             Scope::Reading => Some(READING),
             Scope::About => Some(ABOUT),
-            Scope::FindBar => Some(FIND_BAR),
         }
     }
 
@@ -211,7 +207,6 @@ impl Scope {
             Scope::MacroSheet | Scope::MacroSheetInput => "macro sheet",
             Scope::SiteSheet | Scope::SiteSheetInput => "site sheet",
             Scope::About => "about window",
-            Scope::FindBar => "find bar",
             _ => "main window",
         }
     }
@@ -422,20 +417,20 @@ fn all_rows() -> Vec<Keybind> {
             "Find in the post (typing in it)",
             Some("Edit › Find › Find…")
         ),
-        // ⌘G and ⇧⌘G go to the next and previous match in the find bar;
-        // in the editor they're still Generate and Shorten for now.
+        // ⌘G and ⇧⌘G go to the next and previous match of the find bar's
+        // text, open or not (the Mac's Find Next and Find Previous).
         kb!(
             "cmd-g",
-            FindBar,
+            Main,
             FindNext,
-            "Find bar: the next match (or ⏎)",
+            "The next match of the find text (⏎ in the find bar)",
             Some("Edit › Find › Find Next")
         ),
         kb!(
             "cmd-shift-g",
-            FindBar,
+            Main,
             FindPrevious,
-            "Find bar: the previous match (or ⇧⏎)",
+            "The previous match of the find text (⇧⏎ in the find bar)",
             Some("Edit › Find › Find Previous")
         ),
         kb!(
@@ -983,7 +978,8 @@ fn all_rows() -> Vec<Keybind> {
         // --- AI ---
         button!(
             kb!(
-                "cmd-g",
+                // ⌃⌘G: ⌘G is the HIG's Find Next (Ctrl+G on Windows).
+                "ctrl-cmd-g",
                 Main,
                 AiGenerate,
                 "Generate: fill the [TK] under the caret, or open the AI helpers",
@@ -993,7 +989,8 @@ fn all_rows() -> Vec<Keybind> {
             "Generate"
         ),
         kb!(
-            "cmd-shift-g",
+            // ⌃⇧⌘G: ⇧⌘G is the HIG's Find Previous (Ctrl+Shift+G on Windows).
+            "ctrl-shift-cmd-g",
             Main,
             AiShorten,
             "Shorten to fit 1000 (AI; you accept or reject)",
@@ -2564,7 +2561,6 @@ pub fn list() -> String {
             Scope::SiteSheet | Scope::SiteSheetInput => "site sheet",
             Scope::Reading => "reader",
             Scope::About => "about window",
-            Scope::FindBar => "find bar",
         };
         let mut line = format!(
             "{:<12} {:<19} {:<12} {}",
@@ -2794,7 +2790,6 @@ mod tests {
                         | Scope::SiteSheetInput
                         | Scope::Reading
                         | Scope::About
-                        | Scope::FindBar
                 )
             })
         {

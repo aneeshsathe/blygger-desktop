@@ -72,7 +72,7 @@ struct Formula {
 
 /// A random lowercase alphanumeric string. `RandomState` is seeded from the
 /// OS per thread, so a remote author can't predict it.
-fn nonce() -> String {
+pub(crate) fn nonce() -> String {
     use std::hash::{BuildHasher, Hasher};
     let mut out = String::new();
     for i in 0..2u64 {

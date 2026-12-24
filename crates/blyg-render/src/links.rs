@@ -998,7 +998,9 @@ pub fn strip_transclusion_quotes(html: &str) -> String {
 /// kept visible in plain text, as Markdown spells it: struck text
 /// `~~…~~`, superscript `^…^`, subscript `~…~`, and an image
 /// `[image: alt]` (`[image]` with no alt). A mark around nothing visible is
-/// dropped and its content kept. Emphasis is dropped as before.
+/// dropped and its content kept. Emphasis is dropped as before. Since
+/// studio 0.81 a clip is `[video]` / `[video: label]`, not its fallback
+/// link's words (`clipsAsText`, [`crate::clip::clips_as_text`]).
 fn mark_plain(html: &str) -> String {
     static STRUCK: OnceLock<fancy_regex::Regex> = OnceLock::new();
     static SUP: OnceLock<Regex> = OnceLock::new();
@@ -1022,6 +1024,7 @@ fn mark_plain(html: &str) -> String {
             format!("{mark}{inner}{mark}")
         }
     };
+    let html = &*crate::clip::clips_as_text(html, true);
     let mut out = String::with_capacity(html.len());
     let mut last = 0;
     for c in struck.captures_iter(html).flatten() {

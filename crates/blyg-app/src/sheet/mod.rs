@@ -115,7 +115,7 @@ sheets! {
     AltText(super::upkeep::AltSheet) = "Alt text",
     // --- syndication ---
     Copies(super::syndication::CopiesSheet) = "Copies",
-    /// --- studio 0.71 --- ⌘G on the blyg: links it couldn't read.
+    /// --- studio 0.71 --- ⌃⌘G on the blyg: links it couldn't read.
     TkCheckpoint(super::ai_view::checkpoint::TkCheckpointSheet) = "Links it could not read",
 }
 

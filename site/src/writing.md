@@ -188,7 +188,7 @@ A blyg holds two kinds of post:
 ⌃⌘T switches a post between them (or click `◦ fragment` / `≡ thread` in the
 status bar). An over-long fragment can't be published: the status bar says
 "Too long for a fragment · ⌃⌘T makes it a thread". The AI helper **Shorten to
-fit 1000** (⇧⌘G) is the other way out; see [AI helpers](ai.md).
+fit 1000** (⌃⇧⌘G) is the other way out; see [AI helpers](ai.md).
 
 ![A fragment over the limit](screenshots/over-limit.png)
 
@@ -717,8 +717,8 @@ Write `[TK]instruction[/TK]` where something is still to come:
 The harbour was quiet. [TK]one sentence on why, in my voice[/TK]
 ```
 
-With the caret inside it, ⌘G fills it with AI (if you've switched a provider
-on), written in place as `[TK]instruction[=]output[/TK]`. ⌘G inside it again
+With the caret inside it, ⌃⌘G fills it with AI (if you've switched a provider
+on), written in place as `[TK]instruction[=]output[/TK]`. ⌃⌘G inside it again
 regenerates. The preview tints generated text, and it's always disclosed as
 generated when you publish; an unfilled gap shows as `⚠ ungenerated` in the
 preview. See [AI helpers](ai.md).
@@ -744,7 +744,7 @@ generated ones instead. It's a warning only; nothing stops you saving.
 **Highlighting generated text**: the blyg's public
 pages can tint generated passages and mark them with a small robot that says
 what you disclosed. Your blyg's settings (in the Reader's site settings) set
-the default; the ⌘G palette sets it per post (default, on or off; **H** cycles
+the default; the ⌃⌘G palette sets it per post (default, on or off; **H** cycles
 it), and the preview shows the post as its page will.
 
 ## Filters in the web app

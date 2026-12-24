@@ -33,15 +33,15 @@ provider.
    ```
    ai-enable = codex
    ai-enable = claude-code
-   ai-provider = codex        # which one ⌘G uses (optional)
+   ai-provider = codex        # which one ⌃⌘G uses (optional)
    ```
 
    API keys go straight to the Keychain and are never shown again: Settings
    shows "key saved" and a Remove button.
 2. In a post, write a gap: `[TK]one sentence on why, in my voice[/TK]`.
-3. With the caret inside it, press **⌘G**. The status bar shows
+3. With the caret inside it, press **⌃⌘G**. The status bar shows
    `generating… (codex)`; **esc** cancels. The answer is written in place as
-   `[TK]instruction[=]output[/TK]`. Press ⌘G inside it again to regenerate.
+   `[TK]instruction[=]output[/TK]`. Press ⌃⌘G inside it again to regenerate.
 
 ### Reading the links in a gap
 
@@ -94,12 +94,12 @@ British spelling."). See [Configuration](config.md#ai-provider).
 
 ## The helpers
 
-⌘G anywhere outside a gap opens the helpers:
+⌃⌘G anywhere outside a gap opens the helpers:
 
 | Helper | What it does |
 |---|---|
 | Fill a gap here | Inserts an empty `[TK][/TK]` at the caret for you to fill in. |
-| Shorten to fit 1000 | Also **⇧⌘G**. Rewrites a fragment to fit, shown as a word diff: ⏎ accepts, esc rejects. |
+| Shorten to fit 1000 | Also **⌃⇧⌘G**. Rewrites a fragment to fit, shown as a word diff: ⏎ accepts, esc rejects. |
 | Continue this thought | Writes on from the caret. |
 | Outline a thread | Drafts the outline of a new thread. |
 | Proofread | Typos and grammar only, applied as a plain edit. |
@@ -174,7 +174,8 @@ no model and no sources attached. Burrow asks your blyg once a session, and
 when that's the answer it tells you while you're still writing rather than
 waiting for the publish sheet, so the choice isn't sprung on you after a whole
 post. The warning before publishing stays as a backstop, with Cancel the
-default. Proofreading isn't generated prose and isn't disclosed.
+default. Proofreading's fixes are disclosed too: each one you accept is
+written as generated text naming the model.
 
 If generated text in a thread holds a quote (`![[id]]` on its own line) that
 the gap's instruction didn't ask for, the publish sheet warns you: publishing

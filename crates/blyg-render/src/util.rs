@@ -73,7 +73,8 @@ fn unescape_attr(v: &str) -> String {
         .replace("&amp;", "&")
 }
 
-/// Every `href="…"` and `src="…"` in `html` that is not absolute, resolved
+/// Every `href="…"`, `src="…"` and `poster="…"` (a clip's still, studio
+/// 0.81) in `html` that is not absolute, resolved
 /// by RFC 3986 against `base` (protocol §5.2, decision #102: the item's
 /// identity origin, e.g. `https://blyg.example.com/blyg/`). A URL with a
 /// scheme is left byte for byte; a fragment-only or network-path reference
@@ -86,13 +87,16 @@ pub fn absolutize_html(html: &str, base: &str) -> String {
     if !matches!(base.scheme(), "http" | "https") || base.cannot_be_a_base() {
         return html.to_string();
     }
-    if !html.contains("href=\"") && !html.contains("src=\"") {
+    if !["href=\"", "src=\"", "poster=\""]
+        .iter()
+        .any(|a| html.contains(a))
+    {
         return html.to_string();
     }
     let mut out = String::with_capacity(html.len() + 64);
     let mut rest = html;
     loop {
-        let next = ["href=\"", "src=\""]
+        let next = ["href=\"", "src=\"", "poster=\""]
             .iter()
             .filter_map(|a| {
                 rest.match_indices(a)

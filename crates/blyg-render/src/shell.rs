@@ -38,6 +38,7 @@ blockquote.blyg-transclusion.unresolved {
   blockquote.blyg-transclusion.unresolved { --alert: #f0a19a; --alert-wash: rgba(240,161,154,0.12); }
 }
 .item-content img { max-width: 100%; }
+.item-content video { max-width: 100%; height: auto; }
 /* --- tangle --- a new-item span as the item it will be, and a
    placeholder (studio 0.63's authoring.css). */
 blockquote.blyg-tangle-new { margin: 1.5rem 0; padding: .25rem 0 .25rem 1.1rem; border-left: 2px dashed var(--pencil, #23608c); background: none; }
@@ -100,12 +101,13 @@ fn nonce() -> String {
     out
 }
 
-/// The preview page's Content-Security-Policy: images from anywhere, frames
+/// The preview page's Content-Security-Policy: images and clips (studio
+/// 0.81's players, which load only metadata until played) from anywhere, frames
 /// only from youtube-nocookie.com, scripts only with `nonce`, nothing else
 /// that could run or phone home.
 pub fn csp(nonce: &str) -> String {
     format!(
-        "default-src 'none'; img-src * data: blob:; style-src 'unsafe-inline' https:; font-src * data:; \
+        "default-src 'none'; img-src * data: blob:; media-src *; style-src 'unsafe-inline' https:; font-src * data:; \
          frame-src https://www.youtube-nocookie.com https://youtube-nocookie.com; \
          script-src 'nonce-{nonce}'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
     )
@@ -259,7 +261,7 @@ pub fn fork_lineage_html(c: &Citation, compact: bool) -> String {
 /// The item's `<article>` as the permalink page publishes it (pages.ts
 /// `renderFragment` / `threadBlock`), minus the meta lines: citations first,
 /// then `.item-content` holding the rendered HTML.
-/// An image attached to an item (a Worker `media` row).
+/// An image or clip attached to an item (a Worker `media` row).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Attachment {
     /// The row's `r2_key`, e.g. `media/abc123.webp`.
@@ -278,7 +280,8 @@ fn placed_in(html: &str, key: &str) -> bool {
 
 /// pages.ts `mediaHtml`: each attachment the content does not already show
 /// (util.ts `unplacedMedia`: not `inline`, not placed in `content_html`) as
-/// a lazy image paragraph. Public pages put this after `.item-content`; the
+/// a lazy image paragraph, or a clip as a player (util.ts `attachmentHtml`,
+/// studio 0.81). Public pages put this after `.item-content`; the
 /// desktop preview shows it too (see [`preview_media`]). `src` is
 /// HTML-escaped, where the Worker interpolates it raw.
 pub fn media_html(media: &[Attachment], mount: &str, content_html: &str) -> String {
@@ -286,10 +289,10 @@ pub fn media_html(media: &[Attachment], mount: &str, content_html: &str) -> Stri
         .iter()
         .filter(|m| !m.inline && !placed_in(content_html, &m.key))
         .map(|m| {
-            format!(
-                "<p><img src=\"{}\" alt=\"{}\" loading=\"lazy\"></p>",
-                escape_html(&format!("{mount}/{}", m.key)),
-                escape_html(m.alt.as_deref().unwrap_or(""))
+            crate::clip::attachment_html(
+                &escape_html(&format!("{mount}/{}", m.key)),
+                &escape_html(m.alt.as_deref().unwrap_or("")),
+                " loading=\"lazy\"",
             )
         })
         .collect::<Vec<_>>()
@@ -345,6 +348,8 @@ mod tests {
         assert_eq!(page.matches("</style>").count(), 2);
         assert_eq!(page.matches("<script nonce=").count(), 1);
         assert!(!page.contains("<meta name=\"referrer\""));
+        // A clip in the author's own preview plays; the reader keeps none.
+        assert!(page.contains("media-src *;"));
         let reader = page_shell_with(
             "",
             "<p>hi</p>",

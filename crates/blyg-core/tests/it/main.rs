@@ -49,6 +49,7 @@ mod scratch;
 mod shell_scripts;
 mod studio071;
 mod studio080; // studio 0.79-0.80: quote refresh, the editorial queue, in response to
+mod studio083; // studio 0.81-0.83: generated text names its sources, video clips
 mod sync;
 mod syndication_contract;
 mod system_accent; // HIG 03:M-H

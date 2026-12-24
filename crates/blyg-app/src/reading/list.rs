@@ -1728,8 +1728,10 @@ impl MainView {
     fn render_thumbs(&self, thumb: Option<i8>, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette.on_page();
         let t = |id: &'static str, glyph: &'static str, on: bool, up: bool| {
-            let name = if up { "Thumbs up" } else { "Thumbs down" };
+            // Studio 0.81's words: a private reading signal, not a like.
+            let name = blyg_core::upkeep::signal_label(if up { 1 } else { -1 });
             crate::a11y::toggle(id, name, on)
+                .tooltip(move |_, cx| cx.new(|_| super::Tip(name.into())).into())
                 .px(px(6.))
                 .py(px(1.))
                 .rounded_full()

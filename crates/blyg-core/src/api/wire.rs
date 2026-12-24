@@ -75,6 +75,12 @@ pub struct WireItem {
     /// don't carry it.
     #[serde(default)]
     pub hoppers: Vec<ItemHopper>,
+    /// --- impyrt sources --- The names in this save's `impyrt` scopes that
+    /// resolved to nothing this caller may read (studio 0.83, contract
+    /// 7.10.0; on item create and edit answers only, and only when there
+    /// are some). `crate::impyrt`.
+    #[serde(default)]
+    pub unresolved_sources: Vec<String>,
 }
 
 /// --- private items --- One `hoppers` entry of `GET /api/items/:id`: a

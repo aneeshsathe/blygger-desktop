@@ -25,6 +25,7 @@ use crate::scenes::Scene;
 use crate::type_scale::{TextSize, UiText as _};
 
 pub(crate) mod alt;
+pub(crate) mod clips; // --- video clips --- Settings › VIDEO CLIPS
 pub(crate) mod diff;
 pub(crate) mod housekeeping; // --- quote refresh ---
 pub(crate) mod refs; // --- quote refresh ---
@@ -80,6 +81,9 @@ pub(crate) struct Upkeep {
     /// --- quote refresh --- the blyg's schedule and per-run limit
     /// (`Unavailable`: it doesn't run quote refresh).
     pub housekeeping: reading::Load<blyg_core::quote_refresh::QuoteRefreshSettings>,
+    /// --- video clips --- the blyg's clip settings (`Unavailable`: it
+    /// takes no clips).
+    pub clips: reading::Load<blyg_core::video_clips::ClipSettings>,
 }
 
 /// The link for "Copy Link": your post's permalink, or a reading post's page.
@@ -309,5 +313,8 @@ mod ui_tests;
 // --- quote refresh --- Stale Refs and Settings › HOUSEKEEPING (studio 0.79).
 #[cfg(test)]
 mod housekeeping_tests;
+// --- video clips --- Settings › VIDEO CLIPS (studio 0.81-0.82).
+#[cfg(test)]
+mod clips_tests;
 #[cfg(test)]
 mod stale_refs_tests;

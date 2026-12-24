@@ -390,28 +390,11 @@ pub fn provenance_with(
     Some(v)
 }
 
-/// The tracked provenance, carried to `md`.
-pub fn tracked_for(backend: &dyn Backend, item: &Item, md: &str) -> Vec<Option<ScopeProvenance>> {
-    let n = tk::scope_count(md).unwrap_or(0);
-    backend
-        .tracked_tk_provenance(&item.local_id)
-        .and_then(|(k, s)| tk::remap(&k, &s, md))
-        .filter(|v| v.len() == n)
-        .unwrap_or_else(|| vec![None; n])
-}
-
-/// Whether the item carries text generated in the app (a scope with
-/// recorded provenance).
-pub fn has_generated(backend: &dyn Backend, item: &Item) -> bool {
-    tracked_for(backend, item, &item.content_md)
-        .iter()
-        .any(Option::is_some)
-}
-
 /// Publishing this item would drop its AI disclosure: it has app-generated
-/// scopes and the server has no provenance extension (it answered 404).
+/// scopes the blyg neither takes provenance for nor discloses by their
+/// `impyrt` form (`Backend::publish_would_hide_generated`).
 pub fn publish_needs_warning(backend: &dyn Backend, item: &Item) -> bool {
-    !backend.provenance_available() && has_generated(backend, item)
+    backend.publish_would_hide_generated(item)
 }
 
 /// A plain edit that changed the set of TK scopes: the provenance array to
@@ -434,6 +417,117 @@ pub fn edit_provenance(
     let v = tk::remap(&k, &s, new_md)?;
     tk::validate(new_md, &v).ok()?;
     Some(v)
+}
+
+/// --- impyrt sources --- Proofread's fixes applied to `old`, each one
+/// that writes new words disclosed as generated text (HIG plan 04:T7): a
+/// scope in the `impyrt` form naming `p`'s model, with `p` as its
+/// provenance. A fix that only deletes, or that falls inside a scope (or
+/// where a scope can't stand, as in code), is applied plainly: there is
+/// nothing new to disclose, or it is already disclosed. The tracked
+/// provenance is carried to the result. `None` when `old` has broken TK
+/// markup.
+pub fn disclosed_fixes(
+    tracked: Option<(String, Vec<Option<ScopeProvenance>>)>,
+    old: &str,
+    fixes: &[prompts::Suggestion],
+    p: ScopeProvenance,
+) -> Option<(String, Vec<Option<ScopeProvenance>>)> {
+    let (scopes, errors) = blyg_render::parse_scopes(old);
+    if !errors.is_empty() {
+        return None;
+    }
+    let carried = tracked
+        .and_then(|(k, s)| tk::remap(&k, &s, old))
+        .filter(|v| v.len() == scopes.len())
+        .unwrap_or_else(|| vec![None; scopes.len()]);
+    let mut fixes: Vec<&prompts::Suggestion> = fixes
+        .iter()
+        .filter(|f| {
+            f.start <= f.end
+                && f.end <= old.len()
+                && old.is_char_boundary(f.start)
+                && old.is_char_boundary(f.end)
+        })
+        .collect();
+    fixes.sort_by_key(|f| f.start);
+    let in_scope =
+        |f: &prompts::Suggestion| scopes.iter().any(|s| f.start < s.end && s.start < f.end);
+    let mut wrap: Vec<bool> = fixes
+        .iter()
+        .map(|f| !in_scope(f) && !only_deletes(&old[f.start..f.end], &f.replacement))
+        .collect();
+    for _ in 0..2 {
+        let mut out = String::with_capacity(old.len() + 64 * fixes.len());
+        let mut at = 0;
+        let mut inserted = Vec::new();
+        for (f, w) in fixes.iter().zip(&wrap) {
+            if f.start < at {
+                continue; // overlaps the one before: dropped
+            }
+            out.push_str(&old[at..f.start]);
+            if *w {
+                inserted.push(out.len());
+                out.push_str(&blyg_render::impyrt_scope(
+                    Some(&p.model),
+                    &[],
+                    &f.replacement,
+                ));
+            } else {
+                out.push_str(&f.replacement);
+            }
+            at = f.end;
+        }
+        out.push_str(&old[at..]);
+        let (new_scopes, errors) = blyg_render::parse_scopes(&out);
+        let starts: Vec<usize> = new_scopes.iter().map(|s| s.start).collect();
+        let stray: Vec<usize> = inserted
+            .iter()
+            .filter(|i| !starts.contains(i))
+            .copied()
+            .collect();
+        if errors.is_empty()
+            && stray.is_empty()
+            && new_scopes.len() == scopes.len() + inserted.len()
+        {
+            let mut old_ones = carried.into_iter();
+            let v = new_scopes
+                .iter()
+                .map(|s| {
+                    if inserted.contains(&s.start) {
+                        Some(p.clone())
+                    } else {
+                        old_ones.next().flatten()
+                    }
+                })
+                .collect();
+            return Some((out, v));
+        }
+        // A fix wrapped where a scope can't stand (in code): applied plainly.
+        wrap = vec![false; fixes.len()];
+    }
+    None
+}
+
+/// Whether replacing `original` with `replacement` only takes words out:
+/// what's left of the replacement, once the two have shed what they share
+/// at each end, is nothing.
+fn only_deletes(original: &str, replacement: &str) -> bool {
+    let pre = original
+        .chars()
+        .zip(replacement.chars())
+        .take_while(|(a, b)| a == b)
+        .map(|(a, _)| a.len_utf8())
+        .sum::<usize>();
+    let (o, r) = (&original[pre..], &replacement[pre..]);
+    let suf = o
+        .chars()
+        .rev()
+        .zip(r.chars().rev())
+        .take_while(|(a, b)| a == b)
+        .map(|(a, _)| a.len_utf8())
+        .sum::<usize>();
+    r.len() == suf.min(r.len())
 }
 
 #[cfg(test)]

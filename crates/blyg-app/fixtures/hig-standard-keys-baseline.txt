@@ -4,5 +4,3 @@
 # its line (a line that no longer violates fails the test); a new violation
 # isn't added here, it's fixed. How baselines work: src/hig_ratchet_tests.rs.
 
-mac cmd-g: AiGenerate (Post › Generate (TK)) holds the key of Find Next
-mac cmd-shift-g: AiShorten (Post › Shorten to Fit 1000) holds the key of Find Previous

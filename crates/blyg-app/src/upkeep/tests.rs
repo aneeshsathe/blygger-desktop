@@ -316,7 +316,7 @@ fn signals_list_likes_dislikes_and_activity(cx: &mut TestAppContext) {
     assert!(
         activity
             .iter()
-            .any(|a| a.what.as_deref() == Some("👎 disliked")),
+            .any(|a| a.what.as_deref() == Some("less like this")),
         "{activity:?}"
     );
     // ⏎ on the disliked post opens it in Reading.

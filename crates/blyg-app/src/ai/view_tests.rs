@@ -145,11 +145,13 @@ fn cmd_g_fills_the_scope_and_records_provenance(cx: &mut TestAppContext) {
         v.editor
             .update(cx, |s, cx| s.set_selected_range(20..20, cx));
     });
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.wait_idle();
+    // Written in the `impyrt` form, naming the model (studio 0.83): a blyg
+    // that takes no provenance from a client discloses it by the text.
     assert_eq!(
         e.text(),
-        "Weather again. [TK]say why, briefly[=]Because the sea keeps its own time.[/TK]"
+        "Weather again. [TK]impyrt fake-model-1[=]Because the sea keeps its own time.[/TK]"
     );
     let saves = e.fake.provenance_saves();
     assert_eq!(saves.last(), Some(&(LocalId(DRAFT.into()), 1)), "{saves:?}");
@@ -160,14 +162,14 @@ fn cmd_g_fills_the_scope_and_records_provenance(cx: &mut TestAppContext) {
     assert!(p.at.is_some());
     assert!(e.toast().contains("fake-model-1"), "{}", e.toast());
 
-    // Regenerate with ⌘G again: two scopes now, the first keeps its record.
+    // Regenerate with ⌃⌘G again: two scopes now, the first keeps its record.
     e.view.update_in(e.cx, |v, window, cx| {
         let old = v.editor.read(cx).value().to_string();
         let new = format!("{old} [TK]and end it[/TK]");
         let end = new.len();
         v.splice_editor(&old, &new, Some(end), window, cx);
     });
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.wait_idle();
     assert_eq!(e.fake.provenance_saves().last().unwrap().1, 2);
     let (_, scopes) = e.tracked().unwrap();
@@ -191,7 +193,7 @@ fn cmd_g_fills_the_scope_and_records_provenance(cx: &mut TestAppContext) {
 fn esc_cancels_a_running_generation(cx: &mut TestAppContext) {
     let mut e = setup(cx, Some(FakeProvider::hanging()));
     e.open_with("[TK]write something[/TK]");
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.view.read_with(e.cx, |v, _| {
         let job = v.ai.job.as_ref().expect("running");
         assert_eq!(job.verb, "generating");
@@ -221,7 +223,7 @@ fn esc_cancels_a_running_generation(cx: &mut TestAppContext) {
 fn a_hung_provider_times_out(cx: &mut TestAppContext) {
     let mut e = setup(cx, Some(FakeProvider::hanging()));
     e.open_with("[TK]write something[/TK]");
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.cx.executor().advance_clock(Duration::from_secs(61));
     e.cx.run_until_parked();
     assert!(e.view.read_with(e.cx, |v, _| v.ai.job.is_none()));
@@ -233,7 +235,7 @@ fn shorten_proposes_then_accepts_or_rejects(cx: &mut TestAppContext) {
     let mut e = setup(cx, Some(FakeProvider::replying(&["Short and sweet."])));
     let long = "word ".repeat(260);
     e.open_with(long.trim_end());
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-shift-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-shift-cmd-g"));
     e.wait("the proposal", |v| {
         matches!(v.ai.overlay, Some(Overlay::Shorten { .. }))
     });
@@ -244,29 +246,30 @@ fn shorten_proposes_then_accepts_or_rejects(cx: &mut TestAppContext) {
     assert!(e.view.read_with(e.cx, |v, _| v.ai.overlay.is_none()));
     assert_eq!(e.text(), long.trim_end());
 
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-shift-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-shift-cmd-g"));
     e.wait("the proposal", |v| {
         matches!(v.ai.overlay, Some(Overlay::Shorten { .. }))
     });
     e.cx.simulate_keystrokes("enter");
     e.cx.run_until_parked();
     let t = e.text();
-    assert!(
-        t.starts_with("[TK]shorten to fit 1000") && t.ends_with("[=]Short and sweet.[/TK]"),
-        "{t}"
-    );
+    assert_eq!(t, "[TK]impyrt fake-model-1[=]Short and sweet.[/TK]");
     assert_eq!(e.fake.provenance_saves().last().unwrap().1, 1);
     let (_, scopes) = e.tracked().unwrap();
     assert!(scopes[0].is_some());
 }
 
+/// Proofread is disclosed like every other AI helper (HIG plan 04:T7, the
+/// Decisions: "Disclose proofread like every other AI helper"): each fix
+/// it makes is generated text, written as an `impyrt` scope naming the
+/// model, with its provenance.
 #[gpui_kit::test]
-fn proofread_is_applied_without_disclosure(cx: &mut TestAppContext) {
-    let reply = r#"[{"original":"Teh cat","replacement":"The cat","reason":"typo"}]"#;
+fn proofread_fixes_are_disclosed(cx: &mut TestAppContext) {
+    let reply = r#"[{"original":"Teh cat","replacement":"The cat","reason":"typo"},{"original":"teh mat","replacement":"the mat","reason":"typo"}]"#;
     let mut e = setup(cx, Some(FakeProvider::replying(&[reply])));
-    e.open_with("Teh cat sat on the mat.");
-    // No TK under the caret: ⌘G opens the helper palette.
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.open_with("Teh cat sat on teh mat.");
+    // No TK under the caret: ⌃⌘G opens the helper palette.
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.cx.run_until_parked();
     assert!(e.view.read_with(e.cx, |v, _| matches!(
         v.ai.overlay,
@@ -278,12 +281,45 @@ fn proofread_is_applied_without_disclosure(cx: &mut TestAppContext) {
     });
     e.cx.simulate_keystrokes("enter");
     e.cx.run_until_parked();
-    assert_eq!(e.text(), "The cat sat on the mat.");
-    assert!(
-        e.fake.provenance_saves().is_empty(),
-        "proofread isn't disclosed"
+    assert_eq!(
+        e.text(),
+        "[TK]impyrt fake-model-1[=]The cat[/TK] sat on [TK]impyrt fake-model-1[=]the mat[/TK]."
     );
-    assert!(e.tracked().is_none());
+    let saves = e.fake.provenance_saves();
+    assert_eq!(saves.last(), Some(&(LocalId(DRAFT.into()), 2)), "{saves:?}");
+    let (keyed, scopes) = e.tracked().expect("tracked");
+    assert_eq!(keyed, e.text());
+    assert!(
+        scopes
+            .iter()
+            .all(|p| p.as_ref().is_some_and(|p| p.model == "fake-model-1")),
+        "{scopes:?}"
+    );
+}
+
+/// A proofread fix inside a scope that's already generated text, or one
+/// that only deletes, adds no scope: there is nothing new to disclose.
+#[gpui_kit::test]
+fn a_proofread_fix_inside_generated_text_adds_no_scope(cx: &mut TestAppContext) {
+    let reply = r#"[{"original":"teh sea","replacement":"the sea","reason":"typo"},{"original":" very very","replacement":" very","reason":"repeated word"}]"#;
+    let mut e = setup(cx, Some(FakeProvider::replying(&[reply])));
+    e.open_with("It is very very calm. [TK]impyrt m[=]Look at teh sea.[/TK]");
+    // The caret before the scope: ⌃⌘G opens the helpers.
+    e.view.update_in(e.cx, |v, _, cx| {
+        v.editor.update(cx, |s, cx| s.set_selected_range(0..0, cx));
+    });
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
+    e.cx.run_until_parked();
+    e.cx.simulate_keystrokes("5"); // Proofread
+    e.wait("suggestions", |v| {
+        matches!(v.ai.overlay, Some(Overlay::Proofread { .. }))
+    });
+    e.cx.simulate_keystrokes("enter");
+    e.cx.run_until_parked();
+    assert_eq!(
+        e.text(),
+        "It is very calm. [TK]impyrt m[=]Look at the sea.[/TK]"
+    );
 }
 
 #[gpui_kit::test]
@@ -293,7 +329,7 @@ fn palette_inserts_a_gap_and_continues(cx: &mut TestAppContext) {
         Some(FakeProvider::replying(&["And then the fog lifted."])),
     );
     e.open_with("The harbour was quiet.");
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.cx.run_until_parked();
     e.cx.simulate_keystrokes("enter"); // first row: fill a gap here
     e.cx.run_until_parked();
@@ -303,27 +339,58 @@ fn palette_inserts_a_gap_and_continues(cx: &mut TestAppContext) {
         let old = v.editor.read(cx).value().to_string();
         v.splice_editor(&old, "The harbour was quiet.", Some(22), window, cx);
     });
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.cx.run_until_parked();
     e.cx.simulate_keystrokes("3"); // continue this thought
     e.wait_idle();
     let t = e.text();
     assert!(
-        t.starts_with("The harbour was quiet. [TK]continue this thought"),
+        t.starts_with("The harbour was quiet. [TK]impyrt fake-model-1[=]"),
         "{t}"
     );
     assert!(t.ends_with("[=]And then the fog lifted.[/TK]"), "{t}");
     assert_eq!(e.fake.provenance_saves().last().unwrap().1, 1);
 }
 
+/// On a blyg that takes no provenance from a client (contract 7), text
+/// generated here naming only its model is disclosed by its `impyrt` form,
+/// which every such blyg reads: nothing to warn of.
+#[gpui_kit::test]
+fn a_model_only_impyrt_scope_publishes_without_a_warning(cx: &mut TestAppContext) {
+    let mut e = setup(cx, Some(FakeProvider::replying(&["Out."])));
+    e.fake.set_provenance_available(false);
+    e.open_with("Hi. [TK]go on[/TK]");
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
+    e.wait_idle();
+    assert_eq!(e.text(), "Hi. [TK]impyrt fake-model-1[=]Out.[/TK]");
+    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter"));
+    e.cx.run_until_parked();
+    e.view.read_with(e.cx, |v, _| {
+        assert!(v.ai.overlay.is_none());
+        assert!(v.sheet.is::<crate::app::PublishSheet>());
+    });
+}
+
+/// Text generated here naming a source, on a blyg that takes no
+/// provenance from a client and hasn't shown it reads the names (before
+/// studio 0.83 it reads the scope as an ordinary one): publishing it would
+/// lose the disclosure, so Burrow warns first. Once the blyg has shown it
+/// records names, it doesn't.
 #[gpui_kit::test]
 fn publishing_undisclosed_generated_text_warns_first(cx: &mut TestAppContext) {
     let mut e = setup(cx, Some(FakeProvider::replying(&["Out."])));
     e.fake.set_provenance_available(false);
-    e.open_with("Hi. [TK]go on[/TK]");
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.open_with(&format!("Hi. [TK]go on from ![[{RUE_TRUST}]][/TK]"));
+    e.view.update_in(e.cx, |v, _, cx| {
+        v.editor
+            .update(cx, |s, cx| s.set_selected_range(10..10, cx));
+    });
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.wait_idle();
-    assert!(e.text().contains("[=]Out.[/TK]"));
+    assert_eq!(
+        e.text(),
+        format!("Hi. [TK]impyrt fake-model-1 ![[{RUE_TRUST}]][=]Out.[/TK]")
+    );
 
     e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter"));
     e.cx.run_until_parked();
@@ -348,13 +415,25 @@ fn publishing_undisclosed_generated_text_warns_first(cx: &mut TestAppContext) {
         assert!(v.ai.overlay.is_none());
         assert!(v.sheet.is::<crate::app::PublishSheet>());
     });
+
+    // A blyg that records the names: no warning.
+    e.view.update(e.cx, |v, cx| {
+        v.sheet.close();
+        cx.notify();
+    });
+    e.fake.set_names_impyrt_sources(true);
+    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter"));
+    e.cx.run_until_parked();
+    e.view.read_with(e.cx, |v, _| {
+        assert!(v.ai.overlay.is_none(), "disclosed by the blyg");
+    });
 }
 
 #[gpui_kit::test]
 fn publishing_with_the_extension_does_not_warn(cx: &mut TestAppContext) {
     let mut e = setup(cx, Some(FakeProvider::replying(&["Out."])));
     e.open_with("Hi. [TK]go on[/TK]");
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.wait_idle();
     e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter"));
     e.cx.run_until_parked();
@@ -368,7 +447,7 @@ fn publishing_with_the_extension_does_not_warn(cx: &mut TestAppContext) {
 fn no_provider_says_how_to_set_one_up(cx: &mut TestAppContext) {
     let mut e = setup(cx, None);
     e.open_with("[TK]x[/TK]");
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.cx.run_until_parked();
     let t = e.toast();
     assert!(
@@ -381,7 +460,7 @@ fn no_provider_says_how_to_set_one_up(cx: &mut TestAppContext) {
 fn an_enabled_cli_that_isnt_installed_says_so(cx: &mut TestAppContext) {
     let mut e = setup_with(cx, &format!("{CONFIG}ai-enable = codex\n"), None);
     e.open_with("[TK]x[/TK]");
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.cx.run_until_parked();
     let t = e.toast();
     assert!(t.contains("isn't installed") && t.contains("codex"), "{t}");
@@ -396,7 +475,7 @@ fn a_failing_cli_says_what_to_do(cx: &mut TestAppContext) {
     });
     let mut e = setup(cx, Some(p));
     e.open_with("[TK]x[/TK]");
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.wait_idle();
     let t = e.toast();
     assert!(t.contains("exit code 1") && t.contains("signed in"), "{t}");
@@ -583,6 +662,11 @@ fn ai_reply_drafts_a_stub_with_a_disclosed_scope(cx: &mut TestAppContext) {
     let text = e.text();
     assert!(text.starts_with(&format!("![[{RUE_TRUST}]]\n\n")), "{text}");
     assert!(text.contains("[=]Trust compounds, too.[/TK]"), "{text}");
+    // The post it answers is the source it names.
+    assert!(
+        text.contains(&format!("[TK]impyrt fake-model-1 ![[{RUE_TRUST}]][=]")),
+        "{text}"
+    );
     assert_eq!(stub.content_md, text);
     assert_eq!(
         e.view
@@ -622,7 +706,7 @@ fn ai_reply_is_never_offered_on_a_pinned_version(cx: &mut TestAppContext) {
 fn the_palette_reply_row_follows_the_open_reading_item(cx: &mut TestAppContext) {
     let mut e = setup(cx, Some(FakeProvider::replying(&["Agreed, mostly."])));
     e.open_with("Notes on trust.");
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.cx.run_until_parked();
     let reply_enabled = |e: &mut Env| {
         e.view.read_with(e.cx, |v, _| match &v.ai.overlay {
@@ -639,13 +723,13 @@ fn the_palette_reply_row_follows_the_open_reading_item(cx: &mut TestAppContext) 
     e.cx.run_until_parked();
 
     e.open_reading(RUE_TRUST);
-    // Back to the draft, ⌘G: the row is on now.
+    // Back to the draft, ⌃⌘G: the row is on now.
     e.view.update_in(e.cx, |v, window, cx| {
         v.show_view(crate::app::reading::View::Posts, window, cx);
         v.open(&LocalId(DRAFT.into()), window, cx);
     });
     e.cx.run_until_parked();
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.cx.run_until_parked();
     assert!(reply_enabled(&mut e));
     e.cx.simulate_keystrokes("6"); // Reply to a reading item
@@ -659,11 +743,11 @@ fn the_palette_reply_row_follows_the_open_reading_item(cx: &mut TestAppContext) 
     );
 }
 
-// --- studio 0.71 --- ⌘G on the blyg: a link it can't read stops it at a
+// --- studio 0.71 --- ⌃⌘G on the blyg: a link it can't read stops it at a
 // checkpoint (the fake blyg can't read a `.invalid` host), and what it read
 // is listed.
 
-/// The blyg's own generation, as ⌘G picks it.
+/// The blyg's own generation, as ⌃⌘G picks it.
 fn on_blyg() -> FakeProvider {
     FakeProvider {
         kind: blyg_ai::ProviderKind::BlygServer,
@@ -719,7 +803,7 @@ fn a_link_the_blyg_cant_read_stops_at_the_checkpoint_and_esc_keeps_the_draft(
 ) {
     let mut e = setup(cx, Some(on_blyg()));
     e.on_the_blyg(UNREAD);
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.wait("the checkpoint", |v| {
         v.sheet.is::<super::checkpoint::TkCheckpointSheet>()
     });
@@ -765,7 +849,7 @@ fn a_link_the_blyg_cant_read_stops_at_the_checkpoint_and_esc_keeps_the_draft(
 fn enter_generates_anyway_and_lists_what_it_read(cx: &mut TestAppContext) {
     let mut e = setup(cx, Some(on_blyg()));
     e.on_the_blyg(UNREAD);
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.wait("the checkpoint", |v| {
         v.sheet.is::<super::checkpoint::TkCheckpointSheet>()
     });
@@ -819,7 +903,7 @@ fn enter_generates_anyway_and_lists_what_it_read(cx: &mut TestAppContext) {
 fn a_local_provider_with_no_links_reads_nothing(cx: &mut TestAppContext) {
     let mut e = setup(cx, Some(FakeProvider::replying(&["Grey all day."])));
     e.on_the_blyg("Fog. [TK]sum up the weather[/TK]");
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.wait_idle();
     assert!(e.checkpoint().is_none());
     assert!(e.text().contains("[=]Grey all day.[/TK]"), "{}", e.text());
@@ -1053,7 +1137,7 @@ fn server_fill_takes_the_answer_already_held() {
 fn enter_while_another_ai_job_runs_keeps_the_checkpoint_and_says_why(cx: &mut TestAppContext) {
     let mut e = setup(cx, Some(on_blyg()));
     e.on_the_blyg(UNREAD);
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.wait("the checkpoint", |v| {
         v.sheet.is::<super::checkpoint::TkCheckpointSheet>()
     });
@@ -1211,14 +1295,14 @@ fn a_running_jobs_dot_holds_still_under_reduce_motion(cx: &mut TestAppContext) {
 #[cfg(debug_assertions)]
 use crate::a11y_support_tests::*;
 
-/// ⌘G's palette is a modal dialog; its helpers a list whose first row is
+/// ⌃⌘G's palette is a modal dialog; its helpers a list whose first row is
 /// the cursor, each said with its place in the list.
 #[cfg(debug_assertions)]
 #[gpui_kit::test]
 fn the_ai_palette_is_a_dialog_with_a_cursor_row(cx: &mut TestAppContext) {
     let mut e = setup(cx, Some(FakeProvider::replying(&["Fog."])));
     e.open_with("The harbour was quiet.");
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.cx.run_until_parked();
     let t = ax_tree(e.cx);
     let d = ax(&t, "ai.sheet");
@@ -1282,7 +1366,7 @@ fn ai_settings_hold_focus_in_a_named_group(cx: &mut TestAppContext) {
 fn the_checkpoint_says_its_question_once(cx: &mut TestAppContext) {
     let mut e = setup(cx, Some(on_blyg()));
     e.on_the_blyg(UNREAD);
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.wait("the checkpoint", |v| {
         v.sheet.is::<super::checkpoint::TkCheckpointSheet>()
     });
@@ -1301,7 +1385,7 @@ fn a_helper_done_is_said_once(cx: &mut TestAppContext) {
     );
     e.open_with("The harbour was quiet.");
     let r = e.cx.update(|_, cx| Recorder::install(cx));
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.cx.run_until_parked();
     e.cx.simulate_keystrokes("3"); // continue this thought
     e.wait_idle();
@@ -1314,7 +1398,7 @@ fn a_helper_done_is_said_once(cx: &mut TestAppContext) {
         let tk = "[TK]write something[/TK]";
         v.splice_editor(&old, tk, Some(6), window, cx); // inside the scope
     });
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
     e.wait_idle();
     crate::test_wait::settle(e.cx);
     let said = r.said();
@@ -1323,4 +1407,24 @@ fn a_helper_done_is_said_once(cx: &mut TestAppContext) {
         said[0].text.starts_with("Generated with fake-model-1"),
         "{said:?}"
     );
+}
+
+/// A name in generated text the blyg couldn't resolve is a quiet note in
+/// the status bar, never a refusal: the text is saved as written.
+#[gpui_kit::test]
+fn an_unresolved_source_is_a_quiet_note(cx: &mut TestAppContext) {
+    let mut e = setup(cx, None);
+    let text = "Fog. [TK]impyrt m ![[0000000000000000000000zzzz]][=]Grey.[/TK]";
+    e.open_with(text);
+    assert!(
+        e.view
+            .read_with(e.cx, |v, _| v.render_ai_unresolved().is_none())
+    );
+    e.fake
+        .set_unresolved_sources(&LocalId(DRAFT.into()), &["0000000000000000000000zzzz"]);
+    assert!(
+        e.view
+            .read_with(e.cx, |v, _| v.render_ai_unresolved().is_some())
+    );
+    assert_eq!(e.text(), text, "nothing was changed or refused");
 }

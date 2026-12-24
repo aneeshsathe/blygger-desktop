@@ -35,6 +35,7 @@ mod sign_in_path;
 mod studio069;
 mod studio071;
 mod studio080; // studio 0.79-0.80: quote refresh, the editorial queue, in response to
+mod studio083; // studio 0.81-0.83: impyrt sources, video clips, dated at first publish
 mod subscribe_guard;
 mod tangle;
 mod trash; // --- trash --- studio 0.78's unsubscribe trash
@@ -494,7 +495,10 @@ fn discard_changes_on_a_generated_version_stays_unpublished() {
     let b = manual(dir.path());
     let t = tag("discard-gen");
     let (_, src) = published(&b, Kind::Fragment, &format!("{t} a source"), None);
-    let id = if takes_client_provenance() {
+    // Text generated in the app: disclosed with its provenance before
+    // contract 7, by naming its model and source in the `impyrt` form on a
+    // studio that records them (0.83).
+    let id = if takes_client_provenance() || studio083::names_impyrt_sources() {
         let text = format!("{t}\n\n[TK]sum up ![[{src}]][=]A short summary.[/TK]");
         let id = b.create_draft(Kind::Fragment, &t).unwrap();
         b.save_with_provenance(&id, &text, &[prov("test-model-1", &[&src])])
@@ -1013,7 +1017,7 @@ fn tk_output_with_dollar_patterns_publishes_verbatim() {
     let b = manual(dir.path());
     let t = tag("dollar");
     let output = r"It costs \$& and \$1, or \$\$ and \$` \$' in total.";
-    let id = if takes_client_provenance() {
+    let id = if takes_client_provenance() || studio083::names_impyrt_sources() {
         let text = format!("{t}\n\n[TK]price it[=]{output}[/TK]");
         let id = b.create_draft(Kind::Fragment, &t).unwrap();
         b.save_with_provenance(&id, &text, &[prov("test-model-1", &[])])
@@ -1863,6 +1867,9 @@ fn serve_page(title: &str, text: &str) -> String {
 #[ignore = "needs a local Worker: scripts/e2e-local.sh"]
 fn client_recorded_provenance_is_disclosed() {
     if !takes_client_provenance() {
+        if studio083::names_impyrt_sources() {
+            return studio083::generated_text_names_its_sources();
+        }
         return client_provenance_is_refused_and_the_text_saves();
     }
     let dir = tempfile::tempdir().unwrap();
@@ -1961,6 +1968,14 @@ fn client_provenance_is_refused_and_the_text_saves() {
     ));
     b.save_with_provenance(&id, &text, &[prov("test-model-1", &[&src])])
         .unwrap();
+    // Written in the `impyrt` form, which a studio before 0.83 reads as an
+    // ordinary scope when it names a source.
+    let text = b.item(&id).unwrap().content_md;
+    let generated = text
+        .split("\n\n")
+        .find(|p| p.starts_with("[TK]"))
+        .expect("the scope")
+        .to_string();
     proxy.take();
     b.sync_now().unwrap();
     let seen = proxy.take();

@@ -1008,7 +1008,7 @@ async function changelogBlock(key, host) {
   draw();
 }
 function thumbs(t) {
-  return `<button type="button" data-thumb="1" aria-pressed="${t === 1}" class="${t === 1 ? 'on' : ''}" title="Thumbs up: it goes in Thumbed">👍</button><button type="button" data-thumb="-1" aria-pressed="${t === -1}" class="${t === -1 ? 'on' : ''}" title="Thumbs down">👎</button>`;
+  return `<button type="button" data-thumb="1" aria-pressed="${t === 1}" class="${t === 1 ? 'on' : ''}" title="More like this (it goes in Thumbed)" aria-label="More like this">👍</button><button type="button" data-thumb="-1" aria-pressed="${t === -1}" class="${t === -1 ? 'on' : ''}" title="Less like this" aria-label="Less like this">👎</button>`;
 }
 
 const linkTargets = new Map(); // url → {origin, id} | null

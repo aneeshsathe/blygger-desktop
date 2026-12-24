@@ -165,7 +165,7 @@ pub enum Key {
     /// --- studio 0.71 --- A Stream card's date was clicked: its post is
     /// open in the side pane.
     StreamDate,
-    /// --- studio 0.71 --- ⌘G on the blyg stopped at the checkpoint: its
+    /// --- studio 0.71 --- ⌃⌘G on the blyg stopped at the checkpoint: its
     /// sheet is up.
     TkCheckpoint,
     /// The Discover sheet opened.
@@ -264,7 +264,7 @@ pub enum Setup {
     /// The draft with a TK scope appended, caret inside it.
     Tk(&'static str),
     /// --- studio 0.71 --- The draft with a gap naming a link the tour's
-    /// blyg can't read and one it can, caret inside, in ⌘2; ⌘G goes to the
+    /// blyg can't read and one it can, caret inside, in ⌘2; ⌃⌘G goes to the
     /// blyg for this step only (the canned AI everywhere else).
     TkOnBlyg,
     /// A thread draft whose generated text echoed a quote its instruction
@@ -630,12 +630,12 @@ pub const STEPS: &[Step] = &[
         since: "0.1.0",
         title: ui_text("Fill a gap with AI"),
         caption: ui_text(
-            "Write [TK]an instruction[/TK] and press ⌘G with the caret inside: the gap is \
+            "Write [TK]an instruction[/TK] and press ⌃⌘G with the caret inside: the gap is \
                   filled, tinted as generated, and disclosed when published. (A canned demo: \
                   no AI is called.)",
         ),
         keys: &[Key::AiGenerate],
-        key_label: ui_text("⌘G"),
+        key_label: ui_text("⌃⌘G"),
         region: Region::Editor,
         button: Some("Generate"),
         setup: Setup::Tk("one short sentence about fog, in my voice"),
@@ -643,21 +643,21 @@ pub const STEPS: &[Step] = &[
         settle: true,
         stay: false,
     },
-    // --- 0.28.0 --- studio 0.71: ⌘G on the blyg stops at a link it can't
+    // --- 0.28.0 --- studio 0.71: ⌃⌘G on the blyg stops at a link it can't
     // read, and lists what it read.
     Step {
         id: "tk-checkpoint",
         since: "0.28.0",
         title: ui_text("When your blyg can't read a link"),
         caption: ui_text(
-            "With your blyg as the AI provider (blygger-studio 0.70 or later), ⌘G has it read \
+            "With your blyg as the AI provider (blygger-studio 0.70 or later), ⌃⌘G has it read \
                   every link in the gap first. One of these two can't be read, so it stops, \
                   saves nothing and asks: “Details” (d) says which link and why, ⏎ generates \
                   anyway, esc leaves the draft as it was. Once it fills the gap, what it read \
                   is listed under the preview, and again in the Publish sheet.",
         ),
         keys: &[Key::TkCheckpoint],
-        key_label: ui_text("⌘G"),
+        key_label: ui_text("⌃⌘G"),
         region: Region::Editor,
         button: Some("Generate"),
         setup: Setup::TkOnBlyg,
@@ -670,11 +670,11 @@ pub const STEPS: &[Step] = &[
         since: "0.1.0",
         title: ui_text("Too long? Shorten to fit"),
         caption: ui_text(
-            "This fragment is over 1000. ⇧⌘G proposes a shorter version; you accept or \
+            "This fragment is over 1000. ⌃⇧⌘G proposes a shorter version; you accept or \
                   reject it. (Canned, too.)",
         ),
         keys: &[Key::AiShorten],
-        key_label: ui_text("⇧⌘G"),
+        key_label: ui_text("⌃⇧⌘G"),
         region: Region::Counter,
         button: None,
         setup: Setup::Long(

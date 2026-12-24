@@ -354,7 +354,7 @@ pub struct MainView {
     theme: Arc<Theme>,
     now: chrono::DateTime<chrono::Utc>,
     first_frame: Option<std::time::Instant>,
-    /// --- AI --- ⌘G jobs, the helper palette, proposals, Settings › AI.
+    /// --- AI --- ⌃⌘G jobs, the helper palette, proposals, Settings › AI.
     ai: ai_view::AiView,
     // --- reading & versions ---
     reading: reading::State,

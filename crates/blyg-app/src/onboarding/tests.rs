@@ -847,12 +847,12 @@ fn do_step(e: &mut Env, id: &str) {
         "parts" => e.cx.simulate_keystrokes("p"),
         "full-editor" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-3")),
         "write-view" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-1")),
-        "tk" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g")),
-        // --- studio 0.71 --- ⌘G on the tour's blyg, once the gap has
+        "tk" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g")),
+        // --- studio 0.71 --- ⌃⌘G on the tour's blyg, once the gap has
         // reached it: the checkpoint sheet.
         "tk-checkpoint" => {
             gap_on_the_tours_blyg(e);
-            e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+            e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
             crate::test_wait::poll("the checkpoint sheet", || {
                 e.cx.executor().advance_clock(Duration::from_millis(500));
                 e.cx.run_until_parked();
@@ -860,7 +860,7 @@ fn do_step(e: &mut Env, id: &str) {
             });
         }
         "shorten" => {
-            e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-shift-g"))
+            e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-shift-cmd-g"))
         }
         "versions" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-y")),
         "quotes" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-k")),
@@ -1753,10 +1753,10 @@ fn the_mentions_step_lets_you_pick_someone(cx: &mut TestAppContext) {
     assert!(text.contains("]("), "a mention link was inserted: {text}");
 }
 
-// --- studio 0.71 --- the AI tour's checkpoint step: ⌘G goes to the tour's
+// --- studio 0.71 --- the AI tour's checkpoint step: ⌃⌘G goes to the tour's
 // (fake) blyg, which can't read the gap's `.invalid` link.
 
-/// The tour's draft has reached the tour's blyg with its gap (⌘G on the
+/// The tour's draft has reached the tour's blyg with its gap (⌃⌘G on the
 /// blyg asks first).
 fn gap_on_the_tours_blyg(e: &mut Env) {
     let view = e.view.clone();
@@ -1780,7 +1780,7 @@ fn checkpoint_heading(e: &mut Env) -> Option<String> {
     })
 }
 
-/// ⌘G stops at the checkpoint (the canned AI would have filled the gap at
+/// ⌃⌘G stops at the checkpoint (the canned AI would have filled the gap at
 /// once), the step stays for ⏎, and ⏎ fills the gap with what the blyg
 /// read listed under the preview.
 #[gpui_kit::test]
@@ -1813,7 +1813,7 @@ fn the_checkpoint_step_stops_on_the_tours_blyg_then_generates_anyway(cx: &mut Te
         v.studio.view == crate::app::studio::ViewMode::Split
     });
     assert!(split, "the step shows the preview, where the list goes");
-    // Leaving the step puts the canned AI back: the next ⌘G never asks
+    // Leaving the step puts the canned AI back: the next ⌃⌘G never asks
     // the blyg.
     enter(&mut e, "tk");
     assert_eq!(
@@ -1821,7 +1821,7 @@ fn the_checkpoint_step_stops_on_the_tours_blyg_then_generates_anyway(cx: &mut Te
         None,
         "the sheet went with the step"
     );
-    // Asked of the provider ⌘G would pick, not by waiting for the canned
+    // Asked of the provider ⌃⌘G would pick, not by waiting for the canned
     // words: they land after a real-time sleep, and the "tk" step moves on
     // (its next step rewrites the draft) once they do, so a wait for them
     // raced the tour under a loaded test run.

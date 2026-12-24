@@ -6,7 +6,7 @@
 //! bar follow), and the real backend's events are held back. Finishing
 //! puts the real backend back, replays any held conflict or error, and
 //! restores the query, selection and view mode, the reading mode (Stream or
-//! Reader), the notes drawer's note and the browser pane's page. ⌘G / ⇧⌘G
+//! Reader), the notes drawer's note and the browser pane's page. ⌃⌘G / ⌃⇧⌘G
 //! get a canned provider meanwhile, so no AI is ever called, and the browser
 //! step shows a blank sample page, so no web page is loaded.
 
@@ -671,7 +671,7 @@ impl MainView {
             // --- studio 0.71 --- a card's date clicked: its post open
             // beside the Stream.
             (Key::StreamDate, opened.is_some() && !reader),
-            // --- studio 0.71 --- ⌘G on the blyg stopped at its checkpoint.
+            // --- studio 0.71 --- ⌃⌘G on the blyg stopped at its checkpoint.
             (
                 Key::TkCheckpoint,
                 self.sheet
@@ -1000,7 +1000,7 @@ impl MainView {
     }
 
     fn tutorial_setup(&mut self, setup: Setup, window: &mut Window, cx: &mut Context<Self>) {
-        // --- studio 0.71 --- ⌘G asks the tour's blyg in the checkpoint
+        // --- studio 0.71 --- ⌃⌘G asks the tour's blyg in the checkpoint
         // step only; every other step has the canned AI.
         let provider: Arc<dyn Provider> = if setup == Setup::TkOnBlyg {
             Arc::new(crate::app::ai_view::checkpoint::OnBlyg)

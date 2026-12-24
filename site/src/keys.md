@@ -41,9 +41,8 @@ match, ⌘E the selection, esc closes the find bar), ⌘O opens an address, ⌘.
 cancels a sheet as esc does, ⌘? is Burrow Help, and ⌥⌘F goes to the search
 (⌘L does too). What they did before moved to ⌃⌘: Saved ⌃⌘B, the profile
 ⌃⌘I, the preview ⌃⌘E, fragment or thread ⌃⌘T, lineage ⌃⌘J, Open on the Web
-⌃⌘O and Subscriptions ⌃⇧⌘S; focus mode is ⇧⌘F. In the editor ⌘G and ⇧⌘G
-are still Generate and Shorten; in the find bar they're Find Next and
-Previous.
+⌃⌘O and Subscriptions ⌃⇧⌘S; focus mode is ⇧⌘F; AI's Generate is ⌃⌘G and
+Shorten ⌃⇧⌘G.
 
 ⌥⌘R, ⌥⌘Q and ⌥⌘L (Reply, Quote into a thread, Link post) act on
 the post in front of you: in Reading the open post, else the selected one; in

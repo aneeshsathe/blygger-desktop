@@ -309,6 +309,7 @@ impl MainView {
         self.reader_order_refresh(true, cx); // --- reader order ---
         self.count_read_refresh(true, cx); // --- studio 0.71 ---
         self.housekeeping_refresh(cx); // --- quote refresh ---
+        self.clips_refresh(cx); // --- video clips ---
         cx.notify();
     }
 

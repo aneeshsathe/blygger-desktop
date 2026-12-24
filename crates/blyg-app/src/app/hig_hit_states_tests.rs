@@ -77,6 +77,15 @@ const STATES: &[(&str, &str, Act)] = &[
     ("views menu", CONNECTED, |view, _, cx| {
         title_menu(view, 2., "view-menu", cx)
     }),
+    // --- video clips --- Settings › VIDEO CLIPS, on a blyg that takes them.
+    ("clip settings", CONNECTED, |view, fake, cx| {
+        fake.set_clip_settings(Some(blyg_core::video_clips::ClipSettings {
+            mb: Some(7),
+            max: Some(100),
+            ceiling: Some(49),
+        }));
+        demo(view, "settings-full", cx)
+    }),
     // Last: it connects the app, which later states would see.
     ("outdated server in About", CONNECTED, outdated_about),
 ];
@@ -119,6 +128,8 @@ const HELD: &[(&str, &str)] = &[
     ("tools menu", "more-tools."),
     ("views menu", "view.menu"),
     ("views menu", "views."),
+    ("clip settings", "clips.mb-"),
+    ("clip settings", "clips.max-"),
     ("outdated server in About", "about.server-help"),
 ];
 
