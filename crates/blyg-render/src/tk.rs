@@ -124,9 +124,15 @@ fn named_at(text: &str, at: usize) -> Option<(usize, Option<Named>)> {
         return None;
     }
     let addr = label[close + 1..].strip_prefix('(')?;
-    let scheme = if addr.get(..8).is_some_and(|s| s.eq_ignore_ascii_case("https://")) {
+    let scheme = if addr
+        .get(..8)
+        .is_some_and(|s| s.eq_ignore_ascii_case("https://"))
+    {
         8
-    } else if addr.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("http://")) {
+    } else if addr
+        .get(..7)
+        .is_some_and(|s| s.eq_ignore_ascii_case("http://"))
+    {
         7
     } else {
         return None;
@@ -165,7 +171,9 @@ fn read_impyrt(inside: &str, inline: bool) -> Option<(Imported, usize)> {
         return None;
     }
     p += 6;
-    let gap = |from: usize| from + (inside[from..].len() - inside[from..].trim_start_matches([' ', '\t']).len());
+    let gap = |from: usize| {
+        from + (inside[from..].len() - inside[from..].trim_start_matches([' ', '\t']).len())
+    };
     // The model: a gap, then a word that isn't a source.
     let mut model = None;
     let g = gap(p);
@@ -197,9 +205,11 @@ fn read_impyrt(inside: &str, inline: bool) -> Option<(Imported, usize)> {
     }
     if inline {
         let g = gap(p);
-        inside[g..].starts_with('=').then(|| (Imported { model, named }, g + 1))
+        inside[g..]
+            .starts_with('=')
+            .then(|| (Imported { model, named }, g + 1))
     } else {
-        (p == inside.len()).then(|| (Imported { model, named }, p))
+        (p == inside.len()).then_some((Imported { model, named }, p))
     }
 }
 
@@ -208,7 +218,10 @@ fn read_impyrt(inside: &str, inline: bool) -> Option<(Imported, usize)> {
 fn without_tokens(s: &str) -> String {
     let mut s = s.to_string();
     loop {
-        let next = s.replace("[/TK]", "").replace("[TK]", "").replace("[=]", "");
+        let next = s
+            .replace("[/TK]", "")
+            .replace("[TK]", "")
+            .replace("[=]", "");
         if next == s {
             return s;
         }
@@ -225,7 +238,12 @@ fn without_tokens(s: &str) -> String {
 pub fn impyrt_scope(model: Option<&str>, named: &[Named], output: &str) -> String {
     let mut head = String::from("impyrt");
     let model = model
-        .map(|m| m.split(is_js_ws).filter(|w| !w.is_empty()).collect::<Vec<_>>().join("-"))
+        .map(|m| {
+            m.split(is_js_ws)
+                .filter(|w| !w.is_empty())
+                .collect::<Vec<_>>()
+                .join("-")
+        })
         .map(|m| m.replace(['[', ']'], ""))
         .filter(|m| !m.is_empty() && named_at(m, 0).is_none());
     if let Some(m) = model {
