@@ -24,7 +24,7 @@ editor then shows `![[id | first words…]]` and the toast adds "· and N new
 items". Revise as usual afterwards; there's no confirm step the second time.
 
 **Maths (studio 0.62).** Write `$x^2$` inline or `$$…$$` on its own lines,
-or use Edit › Format › Formula (⌃⌘M; Bold ⌃⌘B, Italic ⌃⌘I). ⌘P shows a
+or use Format › Formula (⌃⌘M; Bold ⌘B, Italic ⌘I). ⌘P shows a
 formula that doesn't parse in red. Replying to a post with formulas, a
 passage selected through a formula gets "A passage can’t include a
 formula…" instead of "quote only this".
@@ -39,7 +39,7 @@ for Post.
 installed sets; Learn Spelling in the editor's spelling menu adds there too.
 
 **The Aa row, Discard, image shrink, the TK warning (studio 0.78, 0.33.0).**
-Edit › Format › Formatting Buttons (or, with the toolbar on, **Aa ▾** at
+Format › Formatting Buttons (or, with the toolbar on, **Aa ▾** at
 the editor's top right) opens a row: strike, superscript, subscript,
 highlight, task list, table, image size. None has a key of its own: from
 the keyboard, select the words, ⌃⌘P, type “highlight” (or “strike”,
@@ -68,7 +68,7 @@ suggests adding new ones after the generated ones.
 | `no-disclosure` | the toast a blyg that records AI disclosure itself raises while you write: generated text publishes with no model and no sources |
 | `ai-tk-read` | ⌘G on the blyg with a readable link, then ⌘⏎: the Publish sheet lists what the gap read |
 | `ai-tk-read-preview` | the same in split view: the list under the preview |
-| `long` | a fragment over the limit (the ⌘T hint) |
+| `long` | a fragment over the limit (the ⌃⌘T hint) |
 | `offline` | an edit while offline: pending count in the status bar |
 | `conflict` | the conflict sheet |
 | `rd-tangle-preview` | a thread with a passage and a placeholder, its preview beside it |

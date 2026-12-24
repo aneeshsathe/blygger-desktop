@@ -41,7 +41,7 @@ Reader are the toggle at the top right. j/k move, ⏎ reads more, / searches.
 | `rd-agentic-writing` | ⌥⌘E with a slow stand-in provider: "Writing an edition with Codex (local)…" above the empty tab |
 | `rd-agentic-written` | the edition Burrow wrote (stand-in provider): "by Burrow · Codex (local) · demo-model" |
 | `rd-saved` | Saved (the shelf, renamed) in the Reader: the sources pane, the sync line under the Saved header, and its empty state (the sample blyg has nothing saved) |
-| `saved-sheet` | Saved's own sheet (⌘B), with the same sync line over your own saved posts |
+| `saved-sheet` | Saved's own sheet (⌃⌘B), with the same sync line over your own saved posts |
 | `rd-stream-copies` | Kit's tides opened from the stream: "the author says it is also at …" under its source line |
 | `rd-stream-catchup-summary` | Catch up on Rue's thread, then `s`: the blyg's summary first |
 | `newer` | the toast sync shows for a blyg on a newer studio ("Your blyg runs a newer studio"), with "Click or press esc to dismiss" under it, as every notice that waits has |
@@ -76,7 +76,7 @@ Journeys (0.28.0):
   AGENTIC FEED › “Write the edition after a sync” does it after a sync,
   with the provider and the gap chosen there.
 - Saved: “+ Save” under a post, ⌥⌘B (Ctrl+Shift+A on Windows), Post ›
-  Saved… (⌘B). Its line says whether it's synced.
+  Saved… (⌃⌘B). Its line says whether it's synced.
 - Copies elsewhere: a stream card whose author lists a copy says so under its
   source line; a click opens the copy.
 - A blyg on a newer studio: a toast once a session; syncing goes on.
@@ -87,7 +87,7 @@ Journeys (0.33.0):
   post before your own, then subscription and post id). The pace-layered
   Feed is the blyg's own rank. An edited post keeps its place; its dot
   and "edited" badge say it changed.
-- Unsubscribe trash: Subscriptions (⇧⌘S), a row's Unsubscribe, click
+- Unsubscribe trash: Subscriptions (⌃⇧⌘S), a row's Unsubscribe, click
   again: the source goes to "Trash · N" at the end of the screen. Restore
   brings it and its marks back; Delete now asks, then forgets it. Both
   are clicks: the Subscriptions screen has no keys for its rows.
