@@ -1221,6 +1221,25 @@ pub(crate) fn toast_right_of(window_w: Pixels, left: Pixels) -> Pixels {
 mod tests {
     use super::{Stats, Studio, ViewMode, load_view, save_view, stats_label, unresolved_warning};
 
+    /// --- video clips --- The preview loads no media (its CSP): a clip
+    /// is drawn as the stand-in the reader shows, a link to it.
+    #[test]
+    fn a_clip_in_the_preview_is_a_stand_in() {
+        let fake = crate::fake::FakeBackend::with_timing(crate::fake::Timing::instant());
+        let out = super::render_doc(
+            &fake,
+            None,
+            "A walk.\n\n![the harbour](https://blyg.example.com/media/01k2/aaaa.mp4)\n",
+        );
+        assert!(!out.html.contains("<video"), "{}", out.html);
+        assert!(
+            out.html.contains("href=\"https://blyg.example.com/media/01k2/aaaa.mp4\""),
+            "{}",
+            out.html
+        );
+        assert!(out.html.contains("Video"), "{}", out.html);
+    }
+
     #[test]
     fn modes() {
         use ViewMode::*;
