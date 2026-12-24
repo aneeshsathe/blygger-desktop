@@ -486,8 +486,18 @@ type. **⏎** or **⌘G** goes to the next, **⇧⏎** or **⇧⌘G** to the one
 each selected, and the bar says which of how many. **esc** closes it, the
 keyboard back in the post with the match selected. **⌘E** takes the selection
 to find without opening the bar, and **⌘J** scrolls back to the caret.
+With the bar closed, ⌘G says when there's no match further on, or that it went
+round to the first. **⌘F** keeps what you typed in the bar, unless you've
+selected something since.
+
+**Edit › Find › Find and Replace…** opens the bar with a second field for the
+replacement. **Replace** puts it over the selected match and goes to the next;
+**Replace All** changes every match at once, and one ⌘Z puts them all back.
+**⇥** goes round the two fields and the bar's buttons. On the Mac it has no
+key (every free one means something else there); on Windows it's **Ctrl+H**.
+
 Searching all your posts is the omnibar, ⌘L or ⌥⌘F. On Windows, Ctrl+F opens
-the bar and F3 isn't bound; use ⏎ and Shift+Enter in it.
+the bar, and F3 and Shift+F3 are Find Next and Find Previous.
 
 ## Bold, italic and formulas
 
