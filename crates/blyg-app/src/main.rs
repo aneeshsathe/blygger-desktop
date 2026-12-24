@@ -75,6 +75,8 @@ mod menu_bar; // the menu bar and the Dock menu, per platform
 mod menu_bar_tests;
 #[cfg(test)]
 mod never_rename_tests;
+#[cfg(test)]
+mod notify_sink_tests;
 mod ornament; // --- themes ---
 mod platform;
 mod platform_text;
@@ -88,6 +90,8 @@ mod real_fonts_tests;
 mod reduce_motion_tests;
 mod scenes;
 mod settings;
+#[cfg(test)]
+mod share_tests;
 mod system_accent; // HIG 03:M-H: the system's accent colour
 #[cfg(test)]
 mod system_accent_tests;

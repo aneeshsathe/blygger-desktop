@@ -7,6 +7,10 @@ use super::*;
 
 gpui_kit::actions!(blygger, [Cancel, PasteAndMatchStyle, CheckDocumentNow]);
 
+#[cfg(test)]
+#[path = "system_entry_tests.rs"]
+mod system_entry_tests;
+
 impl MainView {
     /// The menu bar's actions, and (as the window draws) the state its
     /// toggles show. With the fake backend's two test switches.
