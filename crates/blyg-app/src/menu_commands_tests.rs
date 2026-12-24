@@ -106,7 +106,9 @@ fn find_starts_from_the_selection(cx: &mut TestAppContext) {
     assert_eq!(field.as_deref(), Some("alpha"));
 }
 
-/// ⌘. is esc: it closes a sheet as esc does.
+/// ⌘. is esc: it closes a sheet as esc does. The Mac's alone: Windows binds
+/// nothing to Ctrl+. (the keymap's `only` row).
+#[cfg(target_os = "macos")]
 #[gpui_kit::test]
 fn cmd_period_cancels_a_sheet(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(cx);

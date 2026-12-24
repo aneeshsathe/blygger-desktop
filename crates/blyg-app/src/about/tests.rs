@@ -46,8 +46,9 @@ fn each_platforms_menu_has_about_blygger() {
             "{menu} › About Burrow"
         );
     }
-    // The standard place: first in the app menu.
-    let app = crate::menu_bar::bar(crate::platform_text::Platform::HERE, &Default::default())
+    // The standard place on a Mac: first in the app menu. Windows has no
+    // app menu; its About is the last item of Help (checked above).
+    let app = crate::menu_bar::bar(Platform::Mac, &Default::default())
         .into_iter()
         .next()
         .expect("app menu");

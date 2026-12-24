@@ -125,7 +125,8 @@ for step in "${steps[@]}"; do
       update::tests:: composer::spell_mac:: keymap::mac_only:: the_verify_script_ \
       platform::hit_test_tests:: real_fonts_tests:: \
       window_menu_tests::the_capture_panel_keeps_the_window_keys \
-      window_menu_tests::a_dock_command_reopens_the_main_window_and_runs ;;
+      window_menu_tests::a_dock_command_reopens_the_main_window_and_runs \
+      menu_commands::cmd_period_cancels_a_sheet ;;
     extensions) run "$PY" scripts/community-extensions.py check ;;
     ci-skip) run "$PY" scripts/ci-skip.py check ;;
     web-oracles) web_oracles ;;
