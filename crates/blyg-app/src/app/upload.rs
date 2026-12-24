@@ -186,3 +186,7 @@ impl MainView {
         .detach();
     }
 }
+
+#[cfg(test)]
+#[path = "clip_upload_tests.rs"]
+mod clip_upload_tests;
