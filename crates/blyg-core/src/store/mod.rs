@@ -1935,6 +1935,8 @@ mod fts_tests; // text-index upkeep
 
 #[cfg(test)]
 mod newer_tests;
+#[cfg(test)]
+mod created_tests; // an item is dated from its first publish (studio 0.82.3)
 
 #[cfg(test)]
 mod private_tests;

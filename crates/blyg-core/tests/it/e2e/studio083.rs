@@ -326,7 +326,7 @@ fn a_clip_uploads_with_its_poster() {
         Err(CoreError::Rejected { message, .. }) => {
             assert_eq!(message, format!("a clip may be at most {mb} MB"))
         }
-        other => panic!("over the size: {other:?}"),
+        other => panic!("over the size: {:?}", other.map(|m| m.url)),
     }
 }
 
