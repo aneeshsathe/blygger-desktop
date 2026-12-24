@@ -67,14 +67,23 @@ fn replace_puts_the_text_over_a_match_and_finds_the_next(cx: &mut TestAppContext
     let (view, _, cx) = setup(cx);
     write(&view, cx, TEXT);
     find_and_replace(cx);
-    assert_eq!(stop(&view, cx), Some(Stop::Field), "the find field has the keys");
+    assert_eq!(
+        stop(&view, cx),
+        Some(Stop::Field),
+        "the find field has the keys"
+    );
     cx.simulate_input("alpha");
     keys(cx, "tab");
-    assert_eq!(stop(&view, cx), Some(Stop::ReplaceField), "⇥: the replace field");
+    assert_eq!(
+        stop(&view, cx),
+        Some(Stop::ReplaceField),
+        "⇥: the replace field"
+    );
     cx.simulate_input("omega");
     cx.run_until_parked();
     assert_eq!(
-        view.read_with(cx, |v, cx| v.find.replace_text(cx)).as_deref(),
+        view.read_with(cx, |v, cx| v.find.replace_text(cx))
+            .as_deref(),
         Some("omega")
     );
     keys(cx, "enter");
@@ -164,9 +173,16 @@ fn tab_goes_round_the_fields_then_the_buttons(cx: &mut TestAppContext) {
     keys(cx, "shift-tab");
     assert_eq!(stop(&view, cx), b(Button::Done), "⇧⇥ goes back");
     keys(cx, "escape");
-    assert!(!view.read_with(cx, |v, _| v.find.is_open()), "esc closes it");
     assert!(
-        view.update_in(cx, |v, window, cx| v.editor.read(cx).focus_handle(cx).is_focused(window)),
+        !view.read_with(cx, |v, _| v.find.is_open()),
+        "esc closes it"
+    );
+    assert!(
+        view.update_in(cx, |v, window, cx| v
+            .editor
+            .read(cx)
+            .focus_handle(cx)
+            .is_focused(window)),
         "the post has the keys"
     );
 }
@@ -185,13 +201,21 @@ fn find_keeps_the_typed_text_over_a_stale_selection(cx: &mut TestAppContext) {
     cx.simulate_input("gamma");
     cx.run_until_parked();
     keys(cx, "escape");
-    assert_eq!(selected(&view, cx), 6..10, "the old selection is still there");
+    assert_eq!(
+        selected(&view, cx),
+        6..10,
+        "the old selection is still there"
+    );
     keys(cx, "cmd-f");
     assert_eq!(field(cx).as_deref(), Some("gamma"), "the typed text stays");
     keys(cx, "escape");
     select(&view, cx, 23..28);
     keys(cx, "cmd-f");
-    assert_eq!(field(cx).as_deref(), Some("alpha"), "a new selection is taken");
+    assert_eq!(
+        field(cx).as_deref(),
+        Some("alpha"),
+        "a new selection is taken"
+    );
 }
 
 /// With the bar closed, ⌘G past the last match says it went back to the
@@ -214,7 +238,11 @@ fn find_next_with_the_bar_closed_says_when_nothing_is_past(cx: &mut TestAppConte
     view.update_in(cx, |v, _, _| v.toast = None);
     keys(cx, "cmd-g");
     assert_eq!(selected(&view, cx), 11..16);
-    assert_eq!(toast(&view, cx), None, "a match past the selection is quiet");
+    assert_eq!(
+        toast(&view, cx),
+        None,
+        "a match past the selection is quiet"
+    );
     keys(cx, "cmd-f");
     cx.simulate_input("zzz");
     cx.run_until_parked();
@@ -234,19 +262,16 @@ fn find_next_in_a_tk_says_once_that_generate_moved(cx: &mut TestAppContext) {
     write(&view, cx, "Weather again. [TK]say why[/TK]");
     select(&view, cx, 20..20);
     keys(cx, "cmd-g");
-    assert_eq!(
-        toast(&view, cx).as_deref(),
-        Some(crate::keymap::hint(GENERATE_MOVED))
-    );
+    assert_eq!(toast(&view, cx).as_deref(), Some(GENERATE_MOVED.get()));
     view.update_in(cx, |v, _, _| v.toast = None);
     keys(cx, "cmd-g");
     assert_eq!(toast(&view, cx), None, "once a session");
     assert_eq!(
-        spelled_as(Platform::Mac, || crate::keymap::hint(GENERATE_MOVED)),
+        spelled_as(Platform::Mac, || GENERATE_MOVED.get()),
         "Generate is now ⌃⌘G (⌘G is Find Next)"
     );
     assert_eq!(
-        spelled_as(Platform::Windows, || crate::keymap::hint(GENERATE_MOVED)),
+        spelled_as(Platform::Windows, || GENERATE_MOVED.get()),
         "Generate is now Ctrl+G (F3 is Find Next)"
     );
 }
@@ -277,7 +302,9 @@ fn find_and_replace_has_ctrl_h_on_windows_and_no_key_on_a_mac() {
     let windows = rows(Platform::Windows);
     assert!(!windows.is_empty());
     assert!(
-        windows.iter().all(|r| *r == ("ctrl-h".to_string(), item.clone())),
+        windows
+            .iter()
+            .all(|r| *r == ("ctrl-h".to_string(), item.clone())),
         "{windows:?}"
     );
 }

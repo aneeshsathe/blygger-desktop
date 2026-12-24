@@ -636,11 +636,15 @@ fn background_rule_chips_take_tab_space_and_enter(cx: &mut TestAppContext) {
     crate::test_wait::until(cx, "Settings to read READ MARKS", |cx| {
         view.read_with(cx, |v, _| v.reading.count_read.setting.is_some())
     });
-    // WRITING and INTERFACE FONT, then SIZE, THEME, READ MARKS, BACKGROUND.
-    for _ in 0..7 {
+    // ⇥ walks the page's controls in the order drawn (`settings_walk.rs`):
+    // the appearance rows, then the others, READ MARKS and BACKGROUND.
+    for _ in 0..200 {
         keys(cx, "tab");
+        frame(cx);
+        if cx.debug_bounds("bg-rule-focused").is_some() {
+            break;
+        }
     }
-    frame(cx);
     assert!(
         cx.debug_bounds("bg-rule-focused").is_some(),
         "a focus ring on the first rule"

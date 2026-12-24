@@ -37,6 +37,7 @@ type Act = fn(&Main, &Arc<FakeBackend>, &mut VisualTestContext);
 const STATES: &[(&str, &str, Act)] = &[
     ("split", CONNECTED, split),
     ("find bar", CONNECTED, find_bar),
+    ("proofread", CONNECTED, proofread),
     ("tray", CONNECTED, tray),
     ("trail", CONNECTED, trail),
     (
@@ -172,6 +173,36 @@ fn find_bar(view: &Main, _: &Arc<FakeBackend>, cx: &mut VisualTestContext) {
     keys(cx, "cmd-f");
     cx.simulate_input("the");
     settle(cx);
+}
+
+/// Proofread's list of fixes, each a checkbox, from a scripted provider
+/// (never a real AI or CLI).
+fn proofread(view: &Main, _: &Arc<FakeBackend>, cx: &mut VisualTestContext) {
+    let reply = r#"[{"original":"teh","replacement":"the","reason":"typo"},
+        {"original":"adn","replacement":"and","reason":"typo"}]"#;
+    let empty = std::env::temp_dir().join("blygger-hit-states-no-cli");
+    let _ = std::fs::create_dir_all(&empty);
+    cx.update(|_, cx| {
+        cx.set_global(crate::ai::AiGlobal {
+            test_provider: Some(Arc::new(crate::ai::tests_support::FakeProvider::replying(
+                &[reply],
+            ))),
+            timeout: Some(std::time::Duration::from_secs(60)),
+            endpoints: Some(blyg_ai::Endpoints {
+                cli: blyg_ai::cli::CliLocator::only(&empty),
+                ..blyg_ai::Endpoints::default()
+            }),
+        })
+    });
+    open(view, DRAFT, cx);
+    view.update_in(cx, |v, window, cx| {
+        let old = v.editor.read(cx).value().to_string();
+        v.splice_editor(&old, "teh harbour adn the fog.", Some(0), window, cx);
+    });
+    settle(cx);
+    keys(cx, "ctrl-cmd-g");
+    keys(cx, "5"); // Proofread
+    crate::test_wait::settle_drawn(cx);
 }
 
 fn tray(view: &Main, _: &Arc<FakeBackend>, cx: &mut VisualTestContext) {

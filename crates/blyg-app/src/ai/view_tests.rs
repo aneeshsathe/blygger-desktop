@@ -269,7 +269,11 @@ fn shorten_on_a_short_post_says_it_is_already_short(cx: &mut TestAppContext) {
     e.open_with(short);
     e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-shift-cmd-g"));
     e.cx.run_until_parked();
-    assert!(e.toast().starts_with("Already within 1000 characters |"), "{}", e.toast());
+    assert!(
+        e.toast().starts_with("Already within 1000 characters |"),
+        "{}",
+        e.toast()
+    );
     assert!(e.view.read_with(e.cx, |v, _| v.ai.overlay.is_none()));
     assert_eq!(e.text(), short);
     // Exactly the limit is within it too.
@@ -277,7 +281,11 @@ fn shorten_on_a_short_post_says_it_is_already_short(cx: &mut TestAppContext) {
     e.open_with(&full);
     e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-shift-cmd-g"));
     e.cx.run_until_parked();
-    assert!(e.toast().starts_with("Already within 1000 characters |"), "{}", e.toast());
+    assert!(
+        e.toast().starts_with("Already within 1000 characters |"),
+        "{}",
+        e.toast()
+    );
     assert!(e.view.read_with(e.cx, |v, _| v.ai.overlay.is_none()));
 }
 
@@ -381,9 +389,15 @@ fn proofread_applies_only_the_fixes_shown_and_kept(cx: &mut TestAppContext) {
     e.cx.simulate_keystrokes("enter");
     e.cx.run_until_parked();
     let t = e.text();
-    assert!(t.starts_with("[TK]impyrt fake-model-1[=]theA[/TK] sea\ntehB sea"), "{t}");
+    assert!(
+        t.starts_with("[TK]impyrt fake-model-1[=]theA[/TK] sea\ntehB sea"),
+        "{t}"
+    );
     assert!(t.contains("[TK]impyrt fake-model-1[=]theN[/TK]"), "{t}");
-    assert!(t.ends_with("\ntehO sea"), "the last, skipped, is untouched: {t}");
+    assert!(
+        t.ends_with("\ntehO sea"),
+        "the last, skipped, is untouched: {t}"
+    );
     assert_eq!(t.matches("[TK]impyrt").count(), 13);
     assert!(e.toast().starts_with("13 fixes applied"), "{}", e.toast());
 }

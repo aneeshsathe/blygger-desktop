@@ -108,12 +108,7 @@ fn tab_reaches_every_control_of_settings(cx: &mut TestAppContext) {
     let seen = walk_to_the_end(&view, cx);
     assert_eq!(
         seen[..4],
-        [
-            "row WritingFont",
-            "row UiFont",
-            "row Size",
-            "row UiSize"
-        ],
+        ["row WritingFont", "row UiFont", "row Size", "row UiSize"],
         "{seen:?}"
     );
     for want in [
