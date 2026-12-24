@@ -214,6 +214,10 @@ pub(crate) fn sanitize_html(html: &str) -> String {
 }
 
 #[cfg(test)]
+#[path = "sanitize_tests.rs"]
+mod sanitize_tests;
+
+#[cfg(test)]
 mod tests {
     use super::sanitize_html;
 

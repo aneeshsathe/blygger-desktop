@@ -15,5 +15,6 @@ mod preview;
 mod resync_0_75;
 mod resync_0_78;
 mod resync_0_80;
+mod resync_0_83;
 mod spec102;
 mod text_content;
