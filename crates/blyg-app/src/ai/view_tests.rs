@@ -147,9 +147,11 @@ fn cmd_g_fills_the_scope_and_records_provenance(cx: &mut TestAppContext) {
     });
     e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
     e.wait_idle();
+    // Written in the `impyrt` form, naming the model (studio 0.83): a blyg
+    // that takes no provenance from a client discloses it by the text.
     assert_eq!(
         e.text(),
-        "Weather again. [TK]say why, briefly[=]Because the sea keeps its own time.[/TK]"
+        "Weather again. [TK]impyrt fake-model-1[=]Because the sea keeps its own time.[/TK]"
     );
     let saves = e.fake.provenance_saves();
     assert_eq!(saves.last(), Some(&(LocalId(DRAFT.into()), 1)), "{saves:?}");
@@ -251,20 +253,21 @@ fn shorten_proposes_then_accepts_or_rejects(cx: &mut TestAppContext) {
     e.cx.simulate_keystrokes("enter");
     e.cx.run_until_parked();
     let t = e.text();
-    assert!(
-        t.starts_with("[TK]shorten to fit 1000") && t.ends_with("[=]Short and sweet.[/TK]"),
-        "{t}"
-    );
+    assert_eq!(t, "[TK]impyrt fake-model-1[=]Short and sweet.[/TK]");
     assert_eq!(e.fake.provenance_saves().last().unwrap().1, 1);
     let (_, scopes) = e.tracked().unwrap();
     assert!(scopes[0].is_some());
 }
 
+/// Proofread is disclosed like every other AI helper (HIG plan 04:T7, the
+/// Decisions: "Disclose proofread like every other AI helper"): each fix
+/// it makes is generated text, written as an `impyrt` scope naming the
+/// model, with its provenance.
 #[gpui_kit::test]
-fn proofread_is_applied_without_disclosure(cx: &mut TestAppContext) {
-    let reply = r#"[{"original":"Teh cat","replacement":"The cat","reason":"typo"}]"#;
+fn proofread_fixes_are_disclosed(cx: &mut TestAppContext) {
+    let reply = r#"[{"original":"Teh cat","replacement":"The cat","reason":"typo"},{"original":"teh mat","replacement":"the mat","reason":"typo"}]"#;
     let mut e = setup(cx, Some(FakeProvider::replying(&[reply])));
-    e.open_with("Teh cat sat on the mat.");
+    e.open_with("Teh cat sat on teh mat.");
     // No TK under the caret: ⌘G opens the helper palette.
     e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
     e.cx.run_until_parked();
@@ -278,12 +281,41 @@ fn proofread_is_applied_without_disclosure(cx: &mut TestAppContext) {
     });
     e.cx.simulate_keystrokes("enter");
     e.cx.run_until_parked();
-    assert_eq!(e.text(), "The cat sat on the mat.");
-    assert!(
-        e.fake.provenance_saves().is_empty(),
-        "proofread isn't disclosed"
+    assert_eq!(
+        e.text(),
+        "[TK]impyrt fake-model-1[=]The cat[/TK] sat on [TK]impyrt fake-model-1[=]the mat[/TK]."
     );
-    assert!(e.tracked().is_none());
+    let saves = e.fake.provenance_saves();
+    assert_eq!(saves.last(), Some(&(LocalId(DRAFT.into()), 2)), "{saves:?}");
+    let (keyed, scopes) = e.tracked().expect("tracked");
+    assert_eq!(keyed, e.text());
+    assert!(
+        scopes
+            .iter()
+            .all(|p| p.as_ref().is_some_and(|p| p.model == "fake-model-1")),
+        "{scopes:?}"
+    );
+}
+
+/// A proofread fix inside a scope that's already generated text, or one
+/// that only deletes, adds no scope: there is nothing new to disclose.
+#[gpui_kit::test]
+fn a_proofread_fix_inside_generated_text_adds_no_scope(cx: &mut TestAppContext) {
+    let reply = r#"[{"original":"teh sea","replacement":"the sea","reason":"typo"},{"original":" very very","replacement":" very","reason":"repeated word"}]"#;
+    let mut e = setup(cx, Some(FakeProvider::replying(&[reply])));
+    e.open_with("It is very very calm. [TK]impyrt m[=]Look at teh sea.[/TK]");
+    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.cx.run_until_parked();
+    e.cx.simulate_keystrokes("5"); // Proofread
+    e.wait("suggestions", |v| {
+        matches!(v.ai.overlay, Some(Overlay::Proofread { .. }))
+    });
+    e.cx.simulate_keystrokes("enter");
+    e.cx.run_until_parked();
+    assert_eq!(
+        e.text(),
+        "It is very calm. [TK]impyrt m[=]Look at the sea.[/TK]"
+    );
 }
 
 #[gpui_kit::test]
@@ -309,21 +341,52 @@ fn palette_inserts_a_gap_and_continues(cx: &mut TestAppContext) {
     e.wait_idle();
     let t = e.text();
     assert!(
-        t.starts_with("The harbour was quiet. [TK]continue this thought"),
+        t.starts_with("The harbour was quiet. [TK]impyrt fake-model-1[=]"),
         "{t}"
     );
     assert!(t.ends_with("[=]And then the fog lifted.[/TK]"), "{t}");
     assert_eq!(e.fake.provenance_saves().last().unwrap().1, 1);
 }
 
+/// On a blyg that takes no provenance from a client (contract 7), text
+/// generated here naming only its model is disclosed by its `impyrt` form,
+/// which every such blyg reads: nothing to warn of.
 #[gpui_kit::test]
-fn publishing_undisclosed_generated_text_warns_first(cx: &mut TestAppContext) {
+fn a_model_only_impyrt_scope_publishes_without_a_warning(cx: &mut TestAppContext) {
     let mut e = setup(cx, Some(FakeProvider::replying(&["Out."])));
     e.fake.set_provenance_available(false);
     e.open_with("Hi. [TK]go on[/TK]");
     e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
     e.wait_idle();
-    assert!(e.text().contains("[=]Out.[/TK]"));
+    assert_eq!(e.text(), "Hi. [TK]impyrt fake-model-1[=]Out.[/TK]");
+    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter"));
+    e.cx.run_until_parked();
+    e.view.read_with(e.cx, |v, _| {
+        assert!(v.ai.overlay.is_none());
+        assert!(v.sheet.is::<crate::app::PublishSheet>());
+    });
+}
+
+/// Text generated here naming a source, on a blyg that takes no
+/// provenance from a client and hasn't shown it reads the names (before
+/// studio 0.83 it reads the scope as an ordinary one): publishing it would
+/// lose the disclosure, so Burrow warns first. Once the blyg has shown it
+/// records names, it doesn't.
+#[gpui_kit::test]
+fn publishing_undisclosed_generated_text_warns_first(cx: &mut TestAppContext) {
+    let mut e = setup(cx, Some(FakeProvider::replying(&["Out."])));
+    e.fake.set_provenance_available(false);
+    e.open_with(&format!("Hi. [TK]go on from ![[{RUE_TRUST}]][/TK]"));
+    e.view.update_in(e.cx, |v, _, cx| {
+        v.editor
+            .update(cx, |s, cx| s.set_selected_range(10..10, cx));
+    });
+    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+    e.wait_idle();
+    assert_eq!(
+        e.text(),
+        format!("Hi. [TK]impyrt fake-model-1 ![[{RUE_TRUST}]][=]Out.[/TK]")
+    );
 
     e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter"));
     e.cx.run_until_parked();
@@ -347,6 +410,17 @@ fn publishing_undisclosed_generated_text_warns_first(cx: &mut TestAppContext) {
     e.view.read_with(e.cx, |v, _| {
         assert!(v.ai.overlay.is_none());
         assert!(v.sheet.is::<crate::app::PublishSheet>());
+    });
+
+    // A blyg that records the names: no warning.
+    e.view.update_in(e.cx, |v, window, cx| {
+        v.sheet.close(window, cx);
+    });
+    e.fake.set_names_impyrt_sources(true);
+    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter"));
+    e.cx.run_until_parked();
+    e.view.read_with(e.cx, |v, _| {
+        assert!(v.ai.overlay.is_none(), "disclosed by the blyg");
     });
 }
 
@@ -583,6 +657,11 @@ fn ai_reply_drafts_a_stub_with_a_disclosed_scope(cx: &mut TestAppContext) {
     let text = e.text();
     assert!(text.starts_with(&format!("![[{RUE_TRUST}]]\n\n")), "{text}");
     assert!(text.contains("[=]Trust compounds, too.[/TK]"), "{text}");
+    // The post it answers is the source it names.
+    assert!(
+        text.contains(&format!("[TK]impyrt fake-model-1 ![[{RUE_TRUST}]][=]")),
+        "{text}"
+    );
     assert_eq!(stub.content_md, text);
     assert_eq!(
         e.view

@@ -178,9 +178,13 @@ fn a_linked_page_is_read_fenced_and_recorded(cx: &mut TestAppContext) {
             .read_with(e.cx, |v, _| v.sheet.is::<TkCheckpointSheet>()),
         "every link was read: no checkpoint"
     );
+    // Written in the `impyrt` form (studio 0.83): the model and the page it
+    // read, named in the text for the blyg to record.
     assert_eq!(
         e.text(),
-        format!("Harbour notes. [TK]sum up {url}[=]High water comes at noon.[/TK]")
+        format!(
+            "Harbour notes. [TK]impyrt fake-model-1 [127.0.0.1]({url})[=]High water comes at noon.[/TK]"
+        )
     );
     let asked = e.asked();
     let (system, user) = asked.last().expect("the model was asked");
