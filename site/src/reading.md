@@ -63,14 +63,16 @@ card half on screen for a second is read, and so is a post you open.
 ## The Reader
 
 **The Reader** (⌥⌘2) has three panes, like NetNewsWire: sources on the left
-(All unread, Today, Thumbed, Thumbed down, Threads, Fragments, then
+(All unread, Today, More like this, Less like this, Threads, Fragments, then
 blygger-studio 0.68's tabs: **Feed**, **Agentic feed**, **Saved**,
 **Background** and **Raw**; then **Your blyg**, your **hoppers**, your folders
 and the rest), the posts from that source in the middle, and the post on the
 right.
 
-- **Threads** and **Fragments** list only that kind of post; **Thumbed
-  down** lists the posts you gave a 👎.
+- **More like this** and **Less like this** list the posts you marked so,
+  with 👍 and 👎 on a post (the same signal your blyg's studio calls *more
+  like this* and *less like this*).
+- **Threads** and **Fragments** list only that kind of post.
 - **Feed** is everything you read but Background. It is **pace-layered** by
   default, the order your blyg's home page uses, run over everything you
   read: a new post arrives on top and sinks as others come, more slowly the
@@ -244,7 +246,8 @@ and no Fork here: your own post forks from a pin in ⌘Y (see
 [Replying to, quoting and linking your own posts](writing.md#replying-to-quoting-and-linking-your-own-posts)).
 
 Your posts are **never unread**: they get no dot, never count in All unread
-or any folder's count, and have no 👍 / 👎. Nothing about them is sent as
+or any folder's count, and have no More like this or Less like this (👍 /
+👎). Nothing about them is sent as
 read state. Opening one shows your current version and your pins, and, when
 you have unpublished edits, the text as it's published.
 
@@ -324,9 +327,9 @@ marks everything to read in what you're looking at: the source the list
 shows, or the whole stream. A search narrows it to the matches. It marks
 them at once and says so (*Everything to read in Rue · ⌘Z undoes it*):
 **Edit › Undo Mark All Read** (⌘Z) brings them back, scrolled to and marked
-for a moment. It's also **Mark All Read…** in a subscription's, folder's or
+for a moment. It's also **Mark All Read** in a subscription's, folder's or
 hopper's right-click menu, **Mark All Read in …** in the sources pane's own
-menu, **Blyg › Feeds › Mark All Read…**, and in the command palette (⌃⌘P). **u**
+menu, **Blyg › Feeds › Mark All Read**, and in the command palette (⌃⌘P). **u**
 marks a post unread again.
 
 ![Picking posts in the Reader](screenshots/reader-picks.png)
@@ -565,7 +568,8 @@ makes:
   itself pinned (the pill reads `📌 vN · current`), ⋯ More lists it as
   **Fork this pin**, which forks it.
 - **→ Notes**: adds the post to your [notes](notes-and-browser.md).
-- **Open on web**, and 👍 / 👎. Post › Copy Link copies its address.
+- **Open on web**, and More like this / Less like this (👍 / 👎). Post ›
+  Copy Link copies its address.
 
 ### Read it on the author's site
 

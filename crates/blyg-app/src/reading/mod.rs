@@ -65,7 +65,7 @@ pub(crate) mod pane_fit;
 // --- lineage --- the ⌃⌘J sheet zoomed out to two hops (`−`).
 mod list;
 pub(crate) mod marks;
-pub(crate) mod maths_text; // --- ux 0.28 --- formulas in cards, as text // --- read/unread --- (and Mark All Read…)
+pub(crate) mod maths_text; // --- ux 0.28 --- formulas in cards, as text // --- read/unread --- (and Mark All Read)
 // --- catch up --- the conversation leading to a post, oldest first (⇧C).
 pub(crate) mod catchup;
 mod mentions;
@@ -570,7 +570,7 @@ pub struct State {
     /// Folders whose subscriptions are hidden.
     pub collapsed: HashSet<String>,
     /// Posts opened since the source was picked: they stay listed even when
-    /// they no longer match (read in "All unread", unthumbed in "Thumbed").
+    /// they no longer match (read in "All unread", no longer More like this in "More like this").
     pub sticky: HashSet<Key>,
     /// How many times `reading_changed` ran (a sync burst should be one).
     pub refreshes: u64,

@@ -266,58 +266,13 @@ fn hopper_path(id: &str) -> String {
 }
 
 /// A source as the page names it: `smart:unread`, `sub:{id}`, `hopper:{id}`,
-/// `own`, `mentions`.
+/// `own`, `mentions` (`Source::kept_name`, the native app's own).
 pub fn source_key(s: &Source) -> String {
-    match s {
-        Source::Smart(m) => format!(
-            "smart:{}",
-            match m {
-                Smart::Unread => "unread",
-                Smart::Today => "today",
-                Smart::Thumbed => "thumbed",
-                Smart::All => "all",
-                Smart::Background => "background",
-                Smart::Disliked => "disliked",
-                Smart::Threads => "threads",
-                Smart::Fragments => "fragments",
-                Smart::Shelf => "shelf",     // --- shelf sync ---
-                Smart::Agentic => "agentic", // --- reader order ---
-                Smart::Raw => "raw",         // --- reader order ---
-            }
-        ),
-        Source::Folder(f) => format!("folder:{f}"),
-        Source::Sub(id) => format!("sub:{id}"),
-        Source::Own => "own".into(),
-        Source::Hopper(id) => format!("hopper:{id}"),
-        Source::Trail(id) => format!("trail:{id}"),
-        Source::Mentions => "mentions".into(),
-        // --- private items --- the notebook's source, as the studio spells
-        // it in `?sub=private` (`parity::notebook`).
-        Source::Private => "private".into(),
-    }
+    s.kept_name()
 }
 
 pub fn parse_source(k: &str) -> Option<Source> {
-    let (a, b) = k.split_once(':').unwrap_or((k, ""));
-    Some(match (a, b) {
-        ("smart", "unread") => Source::Smart(Smart::Unread),
-        ("smart", "today") => Source::Smart(Smart::Today),
-        ("smart", "thumbed") => Source::Smart(Smart::Thumbed),
-        ("smart", "all") => Source::Smart(Smart::All),
-        ("smart", "background") => Source::Smart(Smart::Background),
-        ("smart", "disliked") => Source::Smart(Smart::Disliked),
-        ("smart", "threads") => Source::Smart(Smart::Threads),
-        ("smart", "fragments") => Source::Smart(Smart::Fragments),
-        ("smart", "shelf") => Source::Smart(Smart::Shelf), // --- shelf sync ---
-        ("smart", "agentic") => Source::Smart(Smart::Agentic), // --- reader order ---
-        ("smart", "raw") => Source::Smart(Smart::Raw),
-        ("sub", id) if !id.is_empty() => Source::Sub(id.into()),
-        ("hopper", id) if !id.is_empty() => Source::Hopper(id.into()),
-        ("own", _) => Source::Own,
-        ("mentions", _) => Source::Mentions,
-        ("private", _) => Source::Private, // --- private items ---
-        _ => return None,
-    })
+    Source::from_kept_name(k)
 }
 
 /// The held posts (not yours, not Background) that point at `own_origin`,
