@@ -506,6 +506,7 @@ impl MainView {
             .children(self.render_macro_status(cx)) // --- browser macros ---
             .children(self.render_update_notice(cx)) // --- auto-update ---
             .children(self.render_ai_status()) // --- AI ---
+            .children(self.render_ai_unresolved().filter(|_| screen.post)) // --- impyrt sources ---
             // The dot's colour is said in words: the sync text names it, a
             // status a screen reader announces as it changes (HIG 01:A2).
             // Not connected: a button that opens Connect.

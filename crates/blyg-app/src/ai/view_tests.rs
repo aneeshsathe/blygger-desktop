@@ -304,6 +304,10 @@ fn a_proofread_fix_inside_generated_text_adds_no_scope(cx: &mut TestAppContext) 
     let reply = r#"[{"original":"teh sea","replacement":"the sea","reason":"typo"},{"original":" very very","replacement":" very","reason":"repeated word"}]"#;
     let mut e = setup(cx, Some(FakeProvider::replying(&[reply])));
     e.open_with("It is very very calm. [TK]impyrt m[=]Look at teh sea.[/TK]");
+    // The caret before the scope: ⌘G opens the helpers.
+    e.view.update_in(e.cx, |v, _, cx| {
+        v.editor.update(cx, |s, cx| s.set_selected_range(0..0, cx));
+    });
     e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
     e.cx.run_until_parked();
     e.cx.simulate_keystrokes("5"); // Proofread
@@ -413,8 +417,9 @@ fn publishing_undisclosed_generated_text_warns_first(cx: &mut TestAppContext) {
     });
 
     // A blyg that records the names: no warning.
-    e.view.update_in(e.cx, |v, window, cx| {
-        v.sheet.close(window, cx);
+    e.view.update(e.cx, |v, cx| {
+        v.sheet.close();
+        cx.notify();
     });
     e.fake.set_names_impyrt_sources(true);
     e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter"));
@@ -1411,9 +1416,15 @@ fn an_unresolved_source_is_a_quiet_note(cx: &mut TestAppContext) {
     let mut e = setup(cx, None);
     let text = "Fog. [TK]impyrt m ![[0000000000000000000000zzzz]][=]Grey.[/TK]";
     e.open_with(text);
-    assert!(e.view.read_with(e.cx, |v, _| v.render_ai_unresolved().is_none()));
+    assert!(
+        e.view
+            .read_with(e.cx, |v, _| v.render_ai_unresolved().is_none())
+    );
     e.fake
         .set_unresolved_sources(&LocalId(DRAFT.into()), &["0000000000000000000000zzzz"]);
-    assert!(e.view.read_with(e.cx, |v, _| v.render_ai_unresolved().is_some()));
+    assert!(
+        e.view
+            .read_with(e.cx, |v, _| v.render_ai_unresolved().is_some())
+    );
     assert_eq!(e.text(), text, "nothing was changed or refused");
 }

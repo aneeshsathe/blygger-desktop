@@ -9,12 +9,12 @@ changes wait until the studio is updated, and Burrow says so once, with a status
 notice. On a newer contract sync goes on but removes nothing held here ("Contract
 guard" below). `docs/SERVER.md` has the
 details. **Contract vendored**: blygger-studio v0.83.0 (contract 7.10.0),
-so a 7.x blyg syncs and prunes as one Burrow knows. **Features synced to** v0.78.2
-(contract 7.5.0): studio 0.72-0.75's Notebook mode is Burrow 0.30.0
+so a 7.x blyg syncs and prunes as one Burrow knows. **Features synced to** v0.83.0
+(contract 7.10.0; studio 0.81-0.83's video clips, generated text that names its sources and items dated at their first publish since this release, "Video clips" and "Generated text names its sources" below): studio 0.72-0.75's Notebook mode is Burrow 0.30.0
 ("The notebook" below), and its Agentic driver Burrow 0.31.0 ("Who writes the feed"
 below); the web app has both since Burrow 0.31.1, all but Discover (its directory is
 off the blyg's origin). Studio 0.77's Updates page (counts, needs you, stale now) is on
-the desktop and the web app since Burrow 0.32.0 ("Upkeep" below), and studio 0.78's unsubscribe trash, formatting row, image shrinking, TK position warning and Site settings since Burrow 0.33.0 ("The unsubscribe trash" below). Rendering matches v0.80's (`docs/RENDER.md`).
+the desktop and the web app since Burrow 0.32.0 ("Upkeep" below), and studio 0.78's unsubscribe trash, formatting row, image shrinking, TK position warning and Site settings since Burrow 0.33.0 ("The unsubscribe trash" below). Rendering matches v0.83's (`docs/RENDER.md`).
 Protocol: blygger-spec 0.4 r23 (f5817bd, `docs/CONFORMANCE.md`). The floor stays `MIN_STUDIO` (0.49.12): every newer
 feature is asked for only when the blyg's capabilities or answers offer it. Goal: **zero
 friction between a thought and a published post.** The feel target is
@@ -676,7 +676,7 @@ carrying the instruction in a comment to self beside it is Burrow 0.30.0.
 The authoritative contract is upstream blygger-studio's OpenAPI document
 (`openapi.json`, contract 5.0.0 from studio v0.49.12, vendored as
 `crates/blyg-core/tests/fixtures/openapi.json`, and the test mock checks all traffic
-against it). The newest studio's contract (7.7.0, studio v0.80.0) is vendored as
+against it). The newest studio's contract (7.10.0, studio v0.83.0) is vendored as
 `openapi-current.json` beside it, and the e2e checks a real studio's answers against that. Its route guide is `docs/api.md` in https://github.com/blygger/blygger-studio.
 The key points:
 
@@ -916,7 +916,7 @@ The app will be used by **other people** too, so every user signs in to their ow
 
 **Not built:** a direct claude.ai (Pro/Max) subscription login. Anthropic's terms prohibit third-party apps from offering claude.ai login or using subscription limits. The local Claude Code bridge is the supported way to use a Claude subscription.
 
-Disclosure: **always on**. Edited reading items move **to the top**. Helpers in v1: fill a gap (TK), shorten to fit 1000, continue this thought, outline a thread, proofread (not disclosed), reply to a reading item.
+Disclosure: **always on**. Edited reading items move **to the top**. Helpers in v1: fill a gap (TK), shorten to fit 1000, continue this thought, outline a thread, proofread (each accepted fix disclosed, as a scope naming the model), reply to a reading item.
 
 ## Onboarding & tutorial
 
@@ -1236,3 +1236,12 @@ Releases also publish `Blygger-<ver>-macos-universal.zip` (and the version-less
 `Blygger-macos-universal.zip`), holding the same signed bundle in a folder
 named `Blygger.app`, because 0.6.0's updater accepts only that. An install
 updated from 0.6.0 keeps its on-disk name `Blygger.app`.
+
+### Generated text names its sources (studio 0.83)
+
+From contract 7 a blyg takes no provenance from a client, so Burrow writes the text its own AI generates in the `impyrt` form the blyg reads (studio#211, decision #125): `[TK]impyrt <model> ![[id]] [host](https://…)[=]<text>[/TK]`, the model and the sources the text came from (`blyg_core::impyrt::disclose`, called where generated text is written: `ai_write`, a new draft, and `LiveBackend::save_with_provenance`; the head itself is `blyg_render::impyrt_scope`). The provenance array is still sent, so a contract 5 or 6 blyg takes it as before. Every helper is disclosed, proofread too (each accepted fix is a scope naming the model, unless it only deletes or falls inside a scope; HIG plan 04:T7). A reply names the post it answers. Whether the blyg reads names is learned from a save's answer, never from a version (`impyrt::names_read`, meta `impyrt_names_sources`): an answer listing `unresolvedSources`, or recording a source on a naming scope. Before 0.83 a naming scope is an ordinary one, so publishing it warns first, as text with no disclosure did (`Backend::publish_would_hide_generated`); a scope naming only its model is read by every contract 7 blyg and never warns. Names a save couldn't resolve are a quiet note in the status bar, never a refusal (`Backend::unresolved_sources`). An `impyrt` scope can't be regenerated: its instruction is replaced by the names (undo brings it back).
+
+### Video clips (studio 0.81-0.82)
+
+An MP4 or WebM dropped or pasted into the composer uploads loose like an image, with a JPEG of the same name beside it as its poster (`video_clips::poster_beside`), after a check against the blyg's settings: its type by its bytes as the studio sniffs them, clips on, and its size with the poster under `videoClipMb` (`Backend::upload_clip`; refused with the studio's words before anything is sent). Settings › VIDEO CLIPS sets `videoClipMb` and `videoClipsMax` one key at a time and shows `videoClipMbCeiling`; no row on a blyg without them. The desktop reader and preview load no media, so a clip is drawn as a link to it with its poster and the word "Video" (`sanitize::clip_stand_ins`); the web app plays it, keeping only `src`, an http(s) `poster`, digit sizes and forced `controls preload="metadata" playsinline`. The thumbs are "More like this" / "Less like this" (studio 0.81's words, `upkeep::signal_label`).
+

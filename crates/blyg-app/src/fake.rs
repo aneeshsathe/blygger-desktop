@@ -56,6 +56,7 @@ pub mod title_marks_seed;
 mod access_ai;
 mod background;
 mod browse;
+mod clips; // --- video clips --- and impyrt sources (studio 0.81-0.83)
 mod contacts;
 mod discover;
 mod folders;
@@ -227,6 +228,14 @@ struct State {
     syndication: HashMap<LocalId, Vec<blyg_core::syndication::SyndicationEntry>>,
     /// Simulate a Worker without the provenance extension (404).
     prov_unavailable: bool,
+    /// --- impyrt sources --- the sample blyg reads the names in an
+    /// `impyrt` scope (studio 0.83); tests turn it off and on.
+    names_sources: bool,
+    /// --- impyrt sources --- names a save couldn't resolve, by item.
+    unresolved: HashMap<LocalId, Vec<String>>,
+    /// --- video clips --- the sample blyg's clip settings; `None` (the
+    /// default, so the demo scenes stay as they were): a blyg before 0.81.
+    clips: Option<blyg_core::video_clips::ClipSettings>,
     /// The Agentic feed has no edition yet (the feed is offered).
     no_edition: bool,
     /// Reading, subscriptions, mentions, site settings (see `fake/reading_seed.rs`).
@@ -492,6 +501,9 @@ impl FakeBackend {
                 prov: HashMap::new(),
                 prov_saves: Vec::new(),
                 prov_unavailable: false,
+                names_sources: false,
+                unresolved: HashMap::new(),
+                clips: None,
                 no_edition: false,
                 rd,
                 // BLYGGER_FAKE_NO_READ=1: a server without the read extensions.
@@ -741,6 +753,27 @@ impl FakeBackend {
     /// provenance endpoint (or not).
     pub fn set_provenance_available(&self, available: bool) {
         self.lock().prov_unavailable = !available;
+    }
+
+    /// Tests: behave like a blyg that reads the sources an `impyrt` scope
+    /// names (studio 0.83), or one before it.
+    #[cfg(test)]
+    pub fn set_names_impyrt_sources(&self, read: bool) {
+        self.lock().names_sources = read;
+    }
+
+    /// Tests: names the last save of `id` couldn't resolve.
+    #[cfg(test)]
+    pub fn set_unresolved_sources(&self, id: &LocalId, names: &[&str]) {
+        self.lock()
+            .unresolved
+            .insert(id.clone(), names.iter().map(|n| n.to_string()).collect());
+    }
+
+    /// Tests: the clip settings this blyg serves (`None`: none).
+    #[cfg(test)]
+    pub fn set_clip_settings(&self, s: Option<blyg_core::video_clips::ClipSettings>) {
+        self.lock().clips = s;
     }
 
     /// Whether the Agentic feed has an edition (`false`: a blyg whose
@@ -1191,6 +1224,8 @@ fn ext_for(mime: &str) -> &'static str {
         "image/avif" => "avif",
         "image/tiff" => "tiff",
         "image/svg+xml" => "svg",
+        "video/mp4" => "mp4",
+        "video/webm" => "webm",
         _ => "bin",
     }
 }

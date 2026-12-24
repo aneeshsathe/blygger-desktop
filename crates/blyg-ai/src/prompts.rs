@@ -5,8 +5,9 @@
 //! Every generating helper is expressed as a TK scope and goes through the
 //! same system prompt and user-content layout the server uses, so the text
 //! it inserts is `[TK]<instruction>[=]<output>[/TK]` and flows through
-//! disclosure like any other TK. Proofread is the exception: it returns
-//! suggestions, isn't generated prose, and is not disclosed.
+//! disclosure like any other TK. Proofread returns suggestions instead;
+//! each fix the writer accepts is disclosed as generated text too (HIG
+//! plan 04:T7), as a scope naming the model.
 //!
 //! The grammar itself is not parsed here: scopes come from
 //! `blyg_render::parse_scopes`, the one implementation of the studio's
@@ -319,7 +320,7 @@ pub const HELPERS: [Helper; 6] = [
     Helper {
         id: HelperId::Proofread,
         label: "Proofread",
-        disclose: false,
+        disclose: true,
     },
     Helper {
         id: HelperId::Reply,
@@ -644,8 +645,18 @@ pub fn proofread(
     text: &str,
     cancel: &CancelFlag,
 ) -> Result<Vec<Suggestion>> {
+    proofread_by(provider, text, cancel).map(|(s, _)| s)
+}
+
+/// [`proofread`], with the model that answered: proofread fixes are
+/// disclosed as generated text, naming it (HIG plan 04:T7).
+pub fn proofread_by(
+    provider: &dyn Provider,
+    text: &str,
+    cancel: &CancelFlag,
+) -> Result<(Vec<Suggestion>, String)> {
     let r = provider.generate(proofread_prompt(text).request(cancel), &mut |_| {})?;
-    parse_suggestions(text, &r.text)
+    Ok((parse_suggestions(text, &r.text)?, r.model))
 }
 
 /// Apply suggestions (non-overlapping, any order) to `text`.
@@ -901,13 +912,8 @@ mod tests {
     }
 
     #[test]
-    fn proofread_is_not_disclosed() {
-        assert!(!helper(HelperId::Proofread).disclose);
-        assert!(
-            HELPERS
-                .iter()
-                .filter(|h| h.id != HelperId::Proofread)
-                .all(|h| h.disclose)
-        );
+    fn every_helper_is_disclosed() {
+        // Proofread too (HIG plan 04:T7): its fixes are generated text.
+        assert!(HELPERS.iter().all(|h| h.disclose));
     }
 }

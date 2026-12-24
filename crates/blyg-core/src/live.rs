@@ -1280,22 +1280,51 @@ impl Backend for LiveBackend {
         LiveBackend::provenance_available(self)
     }
 
+    /// --- impyrt sources --- Each generated scope is written in the
+    /// `impyrt` form, naming its model and sources, before it's stored
+    /// (`crate::impyrt::disclose`): a blyg on contract 7 takes no
+    /// provenance from a client, and discloses the text by its grammar.
+    /// The provenance is kept with it for a blyg that still takes it.
     fn save_with_provenance(
         &self,
         id: &LocalId,
         content_md: &str,
         scopes: &[Option<ScopeProvenance>],
     ) -> Result<()> {
-        crate::tk::validate(content_md, scopes).map_err(|message| CoreError::Rejected {
+        let reject = |message| CoreError::Rejected {
             status: 400,
             message,
             details: vec![],
-        })?;
+        };
+        // The disclosed text if it holds its provenance (it names what the
+        // provenance names), else the text as given, which must.
+        let disclosed = crate::impyrt::disclose(content_md, scopes);
+        let content_md = if crate::tk::validate(&disclosed, scopes).is_ok() {
+            disclosed
+        } else {
+            crate::tk::validate(content_md, scopes).map_err(reject)?;
+            content_md.to_string()
+        };
         self.e()
             .store
-            .save_inner(id, content_md, Some(scopes), self.e().debounce_ms())?;
+            .save_inner(id, &content_md, Some(scopes), self.e().debounce_ms())?;
         self.wake();
         Ok(())
+    }
+
+    fn names_impyrt_sources(&self) -> bool {
+        self.engine
+            .store
+            .meta(crate::impyrt::NAMES_SOURCES)
+            .is_some()
+    }
+
+    fn unresolved_sources(&self, id: &LocalId) -> Vec<String> {
+        self.engine
+            .store
+            .meta(&format!("{}{}", crate::impyrt::UNRESOLVED, id.0))
+            .and_then(|v| serde_json::from_str(&v).ok())
+            .unwrap_or_default()
     }
 
     fn sync_status(&self) -> SyncStatus {
@@ -2871,6 +2900,55 @@ impl Backend for LiveBackend {
 
     fn quote_refresh_settings(&self) -> Result<Option<crate::quote_refresh::QuoteRefreshSettings>> {
         self.e().track(self.e().api.quote_refresh_settings())
+    }
+
+    fn video_clip_settings(&self) -> Result<Option<crate::video_clips::ClipSettings>> {
+        self.e().track(self.e().api.video_clip_settings())
+    }
+
+    fn save_video_clip_settings(
+        &self,
+        s: &crate::video_clips::ClipSettings,
+    ) -> Result<crate::video_clips::ClipSettings> {
+        self.e().track(self.e().api.put_video_clip_settings(s))
+    }
+
+    /// Checked against the blyg's settings, read now (a clip is rare and
+    /// big; the read is small), then sent loose.
+    fn upload_clip(&self, bytes: Vec<u8>, poster: Option<Vec<u8>>) -> Result<MediaRef> {
+        let refuse = |r: crate::video_clips::Refusal| CoreError::Rejected {
+            status: 400,
+            message: r.message(),
+            details: vec![],
+        };
+        if poster
+            .as_ref()
+            .is_some_and(|p| !crate::video_clips::poster_ok(p))
+        {
+            return Err(CoreError::Rejected {
+                status: 400,
+                message: "a poster is a JPEG of at most 256 KB".into(),
+                details: vec![],
+            });
+        }
+        let settings = self
+            .e()
+            .track(self.e().api.video_clip_settings())?
+            .unwrap_or_default();
+        let mime =
+            crate::video_clips::check(&bytes, poster.as_ref().map_or(0, Vec::len), &settings)
+                .map_err(refuse)?;
+        let m = self.e().track(self.e().api.upload_media_with(
+            &bytes,
+            mime,
+            None,
+            None,
+            poster.as_deref(),
+        ))?;
+        Ok(MediaRef {
+            url: m.url,
+            mime: m.mime,
+        })
     }
 
     fn save_quote_refresh_settings(

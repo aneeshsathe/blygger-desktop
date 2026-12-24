@@ -446,6 +446,11 @@ impl MainView {
                 self.render_housekeeping_settings(cx)
                     .map(|el| row(self.prefs.ui_scale, &p, "HOUSEKEEPING", el)),
             )
+            // --- video clips --- the largest clip, and how many (studio 0.81).
+            .children(
+                self.render_clip_settings(cx)
+                    .map(|el| row(self.prefs.ui_scale, &p, "VIDEO CLIPS", el)),
+            )
             .child(row(
                 self.prefs.ui_scale,
                 &p,

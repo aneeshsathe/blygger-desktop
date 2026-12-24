@@ -258,6 +258,21 @@ fn body_of(html: &str, md: &str) -> Option<Body> {
 }
 
 /// Attached images as the permalink page lists them (after the text).
+/// --- video clips --- `Some` when `url` is a clip (`.mp4`, `.webm`), with
+/// its poster's address when it has one: studio 0.82 stores a clip with a
+/// poster as `….p.mp4` (or `.p.webm`) beside `….p.jpg`.
+fn clip_poster(url: &str) -> Option<Option<String>> {
+    let path = url.split(['?', '#']).next().unwrap_or(url);
+    let lower = path.to_ascii_lowercase();
+    let ext = [".mp4", ".webm"].into_iter().find(|e| lower.ends_with(e))?;
+    let stem = &path[..path.len() - ext.len()];
+    Some(
+        stem.to_ascii_lowercase()
+            .ends_with(".p")
+            .then(|| format!("{stem}.jpg")),
+    )
+}
+
 pub fn attachments_html(media: &[RemoteMedia]) -> String {
     if media.is_empty() {
         return String::new();
@@ -265,11 +280,25 @@ pub fn attachments_html(media: &[RemoteMedia]) -> String {
     let imgs: String = media
         .iter()
         .map(|m| {
-            format!(
-                "<p><img src=\"{}\" alt=\"{}\" loading=\"lazy\"></p>\n",
+            let (url, alt) = (
                 blyg_render::escape_html(&m.url),
-                blyg_render::escape_html(m.alt.as_deref().unwrap_or(""))
-            )
+                blyg_render::escape_html(m.alt.as_deref().unwrap_or("")),
+            );
+            match clip_poster(&m.url) {
+                // --- video clips --- as the studio's `attachmentHtml` draws
+                // one (the sanitizer then makes it the reader's stand-in).
+                Some(poster) => {
+                    let poster = poster
+                        .map(|p| format!(" poster=\"{}\"", blyg_render::escape_html(&p)))
+                        .unwrap_or_default();
+                    let label = if alt.is_empty() { "video".into() } else { alt };
+                    format!(
+                        "<p><video src=\"{url}\"{poster} controls preload=\"metadata\" \
+                         playsinline><a href=\"{url}\">{label}</a></video></p>\n"
+                    )
+                }
+                None => format!("<p><img src=\"{url}\" alt=\"{alt}\" loading=\"lazy\"></p>\n"),
+            }
         })
         .collect();
     format!("<div class=\"blyg-attachments\">\n{imgs}</div>")
@@ -1241,10 +1270,22 @@ mod tests {
             },
         ];
         let html = super::sanitize(&super::attachments_html(&media));
-        assert!(!html.contains("<img src=\"https://blyg.example.com/media/01k2/aaaa.p.mp4"), "{html}");
-        assert!(html.contains("href=\"https://blyg.example.com/media/01k2/aaaa.p.mp4\""), "{html}");
-        assert!(html.contains("<img src=\"https://blyg.example.com/media/01k2/aaaa.p.jpg\""), "{html}");
-        assert!(html.contains("href=\"https://blyg.example.com/media/01k2/bbbb.webm\""), "{html}");
+        assert!(
+            !html.contains("<img src=\"https://blyg.example.com/media/01k2/aaaa.p.mp4"),
+            "{html}"
+        );
+        assert!(
+            html.contains("href=\"https://blyg.example.com/media/01k2/aaaa.p.mp4\""),
+            "{html}"
+        );
+        assert!(
+            html.contains("<img src=\"https://blyg.example.com/media/01k2/aaaa.p.jpg\""),
+            "{html}"
+        );
+        assert!(
+            html.contains("href=\"https://blyg.example.com/media/01k2/bbbb.webm\""),
+            "{html}"
+        );
         assert_eq!(html.matches("Video").count(), 2, "{html}");
     }
 

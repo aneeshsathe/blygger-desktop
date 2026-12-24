@@ -222,7 +222,7 @@ TK. `wrap_tk` strips any TK tokens from the model output first.
 | Continue this thought | `continue_thought(doc, at)` | yes | The scope is inserted at byte offset `at`. |
 | Outline a thread | `outline_thread` | yes | The insert is the new thread's body. |
 | Reply to a reading item | `reply_draft(item)` | yes | The post is passed as source material, labelled with its `remote_id`. |
-| Proofread | `proofread` | **no** (`disclose: false`) | Uses its own prompt and returns `Suggestion {start, end, original, replacement, reason}` as byte offsets into the original text, always on char boundaries. Suggestions that can't be located, change nothing or overlap are dropped. `apply_suggestions` applies them. |
+| Proofread | `proofread` | yes: each accepted fix is a scope naming the model (`generate::disclosed_fixes`; HIG plan 04:T7) | Uses its own prompt and returns `Suggestion {start, end, original, replacement, reason}` as byte offsets into the original text, always on char boundaries. Suggestions that can't be located, change nothing or overlap are dropped. `apply_suggestions` applies them. |
 
 ## Provenance
 
@@ -281,13 +281,18 @@ entirely by hand becomes `null` (`tk::remap`).
 (inserts `[TK][/TK]`), shorten to fit 1000 (also **⇧⌘G**: a side-by-side
 word diff you accept with ⏎ or reject with esc), continue this thought
 (inserted at the caret as a TK), outline a thread (a new thread draft),
-proofread (suggestions applied as a plain edit, **not** disclosed), and reply
+proofread (each accepted fix written as `[TK]impyrt <model>[=]fix[/TK]`, unless it only deletes or falls inside a scope), and reply
 to a reading item (`MainView::ai_reply_to`, a hook for the reading screen).
 
 **Disclosure.** Before publishing an item with app-generated scopes, if the
 server answered 404 to the provenance endpoint
 (`Backend::provenance_available`), the app warns "This will publish without
-AI disclosure"; ⏎ and esc cancel, P publishes anyway.
+AI disclosure"; ⏎ and esc cancel, P publishes anyway. From studio 0.83 the
+text discloses itself: generated scopes are written in the `impyrt` form,
+naming the model and sources (`blyg_core::impyrt::disclose`), so the warning
+comes only for a scope that names sources on a blyg that hasn't shown it
+reads them (`Backend::publish_would_hide_generated`; docs/SPEC.md
+"Generated text names its sources").
 `BLYGGER_FAKE_NO_PROVENANCE=1` simulates such a server in fake mode.
 
 **Errors** are toasts that say what to do: no provider ready (open

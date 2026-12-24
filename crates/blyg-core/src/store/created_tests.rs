@@ -21,11 +21,13 @@ fn wire(status: &str, version: u32, created: &str) -> WireItem {
 #[test]
 fn a_pull_takes_the_blygs_created() {
     let s = Store::open_in_memory().unwrap();
-    s.merge_all(&[wire("draft", 0, "2030-01-01T00:00:00Z")]).unwrap();
+    s.merge_all(&[wire("draft", 0, "2030-01-01T00:00:00Z")])
+        .unwrap();
     let id = s.local_id_for_server("S1").unwrap();
     assert_eq!(s.item(&id).unwrap().created, "2030-01-01T00:00:00Z");
     // Published a week later: the blyg dates it from then.
-    s.merge_all(&[wire("public", 1, "2030-01-08T00:00:00Z")]).unwrap();
+    s.merge_all(&[wire("public", 1, "2030-01-08T00:00:00Z")])
+        .unwrap();
     assert_eq!(s.item(&id).unwrap().created, "2030-01-08T00:00:00Z");
     // A blyg that sends none keeps what's held.
     s.merge_all(&[wire("public", 1, "")]).unwrap();

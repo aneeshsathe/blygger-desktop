@@ -2087,7 +2087,7 @@ impl Burrow {
                     Ok(p) => p,
                     Err(e) => return error(format!("The post didn't read: {e}")),
                 };
-                let html = crate::studio::sanitize::sanitize_at(&p.content_html, &p.origin);
+                let html = crate::studio::sanitize::sanitize_at_playing(&p.content_html, &p.origin);
                 let title = html_title(&html);
                 let followed = p.subscription_id.is_some()
                     || self.rd.subs.iter().any(|s| {

@@ -14,6 +14,15 @@
 //! through (`blyg_render::math`).
 //! Every image gets `referrerpolicy="no-referrer"`.
 //!
+//! --- video clips --- (studio 0.81-0.82) A `<video>` keeps its `src`,
+//! `poster` (http(s) or relative only), and a digits-only `width`/`height`;
+//! it always has `controls`, `preload="metadata"` and `playsinline`, and
+//! never `autoplay`, `loop` or `muted`. No `<source>`, `<track>` or
+//! `<audio>`. The web app plays it ([`sanitize_playing`]); the desktop's
+//! pages load no media (`media-src 'none'`), so [`sanitize`] turns it into
+//! a stand-in that opens the clip: its poster and the word "Video", in a
+//! link (`a.blyg-clip`).
+//!
 //! The page's CSP (`blyg_render::reader_csp`) is the backstop, not the
 //! first line: content never gets a script nonce.
 
@@ -84,11 +93,21 @@ fn builder() -> &'static Builder<'static> {
     B.get_or_init(allowlist)
 }
 
+/// A `src` or `poster` a clip may have: http(s), or relative (made
+/// absolute where a base is known). Never `data:`, `mailto:` or another
+/// scheme.
+fn clip_url(value: &str) -> bool {
+    let v = value.trim_start().to_ascii_lowercase();
+    v.starts_with("https://")
+        || v.starts_with("http://")
+        || !v.split(['/', '?', '#']).next().unwrap_or("").contains(':')
+}
+
 /// The allowlist, as a fresh builder.
 fn allowlist() -> Builder<'static> {
     {
         let mut b = Builder::default();
-        b.add_tags(["iframe"])
+        b.add_tags(["iframe", "video"])
             // Dropped with everything inside them (not just the tags).
             .clean_content_tags(
                 [
@@ -115,6 +134,10 @@ fn allowlist() -> Builder<'static> {
                     "referrerpolicy",
                 ],
             )
+            .add_tag_attributes("video", ["src", "poster", "width", "height"])
+            .set_tag_attribute_value("video", "controls", "")
+            .set_tag_attribute_value("video", "preload", "metadata")
+            .set_tag_attribute_value("video", "playsinline", "")
             .add_tag_attributes("li", ["value"])
             .add_tag_attributes("ol", ["reversed", "type"])
             .set_tag_attribute_value("img", "referrerpolicy", "no-referrer")
@@ -123,12 +146,17 @@ fn allowlist() -> Builder<'static> {
                 let v = value.trim_start().to_ascii_lowercase();
                 match (element, attribute) {
                     ("iframe", "src") => is_youtube_embed(value.trim()).then(|| value.into()),
+                    ("video", "src" | "poster") => clip_url(value).then(|| value.into()),
+                    ("video", "width" | "height") => (!value.is_empty()
+                        && value.len() <= 5
+                        && value.bytes().all(|c| c.is_ascii_digit()))
+                    .then(|| value.into()),
                     // Inline images only; a data: link is a navigation.
                     ("img", "src") if v.starts_with("data:") => v
                         .starts_with("data:image/")
                         .then(|| value.into())
                         .filter(|_| !v.starts_with("data:image/svg")),
-                    (_, "src" | "href" | "cite") if v.starts_with("data:") => None,
+                    (_, "src" | "href" | "cite" | "poster") if v.starts_with("data:") => None,
                     (_, "class") => known_classes(value),
                     _ => Some(Cow::Borrowed(value)),
                 }
@@ -137,17 +165,78 @@ fn allowlist() -> Builder<'static> {
     }
 }
 
-/// Clean `html` for the reading view.
+/// Clean `html` for the reading view, a clip as a stand-in (the desktop).
 pub fn sanitize(html: &str) -> String {
-    clean_with(builder(), html)
+    clean_with(builder(), html, Clips::StandIn)
+}
+
+/// [`sanitize`], a clip as a player (the web app, which compiles this file
+/// too; blyg-app's pages play no media).
+pub fn sanitize_playing(html: &str) -> String {
+    #![allow(dead_code, reason = "the web app's; blyg-app's pages play no media")]
+    clean_with(builder(), html, Clips::Play)
+}
+
+/// What a `<video>` becomes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Clips {
+    Play,
+    StandIn,
 }
 
 /// Clean with `b`. A `math` element never reaches ammonia: each top-level
 /// formula is taken out first and redrawn afterwards from its TeX
 /// annotation, or dropped without one (spec §14, `blyg_render::math`).
-fn clean_with(b: &Builder<'_>, html: &str) -> String {
+fn clean_with(b: &Builder<'_>, html: &str, clips: Clips) -> String {
     let holes = blyg_render::math::hole_math(html);
-    holes.fill(&drop_empty_iframes(&b.clean(holes.html()).to_string()))
+    let clean = drop_empty_iframes(&b.clean(holes.html()).to_string());
+    let clean = match clips {
+        Clips::Play => clean,
+        Clips::StandIn => clip_stand_ins(&clean),
+    };
+    holes.fill(&clean)
+}
+
+/// The value of attribute `name` in the open tag `tag`, as ammonia writes
+/// it (double-quoted, entities kept as written).
+fn attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+    let key = format!(" {name}=\"");
+    let at = tag.find(&key)? + key.len();
+    let len = tag[at..].find('"')?;
+    Some(&tag[at..at + len])
+}
+
+/// Each `<video>` of ammonia's output as a link to the clip: its poster
+/// (if any) and the word "Video". One without a `src` keeps only what it
+/// held (its fallback). Values are passed on as ammonia escaped them.
+pub fn clip_stand_ins(html: &str) -> String {
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some(at) = rest.find("<video") {
+        out.push_str(&rest[..at]);
+        let tail = &rest[at..];
+        let open_end = tail.find('>').map_or(tail.len(), |i| i + 1);
+        let close_at = tail.find("</video>").unwrap_or(tail.len());
+        let close_end = (close_at + "</video>".len()).min(tail.len());
+        let open = &tail[..open_end];
+        match attr(open, "src") {
+            Some(src) => {
+                out.push_str("<a class=\"blyg-clip\" href=\"");
+                out.push_str(src);
+                out.push_str("\" rel=\"noopener noreferrer\">");
+                if let Some(poster) = attr(open, "poster") {
+                    out.push_str("<img src=\"");
+                    out.push_str(poster);
+                    out.push_str("\" alt=\"\" referrerpolicy=\"no-referrer\"><br>");
+                }
+                out.push_str("<span>▶ Video</span></a>");
+            }
+            None => out.push_str(&tail[open_end..close_at.max(open_end)]),
+        }
+        rest = &tail[close_end.max(open_end)..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// [`sanitize`], with relative `src`/`href` made absolute against `base`
@@ -155,6 +244,10 @@ fn clean_with(b: &Builder<'_>, html: &str) -> String {
 /// whose `<base>` is another blyg: a quoted post, say. Versions published
 /// before studio 0.11 carry relative media paths (`/blyg/media/x.png`).
 pub fn sanitize_at(html: &str, base: &str) -> String {
+    clean_at(html, base, Clips::StandIn)
+}
+
+fn clean_at(html: &str, base: &str, clips: Clips) -> String {
     let base = if base.ends_with('/') {
         base.to_string()
     } else {
@@ -164,10 +257,16 @@ pub fn sanitize_at(html: &str, base: &str) -> String {
         Ok(u) if matches!(u.scheme(), "http" | "https") => {
             let mut b = allowlist();
             b.url_relative(UrlRelative::RewriteWithBase(u));
-            clean_with(&b, html)
+            clean_with(&b, html, clips)
         }
-        _ => sanitize(html),
+        _ => clean_with(builder(), html, clips),
     }
+}
+
+/// [`sanitize_at`], a clip as a player (the web app).
+pub fn sanitize_at_playing(html: &str, base: &str) -> String {
+    #![allow(dead_code, reason = "the web app's; blyg-app's pages play no media")]
+    clean_at(html, base, Clips::Play)
 }
 
 /// An `<iframe>` whose `src` the filter refused would be an empty frame:
@@ -592,7 +691,9 @@ mod tests {
         let out = sanitize(CLIP);
         assert!(!out.contains("<video"), "{out}");
         assert!(
-            out.contains("<a class=\"blyg-clip\" href=\"https://blyg.example.com/media/01k2/aaaa.p.mp4\""),
+            out.contains(
+                "<a class=\"blyg-clip\" href=\"https://blyg.example.com/media/01k2/aaaa.p.mp4\""
+            ),
             "{out}"
         );
         assert!(
@@ -607,7 +708,10 @@ mod tests {
              <a href=\"https://blyg.example.com/media/01k2/bbbb.webm\">video</a></video>",
         );
         assert!(!bare.contains("<img"), "{bare}");
-        assert!(bare.contains("href=\"https://blyg.example.com/media/01k2/bbbb.webm\""), "{bare}");
+        assert!(
+            bare.contains("href=\"https://blyg.example.com/media/01k2/bbbb.webm\""),
+            "{bare}"
+        );
         assert!(bare.contains("Video"), "{bare}");
     }
 
@@ -629,28 +733,50 @@ mod tests {
             assert!(!out.contains(gone), "{gone}: {out}");
         }
         // A clip gets controls and loads only its metadata, whatever it said.
-        let forced = sanitize_playing("<video src=\"https://blyg.example.com/m.mp4\" preload=\"auto\"></video>");
-        assert!(forced.contains("controls") && forced.contains("preload=\"metadata\""), "{forced}");
+        let forced = sanitize_playing(
+            "<video src=\"https://blyg.example.com/m.mp4\" preload=\"auto\"></video>",
+        );
+        assert!(
+            forced.contains("controls") && forced.contains("preload=\"metadata\""),
+            "{forced}"
+        );
         // Odd URLs go.
         for bad in [
             "<video src=\"javascript:alert(1)\" poster=\"data:image/png;base64,AAAA\"></video>",
             "<video src=\"data:video/mp4;base64,AAAA\"></video>",
         ] {
             let out = sanitize_playing(bad);
-            assert!(!out.contains("src=") && !out.contains("poster="), "{bad} → {out}");
+            assert!(
+                !out.contains("src=") && !out.contains("poster="),
+                "{bad} → {out}"
+            );
         }
         // No other way in for media.
-        let out = sanitize_playing("<audio src=\"https://x.example.com/a.mp3\"></audio><video><source src=\"https://x.example.com/a.mp4\"><track src=\"https://x.example.com/a.vtt\"></video>");
-        assert!(!out.contains("<audio") && !out.contains("<source") && !out.contains("<track"), "{out}");
+        let out = sanitize_playing(
+            "<audio src=\"https://x.example.com/a.mp3\"></audio><video><source src=\"https://x.example.com/a.mp4\"><track src=\"https://x.example.com/a.vtt\"></video>",
+        );
+        assert!(
+            !out.contains("<audio") && !out.contains("<source") && !out.contains("<track"),
+            "{out}"
+        );
     }
 
     #[test]
     fn a_clips_relative_addresses_are_made_absolute() {
         let html = "<video src=\"/media/01k2/aaaa.p.mp4\" poster=\"/media/01k2/aaaa.p.jpg\" controls></video>";
         let out = sanitize_at_playing(html, "https://blyg.example.com");
-        assert!(out.contains("src=\"https://blyg.example.com/media/01k2/aaaa.p.mp4\""), "{out}");
-        assert!(out.contains("poster=\"https://blyg.example.com/media/01k2/aaaa.p.jpg\""), "{out}");
+        assert!(
+            out.contains("src=\"https://blyg.example.com/media/01k2/aaaa.p.mp4\""),
+            "{out}"
+        );
+        assert!(
+            out.contains("poster=\"https://blyg.example.com/media/01k2/aaaa.p.jpg\""),
+            "{out}"
+        );
         let desk = sanitize_at(html, "https://blyg.example.com");
-        assert!(desk.contains("href=\"https://blyg.example.com/media/01k2/aaaa.p.mp4\""), "{desk}");
+        assert!(
+            desk.contains("href=\"https://blyg.example.com/media/01k2/aaaa.p.mp4\""),
+            "{desk}"
+        );
     }
 }

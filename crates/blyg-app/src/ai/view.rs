@@ -84,6 +84,8 @@ enum Overlay {
         item: LocalId,
         text: String,
         suggestions: Vec<Suggestion>,
+        /// The model that made them, named in each fix's scope.
+        model: String,
         focus: FocusHandle,
     },
     PublishWarning {
@@ -160,6 +162,7 @@ enum Done {
         item: LocalId,
         text: String,
         suggestions: Vec<Suggestion>,
+        model: String,
     },
 }
 
@@ -322,6 +325,26 @@ impl MainView {
                     job.verb,
                     job.provider.config_name()
                 ))
+                .into_any_element(),
+        )
+    }
+
+    /// --- impyrt sources --- The status bar's quiet note when the open
+    /// post's last save named sources in generated text that the blyg
+    /// couldn't resolve (studio 0.83's `unresolvedSources`). Only a note:
+    /// the text was saved, and the names are left for the writer to fix.
+    pub(super) fn render_ai_unresolved(&self) -> Option<AnyElement> {
+        if self.ai.job.is_some() {
+            return None;
+        }
+        let id = &self.current.as_ref()?.local_id;
+        let note = blyg_core::impyrt::unresolved_note(&self.backend.unresolved_sources(id))?;
+        Some(
+            div()
+                .id("ai-unresolved")
+                .min_w_0()
+                .text_color(self.palette.muted)
+                .child(note)
                 .into_any_element(),
         )
     }
@@ -807,11 +830,12 @@ impl MainView {
                 picked,
                 "proofreading",
                 move |p, cancel| {
-                    let suggestions = prompts::proofread(p, &text, cancel)?;
+                    let (suggestions, model) = prompts::proofread_by(p, &text, cancel)?;
                     Ok(Done::Proofread {
                         item: id,
                         text,
                         suggestions,
+                        model,
                     })
                 },
                 window,
@@ -846,6 +870,21 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Written in the `impyrt` form, naming its model and sources (studio
+        // 0.83): the text carries its own disclosure on a blyg that takes no
+        // provenance from a client. A caret after the rewritten head moves
+        // with it.
+        let disclosed = blyg_core::impyrt::disclose(&new, &scopes);
+        let caret = caret.map(|c| {
+            let at = c as isize + disclosed.len() as isize - new.len() as isize;
+            let at = usize::try_from(at.max(0)).unwrap_or(0).min(disclosed.len());
+            if disclosed.is_char_boundary(at) {
+                at
+            } else {
+                disclosed.len()
+            }
+        });
+        let new = disclosed;
         if self.current.as_ref().is_some_and(|c| &c.local_id == id) {
             self.ai.pending = Some((new.clone(), scopes));
             self.splice_editor(old, &new, caret, window, cx);
@@ -1038,11 +1077,23 @@ impl MainView {
                     return changed(cx, self);
                 };
                 let tracked = self.backend.tracked_tk_provenance(&item);
-                let Some(scopes) =
+                let Some(mut scopes) =
                     generate::provenance_with(tracked, &new, index, prov(&out.model, vec![]))
                 else {
                     return changed(cx, self);
                 };
+                // The post it answers is its source: named in the `impyrt`
+                // head `ai_write` gives it, which is what lets it be cited.
+                if let Some(Some(p)) = scopes.get_mut(index)
+                    && let Some(r) = self.backend.item(&item).and_then(|i| i.stub_of)
+                {
+                    p.sources = vec![blyg_core::ProvenanceSource {
+                        id: r.id,
+                        version: Some(r.version),
+                        origin: Some(r.origin),
+                        ..Default::default()
+                    }];
+                }
                 let end = new.len();
                 self.ai_write(&item, &old, new, scopes, Some(end), window, cx);
                 self.show_toast(
@@ -1055,6 +1106,7 @@ impl MainView {
                 item,
                 text,
                 suggestions,
+                model,
             } => {
                 if suggestions.is_empty() {
                     self.show_toast("No typos or grammar slips found", None, cx);
@@ -1066,6 +1118,7 @@ impl MainView {
                     item,
                     text,
                     suggestions,
+                    model,
                     focus,
                 });
             }
@@ -1084,8 +1137,9 @@ impl MainView {
         let saved = self.backend.create_draft(kind, "").and_then(|id| {
             let scopes = generate::provenance_with(None, &out.insert, 0, prov(&out.model, vec![]))
                 .unwrap_or_default();
+            let text = blyg_core::impyrt::disclose(&out.insert, &scopes);
             self.backend
-                .save_with_provenance(&id, &out.insert, &scopes)
+                .save_with_provenance(&id, &text, &scopes)
                 .map(|()| id)
         });
         match saved {
@@ -1322,6 +1376,7 @@ impl MainView {
             item,
             text,
             suggestions,
+            model,
             ..
         }) = self.ai.overlay.take()
         else {
@@ -1332,18 +1387,20 @@ impl MainView {
             self.show_toast("The post changed since; proofread it again", None, cx);
             return;
         };
-        // Not generated prose: a plain edit, no provenance.
-        let new = prompts::apply_suggestions(&old, &suggestions);
-        if self.current.as_ref().is_some_and(|c| c.local_id == item) {
-            self.splice_editor(&old, &new, None, window, cx);
-        } else if let Err(e) = self.backend.save(&item, &new) {
-            self.show_toast(format!("Couldn't save: {e}"), None, cx);
+        // Disclosed like every other helper (HIG plan 04:T7): each fix is a
+        // generated span, written as a scope naming the model.
+        let tracked = self.backend.tracked_tk_provenance(&item);
+        let Some((new, scopes)) =
+            generate::disclosed_fixes(tracked, &old, &suggestions, prov(&model, vec![]))
+        else {
+            self.show_toast("The post changed since; proofread it again", None, cx);
             return;
-        }
+        };
+        self.ai_write(&item, &old, new, scopes, None, window, cx);
         let n = suggestions.len();
         self.show_toast(
             format!("{n} fix{} applied", if n == 1 { "" } else { "es" }),
-            None,
+            Some("Disclosed as generated when published".into()),
             cx,
         );
     }
@@ -1795,9 +1852,7 @@ impl MainView {
                                 .mt(px(6.))
                                 .ui_text(TextSize::Label)
                                 .text_color(p.muted)
-                                .child(
-                                    "Proofreading isn't generated prose, so it isn't disclosed.",
-                                ),
+                                .child("Each fix is disclosed as generated text when published."),
                         )
                         .child(keys(p, &[("⏎", "apply all"), ("esc", "ignore")]))
                         .into_any_element(),

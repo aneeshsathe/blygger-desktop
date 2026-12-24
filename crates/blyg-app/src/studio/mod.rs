@@ -607,7 +607,17 @@ pub fn render_doc(backend: &dyn Backend, item: Option<&Item>, md: &str) -> Rende
     let kind = render_kind(item.map_or(blyg_core::Kind::Fragment, |i| i.kind));
     let mut out = blyg_render::render_preview(md, kind, &resolver, &opts);
     with_local_images(backend, md, &mut out);
+    with_clip_stand_ins(&mut out);
     out
+}
+
+/// --- video clips --- The preview loads no media (`media-src 'none'`):
+/// each clip is drawn as the reader draws one, a link to it with its
+/// poster and the word "Video" (`sanitize::clip_stand_ins`).
+fn with_clip_stand_ins(out: &mut Rendered) {
+    if out.html.contains("<video") {
+        out.html = sanitize::clip_stand_ins(&out.html);
+    }
 }
 
 /// The blyg's own draft media is private (studio 0.28) and the WebView
@@ -909,6 +919,7 @@ impl MainView {
                     let (resolver, opts) = prepare_lazy(&backend, item.as_ref(), &md);
                     let mut out = blyg_render::render_preview(&md, key.kind, &resolver, &opts);
                     with_local_images(&*backend, &md, &mut out);
+                    with_clip_stand_ins(&mut out);
                     if live {
                         with_own_media(&backend, &mut out);
                     }
@@ -1233,7 +1244,8 @@ mod tests {
         );
         assert!(!out.html.contains("<video"), "{}", out.html);
         assert!(
-            out.html.contains("href=\"https://blyg.example.com/media/01k2/aaaa.mp4\""),
+            out.html
+                .contains("href=\"https://blyg.example.com/media/01k2/aaaa.mp4\""),
             "{}",
             out.html
         );

@@ -1799,7 +1799,8 @@ fn merge_one(
         "UPDATE items SET status = ?2, version = ?3, permalink = COALESCE(?4, permalink), stub_of = ?5, forked_from = ?6, \
          show_responses = ?7, server_kind = ?8, base_updated = ?9, updated = ?10, \
          responses_mode = COALESCE(?11, responses_mode), highlight = ?12, \
-         highlight_mode = COALESCE(?13, highlight_mode) WHERE local_id = ?1",
+         highlight_mode = COALESCE(?13, highlight_mode), \
+         created = CASE WHEN ?14 <> '' THEN ?14 ELSE created END WHERE local_id = ?1",
         params![
             id.0,
             w.status,
@@ -1814,6 +1815,8 @@ fn merge_one(
             w.responses_mode().map(ResponsesMode::as_str),
             w.highlights(),
             w.highlight.map(ResponsesMode::as_str),
+            // The blyg's date (studio 0.82.3 sets it at the first publish).
+            w.created,
         ],
     )?;
     // --- private items --- the blyg's mark on a generated scope, which bars
@@ -1821,6 +1824,7 @@ fn merge_one(
     private::follow_taint_tx(tx, id, w)?;
     let meta_changed = row.served_status != w.status
         || it.version != w.version
+        || (!w.created.is_empty() && it.created != w.created)
         || (w.permalink.is_some() && it.permalink != w.permalink)
         || it.show_responses != w.shows_responses()
         || w.responses_mode()
@@ -1934,9 +1938,9 @@ mod loose_tests; // --- loose ends ---
 mod fts_tests; // text-index upkeep
 
 #[cfg(test)]
-mod newer_tests;
+mod created_tests;
 #[cfg(test)]
-mod created_tests; // an item is dated from its first publish (studio 0.82.3)
+mod newer_tests; // an item is dated from its first publish (studio 0.82.3)
 
 #[cfg(test)]
 mod private_tests;

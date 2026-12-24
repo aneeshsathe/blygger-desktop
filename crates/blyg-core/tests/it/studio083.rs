@@ -174,7 +174,10 @@ fn clip_settings_are_written_partially() {
     assert_eq!(read.mb, Some(7));
     assert_eq!(read.max, Some(100));
     assert_eq!(read.ceiling, Some(49));
-    assert_eq!(ClipSettings::from_settings(&json!({ "title": "old" })), None);
+    assert_eq!(
+        ClipSettings::from_settings(&json!({ "title": "old" })),
+        None
+    );
     let write = ClipSettings {
         mb: Some(20),
         ..Default::default()

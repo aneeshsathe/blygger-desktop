@@ -174,7 +174,8 @@ no model and no sources attached. Burrow asks your blyg once a session, and
 when that's the answer it tells you while you're still writing rather than
 waiting for the publish sheet, so the choice isn't sprung on you after a whole
 post. The warning before publishing stays as a backstop, with Cancel the
-default. Proofreading isn't generated prose and isn't disclosed.
+default. Proofreading's fixes are disclosed too: each one you accept is
+written as generated text naming the model.
 
 If generated text in a thread holds a quote (`![[id]]` on its own line) that
 the gap's instruction didn't ask for, the publish sheet warns you: publishing

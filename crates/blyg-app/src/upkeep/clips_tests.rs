@@ -5,7 +5,7 @@
 use blyg_core::Backend;
 use blyg_core::video_clips::ClipSettings;
 
-use crate::trails_tests::setup;
+use crate::app::trails_tests::setup;
 
 fn open_settings(cx: &mut gpui_kit::VisualTestContext) {
     cx.dispatch_action(crate::app::OpenSettings);
@@ -25,10 +25,15 @@ fn clip_settings_are_saved_one_key_at_a_time(cx: &mut gpui_kit::TestAppContext) 
         ceiling: Some(20),
     }));
     open_settings(cx);
-    assert!(cx.debug_bounds("clips-mb-7").is_some(), "the size row is drawn");
+    assert!(
+        cx.debug_bounds("clips-mb-7").is_some(),
+        "the size row is drawn"
+    );
     // Over the blyg's ceiling: not offered.
     assert!(cx.debug_bounds("clips-mb-49").is_none());
-    assert!(view.read_with(cx, |v, _| v.render_clip_note().is_some_and(|n| n.contains("20 MB"))));
+    assert!(view.read_with(cx, |v, _| {
+        v.render_clip_note().is_some_and(|n| n.contains("20 MB"))
+    }));
     view.update(cx, |v, cx| v.clips_choose_mb(15, cx));
     crate::test_wait::settle(cx);
     assert_eq!(

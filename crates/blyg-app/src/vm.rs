@@ -1340,6 +1340,8 @@ pub fn mime_for_path(path: &std::path::Path) -> Option<&'static str> {
         "webp" => "image/webp",
         "heic" => "image/heic",
         "avif" => "image/avif",
+        // --- video clips --- (studio 0.81)
+        "mp4" | "webm" => return blyg_core::video_clips::mime_for_ext(&ext),
         _ => return None,
     })
 }

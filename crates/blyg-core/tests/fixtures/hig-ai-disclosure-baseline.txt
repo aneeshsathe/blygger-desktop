@@ -13,7 +13,6 @@
 # function not listed fails; so does a line whose function no longer
 # writes without provenance.
 
-undisclosed blyg-app/src/ai/view.rs ai_accept_proofread splice_editor=1,save=1 | proofread's fixes are applied as a plain edit (splice_editor, Backend::save), so a published post never says AI touched it; 04:T7 writes them with provenance
 
 not-ai-text blyg-app/src/ai/view.rs ai_run splice_editor=1 | ⌘G's "Fill a gap here" inserts an empty [TK][/TK] at the caret; the generated text comes later through ai_done → ai_write
 not-ai-text blyg-app/src/ai/view.rs ai_reply_to create_stub=1 | creates the reply's stub (the quote of the post being answered); the drafted reply comes later through Done::Reply → ai_write

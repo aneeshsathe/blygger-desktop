@@ -26,16 +26,17 @@ impl Tab {
 
     pub fn label(self) -> &'static str {
         match self {
-            Tab::Liked => "👍 Liked",
-            Tab::Disliked => "👎 Disliked",
+            // Studio 0.81's words (`blyg_core::upkeep::signal_label`).
+            Tab::Liked => "👍 More like this",
+            Tab::Disliked => "👎 Less like this",
             Tab::Activity => "Activity",
         }
     }
 
     fn empty(self) -> &'static str {
         match self {
-            Tab::Liked => "Nothing liked yet. Use 👍 on a post in Reading.",
-            Tab::Disliked => "Nothing disliked yet. Use 👎 on a post in Reading.",
+            Tab::Liked => "Nothing marked more like this yet. Use 👍 on a post in Reading.",
+            Tab::Disliked => "Nothing marked less like this yet. Use 👎 on a post in Reading.",
             Tab::Activity => "No activity yet.",
         }
     }

@@ -72,9 +72,8 @@ pub(super) fn generated_text_names_its_sources() {
     let b = manual(dir.path());
     let t = tag("impyrt");
     let (_, src) = published(&b, Kind::Fragment, &format!("{t} a source"), None);
-    let text = format!(
-        "{t}\n\n[TK]sum up ![[{src}]][=]A short summary.[/TK]\n\nA hand-written tail."
-    );
+    let text =
+        format!("{t}\n\n[TK]sum up ![[{src}]][=]A short summary.[/TK]\n\nA hand-written tail.");
     let id = b.create_draft(Kind::Fragment, &t).unwrap();
     // A wrong-length array is refused locally, before anything is queued.
     assert!(matches!(
@@ -103,12 +102,17 @@ pub(super) fn generated_text_names_its_sources() {
     );
 
     // A scope typed by hand in front of it: the record stays with its scope.
-    let text2 = format!("{t}\n\n[TK]note to self[=]typed by hand[/TK]\n\n{generated}\n\nA hand-written tail.");
+    let text2 = format!(
+        "{t}\n\n[TK]note to self[=]typed by hand[/TK]\n\n{generated}\n\nA hand-written tail."
+    );
     b.save(&id, &text2).unwrap();
     b.sync_now().unwrap();
     let p = server_provenance(&sid);
     assert_eq!(p.as_array().map(Vec::len), Some(2), "{p}");
-    assert!(p[0].is_null(), "the hand-written scope isn't disclosed: {p}");
+    assert!(
+        p[0].is_null(),
+        "the hand-written scope isn't disclosed: {p}"
+    );
     assert_eq!(p[1]["sources"][0]["id"], src.as_str(), "{p}");
 
     b.publish(&id, None).unwrap();
@@ -146,7 +150,11 @@ fn a_name_that_resolves_to_nothing_is_a_note_not_a_refusal() {
     let id = b.create_draft(Kind::Fragment, &text).unwrap();
     b.sync_now().unwrap();
     let sid = sid_of(&b, &id);
-    assert_eq!(server_item(&sid)["contentMd"], text.as_str(), "saved as written");
+    assert_eq!(
+        server_item(&sid)["contentMd"],
+        text.as_str(),
+        "saved as written"
+    );
     assert_eq!(b.unresolved_sources(&id), vec![NOBODY.to_string()]);
     let p = server_provenance(&sid);
     let sources = p[0]["sources"].as_array().expect("recorded").clone();
@@ -219,7 +227,11 @@ fn clip_settings_read_and_write_partially() {
     let e = e2e();
     let raw = conforms("GET", &e.url, "/api/settings");
     assert_eq!(raw["videoClipMb"].as_u64(), was.mb.map(u64::from), "{raw}");
-    assert_eq!(raw["videoClipsMax"].as_u64(), was.max.map(u64::from), "{raw}");
+    assert_eq!(
+        raw["videoClipsMax"].as_u64(),
+        was.max.map(u64::from),
+        "{raw}"
+    );
     assert_eq!(
         raw["videoClipMbCeiling"].as_u64(),
         was.ceiling.map(u64::from),
@@ -251,7 +263,10 @@ fn clip_settings_read_and_write_partially() {
         ceiling: Some(ceiling),
         ..Default::default()
     };
-    assert!(b.save_video_clip_settings(&over).is_err(), "nothing to send");
+    assert!(
+        b.save_video_clip_settings(&over).is_err(),
+        "nothing to send"
+    );
     b.save_video_clip_settings(&ClipSettings {
         mb: was.mb,
         max: was.max,
@@ -270,8 +285,7 @@ fn tiny_mp4(t: &str) -> Vec<u8> {
 
 /// A tiny JPEG: SOI, then an APP0 marker.
 const JPEG: &[u8] = &[
-    0xff, 0xd8, 0xff, 0xe0, 0, 16, b'J', b'F', b'I', b'F', 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff,
-    0xd9,
+    0xff, 0xd8, 0xff, 0xe0, 0, 16, b'J', b'F', b'I', b'F', 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9,
 ];
 
 /// A clip uploads like an image, with its poster (studio 0.81-0.82):
@@ -294,6 +308,7 @@ fn a_clip_uploads_with_its_poster() {
         return;
     }
     let t = tag("clip");
+    // `POST /api/media` with the clip as "file" and its "poster" part.
     let m = b
         .upload_clip(tiny_mp4(&t), Some(JPEG.to_vec()))
         .expect("the clip goes up");
@@ -354,7 +369,11 @@ fn a_post_is_dated_from_its_first_publish() {
     // Both are the studio's own `…Z` times, so they compare as text.
     assert!(created > started, "{created} after {started}");
     b.sync_now().unwrap();
-    assert_eq!(b.item(&id).unwrap().created, created, "held as the blyg dates it");
+    assert_eq!(
+        b.item(&id).unwrap().created,
+        created,
+        "held as the blyg dates it"
+    );
     // A second version keeps the date.
     b.save(&id, &format!("{t} revised")).unwrap();
     b.sync_now().unwrap();

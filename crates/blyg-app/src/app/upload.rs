@@ -1,6 +1,9 @@
 //! Pasting into the editor: a web address over selected text becomes a
 //! link, and images (pasted or dropped) upload to the blyg's media, shrunk
-//! first when they're big (`image_fit`, studio 0.78).
+//! first when they're big (`image_fit`, studio 0.78). --- video clips ---
+//! An MP4 or WebM file goes up as it is, with the JPEG of the same name
+//! beside it as its poster, checked against the blyg's clip settings first
+//! (`Backend::upload_clip`; studio 0.81-0.82).
 
 use super::*;
 
@@ -66,6 +69,10 @@ impl MainView {
                 continue;
             };
             match std::fs::read(&p) {
+                Ok(bytes) if mime.starts_with("video/") => {
+                    let poster = blyg_core::video_clips::poster_beside(&p);
+                    self.upload_ready(bytes, mime.to_string(), Some(poster), window, cx)
+                }
                 Ok(bytes) => self.start_upload(bytes, mime.to_string(), window, cx),
                 Err(e) => self.show_toast(format!("Couldn't read {}: {e}", p.display()), None, cx),
             }
@@ -89,15 +96,20 @@ impl MainView {
         let fitted = cx.background_spawn(async move { crate::image_fit::fit(bytes, &mime) });
         cx.spawn_in(window, async move |this, cx| {
             let (bytes, mime) = fitted.await;
-            let _ = this.update_in(cx, |v, window, cx| v.upload_fitted(bytes, mime, window, cx));
+            let _ = this.update_in(cx, |v, window, cx| {
+                v.upload_ready(bytes, mime, None, window, cx)
+            });
         })
         .detach();
     }
 
-    fn upload_fitted(
+    /// Upload `bytes` loose and put it at the caret. `clip` is a video
+    /// clip's poster (`Some(None)`: a clip without one), `None` an image.
+    fn upload_ready(
         &mut self,
         bytes: Vec<u8>,
         mime: String,
+        clip: Option<Option<Vec<u8>>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -106,7 +118,21 @@ impl MainView {
             return;
         };
         // --- follow-ups --- a scratch note keeps its images on this Mac.
-        if self.scratch_keep_image(&bytes, &mime, window, cx) {
+        if clip.is_none() && self.scratch_keep_image(&bytes, &mime, window, cx) {
+            return;
+        }
+        // A scratch note lives on this Mac only; a clip goes to the blyg.
+        if clip.is_some()
+            && self
+                .current
+                .as_ref()
+                .is_some_and(|c| c.status == blyg_core::Status::Scratch)
+        {
+            self.show_toast(
+                "A scratch note keeps no clips",
+                Some("Make it a draft first, then add the clip".into()),
+                cx,
+            );
             return;
         }
         // Insert the placeholder at the caret, as an undoable edit.
@@ -121,8 +147,12 @@ impl MainView {
         // Uploaded *unattached*: the Worker appends every attachment to the
         // public page, so an attached image that's also inline would show
         // twice. Inline, it shows once, where it was pasted.
+        let is_clip = clip.is_some();
         let task = cx.background_spawn(async move {
-            let r = backend.upload_media(bytes.clone(), &mime, None, None);
+            let r = match clip {
+                Some(poster) => backend.upload_clip(bytes, poster),
+                None => backend.upload_media(bytes, &mime, None, None),
+            };
             // The text gets the absolute URL: the Worker renders a relative
             // `media/…` page-relative, which breaks under /f/<id>/.
             r.map(|m| {
@@ -151,7 +181,7 @@ impl MainView {
                 let alt_for = result
                     .as_ref()
                     .ok()
-                    .filter(|_| replaced.is_some() && editing_same)
+                    .filter(|_| replaced.is_some() && editing_same && !is_clip)
                     .map(|(_, inline)| inline.clone());
                 // The placeholder was deleted before the upload finished:
                 // nothing refers to the file, so remove it again.
@@ -174,7 +204,8 @@ impl MainView {
                 match result {
                     Ok((m, _)) => {
                         let ext = m.url.rsplit('.').next().unwrap_or("");
-                        v.show_toast(format!("Image uploaded ({size_kb} KB {ext})"), None, cx)
+                        let what = if is_clip { "Clip" } else { "Image" };
+                        v.show_toast(format!("{what} uploaded ({size_kb} KB {ext})"), None, cx)
                     }
                     Err(e) => v.show_toast(format!("Upload failed: {e}"), None, cx),
                 }
