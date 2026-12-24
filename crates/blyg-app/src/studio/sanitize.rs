@@ -577,4 +577,80 @@ mod tests {
         }
         out
     }
+
+    // --- video clips --- (studio 0.81-0.82)
+
+    const CLIP: &str = "<p><video src=\"https://blyg.example.com/media/01k2/aaaa.p.mp4\" \
+         poster=\"https://blyg.example.com/media/01k2/aaaa.p.jpg\" controls preload=\"metadata\" \
+         playsinline autoplay loop muted onplay=\"alert(1)\" width=\"640\" height=\"100%\">\
+         <a href=\"https://blyg.example.com/media/01k2/aaaa.p.mp4\">a walk</a></video></p>";
+
+    #[test]
+    fn a_clip_on_the_desktop_is_a_stand_in_that_opens_it() {
+        // The reader and preview load no media (`media-src 'none'`): the
+        // poster, and the word, link to the clip.
+        let out = sanitize(CLIP);
+        assert!(!out.contains("<video"), "{out}");
+        assert!(
+            out.contains("<a class=\"blyg-clip\" href=\"https://blyg.example.com/media/01k2/aaaa.p.mp4\""),
+            "{out}"
+        );
+        assert!(
+            out.contains("<img src=\"https://blyg.example.com/media/01k2/aaaa.p.jpg\""),
+            "{out}"
+        );
+        assert!(out.contains("Video"), "{out}");
+        assert!(!out.contains("alert") && !out.contains("autoplay"), "{out}");
+        // No poster: the word alone.
+        let bare = sanitize(
+            "<video src=\"https://blyg.example.com/media/01k2/bbbb.webm\" controls>\
+             <a href=\"https://blyg.example.com/media/01k2/bbbb.webm\">video</a></video>",
+        );
+        assert!(!bare.contains("<img"), "{bare}");
+        assert!(bare.contains("href=\"https://blyg.example.com/media/01k2/bbbb.webm\""), "{bare}");
+        assert!(bare.contains("Video"), "{bare}");
+    }
+
+    #[test]
+    fn a_clip_on_the_web_plays_with_only_safe_attributes() {
+        let out = sanitize_playing(CLIP);
+        assert!(out.contains("<video "), "{out}");
+        for kept in [
+            "src=\"https://blyg.example.com/media/01k2/aaaa.p.mp4\"",
+            "poster=\"https://blyg.example.com/media/01k2/aaaa.p.jpg\"",
+            "controls",
+            "preload=\"metadata\"",
+            "playsinline",
+            "width=\"640\"",
+        ] {
+            assert!(out.contains(kept), "{kept}: {out}");
+        }
+        for gone in ["autoplay", "loop", "muted", "onplay", "alert", "100%"] {
+            assert!(!out.contains(gone), "{gone}: {out}");
+        }
+        // A clip gets controls and loads only its metadata, whatever it said.
+        let forced = sanitize_playing("<video src=\"https://blyg.example.com/m.mp4\" preload=\"auto\"></video>");
+        assert!(forced.contains("controls") && forced.contains("preload=\"metadata\""), "{forced}");
+        // Odd URLs go.
+        for bad in [
+            "<video src=\"javascript:alert(1)\" poster=\"data:image/png;base64,AAAA\"></video>",
+            "<video src=\"data:video/mp4;base64,AAAA\"></video>",
+        ] {
+            let out = sanitize_playing(bad);
+            assert!(!out.contains("src=") && !out.contains("poster="), "{bad} → {out}");
+        }
+        // No other way in for media.
+        let out = sanitize_playing("<audio src=\"https://x.example.com/a.mp3\"></audio><video><source src=\"https://x.example.com/a.mp4\"><track src=\"https://x.example.com/a.vtt\"></video>");
+        assert!(!out.contains("<audio") && !out.contains("<source") && !out.contains("<track"), "{out}");
+    }
+
+    #[test]
+    fn a_clips_relative_addresses_are_made_absolute() {
+        let html = "<video src=\"/media/01k2/aaaa.p.mp4\" poster=\"/media/01k2/aaaa.p.jpg\" controls></video>";
+        let out = sanitize_at_playing(html, "https://blyg.example.com");
+        assert!(out.contains("src=\"https://blyg.example.com/media/01k2/aaaa.p.mp4\""), "{out}");
+        assert!(out.contains("poster=\"https://blyg.example.com/media/01k2/aaaa.p.jpg\""), "{out}");
+        let desk = sanitize_at(html, "https://blyg.example.com");
+        assert!(desk.contains("href=\"https://blyg.example.com/media/01k2/aaaa.p.mp4\""), "{desk}");
+    }
 }
