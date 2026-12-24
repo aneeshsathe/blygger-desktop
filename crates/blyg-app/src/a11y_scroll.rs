@@ -26,6 +26,16 @@
 //! ([`Answers::press`]), as a row of a virtual list shows itself
 //! ([`Answers::show`]).
 //!
+//! # A keyboard walk
+//!
+//! A window whose page ⇥ walks control by control (Settings) is drawn with
+//! [`frame_walked`]: its controls are noted as if a screen reader read it,
+//! though nothing answers one unless one does, and kept until its next
+//! frame. [`walk`] lists them in the order drawn, a field put in the walk
+//! by [`walk_field`] among them; [`walk_reveal`] scrolls one into view,
+//! [`walk_press`] presses it as a screen reader's press would, and
+//! [`walk_bounds`] says where it shows, for the ring.
+//!
 //! # What it doesn't do
 //!
 //! - A text field isn't a constructor's element ([`crate::a11y::text_field`]
@@ -39,13 +49,18 @@ use gpui_kit::{
     AnyElement, App, Bounds, Div, Element, ElementId, GlobalElementId, Hitbox, HitboxBehavior,
     InspectorElementId, InteractiveElement, Interactivity, LayoutId, ListState, MouseButton,
     MouseDownEvent, MouseUpEvent, ParentElement, Pixels, PlatformInput, Point, ScrollHandle,
-    Stateful, StatefulInteractiveElement, StyleRefinement, Styled, UniformListScrollHandle, Window,
-    WindowId, canvas, point, px,
+    SharedString, Stateful, StatefulInteractiveElement, StyleRefinement, Styled,
+    UniformListScrollHandle, Window, WindowId, canvas, point, px,
 };
 
 thread_local! {
     /// The window being drawn is read by a screen reader.
     static READ: Cell<bool> = const { Cell::new(false) };
+    /// The window being drawn is walked by the keyboard ([`frame_walked`]).
+    static WALKED: Cell<bool> = const { Cell::new(false) };
+    /// The controls of each walked window's last frame, held until its
+    /// next (GPUI drops a frame's elements once it is drawn).
+    static KEPT: RefCell<Vec<(WindowId, Rc<Control>)>> = const { RefCell::new(Vec::new()) };
     /// What scrolls around the element being prepainted, outermost first.
     static AROUND: RefCell<Vec<Around>> = const { RefCell::new(Vec::new()) };
     /// A press waiting for the frame that shows its control.
@@ -66,8 +81,23 @@ pub fn frame(window: &Window) {
     #[cfg(test)]
     let read = read && !UNREAD.get();
     READ.set(read);
+    WALKED.set(false);
     // Those a frame no longer draws.
     PLACES.with_borrow_mut(|p| p.retain(|(_, c)| c.strong_count() > 0));
+}
+
+/// [`frame`], for a window whose controls ⇥ walks one by one: they are
+/// noted as a screen reader's would be, and kept until the next frame.
+pub fn frame_walked(window: &Window) {
+    let here = window.window_handle().window_id();
+    KEPT.with_borrow_mut(|k| k.retain(|(w, _)| *w != here));
+    frame(window);
+    WALKED.set(true);
+}
+
+/// Controls' places are noted while this window is drawn.
+fn noting() -> bool {
+    READ.get() || WALKED.get()
 }
 
 /// While `draw` runs, controls offer what GPUI has them offer: a press for
@@ -156,7 +186,7 @@ impl Scroll {
 
     /// Draws `contents` as what is in it.
     fn around<R>(scroll: Option<&Scroll>, contents: impl FnOnce() -> R) -> R {
-        let Some(scroll) = scroll.filter(|_| READ.get()) else {
+        let Some(scroll) = scroll.filter(|_| noting()) else {
             return contents();
         };
         let drawn: Rc<Cell<Point<Pixels>>> = Rc::default();
@@ -260,6 +290,10 @@ impl Answers {
 struct Control {
     answers: Answers,
     place: RefCell<Option<Place>>,
+    /// Its own element id, as written (`settings.wf0`).
+    name: SharedString,
+    /// A text field in a walk ([`walk_field`]): its press gives it the keys.
+    field: bool,
 }
 
 /// A press that waits for its control, which its whole path names: two
@@ -379,6 +413,9 @@ fn note(control: &Rc<Control>, at: Bounds<Pixels>, window: &mut Window, cx: &mut
         around,
     }));
     PLACES.with_borrow_mut(|p| p.push((here.0, Rc::downgrade(control))));
+    if WALKED.get() {
+        KEPT.with_borrow_mut(|k| k.push((here.0, control.clone())));
+    }
     let due = NEXT.with_borrow_mut(|n| n.take_if(|n| *n == here).is_some());
     if due {
         let control = control.clone();
@@ -388,8 +425,9 @@ fn note(control: &Rc<Control>, at: Bounds<Pixels>, window: &mut Window, cx: &mut
 
 /// `el`, the control `id`, answering a screen reader's requests when one
 /// reads the window.
-pub(super) fn reachable(el: Stateful<Div>, answers: Answers) -> Stateful<Div> {
-    if !READ.get() {
+pub(super) fn reachable(mut el: Stateful<Div>, answers: Answers) -> Stateful<Div> {
+    let read = READ.get();
+    if !read && !WALKED.get() {
         // The press it has all the same.
         #[cfg(test)]
         if let (true, Press::Own(press)) = (UNREAD.get(), answers.press) {
@@ -397,19 +435,24 @@ pub(super) fn reachable(el: Stateful<Div>, answers: Answers) -> Stateful<Div> {
         }
         return el;
     }
+    let name = el
+        .interactivity()
+        .element_id
+        .as_ref()
+        .map(|id| SharedString::from(id.to_string()))
+        .unwrap_or_default();
     let control = Rc::new(Control {
         answers,
         place: RefCell::default(),
+        name,
+        field: false,
     });
-    let (noted, shown) = (control.clone(), control.clone());
-    let el = el.child(
-        canvas(
-            move |at, window, cx| note(&noted, at, window, cx),
-            |_, _, _, _| {},
-        )
-        .absolute()
-        .inset_0(),
-    );
+    let el = noted_at(el, &control);
+    if !read {
+        // Walked, not read: nothing answers a screen reader.
+        return el;
+    }
+    let shown = control.clone();
     let el = on_action(el, Action::ScrollIntoView, move |window, cx| {
         match &shown.answers.show {
             Some(show) => show(window, cx),
@@ -426,6 +469,103 @@ pub(super) fn reachable(el: Stateful<Div>, answers: Answers) -> Stateful<Div> {
     on_action(el, Action::Click, move |window, cx| {
         control.press(window, cx)
     })
+}
+
+/// `el`, with `control`'s place noted where it is laid out.
+fn noted_at(el: Stateful<Div>, control: &Rc<Control>) -> Stateful<Div> {
+    let noted = control.clone();
+    el.child(
+        canvas(
+            move |at, window, cx| note(&noted, at, window, cx),
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .inset_0(),
+    )
+}
+
+/// `el`, the box of a text field, as a stop of a keyboard walk: pressed,
+/// the field (`focus`) has the keys. Nothing for a screen reader (the
+/// field is its own control there).
+pub fn walk_field(el: Stateful<Div>, focus: gpui_kit::FocusHandle) -> Stateful<Div> {
+    if !WALKED.get() {
+        return el;
+    }
+    let control = Rc::new(Control {
+        answers: Answers::default().press(move |window, cx| window.focus(&focus, cx)),
+        place: RefCell::default(),
+        name: SharedString::default(),
+        field: true,
+    });
+    noted_at(el, &control)
+}
+
+/// A stop of a walked window ([`frame_walked`]): a control of its last
+/// frame, in the order drawn.
+#[derive(Clone, Debug)]
+pub struct Stop {
+    /// Its whole path: what names it from frame to frame.
+    pub at: GlobalElementId,
+    /// Its own element id, as written (`settings.wf0`); empty for a field.
+    pub name: SharedString,
+    /// A text field ([`walk_field`]).
+    pub field: bool,
+    /// It is in something that scrolls.
+    pub scrolled: bool,
+}
+
+/// The walked window's controls of its last frame, in the order drawn.
+fn walked(window: &Window) -> Vec<Rc<Control>> {
+    let here = window.window_handle().window_id();
+    KEPT.with_borrow(|k| {
+        k.iter()
+            .filter(|(w, _)| *w == here)
+            .map(|(_, c)| c.clone())
+            .collect()
+    })
+}
+
+fn walked_at(window: &Window, at: &GlobalElementId) -> Option<Rc<Control>> {
+    walked(window)
+        .into_iter()
+        .find(|c| c.place.borrow().as_ref().is_some_and(|p| p.id == *at))
+}
+
+/// The stops of `window`, a walked one, in the order drawn.
+pub fn walk(window: &Window) -> Vec<Stop> {
+    walked(window)
+        .iter()
+        .filter_map(|c| {
+            let place = c.place.borrow();
+            let p = place.as_ref()?;
+            Some(Stop {
+                at: p.id.clone(),
+                name: c.name.clone(),
+                field: c.field,
+                scrolled: !p.around.is_empty(),
+            })
+        })
+        .collect()
+}
+
+/// Scrolls the stop `at` into view. Whether that moved anything.
+pub fn walk_reveal(window: &Window, at: &GlobalElementId) -> bool {
+    walked_at(window, at).is_some_and(|c| c.reveal())
+}
+
+/// Presses the stop `at` as a screen reader would: shown, then clicked (a
+/// field is given the keys).
+pub fn walk_press(window: &mut Window, cx: &mut App, at: &GlobalElementId) {
+    if let Some(c) = walked_at(window, at) {
+        c.press(window, cx);
+    }
+}
+
+/// Where the stop `at` shows, as last drawn.
+pub fn walk_bounds(window: &Window, at: &GlobalElementId) -> Option<Bounds<Pixels>> {
+    let c = walked_at(window, at)?;
+    let place = c.place.borrow();
+    place.as_ref().map(Place::shown)
 }
 
 /// `el` doing `run` for a screen reader's `action`. One for each action:

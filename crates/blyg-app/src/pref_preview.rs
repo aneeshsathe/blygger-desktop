@@ -169,6 +169,9 @@ pub(crate) struct State {
     pub active: Option<Active>,
     /// Settings' keyboard cursor: the row, and the option on it.
     pub cursor: Option<(Row, Pick)>,
+    /// --- settings walk --- the control of the page ⇥ is on, when it's on
+    /// one that isn't a row's (`settings_walk.rs`).
+    pub walk: Option<GlobalElementId>,
     /// The THEME row edits `theme-dark` (else `theme`).
     pub dark_slot: bool,
     /// The chip under the pointer, once it has rested there.
@@ -591,7 +594,7 @@ impl MainView {
 
     /// Move Settings' keyboard cursor to `row` (on its kept option),
     /// putting back anything being tried on another row.
-    fn settings_cursor_to(
+    pub(crate) fn settings_cursor_to(
         &mut self,
         row: Option<Row>,
         window: &mut Window,
@@ -611,21 +614,21 @@ impl MainView {
         cx.notify();
     }
 
-    /// ⇥ until the keyboard cursor is on `row` (scenes: the rows above it
-    /// change between releases). False when ⇥ never reaches it.
+    /// The keyboard cursor on `row`, as ⇥ puts it there (scenes: the rows
+    /// above it change between releases). False when the page has no such
+    /// row now.
     pub(crate) fn settings_tab_to(
         &mut self,
         row: Row,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        for _ in 0..=Row::ALL.len() {
-            if self.preview.cursor.as_ref().is_some_and(|(r, _)| *r == row) {
-                return true;
-            }
-            self.settings_preview_key("tab", false, window, cx);
+        if !self.tab_rows().contains(&row) {
+            return false;
         }
-        false
+        self.preview.walk = None;
+        self.settings_cursor_to(Some(row), window, cx);
+        true
     }
 
     /// A key on Settings (the page itself focused, not a field in it).
@@ -638,22 +641,18 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> bool {
         let rows = self.tab_rows();
-        let at = self.preview.cursor.as_ref().map(|(r, _)| *r);
-        let row_index = at.and_then(|r| rows.iter().position(|x| *x == r));
         match key {
+            // --- settings walk --- every control of the page.
             "tab" => {
-                let next = match (row_index, shift) {
-                    (None, false) => Some(rows[0]),
-                    (None, true) => Some(rows[rows.len() - 1]),
-                    (Some(i), false) => rows.get(i + 1).copied(),
-                    (Some(0), true) => None,
-                    (Some(i), true) => rows.get(i - 1).copied(),
-                };
-                self.settings_cursor_to(next, window, cx);
+                self.settings_walk(shift, window, cx);
                 true
             }
             "up" | "down" | "left" | "right" => {
                 let Some((row, pick)) = self.preview.cursor.clone() else {
+                    // On a control that isn't a row's, the arrows are its.
+                    if self.preview.walk.is_some() {
+                        return false;
+                    }
                     self.settings_cursor_to(Some(rows[0]), window, cx);
                     return true;
                 };
@@ -702,7 +701,7 @@ impl MainView {
             }
             "enter" | "space" => {
                 let Some((row, pick)) = self.preview.cursor.clone() else {
-                    return false;
+                    return self.settings_walk_press(window, cx);
                 };
                 if let Pick::Rule(rule) = pick {
                     self.toggle_background_rule(rule, cx);
@@ -718,16 +717,14 @@ impl MainView {
                 cx.notify();
                 true
             }
+            // Esc puts back what is being tried (the specimen says so);
+            // otherwise it isn't taken, and closes Settings.
             "escape" => {
                 if self.preview.active.is_some() {
                     self.end_preview(window, cx);
                     if let Some((row, _)) = self.preview.cursor.clone() {
                         self.preview.cursor = Some((row, self.kept_pick(row)));
                     }
-                    cx.notify();
-                    true
-                } else if self.preview.cursor.is_some() {
-                    self.preview.cursor = None;
                     cx.notify();
                     true
                 } else {
