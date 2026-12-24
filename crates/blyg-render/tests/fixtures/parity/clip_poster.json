@@ -1,0 +1,12 @@
+{
+  "name": "clip_poster",
+  "kind": "fragment",
+  "md": "![c](/blyg/media/abc/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.mp4) ![d](https://blyg.example.com/blyg/media/abc/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.webm?x=1#t=2) ![e](https://cdn.example.org/media/ABC/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.mp4) ![f](https://cdn.example.org/clip.p.mp4)",
+  "html": "<p><video src=\"/blyg/media/abc/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.mp4\" poster=\"/blyg/media/abc/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.jpg\" controls preload=\"metadata\" playsinline><a href=\"/blyg/media/abc/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.mp4\">c</a></video> <video src=\"https://blyg.example.com/blyg/media/abc/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.webm?x=1#t=2\" poster=\"https://blyg.example.com/blyg/media/abc/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.jpg\" controls preload=\"metadata\" playsinline><a href=\"https://blyg.example.com/blyg/media/abc/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.webm?x=1#t=2\">d</a></video> <video src=\"https://cdn.example.org/media/ABC/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.mp4\" controls preload=\"metadata\" playsinline><a href=\"https://cdn.example.org/media/ABC/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.mp4\">e</a></video> <video src=\"https://cdn.example.org/clip.p.mp4\" controls preload=\"metadata\" playsinline><a href=\"https://cdn.example.org/clip.p.mp4\">f</a></video></p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

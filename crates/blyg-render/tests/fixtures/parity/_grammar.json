@@ -649,6 +649,31 @@
    "content_html": "<DIV class=\"blyg-tk-gen\"><H2>Upper case</H2></DIV>",
    "kind": "thread",
    "label": "Upper case"
+  },
+  {
+   "content_html": "<p>test</p>\n<p><video src=\"https://b.example/c.mp4\" controls preload=\"metadata\" playsinline><a href=\"https://b.example/c.mp4\">video</a></video></p>\n",
+   "kind": "fragment",
+   "label": "“test [video]”"
+  },
+  {
+   "content_html": "<p>Look <video src=\"https://b.example/c.webm\" controls preload=\"metadata\" playsinline><a href=\"https://b.example/c.webm\">fish &amp; chips</a></video> here</p>\n",
+   "kind": "thread",
+   "label": "“Look [video: fish & chips] here”"
+  },
+  {
+   "content_html": "<h2>A <VIDEO src=\"x.mp4\"><a href=\"x.mp4\">dog</a></VIDEO> clip</h2>\n<p>Body.</p>\n",
+   "kind": "fragment",
+   "label": "A [video: dog] clip"
+  },
+  {
+   "content_html": "<p><video src=\"https://b.example/c.mp4\" controls preload=\"metadata\" playsinline><a href=\"https://b.example/c.mp4\">video</a></video></p>\n",
+   "kind": "thread",
+   "label": "“[video]”"
+  },
+  {
+   "content_html": "<p>Open <video src=\"x.mp4\">unclosed and <videos>not one</videos></p>\n",
+   "kind": "fragment",
+   "label": "“Open unclosed and not one”"
   }
  ],
  "stubs": [

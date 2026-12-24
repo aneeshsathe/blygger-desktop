@@ -84,13 +84,20 @@ fn an_impyrt_scope_names_each_source_once_in_order() {
     let texts = ["abc = xyz", "a\n![[x", "plain", "=", "(=!/:."];
     let mut checked = 0;
     for inline in [true, false] {
-        for model in [None, Some("claude"), Some("gpt-5.1"), Some("llama3.1-8b"), Some("q")] {
+        for model in [
+            None,
+            Some("claude"),
+            Some("gpt-5.1"),
+            Some("llama3.1-8b"),
+            Some("q"),
+        ] {
             for names in sequences(3) {
                 for gap in [" ", "\t"] {
                     for stray in [false, true] {
                         let strays = stray && (model.is_some() || !names.is_empty());
                         for text in texts {
-                            let mut words: Vec<String> = model.iter().map(|m| m.to_string()).collect();
+                            let mut words: Vec<String> =
+                                model.iter().map(|m| m.to_string()).collect();
                             words.extend(names.iter().map(Name::written));
                             if strays {
                                 words.insert(1, "stray".into());
@@ -156,10 +163,7 @@ fn the_oracles_examples_read_as_the_studio_reads_them() {
     assert_eq!(i.model.as_deref(), Some("claude"));
     assert_eq!(
         i.named,
-        vec![
-            Named::Item(id.into()),
-            Named::Page("https://x/?q=1".into())
-        ]
+        vec![Named::Item(id.into()), Named::Page("https://x/?q=1".into())]
     );
     assert_eq!(s[0].output.as_deref(), Some("t"));
 
@@ -212,7 +216,10 @@ fn a_written_impyrt_scope_reads_back() {
                 .filter(|m| !m.is_empty());
             assert_eq!(i.model, want, "{md:?}");
             // The pasted text is the output, but for TK tokens it can't hold.
-            assert_eq!(s[0].output.as_deref(), Some(output.replace("[=]", "").as_str()));
+            assert_eq!(
+                s[0].output.as_deref(),
+                Some(output.replace("[=]", "").as_str())
+            );
         }
     }
 }

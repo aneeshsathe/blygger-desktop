@@ -53,6 +53,29 @@
         }
       ],
       "media_html": "<p><img src=\"/blyg/media/01j9zq3k4m5n6p7q8r9s0t1m07.png\" alt=\"uploaded by another tool\" loading=\"lazy\"></p>"
+    },
+    {
+      "name": "clips",
+      "content_html": "<p><video src=\"/blyg/media/01j9zq3k4m5n6p7q8r9s0t1m11.mp4\" controls preload=\"metadata\" playsinline><a href=\"/blyg/media/01j9zq3k4m5n6p7q8r9s0t1m11.mp4\">placed</a></video></p>\n",
+      "media": [
+        {
+          "r2_key": "media/01j9zq3k4m5n6p7q8r9s0t1m11.mp4",
+          "alt": "placed"
+        },
+        {
+          "r2_key": "media/01j9zq3k4m5n6p7q8r9s0t1m12.mp4",
+          "alt": "A clip from a tool, \"quoted\" & <b>"
+        },
+        {
+          "r2_key": "media/01j9zq3k4m5n6p7q8r9s0t1m13.webm",
+          "alt": null
+        },
+        {
+          "r2_key": "media/01j9zq3k4m5n6p7q8r9s0t1m14.png",
+          "alt": "a still"
+        }
+      ],
+      "media_html": "<p><video src=\"/blyg/media/01j9zq3k4m5n6p7q8r9s0t1m12.mp4\" controls preload=\"metadata\" playsinline><a href=\"/blyg/media/01j9zq3k4m5n6p7q8r9s0t1m12.mp4\">A clip from a tool, &quot;quoted&quot; &amp; &lt;b&gt;</a></video></p>\n<p><video src=\"/blyg/media/01j9zq3k4m5n6p7q8r9s0t1m13.webm\" controls preload=\"metadata\" playsinline><a href=\"/blyg/media/01j9zq3k4m5n6p7q8r9s0t1m13.webm\">video</a></video></p>\n<p><img src=\"/blyg/media/01j9zq3k4m5n6p7q8r9s0t1m14.png\" alt=\"a still\" loading=\"lazy\"></p>"
     }
   ]
 }

@@ -115,8 +115,16 @@ http(s), mailto or tel, and an `<img src>` that is http(s). Scripts,
 styles, iframes, SVG, forms and the like go with their content; other
 unknown tags are unwrapped. So a thread preview loses table alignment and
 `loading` on images; an `ol` keeps an integer `start` (studio 0.69,
-decision #114). Fragments are not sanitized, in the
-Worker or here.
+decision #114). Since studio 0.81 a `video` is
+never passed through either: like a formula it is redrawn, keeping only
+`src` (its own, else its first `source` with a usable one: https or
+relative, never http), an https `poster`, integer `width`/`height` (up to
+five digits), and always `controls="" preload="metadata" playsinline=""`;
+`source` and `track` are dropped, its children sanitized as usual (the
+fallback link stays), and a video with no usable `src` is unwrapped. A
+first pass marks each `video` with a nonce-named attribute and reads its
+sources, as the studio's `collectVideoSources` does. Fragments are not
+sanitized, in the Worker or here.
 
 **Partial quotes** (spec §16.4, ported from blygger-studio 0.8.3's
 `transclusion.ts`). A `![[id]]` line followed directly (no blank line) by a
@@ -536,7 +544,57 @@ node crates/blyg-render/tests/fixtures/gen_parity.mjs /path/to/studio/clone
 cargo test -p blyg-render
 ```
 
-**Reference version: studio 0.80.0** (tag `v0.80.0`, unpatched),
+**Reference version: studio 0.83.0** (tag `v0.83.0`, unpatched),
+re-generated 2026-12-24 from 0.80.0 (markdown-it 15.0.3 and linkify-it
+6.1.0, unchanged). What 0.81.0–0.83.0 changed in rendering is one feature,
+small video clips (ROADMAP row 190), across five modules the generator
+bundles: `markdown.ts` (`clipPlayer`, `clipsAsText`), `media-poster.ts`
+(`posterUrl`, 0.82), `util.ts` (`attachmentHtml`; `absolutizeHtml` resolves
+`poster`), `pages.ts` (`mediaHtml` through `attachmentHtml`; a stylesheet
+rule for players and a social card that skips clips, neither of which the
+preview calls) and `importer/sanitize.ts` (the `video` redraw). `tk.ts`
+also changed (impyrt scopes name their sources, decision #125; see
+"`impyrt` scopes"), which no existing case exercised. **All 350 existing
+cases came back byte-identical.** Five cases were added (355):
+`clip_fragment` (a player, its escaped fallback, integer sizes only, an
+image beside it), `clip_poster` (the `.p.` form with and without a query,
+an upper-case id and a non-studio `.p.` path with none), `clip_not_by_query`
+(a type in the query or before a `/` is an image; a clip inside a link),
+`clip_thread` (the sanitizer's redraw: `controls=""`, a relative poster
+dropped, an http clip unwrapped to its link) and `clip_in_tk_thread`; five
+`linkLabel` vectors (16) for clip text; and a media case with clips (5).
+Burrow matched the 350 existing cases and none of the clip cases before
+the port, and all of them after. `tests/it/resync_0_83.rs` and
+`src/sanitize_tests.rs` hold the studio's own `video-clips.test.ts` cases
+as named tests.
+
+What changed, and where it lives here (`clip.rs`, with the sanitizer's
+part in `sanitize.rs`):
+
+- **A clip draws as a player.** `![alt](src)` whose path (resolved
+  against a placeholder, so a query or fragment doesn't count) ends in
+  `.mp4` or `.webm`, any case, renders `<video src="…" [poster="…"]
+  controls preload="metadata" playsinline [width="…"] [height="…"]><a
+  href="…">alt or "video"</a></video>`. Only an integer size is kept (an
+  image's `{width=50%}` is dropped on a player). The status bar counts a
+  clip as a video, not an image.
+- **Posters.** A clip at `…/media/{id}/{sha256}.p.{mp4|webm}` (lower-case
+  id, 64 hex digits) names `….p.jpg` beside it, without the clip's query
+  or fragment. Any other clip plays from its first frame.
+- **Clip text.** `markPlain` (so excerpts, `[[id]]` labels and anchor
+  labels) reads a `video` element as ` [video: label] `, or ` [video] ` when
+  its fallback says only "video"; the studio's `plainText(md)` drops it
+  (blyg-render has no port of that one).
+- **Attachments.** `media_html` draws an unplaced attachment whose key ends
+  in a video type as a player (no poster, no `loading`).
+- **`absolutize_html`** resolves `poster="…"` as it does `src` and `href`
+  (still only where the name follows whitespace: `data-poster` is left).
+- **The sanitizer** (thread previews) redraws every `video`: see
+  "Sanitizing".
+- **The preview's CSP** gains `media-src *`, so a clip in the author's own
+  preview plays; the Reading screen's policy keeps `media-src 'none'`.
+
+**Studio 0.80.0** (tag `v0.80.0`, unpatched),
 re-generated 2026-12-12 from 0.78.2. The studio moved to markdown-it
 15.0.3 (from 14.3.3), linkify-it 6.1.0 (from 5.0.2, a rewrite) and
 uc.micro 3.0.0 (Unicode 17: 14 new `P` and 842 new `S` code points), and
@@ -803,8 +861,8 @@ from its list", so every list only shrinks:
 
 Bug emulation: none. The patched-Worker bugs (patch 9) and the 0.47.0
 label bugs were dropped earlier; the three Worker behaviours under
-"Worker behaviour pinned as it is" are still the studio's in 0.80.0, and
-the r15 rewrites that 0.80.0 still needs (#102 (9) inline spans and the
+"Worker behaviour pinned as it is" are still the studio's in 0.83.0, and
+the r15 rewrites that 0.83.0 still needs (#102 (9) inline spans and the
 empty wrapper between two quotes, the reserved labelled `@vN`) remain.
 
 ### Earlier syncs
@@ -878,7 +936,7 @@ partial quote of list items that keeps their structure, came with the
 re-sync to 0.71 (above); until then Burrow flattened those items to
 paragraphs.
 
-Results (studio 0.80.0). Tests compare after collapsing whitespace between
+Results (studio 0.83.0). Tests compare after collapsing whitespace between
 tags. The block-scope directive cases of decision #60 (`tr_in_tk_block`,
 `tr_block_tk_directive_output`, `tr_block_tk_directive_split`,
 `tr_block_tk_directive_attached`) match the studio's own output since 0.67;
@@ -886,11 +944,11 @@ tags. The block-scope directive cases of decision #60 (`tr_in_tk_block`,
 
 | suite | cases | match | expected to fail |
 |---|---|---|---|
-| corpus (paragraphs, emphasis, links, linkify edges, headings, lists, code, quotes, images, raw HTML, YouTube, TK, `impyrt`, transclusion, partial quotes (lists, §2 text content), `[[id]]` links, labels, sanitizing, maths, tangling, comments, `@handle` mentions, sup/sub/mark, task lists, sized images, excerpts, markdown-it 15 edges) | 350 | 350 (328 byte-identical; 5 rewritten to r15; 12 with formulas compared by shape) | 0 |
+| corpus (paragraphs, emphasis, links, linkify edges, headings, lists, code, quotes, images, raw HTML, YouTube, TK, `impyrt`, transclusion, partial quotes (lists, §2 text content), `[[id]]` links, labels, sanitizing, maths, tangling, comments, `@handle` mentions, sup/sub/mark, task lists, sized images, excerpts, markdown-it 15 edges, video clips) | 355 | 355 (333 byte-identical; 5 rewritten to r15; 12 with formulas compared by shape) | 0 |
 | CommonMark 0.31.2 spec examples | 652 | 652 | 0 |
 | linkify-it 6.1 + markdown-it 15 linkify test vectors, and invented edges | 284 | 284 | 0 |
-| attachments (`mediaHtml`) | 4 | 4 | 0 |
-| bracket grammar (links, directive, `stripGeneratedGrammar`; `labelText`/`linkSource`; `linkLabel`; `withStubQuote`; `unrequestedOutputDirectives`) | 49 + 19 + 11 + 8 + 9 | exact | 3 `withStubQuote` span vectors (WP1) |
+| attachments (`mediaHtml`, clips as players) | 5 | 5 | 0 |
+| bracket grammar (links, directive, `stripGeneratedGrammar`; `labelText`/`linkSource`; `linkLabel`; `withStubQuote`; `unrequestedOutputDirectives`) | 49 + 19 + 16 + 8 + 9 | exact | 3 `withStubQuote` span vectors (WP1) |
 
 **Studio 0.48.0** (re-synced 2026-10-19 from 0.47.0). The release fixes
 the six label-grammar bugs that 0.47.0 had and this crate pinned

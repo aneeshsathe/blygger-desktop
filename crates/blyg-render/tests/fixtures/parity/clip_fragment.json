@@ -1,0 +1,12 @@
+{
+  "name": "clip_fragment",
+  "kind": "fragment",
+  "md": "Watch:\n\n![The lidar sweep](/blyg/media/abc/def.mp4)\n\n![](https://cdn.example.org/x.webm?t=1){width=640 height=360}\n\n![a photo](/blyg/media/abc/def.png) and ![Fish & \"chips\" <b>](https://cdn.example.org/C.MP4){width=50% height=200}",
+  "html": "<p>Watch:</p>\n<p><video src=\"/blyg/media/abc/def.mp4\" controls preload=\"metadata\" playsinline><a href=\"/blyg/media/abc/def.mp4\">The lidar sweep</a></video></p>\n<p><video src=\"https://cdn.example.org/x.webm?t=1\" controls preload=\"metadata\" playsinline width=\"640\" height=\"360\"><a href=\"https://cdn.example.org/x.webm?t=1\">video</a></video></p>\n<p><img src=\"/blyg/media/abc/def.png\" alt=\"a photo\"> and <video src=\"https://cdn.example.org/C.MP4\" controls preload=\"metadata\" playsinline height=\"200\"><a href=\"https://cdn.example.org/C.MP4\">Fish &amp; &quot;chips&quot; &lt;b&gt;</a></video></p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}
