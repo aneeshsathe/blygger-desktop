@@ -112,7 +112,7 @@ mod ui {
     use crate::app::trails_tests::{settle, setup};
     use crate::prefs::FontChoice;
 
-    /// ⌘E's preview beside the editor: the divider between them drags (the
+    /// ⌃⌘E's preview beside the editor: the divider between them drags (the
     /// editor keeps its minimum), and a double-click centres it.
     #[gpui_kit::test]
     fn the_preview_divider_drags_and_resets(cx: &mut TestAppContext) {

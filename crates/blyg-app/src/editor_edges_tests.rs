@@ -23,17 +23,17 @@ fn write(view: &Entity<MainView>, cx: &mut VisualTestContext, text: &str) {
     assert_eq!(editor_text(view, cx), text);
 }
 
-/// ⌃⌘B over a line that is only asterisks keeps them (they're text).
+/// ⌘B over a line that is only asterisks keeps them (they're text).
 #[gpui_kit::test]
 fn bold_over_a_line_of_asterisks_keeps_them(cx: &mut TestAppContext) {
     let (view, _, cx) = setup(cx);
     write(&view, cx, "**\nword");
     keys(cx, "cmd-a");
-    keys(cx, "ctrl-cmd-b");
+    keys(cx, "cmd-b");
     assert_eq!(editor_text(&view, cx), "******\n**word**");
 }
 
-/// ⌃⌘I over spaces only: the markers go after them, empty, and what's typed
+/// ⌘I over spaces only: the markers go after them, empty, and what's typed
 /// next lands between them.
 #[gpui_kit::test]
 fn italic_over_spaces_puts_empty_markers_after_them(cx: &mut TestAppContext) {
@@ -44,7 +44,7 @@ fn italic_over_spaces_puts_empty_markers_after_them(cx: &mut TestAppContext) {
         keys(cx, "shift-left");
     }
     assert_eq!(selection(&view, cx), "   ");
-    keys(cx, "ctrl-cmd-i");
+    keys(cx, "cmd-i");
     assert_eq!(editor_text(&view, cx), "a   **b");
     cx.simulate_input("so");
     cx.run_until_parked();
@@ -77,8 +77,8 @@ fn formatting_inside_an_emoji_takes_exactly_the_selection(cx: &mut TestAppContex
     let coder = "\u{1F469}\u{200D}\u{1F4BB}"; // woman technologist (a ZWJ sequence)
     let accent = "e\u{0301}"; // e and a combining acute
     for (text, kind, mark) in [
-        (format!("a{coder}b{accent}c"), "ctrl-cmd-b", "**"),
-        (format!("a{coder}b"), "ctrl-cmd-i", "*"),
+        (format!("a{coder}b{accent}c"), "cmd-b", "**"),
+        (format!("a{coder}b"), "cmd-i", "*"),
     ] {
         write(&view, cx, &text);
         keys(cx, "left");

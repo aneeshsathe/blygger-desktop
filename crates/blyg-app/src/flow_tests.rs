@@ -233,7 +233,7 @@ fn focus_mode_hides_the_chrome_and_esc_puts_it_back(cx: &mut TestAppContext) {
     let (view, _, cx) = setup(cx);
     open(&view, cx, DRAFT);
     keys(cx, "cmd-2"); // the list and the preview
-    keys(cx, "alt-cmd-f");
+    keys(cx, "cmd-shift-f");
     view.read_with(cx, |v, _| {
         assert!(v.focus_on());
         assert_eq!(v.studio.view, ViewMode::Focus, "no list, no preview");
@@ -273,8 +273,8 @@ fn focus_mode_hides_the_chrome_and_esc_puts_it_back(cx: &mut TestAppContext) {
         assert!(!v.focus_on());
         assert_eq!(v.studio.view, ViewMode::Split);
     });
-    // ⌥⌘F toggles, and another view key ends it there.
-    keys(cx, "alt-cmd-f");
+    // ⇧⌘F toggles, and another view key ends it there.
+    keys(cx, "cmd-shift-f");
     keys(cx, "cmd-1");
     view.read_with(cx, |v, _| {
         assert!(!v.focus_on());
@@ -290,7 +290,7 @@ fn focus_mode_keeps_the_caret_at_its_line(cx: &mut TestAppContext) {
         .collect();
     let id = fake.create_draft(Kind::Thread, &long).unwrap();
     open(&view, cx, &id.0);
-    keys(cx, "alt-cmd-f");
+    keys(cx, "cmd-shift-f");
     view.update_in(cx, |v, window, cx| {
         v.editor.update(cx, |s, cx| s.focus(window, cx))
     });
@@ -542,7 +542,7 @@ fn the_tangle_confirm_step_answers_enter_and_esc(cx: &mut TestAppContext) {
     assert!(editor_focused(&view, cx), "still writing after publish");
 }
 
-/// ⌃⌘B / ⌃⌘I / ⌃⌘M on a keyboard selection.
+/// ⌘B / ⌘I / ⌃⌘M on a keyboard selection.
 #[gpui_kit::test]
 fn bold_italic_and_formula_keys_wrap_the_selection(cx: &mut TestAppContext) {
     let (view, _, cx) = setup(cx);
@@ -561,11 +561,11 @@ fn bold_italic_and_formula_keys_wrap_the_selection(cx: &mut TestAppContext) {
     cx.simulate_input("word");
     cx.run_until_parked();
     keys(cx, "cmd-a");
-    keys(cx, "ctrl-cmd-b");
+    keys(cx, "cmd-b");
     assert_eq!(editor_text(&view, cx), "**word**");
-    keys(cx, "ctrl-cmd-b");
+    keys(cx, "cmd-b");
     assert_eq!(editor_text(&view, cx), "word", "again: plain");
-    keys(cx, "ctrl-cmd-i");
+    keys(cx, "cmd-i");
     assert_eq!(editor_text(&view, cx), "*word*");
     // No selection: an empty pair with the caret inside.
     keys(cx, "cmd-a");
@@ -889,6 +889,10 @@ fn linked_from_says_only_you_see_these(cx: &mut TestAppContext) {
 // --- user testing --- the writer's studio 0.64 journeys.
 #[path = "writer_flow_tests.rs"]
 mod writer;
+
+// --- find --- --- edit --- the menu bar's commands, typed.
+#[path = "menu_commands_tests.rs"]
+mod menu_commands;
 
 // --- format row --- the Aa row, Discard where studio shows it, and the
 // TK position warning, typed.

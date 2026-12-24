@@ -233,12 +233,12 @@ fn mode_keys_switch_panes(cx: &mut TestAppContext) {
         assert!(b.size.width > gpui_kit::px(100.) && b.size.height > gpui_kit::px(100.));
     }
 
-    // ⌘E in the full editor: the editor alone; again: back.
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-e"));
+    // ⌃⌘E in the full editor: the editor alone; again: back.
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-e"));
     frame(cx);
     assert_eq!(view_mode(&view, cx), ViewMode::Focus);
     assert_eq!(log.borrow().visible(), Some(false), "hidden with its pane");
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-e"));
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-e"));
     frame(cx);
     assert_eq!(view_mode(&view, cx), ViewMode::Studio);
     assert_eq!(log.borrow().visible(), Some(true));
@@ -253,8 +253,8 @@ fn mode_keys_switch_panes(cx: &mut TestAppContext) {
     assert_eq!(view_mode(&view, cx), ViewMode::Write);
     assert_eq!(log.borrow().visible(), Some(false));
 
-    // ⌘E from write mode is ⌘2.
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-e"));
+    // ⌃⌘E from write mode is ⌘2.
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-e"));
     frame(cx);
     assert_eq!(view_mode(&view, cx), ViewMode::Split);
 }
@@ -346,7 +346,7 @@ fn another_item_or_kind_reloads_the_page(cx: &mut TestAppContext) {
     frame(cx);
     assert_eq!(log.borrow().loads().len(), 2, "another item: a new page");
     send(&view, SurfaceEvent::Ready, cx);
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-t"));
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-t"));
     cx.run_until_parked();
     cx.executor().advance_clock(Duration::from_millis(150));
     cx.run_until_parked();

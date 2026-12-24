@@ -464,7 +464,7 @@ fn your_own_posts_list_their_verified_mentions(cx: &mut TestAppContext) {
     );
 }
 
-// --- lineage --- (⌘J)
+// --- lineage --- (⌃⌘J)
 
 /// (centre id, ups, downs, ring open, previewed action)
 type LineageNow = (
@@ -505,9 +505,9 @@ fn lineage_walks_one_step_at_a_time_and_rings_the_actions(cx: &mut TestAppContex
     // The reply's glyph is drawn: it draws on the bench post.
     assert!(cx.debug_bounds("lineage-glyph").is_some());
 
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-j"));
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-j"));
     settle(cx);
-    let (centre, ups, _, ring, _) = lineage(&view, cx).expect("⌘J opens it");
+    let (centre, ups, _, ring, _) = lineage(&view, cx).expect("⌃⌘J opens it");
     assert_eq!(centre, ADA_REPLY);
     assert!(!ring);
     // The reply stubs and quotes the bench post: one neighbour, not two.
@@ -556,7 +556,7 @@ fn lineage_walks_one_step_at_a_time_and_rings_the_actions(cx: &mut TestAppContex
     assert!(lineage(&view, cx).is_none(), "esc closes the sheet");
 
     // Link post from the ring makes a draft that links the reply.
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-j"));
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-j"));
     settle(cx);
     cx.simulate_keystrokes("space l enter");
     settle(cx);
@@ -643,12 +643,12 @@ fn lineage_and_its_ring_show_the_counts_and_opening_marks_read(cx: &mut TestAppC
     });
     view.update_in(cx, |v, window, cx| v.stream_select(ix, window, cx));
     settle(cx);
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-j"));
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-j"));
     settle(cx);
     // The view counts what it lists, and agrees with the glyph.
     let summary = view.read_with(cx, |v, _| match &v.reading.sheet {
         Some(super::RSheet::Lineage(s)) => s.model.summary(),
-        _ => panic!("⌘J opens it"),
+        _ => panic!("⌃⌘J opens it"),
     });
     let glyph = glyph_of(&view, cx, ADA_REPLY);
     assert_eq!(summary.up, glyph.up.counts);

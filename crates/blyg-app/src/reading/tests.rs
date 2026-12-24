@@ -111,7 +111,7 @@ fn cmd_r_shows_reading_edited_on_top_tombstones_hidden(cx: &mut TestAppContext) 
     cx.run_until_parked();
     assert_eq!(view.read_with(cx, |v, _| v.reading.view), View::Posts);
     // ⌘⇧M / ⌘⇧S switch too, and esc returns.
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-shift-s"));
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-shift-cmd-s"));
     cx.run_until_parked();
     assert_eq!(
         view.read_with(cx, |v, _| v.reading.view),
@@ -569,7 +569,7 @@ fn reply_makes_a_stub_and_fork_needs_a_pin(cx: &mut TestAppContext) {
 fn subscribe_previews_first(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(cx);
     let before = fake.subscriptions().len();
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-shift-s"));
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-shift-cmd-s"));
     cx.dispatch_action(super::SubscribeTo);
     cx.run_until_parked();
     cx.simulate_input("https://kit.blyg.example.com/");

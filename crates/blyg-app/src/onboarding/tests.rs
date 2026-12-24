@@ -666,8 +666,8 @@ fn tutorial_steps_advance_on_their_key_only(cx: &mut TestAppContext) {
     assert_eq!(tour_pick(&mut e), Some(Pick::Feature(0)));
     assert_eq!(tour_step(&mut e), Some("search"));
 
-    // ⌘T isn't this step's key.
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-t"));
+    // ⌃⌘T isn't this step's key.
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-t"));
     settle(&mut e);
     assert_eq!(tour_step(&mut e), Some("search"));
     // ↓ is.
@@ -681,7 +681,7 @@ fn tutorial_steps_advance_on_their_key_only(cx: &mut TestAppContext) {
     assert_eq!(tour_step(&mut e), Some("create"));
 
     // ⏎ with no match creates the seeded draft (in the sample data).
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-t"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-t"));
     settle(&mut e);
     assert_eq!(tour_step(&mut e), Some("create"));
     e.cx.simulate_keystrokes("enter");
@@ -713,7 +713,7 @@ fn tutorial_steps_advance_on_their_key_only(cx: &mut TestAppContext) {
     e.cx.simulate_input(" at low tide");
     settle(&mut e);
     assert_eq!(tour_step(&mut e), Some("kinds"));
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-t"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-t"));
     settle(&mut e);
     assert_eq!(tour_step(&mut e), Some("full-editor"), "Writing's next");
 
@@ -824,7 +824,7 @@ fn do_step(e: &mut Env, id: &str) {
         "search" => e.cx.simulate_keystrokes("down"),
         "create" => e.cx.simulate_keystrokes("enter"),
         "autosave" => e.cx.simulate_input(" at dusk"),
-        "kinds" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-t")),
+        "kinds" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-t")),
         "capture" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-d")),
         "publish" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter")),
         "publish-note" => e.cx.simulate_keystrokes("enter"),
@@ -840,7 +840,7 @@ fn do_step(e: &mut Env, id: &str) {
             e.cx.simulate_keystrokes("enter");
         }
         "maths" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-m")),
-        // --- 0.33.0 --- Edit › Format › Formatting Buttons (no key).
+        // --- 0.33.0 --- Format › Formatting Buttons (no key).
         "format-row" => {
             e.cx.dispatch_action(crate::app::format::row::ToggleFormatRow)
         }
@@ -869,7 +869,7 @@ fn do_step(e: &mut Env, id: &str) {
         "own-post" => e.cx.simulate_keystrokes(&crate::keymap::keys("alt-cmd-r")),
         "shelf" => e.cx.dispatch_action(crate::app::shelf::ToggleShelf),
         // --- lineage ---
-        "lineage-writing" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-j")),
+        "lineage-writing" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-j")),
         "neighbourhood" => e.cx.simulate_keystrokes("-"),
         // --- hover cards --- the pointer resting on the sample's quote (what
         // the delay ends in; a pointer can't rest headless).
@@ -883,7 +883,7 @@ fn do_step(e: &mut Env, id: &str) {
         }),
         // --- flow ---
         "palette" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-p")),
-        "focus" => e.cx.simulate_keystrokes(&crate::keymap::keys("alt-cmd-f")),
+        "focus" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-shift-f")),
         "serendipity" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-n")),
         // --- tangles ---
         "trails" => e.cx.simulate_keystrokes("t"),
@@ -918,7 +918,7 @@ fn do_step(e: &mut Env, id: &str) {
                 .expect("the quoted post is held");
             v.open_original(origin, steps::QUOTED.into(), Some(1), window, cx)
         }),
-        "lineage" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-j")),
+        "lineage" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-j")),
         "ring" => e.cx.simulate_keystrokes("space"),
         "catch-up" => e.cx.simulate_keystrokes("shift-c"), // --- catch up ---
         // --- 0.24.0 --- `b`; the chip's and the source's own calls; the

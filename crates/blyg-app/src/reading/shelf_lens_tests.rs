@@ -1,6 +1,6 @@
 //! --- shelf sync --- Where Saved says whether it reached the blyg.
 //!
-//! The four sync lines rendered in exactly one place, the ⌘B sheet, which
+//! The four sync lines rendered in exactly one place, the ⌃⌘B sheet, which
 //! lists your own saved posts. Reading › Saved — where the posts you save
 //! from other blygs are, and where the 0.29.2 user-testing pass went
 //! looking — showed no sync state at all, so this release's own headline

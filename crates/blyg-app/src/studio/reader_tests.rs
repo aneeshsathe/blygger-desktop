@@ -477,8 +477,8 @@ fn one_webview_on_screen_at_a_time(cx: &mut TestAppContext) {
     cx.simulate_keystrokes(&crate::keymap::keys("cmd-y"));
     settle(cx);
     assert!(log.borrow().visible(Which::Reader));
-    // The profile sheet (⌘I) slides over the body: the WebView hides.
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-i"));
+    // The profile sheet (⌃⌘I) slides over the body: the WebView hides.
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-i"));
     settle(cx);
     assert!(view.read_with(cx, |v, _| v.profile_sheet_open()));
     assert!(

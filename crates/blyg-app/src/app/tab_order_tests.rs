@@ -388,7 +388,7 @@ fn focus_mode_with_no_post_hides_the_list_and_hands_the_keys_on(cx: &mut TestApp
         ax_key(&ax_tree_as_drawn(cx), "posts.list").is_none(),
         "hidden"
     );
-    assert_keys_work(cx, Target::Omnibar, "⌥⌘F with no post");
+    assert_keys_work(cx, Target::Omnibar, "⇧⌘F with no post");
 }
 
 /// B1: a window too narrow for the Posts list.

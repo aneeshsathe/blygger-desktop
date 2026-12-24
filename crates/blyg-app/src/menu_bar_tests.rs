@@ -22,8 +22,8 @@ fn all_paths(bar: &[Top]) -> Vec<String> {
 /// Menus, shortcuts and toolbar buttons all come from `keymap::table()`:
 /// every menu item of each platform's bar is a row of that platform's
 /// table with the same menu path and action, and every row with a menu is
-/// in a menu. gpui-base's standard Edit items are its own actions; only
-/// Edit's submenus are ours.
+/// in a menu. gpui-base's standard Edit items (Undo … Select All) are its
+/// own actions, not rows.
 #[test]
 fn menus_match_the_keymap_table() {
     for p in [Platform::Mac, Platform::Windows] {
@@ -31,8 +31,10 @@ fn menus_match_the_keymap_table() {
         let mut shown = Vec::new();
         for (path, action) in actions(&bar(p)) {
             // Blyg › Switch To lists the signed-in blygs, not table rows.
-            if (path.matches(" › ").count() == 1 && path.starts_with("Edit › "))
-                || path.starts_with("Blyg › Switch To › ")
+            let gpui_base = path.matches(" › ").count() == 1
+                && path.starts_with("Edit › ")
+                && !table.iter().any(|k| k.menu == Some(path.as_str()));
+            if gpui_base || path.starts_with("Blyg › Switch To › ")
             {
                 continue;
             }
@@ -53,16 +55,16 @@ fn menus_match_the_keymap_table() {
     }
 }
 
-/// What the Mac's bar has and Windows' doesn't: the system's and the
-/// window's items (`02:T1`–`T3`). On Windows the caption buttons and the
-/// system own them, so its tree stays the one it had.
+/// What the Mac's bar has and Windows' doesn't: the app menu, the system's
+/// and the window's items (`02:T1`–`T3`, `T7`). On Windows the caption
+/// buttons and the system own them.
 const MAC_ONLY: &[&str] = &[
-    "File",
-    "File › Close Window",
+    "Burrow",
     "Burrow › Services",
     "Burrow › Hide Burrow",
     "Burrow › Hide Others",
     "Burrow › Show All",
+    "File › Close Window",
     "View › Enter Full Screen",
     "Window",
     "Window › Minimize",
@@ -70,19 +72,39 @@ const MAC_ONLY: &[&str] = &[
     "Window › Bring All to Front",
 ];
 
+/// Windows' own places for what a Mac's app menu holds (`02:T7`): File's
+/// Settings… to Exit, and About last in Help.
+const WINDOWS_ONLY: &[&str] = &[
+    "File › Settings…",
+    "File › Check for Updates…",
+    "File › Open Config File",
+    "File › Reload Config",
+    "File › Exit",
+    "Help › About Burrow",
+];
+
 #[test]
-fn the_macs_bar_adds_the_system_and_window_items_and_windows_keeps_its_own() {
+fn the_macs_bar_has_the_app_and_window_items_and_windows_has_its_own_tree() {
     let mac = all_paths(&bar(Platform::Mac));
     let windows = all_paths(&bar(Platform::Windows));
     for p in MAC_ONLY {
         assert!(mac.iter().any(|m| m == p), "the Mac's bar has no {p}");
         assert!(!windows.iter().any(|w| w == p), "Windows' bar has {p}");
     }
-    let shared: Vec<&String> = mac
+    for p in WINDOWS_ONLY {
+        assert!(windows.iter().any(|w| w == p), "Windows' bar has no {p}");
+        assert!(!mac.iter().any(|m| m == p), "the Mac's bar has {p}");
+    }
+    // Everything else is the same on both, in the same order.
+    let mac_shared: Vec<&String> = mac
         .iter()
-        .filter(|p| !MAC_ONLY.contains(&p.as_str()))
+        .filter(|p| !MAC_ONLY.contains(&p.as_str()) && !p.starts_with("Burrow › "))
         .collect();
-    assert_eq!(shared, windows.iter().collect::<Vec<_>>());
+    let windows_shared: Vec<&String> = windows
+        .iter()
+        .filter(|p| !WINDOWS_ONLY.contains(&p.as_str()))
+        .collect();
+    assert_eq!(mac_shared, windows_shared);
 }
 
 /// The Mac's standard keys for the new items, and none of them bound on
@@ -197,8 +219,11 @@ fn list_menus_prints_each_platforms_tree() {
     assert_eq!(tops, names);
     for want in [
         "  Quit Burrow  ⌘Q",
-        "  Format ›",
-        "    Bold  ⌃⌘B",
+        "Format",
+        "  Bold  ⌘B",
+        "  Find ›",
+        "    Find…  ⌘F",
+        "  Burrow Help  ⌘?",
         "  Hide Burrow  ⌘H",
         "  Services (the system's)",
         "  ----",
@@ -211,10 +236,10 @@ fn list_menus_prints_each_platforms_tree() {
     let windows = list(&["windows"]);
     assert_eq!(windows.code, 0, "{}", windows.stderr);
     let lines: Vec<&str> = windows.stdout.lines().collect();
-    for want in ["  Quit Burrow  Ctrl+Q", "    Bold  Alt+B"] {
+    for want in ["  Exit  Ctrl+Q", "  Bold  Ctrl+B", "  Burrow Help  F1"] {
         assert!(lines.contains(&want), "no `{want}` in\n{}", windows.stdout);
     }
-    for gone in ["Window", "Dock menu", "  Hide Burrow  ⌘H"] {
+    for gone in ["Burrow", "Window", "Dock menu", "  Hide Burrow  ⌘H"] {
         assert!(!lines.contains(&gone), "`{gone}` in\n{}", windows.stdout);
     }
 

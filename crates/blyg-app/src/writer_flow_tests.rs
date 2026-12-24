@@ -168,17 +168,17 @@ fn the_format_keys_bold_italic_and_formula(cx: &mut TestAppContext) {
     let (view, _, cx) = setup(cx);
     open(&view, cx, DRAFT);
     type_over(cx, "Make this loud");
-    // Select the last word, ⌃⌘B, then again (plain). Four ⇧← rather than a
+    // Select the last word, ⌘B, then again (plain). Four ⇧← rather than a
     // word-select key: that key differs by platform (⌥⇧← on macOS, Ctrl+Shift+←
     // on Windows, where ⌥⇧← selected one character).
     for _ in 0.."loud".len() {
         keys(cx, "shift-left");
     }
-    keys(cx, "ctrl-cmd-b");
+    keys(cx, "cmd-b");
     assert_eq!(editor_text(&view, cx), "Make this **loud**");
-    keys(cx, "ctrl-cmd-b");
+    keys(cx, "cmd-b");
     assert_eq!(editor_text(&view, cx), "Make this loud");
-    keys(cx, "ctrl-cmd-i");
+    keys(cx, "cmd-i");
     assert_eq!(editor_text(&view, cx), "Make this *loud*");
     // A formula with nothing selected: an empty pair, the caret inside. Typed
     // afresh rather than moved to with ⌘↓, which isn't end-of-text on Windows.
@@ -194,7 +194,7 @@ fn the_format_keys_bold_italic_and_formula(cx: &mut TestAppContext) {
     eprintln!("UT: formula over two lines = {:?}", editor_text(&view, cx));
     // Bold with no selection: what does the writer get?
     type_over(cx, "word");
-    keys(cx, "ctrl-cmd-b");
+    keys(cx, "cmd-b");
     cx.simulate_input("bold");
     cx.run_until_parked();
     eprintln!(
@@ -204,8 +204,8 @@ fn the_format_keys_bold_italic_and_formula(cx: &mut TestAppContext) {
 
     // From the search box rather than the editor.
     keys(cx, "cmd-l");
-    keys(cx, "ctrl-cmd-b");
-    eprintln!("UT: ⌃⌘B in the omnibar → toast {:?}", toast(&view, cx));
+    keys(cx, "cmd-b");
+    eprintln!("UT: ⌘B in the omnibar → toast {:?}", toast(&view, cx));
 
     // Findable: the palette by name.
     keys(cx, "escape");
@@ -407,15 +407,15 @@ fn a_span_in_a_fragment_is_caught_before_sending(cx: &mut TestAppContext) {
     let w = publish_warning(&view, cx).unwrap_or_default();
     assert!(w.contains("thread"), "{w:?}");
     assert!(
-        w.contains(crate::keymap::hint("⌘T")),
+        w.contains(crate::keymap::hint("⌃⌘T")),
         "names the key: {w:?}"
     );
     keys(cx, "enter");
     cx.run_until_parked();
     assert_eq!(version(&fake, DRAFT), v0, "nothing sent");
-    // ⌘T, as it says: a thread now, and no warning.
+    // ⌃⌘T, as it says: a thread now, and no warning.
     keys(cx, "escape");
-    keys(cx, "cmd-t");
+    keys(cx, "ctrl-cmd-t");
     keys(cx, "cmd-enter");
     assert_eq!(publish_warning(&view, cx), None);
 }
@@ -447,23 +447,25 @@ fn the_palette_finds_formula_by_maths_words(cx: &mut TestAppContext) {
     }
 }
 
-/// R9: on Windows, Ctrl+B in the editor opens the Shelf; the first time,
-/// a hint says bold is Alt+B. Once only, and never on a Mac.
-#[gpui_kit::test]
-fn ctrl_b_on_windows_hints_at_bold_once(cx: &mut TestAppContext) {
-    use crate::platform_text::{Platform, spelled_as};
-    const HINT: &str = "Bold is Alt+B; Ctrl+B opens Saved";
-    let (view, _, cx) = setup(cx);
-    open(&view, cx, DRAFT);
-    spelled_as(Platform::Mac, || keys(cx, "cmd-b"));
-    assert!(!toast(&view, cx).contains(HINT), "{:?}", toast(&view, cx));
-    keys(cx, "escape");
-    open(&view, cx, DRAFT);
-    spelled_as(Platform::Windows, || keys(cx, "cmd-b"));
-    assert!(toast(&view, cx).contains(HINT), "{:?}", toast(&view, cx));
-    keys(cx, "escape");
-    view.update(cx, |v, _| v.toast = None);
-    open(&view, cx, DRAFT);
-    spelled_as(Platform::Windows, || keys(cx, "cmd-b"));
-    assert!(!toast(&view, cx).contains(HINT), "only once");
+/// R9 (Windows writers pressed Ctrl+B for bold and got Saved): bold and
+/// italic are each platform's own keys now, ⌘B and ⌘I, Ctrl+B and Ctrl+I,
+/// and Saved and the profile moved off them.
+#[test]
+fn bold_and_italic_are_each_platforms_own_keys() {
+    use crate::platform_text::Platform;
+    let key = |p: Platform, action: &str| -> Vec<String> {
+        crate::keymap::table_for(p)
+            .into_iter()
+            .filter(|k| k.action == action && !k.key.is_empty())
+            .map(|k| k.key.to_string())
+            .collect()
+    };
+    assert_eq!(key(Platform::Mac, "FormatBold"), ["cmd-b"]);
+    assert_eq!(key(Platform::Mac, "FormatItalic"), ["cmd-i"]);
+    assert_eq!(key(Platform::Windows, "FormatBold"), ["ctrl-b"]);
+    assert_eq!(key(Platform::Windows, "FormatItalic"), ["ctrl-i"]);
+    assert_eq!(key(Platform::Mac, "ShowShelf"), ["ctrl-cmd-b"]);
+    assert_eq!(key(Platform::Windows, "ShowShelf"), ["alt-b"]);
+    assert_eq!(key(Platform::Mac, "ShowProfile"), ["ctrl-cmd-i"]);
+    assert_eq!(key(Platform::Windows, "ShowProfile"), ["alt-i"]);
 }

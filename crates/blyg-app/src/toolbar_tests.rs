@@ -217,7 +217,7 @@ fn screens_sheets_views_and_capture() {
     };
     assert!(
         rule("ViewStudio", &f).1,
-        "⌘E from the full editor is still it"
+        "⌃⌘E from the full editor is still it"
     );
     assert!(!rule("ViewWrite", &f).1);
 }
@@ -435,7 +435,7 @@ fn disabled_reasons_in_the_window(cx: &mut TestAppContext) {
         button(&view, "AiGenerate", cx).reason.as_deref(),
         Some(NEED_AI)
     );
-    // The selected draft grows past 1000: Publish says ⌘T.
+    // The selected draft grows past 1000: Publish says ⌃⌘T.
     let id = LocalId("01J9QK3".into());
     fake.save(&id, &"word ".repeat(260)).unwrap();
     view.update_in(cx, |v, window, cx| v.refresh_from_backend(window, cx));

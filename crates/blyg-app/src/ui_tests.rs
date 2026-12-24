@@ -170,10 +170,10 @@ fn cmd_t_toggles_kind_and_over_limit_publish_shakes(cx: &mut TestAppContext) {
         assert!(
             v.toast
                 .as_ref()
-                .is_some_and(|t| t.text.contains(crate::keymap::hint("⌘T")))
+                .is_some_and(|t| t.text.contains(crate::keymap::hint("⌃⌘T")))
         );
     });
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-t"));
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-t"));
     cx.run_until_parked();
     assert_eq!(
         fake.item(&LocalId("01J9QK3".into())).unwrap().kind,
@@ -248,7 +248,7 @@ fn publish_sheet_shift_enter_publishes_privately(cx: &mut TestAppContext) {
     );
     assert!(view.read_with(cx, |v, _| !v.sheet.is_open()));
     // The toast names the private version, not a public "v0" with a link
-    // and ⌘O: no public page serves it (the web app says the same).
+    // and ⌃⌘O: no public page serves it (the web app says the same).
     let (text, sub) = view.read_with(cx, |v, _| {
         let t = v.toast.as_ref().expect("a toast");
         (
@@ -407,11 +407,11 @@ fn a_pre_0_40_studio_opens_no_limits_sheet(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn preview_toggles(cx: &mut TestAppContext) {
     let (view, _, cx) = setup(cx);
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-e"));
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-e"));
     cx.run_until_parked();
     assert!(view.read_with(cx, |v, _| v.studio.view.preview_visible()
         && v.studio.stats().is_some()));
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-e"));
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-e"));
     cx.run_until_parked();
     assert!(view.read_with(cx, |v, _| !v.studio.view.preview_visible()));
 }
@@ -667,9 +667,9 @@ fn cmd_enter_in_the_editor_publishes(cx: &mut TestAppContext) {
         resolves_to("cmd-enter", cx).as_deref(),
         Some("blygger::Publish")
     );
-    // ⌘E stays the preview everywhere, never Publish.
+    // ⌃⌘E stays the preview everywhere, never Publish.
     assert_eq!(
-        resolves_to("cmd-e", cx).as_deref(),
+        resolves_to("ctrl-cmd-e", cx).as_deref(),
         Some("blygger::TogglePreview")
     );
 }
@@ -680,16 +680,16 @@ fn cmd_e_twice_returns_to_the_editor(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.simulate_input(" More.");
     cx.run_until_parked();
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-e"));
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-e"));
     cx.run_until_parked();
     // The preview opens beside the editor, which keeps the keyboard.
     assert!(view.read_with(cx, |v, _| v.studio.view.preview_visible()));
     assert!(editor_focused(&view, cx));
     assert_eq!(
-        resolves_to("cmd-e", cx).as_deref(),
+        resolves_to("ctrl-cmd-e", cx).as_deref(),
         Some("blygger::TogglePreview")
     );
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-e"));
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-e"));
     cx.run_until_parked();
     view.read_with(cx, |v, _| {
         assert!(!v.studio.view.preview_visible());

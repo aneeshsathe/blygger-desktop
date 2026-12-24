@@ -1,5 +1,5 @@
 //! --- quiet --- Quiet writing in the window: the lineage line, the
-//! loose-ends line and their work go; ⌘J, the operators, Settings' row,
+//! loose-ends line and their work go; ⌃⌘J, the operators, Settings' row,
 //! the menu item and a reload of the file all do what they say. (Nearby's
 //! side of it is in `nearby/tests.rs`, on a real store.)
 
@@ -49,7 +49,7 @@ fn off_by_default(cx: &mut TestAppContext) {
     assert!(!cx.update(|_, cx| quiet::on(cx)));
 }
 
-/// The line isn't drawn or built; ⌘J still reaches the lineage: the sheet
+/// The line isn't drawn or built; ⌃⌘J still reaches the lineage: the sheet
 /// for a published post, the lists (and so the line) for a draft.
 #[gpui_kit::test]
 fn the_lineage_line_hides_and_cmd_j_still_reaches_it(cx: &mut TestAppContext) {
@@ -64,14 +64,14 @@ fn the_lineage_line_hides_and_cmd_j_still_reaches_it(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("lineage-strip").is_some(), "shown when off");
     set(&view, true, cx);
     assert!(cx.debug_bounds("lineage-strip").is_none(), "hidden again");
-    // ⌘J opens the sheet for a published post, as ever.
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-j"));
+    // ⌃⌘J opens the sheet for a published post, as ever.
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-j"));
     cx.run_until_parked();
     assert!(view.read_with(cx, |v, _| v.lineage_open()));
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
 
-    // A draft that quotes: ⌘J opens the lists, and the line with them.
+    // A draft that quotes: ⌃⌘J opens the lists, and the line with them.
     let text = format!("Pools at dusk\n\n![[{}]]\n", crate::fake::SAMPLE_QUOTE_ID);
     view.update_in(cx, |v, window, cx| {
         v.open(&LocalId(DRAFT.into()), window, cx);
@@ -82,7 +82,7 @@ fn the_lineage_line_hides_and_cmd_j_still_reaches_it(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("lineage-strip").is_none());
     view.update(cx, |v, cx| assert!(v.lineage_strip_toggle(cx)));
     redraw(cx);
-    assert!(cx.debug_bounds("lineage-strip").is_some(), "⌘J shows it");
+    assert!(cx.debug_bounds("lineage-strip").is_some(), "⌃⌘J shows it");
     assert!(cx.debug_bounds("lineage-strip-lists").is_some());
     // A click folds it, and quiet writing hides it again.
     let b = cx.debug_bounds("lineage-strip").unwrap();

@@ -518,7 +518,7 @@ fn brackets_step_versions_and_the_pane_hides(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_subscriptions_screen_chooses_a_folder(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(cx);
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-shift-s"));
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-shift-cmd-s"));
     settle(cx);
     assert_eq!(
         view.read_with(cx, |v, _| v.reading.view),

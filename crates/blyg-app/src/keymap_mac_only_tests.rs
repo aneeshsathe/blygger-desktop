@@ -20,8 +20,11 @@ fn planned_keys_are_reserved() {
             .iter()
             .any(|k| k.key == "cmd-y" && k.action == "ShowVersions")
     );
-    // ⌘. was pressed by a tester expecting something; it stays unbound.
-    assert!(!table().iter().any(|k| k.key == "cmd-."));
+    // ⌘. was pressed by a tester expecting something: it's Cancel, what
+    // esc does, in the window and in its fields (the HIG plan's Decisions).
+    let cancel: Vec<_> = table().into_iter().filter(|k| k.key == "cmd-.").collect();
+    assert!(!cancel.is_empty() && cancel.iter().all(|k| k.action == "Cancel"));
+    assert!(cancel.iter().any(|k| k.scope == Scope::MainInput));
 }
 
 #[test]

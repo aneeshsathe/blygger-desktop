@@ -13,13 +13,11 @@
 //!
 //! What this covers, and what it doesn't:
 //! - It covers the menu builder: whether each toggle's state reaches its
-//!   own item and only that. Today `menu_bar::MenuState` holds only the
-//!   spell checker's and full screen's states, so `build` can turn on only
-//!   those; when it holds the rest (the HIG plan's `02:T5`), `build` passes
-//!   them. It reads the Mac's bar, which has every toggle.
+//!   own item and only that (`menu_bar::MenuState`, its `Toggles`). It
+//!   reads the Mac's bar, which has every toggle.
 //! - It doesn't run the app: that the state passed in is the one the view
-//!   draws from, and that the bar is rebuilt when it changes, needs a GPUI
-//!   test once there's a state to pass.
+//!   draws from, and that the bar is rebuilt when it changes, are
+//!   `app/menu_toggles_tests.rs`'s.
 //! - Windows: `windows_menu.rs` is compiled only for Windows, so the check
 //!   here reads its source: the item arm must bind `checked` and use it,
 //!   comments aside. It doesn't see what's drawn.
@@ -61,11 +59,16 @@ const NOT_TOGGLES: &[&str] = &[];
 
 /// The bar with the toggles in `on` on and every other off.
 fn build(on: &[&str]) -> Vec<Menu> {
+    let mut toggles = crate::menu_bar::Toggles::default();
+    for t in on {
+        toggles.set(t);
+    }
     crate::menu_bar::bar(
         crate::platform_text::Platform::Mac,
         &crate::menu_bar::MenuState {
             spellcheck: on.contains(&"ToggleSpellcheck"),
             full_screen: on.contains(&"ToggleFullScreen"),
+            toggles,
             ..Default::default()
         },
     )
