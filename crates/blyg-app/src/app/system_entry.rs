@@ -3,28 +3,45 @@
 //! 04:T3), Post › Share… (04:T4, `share.rs`), File › Print… (04:T6) and
 //! Settings › Notifications (04:T5, `notify_sink.rs`).
 //!
-//! Share… and Print… are offered only when they can act (the menu bar
-//! dims an item no window takes): Share… for a published post or a
-//! reading post with a web page, Print… while the preview shows.
+//! Share… and Print… are always answered: when they can't act (a draft
+//! has no public address, no preview is showing) they say why in a toast,
+//! and the palette dims them with the same reason ([`MainView::system_entry_reason`]).
+//! A menu item that looked enabled and did nothing read as broken.
 
 use super::*;
 use crate::deeplink::Route;
 
 gpui_kit::actions!(blygger, [Share, Print]);
 
+/// Why Share… has nothing to share.
+const NOTHING_TO_SHARE: &str = "Open a published post first";
+/// Why Print… has nothing to print.
+const NOTHING_TO_PRINT: crate::platform_text::Text =
+    crate::platform_text::ui_text("Show the preview first (⌃⌘E)");
+
 impl MainView {
-    /// Hook (`menu_actions`): Share… and Print…, while they can act.
+    /// Hook (`menu_actions`): Share… and Print…, always (each says why when
+    /// it can't act).
     pub(super) fn system_entry_actions(
         &self,
         d: Stateful<Div>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        d.when(self.share_items().is_some(), |d| {
-            d.on_action(cx.listener(|this, _: &Share, window, cx| this.share_now(None, window, cx)))
-        })
-        .when(self.studio.preview_printable(), |d| {
-            d.on_action(cx.listener(|this, _: &Print, _, cx| this.print_preview(cx)))
-        })
+        d.on_action(cx.listener(|this, _: &Share, window, cx| this.share_now(None, window, cx)))
+            .on_action(cx.listener(|this, _: &Print, _, cx| this.print_preview(cx)))
+    }
+
+    /// Why Share… or Print… can't act now (`None`: it can), for the
+    /// palette; their toasts say the same.
+    pub(crate) fn system_entry_reason(&self, action: &str) -> Option<String> {
+        match action {
+            "Share" => self
+                .share_items()
+                .is_none()
+                .then(|| NOTHING_TO_SHARE.into()),
+            "Print" => (!self.studio.preview_printable()).then(|| NOTHING_TO_PRINT.get().into()),
+            _ => None,
+        }
     }
 
     /// What Share… would share: the post in front (as Copy Link finds it).
@@ -41,20 +58,16 @@ impl MainView {
         crate::share::items_for(crate::share::Selection::Own(self.current.as_ref()?))
     }
 
-    /// A reading post's page and title.
+    /// A reading post's page (made absolute against its origin) and title.
     pub(crate) fn share_reading_row(
         &self,
         row: &blyg_core::ReadingItem,
     ) -> Option<crate::share::ShareItems> {
-        let title = reading::vm::row_title(row);
-        crate::share::items_for(crate::share::Selection::Reading {
-            page: row.page.as_deref(),
-            title: &title,
-        })
+        crate::share::reading_items(row)
     }
 
     /// Show the share sheet for the post in front (or `items`), at the
-    /// pointer. Without one (Windows), the link is copied instead.
+    /// window's centre. Without one (Windows), the link is copied instead.
     pub(crate) fn share_now(
         &mut self,
         items: Option<crate::share::ShareItems>,
@@ -62,13 +75,10 @@ impl MainView {
         cx: &mut Context<Self>,
     ) {
         let Some(items) = items.or_else(|| self.share_items()) else {
-            return self.show_toast(
-                "Nothing to share",
-                Some("Open a published post first".into()),
-                cx,
-            );
+            return self.show_toast("Nothing to share", Some(NOTHING_TO_SHARE.into()), cx);
         };
-        if !crate::share::show(&items, window, window.mouse_position()) {
+        let at = crate::share::anchor(window.viewport_size());
+        if !crate::share::show(&items, window, at) {
             cx.write_to_clipboard(ClipboardItem::new_string(items.url.clone()));
             self.show_toast("Link copied", Some(items.url.into()), cx);
         }
@@ -77,11 +87,7 @@ impl MainView {
     /// File › Print…: the preview, through the system's print panel.
     fn print_preview(&mut self, cx: &mut Context<Self>) {
         if !self.studio.print() {
-            self.show_toast(
-                "Nothing to print",
-                Some(crate::keymap::hint("Show the preview first (⌃⌘E)").into()),
-                cx,
-            );
+            self.show_toast("Nothing to print", Some(NOTHING_TO_PRINT.get().into()), cx);
         }
     }
 
@@ -171,9 +177,7 @@ impl MainView {
                 )
                 .child(note(
                     &p,
-                    "New responses to your published posts, and an agentic edition you asked \
-                     for, while Burrow is in the background. Never while you're using it. \
-                     The Dock icon counts the posts with responses you haven't read.",
+                    notifications_note(crate::notify_sink::refused(cx)),
                 )),
         )
         .into_any_element()
@@ -184,5 +188,28 @@ impl MainView {
             self.show_toast(e, None, cx);
         }
         cx.notify();
+    }
+}
+
+/// What Settings › Notifications says, as this platform does it: macOS asks
+/// for permission and badges the Dock; Windows shows nothing yet (04:T5w),
+/// so its note says so rather than promising a Dock. `refused`: macOS
+/// said no the last time, and the setting went back off.
+pub(crate) fn notifications_note(refused: bool) -> String {
+    const NOTE: crate::platform_text::Text = crate::platform_text::ui_text_per_platform(
+        "New responses to your published posts, and an agentic edition you asked for, \
+         while Burrow is in the background. Never while you're using it. When you turn them \
+         on, macOS asks for permission first. The Dock icon counts the posts with responses \
+         you haven't read.",
+        "New responses to your published posts, and an agentic edition you asked for, \
+         while Burrow is in the background. Windows doesn't show them yet: the setting is \
+         kept, but nothing will appear.",
+    );
+    const REFUSED: &str = "macOS refused permission, so they're off. Allow Burrow in \
+                           System Settings › Notifications, then turn them on here.";
+    if refused {
+        format!("{REFUSED} {}", NOTE.get())
+    } else {
+        NOTE.get().to_string()
     }
 }

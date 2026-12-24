@@ -40,7 +40,7 @@ pub fn mark_all_done(what: &str, query: &str) -> String {
     crate::keymap::hint_owned(format!("{where} · ⌘Z undoes it"))
 }
 
-/// The palette's row id for Mark All Read….
+/// The palette's row id for Mark All Read.
 pub const PALETTE_ID: &str = "reading:mark-all-read";
 
 impl MainView {
@@ -159,8 +159,10 @@ impl MainView {
         if any_read || rows.is_empty() {
             v.push((pick_vm::mark_label(false, n), MenuCmd::Mark(keys, false)));
         }
-        // --- share --- one post with a web page: the system's share sheet.
-        if let [row] = rows[..]
+        // --- share --- one post with a web page: the system's share sheet
+        // (none on Windows, where Copy Link does what Share… would).
+        if crate::share::available()
+            && let [row] = rows[..]
             && self.share_reading_row(row).is_some()
         {
             v.push(("Share…".into(), MenuCmd::Share(key.clone())));
@@ -255,7 +257,7 @@ impl MainView {
 impl MainView {
     // ------------------------------------------------------- mark all read
 
-    /// The name Mark All Read… gives `source` ("the stream" in the Stream).
+    /// The name Mark All Read gives `source` ("the stream" in the Stream).
     pub(crate) fn mark_all_name(&self, source: Option<&Source>) -> String {
         let r = &self.reading;
         let s = match source {
@@ -280,7 +282,7 @@ impl MainView {
         source.is_none_or(|s| self.reading.mode == ReadMode::Reader && *s == self.reading.source)
     }
 
-    /// The posts Mark All Read… would mark for `source` (`None`: the
+    /// The posts Mark All Read would mark for `source` (`None`: the
     /// current one): to read, never yours. For the source on screen it's
     /// what the list or the stream shows (a search narrows it); for
     /// another, everything that source holds.
@@ -332,14 +334,14 @@ impl MainView {
         self.mark_posts_as("Mark All Read", keys, true, Some(sub.into()), cx);
     }
 
-    /// The palette's row: Mark All Read… for the current source.
+    /// The palette's row: Mark All Read for the current source.
     pub(crate) fn mark_all_palette_entry(&self) -> crate::app::command_palette::Entry {
         let reading = self.reading.view == View::Reading;
         crate::app::command_palette::Entry {
             id: PALETTE_ID.into(),
             cmd: crate::app::command_palette::Cmd::MarkAllRead,
             group: "Blyg",
-            label: "Mark All Read…".into(),
+            label: "Mark All Read".into(),
             detail: if reading {
                 crate::keymap::hint_owned(format!(
                     "Everything to read in {}, at once · ⇧R · ⌘Z undoes it",

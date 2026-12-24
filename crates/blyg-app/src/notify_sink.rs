@@ -8,7 +8,9 @@
 //!
 //! - **Opt-in.** Settings › Notifications turns them on ([`set_opted_in`]).
 //!   That is where macOS asks for permission, never at launch. The choice
-//!   is kept in the data folder (`notifications`), per Mac.
+//!   is kept in the data folder (`notifications`), per Mac. If macOS
+//!   refuses, the setting goes back off and Settings says where to allow
+//!   it ([`permission_answered`], [`refused`]).
 //! - **Responses.** While opted in, the responses to your posts are read
 //!   every few minutes; a verified one Burrow hasn't seen becomes a
 //!   `Response` event ([`responses`]). The first read after a launch or a
@@ -44,6 +46,9 @@ struct Sink {
     known_for: Option<Option<String>>,
     /// A read is on its way: the next tick waits for it.
     reading: bool,
+    /// macOS refused permission the last time it was asked: the setting
+    /// went back off, and Settings says where to allow it.
+    refused: bool,
 }
 
 impl Global for Sink {}
@@ -62,6 +67,7 @@ pub fn init(cx: &mut App) {
         known: None,
         known_for: None,
         reading: false,
+        refused: false,
     });
     if on {
         step(Event::OptIn(true), cx);
@@ -101,11 +107,44 @@ pub fn set_opted_in(on: bool, cx: &mut App) -> Result<(), String> {
     }
     let change = blyg_core::config::edit::Change::Set(on.to_string());
     crate::settings::write(&[("notifications", change)], cx)?;
+    cx.global_mut::<Sink>().refused = false;
     if on {
-        mac::ask_permission();
+        let (tx, rx) = async_channel::bounded(1);
+        mac::ask_permission(move |granted| {
+            let _ = tx.try_send(granted);
+        });
+        cx.spawn(async move |cx| {
+            if let Ok(granted) = rx.recv().await {
+                cx.update(|cx| permission_answered(granted, cx));
+            }
+        })
+        .detach();
     }
     follow(on, cx);
     Ok(())
+}
+
+/// macOS answered the permission request. Refused: the setting goes back
+/// off (nothing could be shown) and [`refused`] says so until it's turned
+/// on again.
+pub(crate) fn permission_answered(granted: bool, cx: &mut App) {
+    if granted || !cx.has_global::<Sink>() {
+        return;
+    }
+    let off = blyg_core::config::edit::Change::Set(false.to_string());
+    if let Err(e) = crate::settings::write(&[("notifications", off)], cx) {
+        eprintln!("blygger: couldn't turn notifications off: {e}");
+    }
+    if opted_in(cx) {
+        follow(false, cx);
+    }
+    cx.global_mut::<Sink>().refused = true;
+    cx.refresh_windows();
+}
+
+/// macOS refused permission the last time it was asked.
+pub(crate) fn refused(cx: &App) -> bool {
+    cx.try_global::<Sink>().is_some_and(|s| s.refused)
 }
 
 /// The config file was read again: follow its `notifications` (a change
@@ -290,10 +329,11 @@ mod mac {
     use objc2::{class, msg_send};
     use objc2_foundation::NSString;
 
-    /// Ask for permission to notify (alerts and the badge). Outside a
-    /// bundle the notification center throws, so a bare `cargo run` asks
-    /// nothing.
-    pub fn ask_permission() {
+    /// Ask for permission to notify (alerts and the badge); `answered`
+    /// gets macOS's answer, on a thread of its own. Outside a bundle the
+    /// notification center throws, so a bare `cargo run` asks nothing (and
+    /// hears nothing back).
+    pub fn ask_permission(answered: impl Fn(bool) + 'static) {
         if crate::platform::main_bundle_id().is_none() {
             return;
         }
@@ -302,7 +342,9 @@ mod mac {
         };
         // UNAuthorizationOptionBadge | UNAuthorizationOptionAlert.
         const OPTIONS: usize = 1 | 4;
-        let done = block2::RcBlock::new(|_granted: Bool, _error: *mut AnyObject| {});
+        let done = block2::RcBlock::new(move |granted: Bool, _error: *mut AnyObject| {
+            answered(granted.as_bool());
+        });
         // SAFETY: the class exists (checked), we're on the main thread, the
         // center is a shared singleton, and the block is copied by the call.
         unsafe {
@@ -343,6 +385,6 @@ mod mac {
 #[cfg(not(target_os = "macos"))]
 mod mac {
     //! Windows: 04:T5w (an app identity for toasts, the taskbar overlay).
-    pub fn ask_permission() {}
+    pub fn ask_permission(_answered: impl Fn(bool) + 'static) {}
     pub fn badge(_n: u32) {}
 }

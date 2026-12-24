@@ -270,7 +270,8 @@ impl MainView {
                     .rows
                     .iter()
                     .find(|r| reading::vm::key(r) == k)
-                    .and_then(|r| link_of(r.page.as_deref()))
+                    // Its page is origin-relative: made absolute first.
+                    .and_then(reading::vm::page_url)
             })
         } else {
             self.current

@@ -5,12 +5,16 @@
 //!
 //! [`items_for`] decides what is shared: only a public web address. A
 //! draft, a scratch note, a private or withdrawn post has none, so Share…
-//! is dimmed there (the main window offers the action only when this says
-//! there is something to share).
+//! says so there ("Nothing to share"), and the palette dims it with that
+//! reason. A reading post's page is origin-relative, as the studio sends
+//! it: [`reading_items`] makes it absolute first.
 //!
-//! macOS shows `NSSharingServicePicker` beside the pointer ([`show`]).
-//! Windows' share UI (`IDataTransferManagerInterop`, 04:T4w) isn't built:
-//! Share… copies the link there instead and says so.
+//! macOS shows `NSSharingServicePicker` at the window's centre
+//! ([`show`], [`anchor`]): a menu or the palette chose Share…, so the
+//! pointer is nowhere in particular. Windows' share UI
+//! (`IDataTransferManagerInterop`, 04:T4w) isn't built, and Share… would
+//! only copy the link, as Copy Link beside it does: Windows has no Share…
+//! ([`available`]; `menu_bar::MAC_ONLY_ACTIONS`).
 
 use blyg_core::{Item, Status};
 use gpui_kit::*;
@@ -57,6 +61,27 @@ pub fn items_for(sel: Selection) -> Option<ShareItems> {
         url: url.to_string(),
         title,
     })
+}
+
+/// A reading post's page and title: the page made absolute against the
+/// post's origin (`reading::vm::page_url`), else nothing to share.
+pub fn reading_items(row: &blyg_core::ReadingItem) -> Option<ShareItems> {
+    let page = crate::app::reading::vm::page_url(row)?;
+    let title = crate::app::reading::vm::row_title(row);
+    items_for(Selection::Reading {
+        page: Some(&page),
+        title: &title,
+    })
+}
+
+/// Whether this platform has a share sheet (and so Share…).
+pub const fn available() -> bool {
+    cfg!(target_os = "macos")
+}
+
+/// Where the sheet opens in a window of `size`: its centre.
+pub fn anchor(size: Size<Pixels>) -> Point<Pixels> {
+    point(size.width / 2., size.height / 2.)
 }
 
 /// Show the share sheet for `items` at `at` in `window`. `false` when this

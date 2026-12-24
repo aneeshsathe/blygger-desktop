@@ -169,8 +169,9 @@ pub(crate) fn help_url(action: &str) -> Option<String> {
 pub const SERVICES: &str = "Services";
 
 /// The actions only the Mac's bar and keys have: on Windows the caption
-/// buttons and the system own them. `keymap` leaves their rows out of
-/// Windows' table.
+/// buttons and the system own them, and Share… there would only copy the
+/// link, as Copy Link beside it does (no share sheet yet: `share.rs`).
+/// `keymap` leaves their rows out of Windows' table.
 pub const MAC_ONLY_ACTIONS: &[&str] = &[
     "HideApp",
     "HideOthers",
@@ -180,6 +181,7 @@ pub const MAC_ONLY_ACTIONS: &[&str] = &[
     "Minimize",
     "Zoom",
     "BringAllToFront",
+    "Share",
 ];
 
 /// The Dock menu `p` shows (`02:T13`): a few commands worth reaching with
@@ -213,7 +215,7 @@ pub(crate) fn bar(p: Platform, s: &MenuState) -> Vec<Menu> {
         format(t),
         view(p, s.full_screen, t),
         blyg(s.blygs, t),
-        post(t),
+        post(p, t),
     ]);
     if mac {
         bar.push(window());
@@ -463,7 +465,7 @@ fn blyg(blygs: &[app::switcher::Entry], t: &Toggles) -> Menu {
                     MenuItem::action("Compose While Reading", reading::compose::FocusCompose),
                     MenuItem::separator(),
                     MenuItem::action("Check All Feeds Now", reading::sources::CheckFeeds),
-                    MenuItem::action("Mark All Read…", reading::sources::MarkAllRead),
+                    MenuItem::action("Mark All Read", reading::sources::MarkAllRead),
                     MenuItem::action("Retry Reads", reading::retry_reads::RetryReads), // --- studio 0.71 ---
                     MenuItem::separator(),
                     MenuItem::action("New Folder…", reading::sources::NewFolder),
@@ -515,68 +517,71 @@ fn blyg(blygs: &[app::switcher::Entry], t: &Toggles) -> Menu {
 
 /// The post in front: publishing, sharing, its history, quoting it, keeping
 /// it, AI, and the irreversible last.
-fn post(t: &Toggles) -> Menu {
+fn post(p: Platform, t: &Toggles) -> Menu {
     use app::reading;
     let saved = if t.saved {
         "Remove from Saved"
     } else {
         "Save to Saved"
     };
-    menu(
-        "Post",
-        vec![
-            MenuItem::action("Publish…", app::Publish),
-            MenuItem::action("Make Draft", app::scratch::MakeDraft),
-            MenuItem::action("Thread", app::ToggleKind).checked(t.thread),
-            MenuItem::action("Draft a Change Note", app::note_ai::DraftChangeNote), // --- access-ai ---
-            MenuItem::separator(),
-            MenuItem::action("Open on the Web", app::OpenPermalink),
-            MenuItem::action("Share…", app::edit::system_entry::Share), // --- system entry ---
-            MenuItem::action("Copy Link", app::upkeep::CopyLink),       // --- upkeep ---
-            MenuItem::action("Copies Elsewhere…", app::syndication::ShowCopiesElsewhere), // --- syndication ---
-            MenuItem::separator(),
-            // --- reading & versions ---
-            MenuItem::action("Versions…", reading::ShowVersions),
-            MenuItem::action("Lineage…", reading::ShowLineage),
-            MenuItem::action("Catch Up…", reading::catchup::CatchUp), // --- catch up ---
-            MenuItem::separator(),
-            MenuItem::action("Reply", reading::own::ReplyToPost), // --- own posts ---
-            // --- tangles --- quoting and linking, the quote tray, split view
-            submenu(
-                "Tangle",
-                vec![
-                    MenuItem::action("Quote…", reading::QuotePicker),
-                    MenuItem::action("Quote into a Thread", reading::own::QuotePost),
-                    MenuItem::action("Link Post · New Fragment", reading::own::LinkToPost),
-                    MenuItem::action("Quote Selection in Draft", app::notes::QuoteToDraft),
-                    MenuItem::action("Put on Quote Tray", app::tray::AddToTray),
-                    MenuItem::action("Clip Page to Draft", app::browser::ClipPage), // --- capture ---
-                    MenuItem::separator(),
-                    MenuItem::action("Open Beside", app::split::OpenBeside),
-                ],
-            ),
-            MenuItem::separator(),
-            // --- shelf --- --- hoppers --- --- contacts ---
-            MenuItem::action("Saved…", app::shelf::ShowShelf),
-            MenuItem::action(saved, app::shelf::ToggleShelf),
-            MenuItem::action("Put in Hopper…", reading::hoppers::HopperPicker),
-            MenuItem::action(
-                "Add Author to Contacts…",
-                reading::contacts::AddAuthorToContacts,
-            ),
-            MenuItem::separator(),
-            // --- AI ---
-            MenuItem::action("Generate (TK)", ai::AiGenerate),
-            MenuItem::action("Shorten to Fit 1000", ai::AiShorten),
-            // --- extensions ---
-            MenuItem::action("Extensions…", app::extensions::ShowExtensions),
-            // --- delete & withdraw ---
-            MenuItem::separator(),
-            MenuItem::action("Discard Changes…", app::discard::DiscardChanges),
-            MenuItem::action("Delete Draft…", app::discard::DeleteDraft),
-            MenuItem::action("Withdraw…", app::discard::Withdraw),
-        ],
-    )
+    let mut items = vec![
+        MenuItem::action("Publish…", app::Publish),
+        MenuItem::action("Make Draft", app::scratch::MakeDraft),
+        MenuItem::action("Thread", app::ToggleKind).checked(t.thread),
+        MenuItem::action("Draft a Change Note", app::note_ai::DraftChangeNote), // --- access-ai ---
+        MenuItem::separator(),
+        MenuItem::action("Open on the Web", app::OpenPermalink),
+    ];
+    // --- system entry --- the share sheet (the Mac's alone).
+    if p == Platform::Mac {
+        items.push(MenuItem::action("Share…", app::edit::system_entry::Share));
+    }
+    items.extend([
+        MenuItem::action("Copy Link", app::upkeep::CopyLink), // --- upkeep ---
+        MenuItem::action("Copies Elsewhere…", app::syndication::ShowCopiesElsewhere), // --- syndication ---
+        MenuItem::separator(),
+        // --- reading & versions ---
+        MenuItem::action("Versions…", reading::ShowVersions),
+        MenuItem::action("Lineage…", reading::ShowLineage),
+        MenuItem::action("Catch Up…", reading::catchup::CatchUp), // --- catch up ---
+        MenuItem::separator(),
+        MenuItem::action("Reply", reading::own::ReplyToPost), // --- own posts ---
+        // --- tangles --- quoting and linking, the quote tray, split view
+        submenu(
+            "Tangle",
+            vec![
+                MenuItem::action("Quote…", reading::QuotePicker),
+                MenuItem::action("Quote into a Thread", reading::own::QuotePost),
+                MenuItem::action("Link Post · New Fragment", reading::own::LinkToPost),
+                MenuItem::action("Quote Selection in Draft", app::notes::QuoteToDraft),
+                MenuItem::action("Put on Quote Tray", app::tray::AddToTray),
+                MenuItem::action("Clip Page to Draft", app::browser::ClipPage), // --- capture ---
+                MenuItem::separator(),
+                MenuItem::action("Open Beside", app::split::OpenBeside),
+            ],
+        ),
+        MenuItem::separator(),
+        // --- shelf --- --- hoppers --- --- contacts ---
+        MenuItem::action("Saved…", app::shelf::ShowShelf),
+        MenuItem::action(saved, app::shelf::ToggleShelf),
+        MenuItem::action("Put in Hopper…", reading::hoppers::HopperPicker),
+        MenuItem::action(
+            "Add Author to Contacts…",
+            reading::contacts::AddAuthorToContacts,
+        ),
+        MenuItem::separator(),
+        // --- AI ---
+        MenuItem::action("Generate (TK)", ai::AiGenerate),
+        MenuItem::action("Shorten to Fit 1000", ai::AiShorten),
+        // --- extensions ---
+        MenuItem::action("Extensions…", app::extensions::ShowExtensions),
+        // --- delete & withdraw ---
+        MenuItem::separator(),
+        MenuItem::action("Discard Changes…", app::discard::DiscardChanges),
+        MenuItem::action("Delete Draft…", app::discard::DeleteDraft),
+        MenuItem::action("Withdraw…", app::discard::Withdraw),
+    ]);
+    menu("Post", items)
 }
 
 /// Burrow's own help first (`02:T6`), then the tutorial and a way to

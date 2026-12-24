@@ -1402,8 +1402,8 @@ fn all_rows() -> Vec<Keybind> {
         // single key can't be bound while you type.
         menu_only!(
             MarkAllRead,
-            "Mark all read in this source… (⇧R on the reading screen; asks first)",
-            "Blyg › Feeds › Mark All Read…"
+            "Mark all read in this source, at once (⇧R on the reading screen; ⌘Z undoes it)",
+            "Blyg › Feeds › Mark All Read"
         ),
         // --- end reader folders ---
         // --- browse --- (studio 0.49) the walk from post to post inside the

@@ -32,8 +32,8 @@
 | ⌘F | Find in the post: the find bar over the editor (in Reading, its search) | Edit › Find › Find… |
 | ⌘G | The next match of the find text (⏎ in the find bar) | Edit › Find › Find Next |
 | ⇧⌘G | The previous match of the find text (⇧⏎ in the find bar) | Edit › Find › Find Previous |
-| ⌘E | Use the selection for Find: the find bar's text, without opening it (no key on Windows, where it would be AltGr+Z) | Edit › Find › Use Selection for Find |
-| ⌘J | Jump to the selection: scroll the editor back to the caret (no key on Windows, where it would be AltGr+Z) | Edit › Find › Jump to Selection |
+| ⌘E | Use the selection for Find: the find bar's text, without opening it (no key on Windows, where Ctrl+E is the preview) | Edit › Find › Use Selection for Find |
+| ⌘J | Jump to the selection: scroll the editor back to the caret (no key on Windows, where Ctrl+J is the lineage) | Edit › Find › Jump to Selection |
 | ⌘. | Cancel: what esc does |  |
 | ⌘N | New post | File › New Post |
 | ⌘⏎ | Publish… (focus outside a text field) |  |
@@ -189,7 +189,7 @@
 | Subscribe to a blyg or feed | Blyg › Subscribe › Subscribe… |
 | Import subscriptions from another reader's OPML file | File › Import Subscriptions from OPML… |
 | Save every subscription as an OPML file | File › Export Subscriptions as OPML… |
-| Share the published post in front of you: Messages, Mail, Notes… | Post › Share… |
+| Share the published post in front of you: Messages, Mail, Notes… (macOS only) | Post › Share… |
 | Retry reads: ask your blyg again, and read again what failed and the lists on screen | Blyg › Feeds › Retry Reads |
 | Discover blygs listed on blygger.com that you don't follow yet | Blyg › Subscribe › Discover Blygs… |
 | The blyg's site settings (title, bio, links) | Blyg › Site Settings… |
@@ -203,7 +203,7 @@
 | Copies elsewhere: where this published post is also posted (no new version) | Post › Copies Elsewhere… |
 | A new folder for your subscriptions (on this Mac only) | Blyg › Feeds › New Folder… |
 | A new hopper on your blyg: a collection of posts, private until you make it public | Blyg › Feeds › New Hopper… |
-| Mark all read in this source… (⇧R on the reading screen; asks first) | Blyg › Feeds › Mark All Read… |
+| Mark all read in this source, at once (⇧R on the reading screen; ⌘Z undoes it) | Blyg › Feeds › Mark All Read |
 | Reading pane: back along the quotes, replies and links you followed (⌘[ on the reading screen) | Blyg › Feeds › Back |
 | Withdraw this published post (asks first; permanent and visible) | Post › Withdraw… |
 | Your own profile, as visitors see it | Blyg › My Profile |

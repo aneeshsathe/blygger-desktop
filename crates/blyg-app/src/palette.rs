@@ -55,8 +55,8 @@ pub(crate) enum Cmd {
     Post(LocalId),
     /// An extension's command, library or Manage extensions.
     Ext(ExtAction),
-    /// --- mark all read --- Mark All Read… for the current reading source
-    /// (`reading/marks.rs`; asks first, with the count).
+    /// --- mark all read --- Mark All Read for the current reading source
+    /// (`reading/marks.rs`; at once, and ⌘Z takes it back).
     MarkAllRead,
 }
 
@@ -387,7 +387,13 @@ impl MainView {
     /// Every row, as things are now.
     pub(crate) fn palette_entries(&self, window: &Window, cx: &App) -> Vec<Entry> {
         let facts = self.toolbar_facts(cx);
-        let disabled = |a: &str| crate::app::toolbar::rule(a, &facts).0;
+        // The toolbar's rules, and Share… and Print…'s own reasons (each
+        // says the same in its toast).
+        let disabled = |a: &str| {
+            crate::app::toolbar::rule(a, &facts)
+                .0
+                .or_else(|| self.system_entry_reason(a))
+        };
         let table = crate::keymap::table();
         let mut out = action_entries(&table, self.fake.is_some(), &disabled);
         // Themes, for the slot in effect (--- preview ---).

@@ -1,7 +1,8 @@
 # Links, sharing, printing and notifications
 
-Burrow takes things from the rest of your Mac, and hands your posts back to
-it.
+Burrow takes things from the rest of your computer, and hands your posts
+back to it. Most of this page is macOS's for now; each section says what
+Windows does.
 
 ## `blygger://` links
 
@@ -70,16 +71,18 @@ opens quick capture holding:
 **Post › Share…** offers your published post to the system's share sheet
 (Messages, Mail, Notes, Reminders and the apps you've added), with its public
 address and title. A draft, a scratch note or a private post has no public
-address, so Share… is dimmed for them. In Reading, a post's right-click menu
-has Share… for its page.
+address: Share… says so (*Nothing to share*), and the command palette shows
+it dimmed with that reason. In Reading, a post's right-click menu has Share…
+for its page.
 
-On Windows, Share… copies the link instead.
+Windows has no share sheet in Burrow yet, so it has no Share…: **Post › Copy
+Link** copies the address to paste where you like.
 
 ## Print…
 
 **File › Print…** (⌘P; Ctrl+P on Windows) prints the preview, as your blyg
 would show the post. Show the preview first (View › Preview, ⌃⌘E): with no
-preview on screen, Print… is dimmed. The command palette's key on a Mac is
+preview on screen, Print… says so, and the palette shows it dimmed. The command palette's key on a Mac is
 ⌃⌘P, so ⌘P is free for Print.
 
 ## Notifications
@@ -87,7 +90,8 @@ preview on screen, Print… is dimmed. The command palette's key on a Mac is
 Burrow can tell you when someone responds to one of your published posts,
 and when an edition of your agentic feed you asked for is ready. It is off
 until you turn it on in **Settings › Notifications**, which is when macOS asks
-whether Burrow may notify you.
+whether Burrow may notify you. If you say no there, the setting goes back off,
+and Settings says to allow Burrow in System Settings › Notifications first.
 
 The setting is `notifications = true` in the [config file](config.md), so you
 can also write it there and reload the config.
@@ -104,4 +108,5 @@ Burrow checks for responses every few minutes while notifications are on.
 Responses to your posts reach your blyg when its studio next polls, so a
 notification can come a while after the response was written.
 
-Windows doesn't show Burrow's notifications yet.
+Windows doesn't show Burrow's notifications yet: the setting is kept there,
+and Settings says nothing will appear.
