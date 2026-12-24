@@ -298,6 +298,87 @@ fn proofread_fixes_are_disclosed(cx: &mut TestAppContext) {
     );
 }
 
+/// Fifteen slips, one a line (so each is its own scope), as `(text, the
+/// provider's reply)`.
+fn fifteen_slips() -> (String, String) {
+    let letters: Vec<char> = ('A'..='O').collect();
+    let text = letters
+        .iter()
+        .map(|c| format!("teh{c} sea"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let reply = letters
+        .iter()
+        .map(|c| format!(r#"{{"original":"teh{c}","replacement":"the{c}","reason":"typo"}}"#))
+        .collect::<Vec<_>>()
+        .join(",");
+    (text, format!("[{reply}]"))
+}
+
+fn proofread(e: &mut Env) {
+    e.view.update_in(e.cx, |v, _, cx| {
+        v.editor.update(cx, |s, cx| s.set_selected_range(0..0, cx));
+    });
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
+    e.cx.run_until_parked();
+    e.cx.simulate_keystrokes("5"); // Proofread
+    e.wait("suggestions", |v| {
+        matches!(v.ai.overlay, Some(Overlay::Proofread { .. }))
+    });
+}
+
+/// Proofread shows every fix it would make (not the first twelve), each
+/// kept to start with; ↑/↓ and space keep or skip one, and ⏎ applies the
+/// kept ones and nothing else (user testing before 0.36: ⏎ applied fixes
+/// the list never showed).
+#[gpui_kit::test]
+fn proofread_applies_only_the_fixes_shown_and_kept(cx: &mut TestAppContext) {
+    let (text, reply) = fifteen_slips();
+    let mut e = setup(cx, Some(FakeProvider::replying(&[reply.as_str()])));
+    e.open_with(&text);
+    proofread(&mut e);
+    let state = |e: &mut Env| {
+        e.view.read_with(e.cx, |v, _| match &v.ai.overlay {
+            Some(Overlay::Proofread { chosen, cursor, .. }) => (chosen.clone(), *cursor),
+            _ => panic!("the proofread list is up"),
+        })
+    };
+    let (chosen, cursor) = state(&mut e);
+    assert_eq!(chosen, vec![true; 15], "every fix listed, each kept");
+    assert_eq!(cursor, 0);
+    e.cx.simulate_keystrokes("down space");
+    for _ in 0..20 {
+        e.cx.simulate_keystrokes("down");
+    }
+    e.cx.simulate_keystrokes("space");
+    e.cx.run_until_parked();
+    let (chosen, cursor) = state(&mut e);
+    assert_eq!(cursor, 14, "↓ stops at the last fix");
+    assert!(!chosen[1] && !chosen[14], "space skipped two");
+    assert_eq!(chosen.iter().filter(|c| **c).count(), 13);
+    e.cx.simulate_keystrokes("enter");
+    e.cx.run_until_parked();
+    let t = e.text();
+    assert!(t.starts_with("[TK]impyrt fake-model-1[=]theA[/TK] sea\ntehB sea"), "{t}");
+    assert!(t.contains("[TK]impyrt fake-model-1[=]theN[/TK]"), "{t}");
+    assert!(t.ends_with("\ntehO sea"), "the last, skipped, is untouched: {t}");
+    assert_eq!(t.matches("[TK]impyrt").count(), 13);
+    assert!(e.toast().starts_with("13 fixes applied"), "{}", e.toast());
+}
+
+/// With every fix skipped, ⏎ changes nothing.
+#[gpui_kit::test]
+fn proofread_with_every_fix_skipped_changes_nothing(cx: &mut TestAppContext) {
+    let reply = r#"[{"original":"Teh","replacement":"The","reason":"typo"}]"#;
+    let mut e = setup(cx, Some(FakeProvider::replying(&[reply])));
+    e.open_with("Teh harbour.");
+    proofread(&mut e);
+    e.cx.simulate_keystrokes("space enter");
+    e.cx.run_until_parked();
+    assert_eq!(e.text(), "Teh harbour.");
+    assert!(e.toast().starts_with("No fixes applied"), "{}", e.toast());
+}
+
 /// The disclosure stays in the text, as the studio needs it, and the
 /// editor draws its markers quietly: `[TK]impyrt …[=]` and `[/TK]` faded,
 /// the generated words as the rest (user testing before 0.36).
