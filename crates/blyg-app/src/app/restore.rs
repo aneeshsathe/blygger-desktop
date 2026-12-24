@@ -5,23 +5,28 @@
 //! The frame is `window_frame.rs`'s. This file keeps the rest in
 //! `state.json`'s `place` when the app quits or the window closes, and
 //! `relaunch` (what `open_main` runs on a new window) puts it back: the
-//! screen, the post open in the editor, and the row at the top of the posts
-//! and reading lists. The post and rows are one blyg's, so a launch on another
+//! screen, the post open in the editor, the reading screen's source and the
+//! reading post open in it, and the row at the top of the posts and reading
+//! lists. The posts, source and rows are one blyg's, so a launch on another
 //! blyg reopens only the screen.
 //!
 //! What it doesn't do: it doesn't reopen over the first-run flow or the
 //! tour (they start from Posts), nor over a sheet; a launch with nothing
 //! kept opens on Reading as before (`launch_into_reading`). Burrow has no
-//! launch choice of its own (config or Settings) to defer to. The reading
-//! list's open post isn't kept: it's the source's, and the source's rows
-//! move between launches as new posts come in.
+//! launch choice of its own (config or Settings) to defer to. A source
+//! that's gone (a subscription, folder, hopper or trail since removed)
+//! reopens as the Feed. The reading post reopens only while it's still held
+//! and read: opening one marks it read, so one you marked unread while it
+//! was open is chosen in the list, not opened.
 
 use blyg_core::LocalId;
-use blyg_core::state::{AppState, Place};
+use blyg_core::state::{AppState, Place, ReadingPost};
 use gpui_kit::{App, Context, ScrollStrategy, UniformListScrollHandle, Window};
 
 use super::MainView;
 use super::reading::View;
+use super::reading::sources_vm::{self, Source};
+use super::reading::vm::Key;
 
 /// A screen's name in `state.json`.
 fn screen_name(v: View) -> &'static str {
@@ -141,6 +146,55 @@ impl MainView {
             post,
             posts_top: top_row(&self.list_scroll, self.list.results().len()),
             reading_top: top_row(&self.reading.list_scroll, self.reading.shown.len()),
+            reading_source: Some(self.reading.source.kept_name()),
+            reading_post: self.reading.opened.as_ref().map(|o| ReadingPost {
+                sub: o.key.0.to_string(),
+                id: o.key.1.to_string(),
+            }),
+        }
+    }
+
+    /// Whether `source` still names something this blyg has.
+    fn source_still_here(&self, source: &Source) -> bool {
+        let r = &self.reading;
+        match source {
+            Source::Sub(id) => r.subs.iter().any(|s| &s.id == id),
+            Source::Folder(id) => r.folders.iter().any(|f| &f.id == id),
+            Source::Hopper(id) => r.hoppers.iter().any(|h| &h.id == id),
+            Source::Trail(id) => r.trails.list.iter().any(|t| &t.id == id),
+            _ => true,
+        }
+    }
+
+    /// Reopen the kept reading source, and the post that was open while
+    /// it's still held and read (opening marks it read: one marked unread
+    /// is only chosen).
+    fn restore_reading(&mut self, place: &Place, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(source) = place
+            .reading_source
+            .as_deref()
+            .and_then(Source::from_kept_name)
+            .filter(|s| self.source_still_here(s))
+        else {
+            return;
+        };
+        self.select_source(source, cx);
+        let Some(post) = &place.reading_post else {
+            return;
+        };
+        let key: Key = (post.sub.as_str().into(), post.id.as_str().into());
+        let Some(row) = self
+            .reading
+            .rows
+            .iter()
+            .find(|r| super::reading::vm::key(r) == key)
+        else {
+            return;
+        };
+        if sources_vm::needs_reading(row) {
+            self.reading.sel = Some(key);
+        } else {
+            self.open_reading(key, window, cx);
         }
     }
 
@@ -181,13 +235,16 @@ impl MainView {
         };
         let same_blyg = place.blyg == crate::settings::blyg_url(cx);
         if same_blyg
-            && let Some(id) = place.post.map(LocalId)
+            && let Some(id) = place.post.clone().map(LocalId)
             && self.backend.item(&id).is_some()
         {
             self.open(&id, window, cx);
         }
         if screen != View::Posts && self.reading.view != screen && self.can_read_at_launch(cx) {
             self.show_view(screen, window, cx);
+        }
+        if same_blyg {
+            self.restore_reading(&place, window, cx);
         }
         if same_blyg {
             cx.set_global(Held {

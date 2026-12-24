@@ -34,6 +34,13 @@ use super::reading::vm::Key;
 /// How many commands the stack keeps.
 const DEPTH: usize = 100;
 
+/// The toast after an undo: the command's toast offered ⌘Z, which would
+/// now redo nothing; this offers what can be done instead.
+pub(crate) const UNDONE_SUB: crate::platform_text::Text =
+    crate::platform_text::ui_text_per_platform("⇧⌘Z does it again", "Ctrl+Y does it again");
+/// The toast after a redo.
+const REDONE_SUB: crate::platform_text::Text = crate::platform_text::ui_text("⌘Z undoes it");
+
 /// How long the restored rows stay marked.
 const MARKED_FOR: std::time::Duration = std::time::Duration::from_millis(1600);
 
@@ -167,11 +174,13 @@ impl MainView {
         let Some(entry) = (if back { s.done.pop() } else { s.undone.pop() }) else {
             return;
         };
+        let toasts = self.toast_seq;
         let shown = if back {
             (entry.undo)(self, window, cx)
         } else {
             (entry.redo)(self, window, cx)
         };
+        let name = entry.name;
         let s = cx.default_global::<UndoStack>();
         if back {
             s.undone.push(entry);
@@ -179,6 +188,17 @@ impl MainView {
             s.done.push(entry);
         }
         names_changed(before, cx);
+        // Replace the command's own toast ("… · ⌘Z undoes it"), which would
+        // otherwise go on offering an undo that's been done; a step that
+        // said something itself (it failed) keeps its toast.
+        if self.toast_seq == toasts {
+            let (said, sub) = if back {
+                ("Undone", UNDONE_SUB)
+            } else {
+                ("Redone", REDONE_SUB)
+            };
+            self.show_toast(format!("{said}: {name}"), Some(sub.get().into()), cx);
+        }
         if let Some(m) = shown {
             self.show_restored(m, window, cx);
         }

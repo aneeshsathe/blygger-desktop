@@ -127,8 +127,9 @@ pub struct AppState {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub window_frame: Option<WindowFrame>,
     /// --- restore --- Where the main window was when the app last quit
-    /// (or its window closed): the screen, the open post and the lists'
-    /// scroll. The next launch reopens there (HIG *launching*).
+    /// (or its window closed): the screen, the open post, the lists'
+    /// scroll, and the reading source and post. The next launch reopens
+    /// there (HIG *launching*).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub place: Option<Place>,
     /// --- settings window --- How far down the Settings page was scrolled
@@ -157,6 +158,20 @@ pub struct Place {
     /// The row at the reading list's top.
     #[serde(skip_serializing_if = "is_zero")]
     pub reading_top: usize,
+    /// The reading screen's source, by its kept name (`smart:all`,
+    /// `sub:<id>`, …; the app's `Source::kept_name`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reading_source: Option<String>,
+    /// The reading post open in it: its subscription and remote id.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reading_post: Option<ReadingPost>,
+}
+
+/// --- restore --- A reading post, as `Place` keeps it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ReadingPost {
+    pub sub: String,
+    pub id: String,
 }
 
 fn is_zero(n: &usize) -> bool {
