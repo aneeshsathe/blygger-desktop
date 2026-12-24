@@ -895,6 +895,10 @@ mod writer;
 #[path = "menu_commands_tests.rs"]
 mod menu_commands;
 
+// --- find --- Find and Replace, ⇥ round the bar, and what ⌘G says.
+#[path = "app/find_tests.rs"]
+mod find_and_replace;
+
 // --- format row --- the Aa row, Discard where studio shows it, and the
 // TK position warning, typed.
 #[path = "format_row_flow_tests.rs"]
