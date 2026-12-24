@@ -58,7 +58,7 @@ pub use shell::{
     page_shell_with, preview_media, shell_lang, stub_citation_html, studio_css,
 };
 pub use tk::{
-    NESTED_SCOPE_REASON, TkError, TkScope, mark_imported, mark_imported_around, parse_scopes,
+    Imported, NESTED_SCOPE_REASON, Named, TkError, TkScope, impyrt_scope, mark_imported, mark_imported_around, parse_scopes,
     scopes_within, unrequested_output_directives,
 };
 pub use transclusion::{

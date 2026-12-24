@@ -7,9 +7,6 @@
 //! units; every offset is only used to slice the same string, so the results
 //! are identical).
 
-use regex::Regex;
-use std::sync::OnceLock;
-
 use crate::linemap::{MapBuilder, Mapped};
 use crate::markdown;
 use crate::util::{escape_html, is_js_ws, js_trim};
@@ -35,10 +32,23 @@ pub struct TkScope {
     pub imported: Option<Imported>,
 }
 
-/// An `impyrt` scope's provenance: the model, only when the author named one.
+/// An `impyrt` scope's provenance: the model, only when the author named one,
+/// and the sources its slot names (studio 0.83, decision #125), each once,
+/// in the order of its first naming. The grammar records names only; the
+/// blyg resolves them when the text is saved.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Imported {
     pub model: Option<String>,
+    pub named: Vec<Named>,
+}
+
+/// A source an `impyrt` scope names (tk.ts `ImpyrtName`): one of the blyg's
+/// items, `![[id]]` (a label is the author's and names nothing), or a web
+/// page, `[label](https://…)`, recorded as named and never fetched.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Named {
+    Item(String),
+    Page(String),
 }
 
 /// A malformed scope ([`NESTED_SCOPE_REASON`],
@@ -96,28 +106,164 @@ fn blank_after(after: &str) -> bool {
     t.trim_start_matches([' ', '\t']).starts_with('\n')
 }
 
-/// `IMPYRT_INLINE = /^\s*impyrt(?:[ \t]+([^\s=]+))?[ \t]*=/i`
-fn impyrt_inline() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(&format!(
-            r"^(?i)[{ws}]*impyrt(?:[ \t]+([^{ws}=]+))?[ \t]*=",
-            ws = crate::embeds::JS_WS
-        ))
-        .expect("impyrt inline re")
-    })
+/// One `NAMED` source at byte `at` of `text`, as tk.ts reads it: an item,
+/// `NAMED_ITEM` = `!\[\[ID(?:[ \t]*\|(?:(?!\]\])[^\n])*)?\]\]`, or a page,
+/// `NAMED_PAGE` = `\[[^\]\n]*\]\(https?:\/\/[^\s)]+\)` (`https?` in either
+/// case, as the head's `/i` reads it). Returns where it ends, and what it
+/// names when `NAME` (no `/i`) would name it: a page whose scheme isn't
+/// lower case is read as a source but names nothing, as in the studio.
+fn named_at(text: &str, at: usize) -> Option<(usize, Option<Named>)> {
+    let rest = &text[at..];
+    if rest.starts_with("![[") {
+        let b = crate::grammar::body_at(text, at + 3, crate::grammar::Ids::Strict)?;
+        return Some((b.end, Some(Named::Item(text[b.id].to_string()))));
+    }
+    let label = rest.strip_prefix('[')?;
+    let close = label.find([']', '\n'])?;
+    if label.as_bytes()[close] != b']' {
+        return None;
+    }
+    let addr = label[close + 1..].strip_prefix('(')?;
+    let scheme = if addr.get(..8).is_some_and(|s| s.eq_ignore_ascii_case("https://")) {
+        8
+    } else if addr.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("http://")) {
+        7
+    } else {
+        return None;
+    };
+    let tail = addr[scheme..]
+        .find(|c: char| c == ')' || is_js_ws(c))
+        .unwrap_or(addr.len() - scheme);
+    if tail == 0 || !addr[scheme + tail..].starts_with(')') {
+        return None;
+    }
+    let url = &addr[..scheme + tail];
+    let end = at + 1 + close + 1 + 1 + scheme + tail + 1;
+    let named = (url.starts_with("https://") || url.starts_with("http://"))
+        .then(|| Named::Page(url.to_string()));
+    Some((end, named))
 }
 
-/// `IMPYRT_INSTRUCTION = /^impyrt(?:[ \t]+(\S+))?$/i`
-fn impyrt_instruction() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(&format!(
-            r"^(?i)impyrt(?:[ \t]+([^{ws}]+))?$",
-            ws = crate::embeds::JS_WS
-        ))
-        .expect("impyrt instruction re")
-    })
+/// tk.ts `readImpyrt`: the impyrt head at the start of `inside`, with
+/// `IMPYRT_HEAD` =
+/// `impyrt(?:[ \t]+(?!NAMED)(MODEL))?((?:[ \t]+NAMED)*)`. Inline
+/// (`IMPYRT_INLINE`, `inside` is all between `[TK]` and `[/TK]`): `^\s*`
+/// HEAD `[ \t]*=`, MODEL `[^\s=]+`, and the answer's offset is where the
+/// pasted text starts. Otherwise (`IMPYRT_INSTRUCTION`, `inside` is the
+/// trimmed instruction before `[=]`): `^` HEAD `$`, MODEL `\S+`. A source
+/// is read whole, so an `=` in its label or address is part of it; the
+/// model is the one word before the first source, and a source in its
+/// place is a source.
+fn read_impyrt(inside: &str, inline: bool) -> Option<(Imported, usize)> {
+    let mut p = if inline {
+        inside.len() - inside.trim_start_matches(is_js_ws).len()
+    } else {
+        0
+    };
+    let kw = inside.get(p..p + 6)?;
+    if !kw.eq_ignore_ascii_case("impyrt") {
+        return None;
+    }
+    p += 6;
+    let gap = |from: usize| from + (inside[from..].len() - inside[from..].trim_start_matches([' ', '\t']).len());
+    // The model: a gap, then a word that isn't a source.
+    let mut model = None;
+    let g = gap(p);
+    if g > p && named_at(inside, g).is_none() {
+        let word = inside[g..]
+            .find(|c: char| is_js_ws(c) || (inline && c == '='))
+            .unwrap_or(inside.len() - g);
+        if word > 0 {
+            model = Some(inside[g..g + word].to_string());
+            p = g + word;
+        }
+    }
+    // The sources, each after a gap.
+    let mut named: Vec<Named> = Vec::new();
+    loop {
+        let g = gap(p);
+        if g == p {
+            break;
+        }
+        let Some((end, n)) = named_at(inside, g) else {
+            break;
+        };
+        if let Some(n) = n
+            && !named.contains(&n)
+        {
+            named.push(n);
+        }
+        p = end;
+    }
+    if inline {
+        let g = gap(p);
+        inside[g..].starts_with('=').then(|| (Imported { model, named }, g + 1))
+    } else {
+        (p == inside.len()).then(|| (Imported { model, named }, p))
+    }
+}
+
+/// Take out the TK tokens, until none is left (taking one out can join the
+/// halves of another).
+fn without_tokens(s: &str) -> String {
+    let mut s = s.to_string();
+    loop {
+        let next = s.replace("[/TK]", "").replace("[TK]", "").replace("[=]", "");
+        if next == s {
+            return s;
+        }
+        s = next;
+    }
+}
+
+/// An `impyrt` scope as a client writes text it generated (studio 0.83,
+/// decision #125): `[TK]impyrt <model> ![[id]] [host](https://…)[=]<text>[/TK]`.
+/// The model is one word (whitespace becomes `-`, brackets go; none when
+/// that leaves nothing), each source is named once, a page by its host,
+/// and the text loses any TK token it holds, so it can't close or nest the
+/// scope. [`parse_scopes`] reads back the model and sources as written.
+pub fn impyrt_scope(model: Option<&str>, named: &[Named], output: &str) -> String {
+    let mut head = String::from("impyrt");
+    let model = model
+        .map(|m| m.split(is_js_ws).filter(|w| !w.is_empty()).collect::<Vec<_>>().join("-"))
+        .map(|m| m.replace(['[', ']'], ""))
+        .filter(|m| !m.is_empty() && named_at(m, 0).is_none());
+    if let Some(m) = model {
+        head.push(' ');
+        head.push_str(&m);
+    }
+    let mut seen: Vec<String> = Vec::new();
+    for n in named {
+        let written = match n {
+            Named::Item(id) => format!("![[{id}]]"),
+            Named::Page(url) => {
+                if url.chars().any(is_js_ws) {
+                    continue;
+                }
+                let url = url
+                    .replace('(', "%28")
+                    .replace(')', "%29")
+                    .replace('[', "%5B")
+                    .replace(']', "%5D");
+                let host = url::Url::parse(&url)
+                    .ok()
+                    .and_then(|u| u.host_str().map(str::to_string))
+                    .unwrap_or_else(|| "page".into());
+                format!("[{}]({url})", host.replace([']', '\n'], ""))
+            }
+        };
+        if seen.contains(&written) {
+            continue;
+        }
+        // Only what reads back as a source is written: anything else would
+        // turn the scope into an ordinary one.
+        if named_at(&written, 0).is_some_and(|(end, n)| end == written.len() && n.is_some()) {
+            head.push(' ');
+            head.push_str(&written);
+            seen.push(written);
+        }
+    }
+    format!("[TK]{head}[=]{}[/TK]", without_tokens(output))
 }
 
 /// Linear token scan, exactly as tk.ts `parseScopes`: no bracket balancing,
@@ -125,8 +271,9 @@ fn impyrt_instruction() -> &'static Regex {
 /// unterminated scope stops the scan. A `[TK]`, `[=]` or `[/TK]` inside
 /// code is an example of the grammar, not a token (studio#3, #68). `[TK]impyrt=…[/TK]` and
 /// `[TK]impyrt <model>=…[/TK]` (or the same with `[=]`) mark pasted
-/// generated text (decision #37): its instruction reads `impyrt`, and it
-/// declares no sources.
+/// generated text (decision #37): its instruction reads `impyrt`, its
+/// `source_ids` are empty, and the sources it names are in
+/// `imported.named` (studio 0.83, decision #125).
 pub fn parse_scopes(md: &str) -> (Vec<TkScope>, Vec<TkError>) {
     let mut scopes = Vec::new();
     let mut errors = Vec::new();
@@ -174,17 +321,13 @@ pub fn parse_scopes(md: &str) -> (Vec<TkScope>, Vec<TkError>) {
         let mut output_start = eq.map(|e| e + 3);
         let mut imported = None;
         if eq.is_none() {
-            if let Some(c) = impyrt_inline().captures(&md[tk + 4..close]) {
-                output_start = Some(tk + 4 + c[0].len());
+            if let Some((i, at)) = read_impyrt(&md[tk + 4..close], true) {
+                output_start = Some(tk + 4 + at);
                 instruction = "impyrt".into();
-                imported = Some(Imported {
-                    model: c.get(1).map(|m| m.as_str().to_string()),
-                });
+                imported = Some(i);
             }
-        } else if let Some(c) = impyrt_instruction().captures(&instruction) {
-            imported = Some(Imported {
-                model: c.get(1).map(|m| m.as_str().to_string()),
-            });
+        } else if let Some((i, _)) = read_impyrt(&instruction, false) {
+            imported = Some(i);
             instruction = "impyrt".into();
         }
         scopes.push(TkScope {
