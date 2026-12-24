@@ -89,6 +89,17 @@ fn open_settings(cx: &mut VisualTestContext) -> VisualTestContext {
     scx
 }
 
+/// ⇥ (⇧⇥, `back`) until Settings' keyboard cursor is on `row`.
+fn tab_to_row(view: &Entity<MainView>, cx: &mut VisualTestContext, row: Row, back: bool) {
+    for _ in 0..200 {
+        if view.read_with(cx, |v, _| v.preview.cursor.as_ref().map(|c| c.0)) == Some(row) {
+            return;
+        }
+        keys(cx, if back { "shift-tab" } else { "tab" });
+    }
+    panic!("⇥ never reached {row:?}");
+}
+
 /// Past the hover dwell.
 fn dwell(cx: &mut VisualTestContext) {
     cx.executor()
@@ -116,10 +127,9 @@ fn settings_arrows_try_themes_and_enter_keeps_one(cx: &mut TestAppContext) {
     let (view, cx) = setup(cx, "theme = light\n");
     let cx = &mut open_settings(cx);
     let before = config_text(cx);
-    // ⇥ walks the rows: writing font, interface font, their sizes, theme.
-    for _ in 0..5 {
-        keys(cx, "tab");
-    }
+    // ⇥ walks the page: writing font, interface font, their sizes, the
+    // theme's slot, theme.
+    tab_to_row(&view, cx, Row::Theme, false);
     view.read_with(cx, |v, _| {
         assert_eq!(
             v.preview.cursor,
@@ -175,12 +185,8 @@ fn settings_arrows_try_themes_and_enter_keeps_one(cx: &mut TestAppContext) {
         "{}",
         config_text(cx)
     );
-    // esc with nothing being tried leaves the row, then closes Settings.
-    keys(cx, "escape");
-    view.read_with(cx, |v, _| {
-        assert!(v.preview.cursor.is_none() && v.settings.is_some())
-    });
-    // Its window closes with it: no frame of it to draw.
+    // esc with nothing being tried closes Settings, as its bar says. Its
+    // window closes with it: no frame of it to draw.
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     view.read_with(cx, |v, _| assert!(v.settings.is_none()));
@@ -231,13 +237,8 @@ fn fonts_and_size_are_tried_and_put_back_on_leaving(cx: &mut TestAppContext) {
     assert_eq!(config_text(cx), before);
     // ⏎ on a tried size keeps it.
     let cx = &mut open_settings(cx);
-    // ⇧⇥ from nothing: BACKGROUND's rules, READ MARKS, THEME, INTERFACE
-    // SIZE, then WRITING SIZE.
-    keys(cx, "shift-tab");
-    keys(cx, "shift-tab");
-    keys(cx, "shift-tab");
-    keys(cx, "shift-tab");
-    keys(cx, "shift-tab");
+    // ⇧⇥ from nothing: up from the page's end to WRITING SIZE.
+    tab_to_row(&view, cx, Row::Size, true);
     view.read_with(cx, |v, _| {
         assert_eq!(v.preview.cursor.as_ref().map(|c| c.0), Some(Row::Size));
     });
@@ -373,9 +374,7 @@ fn the_dark_slot_tries_and_writes_theme_dark(cx: &mut TestAppContext) {
     cx.simulate_click(slot.center(), Modifiers::none());
     frame(cx);
     view.read_with(cx, |v, _| assert!(v.preview.dark_slot));
-    for _ in 0..5 {
-        keys(cx, "tab");
-    }
+    tab_to_row(&view, cx, Row::Theme, false);
     view.read_with(cx, |v, _| {
         assert_eq!(
             v.preview.cursor,
@@ -429,9 +428,7 @@ fn a_kept_change_elsewhere_never_writes_what_is_being_tried(cx: &mut TestAppCont
     // ⌘+ is the main window's (Settings is a window of its own, 02:T10).
     let main = cx;
     let cx = &mut open_settings(main);
-    for _ in 0..5 {
-        keys(cx, "tab");
-    }
+    tab_to_row(&view, cx, Row::Theme, false);
     keys(cx, "right");
     assert_eq!(theme_state(&view, cx).0, "dark");
     // ⌘+ keeps a size; the theme being tried isn't written with it.
@@ -616,14 +613,12 @@ fn a_size_between_steps_has_its_chip_while_it_is_kept(cx: &mut TestAppContext) {
 /// they reach into view.
 #[gpui_kit::test]
 fn larger_text_keeps_the_chip_under_the_keys_in_view(cx: &mut TestAppContext) {
-    let (_view, cx) = setup(cx, "ui-text-size = 200\ntheme = light\n");
+    let (view, cx) = setup(cx, "ui-text-size = 200\ntheme = light\n");
     // Settings' own window (HIG 02:T10), at the size the page had.
     let cx = &mut open_settings(cx);
     cx.simulate_resize(gpui_kit::size(gpui_kit::px(900.), gpui_kit::px(700.)));
     frame(cx);
-    for _ in 0..5 {
-        keys(cx, "tab");
-    }
+    tab_to_row(&view, cx, Row::Theme, false);
     let chip = settled_bounds(cx, "th-light");
     let view = settled_bounds(cx, "settings-scroll");
     assert!(
@@ -865,3 +860,7 @@ fn a_window_that_closes_takes_its_preview_along(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     assert_eq!(sizes(vcx), (100, 100));
 }
+
+// --- settings walk --- ⇥ through every control of the page.
+#[path = "settings_walk_tests.rs"]
+mod settings_walk;
