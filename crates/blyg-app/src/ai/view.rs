@@ -775,6 +775,14 @@ impl MainView {
             self.show_toast(why, None, cx);
             return;
         }
+        // Already short enough: no model asked to rewrite it no shorter.
+        if action == Action::Shorten
+            && blyg_core::model::published_len(&text) <= blyg_core::model::FRAGMENT_LIMIT
+        {
+            let limit = blyg_core::model::FRAGMENT_LIMIT;
+            self.show_toast(format!("Already within {limit} characters"), None, cx);
+            return;
+        }
         if self.ai_busy(cx) {
             return;
         }
