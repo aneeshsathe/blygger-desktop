@@ -9,6 +9,9 @@
 #[cfg(test)]
 #[path = "generate_tests.rs"]
 mod generate_tests;
+#[cfg(test)]
+#[path = "proofread_tests.rs"]
+mod proofread_tests;
 
 use blyg_ai::AiError;
 use blyg_ai::hydrate::{Held, Hydration};
@@ -425,8 +428,10 @@ pub fn edit_provenance(
 /// provenance. A fix that only deletes, or that falls inside a scope (or
 /// where a scope can't stand, as in code), is applied plainly: there is
 /// nothing new to disclose, or it is already disclosed. The tracked
-/// provenance is carried to the result. `None` when `old` has broken TK
-/// markup.
+/// provenance is carried to the result. Fixes that touch, or sit within
+/// [`MERGE_GAP`] characters of each other on one line, are one scope, the
+/// words between them inside it: a sentence with three slips gets one
+/// disclosure, not three. `None` when `old` has broken TK markup.
 pub fn disclosed_fixes(
     tracked: Option<(String, Vec<Option<ScopeProvenance>>)>,
     old: &str,
@@ -453,10 +458,11 @@ pub fn disclosed_fixes(
     fixes.sort_by_key(|f| f.start);
     let in_scope =
         |f: &prompts::Suggestion| scopes.iter().any(|s| f.start < s.end && s.start < f.end);
-    let mut wrap: Vec<bool> = fixes
+    let wrap: Vec<bool> = fixes
         .iter()
         .map(|f| !in_scope(f) && !only_deletes(&old[f.start..f.end], &f.replacement))
         .collect();
+    let (fixes, mut wrap) = merge_close(old, &scopes, &fixes, &wrap);
     for _ in 0..2 {
         let mut out = String::with_capacity(old.len() + 64 * fixes.len());
         let mut at = 0;
@@ -507,6 +513,41 @@ pub fn disclosed_fixes(
         wrap = vec![false; fixes.len()];
     }
     None
+}
+
+/// How far apart, in characters, two fixes may be and still be disclosed
+/// as one scope.
+pub const MERGE_GAP: usize = 12;
+
+/// `fixes` (sorted, with whether each is wrapped in a scope), each run of
+/// wrapped ones that touch or sit within [`MERGE_GAP`] characters of each
+/// other on one line, with no scope between, made one fix over the run.
+fn merge_close(
+    old: &str,
+    scopes: &[blyg_render::TkScope],
+    fixes: &[&prompts::Suggestion],
+    wrap: &[bool],
+) -> (Vec<prompts::Suggestion>, Vec<bool>) {
+    let mut out: Vec<prompts::Suggestion> = Vec::new();
+    let mut out_wrap: Vec<bool> = Vec::new();
+    for (f, w) in fixes.iter().zip(wrap) {
+        if let (Some(prev), Some(true), true) = (out.last_mut(), out_wrap.last(), *w)
+            && f.start >= prev.end
+        {
+            let gap = &old[prev.end..f.start];
+            let near = gap.chars().count() <= MERGE_GAP && !gap.contains('\n');
+            let scope_between = scopes.iter().any(|s| s.start < f.start && prev.end < s.end);
+            if near && !scope_between {
+                prev.replacement = format!("{}{gap}{}", prev.replacement, f.replacement);
+                prev.end = f.end;
+                prev.original = old[prev.start..prev.end].to_string();
+                continue;
+            }
+        }
+        out.push((*f).clone());
+        out_wrap.push(*w);
+    }
+    (out, out_wrap)
 }
 
 /// Whether replacing `original` with `replacement` only takes words out:

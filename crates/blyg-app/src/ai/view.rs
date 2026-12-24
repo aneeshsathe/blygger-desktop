@@ -87,6 +87,12 @@ enum Overlay {
         /// The model that made them, named in each fix's scope.
         model: String,
         focus: FocusHandle,
+        /// Which fixes the writer keeps, one per suggestion (all, to start).
+        chosen: Vec<bool>,
+        /// The fix ↑/↓ are on.
+        cursor: usize,
+        /// The list's scroll: every fix is shown, the cursor's in view.
+        scroll: ScrollHandle,
     },
     PublishWarning {
         focus: FocusHandle,
@@ -769,6 +775,14 @@ impl MainView {
             self.show_toast(why, None, cx);
             return;
         }
+        // Already short enough: no model asked to rewrite it no shorter.
+        if action == Action::Shorten
+            && blyg_core::model::published_len(&text) <= blyg_core::model::FRAGMENT_LIMIT
+        {
+            let limit = blyg_core::model::FRAGMENT_LIMIT;
+            self.show_toast(format!("Already within {limit} characters"), None, cx);
+            return;
+        }
         if self.ai_busy(cx) {
             return;
         }
@@ -1114,12 +1128,16 @@ impl MainView {
                 }
                 let focus = cx.focus_handle();
                 window.focus(&focus, cx);
+                let chosen = vec![true; suggestions.len()];
                 self.ai.overlay = Some(Overlay::Proofread {
                     item,
                     text,
                     suggestions,
                     model,
                     focus,
+                    chosen,
+                    cursor: 0,
+                    scroll: ScrollHandle::new(),
                 });
             }
         }
@@ -1377,12 +1395,23 @@ impl MainView {
             text,
             suggestions,
             model,
+            chosen,
             ..
         }) = self.ai.overlay.take()
         else {
             return;
         };
         self.focus_after_sheet(window, cx);
+        // Only the fixes the writer kept, each of which was shown.
+        let suggestions: Vec<Suggestion> = suggestions
+            .into_iter()
+            .zip(chosen)
+            .filter_map(|(s, keep)| keep.then_some(s))
+            .collect();
+        if suggestions.is_empty() {
+            self.show_toast("No fixes applied", None, cx);
+            return;
+        }
         let Some(old) = self.ai_text_of(&item, cx).filter(|t| *t == text) else {
             self.show_toast("The post changed since; proofread it again", None, cx);
             return;
@@ -1403,6 +1432,52 @@ impl MainView {
             Some("Disclosed as generated when published".into()),
             cx,
         );
+    }
+
+    /// A key on the proofread list: ↑/↓ move, space keeps or skips the fix
+    /// it's on, ⏎ applies the kept ones, esc applies none. Whether it was
+    /// taken.
+    fn ai_proofread_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        match key {
+            "enter" => self.ai_accept_proofread(window, cx),
+            "escape" => self.ai_close(window, cx),
+            "up" | "down" | "space" => {
+                let Some(Overlay::Proofread {
+                    chosen,
+                    cursor,
+                    scroll,
+                    ..
+                }) = self.ai.overlay.as_mut()
+                else {
+                    return false;
+                };
+                let last = chosen.len().saturating_sub(1);
+                match key {
+                    "up" => *cursor = cursor.saturating_sub(1),
+                    "down" => *cursor = (*cursor + 1).min(last),
+                    _ => {
+                        if let Some(c) = chosen.get_mut(*cursor) {
+                            *c = !*c;
+                        }
+                    }
+                }
+                scroll.scroll_to_item(*cursor);
+                cx.notify();
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// A click on a fix: keep or skip it, the cursor on it.
+    fn ai_proofread_toggle(&mut self, i: usize, cx: &mut Context<Self>) {
+        if let Some(Overlay::Proofread { chosen, cursor, .. }) = self.ai.overlay.as_mut()
+            && let Some(c) = chosen.get_mut(i)
+        {
+            *c = !*c;
+            *cursor = i;
+            cx.notify();
+        }
     }
 
     fn ai_publish_anyway(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1803,50 +1878,82 @@ impl MainView {
                 )
             }
             Overlay::Proofread {
-                text,
                 suggestions,
                 focus,
+                chosen,
+                cursor,
+                scroll,
                 ..
             } => {
-                let _ = text;
-                let list = suggestions.iter().take(12).enumerate().map(|(i, s)| {
-                    div()
-                        .id(("pf", i))
+                // Every fix, each kept or skipped: ⏎ applies only what
+                // was shown and kept.
+                let list = suggestions.iter().enumerate().map(|(i, s)| {
+                    let on = chosen.get(i).copied().unwrap_or(false);
+                    let here = i == *cursor;
+                    let name = format!("Fix {}: {} to {}", i + 1, s.original, s.replacement);
+                    crate::a11y::checkbox(("proofread.fix", i), name, on)
                         .flex()
+                        .items_center()
                         .gap(px(8.))
+                        .px(px(6.))
                         .py(px(3.))
+                        .rounded(px(4.))
+                        .cursor_pointer()
+                        .when(here, |d| d.bg(p.hover()))
+                        .child(
+                            div()
+                                .w(len(14.))
+                                .flex_none()
+                                .text_color(p.accent_text())
+                                .child(if on { "✓" } else { "" }),
+                        )
                         .child(
                             div()
                                 .text_color(p.over_text())
                                 .line_through()
+                                .when(!on, |d| d.text_color(p.muted))
                                 .child(s.original.clone()),
                         )
                         .child("→")
                         .child(
                             div()
-                                .text_color(p.green_text())
+                                .text_color(if on { p.green_text() } else { p.muted })
                                 .child(s.replacement.clone()),
                         )
                         .child(div().text_color(p.muted).child(s.reason.clone()))
+                        .on_click(
+                            cx.listener(move |this, _, _, cx| this.ai_proofread_toggle(i, cx)),
+                        )
                 });
+                let kept = chosen.iter().filter(|c| **c).count();
+                let apply = if kept == 1 {
+                    "apply 1 fix".to_string()
+                } else {
+                    format!("apply {kept} fixes")
+                };
                 (
                     520.,
                     crate::a11y::group("ai.proofread", "Suggestions")
                         .track_focus(focus)
                         .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
-                            match ev.keystroke.key.as_str() {
-                                "enter" => this.ai_accept_proofread(window, cx),
-                                "escape" => this.ai_close(window, cx),
-                                _ => return,
+                            if this.ai_proofread_key(&ev.keystroke.key, window, cx) {
+                                cx.stop_propagation();
                             }
-                            cx.stop_propagation();
                         }))
                         .child(heading(format!(
                             "{} suggestion{} · typos and grammar only",
                             suggestions.len(),
                             if suggestions.len() == 1 { "" } else { "s" }
                         )))
-                        .child(div().font_family(body_font.clone()).children(list))
+                        .child(
+                            div()
+                                .id("proofread-list")
+                                .scrolls_y()
+                                .track_scroll(scroll)
+                                .max_h(len(280.))
+                                .font_family(body_font.clone())
+                                .children(list),
+                        )
                         .child(
                             div()
                                 .mt(px(6.))
@@ -1854,7 +1961,15 @@ impl MainView {
                                 .text_color(p.muted)
                                 .child("Each fix is disclosed as generated text when published."),
                         )
-                        .child(keys(p, &[("⏎", "apply all"), ("esc", "ignore")]))
+                        .child(keys_owned(
+                            p,
+                            &[
+                                ("↑↓", "move".to_string()),
+                                ("space", "keep or skip".to_string()),
+                                ("⏎", apply),
+                                ("esc", "ignore".to_string()),
+                            ],
+                        ))
                         .into_any_element(),
                 )
             }
@@ -2408,6 +2523,13 @@ fn chip_style(
 }
 
 fn keys(p: crate::theme::Palette, items: &[(&'static str, &'static str)]) -> Div {
+    let owned: Vec<(&'static str, String)> =
+        items.iter().map(|(k, l)| (*k, l.to_string())).collect();
+    keys_owned(p, &owned)
+}
+
+/// [`keys`], with words made as it's drawn ("apply 3 fixes").
+fn keys_owned(p: crate::theme::Palette, items: &[(&'static str, String)]) -> Div {
     div()
         .mt(px(12.))
         .flex()
@@ -2430,7 +2552,7 @@ fn keys(p: crate::theme::Palette, items: &[(&'static str, &'static str)]) -> Div
                         .text_color(p.ink)
                         .child(*k),
                 )
-                .child(*label)
+                .child(label.clone())
         }))
 }
 

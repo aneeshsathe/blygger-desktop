@@ -259,6 +259,36 @@ fn shorten_proposes_then_accepts_or_rejects(cx: &mut TestAppContext) {
     assert!(scopes[0].is_some());
 }
 
+/// Shorten on a post already within a fragment's length asks no model: it
+/// says so (user testing before 0.36: it was sent anyway and came back
+/// rewritten, no shorter).
+#[gpui_kit::test]
+fn shorten_on_a_short_post_says_it_is_already_short(cx: &mut TestAppContext) {
+    let mut e = setup(cx, Some(FakeProvider::replying(&["A rewrite."])));
+    let short = "A harbour at dawn, the nets drying.";
+    e.open_with(short);
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-shift-cmd-g"));
+    e.cx.run_until_parked();
+    assert!(
+        e.toast().starts_with("Already within 1000 characters |"),
+        "{}",
+        e.toast()
+    );
+    assert!(e.view.read_with(e.cx, |v, _| v.ai.overlay.is_none()));
+    assert_eq!(e.text(), short);
+    // Exactly the limit is within it too.
+    let full = "a".repeat(blyg_core::model::FRAGMENT_LIMIT);
+    e.open_with(&full);
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-shift-cmd-g"));
+    e.cx.run_until_parked();
+    assert!(
+        e.toast().starts_with("Already within 1000 characters |"),
+        "{}",
+        e.toast()
+    );
+    assert!(e.view.read_with(e.cx, |v, _| v.ai.overlay.is_none()));
+}
+
 /// Proofread is disclosed like every other AI helper (HIG plan 04:T7, the
 /// Decisions: "Disclose proofread like every other AI helper"): each fix
 /// it makes is generated text, written as an `impyrt` scope naming the
@@ -281,12 +311,13 @@ fn proofread_fixes_are_disclosed(cx: &mut TestAppContext) {
     });
     e.cx.simulate_keystrokes("enter");
     e.cx.run_until_parked();
+    // The two fixes are a few words apart: one scope (user testing, 0.36).
     assert_eq!(
         e.text(),
-        "[TK]impyrt fake-model-1[=]The cat[/TK] sat on [TK]impyrt fake-model-1[=]the mat[/TK]."
+        "[TK]impyrt fake-model-1[=]The cat sat on the mat[/TK]."
     );
     let saves = e.fake.provenance_saves();
-    assert_eq!(saves.last(), Some(&(LocalId(DRAFT.into()), 2)), "{saves:?}");
+    assert_eq!(saves.last(), Some(&(LocalId(DRAFT.into()), 1)), "{saves:?}");
     let (keyed, scopes) = e.tracked().expect("tracked");
     assert_eq!(keyed, e.text());
     assert!(
@@ -295,6 +326,141 @@ fn proofread_fixes_are_disclosed(cx: &mut TestAppContext) {
             .all(|p| p.as_ref().is_some_and(|p| p.model == "fake-model-1")),
         "{scopes:?}"
     );
+}
+
+/// Fifteen slips, one a line (so each is its own scope), as `(text, the
+/// provider's reply)`.
+fn fifteen_slips() -> (String, String) {
+    let letters: Vec<char> = ('A'..='O').collect();
+    let text = letters
+        .iter()
+        .map(|c| format!("teh{c} sea"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let reply = letters
+        .iter()
+        .map(|c| format!(r#"{{"original":"teh{c}","replacement":"the{c}","reason":"typo"}}"#))
+        .collect::<Vec<_>>()
+        .join(",");
+    (text, format!("[{reply}]"))
+}
+
+fn proofread(e: &mut Env) {
+    e.view.update_in(e.cx, |v, _, cx| {
+        v.editor.update(cx, |s, cx| s.set_selected_range(0..0, cx));
+    });
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
+    e.cx.run_until_parked();
+    e.cx.simulate_keystrokes("5"); // Proofread
+    e.wait("suggestions", |v| {
+        matches!(v.ai.overlay, Some(Overlay::Proofread { .. }))
+    });
+}
+
+/// Proofread shows every fix it would make (not the first twelve), each
+/// kept to start with; ↑/↓ and space keep or skip one, and ⏎ applies the
+/// kept ones and nothing else (user testing before 0.36: ⏎ applied fixes
+/// the list never showed).
+#[gpui_kit::test]
+fn proofread_applies_only_the_fixes_shown_and_kept(cx: &mut TestAppContext) {
+    let (text, reply) = fifteen_slips();
+    let mut e = setup(cx, Some(FakeProvider::replying(&[reply.as_str()])));
+    e.open_with(&text);
+    proofread(&mut e);
+    let state = |e: &mut Env| {
+        e.view.read_with(e.cx, |v, _| match &v.ai.overlay {
+            Some(Overlay::Proofread { chosen, cursor, .. }) => (chosen.clone(), *cursor),
+            _ => panic!("the proofread list is up"),
+        })
+    };
+    let (chosen, cursor) = state(&mut e);
+    assert_eq!(chosen, vec![true; 15], "every fix listed, each kept");
+    assert_eq!(cursor, 0);
+    e.cx.simulate_keystrokes("down space");
+    for _ in 0..20 {
+        e.cx.simulate_keystrokes("down");
+    }
+    e.cx.simulate_keystrokes("space");
+    e.cx.run_until_parked();
+    let (chosen, cursor) = state(&mut e);
+    assert_eq!(cursor, 14, "↓ stops at the last fix");
+    assert!(!chosen[1] && !chosen[14], "space skipped two");
+    assert_eq!(chosen.iter().filter(|c| **c).count(), 13);
+    e.cx.simulate_keystrokes("enter");
+    e.cx.run_until_parked();
+    let t = e.text();
+    assert!(
+        t.starts_with("[TK]impyrt fake-model-1[=]theA[/TK] sea\ntehB sea"),
+        "{t}"
+    );
+    assert!(t.contains("[TK]impyrt fake-model-1[=]theN[/TK]"), "{t}");
+    assert!(
+        t.ends_with("\ntehO sea"),
+        "the last, skipped, is untouched: {t}"
+    );
+    assert_eq!(t.matches("[TK]impyrt").count(), 13);
+    assert!(e.toast().starts_with("13 fixes applied"), "{}", e.toast());
+}
+
+/// With every fix skipped, ⏎ changes nothing.
+#[gpui_kit::test]
+fn proofread_with_every_fix_skipped_changes_nothing(cx: &mut TestAppContext) {
+    let reply = r#"[{"original":"Teh","replacement":"The","reason":"typo"}]"#;
+    let mut e = setup(cx, Some(FakeProvider::replying(&[reply])));
+    e.open_with("Teh harbour.");
+    proofread(&mut e);
+    e.cx.simulate_keystrokes("space enter");
+    e.cx.run_until_parked();
+    assert_eq!(e.text(), "Teh harbour.");
+    assert!(e.toast().starts_with("No fixes applied"), "{}", e.toast());
+}
+
+/// The disclosure stays in the text, as the studio needs it, and the
+/// editor draws its markers quietly: `[TK]impyrt …[=]` and `[/TK]` faded,
+/// the generated words as the rest (user testing before 0.36).
+#[gpui_kit::test]
+fn the_editor_draws_the_impyrt_markers_quietly(cx: &mut TestAppContext) {
+    let mut e = setup(cx, None);
+    let text = "Morning at [TK]impyrt fake-model-1[=]the harbour[/TK]. [TK]say why[/TK]";
+    e.open_with(text);
+    let open = text.find("[TK]").unwrap();
+    let words = text.find("the harbour").unwrap();
+    let close = text.find("[/TK]").unwrap();
+    let drawn = |e: &mut Env| {
+        e.view.read_with(e.cx, |v, cx| {
+            v.editor
+                .read(cx)
+                .decorations()
+                .iter()
+                .map(|d| (d.range.clone(), d.style.fade_out))
+                .collect::<Vec<_>>()
+        })
+    };
+    let faded = Some(crate::app::writing::IMPYRT_MARK.fade_out.expect("faded"));
+    assert_eq!(
+        drawn(&mut e),
+        [(open..words, faded), (close..close + 5, faded)],
+        "the markers, and not the words or a plain TK"
+    );
+    // An edit that takes the markers out takes their marks too.
+    e.view.update_in(e.cx, |v, window, cx| {
+        let old = v.editor.read(cx).value().to_string();
+        v.splice_editor(&old, "Morning at the harbour.", None, window, cx);
+    });
+    e.cx.run_until_parked();
+    assert!(drawn(&mut e).is_empty());
+}
+
+#[test]
+fn impyrt_marks_are_the_generated_scopes_markers_only() {
+    use crate::app::writing::impyrt_marks;
+    assert!(impyrt_marks("plain words").is_empty());
+    assert!(impyrt_marks("[TK]say why[/TK] and [TK]x[=]y[/TK]").is_empty());
+    let md = "a [TK]impyrt m[=]b[/TK] c";
+    assert_eq!(impyrt_marks(md), [2..17, 18..23]);
+    assert_eq!(&md[2..17], "[TK]impyrt m[=]");
+    assert_eq!(&md[18..23], "[/TK]");
+    assert!(impyrt_marks("[TK]impyrt m[=]open").is_empty(), "unclosed");
 }
 
 /// A proofread fix inside a scope that's already generated text, or one

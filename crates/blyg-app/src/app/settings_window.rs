@@ -121,7 +121,8 @@ pub(crate) struct SettingsHost {
 
 impl Render for SettingsHost {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        crate::a11y::frame(window);
+        // ⇥ walks the page's controls (`settings_walk.rs`).
+        crate::a11y::frame_walked(window);
         let Some(main) = self.main.upgrade() else {
             return div().into_any_element();
         };

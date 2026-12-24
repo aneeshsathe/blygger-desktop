@@ -323,6 +323,7 @@ fn edit(s: &MenuState) -> Menu {
                 "Find",
                 vec![
                     MenuItem::action("Find…", app::find::Find),
+                    MenuItem::action("Find and Replace…", app::find::FindAndReplace),
                     MenuItem::action("Find Next", app::find::FindNext),
                     MenuItem::action("Find Previous", app::find::FindPrevious),
                     MenuItem::action("Use Selection for Find", app::find::UseSelectionForFind),

@@ -14,6 +14,10 @@ use crate::prefs::{self, LayoutPref};
 use crate::theme::{Palette, Rule};
 use crate::type_scale::{TextSize, UiScale, UiText as _, len};
 
+// --- settings walk --- ⇥ through every control of the page.
+#[path = "settings_walk.rs"]
+mod settings_walk;
+
 /// Settings' state while its window is open (`MainView::settings`).
 pub(crate) struct SettingsSheet {
     pub(crate) hotkey: Entity<InputState>,
@@ -119,14 +123,16 @@ pub(crate) fn radios(id: &'static str, label: &'static str) -> Stateful<Div> {
 }
 
 impl MainView {
-    /// --- tab order --- ⇥ / ⇧⇥ on Settings: the page's rows while the
-    /// page has the keys (`settings_preview_key`), else the next field.
+    /// --- tab order --- ⇥ / ⇧⇥ on Settings, from the page or a field in
+    /// it: the page's next control (`settings_walk.rs`).
     fn settings_tab(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let page_has_keys = self
+        let in_page = self
             .settings
             .as_ref()
-            .is_some_and(|s| s.focus.is_focused(window));
-        if !(page_has_keys && self.settings_preview_key("tab", back, window, cx)) {
+            .is_some_and(|s| s.focus.contains_focused(window, cx));
+        if in_page {
+            self.settings_walk(back, window, cx);
+        } else {
             cx.propagate();
         }
     }
@@ -357,6 +363,8 @@ impl MainView {
                             .child(self.render_settings_rows(hotkey, hotkey_error, cx)),
                     ),
             )
+            // --- settings walk --- the ring on the control ⇥ is on.
+            .child(self.render_walk_ring(scroll))
             .into_any_element()
     }
 
@@ -435,6 +443,7 @@ impl MainView {
                     .child(
                         crate::theme_ext::field_box(div(), &self.theme)
                             .id("hotkey-box")
+                            .map(|d| crate::a11y::walk_field(d, hotkey.focus_handle(cx)))
                             .max_w(px(320.))
                             .px(px(10.))
                             .py(px(5.))

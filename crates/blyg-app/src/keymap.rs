@@ -26,7 +26,9 @@ use crate::menu_bar::{
 };
 // --- edit --- --- find --- --- cancel ---
 use crate::app::edit::{Cancel, CheckDocumentNow, PasteAndMatchStyle};
-use crate::app::find::{Find, FindNext, FindPrevious, JumpToSelection, UseSelectionForFind};
+use crate::app::find::{
+    Find, FindAndReplace, FindNext, FindPrevious, JumpToSelection, UseSelectionForFind,
+};
 use gpui_kit::base::input::{Redo, Undo}; // --- undo ---
 
 use crate::ai::{AiGenerate, AiShorten}; // --- AI ---
@@ -419,6 +421,38 @@ fn all_rows() -> Vec<Keybind> {
             Find,
             "Find in the post (typing in it)",
             Some("Edit › Find › Find…")
+        ),
+        // Find and Replace: the find bar with its replace field. No key on a
+        // Mac: the HIG gives ⌥⌘F to the search field (the omnibar) and none
+        // to Find and Replace. Ctrl+H on Windows, where it's the convention;
+        // it out-ranks gpui-base's own Ctrl+H (its replace panel) in a field.
+        only!(
+            Mac,
+            menu_only!(
+                FindAndReplace,
+                "Find and replace in the post: the find bar with its replace field",
+                "Edit › Find › Find and Replace…"
+            )
+        ),
+        only!(
+            Windows,
+            kb!(
+                "cmd-h",
+                Main,
+                FindAndReplace,
+                "Find and replace in the post: the find bar with its replace field",
+                Some("Edit › Find › Find and Replace…")
+            )
+        ),
+        only!(
+            Windows,
+            kb!(
+                "cmd-h",
+                MainInput,
+                FindAndReplace,
+                "Find and replace in the post (typing in it)",
+                Some("Edit › Find › Find and Replace…")
+            )
         ),
         // ⌘G and ⇧⌘G go to the next and previous match of the find bar's
         // text, open or not (the Mac's Find Next and Find Previous).
@@ -2574,7 +2608,7 @@ pub const NATIVE_MENU_KEYS: &[&str] = &["backspace"];
 #[cfg(all(test, not(target_os = "windows")))]
 pub const OUTRANKS_INPUT: &[&str] = &["cmd-enter", "escape", "cmd-f", "cmd-shift-f", "cmd-."];
 #[cfg(all(test, target_os = "windows"))]
-pub const OUTRANKS_INPUT: &[&str] = &["ctrl-enter", "escape", "ctrl-f"];
+pub const OUTRANKS_INPUT: &[&str] = &["ctrl-enter", "escape", "ctrl-f", "ctrl-h"];
 
 /// --- tab order --- Keys we bind on purpose *under* one of gpui-base's own
 /// `Input` bindings, to have them only where a field doesn't: ⇥ and ⇧⇥

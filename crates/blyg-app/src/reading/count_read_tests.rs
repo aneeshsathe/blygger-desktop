@@ -718,11 +718,14 @@ fn tab_reaches_read_marks_and_space_or_enter_saves(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(fake(), cx);
     let cx = &mut settings(&view, cx);
     assert_eq!(fake.reader_mark_read(), Some(MarkRead::Seen));
-    // WRITING and INTERFACE FONT, then SIZE, THEME, READ MARKS.
-    for _ in 0..6 {
+    // ⇥ walks the page's controls in the order drawn, READ MARKS among them.
+    for _ in 0..200 {
         cx.simulate_keystrokes("tab");
+        settle(cx);
+        if cx.debug_bounds("count-read-focused").is_some() {
+            break;
+        }
     }
-    settle(cx);
     assert!(
         cx.debug_bounds("count-read-focused").is_some(),
         "a focus ring on the choice"
@@ -745,14 +748,13 @@ fn tab_reaches_read_marks_and_space_or_enter_saves(cx: &mut TestAppContext) {
     until(cx, "⏎ to save “only when I mark it”", move |_| {
         f.reader_mark_read() == Some(MarkRead::Never)
     });
-    // ⇧⇥ goes back to THEME.
+    // ⇧⇥ goes back to the control drawn before it, and ⇥ returns.
     cx.simulate_keystrokes("shift-tab");
-    view.read_with(cx, |v, _| {
-        assert_eq!(
-            v.preview.cursor.as_ref().map(|c| c.0),
-            Some(crate::app::pref_preview::Row::Theme)
-        )
-    });
+    settle(cx);
+    assert!(cx.debug_bounds("count-read-focused").is_none());
+    cx.simulate_keystrokes("tab");
+    settle(cx);
+    assert!(cx.debug_bounds("count-read-focused").is_some());
 }
 
 /// Finding 4: its own row, and what every choice means beside it.

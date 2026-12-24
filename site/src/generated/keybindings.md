@@ -161,6 +161,7 @@
 
 | What it does | Menu |
 |---|---|
+| Find and replace in the post: the find bar with its replace field | Edit › Find › Find and Replace… |
 | Check spelling while typing (on/off; the spellcheck config key) | Edit › Spelling and Grammar › Check Spelling While Typing |
 | Link the selection: its words become the link text, or an address the link | Format › Link |
 | Strikethrough: ~~the selection~~ (again: plain) | Format › Strikethrough |
