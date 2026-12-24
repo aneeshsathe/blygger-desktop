@@ -23,7 +23,9 @@
 //! - The relaunch is a second app in the same process. Only the backend
 //!   (standing in for the database) and the data folder are shared, so
 //!   state kept in a global doesn't carry over; a static would.
-//! - The scroll position and the settings section aren't compared yet.
+//! - The posts list's scroll position is compared by its top row
+//!   (`a_relaunch_restores_the_lists_scroll`); the settings section is
+//!   `settings_window_tests.rs`'s.
 //!
 //! Today's violations are in `fixtures/hig-restoration-baseline.txt`.
 
@@ -165,6 +167,51 @@ fn a_relaunch_restores_where_you_were(cx: &mut TestAppContext) {
         measure: crate::hig_ratchet_tests::Measure::Listed,
     }
     .assert(&crate::hig_ratchet_tests::keys(found), "");
+}
+
+/// The posts list reopens scrolled where it was left: the same row at its
+/// top (HIG *launching*: "restore … scroll position").
+#[gpui_kit::test]
+fn a_relaunch_restores_the_lists_scroll(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().expect("a data folder");
+    let fake = Arc::new(FakeBackend::with_timing(Timing::instant()).without_media_cache());
+    let first = launch(cx, dir.path(), &fake);
+    let top = {
+        let vcx = &mut VisualTestContext::from_window(first.into(), cx);
+        settle(vcx);
+        vcx.simulate_resize(size(px(640.), px(380.)));
+        vcx.simulate_keystrokes(&crate::keymap::keys("cmd-l"));
+        settle(vcx);
+        first
+            .update(vcx, |v, _, cx| {
+                v.list_scroll.scroll_to_item_strict(
+                    v.list.results().len() - 1,
+                    gpui_kit::ScrollStrategy::Top,
+                );
+                cx.notify();
+            })
+            .expect("the main window is open");
+        settle(vcx);
+        first
+            .update(vcx, |v, _, _| v.list_scroll.logical_scroll_top_index())
+            .expect("the main window is open")
+    };
+    assert!(top > 0, "the list scrolled");
+    cx.quit();
+
+    let mut second = cx.new_app();
+    let handle = launch(&mut second, dir.path(), &fake);
+    let after = {
+        let vcx = &mut VisualTestContext::from_window(handle.into(), &second);
+        settle(vcx);
+        handle
+            .update(vcx, |v, _, _| {
+                (v.reading.view, v.list_scroll.logical_scroll_top_index())
+            })
+            .expect("the main window is open")
+    };
+    second.quit();
+    assert_eq!(after, (View::Posts, top), "the same row at the list's top");
 }
 
 /// The real instance the oracle landed on, held verbatim so it stays

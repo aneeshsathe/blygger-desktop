@@ -95,3 +95,7 @@ impl MainView {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "undo_tests.rs"]
+mod undo_tests;

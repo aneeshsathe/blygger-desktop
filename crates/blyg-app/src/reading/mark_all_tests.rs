@@ -1,7 +1,8 @@
 //! --- unread counts / mark all read --- Headless GPUI tests on the
 //! zero-latency FakeBackend (pure UI): the reading header, All unread and
-//! the status bar say the same number, and Mark All Read… asks with the
-//! count, then marks exactly the posts to read in the source.
+//! the status bar say the same number, and Mark All Read marks exactly the
+//! posts to read in the source at once, without a question: Edit › Undo
+//! takes it back (`app/undo_tests.rs`).
 
 use std::sync::Arc;
 
@@ -9,10 +10,10 @@ use blyg_core::config::MemoryTokenStore;
 use blyg_core::{Backend, ConfigStore};
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
+use super::View;
 use super::sources::{MenuCmd, MenuTarget};
 use super::sources_vm::{self, Entry, Smart, Source};
 use super::stream_vm::ReadMode;
-use super::{RSheet, View};
 use crate::app::MainView;
 use crate::fake::{FakeBackend, Timing};
 use crate::prefs::Prefs;
@@ -79,12 +80,10 @@ fn counts(view: &Entity<MainView>, cx: &mut VisualTestContext) -> (usize, usize,
     })
 }
 
-/// The open Mark All question: (what, how many).
-fn question(view: &Entity<MainView>, cx: &mut VisualTestContext) -> Option<(String, usize)> {
-    view.read_with(cx, |v, _| match &v.reading.sheet {
-        Some(RSheet::MarkAll(m)) => Some((m.what.clone(), m.keys.len())),
-        _ => None,
-    })
+/// Whether a question is open over the reading screen (Mark All Read
+/// asks none now).
+fn asked(view: &Entity<MainView>, cx: &mut VisualTestContext) -> bool {
+    view.read_with(cx, |v, _| v.reading.sheet.is_some())
 }
 
 fn to_read_in(view: &Entity<MainView>, sub: &str, cx: &mut VisualTestContext) -> usize {
@@ -122,7 +121,7 @@ fn the_header_all_unread_and_the_status_bar_agree(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn shift_r_asks_with_the_count_then_marks_the_source_read(cx: &mut TestAppContext) {
+fn shift_r_marks_the_source_read_at_once(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(cx, ReadMode::Reader);
     view.update(cx, |v, cx| {
         v.select_source(Source::Sub("sub-rue".into()), cx)
@@ -131,24 +130,11 @@ fn shift_r_asks_with_the_count_then_marks_the_source_read(cx: &mut TestAppContex
     let n = to_read_in(&view, "sub-rue", cx);
     assert!(n > 0, "Rue has posts to read");
     let before = counts(&view, cx).2;
-    cx.simulate_keystrokes("shift-r");
-    settle(cx);
-    let (what, asked) = question(&view, cx).expect("it asks first");
-    assert_eq!(asked, n);
-    assert!(!what.is_empty());
-    assert_eq!(to_read_in(&view, "sub-rue", cx), n, "nothing marked yet");
-    // esc: nothing marked.
-    cx.simulate_keystrokes("escape");
-    settle(cx);
-    assert!(question(&view, cx).is_none());
-    assert_eq!(to_read_in(&view, "sub-rue", cx), n);
-    // ⏎: every one of them, in one call, and the counts follow.
-    cx.simulate_keystrokes("shift-r");
-    settle(cx);
     let sends_before = fake.reading_sends().len();
-    cx.simulate_keystrokes("enter");
+    // ⇧R: every one of them, in one call, and the counts follow.
+    cx.simulate_keystrokes("shift-r");
     settle(cx);
-    assert!(question(&view, cx).is_none());
+    assert!(!asked(&view, cx), "no question: Edit › Undo takes it back");
     assert_eq!(to_read_in(&view, "sub-rue", cx), 0);
     assert_eq!(
         fake.reading_sends().len() - sends_before,
@@ -157,10 +143,12 @@ fn shift_r_asks_with_the_count_then_marks_the_source_read(cx: &mut TestAppContex
     );
     let (h, a, s) = counts(&view, cx);
     assert_eq!((h, a, s), (before - n, before - n, before - n));
-    // Nothing left: it says so instead of asking.
+    // Nothing left: it says so, and changes nothing.
+    let sends = fake.reading_sends().len();
     cx.simulate_keystrokes("shift-r");
     settle(cx);
-    assert!(question(&view, cx).is_none());
+    assert!(!asked(&view, cx));
+    assert_eq!(fake.reading_sends().len(), sends);
 }
 
 #[gpui_kit::test]
@@ -187,12 +175,10 @@ fn a_subscriptions_menu_marks_that_source_from_anywhere(cx: &mut TestAppContext)
         cmd,
         MenuCmd::MarkAllRead(Some(Source::Sub("sub-ada".into())))
     );
-    let n = to_read_in(&view, "sub-ada", cx);
+    assert!(to_read_in(&view, "sub-ada", cx) > 0);
     view.update_in(cx, |v, window, cx| v.run_menu_cmd(cmd, window, cx));
     settle(cx);
-    assert_eq!(question(&view, cx).map(|q| q.1), Some(n));
-    cx.simulate_keystrokes("enter");
-    settle(cx);
+    assert!(!asked(&view, cx));
     assert_eq!(to_read_in(&view, "sub-ada", cx), 0);
     // The pane's own menu names the source on screen.
     view.update(cx, |v, cx| {
@@ -217,13 +203,13 @@ fn the_stream_marks_everything_it_shows(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(cx, ReadMode::Stream);
     let total = counts(&view, cx).2;
     assert!(total > 0);
+    let what = view.read_with(cx, |v, _| v.mark_all_name(None));
+    assert_eq!(what, "the stream");
+    let n = view.read_with(cx, |v, _| v.mark_all_keys(None).len());
+    assert_eq!(n, total, "everything to read");
     cx.simulate_keystrokes("shift-r");
     settle(cx);
-    let (what, n) = question(&view, cx).expect("asked");
-    assert_eq!(what, "the stream");
-    assert_eq!(n, total, "everything to read");
-    cx.simulate_keystrokes("enter");
-    settle(cx);
+    assert!(!asked(&view, cx));
     // The fake hands its editor sample ("sub-shoreline") back unread on
     // every read, so only that one can stay; the counts still agree.
     let left = to_read_in(&view, "sub-shoreline", cx);
@@ -243,7 +229,9 @@ fn the_palette_lists_mark_all_read(cx: &mut TestAppContext) {
     let row = row.expect("listed");
     assert_eq!(row.label, "Mark All Read…");
     assert!(row.disabled.is_none(), "on the reading screen it runs");
+    let before = counts(&view, cx).2;
     view.update_in(cx, |v, window, cx| v.palette_run(row, false, window, cx));
     settle(cx);
-    assert!(question(&view, cx).is_some(), "it asks");
+    assert!(!asked(&view, cx), "it runs, without a question");
+    assert!(counts(&view, cx).2 < before, "and marks");
 }

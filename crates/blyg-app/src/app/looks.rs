@@ -398,3 +398,7 @@ impl MainView {
         self.apply_prefs(window, cx);
     }
 }
+
+#[cfg(test)]
+#[path = "settings_window_tests.rs"]
+mod settings_window_tests;
