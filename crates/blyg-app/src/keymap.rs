@@ -1823,6 +1823,10 @@ pub fn platform_key(key: &'static str) -> &'static str {
 /// Redo in every Windows text field (and gpui-base's `Input` binds it).
 const WINDOWS_OVERRIDES: &[(&str, &str)] = &[
     ("cmd-y", "ctrl-shift-y"),
+    // Find Next and Find Previous are F3 and Shift+F3 on Windows; Ctrl+G
+    // and Ctrl+Shift+G are AI's Generate and Shorten there.
+    ("cmd-g", "f3"),
+    ("cmd-shift-g", "shift-f3"),
     // --- shelf --- Ctrl+Alt+B is quick capture's default hotkey there, and
     // AltGr+B types `{` on Hungarian layouts: shelving is Ctrl+Shift+A.
     ("alt-cmd-b", "ctrl-shift-a"),
@@ -2943,8 +2947,10 @@ mod tests {
 
     #[test]
     fn hints_respell_for_windows() {
-        assert_eq!(windows_hint("then ⌘G again"), "then Ctrl+G again");
-        assert_eq!(windows_hint("⇧⌘G"), "Ctrl+Shift+G");
+        assert_eq!(windows_hint("then ⌘G again"), "then F3 again");
+        assert_eq!(windows_hint("⇧⌘G"), "Shift+F3");
+        assert_eq!(windows_hint("⌃⌘G"), "Ctrl+G");
+        assert_eq!(windows_hint("⌃⇧⌘G"), "Ctrl+Shift+G");
         assert_eq!(windows_hint("⌘⏎ publishes"), "Ctrl+Enter publishes");
         assert_eq!(windows_hint("Settings (⌘,)"), "Settings (Ctrl+,)");
         assert_eq!(windows_hint("⌘Y versions"), "Ctrl+Shift+Y versions");
@@ -2980,8 +2986,8 @@ mod tests {
             assert_eq!(hint_owned("then ⌘G".into()), "then ⌘G");
         });
         spelled_as(Platform::Windows, || {
-            assert_eq!(hint("then ⌘G"), "then Ctrl+G");
-            assert_eq!(hint_owned("then ⌘G".into()), "then Ctrl+G");
+            assert_eq!(hint("then ⌘G"), "then F3");
+            assert_eq!(hint_owned("then ⌘G".into()), "then F3");
         });
     }
 

@@ -30,6 +30,8 @@
 | ⌘L | Search posts: the omnibar | Edit › Find › Search Posts… |
 | ⌥⌘F | Jump to the search field (the omnibar) |  |
 | ⌘F | Find in the post: the find bar over the editor (in Reading, its search) | Edit › Find › Find… |
+| ⌘G | The next match of the find text (⏎ in the find bar) | Edit › Find › Find Next |
+| ⇧⌘G | The previous match of the find text (⇧⏎ in the find bar) | Edit › Find › Find Previous |
 | ⌘E | Use the selection for Find: the find bar's text, without opening it (no key on Windows, where it would be AltGr+Z) | Edit › Find › Use Selection for Find |
 | ⌘J | Jump to the selection: scroll the editor back to the caret (no key on Windows, where it would be AltGr+Z) | Edit › Find › Jump to Selection |
 | ⌘. | Cancel: what esc does |  |
@@ -55,8 +57,8 @@
 | ⌃⌘7 | Switch to the seventh blyg |  |
 | ⌃⌘8 | Switch to the eighth blyg |  |
 | ⌃⌘9 | Switch to the ninth blyg |  |
-| ⌘G | Generate: fill the [TK] under the caret, or open the AI helpers | Post › Generate (TK) |
-| ⇧⌘G | Shorten to fit 1000 (AI; you accept or reject) | Post › Shorten to Fit 1000 |
+| ⌃⌘G | Generate: fill the [TK] under the caret, or open the AI helpers | Post › Generate (TK) |
+| ⌃⇧⌘G | Shorten to fit 1000 (AI; you accept or reject) | Post › Shorten to Fit 1000 |
 | ⌘R | Reading list (again: back to posts) | Blyg › Reading |
 | ⇧⌘M | Responses: who quoted, replied to or forked your posts | Blyg › Responses |
 | ⌃⇧⌘S | Subscriptions | Blyg › Subscriptions |
