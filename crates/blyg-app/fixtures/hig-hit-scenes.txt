@@ -184,6 +184,7 @@ tut-extensions | covered by tut-consent
 tut-extensions+ | covered by tut-consent, ext-palette
 tut-feed-order | covered by tut-cross-post+
 tut-feed-order+ | covered by tut-cross-post+
+tut-find-bar | covered by tut-quiet-writing
 tut-focus | covered by tut-quiet-writing
 tut-format-row | covered by tut-quiet-writing
 tut-format-row+ | covered by tut-quiet-writing, tb-format-row
@@ -213,6 +214,7 @@ tut-mentions-feed+ | covered by tut-cross-post+
 tut-mentions+ | covered by tut-quiet-writing, cm-mention
 tut-more-menu | covered by tut-cross-post+
 tut-more-menu+ | covered by tut-cross-post+, rd-folder-menu
+tut-moved-keys | covered by tut-quiet-writing
 tut-nearby | covered by tut-quiet-writing
 tut-neighbourhood | covered by tut-ring+
 tut-new | covered by tut-consent
@@ -243,6 +245,7 @@ tut-reader+ | covered by tut-cross-post+
 tut-ring | covered by tut-ring+
 tut-search | covered by tut-consent
 tut-serendipity | covered by tut-consent
+tut-settings-window | covered by tut-consent
 tut-shelf | covered by tut-quiet-writing
 tut-shelf-add | covered by tut-cross-post+
 tut-shelf-add+ | covered by tut-cross-post+
@@ -288,6 +291,7 @@ tut-tour-writing | covered by tut-consent
 tut-tour-writing-end | covered by tut-quiet-writing
 tut-trails | covered by tut-ring+
 tut-trash+ | covered by tut-discover+
+tut-undo-commands | covered by tut-ring+
 tut-versions | covered by tut-quiet-writing
 tut-write-view | covered by tut-quiet-writing, notes-menu
 upkeep-activity | covered by upkeep-signals

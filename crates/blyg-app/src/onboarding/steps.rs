@@ -197,6 +197,13 @@ pub enum Key {
     // --- 0.35.0 ---
     /// Settings is open (⌘,).
     Settings,
+    // --- 0.36.0 ---
+    /// Edit › Find › Find… (⌘F): the find bar over the post.
+    Find,
+    /// Format › Bold (⌘B, where it moved to).
+    Bold,
+    /// Edit › Undo (⌘Z) took a command back.
+    Undo,
     /// The sample conflict was answered: its post is no longer in conflict
     /// (1, 2 or 3 on the sheet).
     ConflictAnswered,
@@ -1419,7 +1426,7 @@ pub const STEPS: &[Step] = &[
         since: "0.4.0",
         title: ui_text("Reader: sources, posts, post"),
         caption: ui_text(
-            "⌥⌘2 switches to Reader. On the left: smart feeds (All unread, Today, Thumbed, \
+            "⌥⌘2 switches to Reader. On the left: smart feeds (All unread, Today, More like this, \
                   the Feed, Saved, Background, where set-aside and withdrawn posts go, and Raw), Your blyg \
                   (your own posts, never unread or counted), your hoppers, your folders, which \
                   stay on this Mac, and subscriptions. [ and ] step through a post's versions; ⌥⌘1 is the \
@@ -2172,12 +2179,89 @@ pub const STEPS: &[Step] = &[
         id: "interface-size",
         since: "0.35.0",
         title: ui_text("Larger text, all over"),
-        caption: ui_text(
+        caption: ui_text_per_platform(
             "Settings has two sizes now. “INTERFACE SIZE” is the toolbar, the lists, the \
              sheets and Settings itself, from 100% to 200%. “WRITING SIZE” is the posts you \
              write and read, which View › Bigger and Smaller still change. A click on a size \
              keeps it, after the tour too; 100% is the usual size. There are also two new \
              themes in Settings, Mac Light and Mac Dark.",
+            "Settings has two sizes now. “INTERFACE SIZE” is the toolbar, the lists, the \
+             sheets and Settings itself, from 100% to 200%. “WRITING SIZE” is the posts you \
+             write and read, which View › Bigger and Smaller still change. A click on a size \
+             keeps it, after the tour too; 100% is the usual size.",
+        ),
+        keys: &[Key::Settings],
+        key_label: ui_text("⌘,"),
+        region: Region::Whole,
+        button: None,
+        setup: Setup::Posts,
+        pause_ms: 1600,
+        settle: false,
+        stay: true,
+    },
+    // --- 0.36.0 --- find in the post, the keys that moved, undo for
+    // commands, Settings in a window of its own.
+    Step {
+        id: "find-bar",
+        since: "0.36.0",
+        title: ui_text("Find in the post"),
+        caption: ui_text(
+            "⌘F opens a find bar over the post, with every match marked: ⏎ goes to the \
+             next one, and esc closes it with the match selected. Searching all your posts \
+             is still the omnibar (⌘L).",
+        ),
+        keys: &[Key::Find],
+        key_label: ui_text("⌘F"),
+        region: Region::Editor,
+        button: None,
+        setup: Setup::EnsureOpen,
+        pause_ms: 1600,
+        settle: false,
+        stay: true,
+    },
+    Step {
+        id: "moved-keys",
+        since: "0.36.0",
+        title: ui_text("Some keys moved"),
+        caption: ui_text(
+            "So that each key does what it does in other apps, a few moved: ⌘B and ⌘I are \
+             bold and italic, ⌃⌘E shows the preview, and ⌃⌘G is Generate. Help › Keyboard \
+             Shortcuts lists every key. Try bold on a word.",
+        ),
+        keys: &[Key::Bold],
+        key_label: ui_text("⌘B"),
+        region: Region::Editor,
+        button: None,
+        setup: Setup::EnsureOpen,
+        pause_ms: 1600,
+        settle: false,
+        stay: false,
+    },
+    Step {
+        id: "undo-commands",
+        since: "0.36.0",
+        title: ui_text("Undo instead of a question"),
+        caption: ui_text(
+            "Mark All Read (⇧R) marks a source's posts at once, without asking: ⌘Z takes it \
+             back, and the Edit menu names what it undoes. ⌘Z also takes back r and u, Saved, \
+             a hopper and the quote tray. Try ⇧R, then ⌘Z.",
+        ),
+        keys: &[Key::Undo],
+        key_label: ui_text("⌘Z"),
+        region: Region::Whole,
+        button: None,
+        setup: Setup::Stream,
+        pause_ms: 1600,
+        settle: false,
+        stay: false,
+    },
+    Step {
+        id: "settings-window",
+        since: "0.36.0",
+        title: ui_text("Settings, beside your work"),
+        caption: ui_text(
+            "Settings is a window of its own now, beside this one: ⌘, opens it or brings it \
+             forward, esc closes it, and it reopens where you left it.",
         ),
         keys: &[Key::Settings],
         key_label: ui_text("⌘,"),
@@ -2195,8 +2279,8 @@ pub const STEPS: &[Step] = &[
         title: ui_text("That's the quick tour"),
         caption: ui_text(
             "Everything you did here was on sample data. The feature tours below go \
-                  further, a few minutes each: pick one now, or any time from Settings (⌘,) \
-                  › Help.",
+                  further, a few minutes each: pick one now, or any time from Help › Burrow \
+                  Tutorial.",
         ),
         keys: &[],
         key_label: ui_text(""),
@@ -2213,7 +2297,7 @@ pub const STEPS: &[Step] = &[
         title: ui_text("That's the tour"),
         caption: ui_text(
             "Everything you did here was on sample data. Your own posts and reading come \
-                  back when you finish. Back to the tours picks another; Settings (⌘,) › Help \
+                  back when you finish. Back to the tours picks another; Help › Burrow Tutorial \
                   opens them again.",
         ),
         keys: &[],
@@ -2286,6 +2370,8 @@ pub const TOURS: &[Tour] = &[
             "maths",
             "format-row", // --- 0.33.0 ---
             "mentions",
+            "find-bar",   // --- 0.36.0 ---
+            "moved-keys", // --- 0.36.0 ---
         ],
     },
     Tour {
@@ -2336,7 +2422,8 @@ pub const TOURS: &[Tour] = &[
             "mentions-feed",
             "opml",
             "discover",
-            "trash", // --- 0.33.0 ---
+            "trash",         // --- 0.33.0 ---
+            "undo-commands", // --- 0.36.0 ---
         ],
     },
     Tour {
@@ -2409,7 +2496,8 @@ pub const TOURS: &[Tour] = &[
             "split-view",
             "nearby",
             "side-dock",
-            "interface-size", // --- 0.35.0 ---
+            "interface-size",  // --- 0.35.0 ---
+            "settings-window", // --- 0.36.0 ---
         ],
     },
 ];
@@ -2579,6 +2667,9 @@ mod tests {
             Key::Formula,
             Key::FormatRow, // --- 0.33.0 ---
             Key::Settings,  // --- 0.35.0 ---
+            Key::Find,      // --- 0.36.0 ---
+            Key::Bold,
+            Key::Undo,
             Key::Parts,
         ] {
             assert!(STEPS.iter().any(|s| s.accepts(k)), "{k:?} isn't taught");

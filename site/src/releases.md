@@ -5,6 +5,30 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.36.0
+
+**Find in a post.** ⌘F opens a find bar over the post you're writing, with
+every match marked; ⏎ and ⌘G go to the next. Some keys moved so each does what
+it does in other apps: ⌘B and ⌘I are bold and italic, ⌃⌘E shows the preview
+and ⌃⌘G is Generate. **Help › Keyboard Shortcuts** lists them all. See
+[Finding in a post](writing.md#finding-in-a-post).
+
+**Undo for commands.** Mark All Read (⇧R) no longer asks first: ⌘Z takes it
+back, as it takes back r and u, Saved, hoppers and the quote tray, and the
+Edit menu names what it undoes.
+
+**Settings in a window of its own**, beside the main window, and a relaunch
+reopens where you were: the screen, the post, the reading source and the
+post open in it.
+
+**Sharing, printing and notifications.** Post › Share… hands a published post
+to the share sheet, and File › Print… (⌘P) prints the preview. See [Links,
+sharing, printing and notifications](links-and-sharing.md).
+
+The Reader's Thumbed feeds are now **More like this** and **Less like this**,
+as your blyg's studio names them. The tour has steps for all of this: **Help
+› Burrow Tutorial**.
+
 ## Burrow 0.35.0
 
 This release lets you make all of Burrow's text larger, opens the app to

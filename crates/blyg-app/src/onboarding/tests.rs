@@ -3021,7 +3021,10 @@ fn the_0_36_0_steps_teach_find_undo_settings_and_the_moved_keys() {
             "window of its own".to_string(),
             "Help › Keyboard Shortcuts".to_string(),
         ] {
-            assert!(said.contains(&want), "{p:?}: 0.36.0 doesn't say {want}: {said}");
+            assert!(
+                said.contains(&want),
+                "{p:?}: 0.36.0 doesn't say {want}: {said}"
+            );
         }
     }
     let first = super::whats_new::RELEASES[0];
@@ -3057,7 +3060,10 @@ fn the_end_cards_point_at_help_burrow_tutorial() {
 fn the_interface_size_step_names_no_mac_theme_on_windows() {
     let s = &STEPS[steps::index("interface-size").expect("the step")];
     let win = s.caption.on(crate::platform_text::Platform::Windows);
-    assert!(!win.contains("Mac Light") && !win.contains("Mac Dark"), "{win}");
+    assert!(
+        !win.contains("Mac Light") && !win.contains("Mac Dark"),
+        "{win}"
+    );
     let mac = s.caption.on(crate::platform_text::Platform::Mac);
     assert!(mac.contains("Mac Light"), "{mac}");
 }

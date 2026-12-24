@@ -917,6 +917,10 @@ impl MainView {
         let d = on!(d, crate::app::nearby::NearbyLink, Key::Nearby);
         let d = on!(d, crate::app::format::InsertFormula, Key::Formula); // --- 0.27.0 ---
         let d = on!(d, crate::app::format::row::ToggleFormatRow, Key::FormatRow); // --- 0.33.0 ---
+        // --- 0.36.0 ---
+        let d = on!(d, crate::app::find::Find, Key::Find);
+        let d = on!(d, crate::app::format::FormatBold, Key::Bold);
+        let d = on!(d, gpui_kit::base::input::Undo, Key::Undo);
         on!(d, crate::app::reading::QuotePicker, Key::QuotePicker)
     }
 
