@@ -108,6 +108,8 @@ use crate::app::syndication::ShowCopiesElsewhere;
 use crate::app::upkeep::{CopyLink, ShowSignals, ShowStaleQuotes}; // --- syndication ---
 // --- trails ---
 use crate::app::trails::PublishTrail;
+// --- system entry --- (HIG 04:T4, T6)
+use crate::app::edit::system_entry::{Print, Share};
 // --- tray ---
 use crate::app::tray::AddToTray;
 // --- split ---
@@ -1233,6 +1235,20 @@ fn all_rows() -> Vec<Keybind> {
             "Save every subscription as an OPML file",
             "File › Export Subscriptions as OPML…"
         ),
+        // --- system entry --- ⌘P is the HIG's Print (File); Ctrl+P on
+        // Windows, where the palette keeps Ctrl+Shift+P (WINDOWS_OVERRIDES).
+        kb!(
+            "cmd-p",
+            Main,
+            Print,
+            "Print the preview",
+            Some("File › Print…")
+        ),
+        menu_only!(
+            Share,
+            "Share the published post in front of you: Messages, Mail, Notes…",
+            "Post › Share…"
+        ),
         // --- studio 0.71 --- (no key: for when a read failed)
         menu_only!(
             RetryReads,
@@ -2243,6 +2259,7 @@ pub fn bind_keys(cx: &mut App) {
     let _ = ShowSite; // --- site ---
     let _ = (ShowStaleQuotes, ShowSignals, CopyLink); // --- upkeep ---
     let _ = ShowCopiesElsewhere; // --- syndication ---
+    let _ = Share; // --- system entry ---
 }
 
 /// The key `action` has on this platform, as glyphs (`⌃⌘1`, or

@@ -481,6 +481,7 @@ impl MainView {
                         .when(hotkey_error.is_some(), |d| d.text_color(p.over_text())),
                     ),
             ))
+            .child(self.render_notifications_setting(cx)) // --- notifications ---
             .child(self.render_ai_settings_row(cx)) // --- AI ---
             .child(self.render_ext_settings_row(cx)) // --- extensions ---
             .child(row(

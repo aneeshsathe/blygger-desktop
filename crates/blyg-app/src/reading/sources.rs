@@ -142,6 +142,8 @@ pub enum MenuCmd {
     // --- read/unread ---
     /// Mark these posts read (`true`) or unread.
     Mark(Vec<super::vm::Key>, bool),
+    /// --- share --- The system's share sheet for this post's page.
+    Share(super::vm::Key),
     // --- hoppers ---
     /// New Hopper… (the pane's menu, Blyg › New Hopper…).
     NewHopper,
@@ -495,6 +497,15 @@ impl MainView {
             MenuCmd::CheckAll => self.check_feeds(None, window, cx),
             MenuCmd::SiteFor(sub, on) => self.set_site_for_sub(sub, on, cx), // --- reader view ---
             MenuCmd::Mark(keys, read) => self.mark_posts(keys, read, cx),
+            MenuCmd::Share(key) => {
+                let items = self
+                    .reading
+                    .rows
+                    .iter()
+                    .find(|r| super::vm::key(r) == key)
+                    .and_then(|r| self.share_reading_row(r));
+                self.share_now(items, window, cx)
+            }
             MenuCmd::MarkAllRead(source) => return self.ask_mark_all_read(source, window, cx),
             // Fork is greyed in the row's sense: it says where forking lives,
             // unless the current version is itself a pin (then it forks).

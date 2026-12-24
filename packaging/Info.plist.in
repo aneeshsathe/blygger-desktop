@@ -60,6 +60,21 @@
 			</array>
 		</dict>
 	</array>
+	<!-- blygger:// links (HIG plan 04:T3): capture, new, open/<item> and reading
+	     open a panel; nothing is saved or sent (crates/blyg-app/src/deeplink.rs). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>@BUNDLE_ID@</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>blygger</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSHumanReadableCopyright</key>

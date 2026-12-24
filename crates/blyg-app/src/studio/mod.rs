@@ -283,6 +283,23 @@ pub struct Studio {
 }
 
 impl Studio {
+    /// --- print --- Whether File › Print… has a page to print: the
+    /// preview is on screen with a document in it.
+    pub(crate) fn preview_printable(&self) -> bool {
+        let slot = self.slot.borrow();
+        self.view.preview_visible() && slot.surface.is_some() && slot.visible && self.page.is_some()
+    }
+
+    /// --- print --- Print the preview (`false`: nothing to print).
+    pub(crate) fn print(&self) -> bool {
+        if !self.preview_printable() {
+            return false;
+        }
+        let mut printed = false;
+        self.slot.borrow_mut().with(|s| printed = s.print());
+        printed
+    }
+
     /// --- esc --- The preview and the reader's post give the keyboard back
     /// to the app (a no-op where they don't have it).
     pub(crate) fn hand_back_keyboard(&self) {

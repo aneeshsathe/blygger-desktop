@@ -1031,6 +1031,9 @@ impl MainView {
                 self.reading.mentions_seen.extend(ids);
             }
         }
+        if v == View::Mentions {
+            crate::notify_sink::read_all(cx); // --- notifications --- read now
+        }
         self.reading.view = v;
         self.reading.own = None;
         match v {

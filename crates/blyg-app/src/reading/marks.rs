@@ -218,6 +218,12 @@ impl MainView {
         if any_read || rows.is_empty() {
             v.push((pick_vm::mark_label(false, n), MenuCmd::Mark(keys, false)));
         }
+        // --- share --- one post with a web page: the system's share sheet.
+        if let [row] = rows[..]
+            && self.share_reading_row(row).is_some()
+        {
+            v.push(("Share…".into(), MenuCmd::Share(key.clone())));
+        }
         v
     }
 }

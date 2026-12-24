@@ -43,6 +43,7 @@ mod capture_service; // --- capture --- Services (macOS), clipboard chip (Window
 mod cli;
 mod composer; // --- composer --- (@-mentions and spellcheck)
 mod connection;
+mod deeplink; // HIG 04:T3: blygger:// links open panels
 mod dev_flags;
 mod excerpt; // --- excerpts as written --- (studio 0.80)
 mod fake;
@@ -75,6 +76,7 @@ mod menu_bar; // the menu bar and the Dock menu, per platform
 mod menu_bar_tests;
 #[cfg(test)]
 mod never_rename_tests;
+mod notify_sink; // HIG 04:T5: the one sink for notifications and the badge
 #[cfg(test)]
 mod notify_sink_tests;
 mod ornament; // --- themes ---
@@ -90,6 +92,7 @@ mod real_fonts_tests;
 mod reduce_motion_tests;
 mod scenes;
 mod settings;
+mod share; // HIG 04:T4: the share sheet
 #[cfg(test)]
 mod share_tests;
 mod system_accent; // HIG 03:M-H: the system's accent colour
@@ -315,6 +318,8 @@ fn main() -> ExitCode {
             }
         });
     }
+    // HIG 04:T3: `blygger:` links, from macOS or the command line.
+    let incoming = deeplink::listen(&app, &args);
     app.run(move |cx: &mut App| {
         gpui_kit::init(cx);
         a11y_display::watch(cx); // HIG 03:M-D, M-E
@@ -360,6 +365,8 @@ fn main() -> ExitCode {
         refresh_menus(cx); // --- blyg switcher --- (Blyg › Switch To lists them)
         capture::init(backend.clone(), &prefs, cx);
         capture_service::init(cx); // --- capture ---
+        deeplink::init(incoming, cx); // HIG 04:T3
+        notify_sink::init(cx); // HIG 04:T5
         // --- auto-update --- (off in fake mode, tests and BLYGGER_NO_UPDATE)
         update::init(state_dir, cx);
         about::init(cx); // --- about ---

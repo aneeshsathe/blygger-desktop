@@ -272,6 +272,8 @@ fn file(p: Platform) -> Menu {
             app::reading::opml::ExportOpml,
         ),
         MenuItem::separator(),
+        MenuItem::action("Print…", app::edit::system_entry::Print), // --- system entry ---
+        MenuItem::separator(),
     ];
     match p {
         Platform::Mac => items.push(MenuItem::action("Close Window", CloseWindow)),
@@ -520,7 +522,8 @@ fn post(t: &Toggles) -> Menu {
             MenuItem::action("Draft a Change Note", app::note_ai::DraftChangeNote), // --- access-ai ---
             MenuItem::separator(),
             MenuItem::action("Open on the Web", app::OpenPermalink),
-            MenuItem::action("Copy Link", app::upkeep::CopyLink), // --- upkeep ---
+            MenuItem::action("Share…", app::edit::system_entry::Share), // --- system entry ---
+            MenuItem::action("Copy Link", app::upkeep::CopyLink),       // --- upkeep ---
             MenuItem::action("Copies Elsewhere…", app::syndication::ShowCopiesElsewhere), // --- syndication ---
             MenuItem::separator(),
             // --- reading & versions ---

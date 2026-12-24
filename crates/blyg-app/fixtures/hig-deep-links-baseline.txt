@@ -8,5 +8,4 @@
 # Debts only shrink: a fixed one fails until its line is deleted.
 
 entry blyg-app/src/capture_service.rs services | "Capture in Burrow": opens the quick-capture panel holding the quote; the panel saves only on the user's own esc, ⌘S, ⌘D, ⌘⏎ or click-away
-
-debt missing deeplink::parse | 04:T3 builds deeplink::parse and its Route for blygger://, held to parse_law over hostile_url
+entry blyg-app/src/deeplink.rs url-scheme | blygger:// links: deeplink::parse, then capture (the quick-capture panel, as the Services capture opens it), new (a new post's empty editor), open/<item> (your post in the editor) or reading (the reading screen); a route writes nothing

@@ -7,6 +7,9 @@ use super::*;
 
 gpui_kit::actions!(blygger, [Cancel, PasteAndMatchStyle, CheckDocumentNow]);
 
+// --- system entry --- Share…, Print…, `blygger://` routes, notifications.
+#[path = "system_entry.rs"]
+pub(crate) mod system_entry;
 #[cfg(test)]
 #[path = "system_entry_tests.rs"]
 mod system_entry_tests;
@@ -22,6 +25,7 @@ impl MainView {
             .on_action(cx.listener(Self::paste_and_match_style))
             .on_action(cx.listener(Self::check_document_now))
             .map(|d| self.find_actions(d, cx)) // --- find ---
+            .map(|d| self.system_entry_actions(d, cx)) // --- system entry ---
     }
 
     /// The main window's toggles, as it draws them now.

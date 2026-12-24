@@ -33,6 +33,7 @@ pub mod mark_read; // --- studio 0.71 --- readerMarkRead (contract 6.3.0)
 pub mod maths_text; // a formula as the text a reader would say (ux 0.28/0.29)
 pub mod model;
 pub mod nearby; // --- nearby ---
+pub mod notify; // --- notifications --- what to tell the system (HIG 04:T5)
 pub mod opml; // --- OPML import/export ---
 pub mod order; // the one list order (reading rows, your posts)
 pub mod origin; // --- unicode --- §12.2 origin spelling (decision #103)
