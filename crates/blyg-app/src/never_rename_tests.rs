@@ -121,7 +121,10 @@ fn action_namespaces() {
         let Some(make) = row.new_action else { continue };
         let name = make().name();
         let ns = name.split("::").next().unwrap_or_default();
-        if !NAMESPACES.contains(&ns) {
+        // --- undo --- Edit › Undo and Redo are gpui-base's own actions, so
+        // a focused field takes them first (HIG 02:T11): not ours to name.
+        let borrowed = matches!(name, "input::Undo" | "input::Redo");
+        if !NAMESPACES.contains(&ns) && !borrowed {
             bad.push(name);
         }
     }

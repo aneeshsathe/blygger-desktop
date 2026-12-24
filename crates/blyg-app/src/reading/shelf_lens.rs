@@ -79,17 +79,35 @@ impl MainView {
     /// "+ Add to shelf" on a reading post, or "− Remove from shelf".
     pub(crate) fn toggle_reading_shelf(&mut self, key: Key, cx: &mut Context<Self>) {
         let on = !self.reading.shelved.contains(&key);
+        if self.set_reading_saved(&key, on, cx) {
+            self.undo_reading_saved(key, on, cx); // --- undo ---
+        }
+    }
+
+    /// Put a reading post on Saved or take it off, and say so. True when it
+    /// changed (an undo and a redo run this too).
+    pub(crate) fn set_reading_saved(
+        &mut self,
+        key: &Key,
+        on: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let entry = Entry::new(key.0.clone(), key.1.clone());
-        match self.backend.set_entry_on_shelf(&entry, on) {
+        let done = match self.backend.set_entry_on_shelf(&entry, on) {
             Ok(()) => {
                 self.reload_reading_shelf();
                 self.reload_shelf(); // the Write list's order
                 self.reading.refilter();
                 self.show_toast(toggled_toast(on), None, cx);
+                true
             }
-            Err(e) => self.show_toast(format!("{e}"), None, cx),
-        }
+            Err(e) => {
+                self.show_toast(format!("{e}"), None, cx);
+                false
+            }
+        };
         cx.notify();
+        done
     }
 
     /// The reading post ⌥⌘B saves: the open one, else the selected one.

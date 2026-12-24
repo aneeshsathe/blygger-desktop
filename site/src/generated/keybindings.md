@@ -39,6 +39,8 @@
 | ⌘⏎ | Publish… (focus outside a text field) |  |
 | ⌃⌘T | Fragment ⇄ thread | Post › Thread |
 | ⌃⌘E | Preview on/off, in place | View › Preview |
+| ⌘Z | Undo: the last command (in a text field, the typing) | Edit › Undo |
+| ⇧⌘Z | Redo: the last command undone | Edit › Redo |
 | ⌃⌘O | Open the post on the web | Post › Open on the Web |
 | ⌘= | Bigger writing text | View › Bigger |
 | ⌘+ | Bigger writing text |  |

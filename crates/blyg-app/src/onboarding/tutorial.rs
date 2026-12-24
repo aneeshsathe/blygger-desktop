@@ -112,6 +112,9 @@ impl MainView {
         }
         self.onboarding.flow = None;
         self.sheet.close();
+        if self.settings.is_some() {
+            self.shut_settings(cx);
+        }
         self.ai_escape(window, cx);
         self.reading.sheet = None;
         self.leave_reading();
@@ -327,6 +330,9 @@ impl MainView {
         let mut p = t.parked;
         self.ai_escape(window, cx);
         self.sheet.close();
+        if self.settings.is_some() {
+            self.shut_settings(cx);
+        }
         self.reading.sheet = None;
         self.leave_reading();
         self.close_profile(window, cx);
@@ -781,7 +787,7 @@ impl MainView {
             (Key::Focus, self.focus_on()),
             (Key::Serendipity, self.serendipity_shown(cx)),
             (Key::QuietWriting, crate::app::quiet::on(cx)), // --- 0.26.0 ---
-            (Key::Settings, self.sheet.is::<crate::app::SettingsSheet>()), // --- 0.35.0 ---
+            (Key::Settings, self.settings.is_some()),       // --- 0.35.0 ---
             // --- 0.27.0 --- the sample thread's parts listed, or one open.
             (
                 Key::Parts,
@@ -918,6 +924,10 @@ impl MainView {
     fn tutorial_tidy(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.sheet.is_open() {
             self.sheet.close();
+        }
+        // Settings, a window of its own (HIG 02:T10), that a step opened.
+        if self.settings.is_some() {
+            self.shut_settings(cx);
         }
         if self.ai.has_overlay() {
             self.ai_escape(window, cx);
@@ -1425,8 +1435,7 @@ impl MainView {
             // --- 0.26.0 --- Settings over the published post, at the row.
             Setup::QuietWriting => {
                 self.tutorial_setup(Setup::Versioned, window, cx);
-                self.quiet.row.set(None);
-                if !self.sheet.is::<crate::app::SettingsSheet>() {
+                if !self.settings.is_some() {
                     self.open_settings(&crate::app::OpenSettings, window, cx);
                 }
                 // --- ux 0.29 --- the row is below the fold: bring it up.
@@ -1757,23 +1766,6 @@ impl MainView {
                 }
                 r
             }
-            // --- 0.26.0 --- where Settings drew the row.
-            Region::QuietSetting => {
-                if !self.sheet.is::<crate::app::SettingsSheet>() {
-                    return None;
-                }
-                let b = self.quiet.row.get()?;
-                let r = (
-                    f32::from(b.left()),
-                    f32::from(b.top()),
-                    f32::from(b.size.width),
-                    f32::from(b.size.height),
-                );
-                if r.2 < 8. || r.3 < 8. {
-                    return None;
-                }
-                r
-            }
         })
     }
 
@@ -2069,8 +2061,7 @@ impl MainView {
             // The editor's @-mention popup and spelling menu.
             || assist.mention_open()
             || assist.menu_open();
-        // --- 0.26.0 --- the Quiet writing row is on the Settings page.
-        if covered && region != Region::Sheet && region != Region::QuietSetting {
+        if covered && region != Region::Sheet {
             return None;
         }
         let rect = self.tutorial_region(region, window)?;
@@ -2131,8 +2122,7 @@ impl MainView {
         };
         // The card's corner, and the height it may have there.
         let (corner, room, foot) = {
-            // Bottom right too over Settings, whose rows start at the left.
-            let lineage = self.lineage_open() || self.sheet.is::<crate::app::SettingsSheet>();
+            let lineage = self.lineage_open();
             let vp = window.viewport_size();
             let (w, h) = (f32::from(vp.width), f32::from(vp.height));
             // A web view (the reader, the browser pane, the preview) draws

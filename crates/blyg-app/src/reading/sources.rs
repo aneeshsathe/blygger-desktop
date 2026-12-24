@@ -271,9 +271,7 @@ impl MainView {
         )
         // Blyg › Mark All Read… (⇧R on the reading screen).
         .on_action(
-            cx.listener(|this, _: &MarkAllRead, window, cx| {
-                this.ask_mark_all_read(None, window, cx)
-            }),
+            cx.listener(|this, _: &MarkAllRead, window, cx| this.mark_all_read(None, window, cx)),
         )
     }
 
@@ -506,7 +504,7 @@ impl MainView {
                     .and_then(|r| self.share_reading_row(r));
                 self.share_now(items, window, cx)
             }
-            MenuCmd::MarkAllRead(source) => return self.ask_mark_all_read(source, window, cx),
+            MenuCmd::MarkAllRead(source) => return self.mark_all_read(source, window, cx),
             // Fork is greyed in the row's sense: it says where forking lives,
             // unless the current version is itself a pin (then it forks).
             MenuCmd::PostAction("Fork") => {

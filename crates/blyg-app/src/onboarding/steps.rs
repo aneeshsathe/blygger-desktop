@@ -235,8 +235,6 @@ pub enum Region {
     Compose,
     /// The whole window (no ring).
     Whole,
-    /// --- 0.26.0 --- Settings' Quiet writing row (Settings open).
-    QuietSetting,
     /// --- 0.26.0 --- The ⋯ More chip under the open post (where the
     /// reading pane drew it).
     MoreChip,
@@ -991,7 +989,9 @@ pub const STEPS: &[Step] = &[
         ),
         keys: &[Key::QuietWriting],
         key_label: ui_text("click"),
-        region: Region::QuietSetting,
+        // Settings is a window of its own (HIG 02:T10): the ring can't
+        // reach its row, which Settings scrolls into view.
+        region: Region::Whole,
         button: None,
         setup: Setup::QuietWriting,
         pause_ms: 1600,

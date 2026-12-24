@@ -29,6 +29,10 @@ pub(crate) struct MenuState<'a> {
     pub full_screen: bool,
     /// The main window's toggles, as it last drew them (`Toggles`).
     pub toggles: Toggles,
+    /// --- undo --- What Edit › Undo and Edit › Redo would take back and do
+    /// again ("Undo Mark All Read"; `app::undo::names`).
+    pub undo: Option<String>,
+    pub redo: Option<String>,
 }
 
 /// The main window's on/off states the bar shows (HIG *menus* › Toggled
@@ -205,7 +209,7 @@ pub(crate) fn bar(p: Platform, s: &MenuState) -> Vec<Menu> {
     }
     bar.extend([
         file(p),
-        edit(s.spellcheck),
+        edit(s),
         format(t),
         view(p, s.full_screen, t),
         blyg(s.blygs, t),
@@ -291,13 +295,18 @@ fn file(p: Platform) -> Menu {
 
 /// The HIG's Edit menu (`02:T8`): undo, the clipboard, Find and spelling.
 /// gpui-base's text actions are the clipboard's, as every text field binds.
-fn edit(spellcheck: bool) -> Menu {
+fn edit(s: &MenuState) -> Menu {
     use gpui_kit::base::input::{Copy, Cut, Delete, Paste, Redo, SelectAll, Undo};
+    let spellcheck = s.spellcheck;
+    let named = |verb: &str, what: &Option<String>| match what {
+        Some(w) => format!("{verb} {w}"),
+        None => verb.to_string(),
+    };
     menu(
         "Edit",
         vec![
-            MenuItem::action("Undo", Undo),
-            MenuItem::action("Redo", Redo),
+            MenuItem::action(named("Undo", &s.undo), Undo),
+            MenuItem::action(named("Redo", &s.redo), Redo),
             MenuItem::separator(),
             MenuItem::action("Cut", Cut),
             MenuItem::action("Copy", Copy),

@@ -585,10 +585,7 @@ mod app {
         // as read.
         let wanted = view.read_with(cx, |v, _| v.mark_all_keys(None));
         assert!(!wanted.is_empty());
-        view.update_in(cx, |v, window, cx| {
-            v.ask_mark_all_read(None, window, cx);
-            v.confirm_mark_all(window, cx);
-        });
+        view.update_in(cx, |v, window, cx| v.mark_all_read(None, window, cx));
         settle(cx);
         let sent = fake.reading_sends();
         for (sub, id) in wanted {

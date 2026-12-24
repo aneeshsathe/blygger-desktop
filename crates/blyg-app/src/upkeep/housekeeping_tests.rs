@@ -49,9 +49,11 @@ fn setup(
     (view, fake, cx)
 }
 
-fn open_settings(cx: &mut VisualTestContext) {
+/// Settings, in its own window (HIG 02:T10): that window's context.
+fn open_settings(cx: &mut VisualTestContext) -> VisualTestContext {
     cx.dispatch_action(crate::app::OpenSettings);
     crate::test_wait::settle_drawn(cx);
+    crate::app::settings_window::test_cx(cx)
 }
 
 /// A chip is drawn (the page scrolls, so the test chooses as its click
@@ -92,7 +94,7 @@ fn how_often_offers_studios_five_choices() {
 #[gpui_kit::test]
 fn housekeeping_saves_one_setting_at_a_time(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(cx, true);
-    open_settings(cx);
+    let cx = &mut open_settings(cx);
     assert!(cx.debug_bounds("settings-row-HOUSEKEEPING").is_some());
     let read = view.read_with(cx, |v, _| v.upkeep.housekeeping.ready().copied());
     assert_eq!(
@@ -132,7 +134,7 @@ fn housekeeping_saves_one_setting_at_a_time(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn housekeeping_hides_when_the_blyg_doesnt_run_it(cx: &mut TestAppContext) {
     let (_view, _fake, cx) = setup(cx, false);
-    open_settings(cx);
+    let cx = &mut open_settings(cx);
     assert!(cx.debug_bounds("settings-page").is_some());
     assert!(cx.debug_bounds("settings-row-HOUSEKEEPING").is_none());
 }

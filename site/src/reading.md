@@ -321,9 +321,10 @@ Unread*).
 
 **Mark all read.** ⇧R on the reading screen, in the Stream or the Reader,
 marks everything to read in what you're looking at: the source the list
-shows, or the whole stream. A search narrows it to the matches. It asks
-first, with the count (*Mark 37 posts in Rue read?*): ⏎ marks them, esc
-cancels. It's also **Mark All Read…** in a subscription's, folder's or
+shows, or the whole stream. A search narrows it to the matches. It marks
+them at once and says so (*Everything to read in Rue · ⌘Z undoes it*):
+**Edit › Undo Mark All Read** (⌘Z) brings them back, scrolled to and marked
+for a moment. It's also **Mark All Read…** in a subscription's, folder's or
 hopper's right-click menu, **Mark All Read in …** in the sources pane's own
 menu, **Blyg › Feeds › Mark All Read…**, and in the command palette (⌃⌘P). **u**
 marks a post unread again.

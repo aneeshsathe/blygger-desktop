@@ -27,6 +27,7 @@ use crate::menu_bar::{
 // --- edit --- --- find --- --- cancel ---
 use crate::app::edit::{Cancel, CheckDocumentNow, PasteAndMatchStyle};
 use crate::app::find::{Find, FindNext, FindPrevious, JumpToSelection, UseSelectionForFind};
+use gpui_kit::base::input::{Redo, Undo}; // --- undo ---
 
 use crate::ai::{AiGenerate, AiShorten}; // --- AI ---
 
@@ -525,6 +526,23 @@ fn all_rows() -> Vec<Keybind> {
             CheckDocumentNow,
             "Check the document now: the next misspelled word, with its suggestions",
             Some("Edit › Spelling and Grammar › Check Document Now")
+        ),
+        // --- undo --- Edit › Undo and Redo for the app's commands (marks,
+        // Saved, the tray, hoppers: `app/undo.rs`). A text field's own
+        // binding (gpui-base's `Input`, deeper) wins while it has the keys.
+        kb!(
+            "cmd-z",
+            Main,
+            Undo,
+            "Undo: the last command (in a text field, the typing)",
+            Some("Edit › Undo")
+        ),
+        kb!(
+            "cmd-shift-z",
+            Main,
+            Redo,
+            "Redo: the last command undone",
+            Some("Edit › Redo")
         ),
         // --- edit --- (Paste and Match Style: the text alone, no link or
         // image made of it. Ctrl+Shift+V on Windows, its plain paste.)
@@ -1839,6 +1857,8 @@ pub fn platform_key(key: &'static str) -> &'static str {
 /// Redo in every Windows text field (and gpui-base's `Input` binds it).
 const WINDOWS_OVERRIDES: &[(&str, &str)] = &[
     ("cmd-y", "ctrl-shift-y"),
+    // --- undo --- Redo is Ctrl+Y there, as in the text fields.
+    ("cmd-shift-z", "ctrl-y"),
     // Find Next and Find Previous are F3 and Shift+F3 on Windows; Ctrl+G
     // and Ctrl+Shift+G are AI's Generate and Shorten there.
     ("cmd-g", "f3"),
@@ -2490,8 +2510,8 @@ pub const WINDOWS_RESERVED: &[(&str, &str, Option<&str>)] = &[
     ("ctrl-c", "Copy", None),
     ("ctrl-v", "Paste", None),
     ("ctrl-x", "Cut", None),
-    ("ctrl-z", "Undo", None),
-    ("ctrl-y", "Redo", None),
+    ("ctrl-z", "Undo", Some("Undo")),
+    ("ctrl-y", "Redo", Some("Redo")),
     ("ctrl-shift-z", "Redo", None),
     // In the Reader the list's own select all: pick every post.
     ("ctrl-a", "Select all", Some("PickAll")),
@@ -2528,8 +2548,8 @@ pub const RESERVED: &[(&str, &str, Option<&str>)] = &[
     ("cmd-c", "Copy", None),
     ("cmd-v", "Paste", None),
     ("cmd-x", "Cut", None),
-    ("cmd-z", "Undo", None),
-    ("cmd-shift-z", "Redo", None),
+    ("cmd-z", "Undo", Some("Undo")),
+    ("cmd-shift-z", "Redo", Some("Redo")),
     // In the Reader the list's own select all: pick every post.
     ("cmd-a", "Select all", Some("PickAll")),
 ];
@@ -2815,7 +2835,11 @@ mod tests {
             })
         {
             let shadowed = input_keys.contains(&normalize(k.key));
-            let deliberate = OUTRANKS_INPUT.contains(&k.key) || YIELDS_TO_INPUT.contains(&k.key);
+            // --- undo --- The app's Undo and Redo yield to a field's own
+            // on purpose: typing is undone where it was typed (HIG 02:T11).
+            let undo = matches!(k.action, "Undo" | "Redo");
+            let deliberate =
+                OUTRANKS_INPUT.contains(&k.key) || YIELDS_TO_INPUT.contains(&k.key) || undo;
             assert!(
                 !shadowed || deliberate,
                 "{} ({}) is also a gpui-base Input key: it would stop working while a text \

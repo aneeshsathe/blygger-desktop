@@ -448,7 +448,7 @@ impl MainView {
         cx: &mut Context<Self>,
     ) {
         use crate::app::settings_page::SettingsSheet;
-        if let Some(SettingsSheet { scroll, .. }) = self.sheet.get() {
+        if let Some(SettingsSheet { scroll, .. }) = self.settings.as_ref() {
             scroll.scroll_to_bottom();
         }
         cx.notify();
@@ -458,7 +458,7 @@ impl MainView {
                 .await;
             let _ = cx.update(|window, cx| window.draw(cx).clear(cx));
             let _ = this.update(cx, |v, cx| {
-                if let Some(SettingsSheet { scroll, .. }) = v.sheet.get() {
+                if let Some(SettingsSheet { scroll, .. }) = v.settings.as_ref() {
                     let o = scroll.offset();
                     scroll.set_offset(point(o.x, (o.y + px(220.)).min(px(0.))));
                 }

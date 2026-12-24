@@ -119,21 +119,27 @@ impl MainView {
             return self.show_toast("Open a post to save it", None, cx);
         };
         let on = !self.list.is_on_shelf(&id);
-        self.set_on_shelf(&id, on, window, cx);
+        if self.set_post_saved(&id, on, window, cx) {
+            self.undo_post_saved(id, on, cx); // --- undo ---
+        }
     }
 
-    fn set_on_shelf(
+    /// Put a post of yours on Saved or take it off, and say so. True when
+    /// it changed (an undo and a redo run this too).
+    pub(crate) fn set_post_saved(
         &mut self,
         id: &LocalId,
         on: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) {
+    ) -> bool {
         if let Err(e) = self.backend.set_on_shelf(id, on) {
-            return self.show_toast(format!("Couldn't change Saved: {e}"), None, cx);
+            self.show_toast(format!("Couldn't change Saved: {e}"), None, cx);
+            return false;
         }
         self.after_shelf_change(window, cx);
         self.show_toast(toggled_toast(on), None, cx);
+        true
     }
 
     /// The shelf changed: the list re-queries (a post taken off goes back
@@ -205,8 +211,10 @@ impl MainView {
                 }
             }
             "backspace" | "delete" => {
-                if let Some(id) = picked {
-                    self.set_on_shelf(&id, false, window, cx);
+                if let Some(id) = picked
+                    && self.set_post_saved(&id, false, window, cx)
+                {
+                    self.undo_post_saved(id, false, cx); // --- undo ---
                 }
             }
             k if k.len() == 1 && ("1"..="9").contains(&k) => {

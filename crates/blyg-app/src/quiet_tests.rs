@@ -134,17 +134,21 @@ fn settings_the_menu_and_the_file_all_set_it(cx: &mut TestAppContext) {
     let (view, _fake, cx) = setup(cx);
     cx.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
     redraw(cx);
-    crate::app::toolbar::tests::scroll_into_view(cx, "quiet-writing-on");
-    let on = cx.debug_bounds("quiet-writing-on").expect("the row");
-    cx.simulate_click(on.center(), Modifiers::none());
-    cx.run_until_parked();
-    assert!(config_text(cx).contains("quiet-writing = true"));
-    assert!(cx.update(|_, cx| quiet::on(cx)));
-    let off = cx.debug_bounds("quiet-writing-off").expect("the row");
-    cx.simulate_click(off.center(), Modifiers::none());
-    cx.run_until_parked();
-    assert!(config_text(cx).contains("quiet-writing = false"));
-    cx.simulate_keystrokes("escape");
+    {
+        // Settings is a window of its own (HIG 02:T10).
+        let cx = &mut crate::app::settings_window::test_cx(cx);
+        crate::app::toolbar::tests::scroll_into_view(cx, "quiet-writing-on");
+        let on = cx.debug_bounds("quiet-writing-on").expect("the row");
+        cx.simulate_click(on.center(), Modifiers::none());
+        cx.run_until_parked();
+        assert!(config_text(cx).contains("quiet-writing = true"));
+        assert!(cx.update(|_, cx| quiet::on(cx)));
+        let off = cx.debug_bounds("quiet-writing-off").expect("the row");
+        cx.simulate_click(off.center(), Modifiers::none());
+        cx.run_until_parked();
+        assert!(config_text(cx).contains("quiet-writing = false"));
+        cx.simulate_keystrokes("escape");
+    }
     cx.run_until_parked();
 
     // The menu item (and the palette's row) flips it, with a word.

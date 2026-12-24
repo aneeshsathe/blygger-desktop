@@ -7,9 +7,11 @@ use blyg_core::video_clips::ClipSettings;
 
 use crate::app::trails_tests::setup;
 
-fn open_settings(cx: &mut gpui_kit::VisualTestContext) {
+/// Settings, in its own window (HIG 02:T10): that window's context.
+fn open_settings(cx: &mut gpui_kit::VisualTestContext) -> gpui_kit::VisualTestContext {
     cx.dispatch_action(crate::app::OpenSettings);
     crate::test_wait::settle_drawn(cx);
+    crate::app::settings_window::test_cx(cx)
 }
 
 fn stored(fake: &crate::fake::FakeBackend) -> ClipSettings {
@@ -24,7 +26,7 @@ fn clip_settings_are_saved_one_key_at_a_time(cx: &mut gpui_kit::TestAppContext) 
         max: Some(100),
         ceiling: Some(20),
     }));
-    open_settings(cx);
+    let cx = &mut open_settings(cx);
     assert!(
         cx.debug_bounds("clips-mb-7").is_some(),
         "the size row is drawn"
@@ -54,6 +56,6 @@ fn clip_settings_are_saved_one_key_at_a_time(cx: &mut gpui_kit::TestAppContext) 
 fn no_clip_settings_without_clips(cx: &mut gpui_kit::TestAppContext) {
     let (_view, fake, cx) = setup(cx);
     fake.set_clip_settings(None);
-    open_settings(cx);
+    let cx = &mut open_settings(cx);
     assert!(cx.debug_bounds("clips-mb-7").is_none());
 }

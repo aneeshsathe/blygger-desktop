@@ -1261,7 +1261,6 @@ fn steps_ring_something_on_screen(
             Region::MacroRun => &["browser-macro-stop", "browser-close"],
             Region::ScreenHeader => &["opml-import-chip"],
             Region::NotesDrawer => &["notes-tab-library", "lib-vault-0", "lib-vault-add"],
-            Region::QuietSetting => &["quiet-writing-off", "quiet-writing-on"], // --- 0.26.0 ---
             Region::MoreChip => &["act-more"],
             _ => &[],
         };
@@ -1700,15 +1699,15 @@ fn replay_from_settings(cx: &mut TestAppContext) {
     let mut e = setup(cx, CONNECTED, true);
     e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
     e.cx.run_until_parked();
-    assert!(
-        e.view
-            .read_with(e.cx, |v, _| v.sheet.is::<crate::app::SettingsSheet>())
-    );
-    e.view
-        .update_in(e.cx, |v, window, cx| v.help_replay(window, cx));
+    assert!(e.view.read_with(e.cx, |v, _| v.settings.is_some()));
+    // Settings' button: it leaves Settings (its own window) for the tour.
+    e.view.update(e.cx, |v, cx| {
+        v.leave_settings_for(MainView::help_replay, cx)
+    });
     e.cx.run_until_parked();
     assert!(chooser_up(&mut e), "Take a tour… opens the chooser");
     assert!(e.view.read_with(e.cx, |v, _| !v.sheet.is_open()));
+    assert!(e.view.read_with(e.cx, |v, _| v.settings.is_none()));
     // Mid-tour, it's the chooser again.
     e.cx.simulate_keystrokes("4");
     e.cx.run_until_parked();
@@ -1720,8 +1719,9 @@ fn replay_from_settings(cx: &mut TestAppContext) {
     // "Show onboarding again" ends the tour and opens the flow.
     e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
     e.cx.run_until_parked();
-    e.view
-        .update_in(e.cx, |v, window, cx| v.help_onboarding(window, cx));
+    e.view.update(e.cx, |v, cx| {
+        v.leave_settings_for(MainView::help_onboarding, cx)
+    });
     e.cx.run_until_parked();
     assert_eq!(tour_step(&mut e), None);
     assert_eq!(flow_step(&mut e), Some(FlowStep::Welcome));
@@ -2870,18 +2870,17 @@ fn the_0_35_card_starts_at_the_interface_size(cx: &mut TestAppContext) {
     settle(&mut e);
     assert!(tour_done(&mut e), "⌘, is the step's key");
     assert_eq!(tour_step(&mut e), Some("interface-size"), "it stays");
-    let height = e.cx.update(|window, _| window.viewport_size().height);
-    let card = e.cx.debug_bounds("tutorial-card").expect("the card");
+    // The chips are in Settings' own window (HIG 02:T10), in view there; the
+    // card stays in the main window, where it covers none of them.
+    let scx = &mut crate::app::settings_window::test_cx(e.cx);
+    let height = scx.update(|window, _| window.viewport_size().height);
     for chip in ["sz-value", "usz-100", "usz-200"] {
-        let b =
-            e.cx.debug_bounds(chip)
-                .unwrap_or_else(|| panic!("no {chip}"));
+        let b = scx
+            .debug_bounds(chip)
+            .unwrap_or_else(|| panic!("no {chip}"));
         assert!(b.bottom() <= height, "{chip} is below the window: {b:?}");
-        assert!(
-            !b.intersects(&card),
-            "the card {card:?} covers {chip} {b:?}"
-        );
     }
+    assert!(e.cx.debug_bounds("tutorial-card").is_some(), "the card");
 }
 
 /// HIG 01 O3: with Reduce Motion on, the tour's ring holds still instead of

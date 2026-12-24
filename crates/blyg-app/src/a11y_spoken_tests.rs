@@ -417,7 +417,11 @@ fn one(name: &str, cx: &mut TestAppContext) -> Value {
 /// starts with the words drawn beside it.
 #[gpui_kit::test]
 fn quote_refreshs_choices_are_named_radio_groups(cx: &mut TestAppContext) {
-    let t = one("upkeep-housekeeping", cx);
+    // Settings is a window of its own (HIG 02:T10): its tree is that window's.
+    let t = play("upkeep-housekeeping", cx)
+        .into_iter()
+        .find(|t| t.to_string().contains("settings.qr-schedule"))
+        .expect("the Settings window");
     for (group, label, chosen, n) in [
         (
             "settings.qr-schedule",

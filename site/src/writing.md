@@ -382,7 +382,8 @@ post's **⋯ › Copies elsewhere…** does the same, and asks before removing o
 ### Delete and withdraw
 
 Drafts and scratch notes can be deleted: ⇧⌘⌫ (Post › Delete Draft…) asks
-first. **Published work is never deleted.** Post › Withdraw… withdraws a
+first, since the blyg deletes a draft for good (with its images), and ⌘Z
+can't bring it back. **Published work is never deleted.** Post › Withdraw… withdraws a
 published post instead, with an optional note. Withdrawn posts stay listed as
 withdrawn, and you can't undo it, so Withdraw has no key on purpose.
 

@@ -418,11 +418,12 @@ impl MainView {
     /// some other way, the palette dropped) puts the kept value back.
     pub(crate) fn preview_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.preview.os_dark = os_dark(window);
+        self.settings_follow(window, cx); // --- settings window ---
         let Some(origin) = self.preview.active.as_ref().map(|a| a.origin) else {
             return;
         };
         let gone = match origin {
-            Origin::Settings => !self.sheet.is::<super::SettingsSheet>(),
+            Origin::Settings => self.settings.is_none(),
             Origin::Palette => self.cmd_palette.open.is_none(),
         };
         if gone {
@@ -471,7 +472,7 @@ impl MainView {
     /// is on screen and has the keys (a click gives it them) it stays where
     /// it is.
     pub(crate) fn hold_size_row(&self) {
-        let open = self.sheet.is::<super::SettingsSheet>();
+        let open = self.settings.is_some();
         if open && matches!(self.preview.cursor, Some((Row::UiSize, _))) {
             let mut at = self.preview.size_row.get();
             at.holding = 3;
@@ -483,7 +484,7 @@ impl MainView {
     /// (`hold_size_row`), and then wholly in view.
     pub(crate) fn held_size_row(&self, row: impl IntoElement) -> Div {
         let state = self.preview.size_row.clone();
-        let sheet = self.sheet.get::<super::SettingsSheet>();
+        let sheet = self.settings.as_ref();
         let scroll = sheet.map(|s| s.scroll.clone());
         div()
             .w_full()
@@ -528,10 +529,7 @@ impl MainView {
         chip: impl IntoElement,
     ) -> AnyElement {
         let reveal = self.preview.reveal.clone();
-        let scroll = self
-            .sheet
-            .get::<super::SettingsSheet>()
-            .map(|s| s.scroll.clone());
+        let scroll = self.settings.as_ref().map(|s| s.scroll.clone());
         div()
             .flex_none()
             .debug_selector(move || selector.into())
@@ -606,7 +604,7 @@ impl MainView {
             self.preview.reveal.set(true);
         } else if row.is_some()
             // The appearance rows sit at the top of the page.
-            && let Some(super::SettingsSheet { scroll, .. }) = self.sheet.get()
+            && let Some(super::SettingsSheet { scroll, .. }) = self.settings.as_ref()
         {
             scroll.set_offset(point(px(0.), px(0.)));
         }
@@ -769,7 +767,7 @@ impl MainView {
             cx.background_executor().timer(HOVER_DWELL).await;
             let _ = this.update_in(cx, |v, window, cx| {
                 let sizing = matches!(v.preview.trying(), Some(Pick::Size(_) | Pick::UiSize(_)));
-                if v.preview.hover_gen != gen_ || sizing || !v.sheet.is::<super::SettingsSheet>() {
+                if v.preview.hover_gen != gen_ || sizing || !v.settings.is_some() {
                     return;
                 }
                 let want = v
@@ -800,7 +798,7 @@ impl MainView {
         self.preview.hover = None;
         self.preview.hover_gen += 1;
         self.commit_pick(pick, window, cx);
-        if let Some(super::SettingsSheet { focus, .. }) = self.sheet.get() {
+        if let Some(super::SettingsSheet { focus, .. }) = self.settings.as_ref() {
             let f = focus.clone();
             window.focus(&f, cx);
         }

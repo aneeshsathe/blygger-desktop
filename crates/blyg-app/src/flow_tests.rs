@@ -430,10 +430,8 @@ fn serendipity_offers_a_post_and_q_l_o_r_act_on_it(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn settings_turns_serendipity_and_sounds_on(cx: &mut TestAppContext) {
     let (view, _, cx) = setup(cx);
-    keys(cx, "cmd-,");
-    cx.update(|window, _| window.refresh());
-    cx.run_until_parked();
-    // The rows are drawn (lower in the sheet's scroll; their chips call these).
+    let cx = &mut open_settings_page(cx);
+    // The rows are drawn (lower in the page's scroll; their chips call these).
     assert!(
         cx.debug_bounds("seren-own").is_some(),
         "the SERENDIPITY row"
@@ -611,9 +609,12 @@ fn frame(cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
-fn open_settings_page(cx: &mut VisualTestContext) {
+/// ⌘, and the Settings window it opens (HIG 02:T10): its context, to read
+/// and press what Settings draws.
+fn open_settings_page(cx: &mut VisualTestContext) -> VisualTestContext {
     keys(cx, "cmd-,");
     crate::test_wait::settle_drawn(cx);
+    crate::app::settings_window::test_cx(cx)
 }
 
 fn rule_on(view: &Entity<MainView>, cx: &mut VisualTestContext, rule: &str) -> bool {
@@ -630,7 +631,7 @@ fn rule_on(view: &Entity<MainView>, cx: &mut VisualTestContext, rule: &str) -> b
 fn background_rule_chips_take_tab_space_and_enter(cx: &mut TestAppContext) {
     use blyg_core::background::BURST;
     let (view, _, cx) = setup(cx);
-    open_settings_page(cx);
+    let cx = &mut open_settings_page(cx);
     assert!(rule_on(&view, cx, BURST));
     crate::test_wait::until(cx, "Settings to read READ MARKS", |cx| {
         view.read_with(cx, |v, _| v.reading.count_read.setting.is_some())
@@ -668,7 +669,7 @@ fn background_rule_chips_take_tab_space_and_enter(cx: &mut TestAppContext) {
 fn background_rules_show_their_state_and_say_what_changed(cx: &mut TestAppContext) {
     use blyg_core::background::BURST;
     let (view, _, cx) = setup(cx);
-    open_settings_page(cx);
+    let cx = &mut open_settings_page(cx);
     frame(cx);
     assert!(
         cx.debug_bounds("bg-withdrawn-fixed").is_some(),
@@ -698,7 +699,7 @@ fn background_rules_show_their_state_and_say_what_changed(cx: &mut TestAppContex
 fn background_rules_are_locked_for_a_sign_in_that_cant_place(cx: &mut TestAppContext) {
     use blyg_core::background::BURST;
     let (view, _, cx) = setup(cx);
-    open_settings_page(cx);
+    let cx = &mut open_settings_page(cx);
     view.update(cx, |v, cx| {
         v.reading.background.placing = false;
         v.save_background_rule(BURST, false, cx);

@@ -234,8 +234,9 @@ fn the_tours_card_is_clear_of_the_sheets_keys(cx: &mut TestAppContext) {
     }
 }
 
-/// The step about the interface's size leaves the two rows it names free,
-/// in view or scrolled to, in a window with room for both.
+/// The step about the interface's size opens Settings, a window of its own
+/// beside the tour's card (HIG 02:T10), where the two rows it names are in
+/// view or scrolled to, at every size.
 #[gpui_kit::test]
 fn the_tours_card_is_clear_of_the_two_sizes(cx: &mut TestAppContext) {
     let (view, cx) = play("tut-interface-size+", cx);
@@ -247,17 +248,23 @@ fn the_tours_card_is_clear_of_the_two_sizes(cx: &mut TestAppContext) {
         (FIRST, 100),
     ] {
         lay_out(&view, size, percent, cx);
-        let to = gpui_kit::accesskit::Action::ScrollIntoView;
-        crate::a11y_support_tests::ax_send(cx, "settings.usz-200", to);
-        settle(cx);
-        let card = cx.debug_bounds("tutorial-card").expect("the card");
-        let page = cx.debug_bounds("settings-scroll").expect("Settings");
-        for chip in ["sz-value", "usz-100", "usz-150", "usz-200"] {
-            let at = cx.debug_bounds(chip);
+        assert!(cx.debug_bounds("tutorial-card").is_some(), "the card");
+        let scx = &mut crate::app::settings_window::test_cx(cx);
+        let page = scx.debug_bounds("settings-scroll").expect("Settings");
+        for (chip, node) in [
+            ("sz-value", "settings.sz-"), // the step beside it
+            ("usz-100", "settings.usz-100"),
+            ("usz-150", "settings.usz-150"),
+            ("usz-200", "settings.usz-200"),
+        ] {
+            let to = gpui_kit::accesskit::Action::ScrollIntoView;
+            crate::a11y_support_tests::ax_send(scx, node, to);
+            settle(scx);
+            let at = scx.debug_bounds(chip);
             let at = at.unwrap_or_else(|| panic!("no {chip}"));
-            if card.intersects(&at) || !inside(&at, &page) {
+            if !inside(&at, &page) {
                 out.push(format!(
-                    "{size:?} at {percent}%: {chip} {at:?}, the card {card:?}, the page {page:?}"
+                    "{size:?} at {percent}%: {chip} {at:?}, the page {page:?}"
                 ));
             }
         }
