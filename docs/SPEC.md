@@ -8,7 +8,7 @@ the studio's private API contracts 5.x, 6.x and 7.x (`blyg_core::api::CONTRACT_M
 changes wait until the studio is updated, and Burrow says so once, with a status-bar
 notice. On a newer contract sync goes on but removes nothing held here ("Contract
 guard" below). `docs/SERVER.md` has the
-details. **Contract vendored**: blygger-studio v0.80.0 (contract 7.7.0),
+details. **Contract vendored**: blygger-studio v0.83.0 (contract 7.10.0),
 so a 7.x blyg syncs and prunes as one Burrow knows. **Features synced to** v0.78.2
 (contract 7.5.0): studio 0.72-0.75's Notebook mode is Burrow 0.30.0
 ("The notebook" below), and its Agentic driver Burrow 0.31.0 ("Who writes the feed"
