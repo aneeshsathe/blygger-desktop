@@ -246,15 +246,17 @@ fn settings_turns_notifications_on_and_off(cx: &mut TestAppContext) {
     assert!(!cx.update(|_, cx| crate::notify_sink::opted_in(cx)), "off");
     cx.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
     redraw(cx);
-    crate::app::toolbar::tests::scroll_into_view(cx, "notifications-on");
-    let on = cx.debug_bounds("notifications-on").expect("the row");
-    cx.simulate_click(on.center(), Modifiers::none());
-    cx.run_until_parked();
+    // Settings is its own window (HIG 02:T10): its rows are drawn there.
+    let mut scx = crate::app::settings_window::test_cx(cx);
+    crate::app::toolbar::tests::scroll_into_view(&mut scx, "notifications-on");
+    let on = scx.debug_bounds("notifications-on").expect("the row");
+    scx.simulate_click(on.center(), Modifiers::none());
+    scx.run_until_parked();
     assert!(cx.update(|_, cx| crate::notify_sink::opted_in(cx)));
     assert!(kept(cx), "kept in the config file");
-    let off = cx.debug_bounds("notifications-off").expect("the row");
-    cx.simulate_click(off.center(), Modifiers::none());
-    cx.run_until_parked();
+    let off = scx.debug_bounds("notifications-off").expect("the row");
+    scx.simulate_click(off.center(), Modifiers::none());
+    scx.run_until_parked();
     assert!(!cx.update(|_, cx| crate::notify_sink::opted_in(cx)));
     assert!(!kept(cx));
 }
