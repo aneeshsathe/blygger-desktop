@@ -65,6 +65,7 @@ const MAC_ONLY: &[&str] = &[
     "Burrow › Show All",
     "File › Close Window",
     "View › Enter Full Screen",
+    "Post › Share…",
     "Window",
     "Window › Minimize",
     "Window › Zoom",

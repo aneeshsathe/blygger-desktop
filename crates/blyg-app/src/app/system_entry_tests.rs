@@ -425,3 +425,29 @@ fn a_refused_permission_turns_notifications_back_off(cx: &mut TestAppContext) {
     assert!(cx.update(|_, cx| crate::notify_sink::opted_in(cx)));
     assert!(kept(cx));
 }
+
+/// Copy Link in Reading copies the open post's page made absolute, as
+/// Share… shares it (the page is origin-relative, so it copied nothing).
+#[gpui_kit::test]
+fn copy_link_copies_a_reading_posts_page(cx: &mut TestAppContext) {
+    let Setup { view, cx, .. } = setup(cx);
+    follow(&view, Route::Reading, cx);
+    let key = view
+        .read_with(cx, |v, _| {
+            v.reading
+                .shown_rows()
+                .find(|r| r.page.is_some())
+                .map(crate::app::reading::vm::key)
+        })
+        .expect("a reading post with a page");
+    view.update_in(cx, |v, window, cx| v.open_reading(key.clone(), window, cx));
+    redraw(cx);
+    cx.dispatch_action(crate::app::upkeep::CopyLink);
+    cx.run_until_parked();
+    let copied = cx
+        .read_from_clipboard()
+        .and_then(|c| c.text())
+        .expect("a link was copied");
+    assert!(copied.starts_with("http"), "{copied}");
+    assert_eq!(toast(&view, cx).map(|t| t.0), Some("Link copied".into()));
+}
