@@ -719,17 +719,13 @@ impl MainView {
             }
             // Esc puts back what is being tried (the specimen says so);
             // otherwise it isn't taken, and closes Settings.
-            "escape" => {
-                if self.preview.active.is_some() {
-                    self.end_preview(window, cx);
-                    if let Some((row, _)) = self.preview.cursor.clone() {
-                        self.preview.cursor = Some((row, self.kept_pick(row)));
-                    }
-                    cx.notify();
-                    true
-                } else {
-                    false
+            "escape" if self.preview.active.is_some() => {
+                self.end_preview(window, cx);
+                if let Some((row, _)) = self.preview.cursor.clone() {
+                    self.preview.cursor = Some((row, self.kept_pick(row)));
                 }
+                cx.notify();
+                true
             }
             _ => false,
         }

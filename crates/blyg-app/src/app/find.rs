@@ -74,7 +74,8 @@ pub(crate) enum Stop {
 }
 
 /// The one-line note ⌘G in a TK gives, once a session: ⌘G was Generate.
-pub(crate) const GENERATE_MOVED: &str = "Generate is now ⌃⌘G (⌘G is Find Next)";
+pub(crate) const GENERATE_MOVED: crate::platform_text::Text =
+    crate::platform_text::ui_text("Generate is now ⌃⌘G (⌘G is Find Next)");
 
 /// The bar's state: closed, or open with its fields.
 #[derive(Default)]
@@ -164,7 +165,11 @@ fn stop_focused(bar: &FindBar, window: &Window, cx: &App) -> Option<Stop> {
 
 /// The match after `sel` (`forward`) or before it, and whether that went
 /// round the end of the post to get there.
-fn step_from(ranges: &[Range<usize>], sel: &Range<usize>, forward: bool) -> Option<(Range<usize>, bool)> {
+fn step_from(
+    ranges: &[Range<usize>],
+    sel: &Range<usize>,
+    forward: bool,
+) -> Option<(Range<usize>, bool)> {
     let on = ranges.iter().position(|r| r == sel);
     if forward {
         let after = match on {
@@ -197,9 +202,11 @@ impl MainView {
 
     pub(super) fn find_actions(&self, d: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         d.on_action(cx.listener(|this, _: &Find, window, cx| this.open_find(false, window, cx)))
-            .on_action(cx.listener(|this, _: &FindAndReplace, window, cx| {
-                this.open_find(true, window, cx)
-            }))
+            .on_action(
+                cx.listener(|this, _: &FindAndReplace, window, cx| {
+                    this.open_find(true, window, cx)
+                }),
+            )
             .on_action(
                 cx.listener(|this, _: &FindNext, window, cx| this.find_step(true, window, cx)),
             )
@@ -310,15 +317,11 @@ impl MainView {
         let placeholder = crate::keymap::hint("Replace with  ⏎ replaces and finds the next");
         let field = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         crate::a11y::text_field_in(&field, "find.replace-field", "Replace with", cx);
-        let sub = cx.subscribe_in(
-            &field,
-            window,
-            |this, _, ev: &InputEvent, window, cx| {
-                if let InputEvent::PressEnter { .. } = ev {
-                    this.replace_step(window, cx);
-                }
-            },
-        );
+        let sub = cx.subscribe_in(&field, window, |this, _, ev: &InputEvent, window, cx| {
+            if let InputEvent::PressEnter { .. } = ev {
+                this.replace_step(window, cx);
+            }
+        });
         self.find._subs.push(sub);
         self.find.replace = Some(field.clone());
         field
@@ -399,7 +402,7 @@ impl MainView {
             return;
         }
         self.find.told_generate = true;
-        self.show_toast(crate::keymap::hint(GENERATE_MOVED), None, cx);
+        self.show_toast(GENERATE_MOVED.get(), None, cx);
     }
 
     /// The replace field's text.
@@ -481,7 +484,11 @@ impl MainView {
         let stops = self.find.stops();
         let i = stops.iter().position(|s| *s == at).unwrap_or(0);
         let n = stops.len();
-        let next = stops[if forward { (i + 1) % n } else { (i + n - 1) % n }];
+        let next = stops[if forward {
+            (i + 1) % n
+        } else {
+            (i + n - 1) % n
+        }];
         match next {
             Stop::Field => {
                 if let Some(f) = self.find.field.clone() {
@@ -598,7 +605,8 @@ impl MainView {
                 .border(px(2.))
                 .border_color(gpui_kit::transparent_black())
                 .when_some(focus, |d, h| {
-                    d.track_focus(&h).focus_visible(move |s| s.border_color(ring))
+                    d.track_focus(&h)
+                        .focus_visible(move |s| s.border_color(ring))
                 })
                 .child(shows)
                 .on_key_down(cx.listener(move |this, ev: &KeyDownEvent, window, cx| {
@@ -625,7 +633,12 @@ impl MainView {
                     .text_color(p.muted)
                     .child(count),
             )
-            .child(button(Button::Previous, "find.previous", "Previous match", "‹"))
+            .child(button(
+                Button::Previous,
+                "find.previous",
+                "Previous match",
+                "‹",
+            ))
             .child(button(Button::Next, "find.next", "Next match", "›"));
         let done = button(Button::Done, "find.done", "Done", "Done");
         let bar = div()
@@ -656,7 +669,12 @@ impl MainView {
             Some(replace) => bar.child(first).child(
                 line()
                     .child(field_box(replace))
-                    .child(button(Button::Replace, "find.replace", "Replace", "Replace"))
+                    .child(button(
+                        Button::Replace,
+                        "find.replace",
+                        "Replace",
+                        "Replace",
+                    ))
                     .child(button(
                         Button::ReplaceAll,
                         "find.replace-all",

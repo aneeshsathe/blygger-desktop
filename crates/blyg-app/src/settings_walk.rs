@@ -76,7 +76,12 @@ impl MainView {
     }
 
     /// ⇥ (or ⇧⇥, `back`) on Settings: the next stop of the page.
-    pub(crate) fn settings_walk(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn settings_walk(
+        &mut self,
+        back: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let stops = stops(window);
         if stops.is_empty() {
             return;

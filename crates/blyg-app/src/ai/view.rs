@@ -1921,7 +1921,9 @@ impl MainView {
                                 .child(s.replacement.clone()),
                         )
                         .child(div().text_color(p.muted).child(s.reason.clone()))
-                        .on_click(cx.listener(move |this, _, _, cx| this.ai_proofread_toggle(i, cx)))
+                        .on_click(
+                            cx.listener(move |this, _, _, cx| this.ai_proofread_toggle(i, cx)),
+                        )
                 });
                 let kept = chosen.iter().filter(|c| **c).count();
                 let apply = if kept == 1 {
