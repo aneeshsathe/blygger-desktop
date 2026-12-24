@@ -165,8 +165,8 @@ offline queueing, subscriptions and reading, read-state sync between two
 clients, AI provenance disclosure, and contract 5's cursor walks (pruning only
 after `nextCursor: null`, a restart from the first page on `cursor-expired`)
 and revisions (`revision-conflict` never overwrites). Raw replies are checked
-against `openapi.json`. Last green: 61/61 (plus the markdown-notes extension's
-2) against stock studio 0.49.12 (2026-11-01).
+against `openapi.json`. Last green: 150/150 core e2e, 6 multi-blyg, 1 app and
+2 markdown-notes extension tests against studio 0.83.0 (2026-12-24, `scripts/e2e-local.sh`).
 
 ## Reading list
 
