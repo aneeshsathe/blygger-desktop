@@ -127,7 +127,7 @@ fn the_counter_and_banner_follow_the_kind() {
     assert_eq!(v["current"]["level"], "over");
     assert_eq!(
         v["current"]["banner"],
-        "Too long for a fragment · ⌘T makes it a thread"
+        "Too long for a fragment · ⌃⌘T makes it a thread"
     );
     assert_eq!(outcome(b.publish_check())["action"], "shake");
     b.toggle_kind(NOW);
