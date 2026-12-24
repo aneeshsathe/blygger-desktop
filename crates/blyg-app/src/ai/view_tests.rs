@@ -259,6 +259,28 @@ fn shorten_proposes_then_accepts_or_rejects(cx: &mut TestAppContext) {
     assert!(scopes[0].is_some());
 }
 
+/// Shorten on a post already within a fragment's length asks no model: it
+/// says so (user testing before 0.36: it was sent anyway and came back
+/// rewritten, no shorter).
+#[gpui_kit::test]
+fn shorten_on_a_short_post_says_it_is_already_short(cx: &mut TestAppContext) {
+    let mut e = setup(cx, Some(FakeProvider::replying(&["A rewrite."])));
+    let short = "A harbour at dawn, the nets drying.";
+    e.open_with(short);
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-shift-cmd-g"));
+    e.cx.run_until_parked();
+    assert!(e.toast().starts_with("Already within 1000 characters |"), "{}", e.toast());
+    assert!(e.view.read_with(e.cx, |v, _| v.ai.overlay.is_none()));
+    assert_eq!(e.text(), short);
+    // Exactly the limit is within it too.
+    let full = "a".repeat(blyg_core::model::FRAGMENT_LIMIT);
+    e.open_with(&full);
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-shift-cmd-g"));
+    e.cx.run_until_parked();
+    assert!(e.toast().starts_with("Already within 1000 characters |"), "{}", e.toast());
+    assert!(e.view.read_with(e.cx, |v, _| v.ai.overlay.is_none()));
+}
+
 /// Proofread is disclosed like every other AI helper (HIG plan 04:T7, the
 /// Decisions: "Disclose proofread like every other AI helper"): each fix
 /// it makes is generated text, written as an `impyrt` scope naming the
