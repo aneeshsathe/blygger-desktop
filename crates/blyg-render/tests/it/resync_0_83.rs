@@ -17,8 +17,9 @@ const SHA: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 #[test]
 fn a_clip_draws_as_a_player_with_its_link_inside() {
-    let html =
-        render_markdown("![The lidar sweep](/blyg/media/abc/def.mp4)\n\n![a photo](/blyg/media/abc/def.png)");
+    let html = render_markdown(
+        "![The lidar sweep](/blyg/media/abc/def.mp4)\n\n![a photo](/blyg/media/abc/def.png)",
+    );
     assert!(
         html.contains(
             "<video src=\"/blyg/media/abc/def.mp4\" controls preload=\"metadata\" playsinline>\

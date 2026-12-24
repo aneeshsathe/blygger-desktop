@@ -67,12 +67,16 @@ fn a_video_with_no_usable_src_is_unwrapped() {
 #[test]
 fn a_relative_src_stays_and_an_http_poster_goes() {
     assert_eq!(
-        sanitize_html("<video src=\"/blyg/media/x/y.mp4\" poster=\"http://a.example/p.jpg\">clip</video>"),
+        sanitize_html(
+            "<video src=\"/blyg/media/x/y.mp4\" poster=\"http://a.example/p.jpg\">clip</video>"
+        ),
         "<video src=\"/blyg/media/x/y.mp4\" controls=\"\" preload=\"metadata\" playsinline=\"\">clip</video>"
     );
     // A relative poster is not https either.
     assert_eq!(
-        sanitize_html("<video src=\"/blyg/media/x/y.p.mp4\" poster=\"/blyg/media/x/y.p.jpg\">clip</video>"),
+        sanitize_html(
+            "<video src=\"/blyg/media/x/y.p.mp4\" poster=\"/blyg/media/x/y.p.jpg\">clip</video>"
+        ),
         "<video src=\"/blyg/media/x/y.p.mp4\" controls=\"\" preload=\"metadata\" playsinline=\"\">clip</video>"
     );
 }
