@@ -1224,6 +1224,30 @@ impl MainView {
 mod tests {
     use super::{Body, Doc, RemoteMedia, Scope, body_of, origin_base, quote_footers, reader_page};
 
+    /// --- video clips --- An attached clip is a clip, as the studio's
+    /// `attachmentHtml` draws it, and the reader's stand-in in the end: a
+    /// link to it, with its poster when it has one (`….p.mp4` beside
+    /// `….p.jpg`).
+    #[test]
+    fn an_attached_clip_is_a_stand_in_with_its_poster() {
+        let media = [
+            RemoteMedia {
+                url: "https://blyg.example.com/media/01k2/aaaa.p.mp4".into(),
+                alt: Some("the harbour".into()),
+            },
+            RemoteMedia {
+                url: "https://blyg.example.com/media/01k2/bbbb.webm".into(),
+                alt: None,
+            },
+        ];
+        let html = super::sanitize(&super::attachments_html(&media));
+        assert!(!html.contains("<img src=\"https://blyg.example.com/media/01k2/aaaa.p.mp4"), "{html}");
+        assert!(html.contains("href=\"https://blyg.example.com/media/01k2/aaaa.p.mp4\""), "{html}");
+        assert!(html.contains("<img src=\"https://blyg.example.com/media/01k2/aaaa.p.jpg\""), "{html}");
+        assert!(html.contains("href=\"https://blyg.example.com/media/01k2/bbbb.webm\""), "{html}");
+        assert_eq!(html.matches("Video").count(), 2, "{html}");
+    }
+
     /// Issue #3: each resolved quote box gets "quoted from <name> · vN ·
     /// open original"; the name carries the origin (profile), the rest of
     /// the box opens the post. Nested quotes each get their own footer.
