@@ -141,6 +141,7 @@ fn add_menu(
                 action,
                 disabled,
                 checked,
+                ..
             } => {
                 *n += 1;
                 let key = window
