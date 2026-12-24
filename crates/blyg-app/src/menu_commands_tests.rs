@@ -93,14 +93,13 @@ fn find_starts_from_the_selection(cx: &mut TestAppContext) {
     assert!(!find_open(&view, cx), "⌘E doesn't open the bar");
     keys(cx, "cmd-f");
     let field = view.read_with(cx, |v, cx| {
-        v.find
-            .field_text(cx)
-            .expect("the bar has its field")
+        v.find.field_text(cx).expect("the bar has its field")
     });
     assert_eq!(field, "beta");
     keys(cx, "escape");
     view.update_in(cx, |v, _, cx| {
-        v.editor.update(cx, |s, cx| s.set_selected_range(23..28, cx))
+        v.editor
+            .update(cx, |s, cx| s.set_selected_range(23..28, cx))
     });
     keys(cx, "cmd-f");
     let field = view.read_with(cx, |v, cx| v.find.field_text(cx));
@@ -112,11 +111,19 @@ fn find_starts_from_the_selection(cx: &mut TestAppContext) {
 fn cmd_period_cancels_a_sheet(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(cx);
     open(&view, cx, DRAFT);
-    view.update_in(cx, |v, window, cx| v.editor.update(cx, |s, cx| s.focus(window, cx)));
+    view.update_in(cx, |v, window, cx| {
+        v.editor.update(cx, |s, cx| s.focus(window, cx))
+    });
     keys(cx, "cmd-enter");
-    assert!(view.read_with(cx, |v, _| v.sheet.is_open()), "the publish sheet");
+    assert!(
+        view.read_with(cx, |v, _| v.sheet.is_open()),
+        "the publish sheet"
+    );
     keys(cx, "cmd-.");
-    assert!(view.read_with(cx, |v, _| !v.sheet.is_open()), "⌘. cancels it");
+    assert!(
+        view.read_with(cx, |v, _| !v.sheet.is_open()),
+        "⌘. cancels it"
+    );
     assert_eq!(
         fake.item(&LocalId(DRAFT.into())).unwrap().status,
         blyg_core::Status::Draft
@@ -161,7 +168,12 @@ fn the_help_menu_opens_the_documentation(cx: &mut TestAppContext) {
     ] {
         cx.update(|window, cx| window.dispatch_action(action.boxed_clone(), cx));
         cx.run_until_parked();
-        assert_eq!(cx.opened_url().as_deref(), Some(page.as_str()), "{}", action.name());
+        assert_eq!(
+            cx.opened_url().as_deref(),
+            Some(page.as_str()),
+            "{}",
+            action.name()
+        );
     }
     keys(cx, "cmd-?");
     assert_eq!(cx.opened_url(), Some(menu_bar::docs_url("")), "⌘? is Help");
@@ -180,13 +192,23 @@ fn a_toggles_state_reaches_the_menu_bar(cx: &mut TestAppContext) {
     keys(cx, "ctrl-cmd-e");
     crate::test_wait::settle_drawn(cx);
     let after = toggles(cx);
-    assert_ne!(before.preview, after.preview, "View › Preview follows the window");
+    assert_ne!(
+        before.preview, after.preview,
+        "View › Preview follows the window"
+    );
     assert_eq!(
         after.preview,
         view.read_with(cx, |v, _| v.studio.view.preview_visible())
     );
-    assert!(cx.update(|_, cx| menu_bar::builds(cx)) > builds, "the bar was built again");
+    assert!(
+        cx.update(|_, cx| menu_bar::builds(cx)) > builds,
+        "the bar was built again"
+    );
     keys(cx, "ctrl-cmd-t");
     crate::test_wait::settle_drawn(cx);
-    assert_ne!(toggles(cx).thread, after.thread, "Post › Thread follows the post");
+    assert_ne!(
+        toggles(cx).thread,
+        after.thread,
+        "Post › Thread follows the post"
+    );
 }

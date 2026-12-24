@@ -36,6 +36,7 @@ type Act = fn(&Main, &Arc<FakeBackend>, &mut VisualTestContext);
 /// Each state: its name, the config file, how to reach it.
 const STATES: &[(&str, &str, Act)] = &[
     ("split", CONNECTED, split),
+    ("find bar", CONNECTED, find_bar),
     ("tray", CONNECTED, tray),
     ("trail", CONNECTED, trail),
     (
@@ -84,6 +85,7 @@ const STATES: &[(&str, &str, Act)] = &[
 const HELD: &[(&str, &str)] = &[
     ("split", "split.close"),
     ("split", "split.divider"),
+    ("find bar", "find."),
     ("tray", "tray.chip"),
     ("tray", "tray.drop"),
     ("trail", "trails.stop"),
@@ -151,6 +153,14 @@ fn split(view: &Main, _: &Arc<FakeBackend>, cx: &mut VisualTestContext) {
     open(view, DRAFT, cx);
     open(view, PUBLIC, cx);
     keys(cx, "alt-cmd-enter");
+}
+
+/// The editor's find bar, open on a word the draft has.
+fn find_bar(view: &Main, _: &Arc<FakeBackend>, cx: &mut VisualTestContext) {
+    open(view, DRAFT, cx);
+    keys(cx, "cmd-f");
+    cx.simulate_input("the");
+    settle(cx);
 }
 
 fn tray(view: &Main, _: &Arc<FakeBackend>, cx: &mut VisualTestContext) {

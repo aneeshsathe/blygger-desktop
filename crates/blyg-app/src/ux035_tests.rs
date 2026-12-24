@@ -14,13 +14,17 @@ use crate::type_scale::UiScale;
 
 /// The command palette opened on "The next pane or field": the Tab rows are
 /// the first of the key table, and a command that moves the keys is nothing
-/// to run from a sheet that has them. It opens on Find…, as it did.
+/// to run from a sheet that has them. It opens on Search Posts… (Find… in
+/// Post until the menus took the HIG's order).
 #[test]
 fn the_palette_offers_no_tab_commands() {
     let rows =
         crate::app::command_palette::action_entries(&crate::keymap::table(), false, &|_| None);
     let first = rows.first().expect("a command");
-    assert_eq!((first.group, first.label.as_str()), ("Post", "Find…"));
+    assert_eq!(
+        (first.group, first.label.as_str()),
+        ("Edit", "Search Posts…")
+    );
     for action in ["FocusNext", "FocusPrevious"] {
         let id = format!("action:{action}");
         assert!(!rows.iter().any(|r| r.id == id), "{action} is listed");

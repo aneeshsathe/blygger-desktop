@@ -883,7 +883,9 @@ fn do_step(e: &mut Env, id: &str) {
         }),
         // --- flow ---
         "palette" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-p")),
-        "focus" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-shift-f")),
+        "focus" => {
+            e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-shift-f"))
+        }
         "serendipity" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-n")),
         // --- tangles ---
         "trails" => e.cx.simulate_keystrokes("t"),

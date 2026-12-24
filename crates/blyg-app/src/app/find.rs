@@ -36,6 +36,7 @@ pub(crate) struct FindBar {
 }
 
 impl FindBar {
+    #[cfg(test)]
     pub(crate) fn is_open(&self) -> bool {
         self.open
     }
@@ -57,12 +58,33 @@ impl MainView {
 
     pub(super) fn find_actions(&self, d: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         d.on_action(cx.listener(Self::on_find))
-            .on_action(cx.listener(|this, _: &FindNext, window, cx| this.find_step(true, window, cx)))
+            .on_action(
+                cx.listener(|this, _: &FindNext, window, cx| this.find_step(true, window, cx)),
+            )
             .on_action(
                 cx.listener(|this, _: &FindPrevious, window, cx| this.find_step(false, window, cx)),
             )
             .on_action(cx.listener(Self::use_selection_for_find))
             .on_action(cx.listener(Self::jump_to_selection))
+            // Esc closes the bar from its field or from the post (⌘G
+            // selects a match in the post): before the editor's own esc,
+            // which goes back to the omnibar.
+            .capture_action(cx.listener(|this, _: &Escape, window, cx| {
+                if this.find.open && this.find_has_keys(window, cx) {
+                    cx.stop_propagation();
+                    this.close_find(window, cx);
+                }
+            }))
+    }
+
+    /// The keyboard is in the find bar's field or the post's editor.
+    fn find_has_keys(&self, window: &Window, cx: &App) -> bool {
+        let field = self
+            .find
+            .field
+            .as_ref()
+            .is_some_and(|f| f.read(cx).focus_handle(cx).is_focused(window));
+        field || self.editor.read(cx).focus_handle(cx).is_focused(window)
     }
 
     /// ⌘F: open the bar with the selection to find (else the last text),
@@ -92,19 +114,22 @@ impl MainView {
         if let Some(f) = &self.find.field {
             return f.clone();
         }
-        let placeholder = crate::keymap::hint("Find in this post  ⏎ next · ⇧⏎ previous · esc closes");
+        let placeholder =
+            crate::keymap::hint("Find in this post  ⏎ next · ⇧⏎ previous · esc closes");
         let field = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         crate::a11y::text_field_in(&field, "find.field", "Find in this post", cx);
-        let sub = cx.subscribe_in(&field, window, |this, f, ev: &InputEvent, window, cx| {
-            match ev {
+        let sub = cx.subscribe_in(
+            &field,
+            window,
+            |this, f, ev: &InputEvent, window, cx| match ev {
                 InputEvent::Change => {
                     this.find.query = f.read(cx).value().to_string();
                     this.find_search(cx);
                 }
                 InputEvent::PressEnter { shift, .. } => this.find_step(!shift, window, cx),
                 _ => {}
-            }
-        });
+            },
+        );
         self.find._sub = Some(sub);
         self.find.field = Some(field.clone());
         field
@@ -230,10 +255,6 @@ impl MainView {
                 .font_family(self.chrome())
                 .ui_text(TextSize::Callout)
                 .text_color(p.ink)
-                .capture_action(cx.listener(|this, _: &Escape, window, cx| {
-                    cx.stop_propagation();
-                    this.close_find(window, cx);
-                }))
                 .child(
                     div()
                         .flex_1()
@@ -249,17 +270,17 @@ impl MainView {
                     crate::a11y::button("find.previous", "Previous match")
                         .map(button)
                         .child("‹")
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.find_step(false, window, cx)
-                        })),
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.find_step(false, window, cx)),
+                        ),
                 )
                 .child(
                     crate::a11y::button("find.next", "Next match")
                         .map(button)
                         .child("›")
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.find_step(true, window, cx)
-                        })),
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.find_step(true, window, cx)),
+                        ),
                 )
                 .child(
                     crate::a11y::button("find.done", "Done")

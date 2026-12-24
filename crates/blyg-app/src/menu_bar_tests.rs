@@ -34,8 +34,7 @@ fn menus_match_the_keymap_table() {
             let gpui_base = path.matches(" › ").count() == 1
                 && path.starts_with("Edit › ")
                 && !table.iter().any(|k| k.menu == Some(path.as_str()));
-            if gpui_base || path.starts_with("Blyg › Switch To › ")
-            {
+            if gpui_base || path.starts_with("Blyg › Switch To › ") {
                 continue;
             }
             assert!(

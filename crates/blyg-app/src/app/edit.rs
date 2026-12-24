@@ -32,7 +32,10 @@ impl MainView {
         };
         crate::menu_bar::Toggles {
             format_row: self.format_row_open(),
-            thread: self.current.as_ref().is_some_and(|c| c.kind == Kind::Thread),
+            thread: self
+                .current
+                .as_ref()
+                .is_some_and(|c| c.kind == Kind::Thread),
             saved,
             sources: self.reading.sources_open,
             browse_history: self.reading.browse.history_open,

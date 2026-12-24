@@ -844,7 +844,7 @@ fn a_closed_popup_says_no_waiting_count(cx: &mut TestAppContext) {
 fn check_document_now_goes_to_the_next_flagged_word(cx: &mut TestAppContext) {
     let (view, _, cx) = setup(cx);
     let before = open_at_end(&view, DRAFT_THREAD, cx);
-    cx.simulate_input("teh cat and the wrold");
+    cx.simulate_input("teh cat and the wrold ");
     pause(cx);
     assert_eq!(misspelled(&view, cx), ["teh", "wrold"]);
     let teh = before.len();
@@ -855,7 +855,9 @@ fn check_document_now_goes_to_the_next_flagged_word(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(caret(cx), teh);
     assert_eq!(
-        labels_spell(&view, cx).as_deref().and_then(|l| l.first().cloned()),
+        labels_spell(&view, cx)
+            .as_deref()
+            .and_then(|l| l.first().cloned()),
         Some("the".to_string())
     );
     cx.simulate_keystrokes("escape");
@@ -864,7 +866,9 @@ fn check_document_now_goes_to_the_next_flagged_word(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(caret(cx), wrold);
     assert_eq!(
-        labels_spell(&view, cx).as_deref().and_then(|l| l.first().cloned()),
+        labels_spell(&view, cx)
+            .as_deref()
+            .and_then(|l| l.first().cloned()),
         Some("world".to_string())
     );
 }

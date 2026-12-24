@@ -155,7 +155,7 @@ pub const READING: &str = crate::app::reading::CONTEXT;
 /// The About window.
 pub const ABOUT: &str = crate::about::CONTEXT;
 /// --- find --- The find bar over the post (`app/find.rs`).
-pub const FIND_BAR: &str = "Blygger > FindBar";
+pub const FIND_BAR: &str = "FindBar";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
@@ -180,7 +180,7 @@ pub enum Scope {
     Reading,
     /// `About`: the About window (its own window: only global keys reach it).
     About,
-    /// --- find --- `Blygger > FindBar`: the find bar over the post (its
+    /// --- find --- `FindBar`: the find bar over the post (its
     /// own place: ⌘G there is Find Next, which the editor's ⌘G isn't yet).
     FindBar,
 }
@@ -420,7 +420,7 @@ fn all_rows() -> Vec<Keybind> {
             MainInput,
             Find,
             "Find in the post (typing in it)",
-            None
+            Some("Edit › Find › Find…")
         ),
         // ⌘G and ⇧⌘G go to the next and previous match in the find bar;
         // in the editor they're still Generate and Shorten for now.
@@ -613,17 +613,17 @@ fn all_rows() -> Vec<Keybind> {
         menu_only!(
             ImageSmall,
             "Image size: small, a third of the width ({width=33%})",
-            "Format › Image Size › Small"
+            "Format › Image Small"
         ),
         menu_only!(
             ImageMedium,
             "Image size: medium, two thirds ({width=66%})",
-            "Format › Image Size › Medium"
+            "Format › Image Medium"
         ),
         menu_only!(
             ImageFull,
             "Image size: full width (no size)",
-            "Format › Image Size › Full Width"
+            "Format › Image Full Width"
         ),
         menu_only!(
             ToggleFormatRow,

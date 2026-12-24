@@ -64,6 +64,7 @@ pub(crate) struct Toggles {
 impl Toggles {
     /// Turn on the state `action` toggles; false for an action that isn't
     /// one of these.
+    #[cfg(test)]
     pub(crate) fn set(&mut self, action: &str) -> bool {
         let field = match action {
             "ToggleFormatRow" => &mut self.format_row,
@@ -92,7 +93,8 @@ struct Shown(Toggles);
 impl Global for Shown {}
 
 pub(crate) fn toggles(cx: &App) -> Toggles {
-    cx.try_global::<Shown>().map_or_else(Toggles::default, |s| s.0)
+    cx.try_global::<Shown>()
+        .map_or_else(Toggles::default, |s| s.0)
 }
 
 /// The main window drew `t`: the bar is built again when it differs from
@@ -122,7 +124,12 @@ gpui_kit::actions!(
 // --- help --- the Help menu (`02:T6`): the documentation site's pages.
 gpui_kit::actions!(
     blygger,
-    [ShowHelp, ShowKeyboardShortcuts, ShowReleaseNotes, ReportIssue]
+    [
+        ShowHelp,
+        ShowKeyboardShortcuts,
+        ShowReleaseNotes,
+        ReportIssue
+    ]
 );
 
 /// The documentation site: the Pages site the release notes are on
@@ -347,14 +354,9 @@ fn format(t: &Toggles) -> Menu {
             MenuItem::action("Table", InsertTable),
             MenuItem::action("Blockquote", FormatBlockquote),
             MenuItem::action("Code Block", InsertCodeBlock),
-            submenu(
-                "Image Size",
-                vec![
-                    MenuItem::action("Small", ImageSmall),
-                    MenuItem::action("Medium", ImageMedium),
-                    MenuItem::action("Full Width", ImageFull),
-                ],
-            ),
+            MenuItem::action("Image Small", ImageSmall),
+            MenuItem::action("Image Medium", ImageMedium),
+            MenuItem::action("Image Full Width", ImageFull),
             MenuItem::separator(),
             MenuItem::action("Formatting Buttons", ToggleFormatRow).checked(t.format_row),
         ],
