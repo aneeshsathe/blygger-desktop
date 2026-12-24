@@ -42,7 +42,7 @@ won't publish a post with a broken formula, so the publish sheet names it
 post list, a title shows a formula as its TeX.
 
 **Keys:** select some text and press ⌃⌘M (Alt+M on Windows, or
-**Edit › Format › Formula**) to put it between dollars. A selection over whole
+**Format › Formula**) to put it between dollars. A selection over whole
 lines goes between `$$` lines of their own.
 
 **Readers** see formulas drawn from their TeX, in Burrow's reader and on
@@ -83,7 +83,7 @@ idea, as its heading. The thread links to it.
 
 **Rules:**
 
-- Threads only. In a fragment the publish sheet says so and waits; ⌘T makes
+- Threads only. In a fragment the publish sheet says so and waits; ⌃⌘T makes
   the draft a thread.
 - At most 10 new items per publish ("one publish can make at most 10 new
   items; this has 11").

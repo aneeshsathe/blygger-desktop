@@ -1,6 +1,6 @@
 //! --- lineage --- Lineage while writing: one quiet line under the editor on
 //! the Posts screen, the open post's lineage glyph and "draws on N · drawn
-//! on by M", that opens (a click, or ⌘J on a post that isn't published)
+//! on by M", that opens (a click, or ⌃⌘J on a post that isn't published)
 //! into compact lists. A click on a row opens that post: yours in the
 //! editor, anyone else's in Reading (as following a quote does).
 //!
@@ -8,7 +8,7 @@
 //!   the same sources as the Reading lineage (`lineage::Local` over the
 //!   reading rows and `reading_refs`, your published posts and your
 //!   verified mentions), so its numbers are the glyph's (rule 1's
-//!   exception). ⌘J opens the lineage sheet for it, as on Reading.
+//!   exception). ⌃⌘J opens the lineage sheet for it, as on Reading.
 //! - A draft or scratch note: only what it draws on, read live from its
 //!   text (`![[id]]`, `stub_of`, `forked_from`).
 //! - Either way, its `[[id]]` links are listed as "links to", never counted
@@ -38,7 +38,7 @@ use super::reading::lineage_vm::{self, Glyph, Kinds};
 use super::reading::neighbourhood::Index;
 use super::*;
 
-/// Rows each list shows; the rest are a "+N more · ⌘J".
+/// Rows each list shows; the rest are a "+N more · ⌃⌘J".
 pub const LIST_MAX: usize = 5;
 
 /// One post on one of the lists.
@@ -401,7 +401,7 @@ impl MainView {
         .detach();
     }
 
-    /// ⌘J on Posts with no published post to centre on: open or close the
+    /// ⌃⌘J on Posts with no published post to centre on: open or close the
     /// lists instead. False when there's nothing to list either.
     pub(crate) fn lineage_strip_toggle(&mut self, cx: &mut Context<Self>) -> bool {
         let now = self.lineage_strip_now(cx);
@@ -476,7 +476,7 @@ impl MainView {
 
     /// Hook: the line under the editor (nothing when there's nothing to
     /// show, or on a new empty post). --- quiet --- With quiet writing on,
-    /// only while ⌘J has its lists open (and nothing is built until then).
+    /// only while ⌃⌘J has its lists open (and nothing is built until then).
     pub(super) fn render_lineage_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         if self.reading.view != reading::View::Posts {
             return None;
@@ -537,14 +537,14 @@ impl MainView {
                     .ui_text(TextSize::CaptionLarge)
                     .child(crate::keymap::hint(if strip.published {
                         if open {
-                            "⌘J the map · click to fold"
+                            "⌃⌘J the map · click to fold"
                         } else {
-                            "⌘J the map · click for the lists"
+                            "⌃⌘J the map · click for the lists"
                         }
                     } else if open {
                         "click to fold"
                     } else {
-                        "⌘J or click for the list"
+                        "⌃⌘J or click for the list"
                     })),
             );
         let column = |title: &'static str, entries: &[Entry], key: &'static str| {
@@ -646,7 +646,7 @@ impl MainView {
                         div()
                             .px(px(4.))
                             .text_color(p.muted)
-                            .child(crate::keymap::hint_owned(format!("+{more} more · ⌘J"))),
+                            .child(crate::keymap::hint_owned(format!("+{more} more · ⌃⌘J"))),
                     )
                 })
         };

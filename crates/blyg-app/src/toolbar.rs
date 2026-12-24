@@ -132,7 +132,7 @@ pub const NEED_POSTS: crate::platform_text::Text =
 pub const NEED_POST: &str = "Select a post first";
 pub const CLOSE_SHEET: &str = "Close the sheet first (esc)";
 pub const TOO_LONG: crate::platform_text::Text =
-    crate::platform_text::ui_text("Too long for a fragment. ⌘T makes it a thread");
+    crate::platform_text::ui_text("Too long for a fragment. ⌃⌘T makes it a thread");
 pub const NEED_AI: &str = "Enable AI in Settings › AI accounts";
 pub const NOT_SCRATCH: &str = "Make draft is for scratch notes";
 pub const ALREADY_WITHDRAWN: &str = "Already withdrawn";

@@ -712,7 +712,7 @@ pub fn counter_words(kind: Kind, chars: usize) -> String {
 
 pub fn banner(kind: Kind, chars: usize) -> Option<&'static str> {
     (kind == Kind::Fragment && chars > FRAGMENT_LIMIT).then_some(crate::keymap::hint(
-        "Too long for a fragment · ⌘T makes it a thread",
+        "Too long for a fragment · ⌃⌘T makes it a thread",
     ))
 }
 
@@ -872,7 +872,7 @@ pub fn sync_label(status: SyncStatus, publishing: bool) -> (String, SyncDot) {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PublishDecision {
-    /// Over-limit fragment: shake the status bar, say ⌘T.
+    /// Over-limit fragment: shake the status bar, say ⌃⌘T.
     Shake,
     AlreadyPublished(u32),
     Empty,

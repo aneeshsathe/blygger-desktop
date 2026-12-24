@@ -279,7 +279,9 @@ pub(crate) mod bars; // the bars' heights
 pub(crate) mod chrome; // title bar, config-problems banner, status bar, toasts
 mod connect; // connecting and disconnecting a blyg
 mod core_events; // the first pull, core events, a refused credential
+pub(crate) mod edit; // ⌘. Cancel, Paste and Match Style, Check Document Now, menu toggles
 pub(crate) mod esc; // Esc and clicks take the keyboard back from web views (Windows)
+pub(crate) mod find; // Edit › Find: the find bar over the post
 mod looks; // config file, prefs, theme, fonts, Settings' hotkey
 #[cfg(test)]
 mod size_cap; // app.rs's line cap
@@ -390,6 +392,7 @@ pub struct MainView {
     quiet: quiet::Quiet,                // --- quiet ---
     preview: pref_preview::State,       // --- preview ---
     tab: tab_order::Stops,              // --- tab order ---
+    find: find::FindBar,                // --- find ---
     _tasks: Vec<Task<()>>,
     _subs: Vec<Subscription>,
 }
@@ -555,6 +558,7 @@ impl MainView {
             quiet: quiet::Quiet::new(cx),                      // --- quiet ---
             preview: Default::default(),                       // --- preview ---
             tab: tab_order::Stops::new(window, cx),            // --- tab order ---
+            find: Default::default(),                          // --- find ---
             _tasks: tasks,
             _subs: subs,
         };
@@ -593,10 +597,7 @@ impl MainView {
     }
 
     // ------------------------------------------------------------ helpers
-
-    // --- writing --- loading the editor: app/writing.rs
-
-    // --- writing --- opening and creating posts: app/writing.rs
+    // --- writing --- loading the editor, opening and creating posts: app/writing.rs
 
     pub fn refresh_from_backend(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.requery(window, cx);
@@ -623,7 +624,7 @@ impl MainView {
 
     // ------------------------------------------------------------ actions
 
-    // --- writing --- ⌘N, ⌘T, ⌘E (app/writing.rs) and publishing (app/publish.rs)
+    // --- writing --- ⌘N, ⌃⌘T, ⌃⌘E (app/writing.rs) and publishing (app/publish.rs)
 
     // --- writing --- conflicts (app/publish.rs), pasted links and images
     // (app/upload.rs), saving edits (app/writing.rs)
@@ -672,7 +673,7 @@ impl Render for MainView {
 
         self.window_title_frame(window, cx); // --- window title ---
 
-        // --- full editor: which panes are on screen (⌘1/⌘2/⌘3/⌘E) ---
+        // --- full editor: which panes are on screen (⌘1/⌘2/⌘3/⌃⌘E) ---
         self.studio_frame(window, cx);
         self.focus_frame(window, cx); // --- focus ---
         self.serendipity_frame(cx); // --- serendipity ---
@@ -755,8 +756,7 @@ impl Render for MainView {
             .map(|d| self.font_actions(d, cx))
             .map(|d| self.toast_actions(d, cx)) // --- private items --- esc
             .on_action(cx.listener(Self::new_draft))
-            .on_action(cx.listener(Self::fake_offline))
-            .on_action(cx.listener(Self::fake_conflict))
+            .map(|d| self.menu_actions(d, cx)) // --- edit --- --- find --- the bar's own
             .on_action(cx.listener(Self::reload_config))
             .on_action(cx.listener(Self::open_config_file))
             .on_action(cx.listener(Self::on_disconnect))

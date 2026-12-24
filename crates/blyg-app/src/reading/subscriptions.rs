@@ -1,4 +1,4 @@
-//! Subscriptions (⇧⌘S): subscribe with a preview first, unsubscribe (to
+//! Subscriptions (⌃⇧⌘S): subscribe with a preview first, unsubscribe (to
 //! the blyg's trash for 30 days, where it keeps one: `trash.rs`),
 //! pause/resume, and the blogroll flag. Following is client-local: there are
 //! no follower counts anywhere.

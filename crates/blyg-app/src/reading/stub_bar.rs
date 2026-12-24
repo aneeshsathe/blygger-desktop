@@ -244,7 +244,7 @@ impl MainView {
     /// "select a passage in the preview" / "quote another passage": a quote
     /// of the whole post to select from (put back at the top when the draft
     /// has none; after the caret's block when it already quotes a passage),
-    /// and the preview on screen (⌘E's toggle, from either layout).
+    /// and the preview on screen (⌃⌘E's toggle, from either layout).
     pub(crate) fn stub_choose_passage(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((_, id, _)) = self.stub_target() else {
             return;

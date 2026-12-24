@@ -1,5 +1,5 @@
 //! The writing side of the main window: loading a post into the editor,
-//! the editor's events and saves, ⌘N, ⌘T and ⌘E, and the editor pane.
+//! the editor's events and saves, ⌘N, ⌃⌘T and ⌃⌘E, and the editor pane.
 //! Publishing and conflicts are in `publish.rs`; pasted links and images in
 //! `upload.rs`.
 
@@ -219,7 +219,7 @@ impl MainView {
         self.toggle_preview_now(window, cx);
     }
 
-    /// ⌘E: the preview on or off in place; the editor keeps the keyboard.
+    /// ⌃⌘E: the preview on or off in place; the editor keeps the keyboard.
     pub(super) fn toggle_preview_now(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         self.studio_set_view(self.studio.view.toggle_preview(), cx);
     }
@@ -339,6 +339,7 @@ impl MainView {
             .children(self.render_own_post_bar(cx))
             // --- stub quotes --- a stub's hint line and passage chooser.
             .children(self.render_stub_bar(cx))
+            .children(self.render_find_bar(cx)) // --- find ---
             .children(self.render_format_row(cx)) // --- format row ---
             .children(self.render_tk_position_warning(cx)) // --- tk position ---
             .child(

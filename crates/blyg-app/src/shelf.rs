@@ -2,9 +2,9 @@
 //! updating (a /now page, a reading log), at the top of the Write list in
 //! your order, and one key away.
 //!
-//! - ⌥⌘B (Post › Save / Remove from Saved) shelves the open post or
+//! - ⌥⌘B (Post › Save to Saved / Remove from Saved) shelves the open post or
 //!   takes it off. Any post of yours: thread, fragment, draft or scratch note.
-//! - ⌘B (Post › Saved…) opens the shelf: 1–9 or ⏎ opens a post, ↑/↓ move,
+//! - ⌃⌘B (Post › Saved…) opens the shelf: 1–9 or ⏎ opens a post, ↑/↓ move,
 //!   ⌥↑/⌥↓ reorder, ⌫ takes the highlighted post off, esc closes.
 //! - Shelved posts that match the omnibar come first in the list, each with
 //!   📚 before its title (`vm::ListModel`).
@@ -54,7 +54,7 @@ impl crate::app::sheet::SheetView for ShelfSheet {
 /// The toast after ⌥⌘B.
 pub fn toggled_toast(on: bool) -> &'static str {
     if on {
-        crate::keymap::hint("Added to Saved · ⌘B")
+        crate::keymap::hint("Added to Saved · ⌃⌘B")
     } else {
         "Removed from Saved"
     }
@@ -85,9 +85,8 @@ impl MainView {
         self.list.set_shelf(self.backend.shelf());
     }
 
-    /// ⌘B: open the shelf, or close it.
+    /// ⌃⌘B: open the shelf, or close it.
     pub(crate) fn toggle_shelf_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.bold_key_hint(window, cx); // --- format --- (Windows, once)
         if self.sheet.is::<ShelfSheet>() {
             return self.close_sheet(window, cx);
         }
@@ -384,15 +383,15 @@ mod tests {
     fn the_toast_says_where_it_went() {
         assert_eq!(
             toggled_toast(true),
-            crate::keymap::hint("Added to Saved · ⌘B")
+            crate::keymap::hint("Added to Saved · ⌃⌘B")
         );
         assert_eq!(toggled_toast(false), "Removed from Saved");
         use crate::platform_text::{Platform, spelled_as};
         spelled_as(Platform::Windows, || {
-            assert_eq!(toggled_toast(true), "Added to Saved · Ctrl+B");
+            assert_eq!(toggled_toast(true), "Added to Saved · Alt+B");
         });
         spelled_as(Platform::Mac, || {
-            assert_eq!(toggled_toast(true), "Added to Saved · ⌘B");
+            assert_eq!(toggled_toast(true), "Added to Saved · ⌃⌘B");
         });
     }
 }

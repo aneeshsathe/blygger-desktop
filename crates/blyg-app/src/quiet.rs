@@ -3,7 +3,7 @@
 //! on their own, so the writing screen is the list and the page again.
 //!
 //! While it's on:
-//! - the lineage line under the editor isn't drawn (or built) until ⌘J
+//! - the lineage line under the editor isn't drawn (or built) until ⌃⌘J
 //!   opens its lists, and folding them hides it again (`lineage_strip.rs`);
 //! - the loose-ends line over the list isn't drawn, and its summary isn't
 //!   worked out (`loose_ends.rs`); the omnibar's operators still work;
@@ -91,7 +91,7 @@ impl MainView {
                 "Quiet writing on",
                 Some(
                     crate::keymap::hint(
-                        "Lineage, loose ends and Nearby are hidden · ⌘J and ⌥⌘U still reach them",
+                        "Lineage, loose ends and Nearby are hidden · ⌃⌘J and ⌥⌘U still reach them",
                     )
                     .into(),
                 ),
@@ -213,7 +213,7 @@ impl MainView {
                 .child(note(
                     &p,
                     crate::keymap::hint(
-                        "Hides the lineage line, the loose-ends line and Nearby thoughts. ⌘J \
+                        "Hides the lineage line, the loose-ends line and Nearby thoughts. ⌃⌘J \
                          still opens lineage, ⌥⌘U Nearby, and the is: operators still search.",
                     ),
                 )),

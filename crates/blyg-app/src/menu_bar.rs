@@ -21,12 +21,87 @@ use crate::{about, ai, app, composer, update};
 /// What the bar shows that changes while the app runs.
 #[derive(Default)]
 pub(crate) struct MenuState<'a> {
-    /// Edit › Spelling › Check Spelling While Typing.
+    /// Edit › Spelling and Grammar › Check Spelling While Typing.
     pub spellcheck: bool,
     /// Blyg › Switch To: the signed-in blygs.
     pub blygs: &'a [app::switcher::Entry],
     /// The main window is full screen (View › Exit Full Screen; macOS).
     pub full_screen: bool,
+    /// The main window's toggles, as it last drew them (`Toggles`).
+    pub toggles: Toggles,
+}
+
+/// The main window's on/off states the bar shows (HIG *menus* › Toggled
+/// items): a check mark, or a label that says what choosing it does. The
+/// main window publishes them as it draws (`MainView::menus_frame`), and
+/// the bar is built again when they change.
+#[derive(Default, Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct Toggles {
+    /// Format › Formatting Buttons: the Aa row is open.
+    pub format_row: bool,
+    /// Post › Thread: the open post is a thread.
+    pub thread: bool,
+    /// Post › Save to Saved / Remove from Saved: the post in front is saved.
+    pub saved: bool,
+    /// Blyg › Feeds › Sources Pane.
+    pub sources: bool,
+    /// Blyg › Feeds › Browsing History.
+    pub browse_history: bool,
+    /// View › Preview.
+    pub preview: bool,
+    /// View › Focus.
+    pub focus: bool,
+    /// View › Quiet Writing.
+    pub quiet: bool,
+    /// View › Nearby Thoughts.
+    pub nearby: bool,
+    /// View › Show/Hide Browser Pane.
+    pub browser: bool,
+    /// View › Notes.
+    pub notes: bool,
+}
+
+impl Toggles {
+    /// Turn on the state `action` toggles; false for an action that isn't
+    /// one of these.
+    pub(crate) fn set(&mut self, action: &str) -> bool {
+        let field = match action {
+            "ToggleFormatRow" => &mut self.format_row,
+            "ToggleKind" => &mut self.thread,
+            "ToggleShelf" => &mut self.saved,
+            "ToggleSources" => &mut self.sources,
+            "ToggleBrowseHistory" => &mut self.browse_history,
+            "TogglePreview" => &mut self.preview,
+            "ToggleFocus" => &mut self.focus,
+            "ToggleQuietWriting" => &mut self.quiet,
+            "ToggleNearby" => &mut self.nearby,
+            "ToggleBrowser" => &mut self.browser,
+            "ToggleNotes" => &mut self.notes,
+            _ => return false,
+        };
+        *field = true;
+        true
+    }
+}
+
+/// The main window's toggles as it last drew them (`refresh_menus` reads
+/// them).
+#[derive(Default)]
+struct Shown(Toggles);
+
+impl Global for Shown {}
+
+pub(crate) fn toggles(cx: &App) -> Toggles {
+    cx.try_global::<Shown>().map_or_else(Toggles::default, |s| s.0)
+}
+
+/// The main window drew `t`: the bar is built again when it differs from
+/// what the bar shows.
+pub(crate) fn heard_toggles(t: Toggles, cx: &mut App) {
+    if toggles(cx) != t {
+        cx.set_global(Shown(t));
+        cx.defer(crate::refresh_menus);
+    }
 }
 
 // The Mac's standard items (the HIG plan's `02:T1`–`T3`).
@@ -43,6 +118,40 @@ gpui_kit::actions!(
         BringAllToFront,
     ]
 );
+
+// --- help --- the Help menu (`02:T6`): the documentation site's pages.
+gpui_kit::actions!(
+    blygger,
+    [ShowHelp, ShowKeyboardShortcuts, ShowReleaseNotes, ReportIssue]
+);
+
+/// The documentation site: the Pages site the release notes are on
+/// (`update::RELEASE_NOTES_URL`).
+pub(crate) fn docs_url(page: &str) -> String {
+    let base = crate::update::RELEASE_NOTES_URL
+        .strip_suffix("releases.html")
+        .unwrap_or(crate::update::RELEASE_NOTES_URL);
+    format!("{base}{page}")
+}
+
+/// The pages Help's items open, by the `site/src` page each is built from
+/// (`None`: the site's front page).
+pub(crate) const HELP_PAGES: &[(&str, Option<&str>)] = &[
+    ("ShowHelp", None),
+    ("ShowKeyboardShortcuts", Some("keys.md")),
+    ("ShowReleaseNotes", Some("releases.md")),
+];
+
+/// Where Help's item for `action` goes.
+pub(crate) fn help_url(action: &str) -> Option<String> {
+    if action == "ReportIssue" {
+        return Some(format!("{}/issues/new", crate::about::info::repo_url()));
+    }
+    let (_, page) = HELP_PAGES.iter().find(|(a, _)| *a == action)?;
+    Some(docs_url(
+        &page.map_or(String::new(), |p| p.replace(".md", ".html")),
+    ))
+}
 
 /// The system's Services submenu of the Burrow menu, by its title
 /// (`platform::give_appkit_the_services_menu` finds it by this).
@@ -77,25 +186,28 @@ pub(crate) fn dock(p: Platform) -> Vec<MenuItem> {
     }
 }
 
-/// The bar `p` shows.
-/// The Mac's adds a File menu (Close Window), a Window menu, and the app
-/// menu's and View's system items; Windows' is the tree it always had.
+/// The bar `p` shows, in the HIG's order (the HIG plan's `02:T7`): Burrow,
+/// File, Edit, Format, View, Blyg, Post, Window, Help on a Mac; Windows has
+/// no app menu and no Window menu, and its File ends with Exit.
 pub(crate) fn bar(p: Platform, s: &MenuState) -> Vec<Menu> {
     let mac = p == Platform::Mac;
-    let mut bar = vec![burrow(p)];
+    let t = &s.toggles;
+    let mut bar = Vec::new();
     if mac {
-        bar.push(file());
+        bar.push(burrow());
     }
     bar.extend([
+        file(p),
         edit(s.spellcheck),
-        post(),
-        blyg(s.blygs),
-        view(p, s.full_screen),
+        format(t),
+        view(p, s.full_screen, t),
+        blyg(s.blygs, t),
+        post(t),
     ]);
     if mac {
         bar.push(window());
     }
-    bar.push(help());
+    bar.push(help(p));
     bar
 }
 
@@ -107,37 +219,71 @@ fn menu(name: &str, items: Vec<MenuItem>) -> Menu {
     }
 }
 
-fn burrow(p: Platform) -> Menu {
-    let mut items = vec![
-        // --- about --- (also in Help)
-        MenuItem::action("About Burrow", about::ShowAbout),
-        MenuItem::separator(),
-        MenuItem::action("Settings…", app::OpenSettings),
-        MenuItem::action("Check for Updates…", update::CheckForUpdates), // --- auto-update ---
-        MenuItem::action("Open Config File", app::OpenConfigFile),
-        MenuItem::action("Reload Config", app::ReloadConfig),
-        MenuItem::action("Quick Capture", app::ShowCapture),
-        MenuItem::separator(),
-        MenuItem::action("Connect…", app::switcher::ConnectBlyg),
-        MenuItem::action("Disconnect…", app::Disconnect),
-        MenuItem::separator(),
-    ];
-    if p == Platform::Mac {
-        items.extend([
+fn submenu(name: &str, items: Vec<MenuItem>) -> MenuItem {
+    MenuItem::submenu(menu(name, items))
+}
+
+/// The Mac's app menu: About alone first, Settings and Burrow's own
+/// configuration, Services, Hide, Quit last.
+fn burrow() -> Menu {
+    menu(
+        "Burrow",
+        vec![
+            MenuItem::action("About Burrow", about::ShowAbout),
+            MenuItem::separator(),
+            MenuItem::action("Settings…", app::OpenSettings),
+            MenuItem::action("Check for Updates…", update::CheckForUpdates), // --- auto-update ---
+            MenuItem::action("Open Config File", app::OpenConfigFile),
+            MenuItem::action("Reload Config", app::ReloadConfig),
+            MenuItem::separator(),
             MenuItem::os_submenu(SERVICES, SystemMenuType::Services),
             MenuItem::separator(),
             MenuItem::action("Hide Burrow", HideApp),
             MenuItem::action("Hide Others", HideOthers),
             MenuItem::action("Show All", ShowAll),
             MenuItem::separator(),
-        ]);
-    }
-    items.push(MenuItem::action("Quit Burrow", app::Quit));
-    menu("Burrow", items)
+            MenuItem::action("Quit Burrow", app::Quit),
+        ],
+    )
 }
 
+/// New, open, import and export; Close Window on a Mac. Windows' File also
+/// holds what a Mac's app menu does, and ends with Exit.
+fn file(p: Platform) -> Menu {
+    let mut items = vec![
+        MenuItem::action("New Post", app::NewDraft),
+        MenuItem::action("Quick Capture", app::ShowCapture),
+        MenuItem::action("Open…", app::profiles::OpenProfile),
+        MenuItem::separator(),
+        // --- OPML ---
+        MenuItem::action(
+            "Import Subscriptions from OPML…",
+            app::reading::opml::ImportOpml,
+        ),
+        MenuItem::action(
+            "Export Subscriptions as OPML…",
+            app::reading::opml::ExportOpml,
+        ),
+        MenuItem::separator(),
+    ];
+    match p {
+        Platform::Mac => items.push(MenuItem::action("Close Window", CloseWindow)),
+        Platform::Windows => items.extend([
+            MenuItem::action("Settings…", app::OpenSettings),
+            MenuItem::action("Check for Updates…", update::CheckForUpdates),
+            MenuItem::action("Open Config File", app::OpenConfigFile),
+            MenuItem::action("Reload Config", app::ReloadConfig),
+            MenuItem::separator(),
+            MenuItem::action("Exit", app::Quit),
+        ]),
+    }
+    menu("File", items)
+}
+
+/// The HIG's Edit menu (`02:T8`): undo, the clipboard, Find and spelling.
+/// gpui-base's text actions are the clipboard's, as every text field binds.
 fn edit(spellcheck: bool) -> Menu {
-    use gpui_kit::base::input::{Copy, Cut, Paste, Redo, SelectAll, Undo};
+    use gpui_kit::base::input::{Copy, Cut, Delete, Paste, Redo, SelectAll, Undo};
     menu(
         "Edit",
         vec![
@@ -147,198 +293,99 @@ fn edit(spellcheck: bool) -> Menu {
             MenuItem::action("Cut", Cut),
             MenuItem::action("Copy", Copy),
             MenuItem::action("Paste", Paste),
+            MenuItem::action("Paste and Match Style", app::edit::PasteAndMatchStyle),
+            MenuItem::action("Delete", Delete),
             MenuItem::action("Select All", SelectAll),
-            // --- format ---
             MenuItem::separator(),
-            MenuItem::submenu(Menu {
-                name: "Format".into(),
-                items: vec![
-                    MenuItem::action("Bold", app::format::FormatBold),
-                    MenuItem::action("Italic", app::format::FormatItalic),
-                    MenuItem::action("Formula", app::format::InsertFormula),
-                    // --- format row ---
-                    MenuItem::action("Link", app::format::row::FormatLink),
-                    MenuItem::action("Strikethrough", app::format::row::FormatStrike),
-                    MenuItem::action("Superscript", app::format::row::FormatSuperscript),
-                    MenuItem::action("Subscript", app::format::row::FormatSubscript),
-                    MenuItem::action("Highlight", app::format::row::FormatHighlight),
-                    MenuItem::action("Task List", app::format::row::TaskList),
-                    MenuItem::action("Table", app::format::row::InsertTable),
-                    MenuItem::action("Blockquote", app::format::row::FormatBlockquote),
-                    MenuItem::action("Code Block", app::format::row::InsertCodeBlock),
-                    MenuItem::action("Image Small", app::format::row::ImageSmall),
-                    MenuItem::action("Image Medium", app::format::row::ImageMedium),
-                    MenuItem::action("Image Full Width", app::format::row::ImageFull),
+            // --- find --- in the post (app/find.rs); Search Posts… is the
+            // omnibar, the search field.
+            submenu(
+                "Find",
+                vec![
+                    MenuItem::action("Find…", app::find::Find),
+                    MenuItem::action("Find Next", app::find::FindNext),
+                    MenuItem::action("Find Previous", app::find::FindPrevious),
+                    MenuItem::action("Use Selection for Find", app::find::UseSelectionForFind),
+                    MenuItem::action("Jump to Selection", app::find::JumpToSelection),
                     MenuItem::separator(),
-                    MenuItem::action("Formatting Buttons", app::format::row::ToggleFormatRow),
+                    MenuItem::action("Search Posts…", app::FocusSearch),
                 ],
-                disabled: false,
-            }),
-            // --- composer ---
-            MenuItem::submenu(Menu {
-                name: "Spelling".into(),
-                items: vec![
+            ),
+            // --- composer --- Burrow's own checker: no spelling panel, so no
+            // Show Spelling and Grammar (⌘;'s word opens its suggestions).
+            submenu(
+                "Spelling and Grammar",
+                vec![
+                    MenuItem::action("Check Document Now", app::edit::CheckDocumentNow),
+                    MenuItem::separator(),
                     MenuItem::action("Check Spelling While Typing", composer::ToggleSpellcheck)
                         .checked(spellcheck),
                 ],
-                disabled: false,
-            }),
+            ),
         ],
     )
 }
 
-fn post() -> Menu {
+/// The HIG's Format menu, of the bar: the editor's marks (`format.rs`) and
+/// the Aa row's (`format_row.rs`).
+fn format(t: &Toggles) -> Menu {
+    use app::format::row::*;
     menu(
-        "Post",
+        "Format",
         vec![
-            MenuItem::action("New Post", app::NewDraft),
-            MenuItem::action("Find…", app::FocusSearch),
+            MenuItem::action("Bold", app::format::FormatBold),
+            MenuItem::action("Italic", app::format::FormatItalic),
+            MenuItem::action("Strikethrough", FormatStrike),
+            MenuItem::action("Highlight", FormatHighlight),
+            MenuItem::action("Superscript", FormatSuperscript),
+            MenuItem::action("Subscript", FormatSubscript),
             MenuItem::separator(),
-            MenuItem::action("Publish…", app::Publish),
-            MenuItem::action("Draft a Change Note", app::note_ai::DraftChangeNote), // --- access-ai ---
-            MenuItem::action("Make Draft", app::scratch::MakeDraft),
-            MenuItem::action("Fragment ⇄ Thread", app::ToggleKind),
-            MenuItem::action("Open on the Web", app::OpenPermalink),
-            MenuItem::action("Copy Link", app::upkeep::CopyLink), // --- upkeep ---
-            MenuItem::action("Copies Elsewhere…", app::syndication::ShowCopiesElsewhere), // --- syndication ---
+            MenuItem::action("Link", FormatLink),
+            MenuItem::action("Formula", app::format::InsertFormula),
             MenuItem::separator(),
-            MenuItem::action("Generate (TK)", ai::AiGenerate),
-            MenuItem::action("Shorten to Fit 1000", ai::AiShorten),
-            // --- reading & versions ---
-            MenuItem::separator(),
-            MenuItem::action("Versions…", app::reading::ShowVersions),
-            MenuItem::action("Lineage…", app::reading::ShowLineage),
-            MenuItem::action("Catch Up…", app::reading::catchup::CatchUp), // --- catch up ---
-            MenuItem::action("Quote…", app::reading::QuotePicker),
-            // --- own posts ---
-            MenuItem::action("Reply", app::reading::own::ReplyToPost),
-            MenuItem::action("Quote into a Thread", app::reading::own::QuotePost),
-            MenuItem::action("Link Post · New Fragment", app::reading::own::LinkToPost),
-            // --- hoppers ---
-            MenuItem::action("Put in Hopper…", app::reading::hoppers::HopperPicker),
-            // --- contacts ---
-            MenuItem::action(
-                "Add Author to Contacts…",
-                app::reading::contacts::AddAuthorToContacts,
+            MenuItem::action("Task List", TaskList),
+            MenuItem::action("Table", InsertTable),
+            MenuItem::action("Blockquote", FormatBlockquote),
+            MenuItem::action("Code Block", InsertCodeBlock),
+            submenu(
+                "Image Size",
+                vec![
+                    MenuItem::action("Small", ImageSmall),
+                    MenuItem::action("Medium", ImageMedium),
+                    MenuItem::action("Full Width", ImageFull),
+                ],
             ),
-            // --- shelf ---
-            MenuItem::action("Saved…", app::shelf::ShowShelf),
-            MenuItem::action("Save / Remove from Saved", app::shelf::ToggleShelf),
-            // --- tangles --- the quote tray, split view
-            MenuItem::action("Put on Quote Tray", app::tray::AddToTray),
-            MenuItem::action("Open Beside", app::split::OpenBeside),
-            MenuItem::action("Quote Selection in Draft", app::notes::QuoteToDraft),
-            MenuItem::action("Clip Page to Draft", app::browser::ClipPage), // --- capture ---
-            // --- extensions ---
-            MenuItem::action("Extensions…", app::extensions::ShowExtensions),
-            // --- delete & withdraw ---
             MenuItem::separator(),
-            MenuItem::action("Discard Changes…", app::discard::DiscardChanges),
-            MenuItem::action("Delete Draft…", app::discard::DeleteDraft),
-            MenuItem::action("Withdraw…", app::discard::Withdraw),
+            MenuItem::action("Formatting Buttons", ToggleFormatRow).checked(t.format_row),
         ],
     )
 }
 
-/// --- reading & versions ---
-fn blyg(blygs: &[app::switcher::Entry]) -> Menu {
-    menu(
-        "Blyg",
-        vec![
-            // --- blyg switcher ---
-            MenuItem::action("Switch Blyg…", app::switcher::ShowBlygSwitcher),
-            MenuItem::submenu(Menu {
-                name: "Switch To".into(),
-                items: app::switcher::menu_items(blygs),
-                disabled: false,
-            }),
-            MenuItem::action("Add a Blyg…", app::switcher::AddBlyg),
-            MenuItem::action("Manage Blygs…", app::switcher::ManageBlygs),
-            MenuItem::separator(),
-            // --- end blyg switcher ---
-            MenuItem::action("Reading", app::reading::ShowReading),
-            // --- stream ---
-            MenuItem::action("Stream", app::reading::stream::StreamMode),
-            MenuItem::action("Reader", app::reading::stream::ReaderMode),
-            // --- reading compose ---
-            MenuItem::action("Compose While Reading", app::reading::compose::FocusCompose),
-            // --- reader folders ---
-            MenuItem::action("Sources Pane", app::reading::sources::ToggleSources),
-            MenuItem::action("New Folder…", app::reading::sources::NewFolder),
-            MenuItem::action("New Hopper…", app::reading::hoppers::NewHopper), // --- hoppers ---
-            MenuItem::action("Publish Trail…", app::trails::PublishTrail),     // --- trails ---
-            MenuItem::action("Check All Feeds Now", app::reading::sources::CheckFeeds),
-            MenuItem::action("Mark All Read…", app::reading::sources::MarkAllRead),
-            // --- agentic writer ---
-            MenuItem::action(
-                "Write an Agentic Feed Edition Now",
-                app::reading::agentic_writer::WriteAgenticEdition,
-            ),
-            // --- agentic driver ---
-            MenuItem::action(
-                "Regenerate the Agentic Feed Now",
-                app::reading::agentic::RegenerateAgentic,
-            ),
-            // --- browse ---
-            MenuItem::action("Back", app::reading::browse::ReaderBack),
-            MenuItem::action(
-                "Browsing History",
-                app::reading::browse::ToggleBrowseHistory,
-            ),
-            MenuItem::action("Responses", app::reading::ShowMentions),
-            MenuItem::action("Subscriptions", app::reading::ShowSubscriptions),
-            MenuItem::action("Contacts…", app::reading::contacts::ShowContacts), // --- contacts ---
-            MenuItem::separator(),
-            MenuItem::action("Subscribe…", app::reading::SubscribeTo),
-            MenuItem::action(
-                "Subscribe to This Blyg…",
-                app::reading::agentic::SubscribeToThisBlyg,
-            ), // --- agentic driver ---
-            // --- OPML ---
-            MenuItem::action(
-                "Import Subscriptions from OPML…",
-                app::reading::opml::ImportOpml,
-            ),
-            MenuItem::action(
-                "Export Subscriptions as OPML…",
-                app::reading::opml::ExportOpml,
-            ),
-            // --- discover ---
-            MenuItem::action("Discover Blygs…", app::reading::discover::ShowDiscover),
-            // --- studio 0.71 ---
-            MenuItem::action("Retry Reads", app::reading::retry_reads::RetryReads),
-            MenuItem::action("Site Settings…", app::reading::SiteSettings),
-            // --- access-ai ---
-            MenuItem::action("Client Access…", app::access::ShowClientAccess),
-            MenuItem::action("AI on Your Blyg…", app::server_ai::ShowServerAi),
-            // --- dictionary ---
-            MenuItem::action("Dictionary…", app::server_ai::dictionary::ShowDictionary),
-            MenuItem::action("Site…", app::site::ShowSite), // --- site ---
-            // --- upkeep ---
-            MenuItem::action("Stale Refs…", app::upkeep::ShowStaleQuotes),
-            MenuItem::action("Signals…", app::upkeep::ShowSignals),
-            // --- profiles ---
-            MenuItem::separator(),
-            MenuItem::action("Profile", app::profiles::ShowProfile),
-            MenuItem::action("Open Profile…", app::profiles::OpenProfile),
-            MenuItem::action("My Profile", app::profiles::MyProfile),
-        ],
-    )
-}
-
-fn view(p: Platform, full_screen: bool) -> Menu {
+/// What the window shows: the panes, the modes, the text's size.
+fn view(p: Platform, full_screen: bool, t: &Toggles) -> Menu {
+    let browser = if t.browser {
+        "Hide Browser Pane"
+    } else {
+        "Show Browser Pane"
+    };
     let mut items = vec![
         // --- full editor ---
         MenuItem::action("Write", app::studio::ViewWrite),
         MenuItem::action("List + Editor + Preview", app::studio::ViewSplit),
         MenuItem::action("Full Editor", app::studio::ViewStudio),
-        MenuItem::action("Preview", app::TogglePreview),
-        MenuItem::action("Focus", app::focus::ToggleFocus), // --- focus ---
-        MenuItem::action("Quiet Writing", app::quiet::ToggleQuietWriting), // --- quiet ---
+        MenuItem::separator(),
+        MenuItem::action("Preview", app::TogglePreview).checked(t.preview),
+        MenuItem::action("Focus", app::focus::ToggleFocus).checked(t.focus), // --- focus ---
+        MenuItem::action("Quiet Writing", app::quiet::ToggleQuietWriting).checked(t.quiet), // --- quiet ---
+        MenuItem::separator(),
+        MenuItem::action("Notes", app::notes::ToggleNotes).checked(t.notes), // --- notes ---
+        MenuItem::action("Nearby Thoughts", app::nearby::ToggleNearby).checked(t.nearby), // --- nearby ---
+        // --- browser ---
+        MenuItem::action(browser, app::browser::ToggleBrowser),
+        MenuItem::action("Open Browser…", app::browser::OpenBrowser),
         MenuItem::separator(),
         // --- palette ---
         MenuItem::action("Command Palette…", app::command_palette::ShowPalette),
-        MenuItem::action("Nearby Thoughts", app::nearby::ToggleNearby), // --- nearby ---
         MenuItem::separator(),
         MenuItem::action("Bigger", app::FontBigger),
         MenuItem::action("Smaller", app::FontSmaller),
@@ -347,11 +394,6 @@ fn view(p: Platform, full_screen: bool) -> Menu {
         MenuItem::separator(),
         MenuItem::action("Left Post", app::split::FocusLeftPost),
         MenuItem::action("Right Post", app::split::FocusRightPost),
-        // --- browser ---
-        MenuItem::separator(),
-        MenuItem::action("Open Browser…", app::browser::OpenBrowser),
-        MenuItem::action("Show/Hide Browser Pane", app::browser::ToggleBrowser),
-        MenuItem::action("Notes", app::notes::ToggleNotes), // --- notes ---
     ];
     if p == Platform::Mac {
         // The HIG's place for it: last in View. Its label says what
@@ -369,17 +411,179 @@ fn view(p: Platform, full_screen: bool) -> Menu {
     menu("View", items)
 }
 
-/// --- onboarding ---
-fn help() -> Menu {
+/// The blyg: which one, its screens, then a submenu per kind of work
+/// (the HIG's "most general first": Blyg before Post).
+fn blyg(blygs: &[app::switcher::Entry], t: &Toggles) -> Menu {
+    use app::reading;
     menu(
-        "Help",
+        "Blyg",
         vec![
-            MenuItem::action("Burrow Tutorial", app::onboarding::ShowTutorial),
-            // --- about --- (also in the Burrow menu)
+            // --- blyg switcher ---
+            MenuItem::action("Switch Blyg…", app::switcher::ShowBlygSwitcher),
+            submenu("Switch To", app::switcher::menu_items(blygs)),
+            MenuItem::action("Add a Blyg…", app::switcher::AddBlyg),
+            MenuItem::action("Manage Blygs…", app::switcher::ManageBlygs),
+            MenuItem::action("Connect…", app::switcher::ConnectBlyg),
+            MenuItem::action("Disconnect…", app::Disconnect),
             MenuItem::separator(),
-            MenuItem::action("About Burrow", about::ShowAbout),
+            MenuItem::action("Reading", reading::ShowReading),
+            MenuItem::action("Responses", reading::ShowMentions),
+            MenuItem::action("Subscriptions", reading::ShowSubscriptions),
+            MenuItem::action("Contacts…", reading::contacts::ShowContacts), // --- contacts ---
+            // --- profiles ---
+            MenuItem::action("Profile", app::profiles::ShowProfile),
+            MenuItem::action("My Profile", app::profiles::MyProfile),
+            MenuItem::separator(),
+            submenu(
+                "Feeds",
+                vec![
+                    // --- stream ---
+                    MenuItem::action("Stream", reading::stream::StreamMode),
+                    MenuItem::action("Reader", reading::stream::ReaderMode),
+                    MenuItem::separator(),
+                    // --- reader folders --- --- browse ---
+                    MenuItem::action("Sources Pane", reading::sources::ToggleSources)
+                        .checked(t.sources),
+                    MenuItem::action("Browsing History", reading::browse::ToggleBrowseHistory)
+                        .checked(t.browse_history),
+                    MenuItem::action("Back", reading::browse::ReaderBack),
+                    MenuItem::action("Compose While Reading", reading::compose::FocusCompose),
+                    MenuItem::separator(),
+                    MenuItem::action("Check All Feeds Now", reading::sources::CheckFeeds),
+                    MenuItem::action("Mark All Read…", reading::sources::MarkAllRead),
+                    MenuItem::action("Retry Reads", reading::retry_reads::RetryReads), // --- studio 0.71 ---
+                    MenuItem::separator(),
+                    MenuItem::action("New Folder…", reading::sources::NewFolder),
+                    MenuItem::action("New Hopper…", reading::hoppers::NewHopper), // --- hoppers ---
+                    MenuItem::action("Publish Trail…", app::trails::PublishTrail), // --- trails ---
+                ],
+            ),
+            submenu(
+                "Subscribe",
+                vec![
+                    MenuItem::action("Subscribe…", reading::SubscribeTo),
+                    MenuItem::action(
+                        "Subscribe to This Blyg…",
+                        reading::agentic::SubscribeToThisBlyg,
+                    ),
+                    MenuItem::action("Discover Blygs…", reading::discover::ShowDiscover), // --- discover ---
+                ],
+            ),
+            // --- agentic writer --- --- agentic driver ---
+            submenu(
+                "Agentic Feed",
+                vec![
+                    MenuItem::action(
+                        "Write an Edition Now",
+                        reading::agentic_writer::WriteAgenticEdition,
+                    ),
+                    MenuItem::action("Regenerate Now", reading::agentic::RegenerateAgentic),
+                ],
+            ),
+            // --- upkeep ---
+            submenu(
+                "Upkeep",
+                vec![
+                    MenuItem::action("Stale Refs…", app::upkeep::ShowStaleQuotes),
+                    MenuItem::action("Signals…", app::upkeep::ShowSignals),
+                ],
+            ),
+            MenuItem::separator(),
+            MenuItem::action("Site…", app::site::ShowSite), // --- site ---
+            MenuItem::action("Site Settings…", reading::SiteSettings),
+            // --- access-ai ---
+            MenuItem::action("Client Access…", app::access::ShowClientAccess),
+            MenuItem::action("AI on Your Blyg…", app::server_ai::ShowServerAi),
+            // --- dictionary ---
+            MenuItem::action("Dictionary…", app::server_ai::dictionary::ShowDictionary),
         ],
     )
+}
+
+/// The post in front: publishing, sharing, its history, quoting it, keeping
+/// it, AI, and the irreversible last.
+fn post(t: &Toggles) -> Menu {
+    use app::reading;
+    let saved = if t.saved {
+        "Remove from Saved"
+    } else {
+        "Save to Saved"
+    };
+    menu(
+        "Post",
+        vec![
+            MenuItem::action("Publish…", app::Publish),
+            MenuItem::action("Make Draft", app::scratch::MakeDraft),
+            MenuItem::action("Thread", app::ToggleKind).checked(t.thread),
+            MenuItem::action("Draft a Change Note", app::note_ai::DraftChangeNote), // --- access-ai ---
+            MenuItem::separator(),
+            MenuItem::action("Open on the Web", app::OpenPermalink),
+            MenuItem::action("Copy Link", app::upkeep::CopyLink), // --- upkeep ---
+            MenuItem::action("Copies Elsewhere…", app::syndication::ShowCopiesElsewhere), // --- syndication ---
+            MenuItem::separator(),
+            // --- reading & versions ---
+            MenuItem::action("Versions…", reading::ShowVersions),
+            MenuItem::action("Lineage…", reading::ShowLineage),
+            MenuItem::action("Catch Up…", reading::catchup::CatchUp), // --- catch up ---
+            MenuItem::separator(),
+            MenuItem::action("Reply", reading::own::ReplyToPost), // --- own posts ---
+            // --- tangles --- quoting and linking, the quote tray, split view
+            submenu(
+                "Tangle",
+                vec![
+                    MenuItem::action("Quote…", reading::QuotePicker),
+                    MenuItem::action("Quote into a Thread", reading::own::QuotePost),
+                    MenuItem::action("Link Post · New Fragment", reading::own::LinkToPost),
+                    MenuItem::action("Quote Selection in Draft", app::notes::QuoteToDraft),
+                    MenuItem::action("Put on Quote Tray", app::tray::AddToTray),
+                    MenuItem::action("Clip Page to Draft", app::browser::ClipPage), // --- capture ---
+                    MenuItem::separator(),
+                    MenuItem::action("Open Beside", app::split::OpenBeside),
+                ],
+            ),
+            MenuItem::separator(),
+            // --- shelf --- --- hoppers --- --- contacts ---
+            MenuItem::action("Saved…", app::shelf::ShowShelf),
+            MenuItem::action(saved, app::shelf::ToggleShelf),
+            MenuItem::action("Put in Hopper…", reading::hoppers::HopperPicker),
+            MenuItem::action(
+                "Add Author to Contacts…",
+                reading::contacts::AddAuthorToContacts,
+            ),
+            MenuItem::separator(),
+            // --- AI ---
+            MenuItem::action("Generate (TK)", ai::AiGenerate),
+            MenuItem::action("Shorten to Fit 1000", ai::AiShorten),
+            // --- extensions ---
+            MenuItem::action("Extensions…", app::extensions::ShowExtensions),
+            // --- delete & withdraw ---
+            MenuItem::separator(),
+            MenuItem::action("Discard Changes…", app::discard::DiscardChanges),
+            MenuItem::action("Delete Draft…", app::discard::DeleteDraft),
+            MenuItem::action("Withdraw…", app::discard::Withdraw),
+        ],
+    )
+}
+
+/// Burrow's own help first (`02:T6`), then the tutorial and a way to
+/// report a problem; About last on Windows, which has no app menu.
+fn help(p: Platform) -> Menu {
+    let mut items = vec![
+        MenuItem::action("Burrow Help", ShowHelp),
+        MenuItem::action("Keyboard Shortcuts", ShowKeyboardShortcuts),
+        MenuItem::action("Release Notes", ShowReleaseNotes),
+        MenuItem::separator(),
+        // --- onboarding ---
+        MenuItem::action("Burrow Tutorial", app::onboarding::ShowTutorial),
+        MenuItem::action("Report an Issue…", ReportIssue),
+    ];
+    if p == Platform::Windows {
+        items.extend([
+            MenuItem::separator(),
+            MenuItem::action("About Burrow", about::ShowAbout),
+        ]);
+    }
+    menu("Help", items)
 }
 
 /// `blygger +list-menus [mac|windows]`: `p`'s bar as an indented tree, each
@@ -439,13 +643,6 @@ pub fn list(p: Platform) -> String {
     out
 }
 
-/// The Mac's File menu: for now only Close Window (`02:T2`); New Post,
-/// Quick Capture and the OPML items move here with the menu restructure
-/// (`02:T7`).
-fn file() -> Menu {
-    menu("File", vec![MenuItem::action("Close Window", CloseWindow)])
-}
-
 /// The Mac's Window menu. GPUI makes a menu called Window the app's
 /// `windowsMenu`, so AppKit lists the open windows below these.
 fn window() -> Menu {
@@ -469,6 +666,11 @@ pub(crate) fn init(cx: &mut App) {
     cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
     cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
     cx.on_action(|_: &BringAllToFront, _| crate::platform::bring_all_to_front());
+    // --- help --- each opens its page in the browser, from any window.
+    cx.on_action(|_: &ShowHelp, cx| open_help("ShowHelp", cx));
+    cx.on_action(|_: &ShowKeyboardShortcuts, cx| open_help("ShowKeyboardShortcuts", cx));
+    cx.on_action(|_: &ShowReleaseNotes, cx| open_help("ShowReleaseNotes", cx));
+    cx.on_action(|_: &ReportIssue, cx| open_help("ReportIssue", cx));
     // The Dock menu's commands, when no window took them: Burrow in the
     // back, or its window closed. macOS only: Windows has no Dock menu,
     // and its handling of these actions stays as it was.
@@ -480,6 +682,12 @@ pub(crate) fn init(cx: &mut App) {
     let dock = dock(Platform::HERE);
     if !dock.is_empty() {
         cx.set_dock_menu(dock);
+    }
+}
+
+fn open_help(action: &str, cx: &mut App) {
+    if let Some(url) = help_url(action) {
+        cx.open_url(&url);
     }
 }
 

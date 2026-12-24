@@ -62,7 +62,7 @@ pub struct State {
     pub focus: Option<FocusHandle>,
     /// Bumped per open, for the slide-in animation.
     pub gen_: usize,
-    /// ⇧⌘O "Open profile…": the URL input, and its error.
+    /// ⌘O "Open profile…": the URL input, and its error.
     pub ask: Option<Entity<InputState>>,
     pub ask_error: Option<String>,
     /// Follows / blogroll changes in flight (by URL or subscription id).
@@ -125,7 +125,7 @@ impl MainView {
 
     // ------------------------------------------------------------ opening
 
-    /// ⌘I: the author of the reading item on screen; your own blyg
+    /// ⌃⌘I: the author of the reading item on screen; your own blyg
     /// anywhere else (your own post, the posts list). Again: close.
     pub(crate) fn profile_for_context(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.profiles.is_open() {
@@ -287,7 +287,7 @@ impl MainView {
         take
     }
 
-    // ------------------------------------------------------------ ⇧⌘O
+    // ------------------------------------------------------------ ⌘O
 
     pub(crate) fn ask_profile_url(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let input = cx.new(|cx| {
@@ -336,7 +336,7 @@ impl MainView {
         if let Some(s) = vm::followed(&url, &subs) {
             self.show_toast(
                 format!("Already following {}", s.title),
-                Some(crate::keymap::hint("Unfollow in Subscriptions (⇧⌘S)").into()),
+                Some(crate::keymap::hint("Unfollow in Subscriptions (⌃⇧⌘S)").into()),
                 cx,
             );
             return;
@@ -453,7 +453,7 @@ impl MainView {
             vm::Button::AddToBlogroll => self.add_to_blogroll(follow, cx),
             vm::Button::InBlogroll => self.show_toast(
                 "Already in your blogroll",
-                Some(crate::keymap::hint("Change it in Subscriptions (⇧⌘S)").into()),
+                Some(crate::keymap::hint("Change it in Subscriptions (⌃⇧⌘S)").into()),
                 cx,
             ),
             vm::Button::EditSite => {

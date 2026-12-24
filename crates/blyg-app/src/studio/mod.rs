@@ -3,7 +3,7 @@
 //! WKWebView beside the editor.
 //!
 //! - Modes: ⌘1 write (list + editor), ⌘2 list + editor + preview, ⌘3 full
-//!   editor (editor + preview). ⌘E toggles the preview in place (so from ⌘3
+//!   editor (editor + preview). ⌃⌘E toggles the preview in place (so from ⌘3
 //!   it leaves the editor alone on screen). The last mode is remembered in
 //!   app state (`state.json`), not the config.
 //! - Rendering: ~100 ms after typing pauses, on a background thread; the page
@@ -66,7 +66,7 @@ pub enum ViewMode {
     Split,
     /// ⌘3: editor + preview (the full editor).
     Studio,
-    /// ⌘E from the full editor: the editor alone.
+    /// ⌃⌘E from the full editor: the editor alone.
     Focus,
 }
 
@@ -79,7 +79,7 @@ impl ViewMode {
         matches!(self, ViewMode::Split | ViewMode::Studio)
     }
 
-    /// ⌘E: the preview on or off, leaving the list as it is.
+    /// ⌃⌘E: the preview on or off, leaving the list as it is.
     pub fn toggle_preview(self) -> ViewMode {
         match self {
             ViewMode::Write => ViewMode::Split,
@@ -218,9 +218,6 @@ pub(crate) struct WriterGuards {
     /// editor's footer, Reading's compose bar), as last drawn
     /// (`MainView::toast_floor_probe`).
     pub(crate) toast_floor: std::rc::Rc<std::cell::Cell<Option<f32>>>,
-    /// --- format --- Windows' one-time Ctrl+B hint was shown
-    /// (`state.json`'s `bold_key_hint_shown`).
-    pub(crate) bold_hint_shown: bool,
     /// --- format row --- The *Aa* row is open (this device's, `format::row`).
     pub(crate) format_row_open: bool,
     /// --- tk position --- The scopes as the blyg keeps their records: the
@@ -231,9 +228,6 @@ pub(crate) struct WriterGuards {
 impl WriterGuards {
     fn load(data_dir: Option<&std::path::Path>) -> WriterGuards {
         WriterGuards {
-            bold_hint_shown: data_dir
-                .map(blyg_core::state::AppState::load)
-                .is_some_and(|s| s.bold_key_hint_shown),
             format_row_open: crate::app::format::row::remembered(data_dir),
             ..Default::default()
         }
@@ -531,7 +525,7 @@ pub fn unresolved_warning(s: &Stats) -> Option<String> {
 /// --- tangle --- A new-item span in a fragment (the studio refuses it:
 /// "tangling makes a thread; switch this draft to a thread").
 pub const TANGLE_IN_FRAGMENT: crate::platform_text::Text = crate::platform_text::ui_text(
-    "⚠ ![[+ …]] and [[+ …]] make new items only in a thread. Press ⌘T to switch this draft to a thread.",
+    "⚠ ![[+ …]] and [[+ …]] make new items only in a thread. Press ⌃⌘T to switch this draft to a thread.",
 );
 
 /// --- maths --- Formulas that don't parse, each with why: publish would
@@ -831,7 +825,7 @@ impl MainView {
             .with(|s| s.eval(webview::STUB_CLEAR_JS));
     }
 
-    /// Switch modes (⌘1/⌘2/⌘3/⌘E) and remember the choice.
+    /// Switch modes (⌘1/⌘2/⌘3/⌃⌘E) and remember the choice.
     pub(super) fn studio_set_view(&mut self, view: ViewMode, cx: &mut Context<Self>) {
         if view == self.studio.view {
             return;
@@ -992,7 +986,7 @@ impl MainView {
         // The Reading screen's body first: where it shows, this one doesn't.
         self.reader_frame(window, cx);
         let wanted = self.studio.view.preview_visible();
-        // Another item or kind (⌘T, a sync) without an edit, or a private
+        // Another item or kind (⌃⌘T, a sync) without an edit, or a private
         // image just arrived: render it now.
         if wanted
             && (self.studio.requested.as_ref() != Some(&self.studio_key())

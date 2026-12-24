@@ -218,7 +218,7 @@ impl MainView {
             (Scene::PrivateHidden, 2) => self.private_items_hidden(cx),
             (Scene::NoDisclosure, 0) => self.demo_open("01J9QK3", window, cx),
             (Scene::NoDisclosure, 2) => self.provenance_unavailable(cx),
-            // --- shelf sync --- Saved's own sheet (⌘B), where the line
+            // --- shelf sync --- Saved's own sheet (⌃⌘B), where the line
             // saying whether Saved reached the blyg is.
             (Scene::SavedSheet, 0) => self.toggle_shelf_sheet(window, cx),
             (Scene::SettingsPreview, n) => self.settings_preview_demo(n, window, cx), // --- preview ---

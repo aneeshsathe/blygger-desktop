@@ -555,12 +555,14 @@ pub fn order_front_regardless(window: &Window) {
 
 /// --- composer --- Rebuild the menu bar (the Spelling item's check mark).
 /// --- blyg switcher --- and Blyg › Switch To (the signed-in blygs).
+/// The main window's toggles too (`menu_bar::Toggles`).
 pub(crate) fn refresh_menus(cx: &mut App) {
     let blygs = app::switcher::entries(cx);
     let state = menu_bar::MenuState {
         spellcheck: composer::spellcheck_enabled(cx),
         blygs: &blygs,
         full_screen: menu_bar::full_screen(cx),
+        toggles: menu_bar::toggles(cx),
     };
     cx.set_menus(menu_bar::bar(platform_text::Platform::HERE, &state));
     menu_bar::built(cx);

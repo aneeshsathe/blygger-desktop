@@ -648,7 +648,7 @@ const LINKED_FROM: &str = "Linked from";
 const NOTICES: &str = "only you see these";
 
 /// The row keys, as the header shows them (the reading list's letters:
-/// j/k move, as `⌥⌘R` replies and `⌘O` opens; h hides). ⏎ opens in Burrow,
+/// j/k move, as `⌥⌘R` replies and `⌃⌘O` opens; h hides). ⏎ opens in Burrow,
 /// as a click on who responded does; o is the default browser.
 const MENTION_KEYS: crate::platform_text::Text =
     crate::platform_text::ui_text("j/k move · ⏎ open · o open in browser ↗ · h hide · r reply");

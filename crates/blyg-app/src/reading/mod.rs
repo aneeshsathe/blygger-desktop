@@ -15,7 +15,7 @@
 //!   (type-to-confirm).
 //! - **Site settings** (Blyg › Site Settings…): the blyg's title, bio, links.
 //! - **Quote picker** (⌘K, threads only): inserts `![[id]]` from held items.
-//! - **Lineage** (⌘J): a post's neighbours one step each way, walkable, with
+//! - **Lineage** (⌃⌘J): a post's neighbours one step each way, walkable, with
 //!   the reader's actions on a ring (`lineage.rs`, model in `lineage_vm.rs`).
 
 #[cfg(test)]
@@ -62,7 +62,7 @@ pub(crate) mod demo; // --- buttons --- (pub(crate): the toolbar demo snapshots 
 pub(crate) mod lineage; // --- lineage --- (the editor's line draws its glyph)
 pub(crate) mod lineage_vm;
 pub(crate) mod pane_fit;
-// --- lineage --- the ⌘J sheet zoomed out to two hops (`−`).
+// --- lineage --- the ⌃⌘J sheet zoomed out to two hops (`−`).
 mod list;
 pub(crate) mod marks;
 pub(crate) mod maths_text; // --- ux 0.28 --- formulas in cards, as text // --- read/unread --- (and Mark All Read…)
@@ -237,7 +237,7 @@ impl View {
             View::Posts => crate::keymap::hint("⌘L"),
             View::Reading => crate::keymap::hint("⌘R"),
             View::Mentions => crate::keymap::hint("⇧⌘M"),
-            View::Subscriptions => crate::keymap::hint("⇧⌘S"),
+            View::Subscriptions => crate::keymap::hint("⌃⇧⌘S"),
         }
     }
 }
@@ -416,7 +416,7 @@ pub enum RSheet {
         error: Option<String>,
         busy: bool,
     },
-    /// Lineage (⌘J).
+    /// Lineage (⌃⌘J).
     Lineage(Box<lineage::Sheet>),
     /// --- catch up --- the conversation leading to a post (⇧C).
     CatchUp(Box<catchup::Sheet>),

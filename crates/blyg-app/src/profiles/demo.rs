@@ -1,13 +1,13 @@
 //! `BLYGGER_DEMO=pf-…`: scripted walkthroughs of profiles for screenshots
 //! (fake mode), calling the same methods the keys and clicks do.
 //!
-//! - `pf-reading`: Lin's thread open (the lineage line), then ⌘I.
+//! - `pf-reading`: Lin's thread open (the lineage line), then ⌃⌘I.
 //! - `pf-blogroll`: Lin's profile, then a blogroll entry's profile (back arrow).
 //! - `pf-connections`: Lin's profile on the Connections tab.
 //! - `pf-posts`: Rue's profile on the Posts tab.
 //! - `pf-feed`: a plain RSS feed's card.
 //! - `pf-own`: your own profile, with the blogroll toggles.
-//! - `pf-ask`: ⇧⌘O "Open profile…".
+//! - `pf-ask`: ⌘O "Open profile…".
 
 use gpui_kit::*;
 

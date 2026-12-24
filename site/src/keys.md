@@ -6,16 +6,19 @@ Burrow is keyboard-first. Every toolbar button's tooltip shows its key, and
 **On Windows**, read every ⌘ as **Ctrl** (⌘⏎ is Ctrl+Enter, ⇧⌘, is
 Ctrl+Shift+,), with some exceptions. Versions is Ctrl+Shift+Y, because Ctrl+Y
 is Redo there. Ctrl+Alt is AltGr on Windows, which types a character on many
-layouts, so the ⌥⌘ keys that would type one move: focus mode Ctrl+Shift+F,
-shelving Ctrl+Shift+A, a change note Ctrl+Shift+E, Quote into a thread
+layouts, so the ⌥⌘ keys that would type one move: shelving Ctrl+Shift+A, a change note Ctrl+Shift+E, Quote into a thread
 Ctrl+Shift+Q, Link post Ctrl+Shift+I, the quote tray Ctrl+Shift+T, Nearby
 Ctrl+Shift+U, Stream and Reader Alt+1 and Alt+2, the sources pane Alt+S, the
 Agentic feed's edition Ctrl+Shift+J; Regenerate (⇧⌘E) is Ctrl+Shift+X; the
 blyg switcher is Ctrl+Shift+L and the blygs Ctrl+Shift+1…9. Three keys a Mac
 gives other jobs stay as they were on Windows: the command palette (⌃⌘P) is
 Ctrl+Shift+P, Publish Trail (⇧⌘T) Ctrl+Alt+T, and Clip Page (⌃⌘K)
-Ctrl+Shift+C. Discard changes has no key: use Menu › Post › Discard
-Changes… or the toolbar.
+Ctrl+Shift+C. The ⌃⌘ keys that would land on Ctrl alone move too: Saved
+(⌃⌘B) is Alt+B, the profile (⌃⌘I) Alt+I, a formula (⌃⌘M) Alt+M and Open on
+the Web (⌃⌘O) Ctrl+Shift+O. Help (⌘?) is F1, and Paste and Match Style
+(⌥⇧⌘V) Ctrl+Shift+V. Discard changes has no key, nor have Use Selection for
+Find (⌘E) and Jump to Selection (⌘J): use Menu › Post › Discard Changes…,
+Menu › Edit › Find, or the toolbar.
 The app's tooltips, menu and `+list-keybinds` show the Windows
 keys. Hide Burrow (⌘H), Hide Others (⌥⌘H), Close Window (⌘W), Minimize (⌘M)
 and full screen (⌃⌘F) are the Mac's own menu items, and Windows has no key for
@@ -30,8 +33,17 @@ shows it on the whole window at once; ⏎ keeps it, esc puts yours back.
 **In Settings** (⌘,), ⇥ and ⇧⇥ move between Writing font, Interface font,
 Writing size, Interface size and Theme, and the arrow keys try each option on the whole window. ⏎ or
 Space keeps it; esc puts yours back (a second esc leaves the row, a third
-closes Settings). Focus mode (⌥⌘F) is Ctrl+Shift+F on
-Windows, because Ctrl+Alt is AltGr there.
+closes Settings).
+
+**The standard keys** are the ones every Mac app has: ⌘B and ⌘I are bold and
+italic, ⌘F finds in the post you're writing (⌘G and ⇧⌘G the next and previous
+match, ⌘E the selection, esc closes the find bar), ⌘O opens an address, ⌘.
+cancels a sheet as esc does, ⌘? is Burrow Help, and ⌥⌘F goes to the search
+(⌘L does too). What they did before moved to ⌃⌘: Saved ⌃⌘B, the profile
+⌃⌘I, the preview ⌃⌘E, fragment or thread ⌃⌘T, lineage ⌃⌘J, Open on the Web
+⌃⌘O and Subscriptions ⌃⇧⌘S; focus mode is ⇧⌘F. In the editor ⌘G and ⇧⌘G
+are still Generate and Shorten; in the find bar they're Find Next and
+Previous.
 
 ⌥⌘R, ⌥⌘Q and ⌥⌘L (Reply, Quote into a thread, Link post) act on
 the post in front of you: in Reading the open post, else the selected one; in
@@ -93,7 +105,7 @@ These belong to one screen or sheet, so they aren't in the table above.
 | ⏎, Space | Open the post (stream); Space pages through it, then the next unread one (Reader) |
 | ⌘-click, ⇧-click, ⌘A | Pick posts in the Reader's list (esc lets go) |
 | r / u | Mark the picked posts, or the open one, read / unread |
-| ⇧R | Mark all read in this source… (asks first, with the count; also Blyg › Mark All Read…) |
+| ⇧R | Mark all read in this source… (asks first, with the count; also Blyg › Feeds › Mark All Read…) |
 | ← / → | Move between the Reader's panes |
 | [ / ] | Step through a post's versions (current and pinned) |
 | ⌘F, / | Search what you're reading |

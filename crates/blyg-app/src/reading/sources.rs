@@ -1405,7 +1405,7 @@ impl MainView {
 
     /// The header line above the list: the selected source's name, and for
     /// Saved the line saying whether it reached the blyg (the same one its
-    /// ⌘B sheet shows: `shelf_lens::source_note`).
+    /// ⌃⌘B sheet shows: `shelf_lens::source_note`).
     pub(super) fn render_source_title(&self) -> AnyElement {
         let p = self.palette.on_page();
         let label = match &self.reading.source {

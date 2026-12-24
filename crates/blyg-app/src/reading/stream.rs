@@ -686,7 +686,7 @@ impl MainView {
             .when(held > 0, |d| d.child(self.render_reading_search(cx)))
             .when(held == 0, |d| {
                 d.child(self.empty_note(crate::keymap::hint(
-                    "Nothing to read yet. Subscribe to a blyg or a feed (⇧⌘S).",
+                    "Nothing to read yet. Subscribe to a blyg or a feed (⌃⇧⌘S).",
                 )))
             })
             .when(
@@ -811,7 +811,7 @@ impl MainView {
                     .text_color(p.ink)
                     .hover(|s| s.text_color(p.accent_text()))
                     .tooltip(|_, cx| {
-                        cx.new(|_| super::Tip(crate::keymap::hint("Profile · ⌘I").into()))
+                        cx.new(|_| super::Tip(crate::keymap::hint("Profile · ⌃⌘I").into()))
                             .into()
                     })
                     .on_click(cx.listener(move |this, _, window, cx| {

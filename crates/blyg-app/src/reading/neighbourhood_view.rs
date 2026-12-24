@@ -1,4 +1,4 @@
-//! --- lineage --- The neighbourhood map, drawn inside the ⌘J sheet: `−`
+//! --- lineage --- The neighbourhood map, drawn inside the ⌃⌘J sheet: `−`
 //! zooms out to two hops, arrows move, ⏎ re-centres on the highlighted post
 //! (the map is rebuilt around it), ⌫ walks back, `+` returns to the list,
 //! `o` opens, esc closes. Keyboard first; a click selects and a second

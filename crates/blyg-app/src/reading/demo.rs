@@ -185,7 +185,7 @@ impl MainView {
             // The scene shows the Reader layout: open the reply so its full
             // view leads with what it answers.
             (Scene::RdInResponse, 1) => open(self, "01k2rue0rep1y0fr1ct10n00001", window, cx),
-            // --- lineage --- ⌘J on the bench post; `-ring`: Space, then R.
+            // --- lineage --- ⌃⌘J on the bench post; `-ring`: Space, then R.
             (Scene::RdStreamLineage | Scene::RdStreamLineageRing, 0) => {
                 self.show_view(View::Reading, window, cx)
             }

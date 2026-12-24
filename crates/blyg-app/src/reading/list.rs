@@ -938,7 +938,7 @@ impl MainView {
             })
             .when(held == 0 && !agentic, |d| {
                 d.child(self.empty_note(crate::keymap::hint(
-                    "Nothing to read yet. Subscribe to a blyg or a feed (⇧⌘S).",
+                    "Nothing to read yet. Subscribe to a blyg or a feed (⌃⇧⌘S).",
                 )))
             })
             .when(empty_source, |d| {

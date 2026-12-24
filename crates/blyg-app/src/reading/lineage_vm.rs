@@ -1,4 +1,4 @@
-//! Lineage (⌘J): a post's neighbours one step each way. What it draws on
+//! Lineage (⌃⌘J): a post's neighbours one step each way. What it draws on
 //! (its `stub_of`, `forked_from` and quotes) is exact; what draws on it is
 //! what's known here. On a node that serves blygger-studio's `lineage-glyph`
 //! extension the graph and counts come from it (`blyg_core::lineage`, ported
@@ -193,7 +193,7 @@ impl Glyph {
         } else {
             sides.join("; ")
         };
-        sides.push(crate::keymap::hint("⌘J or a click: see who").into());
+        sides.push(crate::keymap::hint("⌃⌘J or a click: see who").into());
         (sides.join("\n"), words)
     }
 
@@ -747,7 +747,7 @@ impl Act {
             Act::Quote => crate::keymap::hint("Quote it in a thread you're writing (⌘K)."),
             Act::Link => "Write something of your own that links to this.",
             Act::Versions => "See how this post has changed.",
-            Act::Open => crate::keymap::hint("Read it on the author's own site (⌘O)."),
+            Act::Open => crate::keymap::hint("Read it on the author's own site (⌃⌘O)."),
         }
     }
 
@@ -908,7 +908,7 @@ mod tests {
         assert_eq!(
             g.tip(),
             crate::keymap::hint(
-                "6 known here draw on it: 2 replies, 4 quotes (of passages)\n⌘J or a click: see who"
+                "6 known here draw on it: 2 replies, 4 quotes (of passages)\n⌃⌘J or a click: see who"
             )
         );
         use crate::platform_text::{Platform, spelled_as};

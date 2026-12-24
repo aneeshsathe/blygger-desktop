@@ -469,7 +469,7 @@ impl MainView {
         } else {
             self.show_toast(
                 format!("Linked “{}”", q.title),
-                Some(crate::keymap::hint("Quotes go in threads · ⌘T makes this a thread").into()),
+                Some(crate::keymap::hint("Quotes go in threads · ⌃⌘T makes this a thread").into()),
                 cx,
             );
         }

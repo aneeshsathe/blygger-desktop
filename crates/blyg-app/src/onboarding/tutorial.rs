@@ -2286,7 +2286,7 @@ impl MainView {
                 .items_center()
                 .gap(px(7.))
                 .text_color(p.muted)
-                // "Press ⌘T", but "Your turn: click" for what isn't a key.
+                // "Press ⌃⌘T", but "Your turn: click" for what isn't a key.
                 .child(if matches!(step.key_label.get(), "type" | "click") {
                     "Your turn:"
                 } else {

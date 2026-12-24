@@ -342,7 +342,7 @@ impl MainView {
                                 cx.new(|_| {
                                     reading::Tip(
                                         crate::keymap::hint(
-                                            "Saved · ⌘B opens Saved · ⌥⌘B removes it",
+                                            "Saved · ⌃⌘B opens Saved · ⌥⌘B removes it",
                                         )
                                         .into(),
                                     )

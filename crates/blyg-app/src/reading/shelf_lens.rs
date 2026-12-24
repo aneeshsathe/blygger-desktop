@@ -34,7 +34,7 @@ pub fn toggled_toast(on: bool) -> &'static str {
 /// own sync state, and nothing for any other source (one there would read
 /// as that list's state, which it isn't).
 ///
-/// [`state_note`]'s four lines used to render in exactly one place, the ⌘B
+/// [`state_note`]'s four lines used to render in exactly one place, the ⌃⌘B
 /// sheet, which lists your own saved posts. Reading › Saved — where the
 /// posts you save from other blygs are, and where someone goes to look at
 /// Saved — said nothing at all, so 0.29.2's own fix ("Saved never says it

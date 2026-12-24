@@ -1,4 +1,4 @@
-//! Lineage (⌘J): the post in a hexagon, what it draws on above, what draws
+//! Lineage (⌃⌘J): the post in a hexagon, what it draws on above, what draws
 //! on it below, one step each way. ⏎ on a neighbour makes it the centre (⌫
 //! walks back); Space on the centre opens the ring of the reader's actions
 //! in fixed places (f r q l v o), each previewed before ⏎ does it. The glyph
@@ -135,7 +135,7 @@ fn hex_lines(title: &str, width: usize) -> Vec<String> {
 impl MainView {
     // ------------------------------------------------------------ open / close
 
-    /// ⌘J: the lineage of the post in front of you (the open reading post,
+    /// ⌃⌘J: the lineage of the post in front of you (the open reading post,
     /// the stream's selected one, or your own published post), or close it.
     pub(crate) fn toggle_lineage(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if matches!(self.reading.sheet, Some(RSheet::Lineage(_))) {
@@ -727,7 +727,7 @@ impl MainView {
             } else {
                 crate::keymap::hint("Responses: what this Mac holds")
             })
-            .child(crate::keymap::hint("⇧C catch up · ⌘J / esc closes"));
+            .child(crate::keymap::hint("⇧C catch up · ⌃⌘J / esc closes"));
         // --- lineage --- zoomed out: the neighbourhood map. --- ux 0.29 ---
         // The side panel goes under the graph when there's no room for it
         // beside (an 800 px window), rather than one letter wide.

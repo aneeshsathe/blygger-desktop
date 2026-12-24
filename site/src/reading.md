@@ -1,7 +1,7 @@
 # Reading, quoting and responses
 
 ⌘R opens reading: the posts from the blygs and feeds your blyg follows. ⌘R
-again goes back to your own posts. Subscriptions (⇧⌘S, or Blyg ›
+again goes back to your own posts. Subscriptions (⌃⇧⌘S, or Blyg ›
 Subscribe…) are kept on your blyg, so every studio sees the same list.
 Pasting the address of one of a blyg's public hoppers (its page or its feed)
 follows the whole blyg.
@@ -114,7 +114,7 @@ right.
   every hour, every day at 7:00 or every Monday at 7:00 in your timezone),
   **an external agent** (a program with a token, Burrow's own AI among
   them), or **off**. While the digest writes it, **Regenerate now** (⇧⌘E;
-  Ctrl+Shift+X on Windows; Blyg › Regenerate the Agentic Feed Now) sits
+  Ctrl+Shift+X on Windows; Blyg › Agentic Feed › Regenerate Now) sits
   under the masthead and asks your blyg for a fresh edition; it says
   "Regenerating…" while your blyg looks around first, which takes a moment.
   While the feed is off the tab says so, and **Hide the tab in Reading**
@@ -226,7 +226,7 @@ The web app has the same, under an open post and in ⚙ Reading (no key).
 - **Hoppers** are your blyg's collections of posts (see
   [Hoppers](#hoppers) below). Picking one lists its posts.
 - **Folders** stay on your Mac. Drag a subscription onto one to file it, or
-  use its context menu; Blyg › New Folder… makes one.
+  use its context menu; Blyg › Feeds › New Folder… makes one.
 - ←/→ move between the panes, j/k go to the next or previous post from
   anywhere, and Space scrolls the post, then moves to the next unread one.
 - ⌥⌘S hides the sources pane, and its edge drags to resize.
@@ -298,7 +298,7 @@ with all of them in it.
   touched.
 
 New hoppers are made with **New Hopper…** in the sources pane's right-click
-menu, or Blyg › New Hopper…. A new hopper is private. Making, renaming and
+menu, or Blyg › Feeds › New Hopper…. A new hopper is private. Making, renaming and
 deleting a hopper happen on your blyg, so they need it to be reachable. If the
 hopper changes on your blyg at the same moment (say, renamed in the web
 studio), Burrow reads it again and sends a rename or description once more.
@@ -325,7 +325,7 @@ shows, or the whole stream. A search narrows it to the matches. It asks
 first, with the count (*Mark 37 posts in Rue read?*): ⏎ marks them, esc
 cancels. It's also **Mark All Read…** in a subscription's, folder's or
 hopper's right-click menu, **Mark All Read in …** in the sources pane's own
-menu, **Blyg › Mark All Read…**, and in the command palette (⌃⌘P). **u**
+menu, **Blyg › Feeds › Mark All Read…**, and in the command palette (⌃⌘P). **u**
 marks a post unread again.
 
 ![Picking posts in the Reader](screenshots/reader-picks.png)
@@ -337,7 +337,7 @@ unread syncs too. Otherwise it stays on this Mac.
 **Subscriptions** take their name from the blyg or feed, and follow it when
 it changes. Right-click one for **Rename…** (your own name, kept as you
 set it), **Use the Blyg's Own Name** to hand it back, and **Check Now**.
-**⇧⌘R** (Blyg › Check All Feeds Now) asks your blyg to poll every
+**⇧⌘R** (Blyg › Feeds › Check All Feeds Now) asks your blyg to poll every
 subscription at once.
 Each subscription on the Subscriptions screen says when your blyg last
 polled it and, in the alert colour, how many polls in a row failed and any
@@ -353,7 +353,7 @@ screen reads them again each time you open it.
 A post box runs along the foot of the reading screen, under the Stream and
 under the Reader's panes alike, so you can write without losing your place.
 It never covers the post you're reading. Press `c` (with the list focused)
-or ⇧⌘K from anywhere in the window (Blyg › Compose While Reading), and type.
+or ⇧⌘K from anywhere in the window (Blyg › Feeds › Compose While Reading), and type.
 It grows as you write, up to eight lines.
 
 - **⌘⏎** (or **Post**) publishes it as a fragment, the way quick capture
@@ -408,7 +408,7 @@ one is there: yours and other people's, in your order.
   take it off) and "stop 2 of 4" for the post in front of you.
 - The Reader's sources pane lists your trails under **Trails**. Pick one and
   the list shows its stops in order, so j/k walk it.
-- **⇧⌘T** (Blyg › Publish Trail…) writes the trail as a thread of quotes,
+- **⇧⌘T** (Blyg › Feeds › Publish Trail…) writes the trail as a thread of quotes,
   `# name` then `![[id | why]]` for each stop, into a new draft. Nothing is
   published until you publish it. **h** on that sheet makes a private
   hopper of the stops instead.
@@ -422,7 +422,7 @@ On Windows the keys are Shift+T and Ctrl+Alt+T.
 ## The quote tray
 
 Found something you'll want to quote later? Press **q** on the reading
-screen, or **⌥⌘K** anywhere (Post › Put on Quote Tray), and it goes on the
+screen, or **⌥⌘K** anywhere (Post › Tangle › Put on Quote Tray), and it goes on the
 **quote tray**, a strip above the status bar. The tray is kept for each blyg.
 When you quote, the `[[` / ⌘K picker lists the tray first, marked ❝; placing
 a post takes it off. On the strip, ←/→ pick a post, ⏎ places it, ⌫ takes it
@@ -439,7 +439,7 @@ On Windows the key is Ctrl+Shift+T.
 ## Unsubscribing and the trash
 
 On a blyg running studio 0.78 or later, **Unsubscribe** on the Subscriptions
-screen (⇧⌘S) doesn't delete anything at once. It asks once more
+screen (⌃⇧⌘S) doesn't delete anything at once. It asks once more
 ("Unsubscribe? To the trash for 30 days"), then moves the source to the
 **trash** at the end of the Subscriptions screen:
 
@@ -467,8 +467,8 @@ Subscriptions screen; which address to keep is yours.
 
 Moving from another feed reader? Export an OPML file there (Feedly,
 NetNewsWire, Inoreader, Miniflux, Reeder and most others can), then choose
-**Blyg › Import Subscriptions from OPML…**, or **Import OPML…** on the
-Subscriptions screen (⇧⌘S).
+**File › Import Subscriptions from OPML…**, or **Import OPML…** on the
+Subscriptions screen (⌃⇧⌘S).
 
 - Burrow lists the file's feeds, grouped under the folders they had in the
   other reader. Feeds you already follow say **already following** and start
@@ -489,7 +489,7 @@ Subscriptions screen (⇧⌘S).
   could read as a blyg or a feed), *unreachable* (Burrow couldn't reach your
   blyg), or *refused*. **r** retries the failed ones.
 
-**Blyg › Export Subscriptions as OPML…** (or **Export OPML…** on the
+**File › Export Subscriptions as OPML…** (or **Export OPML…** on the
 Subscriptions screen) saves every subscription to an OPML file
 (`burrow-subscriptions.opml`) that other readers can import. Your blyg's
 public `blogroll.opml` lists only the subscriptions you put in your blogroll;
@@ -501,7 +501,7 @@ added) and `blygger +export-opml <file>`.
 
 ## Discover blygs
 
-**Blyg › Discover Blygs…**, or **Discover…** on the Subscriptions screen,
+**Blyg › Subscribe › Discover Blygs…**, or **Discover…** on the Subscriptions screen,
 lists the blygs on [blygger.com](https://blygger.com)'s public directory that
 you don't follow yet, newest listing first, five at a time.
 
@@ -634,7 +634,7 @@ covers every version so far, ending with this one.
 
 ### Signals
 
-**Blyg › Signals…** is your private record: the posts you liked, the ones
+**Blyg › Upkeep › Signals…** is your private record: the posts you liked, the ones
 you disliked, and an activity log of what you did (thumbs, hoppers, replies,
 forks and quotes), newest first. Nothing in it is published, and it shows no
 counts. 1–3 switch lists, and ⏎ opens a post in Reading when you still hold
@@ -681,13 +681,13 @@ that web without leaving it.
   in.
 
 A breadcrumb above the post shows the path you took; click an earlier entry
-to go straight back. **⌘[** (Blyg › Back) or **‹ back** steps back one post
+to go straight back. **⌘[** (Blyg › Feeds › Back) or **‹ back** steps back one post
 at a time. Opening a post from the stream, the list or a source starts a new
 walk.
 
 ### Browsing history
 
-**⇧⌘H** (Blyg › Browsing History, or **history** above the post) opens a
+**⇧⌘H** (Blyg › Feeds › Browsing History, or **history** above the post) opens a
 pane beside the reader listing this walk and earlier ones, newest first,
 indented as the tree they were. Each step opens its post. **clear history**
 (click twice) empties it. Esc closes the pane.
@@ -698,7 +698,7 @@ web Studio's history pane shows the same walks; with a sign-in that lacks
 
 ## Universal quoting
 
-Highlight text anywhere you read, then press **⇧⌘D** (Post › Quote Selection
+Highlight text anywhere you read, then press **⇧⌘D** (Post › Tangle › Quote Selection
 in Draft):
 
 - in the reading pane or the preview;
@@ -771,7 +771,7 @@ lineage glyph shows: when your blyg runs blygger-studio with the
 counts what this Mac holds, by the same rules. The lineage glyph is the one
 place Burrow shows counts: responses and mentions stay lists.
 
-**⌘J** (Post › Lineage…), or a click on the glyph, opens the lineage view. The
+**⌃⌘J** (Post › Lineage…), or a click on the glyph, opens the lineage view. The
 post sits in a hexagon, what it draws on above it and what draws on it below.
 The arrow keys move between them, ⏎ makes a neighbour the centre so you can
 walk a conversation one step at a time, ⌫ walks back, **o** opens the selected
@@ -849,7 +849,7 @@ post, the one those responses point at.
 
 **When a read fails.** If Responses, or a post's history, can't be read
 (offline, or your blyg didn't answer), it says so with **Retry reads** beside
-it (also **Blyg › Retry Reads**). That asks your blyg again, reads again
+it (also **Blyg › Feeds › Retry Reads**). That asks your blyg again, reads again
 what failed, and re-reads the lists on screen (your posts, the reading rows
 and their counts), so nothing stays stale until the next sync.
 
@@ -922,11 +922,11 @@ link to that person when your blyg publishes it.
 
 ## Profiles
 
-⌘I on a post (or a click on its author's address, its "↳ reply to" /
+⌃⌘I on a post (or a click on its author's address, its "↳ reply to" /
 "⑂ forked from" line, a mention, or a blogroll entry) shows who wrote it:
 name, bio, links, their blogroll, recent posts, and the blygs they quote,
 reply to and fork. **Follow** in one click (private; nobody is told), or **add
-them to your own public blogroll**. ⇧⌘O opens any address, and Blyg › My
+them to your own public blogroll**. ⌘O (File › Open…) opens any address, and Blyg › My
 Profile shows yours as visitors see it.
 
 Profiles are fetched from the blyg's public files without your token, only
