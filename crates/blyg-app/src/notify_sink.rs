@@ -25,7 +25,6 @@
 //! badge call here; the policy runs, the badge is a Mac-only effect.
 
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -36,9 +35,6 @@ use gpui_kit::*;
 /// How often responses are read while opted in.
 const POLL: Duration = Duration::from_secs(5 * 60);
 
-/// The file in the data folder that says notifications are on.
-const OPT_IN_FILE: &str = "notifications";
-
 struct Sink {
     state: notify::State,
     /// The verified responses already known (`None` until the first read
@@ -46,41 +42,25 @@ struct Sink {
     known: Option<HashSet<String>>,
     /// …and the blyg they're from.
     known_for: Option<Option<String>>,
-    data_dir: Option<PathBuf>,
     /// A read is on its way: the next tick waits for it.
     reading: bool,
 }
 
 impl Global for Sink {}
 
-/// Whether notifications were turned on (the file in `dir` says so).
-pub(crate) fn opted_in_at(dir: &Path) -> bool {
-    std::fs::read_to_string(dir.join(OPT_IN_FILE)).is_ok_and(|s| s.trim() == "on")
-}
-
-/// Keep the choice in `dir`.
-pub(crate) fn keep_opt_in(dir: &Path, on: bool) -> std::io::Result<()> {
-    let path = dir.join(OPT_IN_FILE);
-    if on {
-        std::fs::create_dir_all(dir)?;
-        std::fs::write(path, "on\n")
-    } else {
-        match std::fs::remove_file(path) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
-            _ => Ok(()),
-        }
-    }
+/// Whether the config file turns notifications on (`notifications`).
+fn configured(cx: &App) -> bool {
+    cx.try_global::<crate::settings::AppConfig>()
+        .is_some_and(|c| c.store.config().notifications())
 }
 
 /// Start the sink: the kept choice, the click handler, and the reads.
 pub fn init(cx: &mut App) {
-    let data_dir = crate::window_frame::data_dir(cx);
-    let on = data_dir.as_deref().is_some_and(opted_in_at);
+    let on = configured(cx);
     cx.set_global(Sink {
         state: notify::State::new(),
         known: None,
         known_for: None,
-        data_dir,
         reading: false,
     });
     if on {
@@ -116,18 +96,35 @@ pub fn opted_in(cx: &App) -> bool {
 /// The Settings toggle. Turning it on asks macOS for permission (the one
 /// time it asks), and reads the responses there are now.
 pub fn set_opted_in(on: bool, cx: &mut App) -> Result<(), String> {
-    let Some(dir) = cx.try_global::<Sink>().and_then(|s| s.data_dir.clone()) else {
+    if !cx.has_global::<Sink>() {
         return Err("Notifications aren't available here".into());
-    };
-    keep_opt_in(&dir, on).map_err(|e| format!("Couldn't keep that: {e}"))?;
+    }
+    let change = blyg_core::config::edit::Change::Set(on.to_string());
+    crate::settings::write(&[("notifications", change)], cx)?;
     if on {
         mac::ask_permission();
     }
+    follow(on, cx);
+    Ok(())
+}
+
+/// The config file was read again: follow its `notifications` (a change
+/// written by hand asks for no permission; macOS asks at the first one).
+pub fn config_changed(cx: &mut App) {
+    let on = configured(cx);
+    if cx
+        .try_global::<Sink>()
+        .is_some_and(|s| s.state.opted_in() != on)
+    {
+        follow(on, cx);
+    }
+}
+
+fn follow(on: bool, cx: &mut App) {
     step(Event::OptIn(on), cx);
     if on {
         tick(cx);
     }
-    Ok(())
 }
 
 /// Responses were opened: what was notified is read.

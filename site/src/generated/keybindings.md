@@ -80,6 +80,7 @@
 | ⌥⌘[ | Split view: the keyboard to the left post | View › Left Post |
 | ⌥⌘] | Split view: the keyboard to the right post | View › Right Post |
 | ⌥⌘U | Nearby thoughts: open or close the drawer of your posts that say what this paragraph says | View › Nearby Thoughts |
+| ⌘P | Print the preview | File › Print… |
 | ⌥⌘1 | Reading as a stream (the default) | Blyg › Feeds › Stream |
 | ⌥⌘2 | Reading as a list with the post beside it | Blyg › Feeds › Reader |
 | ⇧⌘K | Compose while reading: the post box at the foot of the reading screen (c there) | Blyg › Feeds › Compose While Reading |
@@ -186,6 +187,7 @@
 | Subscribe to a blyg or feed | Blyg › Subscribe › Subscribe… |
 | Import subscriptions from another reader's OPML file | File › Import Subscriptions from OPML… |
 | Save every subscription as an OPML file | File › Export Subscriptions as OPML… |
+| Share the published post in front of you: Messages, Mail, Notes… | Post › Share… |
 | Retry reads: ask your blyg again, and read again what failed and the lists on screen | Blyg › Feeds › Retry Reads |
 | Discover blygs listed on blygger.com that you don't follow yet | Blyg › Subscribe › Discover Blygs… |
 | The blyg's site settings (title, bio, links) | Blyg › Site Settings… |

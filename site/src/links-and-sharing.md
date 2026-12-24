@@ -89,6 +89,9 @@ and when an edition of your agentic feed you asked for is ready. It is off
 until you turn it on in **Settings › Notifications**, which is when macOS asks
 whether Burrow may notify you.
 
+The setting is `notifications = true` in the [config file](config.md), so you
+can also write it there and reload the config.
+
 - Notifications come only while Burrow is in the background. While you're
   using it, nothing pops up.
 - One notification per post: a second response replaces the first.

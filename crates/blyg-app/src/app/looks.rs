@@ -148,6 +148,7 @@ impl MainView {
         self.refresh_problems(cx);
         // --- composer ---
         crate::composer::set_spellcheck(self.prefs.spellcheck, cx);
+        crate::notify_sink::config_changed(cx); // --- notifications ---
         crate::refresh_menus(cx);
         if !self.config.problems.is_empty() {
             let n = self.config.problems.len();

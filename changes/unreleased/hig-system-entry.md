@@ -14,6 +14,7 @@ section: Added
 - **Notifications, if you want them.** Settings › Notifications turns on a
   notification when someone responds to one of your published posts, or a
   regenerated agentic edition is ready, only while Burrow is in the
-  background. macOS asks for permission when you turn it on, not at launch.
+  background (`notifications = true` in the config file). macOS asks for
+  permission when you turn it on, not at launch.
   One notification per post; clicking it opens the post; the Dock icon counts
   the posts with unread responses (`notify_sink.rs`, `blyg_core::notify`).
