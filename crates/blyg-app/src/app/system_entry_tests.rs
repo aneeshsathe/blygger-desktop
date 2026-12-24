@@ -251,10 +251,34 @@ fn settings_turns_notifications_on_and_off(cx: &mut TestAppContext) {
     cx.simulate_click(on.center(), Modifiers::none());
     cx.run_until_parked();
     assert!(cx.update(|_, cx| crate::notify_sink::opted_in(cx)));
-    assert!(crate::notify_sink::opted_in_at(_dir.path()), "kept");
+    assert!(kept(cx), "kept in the config file");
     let off = cx.debug_bounds("notifications-off").expect("the row");
     cx.simulate_click(off.center(), Modifiers::none());
     cx.run_until_parked();
     assert!(!cx.update(|_, cx| crate::notify_sink::opted_in(cx)));
-    assert!(!crate::notify_sink::opted_in_at(_dir.path()));
+    assert!(!kept(cx));
+}
+
+/// The config file says notifications are on.
+fn kept(cx: &mut VisualTestContext) -> bool {
+    cx.update(|_, cx| crate::settings::get(cx).store.config().notifications())
+}
+
+#[gpui_kit::test]
+fn the_config_file_turns_notifications_on_and_a_reload_follows_it(cx: &mut TestAppContext) {
+    let Setup { cx, .. } = setup(cx);
+    assert!(!cx.update(|_, cx| crate::notify_sink::opted_in(cx)), "off");
+    // Written by hand, then File › Reload Config.
+    cx.update(|_, cx| {
+        let on = blyg_core::config::edit::Change::Set("true".into());
+        crate::settings::write(&[("notifications", on)], cx).unwrap();
+        crate::notify_sink::config_changed(cx);
+    });
+    assert!(cx.update(|_, cx| crate::notify_sink::opted_in(cx)));
+    cx.update(|_, cx| {
+        let off = blyg_core::config::edit::Change::Set("false".into());
+        crate::settings::write(&[("notifications", off)], cx).unwrap();
+        crate::notify_sink::config_changed(cx);
+    });
+    assert!(!cx.update(|_, cx| crate::notify_sink::opted_in(cx)));
 }

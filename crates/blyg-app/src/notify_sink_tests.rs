@@ -9,7 +9,7 @@ use blyg_core::{Backend, Item, Mention, ServerId, Status};
 
 use crate::deeplink::Route;
 use crate::fake::{FakeBackend, Timing};
-use crate::notify_sink::{keep_opt_in, opted_in_at, responses, route_for};
+use crate::notify_sink::{responses, route_for};
 
 fn mention(id: &str, target: &str, status: &str) -> Mention {
     Mention {
@@ -96,15 +96,23 @@ fn a_hidden_response_is_no_news() {
 }
 
 #[test]
-fn the_opt_in_is_kept_and_starts_off() {
-    let dir = tempfile::tempdir().unwrap();
-    assert!(!opted_in_at(dir.path()), "off until turned on");
-    keep_opt_in(dir.path(), true).unwrap();
-    assert!(opted_in_at(dir.path()));
-    keep_opt_in(dir.path(), false).unwrap();
-    assert!(!opted_in_at(dir.path()));
-    // Off twice is fine.
-    keep_opt_in(dir.path(), false).unwrap();
+fn the_opt_in_is_a_config_key_that_starts_off() {
+    use blyg_core::ConfigStore;
+    use blyg_core::config::keys::{ValueKind, spec};
+    let key = spec("notifications").expect("a `notifications` key");
+    assert_eq!(key.kind, ValueKind::Bool);
+    assert_eq!(key.default, Some("false"), "off until turned on");
+    assert!(!ConfigStore::in_memory("").config().notifications());
+    assert!(
+        ConfigStore::in_memory("notifications = true\n")
+            .config()
+            .notifications()
+    );
+    assert!(
+        !ConfigStore::in_memory("notifications = false\n")
+            .config()
+            .notifications()
+    );
 }
 
 #[test]
