@@ -33,7 +33,7 @@ shows it on the whole window at once; ⏎ keeps it, esc puts yours back.
 **In Settings** (⌘,), ⇥ and ⇧⇥ move between Writing font, Interface font,
 Writing size, Interface size and Theme, and the arrow keys try each option on the whole window. ⏎ or
 Space keeps it; esc puts yours back (a second esc leaves the row, a third
-closes Settings).
+closes the Settings window).
 
 **The standard keys** are the ones every Mac app has: ⌘B and ⌘I are bold and
 italic, ⌘F finds in the post you're writing (⌘G and ⇧⌘G the next and previous
@@ -104,7 +104,7 @@ These belong to one screen or sheet, so they aren't in the table above.
 | ⏎, Space | Open the post (stream); Space pages through it, then the next unread one (Reader) |
 | ⌘-click, ⇧-click, ⌘A | Pick posts in the Reader's list (esc lets go) |
 | r / u | Mark the picked posts, or the open one, read / unread |
-| ⇧R | Mark all read in this source… (asks first, with the count; also Blyg › Feeds › Mark All Read…) |
+| ⇧R | Mark all read in this source, at once (⌘Z undoes it; also Blyg › Feeds › Mark All Read…) |
 | ← / → | Move between the Reader's panes |
 | [ / ] | Step through a post's versions (current and pinned) |
 | ⌘F, / | Search what you're reading |

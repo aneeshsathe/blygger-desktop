@@ -912,6 +912,11 @@ impl MainView {
             == super::sources_vm::Source::Smart(super::sources_vm::Smart::Agentic);
         let held = self.reading.rows.len();
         let count = if agentic { 0 } else { self.reading.shown.len() };
+        let (rows, list) = (
+            &self.reading.list_scroll,
+            crate::app::restore::List::Reading,
+        );
+        crate::app::restore::hold_scroll(rows, count, list, cx);
         // --- reader folders --- a source with nothing in it (no search).
         let empty_source = !agentic
             && held > 0
@@ -1089,7 +1094,8 @@ impl MainView {
         );
         let when = vm::when_label(r, self.now);
         // --- read/unread --- picked rows (⌘-click, ⇧-click, ⌘A).
-        let picked = self.reading.picked.contains(&key);
+        // --- undo --- rows an undo just restored wear the same tint.
+        let picked = self.reading.picked.contains(&key) || self.undo_marks_row(&key);
         let large = self.prefs.ui_scale.is_large();
         // --- background --- why it's in Background, and "+N parts"; ---
         // lineage --- which kinds of relation, and how many.

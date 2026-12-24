@@ -359,6 +359,8 @@ impl MainView {
         self.flush_seen_now();
         self.reading = crate::app::reading::State::new(&*self.backend, cx);
         self.count_read_refresh(false, cx);
+        // --- undo --- the stack's steps are the old blyg's.
+        crate::app::undo::clear(cx);
     }
 
     /// Write every seen mark waiting, now, on this thread (a mark is a

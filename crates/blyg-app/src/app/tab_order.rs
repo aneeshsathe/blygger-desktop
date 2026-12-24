@@ -372,7 +372,6 @@ impl MainView {
         let t = &self.tab;
         // In the order the window paints them (`MainView::render`).
         let mut traps = vec![t.sheet.clone()];
-        traps.extend(self.sheet.get::<SettingsSheet>().map(|s| s.focus.clone()));
         traps.extend([t.ai.clone(), t.ext.clone(), t.palette.clone()]);
         traps.extend(self.ext.slots.sheet.as_ref().map(|s| s.focus.clone()));
         traps.push(t.reading_sheet.clone());

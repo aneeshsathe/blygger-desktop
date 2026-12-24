@@ -94,7 +94,7 @@ fn undo(cx: &mut VisualTestContext) {
 }
 
 fn redo(cx: &mut VisualTestContext) {
-    cx.simulate_keystrokes(&keys("cmd-shift-z"));
+    cx.simulate_keystrokes(crate::platform_text::redo_keys());
     settle(cx);
 }
 

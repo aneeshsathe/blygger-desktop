@@ -510,6 +510,14 @@ fn play(scene: &str, sites: &BTreeMap<Site, String>, cx: &mut TestAppContext) ->
                     false => continue,
                 };
                 let cx = &mut VisualTestContext::from_window(w, cx);
+                // A window that resized itself for the text (Settings, HIG
+                // 02:T10): the test platform keeps the size but tells no one,
+                // as the OS would.
+                let (asked, has) = cx.update(|w, _| (w.bounds().size, w.viewport_size()));
+                if asked != has {
+                    cx.simulate_resize(asked);
+                    settle(cx);
+                }
                 let (rem, viewport) = cx.update(|w, _| (w.rem_size(), w.viewport_size()));
                 assert_eq!(
                     rem,

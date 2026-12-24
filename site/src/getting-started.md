@@ -167,8 +167,9 @@ Capture, Reading and Check All Feeds Now.
 
 ## Settings
 
-Settings (⌘,) is a page that fills the window below the title bar (esc or ⌘,
-closes it) and covers the common options: the writing and interface fonts and
+Settings (⌘,) is a window of its own, **Burrow Settings** (esc or ⌘W closes
+it, and a second ⌘, brings it to the front). It opens where you left it, after
+a relaunch too, and covers the common options: the writing and interface fonts and
 sizes, theme, layout, the quick-capture hotkey, buttons, AI accounts, and the
 tutorial (Help). Everything is also in the plain-text
 [config file](config.md), which Settings writes back to without touching your
@@ -191,6 +192,16 @@ the top of Settings take it on. A click or ⏎ keeps it; esc puts yours back
 (see [Themes](themes.md#choosing-a-theme)).
 
 ![Settings](screenshots/settings.png)
+
+## Undo
+
+**Edit › Undo** (⌘Z) takes back the last command, and its name says which:
+*Undo Mark All Read*, *Undo Save to Saved*, *Undo Put in Hopper*, *Undo Add
+to Tray*. Read marks (one post's, or Mark All Read's), Saved, hoppers and the
+tray undo, and **Edit › Redo** (⇧⌘Z; Ctrl+Y on Windows) does it again. Undo
+brings you back to what it restored and marks it for a moment. In a text
+field, ⌘Z undoes your typing instead. Because these undo, Mark All Read no
+longer asks first. Deleting a draft still does: the blyg deletes it for good.
 
 ## Accessibility
 

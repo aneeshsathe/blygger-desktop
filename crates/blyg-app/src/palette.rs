@@ -731,7 +731,7 @@ impl MainView {
                 self.open(&id, window, cx);
             }
             Cmd::Ext(action) => self.ext_run(action, window, cx),
-            Cmd::MarkAllRead => self.ask_mark_all_read(None, window, cx), // --- mark all read ---
+            Cmd::MarkAllRead => self.mark_all_read(None, window, cx), // --- mark all read ---
         }
         // Kept open: the rows' states (a theme now in use) follow.
         if keep && self.cmd_palette.open.is_some() {

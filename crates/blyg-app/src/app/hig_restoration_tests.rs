@@ -193,7 +193,9 @@ fn a_relaunch_restores_the_lists_scroll(cx: &mut TestAppContext) {
             .expect("the main window is open");
         settle(vcx);
         first
-            .update(vcx, |v, _, _| v.list_scroll.logical_scroll_top_index())
+            .update(vcx, |v, _, _| {
+                crate::app::restore::top_row(&v.list_scroll, v.list.results().len())
+            })
             .expect("the main window is open")
     };
     assert!(top > 0, "the list scrolled");
@@ -206,7 +208,10 @@ fn a_relaunch_restores_the_lists_scroll(cx: &mut TestAppContext) {
         settle(vcx);
         handle
             .update(vcx, |v, _, _| {
-                (v.reading.view, v.list_scroll.logical_scroll_top_index())
+                (
+                    v.reading.view,
+                    crate::app::restore::top_row(&v.list_scroll, v.list.results().len()),
+                )
             })
             .expect("the main window is open")
     };

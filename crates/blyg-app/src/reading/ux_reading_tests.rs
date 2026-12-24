@@ -215,6 +215,7 @@ mod app {
         }
         keys(cx, "cmd-,");
         settle(cx);
+        let cx = &mut crate::app::settings_window::test_cx(cx);
         let pace = cx.debug_bounds("reader-order-label-Pace-layered");
         let chrono = cx.debug_bounds("reader-order-label-Chronological");
         let (Some(pace), Some(chrono)) = (pace, chrono) else {

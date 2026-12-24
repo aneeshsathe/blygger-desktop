@@ -23,10 +23,10 @@ use crate::test_wait::settle_drawn as settle;
 
 const CONNECTED: &str = "# test config\nblyg-url = https://blyg.example.com\n";
 
-fn setup(
-    cx: &mut TestAppContext,
+fn setup<'a>(
+    cx: &'a mut TestAppContext,
     dir: &std::path::Path,
-) -> (Entity<MainView>, &mut VisualTestContext) {
+) -> (Entity<MainView>, &'a mut VisualTestContext) {
     let prefs = Prefs::from_config(ConfigStore::in_memory(CONNECTED).config());
     let fake = Arc::new(FakeBackend::with_timing(Timing::instant()).without_media_cache());
     let backend: Arc<dyn Backend> = fake.clone();
@@ -75,12 +75,7 @@ fn press_settings(cx: &mut VisualTestContext) {
 
 /// The Settings window's own test context.
 fn settings_cx(cx: &mut VisualTestContext) -> VisualTestContext {
-    let handle = cx
-        .update(|_, cx| settings_window::window(cx))
-        .expect("⌘, opened the Settings window");
-    let mut scx = VisualTestContext::from_window(handle.into(), cx);
-    settle(&mut scx);
-    scx
+    settings_window::test_cx(cx)
 }
 
 #[gpui_kit::test]
@@ -168,4 +163,18 @@ fn settings_reopens_where_it_was_left(cx: &mut TestAppContext) {
     // A relaunch reads it back from state.json.
     let kept = blyg_core::state::AppState::load(dir.path()).settings_scroll;
     assert_eq!(kept, Some(480.), "the place is kept for the next launch");
+}
+
+/// File › Close Window (⌘W on a Mac) closes the Settings window, as esc
+/// does; the main window stays.
+#[gpui_kit::test]
+fn close_window_closes_the_settings_window(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().expect("a data folder");
+    let (view, cx) = setup(cx, dir.path());
+    press_settings(cx);
+    let scx = &mut settings_cx(cx);
+    scx.dispatch_action(crate::menu_bar::CloseWindow);
+    settle(cx);
+    assert!(cx.update(|_, cx| settings_window::window(cx)).is_none());
+    assert!(view.read_with(cx, |v, _| v.settings.is_none()));
 }

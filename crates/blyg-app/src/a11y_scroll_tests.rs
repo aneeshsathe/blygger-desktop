@@ -280,18 +280,24 @@ fn a_setting_under_the_fold_is_shown_and_pressed(cx: &mut TestAppContext) {
     cx.simulate_resize(size(px(640.), px(600.)));
     cx.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
     settle(cx);
-    assert!(!shows("settings.usz-200", "settings-scroll", cx));
-    ax_send(cx, "settings.usz-200", Action::ScrollIntoView);
-    assert!(shows("settings.usz-200", "settings-scroll", cx));
+    // Settings is a window of its own (HIG 02:T10), as low as it is made.
+    let scx = &mut crate::app::settings_window::test_cx(cx);
+    scx.simulate_resize(size(px(640.), px(600.)));
+    settle(scx);
+    assert!(!shows("settings.usz-200", "settings-scroll", scx));
+    ax_send(scx, "settings.usz-200", Action::ScrollIntoView);
+    assert!(shows("settings.usz-200", "settings-scroll", scx));
     assert_eq!(view.read_with(cx, |v, _| v.prefs.ui_scale.percent()), 100);
-    cx.update(|window, cx| {
-        window.dispatch_keystroke(gpui_kit::Keystroke::parse("escape").expect("a key"), cx)
+    // Back at the page's top (it reopens where it was left), and pressed
+    // from out of view.
+    view.update(cx, |v, _| {
+        if let Some(s) = v.settings_scroll() {
+            s.set_offset(gpui_kit::point(px(0.), px(0.)));
+        }
     });
-    settle(cx);
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
-    settle(cx);
-    assert!(!shows("settings.usz-200", "settings-scroll", cx));
-    ax_send(cx, "settings.usz-200", Action::Click);
+    settle(scx);
+    assert!(!shows("settings.usz-200", "settings-scroll", scx));
+    ax_send(scx, "settings.usz-200", Action::Click);
     assert_eq!(view.read_with(cx, |v, _| v.prefs.ui_scale.percent()), 200);
 }
 

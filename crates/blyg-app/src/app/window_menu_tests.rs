@@ -143,11 +143,12 @@ fn the_window_items_are_the_main_windows(cx: &mut TestAppContext) {
 fn close_window_waits_for_the_sheet(cx: &mut TestAppContext) {
     let (_, main, _dir) = launch(cx);
     let vcx = &mut VisualTestContext::from_window(main.into(), cx);
-    vcx.dispatch_action(crate::app::OpenSettings);
+    // Saved's sheet (Settings is a window of its own now, HIG 02:T10).
+    vcx.dispatch_action(crate::app::shelf::ShowShelf);
     vcx.run_until_parked();
     assert!(
         main.update(vcx, |v, _, _| v.sheet.is_open()).unwrap(),
-        "Settings opened no sheet"
+        "Saved opened no sheet"
     );
     assert!(!offers(main, &CloseWindow, cx));
     let vcx = &mut VisualTestContext::from_window(main.into(), cx);

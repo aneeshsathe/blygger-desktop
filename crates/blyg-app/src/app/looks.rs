@@ -210,7 +210,7 @@ impl MainView {
     }
 
     /// The window opens with them where the title bar is at 100%.
-    fn centre_traffic_lights(&self, _window: &Window) {
+    pub(super) fn centre_traffic_lights(&self, _window: &Window) {
         #[cfg(target_os = "macos")]
         _window.set_traffic_light_position(super::bars::traffic_lights(self.prefs.ui_scale));
     }
@@ -271,46 +271,14 @@ impl MainView {
         Self::frame_theme(prefs, appearance, window, cx)
     }
 
+    /// ⌘,: Settings, in its own window (`settings_window.rs`).
     pub(super) fn open_settings(
         &mut self,
         _: &OpenSettings,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.sheet.is::<SettingsSheet>() {
-            self.close_sheet(window, cx);
-            return;
-        }
-        let current = self.prefs.hotkey.clone();
-        let hotkey = cx.new(|cx| {
-            InputState::new(window, cx)
-                .default_value(current)
-                .placeholder("ctrl+alt+B")
-        });
-        crate::a11y::text_field_in(&hotkey, "settings.hotkey", "Quick capture hotkey", cx); // HIG 01:A5
-        let sub = cx.subscribe_in(&hotkey, window, |this, input, ev, window, cx| {
-            if let InputEvent::PressEnter { .. } = ev {
-                let text = input.read(cx).value().to_string();
-                this.apply_hotkey(text, window, cx);
-            }
-        });
-        self._subs.push(sub);
-        let focus = cx.focus_handle();
-        window.focus(&focus, cx);
-        self.settings_preview_reset(window, cx); // --- preview ---
-        self.sheet.open(SettingsSheet {
-            hotkey,
-            hotkey_error: None,
-            focus,
-            scroll: ScrollHandle::new(),
-        });
-        self.changelog_settings_refresh(cx); // --- reader view / changelog ---
-        self.background_rules_refresh(cx); // --- background ---
-        self.reader_order_refresh(true, cx); // --- reader order ---
-        self.count_read_refresh(true, cx); // --- studio 0.71 ---
-        self.housekeeping_refresh(cx); // --- quote refresh ---
-        self.clips_refresh(cx); // --- video clips ---
-        cx.notify();
+        self.open_settings_window(window, cx);
     }
 
     pub(super) fn apply_hotkey(
@@ -350,7 +318,7 @@ impl MainView {
             hotkey_error,
             focus,
             ..
-        }) = self.sheet.get_mut()
+        }) = self.settings.as_mut()
         {
             *hotkey_error = err;
             if hotkey_error.is_none() {

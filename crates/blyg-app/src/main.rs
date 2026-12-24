@@ -422,8 +422,9 @@ fn open_main(
             if let Some(scenario) = dev_flags::get().demo.scene {
                 view.run_demo(scenario, window, cx);
             } else {
-                // --- reading compose --- launch on the reading screen.
-                view.launch_into_reading(window, cx);
+                // --- restore --- where the last window was left, else
+                // on the reading screen.
+                view.relaunch(window, cx);
             }
         });
         view
@@ -558,11 +559,14 @@ pub fn order_front_regardless(window: &Window) {
 /// The main window's toggles too (`menu_bar::Toggles`).
 pub(crate) fn refresh_menus(cx: &mut App) {
     let blygs = app::switcher::entries(cx);
+    let (undo, redo) = app::undo::names(cx);
     let state = menu_bar::MenuState {
         spellcheck: composer::spellcheck_enabled(cx),
         blygs: &blygs,
         full_screen: menu_bar::full_screen(cx),
         toggles: menu_bar::toggles(cx),
+        undo,
+        redo,
     };
     cx.set_menus(menu_bar::bar(platform_text::Platform::HERE, &state));
     menu_bar::built(cx);

@@ -287,8 +287,8 @@ impl MainView {
         if self.onboarding.tutorial.is_some() {
             self.finish_tutorial(window, cx);
         }
-        if self.sheet.is::<super::SettingsSheet>() {
-            self.sheet.close();
+        if self.settings.is_some() {
+            self.shut_settings(cx);
         }
         self.onboarding.finished_tours = tutorial::finished_tours(cx);
         self.onboarding.flow = Some(Flow {
@@ -972,11 +972,14 @@ impl MainView {
                         .flex()
                         .flex_wrap()
                         .gap(px(6.))
-                        .child(chip("help.replay", "Take a tour…").on_click(
-                            cx.listener(|this, _, window, cx| this.help_replay(window, cx)),
-                        ))
+                        // In the main window, which Settings leaves for them.
+                        .child(chip("help.replay", "Take a tour…").on_click(cx.listener(
+                            |this, _, _, cx| this.leave_settings_for(Self::help_replay, cx),
+                        )))
                         .child(chip("help.onboarding", "Show onboarding again").on_click(
-                            cx.listener(|this, _, window, cx| this.help_onboarding(window, cx)),
+                            cx.listener(|this, _, _, cx| {
+                                this.leave_settings_for(Self::help_onboarding, cx)
+                            }),
                         )),
                 )
                 .child(self.render_tutorial_checkbox("help.on-launch", cx)),

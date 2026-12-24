@@ -705,11 +705,6 @@ const TRAPS: &[(&str, &str, &str)] = &[
         "track_focus &self.onboarding.focus",
         "self.onboarding.focus",
     ),
-    (
-        "settings.dialog",
-        "track_focus focus",
-        "SettingsSheet>().map(|s| s.focus",
-    ),
     ("profile.sheet", "track_focus &focus", "self.profiles.focus"),
     ("site.sheet", "track_focus &s.focus", "self.site.sheet"),
     ("slot.sheet", "track_focus &s.focus", "self.ext.slots.sheet"),

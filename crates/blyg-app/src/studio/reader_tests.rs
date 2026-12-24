@@ -488,10 +488,12 @@ fn one_webview_on_screen_at_a_time(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     settle(cx);
     assert!(log.borrow().visible(Which::Reader));
+    // Settings is a window of its own (HIG 02:T10): it covers no web view
+    // in this one, and the reader stays.
     cx.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
     settle(cx);
-    assert!(view.read_with(cx, |v, _| v.sheet.is_open()));
-    assert!(!log.borrow().visible(Which::Reader));
+    assert!(view.read_with(cx, |v, _| v.settings.is_some()));
+    assert!(log.borrow().visible(Which::Reader));
     assert!(!log.borrow().visible(Which::Studio));
 
     // Every Visible(true) of one surface came while the other was hidden.

@@ -528,14 +528,14 @@ fn a_tools_place_is_where_it_is_drawn(cx: &mut TestAppContext) {
     }
 }
 
-/// Sheets and pages hang from the title bar's foot and stop over the status
-/// bar, and the browser's page (a native view, over all GPUI draws) starts
-/// under its own bar.
+/// Sheets hang from the title bar's foot and stop over the status bar, and
+/// the browser's page (a native view, over all GPUI draws) starts under its
+/// own bar. (Settings is a window of its own, HIG 02:T10: it hangs from
+/// nothing.)
 #[gpui_kit::test]
 fn what_hangs_under_a_bar_starts_at_its_foot(cx: &mut TestAppContext) {
     let (view, cx) = main(cx);
     for (scene, hung) in [
-        ("settings", "settings-page"),
         ("rd-site", "reading-sheet"),
         ("notes-over-browser", "chrome-bar"),
     ] {

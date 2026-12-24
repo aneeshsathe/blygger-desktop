@@ -10,8 +10,14 @@ gpui_kit::actions!(blygger, [Cancel, PasteAndMatchStyle, CheckDocumentNow]);
 impl MainView {
     /// The menu bar's actions, and (as the window draws) the state its
     /// toggles show. With the fake backend's two test switches.
-    pub(super) fn menu_actions(&self, d: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(super) fn menu_actions(
+        &self,
+        d: Stateful<Div>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
         crate::menu_bar::heard_toggles(self.menu_toggles(cx), cx);
+        let d = self.undo_actions(d, window, cx); // --- undo ---
         d.on_action(cx.listener(Self::fake_offline))
             .on_action(cx.listener(Self::fake_conflict))
             .on_action(cx.listener(|_, _: &Cancel, window, cx| Self::dispatch_escape(window, cx)))
