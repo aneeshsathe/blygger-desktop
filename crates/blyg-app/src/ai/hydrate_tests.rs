@@ -1,4 +1,4 @@
-//! --- studio 0.71 --- ⌘G with Burrow's own provider reads the gap's links
+//! --- studio 0.71 --- ⌃⌘G with Burrow's own provider reads the gap's links
 //! first, as the studio does on the blyg (`blyg_ai::hydrate`): a page is
 //! given to the model as untrusted material and recorded with the scope;
 //! a link it can't read stops at the same checkpoint the blyg's own
@@ -146,7 +146,7 @@ impl Env<'_> {
     }
 
     fn generate(&mut self) {
-        self.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+        self.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
         self.wait("the generation or its checkpoint", |v| {
             v.ai.job.is_none() || v.sheet.is::<TkCheckpointSheet>()
         });

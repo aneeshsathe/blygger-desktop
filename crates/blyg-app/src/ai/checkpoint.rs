@@ -1,4 +1,4 @@
-//! --- studio 0.71 --- ⌘G on the blyg (`Backend::generate_on_blyg`), and its
+//! --- studio 0.71 --- ⌃⌘G on the blyg (`Backend::generate_on_blyg`), and its
 //! checkpoint: studio 0.70 reads every link the author placed before it
 //! generates, and when some can't be read it stops and saves nothing
 //! (`blyg_core::generate::Checkpoint`). This sheet asks, as the studio's
@@ -41,11 +41,11 @@ impl blyg_ai::Provider for OnBlyg {
     }
 }
 
-/// The sheet: the item and scope ⌘G was for, and what the blyg answered.
+/// The sheet: the item and scope ⌃⌘G was for, and what the blyg answered.
 pub(crate) struct TkCheckpointSheet {
     pub(crate) item: LocalId,
     pub(crate) index: usize,
-    /// The provider ⌘G picked (the blyg's own), to go on with.
+    /// The provider ⌃⌘G picked (the blyg's own), to go on with.
     pub(crate) kind: ProviderKind,
     pub(crate) checkpoint: Checkpoint,
     /// Details is open.
@@ -97,7 +97,7 @@ pub(crate) fn cancelled(c: &Checkpoint) -> (&'static str, String) {
     };
     (
         "Nothing was generated",
-        crate::keymap::hint_owned(format!("Remove or replace {what}, then ⌘G again")),
+        crate::keymap::hint_owned(format!("Remove or replace {what}, then ⌃⌘G again")),
     )
 }
 
@@ -159,7 +159,7 @@ pub(crate) fn on_blyg_error(e: CoreError) -> AiError {
 }
 
 impl MainView {
-    /// ⌘G stopped at a checkpoint: ask.
+    /// ⌃⌘G stopped at a checkpoint: ask.
     pub(super) fn tk_checkpoint_open(
         &mut self,
         item: LocalId,
@@ -200,7 +200,7 @@ impl MainView {
         if s.kind == ProviderKind::BlygServer {
             return self.ai_on_blyg(s.kind, s.item, s.index, true, window, cx);
         }
-        // Burrow's own provider: ⌘G again on the text as it is now, going
+        // Burrow's own provider: ⌃⌘G again on the text as it is now, going
         // on without the links it couldn't read.
         let Some(item) = self.backend.item(&s.item) else {
             return;
@@ -418,7 +418,7 @@ const DEMO_GAP_READ: &str = "[TK]one line on the tides at https://tides.example.
 
 impl MainView {
     /// `BLYGGER_DEMO=ai-checkpoint…` / `ai-tk-read…`: the sample draft with
-    /// a gap (step 0), ⌘G on the blyg once it has synced (step 2), then the
+    /// a gap (step 0), ⌃⌘G on the blyg once it has synced (step 2), then the
     /// next thing the scene shows when the answer is in.
     pub(super) fn checkpoint_demo(
         &mut self,

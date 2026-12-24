@@ -1,4 +1,4 @@
-//! The main window's AI UI: ⌘G / ⇧⌘G, the helper palette, the shorten and
+//! The main window's AI UI: ⌃⌘G / ⌃⇧⌘G, the helper palette, the shorten and
 //! proofread proposals, the publish-without-disclosure warning, the
 //! "generating… (codex)" status, and Settings › AI.
 //!
@@ -32,11 +32,11 @@ use crate::type_scale::{TextSize, UiText as _, len}; // --- themes --- dividers
 #[cfg(test)]
 #[path = "view_tests.rs"]
 mod tests;
-// --- studio 0.71 --- ⌘G with Burrow's own provider reads the links first.
+// --- studio 0.71 --- ⌃⌘G with Burrow's own provider reads the links first.
 #[cfg(test)]
 #[path = "hydrate_tests.rs"]
 mod hydrate_tests;
-// --- studio 0.71 --- ⌘G on the blyg, its checkpoint and what it read.
+// --- studio 0.71 --- ⌃⌘G on the blyg, its checkpoint and what it read.
 #[path = "checkpoint.rs"]
 pub(crate) mod checkpoint;
 use crate::scenes::Scene;
@@ -258,7 +258,7 @@ impl MainView {
         }
         let Some(item) = self.current.clone() else {
             self.show_toast(
-                crate::keymap::hint("Open a post first, then ⌘G inside [TK]…[/TK]"),
+                crate::keymap::hint("Open a post first, then ⌃⌘G inside [TK]…[/TK]"),
                 None,
                 cx,
             );
@@ -270,7 +270,7 @@ impl MainView {
             Under::Scope(index) => self.ai_fill(item, text, index, false, window, cx),
             Under::Malformed => self.show_toast(
                 "This TK isn't closed yet",
-                Some(crate::keymap::hint("End it with [/TK], then ⌘G again").into()),
+                Some(crate::keymap::hint("End it with [/TK], then ⌃⌘G again").into()),
                 cx,
             ),
             Under::Nothing => self.ai_open_palette(&item, &text, window, cx),
@@ -349,7 +349,7 @@ impl MainView {
         )
     }
 
-    /// "AI reply" (the reading screen's current version, and the ⌘G
+    /// "AI reply" (the reading screen's current version, and the ⌃⌘G
     /// palette row): a stub thread that transcludes `item` (stubs are the
     /// reply shape), then the reply helper fills a TK scope under the quote.
     /// The draft opens for review; nothing publishes until ⌘⏎. `item` is
@@ -446,7 +446,7 @@ impl MainView {
             (Scene::AiFill | Scene::AiPalette, 1) => self.ai_generate(&AiGenerate, window, cx),
             (Scene::AiShorten, 1) => self.ai_shorten(&AiShorten, window, cx),
             (Scene::AiSettings, 0) => self.ai_open_settings(window, cx),
-            // --- studio 0.71 --- ⌘G on the (fake) blyg, once the draft
+            // --- studio 0.71 --- ⌃⌘G on the (fake) blyg, once the draft
             // has synced (step 2).
             (
                 Scene::AiCheckpoint
@@ -595,7 +595,7 @@ impl MainView {
         .detach();
     }
 
-    /// ⌘G on scope `index`. With Burrow's own provider, the links the
+    /// ⌃⌘G on scope `index`. With Burrow's own provider, the links the
     /// author placed are read first (studio 0.71, `blyg_ai::hydrate`), off
     /// the UI thread; one that can't be read stops at the checkpoint
     /// (`checkpoint.rs`) unless `proceed`.
@@ -684,7 +684,7 @@ impl MainView {
         if item.server_id.is_none() || item.pending_sync {
             self.show_toast(
                 "The blyg doesn't have this version yet",
-                Some(crate::keymap::hint("Wait for it to sync, then ⌘G again").into()),
+                Some(crate::keymap::hint("Wait for it to sync, then ⌃⌘G again").into()),
                 cx,
             );
             return;
@@ -719,7 +719,7 @@ impl MainView {
         );
     }
 
-    /// Go on with ⌘G on the blyg for `item` (the checkpoint's ⏎).
+    /// Go on with ⌃⌘G on the blyg for `item` (the checkpoint's ⏎).
     pub(crate) fn ai_on_blyg(
         &mut self,
         kind: ProviderKind,
@@ -1642,7 +1642,7 @@ impl MainView {
 
     fn ai_use(&mut self, kind: ProviderKind, window: &mut Window, cx: &mut Context<Self>) {
         let r = ais::set_default(kind, cx);
-        let ok = crate::keymap::hint_owned(format!("⌘G now uses {}", kind.label()));
+        let ok = crate::keymap::hint_owned(format!("⌃⌘G now uses {}", kind.label()));
         self.ai_settings_result(r, ok, cx);
         let model = crate::ai::with_accounts(cx, |a| blyg_ai::accounts::model_in(a.config(), kind))
             .unwrap_or_default();
@@ -2019,7 +2019,7 @@ impl MainView {
                     .children(rows),
             )
             .child(div().mt(px(8.)).ui_text(TextSize::Label).text_color(p.muted).child(
-                crate::keymap::hint("Inside [TK]instruction[/TK], ⌘G fills it. Generated text is disclosed when published."),
+                crate::keymap::hint("Inside [TK]instruction[/TK], ⌃⌘G fills it. Generated text is disclosed when published."),
             ))
             .children(self.render_highlight_row(cx))
             .child(keys(
@@ -2193,7 +2193,7 @@ impl MainView {
                         &self.theme,
                         format!("ai-use-{name}"),
                         format!("Use {} for generating", kind.label()),
-                        crate::keymap::hint("Use for ⌘G"),
+                        crate::keymap::hint("Use for ⌃⌘G"),
                         false,
                     )
                     .on_click(
@@ -2226,7 +2226,7 @@ impl MainView {
                                     .border_1()
                                     .border_color(p.accent)
                                     .text_color(p.accent_text())
-                                    .child(crate::keymap::hint("⌘G uses this")),
+                                    .child(crate::keymap::hint("⌃⌘G uses this")),
                             )
                         }),
                 )
@@ -2269,7 +2269,7 @@ impl MainView {
             }))
             .child(heading("Settings › AI".into()))
             .child(div().text_color(p.muted).ui_text(TextSize::Callout).line_height(relative(1.45)).child(
-                crate::keymap::hint("AI stays off until you switch a provider on or sign in to one. Then ⌘G inside \
+                crate::keymap::hint("AI stays off until you switch a provider on or sign in to one. Then ⌃⌘G inside \
                  [TK]instruction[/TK] writes the gap, and the text is disclosed as generated when \
                  you publish. Keys go straight to your macOS Keychain and are never shown again. \
                  There's no claude.ai login: to use a Claude plan, switch on Claude Code."),

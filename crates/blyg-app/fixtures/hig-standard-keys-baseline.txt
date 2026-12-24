@@ -11,9 +11,7 @@ mac cmd-e: TogglePreview (View › Preview) holds the key of Use Selection for F
 mac cmd-e: no menu item carries Use Selection for Find
 mac cmd-f: no menu item carries Find
 mac alt-cmd-f: ToggleFocus (View › Focus) holds the key of Jump to the search field
-mac cmd-g: AiGenerate (Post › Generate (TK)) holds the key of Find Next
 mac cmd-g: no menu item carries Find Next
-mac cmd-shift-g: AiShorten (Post › Shorten to Fit 1000) holds the key of Find Previous
 mac cmd-shift-g: no menu item carries Find Previous
 mac cmd-i: ShowProfile (Blyg › Profile) holds the key of Italic
 mac cmd-j: ShowLineage (Post › Lineage…) holds the key of Jump to Selection

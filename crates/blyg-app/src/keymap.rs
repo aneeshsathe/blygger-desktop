@@ -784,7 +784,8 @@ pub fn mac_table() -> Vec<Keybind> {
         // --- AI ---
         button!(
             kb!(
-                "cmd-g",
+                // ⌃⌘G: ⌘G is the HIG's Find Next (Ctrl+G on Windows).
+                "ctrl-cmd-g",
                 Main,
                 AiGenerate,
                 "Generate: fill the [TK] under the caret, or open the AI helpers",
@@ -794,7 +795,8 @@ pub fn mac_table() -> Vec<Keybind> {
             "Generate"
         ),
         kb!(
-            "cmd-shift-g",
+            // ⌃⇧⌘G: ⇧⌘G is the HIG's Find Previous (Ctrl+Shift+G on Windows).
+            "ctrl-shift-cmd-g",
             Main,
             AiShorten,
             "Shorten to fit 1000 (AI; you accept or reject)",
