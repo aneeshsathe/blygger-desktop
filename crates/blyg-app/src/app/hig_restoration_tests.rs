@@ -219,6 +219,97 @@ fn a_relaunch_restores_the_lists_scroll(cx: &mut TestAppContext) {
     assert_eq!(after, (View::Posts, top), "the same row at the list's top");
 }
 
+/// Reading reopens on the source you were reading (a subscription here),
+/// with the post you had open in it, as the posts screen reopens its post.
+#[gpui_kit::test]
+fn a_relaunch_restores_the_reading_source_and_post(cx: &mut TestAppContext) {
+    use crate::app::reading::sources_vm::Source;
+    let dir = tempfile::tempdir().expect("a data folder");
+    let fake = Arc::new(FakeBackend::with_timing(Timing::instant()).without_media_cache());
+    let first = launch(cx, dir.path(), &fake);
+    let before = {
+        let vcx = &mut VisualTestContext::from_window(first.into(), cx);
+        settle(vcx);
+        first
+            .update(vcx, |v, _, cx| {
+                v.select_source(Source::Sub("sub-rue".into()), cx)
+            })
+            .expect("the main window is open");
+        settle(vcx);
+        let key = first
+            .read_with(vcx, |v, _| {
+                v.reading
+                    .shown_rows()
+                    .nth(1)
+                    .map(crate::app::reading::vm::key)
+            })
+            .expect("the main window is open")
+            .expect("Rue has posts");
+        first
+            .update(vcx, |v, window, cx| v.open_reading(key.clone(), window, cx))
+            .expect("the main window is open");
+        settle(vcx);
+        reading_place(&first, vcx)
+    };
+    assert_eq!(before.0, View::Reading);
+    assert_eq!(before.1, Source::Sub("sub-rue".into()));
+    assert!(before.2.is_some(), "a post is open");
+    cx.quit();
+
+    let mut second = cx.new_app();
+    let handle = launch(&mut second, dir.path(), &fake);
+    let after = {
+        let vcx = &mut VisualTestContext::from_window(handle.into(), &second);
+        settle(vcx);
+        reading_place(&handle, vcx)
+    };
+    second.quit();
+    assert_eq!(after, before, "the same screen, source and open post");
+}
+
+/// The reading screen's place: the screen, the source and the open post.
+fn reading_place(
+    view: &WindowHandle<MainView>,
+    cx: &mut VisualTestContext,
+) -> (
+    View,
+    crate::app::reading::sources_vm::Source,
+    Option<crate::app::reading::vm::Key>,
+) {
+    view.read_with(cx, |v, _| {
+        (
+            v.reading.view,
+            v.reading.source.clone(),
+            v.reading.opened.as_ref().map(|o| o.key.clone()),
+        )
+    })
+    .expect("the main window is open")
+}
+
+/// A source keeps one stable name in `state.json` and reads back from it.
+#[test]
+fn every_source_reads_back_by_its_kept_name() {
+    use crate::app::reading::sources_vm::{Smart, Source};
+    let mut all: Vec<Source> = Smart::ALL.into_iter().map(Source::Smart).collect();
+    all.extend([
+        Source::Folder("f1".into()),
+        Source::Sub("sub-rue".into()),
+        Source::Own,
+        Source::Hopper("h1".into()),
+        Source::Trail("t1".into()),
+        Source::Mentions,
+        Source::Private,
+    ]);
+    for s in all {
+        let kept = s.kept_name();
+        assert_eq!(Source::from_kept_name(&kept), Some(s.clone()), "{kept}");
+    }
+    // The liked feeds keep the ids they had before they were renamed.
+    assert_eq!(Source::Smart(Smart::Thumbed).kept_name(), "smart:thumbed");
+    assert_eq!(Source::Smart(Smart::Disliked).kept_name(), "smart:disliked");
+    assert_eq!(Source::from_kept_name("nowhere"), None);
+}
+
 /// The real instance the oracle landed on, held verbatim so it stays
 /// caught after the fix: Burrow 0.34.0 left on the posts list with a post
 /// open in a 900×640 window, and relaunched centred at 1100×720

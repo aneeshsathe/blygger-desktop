@@ -103,8 +103,8 @@ fn the_sources_pane_lists_feeds_mentions_hoppers_and_subscriptions() {
             "Smart feeds",
             "All unread",
             "Today",
-            "Thumbed",
-            "Thumbed down",
+            "More like this",
+            "Less like this",
             // Studio 0.68's tabs, in its order (Mentions after the Feed).
             "Feed",
             "Mentions",

@@ -899,6 +899,15 @@ fn do_step(e: &mut Env, id: &str) {
         }
         "client-access" => e.cx.dispatch_action(crate::app::access::ShowClientAccess),
         "interface-size" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-,")), // --- 0.35.0 ---
+        // --- 0.36.0 --- the find bar, the moved keys, undo, the Settings window.
+        "find-bar" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-f")),
+        "moved-keys" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-b")),
+        "undo-commands" => {
+            e.cx.simulate_keystrokes("shift-r");
+            e.cx.run_until_parked();
+            e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-z"));
+        }
+        "settings-window" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-,")),
         "quote-tray" => e.cx.simulate_keystrokes("q"),
         "split-view" => {
             e.cx.simulate_keystrokes(&crate::keymap::keys("alt-cmd-enter"))
@@ -2851,14 +2860,15 @@ fn the_0_35_card_starts_at_the_interface_size(cx: &mut TestAppContext) {
         (crate::platform_text::Platform::Windows, "Ctrl+,"),
     ] {
         let caption = step.caption.on(p);
-        for words in [
-            "“INTERFACE SIZE”",
-            "“WRITING SIZE”",
-            "100% to 200%",
-            "Mac Light and Mac Dark",
-        ] {
+        for words in ["“INTERFACE SIZE”", "“WRITING SIZE”", "100% to 200%"] {
             assert!(caption.contains(words), "{p:?}: {words}: {caption}");
         }
+        // The Mac themes are named on a Mac only.
+        assert_eq!(
+            caption.contains("Mac Light and Mac Dark"),
+            p == crate::platform_text::Platform::Mac,
+            "{p:?}: {caption}"
+        );
         assert_eq!(step.key_label.on(p), key);
     }
 
@@ -2986,4 +2996,76 @@ fn the_stream_step_is_true_in_both_orders() {
         assert!(caption.contains(label), "{label}: {caption}");
     }
     assert!(!caption.contains("follow, newest first"), "{caption}");
+}
+
+/// 0.36.0's steps teach what it added: the find bar (⌘F), ⌘Z taking back
+/// commands such as Mark All Read, Settings in a window of its own, and
+/// the keys that moved (with where to look them all up); and what's new
+/// starts at the first of them.
+#[test]
+fn the_0_36_0_steps_teach_find_undo_settings_and_the_moved_keys() {
+    for p in [
+        crate::platform_text::Platform::Mac,
+        crate::platform_text::Platform::Windows,
+    ] {
+        let news: Vec<_> = STEPS.iter().filter(|s| s.since == "0.36.0").collect();
+        let said: String = news
+            .iter()
+            .map(|s| s.caption.on(p))
+            .collect::<Vec<_>>()
+            .join(" ");
+        for want in [
+            spelled_on("⌘F", p),
+            spelled_on("⌘Z", p),
+            "Mark All Read".to_string(),
+            "window of its own".to_string(),
+            "Help › Keyboard Shortcuts".to_string(),
+        ] {
+            assert!(said.contains(&want), "{p:?}: 0.36.0 doesn't say {want}: {said}");
+        }
+    }
+    let first = super::whats_new::RELEASES[0];
+    assert_eq!(first.version, "0.36.0");
+    assert_eq!(
+        first.first_step,
+        STEPS.iter().find(|s| s.since == "0.36.0").map(|s| s.id)
+    );
+}
+
+/// The end cards send people where the tours are now: Help › Burrow
+/// Tutorial (Settings has no Help section to open them from).
+#[test]
+fn the_end_cards_point_at_help_burrow_tutorial() {
+    for id in [steps::QUICK_END, steps::END] {
+        let s = &STEPS[steps::index(id).expect("an end card")];
+        for p in [
+            crate::platform_text::Platform::Mac,
+            crate::platform_text::Platform::Windows,
+        ] {
+            let c = s.caption.on(p);
+            assert!(c.contains("Help › Burrow Tutorial"), "{id} {p:?}: {c}");
+            assert!(!c.contains("› Help"), "{id} {p:?}: {c}");
+        }
+    }
+    let listed = crate::menu_bar::list(crate::platform_text::Platform::Mac);
+    assert!(listed.contains("Burrow Tutorial"), "{listed}");
+}
+
+/// Windows has no Mac Light or Mac Dark theme to try, so its wording of the
+/// interface-size step doesn't name them.
+#[test]
+fn the_interface_size_step_names_no_mac_theme_on_windows() {
+    let s = &STEPS[steps::index("interface-size").expect("the step")];
+    let win = s.caption.on(crate::platform_text::Platform::Windows);
+    assert!(!win.contains("Mac Light") && !win.contains("Mac Dark"), "{win}");
+    let mac = s.caption.on(crate::platform_text::Platform::Mac);
+    assert!(mac.contains("Mac Light"), "{mac}");
+}
+
+/// `text` as `p` spells its keys.
+fn spelled_on(text: &str, p: crate::platform_text::Platform) -> String {
+    match p {
+        crate::platform_text::Platform::Mac => text.to_string(),
+        crate::platform_text::Platform::Windows => crate::keymap::windows_hint(text),
+    }
 }

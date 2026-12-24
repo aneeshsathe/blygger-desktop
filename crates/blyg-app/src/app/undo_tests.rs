@@ -292,3 +292,52 @@ fn the_editor_keeps_its_own_undo(cx: &mut TestAppContext) {
     assert_eq!(text(&view, cx), before, "⌘Z undid the typing");
     assert!(saved(&view, cx), "and left Saved alone");
 }
+
+/// The toast showing now: its text and its second line.
+fn toast(view: &Entity<MainView>, cx: &mut VisualTestContext) -> (String, String) {
+    view.read_with(cx, |v, _| {
+        let t = v.toast.as_ref().expect("a toast");
+        (
+            t.text.to_string(),
+            t.sub.as_ref().map(|s| s.to_string()).unwrap_or_default(),
+        )
+    })
+}
+
+/// After ⌘Z the toast doesn't still offer ⌘Z: it says the command was
+/// undone, and how to do it again; a redo says so the other way round.
+#[gpui_kit::test]
+fn after_an_undo_the_toast_says_undone(cx: &mut TestAppContext) {
+    let (view, _fake, cx) = setup(cx);
+    view.update(cx, |v, cx| {
+        v.select_source(Source::Sub("sub-rue".into()), cx)
+    });
+    settle(cx);
+    cx.simulate_keystrokes("shift-r");
+    settle(cx);
+    let undo_hint = crate::keymap::hint("⌘Z undoes it").to_string();
+    assert!(toast(&view, cx).1.contains(&undo_hint), "{:?}", toast(&view, cx));
+
+    undo(cx);
+    let (text, sub) = toast(&view, cx);
+    assert_eq!(text, "Undone: Mark All Read");
+    assert!(!sub.contains(&undo_hint), "{sub}");
+    assert!(sub.contains("does it again"), "{sub}");
+
+    redo(cx);
+    let (text, sub) = toast(&view, cx);
+    assert_eq!(text, "Redone: Mark All Read");
+    assert!(sub.contains(&undo_hint), "{sub}");
+}
+
+/// The redo key the toast names is the one each platform binds.
+#[test]
+fn the_undone_toast_names_each_platforms_redo_key() {
+    use crate::platform_text::{Platform, spelled_as};
+    spelled_as(Platform::Mac, || {
+        assert_eq!(crate::app::undo::UNDONE_SUB.get(), "⇧⌘Z does it again");
+    });
+    spelled_as(Platform::Windows, || {
+        assert_eq!(crate::app::undo::UNDONE_SUB.get(), "Ctrl+Y does it again");
+    });
+}

@@ -113,3 +113,44 @@ proptest! {
         }
     }
 }
+
+/// A reading row's `page` is origin-relative (`reading/vm.rs`, as the
+/// studio sends it): Share… makes it absolute against the row's origin.
+/// Only an absolute page was tested, so a reading row's Share… never
+/// appeared.
+#[test]
+fn a_reading_posts_relative_page_is_shared_at_its_address() {
+    let fake = FakeBackend::with_timing(Timing::instant()).without_media_cache();
+    let mut row = fake
+        .reading()
+        .into_iter()
+        .next()
+        .expect("the sample has reading posts");
+    row.origin = "https://blyg.example.com".into();
+    row.page = Some("t/01tides/".into());
+    let got = crate::share::reading_items(&row).expect("a relative page is shareable");
+    assert_eq!(got.url, "https://blyg.example.com/t/01tides/");
+    row.page = Some("/f/01tides".into());
+    assert_eq!(
+        crate::share::reading_items(&row).map(|i| i.url),
+        Some("https://blyg.example.com/f/01tides".into())
+    );
+    row.page = Some("https://other.example.com/t/x/".into());
+    assert_eq!(
+        crate::share::reading_items(&row).map(|i| i.url),
+        Some("https://other.example.com/t/x/".into())
+    );
+    row.page = None;
+    assert_eq!(crate::share::reading_items(&row), None);
+}
+
+/// The share sheet opens at the window's centre, not wherever the pointer
+/// happens to be (a menu or the palette chose Share…).
+#[test]
+fn the_share_sheet_opens_at_the_windows_centre() {
+    use gpui_kit::{point, px, size};
+    assert_eq!(
+        crate::share::anchor(size(px(800.), px(600.))),
+        point(px(400.), px(300.))
+    );
+}
