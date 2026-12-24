@@ -331,7 +331,11 @@ fn print_and_share_have_their_menu_items_and_keys() {
         let listed = crate::menu_bar::list(p);
         assert!(listed.contains("Print…"), "{p:?}: {listed}");
         assert!(listed.contains("Copy Link"), "{p:?}: {listed}");
-        assert_eq!(listed.contains("Share…"), p == Platform::Mac, "{p:?}: {listed}");
+        assert_eq!(
+            listed.contains("Share…"),
+            p == Platform::Mac,
+            "{p:?}: {listed}"
+        );
     }
 }
 
@@ -386,8 +390,8 @@ fn the_config_file_turns_notifications_on_and_a_reload_follows_it(cx: &mut TestA
 /// the note says so rather than promising a Dock it doesn't have.
 #[test]
 fn the_notifications_note_says_what_each_platform_does() {
-    use crate::platform_text::spelled_as;
     use super::system_entry::notifications_note;
+    use crate::platform_text::spelled_as;
     spelled_as(Platform::Mac, || {
         let n = notifications_note(false);
         assert!(n.contains("macOS asks for permission"), "{n}");

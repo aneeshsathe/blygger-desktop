@@ -316,7 +316,11 @@ fn after_an_undo_the_toast_says_undone(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("shift-r");
     settle(cx);
     let undo_hint = crate::keymap::hint("⌘Z undoes it").to_string();
-    assert!(toast(&view, cx).1.contains(&undo_hint), "{:?}", toast(&view, cx));
+    assert!(
+        toast(&view, cx).1.contains(&undo_hint),
+        "{:?}",
+        toast(&view, cx)
+    );
 
     undo(cx);
     let (text, sub) = toast(&view, cx);
