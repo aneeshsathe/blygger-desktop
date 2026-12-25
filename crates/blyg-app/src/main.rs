@@ -95,6 +95,8 @@ mod settings;
 mod share; // HIG 04:T4: the share sheet
 #[cfg(test)]
 mod share_tests;
+#[cfg(test)]
+mod studio_words_tests;
 mod system_accent; // HIG 03:M-H: the system's accent colour
 #[cfg(test)]
 mod system_accent_tests;
