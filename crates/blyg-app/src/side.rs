@@ -32,6 +32,10 @@ use crate::scenes::Scene;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _, len};
 
+#[cfg(test)]
+#[path = "app/list_width_tests.rs"]
+mod list_width_tests;
+
 /// The tab bar's width: room for the longest label ("Nearby") at
 /// [`TAB_LABEL`] past the 2 pt accent edge (34 held it only at 8.5 pt), at
 /// 100%; it grows with the label ([`MainView::tab_bar_w`]).

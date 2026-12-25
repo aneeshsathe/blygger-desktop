@@ -51,6 +51,8 @@ mod fonts;
 #[cfg(test)]
 mod hig_deep_links_tests;
 #[cfg(test)]
+mod hig_icons_tests;
+#[cfg(test)]
 mod hig_menu_structure_tests;
 #[cfg(test)]
 mod hig_ratchet_tests;
