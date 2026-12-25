@@ -918,6 +918,8 @@ export async function openSettings({ section, then } = {}) {
     // A scrim tap or Esc with unsaved edits asks first (Cancel is asked for).
     ask: () => S.B.w_settings_changed(JSON.stringify(formNow())) && askDiscard(),
   });
+  /** Where the ask's Discard goes on to: the walk, or (null) nowhere. */
+  let afterDiscard = null;
   const askDiscard = () => {
     const a = $('#ws-ask', s);
     if (!a) return false;
@@ -926,7 +928,7 @@ export async function openSettings({ section, then } = {}) {
     $('[data-x="keep"]', a).focus({ preventScroll: true });
     return true;
   };
-  const keepEditing = () => { const a = $('#ws-ask', s); if (a) a.hidden = true; $('#ws-form', s)?.querySelector('input, select, textarea')?.focus({ preventScroll: true }); };
+  const keepEditing = () => { afterDiscard = null; const a = $('#ws-ask', s); if (a) a.hidden = true; $('#ws-form', s)?.querySelector('input, select, textarea')?.focus({ preventScroll: true }); };
   if (section === 'housekeeping') $('#ws-quoteRefresh', s)?.closest('fieldset')?.scrollIntoView({ block: 'start' });
   else if (section === 'dictionary') $('#ws-card-dictionary', s)?.scrollIntoView({ block: 'start' }); // --- web reading --- Blyg › Dictionary
   if ($('#ws-dict', s)) drawDictionary();
@@ -935,6 +937,10 @@ export async function openSettings({ section, then } = {}) {
   // (src/web_theme.rs), saved with the rest.
   const look = ch.theme?.some(([id]) => id === 'custom') ? { light: f.customTheme, dark: f.customThemeDark ?? null, name: f.customThemeName ?? '', editing: 'light', share: false } : null;
   let lastTheme = f.theme;
+  // Custom with no palette yet (or none that passed): the editor starts from a preset.
+  if (look && f.theme === 'custom' && !look.light) look.light = J(S.B.w_theme_preset('paper'));
+  // That start, untouched, is no change of the owner's (an untouched sheet asks nothing).
+  const lookSeed = f.customTheme ? null : look?.light;
   if (look) {
     const themeSel = $('#ws-theme', s);
     themeSel?.addEventListener('change', () => {
@@ -968,7 +974,11 @@ export async function openSettings({ section, then } = {}) {
     for (const k of ['updateCheck', 'linksCollections', 'linksOpml', 'linksBlyggerOrg', 'linksBlyggerCom', 'autoChangeNotes', 'acceptMentions', 'hopperFeeds']) { const b = $(`#ws-${k}`); if (b) form[k] = b.checked; }
     for (const k of ['updateFeedUrl', 'videoClipMb', 'videoClipsMax', 'frontPage', 'postsPath', 'theme', 'font', 'linksExternal', 'aiModelTk', 'aiStylePrompt', 'aiModelChangelog', 'changelogSummaryPrompt', 'aiModelClassify', 'aiModelHelpers', 'aiModelFeed']) { const v = val(k); if (v !== undefined) form[k] = v; }
     if (menuThreads) form.linksThreads = menuThreads;
-    if (look?.light) { form.customTheme = look.light; form.customThemeDark = look.dark; form.customThemeName = look.name; } // --- custom theme ---
+    // --- custom theme --- a palette goes only for a custom look (one
+    // started and left for a preset stays unsent) or one the blyg had.
+    if (look?.light && ($('#ws-theme', s)?.value === 'custom' || f.customTheme) && (look.light !== lookSeed || look.dark || look.name)) {
+      form.customTheme = look.light; form.customThemeDark = look.dark; form.customThemeName = look.name;
+    }
     if ($('[data-ext]', s)) form.extensions = $$('[data-ext]', s).filter((b) => b.checked).map((b) => b.dataset.ext);
     return form;
   };
@@ -1029,12 +1039,17 @@ export async function openSettings({ section, then } = {}) {
     if (!x) return;
     if (x.dataset.x === 'save') save();
     else if (x.dataset.x === 'keep') keepEditing();
-    else if (x.dataset.x === 'discard') closeSheet();
+    else if (x.dataset.x === 'discard') {
+      // --- ut 0.39 --- asked on the way to the walk: on to it.
+      const walk = afterDiscard === 'walk';
+      closeSheet({ refocus: !walk });
+      if (walk) import('./setup-walk.js').then((m) => m.openWalk());
+    }
     else if (x.dataset.x === 'avatar') uploadAvatar();
     else if (x.dataset.x === 'noavatar') setAvatar('', 'None: removed when you press Save');
     // --- web setup --- the walk takes the sheet; unsaved edits ask first.
     else if (x.dataset.x === 'walk') {
-      if (S.B.w_settings_changed(JSON.stringify(formNow()))) { askDiscard(); return; }
+      if (S.B.w_settings_changed(JSON.stringify(formNow()))) { afterDiscard = 'walk'; askDiscard(); return; }
       closeSheet({ refocus: false });
       import('./setup-walk.js').then((m) => m.openWalk());
     }
@@ -1049,13 +1064,18 @@ export async function openSettings({ section, then } = {}) {
 // (src/web_theme.rs); this draws, and keeps the look being made in `look`.
 let lookTable = null;
 const lookPalette = (look) => (look.dark && look.editing === 'dark' ? look.dark : look.light);
+/** --- ut 0.39 --- A colour for a `style=""`: `#rrggbb`, or nothing. `esc`
+    stops HTML, not CSS (`red;background-image:url(…)` gets past it), so
+    every value a style is built from comes through here
+    (src/ut039_tests.rs scans for any other). */
+const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c ?? '') ? c : '');
 function lookPreview(p) {
-  return `<div class="ws-preview" role="group" aria-label="Preview" style="background:${esc(p.page)};color-scheme:${p.dark ? 'dark' : 'light'}">
-    <div class="ws-preview-sheet" style="background:${esc(p.paper)};color:${esc(p.ink)};border-color:${esc(p.rule)}">
+  return `<div class="ws-preview" role="group" aria-label="Preview" style="background:${hex(p.page)};color-scheme:${p.dark ? 'dark' : 'light'}">
+    <div class="ws-preview-sheet" style="background:${hex(p.paper)};color:${hex(p.ink)};border-color:${hex(p.rule)}">
       <p class="ws-preview-title">A fragment, in your colours</p>
-      <p class="ws-preview-meta" style="color:${esc(p.inkSoft)}">Oct 5, 2026 · v1</p>
-      <p>Body text reads like this, with <span style="color:${esc(p.pencil)};text-decoration:underline">a link</span> and <span class="ws-preview-gen" style="background:${esc(p.genBg)};outline-color:${esc(p.genRule)}">a generated passage</span>.</p>
-      <hr style="border-color:${esc(p.rule)}"><p class="ws-preview-meta" style="color:${esc(p.inkSoft)}">Permalink</p>
+      <p class="ws-preview-meta" style="color:${hex(p.inkSoft)}">Oct 5, 2026 · v1</p>
+      <p>Body text reads like this, with <span style="color:${hex(p.pencil)};text-decoration:underline">a link</span> and <span class="ws-preview-gen" style="background:${hex(p.genBg)};outline-color:${hex(p.genRule)}">a generated passage</span>.</p>
+      <hr style="border-color:${hex(p.rule)}"><p class="ws-preview-meta" style="color:${hex(p.inkSoft)}">Permalink</p>
     </div></div>`;
 }
 function lookWarnings(p) {
@@ -1114,6 +1134,7 @@ function wireLook(host, look, redraw) {
   host.addEventListener('input', (e) => {
     const t = e.target;
     if (t.id === 'ws-themeName') { look.name = t.value; refresh(); return; }
+    if (t.id === 'ws-themeImport') { const er = $('#ws-themeErr', host); if (er) er.hidden = true; return; }
     const k = t.dataset.col || t.dataset.coltext;
     if (!k) return;
     const c = S.B.w_theme_colour(t.value);

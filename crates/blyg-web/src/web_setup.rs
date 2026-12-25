@@ -43,6 +43,9 @@ use crate::{Burrow, json};
 pub struct Walk {
     initial: Value,
     news: WhatsNew,
+    /// The draft as the walk seeded it: an untouched walk has nothing to
+    /// discard, though a finish writes its seeds.
+    seeded: Value,
 }
 
 /// How a row is drawn.
@@ -322,15 +325,18 @@ impl Burrow {
 
     /// The steps shown: every one, or for what's new those with a new
     /// setting (`setup.tsx:103-106`); whether it is the what's-new walk.
-    fn walk_steps(news: &WhatsNew, only_new: bool) -> (Vec<&'static Step>, bool) {
+    /// A step with no row the blyg reports isn't shown.
+    fn walk_steps(news: &WhatsNew, only_new: bool, s: &Value) -> (Vec<&'static Step>, bool) {
+        let rows = |st: &&Step| st.keys.iter().any(|k| Self::walk_row(k, s));
         let fresh: Vec<&'static Step> = setup_walk::STEPS
             .iter()
-            .filter(|s| s.keys.iter().any(|k| news.keys.contains(k)))
+            .filter(|st| st.keys.iter().any(|k| news.keys.contains(k)))
+            .filter(rows)
             .collect();
         if only_new && !fresh.is_empty() {
             (fresh, true)
         } else {
-            (setup_walk::STEPS.iter().collect(), false)
+            (setup_walk::STEPS.iter().filter(rows).collect(), false)
         }
     }
 
@@ -462,7 +468,7 @@ impl Burrow {
         let Some(s) = self.walk_settings() else {
             return "null".into();
         };
-        match setup_walk::offer(&core(&s), None) {
+        match setup_walk::offer(&core(&s), self.studio_running()) {
             None => "null".into(),
             Some(o) => {
                 let (kind, open, dismiss) = offer_buttons(&o);
@@ -480,8 +486,9 @@ impl Burrow {
     /// Open the walk (`only_new`: what's new only, where there is any):
     /// `{whatsNew, title, note, skip, steps: [{id, title, intro, note,
     /// rows: [{key, label, kind, choices, hint, isNew, default}],
-    /// elsewhere: [names]}], draft, read, home}`, or `{error}`.
-    pub fn w_setup_open(&mut self, only_new: bool) -> String {
+    /// elsewhere: [names]}], draft, read, home}`, or `{error}`. `zone` is
+    /// the device's time zone, which starts an unset one where it's shown.
+    pub fn w_setup_open(&mut self, only_new: bool, zone: &str) -> String {
         let Some(initial) = self.walk_settings() else {
             return err("Your blyg’s settings haven’t been read yet. Try again when it’s back.");
         };
@@ -489,18 +496,28 @@ impl Burrow {
             .get("setupSeenVersion")
             .and_then(Value::as_str)
             .unwrap_or("");
-        let news = setup_walk::whats_new(seen, None);
-        let (steps, whats_new) = Self::walk_steps(&news, only_new);
+        let news = setup_walk::whats_new(seen, self.studio_running());
+        let (steps, whats_new) = Self::walk_steps(&news, only_new, &initial);
+        let shown = |k: &str| steps.iter().any(|st| st.keys.contains(&k));
         let defaults = initial.get("defaults").cloned().unwrap_or(Value::Null);
         let mut draft = Map::new();
         for k in Self::walk_keys(&initial) {
             draft.insert(k.into(), self.walk_initial(k, &initial));
         }
-        // A new blyg starts with quote refresh on (`setup.tsx:121-123`).
+        // A new blyg starts with quote refresh on (`setup.tsx:121-123`),
+        // and an unset zone with the device's: each only where its step is
+        // shown, so a what's-new walk never writes one it didn't show.
         if initial.get("setup").and_then(Value::as_str) != Some("done")
             && draft.get("quoteRefresh").and_then(Value::as_str) == Some("manual")
+            && shown("quoteRefresh")
         {
             draft.insert("quoteRefresh".into(), json!("daily"));
+        }
+        if draft.get("timezone").and_then(Value::as_str) == Some("")
+            && !zone.trim().is_empty()
+            && shown("timezone")
+        {
+            draft.insert("timezone".into(), json!(zone.trim()));
         }
         let step_view = |st: &Step| -> Value {
             let mut rows = Vec::new();
@@ -517,7 +534,9 @@ impl Burrow {
                 };
                 let is_new = whats_new && news.keys.contains(&k);
                 if !(Self::walk_row(k, &initial)) {
-                    if k != LINKS {
+                    // Named only when the blyg has it and the web can't set
+                    // it here; one the blyg doesn't report isn't its to set.
+                    if k != LINKS && kind_of(k).is_none() {
                         let mut name = label.to_string();
                         if is_new {
                             name.push_str(" (new)");
@@ -564,7 +583,7 @@ impl Burrow {
                 "Skip setup and keep everything as it is"
             },
             "steps": steps.iter().map(|s| step_view(s)).collect::<Vec<_>>(),
-            "draft": draft,
+            "draft": &draft,
             "read": {
                 "title": "Read",
                 "text": "Your settings are saved. Now find a few blygs to read: subscribe to the ones you like; you can unfollow any of them later.",
@@ -572,7 +591,11 @@ impl Burrow {
             },
             "home": self.is_live().then(|| self.store.live.base.clone()),
         });
-        self.writing.walk = Some(Walk { initial, news });
+        self.writing.walk = Some(Walk {
+            initial,
+            news,
+            seeded: Value::Object(draft),
+        });
         json(&view)
     }
 
@@ -622,7 +645,25 @@ impl Burrow {
             }
         }
         let any = links || !changes.is_empty();
-        json(&json!({ "meta": meta, "changes": changes, "links": links, "any": any }))
+        // Touched since it opened: what a close asks about.
+        let edited = Self::walk_keys(s).iter().any(|k| {
+            let seeded = walk.seeded.get(*k);
+            let now = draft.get(*k).or(seeded);
+            if *k == LINKS {
+                let t = |v: Option<&Value>| {
+                    v.and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .trim()
+                        .to_string()
+                };
+                t(now) != t(seeded)
+            } else {
+                now != seeded
+            }
+        });
+        json(
+            &json!({ "meta": meta, "changes": changes, "links": links, "any": any, "edited": edited }),
+        )
     }
 
     /// Finish (`save`: with what the draft changed) or skip: `{req}` (live),
@@ -657,8 +698,9 @@ impl Burrow {
             .and_then(Value::as_str)
             .unwrap_or("");
         let walk = Walk {
-            news: setup_walk::whats_new(seen, None),
+            news: setup_walk::whats_new(seen, self.studio_running()),
             initial,
+            seeded: Value::Null,
         };
         match self.walk_patch(&walk, None) {
             Ok(p) => self.walk_send(p),

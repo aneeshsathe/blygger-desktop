@@ -708,7 +708,13 @@ pub fn settings_patch(cur: &Value, form: &Value) -> Result<serde_json::Map<Strin
     }
     // --- web 0.80 --- Settings › Housekeeping: only what changed.
     out.extend(crate::parity::stale_refs::housekeeping_patch(cur, form));
-    let links = rvm::parse_links(&s(form, "links")).map_err(|e| format!("Links, {e}"))?;
+    // --- ut 0.39 --- links left as they were aren't read again (the blyg's
+    // own may be ones the form can't read).
+    let text = s(form, "links");
+    if text == crate::web_settings::links_text(cur.get("authorLinks")).trim() {
+        return Ok(out);
+    }
+    let links = crate::web_settings::parse_links(&text).map_err(|e| format!("Links, {e}"))?;
     let cur_links: Vec<(String, String)> = cur
         .get("authorLinks")
         .and_then(Value::as_array)

@@ -63,6 +63,7 @@ a[data-wr-id] { text-decoration-style: dashed; }
 .wr-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--c-line); width: 100%;
   background: none; border-left: 0; border-right: 0; border-top: 0; color: inherit; font: inherit; text-align: left; }
 .wr-row .wr-l { flex: 1; min-width: 0; }
+.wr-row[hidden] { display: none; }
 .wr-row small, .wr-card small { display: block; color: var(--c-muted); font-size: 12.5px; overflow-wrap: anywhere; }
 .wr-row small.bad, .wr-card small.bad { color: var(--c-over); }
 .wr-card { border: 1px solid var(--c-line); border-radius: 10px; padding: 2px 10px; margin: 8px 0; }

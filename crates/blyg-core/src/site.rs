@@ -710,7 +710,8 @@ pub fn posts_path_error(path: &str) -> Option<String> {
 
 /// Why a custom look's name won't do, or `None`.
 pub fn theme_name_error(name: &str) -> Option<String> {
-    if name.chars().count() > THEME_NAME_MAX {
+    // `name.length` (`themes.ts`): UTF-16 units, as the studio counts.
+    if name.encode_utf16().count() > THEME_NAME_MAX {
         return Some(format!(
             "The theme's name is at most {THEME_NAME_MAX} characters"
         ));

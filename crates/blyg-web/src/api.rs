@@ -105,6 +105,12 @@ impl ApiError {
 /// (`syndication.rs`, `writing.rs`), or a toast reads "… address. invalid
 /// url" (user testing, 0.29.x).
 pub(crate) fn capitalised(s: &str) -> String {
+    // --- ut 0.39 --- A message that starts with a key's name
+    // ("bgInstruction is at most …") keeps it as the API spells it.
+    let first = s.split(|c: char| !c.is_alphanumeric()).next().unwrap_or("");
+    if first.chars().skip(1).any(char::is_uppercase) {
+        return s.to_string();
+    }
     let mut c = s.chars();
     c.next()
         .map(|f| f.to_uppercase().chain(c).collect())

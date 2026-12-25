@@ -10,6 +10,7 @@
 
 import { $, $$, S, esc, toast, persist } from './core.js';
 import { call, SITE } from './live.js';
+import { blygJson } from './net.js';
 import { openSheet, closeSheet } from './writing.js';
 import { go } from './web-reading.js';
 
@@ -19,21 +20,37 @@ const J = (s) => (typeof s === 'string' ? JSON.parse(s) : s);
 const deviceZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } };
 const zones = () => { try { return Intl.supportedValuesOf('timeZone'); } catch { return []; } };
 
+/** The studio's version, read once from its public blyg.json: what the
+    walk's offer and its `setupSeenVersion` are measured against. */
+async function studioRead() {
+  if (S.B.w_studio_known() || S.B.is_offline()) return;
+  const a = await blygJson();
+  S.B.w_studio_set(a.status, a.body);
+}
+
 /** Open the walk (`onlyNew`: the what's-new walk, where there is any). */
-export function openWalk({ onlyNew = false } = {}) {
-  const view = J(S.B.w_setup_open(onlyNew));
+export async function openWalk({ onlyNew = false } = {}) {
+  // What its rows need: the studio's version, and the AI models its menus
+  // list (read once; the Settings sheet reads them too).
+  const reads = [studioRead()];
+  if (!S.B.is_offline()) {
+    if (!S.B.w_ai_models_known()) reads.push(call('GET', '/api/ai/models').then((r) => S.B.w_ai_models_set(r.status, r.body)));
+  }
+  await Promise.all(reads).catch(() => {});
+  const view = J(S.B.w_setup_open(onlyNew, deviceZone()));
   if (view.error) { toast(esc(view.error.text), 4200); return; }
   const draft = { ...view.draft };
-  if ('timezone' in draft && !draft.timezone) draft.timezone = deviceZone();
   const steps = view.steps;
   const rows = Object.fromEntries(steps.flatMap((st) => st.rows.map((r) => [r.key, r])));
   let step = 0, busy = false, done = false;
+  /** What the ask's Discard goes on to (Walk through everything), if not a close. */
+  let afterDiscard = null;
   const state = () => J(S.B.w_setup_state(JSON.stringify(draft)));
   const s = openSheet(`<div id="sw" class="sw"></div>`, {
     label: view.title,
     close: () => S.B.w_setup_close(),
     // Closing with changes not yet saved asks first.
-    ask: () => !done && state().any && ask(),
+    ask: () => !done && state().edited && ask(),
   });
   const host = $('#sw', s);
 
@@ -96,7 +113,7 @@ export function openWalk({ onlyNew = false } = {}) {
       el.innerHTML = now + def;
     }
     const fin = $('#sw-finish', host);
-    if (fin) fin.textContent = st.any ? 'Save and finish' : 'Finish';
+    if (fin) fin.textContent = st.edited ? 'Save and finish' : 'Finish';
   };
 
   const review = () => {
@@ -106,7 +123,7 @@ export function openWalk({ onlyNew = false } = {}) {
     return `<section class="w-card sw-card" id="sw-review"><h5 tabindex="-1" id="sw-h">Review</h5>
       ${list ? `<ul class="sw-changes">${list}</ul>` : '<p>Nothing changed: your settings stay as they are.</p>'}
       <div class="w-row"><button type="button" data-nav="back">Back</button><span class="w-flex"></span>
-      <button type="button" class="pri" id="sw-finish" data-nav="finish">${st.any ? 'Save and finish' : 'Finish'}</button></div></section>`;
+      <button type="button" class="pri" id="sw-finish" data-nav="finish">${st.edited ? 'Save and finish' : 'Finish'}</button></div></section>`;
   };
 
   const card = () => {
@@ -138,14 +155,22 @@ export function openWalk({ onlyNew = false } = {}) {
       <p class="sw-skip"><button type="button" class="w-link" data-nav="skip">${esc(view.skip)}</button></p>`;
     if (!done) metas();
     // A step's change puts the keys on its first control.
-    if (focus) setTimeout(() => ($('[data-k]', host) || $('#sw-h', host))?.focus({ preventScroll: true }), 0);
+    if (focus) setTimeout(() => first()?.focus({ preventScroll: true }), 0);
     host.closest('.w-sheet')?.scrollTo?.(0, 0);
   };
 
+  /** The step's first control (a radio group's checked one), else its heading. */
+  const first = () => {
+    const f = $('[data-k]', host);
+    if (f?.type === 'radio') return $$(`input[type="radio"][name="${f.name}"]`, host).find((r) => r.checked) || f;
+    return f || $('#sw-h', host);
+  };
+  /** The ask goes; the keys go back to the walk. */
+  const keepEditing = () => { const a = $('#sw-ask', host); if (a) a.hidden = true; afterDiscard = null; first()?.focus({ preventScroll: true }); };
   const ask = () => {
     const a = $('#sw-ask', host);
     if (!a) return false;
-    if (!a.hidden) { a.hidden = true; return true; } // Esc again: back to the walk
+    if (!a.hidden) { keepEditing(); return true; } // Esc again: back to the walk
     a.hidden = false;
     $('[data-nav="keep"]', a).focus({ preventScroll: true });
     return true;
@@ -188,7 +213,11 @@ export function openWalk({ onlyNew = false } = {}) {
   host.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b || busy) return;
-    const put = (k, v) => { draft[k] = v; draw({ focus: false }); $(`[data-setting="${k}"] [data-k]`, host)?.focus({ preventScroll: true }); };
+    const put = (k, v) => {
+      draft[k] = v; draw({ focus: false });
+      const row = $$(`[data-setting="${k}"] [data-k]`, host);
+      (row.find((r) => r.type === 'radio' && r.checked) || row[0])?.focus({ preventScroll: true });
+    };
     if (b.dataset.keep) { put(b.dataset.keep, view.draft[b.dataset.keep]); return; }
     if (b.dataset.reset) { put(b.dataset.reset, rows[b.dataset.reset].default); return; }
     if (b.dataset.step) { step = +b.dataset.step; draw(); return; }
@@ -197,9 +226,9 @@ export function openWalk({ onlyNew = false } = {}) {
       case 'back': step -= 1; draw(); break;
       case 'finish': finish(true); break;
       case 'skip': finish(false); break;
-      case 'keep': $('#sw-ask', host).hidden = true; ($('[data-k]', host) || $('#sw-h', host))?.focus({ preventScroll: true }); break;
-      case 'discard': closeSheet(); break;
-      case 'all': closeSheet(); openWalk(); break;
+      case 'keep': keepEditing(); break;
+      case 'discard': { const then = afterDiscard; afterDiscard = null; closeSheet(); then?.(); break; }
+      case 'all': if (state().edited) { afterDiscard = () => openWalk(); ask(); break; } closeSheet(); openWalk(); break;
       case 'subscribe': closeSheet({ refocus: false }); go('subscribe'); break;
       case 'close': closeSheet(); break;
       default:
@@ -216,6 +245,7 @@ export function openWalk({ onlyNew = false } = {}) {
 
 /** The banner's dismiss: the skip's write, with no walk open. */
 export async function dismissWalk() {
+  await studioRead();
   const r = J(S.B.w_setup_dismiss());
   if (r.error) { toast(esc(r.error.text), 4200); return; }
   if (r.req) {

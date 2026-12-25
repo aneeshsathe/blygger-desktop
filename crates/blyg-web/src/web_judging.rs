@@ -33,6 +33,12 @@ pub const FLAG_HINT: &str = "a note that says “typo” or “minor” while mu
 
 const KEYS: [&str; 3] = ["bgModelImported", "bgInstruction", "bgFlagDisagreement"];
 
+/// --- ut 0.39 --- The longest instruction the studio keeps, in UTF-16
+/// units of the trimmed text (blygger-studio `src/background-model.ts:43`
+/// `INSTRUCTION_MAX_CHARS`, checked at `src/api.ts:1092`, other repo:
+/// blygger-studio).
+pub const INSTRUCTION_MAX: usize = 500;
+
 fn err(text: &str) -> String {
     json(&json!({ "error": text }))
 }
@@ -46,31 +52,41 @@ impl Burrow {
 #[wasm_bindgen]
 impl Burrow {
     /// The judging rows of ⚙ Reading's Background card: `{offered, on,
-    /// canJudge, label, hint, instruction, instructionLabel, placeholder,
-    /// text, flag, flagOn, flagLabel, flagHint}`. `offered` is false where
+    /// canJudge, enabled, label, hint, instruction, instructionLabel,
+    /// placeholder, text, max, flagOffered, flag, flagOn, flagLabel,
+    /// flagHint}`. `enabled`: the switch can be used (one that is on can
+    /// always be turned off). `flagOffered`: the flag row may show (the
+    /// blyg reports it, under an open instruction); `flag`: it shows now,
+    /// with an instruction written (the page shows it as one is typed). `offered` is false where
     /// the blyg doesn't report `bgModelImported` (or doesn't serve
     /// Background): none of it shows.
     pub fn wr_bg_judging(&self) -> String {
         let s = self.judging_settings();
         let j = s.judging();
+        let on = s.bg_model_imported == Some(true);
+        let flag_offered = j.instruction && s.bg_flag_disagreement.is_some();
         json(&json!({
             "offered": j.offered && self.bg_served(),
-            "on": s.bg_model_imported == Some(true),
+            "on": on,
             "canJudge": j.can_judge,
+            "enabled": j.can_judge || on,
             "label": JUDGE_LABEL,
             "hint": if j.can_judge { JUDGE_HINT } else { JUDGE_HINT_NO_MODEL },
             "instruction": j.instruction,
             "instructionLabel": INSTRUCTION_LABEL,
             "placeholder": INSTRUCTION_PLACEHOLDER,
             "text": s.bg_instruction.clone().unwrap_or_default(),
-            "flag": j.flag,
+            "max": INSTRUCTION_MAX,
+            "flagOffered": flag_offered,
+            "flag": j.flag && flag_offered,
             "flagOn": j.flag_on,
             "flagLabel": FLAG_LABEL,
             "flagHint": FLAG_HINT,
         }))
     }
 
-    /// One of the three changed: `{req}` (that key alone), or `{error}`.
+    /// One of the three changed: `{req}` (that key alone), `{nothing}` (an
+    /// instruction as it is), or `{error}`.
     /// `value_json` is the switch's `true`/`false`, or the instruction as a
     /// JSON string.
     pub fn wr_bg_judge(&self, key: &str, value_json: &str) -> String {
@@ -82,8 +98,11 @@ impl Burrow {
         }
         let s = self.judging_settings();
         let j = s.judging();
-        if !j.offered {
+        if !j.offered || !self.bg_served() {
             return err("Your blyg's studio doesn't judge other blygs' changes");
+        }
+        if key == "bgFlagDisagreement" && s.bg_flag_disagreement.is_none() {
+            return err("Your blyg's studio doesn't keep entries in view by their notes");
         }
         let Ok(v) = serde_json::from_str::<Value>(value_json) else {
             return err("That value doesn't read");
@@ -93,6 +112,16 @@ impl Burrow {
             ("bgModelImported" | "bgFlagDisagreement", Value::Bool(b)) => json!(b),
             _ => return err("That value doesn't read"),
         };
+        if let Some(t) = value.as_str() {
+            if t.encode_utf16().count() > INSTRUCTION_MAX {
+                return err(&format!(
+                    "The instruction is at most {INSTRUCTION_MAX} characters"
+                ));
+            }
+            if Some(t) == s.bg_instruction.as_deref().map(str::trim) {
+                return json(&json!({ "nothing": "Nothing changed" }));
+            }
+        }
         if key == "bgModelImported" && value == json!(true) && !j.can_judge {
             return err("Choose a change classifier model in Settings › AI first");
         }

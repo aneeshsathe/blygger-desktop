@@ -336,6 +336,9 @@ pub struct SiteState {
     dictionary: Option<Dictionary>,
     /// The studio's extensions, from its capabilities.
     extensions: Vec<ServerExtension>,
+    /// --- ut 0.39 --- The studio's version, from the public `/blyg.json`
+    /// (`Some(None)`: read, and it names none).
+    studio: Option<Option<String>>,
 }
 
 fn str_of<'a>(v: &'a Value, k: &str) -> &'a str {
@@ -352,7 +355,51 @@ fn ids_of(v: &Value) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn links_text(v: Option<&Value>) -> String {
+/// --- ut 0.39 --- A palette the studio's check passes, as it keeps it
+/// (`#rrggbb`, lower-cased), or `null`.
+fn checked_palette(v: &Value) -> Value {
+    blyg_core::custom_theme::validate(v)
+        .ok()
+        .and_then(|t| serde_json::to_value(t).ok())
+        .unwrap_or(Value::Null)
+}
+
+/// `label | url` lines to links (blank lines skipped). A label may hold a
+/// `|`: the address is after the last `" | "` (or, with none, after the
+/// first `|`), and must be one a reader can follow (http, https, mailto).
+pub(crate) fn parse_links(text: &str) -> Result<Vec<blyg_core::AuthorLink>, String> {
+    let followable = |u: &str| {
+        url::Url::parse(u).is_ok_and(|u| matches!(u.scheme(), "http" | "https" | "mailto"))
+    };
+    let mut out = Vec::new();
+    for (n, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let pair = line.rsplit_once(" | ").or_else(|| line.split_once('|'));
+        let Some((label, url)) = pair.map(|(l, u)| (l.trim(), u.trim())) else {
+            return Err(wrong_line(n));
+        };
+        if label.is_empty() || !followable(url) {
+            return Err(wrong_line(n));
+        }
+        out.push(blyg_core::AuthorLink {
+            label: label.into(),
+            url: url.into(),
+        });
+    }
+    Ok(out)
+}
+
+fn wrong_line(n: usize) -> String {
+    format!(
+        "line {}: write it as  Label | https://… (or mailto:…)",
+        n + 1
+    )
+}
+
+pub(crate) fn links_text(v: Option<&Value>) -> String {
     let links: Vec<blyg_core::AuthorLink> = v
         .and_then(Value::as_array)
         .map(|a| {
@@ -376,6 +423,11 @@ fn ok_url(s: &str) -> bool {
 }
 
 impl Burrow {
+    /// --- ut 0.39 --- The studio's version, where it has been read.
+    pub(crate) fn studio_running(&self) -> Option<&str> {
+        self.writing.site.studio.as_ref()?.as_deref()
+    }
+
     /// Your published threads with a server id, as (id, title): what can
     /// be the front page or sit in the main menu (the desktop's
     /// `site::published_threads`).
@@ -497,6 +549,9 @@ impl Burrow {
                 (_, None) => Value::Null,
                 (Kind::Links, Some(v)) => json!(links_text(Some(v))),
                 (Kind::Threads | Kind::Extensions, Some(v)) => json!(ids_of(v)),
+                // --- ut 0.39 --- the page draws a palette into `style=""`:
+                // only one the studio's own check passes gets there.
+                (Kind::Palette | Kind::DarkPalette, Some(v)) => checked_palette(v),
                 (_, Some(v)) => v.clone(),
             };
             f.insert(k.into(), v);
@@ -567,6 +622,14 @@ impl Burrow {
         for (k, kind) in KEYS {
             let (Some(was), Some(new)) = (cur.get(k), form.get(k)) else {
                 continue;
+            };
+            // A palette as the form had it: one that doesn't pass is none.
+            let checked;
+            let was = if matches!(kind, Kind::Palette | Kind::DarkPalette) {
+                checked = checked_palette(was);
+                &checked
+            } else {
+                was
             };
             if new.is_null() && !matches!(kind, Kind::DarkPalette) {
                 continue;
@@ -655,8 +718,13 @@ impl Burrow {
                     json!(ids)
                 }
                 Kind::Links => {
-                    let links = crate::reading::vm::parse_links(&text())
-                        .map_err(|e| format!("Main menu links, {e}"))?;
+                    // --- ut 0.39 --- links left as they were aren't read
+                    // again: the blyg's own may be ones the form can't read.
+                    if text() == links_text(Some(was)).trim() {
+                        continue;
+                    }
+                    let links =
+                        parse_links(&text()).map_err(|e| format!("Main menu links, {e}"))?;
                     if links.len() > site::MAX_LINKS {
                         return Err(format!(
                             "The main menu lists at most {} links",
@@ -785,6 +853,27 @@ impl Burrow {
     /// Whether `GET /api/ai/models` has been read (live; the demo has none).
     pub fn w_ai_models_known(&self) -> bool {
         !self.is_live() || self.writing.site.ai_models.is_some()
+    }
+
+    /// --- ut 0.39 --- Whether the studio's version has been read (the
+    /// demo has no studio to ask).
+    pub fn w_studio_known(&self) -> bool {
+        !self.is_live() || self.writing.site.studio.is_some()
+    }
+
+    /// `GET /blyg.json`'s answer: the studio's version from its
+    /// `generator` (`blygger-studio/0.83.0`), as the desktop reads it
+    /// (`studio_version`). Any other answer is read as none.
+    pub fn w_studio_set(&mut self, status: u16, body: &str) {
+        let generator = (status == 200)
+            .then(|| serde_json::from_str::<Value>(body).ok())
+            .flatten()
+            .and_then(|v| {
+                v.get("generator")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+            });
+        self.writing.site.studio = Some(generator.as_deref().and_then(site::generator_version));
     }
 
     /// `GET /api/ai/models`'s answer. A blyg without it (404) lists none,

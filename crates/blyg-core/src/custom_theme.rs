@@ -69,7 +69,8 @@ pub struct SharedLook {
 
 /// `themeNameError`, as the share box says it (`name: …`).
 fn name_error(name: &str) -> Option<String> {
-    if name.chars().count() > THEME_NAME_MAX {
+    // `name.length`: UTF-16 units, as the studio counts.
+    if name.encode_utf16().count() > THEME_NAME_MAX {
         return Some(format!("name: at most {THEME_NAME_MAX} characters"));
     }
     if name.chars().any(char::is_control) {
