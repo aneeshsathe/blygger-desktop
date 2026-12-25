@@ -40,8 +40,8 @@ own shape, light and dark looks and tints.
 **Themes that follow the system.** With only `theme` set, a light theme turns
 into its dark pair when your Mac or PC goes dark: Paper into Ink, Mac Light
 into Mac Dark, Cutaway and Kumiko into Fortress, Shola into the new **Shola at
-night**, and Konkan, Portolan, Aizome and Saltspace into the new **Konkan at
-night**. Settings says which pair you'll get under ☾ Dark; to keep a light
+night**, Konkan into the new **Konkan at night**, and the square themes,
+Portolan, Aizome and Saltspace, into Fortress, so their corners stay square. Settings says which pair you'll get under ☾ Dark; to keep a light
 theme in dark mode, choose it there. See [Themes](themes.md).
 
 **A posts list you can widen.** Drag the line between the posts list and the

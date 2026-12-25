@@ -69,7 +69,7 @@ The pairs:
 | `kumiko` | `fortress` | both square-cornered and joined with care, in warm wood and stone |
 | `shola` | `shola-night` (Shola at night) | the same thicket after dark: the forest-green posts list, moss and laterite stay; the page goes dark and warm |
 | `konkan` | `konkan-night` (Konkan at night) | the same harbour with the lamps lit: the night sea, lantern rows and tide sparkline stay; the page is lamplight on dark wood |
-| `portolan`, `aizome`, `saltspace` | `konkan-night` | the oceanic themes' night: the sea after dark |
+| `portolan`, `aizome`, `saltspace` | `fortress` | square-cornered by day and by night: a theme's pair is no rounder than it is, and Konkan at night has Konkan's round corners |
 
 **Mac Light and Mac Dark, following macOS.** They are each other's pair, so
 `theme = mac-light` alone follows macOS. `theme = system` goes on meaning
