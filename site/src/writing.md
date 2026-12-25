@@ -465,6 +465,21 @@ quote it. It's never put in for you.
   position goes up with it. GIFs and SVGs go up as they are, and so does
   anything the resize can't make smaller. Your avatar (Blyg › Site… ›
   Profile) is shrunk the same way.
+- **Video clips.** An MP4 or WebM clip goes up as an image does, on a blyg
+  that takes them (studio 0.81 or later): drop or paste it, or in the web
+  app use 🖼 Attach (the studio's "attach image or video"; ⋯ Post ›
+  Attach image or video… on a phone). It's checked before anything is
+  sent: its type by its bytes, clips turned on, and its size under the
+  blyg's limit (Settings › VIDEO CLIPS; 7 MB unless you changed it). One
+  that doesn't fit says why, in the studio's words, such as "walk.mp4 is
+  9.2 MB; clips may be at most 7 MB. Trim it, or put it on a video service
+  like YouTube and link to it." It goes into the text as `![](…)`, as the
+  studio writes it. A clip goes with a poster, the still a player shows
+  before it plays: on the desktop, a JPEG of the same name beside the file
+  (`walk.jpg` for `walk.mp4`); in the web app, a frame the browser picks
+  from inside the clip, as the studio does (the one with the most going on
+  of three, a tenth, a quarter and half way in). A QuickTime `.mov` isn't
+  converted here: make it an MP4 first.
 - **Spellcheck** with the macOS spell checker, your languages and learned
   words: a red wavy underline, and right-click for suggestions, Learn Spelling
   and Ignore. Code, links, quotes and TK markers are skipped, and checking

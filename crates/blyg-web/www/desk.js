@@ -122,7 +122,7 @@ function postActions(c) {
   const html = !c ? '' : [
     b('shelf', c.shelved ? '📚 Saved' : '📚 Save', `Save or unsave (${KEYS.save})`, { pressed: c.shelved, on: real }),
     b('preview', '👁 Preview', `Preview beside the editor (${KEYS.preview})`, { pressed: previewing }),
-    b('image', '🖼 Image', 'Add an image, with alt text', { on: real }),
+    b('image', '🖼 Attach', 'Attach image or video: an image with alt text, or a short MP4 or WebM clip', { on: real }),
     b('gen', '✦ Write TK', 'Have your blyg write this post’s [TK] scopes', { on: real }),
     c.status === 'scratch' ? b('draft', '✎ Make draft', `Keep this note as a draft (${KEYS.draft})`) : '',
     c.published ? b('history', '⟲ Versions', `Versions: view, diff, restore, pin (${KEYS.versions})`) : '',

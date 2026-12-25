@@ -81,7 +81,7 @@ runs the bindings natively. Those tests and the included `vm.rs`,
   ("offline · N changes waiting") and a reset to the sample data.
 - **An action row over the editor** names what you can do with the open
   post, with its key in the tooltip: 📚 Shelve (⌥⌘B), 👁 Preview (⌘E),
-  🖼 Image, ✦ Write TK, and, when they apply, ✎ Make draft (⌘D),
+  🖼 Attach (an image or a video clip), ✦ Write TK, and, when they apply, ✎ Make draft (⌘D),
   ⟲ Versions (⌃⇧Y), ↺ Discard changes (⌥⌘Z), ⊘ Withdraw… and ✕ Discard
   draft… (⇧⌘⌫). Destructive ones still ask first.
 

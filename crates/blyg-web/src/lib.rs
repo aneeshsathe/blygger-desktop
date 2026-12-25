@@ -53,9 +53,10 @@ pub mod syndication; // --- syndication --- copies elsewhere (decision #98)
 pub mod web_agentic; // --- web-agentic --- who writes the Agentic feed (studio 0.75)
 // --- web 0.78 --- studio 0.78 on the web: the unsubscribe trash, the Aa
 // row, Discard in plain view, the TK position warning.
+pub mod web_clips;
 pub mod web_editor;
 pub mod web_format;
-pub mod web_trash;
+pub mod web_trash; // --- video clips --- attach image or video (studio 0.81-0.83)
 
 /// The native app's view-model, compiled unchanged.
 #[path = "../../blyg-app/src/vm.rs"]

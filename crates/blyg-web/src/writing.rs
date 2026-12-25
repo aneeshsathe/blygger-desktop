@@ -1865,9 +1865,9 @@ impl Burrow {
         let tk = blyg_render::parse_scopes(&it.content_md).0.len();
         add(
             "image",
-            "🖼  Add an image…",
+            "🖼  Attach image or video…",
             if self.is_live() {
-                "From your photos or files, with alt text".into()
+                "An image with alt text, or a short MP4 or WebM clip".into()
             } else {
                 "Needs your blyg".into()
             },

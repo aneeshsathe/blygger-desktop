@@ -312,6 +312,18 @@ are in `src/writing.rs` (`w_*`), the drawing in `www/writing.js`.
   connection: offline (or in the demo) it says so and nothing is queued.
   The sandboxed preview can't send your cookie, so this session's uploads
   show there from a small `data:` copy.
+- **Video clips** (`src/web_clips.rs`, `www/clip-poster.js`). The same
+  picker (its `accept` is `w_upload_accept`: any image, MP4, WebM), a
+  paste or a drop takes a clip. `w_clip_plan` checks it with
+  `blyg_core::video_clips::check_head`, the desktop's rule, on its first
+  bytes and its length (type by sniff, `videoClipsMax` not 0, under
+  `videoClipMb`, read from `GET /api/settings`), and refuses in the
+  studio's words (`clip-check.ts`). The poster is the studio's
+  `poster-frame.ts`, ported: frames at 10%, 25% and 50%, the one with the
+  widest spread of brightness, at most 960 px, a JPEG under 256 KB; it
+  goes only when `w_clip_poster_ok` says the clip and it still fit. The
+  upload is `POST /api/media` (multipart `file`, `poster`, `inline=true`),
+  and `w_upload_answer` puts `![](url)` where the placeholder was.
 - **Versions.** `GET /api/items/{id}/versions` (paged) lists them with
   what each can do: view one as published or as a word diff against the
   text now (`GET …/versions/{v}`), restore it into the editor, pin it

@@ -1,6 +1,6 @@
 // --- web-writing --- The writing and blyg side of Studio, for both
 // layouts: images (file picker, paste, drop; the photo picker on a phone)
-// with alt text; your post's versions (history, view, word diff, restore,
+// with alt text, and video clips (src/web_clips.rs); your post's versions (history, view, word diff, restore,
 // pin), withdraw, forking a pinned version; TK generation on the blyg; the
 // publish sheet's drafted note and change kind; the blyg's settings; and
 // the `@` list with your contacts.
@@ -149,16 +149,17 @@ W.barTool = (name) => {
 // ---------------------------------------------------------------- images
 let fileInput = null;
 export function pickImage() {
-  if (!currentId() && !editor().value) { toast('Write something first, then add an image'); return; }
+  if (!currentId() && !editor().value) { toast('Write something first, then attach an image or video'); return; }
   const plan = J(S.B.w_image_plan('image/png', 1));
   if (plan.plan === 'refuse') {
     if (!live()) { insertText(editor(), '![description](https://)', 2, 13); toast(esc(plan.why), 4200); return; }
     toast(esc(plan.why), 4200); return;
   }
   if (!fileInput) {
-    fileInput = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', hidden: true });
+    // --- video clips --- the studio's "attach image or video".
+    fileInput = Object.assign(document.createElement('input'), { type: 'file', accept: S.B.w_upload_accept(), hidden: true });
     document.body.append(fileInput);
-    fileInput.addEventListener('change', () => { const f = fileInput.files?.[0]; fileInput.value = ''; if (f) askAlt(f); });
+    fileInput.addEventListener('change', () => { const f = fileInput.files?.[0]; fileInput.value = ''; if (f) attach(f); });
   }
   const ta = editor();
   savedSel = [ta.selectionStart, ta.selectionEnd];
@@ -166,16 +167,94 @@ export function pickImage() {
   fileInput.click();
 }
 
-/** Paste or drop an image into the editor. */
-function imageFrom(dt) {
-  return [...(dt?.files || [])].find((f) => f.type.startsWith('image/'));
+/** --- video clips --- An image or a clip pasted into the editor. A paste
+    answers only for those, as the studio's does: any other file on the
+    clipboard is left to the textarea. A drop takes its first file, which
+    goes up or is named with the reason it can't. */
+function mediaFrom(dt) {
+  return [...(dt?.files || [])].find((f) => /^(image|video)\//.test(f.type));
+}
+
+/** A picked, pasted or dropped file: an image asks for its alt text; anything
+    else is checked as a clip. */
+function attach(file) {
+  if ((file.type || '').startsWith('image/')) askAlt(file);
+  else attachClip(file);
+}
+
+/** Where the caret is in the editor, or its end when it isn't there. */
+function caretSel() {
+  const ta = editor();
+  return document.activeElement === ta || back === ta ? [ta.selectionStart, ta.selectionEnd] : [ta.value.length, ta.value.length];
+}
+
+/** An upload's placeholder, on its own paragraph at `sel`, as typing would.
+    The open post's id, or null. */
+function placeUpload(sel, placeholder) {
+  const ta = editor();
+  ta.focus({ preventScroll: true });
+  ta.setSelectionRange(sel[0], sel[1]);
+  const v = ta.value, at = sel[0];
+  const pre = at === 0 ? '' : v.slice(0, at).endsWith('\n\n') ? '' : v.slice(0, at).endsWith('\n') ? '\n' : '\n\n';
+  const post = v.slice(sel[1]).startsWith('\n\n') ? '' : v.slice(sel[1]).startsWith('\n') ? '\n' : '\n\n';
+  insertText(ta, pre + placeholder + post);
+  return currentId();
+}
+
+/** `w_upload_answer`'s reading `a` of an upload for placeholder `n` of post
+    `id`: the Markdown in its place, true; or its place emptied (and the
+    upload removed when its place was gone), false. */
+function landed(id, n, a, what) {
+  if (a.error) {
+    finish(id, n, '');
+    toast(`Upload failed: ${esc(a.error.text)}`, 4800);
+    return false;
+  }
+  if (!finish(id, n, a.md)) {
+    // The placeholder went before the upload landed: nothing refers to it.
+    const d = J(S.B.w_media_delete(a.id));
+    call(d.req.method, d.req.path, d.req.body);
+    toast(`The ${what}’s place was gone, so it was removed again`);
+    return false;
+  }
+  return true;
+}
+
+/** --- video clips --- A clip, checked first (`w_clip_plan`: its type by its
+    bytes, clips on, the blyg's size limit), then sent as it is with a poster
+    picked as the studio picks one (www/clip-poster.js), when it fits. */
+async function attachClip(file) {
+  const sel = caretSel();
+  let head = new Uint8Array(0);
+  try { head = new Uint8Array(await file.slice(0, 64).arrayBuffer()); } catch { /* unreadable: the sniff refuses it */ }
+  const plan = J(S.B.w_clip_plan(file.type || '', file.name || '', file.size, head));
+  if (plan.plan === 'refuse') { toast(esc(plan.why), 6000); return; }
+  const begin = J(S.B.w_upload_begin());
+  const id = placeUpload(sel, begin.placeholder);
+  if (!id) { toast('Couldn’t place the clip'); return; }
+  toast('Uploading the clip…', 8000);
+  let poster = null;
+  try {
+    const m = await import('./clip-poster.js');
+    const still = await m.pickPoster(file);
+    if (still && S.B.w_clip_poster_ok(file.size, new Uint8Array(await still.arrayBuffer()))) poster = still;
+  } catch { /* no poster: it plays from its first frame */ }
+  await flushed();
+  const fd = new FormData();
+  fd.append('file', new File([file], `clip.${plan.ext}`, { type: plan.mime }));
+  if (poster) fd.append('poster', poster, 'poster.jpg');
+  fd.append('inline', 'true');
+  const r = await call('POST', '/api/media', fd);
+  if (!landed(id, begin.n, J(S.B.w_upload_answer(r.status, r.body, '', '')), 'clip')) return;
+  const mb = (file.size / 1024 / 1024).toFixed(1).replace(/\.0$/, '');
+  toast(`Clip added (${mb} MB${poster ? ', with a poster' : ''})`);
 }
 
 function askAlt(file) {
   const plan = J(S.B.w_image_plan(file.type || 'application/octet-stream', file.size));
   if (plan.plan === 'refuse') { toast(esc(plan.why), 4200); return; }
   const ta = editor();
-  const sel = document.activeElement === ta || back === ta ? [ta.selectionStart, ta.selectionEnd] : [ta.value.length, ta.value.length];
+  const sel = caretSel();
   const url = URL.createObjectURL(file);
   const s = openSheet(`<h4>Add an image</h4>
     <div class="w-img"><img src="${url}" alt=""><small>${esc(file.name || 'pasted image')} · ${Math.round(file.size / 1024)} KB${plan.plan === 'reencode' ? ' · resized to fit the blyg’s 5 MB' : ''}</small></div>
@@ -190,16 +269,8 @@ function askAlt(file) {
 }
 
 async function upload(file, alt, reencode, sel) {
-  const ta = editor();
   const begin = J(S.B.w_upload_begin());
-  // The placeholder on its own paragraph at the caret, as typing would.
-  ta.focus({ preventScroll: true });
-  ta.setSelectionRange(sel[0], sel[1]);
-  const v = ta.value, at = sel[0];
-  const pre = at === 0 ? '' : v.slice(0, at).endsWith('\n\n') ? '' : v.slice(0, at).endsWith('\n') ? '\n' : '\n\n';
-  const post = v.slice(sel[1]).startsWith('\n\n') ? '' : v.slice(sel[1]).startsWith('\n') ? '\n' : '\n\n';
-  insertText(ta, pre + begin.placeholder + post);
-  const id = currentId();
+  const id = placeUpload(sel, begin.placeholder);
   if (!id) { toast('Couldn’t place the image'); return; }
   toast('Uploading the image…', 8000);
   let blob = file, thumb = '';
@@ -220,19 +291,7 @@ async function upload(file, alt, reencode, sel) {
   if (alt) fd.append('alt', alt);
   fd.append('inline', 'true');
   const r = await call('POST', '/api/media', fd);
-  const a = J(S.B.w_upload_answer(r.status, r.body, alt, thumb));
-  if (a.error) {
-    finish(id, begin.n, '');
-    toast(`Upload failed: ${esc(a.error.text)}`, 4800);
-    return;
-  }
-  if (!finish(id, begin.n, a.md)) {
-    // The placeholder went before the upload landed: nothing refers to it.
-    const d = J(S.B.w_media_delete(a.id));
-    call(d.req.method, d.req.path, d.req.body);
-    toast('The image’s place was gone, so it was removed again');
-    return;
-  }
+  if (!landed(id, begin.n, J(S.B.w_upload_answer(r.status, r.body, alt, thumb)), 'image')) return;
   toast(`Image added (${Math.round(blob.size / 1024)} KB)`);
 }
 
@@ -921,20 +980,20 @@ export function attachEditor(ta) {
     }
   }, true);
   ta.addEventListener('paste', (e) => {
-    const f = imageFrom(e.clipboardData);
+    const f = mediaFrom(e.clipboardData);
     if (!f) return;
     e.preventDefault();
     back = ta;
-    askAlt(f);
+    attach(f);
   });
   ta.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.items || [])].some((i) => i.kind === 'file')) e.preventDefault(); });
   ta.addEventListener('drop', (e) => {
-    const f = imageFrom(e.dataTransfer);
+    const f = e.dataTransfer?.files?.[0];
     if (!f) return;
     e.preventDefault();
     ta.focus();
     back = ta;
-    askAlt(f);
+    attach(f);
   });
 }
 
