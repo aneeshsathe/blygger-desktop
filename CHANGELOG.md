@@ -174,7 +174,8 @@ release was looked at on a screen; see Not verified.
   **edit note**; Client access lists **Authorizations**, with **Create a
   Manual Token…** and "Revoke all client access?". Only labels changed:
   every action keeps its name, so a keybinding config that names one still
-  works, and the command palette still finds each command by its old name.
+  works, and the command palette finds the renamed commands by their old
+  names too (a subscription's Resync is on its menu, not a palette command).
   `crates/blyg-app/src/menu_bar.rs`, `keymap.rs`, `palette.rs`,
   `studio_words_tests.rs`.
 - **Toolbar: the Discard Draft button says Discard,** and its tooltip
@@ -201,6 +202,58 @@ release was looked at on a screen; see Not verified.
   note)"). Reply, Saved, Agentic feed and "post" stay Burrow's words
   (`crates/blyg-web/www/`, `crates/blyg-web/src/web_labels_tests.rs`).
 
+### Fixed
+What 0.38.0's user test found, before release:
+- **Help › Error Log…: keys, export and what it hides.** Copy diagnostics,
+  Export Error Log… and Clear error log are Tab stops (⏎ or space presses
+  them). **Export Error Log…** saves the copy's text to a file through the
+  save panel, as the studio's "export error log" does (`settings.tsx:1290`).
+  The log now also hides credentials written as JSON (`"token":"…"`, any
+  `…_token`, `…key`, `secret`, `password`), an `Authorization` header's,
+  `name: value` and `name = value`, Bearer or Token after any whitespace,
+  `x-api-key` and session cookies; a home folder ends at the next
+  separator, so `/Users/Some One/x` is `~/x`; and an attach refusal is kept
+  as "The file …", since the sheet promises none of your text
+  (`crates/blyg-app/src/app/error_log.rs`).
+- **Blyg › Address Book…: Tab reaches every button.** + Add contact and each
+  contact's Edit, Check page and Remove are Tab stops inside the sheet; the
+  search field says "Search the address book" (`crates/blyg-app/src/contacts/`).
+- **Copy + Link and Copy [[id]].** Copy + Link on someone else's post says
+  it is for your own published posts; Copy [[id]] on your post with
+  unpublished changes takes its label from the published words, read from
+  the blyg, not the editor's (`crates/blyg-app/src/app/copy_text.rs`).
+- **Mark Selection as Generated** says "Marked as generated" (a polite
+  message), and refuses a selection of only spaces with a reason, where the
+  studio would mark it (`crates/blyg-app/src/app/mark_generated.rs`).
+- **Reading: ⋯ More has the studio's entry commands.** Copy [[id]], Copy
+  URL and Add Author to Address Book… (`reading.tsx:674, 680, 717`); the
+  chips say **Open Public Permalink** and **Add to Hopper…**
+  (`crates/blyg-app/src/reading/`).
+- **Resync is a blyg's only, and counts.** A feed's menu no longer offers
+  Resync (the studio offers it on a blyg only, `reading.tsx:1645`); a blyg's
+  says "Resynced … · N changed" when the blyg counts
+  (`Backend::check_subscription` now answers the count;
+  `crates/blyg-core/src/api/mod.rs`, `live.rs`, `crates/blyg-app/src/reading/sources.rs`).
+- **Client Access…** shows the studio's visible **Authorizations** heading
+  and a **Revoke All Client Access…** button beside Create a Manual Token…;
+  ⇧⌫ still does the same (`crates/blyg-app/src/access.rs`).
+- **File › Download Backup…** carries the studio's beta note: it may fail on
+  a large blyg, and `npm run backup -- --base <your blyg>` from the
+  deployment's checkout makes the same archive (`crates/blyg-app/src/app/backup.rs`).
+- **Search: the studio's filter names.** `is:drafts`, `is:changes` and
+  `is:unpublished` are synonyms of `is:draft` and `is:changed`
+  (`crates/blyg-core/src/loose.rs`).
+- **The command palette finds more old names:** mentions, received and
+  inbound find Responses; new token, Client access; what's new, Release
+  Notes; open as a thread, Regenerate Now; mode, notebook and picker typing,
+  Site Settings… (`crates/blyg-app/src/palette.rs`).
+- **Words.** A draft that couldn't be discarded says "Couldn't discard the
+  draft" (and offline, "Discard the draft again…"); the Withdraw tooltip on
+  a draft says it is discarded instead; the tour and Connect say "Create a
+  Manual Token…"; the guide's Copy URL, Open Public Permalink and Discard
+  (keys, writing, links and sharing, getting started); and 0.38.0's notes
+  list the walk's Others step and the names still under review.
+
 ### Development
 - **The version check reads comparisons under any names.**
   `version_gates.rs` now also finds a function that orders versions it
@@ -211,6 +264,14 @@ release was looked at on a screen; see Not verified.
   on its reviewed list with that reason.
 
 ### Not verified
+- **The user test's fixes on screen.** The error log's and address book's
+  Tab stops and their focus rings, Export Error Log…'s save panel, the
+  ⋯ More menu's new items and Client Access's new heading and button are
+  tested in the app's headless window tests (the accessibility tree's
+  focus, the test platform's save panel) only; none was looked at on screen
+  (it was locked), with a screen reader, or on Windows. A blyg's Resync
+  count is tested against the fake and the API's parsing, not a running
+  studio.
 - **Set Up Your Blyg… and Download Backup… on screen and against a running
   studio.** The walk, its offer and the backup item are tested in the app's
   window tests on sample data, and the web hub's backup row by its source

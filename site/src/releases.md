@@ -17,12 +17,13 @@ release; see the notes at the end.
 
 **The studio's words.** Where Burrow and the studio name the same thing,
 Burrow now uses the studio's word. Only the names changed: every command
-does what it did, keeps its key, and the command palette (⌃⌘P) still finds it
-by its old name.
+does what it did and keeps its key, and the command palette (⌃⌘P) finds the
+renamed commands by their old names too. (A subscription's Resync is on its
+menu in the sources pane, not in the palette.)
 
 | Was | Now |
 |---|---|
-| Blyg › Feeds › Check All Feeds Now | **Blyg › Feeds › Resync All Feeds** (a subscription's Check Now is **Resync**) |
+| Blyg › Feeds › Check All Feeds Now | **Blyg › Feeds › Resync All Feeds** (a blyg subscription's Check Now is **Resync**) |
 | Post › Put in Hopper… | **Post › Add to Hopper…** |
 | Post › Delete Draft…, the toolbar's Delete | **Post › Discard Draft…**, the toolbar's **Discard** |
 | Post › Open on the Web | **Post › Open Public Permalink** |
@@ -38,7 +39,9 @@ by its old name.
 
 Some of Burrow's own words stay: **Reply** (the studio says "stub"),
 **Saved**, **Agentic**, **post** (the studio says "item" when you write),
-**⌘K** for Quote… (the studio's ⌘K links), and **Save to Saved**.
+**⌘K** for Quote… (the studio's ⌘K links), and **Save to Saved**. These are
+still under review, so they may change in a later release: **Tangle**,
+**Focus**, **AI on Your Blyg…**, and **Site…** / **Site Settings…**.
 
 **The studio's writing commands.** None has a key, as in the studio; all are
 in the command palette.
@@ -57,7 +60,7 @@ in the command palette.
 
 **Your blyg's settings, walked through.** **Blyg › Set Up Your Blyg…** is the
 studio's setup walk-through: you, Mode, look, home page, reading, writing and
-AI, one step at a time, then a review that writes everything at once. When
+AI, and others, one step at a time, then a review that writes everything at once. When
 your blyg's studio has settings newer than you last saw, Burrow offers a walk
 of just those. **Blyg › Site Settings…** now also sets **Mode** (Publish or
 Notebook) and **Writing** (where you type to search after `[[`).
@@ -86,6 +89,40 @@ Notebook) and **Writing** (where you type to search after `[[`).
 - The composer can **attach image or video**: clips are checked before
   they're sent and get a poster, as in the studio.
 - ⚙ Blyg has **Download backup**.
+
+**Fixed before release.** A user test of this release found these, and
+they're fixed:
+
+- **Help › Error Log…**: Tab reaches its buttons, **Export Error Log…**
+  saves it to a file as the studio's does, and it hides more: tokens in
+  JSON, an `Authorization` header, `name: value` and `name = value`, a
+  session cookie, a home folder with a space in its name, and the name of a
+  file Burrow couldn't attach.
+- **Blyg › Address Book…**: Tab reaches **+ Add contact** and each
+  contact's **Edit**, **Check page** and **Remove**; its search field says
+  "Search the address book".
+- **Copy + Link** on someone else's post says it's for your own posts, and
+  **Copy [[id]]** labels a post with unpublished changes by its published
+  words.
+- **Mark Selection as Generated** says "Marked as generated", and refuses a
+  selection of only spaces (the studio marks it).
+- A post's **⋯ More** on the Reading screen has **Copy [[id]]**, **Copy
+  URL** and **Add Author to Address Book…**, and says **Open Public
+  Permalink** and **Add to Hopper…**.
+- **Resync** is on a blyg subscription's menu only, as in the studio (a
+  feed has no index to resync), and says how many posts changed.
+- **Client Access…** shows the studio's **Authorizations** heading and a
+  **Revoke All Client Access…** button (⇧⌫ still works).
+- **File › Download Backup…** says, as the studio does, that it's in beta
+  and may not work on a large blyg, and how to make the backup with
+  `npm run backup` instead.
+- Search takes the studio's filter names too: `is:drafts`, `is:changes`
+  and `is:unpublished`.
+- The command palette finds Responses by "mentions", "received" or
+  "inbound", Client access by "new token", Release Notes by "what's new",
+  and Site Settings by "mode", "notebook" or "picker typing".
+- Discarding a draft that fails says "Couldn't discard the draft", and the
+  guide, the tour and Connect use the new names.
 
 The tour has a step for the studio's words: **Help › Burrow Tutorial**, or
 the What's new card after updating.

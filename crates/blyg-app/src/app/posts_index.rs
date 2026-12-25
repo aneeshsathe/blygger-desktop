@@ -222,13 +222,13 @@ impl MainView {
                         match why {
                             CoreError::Offline => v.show_toast(
                                 format!(
-                                    "Offline. Delete the {noun} again when you're back online."
+                                    "Offline. Discard the {noun} again when you're back online."
                                 ),
                                 None,
                                 cx,
                             ),
                             why => {
-                                v.show_toast(format!("Couldn't delete the {noun}: {why}"), None, cx)
+                                v.show_toast(format!("Couldn't discard the {noun}: {why}"), None, cx)
                             }
                         }
                     }

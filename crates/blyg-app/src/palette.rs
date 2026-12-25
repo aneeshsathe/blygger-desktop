@@ -133,6 +133,7 @@ pub fn aliases(action: &str) -> &'static [&'static str] {
             "tokens",
             "api token",
             "manual token",
+            "new token",
             "authorizations",
             "oauth",
             "revoke",
@@ -172,8 +173,6 @@ pub fn aliases(action: &str) -> &'static [&'static str] {
         "ImageSmall" | "ImageMedium" | "ImageFull" => &["image size", "picture", "width", "resize"],
         "ToggleFormatRow" => &["formatting", "aa", "format buttons", "toolbar"],
         "WriteAgenticEdition" => &["agentic", "digest", "newspaper", "edition"], // --- agentic writer ---
-        // --- agentic driver ---
-        "RegenerateAgentic" => &["agentic", "digest", "refresh", "edition", "regenerate"],
         "SubscribeToThisBlyg" => &["follow", "subscribe", "peek"],
         "Quit" => &["exit", "close"],
         // --- studio words --- the labels took Studio 0.83's words; the old
@@ -184,6 +183,20 @@ pub fn aliases(action: &str) -> &'static [&'static str] {
         "CopyLink" => &["copy link", "link", "address"],
         "AddAuthorToContacts" => &["add author to contacts", "contact", "handle"],
         "Disconnect" => &["disconnect", "sign out", "log off"],
+        // --- 0.38 user test --- the words the tester tried and found nothing.
+        "ShowMentions" => &["mentions", "received", "inbound", "outbound", "sent"],
+        "ShowReleaseNotes" => &["what's new", "whats new", "new in this version"],
+        // --- agentic driver --- The edition the blyg composes is the draft
+        // thread "Open as a Thread" opens (on the Agentic feed's masthead, not a command).
+        "RegenerateAgentic" => &[
+            "agentic",
+            "digest",
+            "refresh",
+            "edition",
+            "regenerate",
+            "open as a thread",
+        ],
+        "SiteSettings" => &["mode", "notebook", "publish mode", "picker typing", "writing"],
         // --- writing additions --- the studio's words, and the plain ones.
         "CopyTextAndLink" => &["copy text", "copy and link", "share text"],
         "CopyIdLink" => &["copy id", "link markup", "wiki link"],

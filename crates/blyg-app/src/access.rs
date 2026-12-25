@@ -802,7 +802,16 @@ impl MainView {
                         })),
                     );
                 }
-                body = body.child(list);
+                // The studio's heading over the list (`authorizations.tsx:28`).
+                body = body
+                    .child(
+                        crate::a11y::heading("access.authorizations", "Authorizations", 2)
+                            .debug_selector(|| "access-authorizations".into())
+                            .mt(px(10.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child("Authorizations"),
+                    )
+                    .child(list);
                 if let Some(which) = confirm {
                     let (q, warn) = confirm_text(&s.rows, which, s.own.as_deref());
                     let own_hit = match which.and_then(|i| s.rows.get(i)) {
@@ -850,7 +859,22 @@ impl MainView {
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.access_new_token(window, cx)
                                 })),
-                        ),
+                        )
+                        // The studio's button (`authorizations.tsx:33`); ⇧⌫
+                        // does the same, and both ask first.
+                        .when(!s.rows.is_empty(), |d| {
+                            d.child(
+                                crate::a11y::button("access.revoke-all", "Revoke All Client Access…")
+                                    .debug_selector(|| "access-revoke-all".into())
+                                    .map(|d| crate::theme_ext::chip(d, theme, false))
+                                    .px(px(8.))
+                                    .cursor_pointer()
+                                    .child("Revoke All Client Access…")
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.access_confirm(None, window, cx)
+                                    })),
+                            )
+                        }),
                     );
                 }
             }

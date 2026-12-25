@@ -1669,7 +1669,7 @@ pub const STEPS: &[Step] = &[
         title: ui_text("Hoppers: posts you keep together"),
         caption: ui_text(
             "Under Hoppers on the left are your blyg's hoppers, collections of posts, yours \
-                  and others'. Pick one to list its posts. h (or Hopper › in ⋯ More under a post) puts the \
+                  and others'. Pick one to list its posts. h (or Add to Hopper… in ⋯ More under a post) puts the \
                   open post in a hopper or takes it out; a public one, marked with a globe, has its own page.",
         ),
         keys: &[Key::HopperPicker],
@@ -2121,7 +2121,7 @@ pub const STEPS: &[Step] = &[
         title: ui_text("Who can act as you"),
         caption: ui_text(
             "Blyg › Client Access… lists every app and token that can act as you on \
-                  your blyg, Burrow included. Make a token (shown once) or revoke any of \
+                  your blyg, Burrow included. Create a Manual Token… (shown once) or revoke any of \
                   them. If your blyg has its own AI, Blyg › AI on Your Blyg… sets it up, \
                   and the publish sheet can draft an edit note for you to edit.",
         ),

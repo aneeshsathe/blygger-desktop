@@ -114,8 +114,8 @@ impl SheetView for ConnectSheet {
                 // blyg's own refusal sends you back to, rather than a
                 // second copy that didn't learn about `private`.
                 ConnectWay::Token => format!(
-                    "Make a token in your blyg's Studio → More → Client access: choose REST \
-                     API and {}. It lasts 30 days. It is kept in your macOS Keychain.",
+                    "In your blyg's Studio → More → Client access, Create a Manual Token…: \
+                     choose REST API and {}. It lasts 30 days. It is kept in your macOS Keychain.",
                     blyg_core::api::oauth::MANUAL_TOKEN_PERMISSIONS
                 ),
                 ConnectWay::Password => {

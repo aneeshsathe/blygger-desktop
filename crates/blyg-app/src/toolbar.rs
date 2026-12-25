@@ -306,7 +306,7 @@ pub fn rule(action: &str, f: &Facts) -> (Option<String>, bool) {
             gate(need_item(&|i| match vm::discard(i) {
                 vm::Discard::Withdraw => None,
                 vm::Discard::AlreadyWithdrawn => Some(ALREADY_WITHDRAWN.into()),
-                vm::Discard::Delete => Some("Not published: a draft is deleted instead".into()),
+                vm::Discard::Delete => Some("Not published: a draft is discarded instead".into()),
             })),
             false,
         ),
