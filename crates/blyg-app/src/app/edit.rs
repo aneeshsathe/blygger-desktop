@@ -13,6 +13,9 @@ pub(crate) mod system_entry;
 #[cfg(test)]
 #[path = "system_entry_tests.rs"]
 mod system_entry_tests;
+#[cfg(test)]
+#[path = "writing_additions_tests.rs"]
+mod writing_additions_tests;
 
 impl MainView {
     /// The menu bar's actions, and (as the window draws) the state its

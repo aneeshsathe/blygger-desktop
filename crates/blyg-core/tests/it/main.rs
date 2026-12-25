@@ -16,6 +16,7 @@ mod auth;
 mod capability_gates;
 mod chain_scan;
 mod changelog_stitch;
+mod clip_links; // Link from Clipboard (studio 0.83 links.ts)
 mod config;
 mod config_docs;
 mod contacts;

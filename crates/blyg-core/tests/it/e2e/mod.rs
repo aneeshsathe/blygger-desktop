@@ -25,6 +25,7 @@
 // the helpers below are visible to them).
 mod agentic_driver; // --- agentic driver ---
 mod background;
+mod clear_stub; // Clear Reply (studio 0.83 "clear stub")
 mod conditional;
 mod lens_arming; // --- reading cadence ---
 mod links;
