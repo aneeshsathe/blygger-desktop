@@ -3027,12 +3027,50 @@ fn the_0_36_0_steps_teach_find_undo_settings_and_the_moved_keys() {
             );
         }
     }
-    let first = super::whats_new::RELEASES[0];
-    assert_eq!(first.version, "0.36.0");
+    let entry = super::whats_new::RELEASES
+        .iter()
+        .find(|r| r.version == "0.36.0")
+        .expect("a 0.36.0 entry");
     assert_eq!(
-        first.first_step,
+        entry.first_step,
         STEPS.iter().find(|s| s.since == "0.36.0").map(|s| s.id)
     );
+}
+
+/// 0.37.0's step teaches the toolbar's new shape: three groups, with
+/// Publish the one prominent action, pointed at on the toolbar and waited
+/// for by its key; and what's new starts there.
+#[test]
+fn the_0_37_0_step_teaches_the_toolbars_groups_and_publish() {
+    let news: Vec<_> = STEPS.iter().filter(|s| s.since == "0.37.0").collect();
+    assert_eq!(news.len(), 1, "one step for 0.37.0's toolbar");
+    let s = news[0];
+    assert_eq!(s.button, Some(crate::app::toolbar::PROMINENT));
+    assert!(s.keys.contains(&steps::Key::Publish), "{}", s.id);
+    for p in [
+        crate::platform_text::Platform::Mac,
+        crate::platform_text::Platform::Windows,
+    ] {
+        let said = s.caption.on(p);
+        for want in [
+            "three groups".to_string(),
+            "Search, Versions and Publish".to_string(),
+            "prominent".to_string(),
+            spelled_on("⌘⏎", p),
+        ] {
+            assert!(said.contains(&want), "{p:?}: 0.37.0 doesn't say {want}: {said}");
+        }
+    }
+    assert!(
+        steps::TOURS
+            .iter()
+            .any(|t| t.id == "publishing" && t.steps.contains(&s.id)),
+        "{} isn't in the publishing tour",
+        s.id
+    );
+    let first = super::whats_new::RELEASES[0];
+    assert_eq!(first.version, "0.37.0");
+    assert_eq!(first.first_step, Some(s.id));
 }
 
 /// The end cards send people where the tours are now: Help › Burrow
