@@ -277,3 +277,15 @@ fn the_verify_script_signals_and_leaves_only_its_own() {
         "ok: stop dropped its run's lock",
     ]);
 }
+
+/// Settings is a window of its own since 0.36.0, so a scene that opens it
+/// ends with two windows. `shot` captures each window the app owns (the
+/// lister's ids for its PID) and nothing else; the in-app snapshot picks
+/// the Settings window itself (`src/demo_window_tests.rs`).
+#[cfg(target_os = "macos")]
+#[test]
+fn the_verify_script_shoots_every_window_the_app_owns() {
+    has_lines(&[
+        "ok: a shot is of each window the app owns (Settings and the main window), and no other",
+    ]);
+}

@@ -10,6 +10,10 @@ use gpui_kit::*;
 use super::MainView;
 use crate::scenes::{Area, Scene};
 
+#[cfg(test)]
+#[path = "demo_window_tests.rs"]
+mod demo_window_tests;
+
 impl MainView {
     pub fn run_demo(&mut self, scenario: Scene, window: &mut Window, cx: &mut Context<Self>) {
         // --- themes --- `BLYGGER_SNAPSHOT` (a `blygger_snap` build): a fixed
