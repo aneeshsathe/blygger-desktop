@@ -34,6 +34,16 @@ fn palettes(id: &str, form: &SiteConfig) -> (CustomTheme, Option<CustomTheme>) {
     }
 }
 
+/// What the studio theme is, under its heading: the blyg's web studio
+/// (not Burrow, whose look is in Settings), and how to give it colours of
+/// your own (0.39 user test: "This studio" read as Burrow).
+pub(super) fn hint() -> &'static str {
+    "The colours of your blyg's web studio and its reader (in a browser). “Same as public” \
+     wears your public theme. For colours of your own, make a custom palette under Public \
+     theme (choose Custom there), and choose it here. Your public pages and Burrow's own look \
+     stay as they are."
+}
+
 impl MainView {
     /// The studio theme's heading, its words, and a swatch per choice
     /// ("Same as public" drawn in the public theme's colours).
@@ -72,11 +82,7 @@ impl MainView {
             });
         div()
             .child(self.site_heading(heading, p))
-            .child(self.site_hint(
-                "This studio and its reader, in a browser. “Same as public” wears your public \
-                 theme. Your public pages and Burrow's own look stay as they are.",
-                p,
-            ))
+            .child(self.site_hint(hint(), p))
             .child(
                 crate::a11y::radio_group("site.studio-themes", "Studio theme")
                     .mt(px(6.))

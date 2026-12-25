@@ -18,9 +18,13 @@
 //!   keyboard has), so the sheet can be used without a pointer.
 //! - **What it never keeps:** a message passes [`redact`] first, which
 //!   hides credentials in every shape it knows (a header, a bearer token,
-//!   JSON, `name=value`, `name: value`, a session cookie), the file's name
-//!   in an attach refusal, and the home folder in a path. The sync never
-//!   puts a token in an error; this is the second lock.
+//!   JSON, `name=value`, `name: value`, a session cookie, a URL's userinfo)
+//!   and the home folder in a path. The sync never puts a token in an
+//!   error; this is the second lock. A file's name stays (it's what an
+//!   attach refusal or "Couldn't read …" is about), its folder doesn't:
+//!   those messages name the file alone, and a path that reaches the log
+//!   loses its home folder.
+//! - Each entry names the build that met it (the studio's `build`).
 //! - Like the studio's, the same failure again within a minute is one
 //!   entry, counted, and only the latest [`ERROR_LOG_MAX`] are kept.
 
@@ -36,6 +40,9 @@ gpui_kit::actions!(
         ShowErrorLog
     ]
 );
+
+/// The build an entry was met by (the studio's `build`).
+pub(crate) const BUILD: &str = env!("CARGO_PKG_VERSION");
 
 /// How many entries the log keeps (the studio's `ERROR_LOG_MAX`).
 pub(crate) const ERROR_LOG_MAX: usize = 100;
@@ -70,6 +77,9 @@ pub(crate) struct Entry {
     /// The first time and the latest, in ms since the epoch.
     pub first_ms: i64,
     pub at_ms: i64,
+    /// The Burrow version that met it ([`BUILD`]; empty when a file from
+    /// before 0.39 didn't say).
+    pub build: String,
 }
 
 /// The app's error log: one for every window, newest first.
@@ -117,6 +127,7 @@ impl ErrorLog {
                 count: 1,
                 first_ms: now_ms,
                 at_ms: now_ms,
+                build: BUILD.to_string(),
             },
         );
         self.entries.truncate(ERROR_LOG_MAX);
@@ -152,15 +163,18 @@ pub(crate) fn is_error_toast(text: &str) -> bool {
 }
 
 /// `message` with nothing secret or personal in it: an `Authorization`
-/// header's credentials, a bearer token (or one after "token"), the value
-/// of anything named as a secret (`token`, `…_token`, `password`,
-/// `secret`, `…key`, a session cookie) however it is written (`name=v`,
-/// `name: v`, `name = v`, JSON's `"name":"v"`), an attach refusal's file
-/// name, and the home folder of a path (`/Users/<name>`, `/home/<name>`,
-/// `C:\Users\<name>`, spaces and all).
+/// header's credentials, a bearer token (or one after "token", and any
+/// quoted value there), a URL's userinfo (`https://owner:pw@host`), the
+/// value of anything named as a secret (`token`, `…_token`, `password`,
+/// `secret`, `…key`, `x-blyg-owner`, a session cookie) however it is
+/// written (`name=v`, `name: v`, `name = v`, JSON's `"name":"v"`), and the
+/// home folder of a path: this computer's own, wherever it is, and any
+/// `/Users/<name>`, `/home/<name>` or `C:\Users\<name>` (spaces and all; on
+/// another volume too).
 pub(crate) fn redact(message: &str) -> String {
-    let hidden = secret_values(&schemes(&authorization(message)));
-    home_paths(&attach_names(&hidden))
+    let home = blyg_core::config::paths::home_var().map(|h| h.to_string_lossy().into_owned());
+    let hidden = secret_values(&schemes(&authorization(&userinfo(message))));
+    home_paths(&own_home(&hidden, home.as_deref()))
 }
 
 const HIDDEN: &str = "[hidden]";
@@ -248,6 +262,22 @@ fn schemes(s: &str) -> String {
             continue;
         }
         let j = skip_blank(s, search);
+        // A quoted value is a value, whatever it looks like.
+        if let Some(q) = s[j..].chars().next().filter(|c| "'\"‘“".contains(*c)) {
+            let start = j + q.len_utf8();
+            let close = match q {
+                '‘' => '’',
+                '“' => '”',
+                q => q,
+            };
+            if let Some(len) = s[start..].find(close).filter(|n| *n > 0) {
+                out.push_str(&s[from..start]);
+                out.push_str(HIDDEN);
+                from = start + len;
+                search = from;
+            }
+            continue;
+        }
         let end = token_end(s, j);
         if end > j && (word == "bearer" || looks_secret(&s[j..end])) {
             out.push_str(&s[from..j]);
@@ -266,7 +296,15 @@ fn schemes(s: &str) -> String {
 /// written) takes any name with "session" in it.
 fn secret_name(name: &str, loose: bool, eq: bool) -> bool {
     let n = name.to_ascii_lowercase();
-    ["token", "password", "passwd", "secret", "apikey"].contains(&n.as_str())
+    [
+        "token",
+        "password",
+        "passwd",
+        "secret",
+        "apikey",
+        "x-blyg-owner",
+    ]
+    .contains(&n.as_str())
         || ["token", "_key", "-key", "secret", "password", "passwd"]
             .iter()
             .any(|e| n.ends_with(e))
@@ -331,39 +369,58 @@ fn secret_values(s: &str) -> String {
     out
 }
 
-/// An attach refusal (`attach::refusal`, in the studio's words, which
-/// begin with the file's name) without the name: the sheet promises none
-/// of your text, and a file's name can be. Each refusal starts the message
-/// after " · ", or after the one before it.
-fn attach_names(s: &str) -> String {
-    const MARKS: [&str; 3] = [
-        " can't be attached (",
-        " is a QuickTime file",
-        " is HEVC (\"High Efficiency\")",
-    ];
-    const STARTS: [&str; 3] = [" · ", "MP4 first. ", "clips can. "];
-    const NAME: &str = "The file";
-    let mut out = s.to_string();
-    let mut from = 0;
-    while let Some(i) = MARKS
-        .iter()
-        .filter_map(|m| out[from..].find(m).map(|i| i + from))
-        .min()
-    {
-        let start = STARTS
-            .iter()
-            .filter_map(|st| out[..i].rfind(st).map(|p| p + st.len()))
-            .max()
-            .unwrap_or(0)
-            .max(from);
-        out.replace_range(start..i, NAME);
-        from = start + NAME.len() + 1;
+/// A URL's userinfo (`scheme://user:password@host`): everything between
+/// `://` and the host's `@` is hidden.
+fn userinfo(s: &str) -> String {
+    let (mut out, mut from, mut search) = (String::with_capacity(s.len()), 0, 0);
+    while let Some(i) = s[search..].find("://").map(|i| i + search) {
+        let start = i + 3;
+        let authority = s[start..]
+            .find(|c: char| c.is_whitespace() || "/?#\"'<>".contains(c))
+            .map_or(s.len(), |e| start + e);
+        search = authority.max(start);
+        if let Some(at) = s[start..authority].rfind('@').map(|a| start + a)
+            && at > start
+        {
+            out.push_str(&s[from..start]);
+            out.push_str(HIDDEN);
+            from = at;
+        }
     }
+    out.push_str(&s[from..]);
+    out
+}
+
+/// This computer's home folder (`home`), wherever it is in `s`, is `~`:
+/// its name can be anything, so it's matched whole rather than guessed,
+/// and only where it ends (`/Users/x` isn't the start of `/Users/xavier`).
+pub(crate) fn own_home(s: &str, home: Option<&str>) -> String {
+    let Some(h) = home
+        .map(|h| h.trim_end_matches(['/', '\\']))
+        .filter(|h| h.len() > 1)
+    else {
+        return s.to_string();
+    };
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find(h) {
+        let after = &rest[i + h.len()..];
+        let ends = after
+            .chars()
+            .next()
+            .is_none_or(|c| !(c.is_alphanumeric() || "_-.".contains(c)));
+        out.push_str(&rest[..i]);
+        out.push_str(if ends { "~" } else { h });
+        rest = after;
+    }
+    out.push_str(rest);
     out
 }
 
 /// The home folder of a path is `~`: its name ends at the next separator
-/// on the line (a name can have spaces), else at a space.
+/// on the line (a name can have spaces), else at the line's end, so no
+/// part of a name with a space in it is left. A home on another volume
+/// (`/Volumes/<disk>/Users/<name>`) is `~` too, disk and all.
 fn home_paths(s: &str) -> String {
     let mut out = s.to_string();
     for (root, sep) in [("/Users/", '/'), ("/home/", '/'), ("\\Users\\", '\\')] {
@@ -371,20 +428,25 @@ fn home_paths(s: &str) -> String {
             let name_at = i + root.len();
             let rest = &out[name_at..];
             let line = rest.find('\n').unwrap_or(rest.len());
-            let end = match rest[..line].find(sep) {
-                Some(e) => name_at + e,
-                None => name_at + rest.find(char::is_whitespace).unwrap_or(rest.len()),
-            };
+            let end = name_at + rest[..line].find(sep).unwrap_or(line);
             // A Windows path's drive goes with it: `C:\Users\someone` is `~`.
             let start = if sep == '\\' && i >= 2 && out.as_bytes()[i - 1] == b':' {
                 i - 2
             } else {
-                i
+                volume_start(&out[..i]).unwrap_or(i)
             };
             out.replace_range(start..end, "~");
         }
     }
     out
+}
+
+/// Where `/Volumes/<disk>` starts when `before` ends with one.
+fn volume_start(before: &str) -> Option<usize> {
+    const VOLUMES: &str = "/Volumes/";
+    let v = before.rfind(VOLUMES)?;
+    let disk = &before[v + VOLUMES.len()..];
+    (!disk.is_empty() && !disk.contains(['/', '\n'])).then_some(v)
 }
 
 /// One entry as text, for an issue.
@@ -395,7 +457,12 @@ fn describe(e: &Entry) -> String {
     } else {
         String::new()
     };
-    format!("{when}{first}\n{}\n{}", e.message, e.source.label())
+    let build = if e.build.is_empty() {
+        String::new()
+    } else {
+        format!(" · Burrow {}", e.build)
+    };
+    format!("{when}{first}\n{}\n{}{build}", e.message, e.source.label())
 }
 
 /// The whole log as text, for pasting into a bug report: Burrow's version

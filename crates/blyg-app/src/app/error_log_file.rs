@@ -11,8 +11,12 @@
 //!   [`redact`] as it was recorded, and is again as the file is read, so a
 //!   hand-edited file can't bring a secret into a copy.
 //! - **Clear** empties the file as well as the list.
-//! - A file that can't be read (damaged, or written by a Burrow that keeps
-//!   a different shape) is an empty log; the next write replaces it.
+//! - An entry that can't be read is skipped, and the rest are kept. A
+//!   file that can't be read at all (damaged, or written by a Burrow that
+//!   keeps a different shape) is set aside as `error-log.json.bad`, whole,
+//!   and the log starts empty.
+//! - The file is the owner's alone (0600 on unix), and a run on the sample
+//!   data keeps none in the real data folder ([`kept_in`]).
 //!
 //! Nothing here is sent anywhere.
 
@@ -23,6 +27,7 @@ use gpui_kit::{App, Global, Subscription, Task};
 use serde::{Deserialize, Serialize};
 
 use super::error_log::{ERROR_LOG_MAX, Entry, ErrorLog, Source, redact};
+use crate::dev_flags::DevFlags;
 
 /// The file's name in the data folder.
 pub(crate) const ERROR_LOG_FILE: &str = "error-log.json";
@@ -36,9 +41,16 @@ pub(crate) fn path(data_dir: &Path) -> PathBuf {
 }
 
 /// The file's shape: the entries, newest first.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize)]
 struct OnDisk {
     entries: Vec<Saved>,
+}
+
+/// The file as read: each entry on its own, so one that can't be read
+/// costs only itself.
+#[derive(Deserialize)]
+struct Read {
+    entries: Vec<serde_json::Value>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -49,6 +61,9 @@ struct Saved {
     count: u32,
     first_ms: i64,
     at_ms: i64,
+    /// The Burrow version that met it (absent before 0.39).
+    #[serde(default)]
+    build: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy)]
@@ -76,26 +91,57 @@ impl From<SavedSource> for Source {
     }
 }
 
+/// Where a run keeps its log: the data folder, but for a run on the
+/// sample data (`BLYGGER_FAKE`), which keeps none unless `BLYGGER_DATA_DIR`
+/// says where (so trying the sample data never writes the real log).
+pub(crate) fn kept_in(flags: &DevFlags, data_dir: &Path) -> Option<PathBuf> {
+    (!flags.fake.on || flags.data_dir_override).then(|| data_dir.to_path_buf())
+}
+
+/// What the file in a folder holds.
+enum OnFile {
+    /// No file.
+    Missing,
+    /// A file that isn't a log at all.
+    Unreadable,
+    /// The entries that could be read.
+    Entries(Vec<Entry>),
+}
+
+fn read_file(data_dir: &Path) -> OnFile {
+    let Ok(bytes) = std::fs::read(path(data_dir)) else {
+        return OnFile::Missing;
+    };
+    let Ok(file) = serde_json::from_slice::<Read>(&bytes) else {
+        return OnFile::Unreadable;
+    };
+    OnFile::Entries(
+        file.entries
+            .into_iter()
+            .filter_map(|v| serde_json::from_value::<Saved>(v).ok())
+            .map(|s| Entry {
+                source: s.source.into(),
+                message: redact(&s.message),
+                count: s.count.max(1),
+                first_ms: s.first_ms,
+                at_ms: s.at_ms,
+                build: s.build,
+            })
+            .filter(|e| !e.message.is_empty())
+            .take(ERROR_LOG_MAX)
+            .collect(),
+    )
+}
+
 /// The log the file in `data_dir` holds: empty when there's none or it
-/// can't be read. Each message is redacted again as it's read.
+/// can't be read, without the entries that can't. Each message is
+/// redacted again as it's read. (The app reads it in [`keep`].)
+#[cfg(test)]
 pub(crate) fn load(data_dir: &Path) -> ErrorLog {
-    let entries = std::fs::read(path(data_dir))
-        .ok()
-        .and_then(|b| serde_json::from_slice::<OnDisk>(&b).ok())
-        .map(|d| d.entries)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|s| Entry {
-            source: s.source.into(),
-            message: redact(&s.message),
-            count: s.count.max(1),
-            first_ms: s.first_ms,
-            at_ms: s.at_ms,
-        })
-        .filter(|e| !e.message.is_empty())
-        .take(ERROR_LOG_MAX)
-        .collect();
-    ErrorLog::from_entries(entries)
+    match read_file(data_dir) {
+        OnFile::Entries(entries) => ErrorLog::from_entries(entries),
+        OnFile::Missing | OnFile::Unreadable => ErrorLog::default(),
+    }
 }
 
 /// The text of the file for `log`.
@@ -111,6 +157,7 @@ fn text(log: &ErrorLog) -> String {
                 count: e.count,
                 first_ms: e.first_ms,
                 at_ms: e.at_ms,
+                build: e.build.clone(),
             })
             .collect(),
     };
@@ -130,7 +177,18 @@ impl Global for Kept {}
 /// Keep the app's error log in `data_dir`: read what the last run left,
 /// then write it there after each change settles, and when the app quits.
 pub(crate) fn keep(data_dir: PathBuf, cx: &mut App) {
-    let mut log = load(&data_dir);
+    let mut log = match read_file(&data_dir) {
+        OnFile::Entries(entries) => ErrorLog::from_entries(entries),
+        OnFile::Missing => ErrorLog::default(),
+        OnFile::Unreadable => {
+            // Set aside whole, never written over.
+            let aside = data_dir.join(format!("{ERROR_LOG_FILE}.bad"));
+            if let Err(e) = std::fs::rename(path(&data_dir), aside) {
+                eprintln!("blygger: couldn't set the unreadable error log aside: {e}");
+            }
+            ErrorLog::default()
+        }
+    };
     // Anything logged before now (this run's earliest errors) stays, newest
     // first, ahead of the last run's.
     if let Some(now) = cx.try_global::<ErrorLog>() {
@@ -178,9 +236,9 @@ fn write(cx: &mut App) {
     let body = cx.try_global::<ErrorLog>().map(text).unwrap_or_default();
     let kept = cx.global_mut::<Kept>();
     kept.pending = None;
-    kept.writes += 1;
-    if let Err(e) = write_file(&dir, &body) {
-        eprintln!("blygger: couldn't keep the error log: {e}");
+    match write_file(&dir, &body) {
+        Ok(()) => kept.writes += 1,
+        Err(e) => eprintln!("blygger: couldn't keep the error log: {e}"),
     }
 }
 
@@ -189,7 +247,14 @@ fn write(cx: &mut App) {
 fn write_file(dir: &Path, body: &str) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
     let tmp = dir.join(format!("{ERROR_LOG_FILE}.tmp"));
-    std::fs::write(&tmp, body)?;
+    let mut open = std::fs::OpenOptions::new();
+    open.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut open, 0o600);
+    std::io::Write::write_all(&mut open.open(&tmp)?, body.as_bytes())?;
+    // `mode` sets a new file's; one left by an older build is narrowed too.
+    #[cfg(unix)]
+    std::fs::set_permissions(&tmp, std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
     std::fs::rename(&tmp, path(dir))
 }
 

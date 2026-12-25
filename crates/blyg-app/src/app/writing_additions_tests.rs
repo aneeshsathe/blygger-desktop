@@ -441,6 +441,12 @@ fn an_attached_clip_goes_the_way_a_dropped_one_does(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn an_attached_file_it_cant_take_sends_nothing(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(cx);
+    // Clips on: what's inside is read only then (`clip-check.ts:90-102`).
+    fake.set_clip_settings(Some(blyg_core::video_clips::ClipSettings {
+        mb: Some(7),
+        max: Some(100),
+        ceiling: Some(49),
+    }));
     let dir = tempfile::tempdir().unwrap();
     let mov = dir.path().join("walk.mov");
     std::fs::write(&mov, mp4(4096)).unwrap();

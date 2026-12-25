@@ -119,14 +119,18 @@ fn a_custom_studio_theme_needs_a_custom_palette() {
 #[test]
 fn a_custom_studio_theme_without_a_palette_blocks_only_its_own_change() {
     let base: SiteConfig = serde_json::from_value(json!({
-        "title": "Old", "theme": "cream", "studioTheme": "custom", "customTheme": null,
+        "siteUrl": "https://blyg.example.com/old", "theme": "cream", "studioTheme": "custom", "customTheme": null,
     }))
     .unwrap();
     let mut retitled = base.clone();
-    retitled.title = "New".into();
-    assert_eq!(retitled.error_against(&base), None, "an unrelated save goes");
+    retitled.site_url = Some("https://blyg.example.com/new".into());
+    assert_eq!(
+        retitled.error_against(&base),
+        None,
+        "an unrelated save goes"
+    );
     let plain: SiteConfig = serde_json::from_value(json!({
-        "title": "Old", "theme": "cream", "studioTheme": "", "customTheme": null,
+        "theme": "cream", "studioTheme": "", "customTheme": null,
     }))
     .unwrap();
     let mut chosen = plain.clone();

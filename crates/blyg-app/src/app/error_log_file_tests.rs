@@ -185,9 +185,7 @@ fn the_file_is_in_the_data_folder() {
 fn one_bad_entry_costs_only_itself() {
     let dir = tempfile::tempdir().unwrap();
     let entry = |message: &str| {
-        format!(
-            r#"{{"source":"toast","message":"{message}","count":1,"firstMs":5,"atMs":5}}"#
-        )
+        format!(r#"{{"source":"toast","message":"{message}","count":1,"firstMs":5,"atMs":5}}"#)
     };
     let bad = r#"{"source":"toast","message":"Couldn't B","count":"many","firstMs":5,"atMs":5}"#;
     std::fs::write(
@@ -222,21 +220,23 @@ fn an_unreadable_file_is_set_aside_not_overwritten(cx: &mut TestAppContext) {
     );
 }
 
-/// The file is the owner's alone (0600).
-#[cfg(unix)]
+/// The file is the owner's alone (0600 on unix; Windows has no such mode
+/// and keeps the data folder's own access).
 #[gpui_kit::test]
 fn the_file_is_the_owners_alone(cx: &mut TestAppContext) {
-    use std::os::unix::fs::PermissionsExt as _;
     let dir = tempfile::tempdir().unwrap();
     let (view, _, cx) = setup(cx);
     cx.update(|_, cx| file::keep(dir.path().to_path_buf(), cx));
     view.update(cx, |v, cx| v.show_toast("Couldn't move it", None, cx));
     wait_out_the_pause(cx);
-    let mode = std::fs::metadata(dir.path().join(ERROR_LOG_FILE))
-        .unwrap()
-        .permissions()
-        .mode();
-    assert_eq!(mode & 0o777, 0o600, "{mode:o}");
+    let meta = std::fs::metadata(dir.path().join(ERROR_LOG_FILE)).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let mode = meta.permissions().mode();
+        assert_eq!(mode & 0o777, 0o600, "{mode:o}");
+    }
+    assert!(meta.is_file());
 }
 
 /// A write that fails isn't counted as one.

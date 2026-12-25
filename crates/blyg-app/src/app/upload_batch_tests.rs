@@ -14,8 +14,8 @@ use blyg_core::{Backend, LocalId};
 use gpui_kit::base::input::Undo;
 use gpui_kit::{Entity, Focusable as _, TestAppContext, VisualTestContext};
 
-use crate::app::edit::attach;
 use crate::app::MainView;
+use crate::app::edit::attach;
 use crate::app::trails_tests::setup;
 
 /// A draft in the sample blyg.
@@ -106,7 +106,10 @@ fn a_clip_too_big_changes_nothing_and_says_so_in_the_studios_words(cx: &mut Test
         ),
         "{sub}"
     );
-    assert!(sub.contains("Settings › Video clips › Largest clip"), "{sub}");
+    assert!(
+        sub.contains("Settings › Video clips › Largest clip"),
+        "{sub}"
+    );
     assert!(sticky, "a sentence this long stays until it's read");
 }
 
@@ -168,7 +171,10 @@ fn a_failed_upload_leaves_the_text_and_its_undo_as_they_were(cx: &mut TestAppCon
     });
     crate::test_wait::settle_drawn(cx);
     let undone = editor_text(&view, cx);
-    assert!(!undone.contains("uploading"), "no ghost placeholder: {undone:?}");
+    assert!(
+        !undone.contains("uploading"),
+        "no ghost placeholder: {undone:?}"
+    );
     assert_eq!(undone, opened, "Undo takes back the writer's own edit");
 }
 
@@ -185,7 +191,9 @@ fn refusals_are_said_after_the_uploads_and_stay(cx: &mut TestAppContext) {
     std::fs::write(&big, mp4(5 * 512 * 1024)).unwrap();
     let id = LocalId(DRAFT.into());
     open(&view, &id, cx);
-    view.update_in(cx, |v, window, cx| v.attach_paths(vec![png, big], window, cx));
+    view.update_in(cx, |v, window, cx| {
+        v.attach_paths(vec![png, big], window, cx)
+    });
     crate::test_wait::until(cx, "the image to land", |_| {
         let b = body(&fake, &id);
         b.contains("/media/") && !b.contains("uploading")
@@ -210,7 +218,9 @@ fn an_unreadable_mov_is_said_with_the_other_refusals(cx: &mut TestAppContext) {
     std::fs::write(&pdf, b"%PDF").unwrap();
     let id = LocalId(DRAFT.into());
     open(&view, &id, cx);
-    view.update_in(cx, |v, window, cx| v.attach_paths(vec![broken, pdf], window, cx));
+    view.update_in(cx, |v, window, cx| {
+        v.attach_paths(vec![broken, pdf], window, cx)
+    });
     crate::test_wait::until(cx, "the refusals", |cx| {
         toast(&view, cx).0 == "Can't attach that"
     });
@@ -235,7 +245,9 @@ fn files_go_up_in_the_order_they_were_dropped(cx: &mut TestAppContext) {
     std::fs::write(&clip, mp4(4096)).unwrap();
     let id = LocalId(DRAFT.into());
     open(&view, &id, cx);
-    view.update_in(cx, |v, window, cx| v.upload_paths(vec![png, clip], window, cx));
+    view.update_in(cx, |v, window, cx| {
+        v.upload_paths(vec![png, clip], window, cx)
+    });
     crate::test_wait::until(cx, "both to land", |_| {
         let b = body(&fake, &id);
         b.matches("/media/").count() == 2 && !b.contains("uploading")

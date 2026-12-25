@@ -169,6 +169,10 @@ impl MainView {
 
     /// Take the last command back (`back`), or do the last one undone again.
     fn undo_last(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
+        // An undo sent to the editor alone (`upload_plan::settle_placeholder`).
+        if cx.has_global::<super::upload::upload_plan::EditorUndoOnly>() {
+            return;
+        }
         let before = names(cx);
         let s = cx.default_global::<UndoStack>();
         let Some(entry) = (if back { s.done.pop() } else { s.undone.pop() }) else {

@@ -350,7 +350,7 @@ fn an_attach_refusal_keeps_the_files_name_but_not_its_folder() {
             .unwrap(),
         super::attach::quicktime_refusal(std::path::Path::new("/tmp/Lin at the lake.mov"), &hevc())
             .unwrap(),
-        "Couldn't read /Users/Zq Doe/Movies/IMG_0004.MOV: Permission denied".to_string(),
+        "Couldn't read /Users/x Doe/Movies/IMG_0004.MOV: Permission denied".to_string(),
     ]
     .join(" ");
     let mut log = ErrorLog::default();
@@ -369,7 +369,7 @@ fn an_attach_refusal_keeps_the_files_name_but_not_its_folder() {
         kept.contains("Couldn't read ~/Movies/IMG_0004.MOV"),
         "{kept}"
     );
-    assert!(!kept.contains("Zq Doe"), "{kept}");
+    assert!(!kept.contains("x Doe"), "{kept}");
 }
 
 /// 0.39 user test: the shapes the 0.38 list missed. (message, kept.)
@@ -385,15 +385,21 @@ const MORE_REDACTED: &[(&str, &str)] = &[
     ),
     // A quoted value after "token", whatever it looks like.
     ("invalid token 'tk_live_ABC'", "invalid token '[hidden]'"),
-    (r#"invalid token "tk_live_ABC""#, r#"invalid token "[hidden]""#),
+    (
+        r#"invalid token "tk_live_ABC""#,
+        r#"invalid token "[hidden]""#,
+    ),
     // The owner header the reference Worker reads.
     ("x-blyg-owner: 9f86d081884c7d65", "x-blyg-owner: [hidden]"),
-    (r#"{"x-blyg-owner":"9f86d08"}"#, r#"{"x-blyg-owner":"[hidden]"}"#),
+    (
+        r#"{"x-blyg-owner":"9f86d08"}"#,
+        r#"{"x-blyg-owner":"[hidden]"}"#,
+    ),
     // A home folder at the end of the message, spaces and all.
-    ("can't open /Users/Zq Doe", "can't open ~"),
+    ("can't open /Users/x Doe", "can't open ~"),
     // A home folder on another volume reads as one.
     (
-        "can't open /Volumes/Backup Disk/Users/Zq/Movies/a.mov",
+        "can't open /Volumes/Backup Disk/Users/x/Movies/a.mov",
         "can't open ~/Movies/a.mov",
     ),
 ];
@@ -414,6 +420,16 @@ fn the_real_home_folder_is_hidden_outright() {
     let home = home.to_string_lossy().into_owned();
     let kept = redact(&format!("can't open {home}/Movies/a.mov and {home}"));
     assert_eq!(kept, "can't open ~/Movies/a.mov and ~");
+}
+
+/// The real home folder is matched where it ends: another folder whose
+/// name starts the same is left to the general rule.
+#[test]
+fn the_real_home_folder_is_matched_whole() {
+    assert_eq!(
+        super::error_log::own_home("a /srv/x/b, /srv/xavier/c and /srv/x", Some("/srv/x")),
+        "a ~/b, /srv/xavier/c and ~"
+    );
 }
 
 /// Each entry carries the build that met it (the studio's `build`,

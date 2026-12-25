@@ -544,8 +544,28 @@ impl SiteConfig {
     }
 
     /// Why this can't be saved as it stands (checked before it's sent, as
-    /// Studio checks it), or `None`.
+    /// Studio checks it), or `None`. Every check, as if all of it were
+    /// being sent; a save checks against what it changes
+    /// ([`error_against`](Self::error_against)).
     pub fn error(&self) -> Option<String> {
+        self.error_changing(true)
+    }
+
+    /// Why this can't be saved over `base` (as last read): as [`error`](Self::error),
+    /// but a custom studio theme with no palette is refused only when the
+    /// save changes the studio theme, the public theme or a palette, as
+    /// the studio's own check is (`src/api.ts:1185-1200`, other repo:
+    /// blygger-studio). A blyg left that way still saves a new title.
+    pub fn error_against(&self, base: &SiteConfig) -> Option<String> {
+        let themes = self.studio_theme != base.studio_theme
+            || self.theme != base.theme
+            || self.custom_theme != base.custom_theme
+            || self.custom_theme_dark != base.custom_theme_dark;
+        self.error_changing(themes)
+    }
+
+    /// The checks; `themes`: the save touches the theme settings.
+    fn error_changing(&self, themes: bool) -> Option<String> {
         if let Some(p) = self.posts_path.as_deref()
             && let Some(e) = posts_path_error(p)
         {
@@ -569,7 +589,7 @@ impl SiteConfig {
         }
         // The studio's own refusal (`src/api.ts:1200`, other repo:
         // blygger-studio), said before the write.
-        if self.studio_theme.as_deref() == Some(CUSTOM_THEME_ID) && light.is_none() {
+        if themes && self.studio_theme.as_deref() == Some(CUSTOM_THEME_ID) && light.is_none() {
             return Some("The studio theme is custom, but there is no custom theme yet".into());
         }
         if let Some(e) = pair_error(light.as_ref(), dark.as_ref()) {

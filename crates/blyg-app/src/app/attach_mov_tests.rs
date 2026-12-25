@@ -91,9 +91,7 @@ fn a_mov_is_judged_by_its_bytes_not_refused_by_its_name() {
     );
     assert_eq!(
         attach::quicktime_refusal(Path::new("/tmp/odd.mov"), b"not boxes").as_deref(),
-        Some(
-            "odd.mov is a QuickTime file whose video Burrow can't read. Convert it to MP4 first."
-        )
+        Some("odd.mov is a QuickTime file whose video Burrow can't read. Convert it to MP4 first.")
     );
 }
 

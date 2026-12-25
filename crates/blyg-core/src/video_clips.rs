@@ -187,6 +187,29 @@ pub fn fits(len: usize, poster_len: usize, s: &ClipSettings) -> Result<(), Refus
     Ok(())
 }
 
+/// `bytes` in MB to one place, as the studio says a size (`megabytes`,
+/// `clip-check.ts:29`): `9.2`, `7` (no `.0`).
+pub fn megabytes(bytes: u64) -> String {
+    let s = format!("{:.1}", bytes as f64 / MB as f64);
+    s.strip_suffix(".0").map(str::to_string).unwrap_or(s)
+}
+
+/// The studio's sentence for a clip named `name` of `len` bytes over a
+/// limit of `mb` MB (`clip-check.ts:92`).
+pub fn too_big(name: &str, len: u64, mb: u32) -> String {
+    format!(
+        "{name} is {} MB; clips may be at most {mb} MB. Trim it, or put it on a video service \
+         like YouTube and link to it.",
+        megabytes(len)
+    )
+}
+
+/// The studio's sentence for a clip named `name` when clips are turned off
+/// (`clip-check.ts:90`).
+pub fn turned_off(name: &str) -> String {
+    format!("{name} can't be attached: video clips are turned off in Settings.")
+}
+
 // ---------------------------------------------------------------- QuickTime
 
 /// The sample-entry code of the first video track in an ISO BMFF file
@@ -263,7 +286,7 @@ pub enum QuickTime {
     Mp4,
     /// HEVC (`hvc1`, `hev1`): plays in Safari only.
     Hevc,
-    /// A codec the studio can't read (named when the file names it).
+    /// A codec the reader can't read (named when the file names it).
     Unreadable(Option<String>),
 }
 
@@ -281,6 +304,14 @@ impl QuickTime {
     /// Why the file named `name` can't go up, in the studio's words, or
     /// `None` when it can.
     pub fn refusal(&self, name: &str) -> Option<String> {
+        self.refusal_by(name, "the studio")
+    }
+
+    /// [`refusal`](Self::refusal) said by `who` ("Burrow" on the desktop,
+    /// which is the one reading the file there). An iPhone's Dolby Vision
+    /// HDR (`dvh1`, `dvhe`) or ProRes (`apch`) video names the Camera
+    /// settings that record H.264 instead.
+    pub fn refusal_by(&self, name: &str, who: &str) -> Option<String> {
         match self {
             QuickTime::Mp4 => None,
             QuickTime::Hevc => Some(format!(
@@ -288,11 +319,23 @@ impl QuickTime {
                  can't play. Record with Camera → Formats → Most Compatible, or convert it to \
                  MP4 first."
             )),
-            QuickTime::Unreadable(code) => Some(format!(
-                "{name} is a QuickTime file whose video the studio can't read{}. Convert it to \
-                 MP4 first.",
-                code.as_ref().map(|c| format!(" ({c})")).unwrap_or_default()
-            )),
+            QuickTime::Unreadable(code) => {
+                let named = code.as_ref().map(|c| format!(" ({c})")).unwrap_or_default();
+                let iphone = matches!(code.as_deref(), Some("dvh1" | "dvhe" | "apch"));
+                Some(if iphone {
+                    format!(
+                        "{name} is a QuickTime file whose video {who} can't read{named}. On an \
+                         iPhone, set Settings › Camera › Formats › Most Compatible, with HDR \
+                         Video off and ProRes off, and record it again; or convert it to MP4 \
+                         first."
+                    )
+                } else {
+                    format!(
+                        "{name} is a QuickTime file whose video {who} can't read{named}. Convert \
+                         it to MP4 first."
+                    )
+                })
+            }
         }
     }
 }

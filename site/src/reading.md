@@ -903,9 +903,11 @@ settings page does (each section shows when your blyg's studio offers it):
   **Custom** is Studio's theme editor: eight colours, a name, and an
   optional dark companion for readers in dark mode, with a warning when
   text would be hard to read. The **studio theme** is the web studio's own
-  palette, its reader included: **Same as public** (the default) wears the
-  public theme, or pick Auto, a preset or your custom one; it changes
-  neither your public pages nor Burrow. The **typeface** is one of eight
+  palette, its reader included (in a browser): **Same as public** (the
+  default) wears the public theme, or pick Auto, a preset or your custom
+  one. For colours of your own, make a custom palette under the public
+  theme (**Custom**) and choose it here. It changes neither your public
+  pages nor Burrow. The **typeface** is one of eight
   that are already on your readers' devices. (Burrow's own look is in
   Settings, not here.)
 - **Home page:** newest first or pace-layered, a **front page** (one of your
