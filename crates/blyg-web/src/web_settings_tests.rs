@@ -172,7 +172,7 @@ fn settings() -> Value {
             { "id": "feed-example/pinned-first", "title": "Pinned first", "description": "Pinned posts on top." }
         ],
         "theme": "auto", "customTheme": null, "customThemeDark": null, "customThemeName": "",
-        "studioTheme": "", "font": "book",
+        "font": "book",
         "linksPosition": "left", "linksThreads": [], "linksExternal": [],
     });
     let more2 = json!({
