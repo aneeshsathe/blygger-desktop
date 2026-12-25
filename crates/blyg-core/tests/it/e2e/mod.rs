@@ -32,6 +32,7 @@ mod links;
 mod maths;
 mod private_items; // --- private items ---
 mod reading_order; // studio 0.78's Reading order, both orders
+mod setup_settings; // Set Up Your Blyg… and Mode: PATCH /api/settings (studio 0.83)
 mod sign_in_path;
 mod studio069;
 mod studio071;
