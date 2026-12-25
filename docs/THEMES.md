@@ -235,10 +235,15 @@ radius of its own. The plain look's figures (`radius` 8) are in brackets.
 | bars and ticks | `radius` × 2/8 | 2 |
 | toolbar groups, and a title-bar button alone | a capsule when `radius` is 6 or more, else `radius`, no rounder than the window's corner less 8 | capsule |
 | toolbar items on a group | the group's corner less 4 | capsule |
+| pill buttons (the tour's, a version's arrows) | a capsule when `radius` is 6 or more, else `radius` | capsule |
 | sheets, the palette, cards | `sheet.radius` | 12 |
 | the capture panel | `sheet.radius`; on macOS at least 18 | 18 (macOS), 12 |
 | toasts / tooltips | `toast.radius` / the same, at most 6 | 8 / 6 |
-| chips / key caps | `chip.radius` / the same, at most 5 | pill / 5 |
+| chips, badges and toggle chips / key caps | `chip.radius` / the same, at most 5 | pill / 5 |
+
+Only dots and avatars are round whatever the theme; a control, badge or chip
+takes its corner from the table above, so a square theme's are square
+(`crates/blyg-app/src/capsule_tests.rs` keeps the list of dots and avatars).
 
 A corner nested close inside another is concentric with it: the parent's
 radius less the inset, never below 0 (HIG plan 03, L-A). A title-bar

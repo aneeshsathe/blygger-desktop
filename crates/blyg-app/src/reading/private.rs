@@ -452,7 +452,7 @@ impl MainView {
                 .flex_none()
                 .whitespace_nowrap()
                 .px(px(6.))
-                .capsule()
+                .corner(self.theme.radii().chip)
                 .ui_text(TextSize::CaptionLarge)
                 .text_color(fg)
                 .bg(bg)

@@ -269,7 +269,7 @@ impl MainView {
                 div().flex_none().w(len(78.)).child(
                     div()
                         .px(px(6.))
-                        .capsule()
+                        .corner(self.theme.radii().chip)
                         .border_1()
                         .border_color(colour)
                         .text_color(colour)

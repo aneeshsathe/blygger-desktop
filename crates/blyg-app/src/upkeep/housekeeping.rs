@@ -666,7 +666,7 @@ impl MainView {
                                     .font_weight(FontWeight::MEDIUM)
                                     .child(title.clone()),
                             )
-                            .child(editorial_chip(p, judged)),
+                            .child(editorial_chip(p, self.theme.radii().chip, judged)),
                     )
                     .children(diff)
                     .child(
@@ -730,13 +730,13 @@ impl MainView {
                 .children(
                     classes
                         .into_iter()
-                        .map(|c| editorial_chip(*p, c.to_string())),
+                        .map(|c| editorial_chip(*p, self.theme.radii().chip, c.to_string())),
                 )
                 .when(marked, |d| {
                     d.child(
                         div()
                             .px(px(6.))
-                            .capsule()
+                            .corner(self.theme.radii().chip)
                             .ui_text(TextSize::CaptionLarge)
                             .text_color(p.muted)
                             .border_1()
@@ -969,10 +969,14 @@ pub(crate) fn heading(p: crate::theme::Palette, title: &'static str) -> Div {
 }
 
 /// A chip in the warn colour: editorial work, never a failure.
-pub(crate) fn editorial_chip(p: crate::theme::Palette, label: String) -> Div {
+pub(crate) fn editorial_chip(
+    p: crate::theme::Palette,
+    chip: crate::theme::Radius,
+    label: String,
+) -> Div {
     div()
         .px(px(6.))
-        .capsule()
+        .corner(chip)
         .ui_text(TextSize::CaptionLarge)
         .text_color(p.warn_text())
         .border_1()

@@ -733,7 +733,7 @@ impl MainView {
         let chip = div()
             .when(large, |d| d.max_w_full())
             .px(px(6.))
-            .capsule()
+            .corner(self.theme.radii().chip)
             .border_1()
             .border_color(rule)
             .text_color(rule)

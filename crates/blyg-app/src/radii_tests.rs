@@ -137,6 +137,7 @@ fn the_plain_look_keeps_its_corners() {
         assert_eq!(pt(got), v, "{what}");
     }
     assert_eq!(r.bar_group, Radius::Capsule, "a round theme's bar buttons");
+    assert_eq!(r.pill, Radius::Capsule, "a round theme's pill buttons");
 }
 
 /// A square theme stays square: portolan's `radius` is 0, so every corner
@@ -154,6 +155,7 @@ fn square_themes_stay_square() {
         ("small", r.small),
         ("mark", r.mark),
         ("bar_group", r.bar_group),
+        ("pill", r.pill),
         ("menu_row", r.menu_row),
         ("palette_row", r.palette_row),
     ] {

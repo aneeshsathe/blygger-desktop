@@ -264,7 +264,7 @@ impl MainView {
                                 d.child(
                                     div()
                                         .px(px(6.))
-                                        .capsule()
+                                        .corner(self.theme.radii().chip)
                                         .ui_text(TextSize::CaptionLarge)
                                         .bg(p.notice_bg)
                                         .text_color(p.notice)

@@ -848,9 +848,11 @@ impl MainView {
             // --- lineage --- which kinds of relation, and how many.
             .children(self.render_lineage_glyph(r, cx))
             .when(edited, |d| {
-                d.child(badge(p, format!("edited · v{}", r.version)))
+                d.child(badge(p, self.theme.radii().chip, format!("edited · v{}", r.version)))
             })
-            .when(tombstone, |d| d.child(badge(p, "withdrawn".into())))
+            .when(tombstone, |d| {
+                d.child(badge(p, self.theme.radii().chip, "withdrawn".into()))
+            })
             // --- private items --- only you can see this one.
             .children(self.render_private_badge(&key))
             .children(self.slots_byline(r, cx)); // --- reading slots ---
@@ -1195,7 +1197,7 @@ impl MainView {
                 .tooltip(move |_, cx| cx.new(|_| super::Tip(name.into())).into())
                 .px(px(6.))
                 .py(px(1.))
-                .capsule()
+                .corner(self.theme.radii().chip)
                 .border_1()
                 .cursor_pointer()
                 .border_color(if on { p.accent } else { p.line })
@@ -2001,11 +2003,11 @@ pub(crate) fn overlay_highlights(
     out
 }
 
-fn badge(p: crate::theme::Palette, s: String) -> Div {
+fn badge(p: crate::theme::Palette, chip: crate::theme::Radius, s: String) -> Div {
     let (fg, bg) = p.quiet_badge();
     div()
         .px(px(6.))
-        .capsule()
+        .corner(chip)
         .ui_text(TextSize::CaptionLarge)
         .text_color(fg)
         .bg(bg)

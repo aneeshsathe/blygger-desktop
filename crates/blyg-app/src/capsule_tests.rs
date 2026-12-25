@@ -1,7 +1,7 @@
 //! A capsule is for what is round by nature (HIG plan 03:L-A, the 0.37
 //! user test): a dot, an avatar. A control, a badge or a chip takes its
-//! corner from the theme (`theme.radii().chip`, `button`), which is a
-//! capsule in the round themes and square in the square ones; a bare
+//! corner from the theme (`theme.radii().chip`, `pill`, `button`), which
+//! is a capsule in the round themes and square in the square ones; a bare
 //! `.capsule()` stays a pill under Portolan, whose `radius` is 0. The
 //! sites that may draw one are a reviewed list,
 //! `fixtures/capsule-sites.txt`, keyed `<file> <fn> | <count>`.
@@ -34,8 +34,8 @@ fn only_dots_and_avatars_are_always_capsules() {
     }
     .assert(
         &findings(&scan_crate(capsules)),
-        "A control, badge or chip takes `.corner(theme.radii().chip)` (or `button`), which \
-         is a capsule only in a round theme. `.capsule()` is for a dot or an avatar: only \
+        "A control, badge or chip takes `.corner(theme.radii().chip)` (or `pill`, `button`), \
+         which is a capsule only in a round theme. `.capsule()` is for a dot or an avatar: only \
          those go on this list, in review.",
     );
 }

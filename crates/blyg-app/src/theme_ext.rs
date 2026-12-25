@@ -494,7 +494,11 @@ pub fn sheet<E: Styled>(e: E, t: &Theme) -> E {
 /// --- ux 0.29 --- "↓ more below" over the foot of a sheet that scrolls
 /// (`scroll` tracks it), while there is more under the fold: nothing else
 /// said a cut list went on. Its holder is `relative`.
-pub fn more_below(scroll: &gpui_kit::ScrollHandle, p: &Palette) -> Option<gpui_kit::AnyElement> {
+pub fn more_below(
+    scroll: &gpui_kit::ScrollHandle,
+    p: &Palette,
+    chip: Radius,
+) -> Option<gpui_kit::AnyElement> {
     use gpui_kit::{InteractiveElement, IntoElement, ParentElement, div};
     let left = scroll.max_offset().y + scroll.offset().y;
     (left > px(4.)).then(|| {
@@ -510,7 +514,7 @@ pub fn more_below(scroll: &gpui_kit::ScrollHandle, p: &Palette) -> Option<gpui_k
                 div()
                     .px(px(8.))
                     .py(px(2.))
-                    .capsule()
+                    .corner(chip)
                     .bg(p.bg)
                     .border_1()
                     .border_color(p.line)

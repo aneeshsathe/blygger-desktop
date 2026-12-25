@@ -1586,6 +1586,10 @@ pub struct Radii {
     /// fortress's 2), no rounder than concentric with the window's corner
     /// at [`BAR_BUTTON_INSET`].
     pub bar_group: Radius,
+    /// A pill-shaped push button outside the toolbar (the tour's, a
+    /// version's arrows): a capsule in a theme whose `radius` is 6 or more,
+    /// the theme's own `radius` in a square one, as [`Radii::bar_group`].
+    pub pill: Radius,
     /// An item on a toolbar group's ground: concentric with the group at
     /// [`BAR_GROUP_PAD`] (a capsule in a capsule).
     pub bar_item: Radius,
@@ -1623,10 +1627,10 @@ impl Radii {
         let sheet = pt(sheet_r);
         let capture_panel = pt(capture_panel_radius(sheet_r, mac));
         let popover = pt(r.min(10.));
-        let bar_group = if r >= 6. {
-            Radius::Capsule
-        } else {
-            pt(r).at_most(window.inside(BAR_BUTTON_INSET))
+        let pill = if r >= 6. { Radius::Capsule } else { pt(r) };
+        let bar_group = match pill {
+            Radius::Capsule => Radius::Capsule,
+            square => square.at_most(window.inside(BAR_BUTTON_INSET)),
         };
         Radii {
             window,
@@ -1645,6 +1649,7 @@ impl Radii {
             small: scaled(4.),
             mark: scaled(2.),
             bar_group,
+            pill,
             bar_item: bar_group.inside(BAR_GROUP_PAD),
             menu_row: popover.inside(MENU_PAD),
             palette_row: sheet.inside(PALETTE_PAD),

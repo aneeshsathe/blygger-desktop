@@ -2071,7 +2071,7 @@ impl MainView {
                         )
                         // --- ux 0.29 --- the list under the fold said
                         // nothing (Settings › AI's last provider was cut).
-                        .children(crate::theme_ext::more_below(&self.ai.scroll, &p)),
+                        .children(crate::theme_ext::more_below(&self.ai.scroll, &p, self.theme.radii().chip)),
                 )
                 .into_any_element(),
         )

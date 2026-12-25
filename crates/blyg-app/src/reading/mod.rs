@@ -1179,7 +1179,7 @@ impl MainView {
             .debug_selector(move || format!("view-tab-{}", v.label()))
             .px(px(9.))
             .py(px(2.))
-            .capsule()
+            .corner(self.theme.radii().bar_item)
             .cursor_pointer()
             .flex()
             .items_center()
