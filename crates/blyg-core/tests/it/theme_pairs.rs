@@ -15,9 +15,9 @@ fn a_light_theme_follows_a_dark_system_into_its_pair() {
         ("kumiko", "fortress"),
         ("shola", "shola-night"),
         ("konkan", "konkan-night"),
-        ("aizome", "konkan-night"),
-        ("portolan", "konkan-night"),
-        ("saltspace", "konkan-night"),
+        ("aizome", "fortress"),
+        ("portolan", "fortress"),
+        ("saltspace", "fortress"),
     ] {
         assert_eq!(r.pick(light, None, true).id, dark, "{light} in dark mode");
         assert_eq!(
@@ -26,6 +26,34 @@ fn a_light_theme_follows_a_dark_system_into_its_pair() {
             "{light} in light mode"
         );
         assert_eq!(r.pair(light), Some(dark), "{light}'s pair");
+    }
+}
+
+/// A corner of at most this many points reads as square.
+const SQUARE_PT: f32 = 3.;
+
+/// A theme's pair is no rounder than the theme (beyond what still reads
+/// as square), so a square theme's night is square too: Portolan,
+/// Saltspace and Aizome once followed the system into Konkan at night,
+/// whose corners are Konkan's 10.
+#[test]
+fn a_themes_pair_is_no_rounder_than_the_theme() {
+    let r = Registry::builtin();
+    for (id, _) in BUILTIN {
+        let Some(pair) = r.pair(id) else { continue };
+        let (t, n) = (r.resolve(id).unwrap(), r.resolve(pair).unwrap());
+        assert!(
+            n.radius <= t.radius.max(SQUARE_PT),
+            "{id} (radius {}) pairs with {pair} (radius {})",
+            t.radius,
+            n.radius
+        );
+        if t.radius <= SQUARE_PT {
+            assert!(
+                n.chip_radius <= t.chip_radius.max(SQUARE_PT),
+                "{id}'s chips are square and {pair}'s aren't"
+            );
+        }
     }
 }
 

@@ -28,7 +28,7 @@ fn a_light_theme_turns_dark_with_the_system() {
     p.theme = "shola".into();
     assert_eq!(pick(&p, WindowAppearance::Dark), "shola-night");
     p.theme = "aizome".into();
-    assert_eq!(pick(&p, WindowAppearance::Dark), "konkan-night");
+    assert_eq!(pick(&p, WindowAppearance::Dark), "fortress");
 }
 
 #[test]
