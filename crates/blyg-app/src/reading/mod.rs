@@ -34,6 +34,8 @@ pub(crate) mod agentic;
 mod agentic_driver_tests; // --- agentic driver ---
 #[cfg(test)]
 mod agentic_tests;
+#[cfg(test)]
+mod agentic_thread_tests;
 pub(crate) mod agentic_writer; // --- agentic writer --- Burrow's AI writes the edition
 #[cfg(test)]
 mod agentic_writer_tests;
