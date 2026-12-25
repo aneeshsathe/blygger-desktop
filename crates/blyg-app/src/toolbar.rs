@@ -18,7 +18,8 @@
 //! ([`PROMINENT`], `theme_ext::prominent`). Each group lies on a ground of
 //! its own (`theme_ext::bar_group`), its items 28 pt high; the row itself
 //! has none. The centred window title shows only when the row leaves it
-//! room; when even the labels don't fit, the row drops to icons, and the
+//! room, and the row drops its labels to keep it; when even the labels
+//! don't fit, the row drops to icons, and the
 //! icons it has no room for go into "»" (`title_menu`), at the end of the
 //! last group shown, from the end but for Publish, which folds last
 //! ([`split_shown`]); last, the view switcher folds into one button.
@@ -493,18 +494,22 @@ fn title_left(window: f32, title: f32) -> f32 {
 /// Widths in px: the window, the row from the window's left edge with
 /// labels and without, the view switcher on the right (with its margin),
 /// and the title in the middle, which shows when it is clear of both.
+///
+/// The title (and the blyg switcher, drawn with it) outranks the labels:
+/// icons with the title beat labels without it, so the title, once shown,
+/// stays as the window widens.
 pub fn fit(window: f32, labels: f32, icons: f32, switcher: f32, title: f32) -> Fit {
     let title_left = title_left(window, title);
     let title_fits = title_left >= switcher;
     let room = window - switcher - 12.;
     if labels <= title_left && title_fits {
         Fit::Labels { title: true }
+    } else if icons <= title_left && title_fits {
+        Fit::Icons { title: true }
     } else if labels <= room {
         Fit::Labels { title: false }
     } else {
-        Fit::Icons {
-            title: icons <= title_left && title_fits,
-        }
+        Fit::Icons { title: false }
     }
 }
 
