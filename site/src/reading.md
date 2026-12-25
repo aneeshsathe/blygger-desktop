@@ -882,7 +882,9 @@ it for the whole blyg, on blygs that report it. On the Responses screen, each
 post has one control, **On the post's page: Show · Hide · Site default**:
 Site default (the default) follows the site setting and says what it does,
 and Show or Hide is the post's own choice. Site settings also hold the site's title, author, bio and
-links, the time zone for dates on your pages, and **Accept mentions**, on
+links, the time zone for dates on your pages, **Accept mentions**, where you
+type to search in the `[[` picker (**Writing**), and the blyg's **Mode**
+(Publish mode or [Notebook mode](writing.md#notebook-mode-private-posts)), on
 blygs that report them.
 
 ![Responses](screenshots/mentions.png)

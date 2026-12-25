@@ -49,6 +49,8 @@ fn setup(cx: &mut TestAppContext) -> (Entity<MainView>, Arc<FakeBackend>, &mut V
 }
 
 fn open_sheet(view: &Entity<MainView>, cx: &mut VisualTestContext) {
+    // Tall enough that the sheet's last rows are in view, not scrolled off.
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1400.), gpui_kit::px(1600.)));
     cx.dispatch_action(super::SiteSettings);
     settle(cx);
     assert!(view.read_with(cx, |v, _| matches!(

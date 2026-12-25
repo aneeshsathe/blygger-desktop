@@ -212,8 +212,10 @@ publishes the edits as v4, ⌥⌘Z discards them. The published and pinned marks
 say what they mean on hover too.
 ### Notebook mode: private posts
 
-A blyg can publish **privately by default**: its owner turns that on in the
-blyg's studio, and Burrow follows it. Burrow reads the setting before you
+A blyg can publish **privately by default**: that's its **Mode**, set in
+**Blyg › Site Settings…** (or the blyg's studio). **Publish mode** is public
+by default, a blog; **Notebook mode** is private by default, a notebook:
+versions are yours until you choose to make one public. Burrow follows it. Burrow reads the setting before you
 press anything, so the Publish button says what will happen:
 
 - **Add version** on a blyg in Notebook mode. The sheet reads "Add a private
@@ -607,8 +609,9 @@ opens a picker of the posts you hold, and ⏎ inserts the line with a note,
 searches every word of your published posts and the blyg posts you read, on
 your Mac, and filters by source (all, mine, imported) and blyg, newest or
 oldest first. Where you type the search is the blyg's **picker typing**
-setting: after the brackets in the editor (the default on a Mac), or in the
-picker's own box. A reference you've already written is edited, not
+setting, in **Blyg › Site Settings…**: **Automatic** or **The editor**
+types after the brackets in the editor (on a Mac, Automatic is the editor),
+and **The picker** types in the picker's own box. A reference you've already written is edited, not
 picked: retyping a bracket of a finished `![[id]]` or `[[id | label]]`
 opens nothing, and the picker closes once you type a label's `|`. Quotes
 only go in threads: in a fragment, Burrow says so and leaves the text alone.
