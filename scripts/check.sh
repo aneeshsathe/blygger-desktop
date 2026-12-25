@@ -4,7 +4,7 @@
 #
 #   scripts/check.sh --fix        the gate before a commit: format the code,
 #                                 then fmt, extensions, ci-skip, clippy,
-#                                 test and wording, and web-oracles when
+#                                 clippy-release, test and wording, and web-oracles when
 #                                 node and npm are installed (what CI's PR
 #                                 jobs run, bar docs and deny)
 #   scripts/check.sh              the same, failing on unformatted code
@@ -14,6 +14,15 @@
 # Steps:
 #   fmt         cargo fmt --check (with --fix, formats first)
 #   clippy      clippy on every crate and target, warnings are errors
+#   clippy-release
+#               the same in the release profile, which is how the timing
+#               step builds the tests: debug_assertions is off there, so a
+#               test helper only cfg(debug_assertions) tests use is dead
+#               code, a warning nobody saw in the non-blocking timing job
+#               (0.36.0 shipped eleven, and #173 broke that build unseen).
+#               A check, not a build: no code is generated, so it costs a
+#               fraction of the timing job's release build. CI runs it on
+#               every pull request, in its own job.
 #   test        the workspace's tests
 #   wording     the blyg-app tests Windows never runs, with UI text spelled as
 #               Windows shows it (Ctrl+B, not ⌘B), so a test expecting Mac
@@ -81,13 +90,13 @@ for arg in "$@"; do
   case "$arg" in
     --fix) fix=1 ;;
     -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
-    all) steps+=(fmt extensions ci-skip clippy test wording web-oracles docs deny) ;;
-    fmt|clippy|test|wording|extensions|ci-skip|web-oracles|docs|deny|deny-policy|deny-advisories|timing) steps+=("$arg") ;;
+    all) steps+=(fmt extensions ci-skip clippy clippy-release test wording web-oracles docs deny) ;;
+    fmt|clippy|clippy-release|test|wording|extensions|ci-skip|web-oracles|docs|deny|deny-policy|deny-advisories|timing) steps+=("$arg") ;;
     *) echo "check.sh: unknown step '$arg' (try --help)" >&2; exit 2 ;;
   esac
 done
 if [ ${#steps[@]} -eq 0 ]; then
-  steps=(fmt extensions ci-skip clippy test)
+  steps=(fmt extensions ci-skip clippy clippy-release test)
   case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) ;;
     *) steps+=(wording) ;;
@@ -120,6 +129,7 @@ for step in "${steps[@]}"; do
       if [ "$fix" = 1 ]; then run cargo fmt --all; fi
       run cargo fmt --all -- --check ;;
     clippy) run cargo clippy --workspace --all-targets --locked -- -D warnings ;;
+    clippy-release) run cargo clippy --workspace --all-targets --locked --release -- -D warnings ;;
     test) run cargo test --workspace --locked ;;
     wording) run env BLYGGER_TEST_SPELLING=windows cargo test -p blyg-app --locked -- \
       update::tests:: composer::spell_mac:: keymap::mac_only:: the_verify_script_ \

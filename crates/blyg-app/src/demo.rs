@@ -10,6 +10,21 @@ use gpui_kit::*;
 use super::MainView;
 use crate::scenes::{Area, Scene};
 
+#[cfg(test)]
+#[path = "demo_window_tests.rs"]
+mod demo_window_tests;
+
+/// The window a scene is shot in, given its main window: the Settings
+/// window when the scene left it open (a window of its own since 0.36.0, in
+/// front of the main one), else the main window. Its `BLYGGER_SNAPSHOT`
+/// frame is saved from it (`reading::demo::snapshot_later`), and it is drawn
+/// before the scene says it's ready. About and quick capture save their own
+/// frames. `scripts/verify/burrow-verify.sh shot` captures every window the
+/// app owns, so its shots have both.
+pub(crate) fn scene_window(main: AnyWindowHandle, cx: &App) -> AnyWindowHandle {
+    super::settings_window::window(cx).map_or(main, Into::into)
+}
+
 impl MainView {
     pub fn run_demo(&mut self, scenario: Scene, window: &mut Window, cx: &mut Context<Self>) {
         // --- themes --- `BLYGGER_SNAPSHOT` (a `blygger_snap` build): a fixed
@@ -48,6 +63,17 @@ impl MainView {
                     let _ = cx.update(|window, cx| window.draw(cx).clear(cx));
                 }
             }
+            // A scene that leaves Settings open is shot in that window,
+            // which nothing brought forward: draw it too, so a capture of it
+            // shows the last step.
+            let main = cx.window_handle();
+            let shot = cx.update(|_, cx| scene_window(main, cx)).unwrap_or(main);
+            if shot != main {
+                for _ in 0..4 {
+                    step(300).await;
+                    let _ = cx.update_window(shot, |_, window, cx| window.draw(cx).clear(cx));
+                }
+            }
             // About and the capture panels save their own frame.
             let own_frame = matches!(scenario, Scene::About | Scene::Capture | Scene::TbCapture);
             if snapshot && !own_frame {
@@ -62,6 +88,12 @@ impl MainView {
             eprintln!("blygger: demo {scenario} ready");
         })
         .detach();
+    }
+
+    /// The window a scene ends in: see [`scene_window`].
+    #[cfg(test)]
+    pub(crate) fn scene_window(&self, window: &Window, cx: &App) -> AnyWindowHandle {
+        scene_window(window.window_handle(), cx)
     }
 
     pub(super) fn demo_type(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {

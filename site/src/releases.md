@@ -5,6 +5,21 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.36.1
+
+A maintenance release: nothing changes in how Burrow looks or works. The fixes
+are to the tools that check Burrow before each release.
+
+### Fixes
+
+- Burrow's own screenshot scenes for Settings now picture the Settings window,
+  which 0.36.0 gave a window of its own, instead of the main window behind it.
+- A test build that only the release checks make had warnings no check failed
+  on. It is clean now, and a new check fails on any warning there.
+- Burrow no longer keeps a note of the Windows bold-key hint, which 0.36.0
+  removed. An older Burrow's note is dropped the next time Burrow saves its
+  state.
+
 ## Burrow 0.36.0
 
 This release finds and replaces text in a post, undoes commands like Mark All

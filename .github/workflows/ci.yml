@@ -106,6 +106,30 @@ jobs:
       - name: Test (Windows wording)
         run: scripts/check.sh wording
 
+  # Clippy in the release profile, where debug_assertions is off: how the
+  # timing job builds the tests. A test helper that only debug-only tests
+  # use is dead code there, and the timing job blocks nothing, so its
+  # warnings went unread (eleven in 0.36.0; #173 broke that build unseen).
+  # A check, not a build, in its own job beside the check job, so it adds
+  # no wall clock. No rust-cache: a release check's cache would be one
+  # more generation in the repo's 10 GB, which the release caches need.
+  clippy-release:
+    name: clippy (release profile)
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Clippy (release profile)
+        run: scripts/check.sh clippy-release
+
   # The web app, built as the release builds it (release.yml attaches it
   # as Burrow-web-<version>.zip), so a break shows here, not at release.
   # Its own job, so it runs beside the tests instead of after them.

@@ -35,6 +35,7 @@ goes once its mistake is a compile error):
 | Rule | Enforced by |
 |---|---|
 | fmt, clippy (`-D warnings`) and tests pass | `scripts/check.sh`, which every CI step in `.github/workflows/ci.yml` calls (macOS and Windows) |
+| the release-profile test build (the timing job's, where `debug_assertions` is off) has no warnings: a helper only debug-only tests use is gated as they are | `scripts/check.sh clippy-release` (CI's `clippy-release` job, which blocks; red on 0.36.0's eleven dead-code warnings) |
 | `BLYGGER_*` and other env vars are read only through `DevFlags` | `crates/blyg-app/clippy.toml` bans `std::env::var`/`var_os`; read `crate::dev_flags::get()` |
 | a main-window feature lives in its own file (`app/<feature>.rs`, an `impl MainView` block), not in `app.rs` | `crates/blyg-app/src/app/size_cap.rs`: `app.rs` may not grow past `APP_RS_MAX_LINES` (lowered, never raised) |
 | tests wait for a condition, never a fixed sleep | `clippy.toml` bans `std::thread::sleep` in blyg-app (use `crate::test_wait`) and in blyg-core, blyg-ai, `blyg-ext*` (use `blyg_core::wait`) |

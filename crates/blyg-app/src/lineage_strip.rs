@@ -435,7 +435,7 @@ impl MainView {
 
     /// Show `strip` for the open post, as if built (tests: a strip the
     /// sample data doesn't make).
-    #[cfg(test)]
+    #[cfg(all(test, debug_assertions))]
     pub(crate) fn lineage_strip_pin(&self, strip: Strip, cx: &App) {
         if let Some((key, ..)) = self.lineage_strip_key(cx) {
             *self.lineage_strip.cache.borrow_mut() = Some((key, Rc::new(strip)));

@@ -1425,6 +1425,7 @@ bundle_safety_selftest() {
   pid_selftest
   launch_failure_selftest
   lock_selftest
+  shot_selftest
 
   # The Info.plist kept as evidence names no home folder (a run dir is often
   # under one, and evidence gets shared).
@@ -1574,6 +1575,38 @@ EOF
   cleaned "a launch with no window lister" app no_lister
   cleaned "a launch interrupted after its app started" app late_int
   rm -rf "$lout"
+}
+
+# A shot is of every window the app owns, and only those. A scene that opens
+# Settings (a window of its own since 0.36.0) ends with two: Settings, and
+# the main window behind it; the shot has both. No screen is read here: the
+# lister and screencapture are stand-ins.
+shot_selftest() {
+  local run="$dir/shotrun"
+  mkdir -p "$run/shots"
+  printf 'PID=%s\nBIN_STARTED=x\nSCENE=settings\n' "$$" >"$run/run.env"
+  printf '#!/bin/sh\necho 101\necho 202\n' >"$dir/lister"
+  chmod +x "$dir/lister"
+  : >"$dir/captured"
+  (
+    ours() { :; }
+    check_unlocked() { :; }
+    check_not_blank() { :; }
+    winid_bin() { echo "$dir/lister"; }
+    screencapture() { # -x -o -l <id> <png>
+      echo "$4" >>"$dir/captured"
+      : >"$5"
+    }
+    shot "$run"
+  ) >/dev/null 2>"$dir/err" || true
+  if [[ "$(tr '\n' ' ' <"$dir/captured")" == "101 202 " && -f "$run/shots/settings-101.png" &&
+    -f "$run/shots/settings-202.png" ]]; then
+    echo "ok: a shot is of each window the app owns (Settings and the main window), and no other"
+  else
+    echo "FAIL: the shot captured windows '$(tr '\n' ' ' <"$dir/captured")', not 101 and 202: $(cat "$dir/err")"
+    fails=$((fails + 1))
+  fi
+  rm -rf "$run" "$dir/lister" "$dir/captured"
 }
 
 # One bundled run per .verify ID on this Mac, whichever evidence dir it uses.

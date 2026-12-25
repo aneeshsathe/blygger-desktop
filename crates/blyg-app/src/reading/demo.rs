@@ -762,19 +762,21 @@ pub(crate) fn snapshot_later(window: &mut Window, cx: &mut Context<MainView>) {
     let Some(path) = crate::dev_flags::get().snapshot.path.clone() else {
         return;
     };
-    cx.spawn_in(window, async move |_, cx| {
+    // The scene's own window: Settings, when the scene left it open.
+    let shot = crate::app::demo::scene_window(window.window_handle(), cx);
+    cx.spawn(async move |_, cx| {
         cx.background_executor()
             .timer(std::time::Duration::from_millis(900))
             .await;
         // A window that isn't frontmost may not be redrawing: draw now (which
         // starts any sheet animation), wait it out, and draw again.
         for _ in 0..2 {
-            let _ = cx.update(|window, cx| window.draw(cx).clear(cx));
+            let _ = cx.update_window(shot, |_, window, cx| window.draw(cx).clear(cx));
             cx.background_executor()
                 .timer(std::time::Duration::from_millis(400))
                 .await;
         }
-        let _ = cx.update(|window, cx| {
+        let _ = cx.update_window(shot, |_, window, cx| {
             window.draw(cx).clear(cx);
             snap::save_frame(window, &path);
             cx.quit();

@@ -1019,3 +1019,27 @@ fn own_dirs_are_neither_empty_nor_the_default() {
     assert!(!own_config_with(&env(None, "")));
     assert!(own_config_with(&env(None, "/run/config")));
 }
+
+/// 0.36.0 removed the Windows bold-key hint, and its `state.json` flag
+/// went with it (0.36.1). A state file an older Burrow wrote still holds the
+/// flag: it loads with everything else in it intact (`AppState` reads
+/// unknown fields and drops them, no `deny_unknown_fields`), and the next
+/// save doesn't write the flag back.
+#[test]
+fn an_old_state_file_with_the_bold_hint_flag_still_loads() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    std::fs::write(
+        data.join(blyg_core::state::STATE_FILE),
+        r#"{ "launched_before": true, "onboarded": true, "bold_key_hint_shown": true,
+             "tours_done": ["writing"] }"#,
+    )
+    .unwrap();
+    let s = AppState::load(data);
+    assert!(s.launched_before && s.onboarded, "{s:?}");
+    assert_eq!(s.tours_done, ["writing"]);
+    s.save(data).unwrap();
+    let text = std::fs::read_to_string(data.join(blyg_core::state::STATE_FILE)).unwrap();
+    assert!(!text.contains("bold_key_hint"), "{text}");
+    assert!(text.contains("launched_before"), "{text}");
+}
