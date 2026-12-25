@@ -1182,3 +1182,12 @@ mod web_settings_tests;
 
 #[cfg(test)]
 mod ut038_tests;
+
+#[cfg(test)]
+mod web_setup_tests;
+
+#[cfg(test)]
+mod web_theme_tests;
+
+#[cfg(test)]
+mod web_judging_tests;
