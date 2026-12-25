@@ -109,6 +109,7 @@ mod ui {
     use crate::type_scale::UiScale;
 
     const DIVIDER: &str = "list-divider";
+    #[cfg(debug_assertions)]
     const AX_ID: &str = "posts.list-divider";
 
     fn open(cx: &mut TestAppContext) -> (Entity<MainView>, &mut VisualTestContext) {

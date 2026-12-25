@@ -3060,7 +3060,10 @@ fn the_0_37_0_step_teaches_the_toolbars_groups_and_publish() {
             "prominent".to_string(),
             spelled_on("⌘⏎", p),
         ] {
-            assert!(said.contains(&want), "{p:?}: 0.37.0 doesn't say {want}: {said}");
+            assert!(
+                said.contains(&want),
+                "{p:?}: 0.37.0 doesn't say {want}: {said}"
+            );
         }
     }
     assert!(
