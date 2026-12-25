@@ -867,9 +867,9 @@ fn actions_name_the_primitive_and_fork_waits_for_a_pin(cx: &mut TestAppContext) 
             "AI reply",
             "Fork",
             "Link post · new fragment",
-            "Open on web",
-            "→ Notes",      // --- notes ---
-            "Hopper ›",     // --- hoppers ---
+            "Open Public Permalink",
+            "→ Notes",        // --- notes ---
+            "Add to Hopper…", // --- hoppers ---
             "+ Save",       // --- shelf sync --- (studio 0.68's "+ save")
             "↓ Background", // --- background --- (the sample blyg serves it)
             "⇊ Blyg to Background"
@@ -889,11 +889,15 @@ fn actions_name_the_primitive_and_fork_waits_for_a_pin(cx: &mut TestAppContext) 
             "AI reply",
             "Fork · needs a pinned version",
             "Link post · new fragment",
-            "Open on web",
+            "Open Public Permalink",
             "→ Notes",
-            "Hopper ›",
+            "Add to Hopper…",
             "+ Save",
             "⇊ Blyg to Background",
+            // The studio's entry menu (reading.tsx:674, 680, 717).
+            "Copy [[id]]",
+            "Copy URL",
+            "Add Author to Address Book…",
             "⤳ Add to trail"
         ]
     );
@@ -1053,4 +1057,44 @@ fn reply_quotes_the_whole_post_however_long(cx: &mut TestAppContext) {
         assert_eq!(stub.content_md, format!("![[{id}]]\n\n"));
         assert_eq!(cursor, text.len());
     }
+}
+
+/// W3: the entry's ⋯ More has the studio's Copy [[id]], Copy URL and Add
+/// Author to Address Book… (`reading.tsx:674, 680, 717`), each doing what
+/// its Post menu item does.
+#[gpui_kit::test]
+fn more_copies_the_entrys_link_and_url_and_adds_its_author(cx: &mut TestAppContext) {
+    let (view, _fake, cx) = setup(cx);
+    cx.simulate_keystrokes(&crate::keymap::keys("cmd-r"));
+    open_row(&view, RUE_TRUST, cx);
+    let run = |label: &str, view: &Entity<MainView>, cx: &mut VisualTestContext| {
+        let cmd = view
+            .read_with(cx, |v, _| {
+                v.post_more_items()
+                    .into_iter()
+                    .find(|(l, _, _)| l == label)
+                    .and_then(|(_, c, _)| c)
+            })
+            .unwrap_or_else(|| panic!("⋯ More has no {label}"));
+        view.update_in(cx, |v, window, cx| v.run_menu_cmd(cmd, window, cx));
+        settle(cx);
+    };
+    run("Copy [[id]]", &view, cx);
+    let copied = cx.read_from_clipboard().and_then(|c| c.text());
+    assert!(
+        copied
+            .as_deref()
+            .is_some_and(|c| c.starts_with(&format!("[[{RUE_TRUST}"))),
+        "{copied:?}"
+    );
+    run("Copy URL", &view, cx);
+    let copied = cx.read_from_clipboard().and_then(|c| c.text());
+    assert!(
+        copied.as_deref().is_some_and(|c| c.starts_with("https://")),
+        "{copied:?}"
+    );
+    run("Add Author to Address Book…", &view, cx);
+    assert!(view.read_with(cx, |v, _| v
+        .sheet
+        .is::<crate::app::reading::contacts::ContactsSheet>()));
 }

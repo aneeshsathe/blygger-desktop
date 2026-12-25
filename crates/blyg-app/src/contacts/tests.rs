@@ -489,7 +489,7 @@ fn the_contacts_sheet_is_named_for_a_screen_reader(cx: &mut TestAppContext) {
     assert!(sheet["label"].is_null(), "{sheet}");
     let fields = ax_with_role(&t, "TextInput");
     assert!(
-        fields.iter().any(|(_, a)| a["label"] == "Search contacts"),
+        fields.iter().any(|(_, a)| a["label"] == "Search the address book"),
         "the search field is named: {fields:?}"
     );
     let add = ax(&t, "contact.add");
@@ -529,4 +529,74 @@ fn the_contact_forms_title_names_the_dialog(cx: &mut TestAppContext) {
     settle(cx);
     let t = ax_tree(cx);
     ax_sheet_titled_once(&t, "Add a contact");
+}
+
+/// B3: Tab and Shift-Tab reach + Add contact and a row's Edit, Check page
+/// and Remove, keep the focus in the sheet, and ⏎ presses the one reached.
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn tab_reaches_add_and_each_rows_buttons(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup(cx);
+    cx.dispatch_action(ShowContacts);
+    settle(cx);
+    let buttons = [
+        "contact.add",
+        "contact.edit-0",
+        "contact.check-0",
+        "contact.remove-0",
+    ];
+    let at = |cx: &mut VisualTestContext| {
+        let t = ax_tree(cx);
+        let focus = t["gpui_focus"].as_str().unwrap_or_default().to_string();
+        let dialog = ax_key(&t, "sheet.dialog").expect("the sheet is a dialog");
+        assert!(
+            focus == dialog || ax_descendants(&t, &dialog).contains(&focus),
+            "the focus left the sheet"
+        );
+        buttons
+            .iter()
+            .find(|b| ax_key(&t, **b).as_deref() == Some(focus.as_str()))
+            .copied()
+    };
+    for key in ["tab", "shift-tab"] {
+        let mut seen = Vec::new();
+        for _ in 0..10 {
+            cx.simulate_keystrokes(key);
+            settle(cx);
+            seen.extend(at(cx));
+        }
+        for b in buttons {
+            assert!(seen.contains(&b), "{key} never reached {b}: {seen:?}");
+        }
+    }
+    for _ in 0..10 {
+        if at(cx) == Some("contact.edit-0") {
+            break;
+        }
+        cx.simulate_keystrokes("tab");
+        settle(cx);
+    }
+    assert_eq!(at(cx), Some("contact.edit-0"));
+    cx.simulate_keystrokes("enter");
+    settle(cx);
+    let heading = view.read_with(cx, |v, _| {
+        v.sheet
+            .get::<crate::app::reading::contacts::ContactsSheet>()
+            .map(|s| s.heading())
+    });
+    assert_eq!(heading.as_deref(), Some("Edit contact"));
+}
+
+/// W8: the search field says what it searches, in the studio's name.
+#[gpui_kit::test]
+fn the_search_field_says_search_the_address_book(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup(cx);
+    cx.dispatch_action(ShowContacts);
+    settle(cx);
+    let placeholder = view.read_with(cx, |v, cx| {
+        v.sheet
+            .get::<crate::app::reading::contacts::ContactsSheet>()
+            .map(|s| s.search.read(cx).presentation().placeholder().to_string())
+    });
+    assert_eq!(placeholder.as_deref(), Some("Search the address book"));
 }

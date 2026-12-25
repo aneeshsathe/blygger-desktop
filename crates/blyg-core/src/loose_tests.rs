@@ -100,3 +100,19 @@ fn the_studios_filters_are_operators() {
     assert_eq!(run("is:draft"), ["d"]);
     assert!(is_operator_only("is:public"));
 }
+
+/// W5: the studio's filter names (`authoring.tsx:1093`: drafts, changes,
+/// "unpublished changes") are synonyms of Burrow's.
+#[test]
+fn the_studios_filter_names_are_synonyms() {
+    for (studio, burrow) in [
+        ("is:drafts", "is:draft"),
+        ("is:changes", "is:changed"),
+        ("is:unpublished", "is:changed"),
+        ("IS:Changes", "is:changed"),
+    ] {
+        let q = Query::parse(studio);
+        assert_eq!(q.ops, Query::parse(burrow).ops, "{studio}");
+        assert!(q.is_operator_only(), "{studio}");
+    }
+}

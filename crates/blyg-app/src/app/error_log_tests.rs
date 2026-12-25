@@ -250,3 +250,224 @@ fn the_syncs_errors_are_logged(cx: &mut TestAppContext) {
         messages(cx)
     );
 }
+
+// ---------------------------------------------------------------- 0.38 user test
+
+/// I6: every shape a secret or a name takes in a message is hidden, and
+/// the words around it stay. (message, what the log keeps.)
+const REDACTED: &[(&str, &str)] = &[
+    // JSON: a token, any `…_token`, `…key`, `secret` or `password`.
+    (
+        r#"401 {"token":"blyg_abc123secret","error":"bad"}"#,
+        r#"401 {"token":"[hidden]","error":"bad"}"#,
+    ),
+    (
+        r#"{"refresh_token": "r1x", "apikey":"k9", "client_secret":"s2", "password":"p3", "ok":"fine"}"#,
+        r#"{"refresh_token": "[hidden]", "apikey":"[hidden]", "client_secret":"[hidden]", "password":"[hidden]", "ok":"fine"}"#,
+    ),
+    // An Authorization header, whatever its scheme.
+    (
+        "Authorization: Token abc123secret",
+        "Authorization: Token [hidden]",
+    ),
+    (
+        "authorization: Basic dXNlcjpwYXNz",
+        "authorization: Basic [hidden]",
+    ),
+    // `key: value` and `key = value`, with spaces round the separator.
+    ("refresh_token: abc123", "refresh_token: [hidden]"),
+    ("api_key = abc", "api_key = [hidden]"),
+    ("x-api-key: abc", "x-api-key: [hidden]"),
+    ("client_secret=abc", "client_secret=[hidden]"),
+    // Bearer, or Token, after any whitespace.
+    ("Bearer\tabc", "Bearer\t[hidden]"),
+    ("BEARER abc", "BEARER [hidden]"),
+    ("bearer   abc.def", "bearer   [hidden]"),
+    (
+        "access token abc123secret rejected",
+        "access token [hidden] rejected",
+    ),
+    // A token named in words, with no token after it, stays as written.
+    (
+        "Couldn't refresh the token because the blyg is offline",
+        "Couldn't refresh the token because the blyg is offline",
+    ),
+    // A bare "key:" in a sentence isn't a secret's name.
+    (
+        "Couldn't save the key: HTTP 500",
+        "Couldn't save the key: HTTP 500",
+    ),
+    // Session cookies.
+    (
+        "cookie blyg_session=abc123secret; Path=/",
+        "cookie blyg_session=[hidden]; Path=/",
+    ),
+    ("Set-Cookie: sessionid=xyz", "Set-Cookie: sessionid=[hidden]"),
+    // URLs: a fragment's token, an OAuth code (the state isn't secret).
+    (
+        "https://blyg.example.com/x#access_token=abc123",
+        "https://blyg.example.com/x#access_token=[hidden]",
+    ),
+    (
+        "https://blyg.example.com/oauth/callback?code=abc&state=xyz",
+        "https://blyg.example.com/oauth/callback?code=[hidden]&state=xyz",
+    ),
+    // A home folder ends at the next separator, spaces and all.
+    (
+        "can't open /Users/Jane Doe/Documents/x.png",
+        "can't open ~/Documents/x.png",
+    ),
+    (
+        "can't open /home/jane/y and /Users/jane/z",
+        "can't open ~/y and ~/z",
+    ),
+    (r"can't open C:\Users\Jane Doe\AppData\x", r"can't open ~\AppData\x"),
+    ("file:///Users/jane/a.png", "file://~/a.png"),
+];
+
+#[test]
+fn every_shape_of_a_secret_or_a_home_folder_is_hidden() {
+    for (message, kept) in REDACTED {
+        assert_eq!(redact(message), *kept, "{message:?}");
+    }
+}
+
+/// I6: the sheet promises "none of your text", so an attach refusal keeps
+/// what was refused but not the file's name.
+#[test]
+fn an_attach_refusal_is_logged_without_the_files_name() {
+    let why = [
+        super::attach::refusal(std::path::Path::new("/tmp/Résumé of Lin.pdf")).unwrap(),
+        super::attach::refusal(std::path::Path::new("/tmp/beach walk.mov")).unwrap(),
+    ]
+    .join(" ");
+    let mut log = ErrorLog::default();
+    log.note_toast(&format!("Can't attach that · {why}"), 0);
+    let kept = &log.entries()[0].message;
+    assert!(!kept.contains("Résumé") && !kept.contains("Lin"), "{kept}");
+    assert!(!kept.contains("beach walk"), "{kept}");
+    assert!(
+        kept.starts_with("Can't attach that · The file can't be attached (.pdf)"),
+        "{kept}"
+    );
+    assert!(kept.contains("The file is a QuickTime file."), "{kept}");
+}
+
+proptest::proptest! {
+    /// I6: a secret in any of the shapes is never kept, whatever it is.
+    #[test]
+    fn no_secret_survives_in_any_shape(secret in "Zq9[A-Za-z0-9]{3,20}") {
+        let shapes = [
+            format!(r#"{{"token":"{secret}"}}"#),
+            format!(r#"{{"session_token" : "{secret}"}}"#),
+            format!(r#"{{"privatekey":"{secret}"}}"#),
+            format!("Authorization: Token {secret}"),
+            format!("Authorization: {secret}"),
+            format!("refresh_token: {secret}"),
+            format!("api_key = {secret}"),
+            format!("x-api-key: {secret}"),
+            format!("password={secret}&x=1"),
+            format!("Bearer\t{secret}"),
+            format!("bearer  {secret}"),
+            format!("the token {secret} expired"),
+            format!("blyg_session={secret}; Path=/"),
+            format!("a_session_id={secret}"),
+            format!("#access_token={secret}"),
+        ];
+        for s in shapes {
+            let kept = redact(&s);
+            proptest::prop_assert!(!kept.contains(&secret), "{s:?} kept as {kept:?}");
+        }
+    }
+
+    /// I6: a home folder's name, spaces and all, never reaches the log.
+    #[test]
+    fn no_home_folders_name_survives(name in "Zq[A-Za-z]{1,6}( [A-Za-z]{1,6})?") {
+        for s in [
+            format!("/Users/{name}/Documents/x.png"),
+            format!("/home/{name}/y"),
+            format!(r"C:\Users\{name}\AppData\x"),
+        ] {
+            let kept = redact(&s);
+            proptest::prop_assert!(!kept.contains(&name), "{s:?} kept as {kept:?}");
+            proptest::prop_assert!(kept.starts_with('~'), "{kept:?}");
+        }
+    }
+}
+
+/// B3: Tab and Shift-Tab reach Copy diagnostics, Export Error Log… and
+/// Clear error log, stay in the sheet, and ⏎ presses the one reached.
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn tab_reaches_the_logs_buttons_and_enter_presses_them(cx: &mut TestAppContext) {
+    use crate::a11y_support_tests::{ax_descendants, ax_key, ax_main_window, ax_tree};
+    let (view, cx) = ax_main_window(cx);
+    view.update(cx, |v, cx| v.show_toast("Couldn't save: HTTP 500", None, cx));
+    settle(cx);
+    open_log(&view, cx);
+    let buttons = ["error-log.copy", "error-log.export", "error-log.clear"];
+    let at = |cx: &mut VisualTestContext| {
+        let t = ax_tree(cx);
+        let focus = t["gpui_focus"].as_str().unwrap_or_default().to_string();
+        let dialog = ax_key(&t, "sheet.dialog").expect("the sheet is a dialog");
+        assert!(
+            focus == dialog || ax_descendants(&t, &dialog).contains(&focus),
+            "the focus left the sheet"
+        );
+        buttons
+            .iter()
+            .find(|b| ax_key(&t, **b).as_deref() == Some(focus.as_str()))
+            .copied()
+    };
+    for key in ["tab", "shift-tab"] {
+        let mut seen = Vec::new();
+        for _ in 0..8 {
+            cx.simulate_keystrokes(key);
+            settle(cx);
+            seen.extend(at(cx));
+        }
+        for b in buttons {
+            assert!(seen.contains(&b), "{key} never reached {b}: {seen:?}");
+        }
+    }
+    // ⏎ on Copy diagnostics copies.
+    for _ in 0..8 {
+        if at(cx) == Some("error-log.copy") {
+            break;
+        }
+        cx.simulate_keystrokes("tab");
+        settle(cx);
+    }
+    assert_eq!(at(cx), Some("error-log.copy"));
+    cx.simulate_keystrokes("enter");
+    settle(cx);
+    let copied = cx
+        .read_from_clipboard()
+        .and_then(|c| c.text())
+        .unwrap_or_default();
+    assert!(copied.contains("Couldn't save: HTTP 500"), "{copied}");
+}
+
+/// W7: Export Error Log… saves the log through the save panel, as the
+/// studio's "export error log" does.
+#[gpui_kit::test]
+fn export_saves_the_log_to_a_file(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup(cx);
+    view.update(cx, |v, cx| v.show_toast("Couldn't save: HTTP 500", None, cx));
+    settle(cx);
+    open_log(&view, cx);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("burrow-error-log.txt");
+    let b = cx.debug_bounds("error-log-export").expect("Export Error Log…");
+    cx.simulate_click(b.center(), Modifiers::none());
+    cx.run_until_parked();
+    assert!(cx.did_prompt_for_new_path(), "the save panel");
+    let to = path.clone();
+    cx.simulate_new_path_selection(move |_| Some(to));
+    settle(cx);
+    let saved = std::fs::read_to_string(&path).expect("the file");
+    assert!(saved.starts_with("Burrow "), "{saved}");
+    assert!(saved.contains("Couldn't save: HTTP 500"), "{saved}");
+    let toast = view.read_with(cx, |v, _| v.toast.as_ref().map(|t| t.text.to_string()));
+    assert_eq!(toast.as_deref(), Some("Exported the error log"));
+}
