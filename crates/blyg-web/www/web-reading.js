@@ -147,7 +147,7 @@ function sourcesHtml(d, { manage = true } = {}) {
   return `${manage ? `<div class="wr-more" role="toolbar" aria-label="Subscriptions and more">
       <button type="button" class="pri" data-go="subscribe">＋ Subscribe</button>
       <button type="button" data-go="subs">☷ Subscriptions</button>
-      <button type="button" data-go="mentions">@ Mentions</button>
+      <button type="button" data-go="mentions">↩ Responses</button>
       <button type="button" data-go="hoppers">⊕ Hoppers</button>
       <button type="button" data-go="peek-url">⌕ Peek</button>
       <button type="button" data-go="history">⟲ History</button>
@@ -365,7 +365,7 @@ export function closePanel() {
 function redraw() { if (screen) draw(); }
 
 const TITLES = {
-  sources: 'Sources', subs: 'Subscriptions', subscribe: 'Subscribe', mentions: 'Mentions',
+  sources: 'Sources', subs: 'Subscriptions', subscribe: 'Subscribe', mentions: 'Responses',
   hoppers: 'Hoppers', 'peek-url': 'Peek at a post', peek: 'Peek', history: 'History', opml: 'Import OPML',
   reading: 'Reading', // --- reader view / changelog ---
 };
@@ -452,7 +452,7 @@ const SCREENS = {
           <div class="wr-acts">
             <button type="button" class="wr-btn" data-pause="${esc(s.id)}" data-on="${!s.paused}">${s.paused ? 'Resume' : 'Pause'}</button>
             <button type="button" class="wr-btn" data-blogroll="${esc(s.id)}" data-on="${!s.in_blogroll}" aria-pressed="${s.in_blogroll}">${s.in_blogroll ? '✓ On your blogroll' : 'Add to your blogroll'}</button>
-            ${s.kind === 'blyg' ? `<button type="button" class="wr-btn" data-resync="${esc(s.id)}" title="Read every post of it again">Read again</button>` : ''}
+            ${s.kind === 'blyg' ? `<button type="button" class="wr-btn" data-resync="${esc(s.id)}" title="Read every post of it again">Resync</button>` : ''}
             <button type="button" class="wr-btn danger" data-unsub="${esc(s.id)}">${screen.confirm === s.id ? esc(v.confirm) : 'Unsubscribe'}</button>
           </div>
           ${s.feed_url ? `<small class="wr-muted">${esc(s.feed_url)}</small>` : ''}
@@ -460,7 +460,7 @@ const SCREENS = {
     }).join('');
     return `<div class="wr-acts top">
         <button type="button" class="wr-btn pri" data-go="subscribe">＋ Subscribe</button>
-        <button type="button" class="wr-btn" data-poll>Check all now</button>
+        <button type="button" class="wr-btn" data-poll>Resync all feeds</button>
         <button type="button" class="wr-btn" data-opml-in>Import OPML…</button>
         <button type="button" class="wr-btn" data-opml-out>Export OPML</button></div>
       ${!v.loaded ? loadingP : ''}
@@ -501,9 +501,9 @@ const SCREENS = {
         ${o.target ? `<a class="wr-btn" href="${esc(o.target)}" target="_blank" rel="noopener noreferrer">Open</a>` : ''}</div>`).join('');
     return `<label class="wr-toggle"><input type="checkbox" data-accept ${v.accept ? 'checked' : ''} ${v.accept == null ? 'disabled' : ''}>
         Accept Webmentions <small>Other sites can tell your blyg they replied to, quoted or linked a post.</small></label>
-      <div class="wr-h">Responses to your posts</div>
+      <div class="wr-h">Inbound</div>
       ${!v.loaded ? loadingP : groups || '<p class="wr-muted">No one has responded to a post of yours yet.</p>'}
-      <div class="wr-h">What you sent</div>
+      <div class="wr-h">Outbound</div>
       ${!v.outboundLoaded ? loadingP : out || '<p class="wr-muted">Nothing sent yet. Publishing a post that links another site tells it.</p>'}`;
   },
 
@@ -526,8 +526,8 @@ const SCREENS = {
           <small class="wr-muted">Deleting a hopper keeps its posts.</small></div>` : ''}</div>`;
     }).join('');
     return `<form class="wr-form wr-inline" data-form="hopper"><input name="newhop" placeholder="A new hopper's name" autocomplete="off" aria-label="A new hopper's name">
-        <button type="submit" class="wr-btn pri">Make</button></form>
-      ${rows || '<p class="wr-muted">No hoppers yet. A hopper collects posts, yours and theirs; make one public to share it.</p>'}`;
+        <button type="submit" class="wr-btn pri">Create hopper</button></form>
+      ${rows || '<p class="wr-muted">No hoppers yet. A hopper collects posts, yours and theirs; create one, and make it public to share it.</p>'}`;
   },
 
   'peek-url'() {

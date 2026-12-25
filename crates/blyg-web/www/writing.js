@@ -488,7 +488,7 @@ function askDelete() {
   if (o.action === 'ask_withdraw') { askWithdraw(); return; }
   if (o.action !== 'confirm') { outcome(o); return; }
   const s = openSheet(`<h4>${esc(o.title)}</h4><p>${esc(o.body)}</p>
-    <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no" autofocus>Keep it</button><button type="button" class="danger" data-x="yes">Delete</button></div>`, { label: 'Delete' });
+    <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no" autofocus>Keep it</button><button type="button" class="danger" data-x="yes">${esc(o.ok)}</button></div>`, { label: o.ok });
   s.onclick = (e) => {
     const x = e.target.closest('[data-x]'); if (!x) return;
     closeSheet({ refocus: false });
@@ -504,7 +504,7 @@ export function askDiscard() {
   const o = J(S.B.discard_check());
   if (o.action !== 'confirm') { outcome(o); return; }
   const s = openSheet(`<h4>${esc(o.title)}</h4><p>${esc(o.body)}</p>
-    <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no" autofocus>Keep the edits</button><button type="button" class="danger" data-x="yes">Discard</button></div>`, { label: 'Discard changes' });
+    <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no" autofocus>Keep the edits</button><button type="button" class="danger" data-x="yes">${esc(o.ok)}</button></div>`, { label: o.ok });
   s.onclick = async (e) => {
     const x = e.target.closest('[data-x]'); if (!x) return;
     closeSheet({ refocus: false });

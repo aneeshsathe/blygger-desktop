@@ -1,7 +1,7 @@
 // The Blyg hub: one plain, labelled list of what isn't about the post in
 // front of you, in both layouts. On a phone it's the fourth tab (Blyg); on
 // a desk, the Blyg view beside Posts and Reading (⌃3). Each row opens the
-// screen it names: the blyg's settings (writing.js), mentions, hoppers,
+// screen it names: the blyg's settings (writing.js), responses, hoppers,
 // subscriptions, peek and history (web-reading.js), the shelf (the
 // layout's own). The theme is chosen right here; the demo's offline switch
 // and reset sit at the end.
@@ -34,14 +34,14 @@ function html(V) {
     <p class="hub-mode"><span class="modebadge ${V.mode}">${live ? 'Live' : 'Demo'}</span> ${esc(V.mode_label)} · <span class="hub-sync">${esc(V.sync)}</span></p>
     <section aria-labelledby="hub-h1"><h3 class="hub-h" id="hub-h1">Your blyg</h3>
       ${row('settings', '⚙', 'Settings', 'Title, author, bio, links, time zone, writing defaults')}
-      ${row('mentions', '@', 'Mentions', 'Responses to your posts, what you sent, accepting Webmentions')}
-      ${row('hoppers', '⊕', 'Hoppers', 'Make, rename, describe, make public, delete')}
+      ${row('mentions', '↩', 'Responses', 'Inbound and outbound responses, accepting Webmentions')}
+      ${row('hoppers', '⊕', 'Hoppers', 'Create, rename, describe, make public, delete')}
       ${live && !(S.B.wr_ops_known() && !S.B.wr_can('listStaleThreads')) ? row('updates', '↻', 'Stale Refs', 'Quotes whose sources changed: refresh them, quote refresh, the editorial queue') : ''}
-      ${live ? row('access', '🔑', 'Access tokens', 'Tools that act as you: make a token, revoke one or all') : ''}
+      ${live ? row('access', '🔑', 'Client access', 'Tools that act as you: create a manual token, revoke one or all') : ''}
     </section>
     <section aria-labelledby="hub-h2"><h3 class="hub-h" id="hub-h2">Reading</h3>
       ${row('subscribe', '＋', 'Subscribe', 'Follow a blyg or a feed, after a preview')}
-      ${row('subs', '☷', 'Subscriptions', 'Pause, rename, blogroll, check now, OPML import and export')}
+      ${row('subs', '☷', 'Subscriptions', 'Pause, rename, blogroll, resync, OPML import and export')}
       ${row('peek-url', '⌕', 'Peek at a post', 'Read a post from a blyg you don’t follow')}
       ${row('history', '⟲', 'History', 'The posts you peeked at')}
       ${row('agentic-settings', '✦', 'Agentic feed', 'Who writes it, how often, hiding the tab')}

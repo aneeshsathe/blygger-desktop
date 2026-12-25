@@ -237,15 +237,15 @@ not have is hidden, or says why, until the studio offers it.
   read on a phone, after asking. See
   [Read it on the author's site](reading.md#read-it-on-the-authors-site)
   and the paragraph after it. Needs a studio with `markReadBatch`.
-- **Filters in Posts**: All · Drafts · Changes · Public · Withdrawn, with
+- **Filters in Posts**: All · Drafts · Unpublished changes · Public · Withdrawn, with
   counts (⌃⌥F steps through them). See
   [Filters in the web app](writing.md#filters-in-the-web-app).
-- **Updates** (⚙ Blyg › Updates): your threads whose quotes have newer
+- **Stale Refs** (⚙ Blyg › Stale Refs): your threads whose quotes have newer
   versions, and Refresh. See
-  [Updates in the web app](writing.md#updates-in-the-web-app). Needs a
+  [Stale Refs in the web app](writing.md#stale-refs-in-the-web-app). Needs a
   studio with `listStaleThreads`.
-- **Access tokens** (⚙ Blyg › Access tokens) lists the tools that can act
-  as you on your blyg, makes a manual token for a tool that can't sign in
+- **Client access** (⚙ Blyg › Client access) lists the tools that can act
+  as you on your blyg, creates a manual token for a tool that can't sign in
   with OAuth (shown once: copy it into the tool's credential store), and
   revokes one or all, each after asking. Revoking doesn't sign the web app
   out: it uses your Studio session, not a token.

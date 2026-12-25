@@ -956,7 +956,7 @@ impl Burrow {
         rvm::quote_block(passage, &source, true)
     }
 
-    /// [[ Link: the post as a labelled link, for the clipboard.
+    /// Copy [[id]]: the post as a labelled link, for the clipboard.
     pub fn link_markup(&self, key: &str) -> String {
         // --- private items --- a publish naming a private post is refused.
         if self.is_private_key(key) {

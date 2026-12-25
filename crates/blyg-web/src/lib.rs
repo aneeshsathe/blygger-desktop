@@ -261,9 +261,13 @@ enum Outcome {
         title: String,
         next_version: u32,
     },
+    /// `ok` names the confirming button: the act, in the studio's words
+    /// ("Discard draft", "Discard changes"), so two discards never share
+    /// one "Discard".
     Confirm {
         title: String,
         body: String,
+        ok: String,
     },
     Published {
         version: u32,
@@ -892,13 +896,24 @@ impl Burrow {
             return json(&Outcome::Nothing);
         };
         json(&match vm::discard(&it) {
-            vm::Discard::Delete => Outcome::Confirm {
-                title: format!("Delete this {}?", vm::discard_noun(&it)),
-                body: format!(
-                    "“{}” will be gone. This can't be undone.",
-                    vm::truncate_chars(&vm::item_title(&it), 48)
-                ),
-            },
+            // The studio's words for a draft (`authoring.tsx:2395`); it has
+            // no scratch notes, which are still deleted.
+            vm::Discard::Delete => {
+                let noun = vm::discard_noun(&it);
+                let draft = noun == "draft";
+                Outcome::Confirm {
+                    title: if draft {
+                        "Discard this draft? It was never published.".into()
+                    } else {
+                        format!("Delete this {noun}?")
+                    },
+                    body: format!(
+                        "“{}” will be gone. This can't be undone.",
+                        vm::truncate_chars(&vm::item_title(&it), 48)
+                    ),
+                    ok: if draft { "Discard draft" } else { "Delete" }.into(),
+                }
+            }
             // --- web-writing --- published posts are withdrawn, not deleted.
             vm::Discard::Withdraw => Outcome::AskWithdraw,
             vm::Discard::AlreadyWithdrawn => Outcome::Toast {
@@ -934,6 +949,7 @@ impl Burrow {
                     "“{}”: the editor goes back to v{v} as published. You can't undo this.",
                     vm::truncate_chars(&vm::item_title(&it), 48)
                 ),
+                ok: "Discard changes".into(),
             },
             Err(why) => Outcome::Toast {
                 message: why.into(),

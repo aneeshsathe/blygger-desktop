@@ -1966,7 +1966,7 @@ impl Burrow {
             "resync" => {
                 let changed = v.get("changed").and_then(Value::as_u64).unwrap_or(0);
                 json(&json!({
-                    "toast": if changed == 0 { "Up to date".to_string() } else { format!("Read again: {changed} changed") },
+                    "toast": if changed == 0 { "Up to date".to_string() } else { format!("Resynced · {changed} changed") },
                     "reload": if changed > 0 { json!(["reading", "subs"]) } else { json!(["subs"]) },
                 }))
             }

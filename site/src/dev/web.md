@@ -107,14 +107,16 @@ The Read side does what Studio's does (0.19.0):
   blyg), each subscription's state (checked when, paused, or "having
   trouble" with its failed checks and the last error the studio flagged),
   rename (or give it back its own name), pause and resume, blogroll on or
-  off, read again (resync), unsubscribe, check all now, OPML import (a file
+  off, Resync, unsubscribe, Resync all feeds, OPML import (a file
   you pick; the feeds you follow already are marked, and it subscribes to
   the rest one at a time, waiting out a 429) and OPML export.
-- **Mentions.** Responses to your posts, grouped under the post (newest
+- **Responses** (the studio's word; the desktop's Blyg › Responses). Inbound:
+  responses to your posts, grouped under the post (newest
   first, a dot for new ones, never a count), each with its source and
-  state; hide one or show it again; what you sent (outbound Webmentions with
-  their state and last error); and Accept Webmentions (`acceptMentions`).
-- **Hoppers.** Make, rename, describe (280 characters), make public (with
+  state; hide one or show it again. Outbound: what you sent (outbound
+  Webmentions with their state and last error); and Accept Webmentions
+  (`acceptMentions`).
+- **Hoppers.** Create, rename, describe (280 characters), make public (with
   its `/h/{slug}/` page) or private, delete (its posts stay).
 - **Thumbs.** 👍 / 👎 under a post you read (`PUT`/`DELETE
   /api/signals/{sub}/{id}`), shown at once and taken back if the blyg
@@ -194,20 +196,20 @@ otherwise it's hidden or says why.
   chosen source and lens, after a confirmation with the count. Read here at
   once, sent as `POST /api/reading/read` in batches of 500; a batch the
   blyg refuses is put back. Offline it waits for you to come back.
-- **Filters in Posts.** All · Drafts · Changes · Public · Withdrawn, with
+- **Filters in Posts.** All · Drafts · Unpublished changes · Public · Withdrawn, with
   counts, over the list (⌃⌥F steps through them). Worked out from the
   posts the app holds, so no request. A search ignores the filter, as the
   studio's does.
-- **Updates** (`listStaleThreads`, `getItemFreshness`, `refreshItem`).
-  ⚙ Blyg › Updates lists your threads whose quotes have newer versions
+- **Stale Refs** (`listStaleThreads`, `getItemFreshness`, `refreshItem`).
+  ⚙ Blyg › Stale Refs lists your threads whose quotes have newer versions
   (`GET /api/freshness`), each quote's state on demand (`GET
   /api/items/{id}/freshness`) and Refresh, one or all
   (`POST /api/items/{id}/refresh`, then the post is read again as after a
   publish). The rules are the desktop's (`blyg_core::upkeep`).
-- **Access tokens** (`/api/authorizations`, the studio's own session
+- **Client access** (`/api/authorizations`, the studio's own session
   only, so not in `operations`: the screen asks, and a 404 means the blyg
-  has none). ⚙ Blyg › Access tokens lists what can act as you, makes a
-  manual token (shown once, with Copy; never stored or logged; cleared
+  has none). ⚙ Blyg › Client access lists what can act as you
+  (Authorizations), creates a manual token (shown once, with Copy; never stored or logged; cleared
   when you press Done or close the panel) and revokes one or all, each
   after a second press.
 

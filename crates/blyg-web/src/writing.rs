@@ -1448,12 +1448,18 @@ impl Burrow {
                      Pinned versions stay public. You can't undo this.",
                     it.version + 1
                 ),
+                ok: "Withdraw".into(),
             },
             vm::Discard::Delete => Outcome::Toast {
-                message: format!(
-                    "Not published, so there's nothing to withdraw. Delete the {} instead.",
-                    vm::discard_noun(&it)
-                ),
+                message: match vm::discard_noun(&it) {
+                    "draft" => {
+                        "Not published, so there's nothing to withdraw. Discard the draft instead."
+                            .into()
+                    }
+                    noun => format!(
+                        "Not published, so there's nothing to withdraw. Delete the {noun} instead."
+                    ),
+                },
             },
             vm::Discard::AlreadyWithdrawn => Outcome::Toast {
                 message: "Already withdrawn".into(),
@@ -1917,7 +1923,7 @@ impl Burrow {
         if it.version == 0 && it.status != Status::Scratch {
             add(
                 "delete",
-                "✕  Delete draft…",
+                "✕  Discard draft…",
                 "Gone for good (confirmed)".into(),
                 true,
             );

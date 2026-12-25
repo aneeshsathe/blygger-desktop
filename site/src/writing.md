@@ -763,14 +763,14 @@ it), and the preview shows the post as its page will.
 ## Filters in the web app
 
 In the web app, the Posts list has the studio's filters over it: **All**,
-**Drafts** (never published, notes included), **Changes** (published, with
-unpublished changes), **Public** and **Withdrawn**, each with how many it
+**Drafts** (never published, notes included), **Unpublished changes**
+(published, with changes since), **Public** and **Withdrawn**, each with how many it
 holds. ⌃⌥F steps to the next on a desk. A search always looks through
 every post.
 
-## Updates in the web app
+## Stale Refs in the web app
 
-⚙ Blyg › **Updates** in the web app is the studio's Updates tab: your
+⚙ Blyg › **Stale Refs** in the web app is the studio's stale refs tab: your
 threads whose quotes have newer versions, stalest first. **Quotes** shows
 what changed in each, and **Refresh** publishes the same words with the
 quotes brought up to date (a new version, with the note above it);
