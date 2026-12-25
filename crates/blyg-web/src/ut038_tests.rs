@@ -167,10 +167,18 @@ fn an_iphone_mov_goes_up_as_mp4_after_its_boxes_are_read() {
     let b = live();
     let h264 = mov(b"avc1");
     // The first bytes alone can't say: the page reads the file whole.
-    let p = v(b.w_clip_plan("video/quicktime", "IMG_0001.MOV", h264.len() as f64, &h264[..64]));
+    let p = v(b.w_clip_plan(
+        "video/quicktime",
+        "IMG_0001.MOV",
+        h264.len() as f64,
+        &h264[..64],
+    ));
     assert_eq!(p["plan"], "whole", "{p}");
     let p = v(b.w_clip_quicktime("IMG_0001.MOV", &h264));
-    assert_eq!(p, json!({ "plan": "clip", "mime": "video/mp4", "ext": "mp4" }));
+    assert_eq!(
+        p,
+        json!({ "plan": "clip", "mime": "video/mp4", "ext": "mp4" })
+    );
     // No type from the browser, a `.mov` name: QuickTime too.
     let p = v(b.w_clip_plan("", "walk.mov", 1000.0, &h264[..64]));
     assert_eq!(p["plan"], "whole", "{p}");
@@ -285,7 +293,9 @@ fn the_dictionary_keeps_the_focus_after_an_edit() {
         "drawDictionary takes where the focus goes"
     );
     assert!(
-        w.contains("dictionaryEdit({ add: $('#ws-dictWord')?.value || '' }, { focus: '#ws-dictWord' })"),
+        w.contains(
+            "dictionaryEdit({ add: $('#ws-dictWord')?.value || '' }, { focus: '#ws-dictWord' })"
+        ),
         "Add keeps the focus in the field"
     );
     assert!(
@@ -318,7 +328,7 @@ fn the_sheet_knows_when_it_holds_changes() {
 }
 
 /// A scrim tap or Esc asks first when anything changed; both modals keep
-/// Tab inside (www/trap.js, judged by oracles/trap.oracle.mjs).
+/// Tab inside (core.js `trapTab`, judged by oracles/trap.oracle.mjs).
 #[test]
 fn the_sheet_asks_before_losing_edits_and_keeps_tab_inside() {
     let w = www("writing.js");
@@ -327,7 +337,9 @@ fn the_sheet_asks_before_losing_edits_and_keeps_tab_inside() {
         "a scrim tap asks"
     );
     assert!(
-        w.contains("if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); tryClose(); }"),
+        w.contains(
+            "if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); tryClose(); }"
+        ),
         "Esc asks"
     );
     assert!(w.contains("ask: () => S.B.w_settings_changed(JSON.stringify(formNow()))"));
@@ -335,8 +347,11 @@ fn the_sheet_asks_before_losing_edits_and_keeps_tab_inside() {
     assert!(w.contains("Keep editing"), "the ask's way back");
     assert!(w.contains("trapTab(e, s)"), "the Settings sheet traps Tab");
     let r = www("web-reading.js");
-    assert!(r.contains("trapTab(e, $('.wr-box', p))"), "the panel traps Tab");
-    let t = www("trap.js");
+    assert!(
+        r.contains("trapTab(e, $('.wr-box', p))"),
+        "the panel traps Tab"
+    );
+    let t = www("core.js");
     assert!(t.contains("export function tabStop("));
     assert!(t.contains("export function trapTab("));
 }
@@ -348,10 +363,16 @@ fn busy_buttons_keep_the_focus() {
     let cr = www("count-read.js");
     assert!(!cr.contains("s.busy ? 'disabled'"), "count-read.js");
     assert!(cr.contains("aria-disabled=\"${s.busy}\""), "count-read.js");
-    assert!(cr.contains("if (s.busy) return;"), "a busy choice is refused");
+    assert!(
+        cr.contains("if (s.busy) return;"),
+        "a busy choice is refused"
+    );
     let ab = www("address-book.js");
     assert!(!ab.contains("s.busy ? 'disabled'"), "address-book.js");
-    assert!(ab.contains("aria-disabled=\"${!!s.busy}\""), "address-book.js");
+    assert!(
+        ab.contains("aria-disabled=\"${!!s.busy}\""),
+        "address-book.js"
+    );
     assert!(ab.contains("if (s.busy) return;"), "a busy add is refused");
 }
 
@@ -405,8 +426,14 @@ fn signals_empty_text_names_what_the_web_has() {
 #[test]
 fn signals_tabs_have_a_panel() {
     let s = www("signals.js");
-    assert!(s.contains(r#"aria-controls="sig-panel""#), "a tab names its panel");
-    assert!(s.contains(r#"id="sig-tab-${esc(t.key)}""#), "a tab has an id");
+    assert!(
+        s.contains(r#"aria-controls="sig-panel""#),
+        "a tab names its panel"
+    );
+    assert!(
+        s.contains(r#"id="sig-tab-${esc(t.key)}""#),
+        "a tab has an id"
+    );
     assert!(
         s.contains(r#"<div role="tabpanel" id="sig-panel" aria-labelledby="sig-tab-${esc(s.view)}" tabindex="0">"#),
         "the list is the panel"
@@ -442,7 +469,14 @@ fn spoken_names_have_no_glyphs() {
     for (name, text) in page_files() {
         for (at, _) in text.match_indices("<button") {
             let rest = &text[at..];
-            let Some(end) = rest.find('>') else { continue };
+            // The tag's end: a `>` that isn't an arrow function's `=>`.
+            let Some(end) = rest
+                .char_indices()
+                .find(|&(i, c)| c == '>' && !rest[..i].ends_with('='))
+                .map(|(i, _)| i)
+            else {
+                continue;
+            };
             let tag = &rest[..end];
             if tag.contains("aria-label") || tag.contains("aria-labelledby") {
                 continue;
@@ -496,7 +530,9 @@ fn the_post_menus_labels_are_words() {
     assert_eq!(items[0]["label"], "Attach image or video…");
     let w = www("writing.js");
     assert!(
-        w.contains(r#"<span class="w-ico" aria-hidden="true">${esc(i.icon)}</span>${esc(i.label)}"#),
+        w.contains(
+            r#"<span class="w-ico" aria-hidden="true">${esc(i.icon)}</span>` : ''}${esc(i.label)}"#
+        ),
         "the menu hides the glyph"
     );
 }
@@ -523,7 +559,10 @@ fn the_cards_hopper_button_is_a_verb() {
 fn the_passage_menus_link_is_copy_id() {
     let h = www("index.html");
     assert!(!h.contains("[[ Link"), "index.html");
-    assert_eq!(h.matches(r#"data-pm="link">Copy [[id]]</button>"#).count(), 2);
+    assert_eq!(
+        h.matches(r#"data-pm="link">Copy [[id]]</button>"#).count(),
+        2
+    );
 }
 
 /// Studio `settings.tsx:340,349`.

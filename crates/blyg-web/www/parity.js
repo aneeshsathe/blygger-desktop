@@ -150,7 +150,7 @@ function updatesScreen() {
   if (!v.loaded) { updLoad(); return loadingP; }
   srLoad();
   const sr = JSON.parse(S.B.sr_view(now()));
-  if (v.error) return `<p class="bad">${esc(v.error)}</p><div class="wr-acts"><button type="button" class="wr-btn" data-upd-reload>Try again</button></div>`;
+  if (v.error) return `<p class="bad" role="alert">${esc(v.error)}</p><div class="wr-acts"><button type="button" class="wr-btn" data-upd-reload>Try again</button></div>`;
   const s = wrScreen();
   s.sel ??= new Set();
   const busy = s.busy ? 'disabled' : '';
@@ -186,14 +186,14 @@ function updatesScreen() {
     ${actions(t)}
     ${s.open === t.sid ? `<div class="wr-manage">${t.quotes
       ? t.quotes.map((q) => `<div class="wr-row"><div class="wr-l"><b>${esc(q.label)}</b>${q.partial ? ' <small>excerpt</small>' : ''}<small class="${q.blocking ? 'warn' : ''}">${esc(q.words)}</small></div></div>`).join('') || '<p class="wr-muted">No quotes.</p>'
-      : t.probe_error ? `<p class="bad">${esc(t.probe_error)}</p>` : '<p class="wr-muted">Asking the quoted blygs…</p>'}</div>` : ''}
+      : t.probe_error ? `<p class="bad" role="alert">${esc(t.probe_error)}</p>` : '<p class="wr-muted">Asking the quoted blygs…</p>'}</div>` : ''}
   </div>`).join('');
   // Quote refresh: its schedule, Refresh All (asked first), Run now, the runs.
   const anyReady = v.rows.some((t) => !t.needsYou);
   const refresh = sr.canRuns || sr.canRun ? `<section class="sr-refresh"><h3 class="wr-h">Quote refresh</h3>
       ${sr.schedule ? `<p class="wr-muted">${esc(sr.schedule)}. <button type="button" class="wr-link" data-sr-settings>Change</button></p>` : ''}
       ${sr.canRun ? `<div class="wr-acts top"><button type="button" class="wr-btn pri" data-sr-all ${anyReady && !s.busy ? '' : 'disabled'}>${s.busy === 'all' ? 'Refreshing…' : 'Refresh All'}</button><button type="button" class="wr-btn" data-sr-now ${busy}>Run now</button><button type="button" class="wr-btn" data-upd-reload ${busy}>Check again</button></div>` : ''}
-      ${sr.runsError ? `<p class="bad">${esc(sr.runsError)}</p>` : ''}
+      ${sr.runsError ? `<p class="bad" role="alert">${esc(sr.runsError)}</p>` : ''}
       ${sr.runs.length ? `<details class="sr-runs"><summary>Last run: ${esc(sr.runs[0])}</summary><ul>${sr.runs.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></details>` : ''}
     </section>` : '';
   const latest = sr.outcome ? `<p class="sr-latest${sr.outcome.judgment ? ' warn' : ''}" role="status" tabindex="-1"><b>${esc(sr.outcome.title)}</b>: ${esc(sr.outcome.text)}</p>` : '';
@@ -211,7 +211,7 @@ function updatesScreen() {
   return `${s.ask ? askCard(s.ask) : ''}<p class="wr-muted">${esc(sr.note)}</p>
     ${v.summary != null ? `<p class="upd-summary">${esc(v.summary)}</p>` : ''}
     ${refresh}${latest}${legacyAll}${flags}
-    ${sr.queueError ? `<p class="bad">${esc(sr.queueError)}</p>` : ''}
+    ${sr.queueError ? `<p class="bad" role="alert">${esc(sr.queueError)}</p>` : ''}
     ${rows || '<p class="wr-muted">Nothing is stale right now.</p>'}
     ${!v.rows.length && !sr.canRun ? '<div class="wr-acts"><button type="button" class="wr-btn" data-upd-reload>Check again</button></div>' : ''}`;
 }
@@ -304,7 +304,7 @@ function accessScreen() {
   const v = JSON.parse(S.B.acc_view());
   if (v.state === 'loading') { accLoad(); return loadingP; }
   if (v.state === 'unsupported') return '<p class="wr-muted">Your blyg doesn’t offer client access (blygger-studio 0.56 or later does).</p>';
-  if (v.state === 'error') return `<p class="bad">${esc(v.error)}</p><div class="wr-acts"><button type="button" class="wr-btn" data-acc-reload>Try again</button></div>`;
+  if (v.state === 'error') return `<p class="bad" role="alert">${esc(v.error)}</p><div class="wr-acts"><button type="button" class="wr-btn" data-acc-reload>Try again</button></div>`;
   const s = wrScreen();
   s.scopes ??= new Set(['owner:read']);
   const once = s.token ? `<div class="wr-card wr-token" role="alert"><div class="wr-l"><b>Copy “${esc(s.token.name)}”’s token now</b>

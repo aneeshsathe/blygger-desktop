@@ -29,10 +29,12 @@ const row = (act, icon, label, sub, key = '') =>
 /** --- parity WP10 --- The studio's "download backup" (more.tsx:179-191):
     a plain download of {mount}/studio/backup, on this page's own origin, so
     the owner's studio session (all that route takes) goes with it. The
-    same path as `api::backup_url`. */
+    same path as `api::backup_url`. With the studio's beta note
+    (more.tsx:186-190), naming this page's blyg. */
 const backupRow = () =>
   `<a class="hub-row" data-hub-link="backup" href="${esc(`${MOUNT}/studio/backup`)}" download><span class="hub-ico" aria-hidden="true">⤓</span>`
-  + `<span class="hub-l"><b>Download backup</b><small>every post, version, setting and file, as one .tar</small></span><span class="hub-go" aria-hidden="true">›</span></a>`;
+  + `<span class="hub-l"><b>Download backup</b><small>every post, version, setting and file, as one .tar</small>`
+  + `<small class="hub-beta">Beta: may not work properly on large blygs due to read limits. Use <code>npm run backup -- --base ${esc(location.origin)}</code> from your deployment checkout instead: it makes the same archive through wrangler, one request per file, so the limit does not apply.</small></span><span class="hub-go" aria-hidden="true">›</span></a>`;
 
 function html(V) {
   const live = V.mode === 'live';
@@ -40,7 +42,7 @@ function html(V) {
   const desk = S.layout === 'desk';
   const themes = S.themes.map((t) => {
     const on = t.id === S.theme?.id;
-    return `<button type="button" class="hub-theme${on ? ' on' : ''}" data-theme="${esc(t.id)}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(t.name)}<small>${esc(t.family)} · ${t.dark ? 'dark' : 'light'}</small></button>`;
+    return `<button type="button" class="hub-theme${on ? ' on' : ''}" data-theme="${esc(t.id)}" aria-pressed="${on}">${on ? '<span aria-hidden="true">✓</span> ' : ''}${esc(t.name)}<small>${esc(t.family)} · ${t.dark ? 'dark' : 'light'}</small></button>`;
   }).join('');
   return `<div class="hub">
     <p class="hub-mode"><span class="modebadge ${V.mode}">${live ? 'Live' : 'Demo'}</span> ${esc(V.mode_label)} · <span class="hub-sync">${esc(V.sync)}</span></p>
@@ -51,7 +53,7 @@ function html(V) {
       ${live && !(S.B.wr_ops_known() && !S.B.wr_can('listStaleThreads')) ? row('updates', '↻', 'Stale Refs', 'Quotes whose sources changed: refresh them, quote refresh, the editorial queue') : ''}
       ${live ? row('access', '🔑', 'Client access', 'Tools that act as you: create a manual token, revoke one or all') : ''}
       ${row('contacts', '@', 'Address book', 'The people you mention as @handle: add one, remove one')}
-      ${row('dictionary', '✓', 'Dictionary', 'The words spellchecking accepts: yours, and the sets installed')}
+      ${S.B.w_dictionary_served() ? row('dictionary', '✓', 'Dictionary', 'The words spellchecking accepts: yours, and the sets installed') : ''}
       ${live && MOUNT !== null ? backupRow() : ''}
     </section>
     <section aria-labelledby="hub-h2"><h3 class="hub-h" id="hub-h2">Reading</h3>
@@ -71,8 +73,8 @@ function html(V) {
       <div class="hub-themes" role="group" aria-label="Theme">${themes}</div>
     </section>
     ${live ? '' : `<section aria-labelledby="hub-h5"><h3 class="hub-h" id="hub-h5">The demo</h3>
-      <div class="hub-acts"><button type="button" class="hub-btn" data-hub="offline" aria-pressed="${off}">${off ? '⇅ Go online' : '⇅ Go offline'}</button>
-      <button type="button" class="hub-btn" data-hub="reset">↺ Reset sample data</button></div>
+      <div class="hub-acts"><button type="button" class="hub-btn" data-hub="offline" aria-pressed="${off}"><span aria-hidden="true">⇅</span> ${off ? 'Go online' : 'Go offline'}</button>
+      <button type="button" class="hub-btn" data-hub="reset"><span aria-hidden="true">↺</span> Reset sample data</button></div>
       <p class="hub-note">Invented sample posts, kept in this browser. Nothing is sent anywhere.</p>
     </section>`}
   </div>`;

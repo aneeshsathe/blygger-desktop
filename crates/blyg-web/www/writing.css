@@ -15,6 +15,9 @@ html[data-layout="desk"] .w-grab{display:none}
 .w-muted,.w-sheet small{color:var(--c-muted)}
 .w-sheet small{font-size:.78rem}
 .w-err{color:var(--c-over,#b3261e);margin:.2rem 0}
+.w-opt .w-ico{display:inline-block;min-width:1.6em}
+.w-ask{border:1px solid var(--c-line);border-radius:8px;padding:.5rem .7rem;margin:.4rem 0}
+.w-ask p{margin:0 0 .3rem}
 .w-flex{flex:1}
 .w-row{display:flex;gap:.5rem;align-items:center;margin-top:.5rem;flex-wrap:wrap}
 .w-sheet button{border:1px solid var(--c-line);background:var(--c-bg);color:var(--c-ink);border-radius:8px;padding:.35rem .8rem;font:.88rem Inter,system-ui,sans-serif;cursor:pointer;min-height:34px}

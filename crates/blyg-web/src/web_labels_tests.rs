@@ -60,12 +60,12 @@ fn the_responses_screen_is_called_responses_with_inbound_and_outbound() {
     has(
         "web-reading.js",
         READING,
-        r#"<button type="button" data-go="mentions">↩ Responses</button>"#,
+        r#"<button type="button" data-go="mentions"><span aria-hidden="true">↩</span> Responses</button>"#,
     );
     has(
         "index.html",
         HTML,
-        r#"<button type="button" data-go="mentions">↩ Responses</button>"#,
+        r#"<button type="button" data-go="mentions"><span aria-hidden="true">↩</span> Responses</button>"#,
     );
     has(
         "web-reading.js",
@@ -130,7 +130,11 @@ fn a_subscription_is_resynced() {
 fn hoppers_are_created_and_added_to() {
     has("web-reading.js", READING, ">Create hopper</button>");
     nowhere(r#"class="wr-btn pri">Make</button>"#);
-    has("index.html", HTML, ">⊕ Add to hopper…</button>");
+    has(
+        "index.html",
+        HTML,
+        r#"><span aria-hidden="true">⊕</span> Add to hopper…</button>"#,
+    );
     has("index.html", HTML, "<h4>⊕ Add to hopper</h4>");
     has("desk.js", DESK, "<h4>⊕ Add to hopper</h4>");
     nowhere("Put it in a hopper");

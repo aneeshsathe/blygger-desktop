@@ -116,8 +116,11 @@ export function render({ loadEditor = false } = {}) {
     keystroke costs a string compare here. */
 function postActions(c) {
   const host = $('#d-pacts');
-  const b = (act, label, title, { on, pressed } = {}) =>
-    `<button type="button" data-pa="${act}" title="${esc(title)}"${pressed !== undefined ? ` aria-pressed="${pressed}"` : ''}${on === false ? ' disabled' : ''}>${label}</button>`;
+  // The label's glyph (before its first space) isn't spoken: only its words.
+  const b = (act, label, title, { on, pressed } = {}) => {
+    const [glyph, words] = label.split(/ (.*)/s);
+    return `<button type="button" data-pa="${act}" title="${esc(title)}"${pressed !== undefined ? ` aria-pressed="${pressed}"` : ''}${on === false ? ' disabled' : ''}><span aria-hidden="true">${glyph}</span> ${words}</button>`;
+  };
   const real = c && c.status !== 'new';
   const html = !c ? '' : [
     b('shelf', c.shelved ? '📚 Saved' : '📚 Save', `Save or unsave (${KEYS.save})`, { pressed: c.shelved, on: real }),

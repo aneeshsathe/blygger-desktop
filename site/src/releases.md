@@ -87,6 +87,20 @@ Notebook) and **Writing** (where you type to search after `[[`).
   they're sent and get a poster, as in the studio.
 - ⚙ Blyg has **Download backup**.
 
+**Fixed in the web app, from its user test.**
+
+- A failed Settings save, and every other error, is said by a screen reader.
+- An iPhone video (`.mov`) uploads as the studio takes it: H.264 goes up as
+  MP4, and HEVC is refused with how to record one that works. `.mkv` and
+  `.3gp` are refused, as in the studio.
+- ⚙ Settings asks before a tap outside it or Esc loses your changes, keeps
+  Tab inside it, and keeps the focus after a dictionary change.
+- **Dictionary** shows only when your blyg has one.
+- Buttons are read by their words, not their symbols; Signals points to 👍
+  and 👎; the hold-a-sentence menu says **Copy [[id]]**, a card's hopper
+  button **Add to hopper…**, and the avatar buttons **Upload avatar** and
+  **Clear avatar**.
+
 The tour has a step for the studio's words: **Help › Burrow Tutorial**, or
 the What's new card after updating.
 

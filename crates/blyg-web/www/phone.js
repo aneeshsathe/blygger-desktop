@@ -136,7 +136,7 @@ export function render({ loadEditor = false } = {}) {
 /** Write: the shelf strip, then the posts (shelved first, a line under). */
 function renderList() {
   draw($('#p-shelf'), V.shelf.length
-    ? V.shelf.map((r) => `<button type="button" class="chip" data-shelf="${esc(r.id)}">📚 ${esc(r.title)}</button>`).join('')
+    ? V.shelf.map((r) => `<button type="button" class="chip" data-shelf="${esc(r.id)}"><span aria-hidden="true">📚</span> ${esc(r.title)}</button>`).join('')
     : '<span class="empty">Hold a post to save it</span>');
   const query = V.query.trim();
   // --- web-parity --- the filters (hidden with no posts, and while searching).

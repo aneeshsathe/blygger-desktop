@@ -376,7 +376,10 @@ fn an_h264_quicktime_goes_up_as_mp4_and_hevc_is_refused() {
         video_clips::quicktime(&quicktime(b"vide", b"ap4h")),
         QuickTime::Unreadable(Some("ap4h".into()))
     );
-    assert_eq!(video_clips::quicktime(b"nonsense"), QuickTime::Unreadable(None));
+    assert_eq!(
+        video_clips::quicktime(b"nonsense"),
+        QuickTime::Unreadable(None)
+    );
     // The studio's words (`clip-check.ts`).
     assert_eq!(
         QuickTime::Hevc.refusal("IMG_0001.MOV").unwrap(),

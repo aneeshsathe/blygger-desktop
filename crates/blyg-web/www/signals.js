@@ -41,10 +41,10 @@ function screen() {
   if (v.state === 'unsupported') return '<p class="wr-muted">Your blyg doesn’t keep signals (blygger-studio 0.25 or later does).</p>';
   const known = !S.live || S.B.wr_ops_known();
   if (known && !s.counted) { s.counted = true; read('summary'); }
-  const tabs = `<div class="wr-seg" role="tablist" aria-label="Signals view">${v.tabs.map((t) => `<button type="button" role="tab" class="wr-btn${t.on ? ' on' : ''}" aria-selected="${t.on}" data-sig-tab="${esc(t.key)}">${esc(t.label)}${t.n != null ? ` <small class="wr-n">${t.n}</small>` : ''}</button>`).join('')}</div>`;
+  const tabs = `<div class="wr-seg" role="tablist" aria-label="Signals view">${v.tabs.map((t) => `<button type="button" role="tab" id="sig-tab-${esc(t.key)}" aria-controls="sig-panel" class="wr-btn${t.on ? ' on' : ''}" aria-selected="${t.on}" data-sig-tab="${esc(t.key)}">${esc(t.label)}${t.n != null ? ` <small class="wr-n">${t.n}</small>` : ''}</button>`).join('')}</div>`;
   let list;
   if (v.state === 'loading') { if (known) read(s.view); list = loadingP; }
-  else if (v.state === 'error') list = `<p class="bad">${esc(v.error)}</p><div class="wr-acts"><button type="button" class="wr-btn" data-sig-reload>Try again</button></div>`;
+  else if (v.state === 'error') list = `<p class="bad" role="alert">${esc(v.error)}</p><div class="wr-acts"><button type="button" class="wr-btn" data-sig-reload>Try again</button></div>`;
   else if (!v.rows.length) list = `<p class="wr-muted">${esc(v.empty)}</p>`;
   else {
     list = v.rows.map((r) => {
@@ -54,7 +54,7 @@ function screen() {
     }).join('');
     if (v.more) list += `<div class="wr-acts"><button type="button" class="wr-btn" data-sig-more ${reading[s.view] ? 'disabled' : ''}>${s.view === 'activity' ? 'Load more activity' : 'Load more'}</button></div>`;
   }
-  return `<p class="wr-muted">${esc(v.note)}</p>${tabs}${list}`;
+  return `<p class="wr-muted">${esc(v.note)}</p>${tabs}<div role="tabpanel" id="sig-panel" aria-labelledby="sig-tab-${esc(s.view)}" tabindex="0">${list}</div>`;
 }
 
 wrExtend({

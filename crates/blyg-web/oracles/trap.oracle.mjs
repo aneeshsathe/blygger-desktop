@@ -1,4 +1,4 @@
-// A modal's Tab trap (www/trap.js `tabStop`), judged from outside.
+// A modal's Tab trap (www/core.js `tabStop`), judged from outside.
 //
 // - K1: Tab and Shift-Tab never leave the modal. From any of its stops
 //   (or from outside them), one press lands on a stop of the modal: the
@@ -15,7 +15,7 @@
 // last tabbable element inside the dialog, moves focus to the first
 // tabbable element inside the dialog", and Shift-Tab the same way round.
 //
-// Judgement is independent of trap.js (ORC-002): the model is the
+// Judgement is independent of `tabStop` (ORC-002): the model is the
 // pattern's wording, counted on a ring of n stops; the driver plays the
 // browser for a press the trap lets go.
 //
@@ -25,7 +25,7 @@
 
 import fc from 'fast-check';
 import { oracleProperty, pass, violation } from '@tanstack/oracles';
-import { tabStop } from '../www/trap.js';
+import { tabStop } from '../www/core.js';
 
 const SEEDS = [1, 2, 3];
 const RUNS = 400;
@@ -86,10 +86,10 @@ oracleProperty({
   id: 'K1 Tab never leaves the modal',
   law: {
     statement: 'One Tab or Shift-Tab lands on the next or previous stop of the modal, going round at the ends; from outside on the first or last; with no stop it is held.',
-    authority: 'The 0.38.0 web user test (I14); WAI-ARIA Authoring Practices, dialog (modal) pattern, keyboard interaction. tabStop in crates/blyg-web/www/trap.js.',
+    authority: 'The 0.38.0 web user test (I14); WAI-ARIA Authoring Practices, dialog (modal) pattern, keyboard interaction. tabStop in crates/blyg-web/www/core.js.',
     limits: 'Which elements are stops is the DOM’s (trapTab) and not judged here.',
   },
-  owns: ['www/trap.js#tabStop'],
+  owns: ['www/core.js#tabStop'],
   histories,
   resolve,
   model,
@@ -97,7 +97,7 @@ oracleProperty({
   driver,
   check: (p, o, expected) => {
     const t = at(o, 'threw');
-    if (t !== undefined) return violation('threw', `trap.js threw: ${t}`, 'K1', { actual: t, expected: 'no throw' });
+    if (t !== undefined) return violation('threw', `tabStop threw: ${t}`, 'K1', { actual: t, expected: 'no throw' });
     const lands = at(o, 'lands');
     if (lands !== expected.lands) return violation('lands', `the focus lands on ${lands}, the pattern says ${expected.lands} (of ${p.n})`, 'K1', { actual: lands, expected: expected.lands });
     return pass;
@@ -117,10 +117,10 @@ oracleProperty({
   id: 'K2 inside, the browser moves the focus',
   law: {
     statement: 'Away from the ends, the trap lets the press go (answers null), so fields and radio groups keep their own Tab.',
-    authority: 'The dialog pattern traps only at the ends; the 0.38.0 web user test. tabStop in crates/blyg-web/www/trap.js.',
+    authority: 'The dialog pattern traps only at the ends; the 0.38.0 web user test. tabStop in crates/blyg-web/www/core.js.',
     limits: 'A browser that moves the focus differently inside (a radio group as one stop) is not modelled: the trap only acts at the ends.',
   },
-  owns: ['www/trap.js#tabStop'],
+  owns: ['www/core.js#tabStop'],
   histories,
   resolve,
   model,
@@ -128,7 +128,7 @@ oracleProperty({
   driver,
   check: (p, o, expected) => {
     const t = at(o, 'threw');
-    if (t !== undefined) return violation('threw', `trap.js threw: ${t}`, 'K2', { actual: t, expected: 'no throw' });
+    if (t !== undefined) return violation('threw', `tabStop threw: ${t}`, 'K2', { actual: t, expected: 'no throw' });
     const r = at(o, 'answer');
     if (expected.browser !== (r === null)) return violation('answer', `the trap ${r === null ? 'let go' : 'acted'} at ${p.at} of ${p.n}`, 'K2', { actual: r, expected: expected.browser ? null : 'an answer' });
     return pass;

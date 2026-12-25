@@ -37,7 +37,7 @@ function screen() {
   if (v.state === 'demo') return '<p class="wr-muted">Your address book is kept on your blyg: the people you mention as @handle. The demo has no blyg.</p>';
   if (v.state === 'unsupported') return '<p class="wr-muted">Your blyg doesn’t keep contacts. They need blygger-studio 0.56 or later.</p>';
   if (v.state === 'loading') { if (S.B.wr_ops_known()) load(); return loadingP; }
-  if (v.state === 'error') return `<p class="bad">${esc(v.error)}</p><div class="wr-acts"><button type="button" class="wr-btn" data-ab-reload>Try again</button></div>`;
+  if (v.state === 'error') return `<p class="bad" role="alert">${esc(v.error)}</p><div class="wr-acts"><button type="button" class="wr-btn" data-ab-reload>Try again</button></div>`;
   const s = wrScreen();
   const rows = v.rows.map((c) => `<div class="wr-card"><div class="wr-row"><span class="wr-ico" aria-hidden="true">@</span>
       <div class="wr-l"><b>@${esc(c.handle)}</b> <span>${esc(c.name)}</span>
@@ -50,12 +50,13 @@ function screen() {
       <label class="wr-field">Handle <input name="abhandle" autocomplete="off" spellcheck="false" placeholder="lin"><small class="wr-muted">private to you</small></label>
       <label class="wr-field">Display name <input name="abname" autocomplete="off" maxlength="200"><small class="wr-muted">Displayed on public page</small></label>
       <label class="wr-field">URL <input name="aburl" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://"><small class="wr-muted">Where the person can be found, such as a blyg address or social feed profile</small></label>
-      <div class="wr-acts"><button type="submit" class="wr-btn pri" ${s.busy ? 'disabled' : ''}>Add contact</button></div>
+      <div class="wr-acts"><button type="submit" class="wr-btn pri" aria-disabled="${!!s.busy}">Add contact</button></div>
     </form>`;
 }
 
 async function add(f) {
   const s = wrScreen();
+  if (s.busy) return; // aria-disabled: it keeps the focus while it adds
   const o = J(S.B.ab_add_request(f.abhandle.value, f.abname.value, f.aburl.value));
   if (o.error) { toast(esc(o.error), 4200); return; }
   s.busy = true; wrRedraw();

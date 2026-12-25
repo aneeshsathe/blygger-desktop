@@ -66,7 +66,8 @@ fn the_picker_offers_images_and_clips() {
     for t in ["image/*", "video/mp4", "video/webm"] {
         assert!(accept.split(',').any(|a| a == t), "{accept} lacks {t}");
     }
-    assert!(!accept.contains("quicktime"), "{accept}");
+    // QuickTime too, looked into once picked (`ut038_tests.rs`).
+    assert!(accept.contains("video/quicktime"), "{accept}");
     // The picker, a paste and a drop all take a clip.
     assert!(WRITING.contains("accept: S.B.w_upload_accept()"));
     assert!(WRITING.contains("/^(image|video)\\//"));
