@@ -1820,6 +1820,23 @@ mod tests {
         assert_eq!(r.resolve("konkan").unwrap().name, "Konkan harbour");
     }
 
+    /// A retired key is ignored quietly so a user's old theme still loads,
+    /// but a built-in that sets one is dead text the reader takes for a
+    /// live feature: every built-in once set `titlebar.band` after the
+    /// toolbar retired it.
+    #[test]
+    fn no_builtin_sets_a_retired_key() {
+        for (id, text) in BUILTIN {
+            for line in text.lines() {
+                let key = line.split('=').next().unwrap_or("").trim();
+                assert!(
+                    !RETIRED_THEME_KEYS.contains(&key),
+                    "built-in theme {id} sets the retired key {key}"
+                );
+            }
+        }
+    }
+
     /// Unpublished edits have their own mark, so Fortress's Δ (in
     /// `color-edited`: no colour of its own) never reads as unread's `*`.
     #[test]
