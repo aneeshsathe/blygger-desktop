@@ -477,21 +477,15 @@ impl MainView {
                     .flex_wrap()
                     .gap(px(8.))
                     .child(
-                        button(
-                            crate::a11y::button("error-log.copy", copy_label),
-                            copy_label,
-                            "error-log-copy",
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| this.copy_error_log(cx))),
+                        crate::a11y::button("error-log.copy", copy_label)
+                            .map(|d| button(d, copy_label, "error-log-copy"))
+                            .on_click(cx.listener(|this, _, _, cx| this.copy_error_log(cx))),
                     )
                     .when(!entries.is_empty(), |d| {
                         d.child(
-                            button(
-                                crate::a11y::button("error-log.clear", "Clear error log"),
-                                "Clear error log",
-                                "error-log-clear",
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| this.clear_error_log(cx))),
+                            crate::a11y::button("error-log.clear", "Clear error log")
+                                .map(|d| button(d, "Clear error log", "error-log-clear"))
+                                .on_click(cx.listener(|this, _, _, cx| this.clear_error_log(cx))),
                         )
                     }),
             )
