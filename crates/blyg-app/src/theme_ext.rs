@@ -321,6 +321,39 @@ pub fn prominent(p: &Palette) -> (Hsla, Hsla) {
     (ground, ink)
 }
 
+/// The prominent action's ground under the pointer: [`prominent`]'s,
+/// moved away from its ink (darker under white, lighter under black) so
+/// the hover shows and the ink reads on it at least as well; where the
+/// ground can't move that way (black under white), it moves toward the
+/// ink only as far as `p.text_min()` allows.
+pub fn prominent_hover(p: &Palette) -> Hsla {
+    let (ground, ink) = prominent(p);
+    let away = if ink.l > 0.5 { -0.08 } else { 0.08 };
+    let moved = Hsla {
+        l: (ground.l + away).clamp(0., 1.),
+        ..ground
+    };
+    if contrast(moved, ground) >= 1.1 {
+        return moved;
+    }
+    // Toward the ink, while it still reads.
+    let mut toward = ground;
+    for step in 1..=20 {
+        let try_ = Hsla {
+            l: (ground.l - away * step as f32 / 2.).clamp(0., 1.),
+            ..ground
+        };
+        if contrast(ink, try_) < p.text_min() {
+            break;
+        }
+        toward = try_;
+        if contrast(toward, ground) >= 1.1 {
+            break;
+        }
+    }
+    toward
+}
+
 /// A toolbar group's ground (HIG 03:L-B): the material (03:L-C) tinted
 /// with the bar's colour, `bar_group`'s corner (a capsule in a round
 /// theme), and under Increase Contrast a 3:1 edge (from `bar_line`) drawn

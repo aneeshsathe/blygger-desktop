@@ -147,11 +147,13 @@ switch), the character count, the sync state (`synced`, `saved on this Mac`,
 A quiet **toolbar** in the title bar has three groups: the three views
 (Write, Preview, Full editor); what you do to a post (New, Make draft,
 Generate, Discard, Delete or Withdraw, Quick capture); and Search (the
-omnibar, ⌘L), Versions and Publish, which is the one button in your accent
-colour. Every tooltip shows the shortcut, so the buttons teach the keys, and a
-greyed-out button says why ("Too long for a fragment. ⌃⌘T makes it a
-thread"). Narrow windows get icons only, and where even those don't fit, the
-last buttons go into a **»** menu at the end of the row.
+omnibar, ⌘L; on Reading it searches Reading, as ⌘F does), Versions and
+Publish, the one prominent button, in your accent colour. Every tooltip shows
+the shortcut, so the buttons teach the keys, and a greyed-out button says why
+("Too long for a fragment. ⌃⌘T makes it a thread"). The row drops its labels
+before it hides the window's title; narrow windows get icons only, and where
+even those don't fit, the last buttons go into a **»** menu at the end of the
+row.
 `show-buttons = false` (or Settings, ⌘,) gives the keyboard-only window.
 
 | | |

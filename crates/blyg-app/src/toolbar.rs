@@ -127,6 +127,13 @@ const GROUP_GAP: f32 = 10.;
 /// ground is the accent (`theme_ext::prominent`), its symbol one colour.
 pub const PROMINENT: &str = "Publish";
 
+/// Each of `keymap::TOOLBAR`'s groups' accessibility id and name.
+pub const GROUP_NAMES: &[(&str, &str)] = &[
+    ("toolbar.views", "Views"),
+    ("toolbar.post", "Post"),
+    ("toolbar.search-publish", "Search and Publish"),
+];
+
 /// The buttons that are on or off (`rule`'s `active`): the views, and
 /// Versions while its list shows. The rest are push buttons.
 pub const TOGGLES: &[&str] = &["ViewWrite", "ViewSplit", "ViewStudio", "ShowVersions"];
@@ -137,6 +144,12 @@ pub struct Button {
     pub action: &'static str,
     pub icon: &'static str,
     pub label: &'static str,
+    /// What a screen reader calls it ([`spoken_name`]): its label, or
+    /// longer where the label alone doesn't say what it does.
+    pub name: &'static str,
+    /// The action whose key it teaches (its own, but for Search on
+    /// Reading, which searches Reading: Find's ⌘F).
+    pub key_action: &'static str,
     /// "Publish  ⌘⏎".
     pub tooltip: String,
     /// Why it's disabled; `None` = enabled.
@@ -188,7 +201,7 @@ pub const CLOSE_SHEET: &str = "Close the sheet first (esc)";
 pub const TOO_LONG: crate::platform_text::Text =
     crate::platform_text::ui_text("Too long for a fragment. ⌃⌘T makes it a thread");
 pub const NEED_AI: &str = "Enable AI in Settings › AI accounts";
-pub const NOT_SCRATCH: &str = "Make draft is for scratch notes";
+pub const NOT_SCRATCH: &str = "Make draft turns a scratch note into one";
 pub const ALREADY_WITHDRAWN: &str = "Already withdrawn";
 
 /// Whether `action`'s button shows at all. Delete and Withdraw share a slot
@@ -232,11 +245,14 @@ pub fn rule(action: &str, f: &Facts) -> (Option<String>, bool) {
     };
     match action {
         "ShowCapture" => (None, false),
+        // Search works on every screen (Reading's own search there, the
+        // omnibar elsewhere), but not under a sheet.
+        "FocusSearch" => (f.sheet_open.then(|| CLOSE_SHEET.to_string()), false),
         "NewDraft" => (gate(None), false),
         "MakeDraft" => (
             gate(need_item(&|i| match vm::make_draft_blocked(i) {
-                // Not a scratch note: say what the button is for, and what it is.
-                Some(why) if i.status != Status::Scratch => Some(format!("{NOT_SCRATCH}. {why}")),
+                // Not a scratch note: say what it is, then what the button is for.
+                Some(why) if i.status != Status::Scratch => Some(format!("{why}: {NOT_SCRATCH}")),
                 other => other.map(str::to_string),
             })),
             false,
@@ -333,6 +349,30 @@ fn publish_label(f: &Facts) -> Option<&'static str> {
     ))
 }
 
+/// What a screen reader calls a button: its label, but for the two whose
+/// label doesn't say what they do. Search says what it searches (Reading
+/// searches its own list; elsewhere it goes to the posts' omnibar), and
+/// Capture is Quick capture, as its tooltip and the File menu name it.
+pub fn spoken_name(action: &str, label: &'static str, screen: Screen) -> &'static str {
+    match (action, screen) {
+        ("FocusSearch", Screen::Reading) => SEARCH_READING,
+        ("FocusSearch", _) => SEARCH_POSTS,
+        ("ShowCapture", _) => "Quick capture",
+        _ => label,
+    }
+}
+
+const SEARCH_READING: &str = "Search reading";
+const SEARCH_POSTS: &str = "Search posts";
+
+/// The action whose key a button teaches on `screen`.
+fn key_action(action: &'static str, screen: Screen) -> &'static str {
+    match (action, screen) {
+        ("FocusSearch", Screen::Reading) => "Find",
+        _ => action,
+    }
+}
+
 /// The tooltip's name for a button (New follows `new-note`).
 fn tip_label(k: &Keybind, new_note: NewNote) -> &'static str {
     match (k.action, new_note) {
@@ -371,15 +411,24 @@ pub fn buttons(f: &Facts, capture_hotkey: &str) -> Vec<Button> {
             // the blyg's settings decide.
             let private_label = (*action == "Publish").then(|| publish_label(f)).flatten();
             let label = private_label.unwrap_or(label);
+            let name = spoken_name(action, label, f.screen);
+            let key_action = key_action(k.action, f.screen);
+            // Search on Reading teaches Reading's own key.
+            let other_row = (key_action != k.action)
+                .then(|| keymap::button_row(key_action))
+                .flatten();
+            let tip_row = other_row.as_ref().unwrap_or(&k);
+            let tip_name = match (k.action, name) {
+                ("FocusSearch", n) => n,
+                _ => private_label.unwrap_or_else(|| tip_label(&k, f.new_note)),
+            };
             out.push(Button {
                 action: k.action,
                 icon,
                 label,
-                tooltip: keymap::tooltip(
-                    private_label.unwrap_or_else(|| tip_label(&k, f.new_note)),
-                    &k,
-                    capture_hotkey,
-                ),
+                name,
+                key_action,
+                tooltip: keymap::tooltip(tip_name, tip_row, capture_hotkey),
                 reason,
                 active,
                 group,
@@ -420,6 +469,11 @@ pub fn ax_expectations() -> String {
             _ => "always",
         };
         let mut names: Vec<&str> = k.button.into_iter().collect();
+        if let Some(label) = k.button {
+            for screen in Screen::ALL {
+                names.push(spoken_name(action, label, screen));
+            }
+        }
         if *action == "Publish" {
             for default in [Visibility::Public, Visibility::Private] {
                 for status in [
@@ -632,7 +686,11 @@ pub enum Look {
     Active,
     /// The toolbar's prominent action, on this ground (its palette's ink
     /// is the one colour of its label and symbol).
-    Prominent(Hsla),
+    Prominent {
+        ground: Hsla,
+        /// Its ground under the pointer (`theme_ext::prominent_hover`).
+        hover: Hsla,
+    },
 }
 
 /// One quiet button: icon, and a label unless `icons_only`. Shared with the
@@ -670,7 +728,7 @@ pub fn button_element(
     let hovered = match look {
         Look::Plain => hover,
         Look::Active => sel,
-        Look::Prominent(ground) => ground,
+        Look::Prominent { hover, .. } => hover,
     };
     let icon_ink = icon_color(p, enabled, active);
     let pad = if label.is_some() { PAD_LABEL } else { PAD_ICON };
@@ -687,7 +745,7 @@ pub fn button_element(
         .text_color(color)
         .when(active, |d| d.selected_over(p, p.bar, sel))
         .map(|d| match look {
-            Look::Prominent(ground) => d.bg(ground),
+            Look::Prominent { ground, .. } => d.bg(ground),
             _ => d,
         })
         .when(enabled, |d| {
@@ -768,6 +826,11 @@ impl MainView {
             return;
         };
         if !b.enabled() {
+            return;
+        }
+        // Search on Reading searches Reading, as its ⌘F does.
+        if action == "FocusSearch" && self.reading.view == Screen::Reading {
+            self.focus_reading_search(window, cx);
             return;
         }
         // Dispatch from inside the window's tree, where the handlers are.
@@ -954,6 +1017,7 @@ impl MainView {
         // The prominent action: its ground, and its label's and symbol's
         // one colour, which stand in for the palette's ink.
         let (lit, lit_ink) = crate::theme_ext::prominent(&p);
+        let lit_hover = crate::theme_ext::prominent_hover(&p);
         let on_lit = Palette {
             ink: lit_ink,
             muted: lit_ink,
@@ -969,7 +1033,13 @@ impl MainView {
             // like any disabled item.
             let lit_now = b.prominent && b.enabled();
             let (colours, look) = if lit_now {
-                (&on_lit, Look::Prominent(lit))
+                (
+                    &on_lit,
+                    Look::Prominent {
+                        ground: lit,
+                        hover: lit_hover,
+                    },
+                )
             } else if b.active {
                 (&p, Look::Active)
             } else {
@@ -978,7 +1048,7 @@ impl MainView {
             // Named even when only the icon shows; a disabled button is
             // marked disabled and says why.
             // A view's button is a toggle, on while that view shows.
-            let el = crate::a11y::action_button(format!("toolbar.{action}"), b.label, action)
+            let el = crate::a11y::action_button(format!("toolbar.{action}"), b.name, b.key_action)
                 .when(TOGGLES.contains(&action), |d| {
                     d.aria_toggled(if b.active {
                         gpui_kit::accesskit::Toggled::True
@@ -1032,7 +1102,9 @@ impl MainView {
             .gap(px(GROUP_GAP))
             .font_family(ui_font.clone())
             .children(groups.into_iter().map(|(g, items)| {
-                let ground = div()
+                // Named, so a screen reader says which group a button is in.
+                let (id, name) = GROUP_NAMES.get(g).copied().unwrap_or(("toolbar.group", "Tools"));
+                let ground = crate::a11y::group(id, name)
                     .debug_selector(move || format!("tb-group-{g}"))
                     .flex()
                     .flex_none()

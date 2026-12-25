@@ -190,10 +190,10 @@ impl MainView {
     ) -> AnyElement {
         let tools = hidden.into_iter().map(|b| Entry {
             id: format!("more-tools.{}", b.action),
-            label: b.label.into(),
+            label: b.name.into(),
             apart: false,
             icon: Some(b.icon),
-            key: crate::keymap::action_glyphs(b.action),
+            key: crate::keymap::action_glyphs(b.key_action),
             on: b.active && TOGGLES.contains(&b.action),
             choice: false,
             new: false,
