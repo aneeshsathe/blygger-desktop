@@ -231,6 +231,9 @@ not have is hidden, or says why, until the studio offers it.
   an iPad you can also swipe sideways across the post: left for the next,
   right for the previous. A swipe from the screen's edge is still the
   browser's back.
+- **Download backup** in the Blyg hub downloads your blyg's backup (every
+  post, version, setting and file, as one .tar) from your studio, through
+  the studio sign-in the web app already runs on.
 - **It fills the page** on your blyg. Theme and layout are in the title bar,
   and **Keys** there lists the keyboard shortcuts.
 - **Mark all read**: ✓ Mark all read… in the sources pane (⌃⌥A), or ✓ All

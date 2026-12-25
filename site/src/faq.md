@@ -37,6 +37,14 @@ a file, and never logged.
 Burrow is vibecoded and provided as is, with no warranty. Keep backups of
 your blyg.
 
+**File › Download Backup…** opens your blyg's backup in your browser: every
+post, version, setting and file as one .tar, from your studio. The studio
+gives the backup only to your browser's studio sign-in, never to an app's
+token, so Burrow can't download it itself. If you aren't signed in there,
+your blyg says "Sign in to download a backup.": sign in to your studio in
+that browser, then choose the item again. In the web app it's **Download
+backup** in the Blyg hub.
+
 ### Does Burrow send anything anywhere else?
 
 Only what a feature needs, when you use it:

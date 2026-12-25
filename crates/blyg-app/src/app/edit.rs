@@ -34,6 +34,9 @@ pub(crate) mod error_log;
 #[cfg(test)]
 #[path = "error_log_tests.rs"]
 mod error_log_tests;
+// --- parity WP10 --- File › Download Backup…
+#[path = "backup.rs"]
+pub(crate) mod backup;
 #[cfg(test)]
 #[path = "backup_tests.rs"]
 mod backup_tests;
@@ -59,6 +62,7 @@ impl MainView {
             .map(|d| self.writing_additions_actions(d, cx)) // --- writing additions ---
             .map(|d| self.error_log_actions(d, cx)) // --- parity WP12 --- error log
             .map(|d| self.blyg_setup_actions(d, cx)) // --- parity WP11 --- setup walk
+            .map(|d| self.backup_actions(d, cx)) // --- parity WP10 --- backup
     }
 
     /// --- writing additions --- The studio's writing commands' actions.

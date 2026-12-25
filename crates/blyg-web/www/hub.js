@@ -14,6 +14,7 @@ import { $, S, esc, draw, applyTheme } from './core.js';
 import { go } from './web-reading.js';
 import * as Wr from './writing.js';
 import { KEYS } from './keys.js';
+import { MOUNT } from './net.js';
 
 const use = {}; // per layout: { shelf(), offline(), reset() }
 /** --- web reading --- the screens whose module loads when first opened. */
@@ -24,6 +25,14 @@ export function hubUse(layout, fns) { use[layout] = fns; }
 const row = (act, icon, label, sub, key = '') =>
   `<button type="button" class="hub-row" data-hub="${act}"><span class="hub-ico" aria-hidden="true">${icon}</span>`
   + `<span class="hub-l"><b>${label}</b><small>${sub}</small></span>${key ? `<kbd class="hub-key">${key}</kbd>` : ''}<span class="hub-go" aria-hidden="true">›</span></button>`;
+
+/** --- parity WP10 --- The studio's "download backup" (more.tsx:179-191):
+    a plain download of {mount}/studio/backup, on this page's own origin, so
+    the owner's studio session (all that route takes) goes with it. The
+    same path as `api::backup_url`. */
+const backupRow = () =>
+  `<a class="hub-row" data-hub-link="backup" href="${esc(`${MOUNT}/studio/backup`)}" download><span class="hub-ico" aria-hidden="true">⤓</span>`
+  + `<span class="hub-l"><b>Download backup</b><small>every post, version, setting and file, as one .tar</small></span><span class="hub-go" aria-hidden="true">›</span></a>`;
 
 function html(V) {
   const live = V.mode === 'live';
@@ -43,6 +52,7 @@ function html(V) {
       ${live ? row('access', '🔑', 'Client access', 'Tools that act as you: create a manual token, revoke one or all') : ''}
       ${row('contacts', '@', 'Address book', 'The people you mention as @handle: add one, remove one')}
       ${row('dictionary', '✓', 'Dictionary', 'The words spellchecking accepts: yours, and the sets installed')}
+      ${live && MOUNT !== null ? backupRow() : ''}
     </section>
     <section aria-labelledby="hub-h2"><h3 class="hub-h" id="hub-h2">Reading</h3>
       ${row('subscribe', '＋', 'Subscribe', 'Follow a blyg or a feed, after a preview')}

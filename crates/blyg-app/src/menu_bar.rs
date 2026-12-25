@@ -277,6 +277,8 @@ fn file(p: Platform) -> Menu {
             "Export Subscriptions as OPML…",
             app::reading::opml::ExportOpml,
         ),
+        // --- parity WP10 --- the studio's backup, in the browser
+        MenuItem::action("Download Backup…", app::edit::backup::DownloadBackup),
         MenuItem::separator(),
         MenuItem::action("Print…", app::edit::system_entry::Print), // --- system entry ---
         MenuItem::separator(),

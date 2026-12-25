@@ -139,6 +139,7 @@ use crate::app::quiet::ToggleQuietWriting; // --- quiet ---
 use crate::app::tab_order::{FocusNext, FocusPrevious}; // --- tab order ---
 // --- writing additions ---
 use crate::app::edit::attach::AttachMedia;
+use crate::app::edit::backup::DownloadBackup; // --- parity WP10 ---
 use crate::app::edit::clip_link::LinkFromClipboard;
 use crate::app::edit::copy_text::{CopyIdLink, CopyTextAndLink};
 use crate::app::edit::error_log::ShowErrorLog;
@@ -1295,6 +1296,12 @@ fn all_rows() -> Vec<Keybind> {
             "Save every subscription as an OPML file",
             "File › Export Subscriptions as OPML…"
         ),
+        // --- parity WP10 --- the studio's backup, in the browser
+        menu_only!(
+            DownloadBackup,
+            "Download your blyg's backup (every post, version, setting and file) in your browser, where you're signed in",
+            "File › Download Backup…"
+        ),
         // --- system entry --- ⌘P is the HIG's Print (File); Ctrl+P on
         // Windows, where the palette keeps Ctrl+Shift+P (WINDOWS_OVERRIDES).
         kb!(
@@ -2375,7 +2382,7 @@ pub fn bind_keys(cx: &mut App) {
     );
     let _ = (LinkFromClipboard, AttachMedia);
     let _ = ShowErrorLog; // --- parity WP12 ---
-    let _ = SetUpBlyg; // --- parity WP11 ---
+    let _ = (DownloadBackup, SetUpBlyg); // --- parity WP10, WP11 ---
 }
 
 /// The key `action` has on this platform, as glyphs (`⌃⌘1`, or

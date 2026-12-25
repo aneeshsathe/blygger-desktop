@@ -190,6 +190,7 @@
 | Subscribe to a blyg or feed | Blyg › Subscribe › Subscribe… |
 | Import subscriptions from another reader's OPML file | File › Import Subscriptions from OPML… |
 | Save every subscription as an OPML file | File › Export Subscriptions as OPML… |
+| Download your blyg's backup (every post, version, setting and file) in your browser, where you're signed in | File › Download Backup… |
 | Share the published post in front of you: Messages, Mail, Notes… (macOS only) | Post › Share… |
 | Retry reads: ask your blyg again, and read again what failed and the lists on screen | Blyg › Feeds › Retry Reads |
 | Discover blygs listed on blygger.com that you don't follow yet | Blyg › Subscribe › Discover Blygs… |
