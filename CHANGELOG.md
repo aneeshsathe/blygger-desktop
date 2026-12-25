@@ -57,9 +57,14 @@ screen (the screen was locked); see Not verified.
   ground of its own (a capsule in the round themes): the views (Write,
   Preview, Full editor); what you do to a post (New, Make draft, Generate,
   Discard, Delete or Withdraw, Quick capture); and Search, a new button
-  for the omnibar (⌘L), Versions and Publish. Publish is the one prominent
-  action: its ground is your accent colour, its label and symbol white or
-  black. The row itself has no fill, hairline or band any more: the title,
+  for the omnibar (⌘L; on Reading it searches Reading, as ⌘F does there),
+  Versions and Publish. Publish is the one prominent action: its ground is
+  your accent colour, its label and symbol white or black, with a hover
+  ground of its own. Screen readers hear each group by name (Views; Post;
+  Search and Publish), Search as "Search posts" or "Search reading", and
+  Quick capture by that name; under a sheet, Search says to close it
+  first. The row drops its labels before it hides the title and the blyg
+  switcher, so widening the window never hides them. The row itself has no fill, hairline or band any more: the title,
   the blyg switcher and the view tabs lie on the window's own colour, and
   the posts list (while it is scrolled) and the editor end the chrome above
   them with a short fade of their own ground, one height in both, instead of
@@ -92,8 +97,9 @@ screen (the screen was locked); see Not verified.
   concentric with what holds it.** A theme's `radius`, `sheet.radius`,
   `toast.radius` and `chip.radius` now derive every corner Burrow draws
   (`docs/THEMES.md`, "Corners"); about 240 hard-coded ones are gone. Square
-  themes stay square throughout: portolan's buttons, badges, menus and
-  boxes lose the 4–6 pt corners they kept before, and fortress's,
+  themes stay square throughout: portolan's buttons, badges, chips, menus
+  and boxes lose the 4–6 pt corners they kept before (only dots and avatars
+  stay round in every theme), and fortress's,
   saltspace's, kumiko's and aizome's shrink to their theme's own. In the
   round themes, title-bar buttons become capsules, as macOS 26 and 27 draw
   toolbar items; a title-bar menu's rows, the command palette's field and
@@ -115,9 +121,12 @@ screen (the screen was locked); see Not verified.
   list and the editor drags, between a minimum that grows with the text
   size and a share of the window that leaves the editor (or the preview)
   its own; a double-click puts the usual width back, and the width is kept
-  across launches (`state.json`'s `list_width`). Screen readers see it as
-  the "Resize the posts list" splitter, with its width; once focused, ← and
-  → move it (`crates/blyg-app/src/app/list_width.rs`, HIG 03:L-F).
+  across launches (`state.json`'s `list_width`). **View › Wider List** and
+  **Narrower List** move it a step from the keyboard (no keys of their
+  own). Screen readers see it as the "Resize the posts list" splitter, with
+  its width in points; once focused, ← and → move it, esc hands the keys
+  back, and its press puts the usual width back and says "Width reset"
+  (`crates/blyg-app/src/app/list_width.rs`, HIG 03:L-F).
 - **Icons: disclosures draw a chevron, and New is Compose.** The sources
   pane's folders, the blyg switcher, the View menu button, Stale Refs' runs
   and the checkpoint sheet's Details draw Lucide's chevron instead of a

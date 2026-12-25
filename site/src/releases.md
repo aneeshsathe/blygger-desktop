@@ -17,9 +17,10 @@ release; see the notes at the end.
 **A toolbar in three groups.** The toolbar's buttons sit in three groups: the
 views (Write, Preview, Full editor); what you do to a post (New, Make draft,
 Generate, Discard, Quick capture); and Search, Versions and Publish. Search is
-a new button for the omnibar (⌘L). **Publish** is the one prominent button,
-in your accent colour, and in a narrow window it is the last to fold into the
-**»** menu. The bar behind the toolbar is gone: the title row lies on the
+a new button for the omnibar (⌘L); on Reading it searches Reading, as ⌘F does
+there. **Publish** is the one prominent button, in your accent colour, and in
+a narrow window it is the last to fold into the **»** menu. The toolbar gives
+up its labels before it hides the window's title and the blyg switcher. The bar behind the toolbar is gone: the title row lies on the
 window's own colour, the themes' title-bar bands went with it, and the posts
 list and the editor fade softly under the toolbar instead of ending at a line.
 The title row is taller, 52 pt on a Mac and 44 pt on Windows. See
@@ -27,7 +28,8 @@ The title row is taller, 52 pt on a Mac and 44 pt on Windows. See
 
 **Corners.** Every corner now comes from your theme, and a corner inside
 another follows its curve. Round themes have capsule-shaped toolbar buttons;
-square themes, such as Portolan and Fortress, stay square throughout.
+square themes, such as Portolan and Fortress, stay square throughout, badges
+and chips included, and keep square corners at night too.
 
 **Glass-like menus and sheets.** The toolbar's groups, sheets, menus, popups,
 cards, notices and the quick capture panel are slightly see-through, with a
@@ -45,7 +47,8 @@ Portolan, Aizome and Saltspace, into Fortress, so their corners stay square. Set
 theme in dark mode, choose it there. See [Themes](themes.md).
 
 **A posts list you can widen.** Drag the line between the posts list and the
-editor; a double-click puts it back, and Burrow remembers the width.
+editor, or use **View › Wider List** and **Narrower List**; a double-click
+puts it back, and Burrow remembers the width.
 
 **Chevrons and Compose.** Folders, the blyg switcher and other disclosures
 draw a chevron instead of a ▸ triangle, and the New button draws a pencil on
