@@ -1,9 +1,11 @@
 //! What a test sends instead of an accessibility action, which a test
 //! window can't be sent: the handlers the elements with that id have now.
 
+#[cfg(debug_assertions)]
+use std::collections::BTreeMap;
 use std::{
     cell::RefCell,
-    collections::{BTreeMap, HashMap},
+    collections::HashMap,
     rc::{Rc, Weak},
 };
 
@@ -36,6 +38,7 @@ pub(crate) fn keep(
     run
 }
 
+#[cfg(debug_assertions)]
 /// Every handler of `action` on an element named `id`, in the order they
 /// were made.
 pub(crate) fn each(id: &str, action: Action) -> Vec<Run> {
@@ -45,6 +48,7 @@ pub(crate) fn each(id: &str, action: Action) -> Vec<Run> {
     })
 }
 
+#[cfg(debug_assertions)]
 /// `id`: as the tree names the element. What GPUI does with `action` sent
 /// to it: every one of its handlers. `None`: it takes no such action.
 pub(crate) fn find(id: &str, action: Action) -> Option<Run> {
@@ -54,6 +58,7 @@ pub(crate) fn find(id: &str, action: Action) -> Option<Run> {
     })
 }
 
+#[cfg(debug_assertions)]
 /// How many handlers each action of each element's id has.
 pub(crate) fn tally() -> BTreeMap<(String, String), usize> {
     KEPT.with_borrow(|k| {

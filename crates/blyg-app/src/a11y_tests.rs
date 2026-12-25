@@ -10,10 +10,13 @@
 //! debug builds, so the window tests are left out of a `--release` run.
 
 use gpui_kit::{
-    Context, Element, ElementId, Entity, FocusHandle, InteractiveElement, IntoElement, Modifiers,
-    ParentElement, Render, Role, StatefulInteractiveElement, Styled, TestAppContext,
-    VisualTestContext, Window, accesskit, div, point, px,
+    Context, Element, InteractiveElement, IntoElement, Modifiers, ParentElement, Render, Role,
+    StatefulInteractiveElement, Styled, TestAppContext, Window, accesskit, div, point, px,
 };
+// The window tests' (debug builds only: see above).
+#[cfg(debug_assertions)]
+use gpui_kit::{ElementId, Entity, FocusHandle, VisualTestContext};
+#[cfg(debug_assertions)]
 use serde_json::Value;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -28,6 +31,7 @@ fn node_of<E: Element>(el: &E) -> accesskit::Node {
     node
 }
 
+#[cfg(debug_assertions)]
 /// The literal a platform spells a key as, by the spelling this test runs
 /// in (`scripts/check.sh wording` runs the suite in Windows' spelling).
 fn spelled(mac: &str, windows: &str) -> String {
@@ -303,6 +307,7 @@ fn ax_writes_every_flag_into_the_node() {
     assert_eq!(plain.live(), None);
 }
 
+#[cfg(debug_assertions)]
 /// One of each helper, a decorative ornament, a pressable button, and a
 /// focused list whose cursor row is the accessibility focus.
 struct Probe {
@@ -310,6 +315,7 @@ struct Probe {
     focus: FocusHandle,
 }
 
+#[cfg(debug_assertions)]
 impl Render for Probe {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let presses = self.presses.clone();
@@ -346,6 +352,7 @@ impl Render for Probe {
     }
 }
 
+#[cfg(debug_assertions)]
 /// The tree, after switching accessibility on and drawing a frame.
 fn tree(cx: &mut VisualTestContext) -> Value {
     cx.simulate_accessibility_activation();
@@ -357,6 +364,7 @@ fn tree(cx: &mut VisualTestContext) -> Value {
     serde_json::from_str(&json).expect("the tree is JSON")
 }
 
+#[cfg(debug_assertions)]
 /// The key of the node an element with GPUI id `id` made (the tree names
 /// it by the id's `Debug`, in debug builds).
 fn key_of(t: &Value, id: impl Into<ElementId>) -> Option<String> {
@@ -369,12 +377,14 @@ fn key_of(t: &Value, id: impl Into<ElementId>) -> Option<String> {
         .map(|(k, _)| k.clone())
 }
 
+#[cfg(debug_assertions)]
 fn aria(t: &Value, id: impl Into<ElementId>) -> &Value {
     let id = id.into();
     let key = key_of(t, id.clone()).unwrap_or_else(|| panic!("no node for {id} in {t:#}"));
     &t["nodes"][key]["aria"]
 }
 
+#[cfg(debug_assertions)]
 fn has_click(a: &Value) -> bool {
     a["on_action"]
         .as_array()
@@ -661,6 +671,7 @@ fn a_radio_is_a_toggled_radio_button_in_a_radio_group() {
     assert_eq!(node_of(&g).label(), Some("Order of your home page"));
 }
 
+#[cfg(debug_assertions)]
 /// Two fields: an API key (masked) and a plain one, both named by
 /// `a11y::text_field`.
 struct Fields {
@@ -668,6 +679,7 @@ struct Fields {
     plain: Entity<gpui_kit::base::input::InputState>,
 }
 
+#[cfg(debug_assertions)]
 impl Render for Fields {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()
