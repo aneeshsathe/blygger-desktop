@@ -207,10 +207,7 @@ impl State {
 pub fn dark_slot_in_effect(os_dark: bool, p: &Prefs, cx: &App) -> bool {
     let registry = &crate::theme::themes(cx).registry;
     os_dark
-        && (p
-            .theme_dark
-            .as_deref()
-            .is_some_and(|d| registry.exists(d))
+        && (p.theme_dark.as_deref().is_some_and(|d| registry.exists(d))
             || registry.pair(&p.theme).is_some())
 }
 
@@ -247,7 +244,10 @@ pub(crate) fn slot_note(
         )
     } else {
         let exists = |d: &&str| themes.registry.exists(d);
-        match (kept.theme_dark.as_deref().filter(exists), themes.registry.pair(&kept.theme)) {
+        match (
+            kept.theme_dark.as_deref().filter(exists),
+            themes.registry.pair(&kept.theme),
+        ) {
             (Some(d), _) => format!(
                 "Saved as your light theme, for while macOS is light. {} is your dark theme.",
                 name(d)

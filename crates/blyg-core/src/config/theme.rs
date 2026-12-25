@@ -2090,7 +2090,11 @@ mod tests {
         assert_eq!(r.pick("system", Some("fortress"), true).id, "fortress");
         assert_eq!(r.pick("nope", None, false).id, "light");
         assert_eq!(r.pick("nope", Some("nope"), true).id, "dark");
-        assert_eq!(r.pick("fortress", None, false).id, "fortress", "dark stays dark");
+        assert_eq!(
+            r.pick("fortress", None, false).id,
+            "fortress",
+            "dark stays dark"
+        );
     }
 
     #[test]
