@@ -21,6 +21,7 @@ use crate::type_scale::{TextSize, UiText as _, len};
 pub(crate) mod conflict;
 pub(crate) mod connect;
 pub(crate) mod publish;
+pub(crate) mod stops;
 
 /// Declares the kinds: the private enum (one boxed variant per kind), the
 /// slot's dispatch `view`, and each kind's typed access ([`SheetKind`]).

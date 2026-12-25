@@ -50,6 +50,8 @@ mod in_response_tests; // --- in response to --- (studio 0.79) // --- background
 // slot, and what an opened post shows of its changelog.
 pub(crate) mod changelog_view;
 #[cfg(test)]
+mod site_settings_keys_tests;
+#[cfg(test)]
 mod site_settings_mode_tests;
 pub(crate) mod site_view;
 #[cfg(test)]
@@ -401,6 +403,10 @@ pub enum RSheet {
         error: Option<String>,
         busy: bool,
         focus: FocusHandle,
+        /// The radios, checkboxes and Save, as ⇥ stops (user test 0.38.0).
+        stops: crate::app::sheet::stops::Stops,
+        /// The settings as read: Save writes what differs from them.
+        read: Option<Settings>,
     },
     // --- reader folders --- New Folder… / Rename…
     Folder {

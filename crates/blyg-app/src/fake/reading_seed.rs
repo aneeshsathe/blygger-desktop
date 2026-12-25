@@ -753,10 +753,10 @@ pub fn seed(now: DateTime<Utc>) -> Seed {
         site_url: Some(super::ORIGIN.into()),
         theme: None,
         avatar_media_id: None,
-        author_links: vec![AuthorLink {
+        author_links: Some(vec![AuthorLink {
             label: "Feed".into(),
             url: format!("{}/feed.json", super::ORIGIN),
-        }],
+        }]),
         accept_mentions: Some(true),
         timezone: Some("Europe/Lisbon".into()),
         show_responses_default: Some(false),

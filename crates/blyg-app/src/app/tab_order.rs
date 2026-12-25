@@ -65,9 +65,12 @@
 //! - Move the focus without a key or a click: nothing here runs on a
 //!   timer, a sync or a sheet closing. (A pane leaving the window is the
 //!   one case: its keys are handed on, above.)
-//! - Make every button a stop. The toolbar's and a sheet's buttons have no
-//!   focus handle; Full Keyboard Access reaches them through the
-//!   accessibility tree (HIG 01:A1), not through ⇥.
+//! - Make every button a stop. The toolbar's and most sheets' buttons have
+//!   no focus handle; Full Keyboard Access reaches them through the
+//!   accessibility tree (HIG 01:A1), not through ⇥. The setup walk and Site
+//!   Settings are the exceptions: every control in them is a stop, a radio
+//!   group one stop whose arrows choose (`sheet::stops`; user test 0.38.0),
+//!   inside the sheet's trap.
 //! - Draw a ring on a text field: gpui-base draws the field's own caret and
 //!   border. The ring (`a11y::focus_ring`) is for the panes, which have
 //!   none, and shows only while the pane has the keys from the keyboard in

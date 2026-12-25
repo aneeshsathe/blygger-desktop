@@ -1255,8 +1255,10 @@ pub struct Settings {
     pub site_url: Option<String>,
     pub theme: Option<String>,
     pub avatar_media_id: Option<String>,
-    #[serde(default)]
-    pub author_links: Vec<AuthorLink>,
+    /// `None` names no links: read from a blyg it is always `Some`, and a
+    /// write (`api::settings_body`) leaves the blyg's links alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author_links: Option<Vec<AuthorLink>>,
     /// Whether the blyg receives webmentions (protocol 0.3; on by default).
     /// `None` when the server doesn't report it, and then never sent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1296,6 +1298,106 @@ pub struct Settings {
     /// when the server doesn't report it, and then never sent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setup: Option<SetupState>,
+}
+
+/// A `Settings` is also a write: `PATCH /api/settings` sends the keys that
+/// are `Some` and leaves the others as the blyg has them
+/// (`api::settings_body`). So a write names only what it changes: settings
+/// read a while ago, written back whole, would undo whatever changed on the
+/// blyg since (the studio on another device, Site Settings during the setup
+/// walk). Each function lists every field, so a new one is a compile error
+/// here until it is handled.
+impl Settings {
+    /// The write that makes `base` into `self`: the fields that differ, as
+    /// `self` has them; the rest `None`. A text cleared is `Some("")` in
+    /// `self` (a `None` there names nothing, so it clears nothing).
+    pub fn changes_from(&self, base: &Settings) -> Settings {
+        fn diff<T: Clone + PartialEq>(new: &Option<T>, old: &Option<T>) -> Option<T> {
+            if new != old { new.clone() } else { None }
+        }
+        let Settings {
+            site_title,
+            author_name,
+            author_bio,
+            site_url,
+            theme,
+            avatar_media_id,
+            author_links,
+            accept_mentions,
+            timezone,
+            show_responses_default,
+            highlight_generated_default,
+            picker_typing,
+            default_visibility,
+            setup_seen_version,
+            setup,
+        } = self;
+        Settings {
+            site_title: diff(site_title, &base.site_title),
+            author_name: diff(author_name, &base.author_name),
+            author_bio: diff(author_bio, &base.author_bio),
+            site_url: diff(site_url, &base.site_url),
+            theme: diff(theme, &base.theme),
+            avatar_media_id: diff(avatar_media_id, &base.avatar_media_id),
+            author_links: diff(author_links, &base.author_links),
+            accept_mentions: diff(accept_mentions, &base.accept_mentions),
+            timezone: diff(timezone, &base.timezone),
+            show_responses_default: diff(show_responses_default, &base.show_responses_default),
+            highlight_generated_default: diff(
+                highlight_generated_default,
+                &base.highlight_generated_default,
+            ),
+            picker_typing: diff(picker_typing, &base.picker_typing),
+            default_visibility: diff(default_visibility, &base.default_visibility),
+            setup_seen_version: diff(setup_seen_version, &base.setup_seen_version),
+            setup: diff(setup, &base.setup),
+        }
+    }
+
+    /// `write` applied, as the blyg applies it: each field it names
+    /// replaces this one's, and the others stay.
+    pub fn apply(&mut self, write: &Settings) {
+        fn put<T: Clone>(to: &mut Option<T>, from: &Option<T>) {
+            if from.is_some() {
+                to.clone_from(from);
+            }
+        }
+        let Settings {
+            site_title,
+            author_name,
+            author_bio,
+            site_url,
+            theme,
+            avatar_media_id,
+            author_links,
+            accept_mentions,
+            timezone,
+            show_responses_default,
+            highlight_generated_default,
+            picker_typing,
+            default_visibility,
+            setup_seen_version,
+            setup,
+        } = write;
+        put(&mut self.site_title, site_title);
+        put(&mut self.author_name, author_name);
+        put(&mut self.author_bio, author_bio);
+        put(&mut self.site_url, site_url);
+        put(&mut self.theme, theme);
+        put(&mut self.avatar_media_id, avatar_media_id);
+        put(&mut self.author_links, author_links);
+        put(&mut self.accept_mentions, accept_mentions);
+        put(&mut self.timezone, timezone);
+        put(&mut self.show_responses_default, show_responses_default);
+        put(
+            &mut self.highlight_generated_default,
+            highlight_generated_default,
+        );
+        put(&mut self.picker_typing, picker_typing);
+        put(&mut self.default_visibility, default_visibility);
+        put(&mut self.setup_seen_version, setup_seen_version);
+        put(&mut self.setup, setup);
+    }
 }
 
 /// --- hoppers --- One of the owner's hoppers: a named collection of posts,

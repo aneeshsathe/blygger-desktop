@@ -164,16 +164,48 @@ fn picker_typing_is_chosen_and_saved(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn no_mode_row_without_the_setting(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(cx);
-    let s = fake.saved_settings();
-    Backend::save_settings(
-        &*fake,
-        &blyg_core::Settings {
-            default_visibility: None,
-            ..s
-        },
-    )
-    .unwrap();
+    // (A write names what it sets; one that leaves a setting out is a blyg
+    // that never had it.)
+    fake.replace_settings(blyg_core::Settings {
+        default_visibility: None,
+        ..fake.saved_settings()
+    });
     open_sheet(&view, cx);
     assert!(cx.debug_bounds("site-mode-public").is_none());
     assert!(cx.debug_bounds("site-mode-private").is_none());
+}
+
+/// B1 (user test 0.38.0): Save writes what was changed in the sheet, and
+/// leaves the rest as the blyg has it now: a bio and a Mode changed
+/// elsewhere while the sheet was open survive a new title. Red: Save wrote
+/// back every setting as the sheet read them.
+#[gpui_kit::test]
+fn save_keeps_what_changed_elsewhere_meanwhile(cx: &mut TestAppContext) {
+    let (view, fake, cx) = setup(cx);
+    fake.set_default_visibility(Visibility::Public);
+    open_sheet(&view, cx);
+    Backend::save_settings(
+        &*fake,
+        &blyg_core::Settings {
+            author_bio: Some("Bio from the phone".into()),
+            default_visibility: Some(Visibility::Private),
+            ..blyg_core::Settings::default()
+        },
+    )
+    .expect("a change elsewhere");
+    view.update_in(cx, |v, window, cx| {
+        let Some(RSheet::Site { title, .. }) = &v.reading.sheet else {
+            panic!("the sheet");
+        };
+        title.update(cx, |st, cx| st.set_value("Harbour notebook", window, cx));
+    });
+    click(cx, "site-save");
+    let s = fake.saved_settings();
+    assert_eq!(s.site_title.as_deref(), Some("Harbour notebook"));
+    assert_eq!(s.author_bio.as_deref(), Some("Bio from the phone"));
+    assert_eq!(s.default_visibility, Some(Visibility::Private));
+    assert!(
+        view.read_with(cx, |v, _| v.reading.sheet.is_none()),
+        "saved"
+    );
 }

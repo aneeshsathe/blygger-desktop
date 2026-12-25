@@ -1179,6 +1179,18 @@ pub use blyg_render::{normalize_selection, selection_text};
 
 // ---------------------------------------------------------------- site settings
 
+/// The schemes an author link may have: the ones the studio follows
+/// (`FOLLOWABLE`, `src/util.ts:102`, other repo: blygger-studio), which its
+/// `PATCH /api/settings` checks every link against.
+const LINK_SCHEMES: [&str; 3] = ["http", "https", "mailto"];
+
+/// An absolute URL a reader can follow without running anything (the
+/// studio's `isFollowableUrl`): it parses, and its scheme is one of
+/// [`LINK_SCHEMES`] (in any case: the parser lowers it).
+fn followable(url: &str) -> bool {
+    url::Url::parse(url).is_ok_and(|u| LINK_SCHEMES.contains(&u.scheme()))
+}
+
 /// `label | url` lines ⇄ author links (one per line; blank lines skipped).
 pub fn parse_links(text: &str) -> Result<Vec<blyg_core::AuthorLink>, String> {
     let mut out = Vec::new();
@@ -1187,12 +1199,18 @@ pub fn parse_links(text: &str) -> Result<Vec<blyg_core::AuthorLink>, String> {
         if line.is_empty() {
             continue;
         }
+        let wrong = || {
+            format!(
+                "line {}: write it as  Label | https://… (or mailto:…)",
+                n + 1
+            )
+        };
         let Some((label, url)) = line.split_once('|') else {
-            return Err(format!("line {}: write it as  Label | https://…", n + 1));
+            return Err(wrong());
         };
         let (label, url) = (label.trim(), url.trim());
-        if label.is_empty() || !(url.starts_with("https://") || url.starts_with("http://")) {
-            return Err(format!("line {}: write it as  Label | https://…", n + 1));
+        if label.is_empty() || !followable(url) {
+            return Err(wrong());
         }
         out.push(blyg_core::AuthorLink {
             label: label.into(),

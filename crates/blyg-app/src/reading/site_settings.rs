@@ -18,6 +18,7 @@ use gpui_kit::*;
 use super::vm;
 use super::{Load, RSheet};
 use crate::app::MainView;
+use crate::app::sheet::stops::round;
 use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_core::{PickerTyping, Visibility};
 
@@ -113,7 +114,7 @@ impl MainView {
             cx,
         );
         let links = cx.new(|cx| {
-            let mut s = TextareaState::new(window, cx).soft_wrap(true);
+            let mut s = links_field(window, cx);
             crate::a11y::text_field(&mut s, "blyg-settings.links", "Links, one per line");
             s
         });
@@ -138,6 +139,8 @@ impl MainView {
                 error: None,
                 busy: false,
                 focus,
+                stops: Default::default(),
+                read: None,
             },
             cx,
         );
@@ -153,12 +156,14 @@ impl MainView {
                     links,
                     timezone,
                     load,
+                    read,
                     ..
                 }) = v.reading.sheet.as_mut()
                 else {
                     return;
                 };
                 if let Ok(s) = &r {
+                    *read = Some(s.clone());
                     let set = |e: &Entity<InputState>,
                                t: &Option<String>,
                                window: &mut Window,
@@ -172,7 +177,11 @@ impl MainView {
                     set(bio, &s.author_bio, window, cx);
                     set(timezone, &s.timezone, window, cx);
                     links.update(cx, |st, cx| {
-                        st.set_value(vm::format_links(&s.author_links), window, cx)
+                        st.set_value(
+                            vm::format_links(s.author_links.as_deref().unwrap_or_default()),
+                            window,
+                            cx,
+                        )
                     });
                     title.update(cx, |st, cx| st.focus(window, cx));
                 }
@@ -193,19 +202,23 @@ impl MainView {
             load,
             error,
             busy,
+            read,
             ..
         }) = self.reading.sheet.as_mut()
         else {
             return;
         };
-        let Load::Ready(base) = load else {
+        let (Load::Ready(base), Some(read)) = (load, read.as_ref()) else {
             return;
         };
         if *busy {
             return;
         }
-        let text = |e: &Entity<InputState>, cx: &App| {
-            Some(e.read(cx).value().trim().to_string()).filter(|s| !s.is_empty())
+        // Blank is `None` where the blyg had none, else `""`, which clears
+        // it: a write's `None` names nothing.
+        let text = |e: &Entity<InputState>, was: &Option<String>, cx: &App| {
+            let t = e.read(cx).value().trim().to_string();
+            (!t.is_empty() || was.is_some()).then_some(t)
         };
         let parsed = vm::parse_links(&links.read(cx).value());
         let author_links = match parsed {
@@ -216,11 +229,11 @@ impl MainView {
                 return;
             }
         };
-        let settings = Settings {
-            site_title: text(title, cx),
-            author_name: text(name, cx),
-            author_bio: text(bio, cx),
-            author_links,
+        let edited = Settings {
+            site_title: text(title, &read.site_title, cx),
+            author_name: text(name, &read.author_name, cx),
+            author_bio: text(bio, &read.author_bio, cx),
+            author_links: Some(author_links),
             // Sent only if the server reported it; empty clears it (UTC).
             timezone: base
                 .timezone
@@ -228,11 +241,19 @@ impl MainView {
                 .map(|_| timezone.read(cx).value().trim().to_string()),
             ..base.clone()
         };
+        // Only what changed here (B1, user test 0.38.0): the rest, as read
+        // when the sheet opened, may have changed on the blyg since.
+        let settings = edited.changes_from(read);
         *busy = true;
         *error = None;
         cx.notify();
         let backend = self.backend.clone();
-        let task = cx.background_spawn(async move { backend.save_settings(&settings) });
+        let task = cx.background_spawn(async move {
+            if settings == Settings::default() {
+                return Ok(());
+            }
+            backend.save_settings(&settings)
+        });
         cx.spawn_in(window, async move |this, cx| {
             let r = task.await;
             let _ = this.update_in(cx, |v, window, cx| match r {
@@ -330,6 +351,13 @@ impl MainView {
         }
     }
 
+    /// Give the sheet's control `name` the keys (a radio's arrows).
+    fn site_settings_focus(&self, name: String, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(RSheet::Site { stops, .. }) = &self.reading.sheet {
+            stops.focus(name, window, cx);
+        }
+    }
+
     pub(super) fn render_site_sheet(&self, sheet: &RSheet, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette.on_page();
         let RSheet::Site {
@@ -342,10 +370,14 @@ impl MainView {
             error,
             busy,
             focus,
+            stops,
+            ..
         } = sheet
         else {
             return div().into_any_element();
         };
+        use crate::app::sheet::stops::{Keys, edge, radio_stop, stop};
+        let ring = crate::a11y::ring_colour(&p);
         let label = |s: &'static str| {
             div()
                 .mt(px(10.))
@@ -385,6 +417,14 @@ impl MainView {
                 .text_color(p.accent_text())
                 .hover(|d| d.underline())
                 .child("Theme, front page, menus, avatar and more: Blyg › Site…")
+                .map(edge)
+                .map(|d| {
+                    let h = stops.handle("blyg-settings.more", cx);
+                    stop(d, &h, ring, Keys::SpaceAndEnter, cx, |this, window, cx| {
+                        this.close_reading_sheet(window, cx);
+                        this.open_site(window, cx);
+                    })
+                })
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.close_reading_sheet(window, cx);
                     this.open_site(window, cx);
@@ -445,6 +485,8 @@ impl MainView {
         // One radio: its name, then the studio's hint under it.
         let choice = |id: SharedString, name: &'static str, hint: &'static str, on: bool| {
             crate::a11y::radio(id, name, on)
+                .aria_description(hint)
+                .map(edge)
                 .flex()
                 .gap(px(6.))
                 .cursor_pointer()
@@ -511,6 +553,11 @@ impl MainView {
                                     "Other blygs can tell yours when they quote, reply to or fork your posts.",
                                 )),
                         )
+                        .map(edge)
+                        .map(|d| {
+                            let h = stops.handle("blyg-settings.accept-mentions", cx);
+                            stop(d, &h, ring, Keys::Space, cx, |this, _, cx| this.toggle_accept_mentions(cx))
+                        })
                         .on_click(cx.listener(|this, _, _, cx| this.toggle_accept_mentions(cx))),
                 )
             })
@@ -544,6 +591,11 @@ impl MainView {
                                     "Posts list their verified responses unless you chose otherwise for that post.",
                                 )),
                         )
+                        .map(edge)
+                        .map(|d| {
+                            let h = stops.handle("blyg-settings.responses-default", cx);
+                            stop(d, &h, ring, Keys::Space, cx, |this, _, cx| this.toggle_responses_default(cx))
+                        })
                         .on_click(cx.listener(|this, _, _, cx| this.toggle_responses_default(cx))),
                 )
             })
@@ -570,6 +622,11 @@ impl MainView {
                                     "Text written by [TK] generation shows tinted, with a robot badge, unless a post chose otherwise.",
                                 )),
                         )
+                        .map(edge)
+                        .map(|d| {
+                            let h = stops.handle("blyg-settings.highlight-default", cx);
+                            stop(d, &h, ring, Keys::Space, cx, |this, _, cx| this.toggle_highlight_default(cx))
+                        })
                         .on_click(cx.listener(|this, _, _, cx| this.toggle_highlight_default(cx))),
                 )
             })
@@ -579,15 +636,28 @@ impl MainView {
                         .flex()
                         .flex_col()
                         .gap(px(6.))
-                        .children(PICKER_TYPING.into_iter().map(|(t, name, hint)| {
+                        .children(PICKER_TYPING.into_iter().enumerate().map(|(i, (t, name, hint))| {
                             let id = t.as_str();
-                            choice(
-                                SharedString::from(format!("blyg-settings.picker-{id}")),
-                                name,
-                                hint,
+                            let name_id = SharedString::from(format!("blyg-settings.picker-{id}"));
+                            let h = stops.handle(name_id.clone(), cx);
+                            choice(name_id, name, hint, now == t)
+                                    .debug_selector(move || format!("site-picker-{id}")).map(|d| radio_stop(d,
+                                h,
                                 now == t,
-                            )
-                            .debug_selector(move || format!("site-picker-{id}"))
+                                ring,
+                                cx,
+                                move |this, _, cx| this.set_picker_typing(t, cx),
+                                move |this, by, window, cx| {
+                                    let (to, ..) =
+                                        PICKER_TYPING[round(i, by, PICKER_TYPING.len())];
+                                    this.set_picker_typing(to, cx);
+                                    this.site_settings_focus(
+                                        format!("blyg-settings.picker-{}", to.as_str()),
+                                        window,
+                                        cx,
+                                    );
+                                },
+                            ))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.set_picker_typing(t, cx)
                             }))
@@ -602,15 +672,27 @@ impl MainView {
                             .flex()
                             .flex_col()
                             .gap(px(6.))
-                            .children(MODES.into_iter().map(|(v, name, hint)| {
+                            .children(MODES.into_iter().enumerate().map(|(i, (v, name, hint))| {
                                 let id = v.as_str();
-                                choice(
-                                    SharedString::from(format!("blyg-settings.mode-{id}")),
-                                    name,
-                                    hint,
+                                let name_id = SharedString::from(format!("blyg-settings.mode-{id}"));
+                                let h = stops.handle(name_id.clone(), cx);
+                                choice(name_id, name, hint, now == v)
+                                        .debug_selector(move || format!("site-mode-{id}")).map(|d| radio_stop(d,
+                                    h,
                                     now == v,
-                                )
-                                .debug_selector(move || format!("site-mode-{id}"))
+                                    ring,
+                                    cx,
+                                    move |this, _, cx| this.set_default_visibility(v, cx),
+                                    move |this, by, window, cx| {
+                                        let (to, ..) = MODES[round(i, by, MODES.len())];
+                                        this.set_default_visibility(to, cx);
+                                        this.site_settings_focus(
+                                            format!("blyg-settings.mode-{}", to.as_str()),
+                                            window,
+                                            cx,
+                                        );
+                                    },
+                                ))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.set_default_visibility(v, cx)
                                 }))
@@ -637,6 +719,13 @@ impl MainView {
                         crate::a11y::button("blyg-settings.save", "Save")
                             .map(|d| self.chip_on(d, "Save"))
                             .debug_selector(|| "site-save".into())
+                            .map(|d| {
+                                let h = stops.handle("blyg-settings.save", cx);
+                                let ring = crate::a11y::ring_colour_on(&p, &[p.accent]);
+                                stop(d, &h, ring, Keys::SpaceAndEnter, cx, |this, window, cx| {
+                                    this.save_site_settings(window, cx)
+                                })
+                            })
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.save_site_settings(window, cx)
                             })),
@@ -647,3 +736,15 @@ impl MainView {
             .into_any_element()
     }
 }
+
+/// A links field: several lines, one per link, but a field like the others
+/// for ⇥ (user test 0.38.0, I1): it grows to its rows rather than indenting,
+/// so gpui-base passes ⇥ on, as the Reader's compose box does.
+pub(crate) fn links_field(window: &mut Window, cx: &mut Context<TextareaState>) -> TextareaState {
+    TextareaState::new(window, cx)
+        .auto_grow(LINK_ROWS, LINK_ROWS)
+        .soft_wrap(true)
+}
+
+/// How many lines a links field shows before it scrolls.
+const LINK_ROWS: usize = 3;

@@ -147,10 +147,10 @@ fn finishing_marks_setup_done_and_seen() {
     let mut draft = initial.clone();
     draft.site_title = Some("A notebook".into());
     draft.default_visibility = Some(Visibility::Private);
-    draft.author_links = vec![AuthorLink {
+    draft.author_links = Some(vec![AuthorLink {
         label: "Home".into(),
         url: "https://blyg.example.com".into(),
-    }];
+    }]);
     assert_eq!(
         changed(&initial, &draft),
         ["siteTitle", "defaultVisibility", "authorLinks"]
@@ -165,7 +165,10 @@ fn finishing_marks_setup_done_and_seen() {
 
     let skipped = finished(&initial, None, "0.83.0");
     assert_eq!(skipped.site_title, None);
-    assert_eq!(skipped.default_visibility, Some(Visibility::Public));
+    assert_eq!(
+        skipped.default_visibility, None,
+        "a skip names nothing else"
+    );
     assert_eq!(settings_body(&skipped)["setup"], json!("done"));
 
     // Never backwards.
@@ -190,4 +193,92 @@ fn setup_is_read_and_an_unknown_value_is_absent() {
         .into();
     assert_eq!(s.setup, None);
     assert_eq!(settings_body(&Settings::default()).get("setup"), None);
+}
+
+/// The keys a write names, sorted.
+fn keys(s: &Settings) -> Vec<String> {
+    let mut k: Vec<String> = settings_body(s)
+        .as_object()
+        .expect("an object")
+        .keys()
+        .cloned()
+        .collect();
+    k.sort();
+    k
+}
+
+/// A walk's write names `setup`, `setupSeenVersion` and the settings the
+/// owner changed, nothing else (`finish`, `setup.tsx:139-163`). The rest,
+/// as read when the walk opened, may have changed since (Site Settings, the
+/// studio on another device), and writing them back would undo that.
+/// Red: the write was the whole `Settings` read at the start.
+#[test]
+fn a_walks_write_names_only_what_it_changed() {
+    let initial = settings(Some(SetupState::Pending), None);
+    let mut draft = initial.clone();
+    draft.default_visibility = Some(Visibility::Private);
+    assert_eq!(
+        keys(&finished(&initial, Some(&draft), "0.83.0")),
+        ["defaultVisibility", "setup", "setupSeenVersion"]
+    );
+    assert_eq!(
+        keys(&finished(&initial, None, "0.83.0")),
+        ["setup", "setupSeenVersion"],
+        "a skip"
+    );
+    assert_eq!(
+        keys(&finished(&initial, Some(&initial), "0.83.0")),
+        ["setup", "setupSeenVersion"],
+        "saved with nothing changed"
+    );
+    // Links: sent when changed, and only then.
+    let mut linked = initial.clone();
+    linked.author_links = Some(vec![]);
+    assert_eq!(keys(&finished(&linked, Some(&linked), "0.83.0")).len(), 2);
+    linked.author_links = Some(vec![AuthorLink {
+        label: "Mail".into(),
+        url: "mailto:me@blyg.example.com".into(),
+    }]);
+    assert!(
+        keys(&finished(&initial, Some(&linked), "0.83.0")).contains(&"authorLinks".to_string())
+    );
+}
+
+/// What a write changes on the blyg: the keys it names, and none of the
+/// others (the server's `PATCH /api/settings`, and the fake's too). A
+/// change made elsewhere while the walk was open survives its finish.
+#[test]
+fn a_write_replaces_only_the_keys_it_names() {
+    let initial = settings(Some(SetupState::Pending), None);
+    let mut stored = initial.clone();
+    stored.author_bio = Some("Written on the phone".into());
+    stored.accept_mentions = Some(false);
+    let mut draft = initial.clone();
+    draft.site_title = Some("A notebook".into());
+    stored.apply(&finished(&initial, Some(&draft), "0.83.0"));
+    assert_eq!(stored.site_title.as_deref(), Some("A notebook"));
+    assert_eq!(stored.author_bio.as_deref(), Some("Written on the phone"));
+    assert_eq!(stored.accept_mentions, Some(false));
+    assert_eq!(stored.setup, Some(SetupState::Done));
+    assert_eq!(stored.setup_seen_version.as_deref(), Some("0.83.0"));
+}
+
+/// An edit's write (Site Settings): the keys `edited` changes from `base`.
+/// A text cleared is `Some("")` in `edited`, and is sent so.
+#[test]
+fn changes_from_names_only_what_differs() {
+    let base = Settings {
+        site_title: Some("Harbour".into()),
+        author_bio: Some("A line".into()),
+        author_links: Some(vec![]),
+        ..settings(Some(SetupState::Done), Some("0.83.0"))
+    };
+    let edited = Settings {
+        author_bio: Some(String::new()),
+        ..base.clone()
+    };
+    let patch = edited.changes_from(&base);
+    assert_eq!(keys(&patch), ["authorBio"]);
+    assert_eq!(settings_body(&patch)["authorBio"], json!(""));
+    assert_eq!(keys(&base.changes_from(&base)), Vec::<String>::new());
 }

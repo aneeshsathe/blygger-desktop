@@ -90,6 +90,24 @@ Notebook) and **Writing** (where you type to search after `[[`).
 The tour has a step for the studio's words: **Help › Burrow Tutorial**, or
 the What's new card after updating.
 
+**Fixed before release: the setup walk and Site Settings.**
+
+- Skip, Save and finish, and Site Settings' Save write only what you changed,
+  so a setting changed elsewhere while they were open is no longer put back.
+- A `mailto:` link about you can be saved, as in the studio.
+- The setup walk works from the keyboard: Tab reaches every control, the
+  arrows choose within a group, space presses, and Return is Next. Tab also
+  reaches Site Settings' Mode and Writing choices, and leaves the links field
+  in both instead of typing spaces.
+- Esc asks before the walk throws away your changes, and Walk through
+  everything keeps them.
+- A failed save is read out at once, and a link that doesn't read takes you
+  back to its field.
+- The walk's offer comes back at the next sync if another message hid it,
+  until you open the walk or dismiss the offer.
+- Screen readers hear which step is current, each choice's hint, and the same
+  Mode question as Site Settings.
+
 **Not checked on a screen.** Everything above passed the automated tests and
 the end-to-end tests against a local Blygger Studio 0.83. Nothing in this
 release was looked at running: not the renamed menus, the new commands, the

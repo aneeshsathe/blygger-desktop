@@ -5,20 +5,31 @@
 //! `blyg_core::setup_walk`). Burrow's tour (the rest of `onboarding/`)
 //! teaches Burrow; this walk teaches the blyg.
 //!
-//! - **Offered** once a launch per blyg, after a sync (`offer_blyg_setup`):
-//!   a blyg whose setup was never done gets "Welcome…"; one with settings
-//!   newer than the owner's `setupSeenVersion` gets "…new settings to
-//!   review". The offer is a message naming this menu item, as the
-//!   studio's banner names its link. It never takes the place of a message
-//!   already showing (the switcher's "Switched to …"); a later sync offers
-//!   it.
+//! - **Offered** after a sync (`offer_blyg_setup`): a blyg whose setup was
+//!   never done gets "Welcome…"; one with settings newer than the owner's
+//!   `setupSeenVersion` gets "…new settings to review". The offer is a
+//!   message naming this menu item, as the studio's banner names its link.
+//!   Like the studio's banner, which stays until it's used or dismissed, it
+//!   is offered again at each sync until the walk is opened or the message
+//!   dismissed this launch: another message taking its place doesn't end it
+//!   (user test 0.38.0, I5). It never takes the place of a message already
+//!   showing (the switcher's "Switched to …"); a later sync offers it.
 //! - **The walk** is the studio's steps, one at a time, then Review; each
 //!   setting shows what it is now, and "was …" with Keep it once changed.
 //!   Settings Burrow doesn't carry are named under their step as the
 //!   studio's. Nothing is written until Review.
-//! - **Finish or skip** writes the blyg's settings once, with `setup: done`
-//!   and the new `setupSeenVersion` (`setup_walk::finished`), through
-//!   `save_settings`, the call Site Settings makes.
+//! - **Finish or skip** writes once: `setup: done`, the new
+//!   `setupSeenVersion` and, on a finish, the settings the walk changed,
+//!   nothing else (`setup_walk::finished`), so what changed on the blyg
+//!   while the walk was open stays; through `save_settings`, the call Site
+//!   Settings makes.
+//! - **Keys** (user test 0.38.0): ⇥ reaches every control in the order it
+//!   reads (`sheet::stops`; a radio group is one stop, its arrows choose),
+//!   space presses, ⏎ is Next (Finish on Review), and ⇥ leaves the links
+//!   field. esc closes, but asks first when the walk changed anything. A
+//!   step's change puts the keys on the new step's first control. A save
+//!   that fails is said at once, and links that don't read take the walk
+//!   back to their field.
 
 use super::*;
 use crate::a11y::GrowHit as _;
@@ -27,8 +38,9 @@ use blyg_core::Settings;
 use blyg_core::setup_walk::{self, Offer, Step, WhatsNew};
 use gpui_kit::base::input::{InputState, TextareaState};
 
-use crate::app::reading::site_settings::{MODES, PICKER_TYPING};
+use crate::app::reading::site_settings::{MODE_QUESTION, MODES, PICKER_TYPING};
 use crate::app::reading::vm;
+use crate::app::sheet::stops::{Keys, Stops, edge, radio_stop, round, stop};
 
 gpui_kit::actions!(
     blygger,
@@ -38,9 +50,15 @@ gpui_kit::actions!(
     ]
 );
 
-/// The blygs offered a walk this launch (by address): once each.
+/// The walk's offer this launch.
 #[derive(Default)]
-pub(crate) struct Offered(std::collections::HashSet<String>);
+pub(crate) struct Offered {
+    /// The blygs (by address) whose offer was taken up or dismissed: not
+    /// offered again this launch.
+    done: std::collections::HashSet<String>,
+    /// The offer last shown: its blyg, and its message's id.
+    shown: Option<(String, usize)>,
+}
 
 impl Global for Offered {}
 
@@ -80,7 +98,13 @@ pub(crate) struct BlygSetupSheet {
     latest: String,
     pub(crate) fields: Fields,
     busy: bool,
-    error: Option<String>,
+    pub(crate) error: Option<String>,
+    /// esc with changes: the walk asks before it throws them away.
+    pub(crate) leaving: bool,
+    /// Its controls, as ⇥ stops.
+    stops: Stops,
+    /// ⏎ in a one-line field.
+    _subs: Vec<Subscription>,
 }
 
 impl crate::app::sheet::SheetView for BlygSetupSheet {
@@ -97,6 +121,70 @@ impl crate::app::sheet::SheetView for BlygSetupSheet {
 impl BlygSetupSheet {
     pub(crate) fn steps(&self) -> Vec<&'static Step> {
         setup_walk::steps_for(self.news.as_ref())
+    }
+
+    /// Whether anything was changed: a setting, or links typed that don't
+    /// read yet.
+    fn changed_any(&self, cx: &App) -> bool {
+        let (Some(initial), Some(typed)) = (self.initial.as_ref(), self.typed(cx)) else {
+            return false;
+        };
+        let links = vm::format_links(initial.author_links.as_deref().unwrap_or_default());
+        !setup_walk::changed(initial, &typed).is_empty()
+            || self.fields.links.read(cx).value().trim() != links.trim()
+    }
+
+    /// The index of the step that holds `key`'s field, if the walk shows it.
+    fn step_of(&self, key: &str) -> Option<usize> {
+        self.steps().iter().position(|s| s.keys.contains(&key))
+    }
+
+    /// Whether one of the text fields has the keys.
+    fn field_focused(&self, window: &Window, cx: &App) -> bool {
+        let f = &self.fields;
+        [&f.title, &f.name, &f.bio, &f.url, &f.timezone]
+            .iter()
+            .any(|e| e.read(cx).focus_handle(cx).is_focused(window))
+            || f.links.read(cx).focus_handle(cx).is_focused(window)
+    }
+
+    /// Give the keys to `step`'s first control: its first field, its
+    /// group's chosen radio, its first checkbox, else Next; Finish on
+    /// Review.
+    fn focus_start(&self, step: usize, window: &mut Window, cx: &mut App) {
+        let steps = self.steps();
+        let (Some(initial), Some(draft)) = (self.initial.as_ref(), self.draft.as_ref()) else {
+            return window.focus(&self.focus, cx);
+        };
+        let Some(st) = steps.get(step) else {
+            return self.stops.focus("blyg-setup.finish", window, cx);
+        };
+        let f = &self.fields;
+        let first = st.keys.iter().find(|k| setup_walk::settable(k, initial));
+        let field = |e: &Entity<InputState>, window: &mut Window, cx: &mut App| {
+            e.update(cx, |st, cx| st.focus(window, cx))
+        };
+        match first.copied() {
+            Some("siteTitle") => field(&f.title, window, cx),
+            Some("authorName") => field(&f.name, window, cx),
+            Some("authorBio") => field(&f.bio, window, cx),
+            Some("siteUrl") => field(&f.url, window, cx),
+            Some("timezone") => field(&f.timezone, window, cx),
+            Some("defaultVisibility") => {
+                let v = draft.default_visibility.unwrap_or(MODES[0].0);
+                self.stops
+                    .focus(format!("blyg-setup.mode-{}", v.as_str()), window, cx)
+            }
+            Some("pickerTyping") => {
+                let t = draft.picker_typing.unwrap_or(PICKER_TYPING[0].0);
+                self.stops
+                    .focus(format!("blyg-setup.picker-{}", t.as_str()), window, cx)
+            }
+            Some(key) => self
+                .stops
+                .focus(format!("blyg-setup.check-{key}"), window, cx),
+            None => self.stops.focus("blyg-setup.next", window, cx),
+        }
     }
 
     /// The draft with the You step's fields as typed.
@@ -120,7 +208,7 @@ impl BlygSetupSheet {
             d.timezone = Some(f.timezone.read(cx).value().trim().to_string());
         }
         if let Ok(links) = vm::parse_links(&f.links.read(cx).value()) {
-            d.author_links = links;
+            d.author_links = Some(links);
         }
         Some(d)
     }
@@ -145,9 +233,14 @@ impl MainView {
         let Some(base) = self.backend.base_url() else {
             return;
         };
+        let showing = |o: &Offered| {
+            o.shown.as_ref().is_some_and(|(b, id)| {
+                *b == base && self.toast.as_ref().is_some_and(|t| t.id == *id)
+            })
+        };
         if cx
             .try_global::<Offered>()
-            .is_some_and(|o| o.0.contains(&base))
+            .is_some_and(|o| o.done.contains(&base) || showing(o))
         {
             return;
         }
@@ -166,7 +259,6 @@ impl MainView {
                 if v.toast.as_ref().is_some_and(|t| !t.leaving) {
                     return;
                 }
-                cx.default_global::<Offered>().0.insert(base);
                 let how = match offer {
                     Offer::WhatsNew(_) => "Blyg › Set Up Your Blyg… shows them, each marked new",
                     Offer::Setup { .. } => {
@@ -180,9 +272,20 @@ impl MainView {
                     crate::a11y::Priority::Polite,
                     cx,
                 );
+                let id = v.toast.as_ref().map(|t| t.id);
+                cx.default_global::<Offered>().shown = id.map(|id| (base, id));
             });
         })
         .detach();
+    }
+
+    /// The message `id` was dismissed: if it was the walk's offer, it isn't
+    /// made again this launch (`chrome.rs`, where a message is dismissed).
+    pub(crate) fn blyg_setup_offer_dismissed(&mut self, id: usize, cx: &mut Context<Self>) {
+        let o = cx.default_global::<Offered>();
+        if let Some((base, _)) = o.shown.take_if(|(_, shown)| *shown == id) {
+            o.done.insert(base);
+        }
     }
 
     /// Open the walk: what's new when the blyg has new settings (unless
@@ -195,6 +298,10 @@ impl MainView {
     ) {
         if self.sheet.is::<BlygSetupSheet>() && !everything {
             return self.close_sheet(window, cx);
+        }
+        // Taken up: not offered again this launch.
+        if let Some(base) = self.backend.base_url() {
+            cx.default_global::<Offered>().done.insert(base);
         }
         let input = |id: &'static str,
                      caption: &'static str,
@@ -238,11 +345,28 @@ impl MainView {
                 cx,
             ),
             links: cx.new(|cx| {
-                let mut s = TextareaState::new(window, cx).soft_wrap(true);
+                let mut s = crate::app::reading::site_settings::links_field(window, cx);
                 crate::a11y::text_field(&mut s, "blyg-setup.links", LINKS);
                 s
             }),
         };
+        // ⏎ in a one-line field is Next (Finish on Review).
+        let subs = [
+            &fields.title,
+            &fields.name,
+            &fields.bio,
+            &fields.url,
+            &fields.timezone,
+        ]
+        .into_iter()
+        .map(|e| {
+            cx.subscribe_in(e, window, |this, _, ev, window, cx| {
+                if let gpui_kit::base::input::InputEvent::PressEnter { .. } = ev {
+                    this.blyg_setup_enter(window, cx);
+                }
+            })
+        })
+        .collect();
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         self.sheet.open(BlygSetupSheet {
@@ -255,6 +379,9 @@ impl MainView {
             fields,
             busy: false,
             error: None,
+            leaving: false,
+            stops: Stops::default(),
+            _subs: subs,
         });
         cx.notify();
         let backend = self.backend.clone();
@@ -291,7 +418,11 @@ impl MainView {
                         set(&f.url, &s.site_url, window, cx);
                         set(&f.timezone, &s.timezone, window, cx);
                         f.links.update(cx, |st, cx| {
-                            st.set_value(vm::format_links(&s.author_links), window, cx)
+                            st.set_value(
+                                vm::format_links(s.author_links.as_deref().unwrap_or_default()),
+                                window,
+                                cx,
+                            )
                         });
                         sheet.draft = Some(s.clone());
                         sheet.initial = Some(s);
@@ -323,6 +454,107 @@ impl MainView {
             }));
         }
         cx.notify();
+    }
+
+    /// Go to step `to` from a control (a step, Back, Next, ⏎): the keys go
+    /// to its first control, unless they are on the list of steps, which
+    /// stays.
+    pub(crate) fn blyg_setup_to(&mut self, to: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.blyg_setup_go(to, cx);
+        let Some(sheet) = self.sheet.get::<BlygSetupSheet>() else {
+            return;
+        };
+        let on_steps = sheet
+            .stops
+            .focused(window)
+            .is_some_and(|n| n.starts_with("blyg-setup.step-"));
+        if let Stage::Walking { step } = sheet.stage
+            && !on_steps
+        {
+            sheet.focus_start(step, window, cx);
+        }
+    }
+
+    /// ⏎: Next, Finish on Review; on the question, discard.
+    fn blyg_setup_enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(sheet) = self.sheet.get::<BlygSetupSheet>() else {
+            return;
+        };
+        if sheet.leaving {
+            return self.close_sheet(window, cx);
+        }
+        let Stage::Walking { step } = sheet.stage else {
+            return;
+        };
+        if step >= sheet.steps().len() {
+            self.finish_blyg_setup(true, window, cx);
+        } else {
+            self.blyg_setup_to(step + 1, window, cx);
+        }
+    }
+
+    /// esc: close, but with changes ask first (I3); on the question, back
+    /// to the walk.
+    fn blyg_setup_escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(sheet) = self.sheet.get_mut::<BlygSetupSheet>() else {
+            return;
+        };
+        if sheet.leaving {
+            sheet.leaving = false;
+            if let Stage::Walking { step } = sheet.stage {
+                sheet.focus_start(step, window, cx);
+            }
+            return cx.notify();
+        }
+        let walking = matches!(sheet.stage, Stage::Walking { .. });
+        if walking && !sheet.busy && sheet.changed_any(cx) {
+            sheet.leaving = true;
+            window.focus(&sheet.focus, cx);
+            return cx.notify();
+        }
+        self.close_sheet(window, cx);
+    }
+
+    /// "Walk through everything": every step, with what was chosen and
+    /// typed so far (I2).
+    fn blyg_setup_everything(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(sheet) = self.sheet.get_mut::<BlygSetupSheet>() else {
+            return;
+        };
+        if let Some(d) = sheet.typed(cx) {
+            sheet.draft = Some(d);
+        }
+        sheet.news = None;
+        sheet.stage = Stage::Walking { step: 0 };
+        sheet.focus_start(0, window, cx);
+        cx.notify();
+    }
+
+    /// An arrow in a radio group: the next or previous choice, and the
+    /// keys go with it.
+    fn blyg_setup_radio_step(
+        &mut self,
+        key: &'static str,
+        from: usize,
+        by: isize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let name = match key {
+            "defaultVisibility" => {
+                let (v, ..) = MODES[round(from, by, MODES.len())];
+                self.blyg_setup_change(|d| d.default_visibility = Some(v), cx);
+                format!("blyg-setup.mode-{}", v.as_str())
+            }
+            _ => {
+                let (t, ..) = PICKER_TYPING[round(from, by, PICKER_TYPING.len())];
+                self.blyg_setup_change(|d| d.picker_typing = Some(t), cx);
+                format!("blyg-setup.picker-{}", t.as_str())
+            }
+        };
+        if let Some(sheet) = self.sheet.get::<BlygSetupSheet>() {
+            sheet.stops.focus(name, window, cx);
+        }
     }
 
     /// Change the draft (a check or a choice).
@@ -360,7 +592,11 @@ impl MainView {
             "siteUrl" => reset(&f.url, &initial.site_url, window, cx),
             "timezone" => reset(&f.timezone, &initial.timezone, window, cx),
             "authorLinks" => f.links.update(cx, |st, cx| {
-                st.set_value(vm::format_links(&initial.author_links), window, cx)
+                st.set_value(
+                    vm::format_links(initial.author_links.as_deref().unwrap_or_default()),
+                    window,
+                    cx,
+                )
             }),
             "defaultVisibility" => draft.default_visibility = initial.default_visibility,
             "pickerTyping" => draft.picker_typing = initial.picker_typing,
@@ -370,6 +606,15 @@ impl MainView {
             "acceptMentions" => draft.accept_mentions = initial.accept_mentions,
             "showResponsesDefault" => draft.show_responses_default = initial.show_responses_default,
             _ => {}
+        }
+        // Keep it goes once the setting is as it was: its keys go to the
+        // step's first control rather than nowhere.
+        let kept_by_key = sheet
+            .stops
+            .focused(window)
+            .is_some_and(|n| n.starts_with("blyg-setup.keep-"));
+        if kept_by_key && let Stage::Walking { step } = sheet.stage {
+            sheet.focus_start(step, window, cx);
         }
         cx.notify();
     }
@@ -392,6 +637,18 @@ impl MainView {
         };
         let typed = sheet.typed(cx);
         if save && let Err(e) = vm::parse_links(&sheet.fields.links.read(cx).value()) {
+            // Said at once, as a failed message is, and shown where it is:
+            // the step with the links field, which gets the keys (B4).
+            crate::a11y::announce(
+                format!("{LINKS_NAME}: {e}"),
+                crate::a11y::Priority::Assertive,
+                cx,
+            );
+            if let Some(step) = sheet.step_of("authorBio") {
+                sheet.stage = Stage::Walking { step };
+                let links = sheet.fields.links.clone();
+                links.update(cx, |st, cx| st.focus(window, cx));
+            }
             sheet.error = Some(e);
             cx.notify();
             return;
@@ -417,6 +674,7 @@ impl MainView {
                 match r {
                     Ok(()) if save && read_step => {
                         sheet.stage = Stage::Done;
+                        sheet.stops.focus("blyg-setup.discover", window, cx);
                         cx.notify();
                     }
                     Ok(()) => {
@@ -432,13 +690,21 @@ impl MainView {
                         );
                     }
                     Err(e) => {
-                        sheet.error = Some(format!("Couldn't save: {e}"));
+                        let e = format!("Couldn't save: {e}");
+                        crate::a11y::announce(e.clone(), crate::a11y::Priority::Assertive, cx);
+                        sheet.error = Some(e);
                         cx.notify();
                     }
                 }
             });
         })
         .detach();
+    }
+
+    /// The Read step's Discover Blygs.
+    fn blyg_setup_discover(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.close_sheet(window, cx);
+        window.dispatch_action(Box::new(crate::app::reading::discover::ShowDiscover), cx);
     }
 
     fn render_blyg_setup(
@@ -463,7 +729,12 @@ impl MainView {
                 .cursor_pointer()
                 .child(name)
         };
+        let stops = &s.stops;
+        // The ring: on a plain ground, and on a primary chip's accent edge.
+        let ring = crate::a11y::ring_colour(&p);
+        let chip_ring = crate::a11y::ring_colour_on(&p, &[p.accent]);
         let heading = match (&s.stage, &s.news) {
+            (_, _) if s.leaving => "Discard your changes?".to_string(),
             (Stage::Done, _) => "Your blyg is set up".to_string(),
             (_, Some(n)) => format!("What’s new in {}", n.latest),
             _ => "Set up your blyg".to_string(),
@@ -471,15 +742,87 @@ impl MainView {
         let mut body = crate::a11y::sheet_body("blyg-setup.sheet")
             .track_focus(&s.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
-                if ev.keystroke.key == "escape" {
-                    cx.stop_propagation();
-                    this.close_sheet(window, cx);
+                match ev.keystroke.key.as_str() {
+                    "escape" => this.blyg_setup_escape(window, cx),
+                    // A field's ⏎ is its own (a one-line field's is Next,
+                    // through its subscription; the links field's a line).
+                    "enter"
+                        if !this
+                            .sheet
+                            .get::<BlygSetupSheet>()
+                            .is_some_and(|s| s.field_focused(window, cx)) =>
+                    {
+                        this.blyg_setup_enter(window, cx)
+                    }
+                    _ => return,
                 }
+                cx.stop_propagation();
             }))
+            .capture_action(
+                cx.listener(|this, _: &gpui_kit::base::input::Escape, window, cx| {
+                    cx.stop_propagation();
+                    this.blyg_setup_escape(window, cx);
+                }),
+            )
             .flex()
             .flex_col()
             .gap(px(8.))
             .child(kit.heading(heading));
+        if s.leaving {
+            // As Burrow's confirm sheets ask (`discard.rs`): ⏎ does it, esc
+            // goes back.
+            body = body
+                .child(muted(
+                    "What you changed in this walk isn’t saved. Discard it, or go back to the \
+                     walk and finish it to save."
+                        .into(),
+                ))
+                .child(
+                    kit.keys_row(vec![])
+                        .child(
+                            crate::a11y::button("blyg-setup.discard", "Discard changes")
+                                .map(|d| kit.key_button(d, "⏎", "discard changes"))
+                                .debug_selector(|| "blyg-setup-discard".into())
+                                .text_color(p.over_text())
+                                .map(edge)
+                                .map(|d| {
+                                    let h = stops.handle("blyg-setup.discard", cx);
+                                    stop(
+                                        d,
+                                        &h,
+                                        ring,
+                                        Keys::SpaceAndEnter,
+                                        cx,
+                                        |this, window, cx| this.close_sheet(window, cx),
+                                    )
+                                })
+                                .on_click(
+                                    cx.listener(|this, _, window, cx| this.close_sheet(window, cx)),
+                                ),
+                        )
+                        .child(
+                            crate::a11y::button("blyg-setup.keep-editing", "Keep editing")
+                                .map(|d| kit.key_button(d, "esc", "keep editing"))
+                                .debug_selector(|| "blyg-setup-keep-editing".into())
+                                .map(edge)
+                                .map(|d| {
+                                    let h = stops.handle("blyg-setup.keep-editing", cx);
+                                    stop(
+                                        d,
+                                        &h,
+                                        ring,
+                                        Keys::SpaceAndEnter,
+                                        cx,
+                                        |this, window, cx| this.blyg_setup_escape(window, cx),
+                                    )
+                                })
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.blyg_setup_escape(window, cx)
+                                })),
+                        ),
+                );
+            return (520., body.into_any_element());
+        }
         let (initial, draft) = match (&s.stage, &s.initial, &s.draft) {
             (Stage::Loading, ..) => {
                 body = body.child(muted("Reading your blyg’s settings…".into()));
@@ -515,12 +858,19 @@ impl MainView {
                                             "blyg-setup-discover".into(),
                                         )
                                     })
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.close_sheet(window, cx);
-                                        window.dispatch_action(
-                                            Box::new(crate::app::reading::discover::ShowDiscover),
+                                    .map(|d| {
+                                        let h = stops.handle("blyg-setup.discover", cx);
+                                        stop(
+                                            d,
+                                            &h,
+                                            chip_ring,
+                                            Keys::SpaceAndEnter,
                                             cx,
-                                        );
+                                            |this, window, cx| this.blyg_setup_discover(window, cx),
+                                        )
+                                    })
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.blyg_setup_discover(window, cx)
                                     })),
                             )
                             .child(
@@ -531,6 +881,17 @@ impl MainView {
                                             "Start writing".into(),
                                             false,
                                             "blyg-setup-close".into(),
+                                        )
+                                    })
+                                    .map(|d| {
+                                        let h = stops.handle("blyg-setup.start-writing", cx);
+                                        stop(
+                                            d,
+                                            &h,
+                                            ring,
+                                            Keys::SpaceAndEnter,
+                                            cx,
+                                            |this, window, cx| this.close_sheet(window, cx),
                                         )
                                     })
                                     .on_click(cx.listener(|this, _, window, cx| {
@@ -564,8 +925,15 @@ impl MainView {
                         .debug_selector(|| "blyg-setup-everything".into())
                         .hit_tall(16.)
                         .child("Walk through everything")
+                        .map(edge)
+                        .map(|d| {
+                            let h = stops.handle("blyg-setup.everything", cx);
+                            stop(d, &h, ring, Keys::SpaceAndEnter, cx, |this, window, cx| {
+                                this.blyg_setup_everything(window, cx)
+                            })
+                        })
                         .on_click(cx.listener(|this, _, window, cx| {
-                            this.open_blyg_setup(true, window, cx)
+                            this.blyg_setup_everything(window, cx)
                         })),
                 );
         }
@@ -582,6 +950,8 @@ impl MainView {
                     crate::a11y::keyed("blyg-setup.step", i),
                     format!("Step {name}"),
                 )
+                // The current step is said as selected (I4).
+                .aria_selected(i == step)
                 .debug_selector(move || format!("blyg-setup-step-{i}"))
                 .cursor_pointer()
                 .px(px(4.))
@@ -590,7 +960,21 @@ impl MainView {
                 .text_color(if i == step { p.ink } else { p.accent_text() })
                 .when(i == step, |d| d.font_weight(FontWeight::SEMIBOLD))
                 .child(name)
-                .on_click(cx.listener(move |this, _, _, cx| this.blyg_setup_go(i, cx))),
+                .map(edge)
+                .map(|d| {
+                    let h = stops.handle(format!("blyg-setup.step-{i}"), cx);
+                    stop(
+                        d,
+                        &h,
+                        ring,
+                        Keys::SpaceAndEnter,
+                        cx,
+                        move |this, window, cx| this.blyg_setup_to(i, window, cx),
+                    )
+                })
+                .on_click(
+                    cx.listener(move |this, _, window, cx| this.blyg_setup_to(i, window, cx)),
+                ),
             );
         }
         body = body.child(list);
@@ -604,8 +988,21 @@ impl MainView {
                     d.child(
                         crate::a11y::button("blyg-setup.back", "Back")
                             .map(|d| button(d, "Back".into(), false, "blyg-setup-back".into()))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.blyg_setup_go(step.saturating_sub(1), cx)
+                            .map(|d| {
+                                let h = stops.handle("blyg-setup.back", cx);
+                                stop(
+                                    d,
+                                    &h,
+                                    ring,
+                                    Keys::SpaceAndEnter,
+                                    cx,
+                                    move |this, window, cx| {
+                                        this.blyg_setup_to(step.saturating_sub(1), window, cx)
+                                    },
+                                )
+                            })
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.blyg_setup_to(step.saturating_sub(1), window, cx)
                             })),
                     )
                 })
@@ -644,6 +1041,17 @@ impl MainView {
                 true,
                 crate::a11y::button("blyg-setup.finish", finish)
                     .map(|d| button(d, finish.into(), true, "blyg-setup-finish".into()))
+                    .map(|d| {
+                        let h = stops.handle("blyg-setup.finish", cx);
+                        stop(
+                            d,
+                            &h,
+                            chip_ring,
+                            Keys::SpaceAndEnter,
+                            cx,
+                            |this, window, cx| this.finish_blyg_setup(true, window, cx),
+                        )
+                    })
                     .on_click(
                         cx.listener(|this, _, window, cx| this.finish_blyg_setup(true, window, cx)),
                     )
@@ -696,6 +1104,18 @@ impl MainView {
                             .debug_selector(move || format!("blyg-setup-keep-{key}"))
                             .hit_tall(14.)
                             .child("Keep it")
+                            .map(edge)
+                            .map(|d| {
+                                let h = stops.handle(format!("blyg-setup.keep-{key}"), cx);
+                                stop(
+                                    d,
+                                    &h,
+                                    ring,
+                                    Keys::SpaceAndEnter,
+                                    cx,
+                                    move |this, window, cx| this.blyg_setup_keep(key, window, cx),
+                                )
+                            })
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.blyg_setup_keep(key, window, cx)
                             })),
@@ -717,6 +1137,13 @@ impl MainView {
                 .cursor_pointer()
                 .child(if on { "☑" } else { "☐" })
                 .child(if on { "on" } else { "off" })
+                .map(edge)
+                .map(|d| {
+                    let h = stops.handle(format!("blyg-setup.check-{key}"), cx);
+                    stop(d, &h, ring, Keys::Space, cx, move |this, _, cx| {
+                        this.blyg_setup_change(flip, cx)
+                    })
+                })
                 .on_click(cx.listener(move |this, _, _, cx| this.blyg_setup_change(flip, cx)))
             };
             let mut elsewhere: Vec<String> = Vec::new();
@@ -755,29 +1182,57 @@ impl MainView {
                     "defaultVisibility" => {
                         let now = draft.default_visibility;
                         card.child(caption(key)).child(
-                            crate::a11y::radio_group("blyg-setup.mode", setup_walk::label(key))
+                            // Named by the question Site Settings asks (I4).
+                            crate::a11y::radio_group("blyg-setup.mode", MODE_QUESTION)
                                 .flex()
                                 .flex_col()
                                 .gap(px(6.))
-                                .children(MODES.into_iter().map(|(v, name, hint)| {
-                                    let id = v.as_str();
-                                    choice(
-                                        &p,
-                                        SharedString::from(format!("blyg-setup.mode-{id}")),
-                                        name,
-                                        hint,
-                                        now == Some(v),
-                                    )
-                                    .debug_selector(move || format!("blyg-setup-mode-{id}"))
-                                    .on_click(cx.listener(
-                                        move |this, _, _, cx| {
-                                            this.blyg_setup_change(
-                                                |d| d.default_visibility = Some(v),
+                                .children(MODES.into_iter().enumerate().map(
+                                    |(i, (v, name, hint))| {
+                                        let id = v.as_str();
+                                        let first = now.is_none() && i == 0;
+                                        choice(
+                                            &p,
+                                            SharedString::from(format!("blyg-setup.mode-{id}")),
+                                            name,
+                                            hint,
+                                            now == Some(v),
+                                        )
+                                        .debug_selector(move || format!("blyg-setup-mode-{id}"))
+                                        .map(|d| {
+                                            radio_stop(
+                                                d,
+                                                stops.handle(format!("blyg-setup.mode-{id}"), cx),
+                                                now == Some(v) || first,
+                                                ring,
                                                 cx,
+                                                move |this, _, cx| {
+                                                    this.blyg_setup_change(
+                                                        |d| d.default_visibility = Some(v),
+                                                        cx,
+                                                    )
+                                                },
+                                                move |this, by, window, cx| {
+                                                    this.blyg_setup_radio_step(
+                                                        "defaultVisibility",
+                                                        i,
+                                                        by,
+                                                        window,
+                                                        cx,
+                                                    )
+                                                },
                                             )
-                                        },
-                                    ))
-                                })),
+                                        })
+                                        .on_click(
+                                            cx.listener(move |this, _, _, cx| {
+                                                this.blyg_setup_change(
+                                                    |d| d.default_visibility = Some(v),
+                                                    cx,
+                                                )
+                                            }),
+                                        )
+                                    },
+                                )),
                         )
                     }
                     "pickerTyping" => {
@@ -787,25 +1242,52 @@ impl MainView {
                                 .flex()
                                 .flex_col()
                                 .gap(px(6.))
-                                .children(PICKER_TYPING.into_iter().map(|(t, name, hint)| {
-                                    let id = t.as_str();
-                                    choice(
-                                        &p,
-                                        SharedString::from(format!("blyg-setup.picker-{id}")),
-                                        name,
-                                        hint,
-                                        now == Some(t),
-                                    )
-                                    .debug_selector(move || format!("blyg-setup-picker-{id}"))
-                                    .on_click(cx.listener(
-                                        move |this, _, _, cx| {
-                                            this.blyg_setup_change(
-                                                |d| d.picker_typing = Some(t),
+                                .children(PICKER_TYPING.into_iter().enumerate().map(
+                                    |(i, (t, name, hint))| {
+                                        let id = t.as_str();
+                                        let first = now.is_none() && i == 0;
+                                        choice(
+                                            &p,
+                                            SharedString::from(format!("blyg-setup.picker-{id}")),
+                                            name,
+                                            hint,
+                                            now == Some(t),
+                                        )
+                                        .debug_selector(move || format!("blyg-setup-picker-{id}"))
+                                        .map(|d| {
+                                            radio_stop(
+                                                d,
+                                                stops.handle(format!("blyg-setup.picker-{id}"), cx),
+                                                now == Some(t) || first,
+                                                ring,
                                                 cx,
+                                                move |this, _, cx| {
+                                                    this.blyg_setup_change(
+                                                        |d| d.picker_typing = Some(t),
+                                                        cx,
+                                                    )
+                                                },
+                                                move |this, by, window, cx| {
+                                                    this.blyg_setup_radio_step(
+                                                        "pickerTyping",
+                                                        i,
+                                                        by,
+                                                        window,
+                                                        cx,
+                                                    )
+                                                },
                                             )
-                                        },
-                                    ))
-                                })),
+                                        })
+                                        .on_click(
+                                            cx.listener(move |this, _, _, cx| {
+                                                this.blyg_setup_change(
+                                                    |d| d.picker_typing = Some(t),
+                                                    cx,
+                                                )
+                                            }),
+                                        )
+                                    },
+                                )),
                         )
                     }
                     "highlightGeneratedDefault" => card.child(check(
@@ -843,7 +1325,20 @@ impl MainView {
                 step > 0,
                 crate::a11y::button("blyg-setup.next", "Next")
                     .map(|d| button(d, "Next".into(), true, "blyg-setup-next".into()))
-                    .on_click(cx.listener(move |this, _, _, cx| this.blyg_setup_go(step + 1, cx)))
+                    .map(|d| {
+                        let h = stops.handle("blyg-setup.next", cx);
+                        stop(
+                            d,
+                            &h,
+                            chip_ring,
+                            Keys::SpaceAndEnter,
+                            cx,
+                            move |this, window, cx| this.blyg_setup_to(step + 1, window, cx),
+                        )
+                    })
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.blyg_setup_to(step + 1, window, cx)
+                    }))
                     .into_any_element(),
             ));
         }
@@ -866,19 +1361,32 @@ impl MainView {
                     .debug_selector(|| "blyg-setup-skip".into())
                     .hit_tall(16.)
                     .child(skip)
+                    .map(edge)
+                    .map(|d| {
+                        let h = stops.handle("blyg-setup.skip", cx);
+                        stop(d, &h, ring, Keys::SpaceAndEnter, cx, |this, window, cx| {
+                            this.finish_blyg_setup(false, window, cx)
+                        })
+                    })
                     .on_click(
                         cx.listener(|this, _, window, cx| {
                             this.finish_blyg_setup(false, window, cx)
                         }),
                     ),
             )
-            .child(kit.keys_row(vec![kit.key_hint("esc", "close")]));
+            .child(kit.keys_row(vec![
+                kit.key_hint("⏎", if review { "finish" } else { "next" }),
+                kit.key_hint("esc", "close"),
+            ]));
         (560., body.into_any_element())
     }
 }
 
 /// The You step's links field (`setup.tsx:333`).
 const LINKS: &str = "Links about you, one per line as label | url";
+
+/// What the links field is called where its error is said.
+const LINKS_NAME: &str = "Links about you";
 
 /// One radio: its name, then the studio's hint under it.
 fn choice(
@@ -889,6 +1397,9 @@ fn choice(
     on: bool,
 ) -> Stateful<Div> {
     crate::a11y::radio(id, name, on)
+        // The hint is said as its description, not as more of its name (I4).
+        .aria_description(hint)
+        .map(edge)
         .flex()
         .gap(px(6.))
         .cursor_pointer()

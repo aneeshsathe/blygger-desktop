@@ -331,7 +331,7 @@ pub fn profile_for(
             vec![],
             &[],
         );
-        p.links = own.author_links.clone();
+        p.links = own.author_links.clone().unwrap_or_default();
         p.title = own.site_title.clone();
         p
     } else {

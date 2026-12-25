@@ -2161,10 +2161,12 @@ pub fn settings_body(s: &Settings) -> Value {
         // --- private items --- what a publish naming no visibility does.
         body.insert("defaultVisibility".into(), json!(v.as_str()));
     }
-    body.insert(
-        "authorLinks".into(),
-        serde_json::to_value(&s.author_links).unwrap_or(json!([])),
-    );
+    if let Some(links) = &s.author_links {
+        body.insert(
+            "authorLinks".into(),
+            serde_json::to_value(links).unwrap_or(json!([])),
+        );
+    }
     Value::Object(body)
 }
 
