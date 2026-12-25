@@ -65,7 +65,9 @@ release was looked at on a screen; see Not verified.
   was never done is offered the walk once a launch, and one whose studio has
   settings newer than the owner last saw (`setupSeenVersion`, the studio's
   `whats-new.ts` table) is offered a walk of only those steps, each new
-  setting marked new, with **Walk through everything** beside it.
+  setting marked new, with **Walk through everything** beside it. The
+  offer never takes the place of a message already showing, such as the
+  switcher's "Switched to …"; a later sync makes it.
 - **Site Settings: Mode and picker typing, in the studio's words.** Blyg ›
   Site Settings… sets the blyg's **Mode** (Publish mode or Notebook mode:
   whether a version of a post that has never been public is public or

@@ -9,7 +9,9 @@
 //!   a blyg whose setup was never done gets "Welcome…"; one with settings
 //!   newer than the owner's `setupSeenVersion` gets "…new settings to
 //!   review". The offer is a message naming this menu item, as the
-//!   studio's banner names its link.
+//!   studio's banner names its link. It never takes the place of a message
+//!   already showing (the switcher's "Switched to …"); a later sync offers
+//!   it.
 //! - **The walk** is the studio's steps, one at a time, then Review; each
 //!   setting shows what it is now, and "was …" with Keep it once changed.
 //!   Settings Burrow doesn't carry are named under their step as the
@@ -137,7 +139,8 @@ impl MainView {
     }
 
     /// After a sync: read the blyg's settings and, if a walk is due and
-    /// hasn't been offered this launch, say so (`SetupBanner`).
+    /// hasn't been offered this launch, say so (`SetupBanner`), unless a
+    /// message is showing: then a later sync says it.
     pub(crate) fn offer_blyg_setup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(base) = self.backend.base_url() else {
             return;
@@ -158,6 +161,11 @@ impl MainView {
                 return;
             };
             let _ = this.update_in(cx, |v, _, cx| {
+                // A message on screen (the switcher's "Switched to …", an
+                // error) stays: the offer waits for a later sync.
+                if v.toast.as_ref().is_some_and(|t| !t.leaving) {
+                    return;
+                }
                 cx.default_global::<Offered>().0.insert(base);
                 let how = match offer {
                     Offer::WhatsNew(_) => "Blyg › Set Up Your Blyg… shows them, each marked new",
