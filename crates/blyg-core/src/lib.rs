@@ -15,6 +15,7 @@ pub mod change_size; // --- background --- isNearSame (studio 0.68)
 pub mod changelog; // --- changelog display --- (studio 0.58, contract 5.8.0)
 pub mod config;
 pub mod contacts; // --- contacts --- (studio 0.56)
+pub mod custom_theme; // --- custom theme --- the studio's theme editor: check, share, pair (studio 0.83)
 pub mod dictionary; // --- dictionary --- (studio 0.69, contract 6.2.0)
 pub mod discover; // --- discover --- (studio 0.60, desktop only)
 pub mod editorial; // --- editorial queue --- (studio 0.79, contract 7.6.0)

@@ -15,8 +15,9 @@
 //! - Feed › Home page: the public home page's order (`feedOrder`, from the
 //!   blyg's `feedOrders`), the front page (a published thread) and the
 //!   address of the latest posts (`postsPath`).
-//! - Appearance › Theme: the public theme (Auto, the presets, a custom
-//!   palette the blyg already has) and the typeface.
+//! - Appearance › Theme: the public theme (Auto, the presets, Custom where
+//!   the blyg keeps one), the custom-theme editor (`web_theme.rs`: its
+//!   palette, dark companion and name) and the typeface.
 //! - Links › Main menu: where it sits, its threads, your links and the
 //!   standard links.
 //! - AI: a model per function from `GET /api/ai/models`, the TK house
@@ -26,10 +27,10 @@
 //!   capabilities).
 //!
 //! Not here, and why: the studio's own palette (`studioTheme`: it styles
-//! the studio, which Burrow on the web isn't) and the custom-theme editor
-//! (a custom palette the blyg has can be chosen, not edited); provider keys
+//! the studio, which Burrow on the web isn't); provider keys
 //! (Worker secrets, which no API writes); the Feed section's changelog,
-//! reader order and Background, which ⚙ Reading has; Address book and
+//! reader order and Background (with judging other blygs' changes,
+//! `web_judging.rs`), which ⚙ Reading has; Address book and
 //! Errors (not settings the blyg keeps).
 
 use blyg_core::access_ai::{AiFunction, AiModels};
@@ -249,10 +250,16 @@ enum Kind {
     Links,
     /// `extensions`: names the studio compiled in.
     Extensions,
+    /// `customTheme`: a palette, as the studio checks it.
+    Palette,
+    /// `customThemeDark`: a palette, or `null` (no dark companion).
+    DarkPalette,
+    /// `customThemeName`: one line, at most 40 characters.
+    ThemeName,
 }
 
 /// The keys this module adds to the sheet (`writing.rs` has the rest).
-const KEYS: [(&str, Kind); 28] = [
+const KEYS: [(&str, Kind); 31] = [
     ("defaultVisibility", Kind::Choice),
     ("updateCheck", Kind::Bool),
     ("updateFeedUrl", Kind::Url),
@@ -262,6 +269,9 @@ const KEYS: [(&str, Kind); 28] = [
     ("frontPage", Kind::FrontPage),
     ("postsPath", Kind::Path),
     ("theme", Kind::Choice),
+    ("customTheme", Kind::Palette),
+    ("customThemeDark", Kind::DarkPalette),
+    ("customThemeName", Kind::ThemeName),
     ("font", Kind::Choice),
     ("linksPosition", Kind::Choice),
     ("linksThreads", Kind::Threads),
@@ -396,7 +406,9 @@ impl Burrow {
         };
         let mut themes = vec![json!(["auto", "Auto"])];
         themes.extend(site::PRESETS.iter().map(|p| json!([p.id, p.label])));
-        if s.get("customTheme").is_some_and(|c| c.is_object()) {
+        // --- custom theme --- offered wherever the blyg keeps one, made
+        // here when it has none yet (`web_theme.rs`).
+        if s.get("customTheme").is_some() {
             let name = str_of(s, "customThemeName").trim();
             themes.push(json!([
                 site::CUSTOM_THEME_ID,
@@ -556,7 +568,7 @@ impl Burrow {
             let (Some(was), Some(new)) = (cur.get(k), form.get(k)) else {
                 continue;
             };
-            if new.is_null() {
+            if new.is_null() && !matches!(kind, Kind::DarkPalette) {
                 continue;
             }
             let text = || new.as_str().unwrap_or_default().trim().to_string();
@@ -658,6 +670,25 @@ impl Burrow {
                             .collect::<Vec<_>>()
                     )
                 }
+                Kind::Palette | Kind::DarkPalette if new.is_null() => Value::Null,
+                Kind::Palette | Kind::DarkPalette => {
+                    let what = if matches!(kind, Kind::Palette) {
+                        "Custom theme"
+                    } else {
+                        "Dark companion"
+                    };
+                    match blyg_core::custom_theme::validate(new) {
+                        Ok(t) => serde_json::to_value(t).unwrap_or(Value::Null),
+                        Err(e) => return Err(format!("{what}: {e}")),
+                    }
+                }
+                Kind::ThemeName => {
+                    let v = text();
+                    if let Some(e) = site::theme_name_error(&v) {
+                        return Err(e);
+                    }
+                    json!(v)
+                }
                 Kind::Extensions => {
                     let mut ids = ids_of(new);
                     ids.sort();
@@ -684,6 +715,7 @@ impl Burrow {
                 | Kind::Model(_)
                 | Kind::FrontPage
                 | Kind::Path
+                | Kind::ThemeName
                 | Kind::Choice => was.as_str().map(str::trim) == next.as_str(),
                 _ => *was == next,
             };
@@ -691,6 +723,7 @@ impl Burrow {
                 out.insert(k.into(), next);
             }
         }
+        custom_theme_whole(cur, &out)?;
         Ok(out)
     }
 
@@ -712,6 +745,30 @@ impl Burrow {
     /// The capabilities were read: the studio's extensions.
     pub(crate) fn w_site_capabilities(&mut self, caps: &Value) {
         self.writing.site.extensions = site::parse_extensions(caps);
+    }
+}
+
+/// --- custom theme --- The look as the save would leave it, checked as
+/// one: the custom theme chosen needs its colours, and a dark companion a
+/// light palette to pair with (`site::pair_error`). Only when the save
+/// touches one of them, so a blyg's own odd state isn't the sheet's to
+/// refuse.
+fn custom_theme_whole(cur: &Value, out: &Map<String, Value>) -> Result<(), String> {
+    const LOOK: [&str; 3] = ["theme", "customTheme", "customThemeDark"];
+    if !LOOK.iter().any(|k| out.contains_key(*k)) {
+        return Ok(());
+    }
+    let now = |k: &str| out.get(k).or_else(|| cur.get(k)).cloned();
+    let read = |k: &str| now(k).and_then(|v| blyg_core::custom_theme::validate(&v).ok());
+    let (light, dark) = (read("customTheme"), read("customThemeDark"));
+    if now("theme").as_ref().and_then(Value::as_str) == Some(site::CUSTOM_THEME_ID)
+        && light.is_none()
+    {
+        return Err("The custom theme has no colours yet".into());
+    }
+    match site::pair_error(light.as_ref(), dark.as_ref()) {
+        Some(e) => Err(e),
+        None => Ok(()),
     }
 }
 

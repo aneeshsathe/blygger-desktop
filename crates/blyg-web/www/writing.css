@@ -98,3 +98,26 @@ html[data-layout="phone"] .w-sheet .w-acts button{min-height:38px}
 .w-threads li>span{flex:1}
 .w-dict p{flex-basis:100%;margin:.2rem 0}
 .w-link{background:none;border:0;color:var(--c-accent);padding:0;cursor:pointer;font:inherit;text-decoration:underline}
+/* --- web setup --- the setup walk (setup-walk.js) */
+.sw-steps{display:flex;flex-wrap:wrap;gap:.2rem .8rem;list-style:none;padding:0;margin:.4rem 0;font:.8rem Inter,system-ui,sans-serif}
+.sw-steps [aria-current="step"]{font-weight:700}
+.sw-row{margin-top:.5rem}
+.sw-meta{margin:.15rem 0 0;font:.78rem Inter,system-ui,sans-serif;color:var(--c-muted)}
+.sw-hint{display:block}
+.sw-new{font:600 .7rem Inter,system-ui,sans-serif;border:1px solid var(--c-accent);color:var(--c-accent);border-radius:4px;padding:0 .3rem;margin-left:.3rem}
+.sw-changes{padding-left:1.1rem}
+.sw-skip{margin-top:.8rem}
+/* --- custom theme --- the theme editor (writing.js drawCustom) */
+.ws-custom{border:1px solid var(--c-line);border-radius:8px;padding:.2rem .7rem .6rem;margin-top:.5rem}
+.ws-colours{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.3rem .8rem;margin-top:.4rem}
+.ws-colour{display:flex;gap:.5rem;align-items:flex-end}
+.ws-colour input[type=color]{width:44px;height:44px;padding:0;border:1px solid var(--c-line);border-radius:8px;background:none;flex:none}
+.ws-colour>div{flex:1;min-width:0}
+.ws-preview{border-radius:8px;padding:.8rem;margin-top:.6rem}
+.ws-preview-sheet{border:1px solid;border-radius:6px;padding:.6rem .8rem;font-family:var(--fbody,Georgia,serif)}
+.ws-preview-sheet p{margin:.3rem 0}
+.ws-preview-title{font-weight:700}
+.ws-preview-meta{font-size:.8rem}
+.ws-preview-gen{outline:1px solid;border-radius:3px;padding:0 .15rem}
+.ws-share{margin-top:.6rem}
+.ws-share summary{cursor:pointer;font:600 .8rem Inter,system-ui,sans-serif}

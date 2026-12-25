@@ -461,7 +461,8 @@ fn choices_are_the_studios_and_a_save_keeps_to_them() {
             .unwrap()
             .contains("puts a post on your pages")
     );
-    // Themes: Auto and the presets; Custom only once the blyg has one.
+    // Themes: Auto, the presets, and Custom (the editor makes one where the
+    // blyg keeps a custom theme: web_theme_tests.rs).
     let themes: Vec<&str> = c["theme"]
         .as_array()
         .unwrap()
@@ -477,10 +478,11 @@ fn choices_are_the_studios_and_a_save_keeps_to_them() {
             "slate",
             "solarized-light",
             "solarized-dark",
-            "nord"
+            "nord",
+            "custom"
         ]
     );
-    assert!(refused(&mut b, "theme", json!("custom")).contains("choices"));
+    assert!(refused(&mut b, "theme", json!("custom")).contains("no colours yet"));
     assert_eq!(c["font"].as_array().unwrap().len(), 8);
     // The blyg's home-page orders, the default marked as the studio marks it.
     assert_eq!(c["feedOrder"][0][1], "Pace-layered (recommended)");
