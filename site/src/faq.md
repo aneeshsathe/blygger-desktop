@@ -209,5 +209,9 @@ counted once, the latest 100 kept, with your config file's problems under
 them. It stays on your computer, in Burrow's data folder (`error-log.json`),
 so it's still there after a relaunch, and **Clear error log** empties it
 there too; **Copy diagnostics** copies it, with
-Burrow's version and your system, to paste into the issue. It carries none of
-your text, no token or password, and no home folder in a path.
+Burrow's version and your system, to paste into the issue; each error says
+which version of Burrow met it. It carries none of your text, no token or
+password (nor one in a web address), and no home folder in a path; a file it
+couldn't attach or read is named, without its folder. A run on the sample data
+(`BLYGGER_FAKE=1`) keeps no log in the data folder, and the file is readable by
+you alone.

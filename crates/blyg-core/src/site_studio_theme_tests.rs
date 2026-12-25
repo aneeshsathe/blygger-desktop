@@ -111,3 +111,33 @@ fn a_custom_studio_theme_needs_a_custom_palette() {
         Some("The studio theme is custom, but there is no custom theme yet")
     );
 }
+
+/// 0.39 user test: a blyg whose studio theme is custom with no palette
+/// (the studio let it get that way) still saves an unrelated change: the
+/// refusal is for a save that changes the studio theme or the palettes,
+/// as the studio's own check is (`src/api.ts:1185-1200`).
+#[test]
+fn a_custom_studio_theme_without_a_palette_blocks_only_its_own_change() {
+    let base: SiteConfig = serde_json::from_value(json!({
+        "siteUrl": "https://blyg.example.com/old", "theme": "cream", "studioTheme": "custom", "customTheme": null,
+    }))
+    .unwrap();
+    let mut retitled = base.clone();
+    retitled.site_url = Some("https://blyg.example.com/new".into());
+    assert_eq!(
+        retitled.error_against(&base),
+        None,
+        "an unrelated save goes"
+    );
+    let plain: SiteConfig = serde_json::from_value(json!({
+        "theme": "cream", "studioTheme": "", "customTheme": null,
+    }))
+    .unwrap();
+    let mut chosen = plain.clone();
+    chosen.studio_theme = Some("custom".into());
+    assert_eq!(
+        chosen.error_against(&plain).as_deref(),
+        Some("The studio theme is custom, but there is no custom theme yet"),
+        "choosing it is said before the write"
+    );
+}

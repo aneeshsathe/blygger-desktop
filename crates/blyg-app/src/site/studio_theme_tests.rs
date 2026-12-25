@@ -141,3 +141,16 @@ fn an_unreported_studio_theme_shows_no_choice(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("site-studio-theme-same").is_none());
     assert!(cx.debug_bounds("site-studio-theme-nord").is_none());
 }
+
+/// 0.39 user test: the hint says which studio (the blyg's web one, in a
+/// browser, not Burrow), and how to get a palette of your own.
+#[test]
+fn the_hint_names_the_web_studio_and_how_to_make_a_palette() {
+    let hint = super::super::studio_theme::hint();
+    assert!(
+        hint.contains("your blyg's web studio and its reader (in a browser)"),
+        "{hint}"
+    );
+    assert!(!hint.starts_with("This studio"), "{hint}");
+    assert!(hint.contains("under Public theme"), "{hint}");
+}

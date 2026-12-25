@@ -676,7 +676,9 @@ impl MainView {
                 }
             }
         }
-        if let Some(e) = f.error() {
+        // Against what was read: a refusal about the studio theme waits
+        // for a save that changes it (0.39 user test).
+        if let Some(e) = f.error_against(&s.base) {
             return Err(e);
         }
         Ok(f)

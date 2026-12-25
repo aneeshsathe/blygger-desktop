@@ -177,3 +177,115 @@ fn the_file_is_in_the_data_folder() {
         Path::new("/tmp/burrow-data").join("error-log.json")
     );
 }
+
+// ---------------------------------------------------------------- 0.39 user test
+
+/// One entry the file can't read costs that entry, not the whole log.
+#[test]
+fn one_bad_entry_costs_only_itself() {
+    let dir = tempfile::tempdir().unwrap();
+    let entry = |message: &str| {
+        format!(r#"{{"source":"toast","message":"{message}","count":1,"firstMs":5,"atMs":5}}"#)
+    };
+    let bad = r#"{"source":"toast","message":"Couldn't B","count":"many","firstMs":5,"atMs":5}"#;
+    std::fs::write(
+        dir.path().join(ERROR_LOG_FILE),
+        format!(
+            r#"{{"entries":[{},{bad},{}]}}"#,
+            entry("Couldn't A"),
+            entry("Couldn't C")
+        ),
+    )
+    .unwrap();
+    let kept: Vec<String> = on_disk(dir.path()).into_iter().map(|e| e.1).collect();
+    assert_eq!(kept, ["Couldn't A", "Couldn't C"]);
+}
+
+/// A file that can't be read at all is set aside as `error-log.json.bad`,
+/// not written over, so nothing in it is lost.
+#[gpui_kit::test]
+fn an_unreadable_file_is_set_aside_not_overwritten(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let garbage = b"{ not json \xff".to_vec();
+    std::fs::write(dir.path().join(ERROR_LOG_FILE), &garbage).unwrap();
+    let (view, _, cx) = setup(cx);
+    cx.update(|_, cx| file::keep(dir.path().to_path_buf(), cx));
+    view.update(cx, |v, cx| v.show_toast("Couldn't move it", None, cx));
+    wait_out_the_pause(cx);
+    let aside = dir.path().join(format!("{ERROR_LOG_FILE}.bad"));
+    assert_eq!(std::fs::read(&aside).ok(), Some(garbage), "set aside whole");
+    assert_eq!(
+        on_disk(dir.path()),
+        [(Source::Toast, "Couldn't move it".to_string())]
+    );
+}
+
+/// The file is the owner's alone (0600 on unix; Windows has no such mode
+/// and keeps the data folder's own access).
+#[gpui_kit::test]
+fn the_file_is_the_owners_alone(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let (view, _, cx) = setup(cx);
+    cx.update(|_, cx| file::keep(dir.path().to_path_buf(), cx));
+    view.update(cx, |v, cx| v.show_toast("Couldn't move it", None, cx));
+    wait_out_the_pause(cx);
+    let meta = std::fs::metadata(dir.path().join(ERROR_LOG_FILE)).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let mode = meta.permissions().mode();
+        assert_eq!(mode & 0o777, 0o600, "{mode:o}");
+    }
+    assert!(meta.is_file());
+}
+
+/// A write that fails isn't counted as one.
+#[gpui_kit::test]
+fn a_failed_write_is_not_counted(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    // A file where the folder should be: every write fails.
+    let not_a_folder = dir.path().join("data");
+    std::fs::write(&not_a_folder, b"x").unwrap();
+    let (view, _, cx) = setup(cx);
+    cx.update(|_, cx| file::keep(not_a_folder.clone(), cx));
+    view.update(cx, |v, cx| v.show_toast("Couldn't move it", None, cx));
+    wait_out_the_pause(cx);
+    assert_eq!(cx.update(|_, cx| file::writes(cx)), 0);
+}
+
+/// Each saved entry names the build that met it, and a relaunch keeps it.
+#[gpui_kit::test]
+fn the_file_keeps_each_entrys_build(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let (view, _, cx) = setup(cx);
+    cx.update(|_, cx| file::keep(dir.path().to_path_buf(), cx));
+    view.update(cx, |v, cx| v.show_toast("Couldn't move it", None, cx));
+    wait_out_the_pause(cx);
+    let raw = std::fs::read_to_string(dir.path().join(ERROR_LOG_FILE)).unwrap();
+    let build = env!("CARGO_PKG_VERSION");
+    assert!(raw.contains(&format!(r#""build": "{build}""#)), "{raw}");
+    assert_eq!(file::load(dir.path()).entries()[0].build, build);
+}
+
+/// A run on the sample data (`BLYGGER_FAKE`) keeps no log in the real data
+/// folder: only where `BLYGGER_DATA_DIR` sends it.
+#[test]
+fn the_sample_data_keeps_no_log_in_the_real_data_folder() {
+    use crate::dev_flags::{DevFlags, Fake};
+    let dir = Path::new("/tmp/burrow-data");
+    let live = DevFlags::default();
+    assert_eq!(file::kept_in(&live, dir), Some(dir.to_path_buf()));
+    let fake = DevFlags {
+        fake: Fake {
+            on: true,
+            ..Fake::default()
+        },
+        ..DevFlags::default()
+    };
+    assert_eq!(file::kept_in(&fake, dir), None);
+    let fake_elsewhere = DevFlags {
+        data_dir_override: true,
+        ..fake
+    };
+    assert_eq!(file::kept_in(&fake_elsewhere, dir), Some(dir.to_path_buf()));
+}
