@@ -176,6 +176,8 @@
 | Image size: medium, two thirds ({width=66%}) | Format › Image Medium |
 | Image size: full width (no size) | Format › Image Full Width |
 | Formatting buttons: show or hide the Aa row above the text | Format › Formatting Buttons |
+| Widen the posts list a step | View › Wider List |
+| Narrow the posts list a step | View › Narrower List |
 | Show every hidden app (macOS only) | Burrow › Show All |
 | Zoom the window (as large as it goes, and back) (macOS only) | Window › Zoom |
 | Bring all of Burrow's windows to the front (macOS only) | Window › Bring All to Front |

@@ -13,15 +13,26 @@
 //!   pane beside it loses its own minimum (or the list would make way,
 //!   `side::list_fits`, and its divider with it, mid-drag).
 //! - The divider is `super::focusable_edge`: a vertical `a11y::splitter`
-//!   whose value is the width in points. It is no Tab stop (a pane's
-//!   divider isn't one on the Mac either); a screen reader focuses it, and
-//!   then ← and → move it by [`STEP_PT`]. A click or a drag leaves the keys
-//!   in the editor.
+//!   whose value is the width in points, said as words ("593 points"). It
+//!   is no Tab stop (a pane's divider isn't one on the Mac either); a
+//!   screen reader focuses it, and then ← and → move it by [`STEP_PT`] and
+//!   esc gives the keys back to where they were. Its press says "Width
+//!   reset" as it puts the usual width back. A click or a drag leaves the
+//!   keys in the editor.
+//! - View › Wider List and Narrower List ([`WiderList`], [`NarrowerList`];
+//!   no keys, as the HIG's standard keys leave none free for them) move it
+//!   a step too, so the keyboard can size it without a screen reader.
 //!
 //! It doesn't change the stacked layout (`layout = stacked`), whose list
 //! is a share of the height.
 
 use super::*;
+
+gpui_kit::actions!(blygger, [WiderList, NarrowerList]);
+
+/// What a screen reader hears when the divider's press (or a double-click)
+/// puts the usual width back.
+pub const RESET_SAID: &str = "Width reset";
 
 /// The list's narrowest when dragged, at 100% text (it grows with the
 /// text).
@@ -132,6 +143,37 @@ impl MainView {
         cx.notify();
     }
 
+    /// The divider's press or double-click: the usual width, said.
+    fn reset_list_w(&mut self, cx: &mut Context<Self>) {
+        self.set_list_w(None, cx);
+        crate::a11y::announce(RESET_SAID, crate::a11y::Priority::Polite, cx);
+    }
+
+    /// View › Wider List and Narrower List.
+    pub(in crate::app) fn list_width_actions(
+        &self,
+        d: Stateful<Div>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        d.on_action(cx.listener(|this, _: &WiderList, window, cx| {
+            this.nudge_list(1., window, cx)
+        }))
+        .on_action(cx.listener(|this, _: &NarrowerList, window, cx| {
+            this.nudge_list(-1., window, cx)
+        }))
+    }
+
+    /// Esc on the divider: the keys go back to where they were before a
+    /// screen reader moved them onto it (the editor, if that's gone).
+    fn leave_list_divider(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let back = self.side.list_return.borrow_mut().take();
+        match back {
+            Some(h) if h.is_rendered(window) => window.focus(&h, cx),
+            _ => self.focus_after_sheet(window, cx),
+        }
+        cx.notify();
+    }
+
     /// ← / → or a screen reader's adjustment: `steps` steps wider.
     fn nudge_list(&mut self, steps: f32, window: &Window, cx: &mut Context<Self>) {
         let (content, preview) = self.list_row(window);
@@ -171,6 +213,11 @@ impl MainView {
         let (content, preview) = self.list_row(window);
         let (min, max) = self.list_range(content, preview);
         let focused = focus.is_focused(window);
+        // Where the keys are while the divider hasn't them: where esc on it
+        // gives them back.
+        if !focused {
+            *self.side.list_return.borrow_mut() = window.focused(cx);
+        }
         let step = STEP_PT * self.prefs.ui_scale.get();
         let view = cx.entity().downgrade();
         let adjust = move |steps: f32| {
@@ -185,7 +232,7 @@ impl MainView {
             super::Which::List,
             &p,
             focus,
-            cx.listener(|this, _, _, cx| this.set_list_w(None, cx)),
+            cx.listener(|this, _, _, cx| this.reset_list_w(cx)),
         )
         .absolute()
         .top_0()
@@ -193,6 +240,7 @@ impl MainView {
         .right_0()
         .when(focused, |d| d.bg(p.accent))
         .aria_numeric_value(f32::from(w).into())
+        .aria_value(format!("{} points", f32::from(w).round()))
         .aria_min_numeric_value(min.into())
         .aria_max_numeric_value(max.into())
         .aria_numeric_value_step(step.into())
@@ -200,6 +248,11 @@ impl MainView {
             let steps = match e.keystroke.key.as_str() {
                 "left" => -1.,
                 "right" => 1.,
+                "escape" => {
+                    cx.stop_propagation();
+                    this.leave_list_divider(window, cx);
+                    return;
+                }
                 _ => return,
             };
             cx.stop_propagation();

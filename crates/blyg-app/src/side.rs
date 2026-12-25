@@ -193,6 +193,9 @@ pub struct Side {
     pub list_w: Option<f32>,
     list_gen: u64,
     pub(crate) list_focus: Option<FocusHandle>,
+    /// Where the keys were before the divider took them (esc gives them
+    /// back), noted as the list draws while it hasn't them.
+    pub(crate) list_return: std::cell::RefCell<Option<FocusHandle>>,
     data_dir: Option<PathBuf>,
 }
 
@@ -208,6 +211,7 @@ impl Side {
             list_w: saved.list_width.map(|w| w as f32),
             list_gen: 0,
             list_focus: None,
+            list_return: Default::default(),
             data_dir,
         }
     }

@@ -588,7 +588,7 @@ fn the_toolbar_and_side_tabs_are_named_in_the_tree(cx: &mut TestAppContext) {
         let id = format!("toolbar.{}", b.action);
         let a = aria(&t, id.clone());
         assert_eq!(a["role"], "Button", "{id}");
-        assert_eq!(a["label"], b.label, "{id}");
+        assert_eq!(a["label"], b.name, "{id}");
         assert_eq!(has_click(a), b.enabled(), "{id}: {a}");
         // A disabled button says why, and offers no press.
         assert_eq!(a["description"].as_str(), b.reason.as_deref(), "{id}");

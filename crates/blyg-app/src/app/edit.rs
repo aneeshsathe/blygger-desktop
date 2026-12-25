@@ -32,6 +32,7 @@ impl MainView {
             .on_action(cx.listener(Self::check_document_now))
             .map(|d| self.find_actions(d, cx)) // --- find ---
             .map(|d| self.system_entry_actions(d, cx)) // --- system entry ---
+            .map(|d| self.list_width_actions(d, cx)) // --- list width ---
     }
 
     /// The main window's toggles, as it draws them now.

@@ -136,6 +136,7 @@ use crate::app::chrome::DismissToast; // --- private items --- (sticky notices)
 use crate::app::command_palette::ShowPalette;
 use crate::app::focus::ToggleFocus;
 use crate::app::quiet::ToggleQuietWriting; // --- quiet ---
+use crate::app::side::list_width::{NarrowerList, WiderList}; // --- list width ---
 use crate::app::tab_order::{FocusNext, FocusPrevious}; // --- tab order ---
 
 pub const MAIN: &str = crate::app::CONTEXT;
@@ -715,6 +716,19 @@ fn all_rows() -> Vec<Keybind> {
             FontReset,
             "Actual size",
             Some("View › Actual Size")
+        ),
+        // --- list width --- the posts list's divider, by the menu (no key:
+        // the standard keys that would read as wider and narrower are
+        // Bigger and Smaller's).
+        menu_only!(
+            WiderList,
+            "Widen the posts list a step",
+            "View › Wider List"
+        ),
+        menu_only!(
+            NarrowerList,
+            "Narrow the posts list a step",
+            "View › Narrower List"
         ),
         // The app menu's items are in File on Windows, which has no app menu.
         only!(
