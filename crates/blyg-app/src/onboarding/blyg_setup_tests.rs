@@ -182,6 +182,32 @@ fn a_blyg_never_set_up_is_offered_the_walk_once(cx: &mut TestAppContext) {
     assert_eq!(toast(&view, cx), None, "once a launch");
 }
 
+/// The offer doesn't take the place of a message already showing (the
+/// switcher's "Switched to …", which the e2e against a fresh studio lost to
+/// it): it waits, and a later sync offers it.
+#[gpui_kit::test]
+fn the_offer_waits_for_a_message_on_screen(cx: &mut TestAppContext) {
+    let (view, fake, cx) = setup(cx);
+    blyg(&fake, SetupState::Pending, None);
+    view.update(cx, |v, cx| v.show_toast("Switched to localhost", None, cx));
+    view.update_in(cx, |v, window, cx| v.offer_blyg_setup(window, cx));
+    settle(cx);
+    settle(cx);
+    assert_eq!(toast(&view, cx).as_deref(), Some("Switched to localhost"));
+    view.update(cx, |v, cx| {
+        v.toast = None;
+        cx.notify();
+    });
+    view.update_in(cx, |v, window, cx| v.offer_blyg_setup(window, cx));
+    settle(cx);
+    settle(cx);
+    assert_eq!(
+        toast(&view, cx).as_deref(),
+        Some(Offer::Setup { fresh: true }.line()),
+        "offered once the message has gone"
+    );
+}
+
 #[gpui_kit::test]
 fn a_blyg_with_nothing_new_is_not_offered_it(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(cx);
