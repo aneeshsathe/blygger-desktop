@@ -218,7 +218,7 @@ fn home_paths(s: &str) -> String {
             let end = out[name_at..]
                 .find(|c: char| c == sep || c.is_whitespace())
                 .map_or(out.len(), |e| name_at + e);
-            // A Windows path's drive goes with it: `C:\Users\x` is `~`.
+            // A Windows path's drive goes with it: `C:\Users\someone` is `~`.
             let start = if sep == '\\' && i >= 2 && out.as_bytes()[i - 1] == b':' {
                 i - 2
             } else {

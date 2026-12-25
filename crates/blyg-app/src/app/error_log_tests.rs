@@ -67,7 +67,7 @@ fn tokens_and_home_paths_are_never_kept() {
         "bad password=[hidden] and api_key=[hidden]"
     );
     assert_eq!(
-        redact("can't read /Users/someone/.config/blygger/config"),
+        redact("can't read /Users/x/.config/blygger/config"),
         "can't read ~/.config/blygger/config"
     );
     assert_eq!(
