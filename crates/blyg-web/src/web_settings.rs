@@ -759,9 +759,7 @@ fn custom_theme_whole(cur: &Value, out: &Map<String, Value>) -> Result<(), Strin
         return Ok(());
     }
     let now = |k: &str| out.get(k).or_else(|| cur.get(k)).cloned();
-    let read = |k: &str| {
-        now(k).and_then(|v| blyg_core::custom_theme::validate(&v).ok())
-    };
+    let read = |k: &str| now(k).and_then(|v| blyg_core::custom_theme::validate(&v).ok());
     let (light, dark) = (read("customTheme"), read("customThemeDark"));
     if now("theme").as_ref().and_then(Value::as_str) == Some(site::CUSTOM_THEME_ID)
         && light.is_none()

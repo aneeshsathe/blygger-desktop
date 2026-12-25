@@ -34,7 +34,7 @@ fn settings(setup: &str, seen: &str) -> Value {
         "defaultVisibility": "public", "setup": setup, "setupSeenVersion": seen,
     });
     let more = json!({
-        "theme": "auto", "studioTheme": "", "customTheme": null, "customThemeDark": null,
+        "theme": "auto", "customTheme": null, "customThemeDark": null,
         "customThemeName": "", "font": "book", "changelogDisplay": "latest",
         "feedOrder": "pace-layered", "frontPage": "", "postsPath": "posts",
         "readerOrder": "pace-layered", "readerMarkRead": "opened",
@@ -276,7 +276,12 @@ fn the_whats_new_walk_shows_only_the_steps_with_new_settings_each_marked() {
         .map(|r| r["key"].as_str().unwrap())
         .collect();
     assert_eq!(new, ["quoteRefresh"]);
-    assert!(view["title"].as_str().unwrap().starts_with("What’s new in "));
+    assert!(
+        view["title"]
+            .as_str()
+            .unwrap()
+            .starts_with("What’s new in ")
+    );
     assert_eq!(view["skip"], "Skip, and keep everything as it is");
     // Asked for everything, it is the whole walk.
     let (all, _) = open(&mut b, false);

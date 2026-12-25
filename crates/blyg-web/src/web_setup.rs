@@ -102,10 +102,20 @@ fn kind_of(key: &str) -> Option<Kind> {
         "authorBio" | "aiStylePrompt" => Kind::Area,
         LINKS => Kind::Links,
         "timezone" => Kind::Zone,
-        "highlightGeneratedDefault" | "autoChangeNotes" | "changeCategoryInNote"
-        | "acceptMentions" | "showResponsesDefault" | "updateCheck" | "hopperFeeds" => Kind::Check,
-        "defaultVisibility" | "changelogDisplay" | "feedOrder" | "readerOrder"
-        | "readerMarkRead" | "readerChangelogDisplay" | "quoteRefresh" => Kind::Radios,
+        "highlightGeneratedDefault"
+        | "autoChangeNotes"
+        | "changeCategoryInNote"
+        | "acceptMentions"
+        | "showResponsesDefault"
+        | "updateCheck"
+        | "hopperFeeds" => Kind::Check,
+        "defaultVisibility"
+        | "changelogDisplay"
+        | "feedOrder"
+        | "readerOrder"
+        | "readerMarkRead"
+        | "readerChangelogDisplay"
+        | "quoteRefresh" => Kind::Radios,
         "theme" | "font" | "pickerTyping" | "aiModelTk" | "aiModelChangelog" | "aiModelFeed"
         | "aiModelHelpers" | "aiModelClassify" => Kind::Select,
         _ => return None,

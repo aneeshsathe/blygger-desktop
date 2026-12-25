@@ -36,8 +36,16 @@ pub const SLOTS: [(&str, &str, &str); 8] = [
     ("inkSoft", "Secondary text", "dates, bylines, hints"),
     ("rule", "Lines", "rules and borders"),
     ("pencil", "Accent", "links and buttons"),
-    ("genBg", "Generated tint", "behind highlighted generated text"),
-    ("genRule", "Generated outline", "around highlighted generated text"),
+    (
+        "genBg",
+        "Generated tint",
+        "behind highlighted generated text",
+    ),
+    (
+        "genRule",
+        "Generated outline",
+        "around highlighted generated text",
+    ),
 ];
 
 /// What the editor says when nothing falls short (the studio's words).

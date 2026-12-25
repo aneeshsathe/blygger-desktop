@@ -177,6 +177,9 @@ mod tests {
     fn a_name_on_two_lines_is_refused() {
         let light = serde_json::to_value(site::custom_from_preset("paper")).unwrap();
         let t = json!({ "name": "one\ntwo", "light": light }).to_string();
-        assert_eq!(parse_shared(&t).unwrap_err(), "name: one line of plain text");
+        assert_eq!(
+            parse_shared(&t).unwrap_err(),
+            "name: one line of plain text"
+        );
     }
 }
