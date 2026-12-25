@@ -35,38 +35,50 @@ and the status bar. A click or ⏎ keeps the option and writes it to the config
 file; esc, moving away, or closing Settings puts yours back. The option you
 keep is marked in the accent colour, the one under the keyboard with a ring.
 
-**Light and dark.** Theme has a **For: ☀ Light | ☾ Dark** switch, and the one
-in use now says so. Light writes `theme`; Dark writes `theme-dark` (its
-**Same as light** removes the line). Trying a dark-mode theme while macOS is
+**Light and dark.** Every built-in light theme has a dark **pair**, and
+follows macOS into it: with `theme = cutaway` and nothing more, Burrow is
+Cutaway while macOS is light and Fortress while it's dark. Theme has a
+**For: ☀ Light | ☾ Dark** switch, and the one in use now says so. Light
+writes `theme`; Dark writes `theme-dark`, which wins over the pair. Dark's
+first choice writes no `theme-dark`: it reads **Its pair: Fortress** (the
+light theme's pair) or, for a theme with none, **Same as light**. To keep a
+light theme in dark mode too, choose that same theme under ☾ Dark. A dark
+theme chosen under ☀ Light stays dark: it's what you chose. Trying a dark-mode theme while macOS is
 light (or a light one while it's dark and `theme-dark` is set) shows it
 anyway, so you always see what you're choosing.
 
 The command palette (⌃⌘P) works the same way: highlighting a `Theme:` or
 font row, with ↑/↓ or by typing, shows it at once; ⏎ keeps it and esc puts
 yours back. Its theme rows choose for the slot in use (`theme-dark` while
-macOS is dark and it's set).
+macOS is dark and it's set, or the light theme has a pair).
 
 In the config file (`~/.config/blygger/config`):
 
 ```
 theme = cutaway
-theme-dark = fortress
+theme-dark = portolan
 ```
 
-**Mac Light and Mac Dark, following macOS.** They are two themes, and
-`theme = system` goes on meaning Paper and Ink, so choose one for each slot:
-in Settings, **Mac Light** under For: ☀ Light, then **Mac Dark** under
-☾ Dark. Or in the config file:
+The pairs:
 
-```
-theme = mac-light
-theme-dark = mac-dark
-```
+| Light | Dark, by default | Why |
+| --- | --- | --- |
+| `light` (Paper) | `dark` (Ink) | the original look, both ways (`theme = system` is the same pair) |
+| `mac-light` | `mac-dark` | the Mac's own look, both ways |
+| `cutaway` | `fortress` | both underground and lamplit, from a lit burrow room to a stone hall |
+| `kumiko` | `fortress` | both square-cornered and joined with care, in warm wood and stone |
+| `shola` | `shola-night` (Shola at night) | the same thicket after dark: the forest-green posts list, moss and laterite stay; the page goes dark and warm |
+| `konkan` | `konkan-night` (Konkan at night) | the same harbour with the lamps lit: the night sea, lantern rows and tide sparkline stay; the page is lamplight on dark wood |
+| `portolan`, `aizome`, `saltspace` | `konkan-night` | the oceanic themes' night: the sea after dark |
+
+**Mac Light and Mac Dark, following macOS.** They are each other's pair, so
+`theme = mac-light` alone follows macOS. `theme = system` goes on meaning
+Paper and Ink.
 
 | Key | Values |
 | --- | --- |
 | `theme` | `system` (the default: follows macOS light and dark), `light` (Paper), `dark` (Ink), a built-in theme, or the name of a file in `~/.config/blygger/themes/` |
-| `theme-dark` | Optional. The theme to use while macOS is dark, whatever `theme` says. With it unset, `theme = system` switches to `dark` and every other theme stays as it is. |
+| `theme-dark` | Optional. The theme to use while macOS is dark, whatever `theme` says. With it unset, a light theme follows macOS into its pair, `theme = system` switches to `dark`, and a theme with no pair (a dark one, or one of yours without a `pair` line) stays as it is. |
 
 `blygger +list-themes` lists every theme, built in and yours. An unknown name
 shows in the config problems banner (with its line number), and the app falls
@@ -121,9 +133,13 @@ accent for one run.
 | `portolan` | oceanic | a chart's paper; compass roses with rhumb lines and depth soundings in the editor's margins; double-ruled quotes and sheets; ET Book throughout |
 | `aizome` | oceanic | an indigo-dyed title bar and status bar; seigaiha waves on the posts list and under the editor; sashiko-stitched quotes |
 | `saltspace` | oceanic | corrosive greys, never pure black or white; a horizon line through the title bar; salt grain on the posts list and the editor's margins; tide lines under the editor; squared quotes with a buoy-orange top edge |
+| `shola-night` (Shola at night) | woody | Shola's pair, with its ornaments and fonts: the posts list and its moss as by day, a page of deep forest green with pale-leaf text, a glowing laterite accent, and a darker laterite status bar |
 | `konkan` (Konkan harbour) | oceanic | a night sea with contour lines and soundings behind the posts list; the editor as a lit harbour, warm paper glowing in the sea; lantern rows; a tide sparkline of your last two weeks' writing in the status bar |
 
-Screenshots of each are in `docs/screenshots/themes/`.
+| `konkan-night` (Konkan at night) | oceanic | Konkan's pair, with its ornaments and fonts: the night sea, lantern rows and tide sparkline as by day; a page of dark lamplit wood with warm cream text and a lantern-orange accent |
+
+Screenshots of each are in `docs/screenshots/themes/` (none yet of the two
+night variants).
 
 ## Fonts
 
@@ -193,6 +209,7 @@ opacity.
 | `family` | `plain`, `woody` or `oceanic`: where Settings lists it. |
 | `base` | `light` or `dark`: what unset keys fall back to, and whether the app is dark (for the reader and the browser pane). |
 | `inherit` | A built-in theme to start from. |
+| `pair` | A light theme's dark partner: while macOS is dark, `theme = <this theme>` shows that one, unless `theme-dark` is set. Not inherited, so a theme built on Cutaway has no pair until it names one. A pair that isn't a dark theme (or a `pair` on a dark theme) is reported and ignored. |
 | `font-writing` | The editor's font. |
 | `font-ui` | The lists' and sheets' font. |
 | `font-chrome` | The status bar's and small labels' font (default Inter). |

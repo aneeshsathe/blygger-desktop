@@ -8,14 +8,14 @@ inherit = shola
 color-bg = #141b13
 color-editor = #182017
 color-ink = #e2e9d5
-color-muted = #a3b190
+color-muted = #adbb9a
 color-line = #2c3827
-color-accent = #f08a5d
-color-sel = #3a5230
+color-accent = #f39468
+color-sel = #2f4229
 color-sel-ink = #f1f6e6
 color-sel-muted = #cbd9b5
 color-bar = #1b2418
-color-bar-ink = #c3d1b0
+color-bar-ink = #d3dfc2
 color-bar-line = #2c3827
 color-side = #213520
 color-side-ink = #e9f1dc
@@ -29,12 +29,12 @@ color-quote-bg = #1f2a1b
 color-quote-rule = #5d7a43
 color-toast = #e2e9d5
 color-toast-ink = #141b13
-color-text-selection = #f08a5d40
+color-text-selection = #f3946840
 
 titlebar.band = gradient(#1f2a1b #1b2418)
 sidebar.ground = moss(#5f8f3c #4b7a36 #6e9a44, opacity=0.3)
 scroll.edge = mist(#141b13, opacity=0.5)
 row.selected = cushion(#5d8040)
 quote.frame = cushion(#5d7a43)
-texture = laterite-speckle(#f08a5d, opacity=0.25)
+texture = laterite-speckle(#f39468, opacity=0.25)
 empty.art = moss(#5f8f3c #4b7a36)
