@@ -676,6 +676,9 @@ impl MainView {
                         r.agentic.set_edition(Some(*e));
                         r.agentic.refresh_cards(&r.rows);
                         r.refilter();
+                        // --- notifications --- slow to come: say so if behind.
+                        let title = tab_label(&r.agentic);
+                        crate::notify_sink::edition_ready(&title, cx);
                     }
                     Ok(other) => {
                         v.reading.agentic.regen = Regen::Failed(regenerate_failed_words(&other));

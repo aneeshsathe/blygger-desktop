@@ -233,7 +233,7 @@ fn focus_mode_hides_the_chrome_and_esc_puts_it_back(cx: &mut TestAppContext) {
     let (view, _, cx) = setup(cx);
     open(&view, cx, DRAFT);
     keys(cx, "cmd-2"); // the list and the preview
-    keys(cx, "alt-cmd-f");
+    keys(cx, "cmd-shift-f");
     view.read_with(cx, |v, _| {
         assert!(v.focus_on());
         assert_eq!(v.studio.view, ViewMode::Focus, "no list, no preview");
@@ -273,8 +273,8 @@ fn focus_mode_hides_the_chrome_and_esc_puts_it_back(cx: &mut TestAppContext) {
         assert!(!v.focus_on());
         assert_eq!(v.studio.view, ViewMode::Split);
     });
-    // ⌥⌘F toggles, and another view key ends it there.
-    keys(cx, "alt-cmd-f");
+    // ⇧⌘F toggles, and another view key ends it there.
+    keys(cx, "cmd-shift-f");
     keys(cx, "cmd-1");
     view.read_with(cx, |v, _| {
         assert!(!v.focus_on());
@@ -290,7 +290,7 @@ fn focus_mode_keeps_the_caret_at_its_line(cx: &mut TestAppContext) {
         .collect();
     let id = fake.create_draft(Kind::Thread, &long).unwrap();
     open(&view, cx, &id.0);
-    keys(cx, "alt-cmd-f");
+    keys(cx, "cmd-shift-f");
     view.update_in(cx, |v, window, cx| {
         v.editor.update(cx, |s, cx| s.focus(window, cx))
     });
@@ -430,10 +430,8 @@ fn serendipity_offers_a_post_and_q_l_o_r_act_on_it(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn settings_turns_serendipity_and_sounds_on(cx: &mut TestAppContext) {
     let (view, _, cx) = setup(cx);
-    keys(cx, "cmd-,");
-    cx.update(|window, _| window.refresh());
-    cx.run_until_parked();
-    // The rows are drawn (lower in the sheet's scroll; their chips call these).
+    let cx = &mut open_settings_page(cx);
+    // The rows are drawn (lower in the page's scroll; their chips call these).
     assert!(
         cx.debug_bounds("seren-own").is_some(),
         "the SERENDIPITY row"
@@ -542,7 +540,7 @@ fn the_tangle_confirm_step_answers_enter_and_esc(cx: &mut TestAppContext) {
     assert!(editor_focused(&view, cx), "still writing after publish");
 }
 
-/// ⌃⌘B / ⌃⌘I / ⌃⌘M on a keyboard selection.
+/// ⌘B / ⌘I / ⌃⌘M on a keyboard selection.
 #[gpui_kit::test]
 fn bold_italic_and_formula_keys_wrap_the_selection(cx: &mut TestAppContext) {
     let (view, _, cx) = setup(cx);
@@ -561,11 +559,11 @@ fn bold_italic_and_formula_keys_wrap_the_selection(cx: &mut TestAppContext) {
     cx.simulate_input("word");
     cx.run_until_parked();
     keys(cx, "cmd-a");
-    keys(cx, "ctrl-cmd-b");
+    keys(cx, "cmd-b");
     assert_eq!(editor_text(&view, cx), "**word**");
-    keys(cx, "ctrl-cmd-b");
+    keys(cx, "cmd-b");
     assert_eq!(editor_text(&view, cx), "word", "again: plain");
-    keys(cx, "ctrl-cmd-i");
+    keys(cx, "cmd-i");
     assert_eq!(editor_text(&view, cx), "*word*");
     // No selection: an empty pair with the caret inside.
     keys(cx, "cmd-a");
@@ -611,9 +609,12 @@ fn frame(cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
-fn open_settings_page(cx: &mut VisualTestContext) {
+/// ⌘, and the Settings window it opens (HIG 02:T10): its context, to read
+/// and press what Settings draws.
+fn open_settings_page(cx: &mut VisualTestContext) -> VisualTestContext {
     keys(cx, "cmd-,");
     crate::test_wait::settle_drawn(cx);
+    crate::app::settings_window::test_cx(cx)
 }
 
 fn rule_on(view: &Entity<MainView>, cx: &mut VisualTestContext, rule: &str) -> bool {
@@ -630,16 +631,20 @@ fn rule_on(view: &Entity<MainView>, cx: &mut VisualTestContext, rule: &str) -> b
 fn background_rule_chips_take_tab_space_and_enter(cx: &mut TestAppContext) {
     use blyg_core::background::BURST;
     let (view, _, cx) = setup(cx);
-    open_settings_page(cx);
+    let cx = &mut open_settings_page(cx);
     assert!(rule_on(&view, cx, BURST));
     crate::test_wait::until(cx, "Settings to read READ MARKS", |cx| {
         view.read_with(cx, |v, _| v.reading.count_read.setting.is_some())
     });
-    // WRITING and INTERFACE FONT, then SIZE, THEME, READ MARKS, BACKGROUND.
-    for _ in 0..7 {
+    // ⇥ walks the page's controls in the order drawn (`settings_walk.rs`):
+    // the appearance rows, then the others, READ MARKS and BACKGROUND.
+    for _ in 0..200 {
         keys(cx, "tab");
+        frame(cx);
+        if cx.debug_bounds("bg-rule-focused").is_some() {
+            break;
+        }
     }
-    frame(cx);
     assert!(
         cx.debug_bounds("bg-rule-focused").is_some(),
         "a focus ring on the first rule"
@@ -668,7 +673,7 @@ fn background_rule_chips_take_tab_space_and_enter(cx: &mut TestAppContext) {
 fn background_rules_show_their_state_and_say_what_changed(cx: &mut TestAppContext) {
     use blyg_core::background::BURST;
     let (view, _, cx) = setup(cx);
-    open_settings_page(cx);
+    let cx = &mut open_settings_page(cx);
     frame(cx);
     assert!(
         cx.debug_bounds("bg-withdrawn-fixed").is_some(),
@@ -698,7 +703,7 @@ fn background_rules_show_their_state_and_say_what_changed(cx: &mut TestAppContex
 fn background_rules_are_locked_for_a_sign_in_that_cant_place(cx: &mut TestAppContext) {
     use blyg_core::background::BURST;
     let (view, _, cx) = setup(cx);
-    open_settings_page(cx);
+    let cx = &mut open_settings_page(cx);
     view.update(cx, |v, cx| {
         v.reading.background.placing = false;
         v.save_background_rule(BURST, false, cx);
@@ -889,6 +894,14 @@ fn linked_from_says_only_you_see_these(cx: &mut TestAppContext) {
 // --- user testing --- the writer's studio 0.64 journeys.
 #[path = "writer_flow_tests.rs"]
 mod writer;
+
+// --- find --- --- edit --- the menu bar's commands, typed.
+#[path = "menu_commands_tests.rs"]
+mod menu_commands;
+
+// --- find --- Find and Replace, ⇥ round the bar, and what ⌘G says.
+#[path = "app/find_tests.rs"]
+mod find_and_replace;
 
 // --- format row --- the Aa row, Discard where studio shows it, and the
 // TK position warning, typed.

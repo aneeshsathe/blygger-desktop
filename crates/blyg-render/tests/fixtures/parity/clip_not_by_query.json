@@ -1,0 +1,12 @@
+{
+  "name": "clip_not_by_query",
+  "kind": "fragment",
+  "md": "![q](https://images.example.org/x.png?f=a.mp4) ![slash](https://cdn.example.org/x.mp4/) [![badge](https://cdn.example.org/b.mp4)](https://example.org/)",
+  "html": "<p><img src=\"https://images.example.org/x.png?f=a.mp4\" alt=\"q\"> <img src=\"https://cdn.example.org/x.mp4/\" alt=\"slash\"> <a href=\"https://example.org/\"><video src=\"https://cdn.example.org/b.mp4\" controls preload=\"metadata\" playsinline><a href=\"https://cdn.example.org/b.mp4\">badge</a></video></a></p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

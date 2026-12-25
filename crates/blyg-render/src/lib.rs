@@ -17,6 +17,7 @@
 
 #![forbid(unsafe_code)]
 
+mod clip; // small video clips (studio 0.81)
 mod code_span;
 mod comments; // --- comments --- `/* … */` notes to self
 mod embeds;
@@ -58,8 +59,8 @@ pub use shell::{
     page_shell_with, preview_media, shell_lang, stub_citation_html, studio_css,
 };
 pub use tk::{
-    NESTED_SCOPE_REASON, TkError, TkScope, mark_imported, mark_imported_around, parse_scopes,
-    scopes_within, unrequested_output_directives,
+    Imported, NESTED_SCOPE_REASON, Named, TkError, TkScope, impyrt_scope, mark_imported,
+    mark_imported_around, parse_scopes, scopes_within, unrequested_output_directives,
 };
 pub use transclusion::{
     Found, NestedSource, NoResolver, Quote, Resolution, Resolver, SELECTOR_CONTEXT,
@@ -147,7 +148,7 @@ pub struct Stats {
     pub ungenerated: usize,
     /// Malformed TK scopes (publish would fail on these).
     pub tk_errors: Vec<TkError>,
-    /// YouTube facades.
+    /// YouTube facades and video clips (`![alt](clip.mp4)`, studio 0.81).
     pub videos: usize,
     /// Images in the author's Markdown (not inside quoted snapshots).
     pub images: usize,

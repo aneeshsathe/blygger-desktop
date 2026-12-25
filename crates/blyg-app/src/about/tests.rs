@@ -27,10 +27,13 @@ fn the_menu_action_opens_the_about_window_once(cx: &mut TestAppContext) {
     assert_eq!(cx.update(|cx| cx.windows().len()), 1);
 }
 
+/// About is the app menu's first item on a Mac, Help's last on Windows,
+/// which has no app menu (the HIG plan's `02:T7`).
 #[test]
-fn both_menus_have_about_blygger() {
-    for menu in ["Burrow", "Help"] {
-        let m = crate::menu_bar::bar(crate::platform_text::Platform::HERE, &Default::default())
+fn each_platforms_menu_has_about_blygger() {
+    use crate::platform_text::Platform;
+    for (p, menu) in [(Platform::Mac, "Burrow"), (Platform::Windows, "Help")] {
+        let m = crate::menu_bar::bar(p, &Default::default())
             .into_iter()
             .find(|m| m.name == menu)
             .unwrap_or_else(|| panic!("no {menu} menu"));
@@ -43,8 +46,9 @@ fn both_menus_have_about_blygger() {
             "{menu} › About Burrow"
         );
     }
-    // The standard place: first in the app menu.
-    let app = crate::menu_bar::bar(crate::platform_text::Platform::HERE, &Default::default())
+    // The standard place on a Mac: first in the app menu. Windows has no
+    // app menu; its About is the last item of Help (checked above).
+    let app = crate::menu_bar::bar(Platform::Mac, &Default::default())
         .into_iter()
         .next()
         .expect("app menu");

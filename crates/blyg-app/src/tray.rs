@@ -107,6 +107,17 @@ impl Tray {
         !had
     }
 
+    /// --- undo --- Put `e` back at `at` (or at the end): an undone drop,
+    /// or a redone add.
+    pub fn put_back(&mut self, at: usize, e: TrayEntry) {
+        self.items.retain(|x| x.id != e.id);
+        self.items.insert(at.min(self.items.len()), e);
+        if self.items.len() > MAX {
+            self.items.remove(0);
+        }
+        self.save();
+    }
+
     /// Take `id` off the tray (placed, or dropped).
     pub fn remove(&mut self, id: &str) {
         let before = self.items.len();
@@ -372,7 +383,12 @@ impl MainView {
 
     fn put_on_tray(&mut self, e: TrayEntry, cx: &mut Context<Self>) {
         let title = e.title.clone();
+        let kept = e.clone();
         let new = self.tray.add(e);
+        if new {
+            let at = self.tray.items.len().saturating_sub(1);
+            self.undo_tray(kept, at, true, cx); // --- undo ---
+        }
         self.show_toast(
             if new {
                 format!("{GLYPH} On the quote tray: “{title}”")
@@ -388,6 +404,17 @@ impl MainView {
     /// Hook (the quote picker's search): tray items first.
     pub(crate) fn tray_first(&self, found: Vec<Pickable>, query: &str) -> Vec<Pickable> {
         tray_first(&self.tray.items, found, query)
+    }
+
+    /// The tray's × or ⌫: drop `id` from it (Edit › Undo puts it back).
+    pub(crate) fn drop_from_tray(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Some(at) = self.tray.items.iter().position(|x| x.id == id) else {
+            return;
+        };
+        let e = self.tray.items[at].clone();
+        self.tray.remove(id);
+        self.undo_tray(e, at, false, cx); // --- undo ---
+        cx.notify();
     }
 
     /// Hook (a pick from the picker, a drop): placed, so off the tray.
@@ -469,7 +496,7 @@ impl MainView {
         } else {
             self.show_toast(
                 format!("Linked “{}”", q.title),
-                Some(crate::keymap::hint("Quotes go in threads · ⌘T makes this a thread").into()),
+                Some(crate::keymap::hint("Quotes go in threads · ⌃⌘T makes this a thread").into()),
                 cx,
             );
         }
@@ -652,7 +679,7 @@ impl MainView {
         match ev.keystroke.key.as_str() {
             "backspace" | "delete" => {
                 let id = self.tray.items[sel].id.clone();
-                self.tray.remove(&id);
+                self.drop_from_tray(&id, cx);
             }
             "enter" => self.place_tray_item(sel, window, cx),
             "left" => self.tray.sel = Some(sel.saturating_sub(1)),
@@ -717,8 +744,7 @@ impl MainView {
                     .child("×")
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
-                        this.tray.remove(&id);
-                        cx.notify();
+                        this.drop_from_tray(&id, cx);
                     })),
                 )
                 .tooltip(move |_, cx| cx.new(|_| super::reading::Tip(tip.clone())).into())

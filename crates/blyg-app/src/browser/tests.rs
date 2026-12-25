@@ -453,7 +453,7 @@ mod pane {
         });
         assert!(address_focused(&view, cx));
         assert_eq!(log.borrow().loads.len(), 1, "no reload");
-        // It's in the View menu, next to Show/Hide Browser Pane.
+        // It's in the View menu, next to Show Browser Pane (Hide while it's open).
         let view_menu =
             crate::menu_bar::bar(crate::platform_text::Platform::HERE, &Default::default())
                 .into_iter()
@@ -468,10 +468,7 @@ mod pane {
             })
             .collect();
         assert!(names.iter().any(|n| n == "Open Browser…"), "{names:?}");
-        assert!(
-            names.iter().any(|n| n == "Show/Hide Browser Pane"),
-            "{names:?}"
-        );
+        assert!(names.iter().any(|n| n == "Show Browser Pane"), "{names:?}");
     }
 
     #[gpui_kit::test]

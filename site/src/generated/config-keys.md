@@ -84,6 +84,14 @@ Check spelling while you type, with the macOS spell checker (your system languag
 Which typed brackets open the post picker. quotes (the default): only ![[ at the start of a line in a thread opens it, for a quote; [[ stays plain text, for brackets in prose and TK scopes. on: typing [[ anywhere outside code also opens it, for a link. off: typed brackets never open it. ⌘K always opens the picker.
 
 
+### `notifications`
+
+- **Values:** `true` or `false`
+- **Default:** `false`
+
+Notifications: true tells you, while Burrow is in the background, when someone responds to one of your published posts or an agentic edition you asked for is ready. Clicking one opens the post; the Dock icon counts the posts with unread responses. macOS asks for permission when Settings turns it on.
+
+
 ### `quiet-writing`
 
 - **Values:** `true` or `false`

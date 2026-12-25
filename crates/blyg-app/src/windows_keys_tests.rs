@@ -64,3 +64,23 @@ fn binding_a_platforms_keys_reads_its_clicks_too(cx: &mut gpui_kit::TestAppConte
         assert_eq!(bound_as(), Some(p));
     }
 }
+
+/// Each Windows keyless row of the shortcut docs gives its own reason:
+/// Discard's AltGr one was applied to every row, so Use Selection for Find
+/// and Jump to Selection said "where it would be AltGr+Z".
+#[test]
+fn each_keyless_windows_row_says_its_own_reason() {
+    let mut seen = std::collections::HashSet::new();
+    for action in keymap::WINDOWS_KEYLESS {
+        let why = crate::keymap_docs::keyless_reason(action);
+        assert!(!why.is_empty(), "{action} has no reason");
+        assert!(seen.insert(why), "{action} shares its reason: {why}");
+    }
+    assert!(crate::keymap_docs::keyless_reason("DiscardChanges").contains("AltGr+Z"));
+    for action in ["UseSelectionForFind", "JumpToSelection"] {
+        assert!(
+            !crate::keymap_docs::keyless_reason(action).contains("AltGr"),
+            "{action}"
+        );
+    }
+}

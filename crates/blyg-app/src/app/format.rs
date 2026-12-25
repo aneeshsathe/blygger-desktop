@@ -1,16 +1,13 @@
 //! Bold, italic and formulas in the editor (studio `format-shortcuts.ts`):
 //! markdown's markers written into the text as if typed, so undo takes them
-//! back. ⌘B is the Shelf here, so bold and italic are ⌃⌘B and ⌃⌘I, and a
-//! formula (the studio's Σ button) is ⌃⌘M; on Windows Alt+B, Alt+I and
-//! Alt+M (`keymap::WINDOWS_OVERRIDES`). The *Aa* row's buttons (studio
-//! 0.78) are `row`; their text transforms are `text`.
+//! back. Bold and italic are ⌘B and ⌘I, as the studio and the HIG have
+//! them (Ctrl+B and Ctrl+I on Windows), and a formula (the studio's Σ
+//! button) is ⌃⌘M (Alt+M on Windows, `keymap::WINDOWS_OVERRIDES`). The *Aa*
+//! row's buttons (studio 0.78) are `row`; their text transforms are `text`.
 
 use super::*;
 
 gpui_kit::actions!(blygger, [FormatBold, FormatItalic, InsertFormula]);
-
-/// Windows' one-time hint (`bold_key_hint`).
-pub(crate) const BOLD_KEY_HINT: &str = "Bold is Alt+B; Ctrl+B opens Saved";
 
 // --- format row --- the pure transforms (shared by path), and the Aa row.
 #[path = "format_text.rs"]
@@ -97,25 +94,6 @@ impl MainView {
             this.format_edit(formula_edit, window, cx)
         }))
         .map(|d| self.format_row_actions(d, cx))
-    }
-
-    /// Windows writers press Ctrl+B for bold, but Ctrl+B is the Shelf there
-    /// (bold is Alt+B). The first time it's pressed while writing, say so;
-    /// once ever (`state.json`). User testing, R9.
-    pub(crate) fn bold_key_hint(&mut self, window: &Window, cx: &mut Context<Self>) {
-        use crate::platform_text::Platform;
-        if Platform::spelling() != Platform::Windows
-            || self.studio.guards.bold_hint_shown
-            || self.current.is_none()
-            || !self.editor.read(cx).focus_handle(cx).is_focused(window)
-        {
-            return;
-        }
-        self.studio.guards.bold_hint_shown = true;
-        if let Some(dir) = super::command_palette::data_dir(cx) {
-            let _ = blyg_core::state::AppState::update(&dir, |s| s.bold_key_hint_shown = true);
-        }
-        self.show_toast(BOLD_KEY_HINT, None, cx);
     }
 
     /// Apply an edit to the editor's selection, if the editor has the

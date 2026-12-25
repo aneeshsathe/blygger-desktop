@@ -72,7 +72,7 @@ From 0.3.0 on, Burrow updates itself. About once a day it checks the
 [Releases page](https://github.com/aneeshsathe/blygger-desktop/releases/latest),
 downloads a new version in the background, and shows **Burrow X is ready ·
 Restart to update** in the status bar (quitting installs it too). **Burrow ›
-Check for Updates…** checks right away.
+Check for Updates…** (File › Check for Updates… on Windows) checks right away.
 
 Updates are signed: the app installs a release only if its `SHA256SUMS` carries
 a valid Ed25519 signature from the project's release key (built into the app),
@@ -240,7 +240,7 @@ live on your blyg; the local copy, settings and sign-ins stay on your Mac
 until you remove them:
 
 - the data folder, `~/Library/Application Support/org.blygger.desktop/`
-  (**Burrow › Disconnect…** can also delete the local copy);
+  (**Blyg › Disconnect…** can also delete the local copy);
 - the config file, `~/.config/blygger/config`;
 - the Keychain items, under the service `org.blygger.desktop` (search
   Keychain Access for `blygger`).

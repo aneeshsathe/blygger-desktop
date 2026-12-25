@@ -1,0 +1,12 @@
+{
+  "name": "clip_thread",
+  "kind": "thread",
+  "md": "Watch:\n\n![The lidar sweep](/blyg/media/abc/def.mp4){width=640}\n\n![](https://cdn.example.org/x.webm?t=1)\n\n![c](/blyg/media/abc/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.mp4) and ![d](https://blyg.example.com/blyg/media/abc/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.mp4)\n\n![http](http://cdn.example.org/x.mp4)",
+  "html": "<p>Watch:</p>\n<p><video src=\"/blyg/media/abc/def.mp4\" width=\"640\" controls=\"\" preload=\"metadata\" playsinline=\"\"><a href=\"/blyg/media/abc/def.mp4\">The lidar sweep</a></video></p>\n<p><video src=\"https://cdn.example.org/x.webm?t=1\" controls=\"\" preload=\"metadata\" playsinline=\"\"><a href=\"https://cdn.example.org/x.webm?t=1\">video</a></video></p>\n<p><video src=\"/blyg/media/abc/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.mp4\" controls=\"\" preload=\"metadata\" playsinline=\"\"><a href=\"/blyg/media/abc/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.mp4\">c</a></video> and <video src=\"https://blyg.example.com/blyg/media/abc/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.mp4\" poster=\"https://blyg.example.com/blyg/media/abc/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.jpg\" controls=\"\" preload=\"metadata\" playsinline=\"\"><a href=\"https://blyg.example.com/blyg/media/abc/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.mp4\">d</a></video></p>\n<p><a href=\"http://cdn.example.org/x.mp4\">http</a></p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

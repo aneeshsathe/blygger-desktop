@@ -3,7 +3,7 @@
 //! WKWebView beside the editor.
 //!
 //! - Modes: ⌘1 write (list + editor), ⌘2 list + editor + preview, ⌘3 full
-//!   editor (editor + preview). ⌘E toggles the preview in place (so from ⌘3
+//!   editor (editor + preview). ⌃⌘E toggles the preview in place (so from ⌘3
 //!   it leaves the editor alone on screen). The last mode is remembered in
 //!   app state (`state.json`), not the config.
 //! - Rendering: ~100 ms after typing pauses, on a background thread; the page
@@ -66,7 +66,7 @@ pub enum ViewMode {
     Split,
     /// ⌘3: editor + preview (the full editor).
     Studio,
-    /// ⌘E from the full editor: the editor alone.
+    /// ⌃⌘E from the full editor: the editor alone.
     Focus,
 }
 
@@ -79,7 +79,7 @@ impl ViewMode {
         matches!(self, ViewMode::Split | ViewMode::Studio)
     }
 
-    /// ⌘E: the preview on or off, leaving the list as it is.
+    /// ⌃⌘E: the preview on or off, leaving the list as it is.
     pub fn toggle_preview(self) -> ViewMode {
         match self {
             ViewMode::Write => ViewMode::Split,
@@ -218,9 +218,6 @@ pub(crate) struct WriterGuards {
     /// editor's footer, Reading's compose bar), as last drawn
     /// (`MainView::toast_floor_probe`).
     pub(crate) toast_floor: std::rc::Rc<std::cell::Cell<Option<f32>>>,
-    /// --- format --- Windows' one-time Ctrl+B hint was shown
-    /// (`state.json`'s `bold_key_hint_shown`).
-    pub(crate) bold_hint_shown: bool,
     /// --- format row --- The *Aa* row is open (this device's, `format::row`).
     pub(crate) format_row_open: bool,
     /// --- tk position --- The scopes as the blyg keeps their records: the
@@ -231,9 +228,6 @@ pub(crate) struct WriterGuards {
 impl WriterGuards {
     fn load(data_dir: Option<&std::path::Path>) -> WriterGuards {
         WriterGuards {
-            bold_hint_shown: data_dir
-                .map(blyg_core::state::AppState::load)
-                .is_some_and(|s| s.bold_key_hint_shown),
             format_row_open: crate::app::format::row::remembered(data_dir),
             ..Default::default()
         }
@@ -289,6 +283,23 @@ pub struct Studio {
 }
 
 impl Studio {
+    /// --- print --- Whether File › Print… has a page to print: the
+    /// preview is on screen with a document in it.
+    pub(crate) fn preview_printable(&self) -> bool {
+        let slot = self.slot.borrow();
+        self.view.preview_visible() && slot.surface.is_some() && slot.visible && self.page.is_some()
+    }
+
+    /// --- print --- Print the preview (`false`: nothing to print).
+    pub(crate) fn print(&self) -> bool {
+        if !self.preview_printable() {
+            return false;
+        }
+        let mut printed = false;
+        self.slot.borrow_mut().with(|s| printed = s.print());
+        printed
+    }
+
     /// --- esc --- The preview and the reader's post give the keyboard back
     /// to the app (a no-op where they don't have it).
     pub(crate) fn hand_back_keyboard(&self) {
@@ -531,7 +542,7 @@ pub fn unresolved_warning(s: &Stats) -> Option<String> {
 /// --- tangle --- A new-item span in a fragment (the studio refuses it:
 /// "tangling makes a thread; switch this draft to a thread").
 pub const TANGLE_IN_FRAGMENT: crate::platform_text::Text = crate::platform_text::ui_text(
-    "⚠ ![[+ …]] and [[+ …]] make new items only in a thread. Press ⌘T to switch this draft to a thread.",
+    "⚠ ![[+ …]] and [[+ …]] make new items only in a thread. Press ⌃⌘T to switch this draft to a thread.",
 );
 
 /// --- maths --- Formulas that don't parse, each with why: publish would
@@ -607,7 +618,17 @@ pub fn render_doc(backend: &dyn Backend, item: Option<&Item>, md: &str) -> Rende
     let kind = render_kind(item.map_or(blyg_core::Kind::Fragment, |i| i.kind));
     let mut out = blyg_render::render_preview(md, kind, &resolver, &opts);
     with_local_images(backend, md, &mut out);
+    with_clip_stand_ins(&mut out);
     out
+}
+
+/// --- video clips --- The preview loads no media (`media-src 'none'`):
+/// each clip is drawn as the reader draws one, a link to it with its
+/// poster and the word "Video" (`sanitize::clip_stand_ins`).
+fn with_clip_stand_ins(out: &mut Rendered) {
+    if out.html.contains("<video") {
+        out.html = sanitize::clip_stand_ins(&out.html);
+    }
 }
 
 /// The blyg's own draft media is private (studio 0.28) and the WebView
@@ -831,7 +852,7 @@ impl MainView {
             .with(|s| s.eval(webview::STUB_CLEAR_JS));
     }
 
-    /// Switch modes (⌘1/⌘2/⌘3/⌘E) and remember the choice.
+    /// Switch modes (⌘1/⌘2/⌘3/⌃⌘E) and remember the choice.
     pub(super) fn studio_set_view(&mut self, view: ViewMode, cx: &mut Context<Self>) {
         if view == self.studio.view {
             return;
@@ -909,6 +930,7 @@ impl MainView {
                     let (resolver, opts) = prepare_lazy(&backend, item.as_ref(), &md);
                     let mut out = blyg_render::render_preview(&md, key.kind, &resolver, &opts);
                     with_local_images(&*backend, &md, &mut out);
+                    with_clip_stand_ins(&mut out);
                     if live {
                         with_own_media(&backend, &mut out);
                     }
@@ -992,7 +1014,7 @@ impl MainView {
         // The Reading screen's body first: where it shows, this one doesn't.
         self.reader_frame(window, cx);
         let wanted = self.studio.view.preview_visible();
-        // Another item or kind (⌘T, a sync) without an edit, or a private
+        // Another item or kind (⌃⌘T, a sync) without an edit, or a private
         // image just arrived: render it now.
         if wanted
             && (self.studio.requested.as_ref() != Some(&self.studio_key())
@@ -1220,6 +1242,26 @@ pub(crate) fn toast_right_of(window_w: Pixels, left: Pixels) -> Pixels {
 #[cfg(test)]
 mod tests {
     use super::{Stats, Studio, ViewMode, load_view, save_view, stats_label, unresolved_warning};
+
+    /// --- video clips --- The preview loads no media (its CSP): a clip
+    /// is drawn as the stand-in the reader shows, a link to it.
+    #[test]
+    fn a_clip_in_the_preview_is_a_stand_in() {
+        let fake = crate::fake::FakeBackend::with_timing(crate::fake::Timing::instant());
+        let out = super::render_doc(
+            &fake,
+            None,
+            "A walk.\n\n![the harbour](https://blyg.example.com/media/01k2/aaaa.mp4)\n",
+        );
+        assert!(!out.html.contains("<video"), "{}", out.html);
+        assert!(
+            out.html
+                .contains("href=\"https://blyg.example.com/media/01k2/aaaa.mp4\""),
+            "{}",
+            out.html
+        );
+        assert!(out.html.contains("Video"), "{}", out.html);
+    }
 
     #[test]
     fn modes() {

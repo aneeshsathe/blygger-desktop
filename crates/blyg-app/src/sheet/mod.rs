@@ -88,8 +88,6 @@ sheets! {
     /// --- tangle --- a thread's spans would publish new items: confirm.
     Tangle(publish::TangleSheet) = "Publish the thread",
     Conflict(conflict::ConflictSheet) = "This post was also edited elsewhere",
-    /// Not a sheet: the Settings page over the whole window.
-    Settings(super::settings_page::SettingsSheet) = "Settings",
     Connect(connect::ConnectSheet) = "Connect your blyg",
     Disconnect(connect::DisconnectSheet) = "Disconnect",
     // --- delete & withdraw --- (discard.rs)
@@ -115,7 +113,7 @@ sheets! {
     AltText(super::upkeep::AltSheet) = "Alt text",
     // --- syndication ---
     Copies(super::syndication::CopiesSheet) = "Copies",
-    /// --- studio 0.71 --- ⌘G on the blyg: links it couldn't read.
+    /// --- studio 0.71 --- ⌃⌘G on the blyg: links it couldn't read.
     TkCheckpoint(super::ai_view::checkpoint::TkCheckpointSheet) = "Links it could not read",
 }
 
@@ -123,8 +121,6 @@ sheets! {
 pub(crate) enum Shown {
     /// A sheet of this width under the title bar.
     Sheet(f32, AnyElement),
-    /// A page over the whole window (Settings).
-    Page(AnyElement),
 }
 
 impl From<(f32, AnyElement)> for Shown {
@@ -333,10 +329,7 @@ impl MainView {
             body_font,
             large: self.prefs.ui_scale.is_large(),
         };
-        let (width, content) = match sheet.view().render(self, &kit, cx) {
-            Shown::Sheet(width, content) => (width, content),
-            Shown::Page(page) => return Some(page),
-        };
+        let Shown::Sheet(width, content) = sheet.view().render(self, &kit, cx);
 
         let generation = self.sheet.generation;
         let mark = self.tour_mark(&self.onboarding.sheet_at, cx);

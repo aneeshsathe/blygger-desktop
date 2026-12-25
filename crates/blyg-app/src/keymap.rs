@@ -21,8 +21,15 @@ use gpui_kit::{Action, App, KeyBinding, KeyBindingContextPredicate};
 
 use crate::app::ShowCapture; // --- buttons ---
 use crate::menu_bar::{
-    BringAllToFront, CloseWindow, HideApp, HideOthers, Minimize, ShowAll, ToggleFullScreen, Zoom,
+    BringAllToFront, CloseWindow, HideApp, HideOthers, Minimize, ReportIssue, ShowAll, ShowHelp,
+    ShowKeyboardShortcuts, ShowReleaseNotes, ToggleFullScreen, Zoom,
 };
+// --- edit --- --- find --- --- cancel ---
+use crate::app::edit::{Cancel, CheckDocumentNow, PasteAndMatchStyle};
+use crate::app::find::{
+    Find, FindAndReplace, FindNext, FindPrevious, JumpToSelection, UseSelectionForFind,
+};
+use gpui_kit::base::input::{Redo, Undo}; // --- undo ---
 
 use crate::ai::{AiGenerate, AiShorten}; // --- AI ---
 
@@ -104,6 +111,8 @@ use crate::app::syndication::ShowCopiesElsewhere;
 use crate::app::upkeep::{CopyLink, ShowSignals, ShowStaleQuotes}; // --- syndication ---
 // --- trails ---
 use crate::app::trails::PublishTrail;
+// --- system entry --- (HIG 04:T4, T6)
+use crate::app::edit::system_entry::{Print, Share};
 // --- tray ---
 use crate::app::tray::AddToTray;
 // --- split ---
@@ -150,6 +159,8 @@ pub const SITE_SHEET_INPUT: &str = "SiteSheet > Input";
 pub const READING: &str = crate::app::reading::CONTEXT;
 /// The About window.
 pub const ABOUT: &str = crate::about::CONTEXT;
+/// --- find --- The find bar over the post (`app/find.rs`).
+pub const FIND_BAR: &str = "FindBar";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
@@ -229,6 +240,10 @@ pub struct Keybind {
     pub button: Option<&'static str>,
     /// Builds the action, so a button dispatches exactly what the key does.
     pub new_action: Option<fn() -> Box<dyn Action>>,
+    /// The one platform the row is for (`only!`): an item whose menu
+    /// differs (Settings… is in Burrow on a Mac, in File on Windows), or a
+    /// key only one platform has (⌘. Cancel). `None`: both.
+    pub only: Option<crate::platform_text::Platform>,
 }
 
 /// Builds a row's binding: its key, its context, and the app (whose
@@ -248,6 +263,7 @@ macro_rules! kb {
             icon: None,
             button: None,
             new_action: Some(|| Box::new($action)),
+            only: None,
         }
     };
 }
@@ -266,6 +282,17 @@ macro_rules! menu_only {
             icon: None,
             button: None,
             new_action: Some(|| Box::new($action)),
+            only: None,
+        }
+    };
+}
+
+/// A row only `$p`'s table has: `only!(Mac, kb!(…))`.
+macro_rules! only {
+    ($p:ident, $row:expr) => {
+        Keybind {
+            only: Some(crate::platform_text::Platform::$p),
+            ..$row
         }
     };
 }
@@ -285,12 +312,30 @@ macro_rules! button {
 /// display. Keys are written in macOS terms (`mac_table`); `platform_keys`
 /// respells them for Windows.
 pub fn table() -> Vec<Keybind> {
-    platform_keys(mac_table())
+    platform_keys(rows_for(crate::platform_text::Platform::HERE))
 }
 
 /// The table in macOS terms, unrespelled: what the documentation site's
 /// shortcut reference shows (`keymap_docs`).
 pub fn mac_table() -> Vec<Keybind> {
+    rows_for(crate::platform_text::Platform::Mac)
+}
+
+/// The rows `p` has, keys still in macOS terms: the rows for both, and
+/// `p`'s own (`only!`). Windows also loses the Mac's own menu items
+/// (`drop_mac_only`) and the keys it can't have (`WINDOWS_KEYLESS`).
+fn rows_for(p: crate::platform_text::Platform) -> Vec<Keybind> {
+    use crate::platform_text::Platform;
+    let mut rows = all_rows();
+    rows.retain(|k| k.only.is_none_or(|o| o == p));
+    match p {
+        Platform::Mac => rows,
+        Platform::Windows => drop_windows_keys(drop_mac_only(rows)),
+    }
+}
+
+/// Every row, both platforms', keys in macOS terms.
+fn all_rows() -> Vec<Keybind> {
     vec![
         // --- private items --- esc clears a notice that stays until it's
         // dismissed, which until 0.29.2 only a click could clear. First in
@@ -345,11 +390,119 @@ pub fn mac_table() -> Vec<Keybind> {
             "cmd-l",
             Main,
             FocusSearch,
-            "Search / the omnibar",
-            Some("Post › Find…")
+            "Search posts: the omnibar",
+            Some("Edit › Find › Search Posts…")
+        ),
+        // ⌥⌘F is the HIG's "jump to the search field": the omnibar. Windows
+        // reads Ctrl+Alt as AltGr, and has Ctrl+L already.
+        only!(
+            Mac,
+            kb!(
+                "alt-cmd-f",
+                Main,
+                FocusSearch,
+                "Jump to the search field (the omnibar)",
+                None
+            )
+        ),
+        // --- find --- in-document Find (app/find.rs): the find bar over the
+        // post. ⌘F out-ranks gpui-base's own ⌘F (its search panel) in the
+        // editor; elsewhere (Reading) the screen's own search takes it.
+        kb!(
+            "cmd-f",
+            Main,
+            Find,
+            "Find in the post: the find bar over the editor (in Reading, its search)",
+            Some("Edit › Find › Find…")
+        ),
+        kb!(
+            "cmd-f",
+            MainInput,
+            Find,
+            "Find in the post (typing in it)",
+            Some("Edit › Find › Find…")
+        ),
+        // Find and Replace: the find bar with its replace field. No key on a
+        // Mac: the HIG gives ⌥⌘F to the search field (the omnibar) and none
+        // to Find and Replace. Ctrl+H on Windows, where it's the convention;
+        // it out-ranks gpui-base's own Ctrl+H (its replace panel) in a field.
+        only!(
+            Mac,
+            menu_only!(
+                FindAndReplace,
+                "Find and replace in the post: the find bar with its replace field",
+                "Edit › Find › Find and Replace…"
+            )
+        ),
+        only!(
+            Windows,
+            kb!(
+                "cmd-h",
+                Main,
+                FindAndReplace,
+                "Find and replace in the post: the find bar with its replace field",
+                Some("Edit › Find › Find and Replace…")
+            )
+        ),
+        only!(
+            Windows,
+            kb!(
+                "cmd-h",
+                MainInput,
+                FindAndReplace,
+                "Find and replace in the post (typing in it)",
+                Some("Edit › Find › Find and Replace…")
+            )
+        ),
+        // ⌘G and ⇧⌘G go to the next and previous match of the find bar's
+        // text, open or not (the Mac's Find Next and Find Previous).
+        kb!(
+            "cmd-g",
+            Main,
+            FindNext,
+            "The next match of the find text (⏎ in the find bar)",
+            Some("Edit › Find › Find Next")
+        ),
+        kb!(
+            "cmd-shift-g",
+            Main,
+            FindPrevious,
+            "The previous match of the find text (⇧⏎ in the find bar)",
+            Some("Edit › Find › Find Previous")
+        ),
+        kb!(
+            "cmd-e",
+            Main,
+            UseSelectionForFind,
+            "Use the selection for Find: the find bar's text, without opening it",
+            Some("Edit › Find › Use Selection for Find")
+        ),
+        kb!(
+            "cmd-j",
+            Main,
+            JumpToSelection,
+            "Jump to the selection: scroll the editor back to the caret",
+            Some("Edit › Find › Jump to Selection")
+        ),
+        // --- end find ---
+        // --- cancel --- ⌘. is esc, in every sheet (the HIG plan's
+        // Decisions). It out-ranks gpui-base's own ⌘. in the fields.
+        only!(
+            Mac,
+            kb!("cmd-.", Main, Cancel, "Cancel: what esc does", None)
+        ),
+        only!(
+            Mac,
+            kb!(
+                "cmd-.",
+                MainInput,
+                Cancel,
+                "Cancel (typing in a field)",
+                None
+            )
         ),
         button!(
-            kb!("cmd-n", Main, NewDraft, "New post", Some("Post › New Post")),
+            kb!("cmd-n", Main, NewDraft, "New post", Some("File › New Post")),
             "plus",
             "New"
         ),
@@ -374,15 +527,17 @@ pub fn mac_table() -> Vec<Keybind> {
             "Publish… (focus outside a text field)",
             None
         ),
+        // ⌃⌘T, ⌃⌘E: ⌘T is the HIG's Show Fonts, ⌘E its Use Selection for
+        // Find (Ctrl+T and Ctrl+E on Windows, as before).
         kb!(
-            "cmd-t",
+            "ctrl-cmd-t",
             Main,
             ToggleKind,
             "Fragment ⇄ thread",
-            Some("Post › Fragment ⇄ Thread")
+            Some("Post › Thread")
         ),
         kb!(
-            "cmd-e",
+            "ctrl-cmd-e",
             Main,
             TogglePreview,
             "Preview on/off, in place",
@@ -395,103 +550,140 @@ pub fn mac_table() -> Vec<Keybind> {
         menu_only!(
             ToggleSpellcheck,
             "Check spelling while typing (on/off; the spellcheck config key)",
-            "Edit › Spelling › Check Spelling While Typing"
+            "Edit › Spelling and Grammar › Check Spelling While Typing"
+        ),
+        // ⌘; selects the next word the spell checker flags and offers its
+        // spelling menu. Ctrl+; on Windows.
+        kb!(
+            "cmd-;",
+            MainInput,
+            CheckDocumentNow,
+            "Check the document now: the next misspelled word, with its suggestions",
+            Some("Edit › Spelling and Grammar › Check Document Now")
+        ),
+        // --- undo --- Edit › Undo and Redo for the app's commands (marks,
+        // Saved, the tray, hoppers: `app/undo.rs`). A text field's own
+        // binding (gpui-base's `Input`, deeper) wins while it has the keys.
+        kb!(
+            "cmd-z",
+            Main,
+            Undo,
+            "Undo: the last command (in a text field, the typing)",
+            Some("Edit › Undo")
+        ),
+        kb!(
+            "cmd-shift-z",
+            Main,
+            Redo,
+            "Redo: the last command undone",
+            Some("Edit › Redo")
+        ),
+        // --- edit --- (Paste and Match Style: the text alone, no link or
+        // image made of it. Ctrl+Shift+V on Windows, its plain paste.)
+        kb!(
+            "alt-shift-cmd-v",
+            MainInput,
+            PasteAndMatchStyle,
+            "Paste and match style: the clipboard's text as plain text",
+            Some("Edit › Paste and Match Style")
         ),
         // --- end composer ---
-        // --- format --- (studio `format-shortcuts.ts`; ⌘B is the Shelf and
-        // ⌘I the Profile, so the studio's ⌘B / ⌘I are ⌃⌘B / ⌃⌘I here, and
-        // the Σ button is ⌃⌘M. Alt+B, Alt+I, Alt+M on Windows.)
+        // --- format --- (studio `format-shortcuts.ts`: ⌘B and ⌘I, the HIG's
+        // Bold and Italic, Ctrl+B and Ctrl+I on Windows; the Σ button is ⌃⌘M,
+        // Alt+M on Windows. ⇧⌘X stays free for strikethrough.)
         kb!(
-            "ctrl-cmd-b",
+            "cmd-b",
             MainInput,
             FormatBold,
             "Bold: **the selection** (again: plain)",
-            Some("Edit › Format › Bold")
+            Some("Format › Bold")
         ),
         kb!(
-            "ctrl-cmd-i",
+            "cmd-i",
             MainInput,
             FormatItalic,
             "Italic: *the selection* (again: plain)",
-            Some("Edit › Format › Italic")
+            Some("Format › Italic")
         ),
         kb!(
             "ctrl-cmd-m",
             MainInput,
             InsertFormula,
             "Formula: LaTeX between dollars, $x^2$ inline, $$…$$ on its own lines",
-            Some("Edit › Format › Formula")
+            Some("Format › Formula")
         ),
         // --- format row --- studio 0.78's Aa row: menu and palette, no keys
         // (studio gives these none either), so nothing to respell or clash.
         menu_only!(
             FormatLink,
             "Link the selection: its words become the link text, or an address the link",
-            "Edit › Format › Link"
+            "Format › Link"
         ),
         menu_only!(
             FormatStrike,
             "Strikethrough: ~~the selection~~ (again: plain)",
-            "Edit › Format › Strikethrough"
+            "Format › Strikethrough"
         ),
         menu_only!(
             FormatSuperscript,
             "Superscript: x^2^ (no spaces inside; again: plain)",
-            "Edit › Format › Superscript"
+            "Format › Superscript"
         ),
         menu_only!(
             FormatSubscript,
             "Subscript: H~2~O (no spaces inside; again: plain)",
-            "Edit › Format › Subscript"
+            "Format › Subscript"
         ),
         menu_only!(
             FormatHighlight,
             "Highlight: ==the selection== (again: plain)",
-            "Edit › Format › Highlight"
+            "Format › Highlight"
         ),
         menu_only!(
             TaskList,
             "Task list: make the lines tasks, then tick them, then clear the boxes",
-            "Edit › Format › Task List"
+            "Format › Task List"
         ),
         menu_only!(
             InsertTable,
             "Table: a skeleton, or selected tab-separated lines made a table",
-            "Edit › Format › Table"
+            "Format › Table"
         ),
         menu_only!(
             FormatBlockquote,
             "Blockquote: > before the lines, an ordinary quote (again: one level off; not in code)",
-            "Edit › Format › Blockquote"
+            "Format › Blockquote"
         ),
         menu_only!(
             InsertCodeBlock,
             "Code block: the selected lines between fences, or an empty block",
-            "Edit › Format › Code Block"
+            "Format › Code Block"
         ),
         menu_only!(
             ImageSmall,
             "Image size: small, a third of the width ({width=33%})",
-            "Edit › Format › Image Small"
+            "Format › Image Small"
         ),
         menu_only!(
             ImageMedium,
             "Image size: medium, two thirds ({width=66%})",
-            "Edit › Format › Image Medium"
+            "Format › Image Medium"
         ),
         menu_only!(
             ImageFull,
             "Image size: full width (no size)",
-            "Edit › Format › Image Full Width"
+            "Format › Image Full Width"
         ),
         menu_only!(
             ToggleFormatRow,
             "Formatting buttons: show or hide the Aa row above the text",
-            "Edit › Format › Formatting Buttons"
+            "Format › Formatting Buttons"
         ),
         // --- end format ---
+        // ⌃⌘O: ⌘O is the HIG's Open (File › Open…). Ctrl+Shift+O on
+        // Windows (WINDOWS_OVERRIDES), where Ctrl+O is Open too.
         kb!(
-            "cmd-o",
+            "ctrl-cmd-o",
             Main,
             OpenPermalink,
             "Open the post on the web",
@@ -519,19 +711,46 @@ pub fn mac_table() -> Vec<Keybind> {
             "Actual size",
             Some("View › Actual Size")
         ),
-        kb!(
-            "cmd-,",
-            Global,
-            OpenSettings,
-            "Settings",
-            Some("Burrow › Settings…")
+        // The app menu's items are in File on Windows, which has no app menu.
+        only!(
+            Mac,
+            kb!(
+                "cmd-,",
+                Global,
+                OpenSettings,
+                "Settings",
+                Some("Burrow › Settings…")
+            )
         ),
-        kb!(
-            "cmd-shift-,",
-            Global,
-            ReloadConfig,
-            "Reload the config file",
-            Some("Burrow › Reload Config")
+        only!(
+            Windows,
+            kb!(
+                "cmd-,",
+                Global,
+                OpenSettings,
+                "Settings",
+                Some("File › Settings…")
+            )
+        ),
+        only!(
+            Mac,
+            kb!(
+                "cmd-shift-,",
+                Global,
+                ReloadConfig,
+                "Reload the config file",
+                Some("Burrow › Reload Config")
+            )
+        ),
+        only!(
+            Windows,
+            kb!(
+                "cmd-shift-,",
+                Global,
+                ReloadConfig,
+                "Reload the config file",
+                Some("File › Reload Config")
+            )
         ),
         kb!(
             "cmd-<",
@@ -540,7 +759,14 @@ pub fn mac_table() -> Vec<Keybind> {
             "Reload the config file",
             None
         ),
-        kb!("cmd-q", Global, Quit, "Quit", Some("Burrow › Quit Burrow")),
+        only!(
+            Mac,
+            kb!("cmd-q", Global, Quit, "Quit", Some("Burrow › Quit Burrow"))
+        ),
+        only!(
+            Windows,
+            kb!("cmd-q", Global, Quit, "Exit", Some("File › Exit"))
+        ),
         // The Mac's standard items (`menu_bar::MAC_ONLY_ACTIONS`: Windows'
         // table leaves them out, and its caption buttons do the window's).
         kb!(
@@ -643,12 +869,23 @@ pub fn mac_table() -> Vec<Keybind> {
         menu_only!(
             Disconnect,
             "Disconnect from this blyg",
-            "Burrow › Disconnect…"
+            "Blyg › Disconnect…"
         ),
-        menu_only!(
-            OpenConfigFile,
-            "Open the config file",
-            "Burrow › Open Config File"
+        only!(
+            Mac,
+            menu_only!(
+                OpenConfigFile,
+                "Open the config file",
+                "Burrow › Open Config File"
+            )
+        ),
+        only!(
+            Windows,
+            menu_only!(
+                OpenConfigFile,
+                "Open the config file",
+                "File › Open Config File"
+            )
         ),
         // --- blyg switcher --- (switcher.rs; the blyg list is the `blyg` key)
         kb!(
@@ -724,7 +961,7 @@ pub fn mac_table() -> Vec<Keybind> {
         menu_only!(
             ConnectBlyg,
             "Connect your blyg: the Connect sheet (address, then sign in or a token)",
-            "Burrow › Connect…"
+            "Blyg › Connect…"
         ),
         menu_only!(
             AddBlyg,
@@ -738,10 +975,21 @@ pub fn mac_table() -> Vec<Keybind> {
         ),
         // --- end blyg switcher ---
         // --- auto-update ---
-        menu_only!(
-            CheckForUpdates,
-            "Check for a new release now (whatever auto-update says)",
-            "Burrow › Check for Updates…"
+        only!(
+            Mac,
+            menu_only!(
+                CheckForUpdates,
+                "Check for a new release now (whatever auto-update says)",
+                "Burrow › Check for Updates…"
+            )
+        ),
+        only!(
+            Windows,
+            menu_only!(
+                CheckForUpdates,
+                "Check for a new release now (whatever auto-update says)",
+                "File › Check for Updates…"
+            )
         ),
         // --- buttons --- The quick-capture hotkey is `capture-hotkey`, not a
         // binding here; its button's tooltip shows the configured one.
@@ -749,7 +997,7 @@ pub fn mac_table() -> Vec<Keybind> {
             menu_only!(
                 ShowCapture,
                 "Quick capture (the global hotkey, capture-hotkey)",
-                "Burrow › Quick Capture"
+                "File › Quick Capture"
             ),
             "zap",
             "Capture"
@@ -784,7 +1032,8 @@ pub fn mac_table() -> Vec<Keybind> {
         // --- AI ---
         button!(
             kb!(
-                "cmd-g",
+                // ⌃⌘G: ⌘G is the HIG's Find Next (Ctrl+G on Windows).
+                "ctrl-cmd-g",
                 Main,
                 AiGenerate,
                 "Generate: fill the [TK] under the caret, or open the AI helpers",
@@ -794,7 +1043,8 @@ pub fn mac_table() -> Vec<Keybind> {
             "Generate"
         ),
         kb!(
-            "cmd-shift-g",
+            // ⌃⇧⌘G: ⇧⌘G is the HIG's Find Previous (Ctrl+Shift+G on Windows).
+            "ctrl-shift-cmd-g",
             Main,
             AiShorten,
             "Shorten to fit 1000 (AI; you accept or reject)",
@@ -816,8 +1066,10 @@ pub fn mac_table() -> Vec<Keybind> {
             "Responses: who quoted, replied to or forked your posts",
             Some("Blyg › Responses")
         ),
+        // ⌃⇧⌘S: ⇧⌘S is the HIG's Duplicate or Save As (Ctrl+Shift+S on
+        // Windows, as before).
         kb!(
-            "cmd-shift-s",
+            "ctrl-shift-cmd-s",
             Main,
             ShowSubscriptions,
             "Subscriptions",
@@ -834,8 +1086,9 @@ pub fn mac_table() -> Vec<Keybind> {
             "rotate-ccw-clock",
             "Versions"
         ),
+        // ⌃⌘J: ⌘J is the HIG's Jump to Selection (Ctrl+J on Windows).
         kb!(
-            "cmd-j",
+            "ctrl-cmd-j",
             Main,
             ShowLineage,
             "Lineage: what this post draws on and what draws on it",
@@ -855,7 +1108,7 @@ pub fn mac_table() -> Vec<Keybind> {
             Main,
             WriteAgenticEdition,
             "Write an edition now: Burrow's AI lays out your Agentic feed from what's new",
-            Some("Blyg › Write an Agentic Feed Edition Now")
+            Some("Blyg › Agentic Feed › Write an Edition Now")
         ),
         // --- agentic driver --- (Ctrl+Shift+X and Alt+U on Windows: Ctrl+Shift+E
         // drafts a change note there, Ctrl+Shift+U is Nearby)
@@ -864,21 +1117,21 @@ pub fn mac_table() -> Vec<Keybind> {
             Main,
             RegenerateAgentic,
             "Regenerate now: your blyg's built-in digest writes a fresh Agentic feed edition",
-            Some("Blyg › Regenerate the Agentic Feed Now")
+            Some("Blyg › Agentic Feed › Regenerate Now")
         ),
         kb!(
             "cmd-shift-u",
             Main,
             SubscribeToThisBlyg,
             "Subscribe to this blyg: the Agentic feed's selected card, or the post you peek at",
-            Some("Blyg › Subscribe to This Blyg…")
+            Some("Blyg › Subscribe › Subscribe to This Blyg…")
         ),
         kb!(
             "cmd-k",
             Main,
             QuotePicker,
             "Quote a post in this thread",
-            Some("Post › Quote…")
+            Some("Post › Tangle › Quote…")
         ),
         // --- own posts --- the reading actions on the post in front of you:
         // your published post in Posts, the open (or selected) post in Reading.
@@ -894,14 +1147,14 @@ pub fn mac_table() -> Vec<Keybind> {
             Main,
             QuotePost,
             "Quote this post into a thread (![[…]]; the draft open, or a new one)",
-            Some("Post › Quote into a Thread")
+            Some("Post › Tangle › Quote into a Thread")
         ),
         kb!(
             "alt-cmd-l",
             Main,
             LinkToPost,
             "Link post · new fragment: [[…]] to this post, not a reply",
-            Some("Post › Link Post · New Fragment")
+            Some("Post › Tangle › Link Post · New Fragment")
         ),
         // --- hoppers --- (⌥⌘H is the system's Hide Others; `h` on the
         // reading screen is the picker's own single key)
@@ -912,11 +1165,11 @@ pub fn mac_table() -> Vec<Keybind> {
             "Hopper ›: put this post in one of your hoppers, or take it out (h on the reading screen)",
             Some("Post › Put in Hopper…")
         ),
-        // --- shelf --- (posts kept to hand). ⌘B is free in gpui-base's
-        // inputs, which bind no bold; ⇧⌘B is the browser, so the toggle is
-        // ⌥⌘B (Ctrl+Shift+A on Windows, see WINDOWS_OVERRIDES).
+        // --- shelf --- (posts kept to hand). ⌃⌘B: ⌘B is the HIG's Bold
+        // (Alt+B on Windows, see WINDOWS_OVERRIDES); ⇧⌘B is the browser, so
+        // the toggle is ⌥⌘B (Ctrl+Shift+A on Windows).
         kb!(
-            "cmd-b",
+            "ctrl-cmd-b",
             Main,
             ShowShelf,
             "Saved: the posts you keep to hand (1–9 opens one)",
@@ -927,7 +1180,7 @@ pub fn mac_table() -> Vec<Keybind> {
             Main,
             ToggleShelf,
             "Save the open post, or remove it from Saved",
-            Some("Post › Save / Remove from Saved")
+            Some("Post › Save to Saved")
         ),
         // --- end own posts ---
         // --- trails --- (`t` / ⇧T on the reading screen are its own keys,
@@ -938,7 +1191,7 @@ pub fn mac_table() -> Vec<Keybind> {
             Main,
             PublishTrail,
             "Publish trail…: the current trail as a thread draft (t / ⇧T in Reading add stops)",
-            Some("Blyg › Publish Trail…")
+            Some("Blyg › Feeds › Publish Trail…")
         ),
         // --- end trails ---
         // --- tray --- (⇧⌘Q is the system's Log Out; ⌥⌘K sits by ⌘K, the
@@ -949,7 +1202,7 @@ pub fn mac_table() -> Vec<Keybind> {
             Main,
             AddToTray,
             "Quote tray: put this post on it, to quote later (⌘K lists it first; q in Reading)",
-            Some("Post › Put on Quote Tray")
+            Some("Post › Tangle › Put on Quote Tray")
         ),
         // --- end tray ---
         // --- split --- (⌘[ / ⌘] are gpui-base's outdent / indent in every
@@ -961,7 +1214,7 @@ pub fn mac_table() -> Vec<Keybind> {
                 Main,
                 OpenBeside,
                 "Split view: the selected post beside the one you're writing (again: close it)",
-                Some("Post › Open Beside")
+                Some("Post › Tangle › Open Beside")
             )
         },
         kb!(
@@ -1021,30 +1274,44 @@ pub fn mac_table() -> Vec<Keybind> {
         menu_only!(
             SubscribeTo,
             "Subscribe to a blyg or feed",
-            "Blyg › Subscribe…"
+            "Blyg › Subscribe › Subscribe…"
         ),
         // --- OPML --- (no key: an occasional chore)
         menu_only!(
             ImportOpml,
             "Import subscriptions from another reader's OPML file",
-            "Blyg › Import Subscriptions from OPML…"
+            "File › Import Subscriptions from OPML…"
         ),
         menu_only!(
             ExportOpml,
             "Save every subscription as an OPML file",
-            "Blyg › Export Subscriptions as OPML…"
+            "File › Export Subscriptions as OPML…"
+        ),
+        // --- system entry --- ⌘P is the HIG's Print (File); Ctrl+P on
+        // Windows, where the palette keeps Ctrl+Shift+P (WINDOWS_OVERRIDES).
+        kb!(
+            "cmd-p",
+            Main,
+            Print,
+            "Print the preview",
+            Some("File › Print…")
+        ),
+        menu_only!(
+            Share,
+            "Share the published post in front of you: Messages, Mail, Notes…",
+            "Post › Share…"
         ),
         // --- studio 0.71 --- (no key: for when a read failed)
         menu_only!(
             RetryReads,
             "Retry reads: ask your blyg again, and read again what failed and the lists on screen",
-            "Blyg › Retry Reads"
+            "Blyg › Feeds › Retry Reads"
         ),
         // --- discover --- (no key: an occasional look around)
         menu_only!(
             ShowDiscover,
             "Discover blygs listed on blygger.com that you don't follow yet",
-            "Blyg › Discover Blygs…"
+            "Blyg › Subscribe › Discover Blygs…"
         ),
         menu_only!(
             SiteSettings,
@@ -1088,12 +1355,12 @@ pub fn mac_table() -> Vec<Keybind> {
         menu_only!(
             ShowStaleQuotes,
             "Stale Refs: your threads whose quoted posts have newer versions, quote refresh and its queue",
-            "Blyg › Stale Refs…"
+            "Blyg › Upkeep › Stale Refs…"
         ),
         menu_only!(
             ShowSignals,
             "Signals: your likes, dislikes and private activity log (never published)",
-            "Blyg › Signals…"
+            "Blyg › Upkeep › Signals…"
         ),
         menu_only!(
             CopyLink,
@@ -1114,14 +1381,14 @@ pub fn mac_table() -> Vec<Keybind> {
             Main,
             StreamMode,
             "Reading as a stream (the default)",
-            Some("Blyg › Stream")
+            Some("Blyg › Feeds › Stream")
         ),
         kb!(
             "alt-cmd-2",
             Main,
             ReaderMode,
             "Reading as a list with the post beside it",
-            Some("Blyg › Reader")
+            Some("Blyg › Feeds › Reader")
         ),
         // --- end stream ---
         // --- reading compose --- the compose box on the reading screen. Its
@@ -1132,7 +1399,7 @@ pub fn mac_table() -> Vec<Keybind> {
             Main,
             FocusCompose,
             "Compose while reading: the post box at the foot of the reading screen (c there)",
-            Some("Blyg › Compose While Reading")
+            Some("Blyg › Feeds › Compose While Reading")
         ),
         // --- end reading compose ---
         // --- reader folders --- the Reader's sources pane. Its own keys
@@ -1143,18 +1410,18 @@ pub fn mac_table() -> Vec<Keybind> {
             Main,
             ToggleSources,
             "Show or hide the Reader's sources pane (smart feeds, folders)",
-            Some("Blyg › Sources Pane")
+            Some("Blyg › Feeds › Sources Pane")
         ),
         menu_only!(
             NewFolder,
             "A new folder for your subscriptions (on this Mac only)",
-            "Blyg › New Folder…"
+            "Blyg › Feeds › New Folder…"
         ),
         // --- hoppers ---
         menu_only!(
             NewHopper,
             "A new hopper on your blyg: a collection of posts, private until you make it public",
-            "Blyg › New Hopper…"
+            "Blyg › Feeds › New Hopper…"
         ),
         // --- subscription checks --- (studio 0.30; one subscription's
         // "Check Now" is in its menu in the sources pane)
@@ -1163,14 +1430,14 @@ pub fn mac_table() -> Vec<Keybind> {
             Main,
             CheckFeeds,
             "Check all feeds now (your blyg polls every subscription)",
-            Some("Blyg › Check All Feeds Now")
+            Some("Blyg › Feeds › Check All Feeds Now")
         ),
         // ⇧R on the reading screen is its own key (reading_key_down): a
         // single key can't be bound while you type.
         menu_only!(
             MarkAllRead,
-            "Mark all read in this source… (⇧R on the reading screen; asks first)",
-            "Blyg › Mark All Read…"
+            "Mark all read in this source, at once (⇧R on the reading screen; ⌘Z undoes it)",
+            "Blyg › Feeds › Mark All Read"
         ),
         // --- end reader folders ---
         // --- browse --- (studio 0.49) the walk from post to post inside the
@@ -1180,14 +1447,14 @@ pub fn mac_table() -> Vec<Keybind> {
         menu_only!(
             ReaderBack,
             "Reading pane: back along the quotes, replies and links you followed (⌘[ on the reading screen)",
-            "Blyg › Back"
+            "Blyg › Feeds › Back"
         ),
         kb!(
             "cmd-shift-h",
             Main,
             ToggleBrowseHistory,
             "Browsing history beside the reading pane: where following links took you (private)",
-            Some("Blyg › Browsing History")
+            Some("Blyg › Feeds › Browsing History")
         ),
         // --- end reading & versions ---
         // --- delete & withdraw --- (docs/SPEC.md rule 5: published work is
@@ -1230,19 +1497,21 @@ pub fn mac_table() -> Vec<Keybind> {
         // --- end delete & withdraw ---
         // --- profiles --- (inside the sheet: esc, ↑/↓, ⏎, F, ⇥ and ← are
         // the sheet's own keys, like the reading screens' ↑/↓)
+        // ⌃⌘I: ⌘I is the HIG's Italic (Alt+I on Windows, WINDOWS_OVERRIDES).
         kb!(
-            "cmd-i",
+            "ctrl-cmd-i",
             Main,
             ShowProfile,
             "Profile of this post's author (yours on your own post); again closes it",
             Some("Blyg › Profile")
         ),
+        // ⌘O, the HIG's Open: a blyg, a post or a feed, by its address.
         kb!(
-            "cmd-shift-o",
+            "cmd-o",
             Main,
             OpenProfile,
-            "Open a profile: paste a blyg, a post or a feed",
-            Some("Blyg › Open Profile…")
+            "Open: paste a blyg, a post or a feed, and see its profile",
+            Some("File › Open…")
         ),
         menu_only!(
             MyProfile,
@@ -1270,18 +1539,48 @@ pub fn mac_table() -> Vec<Keybind> {
             "The interactive tutorial (on sample data)",
             "Help › Burrow Tutorial"
         ),
-        // --- end onboarding ---
-        // --- about --- One action, two menus (the standard app-menu place
-        // and Help), so two rows.
-        menu_only!(
-            ShowAbout,
-            "Version, build, updates and connection info",
-            "Burrow › About Burrow"
+        // --- help --- the documentation site (`menu_bar::help_url`). ⌘? is
+        // Help on a Mac, F1 on Windows (WINDOWS_OVERRIDES).
+        kb!(
+            "cmd-?",
+            Global,
+            ShowHelp,
+            "Burrow Help: the documentation site",
+            Some("Help › Burrow Help")
         ),
         menu_only!(
-            ShowAbout,
-            "Version, build, updates and connection info",
-            "Help › About Burrow"
+            ShowKeyboardShortcuts,
+            "Every key Burrow binds, on the documentation site",
+            "Help › Keyboard Shortcuts"
+        ),
+        menu_only!(
+            ShowReleaseNotes,
+            "What changed in each release, on the documentation site",
+            "Help › Release Notes"
+        ),
+        menu_only!(
+            ReportIssue,
+            "Report a problem or ask for something, on GitHub",
+            "Help › Report an Issue…"
+        ),
+        // --- end onboarding ---
+        // --- about --- The app menu's first item on a Mac, Help's last on
+        // Windows.
+        only!(
+            Mac,
+            menu_only!(
+                ShowAbout,
+                "Version, build, updates and connection info",
+                "Burrow › About Burrow"
+            )
+        ),
+        only!(
+            Windows,
+            menu_only!(
+                ShowAbout,
+                "Version, build, updates and connection info",
+                "Help › About Burrow"
+            )
         ),
         // --- end about ---
         // --- browser --- (esc, which closes the pane, is the pane's own key)
@@ -1290,7 +1589,7 @@ pub fn mac_table() -> Vec<Keybind> {
             Main,
             ToggleBrowser,
             "Browser pane: close it, or bring back the last page (none yet: open it to type an address)",
-            Some("View › Show/Hide Browser Pane")
+            Some("View › Show Browser Pane")
         ),
         menu_only!(
             OpenBrowser,
@@ -1328,7 +1627,7 @@ pub fn mac_table() -> Vec<Keybind> {
             Browser,
             ClipPage,
             "Browser pane: clip the page (or the passage selected on it) into the draft",
-            Some("Post › Clip Page to Draft")
+            Some("Post › Tangle › Clip Page to Draft")
         ),
         // --- end browser ---
         // --- browser macros --- (after Publish's rows: on a tie in depth,
@@ -1403,7 +1702,7 @@ pub fn mac_table() -> Vec<Keybind> {
             Main,
             QuoteToDraft,
             "Quote the highlighted passage (a page, a post, your notes, or a reply's preview quote) in the draft",
-            Some("Post › Quote Selection in Draft")
+            Some("Post › Tangle › Quote Selection in Draft")
         ),
         // --- end notes ---
         // --- extensions --- the commands extensions add, their libraries,
@@ -1439,13 +1738,22 @@ pub fn mac_table() -> Vec<Keybind> {
             "Command palette: every action, theme, font, blyg, hopper and post, by name",
             Some("View › Command Palette…")
         ),
-        // --- focus --- (Ctrl+Shift+F on Windows, see WINDOWS_OVERRIDES)
+        // --- focus --- ⇧⌘F, Ctrl+Shift+F on Windows: ⌥⌘F is the HIG's jump
+        // to the search field, ⌃⌘F full screen. It out-ranks gpui-base's own
+        // ⇧⌘F (its replace panel) in the editor.
         kb!(
-            "alt-cmd-f",
+            "cmd-shift-f",
             Main,
             ToggleFocus,
             "Focus mode: the line you're on stays put, the rest steps back (esc leaves)",
             Some("View › Focus")
+        ),
+        kb!(
+            "cmd-shift-f",
+            MainInput,
+            ToggleFocus,
+            "Focus mode (typing in the editor)",
+            None
         ),
         // --- quiet --- (no key: Settings and the menu)
         menu_only!(
@@ -1461,7 +1769,7 @@ pub fn mac_table() -> Vec<Keybind> {
 fn platform_keys(rows: Vec<Keybind>) -> Vec<Keybind> {
     #[cfg(target_os = "windows")]
     {
-        let mut rows = drop_windows_keys(drop_mac_only(rows));
+        let mut rows = rows;
         for k in &mut rows {
             k.key = platform_key(k.key);
             k.menu_key = k.menu_key.map(platform_key);
@@ -1486,7 +1794,7 @@ pub fn table_for(p: crate::platform_text::Platform) -> Vec<Keybind> {
                     Box::leak(respell_for_windows(k).into_boxed_str())
                 }
             };
-            let mut rows = drop_windows_keys(drop_mac_only(mac_table()));
+            let mut rows = rows_for(Platform::Windows);
             for k in &mut rows {
                 k.key = spell(k.key);
                 k.menu_key = k.menu_key.map(spell);
@@ -1502,7 +1810,11 @@ pub fn table_for(p: crate::platform_text::Platform) -> Vec<Keybind> {
 /// ż) typing it would open the Discard sheet, whose ⏎ throws the edits
 /// away. There it's Menu › Post › Discard Changes… and the toolbar button,
 /// as Withdraw is everywhere.
-pub const WINDOWS_KEYLESS: &[&str] = &["DiscardChanges"];
+///
+/// Use Selection for Find (⌘E) and Jump to Selection (⌘J) are the Mac's
+/// standard keys; Windows has none for them, and Ctrl+E and Ctrl+J are
+/// Preview and Lineage there. They're in Menu › Edit › Find.
+pub const WINDOWS_KEYLESS: &[&str] = &["DiscardChanges", "UseSelectionForFind", "JumpToSelection"];
 
 /// `action` has no key on this platform although the table gives it one
 /// (`WINDOWS_KEYLESS`). The tests' question about bindings; app text asks
@@ -1579,12 +1891,22 @@ pub fn platform_key(key: &'static str) -> &'static str {
 /// Redo in every Windows text field (and gpui-base's `Input` binds it).
 const WINDOWS_OVERRIDES: &[(&str, &str)] = &[
     ("cmd-y", "ctrl-shift-y"),
-    // --- focus --- Ctrl+Alt+F is AltGr+F, which types a bracket on some
-    // layouts (Hungarian `[`): focus mode is Ctrl+Shift+F there.
-    ("alt-cmd-f", "ctrl-shift-f"),
+    // --- undo --- Redo is Ctrl+Y there, as in the text fields.
+    ("cmd-shift-z", "ctrl-y"),
+    // Find Next and Find Previous are F3 and Shift+F3 on Windows; Ctrl+G
+    // and Ctrl+Shift+G are AI's Generate and Shorten there.
+    ("cmd-g", "f3"),
+    ("cmd-shift-g", "shift-f3"),
     // --- shelf --- Ctrl+Alt+B is quick capture's default hotkey there, and
     // AltGr+B types `{` on Hungarian layouts: shelving is Ctrl+Shift+A.
     ("alt-cmd-b", "ctrl-shift-a"),
+    // --- help --- F1 is Help on Windows.
+    ("cmd-?", "f1"),
+    // --- edit --- Ctrl+Shift+V is Windows' paste as plain text (and
+    // Ctrl+Alt+Shift+V would be AltGr+Shift+V).
+    ("alt-shift-cmd-v", "ctrl-shift-v"),
+    // Open on the web: ⌃⌘O would fold into Ctrl+O, which is Open there too.
+    ("ctrl-cmd-o", "ctrl-shift-o"),
     // --- blyg switcher --- ⌃⌘<digit> would fold into Ctrl+<digit>, the views.
     // Ctrl+Shift+0 never reaches an app on Windows set up with more than one
     // input language (it's the system's language hotkey; GPUI's Windows
@@ -1624,7 +1946,9 @@ const WINDOWS_OVERRIDES: &[(&str, &str)] = &[
     ("alt-cmd-1", "alt-1"),
     ("alt-cmd-2", "alt-2"),
     ("alt-cmd-s", "alt-s"),
-    // --- format --- Ctrl+B is the Shelf there; Alt alone, as above.
+    // --- shelf --- --- profiles --- --- format --- ⌃⌘B, ⌃⌘I and ⌃⌘M would
+    // fold into Ctrl+B and Ctrl+I (Bold and Italic) and Ctrl+M; Alt alone,
+    // as above.
     ("ctrl-cmd-b", "alt-b"),
     ("ctrl-cmd-i", "alt-i"),
     ("ctrl-cmd-m", "alt-m"),
@@ -1989,6 +2313,7 @@ pub fn bind_keys(cx: &mut App) {
     let _ = ShowSite; // --- site ---
     let _ = (ShowStaleQuotes, ShowSignals, CopyLink); // --- upkeep ---
     let _ = ShowCopiesElsewhere; // --- syndication ---
+    let _ = Share; // --- system entry ---
 }
 
 /// The key `action` has on this platform, as glyphs (`⌃⌘1`, or
@@ -2219,8 +2544,8 @@ pub const WINDOWS_RESERVED: &[(&str, &str, Option<&str>)] = &[
     ("ctrl-c", "Copy", None),
     ("ctrl-v", "Paste", None),
     ("ctrl-x", "Cut", None),
-    ("ctrl-z", "Undo", None),
-    ("ctrl-y", "Redo", None),
+    ("ctrl-z", "Undo", Some("Undo")),
+    ("ctrl-y", "Redo", Some("Redo")),
     ("ctrl-shift-z", "Redo", None),
     // In the Reader the list's own select all: pick every post.
     ("ctrl-a", "Select all", Some("PickAll")),
@@ -2252,12 +2577,13 @@ pub const RESERVED: &[(&str, &str, Option<&str>)] = &[
     ("cmd-shift-4", "Screenshot", None),
     ("cmd-shift-5", "Screenshot", None),
     ("cmd-alt-d", "Dock", None),
-    ("cmd-shift-/", "Help menu", None),
+    // ⌘? is Help: Burrow Help (Help › Burrow Help).
+    ("cmd-shift-/", "Help menu", Some("ShowHelp")),
     ("cmd-c", "Copy", None),
     ("cmd-v", "Paste", None),
     ("cmd-x", "Cut", None),
-    ("cmd-z", "Undo", None),
-    ("cmd-shift-z", "Redo", None),
+    ("cmd-z", "Undo", Some("Undo")),
+    ("cmd-shift-z", "Redo", Some("Redo")),
     // In the Reader the list's own select all: pick every post.
     ("cmd-a", "Select all", Some("PickAll")),
 ];
@@ -2276,10 +2602,13 @@ pub const NATIVE_MENU_KEYS: &[&str] = &["backspace"];
 /// `escape` is gpui-base's `Escape`, which every sheet listens for: the
 /// sticky-notice row runs first and then hands the key back
 /// (`MainView::dismiss_toast` calls `cx.propagate`), so the sheets keep it.
+///
+/// ⌘F is our Find, not gpui-base's search panel; ⇧⌘F focus mode, not its
+/// replace panel; ⌘. Cancel, not its code actions.
 #[cfg(all(test, not(target_os = "windows")))]
-pub const OUTRANKS_INPUT: &[&str] = &["cmd-enter", "escape"];
+pub const OUTRANKS_INPUT: &[&str] = &["cmd-enter", "escape", "cmd-f", "cmd-shift-f", "cmd-."];
 #[cfg(all(test, target_os = "windows"))]
-pub const OUTRANKS_INPUT: &[&str] = &["ctrl-enter", "escape"];
+pub const OUTRANKS_INPUT: &[&str] = &["ctrl-enter", "escape", "ctrl-f", "ctrl-h"];
 
 /// --- tab order --- Keys we bind on purpose *under* one of gpui-base's own
 /// `Input` bindings, to have them only where a field doesn't: ⇥ and ⇧⇥
@@ -2540,7 +2869,11 @@ mod tests {
             })
         {
             let shadowed = input_keys.contains(&normalize(k.key));
-            let deliberate = OUTRANKS_INPUT.contains(&k.key) || YIELDS_TO_INPUT.contains(&k.key);
+            // --- undo --- The app's Undo and Redo yield to a field's own
+            // on purpose: typing is undone where it was typed (HIG 02:T11).
+            let undo = matches!(k.action, "Undo" | "Redo");
+            let deliberate =
+                OUTRANKS_INPUT.contains(&k.key) || YIELDS_TO_INPUT.contains(&k.key) || undo;
             assert!(
                 !shadowed || deliberate,
                 "{} ({}) is also a gpui-base Input key: it would stop working while a text \
@@ -2601,8 +2934,8 @@ mod tests {
             "cmd"
         };
         assert_eq!(
-            clash_with_hotkey(&format!("{cmd}+T")).map(|k| k.action),
-            Some("ToggleKind")
+            clash_with_hotkey(&format!("{cmd}+O")).map(|k| k.action),
+            Some("OpenProfile")
         );
         assert_eq!(
             clash_with_hotkey(&format!("{}+KeyL", cmd.to_uppercase())).map(|k| k.action),
@@ -2633,7 +2966,10 @@ mod tests {
         // Every platform checks the Windows table's one exception.
         let mac = mac_table();
         let win = drop_windows_keys(mac_table());
-        assert_eq!(WINDOWS_KEYLESS, &["DiscardChanges"]);
+        assert_eq!(
+            WINDOWS_KEYLESS,
+            &["DiscardChanges", "UseSelectionForFind", "JumpToSelection"]
+        );
         let row = |rows: &[Keybind], a: &str| {
             rows.iter()
                 .position(|k| k.action == a)
@@ -2650,7 +2986,7 @@ mod tests {
         assert_eq!(win[d].button, Some("Discard"), "and on the toolbar");
         // Nothing else lost its key.
         for (m, w) in mac.iter().zip(&win) {
-            if m.action != "DiscardChanges" {
+            if !WINDOWS_KEYLESS.contains(&m.action) {
                 assert_eq!(m.key, w.key, "{}", m.action);
             }
         }
@@ -2686,8 +3022,10 @@ mod tests {
 
     #[test]
     fn hints_respell_for_windows() {
-        assert_eq!(windows_hint("then ⌘G again"), "then Ctrl+G again");
-        assert_eq!(windows_hint("⇧⌘G"), "Ctrl+Shift+G");
+        assert_eq!(windows_hint("then ⌘G again"), "then F3 again");
+        assert_eq!(windows_hint("⇧⌘G"), "Shift+F3");
+        assert_eq!(windows_hint("⌃⌘G"), "Ctrl+G");
+        assert_eq!(windows_hint("⌃⇧⌘G"), "Ctrl+Shift+G");
         assert_eq!(windows_hint("⌘⏎ publishes"), "Ctrl+Enter publishes");
         assert_eq!(windows_hint("Settings (⌘,)"), "Settings (Ctrl+,)");
         assert_eq!(windows_hint("⌘Y versions"), "Ctrl+Shift+Y versions");
@@ -2723,8 +3061,8 @@ mod tests {
             assert_eq!(hint_owned("then ⌘G".into()), "then ⌘G");
         });
         spelled_as(Platform::Windows, || {
-            assert_eq!(hint("then ⌘G"), "then Ctrl+G");
-            assert_eq!(hint_owned("then ⌘G".into()), "then Ctrl+G");
+            assert_eq!(hint("then ⌘G"), "then F3");
+            assert_eq!(hint_owned("then ⌘G".into()), "then F3");
         });
     }
 

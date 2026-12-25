@@ -5,6 +5,96 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.36.0
+
+This release finds and replaces text in a post, undoes commands like Mark All
+Read, opens Settings in a window of its own and reopens where you left off. Its
+menus and keys now match other Mac apps', so several keys moved. It adds
+`blygger://` links, sharing, printing and notifications, and it catches up with
+your blyg's studio up to 0.83: Burrow's AI names its sources, and posts can
+carry video clips. None of it was checked on a screen before release; see the
+notes at the end.
+
+**Find and replace in a post.** ⌘F opens a find bar over the post you're
+writing, with every match marked. ⏎ or ⌘G goes to the next match, ⇧⏎ or ⇧⌘G
+to the one before, and esc closes the bar with the match selected. **Edit ›
+Find › Find and Replace…** adds a replace field: Replace changes this match and
+moves on, and Replace All changes every match as one step that ⌘Z takes back.
+See [Finding in a post](writing.md#finding-in-a-post).
+
+**Keys that moved on the Mac,** so each standard key does what it does in other
+apps. **Help › Keyboard Shortcuts** lists them all.
+
+| Command | Now | Was |
+|---|---|---|
+| Bold, Italic | ⌘B, ⌘I | ⌃⌘B, ⌃⌘I |
+| Saved… | ⌃⌘B | ⌘B |
+| Profile | ⌃⌘I | ⌘I |
+| Generate (TK), Shorten | ⌃⌘G, ⌃⇧⌘G | ⌘G, ⇧⌘G |
+| Find Next, Find Previous | ⌘G, ⇧⌘G | — |
+| Preview | ⌃⌘E | ⌘E |
+| Fragment ⇄ Thread | ⌃⌘T | ⌘T |
+| Lineage… | ⌃⌘J | ⌘J |
+| Open on the Web | ⌃⌘O | ⌘O |
+| Open… | ⌘O | ⇧⌘O |
+| Subscriptions | ⌃⇧⌘S | ⇧⌘S |
+| Focus | ⇧⌘F | ⌥⌘F |
+
+On Windows most keys stay as they were. Bold and italic are Ctrl+B and Ctrl+I
+(Saved is Alt+B and the profile Alt+I), Find Next is F3, Find and Replace is
+Ctrl+H, and Open on the Web is Ctrl+Shift+O. See [Keyboard shortcuts](keys.md).
+
+**Menus in the usual order:** Burrow, File, Edit, Format, View, Blyg, Post,
+Window, Help. Blyg and Post group their items in submenus, and switches such as
+Preview, Focus and Notes show a check mark when on. Edit has Paste and Match
+Style and Check Document Now (⌘;), and ⌘. cancels a sheet. The Help menu opens
+these pages, the keyboard shortcuts, the release notes, the tutorial, and a way
+to report a problem.
+
+**Undo for commands.** Mark All Read (⇧R) no longer asks first, because ⌘Z
+takes it back. ⌘Z also takes back a read mark, Saved, hoppers and the quote
+tray. The Edit menu names what it will undo, and the restored rows are marked
+for a moment.
+
+**Settings in a window of its own.** ⌘, opens **Burrow Settings** beside the
+main window, and ⇥ now reaches every control in it. **Relaunching reopens where
+you were:** the screen, the post, the reading source and the post open in it.
+
+**Links, sharing, printing and notifications.**
+
+- `blygger://` links from a bookmarklet or a Shortcut open quick capture, a new
+  post, one of your posts or Reading. A link only opens something; nothing is
+  saved or sent until you do it.
+- Post › Share… hands a published post to the Mac's share sheet.
+- File › Print… (⌘P) prints the preview.
+- Settings › Notifications, off unless you turn it on, tells you when someone
+  responds to your post while Burrow is in the background.
+
+See [Links, sharing, printing and notifications](links-and-sharing.md).
+
+**Studio 0.83.** For blygs on studio 0.81 to 0.83:
+
+- **Generated text names its sources.** Text that Burrow's AI writes is saved
+  in the `impyrt` form, which names the model and the posts and pages the text
+  came from. Proofread's fixes are disclosed too, and you choose them one by
+  one. In the editor the disclosure markers are faded so the prose reads
+  first.
+- **Video clips.** You can upload MP4 and WebM clips, with a poster, and
+  Settings › VIDEO CLIPS shows the blyg's limits. The reader shows a poster
+  that opens the clip; the web app plays it.
+- **Labels and dates.** The Reader's Thumbed feeds are now **More like this**
+  and **Less like this**, and posts are dated from their first publish.
+
+The tour has steps for the find bar, the moved keys, undo and the Settings
+window: **Help › Burrow Tutorial**.
+
+**Not checked on a screen.** Everything above passed the automated tests,
+including the end-to-end tests against studio 0.83. None of it was looked at
+running before release: the find bar, the Settings window, the share sheet,
+the print panel, a notification, a `blygger://` link from Safari, the video
+poster. On Windows, Share…, notifications and `blygger://` links aren't there
+yet.
+
 ## Burrow 0.35.0
 
 This release lets you make all of Burrow's text larger, opens the app to

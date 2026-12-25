@@ -1,4 +1,4 @@
-//! --- lineage --- The neighbourhood map: the ⌘J sheet zoomed out (`−`) to
+//! --- lineage --- The neighbourhood map: the ⌃⌘J sheet zoomed out (`−`) to
 //! two hops around the centre. What it draws on sits above, what draws on
 //! it below (one hop, from the sheet's own model: the node's graph when it
 //! served one, else this Mac's), and each of those posts' own neighbours a

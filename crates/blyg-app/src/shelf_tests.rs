@@ -95,7 +95,7 @@ fn shelving_puts_the_post_on_top_and_the_shelf_opens_it(cx: &mut TestAppContext)
         assert_eq!(v.list.selected(), Some(&id(PUBLIC)), "still selected");
         assert_eq!(
             v.toast.as_ref().map(|t| t.text.to_string()).as_deref(),
-            Some(crate::keymap::hint("Added to Saved · ⌘B"))
+            Some(crate::keymap::hint("Added to Saved · ⌃⌘B"))
         );
     });
     // The same toast in Windows' wording (the keys stay this platform's):
@@ -108,13 +108,13 @@ fn shelving_puts_the_post_on_top_and_the_shelf_opens_it(cx: &mut TestAppContext)
     view.read_with(cx, |v, _| {
         assert_eq!(
             v.toast.as_ref().map(|t| t.text.to_string()).as_deref(),
-            Some("Added to Saved · Ctrl+B")
+            Some("Added to Saved · Alt+B")
         );
     });
 
-    // ⌘B, then 1, from another post.
+    // ⌃⌘B, then 1, from another post.
     open(&view, cx, DRAFT);
-    keys(cx, "cmd-b");
+    keys(cx, "ctrl-cmd-b");
     assert_eq!(sheet_rows(&view, cx), Some(vec![PUBLIC.to_string()]));
     cx.simulate_keystrokes("1");
     cx.run_until_parked();
@@ -137,7 +137,7 @@ fn the_shelf_reorders_and_takes_posts_off(cx: &mut TestAppContext) {
     assert_eq!(first_rows(&view, cx, 2), [DRAFT, PUBLIC]);
 
     open(&view, cx, DRAFT);
-    keys(cx, "cmd-b");
+    keys(cx, "ctrl-cmd-b");
     cx.simulate_keystrokes("down alt-up");
     cx.run_until_parked();
     assert_eq!(fake.shelf(), [id(PUBLIC), id(DRAFT)]);
@@ -173,7 +173,7 @@ fn opening_from_the_shelf_clears_a_search_that_hides_the_post(cx: &mut TestAppCo
         !v.list.results().iter().any(|i| i.local_id == id(PUBLIC))
     });
     assert!(hidden, "the search hides it");
-    keys(cx, "cmd-b");
+    keys(cx, "ctrl-cmd-b");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(current(&view, cx), Some(id(PUBLIC)));

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Blygger Studio API",
-    "version": "7.7.0",
+    "version": "7.10.0",
     "description": "Private authoring and reading API. Protocol files remain a separate public interface."
   },
   "servers": [
@@ -387,6 +387,12 @@
               "show",
               "hide"
             ]
+          },
+          "unresolvedSources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -772,6 +778,23 @@
             ],
             "description": "Threads one run may republish (default 25)."
           },
+          "videoClipMb": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "The largest video clip an upload takes, in MB (default 7; ROADMAP row 190), at most videoClipMbCeiling."
+          },
+          "videoClipMbCeiling": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Read-only: the largest videoClipMb this node accepts. A clip goes up in one request, which the Worker's MEDIA_BODY_LIMIT (50 MB by default) bounds, with room for its poster: 49 MB at the default. Larger videos belong on a video service."
+          },
+          "videoClipsMax": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "How many video clips this blyg holds (default 100); 0 turns clip uploads off."
+          },
           "agenticTitle": {
             "type": "string",
             "description": "The owner's name for the Agentic feed tab (\"Daily digest\", \"My briefing\"), at most 40 characters; also the heading of each edition's thread. Empty restores \"Agentic feed\"."
@@ -1039,6 +1062,8 @@
           "agenticFrequency",
           "quoteRefresh",
           "quoteRefreshLimit",
+          "videoClipMb",
+          "videoClipsMax",
           "agenticTitle",
           "readerMarkRead",
           "readerOrder",
@@ -6537,6 +6562,12 @@
                         "hide"
                       ]
                     },
+                    "unresolvedSources": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "pins": {
                       "type": "array",
                       "items": {
@@ -8994,6 +9025,11 @@
                       "true",
                       "false"
                     ]
+                  },
+                  "poster": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "A clip's poster frame, a JPEG of at most 256 KB, stored beside the clip and shown before it plays. Video only."
                   }
                 },
                 "required": [
@@ -9616,6 +9652,18 @@
                       }
                     ],
                     "description": "Threads one run may republish (default 25)."
+                  },
+                  "videoClipMb": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 500,
+                    "description": "The largest video clip an upload takes, in MB (default 7; ROADMAP row 190), at most videoClipMbCeiling."
+                  },
+                  "videoClipsMax": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000,
+                    "description": "How many video clips this blyg holds (default 100); 0 turns clip uploads off."
                   },
                   "agenticTitle": {
                     "type": "string",

@@ -11,7 +11,7 @@ marks are plain text.
 ## Before you start
 
 - **The draft must be a thread.** Fragments can't quote, so tangling can't
-  work in one. Press **⌘T** to switch a draft to a thread.
+  work in one. Press **⌃⌘T** to switch a draft to a thread.
 - **Up to 10 new posts per publish.**
 
 ## 1. Mark a passage: `![[+ … ]]`
@@ -104,7 +104,7 @@ These are caught before anything is sent, in the studio's own words:
 
 | Message | Fix |
 |---|---|
-| tangling makes a thread; switch this draft to a thread | Press ⌘T. |
+| tangling makes a thread; switch this draft to a thread | Press ⌃⌘T. |
 | a new-item span must start its own line | Move `![[+` to the start of a line. (For an idea mid-sentence, use `[[+ … ]]`.) |
 | write a space after ![[+ | `![[+ text]]`, not `![[+text]]`. |
 | a new-item span's closing ]] must end its line | Put nothing after the `]]` on that line. |

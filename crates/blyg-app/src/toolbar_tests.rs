@@ -217,7 +217,7 @@ fn screens_sheets_views_and_capture() {
     };
     assert!(
         rule("ViewStudio", &f).1,
-        "⌘E from the full editor is still it"
+        "⌃⌘E from the full editor is still it"
     );
     assert!(!rule("ViewWrite", &f).1);
 }
@@ -351,8 +351,11 @@ pub(crate) fn scroll_into_view(cx: &mut VisualTestContext, selector: &'static st
             return;
         }
         let sheet = cx.debug_bounds("settings-scroll").expect("settings sheet");
+        // At the page's left margin, over no chip: a chip under the pointer
+        // shows its hint, and the page under it moves.
+        let at = gpui_kit::point(sheet.left() + gpui_kit::px(4.), sheet.center().y);
         cx.simulate_event(gpui_kit::ScrollEvent {
-            position: sheet.center(),
+            position: at,
             delta: gpui_kit::ScrollDelta::Pixels(gpui_kit::point(
                 gpui_kit::px(0.),
                 gpui_kit::px(-120.),
@@ -435,7 +438,7 @@ fn disabled_reasons_in_the_window(cx: &mut TestAppContext) {
         button(&view, "AiGenerate", cx).reason.as_deref(),
         Some(NEED_AI)
     );
-    // The selected draft grows past 1000: Publish says ⌘T.
+    // The selected draft grows past 1000: Publish says ⌃⌘T.
     let id = LocalId("01J9QK3".into());
     fake.save(&id, &"word ".repeat(260)).unwrap();
     view.update_in(cx, |v, window, cx| v.refresh_from_backend(window, cx));
@@ -475,10 +478,12 @@ fn the_toolbar_stays_in_the_title_bar(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn settings_toggle_writes_show_buttons_and_reload_reads_it(cx: &mut TestAppContext) {
-    let (view, _fake, cx) = setup(cx, CONNECTED);
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
-    cx.run_until_parked();
-    // Let the sheet finish dropping in, so the chip is where it'll be
+    let (view, _fake, main) = setup(cx, CONNECTED);
+    main.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
+    main.run_until_parked();
+    // Settings is a window of its own (HIG 02:T10).
+    let cx = &mut crate::app::settings_window::test_cx(main);
+    // Let the page finish drawing, so the chip is where it'll be
     // clicked: step the animation until the chip stops moving. (A fixed
     // three steps was sometimes short, and always on Windows.)
     let mut last = None;
@@ -505,6 +510,7 @@ fn settings_toggle_writes_show_buttons_and_reload_reads_it(cx: &mut TestAppConte
     });
     assert!(text.contains("show-buttons = false"), "{text}");
     cx.simulate_keystrokes("escape");
+    let cx = main;
     cx.run_until_parked();
     assert!(cx.debug_bounds("toolbar").is_none());
 
@@ -580,11 +586,13 @@ fn settings_is_a_page_and_nothing_runs_past_its_edge(cx: &mut TestAppContext) {
         "{CONNECTED}font-size = {}\nfont-family-ui = menlo\n",
         crate::prefs::MAX_SIZE
     );
-    let (view, _fake, cx) = setup(cx, &config);
+    let (view, _fake, main) = setup(cx, &config);
+    main.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
+    main.run_until_parked();
+    assert!(view.read_with(main, |v, _| v.settings.is_some()));
+    // Settings is a window of its own (HIG 02:T10), here a small one.
+    let cx = &mut crate::app::settings_window::test_cx(main);
     cx.simulate_resize(gpui_kit::size(gpui_kit::px(800.), gpui_kit::px(600.)));
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
-    cx.run_until_parked();
-    assert!(view.read_with(cx, |v, _| v.sheet.is::<crate::app::SettingsSheet>()));
     // The blyg's changelog choices, as a studio 0.58 or later has them.
     view.update(cx, |v, cx| {
         v.reading.changelogs.settings = crate::app::reading::Load::Ready(Default::default());
@@ -596,7 +604,11 @@ fn settings_is_a_page_and_nothing_runs_past_its_edge(cx: &mut TestAppContext) {
     let page = settled_bounds(cx, "settings-page");
     assert_eq!(page.left(), gpui_kit::px(0.));
     assert_eq!(page.right(), win.width);
-    assert_eq!(page.top(), gpui_kit::px(TITLEBAR_H));
+    assert_eq!(
+        page.top(),
+        gpui_kit::px(0.),
+        "under the window's own title bar"
+    );
     assert_eq!(page.bottom(), win.height);
     let content = settled_bounds(cx, "settings-content");
     assert!(content.left() >= page.left() && content.right() <= page.right());
@@ -628,17 +640,15 @@ fn settings_is_a_page_and_nothing_runs_past_its_edge(cx: &mut TestAppContext) {
     let (l, r) = (content.left() - page.left(), page.right() - content.right());
     assert!((l - r).abs() <= gpui_kit::px(1.), "centred: {l:?} / {r:?}");
 
-    // esc closes it; ⌘, opens and closes it.
+    // esc closes it, and ⌘, opens it again.
     cx.simulate_keystrokes("escape");
-    cx.run_until_parked();
-    assert!(view.read_with(cx, |v, _| !v.sheet.is_open()));
-    assert!(cx.debug_bounds("settings-page").is_none());
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
-    cx.run_until_parked();
+    main.run_until_parked();
+    assert!(view.read_with(main, |v, _| v.settings.is_none()));
+    assert!(main.debug_bounds("settings-page").is_none());
+    main.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
+    main.run_until_parked();
+    let cx = &mut crate::app::settings_window::test_cx(main);
     assert!(cx.debug_bounds("settings-page").is_some());
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
-    cx.run_until_parked();
-    assert!(view.read_with(cx, |v, _| !v.sheet.is_open()));
 }
 
 /// --- ux 0.29 --- The toolbar's icons read on the title bar in every

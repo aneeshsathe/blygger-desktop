@@ -14,13 +14,17 @@ use crate::type_scale::UiScale;
 
 /// The command palette opened on "The next pane or field": the Tab rows are
 /// the first of the key table, and a command that moves the keys is nothing
-/// to run from a sheet that has them. It opens on Find…, as it did.
+/// to run from a sheet that has them. It opens on Search Posts… (Find… in
+/// Post until the menus took the HIG's order).
 #[test]
 fn the_palette_offers_no_tab_commands() {
     let rows =
         crate::app::command_palette::action_entries(&crate::keymap::table(), false, &|_| None);
     let first = rows.first().expect("a command");
-    assert_eq!((first.group, first.label.as_str()), ("Post", "Find…"));
+    assert_eq!(
+        (first.group, first.label.as_str()),
+        ("Edit", "Search Posts…")
+    );
     for action in ["FocusNext", "FocusPrevious"] {
         let id = format!("action:{action}");
         assert!(!rows.iter().any(|r| r.id == id), "{action} is listed");
@@ -86,8 +90,11 @@ fn settings_calls_a_theme_by_its_name(cx: &mut TestAppContext) {
     );
     let (fake, prefs) = init(CONNECTED, cx);
     let (view, cx) = window(fake.clone(), Some(fake), prefs, cx);
-    cx.simulate_resize(size(px(1600.), px(3000.)));
     demo(&view, "settings-full", cx);
+    // Settings' own window (HIG 02:T10), tall enough for the whole page.
+    let cx = &mut crate::app::settings_window::test_cx(cx);
+    cx.simulate_resize(size(px(1600.), px(3000.)));
+    crate::test_wait::settle_drawn(cx);
     let tree = crate::a11y_support_tests::ax_tree(cx);
     let radios = crate::a11y_support_tests::ax_with_role(&tree, "RadioButton");
     let names: Vec<String> = radios

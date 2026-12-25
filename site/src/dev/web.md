@@ -95,7 +95,7 @@ The Read side does what Studio's does (0.19.0):
 
 - **Sources.** On a desk, a pane left of the stream; on a phone,
   ☰ Sources in the row under the Read tab's search, with a "Showing …"
-  line under it (✕ shows everything again). The smart feeds (All unread, Today, Thumbed, All, Background) with
+  line under it (✕ shows everything again). The smart feeds (All unread, Today, More like this, All, Background) with
   their private counts, Mentions (posts that mention you, as the blyg's
   `GET /api/reading?mentions=true` lens says, else worked out from what is
   held), your hoppers and your subscriptions, each with a dot when there's
@@ -118,7 +118,7 @@ The Read side does what Studio's does (0.19.0):
   its `/h/{slug}/` page) or private, delete (its posts stay).
 - **Thumbs.** 👍 / 👎 under a post you read (`PUT`/`DELETE
   /api/signals/{sub}/{id}`), shown at once and taken back if the blyg
-  refuses; Thumbed lists the 👍 ones.
+  refuses; More like this lists the 👍 ones.
 - **Peek.** A post's address on a blyg you don't follow opens in a panel
   (`POST /api/peek/links`, then `GET /api/peek`), with "Subscribe to …". A
   post you hold opens in the reader instead. Links in posts you read that

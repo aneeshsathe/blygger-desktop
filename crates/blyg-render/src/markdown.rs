@@ -735,6 +735,18 @@ impl NodeValue for BlygImage {
     fn render(&self, node: &Node, fmt: &mut dyn Renderer) {
         let mut alt = String::new();
         inline_as_text(&node.children, &mut alt);
+        // A clip (studio 0.81): a player, not an image.
+        if crate::clip::is_video_url(&self.url) {
+            let attr = |name: &str| {
+                node.attrs
+                    .iter()
+                    .find(|(k, _)| *k == name)
+                    .map(|(_, v)| v.as_str())
+            };
+            let player = crate::clip::clip_player(&self.url, &alt, attr("width"), attr("height"));
+            fmt.text_raw(&player);
+            return;
+        }
         // markdown-it's own attributes first; `width`/`height` (set on the
         // image by `size_images`) follow, as `attrSet` appends them.
         let mut attrs = vec![("src", self.url.clone()), ("alt", alt)];
@@ -750,12 +762,17 @@ fn rewrite_images(node: &mut Node, stats: &mut MdStats) {
     for child in node.children.iter_mut() {
         rewrite_images(child, stats);
         if let Some(img) = child.cast::<Image>() {
+            let clip = crate::clip::is_video_url(&img.url);
             let value = BlygImage {
                 url: img.url.clone(),
                 title: img.title.clone(),
             };
             child.replace(value);
-            stats.images += 1;
+            if clip {
+                stats.videos += 1;
+            } else {
+                stats.images += 1;
+            }
         }
     }
 }

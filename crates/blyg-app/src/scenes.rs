@@ -108,7 +108,7 @@ scenes! {
         AiPalette = "ai-palette",
         AiShorten = "ai-shorten",
         AiSettings = "ai-settings",
-        // --- studio 0.71 --- ⌘G on the blyg: the checkpoint, what it read.
+        // --- studio 0.71 --- ⌃⌘G on the blyg: the checkpoint, what it read.
         AiCheckpoint = "ai-checkpoint",
         AiCheckpointDetails = "ai-checkpoint-details",
         AiTkRead = "ai-tk-read",

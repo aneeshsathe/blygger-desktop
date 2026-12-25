@@ -43,8 +43,9 @@ pub fn published_at(item: &Item) -> &str {
 /// its version (so never unread), at [`published_at`] in either order: its
 /// `updated` and `observed_at` both say it, and so does `created` for a
 /// first version (the pace-layered order enters a post at its first
-/// version; a later one's first publish isn't held here, so it enters no
-/// later than its draft was made, and climbs at its latest).
+/// version; for a later one, `created` is the blyg's: from studio 0.82.3
+/// its first publish, before that when its draft was made, so it enters no
+/// later than its first publish, and climbs at its latest).
 pub fn row(item: &Item, origin: &str) -> Option<ReadingItem> {
     if item.status != Status::Public || item.version == 0 {
         return None;

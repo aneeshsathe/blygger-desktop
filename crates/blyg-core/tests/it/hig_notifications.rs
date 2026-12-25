@@ -26,26 +26,21 @@
 //! per response, the shape the API invites, breaks the laws: [`Naive`] is
 //! that call, and `the_ungated_gpui_call_breaks_the_laws` catches it.
 //!
-//! **What is enforced today, and what isn't.** Burrow has no notification
-//! code yet (04:T5), so there is no real policy to hold:
+//! **What is enforced.** [`laws`] holds two policies:
 //!
-//! - [`laws`] and `the_reference_policy_keeps_every_law` (proptest) run on
-//!   [`Reference`], a model in this file. That proves the laws can all
-//!   hold at once and that the harness bites; it says nothing about
-//!   Burrow's code until 04:T5 wires `notify::decide` in.
-//! - **04:T5's first commit** adds, here, a `Policy` that calls
-//!   `blyg_core::notify::decide(` and drives it through the same proptest
-//!   and liveness test. It fails to compile until `notify::decide` exists,
-//!   which is its red. It isn't committed now: a test that can't compile
-//!   would fail every CI run until then.
+//! - [`Reference`], a model in this file: it proves the laws can all hold
+//!   at once and that the harness bites (`the_reference_policy_keeps_every_law`);
+//! - [`Real`], Burrow's own `blyg_core::notify::decide` (04:T5), through
+//!   the same proptest (`the_real_policy_keeps_every_law`) and the
+//!   liveness test (`the_real_policy_notifies_behind_and_only_then`).
 //! - The scan, active today: product code reaches the OS's notifications
 //!   (`show_system_notification`, `dismiss_system_notification`,
 //!   `on_system_notification_response`, a Dock badge's `setBadgeLabel`)
 //!   only from a reviewed sink file (`sink` lines of
 //!   `tests/fixtures/hig-notifications-baseline.txt`) that calls
 //!   `notify::decide(`; and once `blyg-core/src/notify.rs` exists, this
-//!   file must call `blyg_core::notify::decide(` in code. There are no
-//!   such calls today, so the scan finds nothing.
+//!   file must call `blyg_core::notify::decide(` in code (it does, in
+//!   [`Real`]). blyg-app's one sink, `notify_sink.rs`, is listed.
 //!
 //! Not covered: the wording, the permission prompt's timing (at the
 //! Settings toggle, per the Decisions), what a click opens (O2's routes),
@@ -265,6 +260,53 @@ impl Policy for Reference {
     }
 }
 
+/// 04:T5's policy, `blyg_core::notify::decide`, held to the same laws: the
+/// oracle's events become the policy's, and its effects the oracle's. An
+/// edition's post (no item) comes back as item 255, which no step here is
+/// a response to, so the laws would catch one posted in a response's step.
+struct Real(blyg_core::notify::State);
+
+impl Real {
+    fn new() -> Self {
+        Real(blyg_core::notify::State::new())
+    }
+}
+
+impl Policy for Real {
+    fn decide(&mut self, e: &Event) -> Vec<Effect> {
+        use blyg_core::notify as n;
+        let e = match e {
+            Event::Response { item, of } => n::Event::Response {
+                item: item.to_string(),
+                of: match of {
+                    Of::Published => n::Of::Published,
+                    Of::Draft => n::Of::Draft,
+                    Of::Private => n::Of::Private,
+                },
+                title: format!("post {item}"),
+                who: "someone".into(),
+            },
+            Event::Read(item) => n::Event::Read(item.to_string()),
+            Event::Active(a) => n::Event::Active(*a),
+            Event::OptIn(o) => n::Event::OptIn(*o),
+        };
+        blyg_core::notify::decide(&mut self.0, &e)
+            .into_iter()
+            .map(|fx| match fx {
+                n::Effect::Post { tag, target, .. } => Effect::Post {
+                    tag,
+                    item: match target {
+                        n::Target::Item(i) => i.parse().unwrap_or(Item::MAX),
+                        n::Target::Reading => Item::MAX,
+                    },
+                },
+                n::Effect::Dismiss { tag } => Effect::Dismiss { tag },
+                n::Effect::Badge(b) => Effect::Badge(b),
+            })
+            .collect()
+    }
+}
+
 fn event() -> impl Strategy<Value = Event> {
     let of = prop_oneof![Just(Of::Published), Just(Of::Draft), Just(Of::Private)];
     prop_oneof![
@@ -280,6 +322,41 @@ proptest! {
     fn the_reference_policy_keeps_every_law(history in prop::collection::vec(event(), 0..40)) {
         let r = laws(&mut Reference::new(), &history);
         prop_assert!(r.is_ok(), "{}", r.unwrap_err());
+    }
+}
+
+proptest! {
+    /// 04:T5: Burrow's own policy keeps every law, over any history.
+    #[test]
+    fn the_real_policy_keeps_every_law(history in prop::collection::vec(event(), 0..40)) {
+        let r = laws(&mut Real::new(), &history);
+        prop_assert!(r.is_ok(), "{}", r.unwrap_err());
+    }
+}
+
+/// Liveness for the real policy: behind and opted in, a response to a
+/// published post notifies, once; in front, opted out or a draft, nothing.
+#[test]
+fn the_real_policy_notifies_behind_and_only_then() {
+    let behind = behind_then(&[response(1, Of::Published), response(1, Of::Published)]);
+    assert_eq!(laws(&mut Real::new(), &behind), Ok(()));
+    let mut real = Real::new();
+    for e in &BEHIND {
+        real.decide(e);
+    }
+    let fx = real.decide(&response(1, Of::Published));
+    assert!(
+        matches!(&fx[..], [Effect::Post { item: 1, .. }, Effect::Badge(1)]),
+        "{fx:?}"
+    );
+    for h in [
+        vec![response(4, Of::Published)],
+        vec![Event::Active(false), response(4, Of::Published)],
+        behind_then(&[response(4, Of::Draft)]),
+    ] {
+        let mut real = Real::new();
+        let posts: usize = h.iter().map(|e| real.decide(e).len()).sum();
+        assert_eq!(posts, 0, "{h:?}");
     }
 }
 

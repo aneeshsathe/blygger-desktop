@@ -16,7 +16,7 @@
 //!   default width back. Widths are clamped to a [`Span`] and to a share of
 //!   the window, and kept in `state.json` with whether each is open.
 //!
-//! And the **editor | preview divider** (⌘E's preview beside the editor):
+//! And the **editor | preview divider** (⌃⌘E's preview beside the editor):
 //! it drags too, a double-click centres it, and its place is kept in
 //! `state.json` (`preview_left`), as split view's divider is
 //! (`split_left`).

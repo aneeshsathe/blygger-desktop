@@ -88,6 +88,7 @@ impl MainView {
         let p = self.palette.on_side();
         let lsize = self.prefs.list_size();
         let count = self.list.results().len();
+        super::restore::hold_scroll(&self.list_scroll, count, super::restore::List::Posts, cx);
         // --- themes --- the sidebar's ground, then the rows, then the mist.
         let base = div()
             .debug_selector(|| "posts-pane".into())
@@ -342,7 +343,7 @@ impl MainView {
                                 cx.new(|_| {
                                     reading::Tip(
                                         crate::keymap::hint(
-                                            "Saved · ⌘B opens Saved · ⌥⌘B removes it",
+                                            "Saved · ⌃⌘B opens Saved · ⌥⌘B removes it",
                                         )
                                         .into(),
                                     )

@@ -26,6 +26,11 @@ pub struct Release {
 }
 
 pub const RELEASES: &[Release] = &[
+    // --- 0.36.0 --- find in the post, the moved keys, undo, Settings' window.
+    Release {
+        version: "0.36.0",
+        first_step: Some("find-bar"),
+    },
     // --- 0.35.0 --- the interface's own text size.
     Release {
         version: "0.35.0",

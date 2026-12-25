@@ -516,6 +516,11 @@ impl Config {
         self.get("show-buttons") != Some("false")
     }
 
+    // --- notifications --- (off unless the file says `true`)
+    pub fn notifications(&self) -> bool {
+        self.get("notifications") == Some("true")
+    }
+
     // --- spellcheck ---
     pub fn spellcheck(&self) -> bool {
         self.get("spellcheck") != Some("false")

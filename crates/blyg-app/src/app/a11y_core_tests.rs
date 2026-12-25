@@ -168,12 +168,10 @@ fn the_palette_is_a_dialog_with_a_named_field_and_a_list(cx: &mut TestAppContext
 fn the_settings_page_is_a_dialog_of_named_checkboxes(cx: &mut TestAppContext) {
     let (_view, cx) = ax_main_window(cx);
     ax_run(cx, "OpenSettings");
-    let t = ax_tree(cx);
-    let dialogs = ax_with_role(&t, "Dialog");
-    assert!(
-        dialogs.iter().any(|(_, d)| d["label"] == "Settings"),
-        "{dialogs:?}"
-    );
+    // A window of its own (HIG 02:T10): its page is a group named Settings,
+    // not a dialog over another window.
+    let t = ax_tree(&mut crate::app::settings_window::test_cx(cx));
+    assert_eq!(ax(&t, "settings.page")["label"], "Settings");
     let boxes: Vec<_> = ax_with_role(&t, "CheckBox")
         .into_iter()
         .chain(ax_with_role(&t, "Switch"))
@@ -417,7 +415,7 @@ fn the_connect_dialog_has_pressable_named_buttons(cx: &mut TestAppContext) {
 fn settings_choices_of_one_are_radio_groups(cx: &mut TestAppContext) {
     let (_view, cx) = ax_main_window(cx);
     ax_run(cx, "OpenSettings");
-    let t = ax_tree(cx);
+    let t = ax_tree(&mut crate::app::settings_window::test_cx(cx));
     for group in [
         "settings.writing-font",
         "settings.ui-font",

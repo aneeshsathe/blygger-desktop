@@ -114,6 +114,8 @@ fn settings_offers_the_choice_once_the_blyg_has_it(cx: &mut TestAppContext) {
             v.reading.count_read.setting == Some(MarkRead::Seen)
         })
     });
+    // Settings is a window of its own (HIG 02:T10).
+    let cx = &mut crate::app::settings_window::test_cx(cx);
     settle(cx);
     for m in MarkRead::ALL {
         let id = format!("count-read-{}", m.as_str());
@@ -132,6 +134,7 @@ fn a_blyg_without_the_setting_shows_no_choice(cx: &mut TestAppContext) {
     let (view, _fake, cx) = setup(fake().without_reader_mark_read(), cx);
     cx.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
     settle(cx);
+    let cx = &mut crate::app::settings_window::test_cx(cx);
     assert!(
         cx.debug_bounds("reader-order-newest").is_some(),
         "Settings is up"
@@ -696,13 +699,16 @@ fn the_front_window_asks_at_most_once_a_minute(cx: &mut TestAppContext) {
 
 // --- studio 0.71 user testing ---
 
-/// Settings, open, with the blyg's choice read.
-fn settings(view: &Entity<MainView>, cx: &mut VisualTestContext) {
+/// Settings, open, with the blyg's choice read: its window's context
+/// (HIG 02:T10).
+fn settings(view: &Entity<MainView>, cx: &mut VisualTestContext) -> VisualTestContext {
     cx.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
     until(cx, "Settings to read the blyg's choice", |cx| {
         view.read_with(cx, |v, _| v.reading.count_read.setting.is_some())
     });
-    settle(cx);
+    let mut scx = crate::app::settings_window::test_cx(cx);
+    settle(&mut scx);
+    scx
 }
 
 /// Finding 4: ⇥ never reached "Count an entry as read". It's a stop after
@@ -710,13 +716,16 @@ fn settings(view: &Entity<MainView>, cx: &mut VisualTestContext) {
 #[gpui_kit::test]
 fn tab_reaches_read_marks_and_space_or_enter_saves(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(fake(), cx);
-    settings(&view, cx);
+    let cx = &mut settings(&view, cx);
     assert_eq!(fake.reader_mark_read(), Some(MarkRead::Seen));
-    // WRITING and INTERFACE FONT, then SIZE, THEME, READ MARKS.
-    for _ in 0..6 {
+    // ⇥ walks the page's controls in the order drawn, READ MARKS among them.
+    for _ in 0..200 {
         cx.simulate_keystrokes("tab");
+        settle(cx);
+        if cx.debug_bounds("count-read-focused").is_some() {
+            break;
+        }
     }
-    settle(cx);
     assert!(
         cx.debug_bounds("count-read-focused").is_some(),
         "a focus ring on the choice"
@@ -739,21 +748,20 @@ fn tab_reaches_read_marks_and_space_or_enter_saves(cx: &mut TestAppContext) {
     until(cx, "⏎ to save “only when I mark it”", move |_| {
         f.reader_mark_read() == Some(MarkRead::Never)
     });
-    // ⇧⇥ goes back to THEME.
+    // ⇧⇥ goes back to the control drawn before it, and ⇥ returns.
     cx.simulate_keystrokes("shift-tab");
-    view.read_with(cx, |v, _| {
-        assert_eq!(
-            v.preview.cursor.as_ref().map(|c| c.0),
-            Some(crate::app::pref_preview::Row::Theme)
-        )
-    });
+    settle(cx);
+    assert!(cx.debug_bounds("count-read-focused").is_none());
+    cx.simulate_keystrokes("tab");
+    settle(cx);
+    assert!(cx.debug_bounds("count-read-focused").is_some());
 }
 
 /// Finding 4: its own row, and what every choice means beside it.
 #[gpui_kit::test]
 fn read_marks_is_its_own_row_and_says_what_each_choice_means(cx: &mut TestAppContext) {
     let (view, _fake, cx) = setup(fake(), cx);
-    settings(&view, cx);
+    let cx = &mut settings(&view, cx);
     assert!(cx.debug_bounds("settings-row-READ MARKS").is_some());
     for m in MarkRead::ALL {
         let id = format!("count-read-hint-{}", m.as_str());

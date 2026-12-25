@@ -518,7 +518,7 @@ fn brackets_step_versions_and_the_pane_hides(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_subscriptions_screen_chooses_a_folder(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(cx);
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-shift-s"));
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-shift-cmd-s"));
     settle(cx);
     assert_eq!(
         view.read_with(cx, |v, _| v.reading.view),
@@ -806,4 +806,23 @@ fn the_list_header_asks_for_saveds_state_only_on_saved(cx: &mut TestAppContext) 
         before + 1,
         "Saved's header should ask once, and once only"
     );
+}
+
+/// The liked feeds are named as the studio names the signal since 0.81
+/// ("More like this", "Less like this"; `blyg_core::upkeep::signal_label`),
+/// and their empty states say it in words, not with 👍 or 👎 alone.
+#[test]
+fn the_liked_feeds_are_more_and_less_like_this() {
+    use super::sources_vm::empty_label;
+    assert_eq!(Smart::Thumbed.label(), blyg_core::upkeep::signal_label(1));
+    assert_eq!(Smart::Disliked.label(), blyg_core::upkeep::signal_label(-1));
+    for (s, words) in [
+        (Smart::Thumbed, "more like this"),
+        (Smart::Disliked, "less like this"),
+    ] {
+        let e = empty_label(&Source::Smart(s)).to_string();
+        assert!(e.to_lowercase().contains(words), "{s:?}: {e}");
+        assert!(!e.contains('👍') && !e.contains('👎'), "{s:?}: {e}");
+        assert!(!e.to_lowercase().contains("thumb"), "{s:?}: {e}");
+    }
 }

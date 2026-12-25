@@ -24,6 +24,7 @@ pub mod grammar;
 pub mod helpers; // --- helpers --- catch-up summary (studio 0.69)
 pub mod hopper_order;
 pub mod ids; // SubId, RemoteId: a reading post's two ids, typed apart
+pub mod impyrt; // --- impyrt sources --- generated text names its sources (studio 0.83)
 pub mod in_response_to; // --- in response to --- a stub's target in Reading (studio 0.79)
 pub mod lineage; // --- lineage counts ---
 pub mod live;
@@ -32,6 +33,7 @@ pub mod mark_read; // --- studio 0.71 --- readerMarkRead (contract 6.3.0)
 pub mod maths_text; // a formula as the text a reader would say (ux 0.28/0.29)
 pub mod model;
 pub mod nearby; // --- nearby ---
+pub mod notify; // --- notifications --- what to tell the system (HIG 04:T5)
 pub mod opml; // --- OPML import/export ---
 pub mod order; // the one list order (reading rows, your posts)
 pub mod origin; // --- unicode --- §12.2 origin spelling (decision #103)
@@ -61,6 +63,7 @@ pub mod trash; // --- trash --- the unsubscribe trash (studio 0.78, contract 7.5
 mod trash_tests;
 pub mod upkeep; // --- upkeep --- stale quotes, signals
 mod util;
+pub mod video_clips; // --- video clips --- (studio 0.81-0.82, contracts 7.8.0-7.9.0)
 pub mod wait; // the one sleep (crates' clippy.toml)
 
 pub use backend::{

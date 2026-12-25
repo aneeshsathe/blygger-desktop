@@ -31,7 +31,7 @@ impl MainView {
                 self.shake_gen += 1;
                 self.show_toast(
                     crate::keymap::hint(
-                        "Too long to publish as a fragment. Press ⌘T to make it a thread.",
+                        "Too long to publish as a fragment. Press ⌃⌘T to make it a thread.",
                     ),
                     None,
                     cx,
@@ -205,7 +205,7 @@ impl MainView {
                         v.delight_published(&id, cx); // --- delight ---
                         // --- private items --- a private publish has no
                         // public version or page: say which p-number it
-                        // became, with no link, ⌘O or cross-post.
+                        // became, with no link, ⌃⌘O or cross-post.
                         'toast: {
                             if let Some(p) = out.private_version {
                                 let head = match &note_opt {
@@ -233,7 +233,7 @@ impl MainView {
                                 String::new()
                             };
                             let sub = crate::keymap::hint_owned(format!(
-                                "{} · ⌘O opens it{cross}",
+                                "{} · ⌃⌘O opens it{cross}",
                                 vm::short_permalink(&out.permalink)
                             ));
                             let head = match out.parts.len() {

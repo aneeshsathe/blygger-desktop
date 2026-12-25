@@ -912,6 +912,11 @@ impl MainView {
             == super::sources_vm::Source::Smart(super::sources_vm::Smart::Agentic);
         let held = self.reading.rows.len();
         let count = if agentic { 0 } else { self.reading.shown.len() };
+        let (rows, list) = (
+            &self.reading.list_scroll,
+            crate::app::restore::List::Reading,
+        );
+        crate::app::restore::hold_scroll(rows, count, list, cx);
         // --- reader folders --- a source with nothing in it (no search).
         let empty_source = !agentic
             && held > 0
@@ -938,7 +943,7 @@ impl MainView {
             })
             .when(held == 0 && !agentic, |d| {
                 d.child(self.empty_note(crate::keymap::hint(
-                    "Nothing to read yet. Subscribe to a blyg or a feed (⇧⌘S).",
+                    "Nothing to read yet. Subscribe to a blyg or a feed (⌃⇧⌘S).",
                 )))
             })
             .when(empty_source, |d| {
@@ -1089,7 +1094,8 @@ impl MainView {
         );
         let when = vm::when_label(r, self.now);
         // --- read/unread --- picked rows (⌘-click, ⇧-click, ⌘A).
-        let picked = self.reading.picked.contains(&key);
+        // --- undo --- rows an undo just restored wear the same tint.
+        let picked = self.reading.picked.contains(&key) || self.undo_marks_row(&key);
         let large = self.prefs.ui_scale.is_large();
         // --- background --- why it's in Background, and "+N parts"; ---
         // lineage --- which kinds of relation, and how many.
@@ -1728,8 +1734,10 @@ impl MainView {
     fn render_thumbs(&self, thumb: Option<i8>, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette.on_page();
         let t = |id: &'static str, glyph: &'static str, on: bool, up: bool| {
-            let name = if up { "Thumbs up" } else { "Thumbs down" };
+            // Studio 0.81's words: a private reading signal, not a like.
+            let name = blyg_core::upkeep::signal_label(if up { 1 } else { -1 });
             crate::a11y::toggle(id, name, on)
+                .tooltip(move |_, cx| cx.new(|_| super::Tip(name.into())).into())
                 .px(px(6.))
                 .py(px(1.))
                 .rounded_full()

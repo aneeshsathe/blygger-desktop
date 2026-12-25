@@ -11,11 +11,20 @@
 //! - Any other element is unwrapped: its text and listed children stay.
 //!
 //! - A `math` element is redrawn from its TeX annotation (`math.rs`).
+//! - A `video` element is redrawn from what was checked (studio 0.81,
+//!   ROADMAP row 190): `src` (its own, else its first `source` with a usable
+//!   one: https or relative, never http), an https `poster`, integer
+//!   `width` and `height`, and always `controls preload="metadata"
+//!   playsinline`. No usable `src` unwraps it; `source` and `track` go;
+//!   its children are sanitized as usual, keeping the fallback link.
 //!
 //! One addition: `data-line`, the desktop preview's own source-line
 //! attribute, is kept (the Worker's preview has none).
 
-use lol_html::html_content::ContentType;
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use lol_html::html_content::{ContentType, Element, EndTag};
 use lol_html::{RewriteStrSettings, element, rewrite_str};
 
 const TAGS: &[&str] = &[
@@ -116,6 +125,9 @@ const DROP: &[&str] = &[
     "link",
     "meta",
     "form",
+    // A video's sources are read before it is redrawn (studio 0.81).
+    "source",
+    "track",
 ];
 
 const ATTRIBUTES: &[&str] = &[
@@ -151,9 +163,140 @@ fn integer_start(value: &str) -> bool {
     (1..=9).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_digit())
 }
 
+/// `videoUrl`: a video's address is https, or relative like an image's (it
+/// resolves against the reader's own origin); never http. The raw value is
+/// what is kept.
+fn video_url(raw: Option<&str>) -> Option<String> {
+    let raw = raw?;
+    if crate::util::js_trim(raw).is_empty() {
+        return None;
+    }
+    let decoded = html_escape::decode_html_entities(raw);
+    let base = url::Url::parse("https://import.invalid/").ok()?;
+    let u = base.join(&decoded).ok()?;
+    (u.scheme() == "https").then(|| raw.to_string())
+}
+
+/// The videos of one document between the passes: the marker attribute
+/// (named with a nonce no input can know) and each video's first usable
+/// `source`.
+struct Videos {
+    marker: String,
+    sources: Vec<Option<String>>,
+}
+
+/// `collectVideoSources`: the first pass. A `source` comes after the tag
+/// it would fill, so each video is marked with its index and its first
+/// `source` with a usable `src` is read. `None` (and the input back) when
+/// the document holds no `video`, or the rewriter gave up.
+fn collect_videos(html: &str) -> (std::borrow::Cow<'_, str>, Option<Videos>) {
+    if !html
+        .as_bytes()
+        .windows(6)
+        .any(|w| w.eq_ignore_ascii_case(b"<video"))
+    {
+        return (html.into(), None);
+    }
+    let marker = format!("data-v{}", crate::math::nonce());
+    #[derive(Default)]
+    struct State {
+        sources: Vec<Option<String>>,
+        open: Vec<usize>,
+    }
+    let state = Rc::new(RefCell::new(State::default()));
+    let (s1, s2) = (state.clone(), state.clone());
+    let mark = marker.clone();
+    let settings = RewriteStrSettings::new()
+        .with_enable_esi_tags(false)
+        .append_element_content_handler(element!("video", move |el| {
+            let mut st = s1.borrow_mut();
+            let index = st.sources.len();
+            st.sources.push(None);
+            el.set_attribute(&mark, &index.to_string())?;
+            // `<video/>` has no children and no end tag to wait for.
+            if let Some(handlers) = el.end_tag_handlers() {
+                let s = s1.clone();
+                let pop: lol_html::EndTagHandler<'static> = Box::new(move |_: &mut EndTag<'_>| {
+                    s.borrow_mut().open.pop();
+                    Ok(())
+                });
+                handlers.push(pop);
+                st.open.push(index);
+            }
+            Ok(())
+        }))
+        .append_element_content_handler(element!("source", move |el| {
+            let mut st = s2.borrow_mut();
+            let Some(&index) = st.open.last() else {
+                return Ok(());
+            };
+            if st.sources[index].is_none() {
+                st.sources[index] = video_url(el.get_attribute("src").as_deref());
+            }
+            Ok(())
+        }));
+    let marked = rewrite_str(html, settings);
+    let sources = std::mem::take(&mut state.borrow_mut().sources);
+    match marked {
+        Ok(marked) => (marked.into(), Some(Videos { marker, sources })),
+        Err(_) => (html.into(), None),
+    }
+}
+
+/// `redrawVideo`: every attribute goes, and the element gets back only what
+/// was checked; with no usable `src` it is unwrapped.
+fn redraw_video(el: &mut Element<'_, '_>, videos: Option<&Videos>) -> lol_html::HandlerResult {
+    let from_source = videos.and_then(|v| {
+        let index = el.get_attribute(&v.marker)?;
+        if index.is_empty() || !index.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        v.sources.get(index.parse::<usize>().ok()?)?.clone()
+    });
+    let Some(src) = video_url(el.get_attribute("src").as_deref()).or(from_source) else {
+        el.remove_and_keep_content();
+        return Ok(());
+    };
+    let mut kept = vec![("src".to_string(), src)];
+    if let Some(poster) = el.get_attribute("poster") {
+        let https = html_escape::decode_html_entities(&poster);
+        let https = crate::util::js_trim(&https);
+        if video_url(Some(&poster)).is_some()
+            && https
+                .get(..6)
+                .is_some_and(|p| p.eq_ignore_ascii_case("https:"))
+        {
+            kept.push(("poster".into(), poster));
+        }
+    }
+    for name in ["width", "height"] {
+        if let Some(value) = el.get_attribute(name) {
+            let value = crate::util::js_trim(&value);
+            if (1..=5).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_digit()) {
+                kept.push((name.into(), value.to_string()));
+            }
+        }
+    }
+    let names: Vec<String> = el.attributes().iter().map(|a| a.name()).collect();
+    for name in names {
+        el.remove_attribute(&name);
+    }
+    for (name, value) in kept {
+        el.set_attribute(&name, &value)?;
+    }
+    el.set_attribute("controls", "")?;
+    el.set_attribute("preload", "metadata")?;
+    el.set_attribute("playsinline", "")?;
+    Ok(())
+}
+
 /// `sanitizeHtml`. A `math` element is never kept: each top-level formula
 /// is redrawn from its TeX annotation, or dropped without one (`math.rs`).
-pub(crate) fn sanitize_html(html: &str) -> String {
+/// Nor is a `video`: it is redrawn from what was checked ([`redraw_video`]).
+pub(crate) fn sanitize_html(input: &str) -> String {
+    let (html, videos) = collect_videos(input);
+    let html = &*html;
+    let videos = videos.as_ref();
     let (marked, formulas) = crate::math::Formulas::collect(html);
     let math = formulas.as_ref();
     // workerd treats `<esi:include>` as an ordinary tag (no compat flag).
@@ -161,6 +304,9 @@ pub(crate) fn sanitize_html(html: &str) -> String {
         .with_enable_esi_tags(false)
         .append_element_content_handler(element!("*", |el| {
             let tag = el.tag_name();
+            if tag == "video" {
+                return redraw_video(el, videos);
+            }
             if tag == "math" {
                 match crate::math::Formulas::token_for(math, el) {
                     Some(token) => el.replace(&token, ContentType::Text),
@@ -209,9 +355,13 @@ pub(crate) fn sanitize_html(html: &str) -> String {
             Some(f) => f.fill(&out, false),
             None => out,
         },
-        Err(_) => crate::util::escape_html(html),
+        Err(_) => crate::util::escape_html(input),
     }
 }
+
+#[cfg(test)]
+#[path = "sanitize_tests.rs"]
+mod sanitize_tests;
 
 #[cfg(test)]
 mod tests {

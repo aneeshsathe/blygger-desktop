@@ -4,7 +4,6 @@
 #
 #   <finding id> | <why it is still open>
 #
-# The URL scheme (04:T3 for macOS, 04:T3w for Windows) isn't built yet.
-undeclared url-scheme blygger | 04:T3 adds CFBundleURLTypes with the blygger scheme to packaging/Info.plist.in
-unhandled url-scheme blygger | 04:T3 adds the one on_open_urls handler, routing through deeplink::parse (O2)
-windows-unregistered url-scheme blygger | 04:T3w registers the scheme on Windows and forwards the URL to the running instance; Windows may follow macOS (the HIG plan's Decisions)
+# The URL scheme is declared and handled on macOS (04:T3); Windows (04:T3w)
+# isn't built yet.
+windows-unregistered url-scheme blygger | 04:T3w registers the scheme on Windows and forwards the URL to the running instance. Registering alone would start a second Burrow on the same database for every link: Windows has no single-instance hand-off yet (a named pipe or WM_COPYDATA to the running one), and none can be checked from macOS. The command line already routes a link it carries (deeplink::in_args); Windows may follow macOS (the HIG plan's Decisions)

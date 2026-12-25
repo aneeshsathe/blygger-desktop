@@ -61,7 +61,7 @@ pub enum Key {
     Mention,
     /// The spelling menu is open (a right-click on an underlined word).
     SpellMenu,
-    /// The lineage sheet is open (⌘J or a click on the glyph).
+    /// The lineage sheet is open (⌃⌘J or a click on the glyph).
     Lineage,
     /// Its ring of actions is open (Space on the centre).
     LineageRing,
@@ -81,7 +81,7 @@ pub enum Key {
     NotesVault,
     /// The browser pane was folded while a macro runs.
     MacroFolded,
-    /// Import OPML… (the Subscriptions screen's chip, or Blyg › Import
+    /// Import OPML… (the Subscriptions screen's chip, or File › Import
     /// Subscriptions from OPML…).
     OpmlImport,
     /// The link or quote picker is open (typed `[[` or `![[`, or ⌘K).
@@ -107,7 +107,7 @@ pub enum Key {
     /// A post was put on the shelf or taken off (⌥⌘B).
     Shelf,
     // --- lineage ---
-    /// On Posts, the lineage line's lists opened, or ⌘J opened the sheet.
+    /// On Posts, the lineage line's lists opened, or ⌃⌘J opened the sheet.
     LineageStrip,
     /// The lineage sheet zoomed out to the neighbourhood map (`−`).
     LineageMap,
@@ -117,7 +117,7 @@ pub enum Key {
     // --- flow ---
     /// The command palette opened (⌃⌘P, View › Command Palette…).
     Palette,
-    /// Focus mode turned on (⌥⌘F, View › Focus).
+    /// Focus mode turned on (⇧⌘F, View › Focus).
     Focus,
     /// Serendipity's card is showing in ⌘N's empty editor.
     Serendipity,
@@ -129,7 +129,7 @@ pub enum Key {
     SiteSheet,
     /// Blyg › Contacts… is open.
     ContactsSheet,
-    /// Blyg › Stale Refs… is open.
+    /// Blyg › Upkeep › Stale Refs… is open.
     StaleQuotes,
     /// Blyg › Client Access… is open.
     ClientAccess,
@@ -165,7 +165,7 @@ pub enum Key {
     /// --- studio 0.71 --- A Stream card's date was clicked: its post is
     /// open in the side pane.
     StreamDate,
-    /// --- studio 0.71 --- ⌘G on the blyg stopped at the checkpoint: its
+    /// --- studio 0.71 --- ⌃⌘G on the blyg stopped at the checkpoint: its
     /// sheet is up.
     TkCheckpoint,
     /// The Discover sheet opened.
@@ -185,10 +185,10 @@ pub enum Key {
     /// The tangle confirm step is showing ("This will publish N new items
     /// and this thread"): ⌘⏎, then ⏎ on the publish sheet.
     Tangle,
-    /// Edit › Format › Formula (⌃⌘M) ran.
+    /// Format › Formula (⌃⌘M) ran.
     Formula,
     // --- 0.33.0 ---
-    /// Edit › Format › Formatting Buttons (or *Aa*) showed or hid the row.
+    /// Format › Formatting Buttons (or *Aa*) showed or hid the row.
     FormatRow,
     /// The sample burst thread's "+N parts" are listed: unfolded under
     /// its stream card (`p` or a click), or a part of it is open.
@@ -197,6 +197,13 @@ pub enum Key {
     // --- 0.35.0 ---
     /// Settings is open (⌘,).
     Settings,
+    // --- 0.36.0 ---
+    /// Edit › Find › Find… (⌘F): the find bar over the post.
+    Find,
+    /// Format › Bold (⌘B, where it moved to).
+    Bold,
+    /// Edit › Undo (⌘Z) took a command back.
+    Undo,
     /// The sample conflict was answered: its post is no longer in conflict
     /// (1, 2 or 3 on the sheet).
     ConflictAnswered,
@@ -235,8 +242,6 @@ pub enum Region {
     Compose,
     /// The whole window (no ring).
     Whole,
-    /// --- 0.26.0 --- Settings' Quiet writing row (Settings open).
-    QuietSetting,
     /// --- 0.26.0 --- The ⋯ More chip under the open post (where the
     /// reading pane drew it).
     MoreChip,
@@ -264,7 +269,7 @@ pub enum Setup {
     /// The draft with a TK scope appended, caret inside it.
     Tk(&'static str),
     /// --- studio 0.71 --- The draft with a gap naming a link the tour's
-    /// blyg can't read and one it can, caret inside, in ⌘2; ⌘G goes to the
+    /// blyg can't read and one it can, caret inside, in ⌘2; ⌃⌘G goes to the
     /// blyg for this step only (the canned AI everywhere else).
     TkOnBlyg,
     /// A thread draft whose generated text echoed a quote its instruction
@@ -300,7 +305,7 @@ pub enum Setup {
     /// Reading, in the Stream, the post with text marked as generated
     /// selected, the side pane closed.
     StreamGenerated,
-    /// Reading, in the Stream, the quoting post's lineage open (⌘J).
+    /// Reading, in the Stream, the quoting post's lineage open (⌃⌘J).
     Lineage,
     /// Reading, in the Stream, the last post of the sample four-post quote
     /// chain selected, the side pane closed.
@@ -333,7 +338,7 @@ pub enum Setup {
     /// A sample consent sheet for markdown-notes (answering it writes
     /// nothing).
     Consent,
-    /// The Subscriptions screen (⇧⌘S).
+    /// The Subscriptions screen (⌃⇧⌘S).
     Subscriptions,
     /// --- 0.33.0 --- The Subscriptions screen with a sample source in the
     /// unsubscribe trash at its end.
@@ -382,7 +387,7 @@ pub struct Step {
     pub caption: Text,
     /// Any of these moves on. Empty: only Next does.
     pub keys: &'static [Key],
-    /// How the key is shown on the card, e.g. "⌘T".
+    /// How the key is shown on the card, e.g. "⌃⌘T".
     pub key_label: Text,
     pub region: Region,
     /// The matching toolbar button's label, pointed at when buttons are on.
@@ -507,10 +512,10 @@ pub const STEPS: &[Step] = &[
         title: ui_text("Fragments and threads"),
         caption: ui_text(
             "A fragment is short: 1000 characters at most, counted down here. A thread \
-                  has no limit and can quote other posts. ⌘T switches between them.",
+                  has no limit and can quote other posts. ⌃⌘T switches between them.",
         ),
         keys: &[Key::ToggleKind],
-        key_label: ui_text("⌘T"),
+        key_label: ui_text("⌃⌘T"),
         region: Region::Counter,
         button: None,
         setup: Setup::EnsureOpen,
@@ -630,12 +635,12 @@ pub const STEPS: &[Step] = &[
         since: "0.1.0",
         title: ui_text("Fill a gap with AI"),
         caption: ui_text(
-            "Write [TK]an instruction[/TK] and press ⌘G with the caret inside: the gap is \
+            "Write [TK]an instruction[/TK] and press ⌃⌘G with the caret inside: the gap is \
                   filled, tinted as generated, and disclosed when published. (A canned demo: \
                   no AI is called.)",
         ),
         keys: &[Key::AiGenerate],
-        key_label: ui_text("⌘G"),
+        key_label: ui_text("⌃⌘G"),
         region: Region::Editor,
         button: Some("Generate"),
         setup: Setup::Tk("one short sentence about fog, in my voice"),
@@ -643,21 +648,21 @@ pub const STEPS: &[Step] = &[
         settle: true,
         stay: false,
     },
-    // --- 0.28.0 --- studio 0.71: ⌘G on the blyg stops at a link it can't
+    // --- 0.28.0 --- studio 0.71: ⌃⌘G on the blyg stops at a link it can't
     // read, and lists what it read.
     Step {
         id: "tk-checkpoint",
         since: "0.28.0",
         title: ui_text("When your blyg can't read a link"),
         caption: ui_text(
-            "With your blyg as the AI provider (blygger-studio 0.70 or later), ⌘G has it read \
+            "With your blyg as the AI provider (blygger-studio 0.70 or later), ⌃⌘G has it read \
                   every link in the gap first. One of these two can't be read, so it stops, \
                   saves nothing and asks: “Details” (d) says which link and why, ⏎ generates \
                   anyway, esc leaves the draft as it was. Once it fills the gap, what it read \
                   is listed under the preview, and again in the Publish sheet.",
         ),
         keys: &[Key::TkCheckpoint],
-        key_label: ui_text("⌘G"),
+        key_label: ui_text("⌃⌘G"),
         region: Region::Editor,
         button: Some("Generate"),
         setup: Setup::TkOnBlyg,
@@ -670,11 +675,11 @@ pub const STEPS: &[Step] = &[
         since: "0.1.0",
         title: ui_text("Too long? Shorten to fit"),
         caption: ui_text(
-            "This fragment is over 1000. ⇧⌘G proposes a shorter version; you accept or \
+            "This fragment is over 1000. ⌃⇧⌘G proposes a shorter version; you accept or \
                   reject it. (Canned, too.)",
         ),
         keys: &[Key::AiShorten],
-        key_label: ui_text("⇧⌘G"),
+        key_label: ui_text("⌃⇧⌘G"),
         region: Region::Counter,
         button: None,
         setup: Setup::Long(
@@ -730,12 +735,12 @@ pub const STEPS: &[Step] = &[
         title: ui_text("Keep it in Saved"),
         caption: ui_text_per_platform(
             "Some posts you keep coming back to: a /now page, a reading log, a running list. \
-             ⌥⌘B saves the open post: 📚 marks it and it stays at the top of the list. ⌘B \
+             ⌥⌘B saves the open post: 📚 marks it and it stays at the top of the list. ⌃⌘B \
              opens Saved (it was the shelf), and 1–9 opens a post in it. With blygger-studio \
              0.61 Saved syncs with your blyg; otherwise it's kept on this Mac.",
             "Some posts you keep coming back to: a /now page, a reading log, a running list. \
              Ctrl+Shift+A saves the open post: 📚 marks it and it stays at the top of the \
-             list. Ctrl+B opens Saved (it was the shelf), and 1–9 opens a post in it. With \
+             list. Alt+B opens Saved (it was the shelf), and 1–9 opens a post in it. With \
              blygger-studio 0.61 Saved syncs with your blyg; otherwise it's kept on this \
              computer.",
         ),
@@ -756,10 +761,10 @@ pub const STEPS: &[Step] = &[
         caption: ui_text(
             "Under the editor, one quiet line: this post's lineage glyph, what it draws on and \
              what draws on it (Rue replied to it, Ada quoted it). A click opens the lists, and \
-             a row opens that post. ⌘J opens the full lineage, as in Reading.",
+             a row opens that post. ⌃⌘J opens the full lineage, as in Reading.",
         ),
         keys: &[Key::LineageStrip],
-        key_label: ui_text("⌘J"),
+        key_label: ui_text("⌃⌘J"),
         region: Region::Editor,
         button: None,
         setup: Setup::Versioned,
@@ -832,7 +837,7 @@ pub const STEPS: &[Step] = &[
         since: "0.18.0",
         title: ui_text("Focus: the line stays put"),
         caption: ui_text_per_platform(
-            "⌥⌘F is focus mode: the editor alone, the line you're typing on held a little \
+            "⇧⌘F is focus mode: the editor alone, the line you're typing on held a little \
              above the middle, the paragraphs you're not in dimmed, and a hairline with the \
              sync dot and this sitting's words. esc brings everything back; focus-line and \
              focus-fade in the config file tune it.",
@@ -842,7 +847,7 @@ pub const STEPS: &[Step] = &[
              focus-line and focus-fade in the config file tune it.",
         ),
         keys: &[Key::Focus],
-        key_label: ui_text("⌥⌘F"),
+        key_label: ui_text("⇧⌘F"),
         region: Region::Whole,
         button: None,
         setup: Setup::EnsureOpen,
@@ -984,14 +989,16 @@ pub const STEPS: &[Step] = &[
         title: ui_text("Quiet writing"),
         caption: ui_text(
             "The lineage line, the loose-ends line and Nearby thoughts each sit around the \
-                  editor on their own. Quiet writing hides all three, for a plainer page; ⌘J, \
+                  editor on their own. Quiet writing hides all three, for a plainer page; ⌃⌘J, \
                   is:orphan and ⌥⌘U (for this sitting) still reach them. Click On, then esc to \
                   look; Off brings them back. It's a real setting, kept as you leave it, and \
                   View › Quiet Writing toggles it too.",
         ),
         keys: &[Key::QuietWriting],
         key_label: ui_text("click"),
-        region: Region::QuietSetting,
+        // Settings is a window of its own (HIG 02:T10): the ring can't
+        // reach its row, which Settings scrolls into view.
+        region: Region::Whole,
         button: None,
         setup: Setup::QuietWriting,
         pause_ms: 1600,
@@ -1129,8 +1136,8 @@ pub const STEPS: &[Step] = &[
         caption: ui_text(
             "Write LaTeX between dollars: $x^2$ in a sentence, $$…$$ on lines of their own \
                   ($5 and $10 stay money). The preview draws each one, a broken one shows red, \
-                  and publishing waits until it parses. ⌃⌘M (Edit › Format › Formula) makes \
-                  the selection a formula; ⌃⌘B and ⌃⌘I make it bold or italic.",
+                  and publishing waits until it parses. ⌃⌘M (Format › Formula) makes \
+                  the selection a formula; ⌘B and ⌘I make it bold or italic.",
         ),
         keys: &[Key::Formula],
         key_label: ui_text("⌃⌘M"),
@@ -1147,14 +1154,14 @@ pub const STEPS: &[Step] = &[
         since: "0.33.0",
         title: ui_text("The formatting row"),
         caption: ui_text(
-            "Edit › Format › Formatting Buttons opens a row above the text (with the \
+            "Format › Formatting Buttons opens a row above the text (with the \
                   toolbar on, Aa at the editor's top right does too): strike, superscript, \
                   subscript, highlight, a task list, a table, and the size of the image the \
                   caret is on. Each button is one edit, so one Undo takes it back, and each \
                   is in the Format menu and the command palette (⌃⌘P).",
         ),
         keys: &[Key::FormatRow],
-        key_label: ui_text("Edit › Format › Formatting Buttons"),
+        key_label: ui_text("Format › Formatting Buttons"),
         region: Region::Whole,
         button: None,
         setup: Setup::EnsureOpen,
@@ -1341,12 +1348,12 @@ pub const STEPS: &[Step] = &[
         caption: ui_text(
             "The glyph beside a post's name shows the kinds of post it draws on (left) \
                   and that draw on it (right): fork, reply, quote. “1 · 2” beside it counts \
-                  them: up · down. ⌘J, or a click on it, opens the map, with the counts by the \
+                  them: up · down. ⌃⌘J, or a click on it, opens the map, with the counts by the \
                   post: arrows move, ⏎ makes a neighbour the centre, ⌫ walks back, and ⇧C \
                   catches up on the conversation.",
         ),
         keys: &[Key::Lineage],
-        key_label: ui_text("⌘J"),
+        key_label: ui_text("⌃⌘J"),
         region: Region::StreamPost,
         button: None,
         setup: Setup::StreamQuote,
@@ -1419,7 +1426,7 @@ pub const STEPS: &[Step] = &[
         since: "0.4.0",
         title: ui_text("Reader: sources, posts, post"),
         caption: ui_text(
-            "⌥⌘2 switches to Reader. On the left: smart feeds (All unread, Today, Thumbed, \
+            "⌥⌘2 switches to Reader. On the left: smart feeds (All unread, Today, More like this, \
                   the Feed, Saved, Background, where set-aside and withdrawn posts go, and Raw), Your blyg \
                   (your own posts, never unread or counted), your hoppers, your folders, which \
                   stay on this Mac, and subscriptions. [ and ] step through a post's versions; ⌥⌘1 is the \
@@ -1751,7 +1758,7 @@ pub const STEPS: &[Step] = &[
         since: "0.11.0",
         title: ui_text("Moving from another reader?"),
         caption: ui_text(
-            "Import OPML… (here on Subscriptions, ⇧⌘S, or Blyg › Import Subscriptions \
+            "Import OPML… (here on Subscriptions, ⌃⇧⌘S, or File › Import Subscriptions \
                   from OPML…) reads its export: Burrow lists the feeds, ticks the new ones, and \
                   files them in an Imported feeds folder in the Reader, out of your public \
                   blogroll. Export OPML… saves yours. Try the sample file.",
@@ -1771,7 +1778,7 @@ pub const STEPS: &[Step] = &[
         since: "0.24.0",
         title: ui_text("Find new blygs to read"),
         caption: ui_text(
-            "Discover… (here, or Blyg › Discover Blygs…) lists the blygs on blygger.com's \
+            "Discover… (here, or Blyg › Subscribe › Discover Blygs…) lists the blygs on blygger.com's \
                   public directory that you don't follow yet, newest first, with how active \
                   each is. Ones listed since you last looked say new. j/k move, ⏎ \
                   subscribes, o opens one in your browser. (The tour's list is a sample.)",
@@ -2053,11 +2060,11 @@ pub const STEPS: &[Step] = &[
         title: ui_text("Quotes that fell behind"),
         caption: ui_text(
             "When a post you quoted gets a new version, your thread shows ↻ in the \
-                  list. Blyg › Stale Refs… lists those threads and refreshes their \
+                  list. Blyg › Upkeep › Stale Refs… lists those threads and refreshes their \
                   quotes: a new version of your thread, with a note you can edit.",
         ),
         keys: &[Key::StaleQuotes],
-        key_label: ui_text("Blyg › Stale Refs…"),
+        key_label: ui_text("Blyg › Upkeep › Stale Refs…"),
         region: Region::Whole,
         button: None,
         setup: Setup::Posts,
@@ -2076,7 +2083,7 @@ pub const STEPS: &[Step] = &[
                   below are the ones a refresh can fix on its own.",
         ),
         keys: &[Key::StaleQuotes],
-        key_label: ui_text("Blyg › Stale Refs…"),
+        key_label: ui_text("Blyg › Upkeep › Stale Refs…"),
         region: Region::Whole,
         button: None,
         setup: Setup::Posts,
@@ -2091,13 +2098,13 @@ pub const STEPS: &[Step] = &[
         title: ui_text("Stale Refs, refreshed for you"),
         caption: ui_text(
             "On a studio of 0.79 or later your blyg re-bakes stale quotes on a schedule \
-                  (Settings › Housekeeping). Blyg › Stale Refs… shows its runs and Run now; \
+                  (Settings › Housekeeping). Blyg › Upkeep › Stale Refs… shows its runs and Run now; \
                   each row has its own refresh, and Refresh All says what it will do before \
                   it asks. Quotes whose source is gone wait for you, with a notice, a mark \
                   or a withdrawal.",
         ),
         keys: &[Key::StaleQuotes],
-        key_label: ui_text("Blyg › Stale Refs…"),
+        key_label: ui_text("Blyg › Upkeep › Stale Refs…"),
         region: Region::Whole,
         button: None,
         setup: Setup::Posts,
@@ -2172,12 +2179,89 @@ pub const STEPS: &[Step] = &[
         id: "interface-size",
         since: "0.35.0",
         title: ui_text("Larger text, all over"),
-        caption: ui_text(
+        caption: ui_text_per_platform(
             "Settings has two sizes now. “INTERFACE SIZE” is the toolbar, the lists, the \
              sheets and Settings itself, from 100% to 200%. “WRITING SIZE” is the posts you \
              write and read, which View › Bigger and Smaller still change. A click on a size \
              keeps it, after the tour too; 100% is the usual size. There are also two new \
              themes in Settings, Mac Light and Mac Dark.",
+            "Settings has two sizes now. “INTERFACE SIZE” is the toolbar, the lists, the \
+             sheets and Settings itself, from 100% to 200%. “WRITING SIZE” is the posts you \
+             write and read, which View › Bigger and Smaller still change. A click on a size \
+             keeps it, after the tour too; 100% is the usual size.",
+        ),
+        keys: &[Key::Settings],
+        key_label: ui_text("⌘,"),
+        region: Region::Whole,
+        button: None,
+        setup: Setup::Posts,
+        pause_ms: 1600,
+        settle: false,
+        stay: true,
+    },
+    // --- 0.36.0 --- find in the post, the keys that moved, undo for
+    // commands, Settings in a window of its own.
+    Step {
+        id: "find-bar",
+        since: "0.36.0",
+        title: ui_text("Find in the post"),
+        caption: ui_text(
+            "⌘F opens a find bar over the post, with every match marked: ⏎ goes to the \
+             next one, and esc closes it with the match selected. Searching all your posts \
+             is still the omnibar (⌘L).",
+        ),
+        keys: &[Key::Find],
+        key_label: ui_text("⌘F"),
+        region: Region::Editor,
+        button: None,
+        setup: Setup::EnsureOpen,
+        pause_ms: 1600,
+        settle: false,
+        stay: true,
+    },
+    Step {
+        id: "moved-keys",
+        since: "0.36.0",
+        title: ui_text("Some keys moved"),
+        caption: ui_text(
+            "So that each key does what it does in other apps, a few moved: ⌘B and ⌘I are \
+             bold and italic, ⌃⌘E shows the preview, and ⌃⌘G is Generate. Help › Keyboard \
+             Shortcuts lists every key. Try bold on a word.",
+        ),
+        keys: &[Key::Bold],
+        key_label: ui_text("⌘B"),
+        region: Region::Editor,
+        button: None,
+        setup: Setup::EnsureOpen,
+        pause_ms: 1600,
+        settle: false,
+        stay: false,
+    },
+    Step {
+        id: "undo-commands",
+        since: "0.36.0",
+        title: ui_text("Undo instead of a question"),
+        caption: ui_text(
+            "Mark All Read (⇧R) marks a source's posts at once, without asking: ⌘Z takes it \
+             back, and the Edit menu names what it undoes. ⌘Z also takes back r and u, Saved, \
+             a hopper and the quote tray. Try ⇧R, then ⌘Z.",
+        ),
+        keys: &[Key::Undo],
+        key_label: ui_text("⌘Z"),
+        region: Region::Whole,
+        button: None,
+        setup: Setup::Stream,
+        pause_ms: 1600,
+        settle: false,
+        stay: false,
+    },
+    Step {
+        id: "settings-window",
+        since: "0.36.0",
+        title: ui_text("Settings, beside your work"),
+        caption: ui_text(
+            "Settings is a window of its own now, beside this one: ⌘, opens it or brings it \
+             forward, esc closes it, and it reopens where you left it.",
         ),
         keys: &[Key::Settings],
         key_label: ui_text("⌘,"),
@@ -2195,8 +2279,8 @@ pub const STEPS: &[Step] = &[
         title: ui_text("That's the quick tour"),
         caption: ui_text(
             "Everything you did here was on sample data. The feature tours below go \
-                  further, a few minutes each: pick one now, or any time from Settings (⌘,) \
-                  › Help.",
+                  further, a few minutes each: pick one now, or any time from Help › Burrow \
+                  Tutorial.",
         ),
         keys: &[],
         key_label: ui_text(""),
@@ -2213,7 +2297,7 @@ pub const STEPS: &[Step] = &[
         title: ui_text("That's the tour"),
         caption: ui_text(
             "Everything you did here was on sample data. Your own posts and reading come \
-                  back when you finish. Back to the tours picks another; Settings (⌘,) › Help \
+                  back when you finish. Back to the tours picks another; Help › Burrow Tutorial \
                   opens them again.",
         ),
         keys: &[],
@@ -2286,6 +2370,8 @@ pub const TOURS: &[Tour] = &[
             "maths",
             "format-row", // --- 0.33.0 ---
             "mentions",
+            "find-bar",   // --- 0.36.0 ---
+            "moved-keys", // --- 0.36.0 ---
         ],
     },
     Tour {
@@ -2336,7 +2422,8 @@ pub const TOURS: &[Tour] = &[
             "mentions-feed",
             "opml",
             "discover",
-            "trash", // --- 0.33.0 ---
+            "trash",         // --- 0.33.0 ---
+            "undo-commands", // --- 0.36.0 ---
         ],
     },
     Tour {
@@ -2409,7 +2496,8 @@ pub const TOURS: &[Tour] = &[
             "split-view",
             "nearby",
             "side-dock",
-            "interface-size", // --- 0.35.0 ---
+            "interface-size",  // --- 0.35.0 ---
+            "settings-window", // --- 0.36.0 ---
         ],
     },
 ];
@@ -2579,6 +2667,9 @@ mod tests {
             Key::Formula,
             Key::FormatRow, // --- 0.33.0 ---
             Key::Settings,  // --- 0.35.0 ---
+            Key::Find,      // --- 0.36.0 ---
+            Key::Bold,
+            Key::Undo,
             Key::Parts,
         ] {
             assert!(STEPS.iter().any(|s| s.accepts(k)), "{k:?} isn't taught");

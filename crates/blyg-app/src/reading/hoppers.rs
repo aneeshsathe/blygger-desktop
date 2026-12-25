@@ -239,33 +239,17 @@ impl MainView {
     }
 
     /// Put the posts in the hopper, or take them all out when every one is
-    /// there already.
+    /// there already. Edit › Undo takes it back.
     pub(crate) fn toggle_hopper(&mut self, keys: &[Key], id: &str, cx: &mut Context<Self>) {
         let members = self.backend.hopper_members();
         let held = |k: &Key| members.get(k).is_some_and(|h| h.iter().any(|x| x == id));
         let on = !keys.iter().all(held);
-        let name = self
-            .reading
-            .hoppers
-            .iter()
-            .find(|h| h.id == id)
-            .map(|h| h.name.clone())
-            .unwrap_or_else(|| "the hopper".into());
-        let mut changed = 0;
-        let mut failed = None;
-        for k in keys.iter().filter(|k| held(k) != on) {
-            match self.backend.set_in_hopper(id, &k.0, &k.1, on) {
-                Ok(()) => changed += 1,
-                Err(e) => {
-                    failed = Some(e);
-                    break;
-                }
-            }
-        }
-        self.reading.hoppers = self.backend.hoppers();
+        let moving: Vec<Key> = keys.iter().filter(|k| held(k) != on).cloned().collect();
+        let (moved, failed) = self.move_hopper(id, &moving, on);
+        let name = self.hopper_name_or_default(id);
         match failed {
             None => {
-                let what = match changed {
+                let what = match moved.len() {
                     1 if keys.len() == 1 => String::new(),
                     1 => " 1 post".into(),
                     n => format!(" {n} posts"),
@@ -282,7 +266,56 @@ impl MainView {
             }
             Some(e) => self.show_toast(format!("Couldn't change the hopper: {e}"), None, cx),
         }
+        self.undo_hopper(id.to_string(), moved, on, cx); // --- undo ---
         cx.notify();
+    }
+
+    /// Put `keys` in the hopper `id` (`on`) or take them out, with no toast
+    /// and no undo (what an undo and a redo run).
+    pub(crate) fn set_in_hopper(
+        &mut self,
+        id: &str,
+        keys: &[Key],
+        on: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if let (_, Some(e)) = self.move_hopper(id, keys, on) {
+            self.show_toast(format!("Couldn't change the hopper: {e}"), None, cx);
+        }
+        cx.notify();
+    }
+
+    /// Move `keys` in or out of the hopper `id`, stopping at the first
+    /// failure: the ones moved, and that failure.
+    fn move_hopper(
+        &mut self,
+        id: &str,
+        keys: &[Key],
+        on: bool,
+    ) -> (Vec<Key>, Option<blyg_core::CoreError>) {
+        let mut moved = Vec::new();
+        let mut failed = None;
+        for k in keys {
+            match self.backend.set_in_hopper(id, &k.0, &k.1, on) {
+                Ok(()) => moved.push(k.clone()),
+                Err(e) => {
+                    failed = Some(e);
+                    break;
+                }
+            }
+        }
+        self.reading.hoppers = self.backend.hoppers();
+        (moved, failed)
+    }
+
+    /// The hopper's name, or "the hopper".
+    fn hopper_name_or_default(&self, id: &str) -> String {
+        self.reading
+            .hoppers
+            .iter()
+            .find(|h| h.id == id)
+            .map(|h| h.name.clone())
+            .unwrap_or_else(|| "the hopper".into())
     }
 
     /// What a row's menu acts on: the picks when the row is among them,

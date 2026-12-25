@@ -19,7 +19,7 @@ fn key_actions(k: Key) -> &'static [&'static str] {
         Key::ViewWrite => &["ViewWrite"],
         Key::ViewSplit => &["ViewSplit"],
         Key::ViewStudio => &["ViewStudio"],
-        // --- studio 0.71 --- ⌘G, with the blyg as the provider, opens the
+        // --- studio 0.71 --- ⌃⌘G, with the blyg as the provider, opens the
         // checkpoint sheet.
         Key::AiGenerate | Key::TkCheckpoint => &["AiGenerate"],
         Key::AiShorten => &["AiShorten"],
@@ -56,6 +56,10 @@ fn key_actions(k: Key) -> &'static [&'static str] {
         Key::Nearby => &["ToggleNearby"],
         Key::QuietWriting => &["ToggleQuietWriting"],
         Key::Settings => &["OpenSettings"], // --- 0.35.0 ---
+        // --- 0.36.0 ---
+        Key::Find => &["Find"],
+        Key::Bold => &["FormatBold"],
+        Key::Undo => &["Undo"],
         // --- 0.27.0 --- ⌘⏎ (then ⏎) reaches the confirm step.
         Key::Tangle => &["Publish"],
         Key::Formula => &["InsertFormula"],

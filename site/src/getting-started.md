@@ -7,7 +7,7 @@ with a link to [blygger.org](https://blygger.org)), **Connect your blyg** (or
 *Skip, just try it with sample data*), **AI** (off until you switch a provider
 on; installed `claude` / `codex` CLIs are detected), and **Buttons or
 keyboard?** (`show-buttons`). esc skips it at any step. If you skip
-connecting, **Burrow › Connect…** (or "Connect" in the command palette) opens
+connecting, **Blyg › Connect…** (or "Connect" in the command palette) opens
 the Connect sheet whenever you're ready.
 
 Skipped it without connecting? The empty list says **⏎ Connect your blyg… ·
@@ -16,8 +16,8 @@ session on sample data. **not connected** in the status bar opens Connect
 too.
 
 Then comes an optional **interactive tour** of the real window: each step
-highlights a part of it and waits for you to press the key (⌘N, ⌘T, ⌘⏎, ⌘3,
-⌘G, ⌘Y, ⌘R, ⌘J, ⌘K, ⌃⌘K, ⌃⌘P, ⌥⌘F…). The first tour screen offers:
+highlights a part of it and waits for you to press the key (⌘N, ⌃⌘T, ⌘⏎, ⌘3,
+⌃⌘G, ⌘Y, ⌘R, ⌃⌘J, ⌘K, ⌃⌘K, ⌃⌘P, ⇧⌘F…). The first tour screen offers:
 
 - **Quick tour** (⏎): the essentials in a couple of minutes: search, a new
   post, autosave, fragments and threads, publishing, versions, reading, and
@@ -41,7 +41,7 @@ card: ⏎ runs just the steps that teach the new things (each says **NEW IN**
 its version), **Choose a tour…** opens the tours, and esc skips it. If your read marks stop syncing between Macs after an update, see
 [the FAQ](faq.md#do-i-need-to-sign-in-again-after-updating).
 
-**Coming from another feed reader?** Blyg › Import Subscriptions from OPML…
+**Coming from another feed reader?** File › Import Subscriptions from OPML…
 brings its feeds along (see the [FAQ](faq.md#can-i-bring-my-feeds-from-another-reader)).
 
 ![What's new after an update](screenshots/whats-new.png)
@@ -85,7 +85,7 @@ The sign-in, token or password then goes in your Keychain and the address into t
 config file as `blyg-url`, and the app loads your posts. If a connected blyg
 later runs a studio older than 0.49.12, Burrow says "Your blyg needs updating"
 (and when it starts), keeps a notice in the status bar with an **Update your
-blyg** link, and syncs nothing until it's updated. **Burrow › Disconnect…** forgets
+blyg** link, and syncs nothing until it's updated. **Blyg › Disconnect…** forgets
 both, and can also delete the local copy.
 
 If your blyg later refuses Burrow's sign-in (a token expired or was revoked,
@@ -102,7 +102,7 @@ the blyg serves, which is indistinguishable from a post that was deleted. So
 while that permission is missing, Burrow keeps syncing but never deletes a
 post of yours for being absent from a list, and says so once a session.
 
-To grant it, sign in again from **Burrow › Connect…** allowing every
+To grant it, sign in again from **Blyg › Connect…** allowing every
 permission, or make a token with the private permission in
 **Blyg › Client Access…**. The next check starts pruning again; Burrow
 doesn't need restarting. Burrow only asks for this when your blyg actually
@@ -147,7 +147,7 @@ switch), the character count, the sync state (`synced`, `saved on this Mac`,
 A quiet **toolbar** in the title bar has New, Make draft, Publish, the three
 views (Write, Preview, Full editor), Versions, Generate, Delete or Withdraw,
 and Quick capture. Every tooltip shows the shortcut, so the buttons teach the
-keys, and a greyed-out button says why ("Too long for a fragment. ⌘T makes it
+keys, and a greyed-out button says why ("Too long for a fragment. ⌃⌘T makes it
 a thread"). Narrow windows get icons only, and where even those don't fit, the
 last buttons go into a **»** menu. `show-buttons = false` (or Settings, ⌘,)
 gives the keyboard-only window.
@@ -167,8 +167,9 @@ Capture, Reading and Check All Feeds Now.
 
 ## Settings
 
-Settings (⌘,) is a page that fills the window below the title bar (esc or ⌘,
-closes it) and covers the common options: the writing and interface fonts and
+Settings (⌘,) is a window of its own, **Burrow Settings** (esc or ⌘W closes
+it, and a second ⌘, brings it to the front). It opens where you left it, after
+a relaunch too, and covers the common options: the writing and interface fonts and
 sizes, theme, layout, the quick-capture hotkey, buttons, AI accounts, and the
 tutorial (Help). Everything is also in the plain-text
 [config file](config.md), which Settings writes back to without touching your
@@ -191,6 +192,16 @@ the top of Settings take it on. A click or ⏎ keeps it; esc puts yours back
 (see [Themes](themes.md#choosing-a-theme)).
 
 ![Settings](screenshots/settings.png)
+
+## Undo
+
+**Edit › Undo** (⌘Z) takes back the last command, and its name says which:
+*Undo Mark All Read*, *Undo Save to Saved*, *Undo Put in Hopper*, *Undo Add
+to Tray*. Read marks (one post's, or Mark All Read's), Saved, hoppers and the
+tray undo, and **Edit › Redo** (⇧⌘Z; Ctrl+Y on Windows) does it again. Undo
+brings you back to what it restored and marks it for a moment. In a text
+field, ⌘Z undoes your typing instead. Because these undo, Mark All Read no
+longer asks first. Deleting a draft still does: the blyg deletes it for good.
 
 ## Accessibility
 

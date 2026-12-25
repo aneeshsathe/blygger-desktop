@@ -1,4 +1,4 @@
-//! --- extensions --- The ⌃⌘P Extensions palette (in the style of the ⌘G
+//! --- extensions --- The ⌃⌘P Extensions palette (in the style of the ⌃⌘G
 //! AI palette), the consent sheet (the Publish/Delete sheets' chrome) and
 //! the Manage extensions sheet.
 

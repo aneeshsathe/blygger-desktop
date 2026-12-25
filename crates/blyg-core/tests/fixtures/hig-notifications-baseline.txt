@@ -5,4 +5,6 @@
 #   sink <path under crates/> | <why this file may call them>
 #
 # Nothing else can be listed: an ungated post or an undriven policy can't
-# be excused. Empty until 04:T5.
+# be excused.
+
+sink blyg-app/src/notify_sink.rs | applies notify::decide's effects (post, dismiss, the Dock badge), and routes a click through the blygger:// routes

@@ -15,7 +15,7 @@
 //!   (type-to-confirm).
 //! - **Site settings** (Blyg › Site Settings…): the blyg's title, bio, links.
 //! - **Quote picker** (⌘K, threads only): inserts `![[id]]` from held items.
-//! - **Lineage** (⌘J): a post's neighbours one step each way, walkable, with
+//! - **Lineage** (⌃⌘J): a post's neighbours one step each way, walkable, with
 //!   the reader's actions on a ring (`lineage.rs`, model in `lineage_vm.rs`).
 
 #[cfg(test)]
@@ -62,10 +62,10 @@ pub(crate) mod demo; // --- buttons --- (pub(crate): the toolbar demo snapshots 
 pub(crate) mod lineage; // --- lineage --- (the editor's line draws its glyph)
 pub(crate) mod lineage_vm;
 pub(crate) mod pane_fit;
-// --- lineage --- the ⌘J sheet zoomed out to two hops (`−`).
+// --- lineage --- the ⌃⌘J sheet zoomed out to two hops (`−`).
 mod list;
 pub(crate) mod marks;
-pub(crate) mod maths_text; // --- ux 0.28 --- formulas in cards, as text // --- read/unread --- (and Mark All Read…)
+pub(crate) mod maths_text; // --- ux 0.28 --- formulas in cards, as text // --- read/unread --- (and Mark All Read)
 // --- catch up --- the conversation leading to a post, oldest first (⇧C).
 pub(crate) mod catchup;
 mod mentions;
@@ -237,7 +237,7 @@ impl View {
             View::Posts => crate::keymap::hint("⌘L"),
             View::Reading => crate::keymap::hint("⌘R"),
             View::Mentions => crate::keymap::hint("⇧⌘M"),
-            View::Subscriptions => crate::keymap::hint("⇧⌘S"),
+            View::Subscriptions => crate::keymap::hint("⌃⇧⌘S"),
         }
     }
 }
@@ -416,7 +416,7 @@ pub enum RSheet {
         error: Option<String>,
         busy: bool,
     },
-    /// Lineage (⌘J).
+    /// Lineage (⌃⌘J).
     Lineage(Box<lineage::Sheet>),
     /// --- catch up --- the conversation leading to a post (⇧C).
     CatchUp(Box<catchup::Sheet>),
@@ -458,8 +458,6 @@ pub enum RSheet {
         hoppers: Load<Vec<blyg_core::api::wire::ItemHopper>>,
         focus: FocusHandle,
     },
-    /// --- mark all read --- "Mark 37 posts in Rue read?", asked first.
-    MarkAll(Box<marks::MarkAll>),
     /// --- OPML --- Import Subscriptions from OPML… (preview, run, summary).
     Opml(Box<opml::Sheet>),
     /// --- discover --- Discover Blygs… (blygger.com's directory).
@@ -572,7 +570,7 @@ pub struct State {
     /// Folders whose subscriptions are hidden.
     pub collapsed: HashSet<String>,
     /// Posts opened since the source was picked: they stay listed even when
-    /// they no longer match (read in "All unread", unthumbed in "Thumbed").
+    /// they no longer match (read in "All unread", no longer More like this in "More like this").
     pub sticky: HashSet<Key>,
     /// How many times `reading_changed` ran (a sync burst should be one).
     pub refreshes: u64,
@@ -586,6 +584,10 @@ pub struct State {
     pub stub: Option<stub_bar::Pick>,
     /// --- read/unread --- posts picked in the list (⌘-click, ⇧-click, ⌘A).
     pub picked: pick_vm::Picked,
+    /// --- undo --- What the last undo or redo restored, marked for a
+    /// moment (`app/undo.rs`), and which marking that is.
+    pub undo_marked: Option<crate::app::undo::Marked>,
+    pub undo_marked_gen: u64,
     // --- background ---
     /// The stream cards' "V3: …" leads, asked once a session.
     pub leads: change_lead::Leads,
@@ -692,6 +694,8 @@ impl State {
             avatars: sources::avatars(backend),
             stub: None,
             picked: Default::default(),
+            undo_marked: None,
+            undo_marked_gen: 0,
             leads: Default::default(), // --- background ---
             browse: Default::default(),
             // --- reading compose --- kept in state.json, except on the sample
@@ -1031,6 +1035,9 @@ impl MainView {
                 self.reading.mentions_seen.extend(ids);
             }
         }
+        if v == View::Mentions {
+            crate::notify_sink::read_all(cx); // --- notifications --- read now
+        }
         self.reading.view = v;
         self.reading.own = None;
         match v {
@@ -1112,18 +1119,24 @@ impl MainView {
         if self.sheet.is_open() || self.reading.sheet.is_some() {
             return;
         }
-        let mode = crate::connection::mode(cx);
-        let connected = match mode {
-            Some(crate::connection::Mode::Fake) => true,
-            Some(crate::connection::Mode::Disconnected) => false,
-            _ => crate::settings::blyg_url(cx).is_some(),
-        };
-        if !connected || !self.backend.read_extensions_available() {
+        if !self.can_read_at_launch(cx) {
             return;
         }
         if self.reading.view == View::Posts {
             self.show_view(View::Reading, window, cx);
         }
+    }
+
+    /// There's a blyg to read from (connected, with the owner read API):
+    /// a launch may open on a reading screen (`launch_into_reading`, and
+    /// `restore.rs` reopening one).
+    pub(crate) fn can_read_at_launch(&self, cx: &App) -> bool {
+        let connected = match crate::connection::mode(cx) {
+            Some(crate::connection::Mode::Fake) => true,
+            Some(crate::connection::Mode::Disconnected) => false,
+            _ => crate::settings::blyg_url(cx).is_some(),
+        };
+        connected && self.backend.read_extensions_available()
     }
 
     /// Hook: ⌘L goes back to the posts list.
@@ -1320,9 +1333,9 @@ impl MainView {
                 true
             }
             // --- mark all read --- ⇧R: everything the list or stream holds
-            // for the current source, after a question with the count.
+            // for the current source, at once (Edit › Undo takes it back).
             (View::Reading, "r") if k.modifiers.shift => {
-                self.ask_mark_all_read(None, window, cx);
+                self.mark_all_read(None, window, cx);
                 true
             }
             (View::Reading, "r") => {
@@ -1470,14 +1483,6 @@ impl MainView {
                 );
                 (460., self.render_hopper_confirm(sheet, words, cx))
             }
-            // --- mark all read ---
-            RSheet::MarkAll(m) => {
-                let words = (
-                    title.to_string(),
-                    about.clone().unwrap_or_default().to_string(),
-                );
-                (440., self.render_mark_all(m, words, cx))
-            }
             // --- private items ---
             RSheet::RaisePublic { .. } => {
                 let question = about.clone().unwrap_or_default().to_string();
@@ -1507,9 +1512,6 @@ impl MainView {
             }
             RSheet::HopperConfirm { id, what, .. } => {
                 return ask(self.hopper_confirm_words(id, *what));
-            }
-            RSheet::MarkAll(m) => {
-                return ask(marks::mark_all_question(m.keys.len(), &m.what, &m.query));
             }
             RSheet::RaisePublic { title, hoppers, .. } => {
                 // Until the collections are known, the question asks

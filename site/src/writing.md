@@ -32,7 +32,7 @@ starts a fragment with that link, titled from the page (fetched once, without
 your token). An address of a blyg post you hold starts a thread quoting it,
 `![[id]]`, instead.
 
-**⌘N** (Post › New Post) opens an empty editor with the caret in it. Your
+**⌘N** (File › New Post) opens an empty editor with the caret in it. Your
 search and the list stay as they were. What you type is a **scratch note**,
 kept on this Mac and saved as you go; the status bar says "New note · saved
 locally · ⌘D draft · ⌘⏎ publish". ⌘D makes it a draft on your blyg, and ⌘⏎
@@ -51,11 +51,11 @@ it works as before.
 
 Some posts you keep coming back to: a /now page, a reading log, a running
 list of links. **Save** them so you never have to search for them. **⌥⌘B**
-(Post › Save / Remove from Saved) saves the open post, or removes it. Saved
+(Post › Save to Saved / Remove from Saved) saves the open post, or removes it. Saved
 posts are marked 📚 and stay at the top of the list, in your order, above a
 thin rule. When you search, the saved posts that match come first.
 
-**⌘B** (Post › Saved…) opens Saved: **1–9** or ⏎ opens a post in it,
+**⌃⌘B** (Post › Saved…) opens Saved: **1–9** or ⏎ opens a post in it,
 **⌥↑/⌥↓** reorder it, **⌫** takes the highlighted post out, and esc closes
 it. Any post of yours can be saved: a thread, a fragment, a draft or a
 scratch note, up to 50 of them. A withdrawn post leaves it.
@@ -67,8 +67,8 @@ sources lists everything in it, in your order.
 With a blyg on studio 0.61 or later, the shelf syncs with your blyg, so the
 studio, the web app and your other computers share it. Changes made in two
 places at once are merged rather than lost. With an older blyg, the shelf is
-kept on this Mac (on Windows, this computer); the ⌘B sheet says which. The
-keys on Windows are Ctrl+B and Ctrl+Shift+A. It's not the same as pinning a
+kept on this Mac (on Windows, this computer); the ⌃⌘B sheet says which. The
+keys on Windows are Alt+B and Ctrl+Shift+A. It's not the same as pinning a
 version in ⌘Y, which is public and permanent.
 
 ### Lineage while you write
@@ -78,7 +78,7 @@ lineage glyph, how many posts it **draws on** (quotes, the post it replies
 to or forks) and how many known here **draw on it**, and how many posts it
 links to. A draft's line follows its text as you add or remove a quote. Click
 the line to see the posts by name; click one to open it, yours in the editor
-and anyone else's in Reading. **⌘J** (Ctrl+J on Windows) opens the full
+and anyone else's in Reading. **⌃⌘J** (Ctrl+J on Windows) opens the full
 lineage view for a published post, as in Reading; on a draft it opens the
 lists.
 
@@ -140,7 +140,7 @@ default.
 
 While it's on, each is still a key away:
 
-- **⌘J** opens the lineage lists on a draft (and the line with them; a click
+- **⌃⌘J** opens the lineage lists on a draft (and the line with them; a click
   folds them away again), and the full lineage view on a published post.
 - The omnibar still reads `is:orphan`, `has:tk`, `is:stale` and the other
   operators; only the summary line over the list is gone.
@@ -165,7 +165,7 @@ it and **r** shows another; the first thing you type sends it away.
 `serendipity = on` also offers posts from the blygs you read.
 ### Two posts side by side
 
-**⌥⌘⏎** (Post › Open Beside) opens the selected post beside the one you're
+**⌥⌘⏎** (Post › Tangle › Open Beside) opens the selected post beside the one you're
 writing: a reply and its source, two drafts that should be one, a fork and
 its original. Your own post opens in a second editor that saves on its own
 and has its own status line. Anyone else's opens read-only; drag its header
@@ -185,10 +185,10 @@ A blyg holds two kinds of post:
   status bar turns amber past 900 and red past 1000;
 - a **thread** is long, with no limit, and can quote other posts.
 
-⌘T switches a post between them (or click `◦ fragment` / `≡ thread` in the
+⌃⌘T switches a post between them (or click `◦ fragment` / `≡ thread` in the
 status bar). An over-long fragment can't be published: the status bar says
-"Too long for a fragment · ⌘T makes it a thread". The AI helper **Shorten to
-fit 1000** (⇧⌘G) is the other way out; see [AI helpers](ai.md).
+"Too long for a fragment · ⌃⌘T makes it a thread". The AI helper **Shorten to
+fit 1000** (⌃⇧⌘G) is the other way out; see [AI helpers](ai.md).
 
 ![A fragment over the limit](screenshots/over-limit.png)
 
@@ -199,7 +199,7 @@ optional **version note**; ⏎ publishes and esc cancels. A post's first
 publish (v1) adds one quiet line: "This goes public at blyg.example.com.
 Published posts can be withdrawn, not deleted." That's how blygs work: a
 published post stays on the record, and withdrawing it says so visibly. A toast shows the
-result and its address, and ⌘O opens the post on the web.
+result and its address, and ⌃⌘O opens the post on the web.
 
 | | |
 |---|---|
@@ -276,7 +276,7 @@ clipboard; in Reading, the open post's.
 A thread keeps each quote at the version it had when you published. When a
 quoted post gets a newer version, your thread's quote is *stale*: its row in
 Posts gets a quiet ↻, and `is:stale-quote` lists such threads (the loose-ends
-line says how many). **Blyg › Stale Refs…** (called Stale Quotes before
+line says how many). **Blyg › Upkeep › Stale Refs…** (called Stale Quotes before
 studio 0.79) lists them, stalest first,
 with what changed in each quote ("v1 → v3 at its blyg"). On a studio from
 0.77 it opens with a line of counts, every quote in your published threads
@@ -382,7 +382,8 @@ post's **⋯ › Copies elsewhere…** does the same, and asks before removing o
 ### Delete and withdraw
 
 Drafts and scratch notes can be deleted: ⇧⌘⌫ (Post › Delete Draft…) asks
-first. **Published work is never deleted.** Post › Withdraw… withdraws a
+first, since the blyg deletes a draft for good (with its images), and ⌘Z
+can't bring it back. **Published work is never deleted.** Post › Withdraw… withdraws a
 published post instead, with an optional note. Withdrawn posts stay listed as
 withdrawn, and you can't undo it, so Withdraw has no key on purpose.
 
@@ -477,21 +478,43 @@ quote it. It's never put in for you.
 |---|---|
 | ![Picking a blyg after @](screenshots/mention-picker.png) | ![Spelling suggestions](screenshots/spellcheck.png) |
 
+## Finding in a post
+
+**⌘F** (Edit › Find › Find…) opens a find bar over the post, with the
+selection in it, or what you last looked for. Every match is marked as you
+type. **⏎** or **⌘G** goes to the next, **⇧⏎** or **⇧⌘G** to the one before,
+each selected, and the bar says which of how many. **esc** closes it, the
+keyboard back in the post with the match selected. **⌘E** takes the selection
+to find without opening the bar, and **⌘J** scrolls back to the caret.
+With the bar closed, ⌘G says when there's no match further on, or that it went
+round to the first. **⌘F** keeps what you typed in the bar, unless you've
+selected something since.
+
+**Edit › Find › Find and Replace…** opens the bar with a second field for the
+replacement. **Replace** puts it over the selected match and goes to the next;
+**Replace All** changes every match at once, and one ⌘Z puts them all back.
+**⇥** goes round the two fields and the bar's buttons. On the Mac it has no
+key (every free one means something else there); on Windows it's **Ctrl+H**.
+
+Searching all your posts is the omnibar, ⌘L or ⌥⌘F. On Windows, Ctrl+F opens
+the bar, and F3 and Shift+F3 find the next and previous match (Ctrl+G is
+Generate there); Use Selection for Find and Jump to Selection have no key, and
+are in Menu › Edit › Find.
+
 ## Bold, italic and formulas
 
 Select some text and press:
 
-- **⌃⌘B** for bold (`**…**`);
-- **⌃⌘I** for italic (`*…*`);
+- **⌘B** for bold (`**…**`);
+- **⌘I** for italic (`*…*`);
 - **⌃⌘M** for a formula (`$…$`; a selection over whole lines goes between
   `$$` lines of its own). With nothing selected, ⌃⌘M writes a pair of dollars with the caret
   between them.
 
 Press bold or italic again on marked text to take the markers off. They're in
-**Edit › Format** too. On Windows the keys are **Alt+B**, **Alt+I** and
-**Alt+M**: Ctrl+B is the Shelf there, as ⌘B is on a Mac, and the first time
-you press it while writing Burrow reminds you. In the command palette (⌃⌘P),
-“maths”, “latex” or “equation” finds Formula.
+the **Format** menu too. On Windows the keys are **Ctrl+B**, **Ctrl+I** and
+**Alt+M**. In the command palette (⌃⌘P), “maths”, “latex” or “equation” finds
+Formula.
 
 The markers are typed into your text as Markdown, so ⌘Z takes them back. How
 to write formulas, and what else your blyg understands, is on
@@ -500,15 +523,15 @@ to write formulas, and what else your blyg understands, is on
 ### The formatting row (Aa)
 
 With the toolbar on (`show-buttons`), **Aa ▾** at the top right of the
-editor opens a second row of buttons, as in studio 0.78's editor. **Edit ›
-Format › Formatting Buttons** (or “formatting” in the command palette)
+editor opens a second row of buttons, as in studio 0.78's editor. **Format ›
+Formatting Buttons** (or “formatting” in the command palette)
 opens and closes it without the toolbar. Burrow remembers it open or closed
 on this Mac, not on your blyg. Each button is one edit, so one ⌘Z takes it
-back, and each is in **Edit › Format** and the command palette too:
+back, and each is in **Format** and the command palette too:
 
 | Button | What it writes |
 |---|---|
-| **B**, *I* | bold and italic, as ⌃⌘B and ⌃⌘I |
+| **B**, *I* | bold and italic, as ⌘B and ⌘I |
 | link | `[words]()` with the caret in the parentheses; over an address, `[](address)` with the caret in the brackets |
 | strike | `~~words~~` (again: plain) |
 | x², x₂ | superscript `x^2^` and subscript `H~2~O`, again: plain. Neither holds a space: select a word or number |
@@ -526,14 +549,14 @@ and video. Click a paragraph in the preview to jump to it.
 - ⌘1 **Write**: the list and the editor.
 - ⌘2 **Preview**: the list, the editor and the preview.
 - ⌘3 **Full editor**: the editor and the preview, with the list hidden.
-- ⌘E toggles the preview in place.
+- ⌃⌘E toggles the preview in place.
 - Drag the divider between the editor and the preview to give either more
   room (each keeps a usable minimum); a double-click centres it. Burrow
   remembers where you left it.
 
 ### Focus mode
 
-⌥⌘F (View › Focus; Ctrl+Shift+F on Windows) leaves just the editor. The line
+⇧⌘F (View › Focus; Ctrl+Shift+F on Windows) leaves just the editor. The line
 you're typing on stays put, a little above the middle of the window
 (`focus-line`, 0.1–0.9, default 0.45), and the paragraphs you aren't in are
 dimmed (`focus-fade = off` keeps them plain). The only chrome is a hairline at
@@ -694,7 +717,7 @@ same text reaches the confirm step again, Burrow warns you). Each new item is
 a thread of its own: to change one later, open it.
 
 Tangling only works in threads: in a fragment the publish sheet says so and
-waits ("Press ⌘T to switch this draft to a thread"). One publish makes at
+waits ("Press ⌃⌘T to switch this draft to a thread"). One publish makes at
 most 10 new items. `![[+` and `[[+` are plain text in code, in TK gaps and in
 comments to self, and typing them doesn't open the picker. See
 [Writing syntax](syntax.md) for the exact rules.
@@ -707,8 +730,8 @@ Write `[TK]instruction[/TK]` where something is still to come:
 The harbour was quiet. [TK]one sentence on why, in my voice[/TK]
 ```
 
-With the caret inside it, ⌘G fills it with AI (if you've switched a provider
-on), written in place as `[TK]instruction[=]output[/TK]`. ⌘G inside it again
+With the caret inside it, ⌃⌘G fills it with AI (if you've switched a provider
+on), written in place as `[TK]instruction[=]output[/TK]`. ⌃⌘G inside it again
 regenerates. The preview tints generated text, and it's always disclosed as
 generated when you publish; an unfilled gap shows as `⚠ ungenerated` in the
 preview. See [AI helpers](ai.md).
@@ -734,7 +757,7 @@ generated ones instead. It's a warning only; nothing stops you saving.
 **Highlighting generated text**: the blyg's public
 pages can tint generated passages and mark them with a small robot that says
 what you disclosed. Your blyg's settings (in the Reader's site settings) set
-the default; the ⌘G palette sets it per post (default, on or off; **H** cycles
+the default; the ⌃⌘G palette sets it per post (default, on or off; **H** cycles
 it), and the preview shows the post as its page will.
 
 ## Filters in the web app

@@ -52,7 +52,8 @@ impl MainView {
         self.browser.with(|s| s.focus_parent());
     }
 
-    fn dispatch_escape(window: &mut Window, cx: &mut Context<Self>) {
+    /// Esc, as if pressed where the keyboard is (also ⌘. Cancel, `edit.rs`).
+    pub(super) fn dispatch_escape(window: &mut Window, cx: &mut Context<Self>) {
         window.defer(cx, |window, cx| {
             if let Ok(esc) = Keystroke::parse("escape") {
                 window.dispatch_keystroke(esc, cx);

@@ -471,13 +471,25 @@ pub enum InteractionKind {
     Other,
 }
 
+/// The owner's private reading signal (stored as a thumb, 1 or -1), in
+/// words: studio 0.81 relabelled the thumbs "more / less like this", since
+/// a thumb read as a like sent to the author and it never leaves the blyg.
+/// Every place Burrow shows one names it with this.
+pub fn signal_label(thumb: i8) -> &'static str {
+    if thumb >= 0 {
+        "More like this"
+    } else {
+        "Less like this"
+    }
+}
+
 impl InteractionKind {
-    /// Studio's `KIND_LABELS`.
+    /// Studio's `KIND_LABELS` (0.81's words).
     pub fn label(self) -> &'static str {
         match self {
-            InteractionKind::ThumbUp => "👍 liked",
-            InteractionKind::ThumbDown => "👎 disliked",
-            InteractionKind::ThumbClear => "cleared a thumb",
+            InteractionKind::ThumbUp => "more like this",
+            InteractionKind::ThumbDown => "less like this",
+            InteractionKind::ThumbClear => "cleared more / less like this",
             InteractionKind::HopperAdd => "added to hopper",
             InteractionKind::HopperRemove => "removed from hopper",
             InteractionKind::Stub => "responded with a stub",

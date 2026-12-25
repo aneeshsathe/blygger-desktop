@@ -1092,14 +1092,15 @@ impl Engine {
                             item.stub_of.as_ref(),
                             None,
                         )?;
-                        return self.store.op_created(
+                        self.store.op_created(
                             op.seq,
                             &item.local_id,
                             &w.id,
                             &content,
                             item.kind,
                             w.revision,
-                        );
+                        )?;
+                        return self.note_impyrt(&item.local_id, &content, &w);
                     }
                     // The provenance itself refused (e.g. a cited source that
                     // no longer resolves): create without it, and the push
@@ -1119,6 +1120,7 @@ impl Engine {
                             item.kind,
                             w.revision,
                         )?;
+                        self.note_impyrt(&item.local_id, &content, &w)?;
                         return self.store.queue_prov_push(&item.local_id);
                     }
                     Err(e) => return Err(e),
@@ -1131,6 +1133,7 @@ impl Engine {
                     item.kind,
                     w.revision,
                 )?;
+                self.note_impyrt(&item.local_id, &content, &w)?;
                 match prov {
                     Some(prov) => {
                         self.provenance_landed()?;
@@ -1154,7 +1157,8 @@ impl Engine {
                 match pushed {
                     Ok(Some(w)) => {
                         self.store
-                            .op_saved(op.seq, &item.local_id, &content, w.revision)
+                            .op_saved(op.seq, &item.local_id, &content, w.revision)?;
+                        self.note_impyrt(&item.local_id, &content, &w)
                     }
                     // The blyg's text moved under this edit: the item is in
                     // conflict now, and its ops wait for the user's choice.
@@ -1194,6 +1198,7 @@ impl Engine {
                             item.kind,
                             w.revision,
                         )?;
+                        self.note_impyrt(&item.local_id, &content, &w)?;
                         self.store.queue_prov_push(&item.local_id)
                     }
                     Ok(None) => self.store.set_in_flight(op.seq, false),
@@ -1425,6 +1430,41 @@ impl Engine {
         // Don't retry (and re-warn) on every keystroke.
         self.store.prov_pushed(id, content, &none)?;
         Ok(w)
+    }
+
+    /// --- impyrt sources --- What a save's answer `w` says about the
+    /// `impyrt` scopes of `content`: the names it couldn't resolve are kept
+    /// for the writer's note (cleared by an answer listing none), and
+    /// whether this blyg reads names at all (`crate::impyrt::names_read`).
+    /// A change the writer would see is sent as `ItemsChanged`.
+    fn note_impyrt(
+        &self,
+        id: &LocalId,
+        content: &str,
+        w: &crate::api::wire::WireItem,
+    ) -> Result<()> {
+        use crate::impyrt::{NAMES_SOURCES, UNRESOLVED, names_read};
+        let key = format!("{UNRESOLVED}{}", id.0);
+        let was = self.store.meta(&key);
+        let now = (!w.unresolved_sources.is_empty())
+            .then(|| serde_json::to_string(&w.unresolved_sources).unwrap_or_default());
+        if was != now {
+            match &now {
+                Some(v) => self.store.set_meta(&key, v)?,
+                None => self.store.delete_meta(&key)?,
+            }
+            self.emit(CoreEvent::ItemsChanged);
+        }
+        match names_read(content, w) {
+            Some(true) if self.store.meta(NAMES_SOURCES).is_none() => {
+                self.store.set_meta(NAMES_SOURCES, "1")?
+            }
+            Some(false) if self.store.meta(NAMES_SOURCES).is_some() => {
+                self.store.delete_meta(NAMES_SOURCES)?
+            }
+            _ => {}
+        }
+        Ok(())
     }
 
     /// A push with provenance landed: clear an older Burrow's "the server

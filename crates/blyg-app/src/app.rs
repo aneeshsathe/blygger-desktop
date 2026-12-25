@@ -179,8 +179,7 @@ pub(crate) mod serendipity;
 // --- nearby --- (Nearby thoughts: the rail beside the editor; hooks marked the same way)
 #[path = "nearby/mod.rs"]
 pub(crate) mod nearby;
-// --- side --- (the side drawers, their tab bar, the editor | preview divider)
-#[path = "side.rs"]
+#[path = "side.rs"] // --- side --- (the side drawers, their tab bar, the divider)
 pub(crate) mod side;
 #[cfg(test)]
 #[path = "side_tests.rs"]
@@ -190,13 +189,11 @@ mod side_tests;
 #[path = "loose_ends.rs"]
 pub(crate) mod loose_ends;
 
-// --- posts --- the Posts screen: search and selection (app/posts.rs), and
-// drawing the omnibar, list and rows (app/posts_render.rs).
+// --- posts --- the Posts screen: search and selection, the omnibar, list and rows.
 mod posts;
 mod posts_render;
 
-// --- quiet --- Quiet writing: one setting that hides the lineage line,
-// loose ends and Nearby thoughts (hooks marked the same way).
+// --- quiet --- Quiet writing: hides the lineage line, loose ends, Nearby.
 #[path = "quiet.rs"]
 pub(crate) mod quiet;
 #[cfg(test)]
@@ -217,7 +214,6 @@ pub(crate) mod capture_link;
 // --- site --- Blyg › Site…: the public site's settings (hooks marked the same way)
 #[path = "site/mod.rs"]
 pub(crate) mod site;
-// --- end site ---
 
 pub const CONTEXT: &str = "Blygger";
 
@@ -279,11 +275,16 @@ pub(crate) mod bars; // the bars' heights
 pub(crate) mod chrome; // title bar, config-problems banner, status bar, toasts
 mod connect; // connecting and disconnecting a blyg
 mod core_events; // the first pull, core events, a refused credential
+pub(crate) mod edit; // ⌘. Cancel, Paste and Match Style, Check Document Now, menu toggles
 pub(crate) mod esc; // Esc and clicks take the keyboard back from web views (Windows)
+pub(crate) mod find; // Edit › Find: the find bar over the post
 mod looks; // config file, prefs, theme, fonts, Settings' hotkey
+mod restore; // a relaunch reopens the screen, post and scroll it left
+pub(crate) mod settings_window; // Settings in its own window (⌘,)
 #[cfg(test)]
 mod size_cap; // app.rs's line cap
 pub(crate) mod tab_order; // Tab and ⇧Tab between panes and fields
+pub(crate) mod undo; // Edit › Undo and Redo for commands (marks, Saved, tray, hoppers)
 pub(crate) mod window_title;
 
 struct Toast {
@@ -329,6 +330,7 @@ pub struct MainView {
     studio: studio::Studio,
     /// The open sheet, if any (`sheet/`).
     sheet: sheet::SheetSlot,
+    settings: Option<SettingsSheet>, // --- settings window --- its page, while open
     toast: Option<Toast>,
     toast_seq: usize,
     shake_gen: usize,
@@ -352,7 +354,7 @@ pub struct MainView {
     theme: Arc<Theme>,
     now: chrono::DateTime<chrono::Utc>,
     first_frame: Option<std::time::Instant>,
-    /// --- AI --- ⌘G jobs, the helper palette, proposals, Settings › AI.
+    /// --- AI --- ⌃⌘G jobs, the helper palette, proposals, Settings › AI.
     ai: ai_view::AiView,
     // --- reading & versions ---
     reading: reading::State,
@@ -390,6 +392,7 @@ pub struct MainView {
     quiet: quiet::Quiet,                // --- quiet ---
     preview: pref_preview::State,       // --- preview ---
     tab: tab_order::Stops,              // --- tab order ---
+    find: find::FindBar,                // --- find ---
     _tasks: Vec<Task<()>>,
     _subs: Vec<Subscription>,
 }
@@ -510,6 +513,7 @@ impl MainView {
                     .map(|c| c.data_dir.clone()),
             ),
             sheet: Default::default(),
+            settings: None,
             toast: None,
             toast_seq: 0,
             shake_gen: 0,
@@ -555,6 +559,7 @@ impl MainView {
             quiet: quiet::Quiet::new(cx),                      // --- quiet ---
             preview: Default::default(),                       // --- preview ---
             tab: tab_order::Stops::new(window, cx),            // --- tab order ---
+            find: Default::default(),                          // --- find ---
             _tasks: tasks,
             _subs: subs,
         };
@@ -593,10 +598,7 @@ impl MainView {
     }
 
     // ------------------------------------------------------------ helpers
-
-    // --- writing --- loading the editor: app/writing.rs
-
-    // --- writing --- opening and creating posts: app/writing.rs
+    // --- writing --- loading the editor, opening and creating posts: app/writing.rs
 
     pub fn refresh_from_backend(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.requery(window, cx);
@@ -617,13 +619,11 @@ impl MainView {
         }
     }
 
-    // ------------------------------------------------------------ events
-
-    // --- writing --- the editor's events: app/writing.rs
+    // ---------------------------------------------- events: app/writing.rs
 
     // ------------------------------------------------------------ actions
 
-    // --- writing --- ⌘N, ⌘T, ⌘E (app/writing.rs) and publishing (app/publish.rs)
+    // --- writing --- ⌘N, ⌃⌘T, ⌃⌘E (app/writing.rs) and publishing (app/publish.rs)
 
     // --- writing --- conflicts (app/publish.rs), pasted links and images
     // (app/upload.rs), saving edits (app/writing.rs)
@@ -672,7 +672,7 @@ impl Render for MainView {
 
         self.window_title_frame(window, cx); // --- window title ---
 
-        // --- full editor: which panes are on screen (⌘1/⌘2/⌘3/⌘E) ---
+        // --- full editor: which panes are on screen (⌘1/⌘2/⌘3/⌃⌘E) ---
         self.studio_frame(window, cx);
         self.focus_frame(window, cx); // --- focus ---
         self.serendipity_frame(cx); // --- serendipity ---
@@ -755,8 +755,7 @@ impl Render for MainView {
             .map(|d| self.font_actions(d, cx))
             .map(|d| self.toast_actions(d, cx)) // --- private items --- esc
             .on_action(cx.listener(Self::new_draft))
-            .on_action(cx.listener(Self::fake_offline))
-            .on_action(cx.listener(Self::fake_conflict))
+            .map(|d| self.menu_actions(d, window, cx)) // --- edit --- --- find --- the bar's own
             .on_action(cx.listener(Self::reload_config))
             .on_action(cx.listener(Self::open_config_file))
             .on_action(cx.listener(Self::on_disconnect))

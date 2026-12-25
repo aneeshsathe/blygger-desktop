@@ -1,4 +1,4 @@
-//! The main window's AI UI: ⌘G / ⇧⌘G, the helper palette, the shorten and
+//! The main window's AI UI: ⌃⌘G / ⌃⇧⌘G, the helper palette, the shorten and
 //! proofread proposals, the publish-without-disclosure warning, the
 //! "generating… (codex)" status, and Settings › AI.
 //!
@@ -32,11 +32,11 @@ use crate::type_scale::{TextSize, UiText as _, len}; // --- themes --- dividers
 #[cfg(test)]
 #[path = "view_tests.rs"]
 mod tests;
-// --- studio 0.71 --- ⌘G with Burrow's own provider reads the links first.
+// --- studio 0.71 --- ⌃⌘G with Burrow's own provider reads the links first.
 #[cfg(test)]
 #[path = "hydrate_tests.rs"]
 mod hydrate_tests;
-// --- studio 0.71 --- ⌘G on the blyg, its checkpoint and what it read.
+// --- studio 0.71 --- ⌃⌘G on the blyg, its checkpoint and what it read.
 #[path = "checkpoint.rs"]
 pub(crate) mod checkpoint;
 use crate::scenes::Scene;
@@ -84,7 +84,15 @@ enum Overlay {
         item: LocalId,
         text: String,
         suggestions: Vec<Suggestion>,
+        /// The model that made them, named in each fix's scope.
+        model: String,
         focus: FocusHandle,
+        /// Which fixes the writer keeps, one per suggestion (all, to start).
+        chosen: Vec<bool>,
+        /// The fix ↑/↓ are on.
+        cursor: usize,
+        /// The list's scroll: every fix is shown, the cursor's in view.
+        scroll: ScrollHandle,
     },
     PublishWarning {
         focus: FocusHandle,
@@ -160,6 +168,7 @@ enum Done {
         item: LocalId,
         text: String,
         suggestions: Vec<Suggestion>,
+        model: String,
     },
 }
 
@@ -255,7 +264,7 @@ impl MainView {
         }
         let Some(item) = self.current.clone() else {
             self.show_toast(
-                crate::keymap::hint("Open a post first, then ⌘G inside [TK]…[/TK]"),
+                crate::keymap::hint("Open a post first, then ⌃⌘G inside [TK]…[/TK]"),
                 None,
                 cx,
             );
@@ -267,7 +276,7 @@ impl MainView {
             Under::Scope(index) => self.ai_fill(item, text, index, false, window, cx),
             Under::Malformed => self.show_toast(
                 "This TK isn't closed yet",
-                Some(crate::keymap::hint("End it with [/TK], then ⌘G again").into()),
+                Some(crate::keymap::hint("End it with [/TK], then ⌃⌘G again").into()),
                 cx,
             ),
             Under::Nothing => self.ai_open_palette(&item, &text, window, cx),
@@ -326,7 +335,27 @@ impl MainView {
         )
     }
 
-    /// "AI reply" (the reading screen's current version, and the ⌘G
+    /// --- impyrt sources --- The status bar's quiet note when the open
+    /// post's last save named sources in generated text that the blyg
+    /// couldn't resolve (studio 0.83's `unresolvedSources`). Only a note:
+    /// the text was saved, and the names are left for the writer to fix.
+    pub(super) fn render_ai_unresolved(&self) -> Option<AnyElement> {
+        if self.ai.job.is_some() {
+            return None;
+        }
+        let id = &self.current.as_ref()?.local_id;
+        let note = blyg_core::impyrt::unresolved_note(&self.backend.unresolved_sources(id))?;
+        Some(
+            div()
+                .id("ai-unresolved")
+                .min_w_0()
+                .text_color(self.palette.muted)
+                .child(note)
+                .into_any_element(),
+        )
+    }
+
+    /// "AI reply" (the reading screen's current version, and the ⌃⌘G
     /// palette row): a stub thread that transcludes `item` (stubs are the
     /// reply shape), then the reply helper fills a TK scope under the quote.
     /// The draft opens for review; nothing publishes until ⌘⏎. `item` is
@@ -423,7 +452,7 @@ impl MainView {
             (Scene::AiFill | Scene::AiPalette, 1) => self.ai_generate(&AiGenerate, window, cx),
             (Scene::AiShorten, 1) => self.ai_shorten(&AiShorten, window, cx),
             (Scene::AiSettings, 0) => self.ai_open_settings(window, cx),
-            // --- studio 0.71 --- ⌘G on the (fake) blyg, once the draft
+            // --- studio 0.71 --- ⌃⌘G on the (fake) blyg, once the draft
             // has synced (step 2).
             (
                 Scene::AiCheckpoint
@@ -572,7 +601,7 @@ impl MainView {
         .detach();
     }
 
-    /// ⌘G on scope `index`. With Burrow's own provider, the links the
+    /// ⌃⌘G on scope `index`. With Burrow's own provider, the links the
     /// author placed are read first (studio 0.71, `blyg_ai::hydrate`), off
     /// the UI thread; one that can't be read stops at the checkpoint
     /// (`checkpoint.rs`) unless `proceed`.
@@ -661,7 +690,7 @@ impl MainView {
         if item.server_id.is_none() || item.pending_sync {
             self.show_toast(
                 "The blyg doesn't have this version yet",
-                Some(crate::keymap::hint("Wait for it to sync, then ⌘G again").into()),
+                Some(crate::keymap::hint("Wait for it to sync, then ⌃⌘G again").into()),
                 cx,
             );
             return;
@@ -696,7 +725,7 @@ impl MainView {
         );
     }
 
-    /// Go on with ⌘G on the blyg for `item` (the checkpoint's ⏎).
+    /// Go on with ⌃⌘G on the blyg for `item` (the checkpoint's ⏎).
     pub(crate) fn ai_on_blyg(
         &mut self,
         kind: ProviderKind,
@@ -744,6 +773,14 @@ impl MainView {
             .and_then(|e| e.disabled)
         {
             self.show_toast(why, None, cx);
+            return;
+        }
+        // Already short enough: no model asked to rewrite it no shorter.
+        if action == Action::Shorten
+            && blyg_core::model::published_len(&text) <= blyg_core::model::FRAGMENT_LIMIT
+        {
+            let limit = blyg_core::model::FRAGMENT_LIMIT;
+            self.show_toast(format!("Already within {limit} characters"), None, cx);
             return;
         }
         if self.ai_busy(cx) {
@@ -807,11 +844,12 @@ impl MainView {
                 picked,
                 "proofreading",
                 move |p, cancel| {
-                    let suggestions = prompts::proofread(p, &text, cancel)?;
+                    let (suggestions, model) = prompts::proofread_by(p, &text, cancel)?;
                     Ok(Done::Proofread {
                         item: id,
                         text,
                         suggestions,
+                        model,
                     })
                 },
                 window,
@@ -846,6 +884,21 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Written in the `impyrt` form, naming its model and sources (studio
+        // 0.83): the text carries its own disclosure on a blyg that takes no
+        // provenance from a client. A caret after the rewritten head moves
+        // with it.
+        let disclosed = blyg_core::impyrt::disclose(&new, &scopes);
+        let caret = caret.map(|c| {
+            let at = c as isize + disclosed.len() as isize - new.len() as isize;
+            let at = usize::try_from(at.max(0)).unwrap_or(0).min(disclosed.len());
+            if disclosed.is_char_boundary(at) {
+                at
+            } else {
+                disclosed.len()
+            }
+        });
+        let new = disclosed;
         if self.current.as_ref().is_some_and(|c| &c.local_id == id) {
             self.ai.pending = Some((new.clone(), scopes));
             self.splice_editor(old, &new, caret, window, cx);
@@ -1038,11 +1091,23 @@ impl MainView {
                     return changed(cx, self);
                 };
                 let tracked = self.backend.tracked_tk_provenance(&item);
-                let Some(scopes) =
+                let Some(mut scopes) =
                     generate::provenance_with(tracked, &new, index, prov(&out.model, vec![]))
                 else {
                     return changed(cx, self);
                 };
+                // The post it answers is its source: named in the `impyrt`
+                // head `ai_write` gives it, which is what lets it be cited.
+                if let Some(Some(p)) = scopes.get_mut(index)
+                    && let Some(r) = self.backend.item(&item).and_then(|i| i.stub_of)
+                {
+                    p.sources = vec![blyg_core::ProvenanceSource {
+                        id: r.id,
+                        version: Some(r.version),
+                        origin: Some(r.origin),
+                        ..Default::default()
+                    }];
+                }
                 let end = new.len();
                 self.ai_write(&item, &old, new, scopes, Some(end), window, cx);
                 self.show_toast(
@@ -1055,6 +1120,7 @@ impl MainView {
                 item,
                 text,
                 suggestions,
+                model,
             } => {
                 if suggestions.is_empty() {
                     self.show_toast("No typos or grammar slips found", None, cx);
@@ -1062,11 +1128,16 @@ impl MainView {
                 }
                 let focus = cx.focus_handle();
                 window.focus(&focus, cx);
+                let chosen = vec![true; suggestions.len()];
                 self.ai.overlay = Some(Overlay::Proofread {
                     item,
                     text,
                     suggestions,
+                    model,
                     focus,
+                    chosen,
+                    cursor: 0,
+                    scroll: ScrollHandle::new(),
                 });
             }
         }
@@ -1084,8 +1155,9 @@ impl MainView {
         let saved = self.backend.create_draft(kind, "").and_then(|id| {
             let scopes = generate::provenance_with(None, &out.insert, 0, prov(&out.model, vec![]))
                 .unwrap_or_default();
+            let text = blyg_core::impyrt::disclose(&out.insert, &scopes);
             self.backend
-                .save_with_provenance(&id, &out.insert, &scopes)
+                .save_with_provenance(&id, &text, &scopes)
                 .map(|()| id)
         });
         match saved {
@@ -1322,30 +1394,90 @@ impl MainView {
             item,
             text,
             suggestions,
+            model,
+            chosen,
             ..
         }) = self.ai.overlay.take()
         else {
             return;
         };
         self.focus_after_sheet(window, cx);
+        // Only the fixes the writer kept, each of which was shown.
+        let suggestions: Vec<Suggestion> = suggestions
+            .into_iter()
+            .zip(chosen)
+            .filter_map(|(s, keep)| keep.then_some(s))
+            .collect();
+        if suggestions.is_empty() {
+            self.show_toast("No fixes applied", None, cx);
+            return;
+        }
         let Some(old) = self.ai_text_of(&item, cx).filter(|t| *t == text) else {
             self.show_toast("The post changed since; proofread it again", None, cx);
             return;
         };
-        // Not generated prose: a plain edit, no provenance.
-        let new = prompts::apply_suggestions(&old, &suggestions);
-        if self.current.as_ref().is_some_and(|c| c.local_id == item) {
-            self.splice_editor(&old, &new, None, window, cx);
-        } else if let Err(e) = self.backend.save(&item, &new) {
-            self.show_toast(format!("Couldn't save: {e}"), None, cx);
+        // Disclosed like every other helper (HIG plan 04:T7): each fix is a
+        // generated span, written as a scope naming the model.
+        let tracked = self.backend.tracked_tk_provenance(&item);
+        let Some((new, scopes)) =
+            generate::disclosed_fixes(tracked, &old, &suggestions, prov(&model, vec![]))
+        else {
+            self.show_toast("The post changed since; proofread it again", None, cx);
             return;
-        }
+        };
+        self.ai_write(&item, &old, new, scopes, None, window, cx);
         let n = suggestions.len();
         self.show_toast(
             format!("{n} fix{} applied", if n == 1 { "" } else { "es" }),
-            None,
+            Some("Disclosed as generated when published".into()),
             cx,
         );
+    }
+
+    /// A key on the proofread list: ↑/↓ move, space keeps or skips the fix
+    /// it's on, ⏎ applies the kept ones, esc applies none. Whether it was
+    /// taken.
+    fn ai_proofread_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        match key {
+            "enter" => self.ai_accept_proofread(window, cx),
+            "escape" => self.ai_close(window, cx),
+            "up" | "down" | "space" => {
+                let Some(Overlay::Proofread {
+                    chosen,
+                    cursor,
+                    scroll,
+                    ..
+                }) = self.ai.overlay.as_mut()
+                else {
+                    return false;
+                };
+                let last = chosen.len().saturating_sub(1);
+                match key {
+                    "up" => *cursor = cursor.saturating_sub(1),
+                    "down" => *cursor = (*cursor + 1).min(last),
+                    _ => {
+                        if let Some(c) = chosen.get_mut(*cursor) {
+                            *c = !*c;
+                        }
+                    }
+                }
+                scroll.scroll_to_item(*cursor);
+                cx.notify();
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// A click on a fix: keep or skip it, the cursor on it.
+    fn ai_proofread_toggle(&mut self, i: usize, cx: &mut Context<Self>) {
+        if let Some(Overlay::Proofread { chosen, cursor, .. }) = self.ai.overlay.as_mut()
+            && let Some(c) = chosen.get_mut(i)
+        {
+            *c = !*c;
+            *cursor = i;
+            cx.notify();
+        }
     }
 
     fn ai_publish_anyway(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1585,7 +1717,7 @@ impl MainView {
 
     fn ai_use(&mut self, kind: ProviderKind, window: &mut Window, cx: &mut Context<Self>) {
         let r = ais::set_default(kind, cx);
-        let ok = crate::keymap::hint_owned(format!("⌘G now uses {}", kind.label()));
+        let ok = crate::keymap::hint_owned(format!("⌃⌘G now uses {}", kind.label()));
         self.ai_settings_result(r, ok, cx);
         let model = crate::ai::with_accounts(cx, |a| blyg_ai::accounts::model_in(a.config(), kind))
             .unwrap_or_default();
@@ -1746,60 +1878,98 @@ impl MainView {
                 )
             }
             Overlay::Proofread {
-                text,
                 suggestions,
                 focus,
+                chosen,
+                cursor,
+                scroll,
                 ..
             } => {
-                let _ = text;
-                let list = suggestions.iter().take(12).enumerate().map(|(i, s)| {
-                    div()
-                        .id(("pf", i))
+                // Every fix, each kept or skipped: ⏎ applies only what
+                // was shown and kept.
+                let list = suggestions.iter().enumerate().map(|(i, s)| {
+                    let on = chosen.get(i).copied().unwrap_or(false);
+                    let here = i == *cursor;
+                    let name = format!("Fix {}: {} to {}", i + 1, s.original, s.replacement);
+                    crate::a11y::checkbox(("proofread.fix", i), name, on)
                         .flex()
+                        .items_center()
                         .gap(px(8.))
+                        .px(px(6.))
                         .py(px(3.))
+                        .rounded(px(4.))
+                        .cursor_pointer()
+                        .when(here, |d| d.bg(p.hover()))
+                        .child(
+                            div()
+                                .w(len(14.))
+                                .flex_none()
+                                .text_color(p.accent_text())
+                                .child(if on { "✓" } else { "" }),
+                        )
                         .child(
                             div()
                                 .text_color(p.over_text())
                                 .line_through()
+                                .when(!on, |d| d.text_color(p.muted))
                                 .child(s.original.clone()),
                         )
                         .child("→")
                         .child(
                             div()
-                                .text_color(p.green_text())
+                                .text_color(if on { p.green_text() } else { p.muted })
                                 .child(s.replacement.clone()),
                         )
                         .child(div().text_color(p.muted).child(s.reason.clone()))
+                        .on_click(
+                            cx.listener(move |this, _, _, cx| this.ai_proofread_toggle(i, cx)),
+                        )
                 });
+                let kept = chosen.iter().filter(|c| **c).count();
+                let apply = if kept == 1 {
+                    "apply 1 fix".to_string()
+                } else {
+                    format!("apply {kept} fixes")
+                };
                 (
                     520.,
                     crate::a11y::group("ai.proofread", "Suggestions")
                         .track_focus(focus)
                         .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
-                            match ev.keystroke.key.as_str() {
-                                "enter" => this.ai_accept_proofread(window, cx),
-                                "escape" => this.ai_close(window, cx),
-                                _ => return,
+                            if this.ai_proofread_key(&ev.keystroke.key, window, cx) {
+                                cx.stop_propagation();
                             }
-                            cx.stop_propagation();
                         }))
                         .child(heading(format!(
                             "{} suggestion{} · typos and grammar only",
                             suggestions.len(),
                             if suggestions.len() == 1 { "" } else { "s" }
                         )))
-                        .child(div().font_family(body_font.clone()).children(list))
+                        .child(
+                            div()
+                                .id("proofread-list")
+                                .scrolls_y()
+                                .track_scroll(scroll)
+                                .max_h(len(280.))
+                                .font_family(body_font.clone())
+                                .children(list),
+                        )
                         .child(
                             div()
                                 .mt(px(6.))
                                 .ui_text(TextSize::Label)
                                 .text_color(p.muted)
-                                .child(
-                                    "Proofreading isn't generated prose, so it isn't disclosed.",
-                                ),
+                                .child("Each fix is disclosed as generated text when published."),
                         )
-                        .child(keys(p, &[("⏎", "apply all"), ("esc", "ignore")]))
+                        .child(keys_owned(
+                            p,
+                            &[
+                                ("↑↓", "move".to_string()),
+                                ("space", "keep or skip".to_string()),
+                                ("⏎", apply),
+                                ("esc", "ignore".to_string()),
+                            ],
+                        ))
                         .into_any_element(),
                 )
             }
@@ -1964,7 +2134,7 @@ impl MainView {
                     .children(rows),
             )
             .child(div().mt(px(8.)).ui_text(TextSize::Label).text_color(p.muted).child(
-                crate::keymap::hint("Inside [TK]instruction[/TK], ⌘G fills it. Generated text is disclosed when published."),
+                crate::keymap::hint("Inside [TK]instruction[/TK], ⌃⌘G fills it. Generated text is disclosed when published."),
             ))
             .children(self.render_highlight_row(cx))
             .child(keys(
@@ -2138,7 +2308,7 @@ impl MainView {
                         &self.theme,
                         format!("ai-use-{name}"),
                         format!("Use {} for generating", kind.label()),
-                        crate::keymap::hint("Use for ⌘G"),
+                        crate::keymap::hint("Use for ⌃⌘G"),
                         false,
                     )
                     .on_click(
@@ -2171,7 +2341,7 @@ impl MainView {
                                     .border_1()
                                     .border_color(p.accent)
                                     .text_color(p.accent_text())
-                                    .child(crate::keymap::hint("⌘G uses this")),
+                                    .child(crate::keymap::hint("⌃⌘G uses this")),
                             )
                         }),
                 )
@@ -2214,7 +2384,7 @@ impl MainView {
             }))
             .child(heading("Settings › AI".into()))
             .child(div().text_color(p.muted).ui_text(TextSize::Callout).line_height(relative(1.45)).child(
-                crate::keymap::hint("AI stays off until you switch a provider on or sign in to one. Then ⌘G inside \
+                crate::keymap::hint("AI stays off until you switch a provider on or sign in to one. Then ⌃⌘G inside \
                  [TK]instruction[/TK] writes the gap, and the text is disclosed as generated when \
                  you publish. Keys go straight to your macOS Keychain and are never shown again. \
                  There's no claude.ai login: to use a Claude plan, switch on Claude Code."),
@@ -2353,6 +2523,13 @@ fn chip_style(
 }
 
 fn keys(p: crate::theme::Palette, items: &[(&'static str, &'static str)]) -> Div {
+    let owned: Vec<(&'static str, String)> =
+        items.iter().map(|(k, l)| (*k, l.to_string())).collect();
+    keys_owned(p, &owned)
+}
+
+/// [`keys`], with words made as it's drawn ("apply 3 fixes").
+fn keys_owned(p: crate::theme::Palette, items: &[(&'static str, String)]) -> Div {
     div()
         .mt(px(12.))
         .flex()
@@ -2375,7 +2552,7 @@ fn keys(p: crate::theme::Palette, items: &[(&'static str, &'static str)]) -> Div
                         .text_color(p.ink)
                         .child(*k),
                 )
-                .child(*label)
+                .child(label.clone())
         }))
 }
 

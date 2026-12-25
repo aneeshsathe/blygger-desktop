@@ -27,6 +27,16 @@ fn key(k: &str) -> String {
         .replace("DOWN", "↓")
 }
 
+/// Why a `WINDOWS_KEYLESS` row has no key on Windows, each its own.
+pub(crate) fn keyless_reason(action: &str) -> &'static str {
+    match action {
+        "DiscardChanges" => "where it would be AltGr+Z",
+        "UseSelectionForFind" => "where Ctrl+E is the preview",
+        "JumpToSelection" => "where Ctrl+J is the lineage",
+        _ => "",
+    }
+}
+
 fn render() -> String {
     let mut out = String::from(
         "<!-- Generated from crates/blyg-app/src/keymap.rs by scripts/gen-docs.sh.\n     \
@@ -65,7 +75,11 @@ fn render() -> String {
         for k in keyed {
             // `keymap::WINDOWS_KEYLESS`: bound on macOS only.
             let label = if WINDOWS_KEYLESS.contains(&k.action) {
-                format!("{} (no key on Windows, where it would be AltGr+Z)", k.label)
+                format!(
+                    "{} (no key on Windows, {})",
+                    k.label,
+                    keyless_reason(k.action)
+                )
             } else if crate::menu_bar::MAC_ONLY_ACTIONS.contains(&k.action) {
                 format!("{} (macOS only)", k.label)
             } else {

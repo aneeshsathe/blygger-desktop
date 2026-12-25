@@ -686,7 +686,7 @@ impl MainView {
             .when(held > 0, |d| d.child(self.render_reading_search(cx)))
             .when(held == 0, |d| {
                 d.child(self.empty_note(crate::keymap::hint(
-                    "Nothing to read yet. Subscribe to a blyg or a feed (⇧⌘S).",
+                    "Nothing to read yet. Subscribe to a blyg or a feed (⌃⇧⌘S).",
                 )))
             })
             .when(
@@ -811,7 +811,7 @@ impl MainView {
                     .text_color(p.ink)
                     .hover(|s| s.text_color(p.accent_text()))
                     .tooltip(|_, cx| {
-                        cx.new(|_| super::Tip(crate::keymap::hint("Profile · ⌘I").into()))
+                        cx.new(|_| super::Tip(crate::keymap::hint("Profile · ⌃⌘I").into()))
                             .into()
                     })
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -1188,12 +1188,10 @@ impl MainView {
         let t = |id: &'static str, glyph: &'static str, want: i8| {
             let k = key.clone();
             let on = thumb == Some(want);
-            let name = if want == 1 {
-                "Thumbs up"
-            } else {
-                "Thumbs down"
-            };
+            // Studio 0.81's words: a private reading signal, not a like.
+            let name = blyg_core::upkeep::signal_label(want);
             crate::a11y::toggle(id, name, on)
+                .tooltip(move |_, cx| cx.new(|_| super::Tip(name.into())).into())
                 .px(px(6.))
                 .py(px(1.))
                 .rounded_full()

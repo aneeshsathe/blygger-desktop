@@ -1,5 +1,5 @@
-//! Settings (⌘,): a page over the whole window below the title bar, not a
-//! pop-up. Every section draws its rows with `row` and its explanations with
+//! Settings (⌘,): one page, in a window of its own (`app/settings_window.rs`
+//! hosts it). Every section draws its rows with `row` and its explanations with
 //! `note`, so nothing runs past the page's right edge: the content column
 //! shrinks with the window (`min_w_0`), chip rows wrap, and prose wraps.
 
@@ -9,34 +9,22 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::pref_preview::{Pick, Row};
-use super::sheet::{Kit, SheetView, Shown};
 use super::{MainView, ReloadConfig};
 use crate::prefs::{self, LayoutPref};
 use crate::theme::{Palette, Rule};
 use crate::type_scale::{TextSize, UiScale, UiText as _, len};
 
-/// Settings' state while it's open (a page, registered as a sheet so only
-/// one of them is up).
+// --- settings walk --- ⇥ through every control of the page.
+#[path = "settings_walk.rs"]
+mod settings_walk;
+
+/// Settings' state while its window is open (`MainView::settings`).
 pub(crate) struct SettingsSheet {
     pub(crate) hotkey: Entity<InputState>,
     pub(crate) hotkey_error: Option<String>,
     pub(crate) focus: FocusHandle,
     /// The page's scroll position.
     pub(crate) scroll: ScrollHandle,
-}
-
-impl SheetView for SettingsSheet {
-    /// Not a sheet: a page over the whole window.
-    fn render(&self, v: &MainView, kit: &Kit, cx: &mut Context<MainView>) -> Shown {
-        Shown::Page(v.render_settings_page(
-            &self.hotkey,
-            self.hotkey_error.as_deref(),
-            &self.focus,
-            &self.scroll,
-            kit.ui_font,
-            cx,
-        ))
-    }
 }
 
 /// The label column on the left of every row.
@@ -135,14 +123,16 @@ pub(crate) fn radios(id: &'static str, label: &'static str) -> Stateful<Div> {
 }
 
 impl MainView {
-    /// --- tab order --- ⇥ / ⇧⇥ on Settings: the page's rows while the
-    /// page has the keys (`settings_preview_key`), else the next field.
+    /// --- tab order --- ⇥ / ⇧⇥ on Settings, from the page or a field in
+    /// it: the page's next control (`settings_walk.rs`).
     fn settings_tab(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let page_has_keys = self
-            .sheet
-            .get::<SettingsSheet>()
-            .is_some_and(|s| s.focus.is_focused(window));
-        if !(page_has_keys && self.settings_preview_key("tab", back, window, cx)) {
+        let in_page = self
+            .settings
+            .as_ref()
+            .is_some_and(|s| s.focus.contains_focused(window, cx));
+        if in_page {
+            self.settings_walk(back, window, cx);
+        } else {
             cx.propagate();
         }
     }
@@ -167,7 +157,7 @@ impl MainView {
             }
             // `BLYGGER_DEMO_SCROLL=bottom`: the end of the page.
             2 if crate::dev_flags::get().demo.scroll_bottom => {
-                if let Some(SettingsSheet { scroll, .. }) = self.sheet.get() {
+                if let Some(SettingsSheet { scroll, .. }) = self.settings.as_ref() {
                     scroll.scroll_to_bottom();
                 }
                 cx.notify();
@@ -180,7 +170,7 @@ impl MainView {
     /// end of the page, then back up past it (drawn first: a window that
     /// isn't in front may not redraw).
     pub(super) fn settings_show_background(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(SettingsSheet { scroll, .. }) = self.sheet.get() {
+        if let Some(SettingsSheet { scroll, .. }) = self.settings.as_ref() {
             scroll.scroll_to_bottom();
         }
         cx.notify();
@@ -190,7 +180,7 @@ impl MainView {
                 .await;
             let _ = cx.update(|window, cx| window.draw(cx).clear(cx));
             let _ = this.update(cx, |v, cx| {
-                if let Some(SettingsSheet { scroll, .. }) = v.sheet.get() {
+                if let Some(SettingsSheet { scroll, .. }) = v.settings.as_ref() {
                     let o = scroll.offset();
                     scroll.set_offset(point(o.x, (o.y + px(640.)).min(px(0.))));
                 }
@@ -243,7 +233,7 @@ impl MainView {
         }
     }
 
-    /// Hook (`render_sheet`): Settings, over the window below the title bar.
+    /// Hook (`settings_window.rs`): Settings, filling its window.
     pub(super) fn render_settings_page(
         &self,
         hotkey: &Entity<InputState>,
@@ -284,16 +274,6 @@ impl MainView {
                     .child("Settings"),
             )
             .child(
-                div()
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .gap(px(5.))
-                    .text_color(p.muted)
-                    .child(kbd(crate::keymap::hint("⌘,")))
-                    .child("toggle"),
-            )
-            .child(
                 crate::a11y::button("settings.close", "Close Settings")
                     .debug_selector(|| "settings-close".into())
                     .flex_none()
@@ -305,16 +285,15 @@ impl MainView {
                     .hover(|s| s.text_color(p.ink))
                     .child(kbd("esc"))
                     .child("close")
-                    .on_click(cx.listener(|this, _, window, cx| this.close_sheet(window, cx))),
+                    .on_click(cx.listener(|this, _, window, cx| this.close_settings(window, cx))),
             );
-        crate::a11y::dialog("settings.dialog", "Settings")
+        // A window of its own: its page is a group, not a dialog over
+        // another window (Tab stays in the window, which holds nothing else).
+        crate::a11y::group("settings.page", "Settings")
             .debug_selector(|| "settings-page".into())
             .occlude()
             .absolute()
-            .top(px(self.titlebar_h()))
-            .left_0()
-            .right_0()
-            .bottom_0()
+            .inset_0()
             .flex()
             .flex_col()
             .bg(p.bg)
@@ -339,8 +318,8 @@ impl MainView {
                 // through the fonts, size and themes, trying each.
                 let k = &ev.keystroke;
                 let page_has_keys = this
-                    .sheet
-                    .get::<SettingsSheet>()
+                    .settings
+                    .as_ref()
                     .is_some_and(|s| s.focus.is_focused(window));
                 if page_has_keys
                     && !k.modifiers.platform
@@ -353,12 +332,12 @@ impl MainView {
                 }
                 if k.key == "escape" {
                     cx.stop_propagation();
-                    this.close_sheet(window, cx);
+                    this.close_settings(window, cx);
                 }
             }))
             .capture_action(cx.listener(|this, _: &Escape, window, cx| {
                 cx.stop_propagation();
-                this.close_sheet(window, cx);
+                this.close_settings(window, cx);
             }))
             .child(header)
             .child(
@@ -384,6 +363,8 @@ impl MainView {
                             .child(self.render_settings_rows(hotkey, hotkey_error, cx)),
                     ),
             )
+            // --- settings walk --- the ring on the control ⇥ is on.
+            .child(self.render_walk_ring(scroll))
             .into_any_element()
     }
 
@@ -446,6 +427,11 @@ impl MainView {
                 self.render_housekeeping_settings(cx)
                     .map(|el| row(self.prefs.ui_scale, &p, "HOUSEKEEPING", el)),
             )
+            // --- video clips --- the largest clip, and how many (studio 0.81).
+            .children(
+                self.render_clip_settings(cx)
+                    .map(|el| row(self.prefs.ui_scale, &p, "VIDEO CLIPS", el)),
+            )
             .child(row(
                 self.prefs.ui_scale,
                 &p,
@@ -457,6 +443,7 @@ impl MainView {
                     .child(
                         crate::theme_ext::field_box(div(), &self.theme)
                             .id("hotkey-box")
+                            .map(|d| crate::a11y::walk_field(d, hotkey.focus_handle(cx)))
                             .max_w(px(320.))
                             .px(px(10.))
                             .py(px(5.))
@@ -476,6 +463,7 @@ impl MainView {
                         .when(hotkey_error.is_some(), |d| d.text_color(p.over_text())),
                     ),
             ))
+            .child(self.render_notifications_setting(cx)) // --- notifications ---
             .child(self.render_ai_settings_row(cx)) // --- AI ---
             .child(self.render_ext_settings_row(cx)) // --- extensions ---
             .child(row(

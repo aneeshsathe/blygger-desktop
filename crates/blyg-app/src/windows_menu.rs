@@ -140,6 +140,7 @@ fn add_menu(
                 name,
                 action,
                 disabled,
+                checked,
                 ..
             } => {
                 *n += 1;
@@ -153,8 +154,18 @@ fn add_menu(
                     .unwrap_or_default();
                 let run = action.boxed_clone();
                 let disabled = *disabled;
+                // A toggle's state (HIG *menus* › Toggled items): a check
+                // mark in a column every item keeps, and said as checked.
+                let checked = *checked;
+                let mark = div()
+                    .w(crate::type_scale::len(12.))
+                    .flex_none()
+                    .child(if checked { "✓" } else { "" });
                 list = list.child(
                     crate::a11y::menu_item(("windows_menu.item", *n), name.clone())
+                        .when(checked, |d| {
+                            d.aria_toggled(gpui_kit::accesskit::Toggled::True)
+                        })
                         .ax_disabled(disabled)
                         .mx(px(4.))
                         .px(px(8.))
@@ -173,7 +184,7 @@ fn add_menu(
                             set_open(false, window, cx);
                             window.dispatch_action(run.boxed_clone(), cx);
                         })
-                        .child(name.clone())
+                        .child(div().flex().gap(px(4.)).child(mark).child(name.clone()))
                         .child(div().text_color(p.muted).child(key)),
                 );
             }

@@ -1,4 +1,4 @@
-//! Drawing the profile sheet (the mock's `.prof` panel) and the ⇧⌘O sheet.
+//! Drawing the profile sheet (the mock's `.prof` panel) and the ⌘O sheet.
 
 use blyg_core::Profile;
 use gpui_kit::base::input::{Escape, InputState};
@@ -537,7 +537,7 @@ impl MainView {
             .border_color(p.muted.opacity(0.6))
             .hover(|s| s.text_color(p.accent_text()).border_color(p.accent))
             .tooltip(|_, cx| {
-                cx.new(|_| crate::app::reading::Tip(crate::keymap::hint("Profile · ⌘I").into()))
+                cx.new(|_| crate::app::reading::Tip(crate::keymap::hint("Profile · ⌃⌘I").into()))
                     .into()
             })
             .on_click(
@@ -676,7 +676,7 @@ impl MainView {
         )
     }
 
-    /// ⇧⌘O: paste any URL (a blyg, a permalink, a feed).
+    /// ⌘O: paste any URL (a blyg, a permalink, a feed).
     pub(super) fn render_profile_ask(
         &mut self,
         input: &Entity<InputState>,

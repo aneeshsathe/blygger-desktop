@@ -6,59 +6,41 @@
 //! in one batch, and unread reaches only a server that can clear read
 //! state (otherwise it stays on this Mac).
 //!
-//! --- mark all read --- **Mark All Read…** marks everything a source holds
-//! to read (`sources_vm::needs_reading`) read, after a question with the
-//! count ("Mark 37 posts in Rue read?", ⏎ marks, esc cancels): from a
-//! source's menu (subscription, folder, hopper; the pane's own menu for the
-//! current source), the palette, or ⇧R on the reading screen (the Stream
-//! too). For the current source it's what the list (or the stream) shows,
-//! so with a search it's the matches, and the question says so. It goes
+//! --- mark all read --- **Mark All Read** marks everything a source holds
+//! to read (`sources_vm::needs_reading`) read at once, with no question:
+//! Edit › Undo (⌘Z) takes it back (`app/undo.rs`), and its toast says so.
+//! From a source's menu (subscription, folder, hopper; the pane's own menu
+//! for the current source), the palette, or ⇧R on the reading screen (the
+//! Stream too). For the current source it's what the list (or the stream)
+//! shows, so with a search it's the matches, and the toast says so. Every
+//! mark (r, u too) goes on the undo stack. It goes
 //! through the same `Backend::set_read` as r, so it's one batch, and read
 //! marks sync where the blyg keeps read state (`reading:state`).
 
 use gpui_kit::*;
 
+use super::View;
 use super::pick_vm::{self, Picked};
 use super::sources_vm::{self, Source};
 use super::stream_vm::ReadMode;
 use super::vm::{self, Key};
-use super::{RSheet, View};
 use crate::app::MainView;
 
 gpui_kit::actions!(blygger, [PickAll]);
 
-/// The open "Mark all read?" question.
-pub struct MarkAll {
-    /// "Rue", "All unread", "the stream".
-    pub what: String,
-    /// The posts it marks read (the ones to read, none of yours).
-    pub keys: Vec<Key>,
-    /// The search the list is filtered by (empty: none).
-    pub query: String,
-    pub focus: FocusHandle,
-}
-
-/// The question's heading and its line under it: "Mark 37 posts in Rue
-/// read?" / "Only the ones matching “tide”. u marks a post unread again."
-pub fn mark_all_question(n: usize, what: &str, query: &str) -> (String, String) {
-    let posts = if n == 1 {
-        "1 post".to_string()
-    } else {
-        format!("{n} posts")
-    };
-    let heading = format!("Mark {posts} in {what} read?");
+/// Mark All Read's toast, under "Marked 37 posts read": where, and how to
+/// take it back.
+pub fn mark_all_done(what: &str, query: &str) -> String {
     let q = query.trim();
-    let body = if q.is_empty() {
-        "Everything here you haven't read, or that changed since you read it. \
-         u marks a post unread again."
-            .to_string()
+    let r#where = if q.is_empty() {
+        format!("Everything to read in {what}")
     } else {
-        format!("Only the ones matching “{q}”. u marks a post unread again.")
+        format!("The ones in {what} matching “{q}”")
     };
-    (heading, body)
+    crate::keymap::hint_owned(format!("{where} · ⌘Z undoes it"))
 }
 
-/// The palette's row id for Mark All Read….
+/// The palette's row id for Mark All Read.
 pub const PALETTE_ID: &str = "reading:mark-all-read";
 
 impl MainView {
@@ -137,47 +119,6 @@ impl MainView {
             .targets(&self.shown_keys(), open.as_ref())
     }
 
-    /// Mark these posts read or unread (local, instant).
-    pub(crate) fn mark_posts(&mut self, keys: Vec<Key>, read: bool, cx: &mut Context<Self>) {
-        // --- own posts --- yours have no read state, and none is sent.
-        let keys: Vec<Key> = keys
-            .into_iter()
-            .filter(|k| !super::own::is_own(k))
-            .collect();
-        if keys.is_empty() {
-            return self.show_toast("Nothing to mark", Some(PICK_HOW.get().into()), cx);
-        }
-        let n = keys.len();
-        match self.backend.set_read(&keys, read) {
-            Ok(_) => {
-                // The open post keeps "edited since you read it" from when it
-                // opened; a mark read clears that, a mark unread shows it.
-                if let Some(o) = self.reading.opened.as_mut()
-                    && keys.contains(&o.key)
-                {
-                    o.item.read_version = (read).then_some(o.item.version);
-                }
-                self.show_toast(
-                    format!(
-                        "Marked {} {}",
-                        if n == 1 {
-                            "1 post".to_string()
-                        } else {
-                            format!("{n} posts")
-                        },
-                        if read { "read" } else { "unread" }
-                    ),
-                    None,
-                    cx,
-                );
-                self.reading_changed(cx);
-                // --- unread counts --- the status bar's count follows at once.
-                self.unread = self.backend.unread_count();
-            }
-            Err(e) => self.show_toast(format!("Couldn't mark them: {e}"), None, cx),
-        }
-    }
-
     /// r / u, and the row menu's Mark Read / Mark Unread.
     pub(crate) fn mark_picked(&mut self, read: bool, cx: &mut Context<Self>) {
         let keys = self.mark_targets();
@@ -218,14 +159,105 @@ impl MainView {
         if any_read || rows.is_empty() {
             v.push((pick_vm::mark_label(false, n), MenuCmd::Mark(keys, false)));
         }
+        // --- share --- one post with a web page: the system's share sheet
+        // (none on Windows, where Copy Link does what Share… would).
+        if crate::share::available()
+            && let [row] = rows[..]
+            && self.share_reading_row(row).is_some()
+        {
+            v.push(("Share…".into(), MenuCmd::Share(key.clone())));
+        }
         v
+    }
+
+    /// Mark these posts read or unread (local, instant): r, u and the
+    /// row menu's marks, which Edit › Undo takes back.
+    pub(crate) fn mark_posts(&mut self, keys: Vec<Key>, read: bool, cx: &mut Context<Self>) {
+        let name = if read { "Mark Read" } else { "Mark Unread" };
+        self.mark_posts_as(name, keys, read, None, cx);
+    }
+
+    /// [`mark_posts`], named `name` on Edit › Undo, its toast's second line
+    /// `sub`.
+    fn mark_posts_as(
+        &mut self,
+        name: &'static str,
+        keys: Vec<Key>,
+        read: bool,
+        sub: Option<SharedString>,
+        cx: &mut Context<Self>,
+    ) {
+        // --- own posts --- yours have no read state, and none is sent.
+        let keys: Vec<Key> = keys
+            .into_iter()
+            .filter(|k| !super::own::is_own(k))
+            .collect();
+        if keys.is_empty() {
+            return self.show_toast("Nothing to mark", Some(PICK_HOW.get().into()), cx);
+        }
+        let n = keys.len();
+        // --- undo --- the ones whose state moves: what an undo puts back.
+        let moved: Vec<Key> = keys
+            .iter()
+            .filter(|k| {
+                self.reading
+                    .rows
+                    .iter()
+                    .find(|r| vm::key(r) == **k)
+                    .is_none_or(|r| match read {
+                        true => r.is_unread() || r.edited_since_read(),
+                        false => r.read_version.is_some(),
+                    })
+            })
+            .cloned()
+            .collect();
+        if let Err(e) = self.set_read_marks(&keys, read, cx) {
+            return self.show_toast(format!("Couldn't mark them: {e}"), None, cx);
+        }
+        self.undo_read_marks(name, moved, read, cx);
+        self.show_toast(
+            format!(
+                "Marked {} {}",
+                if n == 1 {
+                    "1 post".to_string()
+                } else {
+                    format!("{n} posts")
+                },
+                if read { "read" } else { "unread" }
+            ),
+            sub,
+            cx,
+        );
+    }
+
+    /// Mark `keys` read or unread on the backend and show it: no toast, no
+    /// undo (what an undo and a redo run).
+    pub(crate) fn set_read_marks(
+        &mut self,
+        keys: &[Key],
+        read: bool,
+        cx: &mut Context<Self>,
+    ) -> Result<(), blyg_core::CoreError> {
+        self.backend.set_read(keys, read)?;
+        // The open post keeps "edited since you read it" from when it
+        // opened; a mark read clears that, a mark unread shows it.
+        if let Some(o) = self.reading.opened.as_mut()
+            && keys.contains(&o.key)
+        {
+            o.item.read_version = (read).then_some(o.item.version);
+        }
+        self.reading_changed(cx);
+        // --- unread counts --- the status bar's count follows at once.
+        self.unread = self.backend.unread_count();
+        cx.notify();
+        Ok(())
     }
 }
 
 impl MainView {
     // ------------------------------------------------------- mark all read
 
-    /// The name Mark All Read… gives `source` ("the stream" in the Stream).
+    /// The name Mark All Read gives `source` ("the stream" in the Stream).
     pub(crate) fn mark_all_name(&self, source: Option<&Source>) -> String {
         let r = &self.reading;
         let s = match source {
@@ -250,7 +282,7 @@ impl MainView {
         source.is_none_or(|s| self.reading.mode == ReadMode::Reader && *s == self.reading.source)
     }
 
-    /// The posts Mark All Read… would mark for `source` (`None`: the
+    /// The posts Mark All Read would mark for `source` (`None`: the
     /// current one): to read, never yours. For the source on screen it's
     /// what the list or the stream shows (a search narrows it); for
     /// another, everything that source holds.
@@ -274,12 +306,14 @@ impl MainView {
             .collect()
     }
 
-    /// Mark All Read…: ask first, with the count. Nothing to read says so
-    /// instead.
-    pub(crate) fn ask_mark_all_read(
+    /// Mark All Read: everything to read in `source` (`None`: the current
+    /// one), at once, no question: Edit › Undo takes it back (HIG
+    /// *alerts*: no alert for a common action that can be undone). Nothing
+    /// to read says so.
+    pub(crate) fn mark_all_read(
         &mut self,
         source: Option<Source>,
-        window: &mut Window,
+        _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.reading.src_menu = None;
@@ -296,38 +330,21 @@ impl MainView {
         } else {
             String::new()
         };
-        let focus = cx.focus_handle();
-        window.focus(&focus, cx);
-        self.reading.sheet_gen += 1;
-        self.reading.sheet = Some(RSheet::MarkAll(Box::new(MarkAll {
-            what,
-            keys,
-            query,
-            focus,
-        })));
-        cx.notify();
+        let sub = mark_all_done(&what, &query);
+        self.mark_posts_as("Mark All Read", keys, true, Some(sub.into()), cx);
     }
 
-    /// ⏎ in the question: mark them read (one `set_read`, one batch).
-    pub(crate) fn confirm_mark_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(RSheet::MarkAll(m)) = self.reading.sheet.take() else {
-            return;
-        };
-        self.close_reading_sheet(window, cx);
-        self.mark_posts(m.keys, true, cx);
-    }
-
-    /// The palette's row: Mark All Read… for the current source.
+    /// The palette's row: Mark All Read for the current source.
     pub(crate) fn mark_all_palette_entry(&self) -> crate::app::command_palette::Entry {
         let reading = self.reading.view == View::Reading;
         crate::app::command_palette::Entry {
             id: PALETTE_ID.into(),
             cmd: crate::app::command_palette::Cmd::MarkAllRead,
             group: "Blyg",
-            label: "Mark All Read…".into(),
+            label: "Mark All Read".into(),
             detail: if reading {
                 crate::keymap::hint_owned(format!(
-                    "Everything to read in {}, after a question · ⇧R",
+                    "Everything to read in {}, at once · ⇧R · ⌘Z undoes it",
                     self.mark_all_name(None)
                 ))
             } else {
@@ -341,39 +358,6 @@ impl MainView {
             disabled: (!reading).then(|| crate::keymap::hint("Open Reading first (⌘R)").into()),
         }
     }
-
-    /// `question`: [`mark_all_question`]'s, asked once by the sheet's frame.
-    pub(super) fn render_mark_all(
-        &self,
-        m: &MarkAll,
-        (heading, body): (String, String),
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let p = self.palette.on_page();
-        crate::a11y::sheet_body("marks.body")
-            .debug_selector(|| "mark-all-sheet".into())
-            .track_focus(&m.focus)
-            .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
-                match ev.keystroke.key.as_str() {
-                    "enter" => this.confirm_mark_all(window, cx),
-                    "escape" => this.close_reading_sheet(window, cx),
-                    _ => return,
-                }
-                cx.stop_propagation();
-            }))
-            .child(self.sheet_heading(heading))
-            .child(
-                div()
-                    .line_height(relative(1.45))
-                    .text_color(p.muted)
-                    .child(body),
-            )
-            .child(self.keys_row(vec![
-                self.key_hint("⏎", "mark read"),
-                self.key_hint("esc", "cancel"),
-            ]))
-            .into_any_element()
-    }
 }
 
 pub(crate) const PICK_HOW: crate::platform_text::Text =
@@ -381,18 +365,25 @@ pub(crate) const PICK_HOW: crate::platform_text::Text =
 
 #[cfg(test)]
 mod tests {
-    use super::mark_all_question;
+    use super::mark_all_done;
 
     #[test]
-    fn the_question_says_the_count_and_the_source() {
-        let (h, b) = mark_all_question(37, "Rue", "");
-        assert_eq!(h, "Mark 37 posts in Rue read?");
-        assert!(b.contains("u marks a post unread again"));
-        assert_eq!(
-            mark_all_question(1, "the stream", "").0,
-            "Mark 1 post in the stream read?"
-        );
-        let (_, b) = mark_all_question(3, "All unread", " tide ");
-        assert!(b.starts_with("Only the ones matching “tide”"), "{b}");
+    fn the_toast_says_where_and_how_to_undo() {
+        crate::platform_text::spelled_as(crate::platform_text::Platform::Mac, || {
+            assert_eq!(
+                mark_all_done("Rue", ""),
+                "Everything to read in Rue · ⌘Z undoes it"
+            );
+            assert_eq!(
+                mark_all_done("All unread", " tide "),
+                "The ones in All unread matching “tide” · ⌘Z undoes it"
+            );
+        });
+        crate::platform_text::spelled_as(crate::platform_text::Platform::Windows, || {
+            assert_eq!(
+                mark_all_done("Rue", ""),
+                "Everything to read in Rue · Ctrl+Z undoes it"
+            );
+        });
     }
 }

@@ -1,5 +1,5 @@
 //! The writing side of the main window: loading a post into the editor,
-//! the editor's events and saves, ⌘N, ⌘T and ⌘E, and the editor pane.
+//! the editor's events and saves, ⌘N, ⌃⌘T and ⌃⌘E, and the editor pane.
 //! Publishing and conflicts are in `publish.rs`; pasted links and images in
 //! `upload.rs`.
 
@@ -9,6 +9,39 @@ use crate::type_scale::UiText as _;
 #[cfg(test)]
 #[path = "writing_scale_tests.rs"]
 mod writing_scale_tests;
+
+/// The `impyrt` markers of `md`, each generated scope's `[TK]impyrt …[=]`
+/// and its `[/TK]`: the disclosure the studio needs, which the editor draws
+/// quietly so the words between read as words.
+pub(crate) fn impyrt_marks(md: &str) -> Vec<std::ops::Range<usize>> {
+    if !md.contains("impyrt") {
+        return Vec::new();
+    }
+    let (scopes, _) = blyg_render::parse_scopes(md);
+    scopes
+        .iter()
+        .filter(|s| s.imported.is_some())
+        .filter_map(|s| {
+            let output = s.output_start?;
+            let close = s.end.checked_sub("[/TK]".len())?;
+            Some([s.start..output, close..s.end])
+        })
+        .flatten()
+        .collect()
+}
+
+/// How the `impyrt` markers are drawn: faded, in whatever ink the theme
+/// gives the text (GPUI's text decorations can't make them smaller or fold
+/// them away).
+pub(crate) const IMPYRT_MARK: HighlightStyle = HighlightStyle {
+    color: None,
+    font_weight: None,
+    font_style: None,
+    background_color: None,
+    underline: None,
+    strikethrough: None,
+    fade_out: Some(0.5),
+};
 
 impl MainView {
     /// The post's editor, named for a screen reader (HIG 01:A5).
@@ -45,6 +78,16 @@ impl MainView {
         self.loading_editor = false;
         self.assist.update(cx, |a, cx| a.reset(cx)); // --- composer ---
         self.tk_rebase(text); // --- tk position ---
+        self.quiet_impyrt_marks(text, cx);
+    }
+
+    /// Draw the `impyrt` markers of the editor's `text` quietly.
+    fn quiet_impyrt_marks(&self, text: &str, cx: &mut Context<Self>) {
+        let marks = impyrt_marks(text)
+            .into_iter()
+            .map(|r| gpui_kit::base::input::TextDecoration::new(r, IMPYRT_MARK))
+            .collect();
+        self.editor.update(cx, |s, cx| s.set_decorations(marks, cx));
     }
 
     /// Load the selected row into the editor (NV preview-as-you-move).
@@ -219,7 +262,7 @@ impl MainView {
         self.toggle_preview_now(window, cx);
     }
 
-    /// ⌘E: the preview on or off in place; the editor keeps the keyboard.
+    /// ⌃⌘E: the preview on or off in place; the editor keeps the keyboard.
     pub(super) fn toggle_preview_now(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         self.studio_set_view(self.studio.view.toggle_preview(), cx);
     }
@@ -275,6 +318,7 @@ impl MainView {
             return;
         }
         let text = self.editor.read(cx).value();
+        self.quiet_impyrt_marks(&text, cx);
         self.search.edits += 1;
         let saved = self.ai_save_edit(&id, &text);
         if let Err(e) = &saved {
@@ -339,6 +383,7 @@ impl MainView {
             .children(self.render_own_post_bar(cx))
             // --- stub quotes --- a stub's hint line and passage chooser.
             .children(self.render_stub_bar(cx))
+            .children(self.render_find_bar(cx)) // --- find ---
             .children(self.render_format_row(cx)) // --- format row ---
             .children(self.render_tk_position_warning(cx)) // --- tk position ---
             .child(

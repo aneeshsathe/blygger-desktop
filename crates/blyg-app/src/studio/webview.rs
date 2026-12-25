@@ -162,6 +162,11 @@ pub trait PreviewSurface {
     fn selection(&mut self, reply: async_channel::Sender<String>) {
         let _ = reply.try_send(String::new());
     }
+    /// --- print --- File › Print… (HIG 04:T6): the page, through the
+    /// system's print panel. `false` when there is no page to print.
+    fn print(&mut self) -> bool {
+        false
+    }
 }
 
 /// Reports the page's geometry and what it rendered, as one JSON line.
@@ -799,6 +804,12 @@ mod wry_surface {
             set_appearance(&self.view.webview(), dark);
         }
 
+        // --- print --- WKWebView's print operation, run as a sheet on the
+        // window (macOS 11+, which Burrow needs anyway).
+        fn print(&mut self) -> bool {
+            self.view.print().is_ok()
+        }
+
         // --- notes ---
         fn selection(&mut self, reply: async_channel::Sender<String>) {
             let _ = self.view.evaluate_script_with_callback(
@@ -938,6 +949,11 @@ mod wry_surface_windows {
             })
         }
 
+        // --- print --- (nothing to print before the page exists)
+        fn print(&mut self) -> bool {
+            self.0.with(|s| s.view.as_mut().is_some_and(|v| v.print()))
+        }
+
         // --- notes --- (nothing is selected before the page exists)
         fn selection(&mut self, reply: async_channel::Sender<String>) {
             self.0.with(|s| match s.view.as_mut() {
@@ -1052,6 +1068,11 @@ mod wry_surface_windows {
             let _ = self
                 .view
                 .set_theme(if dark { Theme::Dark } else { Theme::Light });
+        }
+
+        // --- print --- WebView2 opens its own print dialog for the page.
+        fn print(&mut self) -> bool {
+            self.view.print().is_ok()
         }
 
         // --- notes ---

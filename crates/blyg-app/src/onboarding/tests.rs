@@ -666,8 +666,8 @@ fn tutorial_steps_advance_on_their_key_only(cx: &mut TestAppContext) {
     assert_eq!(tour_pick(&mut e), Some(Pick::Feature(0)));
     assert_eq!(tour_step(&mut e), Some("search"));
 
-    // ⌘T isn't this step's key.
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-t"));
+    // ⌃⌘T isn't this step's key.
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-t"));
     settle(&mut e);
     assert_eq!(tour_step(&mut e), Some("search"));
     // ↓ is.
@@ -681,7 +681,7 @@ fn tutorial_steps_advance_on_their_key_only(cx: &mut TestAppContext) {
     assert_eq!(tour_step(&mut e), Some("create"));
 
     // ⏎ with no match creates the seeded draft (in the sample data).
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-t"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-t"));
     settle(&mut e);
     assert_eq!(tour_step(&mut e), Some("create"));
     e.cx.simulate_keystrokes("enter");
@@ -713,7 +713,7 @@ fn tutorial_steps_advance_on_their_key_only(cx: &mut TestAppContext) {
     e.cx.simulate_input(" at low tide");
     settle(&mut e);
     assert_eq!(tour_step(&mut e), Some("kinds"));
-    e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-t"));
+    e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-t"));
     settle(&mut e);
     assert_eq!(tour_step(&mut e), Some("full-editor"), "Writing's next");
 
@@ -824,7 +824,7 @@ fn do_step(e: &mut Env, id: &str) {
         "search" => e.cx.simulate_keystrokes("down"),
         "create" => e.cx.simulate_keystrokes("enter"),
         "autosave" => e.cx.simulate_input(" at dusk"),
-        "kinds" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-t")),
+        "kinds" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-t")),
         "capture" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-d")),
         "publish" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter")),
         "publish-note" => e.cx.simulate_keystrokes("enter"),
@@ -840,19 +840,19 @@ fn do_step(e: &mut Env, id: &str) {
             e.cx.simulate_keystrokes("enter");
         }
         "maths" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-m")),
-        // --- 0.33.0 --- Edit › Format › Formatting Buttons (no key).
+        // --- 0.33.0 --- Format › Formatting Buttons (no key).
         "format-row" => {
             e.cx.dispatch_action(crate::app::format::row::ToggleFormatRow)
         }
         "parts" => e.cx.simulate_keystrokes("p"),
         "full-editor" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-3")),
         "write-view" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-1")),
-        "tk" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g")),
-        // --- studio 0.71 --- ⌘G on the tour's blyg, once the gap has
+        "tk" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g")),
+        // --- studio 0.71 --- ⌃⌘G on the tour's blyg, once the gap has
         // reached it: the checkpoint sheet.
         "tk-checkpoint" => {
             gap_on_the_tours_blyg(e);
-            e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-g"));
+            e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-g"));
             crate::test_wait::poll("the checkpoint sheet", || {
                 e.cx.executor().advance_clock(Duration::from_millis(500));
                 e.cx.run_until_parked();
@@ -860,7 +860,7 @@ fn do_step(e: &mut Env, id: &str) {
             });
         }
         "shorten" => {
-            e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-shift-g"))
+            e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-shift-cmd-g"))
         }
         "versions" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-y")),
         "quotes" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-k")),
@@ -869,7 +869,7 @@ fn do_step(e: &mut Env, id: &str) {
         "own-post" => e.cx.simulate_keystrokes(&crate::keymap::keys("alt-cmd-r")),
         "shelf" => e.cx.dispatch_action(crate::app::shelf::ToggleShelf),
         // --- lineage ---
-        "lineage-writing" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-j")),
+        "lineage-writing" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-j")),
         "neighbourhood" => e.cx.simulate_keystrokes("-"),
         // --- hover cards --- the pointer resting on the sample's quote (what
         // the delay ends in; a pointer can't rest headless).
@@ -883,7 +883,9 @@ fn do_step(e: &mut Env, id: &str) {
         }),
         // --- flow ---
         "palette" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-p")),
-        "focus" => e.cx.simulate_keystrokes(&crate::keymap::keys("alt-cmd-f")),
+        "focus" => {
+            e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-shift-f"))
+        }
         "serendipity" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-n")),
         // --- tangles ---
         "trails" => e.cx.simulate_keystrokes("t"),
@@ -897,6 +899,15 @@ fn do_step(e: &mut Env, id: &str) {
         }
         "client-access" => e.cx.dispatch_action(crate::app::access::ShowClientAccess),
         "interface-size" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-,")), // --- 0.35.0 ---
+        // --- 0.36.0 --- the find bar, the moved keys, undo, the Settings window.
+        "find-bar" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-f")),
+        "moved-keys" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-b")),
+        "undo-commands" => {
+            e.cx.simulate_keystrokes("shift-r");
+            e.cx.run_until_parked();
+            e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-z"));
+        }
+        "settings-window" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-,")),
         "quote-tray" => e.cx.simulate_keystrokes("q"),
         "split-view" => {
             e.cx.simulate_keystrokes(&crate::keymap::keys("alt-cmd-enter"))
@@ -918,7 +929,7 @@ fn do_step(e: &mut Env, id: &str) {
                 .expect("the quoted post is held");
             v.open_original(origin, steps::QUOTED.into(), Some(1), window, cx)
         }),
-        "lineage" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-j")),
+        "lineage" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-j")),
         "ring" => e.cx.simulate_keystrokes("space"),
         "catch-up" => e.cx.simulate_keystrokes("shift-c"), // --- catch up ---
         // --- 0.24.0 --- `b`; the chip's and the source's own calls; the
@@ -1259,7 +1270,6 @@ fn steps_ring_something_on_screen(
             Region::MacroRun => &["browser-macro-stop", "browser-close"],
             Region::ScreenHeader => &["opml-import-chip"],
             Region::NotesDrawer => &["notes-tab-library", "lib-vault-0", "lib-vault-add"],
-            Region::QuietSetting => &["quiet-writing-off", "quiet-writing-on"], // --- 0.26.0 ---
             Region::MoreChip => &["act-more"],
             _ => &[],
         };
@@ -1698,15 +1708,15 @@ fn replay_from_settings(cx: &mut TestAppContext) {
     let mut e = setup(cx, CONNECTED, true);
     e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
     e.cx.run_until_parked();
-    assert!(
-        e.view
-            .read_with(e.cx, |v, _| v.sheet.is::<crate::app::SettingsSheet>())
-    );
-    e.view
-        .update_in(e.cx, |v, window, cx| v.help_replay(window, cx));
+    assert!(e.view.read_with(e.cx, |v, _| v.settings.is_some()));
+    // Settings' button: it leaves Settings (its own window) for the tour.
+    e.view.update(e.cx, |v, cx| {
+        v.leave_settings_for(MainView::help_replay, cx)
+    });
     e.cx.run_until_parked();
     assert!(chooser_up(&mut e), "Take a tour… opens the chooser");
     assert!(e.view.read_with(e.cx, |v, _| !v.sheet.is_open()));
+    assert!(e.view.read_with(e.cx, |v, _| v.settings.is_none()));
     // Mid-tour, it's the chooser again.
     e.cx.simulate_keystrokes("4");
     e.cx.run_until_parked();
@@ -1718,8 +1728,9 @@ fn replay_from_settings(cx: &mut TestAppContext) {
     // "Show onboarding again" ends the tour and opens the flow.
     e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
     e.cx.run_until_parked();
-    e.view
-        .update_in(e.cx, |v, window, cx| v.help_onboarding(window, cx));
+    e.view.update(e.cx, |v, cx| {
+        v.leave_settings_for(MainView::help_onboarding, cx)
+    });
     e.cx.run_until_parked();
     assert_eq!(tour_step(&mut e), None);
     assert_eq!(flow_step(&mut e), Some(FlowStep::Welcome));
@@ -1751,10 +1762,10 @@ fn the_mentions_step_lets_you_pick_someone(cx: &mut TestAppContext) {
     assert!(text.contains("]("), "a mention link was inserted: {text}");
 }
 
-// --- studio 0.71 --- the AI tour's checkpoint step: ⌘G goes to the tour's
+// --- studio 0.71 --- the AI tour's checkpoint step: ⌃⌘G goes to the tour's
 // (fake) blyg, which can't read the gap's `.invalid` link.
 
-/// The tour's draft has reached the tour's blyg with its gap (⌘G on the
+/// The tour's draft has reached the tour's blyg with its gap (⌃⌘G on the
 /// blyg asks first).
 fn gap_on_the_tours_blyg(e: &mut Env) {
     let view = e.view.clone();
@@ -1778,7 +1789,7 @@ fn checkpoint_heading(e: &mut Env) -> Option<String> {
     })
 }
 
-/// ⌘G stops at the checkpoint (the canned AI would have filled the gap at
+/// ⌃⌘G stops at the checkpoint (the canned AI would have filled the gap at
 /// once), the step stays for ⏎, and ⏎ fills the gap with what the blyg
 /// read listed under the preview.
 #[gpui_kit::test]
@@ -1811,7 +1822,7 @@ fn the_checkpoint_step_stops_on_the_tours_blyg_then_generates_anyway(cx: &mut Te
         v.studio.view == crate::app::studio::ViewMode::Split
     });
     assert!(split, "the step shows the preview, where the list goes");
-    // Leaving the step puts the canned AI back: the next ⌘G never asks
+    // Leaving the step puts the canned AI back: the next ⌃⌘G never asks
     // the blyg.
     enter(&mut e, "tk");
     assert_eq!(
@@ -1819,7 +1830,7 @@ fn the_checkpoint_step_stops_on_the_tours_blyg_then_generates_anyway(cx: &mut Te
         None,
         "the sheet went with the step"
     );
-    // Asked of the provider ⌘G would pick, not by waiting for the canned
+    // Asked of the provider ⌃⌘G would pick, not by waiting for the canned
     // words: they land after a real-time sleep, and the "tk" step moves on
     // (its next step rewrites the draft) once they do, so a wait for them
     // raced the tour under a loaded test run.
@@ -2849,14 +2860,15 @@ fn the_0_35_card_starts_at_the_interface_size(cx: &mut TestAppContext) {
         (crate::platform_text::Platform::Windows, "Ctrl+,"),
     ] {
         let caption = step.caption.on(p);
-        for words in [
-            "“INTERFACE SIZE”",
-            "“WRITING SIZE”",
-            "100% to 200%",
-            "Mac Light and Mac Dark",
-        ] {
+        for words in ["“INTERFACE SIZE”", "“WRITING SIZE”", "100% to 200%"] {
             assert!(caption.contains(words), "{p:?}: {words}: {caption}");
         }
+        // The Mac themes are named on a Mac only.
+        assert_eq!(
+            caption.contains("Mac Light and Mac Dark"),
+            p == crate::platform_text::Platform::Mac,
+            "{p:?}: {caption}"
+        );
         assert_eq!(step.key_label.on(p), key);
     }
 
@@ -2868,18 +2880,17 @@ fn the_0_35_card_starts_at_the_interface_size(cx: &mut TestAppContext) {
     settle(&mut e);
     assert!(tour_done(&mut e), "⌘, is the step's key");
     assert_eq!(tour_step(&mut e), Some("interface-size"), "it stays");
-    let height = e.cx.update(|window, _| window.viewport_size().height);
-    let card = e.cx.debug_bounds("tutorial-card").expect("the card");
+    // The chips are in Settings' own window (HIG 02:T10), in view there; the
+    // card stays in the main window, where it covers none of them.
+    let scx = &mut crate::app::settings_window::test_cx(e.cx);
+    let height = scx.update(|window, _| window.viewport_size().height);
     for chip in ["sz-value", "usz-100", "usz-200"] {
-        let b =
-            e.cx.debug_bounds(chip)
-                .unwrap_or_else(|| panic!("no {chip}"));
+        let b = scx
+            .debug_bounds(chip)
+            .unwrap_or_else(|| panic!("no {chip}"));
         assert!(b.bottom() <= height, "{chip} is below the window: {b:?}");
-        assert!(
-            !b.intersects(&card),
-            "the card {card:?} covers {chip} {b:?}"
-        );
     }
+    assert!(e.cx.debug_bounds("tutorial-card").is_some(), "the card");
 }
 
 /// HIG 01 O3: with Reduce Motion on, the tour's ring holds still instead of
@@ -2985,4 +2996,82 @@ fn the_stream_step_is_true_in_both_orders() {
         assert!(caption.contains(label), "{label}: {caption}");
     }
     assert!(!caption.contains("follow, newest first"), "{caption}");
+}
+
+/// 0.36.0's steps teach what it added: the find bar (⌘F), ⌘Z taking back
+/// commands such as Mark All Read, Settings in a window of its own, and
+/// the keys that moved (with where to look them all up); and what's new
+/// starts at the first of them.
+#[test]
+fn the_0_36_0_steps_teach_find_undo_settings_and_the_moved_keys() {
+    for p in [
+        crate::platform_text::Platform::Mac,
+        crate::platform_text::Platform::Windows,
+    ] {
+        let news: Vec<_> = STEPS.iter().filter(|s| s.since == "0.36.0").collect();
+        let said: String = news
+            .iter()
+            .map(|s| s.caption.on(p))
+            .collect::<Vec<_>>()
+            .join(" ");
+        for want in [
+            spelled_on("⌘F", p),
+            spelled_on("⌘Z", p),
+            "Mark All Read".to_string(),
+            "window of its own".to_string(),
+            "Help › Keyboard Shortcuts".to_string(),
+        ] {
+            assert!(
+                said.contains(&want),
+                "{p:?}: 0.36.0 doesn't say {want}: {said}"
+            );
+        }
+    }
+    let first = super::whats_new::RELEASES[0];
+    assert_eq!(first.version, "0.36.0");
+    assert_eq!(
+        first.first_step,
+        STEPS.iter().find(|s| s.since == "0.36.0").map(|s| s.id)
+    );
+}
+
+/// The end cards send people where the tours are now: Help › Burrow
+/// Tutorial (Settings has no Help section to open them from).
+#[test]
+fn the_end_cards_point_at_help_burrow_tutorial() {
+    for id in [steps::QUICK_END, steps::END] {
+        let s = &STEPS[steps::index(id).expect("an end card")];
+        for p in [
+            crate::platform_text::Platform::Mac,
+            crate::platform_text::Platform::Windows,
+        ] {
+            let c = s.caption.on(p);
+            assert!(c.contains("Help › Burrow Tutorial"), "{id} {p:?}: {c}");
+            assert!(!c.contains("› Help"), "{id} {p:?}: {c}");
+        }
+    }
+    let listed = crate::menu_bar::list(crate::platform_text::Platform::Mac);
+    assert!(listed.contains("Burrow Tutorial"), "{listed}");
+}
+
+/// Windows has no Mac Light or Mac Dark theme to try, so its wording of the
+/// interface-size step doesn't name them.
+#[test]
+fn the_interface_size_step_names_no_mac_theme_on_windows() {
+    let s = &STEPS[steps::index("interface-size").expect("the step")];
+    let win = s.caption.on(crate::platform_text::Platform::Windows);
+    assert!(
+        !win.contains("Mac Light") && !win.contains("Mac Dark"),
+        "{win}"
+    );
+    let mac = s.caption.on(crate::platform_text::Platform::Mac);
+    assert!(mac.contains("Mac Light"), "{mac}");
+}
+
+/// `text` as `p` spells its keys.
+fn spelled_on(text: &str, p: crate::platform_text::Platform) -> String {
+    match p {
+        crate::platform_text::Platform::Mac => text.to_string(),
+        crate::platform_text::Platform::Windows => crate::keymap::windows_hint(text),
+    }
 }

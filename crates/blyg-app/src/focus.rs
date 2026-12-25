@@ -1,8 +1,8 @@
 //! --- focus --- Focus mode (Fable's proposal 6): the line you're on stays
 //! put, the rest steps back.
 //!
-//! ⌥⌘F (View › Focus) toggles it, esc leaves. It is the editor alone (⌘3,
-//! then ⌘E: no list, no preview) plus three things:
+//! ⇧⌘F (View › Focus) toggles it, esc leaves. It is the editor alone (⌘3,
+//! then ⌃⌘E: no list, no preview) plus three things:
 //! - Typewriter scroll: the caret's row is kept at a fraction of the
 //!   editor's height (`focus-line`, 0.45 by default). gpui-base's textarea
 //!   has no scroll policy of its own, so this is done from the app: after
@@ -21,8 +21,8 @@
 //!   (words this sitting; nothing counted is kept or shown anywhere else).
 //!   Hovering the hairline shows the status bar.
 //!
-//! esc or ⌥⌘F again leaves, putting the view back as it was; another view
-//! key (⌘1/⌘2/⌘3/⌘E) or another screen also ends it, in the view chosen. A child module of `app`; `app.rs` keeps small hooks
+//! esc or ⇧⌘F again leaves, putting the view back as it was; another view
+//! key (⌘1/⌘2/⌘3/⌃⌘E) or another screen also ends it, in the view chosen. A child module of `app`; `app.rs` keeps small hooks
 //! marked `// --- focus ---`.
 
 use std::ops::Range;
@@ -35,7 +35,7 @@ use gpui_kit::base::input::RopeExt as _;
 gpui_kit::actions!(
     blygger,
     [
-        /// ⌥⌘F: focus mode on or off.
+        /// ⇧⌘F: focus mode on or off.
         ToggleFocus
     ]
 );
@@ -155,14 +155,14 @@ impl MainView {
         self.focus_mode.on.is_some()
     }
 
-    /// ⌥⌘F: the editor alone, the caret held at its line.
+    /// ⇧⌘F: the editor alone, the caret held at its line.
     pub(crate) fn enter_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.sheet.is_open() {
             return;
         }
         self.leave_reading(); // --- reading & versions --- back to Posts
         let prev_view = self.studio.view;
-        // ⌘3 then ⌘E: no list, no preview. Not remembered in state.json:
+        // ⌘3 then ⌃⌘E: no list, no preview. Not remembered in state.json:
         // leaving puts the view back.
         self.studio.view = ViewMode::Focus;
         self.studio_refresh(true, cx);
@@ -186,7 +186,7 @@ impl MainView {
         cx.notify();
     }
 
-    /// esc / ⌥⌘F: everything back as it was.
+    /// esc / ⇧⌘F: everything back as it was.
     pub(crate) fn leave_focus(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         let Some(s) = self.focus_mode.on.take() else {
             return;

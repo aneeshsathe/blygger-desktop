@@ -36,6 +36,8 @@ type Act = fn(&Main, &Arc<FakeBackend>, &mut VisualTestContext);
 /// Each state: its name, the config file, how to reach it.
 const STATES: &[(&str, &str, Act)] = &[
     ("split", CONNECTED, split),
+    ("find bar", CONNECTED, find_bar),
+    ("proofread", CONNECTED, proofread),
     ("tray", CONNECTED, tray),
     ("trail", CONNECTED, trail),
     (
@@ -76,6 +78,15 @@ const STATES: &[(&str, &str, Act)] = &[
     ("views menu", CONNECTED, |view, _, cx| {
         title_menu(view, 2., "view-menu", cx)
     }),
+    // --- video clips --- Settings › VIDEO CLIPS, on a blyg that takes them.
+    ("clip settings", CONNECTED, |view, fake, cx| {
+        fake.set_clip_settings(Some(blyg_core::video_clips::ClipSettings {
+            mb: Some(7),
+            max: Some(100),
+            ceiling: Some(49),
+        }));
+        demo(view, "settings-full", cx)
+    }),
     // Last: it connects the app, which later states would see.
     ("outdated server in About", CONNECTED, outdated_about),
 ];
@@ -84,6 +95,7 @@ const STATES: &[(&str, &str, Act)] = &[
 const HELD: &[(&str, &str)] = &[
     ("split", "split.close"),
     ("split", "split.divider"),
+    ("find bar", "find."),
     ("tray", "tray.chip"),
     ("tray", "tray.drop"),
     ("trail", "trails.stop"),
@@ -117,6 +129,8 @@ const HELD: &[(&str, &str)] = &[
     ("tools menu", "more-tools."),
     ("views menu", "view.menu"),
     ("views menu", "views."),
+    ("clip settings", "clips.mb-"),
+    ("clip settings", "clips.max-"),
     ("outdated server in About", "about.server-help"),
 ];
 
@@ -151,6 +165,44 @@ fn split(view: &Main, _: &Arc<FakeBackend>, cx: &mut VisualTestContext) {
     open(view, DRAFT, cx);
     open(view, PUBLIC, cx);
     keys(cx, "alt-cmd-enter");
+}
+
+/// The editor's find bar, open on a word the draft has.
+fn find_bar(view: &Main, _: &Arc<FakeBackend>, cx: &mut VisualTestContext) {
+    open(view, DRAFT, cx);
+    keys(cx, "cmd-f");
+    cx.simulate_input("the");
+    settle(cx);
+}
+
+/// Proofread's list of fixes, each a checkbox, from a scripted provider
+/// (never a real AI or CLI).
+fn proofread(view: &Main, _: &Arc<FakeBackend>, cx: &mut VisualTestContext) {
+    let reply = r#"[{"original":"teh","replacement":"the","reason":"typo"},
+        {"original":"adn","replacement":"and","reason":"typo"}]"#;
+    let empty = std::env::temp_dir().join("blygger-hit-states-no-cli");
+    let _ = std::fs::create_dir_all(&empty);
+    cx.update(|_, cx| {
+        cx.set_global(crate::ai::AiGlobal {
+            test_provider: Some(Arc::new(crate::ai::tests_support::FakeProvider::replying(
+                &[reply],
+            ))),
+            timeout: Some(std::time::Duration::from_secs(60)),
+            endpoints: Some(blyg_ai::Endpoints {
+                cli: blyg_ai::cli::CliLocator::only(&empty),
+                ..blyg_ai::Endpoints::default()
+            }),
+        })
+    });
+    open(view, DRAFT, cx);
+    view.update_in(cx, |v, window, cx| {
+        let old = v.editor.read(cx).value().to_string();
+        v.splice_editor(&old, "teh harbour adn the fog.", Some(0), window, cx);
+    });
+    settle(cx);
+    keys(cx, "ctrl-cmd-g");
+    keys(cx, "5"); // Proofread
+    crate::test_wait::settle_drawn(cx);
 }
 
 fn tray(view: &Main, _: &Arc<FakeBackend>, cx: &mut VisualTestContext) {

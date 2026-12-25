@@ -85,7 +85,9 @@ fn every_theme_renders_every_surface(cx: &mut TestAppContext) {
         // Settings (the themes list with swatches), then a toast.
         cx.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
         frame(cx);
-        cx.simulate_keystrokes("escape");
+        // Its own window (HIG 02:T10), which esc closes.
+        crate::app::settings_window::test_cx(cx).simulate_keystrokes("escape");
+        cx.run_until_parked();
         view.update(cx, |v, cx| v.show_toast("Published v3", None, cx));
         frame(cx);
     }
@@ -112,6 +114,7 @@ fn settings_lists_themes_and_writes_the_choice(cx: &mut TestAppContext) {
     let (view, cx) = setup(cx, CONNECTED, None);
     cx.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
     cx.run_until_parked();
+    let cx = &mut crate::app::settings_window::test_cx(cx);
     for _ in 0..3 {
         cx.executor()
             .advance_clock(std::time::Duration::from_millis(150));
@@ -365,6 +368,7 @@ fn the_mac_themes_pair_in_settings(cx: &mut TestAppContext) {
     let (view, cx) = setup(cx, CONNECTED, None);
     cx.simulate_keystrokes(&crate::keymap::keys("cmd-,"));
     cx.run_until_parked();
+    let cx = &mut crate::app::settings_window::test_cx(cx);
     for (slot, chip) in [
         ("theme-slot-light", "th-mac-light"),
         // The dark slot's chips are `thd-…`.

@@ -229,8 +229,8 @@ fn your_published_post_shows_who_draws_on_it_and_cmd_j_opens_the_sheet(cx: &mut 
     settle(&view, cx);
     assert!(cx.debug_bounds("lineage-strip-lists").is_some());
 
-    // ⌘J opens the lineage sheet for it, as on Reading.
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-j"));
+    // ⌃⌘J opens the lineage sheet for it, as on Reading.
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-j"));
     cx.run_until_parked();
     assert!(view.read_with(cx, |v, _| v.lineage_open()));
 }
@@ -260,8 +260,8 @@ fn a_draft_lists_what_its_text_draws_on_and_a_row_opens_it(cx: &mut TestAppConte
     assert!(s.draws_on[0].title.starts_with("A tide pool"));
     assert!(s.draws_on[1].own);
 
-    // ⌘J on a draft opens the lists (there's no published post to centre).
-    cx.simulate_keystrokes(&crate::keymap::keys("cmd-j"));
+    // ⌃⌘J on a draft opens the lists (there's no published post to centre).
+    cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-j"));
     settle(&view, cx);
     assert!(view.read_with(cx, |v, _| !v.lineage_open() && v.lineage_strip.open));
     assert!(cx.debug_bounds("lineage-strip-lists").is_some());

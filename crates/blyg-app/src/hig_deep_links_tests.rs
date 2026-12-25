@@ -4,8 +4,8 @@
 //! publishes (skills/client-security: deep links are untrusted input).
 //!
 //! The `blygger://` scheme (the HIG plan's Decisions, 2026-12-13) and its
-//! `deeplink::parse` don't exist yet (04:T3). Outside URLs reach Burrow
-//! two ways today, and this oracle holds them to the law now:
+//! `deeplink::parse` (04:T3) are held here, beside the other ways outside
+//! URLs reach Burrow:
 //!
 //! - **argv.** Windows hands a scheme's URL to the app on its command line
 //!   (`blygger.exe "<url>"`), and `cli::route` reads argv first. Whenever
@@ -54,18 +54,19 @@
 //!   `src/deeplink/mod.rs`), and the `.on_open_urls(` handler calls it.
 //!   Its absence is the debt `missing deeplink::parse`.
 //!
-//! The harness for `deeplink::parse`, ready for 04:T3: [`parse_law`] holds
-//! a parser to "a route or a refusal, no panic, and
-//! `parse(to_url(route)) == route`", over [`hostile_url`]. When `deeplink`
-//! lands, drive it with them (`a_parser_is_held_to_the_law` shows both
-//! catching a bad parser).
+//! The harness: [`parse_law`] holds a parser to "a route or a refusal, no
+//! panic, and `parse(to_url(route)) == route`", over [`hostile_url`]
+//! (`a_parser_is_held_to_the_law` shows both catching a bad parser), and
+//! `deeplink_parse_keeps_the_law` drives `deeplink::parse` with them.
 //!
-//! **A decision 04:T3 must make:** the capture panel keeps its text when
-//! it loses focus (as a scratch note, or a draft on the blyg with
-//! `capture-default = draft`). So a `blygger://capture?text=…` route that
-//! opens it pre-filled would write the sender's text on a click-away,
-//! with no explicit save. Today the Services capture does the same, after
-//! the user chose "Capture in Burrow"; a link click is a weaker consent.
+//! **The decision 04:T3 made:** the capture panel keeps its text when it
+//! loses focus (as a scratch note, or a draft on the blyg with
+//! `capture-default = draft`), and a panel a `blygger://capture` link
+//! opened does the same as one the Services capture opened. Following a
+//! capture link (a bookmarklet the user installed, a Shortcut they made)
+//! is the same choice as choosing "Capture in Burrow", and a browser asks
+//! before it hands a `blygger:` link to an app. The route itself writes
+//! nothing; the panel's own rules do.
 //!
 //! What it doesn't cover: what a panel does after it opens (above), the
 //! `blygger://` routes' names, and the macOS-side `NSServices` wiring (O1).
@@ -869,4 +870,145 @@ fn a_parser_is_held_to_the_law() {
         parse_law(|_| None::<R>, to_url, "javascript:alert(1)"),
         Ok(())
     );
+}
+
+// ==== deeplink::parse (04:T3) ====
+
+proptest! {
+    /// O2 for the real parser: any URL is a route or a refusal, never a
+    /// panic, and a route survives its own URL.
+    #[test]
+    fn deeplink_parse_keeps_the_law(url in hostile_url(true)) {
+        let r = parse_law(crate::deeplink::parse, crate::deeplink::to_url, &url);
+        prop_assert!(r.is_ok(), "{}", r.unwrap_err());
+    }
+
+    /// The same, for URLs that are ours: the scheme, a route's name, and
+    /// hostile pieces in its query and path.
+    #[test]
+    fn deeplink_parse_keeps_the_law_on_its_own_routes(
+        name in prop::sample::select(vec![
+            "capture?text=", "capture?url=", "capture?title=", "capture?text=a&url=",
+            "open/", "new", "reading", "CAPTURE?TEXT=", "open/%2e%2e",
+        ]),
+        tail in hostile_url(true),
+    ) {
+        let url = format!("blygger://{name}{tail}");
+        let r = parse_law(crate::deeplink::parse, crate::deeplink::to_url, &url);
+        prop_assert!(r.is_ok(), "{}", r.unwrap_err());
+    }
+
+    /// What a capture route holds can't leave its quote: no control or
+    /// invisible character but a line break or a tab in the text, the
+    /// address a plain web one, the title one visible line.
+    #[test]
+    fn a_capture_route_holds_only_clean_text(tail in hostile_url(true)) {
+        let url = format!("blygger://capture?text={tail}&url={tail}&title={tail}");
+        if let Some(crate::deeplink::Route::Capture { text, url, title }) =
+            crate::deeplink::parse(&url)
+        {
+            prop_assert!(
+                !text.chars().any(|c| (c.is_control() && c != '\n' && c != '\t') || invisible(c)),
+                "{text:?}"
+            );
+            if let Some(u) = &url {
+                prop_assert!(u.to_ascii_lowercase().starts_with("http"), "{u:?}");
+                prop_assert!(!u.chars().any(escapes), "{u:?}");
+            }
+            if let Some(t) = &title {
+                prop_assert!(!t.chars().any(|c| c.is_control() || invisible(c)), "{t:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_routes_parse() {
+    use crate::deeplink::{Route, parse, to_url};
+    assert_eq!(parse("blygger://new"), Some(Route::New));
+    assert_eq!(parse("BLYGGER:reading/"), Some(Route::Reading));
+    assert_eq!(
+        parse("blygger://open/01JH2K3M4N5P6Q7R8S9T0V1W2X"),
+        Some(Route::Open("01JH2K3M4N5P6Q7R8S9T0V1W2X".into()))
+    );
+    assert_eq!(
+        parse(
+            "blygger://capture?text=Low+tide+at%20noon.&url=https%3A%2F%2Fblyg.example.com%2Ft%2Ftides%2F&title=On%20tides"
+        ),
+        Some(Route::Capture {
+            text: "Low tide at noon.".into(),
+            url: Some("https://blyg.example.com/t/tides/".into()),
+            title: Some("On tides".into()),
+        })
+    );
+    // Not ours, not a route, or holding what a route can't.
+    for url in [
+        "https://blyg.example.com/new",
+        "blygger://publish",
+        "blygger://new/x",
+        "blygger://open/",
+        "blygger://open/..",
+        "blygger://open/a%2Fb",
+        "blygger://capture?text=%E2",
+        "x-blygger://new",
+        "",
+    ] {
+        assert_eq!(parse(url), None, "{url:?}");
+    }
+    // A web address only: a script or a file is dropped, the text kept.
+    assert_eq!(
+        parse("blygger://capture?text=a&url=javascript%3Aalert(1)"),
+        Some(Route::Capture {
+            text: "a".into(),
+            url: None,
+            title: None
+        })
+    );
+    // Each route writes the URL it is read from.
+    for r in [
+        Route::New,
+        Route::Reading,
+        Route::Open("a+c&d=é%".into()),
+        Route::Capture {
+            text: "line\nline & more = 100%".into(),
+            url: Some("https://blyg.example.com/t/a?b=c&d".into()),
+            title: Some("Tides & rock pools".into()),
+        },
+    ] {
+        assert_eq!(parse(&to_url(&r)), Some(r.clone()), "{}", to_url(&r));
+    }
+}
+
+/// What a command line hands over (Windows' registration, `open -a`): its
+/// `blygger:` arguments, a stray quote or space trimmed off.
+#[test]
+fn links_on_the_command_line_are_found() {
+    let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    assert_eq!(
+        crate::deeplink::in_args(&args(&[
+            "\"blygger://capture?text=a",
+            "+import-opml",
+            " BLYGGER:new ",
+            "x-blygger://a",
+        ])),
+        ["blygger://capture?text=a", "BLYGGER:new"]
+    );
+    assert!(crate::deeplink::in_args(&args(&["--version"])).is_empty());
+}
+
+/// A capture link becomes the quote the Services capture would make, or
+/// a link to the page with no text.
+#[test]
+fn a_capture_link_fills_the_panel_as_services_does() {
+    use crate::deeplink::capture_text;
+    let url = "https://blyg.example.com/t/tides/";
+    assert_eq!(
+        capture_text("Low at noon.", Some(url), Some("On tides")),
+        service_quote("Low at noon.", Some(url))
+    );
+    assert_eq!(
+        capture_text("", Some(url), Some("On tides")).as_deref(),
+        Some("[On tides](https://blyg.example.com/t/tides/)")
+    );
+    assert_eq!(capture_text("  ", None, None), None);
 }

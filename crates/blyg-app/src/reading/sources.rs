@@ -1,5 +1,5 @@
 //! --- reader folders --- The Reader's sources pane (NetNewsWire-style):
-//! smart feeds (All unread, Today, Thumbed, All, Background), then the
+//! smart feeds (All unread, Today, More like this, the Feed, Background), then the
 //! user's folders with their subscriptions, then the subscriptions in no
 //! folder. Picking a source filters the post list beside it; the post itself
 //! is on the right. Background lists withdrawn posts, which nothing else
@@ -52,7 +52,7 @@ const ICON_MENTIONS: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox
 const ICON_PRIVATE: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M6 11h12v8.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5z"/><path d="M8.5 11V7.5a3.5 3.5 0 0 1 7 0V11"/></svg>"#;
 /// --- own posts --- "Your blyg": a house.
 const ICON_OWN: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></svg>"#;
-// --- upkeep --- thumbed down (the thumb, turned over), threads (a quote
+// --- upkeep --- Less like this (the thumb, turned over), threads (a quote
 // mark over lines), fragments (a short line).
 const ICON_THUMB_DOWN: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><g transform="rotate(180 12 12)"><path d="M7 10.5V20H4.5v-9.5z"/><path d="M7 10.5l3.6-6.5c1.4 0 2.4 1 2.2 2.5L12.3 10H18a2 2 0 0 1 2 2.3l-1.1 5.9A2.2 2.2 0 0 1 16.7 20H7"/></g></svg>"#;
 const ICON_THREADS: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4.5 5h15M4.5 9.5h15M4.5 14h10"/><path d="M8 18.5h11.5"/><path d="M4.5 17v3"/></svg>"#;
@@ -142,6 +142,8 @@ pub enum MenuCmd {
     // --- read/unread ---
     /// Mark these posts read (`true`) or unread.
     Mark(Vec<super::vm::Key>, bool),
+    /// --- share --- The system's share sheet for this post's page.
+    Share(super::vm::Key),
     // --- hoppers ---
     /// New Hopper… (the pane's menu, Blyg › New Hopper…).
     NewHopper,
@@ -168,15 +170,15 @@ pub enum MenuCmd {
     StreamAction(super::vm::Key, &'static str),
     /// A stream post's "⋯ More": select it, then onto the trail (`t`).
     StreamTrail(super::vm::Key),
-    /// --- mark all read --- Mark All Read… for this source (`None`: the
+    /// --- mark all read --- Mark All Read for this source (`None`: the
     /// one on screen), asked first with the count (`reading/marks.rs`).
     MarkAllRead(Option<Source>),
 }
 
-/// --- mark all read --- a source menu's "Mark All Read…" row.
+/// --- mark all read --- a source menu's "Mark All Read" row.
 fn mark_all_item(source: Source) -> (String, Option<MenuCmd>, bool) {
     (
-        "Mark All Read…".into(),
+        "Mark All Read".into(),
         Some(MenuCmd::MarkAllRead(Some(source))),
         false,
     )
@@ -267,11 +269,9 @@ impl MainView {
         .on_action(
             cx.listener(|this, _: &CheckFeeds, window, cx| this.check_feeds(None, window, cx)),
         )
-        // Blyg › Mark All Read… (⇧R on the reading screen).
+        // Blyg › Mark All Read (⇧R on the reading screen).
         .on_action(
-            cx.listener(|this, _: &MarkAllRead, window, cx| {
-                this.ask_mark_all_read(None, window, cx)
-            }),
+            cx.listener(|this, _: &MarkAllRead, window, cx| this.mark_all_read(None, window, cx)),
         )
     }
 
@@ -495,7 +495,16 @@ impl MainView {
             MenuCmd::CheckAll => self.check_feeds(None, window, cx),
             MenuCmd::SiteFor(sub, on) => self.set_site_for_sub(sub, on, cx), // --- reader view ---
             MenuCmd::Mark(keys, read) => self.mark_posts(keys, read, cx),
-            MenuCmd::MarkAllRead(source) => return self.ask_mark_all_read(source, window, cx),
+            MenuCmd::Share(key) => {
+                let items = self
+                    .reading
+                    .rows
+                    .iter()
+                    .find(|r| super::vm::key(r) == key)
+                    .and_then(|r| self.share_reading_row(r));
+                self.share_now(items, window, cx)
+            }
+            MenuCmd::MarkAllRead(source) => return self.mark_all_read(source, window, cx),
             // Fork is greyed in the row's sense: it says where forking lives,
             // unless the current version is itself a pin (then it forks).
             MenuCmd::PostAction("Fork") => {
@@ -559,7 +568,7 @@ impl MainView {
                 ("Check All Feeds Now".into(), Some(MenuCmd::CheckAll), false),
                 // --- mark all read --- the source on screen.
                 (
-                    format!("Mark All Read in {}…", self.mark_all_name(None)),
+                    format!("Mark All Read in {}", self.mark_all_name(None)),
                     Some(MenuCmd::MarkAllRead(None)),
                     false,
                 ),
@@ -1405,7 +1414,7 @@ impl MainView {
 
     /// The header line above the list: the selected source's name, and for
     /// Saved the line saying whether it reached the blyg (the same one its
-    /// ⌘B sheet shows: `shelf_lens::source_note`).
+    /// ⌃⌘B sheet shows: `shelf_lens::source_note`).
     pub(super) fn render_source_title(&self) -> AnyElement {
         let p = self.palette.on_page();
         let label = match &self.reading.source {

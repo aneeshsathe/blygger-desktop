@@ -219,6 +219,14 @@ pub const KEYS: &[KeySpec] = &[
          prose and TK scopes. on: typing [[ anywhere outside code also opens it, for a link. \
          off: typed brackets never open it. ⌘K always opens the picker.",
     ),
+    // --- notifications --- (HIG 04:T5)
+    docs(
+        key("notifications", ValueKind::Bool, Some("false")),
+        "Notifications: true tells you, while Burrow is in the background, when someone \
+         responds to one of your published posts or an agentic edition you asked for is ready. \
+         Clicking one opens the post; the Dock icon counts the posts with unread responses. \
+         macOS asks for permission when Settings turns it on.",
+    ),
     // --- quiet writing ---
     docs(
         key("quiet-writing", ValueKind::Bool, Some("false")),

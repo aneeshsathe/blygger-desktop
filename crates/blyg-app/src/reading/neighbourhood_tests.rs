@@ -1,4 +1,4 @@
-//! The neighbourhood map inside the ⌘J sheet, in a headless window: real
+//! The neighbourhood map inside the ⌃⌘J sheet, in a headless window: real
 //! keys through GPUI's dispatch, against a zero-latency FakeBackend.
 
 use std::sync::Arc;

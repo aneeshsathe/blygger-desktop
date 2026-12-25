@@ -843,6 +843,39 @@ pub trait Backend: Send + Sync {
     /// hasn't found out yet says true.
     fn provenance_available(&self) -> bool;
 
+    /// --- impyrt sources --- Local: the blyg reads the sources an `impyrt`
+    /// scope names (studio 0.83), as its answers to this copy's saves
+    /// showed (`crate::impyrt::names_read`). False until one does.
+    fn names_impyrt_sources(&self) -> bool {
+        false
+    }
+
+    /// --- impyrt sources --- Local: the names in this item's `impyrt`
+    /// scopes that its last save couldn't resolve (`unresolvedSources`), for
+    /// the writer's quiet note (`crate::impyrt::unresolved_note`). Empty
+    /// when there are none, or nothing is known.
+    fn unresolved_sources(&self, id: &LocalId) -> Vec<String> {
+        let _ = id;
+        Vec::new()
+    }
+
+    /// Local: publishing `item` would leave text the app generated
+    /// undisclosed: the blyg takes no provenance from a client, and a
+    /// generated scope isn't one it discloses by its grammar
+    /// (`crate::impyrt::undisclosed`).
+    fn publish_would_hide_generated(&self, item: &Item) -> bool {
+        if self.provenance_available() {
+            return false;
+        }
+        let Some((keyed, scopes)) = self.tracked_tk_provenance(&item.local_id) else {
+            return false;
+        };
+        let Some(tracked) = crate::tk::remap(&keyed, &scopes, &item.content_md) else {
+            return scopes.iter().any(Option::is_some);
+        };
+        crate::impyrt::undisclosed(&item.content_md, &tracked, self.names_impyrt_sources())
+    }
+
     // --- reading ---
 
     /// False once the server has shown it lacks the owner reads (`GET
@@ -1705,6 +1738,39 @@ pub trait Backend: Send + Sync {
         Err(CoreError::Other(
             crate::api::quote_refresh_api::NOT_SERVED.into(),
         ))
+    }
+
+    /// --- video clips --- Remote: the largest clip, how many the blyg
+    /// holds, and the largest it may be set to (studio 0.81-0.82).
+    /// `Ok(None)`: not served.
+    fn video_clip_settings(&self) -> Result<Option<crate::video_clips::ClipSettings>> {
+        Ok(None)
+    }
+
+    /// --- video clips --- Remote: save the keys that are `Some` (a partial
+    /// write: every other setting stays as it is); the stored values back.
+    fn save_video_clip_settings(
+        &self,
+        s: &crate::video_clips::ClipSettings,
+    ) -> Result<crate::video_clips::ClipSettings> {
+        let _ = s;
+        Err(CoreError::Other(
+            crate::video_clips::Refusal::NotServed.message(),
+        ))
+    }
+
+    /// --- video clips --- Remote: upload an MP4 or WebM clip, unattached as
+    /// the composer's images are, with an optional `poster` (a JPEG of at
+    /// most 256 KB). It's checked against the clip settings first
+    /// (`crate::video_clips::check`): a refused clip is `Rejected` with the
+    /// reason, before any of it is sent.
+    fn upload_clip(&self, bytes: Vec<u8>, poster: Option<Vec<u8>>) -> Result<MediaRef> {
+        let _ = (bytes, poster);
+        Err(CoreError::Rejected {
+            status: 400,
+            message: crate::video_clips::Refusal::NotServed.message(),
+            details: vec![],
+        })
     }
 
     /// Remote: how often the daemon runs, and how many threads a run may

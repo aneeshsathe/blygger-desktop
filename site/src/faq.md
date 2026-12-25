@@ -104,7 +104,7 @@ Updates…).
 
 ### Why won't my quote go in?
 
-Quotes (`![[id]]`, or `![[id | note]]`) only go in threads; ⌘T makes a
+Quotes (`![[id]]`, or `![[id | note]]`) only go in threads; ⌃⌘T makes a
 fragment a thread. A
 partial quote's passage must be in the quoted post exactly as written; the
 preview flags one that isn't, and publishing refuses it.
@@ -124,7 +124,7 @@ blygger-studio 0.39, and you read on more than one Mac: the studio keeps read
 state behind its own permission (`reading:state`), which an older sign-in
 doesn't have. Until you sign in again, posts you read are marked read on
 this Mac and wait to be sent; everything else syncs as usual, and Burrow says
-once that read state is waiting. To sign in again: **Burrow › Disconnect…**
+once that read state is waiting. To sign in again: **Blyg › Disconnect…**
 (keep the local copy), then connect with **Sign in with browser** and allow
 every permission. With an API token, make a new one that includes
 reading:state in **Blyg › Client Access…** (or the studio's **More › Client
@@ -168,11 +168,11 @@ tell other apps what it's set to, so Burrow has its own setting.
 
 ### Can I bring my feeds from another reader?
 
-Yes. **Blyg › Import Subscriptions from OPML…** (or **Import OPML…** on the
-Subscriptions screen, ⇧⌘S) reads the OPML file most feed readers export:
+Yes. **File › Import Subscriptions from OPML…** (or **Import OPML…** on the
+Subscriptions screen, ⌃⇧⌘S) reads the OPML file most feed readers export:
 tick the feeds you want, and Burrow subscribes them a few at a time, files
 them in an **Imported feeds** folder in the Reader, and keeps them out of
-your public blogroll. **Blyg › Export Subscriptions as OPML…** goes the
+your public blogroll. **File › Export Subscriptions as OPML…** goes the
 other way. See
 [Import and export subscriptions](reading.md#import-and-export-subscriptions-opml).
 

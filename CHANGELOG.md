@@ -22,6 +22,181 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.36.0] - 2026-12-24
+
+Apple HIG Phase 3 and parity with studio 0.83 (contract 7.10.0). Burrow's menus and keys now
+match a Mac app's, with find and replace, undo for commands, Settings in its own window and
+restoration at relaunch. It adds `blygger://` links, Share, Print and opt-in notifications.
+Generated text names its sources in the `impyrt` form, and video clips are supported. Nothing
+was checked on screen: the screen was locked for the whole cycle (see Not verified).
+
+### Added
+- **Find in a post.** ⌘F (Edit › Find › Find…) opens a find bar over the
+  post: every match is marked, ⏎ or ⌘G goes to the next, ⇧⏎ or ⇧⌘G to the
+  one before, esc closes it with the match selected. ⌘E uses the selection
+  for Find, ⌘J jumps back to the caret, and ⌘G and ⇧⌘G find the next and
+  previous match with the bar closed too; AI's Generate and Shorten moved to
+  ⌃⌘G and ⌃⇧⌘G (`app/find.rs`).
+- **Edit and Help menus complete.** Paste and Match Style (⌥⇧⌘V, Ctrl+Shift+V
+  on Windows) pastes the text alone; Delete; Spelling and Grammar › Check
+  Document Now (⌘;) goes to the next misspelled word with its suggestions.
+  ⌘. cancels a sheet as esc does. Help has Burrow Help (⌘?, F1 on Windows),
+  Keyboard Shortcuts, Release Notes, the tutorial and Report an Issue…, each
+  opening the documentation site or GitHub (`app/edit.rs`, `menu_bar.rs`).
+- **Settings: a window of its own.** ⌘, (Ctrl+, on Windows) opens **Burrow
+  Settings** beside the main window instead of a page over it, with the same
+  rows. It can't be minimised or zoomed, a second ⌘, brings it forward, esc
+  or ⌘W closes it, and it reopens where you left it, after a relaunch too
+  (unless a size was being tried or the interface size changed). It grows
+  wider with the interface's text. Settings › Help's tour and
+  onboarding buttons leave it for the main window
+  (`crates/blyg-app/src/app/settings_window.rs`, HIG plan 02:T10).
+- **Undo for commands: Edit › Undo and Redo.** ⌘Z takes back the last read
+  mark (one post's or Mark All Read's), Save to or Remove from Saved, Put in
+  or Take out of Hopper, and Add to or Remove from the Tray; ⇧⌘Z (Ctrl+Y on
+  Windows) does it again. The menu names the command (*Undo Mark All Read*),
+  and undo scrolls to what it restored and marks it for a moment (with no
+  motion under Reduce Motion); its toast says *Undone: Mark All Read* and
+  how to redo it. A text field keeps its own ⌘Z
+  (`crates/blyg-app/src/app/undo.rs`, HIG plan 02:T11).
+- **Mark All Read no longer asks first.** ⇧R and every Mark All Read mark
+  at once (the menus drop the "…"), and the toast says ⌘Z undoes it.
+- **A relaunch reopens where you were.** The screen, the post open in the
+  editor, the reading source and the reading post open in it, and the row at
+  the top of the posts and reading lists come back on the same blyg. A
+  source since removed reopens as the Feed, and a reading post you'd marked
+  unread is chosen in the list, not opened (opening would mark it read)
+  (`crates/blyg-app/src/app/restore.rs`, HIG plan 02:T9; kept in
+  `state.json`).
+- **`blygger://` links.** Another app, a bookmarklet or a Shortcut opens
+  Burrow at a place: `blygger://capture?text=…&url=…&title=…` opens quick
+  capture holding the text as a quote, `blygger://new` a new post,
+  `blygger://open/<id>` your post, `blygger://reading` Reading. A link only
+  opens something; nothing is saved or sent until you do it. The docs have a
+  Safari bookmarklet and a Shortcuts recipe (`deeplink.rs`,
+  `site/src/links-and-sharing.md`).
+- **Share… and Print….** Post › Share… hands a published post's address and
+  title to the system's share sheet, opened at the window's centre, and a
+  reading post's right-click menu has it too, for the post's page. On a
+  draft or a private post it says there's nothing to share. File › Print…
+  (⌘P) prints the preview, and says to show the preview first while there
+  is none; the command palette dims both with the same reasons. Share… is
+  macOS's alone: Windows has no share sheet yet, and Post › Copy Link does
+  what it would (`share.rs`, `app/system_entry.rs`).
+- **Notifications, if you want them.** Settings › Notifications turns on a
+  notification when someone responds to one of your published posts, or a
+  regenerated agentic edition is ready, only while Burrow is in the
+  background (`notifications = true` in the config file). macOS asks for
+  permission when you turn it on, not at launch, and Settings says so; if
+  it's refused, the setting goes back off and Settings says to allow Burrow
+  in System Settings › Notifications. On Windows nothing is shown yet, and
+  Settings says that too.
+  One notification per post; clicking it opens the post; the Dock icon counts
+  the posts with unread responses (`notify_sink.rs`, `blyg_core::notify`).
+- **Studio 0.83 parity: generated text names its sources.** Text Burrow's
+  own AI writes is saved in the `impyrt` form, naming the model and the
+  posts and pages it came from, so a contract 7 blyg (which takes no
+  provenance from an app) discloses it and, from studio 0.83, records the
+  sources (`blyg_core::impyrt`). Proofread's fixes are disclosed too, and
+  a reply names the post it answers. A name the blyg couldn't resolve is a
+  quiet note in the status bar, never a refusal. Older blygs keep working.
+- **Video clips (studio 0.81-0.82).** MP4 and WebM clips upload from the
+  composer with the JPEG beside them as a poster, checked against the
+  blyg's limits first. Settings › VIDEO CLIPS sets the largest clip and how
+  many the blyg holds, and shows its ceiling. The reader and preview show a
+  poster and "Video" that open the clip; the web app plays it. blyg-render
+  draws clips as studio 0.83 does (parity 355/355).
+- **"More like this" / "Less like this"** name the thumbs, as in studio 0.81.
+- **Posts are dated from their first publish** (studio 0.82.3): a pull now
+  takes the blyg's `created`, so a draft started long ago shows and sorts by
+  when it was published.
+
+### Changed
+- **Menus and keys: the Mac's standard ones.** The menu bar is in the HIG's
+  order: Burrow, File, Edit, Format, View, Blyg, Post, Window, Help. File has
+  New Post, Quick Capture, Open… (⌘O, any address), the OPML import and
+  export, and Close Window; Format is its own menu; Connect and Disconnect
+  are in Blyg, and Blyg and Post group their items in submenus (Feeds,
+  Subscribe, Agentic Feed, Upkeep, Tangle). On Windows the Menu button has
+  its own tree: File holds Settings, Check for Updates, the config file and
+  Exit, and Help ends with About Burrow (`menu_bar.rs`).
+- **Keys that moved (macOS).** ⌘B and ⌘I are bold and italic; Saved is
+  ⌃⌘B, the profile ⌃⌘I, the preview ⌃⌘E, fragment or thread ⌃⌘T, lineage
+  ⌃⌘J, Open on the Web ⌃⌘O, Subscriptions ⌃⇧⌘S, focus mode ⇧⌘F, and Open…
+  is ⌘O (was ⇧⌘O). ⌥⌘F goes to the search, as ⌘L does. On Windows bold and
+  italic are Ctrl+B and Ctrl+I, Saved Alt+B, the profile Alt+I, Open Ctrl+O
+  and Open on the Web Ctrl+Shift+O; the one-time "Bold is Alt+B" hint is
+  gone (`keymap.rs`).
+- **Menus show their toggles' state.** Formatting Buttons, Thread, Preview,
+  Focus, Quiet Writing, Notes, Nearby Thoughts, the Sources Pane and Browsing
+  History have a check mark when on; Save to Saved / Remove from Saved and
+  Show / Hide Browser Pane say what choosing them does. Windows' Menu panel
+  draws the check marks too (`menu_bar::Toggles`, `windows_menu.rs`).
+- **More like this and Less like this.** The Reader's Thumbed and Thumbed
+  down feeds are named as the studio names the signal, with empty states in
+  words; their kept names (`smart:thumbed`, `smart:disliked`) are unchanged
+  (`reading/sources_vm.rs`).
+- **The tour and what's new for 0.36.0.** New steps for the find bar (⌘F),
+  the keys that moved (with Help › Keyboard Shortcuts), ⌘Z after Mark All
+  Read, and Settings in its own window; the end cards point at Help › Burrow
+  Tutorial (`onboarding/steps.rs`, `onboarding/whats_new.rs`).
+
+### Fixed
+- **Copy Link in Reading** copies the post's page, made absolute against its
+  blyg (it copied nothing for a page given relative to the blyg)
+  (`upkeep/mod.rs`).
+- **Find and Replace in a post.** Edit › Find › Find and Replace… opens the
+  find bar with a replace field: Replace puts the text over the match and
+  goes to the next, Replace All changes every match as one undo step. ⇥
+  goes round the fields and the bar's buttons, esc closes it. ⌘F keeps
+  what you typed unless you selected something since. Windows: Ctrl+H; the
+  Mac has no free key for it, so it's in the menu (`app/find.rs`).
+- **⌘G with the find bar closed says when there's nothing further.** "No
+  more matches", or that it went round to the first; and ⌘G inside a
+  `[TK]` with nothing to find says once that Generate is now ⌃⌘G.
+- **Settings by keyboard.** ⇥ and ⇧⇥ go through every control of Settings
+  in the order drawn, each scrolled into view with a ring; ⏎ or space
+  presses it. The appearance rows keep their arrow keys. One esc closes
+  Settings, unless a look is being tried (`settings_walk.rs`).
+- **Writer: the AI disclosure reads quietly.** `[TK]impyrt …[=]` and
+  `[/TK]` are drawn faded in the editor (they stay in the text, as the blyg
+  needs them), and proofread fixes a few characters apart on a line are
+  one disclosed scope, not one per word.
+- **Proofread applies only what you saw and kept.** Every fix is listed
+  (the list scrolls), each kept to start with: ↑/↓ move, space or a click
+  keeps or skips one, ⏎ applies the kept ones. It used to show twelve and
+  apply them all.
+- **Shorten on a short post** says it's already within 1000 characters,
+  instead of asking the model for a rewrite no shorter.
+
+### Security
+- **ammonia 4.2.7** (RUSTSEC-2026-0716: a `set` tag's `href` inside MathML
+  could carry a `javascript:` link). Burrow's sanitizer allows neither tag,
+  so it wasn't open to it; the update keeps `cargo deny` clean.
+
+### Not verified
+- **Settings window, undo and restoration on screen.** Checked by the test
+  suite only (the screen was locked): the Settings window's look, its
+  dimmed minimise and zoom buttons, its width following the interface size,
+  the tour's Quiet writing and Interface size steps beside it (the tour's
+  card stays in the main window, with no ring around Settings' row), the
+  undo mark's look, and all of it on Windows. Moving folders and
+  subscriptions, drag-moves, and Delete Draft aren't undoable yet; Delete
+  Hopper still asks first.
+- **Links, Share, Print and notifications on screen.** The share sheet (and
+  where it opens), the print panel, the permission prompt and what a refusal
+  does, a posted notification, the Dock badge
+  and a `blygger://` link from Safari weren't seen running: the screen was
+  locked, and Info.plist features need a bundled app. Windows has none of
+  them yet: no scheme registration or hand-off to a running Burrow (04:T3w),
+  no share UI (no Share… there: Copy Link instead, 04:T4w), no toasts or taskbar badge
+  (04:T5w); Ctrl+P prints through WebView2's own dialog, untried.
+- **On screen, on Windows and with VoiceOver: the find bar's Replace row,
+  Settings' keyboard walk and its ring, the faded impyrt markers and the
+  proofread list.** Checked by tests only; the screen was locked, so no
+  verification shots were taken, and the Windows keys (Ctrl+H) were checked
+  in the keymap tables, not on Windows.
+
 ## [0.35.0] - 2026-12-15
 
 This release lets you make all of Burrow's text larger, opens the app to

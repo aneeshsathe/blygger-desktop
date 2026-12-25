@@ -3,7 +3,7 @@
 //! on their own, so the writing screen is the list and the page again.
 //!
 //! While it's on:
-//! - the lineage line under the editor isn't drawn (or built) until ⌘J
+//! - the lineage line under the editor isn't drawn (or built) until ⌃⌘J
 //!   opens its lists, and folding them hides it again (`lineage_strip.rs`);
 //! - the loose-ends line over the list isn't drawn, and its summary isn't
 //!   worked out (`loose_ends.rs`); the omnibar's operators still work;
@@ -49,8 +49,6 @@ pub(crate) struct Quiet {
     /// The setting as last applied: a change (Settings, the menu, or the
     /// file reloaded) puts away what was opened for the sitting.
     was: bool,
-    /// Where Settings' row was drawn (the tour's ring).
-    pub(crate) row: Rc<Cell<Option<Bounds<Pixels>>>>,
     /// --- ux 0.29 --- Scroll Settings so the row shows, the next time it's
     /// drawn (the tour's Quiet writing step: the row sat below the fold).
     pub(crate) reveal: Rc<Cell<bool>>,
@@ -60,7 +58,6 @@ impl Quiet {
     pub(crate) fn new(cx: &App) -> Self {
         Self {
             was: on(cx),
-            row: Default::default(),
             reveal: Default::default(),
         }
     }
@@ -91,7 +88,7 @@ impl MainView {
                 "Quiet writing on",
                 Some(
                     crate::keymap::hint(
-                        "Lineage, loose ends and Nearby are hidden · ⌘J and ⌥⌘U still reach them",
+                        "Lineage, loose ends and Nearby are hidden · ⌃⌘J and ⌥⌘U still reach them",
                     )
                     .into(),
                 ),
@@ -156,17 +153,11 @@ impl MainView {
         };
         use crate::app::settings_page::{note, radios, row};
         let quiet = on(cx);
-        let at = self.quiet.row.clone();
         let reveal = self.quiet.reveal.clone();
-        let scroll = self
-            .sheet
-            .get::<crate::app::SettingsSheet>()
-            .map(|s| s.scroll.clone());
-        // Records where the row is drawn (for the tour's ring), and brings
-        // it into view when asked.
+        let scroll = self.settings.as_ref().map(|s| s.scroll.clone());
+        // Brings the row into view when asked (the tour's step).
         let marker = canvas(
             move |b, window, _| {
-                at.set(Some(b));
                 let Some(scroll) = scroll.as_ref().filter(|_| reveal.replace(false)) else {
                     return;
                 };
@@ -213,7 +204,7 @@ impl MainView {
                 .child(note(
                     &p,
                     crate::keymap::hint(
-                        "Hides the lineage line, the loose-ends line and Nearby thoughts. ⌘J \
+                        "Hides the lineage line, the loose-ends line and Nearby thoughts. ⌃⌘J \
                          still opens lineage, ⌥⌘U Nearby, and the is: operators still search.",
                     ),
                 )),

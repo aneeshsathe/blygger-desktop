@@ -113,17 +113,17 @@ impl MainView {
             // --- reading compose --- the compose box under the stream, a
             // thought half typed; `rd-compose-reader`: the Reader with a
             // post open and its quote in the box.
-            // --- mark all read --- the question, in the Stream and in the
-            // Reader (Rue picked).
+            // --- mark all read --- marked at once, its toast saying how to
+            // undo, in the Stream and in the Reader (Rue picked).
             (Scene::RdStreamMarkAll | Scene::RdMarkAllReader, 0) => {
                 self.show_view(View::Reading, window, cx)
             }
-            (Scene::RdStreamMarkAll, 1) => self.ask_mark_all_read(None, window, cx),
+            (Scene::RdStreamMarkAll, 1) => self.mark_all_read(None, window, cx),
             (Scene::RdMarkAllReader, 1) => {
                 self.set_read_mode(super::stream_vm::ReadMode::Reader, window, cx);
                 self.select_source(super::sources_vm::Source::Sub("sub-rue".into()), cx);
             }
-            (Scene::RdMarkAllReader, 2) => self.ask_mark_all_read(None, window, cx),
+            (Scene::RdMarkAllReader, 2) => self.mark_all_read(None, window, cx),
             // --- reading compose --- `rd-stream-compose-hold`: Post pressed, the
             // hold counting down.
             (Scene::RdStreamComposeHold, 2) => self.compose_post(window, cx),
@@ -185,7 +185,7 @@ impl MainView {
             // The scene shows the Reader layout: open the reply so its full
             // view leads with what it answers.
             (Scene::RdInResponse, 1) => open(self, "01k2rue0rep1y0fr1ct10n00001", window, cx),
-            // --- lineage --- ⌘J on the bench post; `-ring`: Space, then R.
+            // --- lineage --- ⌃⌘J on the bench post; `-ring`: Space, then R.
             (Scene::RdStreamLineage | Scene::RdStreamLineageRing, 0) => {
                 self.show_view(View::Reading, window, cx)
             }

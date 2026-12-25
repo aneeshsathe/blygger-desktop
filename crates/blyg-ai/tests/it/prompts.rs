@@ -372,9 +372,10 @@ fn proofread_offsets_are_valid_on_multibyte_text() {
         apply_suggestions(text, &s),
         "Café ☕ is naïve 🙂 the best. They're going home. 日本語 receive the end."
     );
-    // Proofread uses its own prompt, not the TK one, and isn't disclosed.
+    // Proofread uses its own prompt, not the TK one; its fixes are
+    // disclosed as generated text (HIG plan 04:T7).
     assert_eq!(p.seen()[0].system, PROOFREAD_SYSTEM_PROMPT);
-    assert!(!helper(HelperId::Proofread).disclose);
+    assert!(helper(HelperId::Proofread).disclose);
 }
 
 #[test]

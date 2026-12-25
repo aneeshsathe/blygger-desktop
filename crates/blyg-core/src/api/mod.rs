@@ -29,6 +29,7 @@ pub mod auth;
 pub mod background_api; // --- background --- (studio 0.61, contract 5.10.0)
 pub mod browse; // --- browse --- (studio 0.49)
 pub mod changelog; // --- changelog display --- (studio 0.58, contract 5.8.0)
+pub mod clips_api; // --- video clips --- settings (studio 0.81-0.82)
 pub mod conditional; // conditional reads (studio 0.65, contract 5.14.0)
 pub mod contacts; // --- contacts --- (studio 0.56, contract 5.7.0)
 pub mod dictionary; // --- dictionary --- (studio 0.69, contract 6.2.0)
@@ -1250,6 +1251,19 @@ impl Api {
         item: Option<(&str, u64)>,
         alt: Option<&str>,
     ) -> Result<Media> {
+        self.upload_media_with(bytes, mime, item, alt, None)
+    }
+
+    /// [`Api::upload_media`] with a clip's `poster` (studio 0.82, contract
+    /// 7.9.0: a JPEG of at most 256 KB, video only, `crate::video_clips`).
+    pub fn upload_media_with(
+        &self,
+        bytes: &[u8],
+        mime: &str,
+        item: Option<(&str, u64)>,
+        alt: Option<&str>,
+        poster: Option<&[u8]>,
+    ) -> Result<Media> {
         let boundary = format!("----blygger{:x}", crate::util::now_ms() ^ 0x5eed_b1a9);
         let ext = match mime {
             "image/png" => "png",
@@ -1257,6 +1271,8 @@ impl Api {
             "image/gif" => "gif",
             "image/webp" => "webp",
             "image/svg+xml" => "svg",
+            "video/mp4" => "mp4",
+            "video/webm" => "webm",
             _ => "bin",
         };
         let mut body: Vec<u8> = Vec::with_capacity(bytes.len() + 512);
@@ -1279,6 +1295,15 @@ impl Api {
             .as_bytes(),
         );
         body.extend_from_slice(bytes);
+        if let Some(p) = poster {
+            body.extend_from_slice(
+                format!(
+                    "\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"poster\"; filename=\"poster.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n"
+                )
+                .as_bytes(),
+            );
+            body.extend_from_slice(p);
+        }
         body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
         let v = self.exec(
             "POST",

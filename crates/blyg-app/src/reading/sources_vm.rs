@@ -17,7 +17,8 @@ pub enum Smart {
     Unread,
     /// Posts dated today (the post's own date, local time).
     Today,
-    /// Posts you gave a thumb up.
+    /// Posts you marked More like this (👍; "Thumbed" before 0.36, and
+    /// still `smart:thumbed` where it's kept).
     Thumbed,
     /// Everything held.
     All,
@@ -28,7 +29,7 @@ pub enum Smart {
     Background,
     // --- upkeep --- Studio's Threads and Fragments lenses and its disliked
     // list, as smart feeds.
-    /// Posts you gave a thumb down.
+    /// Posts you marked Less like this (👎).
     Disliked,
     /// Threads only.
     Threads,
@@ -68,11 +69,13 @@ impl Smart {
         match self {
             Smart::Unread => "All unread",
             Smart::Today => "Today",
-            Smart::Thumbed => "Thumbed",
+            // The studio's words for the signal since 0.81
+            // (`blyg_core::upkeep::signal_label`).
+            Smart::Thumbed => "More like this",
             Smart::All => "Feed", // studio 0.68's name for All
             Smart::Background => "Background",
             // --- upkeep ---
-            Smart::Disliked => "Thumbed down",
+            Smart::Disliked => "Less like this",
             Smart::Threads => "Threads",
             Smart::Fragments => "Fragments",
             Smart::Shelf => "Saved", // --- shelf sync --- (studio 0.68's name)
@@ -104,6 +107,63 @@ pub enum Source {
     /// a notebook. Not a placement: a private post is a foreground row
     /// everywhere else too (`reading::private`).
     Private,
+}
+
+impl Source {
+    /// The source's stable name, as `state.json` keeps it (a relaunch
+    /// reopens it) and the web app's page names it: `smart:unread`,
+    /// `folder:{id}`, `sub:{id}`, `own`, `hopper:{id}`, `trail:{id}`,
+    /// `mentions`, `private`. An id, never a label: a feed renamed on
+    /// screen keeps its name here (`smart:thumbed` is More like this).
+    pub fn kept_name(&self) -> String {
+        match self {
+            Source::Smart(m) => format!(
+                "smart:{}",
+                match m {
+                    Smart::Unread => "unread",
+                    Smart::Today => "today",
+                    Smart::Thumbed => "thumbed",
+                    Smart::All => "all",
+                    Smart::Background => "background",
+                    Smart::Disliked => "disliked",
+                    Smart::Threads => "threads",
+                    Smart::Fragments => "fragments",
+                    Smart::Shelf => "shelf",
+                    Smart::Agentic => "agentic",
+                    Smart::Raw => "raw",
+                }
+            ),
+            Source::Folder(f) => format!("folder:{f}"),
+            Source::Sub(id) => format!("sub:{id}"),
+            Source::Own => "own".into(),
+            Source::Hopper(id) => format!("hopper:{id}"),
+            Source::Trail(id) => format!("trail:{id}"),
+            Source::Mentions => "mentions".into(),
+            // --- private items --- as the studio spells it in `?sub=private`.
+            Source::Private => "private".into(),
+        }
+    }
+
+    /// The source a [`Source::kept_name`] names, or `None`.
+    pub fn from_kept_name(k: &str) -> Option<Source> {
+        let (a, b) = k.split_once(':').unwrap_or((k, ""));
+        let smart = |m: &str| {
+            Smart::ALL
+                .into_iter()
+                .find(|s| Source::Smart(*s).kept_name() == format!("smart:{m}"))
+        };
+        Some(match (a, b) {
+            ("smart", m) => Source::Smart(smart(m)?),
+            ("folder", id) if !id.is_empty() => Source::Folder(id.into()),
+            ("sub", id) if !id.is_empty() => Source::Sub(id.into()),
+            ("hopper", id) if !id.is_empty() => Source::Hopper(id.into()),
+            ("trail", id) if !id.is_empty() => Source::Trail(id.into()),
+            ("own", "") => Source::Own,
+            ("mentions", "") => Source::Mentions,
+            ("private", "") => Source::Private,
+            _ => return None,
+        })
+    }
 }
 
 impl Default for Source {
@@ -518,7 +578,9 @@ pub fn empty_label(source: &Source) -> &'static str {
     match source {
         Source::Smart(Smart::Unread) => "All read. Nothing new to read.",
         Source::Smart(Smart::Today) => "Nothing dated today.",
-        Source::Smart(Smart::Thumbed) => "No thumbed posts yet. 👍 a post to keep it here.",
+        Source::Smart(Smart::Thumbed) => {
+            "Nothing marked More like this yet. Mark a post More like this to keep it here."
+        }
         Source::Smart(Smart::All) => "Nothing to read yet.",
         // --- reader order ---
         Source::Smart(Smart::Agentic) => super::feed::AGENTIC_NOTE,
@@ -527,7 +589,9 @@ pub fn empty_label(source: &Source) -> &'static str {
             "Nothing withdrawn. Posts their authors withdraw are kept here, out of the way."
         }
         // --- upkeep ---
-        Source::Smart(Smart::Disliked) => "Nothing thumbed down. 👎 a post to list it here.",
+        Source::Smart(Smart::Disliked) => {
+            "Nothing marked Less like this. Mark a post Less like this to list it here."
+        }
         Source::Smart(Smart::Threads) => "No threads to read.",
         Source::Smart(Smart::Fragments) => "No fragments to read.",
         // --- shelf sync --- the key too, spelled as this platform's are
@@ -612,10 +676,10 @@ mod tests {
                 "# Smart feeds",
                 "All unread",
                 "Today",
-                "Thumbed",
-                "Thumbed down", // --- upkeep ---
-                "Threads",      // --- upkeep ---
-                "Fragments",    // --- upkeep ---
+                "More like this",
+                "Less like this", // --- upkeep ---
+                "Threads",        // --- upkeep ---
+                "Fragments",      // --- upkeep ---
                 "Feed",
                 "Agentic feed",
                 "Saved", // --- shelf sync --- (studio 0.68's name)

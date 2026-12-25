@@ -169,6 +169,9 @@ pub(crate) struct State {
     pub active: Option<Active>,
     /// Settings' keyboard cursor: the row, and the option on it.
     pub cursor: Option<(Row, Pick)>,
+    /// --- settings walk --- the control of the page ⇥ is on, when it's on
+    /// one that isn't a row's (`settings_walk.rs`).
+    pub walk: Option<GlobalElementId>,
     /// The THEME row edits `theme-dark` (else `theme`).
     pub dark_slot: bool,
     /// The chip under the pointer, once it has rested there.
@@ -418,11 +421,12 @@ impl MainView {
     /// some other way, the palette dropped) puts the kept value back.
     pub(crate) fn preview_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.preview.os_dark = os_dark(window);
+        self.settings_follow(window, cx); // --- settings window ---
         let Some(origin) = self.preview.active.as_ref().map(|a| a.origin) else {
             return;
         };
         let gone = match origin {
-            Origin::Settings => !self.sheet.is::<super::SettingsSheet>(),
+            Origin::Settings => self.settings.is_none(),
             Origin::Palette => self.cmd_palette.open.is_none(),
         };
         if gone {
@@ -471,7 +475,7 @@ impl MainView {
     /// is on screen and has the keys (a click gives it them) it stays where
     /// it is.
     pub(crate) fn hold_size_row(&self) {
-        let open = self.sheet.is::<super::SettingsSheet>();
+        let open = self.settings.is_some();
         if open && matches!(self.preview.cursor, Some((Row::UiSize, _))) {
             let mut at = self.preview.size_row.get();
             at.holding = 3;
@@ -483,7 +487,7 @@ impl MainView {
     /// (`hold_size_row`), and then wholly in view.
     pub(crate) fn held_size_row(&self, row: impl IntoElement) -> Div {
         let state = self.preview.size_row.clone();
-        let sheet = self.sheet.get::<super::SettingsSheet>();
+        let sheet = self.settings.as_ref();
         let scroll = sheet.map(|s| s.scroll.clone());
         div()
             .w_full()
@@ -528,10 +532,7 @@ impl MainView {
         chip: impl IntoElement,
     ) -> AnyElement {
         let reveal = self.preview.reveal.clone();
-        let scroll = self
-            .sheet
-            .get::<super::SettingsSheet>()
-            .map(|s| s.scroll.clone());
+        let scroll = self.settings.as_ref().map(|s| s.scroll.clone());
         div()
             .flex_none()
             .debug_selector(move || selector.into())
@@ -593,7 +594,7 @@ impl MainView {
 
     /// Move Settings' keyboard cursor to `row` (on its kept option),
     /// putting back anything being tried on another row.
-    fn settings_cursor_to(
+    pub(crate) fn settings_cursor_to(
         &mut self,
         row: Option<Row>,
         window: &mut Window,
@@ -606,28 +607,28 @@ impl MainView {
             self.preview.reveal.set(true);
         } else if row.is_some()
             // The appearance rows sit at the top of the page.
-            && let Some(super::SettingsSheet { scroll, .. }) = self.sheet.get()
+            && let Some(super::SettingsSheet { scroll, .. }) = self.settings.as_ref()
         {
             scroll.set_offset(point(px(0.), px(0.)));
         }
         cx.notify();
     }
 
-    /// ⇥ until the keyboard cursor is on `row` (scenes: the rows above it
-    /// change between releases). False when ⇥ never reaches it.
+    /// The keyboard cursor on `row`, as ⇥ puts it there (scenes: the rows
+    /// above it change between releases). False when the page has no such
+    /// row now.
     pub(crate) fn settings_tab_to(
         &mut self,
         row: Row,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        for _ in 0..=Row::ALL.len() {
-            if self.preview.cursor.as_ref().is_some_and(|(r, _)| *r == row) {
-                return true;
-            }
-            self.settings_preview_key("tab", false, window, cx);
+        if !self.tab_rows().contains(&row) {
+            return false;
         }
-        false
+        self.preview.walk = None;
+        self.settings_cursor_to(Some(row), window, cx);
+        true
     }
 
     /// A key on Settings (the page itself focused, not a field in it).
@@ -640,22 +641,18 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> bool {
         let rows = self.tab_rows();
-        let at = self.preview.cursor.as_ref().map(|(r, _)| *r);
-        let row_index = at.and_then(|r| rows.iter().position(|x| *x == r));
         match key {
+            // --- settings walk --- every control of the page.
             "tab" => {
-                let next = match (row_index, shift) {
-                    (None, false) => Some(rows[0]),
-                    (None, true) => Some(rows[rows.len() - 1]),
-                    (Some(i), false) => rows.get(i + 1).copied(),
-                    (Some(0), true) => None,
-                    (Some(i), true) => rows.get(i - 1).copied(),
-                };
-                self.settings_cursor_to(next, window, cx);
+                self.settings_walk(shift, window, cx);
                 true
             }
             "up" | "down" | "left" | "right" => {
                 let Some((row, pick)) = self.preview.cursor.clone() else {
+                    // On a control that isn't a row's, the arrows are its.
+                    if self.preview.walk.is_some() {
+                        return false;
+                    }
                     self.settings_cursor_to(Some(rows[0]), window, cx);
                     return true;
                 };
@@ -704,7 +701,7 @@ impl MainView {
             }
             "enter" | "space" => {
                 let Some((row, pick)) = self.preview.cursor.clone() else {
-                    return false;
+                    return self.settings_walk_press(window, cx);
                 };
                 if let Pick::Rule(rule) = pick {
                     self.toggle_background_rule(rule, cx);
@@ -720,21 +717,15 @@ impl MainView {
                 cx.notify();
                 true
             }
-            "escape" => {
-                if self.preview.active.is_some() {
-                    self.end_preview(window, cx);
-                    if let Some((row, _)) = self.preview.cursor.clone() {
-                        self.preview.cursor = Some((row, self.kept_pick(row)));
-                    }
-                    cx.notify();
-                    true
-                } else if self.preview.cursor.is_some() {
-                    self.preview.cursor = None;
-                    cx.notify();
-                    true
-                } else {
-                    false
+            // Esc puts back what is being tried (the specimen says so);
+            // otherwise it isn't taken, and closes Settings.
+            "escape" if self.preview.active.is_some() => {
+                self.end_preview(window, cx);
+                if let Some((row, _)) = self.preview.cursor.clone() {
+                    self.preview.cursor = Some((row, self.kept_pick(row)));
                 }
+                cx.notify();
+                true
             }
             _ => false,
         }
@@ -769,7 +760,7 @@ impl MainView {
             cx.background_executor().timer(HOVER_DWELL).await;
             let _ = this.update_in(cx, |v, window, cx| {
                 let sizing = matches!(v.preview.trying(), Some(Pick::Size(_) | Pick::UiSize(_)));
-                if v.preview.hover_gen != gen_ || sizing || !v.sheet.is::<super::SettingsSheet>() {
+                if v.preview.hover_gen != gen_ || sizing || !v.settings.is_some() {
                     return;
                 }
                 let want = v
@@ -800,7 +791,7 @@ impl MainView {
         self.preview.hover = None;
         self.preview.hover_gen += 1;
         self.commit_pick(pick, window, cx);
-        if let Some(super::SettingsSheet { focus, .. }) = self.sheet.get() {
+        if let Some(super::SettingsSheet { focus, .. }) = self.settings.as_ref() {
             let f = focus.clone();
             window.focus(&f, cx);
         }

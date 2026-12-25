@@ -1109,7 +1109,7 @@ impl MainView {
         if !reading::vm::can_quote_into(self.current.as_ref()) {
             self.show_toast(
                 "Quotes go in threads",
-                Some(crate::keymap::hint("⌘T makes this a thread").into()),
+                Some(crate::keymap::hint("⌃⌘T makes this a thread").into()),
                 cx,
             );
             return;

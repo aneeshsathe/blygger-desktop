@@ -805,8 +805,7 @@ impl Assist {
 
     // ------------------------------------------------------------ spelling
 
-    /// The underlined ranges (tests read them).
-    #[cfg(test)]
+    /// The underlined ranges (Check Document Now goes to the next).
     pub fn misspelled(&self) -> &[Range<usize>] {
         &self.misspelled
     }

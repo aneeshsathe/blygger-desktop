@@ -1,11 +1,11 @@
 {
   "generator": "gen_parity.mjs",
-  "studio": "0.80.0",
+  "studio": "0.83.0",
   "markdown_it": "15.0.3",
   "linkify_it": "6.1.0",
-  "cases": 350,
+  "cases": 355,
   "commonmark_examples": 652,
   "linkify_vectors": 284,
-  "media_cases": 4,
+  "media_cases": 5,
   "grammar_texts": 49
 }
