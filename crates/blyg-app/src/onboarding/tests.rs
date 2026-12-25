@@ -3054,9 +3054,11 @@ fn the_0_36_0_steps_teach_find_undo_settings_and_the_moved_keys() {
 /// for by its key; and what's new starts there.
 #[test]
 fn the_0_37_0_step_teaches_the_toolbars_groups_and_publish() {
+    // 0.37.0's toolbar step, and its theme pairs' (`the_0_37_steps_say_what_the_window_has`).
     let news: Vec<_> = STEPS.iter().filter(|s| s.since == "0.37.0").collect();
-    assert_eq!(news.len(), 1, "one step for 0.37.0's toolbar");
+    assert_eq!(news.len(), 2, "0.37.0's toolbar and theme pairs");
     let s = news[0];
+    assert_eq!(s.id, "toolbar-groups");
     assert_eq!(s.button, Some(crate::app::toolbar::PROMINENT));
     assert!(s.keys.contains(&steps::Key::Publish), "{}", s.id);
     for p in [

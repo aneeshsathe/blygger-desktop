@@ -242,6 +242,9 @@ pub enum Region {
     Compose,
     /// The whole window (no ring).
     Whole,
+    /// --- 0.37.0 --- The toolbar's row of groups, as last drawn (none with
+    /// `show-buttons = false`).
+    Toolbar,
     /// --- 0.26.0 --- The ⋯ More chip under the open post (where the
     /// reading pane drew it).
     MoreChip,
@@ -2278,19 +2281,38 @@ pub const STEPS: &[Step] = &[
         since: "0.37.0",
         title: ui_text("The toolbar, in three groups"),
         caption: ui_text(
-            "The toolbar is three groups now: the views; what you do to the open post, \
-             such as New and Generate; and Search, Versions and Publish. Publish is the one \
-             prominent button, in your accent colour, and the last to fold away in a narrow \
-             window. Press ⌘⏎ or click it: this is sample data, so nothing leaves your Mac.",
+            "The toolbar is three groups now: the views; making and changing posts, such as \
+             New, Make draft and Generate; and Search, Versions and Publish. Publish is the \
+             prominent button, and the last to fold away in a narrow window. Publish this \
+             one with ⌘⏎: it's sample data, so nothing leaves your Mac.",
         ),
         keys: &[Key::Publish],
         key_label: ui_text("⌘⏎"),
-        region: Region::Editor,
+        region: Region::Toolbar,
         button: Some("Publish"),
         setup: Setup::Publishable,
         pause_ms: 1600,
         settle: false,
         stay: false,
+    },
+    // --- 0.37.0 --- light themes follow the system into their pair.
+    Step {
+        id: "theme-pairs",
+        since: "0.37.0",
+        title: ui_text("Your theme follows the system"),
+        caption: ui_text(
+            "A light theme now turns into its dark pair while the system is dark: Paper \
+             into Ink, Cutaway into Fortress. Settings' theme row names the pair under \
+             ☾ Dark; to keep your theme at night, choose it there.",
+        ),
+        keys: &[Key::Settings],
+        key_label: ui_text("⌘,"),
+        region: Region::Whole,
+        button: None,
+        setup: Setup::Posts,
+        pause_ms: 1600,
+        settle: false,
+        stay: true,
     },
     // --- tours --- the end cards: no key, only Next (and the chooser).
     Step {
@@ -2519,6 +2541,7 @@ pub const TOURS: &[Tour] = &[
             "side-dock",
             "interface-size",  // --- 0.35.0 ---
             "settings-window", // --- 0.36.0 ---
+            "theme-pairs",     // --- 0.37.0 ---
         ],
     },
 ];
@@ -2541,6 +2564,19 @@ impl Pick {
             Pick::News => None,
         }
     }
+}
+
+/// The steps about the toolbar, which a window without one
+/// (`show-buttons = false`) leaves out of its runs.
+pub const TOOLBAR_STEPS: &[&str] = &["toolbar-groups"];
+
+/// `run` as a window shows it: without the toolbar's steps when it has no
+/// toolbar (`buttons` false).
+pub fn for_window(mut run: Vec<usize>, buttons: bool) -> Vec<usize> {
+    if !buttons {
+        run.retain(|&i| !TOOLBAR_STEPS.contains(&STEPS[i].id));
+    }
+    run
 }
 
 /// The step `id`'s index in `STEPS`.

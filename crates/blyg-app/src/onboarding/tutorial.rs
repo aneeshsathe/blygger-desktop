@@ -280,6 +280,15 @@ impl MainView {
             return;
         };
         let was_card = t.on_card();
+        // A window without a toolbar has no toolbar steps: the card `pos`
+        // pointed at stays the one shown, or the next.
+        let kept = steps::for_window(run.clone(), super::show_buttons(cx));
+        let pos = run
+            .iter()
+            .skip(pos)
+            .find_map(|i| kept.iter().position(|s| s == i))
+            .unwrap_or(kept.len().saturating_sub(1));
+        let run = kept;
         t.pick = pick;
         t.run = run;
         t.chooser = false;
@@ -1693,6 +1702,18 @@ impl MainView {
         };
         Some(match region {
             Region::Whole => return None,
+            Region::Toolbar => {
+                if !self.prefs.show_buttons || self.focus_on() {
+                    return None;
+                }
+                let b = self.onboarding.toolbar_at.get()?;
+                (
+                    f32::from(b.left()),
+                    f32::from(b.top()),
+                    f32::from(b.size.width),
+                    f32::from(b.size.height),
+                )
+            }
             Region::Omnibar => (0., top, w, self.omni_h()),
             Region::Search => match list {
                 Some((_, _, lw, lh)) if !stacked => (0., top, lw, self.omni_h() + lh),
@@ -2727,13 +2748,14 @@ impl MainView {
     /// `compact` (the quick tour's end card): the feature tours' names only.
     pub(super) fn render_tour_list(&self, compact: bool, cx: &mut Context<Self>) -> Div {
         let p = self.palette;
+        let buttons = super::show_buttons(cx);
         let large = self.prefs.ui_scale.is_large();
         let row = |id: String,
                    key: Option<String>,
                    tour: &'static steps::Tour,
                    ticked: bool,
                    primary: bool| {
-            let count = steps::step_count(&steps::run(tour));
+            let count = steps::step_count(&steps::for_window(steps::run(tour), buttons));
             crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), tour.title)
                 .debug_selector(move || id)
                 .flex()

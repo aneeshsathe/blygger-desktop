@@ -1091,6 +1091,11 @@ impl MainView {
                 None => groups.push((g, vec![more])),
             }
         }
+        // --- onboarding --- the tour's ring goes round the row.
+        let mark = self.tour_mark(&self.onboarding.toolbar_at, cx);
+        let marker = canvas(move |b, _, cx| mark(b, cx), |_, _, _, _| {})
+            .absolute()
+            .inset_0();
         let row = crate::a11y::toolbar("toolbar.row", "Toolbar")
             .debug_selector(|| "toolbar".into())
             .absolute()
@@ -1113,7 +1118,8 @@ impl MainView {
                     .p(px(GROUP_PAD))
                     .children(items);
                 crate::theme_ext::bar_group(ground, &self.theme)
-            }));
+            }))
+            .child(marker);
         Some(row.into_any_element())
     }
 

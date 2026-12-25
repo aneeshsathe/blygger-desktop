@@ -40,9 +40,10 @@ follows macOS into it: with `theme = cutaway` and nothing more, Burrow is
 Cutaway while macOS is light and Fortress while it's dark. Theme has a
 **For: ☀ Light | ☾ Dark** switch, and the one in use now says so. Light
 writes `theme`; Dark writes `theme-dark`, which wins over the pair. Dark's
-first choice writes no `theme-dark`: it reads **Its pair: Fortress** (the
-light theme's pair) or, for a theme with none, **Same as light**. To keep a
-light theme in dark mode too, choose that same theme under ☾ Dark. A dark
+first choice writes no `theme-dark`: it reads **Cutaway's pair: Fortress**
+(the light theme's pair), **System: Ink** for `theme = system`, or, for a
+theme with none, **Same as light**. To keep a light theme in dark mode too,
+choose that same theme under ☾ Dark, as ☀ Light's note says. A dark
 theme chosen under ☀ Light stays dark: it's what you chose. Trying a dark-mode theme while macOS is
 light (or a light one while it's dark and `theme-dark` is set) shows it
 anyway, so you always see what you're choosing.

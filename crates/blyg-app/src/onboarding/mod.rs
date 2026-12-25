@@ -134,6 +134,8 @@ pub struct State {
     pub(crate) sheet_at: Mark,
     /// Where the Stream | Reader toggle was (`Region::Reader`).
     pub(crate) mode_toggle: Mark,
+    /// --- 0.37.0 --- Where the toolbar's row was (`Region::Toolbar`).
+    pub(crate) toolbar_at: Mark,
 }
 
 /// Where something the tour points at was last drawn.
@@ -158,6 +160,7 @@ impl State {
             more_chip: Default::default(),
             sheet_at: Default::default(),
             mode_toggle: Default::default(),
+            toolbar_at: Default::default(),
         }
     }
 }

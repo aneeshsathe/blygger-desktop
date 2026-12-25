@@ -215,8 +215,24 @@ pub fn dark_slot_in_effect(os_dark: bool, p: &Prefs, cx: &App) -> bool {
 /// theme's pair, or the light theme itself when it has none.
 pub(crate) fn follow_label(kept: &Prefs, themes: &crate::theme::Themes) -> String {
     match themes.registry.pair(&kept.theme) {
-        Some(pair) => format!("Its pair: {}", themes.get(pair).name),
+        Some(pair) => format!(
+            "{}'s pair: {}",
+            display_name(&kept.theme, themes),
+            display_name(pair, themes)
+        ),
+        // System is Paper by day and Ink by night.
+        None if kept.theme == "system" => "System: Ink".into(),
         None => "Same as light".into(),
+    }
+}
+
+/// A theme's name as Settings shows it (Paper and Ink for `light` and
+/// `dark`).
+fn display_name(id: &str, themes: &crate::theme::Themes) -> String {
+    match id {
+        "light" => "Paper".to_string(),
+        "dark" => "Ink".to_string(),
+        id => themes.get(id).name.clone(),
     }
 }
 
@@ -228,11 +244,7 @@ pub(crate) fn slot_note(
     kept: &Prefs,
     themes: &crate::theme::Themes,
 ) -> String {
-    let name = |id: &str| match id {
-        "light" => "Paper".to_string(),
-        "dark" => "Ink".to_string(),
-        id => themes.get(id).name.clone(),
-    };
+    let name = |id: &str| display_name(id, themes);
     let note = if dark {
         format!(
             "Saved as your dark theme, for while macOS is dark{}",
@@ -254,8 +266,10 @@ pub(crate) fn slot_note(
             ),
             (None, Some(pair)) => format!(
                 "Saved as your light theme. While macOS is dark it follows the system into \
-                 {}, its pair, until you choose a dark theme.",
-                name(pair)
+                 {}, its pair, until you choose a dark theme. To keep {} at night, choose it \
+                 under ☾ Dark.",
+                name(pair),
+                name(&kept.theme)
             ),
             (None, None) => "Saved as your light theme. It stays in dark mode too, until you \
                              choose a dark theme (System switches to Ink)."

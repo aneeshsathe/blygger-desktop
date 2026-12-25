@@ -40,9 +40,11 @@ screen (the screen was locked); see Not verified.
   the new **Konkan at night**, and the square themes Portolan, Aizome and
   Saltspace into Fortress, so their corners stay square at night. Your own
   theme can name one with `pair = <theme>`; without it, it stays as it is.
-  In Settings, ☾ Dark's first choice now says which theme that is ("Its
-  pair: Fortress"). To keep a light theme in dark mode too, choose it under
-  ☾ Dark (HIG plan 03, M-F).
+  In Settings, ☾ Dark's first choice now says which theme that is
+  ("Cutaway's pair: Fortress"; "System: Ink" for System), and ☀ Light's note
+  says how to keep a light theme at night: choose it under ☾ Dark (HIG plan
+  03, M-F). A step in the Workspace tour, and in what's new for 0.37.0, says
+  so too.
 - **Tour: the toolbar's new shape.** A step in the Publishing and
   versions tour, and what's new for 0.37.0, points at the three groups and
   the prominent Publish (⌘⏎).
