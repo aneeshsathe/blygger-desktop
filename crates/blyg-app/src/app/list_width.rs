@@ -155,12 +155,10 @@ impl MainView {
         d: Stateful<Div>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        d.on_action(cx.listener(|this, _: &WiderList, window, cx| {
-            this.nudge_list(1., window, cx)
-        }))
-        .on_action(cx.listener(|this, _: &NarrowerList, window, cx| {
-            this.nudge_list(-1., window, cx)
-        }))
+        d.on_action(cx.listener(|this, _: &WiderList, window, cx| this.nudge_list(1., window, cx)))
+            .on_action(
+                cx.listener(|this, _: &NarrowerList, window, cx| this.nudge_list(-1., window, cx)),
+            )
     }
 
     /// Esc on the divider: the keys go back to where they were before a

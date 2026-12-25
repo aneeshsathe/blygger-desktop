@@ -157,7 +157,11 @@ impl MainView {
         self.reading.search = Some(input);
     }
 
-    pub(in crate::app) fn focus_reading_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::app) fn focus_reading_search(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.ensure_reading_search(window, cx);
         if let Some(s) = &self.reading.search {
             s.update(cx, |s, cx| {

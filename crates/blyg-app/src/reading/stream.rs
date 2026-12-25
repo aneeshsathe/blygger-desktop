@@ -848,7 +848,11 @@ impl MainView {
             // --- lineage --- which kinds of relation, and how many.
             .children(self.render_lineage_glyph(r, cx))
             .when(edited, |d| {
-                d.child(badge(p, self.theme.radii().chip, format!("edited · v{}", r.version)))
+                d.child(badge(
+                    p,
+                    self.theme.radii().chip,
+                    format!("edited · v{}", r.version),
+                ))
             })
             .when(tombstone, |d| {
                 d.child(badge(p, self.theme.radii().chip, "withdrawn".into()))

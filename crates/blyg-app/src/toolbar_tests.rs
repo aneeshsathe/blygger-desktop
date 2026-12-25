@@ -86,7 +86,10 @@ fn make_draft_only_for_scratch_notes() {
     // What the post is, then what the button is for (0.37's user test read
     // "Make draft is for scratch notes. Already a draft" as two halves).
     let r = reason("MakeDraft", &facts(Some(&draft))).unwrap();
-    assert_eq!(r, "Already a draft: Make draft turns a scratch note into one");
+    assert_eq!(
+        r,
+        "Already a draft: Make draft turns a scratch note into one"
+    );
     assert!(r.ends_with(NOT_SCRATCH), "{r}");
     let public = item("01J9PX1");
     let r = reason("MakeDraft", &facts(Some(&public))).unwrap();

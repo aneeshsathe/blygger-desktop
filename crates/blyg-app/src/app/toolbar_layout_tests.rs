@@ -166,7 +166,10 @@ fn the_prominent_action_has_a_hover_of_its_own() {
             }
             let c = contrast(ink, hover);
             if c < p.text_min() {
-                bad.push(format!("{id}{how}: ink on the hover {c:.2} < {}", p.text_min()));
+                bad.push(format!(
+                    "{id}{how}: ink on the hover {c:.2} < {}",
+                    p.text_min()
+                ));
             }
         }
     }
@@ -415,7 +418,10 @@ fn the_title_shows_at_common_widths_and_never_goes_wider(cx: &mut TestAppContext
             let fit = v.toolbar_fit(window, cx);
             v.title_shown(fit.as_ref(), window, cx)
         });
-        assert!(shown || !was, "the title went when the window widened to {w}");
+        assert!(
+            shown || !was,
+            "the title went when the window widened to {w}"
+        );
         if w >= 1440. {
             assert!(shown, "no title at {w} wide");
         }

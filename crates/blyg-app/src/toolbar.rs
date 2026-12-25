@@ -1108,7 +1108,10 @@ impl MainView {
             .font_family(ui_font.clone())
             .children(groups.into_iter().map(|(g, items)| {
                 // Named, so a screen reader says which group a button is in.
-                let (id, name) = GROUP_NAMES.get(g).copied().unwrap_or(("toolbar.group", "Tools"));
+                let (id, name) = GROUP_NAMES
+                    .get(g)
+                    .copied()
+                    .unwrap_or(("toolbar.group", "Tools"));
                 let ground = crate::a11y::group(id, name)
                     .debug_selector(move || format!("tb-group-{g}"))
                     .flex()
