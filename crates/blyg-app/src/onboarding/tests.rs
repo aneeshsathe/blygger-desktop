@@ -827,6 +827,8 @@ fn do_step(e: &mut Env, id: &str) {
         "kinds" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-t")),
         "capture" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-d")),
         "publish" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter")),
+        // --- 0.37.0 --- the toolbar's prominent Publish, by its key.
+        "toolbar-groups" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter")),
         "publish-note" => e.cx.simulate_keystrokes("enter"),
         // --- 0.30.0 --- Notebook mode: ⌘⏎ opens the publish sheet.
         "notebook" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-enter")),
