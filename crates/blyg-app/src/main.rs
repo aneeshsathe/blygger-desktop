@@ -105,6 +105,8 @@ mod test_wait;
 mod theme;
 mod theme_ext; // --- themes --- (chrome surfaces: sheets, popovers, fields)
 mod theme_inactive; // HIG 03:M-G: an inactive window's quiet palette
+#[cfg(test)]
+mod theme_pairs_tests;
 mod title_marks; // --- title marks --- (studio 0.80)
 #[cfg_attr(
     not(test),
