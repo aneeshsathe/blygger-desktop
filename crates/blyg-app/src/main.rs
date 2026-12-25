@@ -91,6 +91,8 @@ mod prefs;
 #[cfg(test)]
 mod radii_tests;
 #[cfg(test)]
+mod capsule_tests;
+#[cfg(test)]
 mod real_fonts_tests;
 #[cfg(test)]
 mod reduce_motion_tests;
