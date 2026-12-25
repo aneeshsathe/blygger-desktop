@@ -250,3 +250,6 @@ impl MainView {
 #[cfg(test)]
 #[path = "clip_upload_tests.rs"]
 mod clip_upload_tests;
+#[cfg(test)]
+#[path = "upload_batch_tests.rs"]
+mod upload_batch_tests;
