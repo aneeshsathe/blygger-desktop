@@ -31,7 +31,6 @@ color-toast = #e2e9d5
 color-toast-ink = #141b13
 color-text-selection = #f3946840
 
-titlebar.band = gradient(#1f2a1b #1b2418)
 sidebar.ground = moss(#5f8f3c #4b7a36 #6e9a44, opacity=0.3)
 scroll.edge = mist(#141b13, opacity=0.5)
 row.selected = cushion(#5d8040)

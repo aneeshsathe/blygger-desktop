@@ -29,7 +29,6 @@ toast.radius = 2
 chip.radius = 12
 sheet.border = double
 
-titlebar.band = gradient(#e8dab6 #efe3c4 #e8dab6)
 row.selected = outline(#c9b27d)
 editor.frame = rhumb-lines(#a3301f #2c2418, opacity=0.5)
 quote.frame = double-rule(#cdb887)

@@ -26,7 +26,6 @@ sheet.radius = 2
 toast.radius = 2
 chip.radius = 2
 
-titlebar.band = horizon(#8b9597)
 row.selected = inset-bar(#e2572b)
 quote.frame = buoy(#e2572b)
 divider = tide-line(#b8c0c0 #d3d9d8)
