@@ -342,9 +342,20 @@ are in `src/writing.rs` (`w_*`), the drawing in `www/writing.js`.
   You edit and confirm both; a drafted note you didn't change is sent as
   `noteGenerated`, the kind as `changeCategory`, and the kind leads the
   note when the blyg's `changeCategoryInNote` says so.
-- **Settings.** Title, author, bio, links, `authorUrl`, `siteUrl`, time
-  zone and the writing defaults, saved with `PATCH /api/settings` when
-  you press Save (only what changed).
+- **Settings.** The studio's Settings page, its sections and cards in its
+  order (`web_settings.rs` `SECTIONS`; `web_settings_tests.rs` holds the
+  studio's list and what the web leaves out, with why). Burrow gives the
+  page the sections, each card only where `GET /api/settings` reports one
+  of its keys, the form's values and every choice (themes, typefaces,
+  `feedOrders`, your published threads, the models `GET /api/ai/models`
+  lists per function, the compiled extensions from `/api/capabilities`),
+  and `writing.js` draws one drawer per card id. Save sends `PATCH
+  /api/settings` with only the keys that changed, each checked first
+  (a choice from the list, `postsPath` by the studio's rules, `videoClipMb`
+  up to `videoClipMbCeiling`, a front page or menu thread that is
+  published). The dictionary card saves on its own, `PUT
+  /api/dictionary/{source}` from the revision read, read again and tried
+  once more on a 409, gated on `getDictionary` / `putDictionarySource`.
 - **`@handle`s.** The `@` list offers your contacts (`GET /api/contacts`,
   read once after start) beside the blygs you read, and the preview shows
   a contact's `@handle` as the published page does: a link with its

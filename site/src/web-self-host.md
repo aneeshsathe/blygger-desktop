@@ -249,6 +249,23 @@ not have is hidden, or says why, until the studio offers it.
   with OAuth (shown once: copy it into the tool's credential store), and
   revokes one or all, each after asking. Revoking doesn't sign the web app
   out: it uses your Studio session, not a token.
+- **Settings** (⚙ Blyg › Settings) follows the studio's Settings page, in
+  its order: **General** (profile, site, the [[ picker's typing, **Mode**:
+  Publish or Notebook, the **dictionary**, update alerts and the release
+  feed, video clips), **Feed** (the home page's order, the front page, the
+  address of your latest posts), **Appearance** (public theme, typeface,
+  highlighting generated text), **Links** (the masthead menu, and the main
+  menu: where it sits, its threads in order, your links, the standard
+  links), **AI** (a model for each function from your blyg's list, the TK
+  house style, drafted change notes, the summaries' instructions, the
+  change classifier), **Housekeeping** (quote refresh), **Network**
+  (responses, Webmentions, collection feeds) and **Extensions** (the
+  studio's own, on or off). A card shows only where your blyg reports its
+  settings; Save sends only what changed. The dictionary saves as you
+  change it, and removing an installed set asks first. The changelog,
+  reader order and Background are in ⚙ Reading. Not here: the studio's own
+  palette, editing a custom theme (one your blyg has can be chosen) and AI
+  provider keys (they're secrets on the Worker).
 - **Background and Foreground**: under an open post, ↓ Background /
   ↑ Foreground, ↺ Clear my choice and the blyg-wide pair, and the rules in
   ⚙ Reading, as on the desktop (no key). See
