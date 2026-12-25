@@ -344,7 +344,10 @@ fn every_shape_of_a_secret_or_a_home_folder_is_hidden() {
 fn an_attach_refusal_is_logged_without_the_files_name() {
     let why = [
         super::attach::refusal(std::path::Path::new("/tmp/Résumé of Lin.pdf")).unwrap(),
-        super::attach::refusal(std::path::Path::new("/tmp/beach walk.mov")).unwrap(),
+        super::attach::quicktime_refusal(std::path::Path::new("/tmp/beach walk.mov"), b"x")
+            .unwrap(),
+        super::attach::quicktime_refusal(std::path::Path::new("/tmp/Lin at the lake.mov"), &hevc())
+            .unwrap(),
     ]
     .join(" ");
     let mut log = ErrorLog::default();
@@ -352,11 +355,38 @@ fn an_attach_refusal_is_logged_without_the_files_name() {
     let kept = &log.entries()[0].message;
     assert!(!kept.contains("Résumé") && !kept.contains("Lin"), "{kept}");
     assert!(!kept.contains("beach walk"), "{kept}");
+    assert!(!kept.contains("lake"), "{kept}");
     assert!(
         kept.starts_with("Can't attach that · The file can't be attached (.pdf)"),
         "{kept}"
     );
-    assert!(kept.contains("The file is a QuickTime file."), "{kept}");
+    assert!(
+        kept.contains("The file is a QuickTime file whose video"),
+        "{kept}"
+    );
+    assert!(kept.contains("The file is HEVC"), "{kept}");
+}
+
+/// An HEVC QuickTime file: its one video track's sample entry is `hvc1`.
+fn hevc() -> Vec<u8> {
+    let bx = |kind: &[u8; 4], body: &[u8]| {
+        let mut b = ((body.len() + 8) as u32).to_be_bytes().to_vec();
+        b.extend_from_slice(kind);
+        b.extend_from_slice(body);
+        b
+    };
+    let mut hdlr = vec![0u8; 8];
+    hdlr.extend_from_slice(b"vide");
+    hdlr.extend_from_slice(&[0u8; 12]);
+    let mut stsd = vec![0, 0, 0, 0, 0, 0, 0, 1];
+    stsd.extend_from_slice(&bx(b"hvc1", &[0u8; 8]));
+    let minf = bx(b"minf", &bx(b"stbl", &bx(b"stsd", &stsd)));
+    let mdia = bx(b"mdia", &[bx(b"hdlr", &hdlr), minf].concat());
+    [
+        bx(b"ftyp", b"qt  \0\0\0\0qt  "),
+        bx(b"moov", &bx(b"trak", &mdia)),
+    ]
+    .concat()
 }
 
 proptest::proptest! {

@@ -17,6 +17,9 @@ mod system_entry_tests;
 // each in its own file
 #[path = "attach.rs"]
 pub(crate) mod attach;
+#[cfg(test)]
+#[path = "attach_mov_tests.rs"]
+mod attach_mov_tests;
 #[path = "clip_link.rs"]
 pub(crate) mod clip_link;
 #[path = "copy_text.rs"]
@@ -31,6 +34,9 @@ mod writing_additions_tests;
 // --- parity WP12 --- Help › Error Log…
 #[path = "error_log.rs"]
 pub(crate) mod error_log;
+#[cfg(test)]
+#[path = "error_log_file_tests.rs"]
+mod error_log_file_tests;
 #[cfg(test)]
 #[path = "error_log_tests.rs"]
 mod error_log_tests;

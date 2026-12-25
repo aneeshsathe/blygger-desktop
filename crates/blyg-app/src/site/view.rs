@@ -1300,3 +1300,7 @@ impl MainView {
 #[cfg(test)]
 #[path = "settings_078_tests.rs"]
 mod settings_078_tests;
+
+#[cfg(test)]
+#[path = "studio_theme_tests.rs"]
+mod studio_theme_tests;
