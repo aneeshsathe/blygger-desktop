@@ -196,9 +196,42 @@ opacity.
 | `font-writing` | The editor's font. |
 | `font-ui` | The lists' and sheets' font. |
 | `font-chrome` | The status bar's and small labels' font (default Inter). |
-| `radius` | Corner radius in points, 0 to 32 (rows, quote boxes). Default 8. Small corners (buttons, fields, banners, the Stream/Reader toggle) scale with it: square on a chart, soft on moss. |
+| `radius` | Corner radius in points, 0 to 32 (rows, quote boxes). Default 8. Every small corner is derived from it (below): square on a chart, soft on moss. |
 | `sheet.radius`, `toast.radius`, `chip.radius` | Those corners. Defaults: radius + 4, radius, and a pill. Chips include the reading screens' action chips ("Quote into a thread", "Reply · new stub", …); sheets include the reading sheets (Subscribe, New Folder, the quote picker, Open profile). |
 | `sheet.border`, `chip.border`, `toast.border` | `solid`, `dashed`, `double` or `none`. |
+
+### Corners
+
+A theme sets four corners: `radius`, `sheet.radius`, `toast.radius` and
+`chip.radius`. Every other corner Burrow draws is derived from them
+(`Radii` in `crates/blyg-app/src/theme.rs`), so nothing in the app writes a
+radius of its own. The plain look's figures (`radius` 8) are in brackets.
+
+| Corner | From | Plain look |
+| --- | --- | --- |
+| rows, cards on the page, framed quote boxes | `radius` | 8 |
+| text fields | `radius`, at most 8 | 8 |
+| menus and popups | `radius`, at most 10 | 8 |
+| plain quote boxes | `radius`, at most 6 | 6 |
+| boxes, banners, larger buttons | `radius` × 6/8 | 6 |
+| buttons, hints | `radius` × 5/8 | 5 |
+| badges, tags, swatches, thumbnails | `radius` × 4/8 | 4 |
+| bars and ticks | `radius` × 2/8 | 2 |
+| title-bar buttons | a capsule when `radius` is 6 or more, else `radius`, no rounder than the window's corner less 6 | capsule |
+| sheets, the palette, cards | `sheet.radius` | 12 |
+| the capture panel | `sheet.radius`; on macOS at least 18 | 18 (macOS), 12 |
+| toasts / tooltips | `toast.radius` / the same, at most 6 | 8 / 6 |
+| chips / key caps | `chip.radius` / the same, at most 5 | pill / 5 |
+
+A corner nested close inside another is concentric with it: the parent's
+radius less the inset, never below 0 (HIG plan 03, L-A). A title-bar
+menu's rows are its popover's corner less 4, the palette's field and rows
+its sheet's less 10, and the capture panel's footer chips and buttons the
+panel's less 8. So a square theme stays square all the way in: portolan
+(`radius = 0`) draws no rounded corner but its own chips, and fortress
+(`radius = 2`) none rounder than 2. Corners don't grow with the interface's
+text size. The window's own corner is the system's (16 pt on macOS 27) and
+isn't themeable; it is the parent the title-bar buttons are held against.
 
 ### Colours
 
