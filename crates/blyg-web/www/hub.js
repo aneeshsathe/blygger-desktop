@@ -33,7 +33,7 @@ function html(V) {
   return `<div class="hub">
     <p class="hub-mode"><span class="modebadge ${V.mode}">${live ? 'Live' : 'Demo'}</span> ${esc(V.mode_label)} · <span class="hub-sync">${esc(V.sync)}</span></p>
     <section aria-labelledby="hub-h1"><h3 class="hub-h" id="hub-h1">Your blyg</h3>
-      ${row('settings', '⚙', 'Settings', 'Title, author, bio, links, time zone, writing defaults')}
+      ${row('settings', '⚙', 'Settings', 'Profile, mode, look, menus, AI and more, as the studio sets them')}
       ${row('mentions', '↩', 'Responses', 'Inbound and outbound responses, accepting Webmentions')}
       ${row('hoppers', '⊕', 'Hoppers', 'Create, rename, describe, make public, delete')}
       ${live && !(S.B.wr_ops_known() && !S.B.wr_can('listStaleThreads')) ? row('updates', '↻', 'Stale Refs', 'Quotes whose sources changed: refresh them, quote refresh, the editorial queue') : ''}

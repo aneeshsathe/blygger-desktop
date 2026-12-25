@@ -108,6 +108,16 @@ pub(crate) fn offered(answer: &Value) -> HashSet<&'static str> {
         blyg_core::editorial::ACTION_OPERATION,
         offers(answer, blyg_core::editorial::ACTION_OPERATION),
     );
+    // --- web settings --- the dictionary card (`web_settings.rs`): read,
+    // and changed.
+    ask(
+        blyg_core::dictionary::GET_OPERATION,
+        offers(answer, blyg_core::dictionary::GET_OPERATION),
+    );
+    ask(
+        blyg_core::dictionary::PUT_OPERATION,
+        offers(answer, blyg_core::dictionary::PUT_OPERATION),
+    );
     // --- web 0.78 --- the unsubscribe trash (`web_trash.rs`).
     ask(
         blyg_core::trash::LIST_OPERATION,

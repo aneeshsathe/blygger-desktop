@@ -56,6 +56,7 @@ pub mod web_agentic; // --- web-agentic --- who writes the Agentic feed (studio 
 pub mod web_clips;
 pub mod web_editor;
 pub mod web_format;
+pub mod web_settings; // --- web settings --- the studio's Settings page (studio 0.83)
 pub mod web_trash; // --- video clips --- attach image or video (studio 0.81-0.83)
 
 /// The native app's view-model, compiled unchanged.

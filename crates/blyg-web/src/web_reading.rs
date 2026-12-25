@@ -1400,6 +1400,7 @@ impl Burrow {
                 self.wr.ops = Some(crate::parity::offered(&v));
                 // --- end web-parity ---
                 self.ag_capabilities(&v); // --- web-agentic ---
+                self.w_site_capabilities(&v); // --- web settings ---
                 1
             }
             _ => 0,
