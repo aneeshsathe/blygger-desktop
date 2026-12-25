@@ -63,6 +63,30 @@ fn open_appearance(view: &Entity<MainView>, cx: &mut VisualTestContext) {
     settle(cx);
 }
 
+/// Scroll the sheet's section until `selector` is inside it: a click
+/// lands only on what is drawn there.
+fn scroll_to(cx: &mut VisualTestContext, selector: &'static str) {
+    for _ in 0..60 {
+        let b = crate::test_wait::still(cx, selector);
+        let section = cx.debug_bounds("site-section").expect("the section");
+        if b.bottom() <= section.bottom() && b.top() >= section.top() {
+            return;
+        }
+        cx.simulate_event(gpui_kit::ScrollEvent {
+            position: section.center(),
+            delta: gpui_kit::ScrollDelta::Pixels(gpui_kit::point(
+                gpui_kit::px(0.),
+                gpui_kit::px(-120.),
+            )),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+    }
+    panic!("couldn't scroll {selector} into the section");
+}
+
 /// The sample blyg reports `studioTheme` as a studio defaults it: empty,
 /// the public theme.
 #[test]
@@ -86,7 +110,7 @@ fn choosing_a_studio_theme_saves_studio_theme_alone(cx: &mut TestAppContext) {
     ] {
         assert!(cx.debug_bounds(sel).is_some(), "{sel}");
     }
-    crate::app::toolbar::tests::scroll_into_view(cx, "site-studio-theme-nord");
+    scroll_to(cx, "site-studio-theme-nord");
     let b = crate::test_wait::still(cx, "site-studio-theme-nord");
     cx.simulate_click(b.center(), Modifiers::none());
     settle(cx);

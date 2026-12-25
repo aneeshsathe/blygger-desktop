@@ -898,12 +898,16 @@ blygs that report them.
 **Blyg › Site…** sets up the rest of your blyg's public site, as Studio's
 settings page does (each section shows when your blyg's studio offers it):
 
-- **Appearance:** the theme your pages use (Auto, Paper, Cream, Slate,
-  Solarized Light and Dark, Nord, or your own), with a preview. **Custom**
-  is Studio's theme editor: eight colours, a name, and an optional dark
-  companion for readers in dark mode, with a warning when text would be
-  hard to read. The **typeface** is one of eight that are already on your
-  readers' devices. (Burrow's own look is in Settings, not here.)
+- **Appearance:** the **public theme** your pages use (Auto, Paper, Cream,
+  Slate, Solarized Light and Dark, Nord, or your own), with a preview.
+  **Custom** is Studio's theme editor: eight colours, a name, and an
+  optional dark companion for readers in dark mode, with a warning when
+  text would be hard to read. The **studio theme** is the web studio's own
+  palette, its reader included: **Same as public** (the default) wears the
+  public theme, or pick Auto, a preset or your custom one; it changes
+  neither your public pages nor Burrow. The **typeface** is one of eight
+  that are already on your readers' devices. (Burrow's own look is in
+  Settings, not here.)
 - **Home page:** newest first or pace-layered, a **front page** (one of your
   published threads in place of the latest items) and the **posts path**
   where the latest items live (`/posts/` unless you change it).
