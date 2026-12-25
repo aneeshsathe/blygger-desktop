@@ -196,3 +196,6 @@ mod notebook_tests;
 
 #[cfg(test)]
 mod stale_refs_tests;
+
+#[cfg(test)]
+mod reading_tests;
