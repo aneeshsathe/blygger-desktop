@@ -214,9 +214,10 @@ fn open(cx: &mut App) {
         is_movable: true,
         is_resizable: false,
         is_minimizable: false,
-        // Transparent only around the card's rounded corners: the card's
-        // own ground is opaque, and stays so under Reduce Transparency
-        // (`Palette::sheet_ground`), so nothing behind shows through it.
+        // Transparent around the card's rounded corners and, a little,
+        // through the card's material (`theme_ext::capture_card`, HIG
+        // 03:L-C), which is opaque under Reduce Transparency, Increase
+        // Contrast and while the panel isn't in front.
         window_background: WindowBackgroundAppearance::Transparent,
         ..Default::default()
     };
@@ -622,13 +623,10 @@ impl Render for CaptureView {
             .relative()
             .flex()
             .flex_col()
-            // --- themes --- the theme's sheet corners and a visible edge.
-            .corner(theme.radii().capture_panel)
+            // --- themes --- the material (HIG 03:L-C), the panel's
+            // corners and a visible edge.
+            .map(|d| crate::theme_ext::capture_card(d, &theme))
             .overflow_hidden()
-            .bg(p.sheet_ground())
-            .border_1()
-            .border_color(p.edge())
-            .text_color(p.ink)
             // --- composer --- the mention popup / spelling menu keys first.
             .capture_action(cx.listener(|this, _: &MoveUp, window, cx| {
                 this.route_key(AssistKey::Up, window, cx);

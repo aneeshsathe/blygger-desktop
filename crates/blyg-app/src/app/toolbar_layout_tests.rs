@@ -262,7 +262,7 @@ fn the_bar_is_the_unified_toolbars_height() {
     let group = toolbar::ITEM_H + 2. * crate::theme::BAR_GROUP_PAD;
     assert_eq!(group, 36.);
     assert_eq!(TITLEBAR_H_WINDOWS, group + 2. * 4.);
-    assert!(TITLEBAR_H_WINDOWS <= 44.);
+    const { assert!(TITLEBAR_H_WINDOWS <= 44.) };
     let here = if cfg!(target_os = "windows") {
         TITLEBAR_H_WINDOWS
     } else {

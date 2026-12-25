@@ -1072,19 +1072,17 @@ impl Assist {
         let p = self.palette;
         // --- themes --- raised on dark themes, with an edge and a shadow
         // that show there; the chosen row is `pick()`, never a dark `sel`.
-        e.bg(p.popover_ground())
-            .border_1()
-            .border_color(p.edge())
+        // A shadow that falls below, never over the line above (where the
+        // flagged word's underline is).
+        let drop = BoxShadow {
+            color: p.drop().opacity(0.6),
+            offset: point(px(0.), px(8.)),
+            blur_radius: px(16.),
+            spread_radius: px(-8.),
+            inset: false,
+        };
+        crate::theme_ext::popover_with(e, &p, drop)
             .corner(self.radii.row)
-            // A shadow that falls below, never over the line above (where
-            // the flagged word's underline is).
-            .shadow(vec![BoxShadow {
-                color: p.drop().opacity(0.6),
-                offset: point(px(0.), px(8.)),
-                blur_radius: px(16.),
-                spread_radius: px(-8.),
-                inset: false,
-            }])
             .p(px(4.))
             .ui_text(TextSize::Body)
             .line_height(relative(1.35))

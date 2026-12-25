@@ -10,10 +10,20 @@ use gpui_kit::*;
 use super::MainView;
 use crate::type_scale::{TextSize, UiScale, grown, line};
 
-/// The bars at 100%. The title bar is macOS 27's unified toolbar, 52 pt,
-/// its groups 36 pt platters 8 pt from its top and foot (HIG 03:L-B, spike
-/// L0); Windows draws the same row under its own caption.
-pub(crate) const TITLEBAR_H: f32 = 52.;
+/// The bars at 100%. On a Mac the title bar is macOS 27's unified
+/// toolbar, 52 pt, its groups 36 pt platters 8 pt from its top and foot
+/// (HIG 03:L-B, spike L0).
+pub(crate) const TITLEBAR_H_MAC: f32 = 52.;
+/// Windows draws the same row under its own caption, where nothing asks
+/// for macOS's height: a group (a 28 pt item and its padding) with 4 pt
+/// above and below.
+pub(crate) const TITLEBAR_H_WINDOWS: f32 = 44.;
+/// The title bar on this platform.
+pub(crate) const TITLEBAR_H: f32 = if cfg!(target_os = "windows") {
+    TITLEBAR_H_WINDOWS
+} else {
+    TITLEBAR_H_MAC
+};
 pub(crate) const OMNI_H: f32 = 46.;
 pub(crate) const STATUS_H: f32 = 30.;
 const CHROME_H: f32 = 38.;

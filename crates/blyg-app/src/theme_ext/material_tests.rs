@@ -184,8 +184,10 @@ fn reduce_transparency_makes_the_material_opaque() {
     }
 }
 
-/// Increase Contrast: opaque, with an edge 3:1 from its own tint and from
-/// the page around it.
+/// Increase Contrast: opaque, with an edge 3:1 from its own tint; and the
+/// surface stands 3:1 from the page around it, by that edge or, where no
+/// edge can be 3:1 from both (a mid-tone tint on a light page), by its
+/// tint.
 #[test]
 fn increase_contrast_makes_it_opaque_with_an_edge() {
     for (name, p) in looks() {
@@ -199,10 +201,18 @@ fn increase_contrast_makes_it_opaque_with_an_edge() {
             let edge = m
                 .edge()
                 .unwrap_or_else(|| panic!("{name}: {} has no edge", s.name()));
-            for (what, ground) in [("its tint", m.tint()), ("the page", p.bg)] {
-                let c = contrast(edge, ground);
-                assert!(c >= 3., "{name}: {} edge on {what}: {c:.2}", s.name());
-            }
+            let inside = contrast(edge, m.tint());
+            assert!(
+                inside >= 3.,
+                "{name}: {} edge on its tint: {inside:.2}",
+                s.name()
+            );
+            let outside = contrast(edge, p.bg).max(contrast(m.tint(), p.bg));
+            assert!(
+                outside >= 3.,
+                "{name}: {} on the page: {outside:.2}",
+                s.name()
+            );
         }
     }
 }

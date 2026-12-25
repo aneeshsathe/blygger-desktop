@@ -493,6 +493,53 @@ them, menus' chosen and hovered rows, status text, and the reader's paper).
 The rule is the HIG's contrast table: text drawn at 18 pt or larger, or bold
 at any size, may be 3:1. WCAG counts bold as large only from 14 pt.
 
+## The material of floating chrome
+
+What floats over the window (the toolbar's groups, sheets and floating
+cards, menus and popups, toasts and the capture panel) lies on one material,
+Burrow's glass in spirit (HIG plan 03, L-C): a tint a little see-through, a
+1 pt highlight along its top edge and a soft shadow close under it. There
+is one variant, the HIG's "regular" one for text-heavy chrome; Burrow has
+no media chrome, so no clear glass. GPUI can't blur what lies behind an
+element, so it is translucency without blur.
+
+It takes its colours from the theme, and has no keys of its own:
+
+| Surface | Tint | Text that must read on it |
+|---|---|---|
+| a toolbar group | `color-bar` | the bar's ink and labels (`color-bar-ink`, or the page's when they read on the bar) |
+| a sheet, a floating card, the capture panel | `color-bg` | `color-ink`, `color-muted`, placeholders, links and status text |
+| a menu, popup or hover card | `color-bg`, lifted 5% toward white in a dark theme | `color-ink`, `color-muted`, links |
+| a toast | `color-toast` | `color-toast-ink` |
+
+A translucent colour is first laid on `color-bg`. Its highlight is white,
+at 60% in a light theme and 12% in a dark one; its shadow is black. How
+see-through it is depends on the text it carries: what's under it may be an
+image or, under the capture panel, the desktop, so its text must read on the
+tint laid over black and over white, not on the tint alone. Each surface
+takes the least alpha from 85% up at which all of its text does, at the
+theme's text contrast (4.5:1). So it is subtle, and nearest solid where
+the theme's secondary text is near that floor: in the built-ins, toasts are
+85–87%, sheets 87–99%, popups 86–100% (Fortress's solid) and toolbar
+groups 91–100% (Paper's groups 95%, Ink's 99%; Cutaway's, Kumiko's and
+Portolan's solid). The tests measure every built-in theme, in front and
+behind, plain and under Increase Contrast
+(`crates/blyg-app/src/theme_ext/material_tests.rs`).
+
+It's never used for content: the posts list's rows, the editor, the reader,
+the stream, quote boxes and ornaments stay solid. The material can be made
+only inside `crates/blyg-app/src/theme_ext.rs`, and the same tests keep its
+helpers out of those modules.
+
+- **Reduce Transparency**: the tint, solid. The highlight and shadow stay.
+- **Increase Contrast**: the tint, solid, with a 1 pt edge inside it at 3:1
+  from the tint (`color-bar-line` on a toolbar group, the theme's edge
+  elsewhere, moved just far enough), and from the page too where a colour
+  can be both. Where none can (Cutaway's meadow-green groups on its light
+  page), the tint itself stands 3:1 from the page.
+- **A window behind another**: the tint, solid and flat, with no highlight or
+  shadow (the HIG's inactive windows don't use materials).
+
 ## Increase Contrast and Reduce Transparency
 
 With the system's Increase Contrast on (macOS; Windows' high contrast counts
@@ -520,7 +567,8 @@ takes the chosen theme's increased palette.
 
 With Reduce Transparency on (macOS), or Transparency effects off (Windows),
 floating chrome (sheets, popovers, toasts, tooltips, chips, the capture panel
-and the toolbar's hover) is opaque (`a11y_display::surface`). The veil behind
+and the toolbar's hover) is opaque (`a11y_display::surface`, and the material
+above). The veil behind
 a modal card stays a translucent dim, as it carries no text, and so do the
 washes drawn over the app's own opaque grounds (a hovered or picked row, a
 badge), which a reviewed list holds (`crates/blyg-app/src/hig_visual_tests/translucency_tests.rs`).

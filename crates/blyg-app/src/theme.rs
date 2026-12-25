@@ -86,6 +86,9 @@ pub struct Palette {
     /// taken from one of its colours is checked for the text drawn on it.
     /// The built-ins are tuned, and held by the contrast oracle.
     pub user: bool,
+    /// Drawn for a window behind another (`theme_inactive::quiet`, HIG
+    /// 03:M-G): floating chrome's material goes flat and opaque (03:L-C).
+    pub behind: bool,
 }
 
 /// Small text's contrast under Increase Contrast (HIG 03:M-D).
@@ -247,6 +250,7 @@ impl Palette {
             accented: false,
             side_accented: false,
             user: false,
+            behind: false,
         }
     }
 

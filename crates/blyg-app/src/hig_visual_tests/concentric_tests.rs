@@ -59,8 +59,8 @@ const SRC: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/");
 const CAPTURE_FOOTER: &str = ".px(px(16.))\n            .py(px(CAPTURE_FOOTER_PAD))";
 
 /// The capture card's corner (on macOS at least the window's, held by
-/// `surface_tests`).
-const CAPTURE_CARD: &str = ".corner(theme.radii().capture_panel)";
+/// `surface_tests`), drawn with its material (`theme_ext::capture_card`).
+const CAPTURE_CARD: &str = ".corner(t.radii().capture_panel)";
 
 /// GPUI's default line height, φ (gpui-pre `style.rs`).
 const PHI: f32 = 1.618;
@@ -72,7 +72,7 @@ const NESTINGS: &[Nesting] = &[
         child_anchor: ".debug_selector(|| \"cap-clip\".into())",
         token: ".capture_inner",
         child: |r| r.capture_inner,
-        parent_file: "capture.rs",
+        parent_file: "theme_ext.rs",
         parent_anchor: CAPTURE_CARD,
         parent: |r| r.capture_panel,
         d_min: 8.,
@@ -89,7 +89,7 @@ const NESTINGS: &[Nesting] = &[
         child_anchor: "crate::app::toolbar::button_element(",
         token: ".capture_inner",
         child: |r| r.capture_inner,
-        parent_file: "capture.rs",
+        parent_file: "theme_ext.rs",
         parent_anchor: CAPTURE_CARD,
         parent: |r| r.capture_panel,
         d_min: 8.,

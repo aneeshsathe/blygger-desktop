@@ -434,17 +434,20 @@ pub(crate) fn card_body(card: &Card, p: Palette, corner: Radius, ui_font: Shared
         .flex()
         .flex_col()
         .gap(px(3.))
-        .bg(p.popover_ground())
-        .border_1()
-        .border_color(p.edge())
         .corner(corner)
-        .shadow(vec![BoxShadow {
-            color: p.drop().opacity(0.6),
-            offset: point(px(0.), px(8.)),
-            blur_radius: px(16.),
-            spread_radius: px(-8.),
-            inset: false,
-        }])
+        .map(|d| {
+            crate::theme_ext::popover_with(
+                d,
+                &p,
+                BoxShadow {
+                    color: p.drop().opacity(0.6),
+                    offset: point(px(0.), px(8.)),
+                    blur_radius: px(16.),
+                    spread_radius: px(-8.),
+                    inset: false,
+                },
+            )
+        })
         .font_family(ui_font)
         .ui_text(TextSize::Callout)
         .line_height(relative(1.4))

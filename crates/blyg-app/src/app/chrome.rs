@@ -656,7 +656,6 @@ impl MainView {
         let Some(t) = self.toast.as_ref() else {
             return region;
         };
-        let p = self.palette;
         let leaving = t.leaving;
         let sticky = self.studio.guards.sticky_toast == Some(t.id);
         // A toast is a status a screen reader announces; one that waits
@@ -681,13 +680,9 @@ impl MainView {
         .max_w(px(420.))
         .px(px(12.))
         .py(px(9.))
-        .corner(self.theme.radii().toast)
-        .bg(p.toast_ground())
-        .text_color(p.toast_ink)
-        .map(|d| crate::ornament::border(d, self.theme.toast_border, p.toast_ink.opacity(0.4)))
+        .map(|d| crate::theme_ext::toast(d, &self.theme))
         .font_family(self.theme.chrome_font(&self.prefs))
         .ui_text(TextSize::CalloutLarge)
-        .shadow_md()
         .child(t.text.clone())
         .when_some(t.sub.clone(), |d, sub| {
             d.child(div().opacity(0.7).child(sub))

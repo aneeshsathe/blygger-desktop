@@ -14,6 +14,7 @@ use gpui_kit::{
 
 use crate::theme::{Corners, Palette, Radius, Theme, contrast, mix};
 use crate::type_scale::{TextSize, UiText as _};
+use material::{Material, Surface};
 
 /// Body text.
 pub const TEXT: f32 = 4.5;
@@ -320,24 +321,13 @@ pub fn prominent(p: &Palette) -> (Hsla, Hsla) {
     (ground, ink)
 }
 
-/// A toolbar group's ground (HIG 03:L-B): the bar's colour, `bar_group`'s
-/// corner (a capsule in a round theme), and under Increase Contrast a 3:1
-/// edge (`bar_line`, held to it by the contrast oracle) drawn inside, so
-/// nothing in the group moves. The one place a group's ground is made: a
-/// material for floating chrome (03:L-C) replaces it here.
+/// A toolbar group's ground (HIG 03:L-B): the material (03:L-C) tinted
+/// with the bar's colour, `bar_group`'s corner (a capsule in a round
+/// theme), and under Increase Contrast a 3:1 edge (from `bar_line`) drawn
+/// inside, so nothing in the group moves.
 pub fn bar_group<E: Styled>(e: E, t: &Theme) -> E {
-    let p = &t.palette;
-    let e = e.bg(p.bar).corner(t.radii().bar_group);
-    if !p.increased {
-        return e;
-    }
-    e.shadow(vec![BoxShadow {
-        color: p.bar_line,
-        offset: point(px(0.), px(0.)),
-        blur_radius: px(0.),
-        spread_radius: px(1.),
-        inset: true,
-    }])
+    let m = Material::of(Surface::Bar, &t.palette);
+    m.draw(e.corner(t.radii().bar_group), None, Vec::new())
 }
 
 /// The scroll edge effect's fade (HIG 03:L-B, G2): `ground`, the pane's own,
@@ -479,28 +469,26 @@ pub fn area(state: &Entity<TextareaState>, p: &Palette) -> Field {
     }
 }
 
-/// A sheet's box: the page's ground and ink, the theme's `sheet.border`
-/// and `sheet.radius` (square top: it hangs from the title bar), and a
-/// shadow that shows on dark themes.
+/// A sheet's box: the material tinted with the page, its ink, the theme's
+/// `sheet.border` and `sheet.radius` (square top: it hangs from the title
+/// bar), and a shadow that shows on dark themes.
 pub fn sheet<E: Styled>(e: E, t: &Theme) -> E {
     let p = &t.palette;
+    let m = Material::of(Surface::Sheet, p);
     // The edge and the drop shadow go together: a double rule is drawn as
     // rings in the same shadow list, so a later `.shadow()` would erase it.
-    crate::ornament::border_with_shadow(
-        e.bg(p.sheet_ground()).text_color(p.ink),
-        t.sheet_border,
-        p.edge(),
-        p.bg,
-        Some(BoxShadow {
-            color: p.drop(),
-            offset: point(px(0.), px(18.)),
-            blur_radius: px(40.),
-            spread_radius: px(-12.),
-            inset: false,
-        }),
-    )
-    .border_t_0()
-    .corner_b(t.radii().sheet)
+    let drop = BoxShadow {
+        color: p.drop(),
+        offset: point(px(0.), px(18.)),
+        blur_radius: px(40.),
+        spread_radius: px(-12.),
+        inset: false,
+    };
+    let e = crate::ornament::border(e.text_color(p.ink), t.sheet_border, p.edge());
+    let rings = crate::ornament::border_rings(t.sheet_border, p.edge(), p.bg);
+    m.draw(e, Some(drop), rings)
+        .border_t_0()
+        .corner_b(t.radii().sheet)
 }
 
 /// --- ux 0.29 --- "↓ more below" over the foot of a sheet that scrolls
@@ -537,38 +525,78 @@ pub fn more_below(scroll: &gpui_kit::ScrollHandle, p: &Palette) -> Option<gpui_k
 /// A floating card (onboarding, the tour): like a sheet, rounded all round.
 pub fn card<E: Styled>(e: E, t: &Theme) -> E {
     let p = &t.palette;
-    crate::ornament::border_with_shadow(
-        e.bg(p.sheet_ground()).text_color(p.ink),
-        t.sheet_border,
-        p.edge(),
-        p.bg,
-        Some(BoxShadow {
-            color: p.drop(),
-            offset: point(px(0.), px(16.)),
-            blur_radius: px(44.),
-            spread_radius: px(-10.),
-            inset: false,
-        }),
-    )
-    .corner(t.radii().sheet)
+    let m = Material::of(Surface::Sheet, p);
+    let drop = BoxShadow {
+        color: p.drop(),
+        offset: point(px(0.), px(16.)),
+        blur_radius: px(44.),
+        spread_radius: px(-10.),
+        inset: false,
+    };
+    let e = crate::ornament::border(e.text_color(p.ink), t.sheet_border, p.edge());
+    let rings = crate::ornament::border_rings(t.sheet_border, p.edge(), p.bg);
+    m.draw(e, Some(drop), rings).corner(t.radii().sheet)
 }
 
-/// A menu or popup over the page: raised ground, a visible edge, the
-/// theme's radius and a shadow that falls below.
+/// A menu or popup over the page: the material tinted with the raised
+/// ground, a visible edge, the theme's radius and a shadow that falls
+/// below.
 pub fn popover<E: Styled>(e: E, t: &Theme) -> E {
     let p = &t.palette;
-    e.bg(p.popover_ground())
+    let m = Material::of(Surface::Popover, p);
+    let drop = BoxShadow {
+        color: p.drop().opacity(if p.dark { 0.7 } else { 0.45 }),
+        offset: point(px(0.), px(8.)),
+        blur_radius: px(18.),
+        spread_radius: px(-6.),
+        inset: false,
+    };
+    let e = e
         .text_color(p.ink)
         .border_1()
         .border_color(p.edge())
-        .corner(t.radii().popover)
-        .shadow(vec![BoxShadow {
-            color: p.drop().opacity(if p.dark { 0.7 } else { 0.45 }),
-            offset: point(px(0.), px(8.)),
-            blur_radius: px(18.),
-            spread_radius: px(-6.),
-            inset: false,
-        }])
+        .corner(t.radii().popover);
+    m.draw(e, Some(drop), Vec::new())
+}
+
+/// [`popover`]'s material, edge and `drop` for a popup that sets its own
+/// corner and has only the palette (the hover card, the writing popups).
+pub fn popover_with<E: Styled>(e: E, p: &Palette, drop: BoxShadow) -> E {
+    let m = Material::of(Surface::Popover, p);
+    m.draw(e.border_1().border_color(p.edge()), Some(drop), Vec::new())
+}
+
+/// A toast: the material tinted with the theme's toast colour, its ink,
+/// `toast.radius` and `toast.border`, and a shadow that falls below.
+pub fn toast<E: Styled>(e: E, t: &Theme) -> E {
+    let p = &t.palette;
+    let m = Material::of(Surface::Toast, p);
+    let drop = BoxShadow {
+        color: black().opacity(0.1),
+        offset: point(px(0.), px(4.)),
+        blur_radius: px(6.),
+        spread_radius: px(-1.),
+        inset: false,
+    };
+    let edge = p.toast_ink.opacity(0.4);
+    let e = crate::ornament::border(e.text_color(p.toast_ink), t.toast_border, edge)
+        .corner(t.radii().toast);
+    let rings = crate::ornament::border_rings(t.toast_border, edge, p.bg);
+    m.draw(e, Some(drop), rings)
+}
+
+/// The capture panel's card (its own pop-up window, transparent around the
+/// corners): the material tinted with the page, a visible edge and the
+/// panel's corner. What lies under it is the desktop.
+pub fn capture_card<E: Styled>(e: E, t: &Theme) -> E {
+    let p = &t.palette;
+    let m = Material::of(Surface::Capture, p);
+    let e = e
+        .corner(t.radii().capture_panel)
+        .border_1()
+        .border_color(p.edge())
+        .text_color(p.ink);
+    m.draw(e, None, Vec::new())
 }
 
 /// What follows the pointer while a row, a quote or a stop is dragged: a
@@ -610,6 +638,303 @@ pub fn kbd_in<E: Styled>(e: E, t: &Theme, p: &Palette) -> E {
 pub fn field_box<E: Styled>(e: E, t: &Theme) -> E {
     let p = &t.palette;
     e.corner(t.radii().field).border_1().border_color(p.edge())
+}
+
+/// --- material --- HIG 03:L-C, the glass-in-spirit material (the plan's
+/// section 2, option B): one "regular" material for floating chrome, a
+/// tint a little see-through, a 1 px highlight along its top edge and a
+/// soft shadow. GPUI has no backdrop blur, so it is translucency without
+/// blur, and only as see-through as lets its text read on the worst that
+/// can lie beneath it (black or white: an image, the desktop under the
+/// capture panel). Only this module can make one, and only the helpers
+/// above draw one (`bar_group`, `sheet`, `card`, `popover`,
+/// `popover_with`, `toast`, `capture_card`); `material_tests.rs` keeps
+/// those out of content (the posts list's rows, the editor, the reader,
+/// the stream, quote boxes, ornaments).
+mod material {
+    use gpui_kit::{BoxShadow, Hsla, Rgba, Styled, black, point, px, white};
+
+    use crate::theme::{IC_EDGE, Palette, contrast, mix};
+
+    /// The most see-through the regular variant gets: 15% of what is under
+    /// it shows (the HIG's regular glass is for text-heavy chrome; there is
+    /// no clear variant, as Burrow has no media chrome).
+    pub(in crate::theme_ext) const MOST_SEE_THROUGH: f32 = 0.85;
+
+    /// What floats.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(in crate::theme_ext) enum Surface {
+        /// A toolbar group.
+        Bar,
+        /// A sheet or a floating card.
+        Sheet,
+        /// A menu, popup or hover card.
+        Popover,
+        /// A toast.
+        Toast,
+        /// The capture panel, over the desktop.
+        Capture,
+    }
+
+    impl Surface {
+        #[cfg(test)]
+        pub(in crate::theme_ext) const ALL: [Surface; 5] = [
+            Surface::Bar,
+            Surface::Sheet,
+            Surface::Popover,
+            Surface::Toast,
+            Surface::Capture,
+        ];
+
+        #[cfg(test)]
+        pub(in crate::theme_ext) fn name(self) -> &'static str {
+            match self {
+                Surface::Bar => "bar",
+                Surface::Sheet => "sheet",
+                Surface::Popover => "popover",
+                Surface::Toast => "toast",
+                Surface::Capture => "capture",
+            }
+        }
+
+        /// Its tint: the ground it had before it was a material, opaque.
+        fn tint(self, p: &Palette) -> Hsla {
+            let c = match self {
+                Surface::Bar => p.bar,
+                Surface::Sheet | Surface::Capture => p.bg,
+                Surface::Popover => p.raised(),
+                Surface::Toast => p.toast,
+            };
+            if c.a >= 1.0 {
+                return c;
+            }
+            mix(Hsla { a: 1.0, ..p.bg }, Hsla { a: 1.0, ..c }, c.a)
+        }
+
+        /// The text it carries, each of which must read on it.
+        pub(in crate::theme_ext) fn texts(self, p: &Palette) -> Vec<(&'static str, Hsla)> {
+            match self {
+                Surface::Bar => {
+                    let b = p.on_bar();
+                    vec![("ink", b.ink), ("label", b.muted)]
+                }
+                Surface::Sheet | Surface::Capture => vec![
+                    ("ink", p.ink),
+                    ("muted", p.muted),
+                    ("placeholder", p.placeholder()),
+                    ("accent text", p.accent_text()),
+                    ("error text", p.over_text()),
+                    ("warning text", p.warn_text()),
+                    ("success text", p.green_text()),
+                    ("waiting text", p.amber_text()),
+                ],
+                Surface::Popover => vec![
+                    ("ink", p.ink),
+                    ("muted", p.muted),
+                    ("accent text", p.accent_text()),
+                ],
+                Surface::Toast => vec![("ink", p.toast_ink)],
+            }
+        }
+
+        /// Where its Increase Contrast edge starts.
+        fn line(self, p: &Palette) -> Hsla {
+            match self {
+                Surface::Bar => p.bar_line,
+                _ => p.edge(),
+            }
+        }
+    }
+
+    /// The material for one surface in one palette.
+    pub(in crate::theme_ext) struct Material {
+        tint: Hsla,
+        alpha: f32,
+        highlight: Option<Hsla>,
+        edge: Option<Hsla>,
+        shadow: Option<BoxShadow>,
+    }
+
+    impl Material {
+        /// `s`'s material in `p`: opaque under Reduce Transparency, under
+        /// Increase Contrast (with an edge 3:1 from its tint, and the group
+        /// 3:1 from the page by that edge or its tint) and behind another
+        /// window, where it is flat too.
+        pub(in crate::theme_ext) fn of(s: Surface, p: &Palette) -> Material {
+            let tint = s.tint(p);
+            let flat = p.behind;
+            let opaque = flat || p.increased || crate::a11y_display::reduce_transparency();
+            let alpha = if opaque {
+                1.0
+            } else {
+                see_through(tint, &s.texts(p), p.text_min())
+            };
+            Material {
+                tint,
+                alpha,
+                highlight: (!flat).then(|| highlight(p)),
+                edge: p.increased.then(|| edge(s.line(p), tint, p.bg)),
+                shadow: (!flat).then(|| soft(p)),
+            }
+        }
+
+        /// Its ground: the tint at its alpha.
+        pub(in crate::theme_ext) fn fill(&self) -> Hsla {
+            Hsla {
+                a: self.alpha,
+                ..self.tint
+            }
+        }
+
+        /// `e` on this material: its ground, then `drop` (the surface's own
+        /// fall), its soft shadow, `rings` (a double border), and inside,
+        /// its highlight and its Increase Contrast edge, which move nothing.
+        pub(in crate::theme_ext) fn draw<E: Styled>(
+            &self,
+            e: E,
+            drop: Option<BoxShadow>,
+            rings: Vec<BoxShadow>,
+        ) -> E {
+            let inset = |color: Hsla, y: f32, spread: f32| BoxShadow {
+                color,
+                offset: point(px(0.), px(y)),
+                blur_radius: px(0.),
+                spread_radius: px(spread),
+                inset: true,
+            };
+            let mut shadows: Vec<BoxShadow> = drop.into_iter().collect();
+            shadows.extend(self.shadow.clone());
+            shadows.extend(rings);
+            shadows.extend(self.highlight.map(|c| inset(c, 1., 0.)));
+            shadows.extend(self.edge.map(|c| inset(c, 0., 1.)));
+            e.bg(self.fill()).shadow(shadows)
+        }
+
+        #[cfg(test)]
+        pub(in crate::theme_ext) fn tint(&self) -> Hsla {
+            self.tint
+        }
+        #[cfg(test)]
+        pub(in crate::theme_ext) fn alpha(&self) -> f32 {
+            self.alpha
+        }
+        #[cfg(test)]
+        pub(in crate::theme_ext) fn highlight(&self) -> Option<Hsla> {
+            self.highlight
+        }
+        #[cfg(test)]
+        pub(in crate::theme_ext) fn edge(&self) -> Option<Hsla> {
+            self.edge
+        }
+        #[cfg(test)]
+        pub(in crate::theme_ext) fn shadow(&self) -> Option<BoxShadow> {
+            self.shadow.clone()
+        }
+    }
+
+    /// `fill` laid over `back` in linear light (`theme::mix` blends in
+    /// sRGB; which a frame does isn't ours to say, so both are measured).
+    fn over_linear(fill: Hsla, back: Hsla) -> Hsla {
+        let lin = |v: f32| {
+            if v <= 0.04045 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        let enc = |l: f32| {
+            let v = if l <= 0.003_130_8 {
+                l * 12.92
+            } else {
+                1.055 * l.powf(1. / 2.4) - 0.055
+            };
+            v.clamp(0., 1.)
+        };
+        let (f, b, a) = (fill.to_rgb(), back.to_rgb(), fill.a);
+        let ch = |x: f32, y: f32| enc(lin(x) * a + lin(y) * (1. - a));
+        Rgba {
+            r: ch(f.r, b.r),
+            g: ch(f.g, b.g),
+            b: ch(f.b, b.b),
+            a: 1.,
+        }
+        .into()
+    }
+
+    /// The least alpha, from [`MOST_SEE_THROUGH`] up, at which every one of
+    /// `texts` reads at `min` on `tint` laid over black and over white, in
+    /// either blend (rule 7 of the plan's section 2).
+    fn see_through(tint: Hsla, texts: &[(&str, Hsla)], min: f32) -> f32 {
+        let reads = |alpha: f32| {
+            let fill = Hsla { a: alpha, ..tint };
+            let grounds = [black(), white()].into_iter().flat_map(|back| {
+                [
+                    mix(back, Hsla { a: 1.0, ..fill }, alpha),
+                    over_linear(fill, back),
+                ]
+            });
+            grounds
+                .collect::<Vec<_>>()
+                .iter()
+                .all(|g| texts.iter().all(|(_, t)| contrast(*t, *g) >= min))
+        };
+        let from = (MOST_SEE_THROUGH * 100.).round() as u32;
+        (from..100)
+            .map(|i| i as f32 / 100.)
+            .find(|a| reads(*a))
+            .unwrap_or(1.0)
+    }
+
+    /// The 1 px highlight along the top edge, inside: light catching it.
+    fn highlight(p: &Palette) -> Hsla {
+        Hsla {
+            a: if p.dark { 0.12 } else { 0.6 },
+            ..white()
+        }
+    }
+
+    /// The material's own soft shadow, close under it.
+    fn soft(p: &Palette) -> BoxShadow {
+        BoxShadow {
+            color: Hsla {
+                a: if p.dark { 0.35 } else { 0.12 },
+                ..black()
+            },
+            offset: point(px(0.), px(1.)),
+            blur_radius: px(3.),
+            spread_radius: px(0.),
+            inset: false,
+        }
+    }
+
+    /// An edge 3:1 from the tint inside it and, where one can be, from the
+    /// page around it too: `line` when it is, else the tint moved toward
+    /// that line, white or black until it is. Where none is (a mid-tone
+    /// tint on a light page: Cutaway's meadow-green groups), one 3:1 from
+    /// the tint, which itself then stands 3:1 from the page; else whichever
+    /// of white and black stands furthest from the tint.
+    fn edge(line: Hsla, tint: Hsla, page: Hsla) -> Hsla {
+        let line = Hsla { a: 1.0, ..line };
+        let both = |c: Hsla| contrast(c, tint).min(contrast(c, page));
+        let inside = |c: Hsla| contrast(c, tint);
+        let find = |least: &dyn Fn(Hsla) -> f32| {
+            if least(line) >= IC_EDGE {
+                return Some(line);
+            }
+            [line, white(), black()].into_iter().find_map(|to| {
+                (1..=40)
+                    .map(|i| mix(tint, to, i as f32 / 40.))
+                    .find(|c| least(*c) >= IC_EDGE)
+            })
+        };
+        find(&both).or_else(|| find(&inside)).unwrap_or_else(|| {
+            if inside(white()) >= inside(black()) {
+                white()
+            } else {
+                black()
+            }
+        })
+    }
 }
 
 #[cfg(test)]

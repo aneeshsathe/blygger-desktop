@@ -20,7 +20,8 @@
 //! has none. The centred window title shows only when the row leaves it
 //! room; when even the labels don't fit, the row drops to icons, and the
 //! icons it has no room for go into "»" (`title_menu`), at the end of the
-//! last group shown; last, the view switcher folds into one button.
+//! last group shown, from the end but for Publish, which folds last
+//! ([`split_shown`]); last, the view switcher folds into one button.
 
 use blyg_core::config::NewNote;
 use blyg_core::{Item, Status};
@@ -541,13 +542,33 @@ pub fn row_width(buttons: &[Button], label_widths: Option<&[f32]>, icon: f32) ->
     places(buttons, label_widths, icon).1
 }
 
+/// The `shown` buttons the row keeps, and the rest, for "»", each in the
+/// toolbar's order. The one prominent action ([`PROMINENT`]) is the last to
+/// fold (HIG `toolbars § Actions`): it is kept while any tool is, with the
+/// first `shown − 1` of the others.
+pub fn split_shown(buttons: Vec<Button>, shown: usize) -> (Vec<Button>, Vec<Button>) {
+    let has = buttons.iter().any(|b| b.prominent);
+    let others = shown.saturating_sub(usize::from(has && shown > 0));
+    let mut seen = 0;
+    buttons.into_iter().partition(|b| {
+        if b.prominent {
+            return shown > 0;
+        }
+        seen += 1;
+        seen <= others
+    })
+}
+
 /// How many icons the row has room for beside "»", in `room` from the
 /// window's left.
 fn beside_more(buttons: &[Button], icon: f32, left: f32, room: f32) -> usize {
     let more = BUTTON_GAP + PAD_ICON * 2. + icon;
     (1..buttons.len())
         .rev()
-        .find(|n| left + row_width(&buttons[..*n], None, icon) + more <= room)
+        .find(|n| {
+            let (kept, _) = split_shown(buttons.to_vec(), *n);
+            left + row_width(&kept, None, icon) + more <= room
+        })
         .unwrap_or(0)
 }
 
@@ -875,9 +896,9 @@ impl MainView {
     fn toolbar_places(&self, fit: Fit, buttons: &[Button], window: &Window) -> Vec<(f32, f32)> {
         let scale = self.prefs.ui_scale;
         let icon = ICON * scale.get();
-        let shown = &buttons[..fit.shown(buttons.len())];
-        let labels = fit.labels().then(|| self.label_widths(shown, window));
-        let (mut at, end) = places(shown, labels.as_deref(), icon);
+        let (shown, _) = split_shown(buttons.to_vec(), fit.shown(buttons.len()));
+        let labels = fit.labels().then(|| self.label_widths(&shown, window));
+        let (mut at, end) = places(&shown, labels.as_deref(), icon);
         if let Fit::More { shown } = fit {
             // At the end of the last group shown, or on a ground of its own.
             let x = if shown > 0 {
@@ -900,10 +921,14 @@ impl MainView {
         cx: &App,
     ) -> Option<(f32, f32, f32, f32)> {
         let (fit, buttons) = self.toolbar_fit(window, cx)?;
-        let n = buttons.iter().position(|b| b.label == label)?;
+        if !buttons.iter().any(|b| b.label == label) {
+            return None;
+        }
         // One the row has no room for is in "»", its last place.
+        let (shown, _) = split_shown(buttons.clone(), fit.shown(buttons.len()));
         let places = self.toolbar_places(fit, &buttons, window);
-        let (x, w) = *places.get(n).or(places.last())?;
+        let n = shown.iter().position(|b| b.label == label);
+        let (x, w) = *n.and_then(|n| places.get(n)).or(places.last())?;
         let h = item_h(self.prefs.ui_scale);
         Some((x, (self.titlebar_h() - h) / 2., w, h))
     }
@@ -915,8 +940,9 @@ impl MainView {
         ui_font: &SharedString,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let (fit, mut buttons) = fitted?;
-        let hidden = buttons.split_off(fit.shown(buttons.len()));
+        let (fit, buttons) = fitted?;
+        let n = fit.shown(buttons.len());
+        let (buttons, hidden) = split_shown(buttons, n);
         let p = self.palette.on_bar(); // --- themes --- on the groups' ground
         let radii = self.theme.radii();
         let font = self.theme.chrome_font(&self.prefs);
