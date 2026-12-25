@@ -178,6 +178,7 @@ use super::MainView;
 use crate::a11y::A11y as _;
 use crate::a11y::Scrolls as _;
 use crate::theme::Rule;
+use crate::theme_ext::Round as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _, len};
 use vm::Key; // --- themes --- dividers
@@ -1176,7 +1177,7 @@ impl MainView {
             .debug_selector(move || format!("view-tab-{}", v.label()))
             .px(px(9.))
             .py(px(2.))
-            .rounded_full()
+            .capsule()
             .cursor_pointer()
             .flex()
             .items_center()
@@ -1184,9 +1185,7 @@ impl MainView {
             .when(on, |d| d.selected_over(&p, p.bar, p.sel).text_color(p.ink))
             .when(!on, |d| d.hover(|s| s.text_color(p.ink)))
             .child(v.label())
-            .when(dot, |d| {
-                d.child(div().size(px(5.)).rounded_full().bg(p.accent))
-            })
+            .when(dot, |d| d.child(div().size(px(5.)).capsule().bg(p.accent)))
             .tooltip(move |_, cx| {
                 cx.new(|_| Tip(format!("{} · {}", v.label(), v.key())))
                     .into()
@@ -1652,7 +1651,7 @@ impl MainView {
             Some(drop),
         )
         .border_t_0()
-        .rounded_b(px(self.theme.sheet_radius))
+        .corner_b(self.theme.radii().sheet)
         .px(px(18.))
         .py(px(16.))
         .font_family(self.prefs.ui().family)
@@ -1690,13 +1689,8 @@ impl MainView {
         } else {
             Slot::MarkerNew
         };
-        crate::ornament::marker(&self.theme, slot, color, self.chrome()).unwrap_or_else(|| {
-            div()
-                .size(len(6.))
-                .rounded_full()
-                .bg(color)
-                .into_any_element()
-        })
+        crate::ornament::marker(&self.theme, slot, color, self.chrome())
+            .unwrap_or_else(|| div().size(len(6.)).capsule().bg(color).into_any_element())
     }
 
     fn kbd(&self, k: &'static str) -> Div {
@@ -1707,7 +1701,7 @@ impl MainView {
             .min_w(px(20.))
             .flex()
             .justify_center()
-            .rounded(px(self.theme.corner(5.)))
+            .corner(self.theme.radii().button)
             .border_1()
             .border_b_2()
             .border_color(p.line)
@@ -1762,7 +1756,7 @@ impl MainView {
         div()
             .px(px(10.))
             .py(px(7.))
-            .rounded(px(self.theme.corner(7.)))
+            .corner(self.theme.radii().control)
             .border_1()
             .border_color(if error { p.over } else { p.line })
             .ui_text(TextSize::BodyLarge)
@@ -1782,7 +1776,7 @@ impl MainView {
             .py(px(3.))
             .when(self.prefs.ui_scale.is_large(), |d| d.max_w_full())
             // --- themes --- `chip.radius` and `chip.border`.
-            .rounded(px(self.theme.chip_radius))
+            .corner(self.theme.radii().chip)
             .map(|d| crate::ornament::border(d, self.theme.chip_border, p.line))
             .cursor_pointer()
             .font_family(self.chrome())
@@ -1801,7 +1795,7 @@ impl MainView {
         d.px(px(8.))
             .py(px(3.))
             .when(self.prefs.ui_scale.is_large(), |d| d.max_w_full())
-            .rounded(px(self.theme.chip_radius))
+            .corner(self.theme.radii().chip)
             .border_1()
             .border_dashed()
             .border_color(p.line)
@@ -2040,7 +2034,7 @@ impl Render for Tip {
         div()
             .px(px(7.))
             .py(px(3.))
-            .rounded(px(s.radius))
+            .corner(s.radius)
             .bg(s.bg)
             .text_color(s.ink)
             .font_family(s.font)

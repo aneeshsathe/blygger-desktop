@@ -26,7 +26,8 @@ use super::*;
 use crate::a11y::A11y;
 use crate::keymap::{self, Keybind};
 use crate::scenes::Scene;
-use crate::theme_ext::Selected;
+use crate::theme::Radius;
+use crate::theme_ext::{Round as _, Selected};
 use crate::type_scale::{TextSize, UiScale, UiText as _, len};
 
 macro_rules! icon {
@@ -515,7 +516,7 @@ impl Render for ButtonTip {
         div()
             .px(px(7.))
             .py(px(3.))
-            .rounded(px(5.))
+            .corner(crate::theme::tip_style().radius)
             .bg(self.bg)
             .text_color(self.ink)
             .font_family(self.font)
@@ -557,6 +558,7 @@ pub fn button_element(
     reason: Option<String>,
     active: bool,
     p: &Palette,
+    corner: Radius,
     font: &'static str,
 ) -> Stateful<Div> {
     let enabled = reason.is_none();
@@ -580,7 +582,7 @@ pub fn button_element(
         .flex_none()
         .items_center()
         .gap(px(ICON_GAP))
-        .rounded(px(5.))
+        .corner(corner)
         .ui_text(LABEL)
         .text_color(color)
         .when(active, |d| d.selected_over(p, p.bar, sel))
@@ -881,6 +883,7 @@ impl MainView {
                         b.reason.clone(),
                         b.active,
                         &p,
+                        self.theme.radii().bar_group,
                         font,
                     )
                 })

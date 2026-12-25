@@ -30,7 +30,8 @@ use crate::app::scratch::{KeepCapture, MakeDraft};
 use crate::app::{MainView, Publish};
 use crate::composer::{Assist, AssistKey}; // --- composer ---
 use crate::prefs::{self, Prefs};
-use crate::theme::Rule;
+use crate::theme::{CAPTURE_FOOTER_PAD, Rule};
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiScale, UiText as _, apply};
 use crate::vm;
 
@@ -173,15 +174,6 @@ pub fn toggle(cx: &mut App) {
         cx.global_mut::<CaptureGlobal>().window = None;
     }
     open(cx);
-}
-
-/// The card's corner: the theme's sheet corner, and on macOS (`mac`) no
-/// tighter than the corner the system cuts off every titled window, which
-/// the panel's is though it shows no title bar (16 pt on macOS 27, easing
-/// into the sides a little further out). A tighter card lost its edge in
-/// all four corners.
-pub(crate) fn panel_radius(sheet: f32, mac: bool) -> f32 {
-    if mac { sheet.max(18.) } else { sheet }
 }
 
 const W: f32 = 520.;
@@ -502,7 +494,7 @@ impl Render for CaptureView {
         let assist_font = self.prefs.ui().family;
         self.assist.update(cx, |a, _| {
             a.set_palette(p); // --- composer ---
-            a.set_ui_font(assist_font);
+            a.set_look(assist_font, theme.radii());
         });
         self.editor.update(cx, |s, _| {
             s.set_editor_style(InputEditorStyle {
@@ -560,6 +552,7 @@ impl Render for CaptureView {
                                 b.reason.map(str::to_string),
                                 false,
                                 &p,
+                                theme.radii().capture_inner,
                                 font,
                             )
                         })
@@ -584,7 +577,7 @@ impl Render for CaptureView {
             .justify_between()
             .items_center()
             .px(px(16.))
-            .py(px(8.))
+            .py(px(CAPTURE_FOOTER_PAD))
             .rule_t(&p)
             .font_family(ui_font.clone())
             .ui_text(TextSize::Label)
@@ -603,7 +596,7 @@ impl Render for CaptureView {
                             })
                             .child(self.note.clone().unwrap_or_else(|| counter.into())),
                     )
-                    .children(self.clip_chip(&p, cx)), // --- capture ---
+                    .children(self.clip_chip(&p, theme.radii(), cx)), // --- capture ---
             )
             .map(|d| match buttons {
                 Some(row) => d.child(row), // --- buttons ---
@@ -630,10 +623,7 @@ impl Render for CaptureView {
             .flex()
             .flex_col()
             // --- themes --- the theme's sheet corners and a visible edge.
-            .rounded(px(panel_radius(
-                theme.sheet_radius,
-                cfg!(target_os = "macos"),
-            )))
+            .corner(theme.radii().capture_panel)
             .overflow_hidden()
             .bg(p.sheet_ground())
             .border_1()
@@ -767,14 +757,19 @@ fn add_quote(h: WindowHandle<CaptureView>, quote: &str, cx: &mut App) {
 
 impl CaptureView {
     /// Windows: the clipboard's fresh text as a chip; a click quotes it.
-    fn clip_chip(&self, p: &crate::theme::Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn clip_chip(
+        &self,
+        p: &crate::theme::Palette,
+        radii: crate::theme::Radii,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         self.clip.as_ref()?;
         Some(
             crate::a11y::button("capture.clip", "Quote the clipboard")
                 .debug_selector(|| "cap-clip".into())
                 .px(px(7.))
                 .py(px(1.))
-                .rounded(px(9.))
+                .corner(radii.capture_inner)
                 .border_1()
                 .border_color(p.edge())
                 .cursor_pointer()

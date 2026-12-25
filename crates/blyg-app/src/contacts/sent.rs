@@ -24,6 +24,7 @@ use crate::a11y::A11y as _;
 use crate::a11y::Scrolls as _;
 use crate::app::MainView;
 use crate::theme::Rule;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 
 /// The Mentions screen's other side, and the blyg's group order.
@@ -208,7 +209,7 @@ impl MainView {
                 .mt(px(10.))
                 .px(px(10.))
                 .py(px(7.))
-                .rounded(px(self.theme.corner(7.)))
+                .corner(self.theme.radii().control)
                 .bg(p.notice_bg)
                 .text_color(p.notice)
                 .ui_text(TextSize::Callout)
@@ -268,7 +269,7 @@ impl MainView {
                 div().flex_none().w(len(78.)).child(
                     div()
                         .px(px(6.))
-                        .rounded_full()
+                        .capsule()
                         .border_1()
                         .border_color(colour)
                         .text_color(colour)

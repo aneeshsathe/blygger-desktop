@@ -17,6 +17,7 @@
 //! A child module of `app` (it reads `MainView`); `app.rs` keeps small hooks
 //! marked `// --- hover cards ---`.
 
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 use std::ops::Range;
 
@@ -26,6 +27,7 @@ use blyg_core::{Cited, ReadingItem, Status};
 use gpui_kit::base::input::RopeExt as _;
 
 use super::*;
+use crate::theme::Radius;
 
 /// How long the mouse rests on a directive before its card shows.
 pub const DELAY: Duration = Duration::from_millis(350);
@@ -425,7 +427,7 @@ pub struct State {
 }
 
 /// The card's look, shared by the editor's card and the stream's tooltip.
-pub(crate) fn card_body(card: &Card, p: Palette, ui_font: SharedString) -> Div {
+pub(crate) fn card_body(card: &Card, p: Palette, corner: Radius, ui_font: SharedString) -> Div {
     div()
         .w(px(300.))
         .p(px(10.))
@@ -435,7 +437,7 @@ pub(crate) fn card_body(card: &Card, p: Palette, ui_font: SharedString) -> Div {
         .bg(p.popover_ground())
         .border_1()
         .border_color(p.edge())
-        .rounded(px(8.))
+        .corner(corner)
         .shadow(vec![BoxShadow {
             color: p.drop().opacity(0.6),
             offset: point(px(0.), px(8.)),
@@ -509,12 +511,13 @@ pub(crate) fn card_body(card: &Card, p: Palette, ui_font: SharedString) -> Div {
 pub struct CardTip {
     pub card: Card,
     pub palette: Palette,
+    pub corner: Radius,
     pub font: SharedString,
 }
 
 impl Render for CardTip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        card_body(&self.card, self.palette, self.font.clone()).child(
+        card_body(&self.card, self.palette, self.corner, self.font.clone()).child(
             div()
                 .mt(px(2.))
                 .ui_text(TextSize::CaptionLarge)
@@ -537,12 +540,14 @@ impl MainView {
     ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
         let palette = self.palette.on_page();
         let font = SharedString::from(self.theme.chrome_font(&self.prefs));
+        let corner = self.theme.radii().popover;
         move |_, cx| {
             let card = card.clone();
             let font = font.clone();
             cx.new(|_| CardTip {
                 card,
                 palette,
+                corner,
                 font,
             })
             .into()
@@ -557,6 +562,7 @@ impl MainView {
     ) -> impl Fn(usize, &mut Window, &mut App) -> Option<AnyView> + 'static {
         let palette = self.palette.on_page();
         let font = SharedString::from(self.theme.chrome_font(&self.prefs));
+        let corner = self.theme.radii().popover;
         move |ix, _, cx| {
             let card = cards.iter().find(|(r, _)| r.contains(&ix))?.1.clone();
             let font = font.clone();
@@ -564,6 +570,7 @@ impl MainView {
                 cx.new(|_| CardTip {
                     card,
                     palette,
+                    corner,
                     font,
                 })
                 .into(),
@@ -780,7 +787,7 @@ impl MainView {
             crate::a11y::button(id, label.clone())
                 .px(px(7.))
                 .py(px(1.5))
-                .rounded(px(5.))
+                .corner(self.theme.radii().button)
                 .border_1()
                 .border_color(p.line)
                 .cursor_pointer()
@@ -793,7 +800,7 @@ impl MainView {
             Place::Own(_) => "⌘-click opens it in the editor",
             _ => "⌘-click opens it in Reading",
         });
-        let body = card_body(card, p, font)
+        let body = card_body(card, p, self.theme.radii().popover, font)
             .child(
                 div()
                     .mt(px(4.))

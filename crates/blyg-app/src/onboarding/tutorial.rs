@@ -11,6 +11,7 @@
 //! step shows a blank sample page, so no web page is loaded.
 
 use crate::a11y::{GrowHit as _, Scrolls as _};
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -2191,6 +2192,7 @@ impl MainView {
         // size: where those are long ("Ctrl+Alt+→") larger text gave the
         // buttons a second line, and the words had none.
         let short = f32::from(window.viewport_size().height) < CARD_KEYS_H;
+        let radii = self.theme.radii();
         let named = |keyed: SharedString, plain: &'static str| match short {
             true => plain.to_string(),
             false => keyed.to_string(),
@@ -2204,7 +2206,7 @@ impl MainView {
                 .top(px(y + 2.))
                 .w(px((w - 4.).max(8.)))
                 .h(px((h - 4.).max(8.)))
-                .rounded(px(8.))
+                .corner(radii.row)
                 .border_2()
                 .border_color(p.accent.opacity(if strong { 1.0 } else { 0.55 }))
                 .bg(p.accent.opacity(0.035));
@@ -2230,7 +2232,7 @@ impl MainView {
                 .min_w(px(22.))
                 .flex()
                 .justify_center()
-                .rounded(px(5.))
+                .corner(radii.button)
                 .border_1()
                 .border_b_2()
                 .border_color(p.edge())
@@ -2246,7 +2248,7 @@ impl MainView {
                 .gap(px(5.))
                 .px(px(9.))
                 .py(px(3.))
-                .rounded_full()
+                .capsule()
                 .border_1()
                 .border_color(p.edge())
                 .cursor_pointer()
@@ -2539,7 +2541,7 @@ impl MainView {
             crate::a11y::button(id, name)
                 .px(px(11.))
                 .py(px(5.))
-                .rounded_full()
+                .capsule()
                 .border_1()
                 .border_color(if strong { p.accent } else { p.edge() })
                 .text_color(if strong { p.accent_text() } else { p.ink })
@@ -2739,7 +2741,7 @@ impl MainView {
                 .gap(px(10.))
                 .px(px(10.))
                 .py(px(if compact { 3. } else { 4. }))
-                .rounded(px(7.))
+                .corner(self.theme.radii().control)
                 .border_1()
                 .border_color(if primary { p.accent } else { p.edge() })
                 .cursor_pointer()
@@ -2751,7 +2753,7 @@ impl MainView {
                         .flex()
                         .flex_none()
                         .justify_center()
-                        .rounded(px(5.))
+                        .corner(self.theme.radii().button)
                         .border_1()
                         .border_b_2()
                         .border_color(p.edge())
@@ -2925,7 +2927,7 @@ impl MainView {
                         crate::a11y::button("tour.skip", "Skip")
                             .px(px(11.))
                             .py(px(5.))
-                            .rounded_full()
+                            .capsule()
                             .border_1()
                             .border_color(p.edge())
                             .cursor_pointer()

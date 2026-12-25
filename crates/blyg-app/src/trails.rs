@@ -29,6 +29,7 @@
 use crate::a11y::GrowHit as _;
 use crate::a11y::PadHitTarget as _;
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 use std::collections::HashMap;
 
@@ -189,7 +190,7 @@ impl Render for DraggedStop {
         div()
             .px(px(8.))
             .py(px(3.))
-            .rounded(px(6.))
+            .corner(crate::theme::Radius::DRAG_CHIP)
             .bg(crate::theme_ext::drag_chip_ground())
             .text_color(gpui_kit::white())
             .ui_text(TextSize::Callout)
@@ -634,7 +635,7 @@ impl MainView {
                 .child(
                     div()
                         .px(px(6.))
-                        .rounded(px(4.))
+                        .corner(self.theme.radii().small)
                         .border_1()
                         .border_color(p.line)
                         .text_color(p.ink)
@@ -669,7 +670,7 @@ impl MainView {
                         .child(
                             div()
                                 .p(px(8.))
-                                .rounded(px(6.))
+                                .corner(self.theme.radii().control)
                                 .bg(p.sel)
                                 .ui_text(TextSize::Callout)
                                 .font_family(self.chrome())
@@ -772,7 +773,7 @@ impl MainView {
                 .gap(px(4.))
                 .px(px(7.))
                 .py(px(2.))
-                .rounded(px(self.theme.corner(6.)))
+                .corner(self.theme.radii().control)
                 .border_1()
                 .border_color(if on { p.accent } else { p.line })
                 .when(s.withdrawn, |d| d.italic().text_color(p.muted))
@@ -812,7 +813,7 @@ impl MainView {
                 .min_w(px(160.))
                 .px(px(8.))
                 .py(px(2.))
-                .rounded(px(self.theme.corner(6.)))
+                .corner(self.theme.radii().control)
                 .border_1()
                 .border_color(p.accent)
                 .capture_action(cx.listener(|this, _: &Escape, window, cx| {

@@ -3,6 +3,7 @@
 
 use crate::a11y::GrowHit as _;
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_core::site::{self, CustomTheme, SiteConfig, THEME_COLOR_LABELS, THEME_COLORS};
 use gpui_kit::base::input::Escape;
@@ -152,7 +153,7 @@ impl MainView {
                 .when(above, |d| d.min_w(px(118.)))
                 .px(px(8.))
                 .py(px(4.))
-                .rounded(px(self.theme.corner(5.)))
+                .corner(self.theme.radii().button)
                 .cursor_pointer()
                 .when(on, |d| {
                     d.selected_on(&p, p.sel).font_weight(FontWeight::MEDIUM)
@@ -257,7 +258,7 @@ impl MainView {
         crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), label.clone())
             .px(px(10.))
             .py(px(3.))
-            .rounded(px(self.theme.chip_radius))
+            .corner(self.theme.radii().chip)
             .map(|d| crate::ornament::border(d, self.theme.chip_border, p.line))
             .cursor_pointer()
             .font_family(self.chrome())
@@ -278,7 +279,7 @@ impl MainView {
                 div()
                     .px(px(6.))
                     .py(px(1.))
-                    .rounded(px(self.theme.corner(5.)))
+                    .corner(self.theme.radii().button)
                     .border_1()
                     .border_b_2()
                     .border_color(p.line)
@@ -312,7 +313,7 @@ impl MainView {
         div()
             .px(px(10.))
             .py(px(6.))
-            .rounded(px(self.theme.corner(7.)))
+            .corner(self.theme.radii().control)
             .border_1()
             .border_color(if error { p.over } else { p.line })
             .ui_text(TextSize::Body)
@@ -384,12 +385,12 @@ impl MainView {
             .child(
                 div()
                     .p(px(10.))
-                    .rounded(px(6.))
+                    .corner(self.theme.radii().control)
                     .bg(hex(&t.page))
                     .child(
                         div()
                             .p(px(12.))
-                            .rounded(px(3.))
+                            .corner(self.theme.radii().small)
                             .bg(hex(&t.paper))
                             .border_1()
                             .border_color(hex(&t.rule))
@@ -431,7 +432,7 @@ impl MainView {
                                 div()
                                     .px(px(6.))
                                     .py(px(3.))
-                                    .rounded(px(3.))
+                                    .corner(self.theme.radii().small)
                                     .bg(hex(&t.gen_bg))
                                     .border_1()
                                     .border_color(hex(&t.gen_rule))
@@ -479,7 +480,7 @@ impl MainView {
             div()
                 .w(px(72.))
                 .h(px(48.))
-                .rounded(px(5.))
+                .corner(self.theme.radii().button)
                 .border_2()
                 .border_color(if on { p.accent } else { p.line })
                 .overflow_hidden()
@@ -492,7 +493,7 @@ impl MainView {
                         .left(px(12.))
                         .w(px(44.))
                         .h(px(30.))
-                        .rounded(px(2.))
+                        .corner(self.theme.radii().mark)
                         .overflow_hidden()
                         .child(half(&light.paper, d.map(|t| t.paper.as_str())))
                         .child(
@@ -615,7 +616,7 @@ impl MainView {
                                 .w(px(140.))
                                 .px(px(8.))
                                 .py(px(6.))
-                                .rounded(px(self.theme.corner(6.)))
+                                .corner(self.theme.radii().control)
                                 .border_1()
                                 .border_color(if on { p.accent } else { p.line })
                                 .cursor_pointer()
@@ -654,7 +655,7 @@ impl MainView {
                     .debug_selector(move || sel.into())
                     .px(px(8.))
                     .py(px(2.))
-                    .rounded(px(4.))
+                    .corner(self.theme.radii().small)
                     .cursor_pointer()
                     .when(on, |d| d.selected_on(&p, p.sel).text_color(p.ink))
                     .child(label)
@@ -676,7 +677,7 @@ impl MainView {
                 .child(
                     div()
                         .size(px(18.))
-                        .rounded(px(3.))
+                        .corner(self.theme.radii().small)
                         .border_1()
                         .border_color(p.line)
                         .bg(hex(&v)),
@@ -697,7 +698,7 @@ impl MainView {
         div()
             .mt(px(8.))
             .p(px(10.))
-            .rounded(px(self.theme.corner(7.)))
+            .corner(self.theme.radii().control)
             .border_1()
             .border_color(p.line)
             .child(div().font_weight(FontWeight::MEDIUM).child("Custom theme"))
@@ -814,7 +815,7 @@ impl MainView {
         div()
             .mt(px(6.))
             .p(px(8.))
-            .rounded(px(self.theme.corner(7.)))
+            .corner(self.theme.radii().control)
             .border_1()
             .border_color(p.line)
             .child(self.site_field(
@@ -838,7 +839,7 @@ impl MainView {
                         .mt(px(3.))
                         .px(px(6.))
                         .py(px(2.))
-                        .rounded(px(4.))
+                        .corner(self.theme.radii().small)
                         .cursor_pointer()
                         .hover(|d| d.bg(p.hover()))
                         .truncate()
@@ -1062,7 +1063,7 @@ impl MainView {
                         .h(len(72.))
                         .px(px(10.))
                         .py(px(6.))
-                        .rounded(px(self.theme.corner(7.)))
+                        .corner(self.theme.radii().control)
                         .border_1()
                         .border_color(p.line)
                         .ui_text(TextSize::Body)
@@ -1116,7 +1117,7 @@ impl MainView {
                         .items_center()
                         .gap(px(10.))
                         .when_some(s.avatar.clone(), |d, im| {
-                            d.child(img(im).size(px(48.)).rounded(px(6.)).object_fit(ObjectFit::Cover))
+                            d.child(img(im).size(px(48.)).corner(self.theme.radii().control).object_fit(ObjectFit::Cover))
                         })
                         .child(div().flex_1().min_w_0().text_color(p.muted).truncate().child(if s.uploading {
                             "Uploading…".to_string()

@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::a11y::GrowHit as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 
 #[cfg(test)]
@@ -292,7 +293,9 @@ impl MainView {
                         .font_weight(FontWeight::MEDIUM)
                         .ui_text(TextSize::Callout)
                         .text_color(p.bar_ink)
-                        .when(plate, |d| d.px(px(8.)).rounded(px(3.)).bg(p.bar))
+                        .when(plate, |d| {
+                            d.px(px(8.)).corner(self.theme.radii().small).bg(p.bar)
+                        })
                         .child(self.title.clone()),
                 )
             })
@@ -331,7 +334,7 @@ impl MainView {
                         .flex_none()
                         .size(px(7.))
                         .mt(px(5.))
-                        .rounded_full()
+                        .capsule()
                         .bg(if errors { p.over } else { p.amber }),
                 )
                 .child(
@@ -417,7 +420,7 @@ impl MainView {
         let (count, level) = vm::counter(kind, chars);
         let banner = vm::banner(kind, chars);
 
-        let dot_el = div().size(px(7.)).flex_none().rounded_full().bg(dot_color);
+        let dot_el = div().size(px(7.)).flex_none().capsule().bg(dot_color);
         // Syncing, the dot breathes. Under Reduce Motion it holds still in
         // the busy colour, which it takes at once (`delight_dot` cuts).
         let dot_el = if dot == vm::SyncDot::Busy {
@@ -676,7 +679,7 @@ impl MainView {
         .max_w(px(420.))
         .px(px(12.))
         .py(px(9.))
-        .rounded(px(self.theme.toast_radius))
+        .corner(self.theme.radii().toast)
         .bg(p.toast_ground())
         .text_color(p.toast_ink)
         .map(|d| crate::ornament::border(d, self.theme.toast_border, p.toast_ink.opacity(0.4)))

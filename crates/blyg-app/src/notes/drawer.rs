@@ -3,6 +3,7 @@
 
 use crate::a11y::GrowHit as _;
 use crate::a11y::HitTarget as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use std::time::Duration;
 
@@ -766,9 +767,10 @@ impl MainView {
         let p = self.palette;
         if let Some(a) = &self.notes.assist {
             let font = self.prefs.ui().family;
+            let radii = self.theme.radii();
             a.update(cx, |a, _| {
                 a.set_palette(p);
-                a.set_ui_font(font);
+                a.set_look(font, radii);
             });
         }
         if let Some(e) = &self.notes.editor {
@@ -860,7 +862,7 @@ impl MainView {
                         div()
                             .flex_none()
                             .px(px(5.))
-                            .rounded(px(theme.chip_radius.min(4.)))
+                            .corner(theme.radii().chip.at_most(theme.radii().small))
                             .bg(p.pick())
                             .ui_text(TextSize::CaptionLarge)
                             .text_color(p.muted)

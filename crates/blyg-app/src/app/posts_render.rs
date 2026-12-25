@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::a11y::A11y as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use crate::under_rows::RowsEnd;
 
@@ -389,11 +390,7 @@ impl MainView {
                                         )
                                     })
                                     .unwrap_or_else(|| {
-                                        div()
-                                            .size(px(6.))
-                                            .rounded_full()
-                                            .bg(p.edited)
-                                            .into_any_element()
+                                        div().size(px(6.)).capsule().bg(p.edited).into_any_element()
                                     }),
                             ),
                     )
@@ -410,7 +407,7 @@ impl MainView {
                         .id(("row-pill", ix))
                         .when(large, |d| d.flex_none())
                         .px(px(6.))
-                        .rounded(px(self.theme.chip_radius))
+                        .corner(self.theme.radii().chip)
                         .border_1()
                         .line_height(len(15.))
                         .border_color(match (pill_pub, selected) {

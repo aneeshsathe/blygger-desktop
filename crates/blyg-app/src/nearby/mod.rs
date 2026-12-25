@@ -32,6 +32,7 @@ pub mod engine;
 
 use crate::a11y::HitTarget as _;
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use std::ops::Range;
 use std::path::PathBuf;
@@ -897,7 +898,7 @@ impl MainView {
         let p = self.palette;
         let font = SharedString::from(self.theme.chrome_font(&self.prefs));
         let card = self.nearby_card(s);
-        let body = super::hover_card::card_body(&card, p, font)
+        let body = super::hover_card::card_body(&card, p, self.theme.radii().popover, font)
             .id("nearby-card")
             .debug_selector(|| "nearby-card".into())
             .occlude()
@@ -1371,7 +1372,7 @@ impl MainView {
             .gap(px(1.))
             .px(px(8.))
             .py(px(5.))
-            .rounded(px(5.))
+            .corner(self.theme.radii().button)
             .cursor_pointer()
             .relative()
             .when(on, |d| d.selected_on(&p, p.page_sel()))

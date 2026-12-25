@@ -33,6 +33,7 @@ use blyg_core::agentic::{Driver, Frequency};
 use super::*;
 use crate::a11y::A11y as _;
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _};
 
@@ -705,7 +706,7 @@ impl MainView {
                 .gap(px(8.))
                 .px(px(8.))
                 .py(px(5.))
-                .rounded(px(6.))
+                .corner(theme.radii().control)
                 .cursor_pointer()
                 .when(selected, |d| d.selected_on(&p, p.sel))
                 .when(!selected, |d| d.hover(|d| d.bg(p.hover())))

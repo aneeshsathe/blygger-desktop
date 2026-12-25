@@ -26,6 +26,7 @@
 
 use crate::a11y::PadHitTarget as _;
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 use std::path::PathBuf;
 
@@ -267,7 +268,7 @@ impl Render for DraggedQuote {
         div()
             .px(px(8.))
             .py(px(3.))
-            .rounded(px(6.))
+            .corner(crate::theme::Radius::DRAG_CHIP)
             .bg(crate::theme_ext::drag_chip_ground())
             .text_color(gpui_kit::white())
             .ui_text(TextSize::Callout)
@@ -728,7 +729,7 @@ impl MainView {
                 .gap(px(4.))
                 .px(px(7.))
                 .py(px(1.))
-                .rounded(px(self.theme.corner(6.)))
+                .corner(self.theme.radii().control)
                 .border_1()
                 .border_color(if on { p.accent } else { p.line })
                 .cursor_pointer()

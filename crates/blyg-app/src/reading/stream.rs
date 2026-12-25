@@ -15,6 +15,7 @@
 //! - The search (⌘F, `/`) filters the stream like the list.
 
 use crate::a11y::GrowHit as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -409,7 +410,7 @@ impl MainView {
             .debug_selector(move || format!("mode-{}", m.as_str()))
             .px(px(10.))
             .py(px(2.))
-            .rounded(px(self.theme.corner(5.)))
+            .corner(self.theme.radii().button)
             .cursor_pointer()
             .when(on, |d| d.bg(p.bg).text_color(p.ink).shadow_sm())
             .when(!on, |d| {
@@ -427,7 +428,7 @@ impl MainView {
             .flex()
             .p(px(2.))
             .gap(px(2.))
-            .rounded(px(self.theme.corner(7.)))
+            .corner(self.theme.radii().control)
             .bg(p.well())
             .font_family(self.chrome())
             .ui_text(TextSize::Label)
@@ -745,7 +746,7 @@ impl MainView {
                         .right(px(10.))
                         .px(px(6.))
                         .hit_tall(18.)
-                        .rounded(px(self.theme.corner(5.)))
+                        .corner(self.theme.radii().button)
                         .cursor_pointer()
                         .font_family(self.chrome())
                         .ui_text(TextSize::Small)
@@ -1194,7 +1195,7 @@ impl MainView {
                 .tooltip(move |_, cx| cx.new(|_| super::Tip(name.into())).into())
                 .px(px(6.))
                 .py(px(1.))
-                .rounded_full()
+                .capsule()
                 .border_1()
                 .cursor_pointer()
                 .border_color(if on { p.accent } else { p.line })
@@ -1473,7 +1474,7 @@ impl MainView {
                 let el = div()
                     .px(px(10.))
                     .py(px(7.))
-                    .rounded(px(self.theme.corner(6.)))
+                    .corner(self.theme.radii().control)
                     .bg(p.sel)
                     .font_family("Menlo")
                     .ui_text(TextSize::CalloutLarge)
@@ -1497,16 +1498,31 @@ impl MainView {
                     (None, None) => {}
                 }
                 let said = vec![post_ax::image(alt)];
-                self.with_said(placeholder(p, large, label), said, drawn, cx)
+                self.with_said(
+                    placeholder(p, self.theme.radii().button, large, label),
+                    said,
+                    drawn,
+                    cx,
+                )
             }
             Block::Embed { url } => {
                 let said = drawn.text(&format!("Video on {}", vm::host(url)));
-                let el = placeholder(p, large, format!("▶ video · {}", vm::host(url)));
+                let el = placeholder(
+                    p,
+                    self.theme.radii().button,
+                    large,
+                    format!("▶ video · {}", vm::host(url)),
+                );
                 self.with_said(el, said, drawn, cx)
             }
             Block::Table => {
                 let said = drawn.text("A table: open the post to read it");
-                let el = placeholder(p, large, "▦ table · open the post to see it".into());
+                let el = placeholder(
+                    p,
+                    self.theme.radii().button,
+                    large,
+                    "▦ table · open the post to see it".into(),
+                );
                 self.with_said(el, said, drawn, cx)
             }
             Block::Transclusion { id, excerpt } => {
@@ -1989,20 +2005,25 @@ fn badge(p: crate::theme::Palette, s: String) -> Div {
     let (fg, bg) = p.quiet_badge();
     div()
         .px(px(6.))
-        .rounded_full()
+        .capsule()
         .ui_text(TextSize::CaptionLarge)
         .text_color(fg)
         .bg(bg)
         .child(s)
 }
 
-fn placeholder(p: crate::theme::Palette, large: bool, label: String) -> Div {
+fn placeholder(
+    p: crate::theme::Palette,
+    corner: crate::theme::Radius,
+    large: bool,
+    label: String,
+) -> Div {
     div().flex().child(
         div()
             .when(large, |d| d.max_w_full())
             .px(px(8.))
             .py(px(3.))
-            .rounded(px(5.))
+            .corner(corner)
             .border_1()
             .border_color(p.line)
             .font_family("Inter")

@@ -4,6 +4,7 @@
 
 use crate::a11y::GrowHit as _;
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_ext::protocol::CommandResult;
 use blyg_ext::{CONSENT_CAVEAT, Capability, ConsentReply, ExtError, ExtState};
@@ -635,7 +636,7 @@ impl MainView {
                 .gap(px(10.))
                 .px(px(8.))
                 .py(px(5.))
-                .rounded(px(6.))
+                .corner(self.theme.radii().control)
                 .cursor_pointer()
                 .when(last && rows.len() > 1, |d| d.mt(px(4.)))
                 .when(on, |d| d.selected_on(&p, p.pick()))
@@ -885,7 +886,7 @@ impl MainView {
                             d.child(
                                 div()
                                     .px(px(5.))
-                                    .rounded(px(theme.chip_radius.min(4.)))
+                                    .corner(theme.radii().chip.at_most(theme.radii().small))
                                     .bg(p.pick())
                                     .ui_text(TextSize::CaptionLarge)
                                     .text_color(p.muted)

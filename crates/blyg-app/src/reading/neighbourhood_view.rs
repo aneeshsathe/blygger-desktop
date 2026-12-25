@@ -12,6 +12,7 @@ use super::lineage::{hex_points, rel_color};
 use super::neighbourhood::{self, Index, Map, MapSel};
 use super::{RSheet, vm};
 use crate::app::MainView;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 
 /// The map in the sheet: the posts, and what the keyboard is on.
@@ -399,7 +400,7 @@ impl MainView {
                     .when(is_left, |d| d.left(px(4.)))
                     .when(!is_left, |d| d.right(px(4.)))
                     .px(px(5.))
-                    .rounded(px(6.))
+                    .corner(self.theme.radii().control)
                     .bg(p.sel)
                     .ui_text(TextSize::Caption)
                     .text_color(p.muted)
@@ -415,7 +416,7 @@ impl MainView {
             .flex_none()
             .w(px(MAP_W))
             .h(px(MAP_H))
-            .rounded(px(10.))
+            .corner(self.theme.radii().row)
             .border_1()
             .border_color(p.line)
             .bg(p.sel.opacity(0.35))
@@ -452,7 +453,7 @@ impl MainView {
                     div()
                         .w(px(10.))
                         .h(px(3.))
-                        .rounded(px(1.5))
+                        .corner(self.theme.radii().mark)
                         .bg(rel_color(&p, rel)),
                 )
                 .child(what)

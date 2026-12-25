@@ -719,7 +719,7 @@ impl Render for MainView {
         let assist_font = self.prefs.ui().family;
         self.assist.update(cx, |a, _| {
             a.set_palette(p); // --- composer ---
-            a.set_ui_font(assist_font);
+            a.set_look(assist_font, self.theme.radii());
         });
         self.editor.update(cx, |s, _| {
             s.set_editor_style(gpui_kit::base::input::InputEditorStyle {

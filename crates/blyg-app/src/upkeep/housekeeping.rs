@@ -14,6 +14,7 @@
 //! opens and after each action (studio reads them on open and on focus).
 
 use crate::a11y::GrowHit as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::TextSize;
 use std::collections::{BTreeSet, HashMap};
 
@@ -650,7 +651,7 @@ impl MainView {
                     .gap(px(3.))
                     .px(px(8.))
                     .py(px(6.))
-                    .rounded(px(6.))
+                    .corner(self.theme.radii().control)
                     .bg(p.page_sel())
                     .child(
                         div()
@@ -735,7 +736,7 @@ impl MainView {
                     d.child(
                         div()
                             .px(px(6.))
-                            .rounded_full()
+                            .capsule()
                             .ui_text(TextSize::CaptionLarge)
                             .text_color(p.muted)
                             .border_1()
@@ -885,7 +886,7 @@ impl MainView {
             .mb(px(8.))
             .px(px(10.))
             .py(px(8.))
-            .rounded(px(6.))
+            .corner(self.theme.radii().control)
             .border_1()
             .border_color(if danger { p.over } else { p.accent })
             .flex()
@@ -971,7 +972,7 @@ pub(crate) fn heading(p: crate::theme::Palette, title: &'static str) -> Div {
 pub(crate) fn editorial_chip(p: crate::theme::Palette, label: String) -> Div {
     div()
         .px(px(6.))
-        .rounded_full()
+        .capsule()
         .ui_text(TextSize::CaptionLarge)
         .text_color(p.warn_text())
         .border_1()

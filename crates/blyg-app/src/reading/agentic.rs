@@ -48,6 +48,7 @@ use super::vm::{self, Key};
 use crate::a11y::A11y as _;
 use crate::a11y::Scrolls as _;
 use crate::app::MainView;
+use crate::theme_ext::Round as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _};
 
@@ -1122,7 +1123,7 @@ impl MainView {
             .relative()
             .px(px(8.))
             .py(px(6.))
-            .rounded(px(6.))
+            .corner(self.theme.radii().control)
             .flex()
             .flex_col()
             .gap(px(2.))

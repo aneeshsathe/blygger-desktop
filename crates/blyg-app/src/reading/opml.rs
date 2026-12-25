@@ -22,6 +22,7 @@ use super::RSheet;
 use crate::a11y::A11y as _;
 use crate::a11y::Scrolls as _;
 use crate::app::MainView;
+use crate::theme_ext::Round as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _, len};
 
@@ -483,7 +484,7 @@ impl MainView {
                 .gap(px(8.))
                 .px(px(4.))
                 .py(px(3.))
-                .rounded(px(5.))
+                .corner(theme.radii().button)
                 .when(selected, |d| d.selected_on(&p, p.sel))
                 .when(!running, |d| d.cursor_pointer())
                 .on_click(cx.listener(move |this, _, _, cx| {

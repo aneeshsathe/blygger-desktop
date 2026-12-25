@@ -28,6 +28,7 @@
 //! toast saying where its posts go.
 
 use crate::a11y::GrowHit as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 use std::collections::{HashMap, HashSet};
 
@@ -528,7 +529,7 @@ impl MainView {
                         .flex_none()
                         .px(px(10.))
                         .py(px(3.))
-                        .rounded(px(theme.chip_radius))
+                        .corner(theme.radii().chip)
                         .border_1()
                         .border_dashed()
                         .border_color(p.edge())
@@ -805,7 +806,7 @@ impl MainView {
                 })
                 .whitespace_nowrap()
                 .px(px(6.))
-                .rounded_full()
+                .capsule()
                 .ui_text(TextSize::CaptionLarge)
                 .text_color(fg)
                 .bg(bg)
@@ -833,7 +834,7 @@ impl MainView {
                 })
                 .whitespace_nowrap()
                 .px(px(6.))
-                .rounded_full()
+                .capsule()
                 .ui_text(TextSize::CaptionLarge)
                 .text_color(fg)
                 .bg(bg)

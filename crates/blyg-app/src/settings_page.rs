@@ -4,6 +4,7 @@
 //! shrinks with the window (`min_w_0`), chip rows wrap, and prose wraps.
 
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use gpui_kit::base::input::{Escape, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -652,7 +653,7 @@ impl MainView {
             .debug_selector(|| "sz-value".into())
             .w(len(46.))
             .py(px(2.))
-            .rounded(px(4.))
+            .corner(self.theme.radii().small)
             .flex()
             .justify_center()
             .when(focused, |d| d.bg(p.bg).shadow(focus_ring(&p)))
@@ -915,7 +916,7 @@ impl MainView {
             .font_family(chrome)
             .ui_text(TextSize::Caption)
             .text_color(p.bar_ink)
-            .children((0..3).map(|_| div().size(px(6.)).rounded_full().bg(bar.muted.opacity(0.5))))
+            .children((0..3).map(|_| div().size(px(6.)).capsule().bg(bar.muted.opacity(0.5))))
             .child(
                 div()
                     .flex_1()
@@ -1079,16 +1080,11 @@ impl MainView {
             .child("Thread")
             .child("1,204")
             .child(div().flex_1())
-            .child(
-                div()
-                    .size(px(6.))
-                    .rounded_full()
-                    .bg(crate::theme_ext::readable(
-                        p.green,
-                        p.status,
-                        crate::theme_ext::MARK,
-                    )),
-            )
+            .child(div().size(px(6.)).capsule().bg(crate::theme_ext::readable(
+                p.green,
+                p.status,
+                crate::theme_ext::MARK,
+            )))
             .child(div().text_color(status.ink).child("synced"));
 
         let trying = self.preview.trying().map(|pick| match pick {
@@ -1133,7 +1129,7 @@ impl MainView {
                     .flex()
                     .flex_col()
                     .overflow_hidden()
-                    .rounded(px(t.corner(8.)))
+                    .corner(t.radii().row)
                     .border_1()
                     .border_color(p.edge())
                     .child(titlebar)

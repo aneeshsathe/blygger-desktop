@@ -13,6 +13,7 @@
 //! ([`pick_passage`]). The text logic is `blyg_render::stub_quote`.
 
 use crate::a11y::GrowHit as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 use blyg_render::stub_quote::{
     StubQuoteForm, add_whole_stub_quote, passage_count, quote_count, stub_hint, stub_quote_form,
@@ -354,7 +355,7 @@ impl MainView {
                         .debug_selector(|| "stub-only-button".into())
                         .px(px(10.))
                         .py(px(4.))
-                        .rounded(px(self.theme.chip_radius))
+                        .corner(self.theme.radii().chip)
                         .border_1()
                         .border_color(p.accent)
                         .text_color(p.accent_text())

@@ -11,7 +11,7 @@ use gpui_kit::{
     App, BoxShadow, Entity, Hsla, IntoElement, RenderOnce, Styled, Window, black, point, px, white,
 };
 
-use crate::theme::{Palette, Theme, contrast, mix};
+use crate::theme::{Corners, Palette, Radius, Theme, contrast, mix};
 use crate::type_scale::{TextSize, UiText as _};
 
 /// Body text.
@@ -363,6 +363,52 @@ impl RenderOnce for Field {
     }
 }
 
+/// --- radii --- Corners, drawn only from a [`Radius`] (`theme::Radii`, HIG
+/// plan 03:L-A). GPUI's `rounded*` methods are refused by clippy outside
+/// this impl (`clippy.toml`; `radii_tests.rs` scans for them too), so
+/// every corner comes from the theme and a nested one can be concentric.
+pub trait Round: Styled + Sized {
+    /// All four corners.
+    fn corner(self, r: Radius) -> Self;
+    /// The bottom two.
+    fn corner_b(self, r: Radius) -> Self;
+    /// Each of its own (an ornament's shape).
+    fn corners(self, c: Corners) -> Self;
+    /// A capsule: a pill, or a dot when the box is square.
+    fn capsule(self) -> Self {
+        self.corner(Radius::Capsule)
+    }
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the one place a Radius becomes GPUI's corner"
+)]
+impl<E: Styled> Round for E {
+    fn corner(self, r: Radius) -> Self {
+        match r {
+            Radius::Pt(v) => self.rounded(px(v)),
+            Radius::Capsule => self.rounded_full(),
+        }
+    }
+    fn corner_b(self, r: Radius) -> Self {
+        match r {
+            Radius::Pt(v) => self.rounded_b(px(v)),
+            Radius::Capsule => self.rounded_b_full(),
+        }
+    }
+    fn corners(self, c: Corners) -> Self {
+        let one = |r: Radius| match r {
+            Radius::Pt(v) => px(v),
+            Radius::Capsule => px(9999.),
+        };
+        self.rounded_tl(one(c.tl))
+            .rounded_tr(one(c.tr))
+            .rounded_br(one(c.br))
+            .rounded_bl(one(c.bl))
+    }
+}
+
 /// A single-line text field on the page, in the theme's colours
 /// ([`Palette::field`]). Every field is drawn through here: one that nothing
 /// styles draws its placeholder, caret and selection in gpui-base's own
@@ -405,7 +451,7 @@ pub fn sheet<E: Styled>(e: E, t: &Theme) -> E {
         }),
     )
     .border_t_0()
-    .rounded_b(px(t.sheet_radius))
+    .corner_b(t.radii().sheet)
 }
 
 /// --- ux 0.29 --- "↓ more below" over the foot of a sheet that scrolls
@@ -427,7 +473,7 @@ pub fn more_below(scroll: &gpui_kit::ScrollHandle, p: &Palette) -> Option<gpui_k
                 div()
                     .px(px(8.))
                     .py(px(2.))
-                    .rounded_full()
+                    .capsule()
                     .bg(p.bg)
                     .border_1()
                     .border_color(p.line)
@@ -455,7 +501,7 @@ pub fn card<E: Styled>(e: E, t: &Theme) -> E {
             inset: false,
         }),
     )
-    .rounded(px(t.sheet_radius))
+    .corner(t.radii().sheet)
 }
 
 /// A menu or popup over the page: raised ground, a visible edge, the
@@ -466,7 +512,7 @@ pub fn popover<E: Styled>(e: E, t: &Theme) -> E {
         .text_color(p.ink)
         .border_1()
         .border_color(p.edge())
-        .rounded(px(t.radius.min(10.)))
+        .corner(t.radii().popover)
         .shadow(vec![BoxShadow {
             color: p.drop().opacity(if p.dark { 0.7 } else { 0.45 }),
             offset: point(px(0.), px(8.)),
@@ -492,7 +538,7 @@ pub fn chip<E: Styled>(e: E, t: &Theme, on: bool) -> E {
 /// (`Palette::in_row`).
 pub fn chip_in<E: Styled>(e: E, t: &Theme, p: &Palette, on: bool) -> E {
     let edge = if on { p.accent } else { p.edge() };
-    let e = crate::ornament::border(e, t.chip_border, edge).rounded(px(t.chip_radius));
+    let e = crate::ornament::border(e, t.chip_border, edge).corner(t.radii().chip);
     if on { e.text_color(p.accent_text()) } else { e }
 }
 
@@ -504,7 +550,7 @@ pub fn kbd<E: Styled>(e: E, t: &Theme) -> E {
 /// [`kbd`] on a ground of its own, with the palette that reads there
 /// (`Palette::in_row`).
 pub fn kbd_in<E: Styled>(e: E, t: &Theme, p: &Palette) -> E {
-    e.rounded(px(t.chip_radius.min(5.)))
+    e.corner(t.radii().kbd)
         .border_1()
         .border_b_2()
         .border_color(p.edge())
@@ -514,9 +560,7 @@ pub fn kbd_in<E: Styled>(e: E, t: &Theme, p: &Palette) -> E {
 /// The box around a text field: the theme's radius and a visible edge.
 pub fn field_box<E: Styled>(e: E, t: &Theme) -> E {
     let p = &t.palette;
-    e.rounded(px(t.radius.min(8.)))
-        .border_1()
-        .border_color(p.edge())
+    e.corner(t.radii().field).border_1().border_color(p.edge())
 }
 
 #[cfg(test)]

@@ -20,6 +20,7 @@
 //! marked `// --- syndication ---`.
 
 use crate::a11y::GrowHit as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 use blyg_core::syndication::{self as synd, SyndicationEntry};
 use blyg_core::{ReadingItem, Status};
@@ -418,7 +419,7 @@ impl MainView {
                         .mb(px(8.))
                         .px(px(10.))
                         .py(px(6.))
-                        .rounded(px(self.theme.corner(7.)))
+                        .corner(self.theme.radii().control)
                         .ui_text(TextSize::Callout)
                         .bg(p.notice_bg)
                         .text_color(p.notice)
@@ -636,7 +637,7 @@ impl MainView {
                 .flex_none()
                 .px(px(8.))
                 .py(px(2.))
-                .rounded(px(5.))
+                .corner(self.theme.radii().button)
                 .ui_text(TextSize::Callout)
                 .when(ok, |d| {
                     d.cursor_pointer()

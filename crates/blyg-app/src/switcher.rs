@@ -28,6 +28,7 @@ use blyg_core::state::{AppState, BlygCard};
 
 use super::*;
 use crate::a11y::A11y as _;
+use crate::theme_ext::Round as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiScale, UiText as _};
 
@@ -448,7 +449,7 @@ impl MainView {
             .gap(px(6.))
             .px(px(8.))
             .py(px(2.))
-            .rounded(px(5.))
+            .corner(self.theme.radii().button)
             .cursor_pointer()
             .font_family(ui_font.clone())
             .font_weight(FontWeight::MEDIUM)
@@ -731,7 +732,7 @@ impl MainView {
                 .gap(px(10.))
                 .px(px(8.))
                 .py(px(6.))
-                .rounded(px(6.))
+                .corner(theme.radii().control)
                 .cursor_pointer()
                 .when(selected, |d| d.selected_on(&p, p.sel))
                 .when(!selected, |d| d.hover(|d| d.bg(p.hover())))
@@ -806,7 +807,7 @@ impl MainView {
                 .gap(px(6.))
                 .px(px(8.))
                 .py(px(5.))
-                .rounded(px(6.))
+                .corner(theme.radii().control)
                 .cursor_pointer()
                 .hover(|d| d.bg(p.hover()))
                 .child(kbd(k.into()))
@@ -860,7 +861,7 @@ fn avatar(url: Option<&str>, host: &str, size: f32, p: &crate::theme::Palette) -
     if let Some(path) = url.and_then(crate::images::cached) {
         return img(ImageSource::Resource(Resource::Path(path.into())))
             .size(px(size))
-            .rounded_full()
+            .capsule()
             .into_any_element();
     }
     if let Some(u) = url {
@@ -875,7 +876,7 @@ fn avatar(url: Option<&str>, host: &str, size: f32, p: &crate::theme::Palette) -
     div()
         .size(px(size))
         .flex_none()
-        .rounded_full()
+        .capsule()
         .bg(p.accent)
         .text_color(p.bg)
         .flex()

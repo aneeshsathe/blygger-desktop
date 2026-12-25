@@ -31,6 +31,7 @@ use crate::a11y::Scrolls as _;
 use crate::app::MainView;
 use crate::app::reading::Tip;
 use crate::scenes::Scene;
+use crate::theme_ext::Round as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _};
 
@@ -262,7 +263,7 @@ impl MainView {
                 .debug_selector(|| "slot-more".into())
                 .px(px(8.))
                 .py(px(3.))
-                .rounded(px(self.theme.chip_radius))
+                .corner(self.theme.radii().chip)
                 .map(|d| crate::ornament::border(d, self.theme.chip_border, p.line))
                 .cursor_pointer()
                 .font_family(self.chrome())
@@ -536,7 +537,7 @@ impl MainView {
                             .gap(px(10.))
                             .px(px(8.))
                             .py(px(6.))
-                            .rounded(px(self.theme.corner(6.)))
+                            .corner(self.theme.radii().control)
                             .cursor_pointer()
                             .text_color(r.ink)
                             .when(on, |d| d.selected_on(&p, p.sel))
@@ -693,7 +694,7 @@ impl MainView {
                         .max_h(px(340.))
                         .scrolls_y()
                         .p(px(8.))
-                        .rounded(px(self.theme.corner(8.)))
+                        .corner(self.theme.radii().row)
                         .border_1()
                         .border_color(p.line)
                         .font_family(mono())
@@ -711,7 +712,7 @@ impl MainView {
                                 .debug_selector(|| "slot-copy".into())
                                 .px(px(8.))
                                 .py(px(3.))
-                                .rounded(px(self.theme.chip_radius))
+                                .corner(self.theme.radii().chip)
                                 .map(|d| crate::ornament::border(d, self.theme.chip_border, p.line))
                                 .cursor_pointer()
                                 .ui_text(TextSize::Label)

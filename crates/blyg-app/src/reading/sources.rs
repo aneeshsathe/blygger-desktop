@@ -29,6 +29,7 @@ use crate::a11y::Scrolls as _;
 use crate::a11y::{A11y as _, PadHitTarget as _};
 use crate::app::MainView;
 use crate::theme::Rule; // --- themes --- dividers
+use crate::theme_ext::Round as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _, len};
 use crate::under_rows::RowsEnd;
@@ -210,7 +211,7 @@ impl Render for DragChip {
         div()
             .px(px(8.))
             .py(px(3.))
-            .rounded(px(6.))
+            .corner(crate::theme::Radius::DRAG_CHIP)
             .bg(crate::theme_ext::drag_chip_ground())
             .text_color(gpui_kit::white())
             .font_family("Inter")
@@ -1388,7 +1389,7 @@ impl MainView {
             .shortcut_of("ToggleSources")
             .debug_selector(|| "sources-toggle".into())
             .p(px(4.))
-            .rounded(px(self.theme.corner(5.)))
+            .corner(self.theme.radii().button)
             .cursor_pointer()
             .when(on, |d| d.bg(p.well()))
             .hover(|s| s.bg(p.well()))
@@ -1566,7 +1567,7 @@ impl MainView {
                 .flex()
                 .items_center()
                 .gap(px(6.))
-                .rounded(px(theme.radius.min(6.)))
+                .corner(theme.radii().control)
                 .cursor_pointer()
                 .when(selected, |d| d.selected_on(&p, sel_bg).text_color(ps.ink))
                 .when(selected && focused && shaped, |d| {
@@ -1644,13 +1645,7 @@ impl MainView {
                     .child(sources_vm::MENTIONS_LABEL),
             )
             .when(unread, |d| {
-                d.child(
-                    div()
-                        .flex_none()
-                        .size(len(6.))
-                        .rounded_full()
-                        .bg(on_row.accent),
-                )
+                d.child(div().flex_none().size(len(6.)).capsule().bg(on_row.accent))
             })
             .on_click(cx.listener(move |this, _, window, cx| {
                 window.focus(&this.reading.focus, cx);
@@ -1940,7 +1935,7 @@ impl MainView {
             .debug_selector(|| "src-avatar".into())
             .size(len(16.))
             .flex_none()
-            .rounded_full()
+            .capsule()
             .overflow_hidden();
         let cached = self
             .reading
@@ -2015,7 +2010,7 @@ impl MainView {
                 .debug_selector(move || format!("src-menu-{i}"))
                 .px(px(10.))
                 .py(px(4.))
-                .rounded(px(self.theme.corner(5.)))
+                .corner(self.theme.radii().button)
                 .flex()
                 .items_center()
                 .gap(px(6.))
@@ -2052,7 +2047,7 @@ impl MainView {
             .occlude()
             .min_w(px(170.))
             .p(px(4.))
-            .rounded(px(self.theme.radius))
+            .corner(self.theme.radii().row)
             .border_1()
             .border_color(p.line)
             .bg(p.bg)

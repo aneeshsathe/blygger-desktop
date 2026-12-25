@@ -27,6 +27,7 @@ use crate::ai::palette::{self, Action};
 use crate::ai::settings as ais;
 use crate::ai::{self, AiGenerate, AiShorten, Failure, Picked};
 use crate::theme::Rule;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len}; // --- themes --- dividers
 
 #[cfg(test)]
@@ -305,14 +306,11 @@ impl MainView {
                 // --- themes --- on the status bar's own ground.
                 .text_color(p.on_status_text(p.accent))
                 .child({
-                    let dot = div()
-                        .size(px(7.))
-                        .rounded_full()
-                        .bg(crate::theme_ext::readable(
-                            p.accent,
-                            p.status,
-                            crate::theme_ext::MARK,
-                        ));
+                    let dot = div().size(px(7.)).capsule().bg(crate::theme_ext::readable(
+                        p.accent,
+                        p.status,
+                        crate::theme_ext::MARK,
+                    ));
                     match crate::app::delight::motion("ai-pulse") {
                         // Under Reduce Motion the dot holds still; the
                         // words beside it say the job is running.
@@ -1870,10 +1868,20 @@ impl MainView {
                                 .flex()
                                 .gap(px(10.))
                                 .my(px(8.))
-                                .child(diff_col(p, body_font, "NOW", &mine))
-                                .child(diff_col(p, body_font, "SHORTENED (GENERATED)", &theirs)),
+                                .child(diff_col(p, self.theme.radii(), body_font, "NOW", &mine))
+                                .child(diff_col(
+                                    p,
+                                    self.theme.radii(),
+                                    body_font,
+                                    "SHORTENED (GENERATED)",
+                                    &theirs,
+                                )),
                         )
-                        .child(keys(p, &[("⏎", "accept"), ("esc", "keep mine")]))
+                        .child(keys(
+                            p,
+                            self.theme.radii(),
+                            &[("⏎", "accept"), ("esc", "keep mine")],
+                        ))
                         .into_any_element(),
                 )
             }
@@ -1897,7 +1905,7 @@ impl MainView {
                         .gap(px(8.))
                         .px(px(6.))
                         .py(px(3.))
-                        .rounded(px(4.))
+                        .corner(self.theme.radii().small)
                         .cursor_pointer()
                         .when(here, |d| d.bg(p.hover()))
                         .child(
@@ -1963,6 +1971,7 @@ impl MainView {
                         )
                         .child(keys_owned(
                             p,
+                            self.theme.radii(),
                             &[
                                 ("↑↓", "move".to_string()),
                                 ("space", "keep or skip".to_string()),
@@ -2091,7 +2100,7 @@ impl MainView {
                 .gap(px(10.))
                 .px(px(8.))
                 .py(px(5.))
-                .rounded(px(6.))
+                .corner(self.theme.radii().control)
                 .when(on, |d| d.selected_on(&p, p.pick()))
                 .when(!enabled, |d| d.opacity(0.45))
                 .when(enabled, |d| d.cursor_pointer())
@@ -2139,6 +2148,7 @@ impl MainView {
             .children(self.render_highlight_row(cx))
             .child(keys(
                 p,
+                self.theme.radii(),
                 if self.highlight_state().is_some() {
                     &[("↑↓", "choose"), ("⏎", "run"), ("H", "highlight"), ("esc", "close")]
                 } else {
@@ -2337,7 +2347,7 @@ impl MainView {
                                 div()
                                     .ui_text(TextSize::Small)
                                     .px(px(6.))
-                                    .rounded(px(self.theme.chip_radius))
+                                    .corner(self.theme.radii().chip)
                                     .border_1()
                                     .border_color(p.accent)
                                     .text_color(p.accent_text())
@@ -2358,7 +2368,7 @@ impl MainView {
                             div()
                                 .mt(px(4.))
                                 .p(px(8.))
-                                .rounded(px(6.))
+                                .corner(self.theme.radii().control)
                                 .border_1()
                                 .border_color(p.warn)
                                 .ui_text(TextSize::Label)
@@ -2426,7 +2436,7 @@ impl MainView {
                         .child(m),
                 )
             })
-            .child(keys(p, &[("⏎", "save a field"), ("esc", "close")]))
+            .child(keys(p, self.theme.radii(), &[("⏎", "save a field"), ("esc", "close")]))
             // Windows: a way out for the mouse, too.
             .when(cfg!(target_os = "windows"), |d| {
                 d.child(
@@ -2522,14 +2532,22 @@ fn chip_style(
         .child(label)
 }
 
-fn keys(p: crate::theme::Palette, items: &[(&'static str, &'static str)]) -> Div {
+fn keys(
+    p: crate::theme::Palette,
+    radii: crate::theme::Radii,
+    items: &[(&'static str, &'static str)],
+) -> Div {
     let owned: Vec<(&'static str, String)> =
         items.iter().map(|(k, l)| (*k, l.to_string())).collect();
-    keys_owned(p, &owned)
+    keys_owned(p, radii, &owned)
 }
 
 /// [`keys`], with words made as it's drawn ("apply 3 fixes").
-fn keys_owned(p: crate::theme::Palette, items: &[(&'static str, String)]) -> Div {
+fn keys_owned(
+    p: crate::theme::Palette,
+    radii: crate::theme::Radii,
+    items: &[(&'static str, String)],
+) -> Div {
     div()
         .mt(px(12.))
         .flex()
@@ -2545,7 +2563,7 @@ fn keys_owned(p: crate::theme::Palette, items: &[(&'static str, String)]) -> Div
                     div()
                         .px(px(6.))
                         .py(px(1.))
-                        .rounded(px(5.))
+                        .corner(radii.kbd)
                         .border_1()
                         .border_b_2()
                         .border_color(p.edge())
@@ -2558,6 +2576,7 @@ fn keys_owned(p: crate::theme::Palette, items: &[(&'static str, String)]) -> Div
 
 fn diff_col(
     p: crate::theme::Palette,
+    radii: crate::theme::Radii,
     body_font: &SharedString,
     label: &'static str,
     runs: &[(crate::vm::DiffOp, String)],
@@ -2598,7 +2617,7 @@ fn diff_col(
         .max_h(px(300.))
         .scrolls_y()
         .p(px(8.))
-        .rounded(px(7.))
+        .corner(radii.control)
         .border_1()
         .border_color(p.edge())
         .child(

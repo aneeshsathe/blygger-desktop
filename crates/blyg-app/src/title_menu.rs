@@ -21,6 +21,8 @@ use gpui_kit::*;
 use super::{BUTTON_H, Button, Fit, ICON, PAD_ICON, Screen, TOGGLES, icon_color, icon_svg};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
+use crate::theme::MENU_PAD;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -158,7 +160,7 @@ impl MainView {
 
     /// The mark of a view with something new in it.
     fn new_dot(ink: Hsla, selector: String) -> Div {
-        let dot = div().size(px(5.)).flex_none().rounded_full().bg(ink);
+        let dot = div().size(px(5.)).flex_none().capsule().bg(ink);
         dot.debug_selector(move || selector)
     }
 
@@ -277,7 +279,7 @@ impl MainView {
         let menu = open.then(|| {
             let menu = menu
                 .occlude()
-                .p(px(4.))
+                .p(px(MENU_PAD))
                 .map(|d| crate::theme_ext::popover(d, &self.theme))
                 .font_family(self.prefs.ui().family)
                 .ui_text(TextSize::CalloutLarge)
@@ -309,7 +311,7 @@ impl MainView {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(px(5.))
+                    .corner(self.theme.radii().bar_group)
                     .cursor_pointer()
                     .text_color(p.ink)
                     .when(open, |d| d.bg(hover))
@@ -346,8 +348,8 @@ impl MainView {
             .py(px(4.))
             // An address can be wider than the window, less the menu's
             // margin, padding and edge on both sides.
-            .max_w(self.nearby.window.width - px(2. * (8. + 4. + 1.)))
-            .rounded(px(self.theme.corner(5.)))
+            .max_w(self.nearby.window.width - px(2. * (8. + MENU_PAD + 1.)))
+            .corner(self.theme.radii().menu_row)
             .flex()
             .items_center()
             .gap(px(6.))
