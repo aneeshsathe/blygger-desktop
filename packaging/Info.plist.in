@@ -12,6 +12,8 @@
 	<string>@BINARY_NAME@</string>
 	<key>CFBundleIdentifier</key>
 	<string>@BUNDLE_ID@</string>
+	<!-- The flat icon. scripts/app-icon.sh adds CFBundleIconName (the layered
+	     icon in Assets.car) when actool compiled packaging/Burrow.icon. -->
 	<key>CFBundleIconFile</key>
 	<string>@APP_NAME@</string>
 	<key>CFBundleInfoDictionaryVersion</key>

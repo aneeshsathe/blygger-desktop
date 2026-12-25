@@ -12,6 +12,7 @@ mod common;
 mod agentic;
 mod agentic_driver; // --- agentic driver ---
 mod agentic_write; // --- agentic writer ---
+mod app_icon;
 mod auth;
 mod capability_gates;
 mod chain_scan;
