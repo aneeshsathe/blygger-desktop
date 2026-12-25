@@ -137,9 +137,9 @@ fn only_images_and_clips_can_be_attached() {
         why(&p),
         "walk.mp4 can't be attached: the file is not an MP4 or WebM video."
     );
-    // QuickTime isn't converted here.
+    // QuickTime is read whole first (`ut038_tests.rs`).
     let p = v(b.w_clip_plan("video/quicktime", "walk.mov", 1000.0, &mp4()));
-    assert!(why(&p).contains("Convert it to MP4 first"), "{p}");
+    assert_eq!(p["plan"], "whole", "{p}");
 }
 
 #[test]
@@ -195,5 +195,6 @@ fn the_post_menu_attaches_an_image_or_a_video() {
     b.open(&id);
     let m = v(b.w_post_menu());
     assert_eq!(m["items"][0]["act"], "image");
-    assert_eq!(m["items"][0]["label"], "🖼  Attach image or video…");
+    assert_eq!(m["items"][0]["label"], "Attach image or video…");
+    assert_eq!(m["items"][0]["icon"], "🖼");
 }

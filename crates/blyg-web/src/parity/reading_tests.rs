@@ -241,7 +241,7 @@ fn signals_list_your_thumbs_a_page_at_a_time() {
     let empty = v(b.sig_view("disliked"));
     assert_eq!(
         empty["empty"],
-        "Nothing marked less like this yet. Use the trend arrows on reading entries."
+        "Nothing marked less like this yet. Use Less like this (👎) on a post you’re reading."
     );
 }
 

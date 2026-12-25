@@ -1179,3 +1179,6 @@ mod web_backup_tests;
 
 #[cfg(test)]
 mod web_settings_tests;
+
+#[cfg(test)]
+mod ut038_tests;

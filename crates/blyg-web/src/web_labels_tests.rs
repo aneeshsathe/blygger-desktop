@@ -186,7 +186,7 @@ fn a_never_published_draft_is_discarded() {
         .iter()
         .map(|i| i["label"].as_str().unwrap())
         .collect();
-    assert!(labels.contains(&"✕  Discard draft…"), "{labels:?}");
+    assert!(labels.contains(&"Discard draft…"), "{labels:?}");
     // Its confirmation's button names the act, as the studio's does, so
     // it isn't the same "Discard" as Discard changes' sheet.
     assert_eq!(ask["ok"], "Discard draft");
