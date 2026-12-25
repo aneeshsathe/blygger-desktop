@@ -15,7 +15,7 @@ not behind a corner menu:
 | What | Desk (wider than 700px) | Phone |
 |---|---|---|
 | This post: shelve, preview, image, TK, versions, make draft, discard, withdraw, delete | the action row over the editor (each with its key) | 📚 Shelf · 👁 Preview · ⋯ Post in the editor's top bar; ⋯ Post and ✦ Write TK on the bar's last page |
-| A post you read: quote, reply, hopper, copy link, unread, fork, text size | the row over the post | the row under the post's top bar |
+| A post you read: quote, reply, hopper, copy [[id]], unread, fork, text size | the row over the post | the row under the post's top bar |
 | Sources, subscribe, subscriptions, mentions, hoppers, peek, history | the sources pane, named at its top | the row under the Read tab's search |
 | Your blyg's settings, mentions, hoppers, subscriptions, peek, history, shelf, theme (and the demo's offline switch and reset) | the ⚙ Blyg view (⌃3) | the Blyg tab |
 

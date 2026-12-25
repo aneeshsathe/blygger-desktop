@@ -666,7 +666,7 @@ The version pill in a post's header, `‹ vN ▾ ›`, steps through the current
 version and the **pinned** ones (unpinned past versions of other people's
 posts are never shown). On a pin you can **Quote this version**, **Fork this
 pin**, or **Diff vs now**. When an author edits a post you've read, it shows
-"edited", with the author's version notes since you read it.
+"edited", with the author's edit notes since you read it.
 
 ![Versions of someone else's post](screenshots/versions.png)
 
