@@ -87,6 +87,8 @@ mod post_ax; // HIG 01 R6: a post's words as accessibility nodes
 mod post_ax_tests;
 mod prefs;
 #[cfg(test)]
+mod radii_tests;
+#[cfg(test)]
 mod real_fonts_tests;
 #[cfg(test)]
 mod reduce_motion_tests;
