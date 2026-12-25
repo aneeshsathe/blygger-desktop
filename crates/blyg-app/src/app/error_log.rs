@@ -7,8 +7,8 @@
 //! - **What it keeps:** the errors Burrow already shows, and nothing new:
 //!   the sync's (a core error, a sync that stops, a failing blyg, a refused
 //!   sign-in; `note_sync_event`, called from `core_events.rs`) and every
-//!   toast that says something failed (`note_toast`, as the window draws
-//!   it). The config's problems are listed as they stand now, not kept.
+//!   toast that says something failed (`note_toast`, called where every
+//!   toast is shown: `show_toast_with` in `chrome.rs`). The config's problems are listed as they stand now, not kept.
 //! - **Where:** in memory, for as long as Burrow runs (the studio keeps its
 //!   own in the browser's storage). Nothing is sent anywhere: **Copy
 //!   diagnostics** puts it on the clipboard for a bug report.
@@ -71,9 +71,6 @@ pub(crate) struct Entry {
 #[derive(Default)]
 pub(crate) struct ErrorLog {
     entries: Vec<Entry>,
-    /// The toast last looked at (its window and number), so a toast drawn
-    /// many times is noted once.
-    last_toast: Option<(EntityId, usize)>,
 }
 
 impl Global for ErrorLog {}
@@ -114,14 +111,10 @@ impl ErrorLog {
         self.entries.truncate(ERROR_LOG_MAX);
     }
 
-    /// The toast in `window` numbered `id`: logged once, if it says
-    /// something failed and the sync didn't just log the same words (a core
-    /// error is shown as a toast).
-    fn note_toast(&mut self, window: EntityId, id: usize, message: &str, now_ms: i64) {
-        if self.last_toast == Some((window, id)) {
-            return;
-        }
-        self.last_toast = Some((window, id));
+    /// A toast as it is shown (its text, and its second line after " · "):
+    /// logged if it says something failed and the sync didn't just log the
+    /// same words (a core error is shown as a toast).
+    fn note_toast(&mut self, message: &str, now_ms: i64) {
         if !is_error_toast(message) {
             return;
         }
@@ -295,21 +288,22 @@ impl crate::app::sheet::SheetView for ErrorLogSheet {
 }
 
 impl MainView {
-    /// Hook (`menu_actions`): this file's action, and the toast in view.
+    /// Hook (`chrome.rs`'s `show_toast_with`, where every toast is shown):
+    /// the toast in the log, once, if it says something failed.
+    pub(crate) fn log_toast(text: &str, sub: Option<&str>, cx: &mut App) {
+        let shown = match sub {
+            Some(sub) => format!("{text} · {sub}"),
+            None => text.to_string(),
+        };
+        cx.default_global::<ErrorLog>().note_toast(&shown, now_ms());
+    }
+
+    /// Hook (`menu_actions`): this file's action.
     pub(super) fn error_log_actions(
         &self,
         d: Stateful<Div>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        if let Some(t) = &self.toast {
-            let shown = match &t.sub {
-                Some(sub) => format!("{} · {sub}", t.text),
-                None => t.text.to_string(),
-            };
-            let window = cx.entity_id();
-            cx.default_global::<ErrorLog>()
-                .note_toast(window, t.id, &shown, now_ms());
-        }
         d.on_action(
             cx.listener(|this, _: &ShowErrorLog, window, cx| this.toggle_error_log(window, cx)),
         )

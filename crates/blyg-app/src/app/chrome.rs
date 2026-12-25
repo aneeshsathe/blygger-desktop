@@ -86,6 +86,7 @@ impl MainView {
         let id = self.toast_seq;
         let ms = if sub.is_some() { 3200 } else { 2600 };
         let text = text.into();
+        Self::log_toast(&text, sub.as_deref(), cx); // --- error log ---
         let said = toast_said(&text, sub.as_deref(), sticky);
         self.toast = Some(Toast {
             id,
