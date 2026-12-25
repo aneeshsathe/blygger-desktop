@@ -34,6 +34,9 @@ pub(crate) mod error_log;
 #[cfg(test)]
 #[path = "error_log_tests.rs"]
 mod error_log_tests;
+#[cfg(test)]
+#[path = "backup_tests.rs"]
+mod backup_tests;
 
 impl MainView {
     /// The menu bar's actions, and (as the window draws) the state its

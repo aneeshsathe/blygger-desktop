@@ -1175,4 +1175,7 @@ mod web_labels_tests;
 mod web_clips_tests;
 
 #[cfg(test)]
+mod web_backup_tests;
+
+#[cfg(test)]
 mod web_settings_tests;
