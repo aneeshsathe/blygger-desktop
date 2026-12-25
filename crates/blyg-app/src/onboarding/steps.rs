@@ -2038,6 +2038,26 @@ pub const STEPS: &[Step] = &[
         settle: false,
         stay: true,
     },
+    // --- 0.39.0 --- Studio parity: the web studio's own colours, in Site….
+    Step {
+        id: "studio-theme",
+        since: "0.39.0",
+        title: ui_text("Your studio's own colours"),
+        caption: ui_text(
+            "Blyg › Site… › Appearance now sets your blyg's web studio too: “Studio theme” \
+             picks the colours the studio and its reader wear in a browser. “Same as public” \
+             wears your public pages' theme, whose heading now says “Public theme”. Burrow's \
+             own look stays in Settings.",
+        ),
+        keys: &[Key::SiteSheet],
+        key_label: ui_text("Blyg › Site…"),
+        region: Region::Whole,
+        button: None,
+        setup: Setup::Posts,
+        pause_ms: 1600,
+        settle: false,
+        stay: true,
+    },
     Step {
         id: "contacts-book",
         since: "0.19.0",
@@ -2328,26 +2348,6 @@ pub const STEPS: &[Step] = &[
         ),
         keys: &[Key::Palette],
         key_label: ui_text("⌃⌘P"),
-        region: Region::Whole,
-        button: None,
-        setup: Setup::Posts,
-        pause_ms: 1600,
-        settle: false,
-        stay: true,
-    },
-    // --- 0.39.0 --- Studio parity: the web studio's own colours, in Site….
-    Step {
-        id: "studio-theme",
-        since: "0.39.0",
-        title: ui_text("Your studio's own colours"),
-        caption: ui_text(
-            "Blyg › Site… › Appearance now sets your blyg's web studio too: “Studio theme” \
-             picks the colours the studio and its reader wear in a browser. “Same as public” \
-             wears your public pages' theme, whose heading now says “Public theme”. Burrow's \
-             own look stays in Settings.",
-        ),
-        keys: &[Key::SiteSheet],
-        key_label: ui_text("Blyg › Site…"),
         region: Region::Whole,
         button: None,
         setup: Setup::Posts,
