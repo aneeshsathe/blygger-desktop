@@ -469,8 +469,9 @@ pub fn action_chip(id: &'static str, cx: &ActionCtx) -> ActionChip {
              not a reply."
                 .into(),
         ),
+        // The studio's 'public permalink ↗' (authoring.tsx:2598).
         "Open on web" => on(
-            "Open on web",
+            "Open Public Permalink",
             "Opens this post's page in your browser.".into(),
         ),
         // --- notes ---
@@ -492,7 +493,7 @@ pub fn action_chip(id: &'static str, cx: &ActionCtx) -> ActionChip {
         ),
         // --- hoppers ---
         "Hopper" => on(
-            "Hopper ›",
+            "Add to Hopper…",
             "Puts this post in one of your hoppers, or takes it out (h). A public hopper \
              shows it on its page."
                 .into(),

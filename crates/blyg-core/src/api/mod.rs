@@ -1471,14 +1471,27 @@ impl Api {
     /// `{ok, changed}` (`changed` counts items); blyg subscriptions only
     /// (409 otherwise). True when anything changed.
     pub fn resync_subscription(&self, id: &str) -> Result<bool> {
-        let v = self.call(
-            "POST",
-            &format!("/api/subscriptions/{}/resync", enc(id)),
-            None,
-        )?;
+        let v = self.resync(id)?;
         let changed = v.get("changed");
         Ok(changed.and_then(Value::as_u64).is_some_and(|n| n > 0)
             || changed.and_then(Value::as_bool).unwrap_or(false))
+    }
+
+    /// [`Self::resync_subscription`], answering how many items changed
+    /// (`None` from a blyg that says only whether any did).
+    pub fn resync_subscription_changed(&self, id: &str) -> Result<Option<u32>> {
+        let v = self.resync(id)?;
+        Ok(v.get("changed")
+            .and_then(Value::as_u64)
+            .map(|n| u32::try_from(n).unwrap_or(u32::MAX)))
+    }
+
+    fn resync(&self, id: &str) -> Result<Value> {
+        self.call(
+            "POST",
+            &format!("/api/subscriptions/{}/resync", enc(id)),
+            None,
+        )
     }
 
     // ---------- signals / mentions ----------

@@ -674,10 +674,11 @@ pub trait Backend: Send + Sync {
             "checking feeds isn't supported here".into(),
         ))
     }
-    /// "Check now" for one subscription: a blyg's index is reconciled at
-    /// once (true when anything changed); a feed is polled with the rest.
-    /// A pull follows. Additive; the default refuses.
-    fn check_subscription(&self, sub_id: &SubId) -> Result<bool> {
+    /// "Resync" for one subscription: a blyg's index is reconciled at
+    /// once, answering how many posts changed when the blyg says (`None`:
+    /// it said only whether any did, or a feed, which is polled with the
+    /// rest). A pull follows. Additive; the default refuses.
+    fn check_subscription(&self, sub_id: &SubId) -> Result<Option<u32>> {
         let _ = sub_id;
         Err(CoreError::Other(
             "checking feeds isn't supported here".into(),

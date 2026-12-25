@@ -2027,7 +2027,7 @@ impl Backend for LiveBackend {
         Ok(n)
     }
 
-    fn check_subscription(&self, sub_id: &SubId) -> Result<bool> {
+    fn check_subscription(&self, sub_id: &SubId) -> Result<Option<u32>> {
         let kind = self
             .e()
             .store
@@ -2038,9 +2038,11 @@ impl Backend for LiveBackend {
         // Resync is for blyg subscriptions (409 on a feed): a feed is polled
         // with the rest.
         let changed = if kind == Some(SubscriptionKind::Rss) {
-            self.e().track(self.e().api.poll_subscriptions())? > 0
+            self.e().track(self.e().api.poll_subscriptions())?;
+            None
         } else {
-            self.e().track(self.e().api.resync_subscription(sub_id))?
+            self.e()
+                .track(self.e().api.resync_subscription_changed(sub_id))?
         };
         self.send(Msg::Pull);
         Ok(changed)
