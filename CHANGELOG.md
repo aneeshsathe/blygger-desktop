@@ -22,6 +22,140 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.37.0] - 2026-12-24
+
+The look (HIG Phase 4): a grouped toolbar with Publish as its one prominent
+action and no bar behind it, a glass-like material on floating chrome,
+corners that come from the theme and nest, a layered app icon, light themes
+that follow the system into a dark pair (two new night themes), a posts list
+you can drag wider, and chevrons. Nothing in this release was looked at on a
+screen (the screen was locked); see Not verified.
+
+### Added
+- **Themes follow the system's appearance: every light theme has a dark
+  pair.** With `theme = cutaway` alone, Burrow is Cutaway while macOS (or
+  Windows) is light and Fortress while it's dark; `theme-dark` still wins
+  when set. The pairs: Paper and Ink, Mac Light and Mac Dark, Cutaway and
+  Kumiko into Fortress, Shola into the new **Shola at night**, and Konkan,
+  Portolan, Aizome and Saltspace into the new **Konkan at night**. Your own
+  theme can name one with `pair = <theme>`; without it, it stays as it is.
+  In Settings, ☾ Dark's first choice now says which theme that is ("Its
+  pair: Fortress"). To keep a light theme in dark mode too, choose it under
+  ☾ Dark (HIG plan 03, M-F).
+- **Tour: the toolbar's new shape.** A step in the Publishing and
+  versions tour, and what's new for 0.37.0, points at the three groups and
+  the prominent Publish (⌘⏎).
+
+### Changed
+- **Toolbar: three groups, one prominent action, and no bar behind the
+  row.** The title bar is macOS 27's unified toolbar height, 52 pt, with
+  the traffic lights on its centre line (they sat at (12, 11) in a 34 pt
+  bar). The toolbar's items, now 28 pt, lie in three groups, each on a
+  ground of its own (a capsule in the round themes): the views (Write,
+  Preview, Full editor); what you do to a post (New, Make draft, Generate,
+  Discard, Delete or Withdraw, Quick capture); and Search, a new button
+  for the omnibar (⌘L), Versions and Publish. Publish is the one prominent
+  action: its ground is your accent colour, its label and symbol white or
+  black. The row itself has no fill, hairline or band any more: the title,
+  the blyg switcher and the view tabs lie on the window's own colour, and
+  the posts list (while it is scrolled) and the editor end the chrome above
+  them with a short fade of their own ground, one height in both, instead of
+  a line. `show-buttons = false` still gives the window with no toolbar
+  (HIG plan 03, L-B; `crates/blyg-app/src/toolbar.rs`,
+  `crates/blyg-app/src/app/scroll_edge.rs`).
+- **Toolbar: Publish is the last tool to fold.** In a narrow window the
+  tools the row has no room for go into » from the end, but Publish, the
+  one prominent action, stays in the row as long as any tool does.
+- **Windows: a lower toolbar row.** Under the system's caption the row is
+  44 pt, its groups with 4 pt above and below, instead of the Mac's 52 pt
+  unified-toolbar height.
+- **Floating chrome: a glass-like material.** The toolbar's groups, sheets
+  and floating cards, menus and popups (the hover card and the writing
+  popups too), toasts and the quick-capture panel lie on one material: their
+  old ground, a little see-through, with a 1 pt highlight along the top edge
+  and a soft shadow close under it. Nothing is blurred (GPUI can't blur
+  what's behind an element), so each is only as see-through as lets its
+  text read over black and over white, whatever is under it: at most 15%,
+  and none at all in a theme whose secondary text is already at the
+  contrast floor. Content never takes it: the posts list's rows, the
+  editor, the reader, the stream, quote boxes and the theme's ornaments
+  stay solid. Under Reduce Transparency (Transparency effects off on
+  Windows) the material is its colour made solid, the highlight kept;
+  under Increase Contrast it is solid with an edge at 3:1 from it and the
+  page; in a window behind another it is solid and flat, with no highlight
+  or shadow (HIG plan 03, L-C; `crates/blyg-app/src/theme_ext.rs`,
+  `docs/THEMES.md`).
+- **Corners: every corner comes from the theme, and a nested one is
+  concentric with what holds it.** A theme's `radius`, `sheet.radius`,
+  `toast.radius` and `chip.radius` now derive every corner Burrow draws
+  (`docs/THEMES.md`, "Corners"); about 240 hard-coded ones are gone. Square
+  themes stay square throughout: portolan's buttons, badges, menus and
+  boxes lose the 4–6 pt corners they kept before, and fortress's,
+  saltspace's, kumiko's and aizome's shrink to their theme's own. In the
+  round themes, title-bar buttons become capsules, as macOS 26 and 27 draw
+  toolbar items; a title-bar menu's rows, the command palette's field and
+  rows, and the capture panel's chips and buttons are their container's
+  corner less the inset between them (the palette's rows go nearly square
+  in the plain look, 2 pt). Tooltips take 6 pt (was 5), and boxes that were
+  3 pt take 4 (HIG plan 03, L-A).
+- **App icon: a layered Icon Composer icon.** `packaging/Burrow.icon` holds
+  the mark as full-bleed, unmasked layers (the paper, the "b", the accent dot)
+  with dark and tinted looks, so macOS 26 and later draw it with their own
+  shape, highlights and appearances instead of in a grey squircle.
+  `scripts/bundle.sh` compiles it with `actool` (Xcode 26 or later) into
+  `Assets.car` plus an `.icns`, through `scripts/app-icon.sh`; without that
+  Xcode it ships the flat `packaging/Burrow.icns` as before and says so. The
+  artwork is still the placeholder mark, re-layered; `scripts/make-icon.sh`
+  now draws the flat tile (`packaging/icon.svg`) from the layers. HIG plan
+  03:L-D.
+- **Posts: the list is as wide as you drag it.** The line between the posts
+  list and the editor drags, between a minimum that grows with the text
+  size and a share of the window that leaves the editor (or the preview)
+  its own; a double-click puts the usual width back, and the width is kept
+  across launches (`state.json`'s `list_width`). Screen readers see it as
+  the "Resize the posts list" splitter, with its width; once focused, ← and
+  → move it (`crates/blyg-app/src/app/list_width.rs`, HIG 03:L-F).
+- **Icons: disclosures draw a chevron, and New is Compose.** The sources
+  pane's folders, the blyg switcher, the View menu button, Stale Refs' runs
+  and the checkpoint sheet's Details draw Lucide's chevron instead of a
+  text triangle (▸ ▾ ▿), and a scan keeps text triangles out of
+  disclosures. The toolbar's New post button draws the HIG's Compose
+  metaphor (a pencil over a square) instead of a plus (HIG 03:L-E).
+- **Themes: the title-bar band is retired.** Cutaway's meadow, Kumiko's
+  lattice, Aizome's indigo, Saltspace's horizon and the other bands behind
+  the title bar are gone with the bar's ground; the groups take the theme's
+  `color-bar`. A theme file that still sets `titlebar.band` loads without a
+  word, the line ignored (`docs/THEMES.md`).
+
+### Not verified
+- **The posts list's divider and the chevrons, on screen.** Checked by
+  tests in a headless window only: not looked at on a screen, with
+  VoiceOver or Narrator, or on Windows.
+- **The floating material, Publish folding last and Windows' 44 pt row,
+  on screen.** Checked by tests only (rule 7's composites over black and
+  white for every built-in theme, Reduce Transparency, Increase Contrast,
+  inactive windows, a scan keeping the material out of content, the
+  title-row and fold tests): nobody has looked at the material over the
+  posts list, the editor or the desktop, under either setting, with
+  VoiceOver or Narrator, or on Windows.
+- **The grouped toolbar, the prominent Publish and the scroll edges, on
+  screen.** Checked by tests in a headless window and by the contrast,
+  hit-target, text-scale, concentric and tour oracles only: nobody has
+  looked at them on a screen, under Increase Contrast or Reduce
+  Transparency, with VoiceOver or Narrator, or on Windows, where the row
+  lies under the system's caption.
+- **The night themes, the pairs and the app icon, on screen.** Shola at
+  night and Konkan at night pass the contrast, material, Increase Contrast
+  and inactive-window laws for every built-in, and the icon compiles with
+  `actool` in a bundle; nobody has looked at either night theme, a switch
+  of the system's appearance, or the icon in the Dock or Finder.
+
+### Development
+- **Checks: no built-in theme sets a retired key.** The toolbar retired
+  `titlebar.band`, but seven built-ins still set it and were read past
+  quietly; they no longer do, and a test fails on a built-in that sets
+  any key in `RETIRED_THEME_KEYS`. User themes that set it still load.
+
 ## [0.36.1] - 2026-12-24
 
 Verification tooling after 0.36.0: a blocking check on the release-profile test build, Settings'
