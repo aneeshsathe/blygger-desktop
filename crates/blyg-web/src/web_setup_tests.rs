@@ -75,7 +75,7 @@ fn live(s: &Value) -> Burrow {
 
 /// Open the walk; its first draft.
 fn open(b: &mut Burrow, only_new: bool) -> (Value, Value) {
-    let view = v(b.w_setup_open(only_new));
+    let view = v(b.w_setup_open(only_new, ""));
     assert!(view.get("error").is_none(), "{view}");
     let draft = view["draft"].clone();
     (view, draft)

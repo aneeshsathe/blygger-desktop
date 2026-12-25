@@ -1197,3 +1197,6 @@ mod web_theme_tests;
 // --- background judging --- judging other blygs' changes (studio 0.83).
 #[cfg(test)]
 mod web_judging_tests;
+
+#[cfg(test)]
+mod ut039_tests;
