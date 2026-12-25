@@ -181,6 +181,31 @@ fn failed_toasts_are_logged_and_copied(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("error-log-empty").is_some());
 }
 
+/// A failed toast is logged where it is shown (`show_toast_with`), not
+/// when the window draws it: one replaced by the next before a frame is
+/// drawn is still logged, and the next as well, each once.
+#[gpui_kit::test]
+fn a_toast_is_logged_when_shown_not_when_drawn(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup(cx);
+    settle(cx);
+    view.update(cx, |v, cx| {
+        v.show_toast("Couldn't move it", None, cx);
+        v.show_toast("Couldn't save: HTTP 500", None, cx);
+        v.show_toast("Copied [[id]]", None, cx);
+    });
+    // Before any frame: both failures are already in the log.
+    assert_eq!(
+        messages(cx),
+        [
+            (Source::Toast, "Couldn't save: HTTP 500".to_string()),
+            (Source::Toast, "Couldn't move it".to_string()),
+        ]
+    );
+    settle(cx);
+    settle(cx); // drawn, and drawn again: nothing more
+    assert_eq!(messages(cx).len(), 2, "{:?}", messages(cx));
+}
+
 /// The sync's errors are logged once each: a core error (not again as the
 /// toast that shows it), a sync that stops, a refused sign-in.
 #[gpui_kit::test]
