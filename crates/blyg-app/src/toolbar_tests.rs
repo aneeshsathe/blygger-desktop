@@ -83,14 +83,17 @@ fn publish_on_an_over_limit_fragment_says_thread() {
 #[test]
 fn make_draft_only_for_scratch_notes() {
     let draft = item("01J9QK3");
+    // What the post is, then what the button is for (0.37's user test read
+    // "Make draft is for scratch notes. Already a draft" as two halves).
     let r = reason("MakeDraft", &facts(Some(&draft))).unwrap();
-    assert!(
-        r.starts_with(NOT_SCRATCH) && r.ends_with("Already a draft"),
-        "{r}"
-    );
+    assert_eq!(r, "Already a draft: Make draft turns a scratch note into one");
+    assert!(r.ends_with(NOT_SCRATCH), "{r}");
     let public = item("01J9PX1");
     let r = reason("MakeDraft", &facts(Some(&public))).unwrap();
-    assert!(r.ends_with("Already on your blyg"), "{r}");
+    assert_eq!(
+        r,
+        "Already on your blyg: Make draft turns a scratch note into one"
+    );
     let mut scratch = item("01J9QK3");
     scratch.status = Status::Scratch;
     assert_eq!(reason("MakeDraft", &facts(Some(&scratch))), None);
@@ -211,6 +214,10 @@ fn screens_sheets_views_and_capture() {
         ..facts(Some(&draft))
     };
     assert_eq!(reason("Publish", &sheet).as_deref(), Some(CLOSE_SHEET));
+    // Search, under a sheet, says so instead of doing nothing (0.37's user
+    // test pressed it under the publish sheet: silence).
+    assert_eq!(reason("FocusSearch", &sheet).as_deref(), Some(CLOSE_SHEET));
+    assert_eq!(reason("FocusSearch", &facts(Some(&draft))), None);
     let f = Facts {
         view: ViewMode::Focus,
         ..facts(Some(&draft))
@@ -282,23 +289,52 @@ fn buttons_come_from_the_keymap_with_keys_in_tooltips() {
 
 #[test]
 fn the_row_fits_or_drops_labels() {
-    // Labels and title; labels only; icons with the title; icons only.
+    // Labels and title; icons with the title before labels without it;
+    // labels only when the icons can't keep the title either; icons only.
     assert_eq!(
         fit(1600., 678., 318., 300., 170.),
         Fit::Labels { title: true }
     );
     assert_eq!(
         fit(1100., 678., 318., 300., 170.),
-        Fit::Labels { title: false }
+        Fit::Icons { title: true }
     );
     assert_eq!(
         fit(900., 678., 318., 300., 170.),
         Fit::Icons { title: true }
     );
     assert_eq!(
+        fit(1000., 600., 500., 300., 170.),
+        Fit::Labels { title: false }
+    );
+    assert_eq!(
         fit(640., 678., 318., 300., 170.),
         Fit::Icons { title: false }
     );
+}
+
+/// The title (and the blyg switcher, drawn with it) never goes as the
+/// window widens: 0.37's user test widened a window from 1280 to 1440 and
+/// lost it, the row having chosen labels without the title over icons
+/// with it.
+#[test]
+fn widening_the_window_never_hides_the_title() {
+    for (labels, icons, switcher, title) in [
+        (678., 318., 300., 170.),
+        (900., 420., 320., 240.),
+        (1100., 500., 280., 300.),
+    ] {
+        let mut shown = false;
+        for w in (500..3200).step_by(10) {
+            let now = fit(w as f32, labels, icons, switcher, title).title();
+            assert!(
+                now || !shown,
+                "the title went at {w} wide ({labels}, {icons}, {switcher}, {title})"
+            );
+            shown = now;
+        }
+        assert!(shown, "the title never showed");
+    }
 }
 
 /// The one prominent action is the last tool to fold into "»" (HIG 03:L-B,
@@ -490,7 +526,7 @@ fn disabled_reasons_in_the_window(cx: &mut TestAppContext) {
         button(&view, "MakeDraft", cx)
             .reason
             .unwrap()
-            .starts_with(NOT_SCRATCH)
+            .ends_with(NOT_SCRATCH)
     );
 }
 

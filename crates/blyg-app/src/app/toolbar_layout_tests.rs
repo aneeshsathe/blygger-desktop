@@ -369,3 +369,89 @@ fn the_posts_lists_edge_shows_only_while_it_is_scrolled(cx: &mut TestAppContext)
     lay_out(&view, 1300., 320., 100., cx);
     assert!(cx.debug_bounds("scroll-edge-posts").is_none());
 }
+
+// ------------------------------------------------------------ 0.37's user test
+
+/// The title and the blyg switcher show at the widths people use, and never
+/// go as the window widens (they went at 1440 to 1920 with a draft open:
+/// the row chose labels without the title over icons with it).
+#[gpui_kit::test]
+fn the_title_shows_at_common_widths_and_never_goes_wider(cx: &mut TestAppContext) {
+    let (view, cx) = setup(cx, CONNECTED);
+    view.update_in(cx, |v, window, cx| {
+        v.open(&LocalId(DRAFT.into()), window, cx)
+    });
+    let mut was = false;
+    for w in [1100., 1280., 1440., 1600., 1920., 2560.] {
+        lay_out(&view, w, 800., 100., cx);
+        let shown = view.update_in(cx, |v, window, cx| {
+            let fit = v.toolbar_fit(window, cx);
+            v.title_shown(fit.as_ref(), window, cx)
+        });
+        assert!(shown || !was, "the title went when the window widened to {w}");
+        if w >= 1440. {
+            assert!(shown, "no title at {w} wide");
+        }
+        was = shown;
+    }
+}
+
+/// What a screen reader is told about the toolbar (the tree names
+/// elements in debug builds only).
+#[cfg(debug_assertions)]
+mod spoken {
+    use blyg_core::LocalId;
+    use gpui_kit::TestAppContext;
+    use gpui_kit::accesskit::Action;
+
+    use crate::a11y_support_tests::{ax, ax_main_window, ax_run, ax_send, ax_tree};
+    use crate::app::reading::View as Screen;
+
+    /// The three groups are named groups, so VoiceOver says which one a
+    /// button is in (they were bare grounds, invisible to it).
+    #[gpui_kit::test]
+    fn the_toolbars_groups_are_named(cx: &mut TestAppContext) {
+        let (view, cx) = ax_main_window(cx);
+        view.update_in(cx, |v, window, cx| {
+            v.open(&LocalId("01J9QK3".into()), window, cx)
+        });
+        crate::test_wait::settle(cx);
+        let t = ax_tree(cx);
+        for (id, name) in [
+            ("toolbar.views", "Views"),
+            ("toolbar.post", "Post"),
+            ("toolbar.search-publish", "Search and Publish"),
+        ] {
+            let g = ax(&t, id);
+            assert_eq!(g["role"], "Group", "{id}: {g}");
+            assert_eq!(g["label"], name, "{id}: {g}");
+        }
+    }
+
+    /// Quick capture's button is named as its tooltip and the menu name
+    /// it, and Search says where it searches: Reading's own list there,
+    /// which it searches, rather than jumping to Posts without a word.
+    #[gpui_kit::test]
+    fn search_and_capture_say_what_they_do(cx: &mut TestAppContext) {
+        let (view, cx) = ax_main_window(cx);
+        let t = ax_tree(cx);
+        assert_eq!(ax(&t, "toolbar.ShowCapture")["label"], "Quick capture");
+        assert_eq!(ax(&t, "toolbar.FocusSearch")["label"], "Search posts");
+        ax_run(cx, "ShowReading");
+        let t = ax_tree(cx);
+        assert_eq!(ax(&t, "toolbar.FocusSearch")["label"], "Search reading");
+        ax_send(cx, "toolbar.FocusSearch", Action::Click);
+        crate::test_wait::settle(cx);
+        assert_eq!(
+            view.read_with(cx, |v, _| v.reading.view),
+            Screen::Reading,
+            "Search on Reading stays on Reading"
+        );
+        let t = ax_tree(cx);
+        let focus = t["gpui_focus"].as_str().expect("something has the keys");
+        assert_eq!(
+            t["nodes"][focus]["aria"]["label"], "Search reading",
+            "Reading's search field has the keys"
+        );
+    }
+}

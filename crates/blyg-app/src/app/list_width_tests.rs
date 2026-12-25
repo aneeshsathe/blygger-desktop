@@ -95,12 +95,11 @@ mod ui {
     #[cfg(debug_assertions)]
     use gpui_kit::accesskit::Action;
     use gpui_kit::{
-        Bounds, Entity, Modifiers, MouseButton, Pixels, TestAppContext, VisualTestContext, point,
-        px, size,
+        Bounds, Entity, Focusable as _, Modifiers, MouseButton, Pixels, TestAppContext,
+        VisualTestContext, point, px, size,
     };
 
     use super::super::list_width::MIN_PT;
-    #[cfg(debug_assertions)]
     use super::super::list_width::STEP_PT;
     #[cfg(debug_assertions)]
     use crate::a11y_support_tests::{ax, ax_send, ax_tree};
@@ -109,6 +108,8 @@ mod ui {
     use crate::type_scale::UiScale;
 
     const DIVIDER: &str = "list-divider";
+    /// A step at 100% text.
+    const STEP: f32 = STEP_PT;
     #[cfg(debug_assertions)]
     const AX_ID: &str = "posts.list-divider";
 
@@ -286,6 +287,110 @@ mod ui {
             (list_w(cx) - (start + STEP_PT)).abs() < 1.5,
             "{}",
             list_w(cx)
+        );
+    }
+
+    /// Run a keymap action by its name, as the menu does.
+    fn run(cx: &mut VisualTestContext, action: &str) {
+        let make = crate::keymap::table()
+            .into_iter()
+            .find(|k| k.action == action)
+            .and_then(|k| k.new_action)
+            .unwrap_or_else(|| panic!("no action {action}"));
+        cx.update(|window, cx| window.dispatch_action(make(), cx));
+        settle(cx);
+    }
+
+    /// View › Wider List and Narrower List move the divider a step, so a
+    /// keyboard can size the list without a screen reader (0.37's user
+    /// test: only a screen reader could focus the divider). Neither has a
+    /// key: the menu and the palette reach them.
+    #[gpui_kit::test]
+    fn the_view_menu_widens_and_narrows_the_list(cx: &mut TestAppContext) {
+        let (_view, cx) = open(cx);
+        for (action, menu) in [
+            ("WiderList", "View › Wider List"),
+            ("NarrowerList", "View › Narrower List"),
+        ] {
+            let rows: Vec<_> = crate::keymap::mac_table()
+                .into_iter()
+                .filter(|k| k.action == action)
+                .collect();
+            assert!(
+                rows.iter().any(|k| k.menu == Some(menu)),
+                "{action} is {menu}: {:?}",
+                rows.iter().map(|k| k.menu).collect::<Vec<_>>()
+            );
+            assert!(rows.iter().all(|k| k.key.is_empty()), "{action} has no key");
+        }
+        let start = list_w(cx);
+        run(cx, "WiderList");
+        run(cx, "WiderList");
+        assert!(
+            (list_w(cx) - (start + 2. * STEP)).abs() < 1.5,
+            "{} from {start}",
+            list_w(cx)
+        );
+        run(cx, "NarrowerList");
+        assert!(
+            (list_w(cx) - (start + STEP)).abs() < 1.5,
+            "{} from {start}",
+            list_w(cx)
+        );
+    }
+
+    /// Esc on the focused divider gives the keys back to where they were
+    /// (0.37's user test: it kept them, and Tab then went on from it).
+    #[gpui_kit::test]
+    fn esc_on_the_divider_gives_the_keys_back(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        view.update_in(cx, |v, window, cx| {
+            let h = v.editor.read(cx).focus_handle(cx);
+            window.focus(&h, cx);
+        });
+        settle(cx);
+        // A screen reader moves to the divider.
+        view.update_in(cx, |v, window, cx| {
+            let h = v.side.list_focus.clone().expect("a focus handle");
+            window.focus(&h, cx);
+        });
+        settle(cx);
+        cx.simulate_keystrokes("escape");
+        settle(cx);
+        let (editor, divider) = view.update_in(cx, |v, window, cx| {
+            (
+                v.editor.read(cx).focus_handle(cx).is_focused(window),
+                v.side
+                    .list_focus
+                    .as_ref()
+                    .is_some_and(|h| h.is_focused(window)),
+            )
+        });
+        assert!(!divider, "esc left the keys on the divider");
+        assert!(editor, "esc gives the keys back to the editor");
+    }
+
+    /// A screen reader hears the width as words ("593 points") and hears
+    /// its press put the usual width back (0.37's user test: the press
+    /// reset it without a word).
+    #[cfg(debug_assertions)]
+    #[gpui_kit::test]
+    fn the_divider_says_its_width_and_its_reset(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        let heard = cx.update(|_, cx| crate::a11y::announce_tests::Recorder::install(cx));
+        ax_send(cx, AX_ID, Action::Increment);
+        settle(cx);
+        let t = ax_tree(cx);
+        let node = ax(&t, AX_ID);
+        let w = node["numeric_value"].as_f64().expect("a value");
+        assert_eq!(node["value"], format!("{} points", w.round()), "{node}");
+        ax_send(cx, AX_ID, Action::Click);
+        settle(cx);
+        assert_eq!(view.read_with(cx, |v, _| v.side.list_w), None);
+        assert!(
+            heard.texts().iter().any(|t| t == "Width reset"),
+            "{:?}",
+            heard.texts()
         );
     }
 }

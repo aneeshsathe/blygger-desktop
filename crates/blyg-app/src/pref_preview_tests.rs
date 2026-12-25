@@ -876,10 +876,19 @@ fn the_theme_rows_say_where_a_light_theme_goes_in_dark_mode() {
         theme: "cutaway".into(),
         ..Prefs::default()
     };
-    assert_eq!(follow_label(&p, themes), "Its pair: Fortress");
+    // The chip names whose pair it is, and the note how to keep the theme
+    // (0.37's user test: "Its pair" named nobody, and nothing said how).
+    assert_eq!(follow_label(&p, themes), "Cutaway's pair: Fortress");
     let note = slot_note(false, false, &p, themes);
     assert!(note.contains("Fortress, its pair"), "{note}");
     assert!(!note.contains("stays in dark mode"), "{note}");
+    assert!(
+        note.ends_with("To keep Cutaway at night, choose it under ☾ Dark."),
+        "{note}"
+    );
+    p.theme = "light".into();
+    assert_eq!(follow_label(&p, themes), "Paper's pair: Ink");
+    p.theme = "cutaway".into();
     // An explicit dark theme is named as before.
     p.theme_dark = Some("portolan".into());
     let note = slot_note(false, true, &p, themes);
@@ -887,9 +896,14 @@ fn the_theme_rows_say_where_a_light_theme_goes_in_dark_mode() {
     // A theme with no pair (System; a user's) stays, as the note says.
     p.theme = "system".into();
     p.theme_dark = None;
-    assert_eq!(follow_label(&p, themes), "Same as light");
+    // System is Paper and Ink: its dark chip says what dark mode shows
+    // (it said "Same as light" while dark mode showed Ink).
+    assert_eq!(follow_label(&p, themes), "System: Ink");
     let note = slot_note(false, false, &p, themes);
     assert!(note.contains("System switches to Ink"), "{note}");
+    // A theme with no pair is the same in both.
+    p.theme = "fortress".into();
+    assert_eq!(follow_label(&p, themes), "Same as light");
 }
 
 /// The dark slot is the one in use in dark mode when the light theme has

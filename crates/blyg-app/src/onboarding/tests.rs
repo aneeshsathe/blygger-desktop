@@ -793,6 +793,14 @@ fn the_tours_rings_follow_the_bars_at_larger_text(cx: &mut TestAppContext) {
             ("search", Region::Counter, "status", false),
             ("opml", Region::ScreenHeader, "screen-header", true),
             ("browser", Region::BrowserChrome, "chrome-bar", false),
+            // --- 0.37.0 --- the toolbar step rings the toolbar (it rang the
+            // editor), whatever region the step names.
+            (
+                "toolbar-groups",
+                STEPS[steps::index("toolbar-groups").unwrap()].region,
+                "toolbar",
+                true,
+            ),
         ] {
             enter(&mut e, step);
             settle(&mut e);
@@ -910,6 +918,8 @@ fn do_step(e: &mut Env, id: &str) {
             e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-z"));
         }
         "settings-window" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-,")),
+        // --- 0.37.0 --- the theme pairs: Settings, where ☾ Dark names them.
+        "theme-pairs" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-,")),
         "quote-tray" => e.cx.simulate_keystrokes("q"),
         "split-view" => {
             e.cx.simulate_keystrokes(&crate::keymap::keys("alt-cmd-enter"))
@@ -3117,4 +3127,67 @@ fn spelled_on(text: &str, p: crate::platform_text::Platform) -> String {
         crate::platform_text::Platform::Mac => text.to_string(),
         crate::platform_text::Platform::Windows => crate::keymap::windows_hint(text),
     }
+}
+
+/// --- 0.37.0 --- With `show-buttons = false` there is no toolbar, so the
+/// step about its groups isn't in the run (0.37's user test: it described
+/// a toolbar the window didn't have, and rang the editor).
+#[gpui_kit::test]
+fn the_toolbar_step_is_skipped_without_buttons(cx: &mut TestAppContext) {
+    let toolbar = steps::index("toolbar-groups").unwrap();
+    let publishing = TOURS
+        .iter()
+        .position(|t| t.id == "publishing")
+        .expect("the publishing tour");
+    let config = format!("{CONNECTED}show-buttons = false\n");
+    let mut e = setup_full(
+        cx,
+        &config,
+        Some(env!("CARGO_PKG_VERSION")),
+        Mode::Fake,
+        false,
+    );
+    show_tutorial(&mut e, Samples::Without);
+    for pick in [Pick::Feature(publishing), Pick::News] {
+        e.view.update_in(e.cx, |v, window, cx| {
+            if pick == Pick::News
+                && let Some(t) = v.onboarding.tutorial.as_mut()
+            {
+                t.news = super::whats_new::RELEASES[..1].iter().collect();
+            }
+            v.tutorial_begin(pick, window, cx)
+        });
+        settle(&mut e);
+        let run = e.view.read_with(e.cx, |v, _| {
+            v.onboarding.tutorial.as_ref().map(|t| t.run.clone())
+        });
+        let run = run.expect("a tour runs");
+        assert!(
+            !run.contains(&toolbar),
+            "{pick:?}: {:?}",
+            run.iter().map(|&i| STEPS[i].id).collect::<Vec<_>>()
+        );
+        assert!(run.len() > 1, "{pick:?} has more than its end card");
+    }
+}
+
+/// --- 0.37.0 --- The toolbar step names its groups as they are (New
+/// doesn't act on the open post), says "prominent" rather than a colour a
+/// screen reader can't see, and leaves "click Publish" to the card's own
+/// line; and the release has a step saying a light theme follows the
+/// system into its pair, and how to keep it.
+#[test]
+fn the_0_37_steps_say_what_the_window_has() {
+    let step = &STEPS[steps::index("toolbar-groups").unwrap()];
+    let caption = step.caption.get();
+    assert!(caption.contains("prominent"), "{caption}");
+    for bad in ["accent colour", "click it", "open post, such as New"] {
+        assert!(!caption.contains(bad), "{bad}: {caption}");
+    }
+    let pairs = STEPS
+        .iter()
+        .find(|s| s.since == "0.37.0" && s.caption.get().contains("pair"))
+        .expect("a 0.37.0 step about the theme pairs");
+    let c = pairs.caption.get();
+    assert!(c.contains("☾ Dark"), "says where to keep a theme: {c}");
 }
