@@ -9,7 +9,9 @@
 //!   reads as that post's title, as the studio resolves only its own.
 //! - **Copy [[id]]** (`reading.tsx:674`): the `[[id | label]]` that links to
 //!   the post in front, the label the text such a link shows anyway
-//!   (`linkLabel`), for your published post or a post you're reading. A
+//!   (`linkLabel`, from the published words: unpublished changes aren't
+//!   what the link shows), for your published post or a post you're
+//!   reading. Copy + Link on a post you're reading says it is for yours. A
 //!   plain feed's entry has no id (the studio's l0), and a withdrawn post
 //!   links only while its pin is held, as the studio's `canLink` says.
 //!   Burrow's own rule on top: your private post isn't offered, since a
@@ -22,6 +24,9 @@ gpui_kit::actions!(blygger, [CopyTextAndLink, CopyIdLink]);
 
 /// Why there is nothing to copy.
 const NOT_PUBLISHED: &str = "Open a published post first";
+
+/// Why Copy + Link copies nothing from someone else's post.
+const ONLY_YOURS: &str = "Copy + Link is for your own published posts";
 
 /// Where Copy + Link's words come from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,13 +48,23 @@ pub(crate) fn words_of(item: &Item) -> Words {
 }
 
 /// `[[id | label]]` for your post, when it can be linked: published and
-/// public.
+/// public. The label is the published text's (`own_link_markup_of`): one
+/// with unpublished changes is labelled by [`copy_id_link`] once its
+/// published words have been read.
+///
+/// [`copy_id_link`]: MainView::copy_id_link
 pub(crate) fn own_link_markup(item: &Item) -> Option<String> {
+    own_link_markup_of(item, &item.content_md)
+}
+
+/// [`own_link_markup`] labelled from `published_md`, the words the link
+/// will show.
+pub(crate) fn own_link_markup_of(item: &Item, published_md: &str) -> Option<String> {
     if item.status != blyg_core::Status::Public {
         return None;
     }
     let sid = item.server_id.as_ref()?;
-    let label = blyg_core::pick::link_label_md(&item.content_md, item.kind);
+    let label = blyg_core::pick::link_label_md(published_md, item.kind);
     Some(blyg_core::grammar::link_source(&sid.0, Some(&label)))
 }
 
@@ -141,7 +156,13 @@ impl MainView {
                 Some((i, url))
             })
         else {
-            return self.show_toast("Nothing to copy", Some(NOT_PUBLISHED.into()), cx);
+            // Someone else's post in front: the command is for yours.
+            let why = if self.reading_row_in_front().is_some() {
+                ONLY_YOURS
+            } else {
+                NOT_PUBLISHED
+            };
+            return self.show_toast("Nothing to copy", Some(why.into()), cx);
         };
         let own = self.backend.items();
         match words_of(&item) {
@@ -173,18 +194,49 @@ impl MainView {
         self.show_toast("Copied text + link", Some(url.to_string().into()), cx);
     }
 
-    /// Post › Copy [[id]].
+    /// Post › Copy [[id]]. Your post with unpublished changes is labelled
+    /// by its published words, read from the blyg, as Copy + Link reads them.
     pub(crate) fn copy_id_link(&mut self, cx: &mut Context<Self>) {
-        let markup = if self.reading.view == reading::View::Reading {
-            self.reading_row_in_front().and_then(|row| {
-                if reading::own::is_own_row(row) {
-                    return self.own_post_in_front().as_ref().and_then(own_link_markup);
+        let own = if self.reading.view == reading::View::Reading {
+            match self.reading_row_in_front() {
+                Some(row) if reading::own::is_own_row(row) => self.own_post_in_front(),
+                Some(row) => {
+                    let l0 = reading::feed_vm::is_l0(row, &self.reading.subs);
+                    let markup = reading_link_markup(row, l0);
+                    return self.copied_id_link(markup, cx);
                 }
-                reading_link_markup(row, reading::feed_vm::is_l0(row, &self.reading.subs))
-            })
+                None => None,
+            }
         } else {
-            self.current.as_ref().and_then(own_link_markup)
+            self.current.clone()
         };
+        let Some(item) = own.filter(|i| own_link_markup(i).is_some()) else {
+            return self.copied_id_link(None, cx);
+        };
+        match words_of(&item) {
+            Words::Here(md) => self.copied_id_link(own_link_markup_of(&item, &md), cx),
+            Words::Version(v) => {
+                let backend = self.backend.clone();
+                let id = item.local_id.clone();
+                let task = cx.background_spawn(async move { backend.version_text(&id, v) });
+                cx.spawn(async move |this, cx| {
+                    let r = task.await;
+                    let _ = this.update(cx, |v, cx| match r {
+                        Ok(md) => v.copied_id_link(own_link_markup_of(&item, &md), cx),
+                        Err(e) => v.show_toast(
+                            "Couldn't copy the link",
+                            Some(format!("Its published words didn't arrive: {e}").into()),
+                            cx,
+                        ),
+                    });
+                })
+                .detach();
+            }
+        }
+    }
+
+    /// Copy [[id]]'s end: the link on the clipboard, or why there's none.
+    fn copied_id_link(&mut self, markup: Option<String>, cx: &mut Context<Self>) {
         match markup {
             Some(m) => {
                 cx.write_to_clipboard(ClipboardItem::new_string(m.clone()));
