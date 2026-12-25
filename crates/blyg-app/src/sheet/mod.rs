@@ -115,6 +115,8 @@ sheets! {
     Copies(super::syndication::CopiesSheet) = "Copies",
     /// --- studio 0.71 --- ⌃⌘G on the blyg: links it couldn't read.
     TkCheckpoint(super::ai_view::checkpoint::TkCheckpointSheet) = "Links it could not read",
+    /// --- parity WP12 --- Help › Error Log…
+    ErrorLog(super::edit::error_log::ErrorLogSheet) = "Error log",
 }
 
 /// What a sheet draws.

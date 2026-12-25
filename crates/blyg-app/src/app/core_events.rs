@@ -100,6 +100,7 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.note_sync_event(&ev, cx); // --- parity WP12 --- error log
         if ev.coarse().is_some() {
             self.lineage_strip.stale(); // --- lineage ---
             self.nearby_store_changed(&ev, cx); // --- nearby ---

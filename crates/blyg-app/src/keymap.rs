@@ -141,6 +141,7 @@ use crate::app::tab_order::{FocusNext, FocusPrevious}; // --- tab order ---
 use crate::app::edit::attach::AttachMedia;
 use crate::app::edit::clip_link::LinkFromClipboard;
 use crate::app::edit::copy_text::{CopyIdLink, CopyTextAndLink};
+use crate::app::edit::error_log::ShowErrorLog;
 use crate::app::edit::mark_generated::MarkSelectionGenerated;
 use crate::app::edit::stub_clear::ClearStub;
 
@@ -1569,6 +1570,12 @@ fn all_rows() -> Vec<Keybind> {
             "Report a problem or ask for something, on GitHub",
             "Help › Report an Issue…"
         ),
+        // --- parity WP12 ---
+        menu_only!(
+            ShowErrorLog,
+            "The errors Burrow showed since it started, to copy into a bug report",
+            "Help › Error Log…"
+        ),
         // --- end onboarding ---
         // --- about --- The app menu's first item on a Mac, Help's last on
         // Windows.
@@ -2360,6 +2367,7 @@ pub fn bind_keys(cx: &mut App) {
         MarkSelectionGenerated,
     );
     let _ = (LinkFromClipboard, AttachMedia);
+    let _ = ShowErrorLog; // --- parity WP12 ---
 }
 
 /// The key `action` has on this platform, as glyphs (`⌃⌘1`, or

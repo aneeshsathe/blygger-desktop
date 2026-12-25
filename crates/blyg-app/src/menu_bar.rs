@@ -612,6 +612,7 @@ fn help(p: Platform) -> Menu {
         // --- onboarding ---
         MenuItem::action("Burrow Tutorial", app::onboarding::ShowTutorial),
         MenuItem::action("Report an Issue…", ReportIssue),
+        MenuItem::action("Error Log…", app::edit::error_log::ShowErrorLog),
     ];
     if p == Platform::Windows {
         items.extend([

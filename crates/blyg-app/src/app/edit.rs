@@ -28,6 +28,9 @@ pub(crate) mod stub_clear;
 #[cfg(test)]
 #[path = "writing_additions_tests.rs"]
 mod writing_additions_tests;
+// --- parity WP12 --- Help › Error Log…
+#[path = "error_log.rs"]
+pub(crate) mod error_log;
 #[cfg(test)]
 #[path = "error_log_tests.rs"]
 mod error_log_tests;
@@ -51,6 +54,7 @@ impl MainView {
             .map(|d| self.find_actions(d, cx)) // --- find ---
             .map(|d| self.system_entry_actions(d, cx)) // --- system entry ---
             .map(|d| self.writing_additions_actions(d, cx)) // --- writing additions ---
+            .map(|d| self.error_log_actions(d, cx)) // --- parity WP12 --- error log
     }
 
     /// --- writing additions --- The studio's writing commands' actions.
