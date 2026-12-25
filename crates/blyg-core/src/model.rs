@@ -245,6 +245,27 @@ impl PickerTyping {
     }
 }
 
+/// --- parity WP11 --- Where the blyg's setup walk-through stands
+/// (`Settings.setup`): `pending` on a fresh install, `notice` on a blyg that
+/// published before the walk existed, `done` once finished or dismissed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SetupState {
+    Pending,
+    Notice,
+    Done,
+}
+
+impl SetupState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SetupState::Pending => "pending",
+            SetupState::Notice => "notice",
+            SetupState::Done => "done",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Version {
     pub version: u32,
@@ -1264,12 +1285,17 @@ pub struct Settings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_visibility: Option<Visibility>,
     /// --- private items --- The newest studio release whose own walk-through
-    /// the owner has finished or dismissed (`setupSeenVersion`). Burrow has
-    /// a tour of its own, so this is **carried, never acted on**: it is here
-    /// so a round trip through Burrow doesn't clear what the web studio set.
-    /// `None` when the server doesn't report it, and then never sent.
+    /// the owner has finished or dismissed (`setupSeenVersion`). Carried so a
+    /// round trip through Burrow doesn't clear what the web studio set, and
+    /// moved on by Burrow's walk of the blyg's settings (--- parity WP11 ---,
+    /// `crate::setup_walk`). `None` when the server doesn't report it, and
+    /// then never sent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setup_seen_version: Option<String>,
+    /// --- parity WP11 --- The blyg's setup walk-through (`setup`). `None`
+    /// when the server doesn't report it, and then never sent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setup: Option<SetupState>,
 }
 
 /// --- hoppers --- One of the owner's hoppers: a named collection of posts,

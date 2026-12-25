@@ -114,6 +114,31 @@ never nags.
 |---|---|
 | ![Connected to a blyg](screenshots/live-list.png) | ![Checking the token](screenshots/connect-check.png) |
 
+### Setting up your blyg
+
+Your blyg's studio has a walk through its settings for a new owner, and
+Burrow offers the same one: **Blyg › Set Up Your Blyg…**. It's about your
+blyg, not about Burrow (that's the tour, under Help). Its steps are the
+studio's (**You**, **Mode**, **Look**, **Home page**, **Reading**,
+**Writing and AI**, **Others**), one at a time, then **Review**. Each
+setting shows what it is now; change one and it says what it was, with
+**Keep it** to put it back. Nothing is saved until Review, where **Save and
+finish** writes your changes at once and marks setup done on your blyg, as
+the studio does; **Skip setup and keep everything as it is** marks it done
+and changes nothing. After a save, **Discover Blygs** helps you find a few
+blygs to read.
+
+Burrow sets the settings it carries (title, name, bio, links, canonical
+address, time zone, Mode, picker typing, highlighting generated text,
+accepting mentions, showing responses); each step names the rest, which
+you set in your studio's Settings.
+
+After a sync, Burrow offers the walk once a launch if your blyg was never
+set up. When your studio is updated with new settings, it offers **What's
+new**: a walk of only the steps with settings added since you last finished
+or skipped one (in Burrow or in the studio), each marked new, with **Walk
+through everything** beside it.
+
 ## Several blygs
 
 You can write to more than one blyg from one Burrow. The blyg's name in the

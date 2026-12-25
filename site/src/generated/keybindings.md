@@ -194,6 +194,7 @@
 | Retry reads: ask your blyg again, and read again what failed and the lists on screen | Blyg › Feeds › Retry Reads |
 | Discover blygs listed on blygger.com that you don't follow yet | Blyg › Subscribe › Discover Blygs… |
 | The blyg's site settings (title, bio, links) | Blyg › Site Settings… |
+| Walk through your blyg's settings one step at a time, or only the new ones | Blyg › Set Up Your Blyg… |
 | Client access: the authorizations (apps and tokens) that can act as you on your blyg; create a manual token, revoke any | Blyg › Client Access… |
 | AI on your blyg: a model per function, house style, change notes, the change classifier | Blyg › AI on Your Blyg… |
 | Your blyg's dictionary: the words its spellcheck accepts, shared with Studio; add and take out your own | Blyg › Dictionary… |

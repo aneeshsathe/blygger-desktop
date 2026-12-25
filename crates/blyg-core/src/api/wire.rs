@@ -357,6 +357,9 @@ pub struct WireSettings {
     pub default_visibility: Option<crate::model::Visibility>,
     /// --- private items --- `setupSeenVersion`, carried and never acted on.
     pub setup_seen_version: Option<String>,
+    /// --- parity WP11 --- `setup`; an unreadable value reads as absent.
+    #[serde(deserialize_with = "crate::model::lenient")]
+    pub setup: Option<crate::model::SetupState>,
 }
 
 impl From<WireSettings> for Settings {
@@ -376,6 +379,7 @@ impl From<WireSettings> for Settings {
             picker_typing: w.picker_typing,
             default_visibility: w.default_visibility,
             setup_seen_version: w.setup_seen_version,
+            setup: w.setup,
         }
     }
 }

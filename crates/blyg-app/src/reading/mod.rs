@@ -110,7 +110,7 @@ mod quote_picker;
 #[cfg(test)]
 mod retry_reads_tests; // --- studio 0.71 --- Retry reads
 pub(crate) mod shelf_lens; // --- shelf sync --- the Shelf lens, + Add to shelf
-mod site_settings;
+pub(crate) mod site_settings; // --- parity WP11 --- its Mode and picker choices
 // --- stream --- (issue #1: the default reading mode)
 pub(crate) mod stream;
 pub(crate) mod stream_vm;

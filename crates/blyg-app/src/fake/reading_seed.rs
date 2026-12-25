@@ -767,6 +767,9 @@ pub fn seed(now: DateTime<Utc>) -> Seed {
         // walk-through (carried, never acted on: Burrow has its own tour).
         default_visibility: Some(blyg_core::Visibility::Public),
         setup_seen_version: Some("0.75.0".into()),
+        // --- parity WP11 --- not reported, so no setup walk is offered over
+        // the sample data (a test sets it to offer one).
+        setup: None,
     };
 
     // "On friction": v1 first, v2 pinned, v3 current.

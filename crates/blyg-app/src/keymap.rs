@@ -144,6 +144,7 @@ use crate::app::edit::copy_text::{CopyIdLink, CopyTextAndLink};
 use crate::app::edit::error_log::ShowErrorLog;
 use crate::app::edit::mark_generated::MarkSelectionGenerated;
 use crate::app::edit::stub_clear::ClearStub;
+use crate::app::onboarding::blyg_setup::SetUpBlyg; // --- parity WP11 ---
 
 pub const MAIN: &str = crate::app::CONTEXT;
 /// Our own inputs inside the main window (deeper than gpui-base's `Input`).
@@ -1325,6 +1326,12 @@ fn all_rows() -> Vec<Keybind> {
             "The blyg's site settings (title, bio, links)",
             "Blyg › Site Settings…"
         ),
+        // --- parity WP11 --- the studio's setup and what's-new walk
+        menu_only!(
+            SetUpBlyg,
+            "Walk through your blyg's settings one step at a time, or only the new ones",
+            "Blyg › Set Up Your Blyg…"
+        ),
         // --- access-ai --- client access and the blyg's own AI (studio 0.56)
         menu_only!(
             ShowClientAccess,
@@ -2368,6 +2375,7 @@ pub fn bind_keys(cx: &mut App) {
     );
     let _ = (LinkFromClipboard, AttachMedia);
     let _ = ShowErrorLog; // --- parity WP12 ---
+    let _ = SetUpBlyg; // --- parity WP11 ---
 }
 
 /// The key `action` has on this platform, as glyphs (`⌃⌘1`, or

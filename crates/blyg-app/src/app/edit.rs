@@ -55,6 +55,7 @@ impl MainView {
             .map(|d| self.system_entry_actions(d, cx)) // --- system entry ---
             .map(|d| self.writing_additions_actions(d, cx)) // --- writing additions ---
             .map(|d| self.error_log_actions(d, cx)) // --- parity WP12 --- error log
+            .map(|d| self.blyg_setup_actions(d, cx)) // --- parity WP11 --- setup walk
     }
 
     /// --- writing additions --- The studio's writing commands' actions.

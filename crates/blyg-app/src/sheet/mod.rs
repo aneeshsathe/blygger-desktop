@@ -117,6 +117,8 @@ sheets! {
     TkCheckpoint(super::ai_view::checkpoint::TkCheckpointSheet) = "Links it could not read",
     /// --- parity WP12 --- Help › Error Log…
     ErrorLog(super::edit::error_log::ErrorLogSheet) = "Error log",
+    /// --- parity WP11 --- Blyg › Set Up Your Blyg…
+    BlygSetup(super::onboarding::blyg_setup::BlygSetupSheet) = "Set up your blyg",
 }
 
 /// What a sheet draws.

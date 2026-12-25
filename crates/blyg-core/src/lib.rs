@@ -46,9 +46,10 @@ pub mod profile; // --- profiles ---
 pub mod quote_refresh; // --- quote refresh --- the daemon, its runs and settings (studio 0.79)
 pub mod row_change; // --- precise changes --- a changed row, with what it was
 pub mod scratch_media;
-pub mod shelf; // --- shelf sync --- (studio 0.61, `GET/PUT /api/shelf`)
+pub mod setup_walk; // --- parity WP11 --- the studio's setup and what's-new walk
 #[cfg(test)]
 mod setup_walk_tests;
+pub mod shelf; // --- shelf sync --- (studio 0.61, `GET/PUT /api/shelf`)
 pub mod site; // --- site ---
 pub mod state;
 pub mod store;

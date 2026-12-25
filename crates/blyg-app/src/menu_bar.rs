@@ -514,6 +514,8 @@ fn blyg(blygs: &[app::switcher::Entry], t: &Toggles) -> Menu {
             MenuItem::separator(),
             MenuItem::action("Site…", app::site::ShowSite), // --- site ---
             MenuItem::action("Site Settings…", reading::SiteSettings),
+            // --- parity WP11 --- the studio's setup and what's-new walk
+            MenuItem::action("Set Up Your Blyg…", app::onboarding::blyg_setup::SetUpBlyg),
             // --- access-ai ---
             MenuItem::action("Client Access…", app::access::ShowClientAccess),
             MenuItem::action("AI on Your Blyg…", app::server_ai::ShowServerAi),
