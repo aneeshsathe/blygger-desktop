@@ -263,6 +263,17 @@ const DOCS: &[(&str, &str, &str)] = &[
         include_str!("../../../site/src/getting-started.md"),
         "Discard, Delete or Withdraw",
     ),
+    // W3: the reading screen's chips.
+    (
+        "reading.md",
+        include_str!("../../../site/src/reading.md"),
+        "Hopper ›",
+    ),
+    (
+        "reading.md",
+        include_str!("../../../site/src/reading.md"),
+        "Open on web",
+    ),
 ];
 
 #[test]

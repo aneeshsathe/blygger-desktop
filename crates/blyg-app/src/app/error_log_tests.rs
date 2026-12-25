@@ -302,7 +302,10 @@ const REDACTED: &[(&str, &str)] = &[
         "cookie blyg_session=abc123secret; Path=/",
         "cookie blyg_session=[hidden]; Path=/",
     ),
-    ("Set-Cookie: sessionid=xyz", "Set-Cookie: sessionid=[hidden]"),
+    (
+        "Set-Cookie: sessionid=xyz",
+        "Set-Cookie: sessionid=[hidden]",
+    ),
     // URLs: a fragment's token, an OAuth code (the state isn't secret).
     (
         "https://blyg.example.com/x#access_token=abc123",
@@ -314,15 +317,18 @@ const REDACTED: &[(&str, &str)] = &[
     ),
     // A home folder ends at the next separator, spaces and all.
     (
-        "can't open /Users/Jane Doe/Documents/x.png",
+        "can't open /Users/x Doe/Documents/x.png",
         "can't open ~/Documents/x.png",
     ),
     (
-        "can't open /home/jane/y and /Users/jane/z",
+        "can't open /home/someone/y and /Users/x/z",
         "can't open ~/y and ~/z",
     ),
-    (r"can't open C:\Users\Jane Doe\AppData\x", r"can't open ~\AppData\x"),
-    ("file:///Users/jane/a.png", "file://~/a.png"),
+    (
+        r"can't open C:\Users\someone Else\AppData\x",
+        r"can't open ~\AppData\x",
+    ),
+    ("file:///Users/x/a.png", "file://~/a.png"),
 ];
 
 #[test]
@@ -402,7 +408,9 @@ proptest::proptest! {
 fn tab_reaches_the_logs_buttons_and_enter_presses_them(cx: &mut TestAppContext) {
     use crate::a11y_support_tests::{ax_descendants, ax_key, ax_main_window, ax_tree};
     let (view, cx) = ax_main_window(cx);
-    view.update(cx, |v, cx| v.show_toast("Couldn't save: HTTP 500", None, cx));
+    view.update(cx, |v, cx| {
+        v.show_toast("Couldn't save: HTTP 500", None, cx)
+    });
     settle(cx);
     open_log(&view, cx);
     let buttons = ["error-log.copy", "error-log.export", "error-log.clear"];
@@ -453,12 +461,16 @@ fn tab_reaches_the_logs_buttons_and_enter_presses_them(cx: &mut TestAppContext) 
 #[gpui_kit::test]
 fn export_saves_the_log_to_a_file(cx: &mut TestAppContext) {
     let (view, _, cx) = setup(cx);
-    view.update(cx, |v, cx| v.show_toast("Couldn't save: HTTP 500", None, cx));
+    view.update(cx, |v, cx| {
+        v.show_toast("Couldn't save: HTTP 500", None, cx)
+    });
     settle(cx);
     open_log(&view, cx);
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("burrow-error-log.txt");
-    let b = cx.debug_bounds("error-log-export").expect("Export Error Log…");
+    let b = cx
+        .debug_bounds("error-log-export")
+        .expect("Export Error Log…");
     cx.simulate_click(b.center(), Modifiers::none());
     cx.run_until_parked();
     assert!(cx.did_prompt_for_new_path(), "the save panel");

@@ -489,7 +489,9 @@ fn the_contacts_sheet_is_named_for_a_screen_reader(cx: &mut TestAppContext) {
     assert!(sheet["label"].is_null(), "{sheet}");
     let fields = ax_with_role(&t, "TextInput");
     assert!(
-        fields.iter().any(|(_, a)| a["label"] == "Search the address book"),
+        fields
+            .iter()
+            .any(|(_, a)| a["label"] == "Search the address book"),
         "the search field is named: {fields:?}"
     );
     let add = ax(&t, "contact.add");

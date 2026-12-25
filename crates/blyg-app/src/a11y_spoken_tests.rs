@@ -461,7 +461,12 @@ fn a_subscriptions_buttons_name_the_blyg(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn glyphs_are_drawn_and_not_said(cx: &mut TestAppContext) {
     let t = one("rd-more-menu", cx);
-    for name in ["Notes", "Blyg to Background", "Add to trail", "Hopper"] {
+    for name in [
+        "Notes",
+        "Blyg to Background",
+        "Add to trail",
+        "Add to Hopper…",
+    ] {
         ax_named(&t, "MenuItem", name);
     }
     let t = one("rd-pill", cx);

@@ -870,8 +870,8 @@ fn actions_name_the_primitive_and_fork_waits_for_a_pin(cx: &mut TestAppContext) 
             "Open Public Permalink",
             "→ Notes",        // --- notes ---
             "Add to Hopper…", // --- hoppers ---
-            "+ Save",       // --- shelf sync --- (studio 0.68's "+ save")
-            "↓ Background", // --- background --- (the sample blyg serves it)
+            "+ Save",         // --- shelf sync --- (studio 0.68's "+ save")
+            "↓ Background",   // --- background --- (the sample blyg serves it)
             "⇊ Blyg to Background"
         ]
     );
@@ -1094,7 +1094,7 @@ fn more_copies_the_entrys_link_and_url_and_adds_its_author(cx: &mut TestAppConte
         "{copied:?}"
     );
     run("Add Author to Address Book…", &view, cx);
-    assert!(view.read_with(cx, |v, _| v
-        .sheet
-        .is::<crate::app::reading::contacts::ContactsSheet>()));
+    assert!(view.read_with(cx, |v, _| {
+        v.sheet.is::<crate::app::reading::contacts::ContactsSheet>()
+    }));
 }

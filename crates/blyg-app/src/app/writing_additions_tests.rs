@@ -512,7 +512,10 @@ fn copy_id_labels_the_link_with_the_published_words(cx: &mut TestAppContext) {
         v.after_edit(cx);
     });
     cx.run_until_parked();
-    assert!(Backend::item(&*fake, &id).unwrap().dirty, "unpublished changes");
+    assert!(
+        Backend::item(&*fake, &id).unwrap().dirty,
+        "unpublished changes"
+    );
     cx.dispatch_action(CopyIdLink);
     cx.run_until_parked();
     let copied = clipboard(cx).expect("a link was copied");
