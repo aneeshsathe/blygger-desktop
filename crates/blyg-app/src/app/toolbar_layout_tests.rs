@@ -60,7 +60,11 @@ fn facts(current: Option<&Item>) -> Facts<'_> {
 #[test]
 fn the_toolbar_has_three_groups_in_order() {
     let groups = crate::keymap::TOOLBAR;
-    assert_eq!(groups.len(), 3, "at most three groups, and all three: {groups:?}");
+    assert_eq!(
+        groups.len(),
+        3,
+        "at most three groups, and all three: {groups:?}"
+    );
     assert_eq!(groups[0], ["ViewWrite", "ViewSplit", "ViewStudio"]);
     assert_eq!(groups[2], ["FocusSearch", "ShowVersions", "Publish"]);
     // The middle is the post's actions: each is in the File or Post menu.
@@ -263,7 +267,9 @@ fn the_bar_is_the_unified_toolbars_height() {
 #[gpui_kit::test]
 fn the_groups_sit_on_their_grounds(cx: &mut TestAppContext) {
     let (view, cx) = setup(cx, CONNECTED);
-    view.update_in(cx, |v, window, cx| v.open(&LocalId(DRAFT.into()), window, cx));
+    view.update_in(cx, |v, window, cx| {
+        v.open(&LocalId(DRAFT.into()), window, cx)
+    });
     lay_out(&view, 1600., 900., 100., cx);
     let bar = at(cx, "titlebar");
     assert_eq!(bar.size.height, px(TITLEBAR_H));
@@ -276,7 +282,10 @@ fn the_groups_sit_on_their_grounds(cx: &mut TestAppContext) {
         assert_eq!(g.size.height, px(36.), "group {n}: {g:?}");
         assert_eq!(g.top() - bar.top(), px(8.), "group {n} is centred: {g:?}");
         if n > 0 {
-            assert!(g.left() > groups[n - 1].right(), "group {n} meets the one before");
+            assert!(
+                g.left() > groups[n - 1].right(),
+                "group {n} meets the one before"
+            );
         }
     }
     let buttons = view.read_with(cx, |v, cx| v.toolbar_buttons(cx));
@@ -284,7 +293,11 @@ fn the_groups_sit_on_their_grounds(cx: &mut TestAppContext) {
         let sel: &'static str = Box::leak(format!("tb-{}", b.action).into_boxed_str());
         let it = at(cx, sel);
         assert_eq!(it.size.height, px(28.), "{}: {it:?}", b.action);
-        assert!(inside(it, groups[b.group]), "{} isn't on its group's ground", b.action);
+        assert!(
+            inside(it, groups[b.group]),
+            "{} isn't on its group's ground",
+            b.action
+        );
     }
 }
 
@@ -294,7 +307,9 @@ fn the_groups_sit_on_their_grounds(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_scroll_edges_are_one_height_across_the_panes(cx: &mut TestAppContext) {
     let (view, cx) = setup(cx, CONNECTED);
-    view.update_in(cx, |v, window, cx| v.open(&LocalId(DRAFT.into()), window, cx));
+    view.update_in(cx, |v, window, cx| {
+        v.open(&LocalId(DRAFT.into()), window, cx)
+    });
     // A short window, so the posts list has rows under its top to scroll.
     for percent in [100., 150.] {
         lay_out(&view, 1300., 320., percent, cx);
@@ -314,7 +329,10 @@ fn the_scroll_edges_are_one_height_across_the_panes(cx: &mut TestAppContext) {
         let omnibar = at(cx, "omnibar");
         assert!(posts.top() >= omnibar.bottom() && editor.top() >= omnibar.bottom());
         assert!(inside(posts, at(cx, "posts-pane")), "{percent}%: {posts:?}");
-        assert!(inside(editor, at(cx, "editor-pane")), "{percent}%: {editor:?}");
+        assert!(
+            inside(editor, at(cx, "editor-pane")),
+            "{percent}%: {editor:?}"
+        );
     }
     assert!(want_grows());
 }

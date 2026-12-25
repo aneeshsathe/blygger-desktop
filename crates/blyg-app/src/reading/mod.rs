@@ -1161,7 +1161,9 @@ impl MainView {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let p = self.palette.on_bar(); // --- themes --- on the title bar
+        // --- themes --- on the window's ground: the title row has none of
+        // its own (HIG 03:L-B), so the page's palette.
+        let p = self.palette.on_page();
         let tabs = View::ALL.iter().enumerate().map(|(i, &v)| {
             let on = self.reading.view == v;
             let dot = self.view_has_new(v);
@@ -1182,7 +1184,7 @@ impl MainView {
             .flex()
             .items_center()
             .gap(px(4.))
-            .when(on, |d| d.selected_over(&p, p.bar, p.sel).text_color(p.ink))
+            .when(on, |d| d.selected_on(&p, p.sel).text_color(p.ink))
             .when(!on, |d| d.hover(|s| s.text_color(p.ink)))
             .child(v.label())
             .when(dot, |d| d.child(div().size(px(5.)).capsule().bg(p.accent)))

@@ -18,7 +18,7 @@ use std::rc::Rc;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{BUTTON_H, Button, Fit, ICON, PAD_ICON, Screen, TOGGLES, icon_color, icon_svg};
+use super::{Button, Fit, ICON, PAD_ICON, Screen, TOGGLES, icon_color, icon_svg, item_h};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::MENU_PAD;
@@ -239,7 +239,8 @@ impl MainView {
             }),
         });
         let entries = blyg.flatten().into_iter().chain(views);
-        let dot_ink = self.palette.on_bar().accent;
+        // On the window's ground, as the views' tabs are (HIG 03:L-B).
+        let dot_ink = self.palette.on_page().accent;
         let new = Screen::ALL.iter().any(|&v| self.view_has_new(v));
         let button = crate::a11y::button("view.menu", format!("View: {}", now.label()))
             .on_click(toggle(TitleMenu::Views, now))
@@ -256,7 +257,7 @@ impl MainView {
                     .w(len(CHEVRON))
                     .flex()
                     .justify_center()
-                    .child(super::chevron(true, 10., self.palette.on_bar().ink)),
+                    .child(super::chevron(true, 10., self.palette.ink)),
             );
         let menu = crate::a11y::menu("views.menu", "Views");
         self.title_menu(TitleMenu::Views, button, menu, entries.collect(), cx)
@@ -271,9 +272,19 @@ impl MainView {
         entries: Vec<Entry>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let p = self.palette.on_bar();
+        // "»" sits on the toolbar's last group; the views' button on the
+        // window's own ground (HIG 03:L-B).
+        let (p, hover, corner) = match which {
+            TitleMenu::Tools => {
+                let p = self.palette.on_bar();
+                (p, p.bar_hover(), self.theme.radii().bar_item)
+            }
+            TitleMenu::Views => {
+                let p = self.palette.on_page();
+                (p, p.hover(), self.theme.radii().bar_group)
+            }
+        };
         let open = open_menu(cx) == Some(which);
-        let hover = p.bar_hover();
         let button_at = Rc::new(Cell::new(Bounds::default()));
         let pressed_at = button_at.clone();
         let menu = open.then(|| {
@@ -306,12 +317,12 @@ impl MainView {
             .child(
                 button
                     .aria_expanded(open)
-                    .h(len(BUTTON_H))
+                    .h(px(item_h(self.prefs.ui_scale)))
                     .relative()
                     .flex()
                     .items_center()
                     .justify_center()
-                    .corner(self.theme.radii().bar_group)
+                    .corner(corner)
                     .cursor_pointer()
                     .text_color(p.ink)
                     .when(open, |d| d.bg(hover))
@@ -325,7 +336,7 @@ impl MainView {
             .children(menu.map(|m| {
                 // From the title bar's foot, which is under the button's by
                 // half of what the bar is higher.
-                let gap = (self.titlebar_h() - BUTTON_H * self.prefs.ui_scale.get()) / 2.;
+                let gap = (self.titlebar_h() - item_h(self.prefs.ui_scale)) / 2.;
                 div().absolute().top_full().left_0().pt(px(gap)).child(m)
             }))
             .into_any_element()

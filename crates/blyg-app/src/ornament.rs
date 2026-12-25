@@ -750,51 +750,6 @@ fn paint_shoji(o: &Ornament, b: Bounds<Pixels>, window: &mut Window) {
 
 // ------------------------------------------------------------------ slots
 
-/// `titlebar.band`: a layer behind the title bar's contents.
-pub fn titlebar_band(t: &Theme) -> Option<AnyElement> {
-    let o = t.slot(Slot::TitlebarBand).clone();
-    let p = t.palette;
-    let el = match o.kind {
-        Kind::None => return None,
-        Kind::Gradient | Kind::IndigoDye => gradient_bg(&o, p.bar).size_full().into_any_element(),
-        Kind::Lattice => {
-            painter(move |b, w, _| paint_lattice(&o, b, Strength::FULL, w)).into_any_element()
-        }
-        Kind::Horizon => {
-            let c = solid(&o, 0, p.muted);
-            div()
-                .size_full()
-                .flex()
-                .items_center()
-                .child(div().flex_1().h(px(1.)).bg(linear_gradient(
-                    90.,
-                    linear_color_stop(c.opacity(0.), 0.),
-                    linear_color_stop(c, 1.),
-                )))
-                .child(div().flex_1().h(px(1.)).bg(linear_gradient(
-                    90.,
-                    linear_color_stop(c, 0.),
-                    linear_color_stop(c.opacity(0.), 1.),
-                )))
-                .into_any_element()
-        }
-        Kind::Svg => {
-            let c = col(&o, 0, p.bar_ink, 0.5);
-            painter(move |b, w, cx| paint_svg_art(&o, b, c, w, cx)).into_any_element()
-        }
-        _ => return None,
-    };
-    Some(layer().child(el).into_any_element())
-}
-
-/// Whether the title needs a plate of the bar colour behind it (a busy band).
-pub fn title_plate(t: &Theme) -> bool {
-    matches!(
-        t.slot(Slot::TitlebarBand).kind,
-        Kind::Lattice | Kind::Horizon | Kind::Svg
-    )
-}
-
 /// How far down a sidebar its rows start: below the grass of `strata`.
 pub fn sidebar_inset(t: &Theme) -> Pixels {
     match t.slot(Slot::SidebarGround).kind {
@@ -1934,9 +1889,7 @@ pub fn swatch_on(t: &Theme, ground: Hsla) -> AnyElement {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        divider, editor_margins, gutters, harbour, noise, row_inset, sidebar_ground, titlebar_band,
-    };
+    use super::{divider, editor_margins, gutters, harbour, noise, row_inset, sidebar_ground};
     use crate::under_rows::RowsEnd;
     use gpui_kit::{Bounds, point, px, size};
 
@@ -1955,7 +1908,6 @@ mod tests {
         let t = crate::theme::builtins();
         for id in ["light", "dark", "mac-light", "mac-dark"] {
             let th = t.get(id);
-            assert!(titlebar_band(&th).is_none());
             assert!(sidebar_ground(&th, RowsEnd::probe().0).is_none());
             assert!(divider(&th).is_none());
             assert!(editor_margins(&th, 100.).is_none());

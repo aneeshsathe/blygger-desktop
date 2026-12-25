@@ -114,13 +114,13 @@ accent for one run.
 | `dark` (Ink) | plain | none: the original dark look |
 | `mac-light` (Mac Light) | plain | none but the selected row, an inset rounded rectangle as in a Mac sidebar; white page, system greys, the system's accent; SF Pro for the interface, New York for writing (Segoe UI and Georgia on Windows) |
 | `mac-dark` (Mac Dark) | plain | the same on the Mac's dark greys |
-| `cutaway` | woody | a meadow-green title bar; a soil cross-section behind the posts list (a grass band, then earth strata with pebbles) with root hairlines along its top; the selected post is a lit burrow room with a warm glow; arched quote boxes; a root line under the editor |
-| `kumiko` | woody | an asanoha lattice in the title bar; hinoki woodgrain on the posts list; a shoji grid in the editor's margins; hairline-boxed rows and quotes; a gold kintsugi crack under the editor; Source Serif 4 for writing |
+| `cutaway` | woody | meadow-green toolbar groups; a soil cross-section behind the posts list (a grass band, then earth strata with pebbles) with root hairlines along its top; the selected post is a lit burrow room with a warm glow; arched quote boxes; a root line under the editor |
+| `kumiko` | woody | hinoki woodgrain on the posts list; a shoji grid in the editor's margins; hairline-boxed rows and quotes; a gold kintsugi crack under the editor; Source Serif 4 for writing |
 | `shola` | woody | soft moss cushions on a forest-green posts list, with mist at its foot; moss-cushion rows and quotes; laterite pitting in the editor's margins; a laterite status bar |
 | `fortress` | woody | a dark stone floor; `☼` on published posts, `Δ` on unpublished edits and `*` on unread posts; a `≈≈≈` water line under the editor; box-drawing corners `╔ ╝` on quotes; your last two weeks of posts as a block-character strip `▁▃·█` in the status bar; Menlo for the interface, Literata for writing |
 | `portolan` | oceanic | a chart's paper; compass roses with rhumb lines and depth soundings in the editor's margins; double-ruled quotes and sheets; ET Book throughout |
-| `aizome` | oceanic | an indigo-dyed title bar and status bar; seigaiha waves on the posts list and under the editor; sashiko-stitched quotes |
-| `saltspace` | oceanic | corrosive greys, never pure black or white; a horizon line through the title bar; salt grain on the posts list and the editor's margins; tide lines under the editor; squared quotes with a buoy-orange top edge |
+| `aizome` | oceanic | indigo toolbar groups and an indigo-dyed status bar; seigaiha waves on the posts list and under the editor; sashiko-stitched quotes |
+| `saltspace` | oceanic | corrosive greys, never pure black or white; salt grain on the posts list and the editor's margins; tide lines under the editor; squared quotes with a buoy-orange top edge |
 | `konkan` (Konkan harbour) | oceanic | a night sea with contour lines and soundings behind the posts list; the editor as a lit harbour, warm paper glowing in the sea; lantern rows; a tide sparkline of your last two weeks' writing in the status bar |
 
 Screenshots of each are in `docs/screenshots/themes/`.
@@ -217,7 +217,8 @@ radius of its own. The plain look's figures (`radius` 8) are in brackets.
 | buttons, hints | `radius` × 5/8 | 5 |
 | badges, tags, swatches, thumbnails | `radius` × 4/8 | 4 |
 | bars and ticks | `radius` × 2/8 | 2 |
-| title-bar buttons | a capsule when `radius` is 6 or more, else `radius`, no rounder than the window's corner less 6 | capsule |
+| toolbar groups, and a title-bar button alone | a capsule when `radius` is 6 or more, else `radius`, no rounder than the window's corner less 8 | capsule |
+| toolbar items on a group | the group's corner less 4 | capsule |
 | sheets, the palette, cards | `sheet.radius` | 12 |
 | the capture panel | `sheet.radius`; on macOS at least 18 | 18 (macOS), 12 |
 | toasts / tooltips | `toast.radius` / the same, at most 6 | 8 / 6 |
@@ -225,13 +226,14 @@ radius of its own. The plain look's figures (`radius` 8) are in brackets.
 
 A corner nested close inside another is concentric with it: the parent's
 radius less the inset, never below 0 (HIG plan 03, L-A). A title-bar
-menu's rows are its popover's corner less 4, the palette's field and rows
+menu's rows are its popover's corner less 4, a toolbar's items their
+group's less 4, the palette's field and rows
 its sheet's less 10, and the capture panel's footer chips and buttons the
 panel's less 8. So a square theme stays square all the way in: portolan
 (`radius = 0`) draws no rounded corner but its own chips, and fortress
 (`radius = 2`) none rounder than 2. Corners don't grow with the interface's
 text size. The window's own corner is the system's (16 pt on macOS 27) and
-isn't themeable; it is the parent the title-bar buttons are held against.
+isn't themeable; it is the parent the toolbar's groups are held against.
 
 ### Colours
 
@@ -249,7 +251,7 @@ system's accent as Paper and Ink do ("The accent colour", above).
 | `color-sel` | the selected row | (base) |
 
 `color-sel` is picked for the sidebar. Lists on the page (the Reader's posts, the stream, Subscriptions, versions, profiles) use it too when page text reads on it and it stands apart from the page; otherwise (Konkan's dark lantern row, Aizome's row the colour of the page) they use a tint of the page toward it, or toward the sidebar.
-| `color-bar` | the title bar | (base) |
+| `color-bar` | the toolbar's groups (the title row itself has no ground: it lies on `color-bg`) | (base) |
 | `color-warn`, `color-over`, `color-green`, `color-amber`, `color-grey` | the length counter and the sync dot | (base) |
 | `color-shadow` | sheet and toast shadows | (base) |
 | `color-edited`, `color-edited-bg` | the "edited" badge in the reading list (and `color-edited` the unpublished-edits mark in the posts list) | (base) |
@@ -261,14 +263,20 @@ system's accent as Paper and Ink do ("The accent colour", above).
 | `color-divider` | dividers between panes | `line` |
 | `color-side`, `color-side-ink`, `color-side-muted`, `color-side-accent`, `color-side-line` | the posts list, its text, marks and edge | `bg`, `ink`, `muted`, `accent`, `divider` |
 | `color-sel-ink`, `color-sel-muted` | text in the selected row | `side-ink`, `side-muted` |
-| `color-bar-ink`, `color-bar-line` | the window title, the title bar's edge | `muted`, `divider` |
+| `color-bar-ink`, `color-bar-line` | text on the toolbar's groups, and their edge under Increase Contrast | `muted`, `divider` |
 | `color-status`, `color-status-ink`, `color-status-line` | the status bar | `bar`, `muted`, `divider` |
 | `color-quote-bg`, `color-quote-rule` | a quote box | `sel`, `accent` |
 | `color-toast`, `color-toast-ink` | a toast | `ink`, `bg` |
 
-When body text doesn't read on the title bar or status bar (a dark bar,
-or a mid-tone one like Cutaway's meadow), the buttons and tabs on it take
-their colour from `color-bar-ink` and `color-status-ink`.
+When body text doesn't read on `color-bar` or the status bar (a dark bar,
+or a mid-tone one like Cutaway's meadow), the toolbar's buttons and the
+status bar's text take their colour from `color-bar-ink` and
+`color-status-ink`.
+
+The toolbar's one prominent action, Publish, lies on the accent, made solid
+and moved toward black or white just far enough for its label to read there
+(4.5:1, 7:1 under Increase Contrast); its label and symbol are white or
+black, never the accent.
 
 Sheets, menus, popups, fields and chips are drawn from the same colours, and
 Burrow adjusts them where a theme's choice wouldn't read there. Where any of
@@ -279,14 +287,15 @@ reach 4.5:1 on its ground:
 - `color-over`, `color-warn`, `color-amber` and `color-green`, on every
   ground of the page they can sit on (the page, a panel, a selected row, a
   menu's hovered and chosen rows), and on `color-status` in the status bar;
-- the labels on a title or status bar that body text doesn't read on
+- the labels on the toolbar's groups or the status bar where body text
+  doesn't read on them
   (Konkan's near-black bar, Cutaway's mid-green one, Shola's laterite status
   bar);
 - the "new" badge's accent, on its own wash.
 
 The status colours themselves stay as the theme sets them for the marks
-they colour, such as the sync dot. An active or hovered button on the title
-bar is shaded only as deeply as its label still reads, and the focused list's
+they colour, such as the sync dot. An active or hovered button on a toolbar
+group is shaded only as deeply as its label still reads, and the focused list's
 selected row (a wash of the accent) only as deeply as its date does. A menu's chosen row uses `color-sel` only when body text
 reads on it (a dark selected row, meant for a dark sidebar, becomes a tint of
 the page there); borders of fields and popups are kept visible on dark
@@ -301,10 +310,12 @@ the grounds they're drawn on. If one ground pulls the other way (a dark
 quote box on a light page), the page wins. The built-in themes are tuned to
 read without any adjustment.
 
-`color-sel` is also the ground of the title bar's active view tab and, unless
-you set `color-quote-bg`, of quote boxes. In a theme of your own, where the
-text there wouldn't read on it (a dark selected row in a light theme), the tab
-gets a faint wash of ink and the quote box a tint of the page instead. A
+`color-sel` is also the ground of an active button on a toolbar group and,
+unless you set `color-quote-bg`, of quote boxes. In a theme of your own, where
+the text there wouldn't read on it (a dark selected row in a light theme), the
+button gets a faint wash of ink and the quote box a tint of the page instead.
+The view tabs lie on the window's ground, so their active tab takes the
+page's selected ground, as lists on the page do. A
 `color-quote-bg` you set is kept as you wrote it.
 
 Text you set no colour for is another colour by default: the sidebar's text
@@ -329,8 +340,8 @@ windows. Burrow derives it; there are no keys for it.
   translucent `color-sel` keeps its alpha.
 - The sidebar's accent marks (`color-side-accent`, and the focused row's
   wash) are greyed, their lightness kept.
-- The title-bar ink is muted toward the bar, as far as it still reads there
-  and on the active view tab. Paper's title is already its muted grey, so it
+- The ink on the toolbar's groups is muted toward their ground, as far as
+  it still reads there and on an active button. Paper's title is already its muted grey, so it
   doesn't change.
 - Links and the page's accent keep their colour, so they're still easy to
   find in a window you're reading beside the active one.
@@ -359,7 +370,6 @@ spaces both separate arguments, and double quotes keep a glyph together.
 
 | Slot | Where |
 | --- | --- |
-| `titlebar.band` | behind the title bar |
 | `sidebar.ground` | behind the posts list and the Reader's subscriptions column |
 | `sidebar.top` | along the top of the posts list and the Reader's subscriptions column |
 | `row.selected` | the selected row's shape: the posts list, and on the reading side the subscriptions column and the posts list (in the pane with the keys), the stream's selected post, Subscriptions and a profile's lists |
@@ -376,6 +386,12 @@ spaces both separate arguments, and double quotes keep a glyph together.
 
 Ornaments never sit behind the text you're writing: the editor's ornaments
 are clipped to its margins, and the divider takes its own row under the text.
+
+There is no `titlebar.band` any more (HIG plan 03, L-B: the title row has no
+ground for one; the toolbar's groups have their own, and the panes under the
+row end it with a scroll edge, a fade of each pane's own ground, which no
+theme sets). A theme file that still sets it loads without a word, the line
+ignored, as a removed config key's is.
 
 The sidebars' ornaments (`sidebar.ground`, `sidebar.top`, `texture`) do lie
 behind titles and dates. There each is drawn only as strongly as
@@ -400,11 +416,11 @@ ornaments it crosses as well as from the sidebar.
 | Ornament | Slots | Colours | Notes |
 | --- | --- | --- | --- |
 | `none` | any | none | the plain look |
-| `gradient` | titlebar.band, sidebar.ground | 2 to 3 | top to bottom; three colours run across |
+| `gradient` | sidebar.ground | 2 to 3 | top to bottom; three colours run across |
 | `strata` | sidebar.ground | 2 to 6 | grass, then earth strata |
 | `roots` | sidebar.top, divider | 1 | root hairlines |
 | `lit-cell` | row.selected, empty.art | 1 to 2 | a lit burrow room |
-| `lattice` | titlebar.band, sidebar.ground, empty.art | 1 to 2 | `variant=asanoha` (default) or `variant=kumiko` |
+| `lattice` | sidebar.ground, empty.art | 1 to 2 | `variant=asanoha` (default) or `variant=kumiko` |
 | `woodgrain` | sidebar.ground, texture | 1 | fine vertical grain |
 | `shoji-grid` | editor.frame | 1 | a shoji paper grid |
 | `kintsugi` | divider | 1 | a gold repaired crack |
@@ -420,8 +436,8 @@ ornaments it crosses as well as from the sidebar.
 | `soundings` | texture | 1 | depth numbers in the editor's margins |
 | `seigaiha` | sidebar.ground, divider, empty.art | 1 to 3 | waves; on the sidebar, colours 2 and 3 are the ground |
 | `sashiko` | quote.frame, divider | 1 | a running stitch |
-| `indigo-dye` | titlebar.band, sidebar.ground | 2 | a dye gradient |
-| `horizon` | titlebar.band, divider | 1 | a line fading at both ends |
+| `indigo-dye` | sidebar.ground | 2 | a dye gradient |
+| `horizon` | divider | 1 | a line fading at both ends |
 | `tide-line` | divider | 1 to 2 | two wavering lines |
 | `contours` | sidebar.ground, empty.art | 1 to 3 | sea contours with soundings; colours 2 and 3 are the ground |
 | `harbour-glow` | editor.frame | 2 | the editor as lit paper in a sea (sea, glow) |
@@ -439,7 +455,7 @@ ornaments it crosses as well as from the sidebar.
 | `lantern` | row.selected | 1 to 2 | an outline with a warm glow |
 | `rule` | quote.frame | 0 to 1 | a left rule on the quote colours |
 | `line` | divider | 0 to 1 | a plain hairline |
-| `svg` | titlebar.band, sidebar.ground, sidebar.top, editor.frame, divider, texture, empty.art | 0 to 1 | your own art (below) |
+| `svg` | sidebar.ground, sidebar.top, editor.frame, divider, texture, empty.art | 0 to 1 | your own art (below) |
 
 Every ornament takes `opacity=` (0 to 1).
 

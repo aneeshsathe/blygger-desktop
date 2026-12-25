@@ -397,6 +397,13 @@ impl MainView {
                         .relative()
                         .child(gpui_kit::base::input::Textarea::new(&self.editor))
                         .children(margins)
+                        // HIG 03:L-B: the scroll edge under the chrome. The
+                        // text starts below it (the editor's top padding).
+                        .child(crate::app::chrome::scroll_edge::edge(
+                            "editor",
+                            p.editor,
+                            self.prefs.ui_scale,
+                        ))
                         .child(self.assist.clone()) // --- composer ---
                         .map(|d| self.hover_card_editor(d, cx)) // --- hover cards ---
                         .children(self.render_focus_fade(cx)) // --- focus ---

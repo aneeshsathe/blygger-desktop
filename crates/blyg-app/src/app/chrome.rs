@@ -6,6 +6,9 @@ use crate::a11y::GrowHit as _;
 use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 
+#[path = "scroll_edge.rs"]
+pub(crate) mod scroll_edge;
+
 #[cfg(test)]
 #[path = "a11y_core_tests.rs"]
 mod a11y_core_tests;
@@ -264,7 +267,6 @@ impl MainView {
         blyg_title: Option<AnyElement>, // --- blyg switcher ---
     ) -> impl IntoElement {
         let p = self.palette;
-        let plate = crate::ornament::title_plate(&self.theme);
         let connected = blyg_title.is_some(); // --- blyg switcher ---
         div()
             .id("titlebar")
@@ -282,10 +284,10 @@ impl MainView {
             .flex()
             .items_center()
             .justify_center()
-            .bg(p.bar)
-            .border_b_1()
-            .border_color(p.bar_line)
-            .children(crate::ornament::titlebar_band(&self.theme))
+            // HIG 03:L-B: nothing behind the row. It lies on the window's
+            // ground; only the toolbar's groups have one of their own
+            // (`theme_ext::bar_group`), and the panes under it end the
+            // chrome with a scroll edge (`scroll_edge.rs`).
             // --- buttons --- the toolbar hides the title when it needs the room
             // --- blyg switcher --- with a blyg, the title is the switcher.
             .when_some(blyg_title, |d, t| d.child(t))
@@ -295,10 +297,7 @@ impl MainView {
                         .font_family(ui_font.clone())
                         .font_weight(FontWeight::MEDIUM)
                         .ui_text(TextSize::Callout)
-                        .text_color(p.bar_ink)
-                        .when(plate, |d| {
-                            d.px(px(8.)).corner(self.theme.radii().small).bg(p.bar)
-                        })
+                        .text_color(p.ink)
                         .child(self.title.clone()),
                 )
             })

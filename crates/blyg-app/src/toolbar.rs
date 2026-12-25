@@ -12,10 +12,15 @@
 //! nothing here draws, and the window is the minimal layout.
 //!
 //! Layout: the row sits between the traffic lights and the reading-view
-//! switcher on the right. The centred window title shows only when the row
-//! leaves it room; when even the labels don't fit, the row drops to icons,
-//! and the icons it has no room for go into "»" (`title_menu`); last, the view
-//! switcher folds into one button.
+//! switcher on the right, in at most three groups (HIG 03:L-B,
+//! `keymap::TOOLBAR`): the views; what you do to a post; search, the
+//! inspector and the one prominent action, Publish, tinted with the accent
+//! ([`PROMINENT`], `theme_ext::prominent`). Each group lies on a ground of
+//! its own (`theme_ext::bar_group`), its items 28 pt high; the row itself
+//! has none. The centred window title shows only when the row leaves it
+//! room; when even the labels don't fit, the row drops to icons, and the
+//! icons it has no room for go into "»" (`title_menu`), at the end of the
+//! last group shown; last, the view switcher folds into one button.
 
 use blyg_core::config::NewNote;
 use blyg_core::{Item, Status};
@@ -56,6 +61,7 @@ pub const ICONS: &[(&str, &[u8])] = &[
     ("trash-2", icon!("trash-2")),
     ("archive-x", icon!("archive-x")),
     ("eraser", icon!("eraser")), // --- discard changes ---
+    ("search", icon!("search")),
     // A disclosure's (`chevron`).
     ("chevron-right", icon!("chevron-right")),
     ("chevron-down", icon!("chevron-down")),
@@ -82,19 +88,42 @@ pub fn chevron(open: bool, size: f32, color: Hsla) -> Svg {
         .text_color(color)
 }
 
-/// Where the row starts: clear of the traffic lights.
-const LEFT: f32 = 78.;
+/// Where the row starts: clear of the traffic lights, 17 pt after the zoom
+/// button (which ends at 79), as macOS 27 places a unified toolbar's first
+/// group (spike L0). Windows has no lights, and its Menu button there.
+const LEFT: f32 = if cfg!(target_os = "windows") {
+    78.
+} else {
+    96.
+};
 const LABEL: TextSize = TextSize::Label;
 const ICON: f32 = 13.;
-/// A button's height. It, the icon and the label grow with the text.
+/// A quick-capture button's height (`button_element`'s).
 const BUTTON_H: f32 = 22.;
-/// A button: padding either side, icon, gap, label.
-const PAD_LABEL: f32 = 6.;
-const PAD_ICON: f32 = 5.;
+/// A toolbar item's height at 100%, the HIG's regular control: 28 pt on a
+/// 36 pt group (`theme::BAR_GROUP_PAD` above and below). It grows as its
+/// label's line does ([`item_h`]), and the icon with the text.
+pub(crate) const ITEM_H: f32 = 28.;
+
+/// An item's height at `scale`.
+pub(crate) fn item_h(scale: UiScale) -> f32 {
+    crate::type_scale::grown(ITEM_H, LABEL, scale).into()
+}
+/// An item: padding either side, icon, gap, label. An icon alone is
+/// square.
+const PAD_LABEL: f32 = 8.;
+const PAD_ICON: f32 = (ITEM_H - ICON) / 2.;
 const ICON_GAP: f32 = 4.;
-const BUTTON_GAP: f32 = 1.;
-/// A hairline between groups, with its margins.
-const SEPARATOR: f32 = 9.;
+/// Between two items of a group.
+const BUTTON_GAP: f32 = 2.;
+/// Between a group's edge and its items.
+const GROUP_PAD: f32 = crate::theme::BAR_GROUP_PAD;
+/// Between two groups' grounds.
+const GROUP_GAP: f32 = 10.;
+
+/// The toolbar's one prominent action (HIG `toolbars § Actions`): its
+/// ground is the accent (`theme_ext::prominent`), its symbol one colour.
+pub const PROMINENT: &str = "Publish";
 
 /// The buttons that are on or off (`rule`'s `active`): the views, and
 /// Versions while its list shows. The rest are push buttons.
@@ -113,6 +142,8 @@ pub struct Button {
     /// The current view (Write / Preview / Full editor), or the open panel.
     pub active: bool,
     pub group: usize,
+    /// The one action tinted with the accent ([`PROMINENT`]).
+    pub prominent: bool,
     new_action: fn() -> Box<dyn Action>,
 }
 
@@ -350,6 +381,7 @@ pub fn buttons(f: &Facts, capture_hotkey: &str) -> Vec<Button> {
                 reason,
                 active,
                 group,
+                prominent: k.action == PROMINENT,
                 new_action,
             });
         }
@@ -477,14 +509,19 @@ pub fn fit(window: f32, labels: f32, icons: f32, switcher: f32, title: f32) -> F
 
 /// Each button's place in the row, (its left edge from the row's, its
 /// width), with labels (`label_widths` = each button's text) or icons only,
-/// the icons `icon` wide; then where the next button would start.
+/// the icons `icon` wide; then where the last group's ground ends. Each
+/// group's ground has [`GROUP_PAD`] inside its edges, and [`GROUP_GAP`]
+/// between it and the next.
 fn places(buttons: &[Button], label_widths: Option<&[f32]>, icon: f32) -> (Vec<(f32, f32)>, f32) {
+    if buttons.is_empty() {
+        return (Vec::new(), 0.);
+    }
     let mut out = Vec::with_capacity(buttons.len());
-    let mut x = 0.;
+    let mut x = GROUP_PAD;
     for (i, b) in buttons.iter().enumerate() {
         if i > 0 {
             x += if buttons[i - 1].group != b.group {
-                SEPARATOR
+                GROUP_PAD + GROUP_GAP + GROUP_PAD
             } else {
                 BUTTON_GAP
             };
@@ -496,7 +533,7 @@ fn places(buttons: &[Button], label_widths: Option<&[f32]>, icon: f32) -> (Vec<(
         out.push((x, w));
         x += w;
     }
-    (out, x)
+    (out, x + GROUP_PAD)
 }
 
 /// The row's width.
@@ -561,6 +598,17 @@ pub fn icon_color(p: &Palette, enabled: bool, _active: bool) -> Hsla {
     }
 }
 
+/// How a button is drawn besides its icon and words.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Look {
+    Plain,
+    /// On: the view that shows, the open panel.
+    Active,
+    /// The toolbar's prominent action, on this ground (its palette's ink
+    /// is the one colour of its label and symbol).
+    Prominent(Hsla),
+}
+
 /// One quiet button: icon, and a label unless `icons_only`. Shared with the
 /// quick-capture row. It styles `el` (an `a11y::` control, which carries
 /// the id, role and name); `selector` is its debug selector for tests.
@@ -576,21 +624,27 @@ pub fn button_element(
     key_hint: Option<String>,
     tooltip: String,
     reason: Option<String>,
-    active: bool,
+    look: Look,
     p: &Palette,
     corner: Radius,
     font: &'static str,
 ) -> Stateful<Div> {
     let enabled = reason.is_none();
+    let active = look == Look::Active;
     // --- themes --- hover: a wash of the ink, which reads on this ground.
     let (ink, muted, sel, hover) = (p.ink, p.muted, p.sel, p.bar_hover());
     let (tip_bg, tip_ink) = p.tip();
     let color = if !enabled {
         muted.opacity(0.45)
-    } else if active {
+    } else if look != Look::Plain {
         ink
     } else {
         muted
+    };
+    let hovered = match look {
+        Look::Plain => hover,
+        Look::Active => sel,
+        Look::Prominent(ground) => ground,
     };
     let icon_ink = icon_color(p, enabled, active);
     let pad = if label.is_some() { PAD_LABEL } else { PAD_ICON };
@@ -606,9 +660,13 @@ pub fn button_element(
         .ui_text(LABEL)
         .text_color(color)
         .when(active, |d| d.selected_over(p, p.bar, sel))
+        .map(|d| match look {
+            Look::Prominent(ground) => d.bg(ground),
+            _ => d,
+        })
         .when(enabled, |d| {
             d.cursor_pointer()
-                .hover(move |s| s.text_color(ink).bg(if active { sel } else { hover }))
+                .hover(move |s| s.text_color(ink).bg(hovered))
         })
         .when_some(icon_svg(icon), |d, bytes| {
             d.child(
@@ -736,7 +794,7 @@ impl MainView {
     pub(crate) fn views_fold(&self, window: &Window) -> bool {
         let tool = PAD_ICON * 2. + ICON * self.prefs.ui_scale.get();
         let kept = match self.prefs.show_buttons && !self.focus_on() {
-            true => tool + BUTTON_GAP + tool,
+            true => GROUP_PAD + tool + BUTTON_GAP + tool + GROUP_PAD,
             false => 0.,
         };
         let room = f32::from(window.viewport_size().width) - self.tabs_width(window) - 12.;
@@ -821,8 +879,13 @@ impl MainView {
         let labels = fit.labels().then(|| self.label_widths(shown, window));
         let (mut at, end) = places(shown, labels.as_deref(), icon);
         if let Fit::More { shown } = fit {
-            let gap = if shown > 0 { BUTTON_GAP } else { 0. };
-            at.push((end + gap, PAD_ICON * 2. + icon));
+            // At the end of the last group shown, or on a ground of its own.
+            let x = if shown > 0 {
+                end - GROUP_PAD + BUTTON_GAP
+            } else {
+                GROUP_PAD
+            };
+            at.push((x, PAD_ICON * 2. + icon));
         }
         at.iter().map(|(x, w)| (left(scale) + x, *w)).collect()
     }
@@ -841,7 +904,7 @@ impl MainView {
         // One the row has no room for is in "»", its last place.
         let places = self.toolbar_places(fit, &buttons, window);
         let (x, w) = *places.get(n).or(places.last())?;
-        let h = BUTTON_H * self.prefs.ui_scale.get();
+        let h = item_h(self.prefs.ui_scale);
         Some((x, (self.titlebar_h() - h) / 2., w, h))
     }
 
@@ -854,31 +917,33 @@ impl MainView {
     ) -> Option<AnyElement> {
         let (fit, mut buttons) = fitted?;
         let hidden = buttons.split_off(fit.shown(buttons.len()));
-        let p = self.palette.on_bar(); // --- themes --- on the title bar
-        let mut row = crate::a11y::toolbar("toolbar.row", "Toolbar")
-            .debug_selector(|| "toolbar".into())
-            .absolute()
-            .top_0()
-            .left(px(left(self.prefs.ui_scale)))
-            .h(px(self.titlebar_h()))
-            .flex()
-            .items_center()
-            .gap(px(BUTTON_GAP))
-            .font_family(ui_font.clone());
-        let mut last_group = None;
+        let p = self.palette.on_bar(); // --- themes --- on the groups' ground
+        let radii = self.theme.radii();
+        let font = self.theme.chrome_font(&self.prefs);
+        // The prominent action: its ground, and its label's and symbol's
+        // one colour, which stand in for the palette's ink.
+        let (lit, lit_ink) = crate::theme_ext::prominent(&p);
+        let on_lit = Palette {
+            ink: lit_ink,
+            muted: lit_ink,
+            bar: lit,
+            ..p
+        };
+        let mut groups: Vec<(usize, Vec<AnyElement>)> = Vec::new();
+        let more_group = hidden.first().map(|b| b.group);
         for b in buttons {
-            if last_group.is_some_and(|g| g != b.group) {
-                row = row.child(
-                    div()
-                        .mx(px((SEPARATOR - BUTTON_GAP * 2. - 1.) / 2.))
-                        .w(px(1.))
-                        .h(len(12.))
-                        .bg(p.line),
-                );
-            }
-            last_group = Some(b.group);
             let action = b.action;
-            let font = self.theme.chrome_font(&self.prefs);
+            let group = b.group;
+            // Tinted only while it can be used: a disabled Publish looks
+            // like any disabled item.
+            let lit_now = b.prominent && b.enabled();
+            let (colours, look) = if lit_now {
+                (&on_lit, Look::Prominent(lit))
+            } else if b.active {
+                (&p, Look::Active)
+            } else {
+                (&p, Look::Plain)
+            };
             // Named even when only the icon shows; a disabled button is
             // marked disabled and says why.
             // A view's button is a toggle, on while that view shows.
@@ -901,21 +966,51 @@ impl MainView {
                         None,
                         b.tooltip.clone(),
                         b.reason.clone(),
-                        b.active,
-                        &p,
-                        self.theme.radii().bar_group,
+                        look,
+                        colours,
+                        radii.bar_item,
                         font,
                     )
                 })
+                .h(px(item_h(self.prefs.ui_scale)))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
                     this.toolbar_click(action, window, cx);
-                }));
-            row = row.child(el);
+                }))
+                .into_any_element();
+            match groups.last_mut() {
+                Some((g, items)) if *g == group => items.push(el),
+                _ => groups.push((group, vec![el])),
+            }
         }
-        if !hidden.is_empty() {
-            row = row.child(self.render_more_tools(hidden, cx));
+        if let Some(g) = more_group {
+            let more = self.render_more_tools(hidden, cx);
+            match groups.last_mut() {
+                Some((_, items)) => items.push(more),
+                None => groups.push((g, vec![more])),
+            }
         }
+        let row = crate::a11y::toolbar("toolbar.row", "Toolbar")
+            .debug_selector(|| "toolbar".into())
+            .absolute()
+            .top_0()
+            .left(px(left(self.prefs.ui_scale)))
+            .h(px(self.titlebar_h()))
+            .flex()
+            .items_center()
+            .gap(px(GROUP_GAP))
+            .font_family(ui_font.clone())
+            .children(groups.into_iter().map(|(g, items)| {
+                let ground = div()
+                    .debug_selector(move || format!("tb-group-{g}"))
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(px(BUTTON_GAP))
+                    .p(px(GROUP_PAD))
+                    .children(items);
+                crate::theme_ext::bar_group(ground, &self.theme)
+            }));
         Some(row.into_any_element())
     }
 

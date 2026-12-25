@@ -332,10 +332,11 @@ fn the_hidden_titles_blyg_is_in_the_rows_menu(cx: &mut TestAppContext) {
         assert!(cx.debug_bounds("blyg-switcher").is_none(), "{percent}%");
         let shows = |(button, _): &(&'static str, _)| cx.debug_bounds(button).is_some();
         let has = menus.iter().position(shows).expect("a menu");
-        // On a Mac the folded views make room for every tool. On Windows
-        // the Menu button takes it, and "»" still shows.
-        #[cfg(target_os = "macos")]
-        assert_eq!(has, usize::from(percent == 200), "{percent}%");
+        // With a toolbar, "»" shows: even with the views folded, the least
+        // window has no room for every tool (on a Mac the groups' grounds
+        // and the gap after the traffic lights take it, HIG 03:L-B; on
+        // Windows the Menu button). Without one, the views' button.
+        assert_eq!(has, usize::from(config == NO_BUTTONS), "{percent}%");
         for (n, (button, start)) in menus.into_iter().enumerate() {
             if cx.debug_bounds(button).is_none() {
                 continue;

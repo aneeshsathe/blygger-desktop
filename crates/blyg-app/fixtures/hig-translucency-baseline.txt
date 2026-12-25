@@ -13,8 +13,8 @@ browser/automation/mod.rs | p.amber.opacity(0.14) | 1 site
 focus.rs | p.accent.opacity(0.55) | 1 site
 focus.rs | p.line.opacity(0.5) | 1 site
 onboarding/tutorial.rs | p.accent.opacity(0.035) | 1 site
-ornament.rs | linear_gradient( 90., linear_color_stop(c, 0.), linear_color_stop(c.opacity(0.), 1.), ) | 2 sites
-ornament.rs | linear_gradient( 90., linear_color_stop(c.opacity(0.), 0.), linear_color_stop(c, 1.), ) | 2 sites
+ornament.rs | linear_gradient( 90., linear_color_stop(c, 0.), linear_color_stop(c.opacity(0.), 1.), ) | 1 site
+ornament.rs | linear_gradient( 90., linear_color_stop(c.opacity(0.), 0.), linear_color_stop(c, 1.), ) | 1 site
 ornament.rs | p.muted.opacity(0.09) | 1 site
 profiles/view.rs | p.accent.opacity(0.85) | 1 site
 reading/compose.rs | p.accent.opacity(0.08) | 1 site

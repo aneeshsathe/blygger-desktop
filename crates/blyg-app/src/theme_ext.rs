@@ -8,7 +8,8 @@
 
 use gpui_kit::base::input::{Input, InputEditorStyle, InputState, Textarea, TextareaState};
 use gpui_kit::{
-    App, BoxShadow, Entity, Hsla, IntoElement, RenderOnce, Styled, Window, black, point, px, white,
+    App, Background, BoxShadow, Entity, Hsla, IntoElement, RenderOnce, Styled, Window, black,
+    linear_color_stop, linear_gradient, point, px, white,
 };
 
 use crate::theme::{Corners, Palette, Radius, Theme, contrast, mix};
@@ -301,6 +302,54 @@ impl Palette {
         let ground = self.toast_ground();
         (ground, readable(self.toast_ink, ground, self.text_min()))
     }
+}
+
+/// The toolbar's one prominent action (HIG 03:L-B, `toolbars § Actions`):
+/// its ground, the accent made solid (and moved toward black or white just
+/// far enough for text to read on it at `p.text_min()`, 7:1 under Increase
+/// Contrast), and the one colour its label and symbol take, black or white:
+/// colour on the action's background, never on its symbol.
+pub fn prominent(p: &Palette) -> (Hsla, Hsla) {
+    let accent = Hsla { a: 1.0, ..p.accent };
+    let ground = crate::theme::ground_for(accent, p.text_min());
+    let ink = if contrast(white(), ground) >= contrast(black(), ground) {
+        white()
+    } else {
+        black()
+    };
+    (ground, ink)
+}
+
+/// A toolbar group's ground (HIG 03:L-B): the bar's colour, `bar_group`'s
+/// corner (a capsule in a round theme), and under Increase Contrast a 3:1
+/// edge (`bar_line`, held to it by the contrast oracle) drawn inside, so
+/// nothing in the group moves. The one place a group's ground is made: a
+/// material for floating chrome (03:L-C) replaces it here.
+pub fn bar_group<E: Styled>(e: E, t: &Theme) -> E {
+    let p = &t.palette;
+    let e = e.bg(p.bar).corner(t.radii().bar_group);
+    if !p.increased {
+        return e;
+    }
+    e.shadow(vec![BoxShadow {
+        color: p.bar_line,
+        offset: point(px(0.), px(0.)),
+        blur_radius: px(0.),
+        spread_radius: px(1.),
+        inset: true,
+    }])
+}
+
+/// The scroll edge effect's fade (HIG 03:L-B, G2): `ground`, the pane's own,
+/// solid at the edge and gone at its foot, so content scrolling up under
+/// the chrome fades into the pane rather than meeting a line.
+pub fn edge_fade(ground: Hsla) -> Background {
+    let solid = Hsla { a: 1.0, ..ground };
+    linear_gradient(
+        180.,
+        linear_color_stop(solid, 0.),
+        linear_color_stop(solid.opacity(0.), 1.),
+    )
 }
 
 /// The ground of what is selected, chosen or active: a list's row, a tab, a

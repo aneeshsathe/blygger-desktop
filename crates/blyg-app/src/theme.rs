@@ -1517,9 +1517,13 @@ pub(crate) fn capture_panel_radius(sheet: f32, mac: bool) -> f32 {
 /// A tooltip before any theme is applied.
 const TIP_BEFORE_A_THEME: f32 = 5.;
 
-/// The space above and below a title-bar button: (the bar's 34 pt less the
-/// button's 22) / 2.
-pub const BAR_BUTTON_INSET: f32 = 6.;
+/// The space above and below a toolbar group: (the bar's 52 pt less the
+/// group's 36) / 2, as macOS 27 places its unified toolbar's platters
+/// (spike L0).
+pub const BAR_BUTTON_INSET: f32 = 8.;
+/// The padding between a toolbar group's edge and its items: (the group's
+/// 36 pt less an item's 28) / 2.
+pub const BAR_GROUP_PAD: f32 = 4.;
 /// The padding between a popover's edge and its rows (title-bar menus).
 pub const MENU_PAD: f32 = 4.;
 /// The padding between the command palette's sheet and its field and rows.
@@ -1572,11 +1576,15 @@ pub struct Radii {
     pub small: Radius,
     /// A bar, a tick, a dot that isn't round: 2 in the plain look.
     pub mark: Radius,
-    /// A title-bar button: a capsule, as macOS draws its toolbar items,
-    /// in a theme whose `radius` is 6 or more; a square theme's own
-    /// `radius` otherwise (portolan's 0, fortress's 2), no rounder than
-    /// concentric with the window's corner at [`BAR_BUTTON_INSET`].
+    /// A toolbar group's ground, and a title-bar button alone: a capsule,
+    /// as macOS draws its toolbar platters, in a theme whose `radius` is 6
+    /// or more; a square theme's own `radius` otherwise (portolan's 0,
+    /// fortress's 2), no rounder than concentric with the window's corner
+    /// at [`BAR_BUTTON_INSET`].
     pub bar_group: Radius,
+    /// An item on a toolbar group's ground: concentric with the group at
+    /// [`BAR_GROUP_PAD`] (a capsule in a capsule).
+    pub bar_item: Radius,
     /// A row in a title-bar menu: concentric with the popover at
     /// [`MENU_PAD`].
     pub menu_row: Radius,
@@ -1611,6 +1619,11 @@ impl Radii {
         let sheet = pt(sheet_r);
         let capture_panel = pt(capture_panel_radius(sheet_r, mac));
         let popover = pt(r.min(10.));
+        let bar_group = if r >= 6. {
+            Radius::Capsule
+        } else {
+            pt(r).at_most(window.inside(BAR_BUTTON_INSET))
+        };
         Radii {
             window,
             sheet,
@@ -1627,11 +1640,8 @@ impl Radii {
             button: scaled(5.),
             small: scaled(4.),
             mark: scaled(2.),
-            bar_group: if r >= 6. {
-                Radius::Capsule
-            } else {
-                pt(r).at_most(window.inside(BAR_BUTTON_INSET))
-            },
+            bar_group,
+            bar_item: bar_group.inside(BAR_GROUP_PAD),
             menu_row: popover.inside(MENU_PAD),
             palette_row: sheet.inside(PALETTE_PAD),
             capture_inner: capture_panel.inside(CAPTURE_FOOTER_PAD),

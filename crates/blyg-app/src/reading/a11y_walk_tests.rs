@@ -253,7 +253,10 @@ fn a_tall_posts_words_scroll_themselves_into_view(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_text_taller_than_the_view_is_walked_past(cx: &mut TestAppContext) {
     let (view, cx) = window(cx, ReadMode::Stream);
-    cx.simulate_resize(size(px(1000.), px(240.)));
+    // The stream as high as it was in a 240 pt window under the old 34 pt
+    // title bar (the bar is 52 now, HIG 03:L-B).
+    let bar_grew = crate::app::bars::TITLEBAR_H - 34.;
+    cx.simulate_resize(size(px(1000.), px(240. + bar_grew)));
     settle(cx);
     let ids = posts(&view, "stream.post", cx);
     walks(&view, cx, &ids, |v| scrolled(&v.reading.stream.list));

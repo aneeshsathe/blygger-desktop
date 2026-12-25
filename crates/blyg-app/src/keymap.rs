@@ -386,12 +386,17 @@ fn all_rows() -> Vec<Keybind> {
             "The previous pane or field, out of the editor too",
             None
         ),
-        kb!(
-            "cmd-l",
-            Main,
-            FocusSearch,
-            "Search posts: the omnibar",
-            Some("Edit › Find › Search Posts…")
+        // --- buttons --- the toolbar's Search (HIG 03:L-B): the omnibar.
+        button!(
+            kb!(
+                "cmd-l",
+                Main,
+                FocusSearch,
+                "Search posts: the omnibar",
+                Some("Edit › Find › Search Posts…")
+            ),
+            "search",
+            "Search"
         ),
         // ⌥⌘F is the HIG's "jump to the search field": the omnibar. Windows
         // reads Ctrl+Alt as AltGr, and has Ctrl+L already.
@@ -2432,14 +2437,24 @@ pub fn mac_glyphs(key: &str) -> String {
 /// The title-bar toolbar (`show-buttons`): groups of actions, left to right.
 /// Each must be a table row with a `button`.
 pub const TOOLBAR: &[&[&str]] = &[
-    &["NewDraft", "MakeDraft", "Publish"],
+    // Leading: the views, how the screen is laid out.
     &["ViewWrite", "ViewSplit", "ViewStudio"],
-    &["ShowVersions", "AiGenerate"],
-    // One slot: Delete for a draft or scratch note, Withdraw for a published
-    // post (`toolbar::visible`). Discard changes sits beside it: it drops
-    // edits, where Delete and Withdraw drop the post.
-    &["DiscardChanges", "DeleteDraft", "Withdraw"],
-    &["ShowCapture"],
+    // The middle: what you do to a post. One slot: Delete for a draft or
+    // scratch note, Withdraw for a published post (`toolbar::visible`).
+    // Discard changes sits before it: it drops edits, where Delete and
+    // Withdraw drop the post.
+    &[
+        "NewDraft",
+        "MakeDraft",
+        "AiGenerate",
+        "DiscardChanges",
+        "DeleteDraft",
+        "Withdraw",
+        "ShowCapture",
+    ],
+    // Trailing: search, the inspector (the post's versions), and the one
+    // prominent action (`toolbar::PROMINENT`) last.
+    &["FocusSearch", "ShowVersions", "Publish"],
 ];
 
 /// Quick capture's row (`show-buttons`): the action and the panel's own,
@@ -3170,7 +3185,7 @@ mod tests {
                     k.key
                 );
             }
-            assert_eq!(seen, 15);
+            assert_eq!(seen, 16);
             // Only listed buttons exist (no orphan labels in the table).
             for k in table().iter().filter(|k| k.button.is_some()) {
                 assert!(

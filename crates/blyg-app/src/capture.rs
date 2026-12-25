@@ -550,7 +550,7 @@ impl Render for CaptureView {
                                 Some(b.key),
                                 b.tooltip,
                                 b.reason.map(str::to_string),
-                                false,
+                                crate::app::toolbar::Look::Plain,
                                 &p,
                                 theme.radii().capture_inner,
                                 font,

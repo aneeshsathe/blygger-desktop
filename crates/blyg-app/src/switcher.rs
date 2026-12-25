@@ -431,8 +431,8 @@ impl MainView {
         let url = active_url(cx)?;
         let host = active_host(cx)?;
         let card = cards(cx).remove(&blygs::identity(&url)).unwrap_or_default();
-        let p = self.palette.on_bar();
-        let plate = crate::ornament::title_plate(&self.theme);
+        // On the window's ground (HIG 03:L-B): the page's palette.
+        let p = self.palette.on_page();
         let open = self.sheet.is::<BlygSheet>();
         let tip = crate::keymap::action_glyphs("ShowBlygSwitcher").unwrap_or_default();
         Some(
@@ -453,10 +453,9 @@ impl MainView {
             .font_family(ui_font.clone())
             .font_weight(FontWeight::MEDIUM)
             .ui_text(TextSize::Callout)
-            .text_color(self.palette.bar_ink)
-            .when(plate, |d| d.bg(self.palette.bar))
-            .when(open, |d| d.selected_over(&p, p.bar, p.sel))
-            .hover(|s| s.bg(p.sel))
+            .text_color(p.ink)
+            .when(open, |d| d.selected_on(&p, p.sel))
+            .hover(|s| s.bg(p.hover()))
             .child(avatar(card.avatar.as_deref(), &host, 16., &self.palette))
             .child(format!("Burrow — {host}"))
             .child(

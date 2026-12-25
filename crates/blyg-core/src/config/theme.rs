@@ -354,12 +354,20 @@ pub fn color_key(name: &str) -> Option<&'static ColorKey> {
     COLORS.iter().find(|c| c.name == name)
 }
 
+/// Keys of theme features Burrow no longer has. A theme file that still
+/// sets one loads without a word: the line is ignored, as a removed config
+/// key's is (`keys::RETIRED_KEYS`).
+pub const RETIRED_THEME_KEYS: &[&str] = &[
+    // The title bar's band (`titlebar.band`), retired in HIG 03:L-B: the
+    // toolbar's groups have their own grounds and the row has none.
+    "titlebar.band",
+];
+
 // ------------------------------------------------------------------ slots
 
 /// Where an ornament can go.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Slot {
-    TitlebarBand,
     SidebarGround,
     SidebarTop,
     RowSelected,
@@ -376,8 +384,7 @@ pub enum Slot {
 }
 
 impl Slot {
-    pub const ALL: [Slot; 14] = [
-        Slot::TitlebarBand,
+    pub const ALL: [Slot; 13] = [
         Slot::SidebarGround,
         Slot::SidebarTop,
         Slot::RowSelected,
@@ -395,7 +402,6 @@ impl Slot {
 
     pub fn key(self) -> &'static str {
         match self {
-            Slot::TitlebarBand => "titlebar.band",
             Slot::SidebarGround => "sidebar.ground",
             Slot::SidebarTop => "sidebar.top",
             Slot::RowSelected => "row.selected",
@@ -414,7 +420,6 @@ impl Slot {
 
     pub fn docs(self) -> &'static str {
         match self {
-            Slot::TitlebarBand => "Behind the title bar.",
             Slot::SidebarGround => "Behind the posts list.",
             Slot::SidebarTop => "Along the top of the posts list.",
             Slot::RowSelected => "The selected row's shape.",
@@ -502,7 +507,6 @@ use Slot as S;
 
 const ANY: &[Slot] = &Slot::ALL;
 const PICTURE: &[Slot] = &[
-    S::TitlebarBand,
     S::SidebarGround,
     S::SidebarTop,
     S::EditorFrame,
@@ -534,7 +538,7 @@ const KINDS: &[KindSpec] = &[
     k(
         Kind::Gradient,
         "gradient",
-        &[S::TitlebarBand, S::SidebarGround],
+        &[S::SidebarGround],
         (2, 3),
         "A top-to-bottom wash through two or three colours.",
     ),
@@ -564,7 +568,7 @@ const KINDS: &[KindSpec] = &[
         ..k(
             Kind::Lattice,
             "lattice",
-            &[S::TitlebarBand, S::SidebarGround, S::EmptyArt],
+            &[S::SidebarGround, S::EmptyArt],
             (1, 2),
             "A kumiko lattice; variant=asanoha adds the hemp-leaf star.",
         )
@@ -680,14 +684,14 @@ const KINDS: &[KindSpec] = &[
     k(
         Kind::IndigoDye,
         "indigo-dye",
-        &[S::TitlebarBand, S::SidebarGround],
+        &[S::SidebarGround],
         (2, 2),
         "An indigo dye gradient, darker at the edge.",
     ),
     k(
         Kind::Horizon,
         "horizon",
-        &[S::TitlebarBand, S::Divider],
+        &[S::Divider],
         (1, 1),
         "A horizon line that fades at both ends.",
     ),
@@ -1268,6 +1272,9 @@ pub fn parse_theme(
     for e in entries {
         let key = e.key.to_ascii_lowercase();
         let raw = e.value.trim();
+        if RETIRED_THEME_KEYS.contains(&key.as_str()) {
+            continue;
+        }
         let Some(kind) = key_kind(&key) else {
             let hint = suggest(&key)
                 .map(|s| format!(" (did you mean `{s}`?)"))
@@ -1908,9 +1915,9 @@ mod tests {
         assert_eq!(o.colors.len(), 2);
         let o = parse_ornament("glyph-divider(#4f7fa8, \"≈ ~\")", Slot::Divider, d).unwrap();
         assert_eq!(o.text.as_deref(), Some("≈ ~"));
-        let o = parse_ornament("lattice(#785a32, variant=asanoha)", Slot::TitlebarBand, d);
+        let o = parse_ornament("lattice(#785a32, variant=asanoha)", Slot::SidebarGround, d);
         assert_eq!(o.unwrap().variant.as_deref(), Some("asanoha"));
-        assert!(parse_ornament("lattice(#785a32, variant=hex)", Slot::TitlebarBand, d).is_err());
+        assert!(parse_ornament("lattice(#785a32, variant=hex)", Slot::SidebarGround, d).is_err());
         assert!(parse_ornament("roots(#d9b98a", Slot::SidebarTop, d).is_err());
         assert!(parse_ornament("roots(#d9b98a, size=3)", Slot::SidebarTop, d).is_err());
         assert!(parse_ornament("glyph", Slot::MarkerNew, d).is_err());
