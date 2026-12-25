@@ -745,7 +745,11 @@ impl Burrow {
             return "null".into();
         };
         let now = at(now_ms);
-        self.set_read_state(key, Some(r.version));
+        // --- web reading --- unless the blyg counts a post read only
+        // when it's marked (`parity::count_read`).
+        if self.cr_opening_counts() {
+            self.set_read_state(key, Some(r.version));
+        }
         // Someone else's words become `innerHTML`: through `sanitize_at_playing`
         // either way, the Markdown rendered here as much as the HTML they
         // sent (a relative link would otherwise point at this origin).
@@ -830,7 +834,8 @@ impl Burrow {
             drawn_on_by,
             hoppers: r.hoppers.clone(),
             kind: vm::kind_label(r.kind),
-            unread: false,
+            // --- web reading --- opened, but not counted read.
+            unread: !self.cr_opening_counts() && r.to_read(),
             // --- private items --- no public route serves it.
             web_url: if private { None } else { rvm::web_url(&r) },
             own: blyg_core::own::is_own_row(&r),

@@ -131,7 +131,7 @@ fn catch_up_on_a_post_not_held_says_so() {
 
 #[test]
 fn catch_ups_summary_is_the_blygs_where_it_offers_one() {
-    let mut b = conversation(&[]);
+    let b = conversation(&[]);
     let k = key("lin", L1);
     assert_eq!(v(b.cu_view(&k, false))["summary"]["offered"], false);
     assert!(v(b.cu_summary_request(&k))["error"].is_string());
@@ -162,7 +162,11 @@ fn catch_ups_summary_is_the_blygs_where_it_offers_one() {
     assert!(foot.contains("kept from before"), "{foot}");
     // Refused: said, and asked again next time.
     let mut b = conversation(&["summarizeCatchUp"]);
-    let out = v(b.cu_summary_answer(&k, 409, r#"{"code":"conflict","message":"Nothing to summarize"}"#));
+    let out = v(b.cu_summary_answer(
+        &k,
+        409,
+        r#"{"code":"conflict","message":"Nothing to summarize"}"#,
+    ));
     assert!(out["error"].is_string());
     assert_eq!(v(b.cu_view(&k, false))["summary"]["state"], "failed");
 }
@@ -196,7 +200,10 @@ fn signals_list_your_thumbs_a_page_at_a_time() {
     );
     let page = json!({ "items": [thumb(R1, 1, Some("Tides rise"), Some("rue")), thumb(A1, 1, None, None)],
                        "page": { "limit": 50, "nextCursor": "c2" } });
-    assert_eq!(v(b.sig_loaded("liked", false, 200, &page.to_string()))["n"], 2);
+    assert_eq!(
+        v(b.sig_loaded("liked", false, 200, &page.to_string()))["n"],
+        2
+    );
     let view = v(b.sig_view("liked"));
     assert_eq!(view["state"], "ready");
     assert_eq!(view["more"], true);
@@ -225,7 +232,12 @@ fn signals_list_your_thumbs_a_page_at_a_time() {
     b.sig_loaded("liked", false, 200, &last.to_string());
     assert_eq!(v(b.sig_view("liked"))["rows"].as_array().unwrap().len(), 1);
     // Nothing yet: the studio's words.
-    b.sig_loaded("disliked", false, 200, r#"{"items":[],"page":{"limit":50,"nextCursor":null}}"#);
+    b.sig_loaded(
+        "disliked",
+        false,
+        200,
+        r#"{"items":[],"page":{"limit":50,"nextCursor":null}}"#,
+    );
     let empty = v(b.sig_view("disliked"));
     assert_eq!(
         empty["empty"],
@@ -240,7 +252,12 @@ fn signals_tabs_are_the_studios_with_their_counts() {
         v(b.sig_request("summary", false))["req"]["path"],
         "/api/signals/summary"
     );
-    b.sig_loaded("summary", false, 200, r#"{"liked":3,"disliked":1,"activity":7}"#);
+    b.sig_loaded(
+        "summary",
+        false,
+        200,
+        r#"{"liked":3,"disliked":1,"activity":7}"#,
+    );
     let tabs = v(b.sig_view("disliked"))["tabs"].clone();
     let tabs: Vec<(String, u64, bool)> = tabs
         .as_array()
@@ -282,16 +299,25 @@ fn signals_activity_says_what_you_did() {
           "version": null, "ownItemId": null, "ownVersion": null, "hopperId": null,
           "hopperName": null, "backfilled": false, "subscriptionId": null, "label": null, "labelHtml": null },
     ], "page": { "limit": 50, "nextCursor": null } });
-    assert_eq!(v(b.sig_loaded("activity", false, 200, &page.to_string()))["n"], 3);
+    assert_eq!(
+        v(b.sig_loaded("activity", false, 200, &page.to_string()))["n"],
+        3
+    );
     let rows = v(b.sig_view("activity"))["rows"].clone();
     assert_eq!(rows[0]["what"], "added to hopper “Garden”");
     assert_eq!(rows[1]["what"], "quoted in your post");
     assert_eq!(rows[1]["own"], "p000000000000000000000000p");
     assert_eq!(rows[1]["note"], "from earlier records");
-    assert_eq!(rows[2]["what"], "did something", "a kind this Burrow doesn't know");
+    assert_eq!(
+        rows[2]["what"], "did something",
+        "a kind this Burrow doesn't know"
+    );
     // Refused: said, nothing kept.
     let mut b = conversation(&["listThumbs", "listInteractions", "getSignalSummary"]);
-    assert_eq!(v(b.sig_loaded("activity", false, 401, "{}"))["code"], "unauthorized");
+    assert_eq!(
+        v(b.sig_loaded("activity", false, 401, "{}"))["code"],
+        "unauthorized"
+    );
     assert_eq!(v(b.sig_view("activity"))["state"], "error");
 }
 
@@ -316,7 +342,10 @@ fn the_address_book_lists_your_contacts() {
     assert_eq!(view["rows"][0]["handle"], "lin");
     assert_eq!(view["rows"][0]["name"], "Lin Okafor");
     assert_eq!(view["rows"][0]["url"], LIN);
-    assert_eq!(view["rows"][0]["checked"], 1, "self and bound ids, not entered ones");
+    assert_eq!(
+        view["rows"][0]["checked"], 1,
+        "self and bound ids, not entered ones"
+    );
     // The @ list while writing reads the same book.
     assert!(b.w_contacts_read());
     // A blyg without one; one that doesn't list it; the demo.
@@ -333,9 +362,7 @@ fn adding_a_contact_is_checked_as_the_studio_checks_it() {
     b.ab_loaded(200, r#"{"contacts":[]}"#);
     assert!(v(b.ab_add_request("", "Lin", LIN))["error"].is_string());
     assert!(v(b.ab_add_request("-lin", "Lin", LIN))["error"].is_string());
-    assert!(
-        v(b.ab_add_request("lin", "Lin", "http://lin.blyg.example.com/"))["error"].is_string()
-    );
+    assert!(v(b.ab_add_request("lin", "Lin", "http://lin.blyg.example.com/"))["error"].is_string());
     let r = v(b.ab_add_request(" @lin ", " Lin Okafor ", LIN));
     assert_eq!(r["req"]["method"], "POST");
     assert_eq!(r["req"]["path"], "/api/contacts");
@@ -351,7 +378,10 @@ fn adding_a_contact_is_checked_as_the_studio_checks_it() {
     assert_eq!(out["resolve"]["path"], "/api/contacts/c1/resolve");
     assert_eq!(v(b.ab_view())["rows"][0]["handle"], "lin");
     // A handle already taken: the studio's refusal, said.
-    let taken = v(b.ab_added(409, r#"{"code":"conflict","message":"@lin is already in your address book"}"#));
+    let taken = v(b.ab_added(
+        409,
+        r#"{"code":"conflict","message":"@lin is already in your address book"}"#,
+    ));
     assert!(taken["error"].as_str().unwrap().contains("@lin"));
     assert_eq!(v(b.ab_view())["rows"].as_array().unwrap().len(), 1);
 }
@@ -379,14 +409,19 @@ fn removing_a_contact_is_asked_first() {
 // ------------------------------------------------------------ count as read
 
 fn unread(b: &Burrow) -> u64 {
-    v(b.reading_view(NOW, "", false))["unread"].as_u64().unwrap()
+    v(b.reading_view(NOW, "", false))["unread"]
+        .as_u64()
+        .unwrap()
 }
 
 #[test]
 fn count_as_read_is_the_blygs_setting() {
     let mut b = conversation(&[]);
     assert_eq!(v(b.cr_view())["known"], false);
-    b.wr_loaded("settings", r#"{"acceptMentions":true,"readerMarkRead":"opened"}"#);
+    b.wr_loaded(
+        "settings",
+        r#"{"acceptMentions":true,"readerMarkRead":"opened"}"#,
+    );
     let view = v(b.cr_view());
     assert_eq!(view["known"], true);
     assert_eq!(view["served"], true);
@@ -395,7 +430,12 @@ fn count_as_read_is_the_blygs_setting() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|o| (o["label"].as_str().unwrap().into(), o["on"].as_bool().unwrap()))
+        .map(|o| {
+            (
+                o["label"].as_str().unwrap().into(),
+                o["on"].as_bool().unwrap(),
+            )
+        })
         .collect();
     assert_eq!(
         opts,
@@ -466,7 +506,10 @@ fn a_posts_links_are_listed_apart_under_linked_from() {
     let g = &v(b.wr_mentions_view(NOW))["groups"][0];
     let rows = g["rows"].as_array().unwrap();
     assert_eq!(rows[0]["notice"], false);
-    assert_eq!(rows[1]["notice"], true, "a link notice comes after the responses");
+    assert_eq!(
+        rows[1]["notice"], true,
+        "a link notice comes after the responses"
+    );
     assert_eq!(g["linkedFrom"], "Linked from");
     assert_eq!(g["notices"], "only you see these");
 }
@@ -474,7 +517,10 @@ fn a_posts_links_are_listed_apart_under_linked_from() {
 #[test]
 fn a_post_chooses_its_own_responses() {
     let mut b = own(&[]);
-    b.wr_loaded("mentions", &json!([mention("m1", "stub", "2026-11-05T10:00:00Z")]).to_string());
+    b.wr_loaded(
+        "mentions",
+        &json!([mention("m1", "stub", "2026-11-05T10:00:00Z")]).to_string(),
+    );
     let g = &v(b.wr_mentions_view(NOW))["groups"][0];
     assert_eq!(g["item"], POST);
     let r = &g["responses"];

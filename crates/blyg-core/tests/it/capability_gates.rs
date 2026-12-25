@@ -509,6 +509,22 @@ const GATES: &[Gate] = &[
         guards: Guards::Read,
         what: "the web's probe of one thread's quotes at their blygs",
     },
+    // --- web reading --- Signals in a browser (blyg-web/src/parity/signals.rs).
+    Gate {
+        constant: "blyg-web/src/parity/mod.rs::THUMBS_OPERATION",
+        guards: Guards::Read,
+        what: "the web's Signals: your more and less like this",
+    },
+    Gate {
+        constant: "blyg-web/src/parity/mod.rs::INTERACTIONS_OPERATION",
+        guards: Guards::Read,
+        what: "the web's Signals: your activity",
+    },
+    Gate {
+        constant: "blyg-web/src/parity/mod.rs::SIGNAL_SUMMARY_OPERATION",
+        guards: Guards::Read,
+        what: "the web's Signals: the tabs' counts",
+    },
     // --- studio 0.69 ---
     // --- private items --- contract 7.0.0 moved the Agentic reads from
     // `owner:read` to `owner:private`.

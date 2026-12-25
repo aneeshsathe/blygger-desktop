@@ -125,8 +125,9 @@ function reload(what) {
   if (later) setTimeout(go, 8000); else go();
 }
 
-/** A held post: open it in the reader. */
-function openHeld(key) {
+/** A held post: open it in the reader. (--- web reading --- other
+    modules' screens open one too.) */
+export function openHeld(key) {
   closePanel();
   use[S.layout]?.openReading?.(key);
 }
@@ -488,10 +489,16 @@ const SCREENS = {
   },
 
   mentions() {
+    import('./responses.js'); // --- web reading --- a post's own choice
     ensure('mentions', 60_000); ensure('outbound', 60_000); ensure('settings', 300_000);
     const v = JSON.parse(S.B.wr_mentions_view(now()));
-    const groups = v.groups.map((g) => `<div class="wr-group"><div class="wr-h">${esc(g.title)}</div>
-      ${g.rows.map((m) => `<div class="wr-row wr-mention${m.hidden ? ' hidden' : ''}">
+    // --- web reading --- a post's own choice of responses, and its link
+    // notices apart under "Linked from" (src/parity/responses.rs).
+    const choice = (g) => !g.responses || !g.item ? '' : `<div class="wr-seg" role="group" aria-label="${esc(g.responses.label)} ${esc(g.title)}"><small>${esc(g.responses.label)}</small>
+      ${g.responses.options.map((o) => `<button type="button" class="wr-btn${o.on ? ' on' : ''}" data-rs-item="${esc(g.item)}" data-rs-mode="${esc(o.mode)}" aria-pressed="${o.on}">${esc(o.label)}</button>`).join('')}</div>`;
+    const linked = (g, m, i) => m.notice && !g.rows[i - 1]?.notice ? `<div class="wr-h wr-sub">${esc(g.linkedFrom)} <small>· ${esc(g.notices)}</small></div>` : '';
+    const groups = v.groups.map((g) => `<div class="wr-group"><div class="wr-h">${esc(g.title)}</div>${choice(g)}
+      ${g.rows.map((m, i) => `${linked(g, m, i)}<div class="wr-row wr-mention${m.hidden ? ' hidden' : ''}">
         ${m.new ? '<span class="wr-dot" aria-label="new"></span>' : ''}
         <div class="wr-l"><b>${esc(m.who)}</b> ${esc(m.relation)} <small>${esc(m.origin)} · ${esc(m.when)}${m.status ? ` · ${esc(m.status)}` : ''}${m.hidden ? ' · hidden' : ''}</small></div>
         ${m.source ? `<a class="wr-btn" href="${esc(m.source)}" target="_blank" rel="noopener noreferrer">Open</a>` : ''}
@@ -782,6 +789,9 @@ export function opened(key, host) {
   changelogBlock(key, host); // --- changelog display ---
   bgBar(key, host); // --- background ---
   privateBar(key, host); // --- private items ---
+  // --- web reading --- Catch up, under a post that draws on another
+  // (loaded when a post first opens, not at start: the cold start's budget).
+  import('./catch-up.js').then((m) => m.bar(key, host));
 }
 
 // ---------------------------------------------------------------- private items
@@ -1363,6 +1373,8 @@ function settingsScreen() {
   return `<p class="wr-muted">${f.live ? 'Your blyg’s Agentic feed: a digest of your reading, in sections. Saved on your blyg.' : 'The demo’s pretend blyg: kept in this page only.'}</p>
     ${f.has.title ? `<label class="wr-field">The tab’s name <input name="agtitle" autocomplete="off" maxlength="${f.titleMax}" placeholder="Agentic feed" value="${esc(f.title)}"></label>` : ''}
     ${driverRows}${freq}${external}${hide}
+    ${f.has.prompt ? `<label class="wr-field">${esc(f.promptLabel)} <textarea name="agprompt" rows="4" placeholder="${esc(f.promptPlaceholder)}">${esc(f.prompt)}</textarea></label>
+      <p class="wr-muted">${esc(f.promptHint)}</p>` : ''}
     <div class="wr-acts"><button type="button" class="wr-btn pri" data-ag-save ${s.busy ? 'disabled' : ''}>Save</button><button type="button" class="wr-btn" data-wr-close>Cancel</button></div>`;
 }
 
@@ -1371,6 +1383,8 @@ async function saveSettings() {
   const form = { driver: s.driver ?? undefined, frequency: s.frequency, hidden: s.hidden };
   const title = $('#wr-body [name="agtitle"]');
   if (title) form.title = title.value;
+  const prompt = $('#wr-body [name="agprompt"]'); // --- web reading ---
+  if (prompt) form.prompt = prompt.value;
   const o = J(S.B.ag_settings_save(JSON.stringify(form)));
   if (o.error) { toast(esc(o.error), 4200); return; }
   if (o.nothing) { toast(esc(o.nothing)); closePanel(); return; }

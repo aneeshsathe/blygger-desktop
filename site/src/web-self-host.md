@@ -266,6 +266,39 @@ not have is hidden, or says why, until the studio offers it.
   reader order and Background are in ⚙ Reading. Not here: the studio's own
   palette, editing a custom theme (one your blyg has can be chosen) and AI
   provider keys (they're secrets on the Worker).
+- **The studio's reading screens**, each a row in ⚙ Blyg:
+  - **Catch up**: under a post that quotes, replies to or forks another,
+    **Catch up** lays out the conversation it carries, oldest first, each
+    card only that post's own words (a quote of an earlier card is a "↪
+    quotes …" line). A post this browser doesn't hold shows what the
+    quoting post cited of it. **Whole conversation** adds the side replies,
+    and **Summarize** asks your blyg's text helpers for a few sentences,
+    where it offers that (`summarizeCatchUp`, studio 0.69). ⚙ Blyg › Catch
+    up opens it for the post you opened last.
+  - **Signals**: the private record of what you marked more or less like
+    this, collected in hoppers and responded to, in three tabs with their
+    counts (More like this, Less like this, Activity), 50 at a time with
+    **Load more**. A row's title opens its source while you still follow
+    it. Needs a studio with `listThumbs` and `listInteractions`.
+  - **Address book**: your contacts (the people you mention as
+    `@handle`), a form to add one (handle, display name, URL, checked as
+    the studio checks them) and **Remove**, which asks first. After an
+    add, your blyg reads the person's page for the addresses it lists.
+    The `@` list while writing uses the same book. Needs a studio with
+    `listContacts` (0.56).
+  - **Dictionary** opens Settings at the dictionary.
+  - **Count as read**: the studio's "Count an entry as read" (when I see
+    it, when I open it, only when I mark it), saved on your blyg. The web
+    app marks a post read when you open it under either of the first two,
+    and never under the third, where ✓ Mark all read… and Mark read do.
+    Needs a studio with `readerMarkRead` in its settings (0.70).
+- **Responses, per post**: on ⚙ Blyg › Responses each of your posts has
+  "On the post's page:" **Show**, **Hide** or **Site default**, sent to your
+  blyg at once, and its link notices are listed apart under **Linked from**
+  (only you see these: a link is never one of the page's responses).
+- **The Agentic feed's prompt** (⚙ Blyg › Agentic feed): how your
+  assistant should organize what you read, where your blyg has the
+  setting.
 - **Background and Foreground**: under an open post, ↓ Background /
   ↑ Foreground, ↺ Clear my choice and the blyg-wide pair, and the rules in
   ⚙ Reading, as on the desktop (no key). See
@@ -335,8 +368,8 @@ not have is hidden, or says why, until the studio offers it.
   this build knows (8 or later), the web app says so and doesn't start,
   while the desktop app keeps syncing what it knows. Update the web app to
   the release made for that studio.
-- **Not here yet**: syndication to other sites, full-text search, the
-  spellcheck dictionary, Burrow's own Agentic feed writer, and Discover
+- **Not here yet**: syndication to other sites, full-text search, Burrow's
+  own Agentic feed writer, and Discover
   (the directory is on blygger.com, and the web app calls only your blyg).
   Use the desktop app or the studio for those. The Agentic feed tab itself
   is here: the edition, who writes it (Blyg › Agentic feed), Regenerate now

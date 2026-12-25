@@ -771,7 +771,8 @@ W.publishRequest = (o) => S.B.w_publish_request(o.id, o.note ?? '', !!o.ex.gener
 W.publishWarning = (r) => { const w = S.B.constructor.w_publish_warning(r.status, r.body); if (w) setTimeout(() => toast(esc(w), 6000), 5400); };
 
 // ---------------------------------------------------------------- settings
-/** `section`: `housekeeping` opens at Housekeeping; `then`: called when
+/** `section`: `housekeeping` opens at Housekeeping, `dictionary` at the
+    dictionary (--- web reading ---); `then`: called when
     the sheet closes, saved or not (Stale Refs' Change comes back to Stale
     Refs: the 0.34.0 web pass, I5). */
 export async function openSettings({ section, then } = {}) {
@@ -889,6 +890,7 @@ export async function openSettings({ section, then } = {}) {
     <p class="w-err" id="ws-err" hidden></p>
     <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no">Cancel</button><button type="button" class="pri" data-x="save">Save</button></div>`, { label: 'Settings', close: then });
   if (section === 'housekeeping') $('#ws-quoteRefresh', s)?.closest('fieldset')?.scrollIntoView({ block: 'start' });
+  else if (section === 'dictionary') $('#ws-card-dictionary', s)?.scrollIntoView({ block: 'start' }); // --- web reading --- Blyg › Dictionary
   if ($('#ws-dict', s)) drawDictionary();
   const val = (id) => $(`#ws-${id}`)?.value;
   const save = async () => {
