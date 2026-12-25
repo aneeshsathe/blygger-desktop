@@ -920,6 +920,8 @@ fn do_step(e: &mut Env, id: &str) {
         "settings-window" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-,")),
         // --- 0.37.0 --- the theme pairs: Settings, where ☾ Dark names them.
         "theme-pairs" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-,")),
+        // --- 0.38.0 --- the studio's words: the palette finds the old ones.
+        "studio-words" => e.cx.simulate_keystrokes(&crate::keymap::keys("ctrl-cmd-p")),
         "quote-tray" => e.cx.simulate_keystrokes("q"),
         "split-view" => {
             e.cx.simulate_keystrokes(&crate::keymap::keys("alt-cmd-enter"))
@@ -3085,8 +3087,52 @@ fn the_0_37_0_step_teaches_the_toolbars_groups_and_publish() {
         "{} isn't in the publishing tour",
         s.id
     );
+    let first = super::whats_new::RELEASES
+        .iter()
+        .find(|r| r.version == "0.37.0")
+        .expect("0.37.0's news");
+    assert_eq!(first.first_step, Some(s.id));
+}
+
+/// 0.38.0's step teaches the studio's words: the renamed menu items, by
+/// their new names, that the palette still finds them by their old ones,
+/// and Copy + Link, the studio's command it brings; it waits for the
+/// palette, and what's new starts there.
+#[test]
+fn the_0_38_0_step_teaches_the_studios_words() {
+    let news: Vec<_> = STEPS.iter().filter(|s| s.since == "0.38.0").collect();
+    assert_eq!(news.len(), 1, "0.38.0's studio words");
+    let s = news[0];
+    assert_eq!(s.id, "studio-words");
+    assert!(s.keys.contains(&steps::Key::Palette), "{}", s.id);
+    for p in [
+        crate::platform_text::Platform::Mac,
+        crate::platform_text::Platform::Windows,
+    ] {
+        let said = s.caption.on(p);
+        for want in [
+            "Blyg › Feeds › Resync All Feeds".to_string(),
+            "Post › Discard Draft…".to_string(),
+            "Blyg › Address Book…".to_string(),
+            "Post › Copy + Link".to_string(),
+            "old name".to_string(),
+            spelled_on("⌃⌘P", p),
+        ] {
+            assert!(
+                said.contains(&want),
+                "{p:?}: 0.38.0 doesn't say {want}: {said}"
+            );
+        }
+    }
+    assert!(
+        steps::TOURS
+            .iter()
+            .any(|t| t.id == "workspace" && t.steps.contains(&s.id)),
+        "{} isn't in the workspace tour",
+        s.id
+    );
     let first = super::whats_new::RELEASES[0];
-    assert_eq!(first.version, "0.37.0");
+    assert_eq!(first.version, "0.38.0");
     assert_eq!(first.first_step, Some(s.id));
 }
 
