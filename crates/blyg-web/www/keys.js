@@ -24,7 +24,7 @@ export const HELP = [
   ['⏎', 'open or create'], ['↑↓', 'move'], ['esc', 'back to search'],
   [KEYS.newPost, 'new post'], [KEYS.search, 'search'], [KEYS.publish, 'publish'],
   [KEYS.kind, 'fragment ⇄ thread'], [KEYS.preview, 'preview'], [KEYS.draft, 'make draft'],
-  [KEYS.del, 'delete draft'], [KEYS.discard, 'discard changes'],
+  [KEYS.del, 'discard draft'], [KEYS.discard, 'discard changes'],
   [KEYS.link, 'link'], [KEYS.quote, 'quote'],
   [KEYS.saved, 'Saved'], [KEYS.save, 'save or unsave'], [KEYS.versions, 'versions'],
   [KEYS.posts, 'Posts'], [KEYS.reading, 'Reading'], [KEYS.blyg, 'Blyg'],

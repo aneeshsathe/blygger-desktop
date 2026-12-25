@@ -3,13 +3,13 @@
 // - Mark all read (✓ in the sources, ⌃⌥A on a desk): every unread post of
 //   the chosen source and lens, after a confirmation, sent in batches of
 //   500 to POST /api/reading/read; a batch that fails is put back.
-// - The Posts filters (All · Drafts · Changes · Public · Withdrawn, with
+// - The Posts filters (All · Drafts · Unpublished changes · Public · Withdrawn, with
 //   counts) over the list; ⌃⌥F steps through them on a desk.
 // - Stale Refs (⚙ Blyg › Stale Refs; was Updates): threads whose quotes
 //   have newer versions, each quote's state, and Refresh (a row, or all,
 //   asked first); quote refresh (schedule, Run now, the last runs) and the
 //   editorial queue (flags, blocked threads, notice / mark / withdraw).
-// - Access tokens (⚙ Blyg › Access tokens): list, make (shown once) and
+// - Client access (⚙ Blyg › Client access): list, create (shown once) and
 //   revoke, one or all, each revoke confirmed.
 //
 // The screens are drawn in the reading panel (web-reading.js `wrExtend`).
@@ -206,7 +206,7 @@ function updatesScreen() {
         ${f.unchanged ? `<p class="wr-muted sr-same">${esc(f.unchanged)}</p>` : ''}<p class="sr-diff">${f.diff}</p>
         <div class="wr-acts">${sr.canDismiss ? `<button type="button" class="wr-btn" data-sr-fine="${esc(f.id)}" ${busy}>Fine</button>` : ''}${f.open ? `<button type="button" class="wr-btn" data-sr-open="${esc(f.open)}">Open the thread</button>` : ''}</div></div>`).join('')}
     </section>` : '';
-  const legacyAll = !sr.canRun && v.rows.length && v.canRefresh ? `<label class="wr-field">Version note <input name="updnote" autocomplete="off" value="${esc(v.note)}"></label>
+  const legacyAll = !sr.canRun && v.rows.length && v.canRefresh ? `<label class="wr-field">Edit note <input name="updnote" autocomplete="off" value="${esc(v.note)}"></label>
     <div class="wr-acts top"><button type="button" class="wr-btn pri" data-upd-all ${v.rows.some((t) => !t.why) && !s.busy ? '' : 'disabled'}>Refresh all</button><button type="button" class="wr-btn" data-upd-reload>Check again</button></div>` : '';
   return `${s.ask ? askCard(s.ask) : ''}<p class="wr-muted">${esc(sr.note)}</p>
     ${v.summary != null ? `<p class="upd-summary">${esc(v.summary)}</p>` : ''}
@@ -288,7 +288,7 @@ async function refreshMany(sids) {
   else if (sids.length > 1) toast(ok === sids.length ? `Refreshed ${plural(ok, 'thread')}` : `Refreshed ${ok} of ${sids.length} threads · the list says what went wrong`, 4200);
 }
 
-// ---------------------------------------------------------------- access tokens
+// ---------------------------------------------------------------- client access
 let accLoading = null;
 async function accLoad() {
   if (accLoading || !S.live) return;
@@ -300,7 +300,7 @@ async function accLoad() {
   })();
 }
 function accessScreen() {
-  if (!S.live) return '<p class="wr-muted">Access tokens let tools act as you on your blyg. The demo has no blyg.</p>';
+  if (!S.live) return '<p class="wr-muted">Client access lets tools act as you on your blyg. The demo has no blyg.</p>';
   const v = JSON.parse(S.B.acc_view());
   if (v.state === 'loading') { accLoad(); return loadingP; }
   if (v.state === 'unsupported') return '<p class="wr-muted">Your blyg doesn’t offer client access (blygger-studio 0.56 or later does).</p>';
@@ -316,15 +316,16 @@ function accessScreen() {
       <small class="wr-muted">made ${esc(a.created)}${a.expires ? ` · expires ${esc(a.expires)}` : ''}</small></div>
       <button type="button" class="wr-btn danger" data-revoke="${esc(a.id)}">${s.confirm === a.id ? 'Yes, revoke' : 'Revoke'}</button></div></div>`).join('');
   return `${once}<p class="wr-muted">Tools and MCP apps that can act as you, without your password. Revoking one stops it at once; your Studio sign-in, and this app, stay signed in.</p>
+    <div class="wr-h">Authorizations</div>
     ${rows || '<p class="wr-muted">Nothing can act as you yet.</p>'}
     ${v.rows.length ? `<div class="wr-acts"><button type="button" class="wr-btn danger" data-revoke="all">${s.confirm === 'all' ? 'Yes, revoke every one' : 'Revoke all client access'}</button></div>` : ''}
-    <div class="wr-h">Make a token</div>
+    <div class="wr-h">Create a manual token</div>
     <form class="wr-form" data-form="token">
       <p class="wr-muted">For a tool that can’t sign in with OAuth. It lasts 30 days and is shown once.</p>
       <label class="wr-field">Name <input name="tokname" maxlength="100" autocomplete="off" placeholder="The tool it’s for"></label>
       <label class="wr-field">For <select name="tokres"><option value="api">the REST API</option><option value="mcp">MCP</option></select></label>
       <fieldset class="wr-fs"><legend>It may</legend>${v.scopes.map((c) => `<label class="wr-row wr-radio"><input type="checkbox" data-tokscope="${esc(c.key)}" ${s.scopes.has(c.key) ? 'checked' : ''}><div class="wr-l"><b>${esc(c.key)}</b><small>${esc(c.label)}</small></div></label>`).join('')}</fieldset>
-      <div class="wr-acts"><button type="submit" class="wr-btn pri" ${s.busy ? 'disabled' : ''}>Make token</button></div>
+      <div class="wr-acts"><button type="submit" class="wr-btn pri" ${s.busy ? 'disabled' : ''}>Create token</button></div>
     </form>`;
 }
 async function makeToken(f) {
@@ -354,7 +355,7 @@ async function revoke(id) {
 
 // ---------------------------------------------------------------- the panel
 wrExtend({
-  titles: { markall: 'Mark all read', updates: 'Stale Refs', access: 'Access tokens' },
+  titles: { markall: 'Mark all read', updates: 'Stale Refs', access: 'Client access' },
   screens: { markall: markAllScreen, updates: updatesScreen, access: accessScreen },
   async click(t, d, s) {
     if ('markallGo' in d) { markAll(); return true; }

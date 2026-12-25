@@ -256,7 +256,7 @@ try {
     await step(p, 'open-first', 'click the first card', () => pg.click('#d-stream .card'));
     await step(p, 'next-post', 'next post (›)', () => pg.click('[data-ra="next"]'));
     await step(p, 'more-menu', '⋯ More', () => pg.click('#d-moreRA'));
-    await step(p, 'hopper-sheet', '⊕ Hopper', () => pg.click('#d-moreMenu [data-ra="hopper"]'));
+    await step(p, 'hopper-sheet', '⊕ Add to hopper…', () => pg.click('#d-moreMenu [data-ra="hopper"]'));
     await pg.keyboard.press('Escape');
     for (const src of ['smart:all', 'smart:raw', 'smart:agentic', 'smart:shelf', 'smart:background', 'smart:thumbed', 'smart:unread']) {
       await step(p, `src-${src.split(':')[1]}`, `source ${src}`, async () => {
@@ -326,7 +326,7 @@ try {
       await sleep(2500);
     });
     await closePanel(pg);
-    await step(p, 'mentions', '@ Mentions', () => pg.click('#d-wr-sources [data-go="mentions"]'));
+    await step(p, 'mentions', '↩ Responses', () => pg.click('#d-wr-sources [data-go="mentions"]'));
     await closePanel(pg);
     await step(p, 'history', '⟲ History', () => pg.click('#d-wr-sources [data-go="history"]'));
     await closePanel(pg);
@@ -378,7 +378,7 @@ try {
     await step(p, 'publish-long', 'publish the over-long fragment', () => pg.keyboard.press(`${mod}+Enter`));
     await pg.keyboard.press('Escape');
     await step(p, 'make-draft', 'make it a draft (⌃D)', () => pg.keyboard.press(`${mod}+d`));
-    await step(p, 'delete-ask', 'delete draft (⇧⌃⌫)', () => pg.keyboard.press(`${mod}+Shift+Backspace`));
+    await step(p, 'delete-ask', 'discard draft (⇧⌃⌫)', () => pg.keyboard.press(`${mod}+Shift+Backspace`));
     await step(p, 'delete-go', 'confirm', () => pg.keyboard.press('Enter'));
     // A conflict: the post changes elsewhere while it's open here.
     await step(p, 'conflict-setup', 'open my essay', async () => { await pg.fill('#omni', 'rock pools'); await pg.keyboard.press('Enter'); });

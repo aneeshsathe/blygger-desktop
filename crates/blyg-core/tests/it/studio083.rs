@@ -254,6 +254,22 @@ fn a_clip_is_checked_before_it_goes_up() {
         video_clips::check(b"not a clip", 0, &s),
         Err(Refusal::NotAClip)
     );
+    // The web app checks a file by its first bytes and its length, the same
+    // rule: a clip one byte over is refused without reading it whole.
+    let head = &mp4[..12];
+    assert_eq!(
+        video_clips::check_head(head, 7 * 1024 * 1024, 0, &s),
+        Ok("video/mp4")
+    );
+    assert_eq!(
+        video_clips::check_head(head, 7 * 1024 * 1024, 1, &s),
+        Err(Refusal::TooBig { mb: 7 }),
+        "the poster counts"
+    );
+    assert_eq!(
+        video_clips::fits(7 * 1024 * 1024 + 1, 0, &s),
+        Err(Refusal::TooBig { mb: 7 })
+    );
 
     let jpeg = [0xff, 0xd8, 0xff, 0xe0, 0, 16];
     assert!(video_clips::poster_ok(&jpeg));

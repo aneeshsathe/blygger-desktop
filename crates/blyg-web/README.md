@@ -81,19 +81,19 @@ runs the bindings natively. Those tests and the included `vm.rs`,
   ("offline · N changes waiting") and a reset to the sample data.
 - **An action row over the editor** names what you can do with the open
   post, with its key in the tooltip: 📚 Shelve (⌥⌘B), 👁 Preview (⌘E),
-  🖼 Image, ✦ Write TK, and, when they apply, ✎ Make draft (⌘D),
-  ⟲ Versions (⌃⇧Y), ↺ Discard changes (⌥⌘Z), ⊘ Withdraw… and ✕ Delete
+  🖼 Attach (an image or a video clip), ✦ Write TK, and, when they apply, ✎ Make draft (⌘D),
+  ⟲ Versions (⌃⇧Y), ↺ Discard changes (⌥⌘Z), ⊘ Withdraw… and ✕ Discard
   draft… (⇧⌘⌫). Destructive ones still ask first.
 
 - Posts | Reading | ⚙ Blyg (⌃1 / ⌃2 / ⌃3). Reading lists what you read, newest first,
   with unread dots and lineage glyphs. Open a post to read it with its
   lineage (what it replies to, quotes or forks, and who drew on it). From
-  there: ❝ Quote, ↩ Reply, ⊕ Hopper, [[ Copy link, mark unread, A− / A+.
+  there: ❝ Quote, ↩ Reply, ⊕ Add to hopper…, Copy [[id]], mark unread, A− / A+.
   Hold a sentence to quote, reply to or link just that passage. The
-  sources pane starts with ＋ Subscribe, ☷ Subscriptions, @ Mentions,
+  sources pane starts with ＋ Subscribe, ☷ Subscriptions, ↩ Responses,
   ⊕ Hoppers, ⌕ Peek and ⟲ History.
 - **Blyg** (⌃3) is one labelled list of what isn't about the post in front
-  of you: your blyg's Settings, Mentions, Hoppers, Subscribe,
+  of you: your blyg's Settings, Responses, Hoppers, Subscribe,
   Subscriptions, Peek at a post, History, your shelf, the theme, and in
   the demo the offline switch and the reset (`www/hub.js`).
 - The shelf: 📚 marks shelved posts, which come first, with a line under
@@ -130,11 +130,11 @@ Under 700px wide the page is a phone app, after the approved prototype:
   Page 4: ⋯ Post · ✦ Write TK · ⌄ Done (hides the keyboard).
   Tools don't take focus, so the keyboard stays up.
 - **Read**: the stream. Under the search, a row of named buttons:
-  ☰ Sources · ＋ Subscribe · ☷ Subscriptions · @ Mentions · ⊕ Hoppers ·
+  ☰ Sources · ＋ Subscribe · ☷ Subscriptions · ↩ Responses · ⊕ Hoppers ·
   ⌕ Peek · ⟲ History. Swipe a card right to mark it read; swipe it left
   for ❝ Quote · ↩ Reply · ⊕ Hopper; tap to read. "● N unread" shows only
   unread. A post you read has a row of its own: ❝ Quote · ↩ Reply ·
-  ⊕ Hopper · [[ Copy link · ● Unread · ⑂ Fork. **Hold a sentence** for
+  ⊕ Add to hopper… · Copy [[id]] · ● Unread · ⑂ Fork. **Hold a sentence** for
   ❝ Quote · ↩ Reply to this · [[ Link. A reply is a stub thread quoting
   just that passage.
 - **Blyg**: the same labelled list as the desk's Blyg view, with the

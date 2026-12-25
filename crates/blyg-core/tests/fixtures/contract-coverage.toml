@@ -182,12 +182,6 @@ reason = "Burrow answers GET /search itself, locally (crate::pick, which is why 
 # `excerptHtml` items. The web searches and picks from what it holds, so it
 # asks neither `search` nor `preview` for theirs.
 [[exempt]]
-item = "property:Interaction.labelHtml"
-reason = "Burrow reads no interactions list: the desktop draws labels as text, and the web reads thumbs from `GET /api/signals` (no labels), so nothing shows a `labelHtml`"
-[[exempt]]
-item = "property:Thumb.labelHtml"
-reason = "Burrow reads no `GET /api/thumbs`: thumbs come from `GET /api/signals` (no labels) on the web and the reading rows on the desktop, so nothing shows a `labelHtml`"
-[[exempt]]
 item = "property:dismissEditorialEntry/200.ok"
 reason = "Burrow reads a dismissal's status: a 2xx dismissed it, a 404 says the entry wasn't open (tests/it/e2e/studio080.rs); the body's constant `ok: true` adds nothing"
 

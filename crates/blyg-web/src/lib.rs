@@ -53,9 +53,11 @@ pub mod syndication; // --- syndication --- copies elsewhere (decision #98)
 pub mod web_agentic; // --- web-agentic --- who writes the Agentic feed (studio 0.75)
 // --- web 0.78 --- studio 0.78 on the web: the unsubscribe trash, the Aa
 // row, Discard in plain view, the TK position warning.
+pub mod web_clips;
 pub mod web_editor;
 pub mod web_format;
-pub mod web_trash;
+pub mod web_settings; // --- web settings --- the studio's Settings page (studio 0.83)
+pub mod web_trash; // --- video clips --- attach image or video (studio 0.81-0.83)
 
 /// The native app's view-model, compiled unchanged.
 #[path = "../../blyg-app/src/vm.rs"]
@@ -261,9 +263,13 @@ enum Outcome {
         title: String,
         next_version: u32,
     },
+    /// `ok` names the confirming button: the act, in the studio's words
+    /// ("Discard draft", "Discard changes"), so two discards never share
+    /// one "Discard".
     Confirm {
         title: String,
         body: String,
+        ok: String,
     },
     Published {
         version: u32,
@@ -892,13 +898,24 @@ impl Burrow {
             return json(&Outcome::Nothing);
         };
         json(&match vm::discard(&it) {
-            vm::Discard::Delete => Outcome::Confirm {
-                title: format!("Delete this {}?", vm::discard_noun(&it)),
-                body: format!(
-                    "“{}” will be gone. This can't be undone.",
-                    vm::truncate_chars(&vm::item_title(&it), 48)
-                ),
-            },
+            // The studio's words for a draft (`authoring.tsx:2395`); it has
+            // no scratch notes, which are still deleted.
+            vm::Discard::Delete => {
+                let noun = vm::discard_noun(&it);
+                let draft = noun == "draft";
+                Outcome::Confirm {
+                    title: if draft {
+                        "Discard this draft? It was never published.".into()
+                    } else {
+                        format!("Delete this {noun}?")
+                    },
+                    body: format!(
+                        "“{}” will be gone. This can't be undone.",
+                        vm::truncate_chars(&vm::item_title(&it), 48)
+                    ),
+                    ok: if draft { "Discard draft" } else { "Delete" }.into(),
+                }
+            }
             // --- web-writing --- published posts are withdrawn, not deleted.
             vm::Discard::Withdraw => Outcome::AskWithdraw,
             vm::Discard::AlreadyWithdrawn => Outcome::Toast {
@@ -934,6 +951,7 @@ impl Burrow {
                     "“{}”: the editor goes back to v{v} as published. You can't undo this.",
                     vm::truncate_chars(&vm::item_title(&it), 48)
                 ),
+                ok: "Discard changes".into(),
             },
             Err(why) => Outcome::Toast {
                 message: why.into(),
@@ -1149,3 +1167,12 @@ mod web080_tests;
 
 #[cfg(test)]
 mod web_fixes_080_tests;
+
+#[cfg(test)]
+mod web_labels_tests;
+
+#[cfg(test)]
+mod web_clips_tests;
+
+#[cfg(test)]
+mod web_settings_tests;

@@ -169,7 +169,7 @@ check(thread?.version === 2, `the thread is v2 on the blyg (v${thread?.version})
 check(((await a.api('GET', '/api/freshness')).items ?? []).length === 0, 'the blyg has nothing stale left');
 await page.keyboard.press('Escape');
 
-// --- 4. Access tokens
+// --- 4. Client access
 await page.keyboard.press('Control+Digit3');
 await page.click('#d-hub [data-hub="access"]');
 await page.waitForSelector('#wr-body form[data-form="token"]', { timeout: 20_000 });

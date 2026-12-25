@@ -125,8 +125,9 @@ function reload(what) {
   if (later) setTimeout(go, 8000); else go();
 }
 
-/** A held post: open it in the reader. */
-function openHeld(key) {
+/** A held post: open it in the reader. (--- web reading --- other
+    modules' screens open one too.) */
+export function openHeld(key) {
   closePanel();
   use[S.layout]?.openReading?.(key);
 }
@@ -147,7 +148,7 @@ function sourcesHtml(d, { manage = true } = {}) {
   return `${manage ? `<div class="wr-more" role="toolbar" aria-label="Subscriptions and more">
       <button type="button" class="pri" data-go="subscribe">＋ Subscribe</button>
       <button type="button" data-go="subs">☷ Subscriptions</button>
-      <button type="button" data-go="mentions">@ Mentions</button>
+      <button type="button" data-go="mentions">↩ Responses</button>
       <button type="button" data-go="hoppers">⊕ Hoppers</button>
       <button type="button" data-go="peek-url">⌕ Peek</button>
       <button type="button" data-go="history">⟲ History</button>
@@ -365,7 +366,7 @@ export function closePanel() {
 function redraw() { if (screen) draw(); }
 
 const TITLES = {
-  sources: 'Sources', subs: 'Subscriptions', subscribe: 'Subscribe', mentions: 'Mentions',
+  sources: 'Sources', subs: 'Subscriptions', subscribe: 'Subscribe', mentions: 'Responses',
   hoppers: 'Hoppers', 'peek-url': 'Peek at a post', peek: 'Peek', history: 'History', opml: 'Import OPML',
   reading: 'Reading', // --- reader view / changelog ---
 };
@@ -452,7 +453,7 @@ const SCREENS = {
           <div class="wr-acts">
             <button type="button" class="wr-btn" data-pause="${esc(s.id)}" data-on="${!s.paused}">${s.paused ? 'Resume' : 'Pause'}</button>
             <button type="button" class="wr-btn" data-blogroll="${esc(s.id)}" data-on="${!s.in_blogroll}" aria-pressed="${s.in_blogroll}">${s.in_blogroll ? '✓ On your blogroll' : 'Add to your blogroll'}</button>
-            ${s.kind === 'blyg' ? `<button type="button" class="wr-btn" data-resync="${esc(s.id)}" title="Read every post of it again">Read again</button>` : ''}
+            ${s.kind === 'blyg' ? `<button type="button" class="wr-btn" data-resync="${esc(s.id)}" title="Read every post of it again">Resync</button>` : ''}
             <button type="button" class="wr-btn danger" data-unsub="${esc(s.id)}">${screen.confirm === s.id ? esc(v.confirm) : 'Unsubscribe'}</button>
           </div>
           ${s.feed_url ? `<small class="wr-muted">${esc(s.feed_url)}</small>` : ''}
@@ -460,7 +461,7 @@ const SCREENS = {
     }).join('');
     return `<div class="wr-acts top">
         <button type="button" class="wr-btn pri" data-go="subscribe">＋ Subscribe</button>
-        <button type="button" class="wr-btn" data-poll>Check all now</button>
+        <button type="button" class="wr-btn" data-poll>Resync all feeds</button>
         <button type="button" class="wr-btn" data-opml-in>Import OPML…</button>
         <button type="button" class="wr-btn" data-opml-out>Export OPML</button></div>
       ${!v.loaded ? loadingP : ''}
@@ -488,10 +489,16 @@ const SCREENS = {
   },
 
   mentions() {
+    import('./responses.js'); // --- web reading --- a post's own choice
     ensure('mentions', 60_000); ensure('outbound', 60_000); ensure('settings', 300_000);
     const v = JSON.parse(S.B.wr_mentions_view(now()));
-    const groups = v.groups.map((g) => `<div class="wr-group"><div class="wr-h">${esc(g.title)}</div>
-      ${g.rows.map((m) => `<div class="wr-row wr-mention${m.hidden ? ' hidden' : ''}">
+    // --- web reading --- a post's own choice of responses, and its link
+    // notices apart under "Linked from" (src/parity/responses.rs).
+    const choice = (g) => !g.responses || !g.item ? '' : `<div class="wr-seg" role="group" aria-label="${esc(g.responses.label)} ${esc(g.title)}"><small>${esc(g.responses.label)}</small>
+      ${g.responses.options.map((o) => `<button type="button" class="wr-btn${o.on ? ' on' : ''}" data-rs-item="${esc(g.item)}" data-rs-mode="${esc(o.mode)}" aria-pressed="${o.on}">${esc(o.label)}</button>`).join('')}</div>`;
+    const linked = (g, m, i) => m.notice && !g.rows[i - 1]?.notice ? `<div class="wr-h wr-sub">${esc(g.linkedFrom)} <small>· ${esc(g.notices)}</small></div>` : '';
+    const groups = v.groups.map((g) => `<div class="wr-group"><div class="wr-h">${esc(g.title)}</div>${choice(g)}
+      ${g.rows.map((m, i) => `${linked(g, m, i)}<div class="wr-row wr-mention${m.hidden ? ' hidden' : ''}">
         ${m.new ? '<span class="wr-dot" aria-label="new"></span>' : ''}
         <div class="wr-l"><b>${esc(m.who)}</b> ${esc(m.relation)} <small>${esc(m.origin)} · ${esc(m.when)}${m.status ? ` · ${esc(m.status)}` : ''}${m.hidden ? ' · hidden' : ''}</small></div>
         ${m.source ? `<a class="wr-btn" href="${esc(m.source)}" target="_blank" rel="noopener noreferrer">Open</a>` : ''}
@@ -501,9 +508,9 @@ const SCREENS = {
         ${o.target ? `<a class="wr-btn" href="${esc(o.target)}" target="_blank" rel="noopener noreferrer">Open</a>` : ''}</div>`).join('');
     return `<label class="wr-toggle"><input type="checkbox" data-accept ${v.accept ? 'checked' : ''} ${v.accept == null ? 'disabled' : ''}>
         Accept Webmentions <small>Other sites can tell your blyg they replied to, quoted or linked a post.</small></label>
-      <div class="wr-h">Responses to your posts</div>
+      <div class="wr-h">Inbound</div>
       ${!v.loaded ? loadingP : groups || '<p class="wr-muted">No one has responded to a post of yours yet.</p>'}
-      <div class="wr-h">What you sent</div>
+      <div class="wr-h">Outbound</div>
       ${!v.outboundLoaded ? loadingP : out || '<p class="wr-muted">Nothing sent yet. Publishing a post that links another site tells it.</p>'}`;
   },
 
@@ -526,8 +533,8 @@ const SCREENS = {
           <small class="wr-muted">Deleting a hopper keeps its posts.</small></div>` : ''}</div>`;
     }).join('');
     return `<form class="wr-form wr-inline" data-form="hopper"><input name="newhop" placeholder="A new hopper's name" autocomplete="off" aria-label="A new hopper's name">
-        <button type="submit" class="wr-btn pri">Make</button></form>
-      ${rows || '<p class="wr-muted">No hoppers yet. A hopper collects posts, yours and theirs; make one public to share it.</p>'}`;
+        <button type="submit" class="wr-btn pri">Create hopper</button></form>
+      ${rows || '<p class="wr-muted">No hoppers yet. A hopper collects posts, yours and theirs; create one, and make it public to share it.</p>'}`;
   },
 
   'peek-url'() {
@@ -782,6 +789,9 @@ export function opened(key, host) {
   changelogBlock(key, host); // --- changelog display ---
   bgBar(key, host); // --- background ---
   privateBar(key, host); // --- private items ---
+  // --- web reading --- Catch up, under a post that draws on another
+  // (loaded when a post first opens, not at start: the cold start's budget).
+  import('./catch-up.js').then((m) => m.bar(key, host));
 }
 
 // ---------------------------------------------------------------- private items
@@ -1363,6 +1373,8 @@ function settingsScreen() {
   return `<p class="wr-muted">${f.live ? 'Your blyg’s Agentic feed: a digest of your reading, in sections. Saved on your blyg.' : 'The demo’s pretend blyg: kept in this page only.'}</p>
     ${f.has.title ? `<label class="wr-field">The tab’s name <input name="agtitle" autocomplete="off" maxlength="${f.titleMax}" placeholder="Agentic feed" value="${esc(f.title)}"></label>` : ''}
     ${driverRows}${freq}${external}${hide}
+    ${f.has.prompt ? `<label class="wr-field">${esc(f.promptLabel)} <textarea name="agprompt" rows="4" placeholder="${esc(f.promptPlaceholder)}">${esc(f.prompt)}</textarea></label>
+      <p class="wr-muted">${esc(f.promptHint)}</p>` : ''}
     <div class="wr-acts"><button type="button" class="wr-btn pri" data-ag-save ${s.busy ? 'disabled' : ''}>Save</button><button type="button" class="wr-btn" data-wr-close>Cancel</button></div>`;
 }
 
@@ -1371,6 +1383,8 @@ async function saveSettings() {
   const form = { driver: s.driver ?? undefined, frequency: s.frequency, hidden: s.hidden };
   const title = $('#wr-body [name="agtitle"]');
   if (title) form.title = title.value;
+  const prompt = $('#wr-body [name="agprompt"]'); // --- web reading ---
+  if (prompt) form.prompt = prompt.value;
   const o = J(S.B.ag_settings_save(JSON.stringify(form)));
   if (o.error) { toast(esc(o.error), 4200); return; }
   if (o.nothing) { toast(esc(o.nothing)); closePanel(); return; }

@@ -122,13 +122,13 @@ function postActions(c) {
   const html = !c ? '' : [
     b('shelf', c.shelved ? '📚 Saved' : '📚 Save', `Save or unsave (${KEYS.save})`, { pressed: c.shelved, on: real }),
     b('preview', '👁 Preview', `Preview beside the editor (${KEYS.preview})`, { pressed: previewing }),
-    b('image', '🖼 Image', 'Add an image, with alt text', { on: real }),
+    b('image', '🖼 Attach', 'Attach image or video: an image with alt text, or a short MP4 or WebM clip', { on: real }),
     b('gen', '✦ Write TK', 'Have your blyg write this post’s [TK] scopes', { on: real }),
     c.status === 'scratch' ? b('draft', '✎ Make draft', `Keep this note as a draft (${KEYS.draft})`) : '',
     c.published ? b('history', '⟲ Versions', `Versions: view, diff, restore, pin (${KEYS.versions})`) : '',
     c.discard_offer ? b('discard', '↺ Discard changes', `Back to the published version (${KEYS.discard})`) : '',
     c.status === 'public' ? b('withdraw', '⊘ Withdraw…', 'Take it back from your blyg (confirmed)') : '',
-    real && !c.published ? b('delete', c.status === 'scratch' ? '✕ Delete note…' : '✕ Delete draft…', `Gone for good, after a confirmation (${KEYS.del})`) : '',
+    real && !c.published ? b('delete', c.status === 'scratch' ? '✕ Delete note…' : '✕ Discard draft…', `Gone for good, after a confirmation (${KEYS.del})`) : '',
   ].join('');
   host.hidden = !html;
   draw(host, html);
@@ -268,7 +268,7 @@ function askPublish() {
   const o = outcome(S.B.publish_check(), shakeEl());
   if (o.action !== 'sheet') return;
   openSheet(`<h4>Publish “${esc(o.title)}” as v${o.next_version}</h4>
-    <input id="note" placeholder="Version note (optional), e.g. “fixed a typo”" aria-label="Version note">
+    <input id="note" placeholder="What changed? (optional edit note)" aria-label="Edit note">
     <div class="sk"><span><kbd>⏎</kbd> publish</span><span><kbd>esc</kbd> cancel</span></div>`,
   () => {
     const note = $('#note').value;
@@ -292,14 +292,14 @@ function askDelete() {
   if (o.action === 'ask_withdraw') { Wr.askWithdraw(); return; } // --- web-writing ---
   if (o.action !== 'confirm') return;
   openSheet(`<h4>${esc(o.title)}</h4><p>${esc(o.body)}</p>
-    <div class="sk"><span><kbd>⏎</kbd> delete</span><span><kbd>esc</kbd> cancel</span></div>`,
+    <div class="sk"><span><kbd>⏎</kbd> ${esc(o.ok.toLowerCase())}</span><span><kbd>esc</kbd> cancel</span></div>`,
   () => { closeSheet(); outcome(S.B.delete()); render({ loadEditor: true }); persist(); });
 }
 function askDiscard() {
   const o = outcome(S.B.discard_check(), shakeEl());
   if (o.action !== 'confirm') return;
   openSheet(`<h4>${esc(o.title)}</h4><p>${esc(o.body)}</p>
-    <div class="sk"><span><kbd>⏎</kbd> discard</span><span><kbd>esc</kbd> keep the edits</span></div>`,
+    <div class="sk"><span><kbd>⏎</kbd> ${esc(o.ok.toLowerCase())}</span><span><kbd>esc</kbd> keep the edits</span></div>`,
   async () => { closeSheet(); outcome(await finishDiscard(JSON.parse(S.B.discard(now())))); render({ loadEditor: true }); touched(); });
 }
 function makeDraft() {
@@ -426,7 +426,7 @@ async function readAction(a, key = rcur, passage = '') {
       openSelected(); touched();
     }
   } else if (a === 'link') {
-    copyText(S.B.link_markup(key)).then((ok) => toast(ok ? 'Link copied · paste it into a post' : 'Couldn’t reach the clipboard'));
+    copyText(S.B.link_markup(key)).then((ok) => toast(ok ? 'Copied [[id]] · paste it into a post' : 'Couldn’t reach the clipboard'));
   } else if (a === 'unread') {
     outcome(S.B.set_read(key, false)); persist(); render();
   } else if (a === 'shelf') { // --- shelf sync ---
@@ -435,7 +435,7 @@ async function readAction(a, key = rcur, passage = '') {
     persist(); render();
   } else if (a === 'hopper') {
     const hs = JSON.parse(S.B.hoppers(key));
-    openSheet(`<h4>⊕ Put it in a hopper</h4><div class="picks">${hs.map((h) => `<button type="button" class="opt2${h.on ? ' on' : ''}" data-hop="${esc(h.id)}">${h.on ? '✓ ' : ''}${esc(h.name)}</button>`).join('')}</div>
+    openSheet(`<h4>⊕ Add to hopper</h4><div class="picks">${hs.map((h) => `<button type="button" class="opt2${h.on ? ' on' : ''}" data-hop="${esc(h.id)}">${h.on ? '✓ ' : ''}${esc(h.name)}</button>`).join('')}</div>
       <div class="sk"><span><kbd>esc</kbd> close</span></div>`, closeSheet);
     $('#sheet').onclick = (e) => {
       const b = e.target.closest('[data-hop]'); if (!b) return;
