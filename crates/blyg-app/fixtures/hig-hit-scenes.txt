@@ -271,6 +271,7 @@ tut-thicket | covered by rd-in-response, tut-agentic-edition+
 tut-thicket+ | covered by tut-cross-post+, rd-browse-history
 tut-tk | covered by tut-quiet-writing
 tut-tk-checkpoint | covered by tut-tangle+
+tut-toolbar-groups | covered by tut-quiet-writing
 tut-tour-ai | covered by tut-quiet-writing
 tut-tour-ai-end | covered by tut-tangle+
 tut-tour-blyg | covered by tut-quiet-writing

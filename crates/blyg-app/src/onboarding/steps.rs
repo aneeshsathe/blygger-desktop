@@ -2272,6 +2272,26 @@ pub const STEPS: &[Step] = &[
         settle: false,
         stay: true,
     },
+    // --- 0.37.0 --- the toolbar's new shape: three groups, Publish prominent.
+    Step {
+        id: "toolbar-groups",
+        since: "0.37.0",
+        title: ui_text("The toolbar, in three groups"),
+        caption: ui_text(
+            "The toolbar is three groups now: the views; what you do to the open post, \
+             such as New and Generate; and Search, Versions and Publish. Publish is the one \
+             prominent button, in your accent colour, and the last to fold away in a narrow \
+             window. Press ⌘⏎ or click it: this is sample data, so nothing leaves your Mac.",
+        ),
+        keys: &[Key::Publish],
+        key_label: ui_text("⌘⏎"),
+        region: Region::Editor,
+        button: Some("Publish"),
+        setup: Setup::Publishable,
+        pause_ms: 1600,
+        settle: false,
+        stay: false,
+    },
     // --- tours --- the end cards: no key, only Next (and the chooser).
     Step {
         id: QUICK_END,
@@ -2393,6 +2413,7 @@ pub const TOURS: &[Tour] = &[
             "conflict",
             "own-post",
             "copies-elsewhere",
+            "toolbar-groups", // --- 0.37.0 ---
         ],
     },
     Tour {
