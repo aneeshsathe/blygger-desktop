@@ -154,7 +154,7 @@ This overlaps with the input planner. I list only the keys that belong to *stand
 | *managing-notifications*: notification settings live in the app | Burrow sends **no** system notifications (V: grep) | n/a |
 | *loading*: show something at once, let people work meanwhile | Local-first SQLite, sync in the background **V** (design). Per-screen placeholders not audited | S3 |
 | *onboarding*: interactive, skippable, never repeated, easy to find again | The first run is a card; "esc or Skip ends it at any step; it never blocks the app" (`onboarding/mod.rs:1-7`) **V**. The tutorial runs against the real window on FakeBackend **V**. Help › Burrow Tutorial (647) **V**. What's-new per release (`whats_new.rs`) **V** | OK |
-| *offering-help › Creating tips*: context-specific tips | Hints exist (e.g. `AppState.bold_key_hint_shown`) **V** | OK |
+| *offering-help › Creating tips*: context-specific tips | Hints exist (e.g. `AppState.chatgpt_notice_shown`, a notice shown once) **V** | OK |
 | *offering-help › macOS*: tooltips ≤ 60-75 chars, start with a verb | 74 `tooltip(` calls (V, count). Content not audited | S3 |
 | *dock-menus*: high-value items, also available elsewhere | **No Dock menu** (V: grep). GPUI has `cx.set_dock_menu` (gpui-pre `app.rs:2537`) **V** | S3 |
 | Dock click with no windows reopens the main window | `app.on_reopen` (main.rs:211) **V** | OK |
