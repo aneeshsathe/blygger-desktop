@@ -89,7 +89,7 @@ fn a_clip_over_the_blygs_size_is_refused_before_it_goes(cx: &mut gpui_kit::TestA
         v.upload_paths(vec![clip], window, cx);
     });
     let body = wait_for(&fake, &id, cx, "the placeholder to go");
-    // The placeholder goes as a failed image's does (its blank line stays).
-    assert_eq!(body.trim_end(), before.trim_end(), "nothing was inserted");
+    // Judged before anything is inserted: not even a blank line changes.
+    assert_eq!(body, before, "nothing was inserted");
     assert_eq!(fake.upload_count(), uploads, "nothing was sent");
 }

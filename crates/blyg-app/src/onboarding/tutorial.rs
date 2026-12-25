@@ -943,6 +943,11 @@ impl MainView {
         if self.settings.is_some() {
             self.shut_settings(cx);
         }
+        // --- 0.39.0 --- Site…'s sheet, that a step opened: the studio
+        // theme's step opens it again right after the Site step's.
+        if self.site.sheet.is_some() {
+            self.close_site(window, cx);
+        }
         if self.ai.has_overlay() {
             self.ai_escape(window, cx);
         }

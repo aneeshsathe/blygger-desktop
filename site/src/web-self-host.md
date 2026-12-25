@@ -257,7 +257,10 @@ not have is hidden, or says why, until the studio offers it.
   Publish or Notebook, the **dictionary**, update alerts and the release
   feed, video clips), **Feed** (the home page's order, the front page, the
   address of your latest posts), **Appearance** (public theme, typeface,
-  highlighting generated text), **Links** (the masthead menu, and the main
+  highlighting generated text, and a **custom theme**: start from a preset,
+  set each colour, add a dark version that readers in dark mode get, name
+  the look, see a preview and its contrast warnings, and share or import it
+  as JSON), **Links** (the masthead menu, and the main
   menu: where it sits, its threads in order, your links, the standard
   links), **AI** (a model for each function from your blyg's list, the TK
   house style, drafted change notes, the summaries' instructions, the
@@ -267,8 +270,18 @@ not have is hidden, or says why, until the studio offers it.
   settings; Save sends only what changed. The dictionary saves as you
   change it, and removing an installed set asks first. The changelog,
   reader order and Background are in ⚙ Reading. Not here: the studio's own
-  palette, editing a custom theme (one your blyg has can be chosen) and AI
-  provider keys (they're secrets on the Worker).
+  palette and AI provider keys (they're secrets on the Worker).
+- **Setup and what's new** (blygger-studio 0.72 or later): a new blyg, or
+  one that published before the studio had a setup walk, gets a banner at
+  the top of ⚙ Blyg; so does a blyg whose studio has settings newer than
+  the last time you looked. **Start setup** (or **Review the new
+  settings**) walks the studio's steps one at a time (You, Mode, Look, Home
+  page, Reading, Writing and AI, Others), each setting showing whether you
+  changed it and its default; what's new walks only the steps with new
+  settings, each marked new. Review lists what changed, and **Save and
+  finish** sends only that, with the walk marked done. **Skip** (or the
+  banner's **Dismiss**) marks it done and changes nothing else. Settings
+  offers **Walk through setup again**.
 - **The studio's reading screens**, each a row in ⚙ Blyg:
   - **Catch up**: under a post that quotes, replies to or forks another,
     **Catch up** lays out the conversation it carries, oldest first, each
@@ -304,7 +317,11 @@ not have is hidden, or says why, until the studio offers it.
   setting.
 - **Background and Foreground**: under an open post, ↓ Background /
   ↑ Foreground, ↺ Clear my choice and the blyg-wide pair, and the rules in
-  ⚙ Reading, as on the desktop (no key). See
+  ⚙ Reading, as on the desktop (no key). Under the rules, **Judge other
+  blygs' changes too** has your blyg's change classifier judge other blygs'
+  new versions (it needs a classifier model in Settings › AI), with your
+  own instruction and whether a note that understates a change keeps the
+  entry in view, where your blyg has those settings (studio 0.83). See
   [Background and Foreground](reading.md#background-and-foreground). Needs a
   studio with `setReadingPlacement` (0.61).
 - **Notebook mode** (blygger-studio 0.73 or later): your private posts are

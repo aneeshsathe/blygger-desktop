@@ -78,3 +78,7 @@ a.hub-row { color: inherit; text-decoration: none; } /* --- parity WP10 --- the 
 #phone .tab { font-size: .7rem; }
 /* The hub is for settling things, not capturing them: no ＋ over its list. */
 #phone[data-view="blyg"] .fab { display: none; }
+/* --- web setup --- the studio's setup / what's-new banner */
+.hub-setup { border: 1px solid var(--c-accent); border-radius: 10px; padding: .6rem .8rem; margin: .4rem 0 .6rem; }
+.hub-setup p { margin: 0 0 .5rem; }
+.hub-btn.pri { border-color: var(--c-accent); color: var(--c-accent); }

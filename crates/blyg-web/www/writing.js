@@ -96,7 +96,7 @@ function tryClose() {
 /** `focus`: a selector for what takes the focus (else `[autofocus]`, else
     the first field or button); `ask`: true when closing would lose
     something, so a scrim tap or Esc asks first. */
-function openSheet(html, { label = '', close, focus, ask } = {}) {
+export function openSheet(html, { label = '', close, focus, ask } = {}) {
   const s = sheetEls();
   if (s.hidden) {
     back = document.activeElement;
@@ -869,6 +869,7 @@ export async function openSettings({ section, then } = {}) {
       <select id="ws-frontPage" class="w-in"><option value="">Your latest posts</option>${ch.threads.map(([id, t]) => `<option value="${esc(id)}" ${f.frontPage === id ? 'selected' : ''}>${esc(t)}</option>`).join('')}${f.frontPage && !ch.threads.some(([id]) => id === f.frontPage) ? `<option value="${esc(f.frontPage)}" selected>A thread that is no longer published</option>` : ''}</select>`}
       ${text('postsPath', 'Address of your latest posts', 'Your latest posts are always here, front page or not. Lowercase letters, digits and hyphens.')}`,
     'theme': () => `${select('theme', 'Public theme', ch.theme, 'your public pages; Burrow’s own look is in its settings')}
+      <div id="ws-custom"></div>
       ${select('font', 'Typeface', ch.font, 'fonts already on the reader’s device, so nothing is downloaded')}
       ${box('highlightGeneratedDefault', 'Highlight generated portions by default', 'Text written by [TK] generation shows in a lightly tinted, outlined box. A post can override this.')}`,
     'masthead-menu': () => `<label class="w-lbl" for="ws-links">One per line: label | url<small>Links under your name at the top of every public page; also author.links in blyg.json.</small></label><textarea id="ws-links" class="w-ta short" spellcheck="false" placeholder="Elsewhere | https://example.org/">${esc(f.links)}</textarea>`,
@@ -905,6 +906,7 @@ export async function openSettings({ section, then } = {}) {
   </section>`).join('');
   const s = openSheet(`<h4>⚙ Your blyg</h4>
     <p class="w-muted">${live() ? 'Your blyg’s settings, as the studio has them. Saved to the blyg when you press Save; the dictionary saves as you change it.' : 'The demo’s pretend blyg: kept in this page only.'}</p>
+    ${sheet.walk ? '<p class="w-muted"><button type="button" class="w-link" data-x="walk">Walk through setup again</button>, one step at a time, with each setting’s default beside it.</p>' : ''}
     <form class="w-form" id="ws-form">${body}</form>
     <p class="w-err" id="ws-err" role="alert" hidden></p>
     <div class="w-ask" id="ws-ask" role="alertdialog" aria-labelledby="ws-askq" hidden><p id="ws-askq">Discard your changes to these settings?</p>
@@ -916,6 +918,8 @@ export async function openSettings({ section, then } = {}) {
     // A scrim tap or Esc with unsaved edits asks first (Cancel is asked for).
     ask: () => S.B.w_settings_changed(JSON.stringify(formNow())) && askDiscard(),
   });
+  /** Where the ask's Discard goes on to: the walk, or (null) nowhere. */
+  let afterDiscard = null;
   const askDiscard = () => {
     const a = $('#ws-ask', s);
     if (!a) return false;
@@ -924,11 +928,31 @@ export async function openSettings({ section, then } = {}) {
     $('[data-x="keep"]', a).focus({ preventScroll: true });
     return true;
   };
-  const keepEditing = () => { const a = $('#ws-ask', s); if (a) a.hidden = true; $('#ws-form', s)?.querySelector('input, select, textarea')?.focus({ preventScroll: true }); };
+  const keepEditing = () => { afterDiscard = null; const a = $('#ws-ask', s); if (a) a.hidden = true; $('#ws-form', s)?.querySelector('input, select, textarea')?.focus({ preventScroll: true }); };
   if (section === 'housekeeping') $('#ws-quoteRefresh', s)?.closest('fieldset')?.scrollIntoView({ block: 'start' });
   else if (section === 'dictionary') $('#ws-card-dictionary', s)?.scrollIntoView({ block: 'start' }); // --- web reading --- Blyg › Dictionary
   if ($('#ws-dict', s)) drawDictionary();
   const val = (id) => $(`#ws-${id}`)?.value;
+  // --- custom theme --- Appearance › Theme › Custom: the look being made
+  // (src/web_theme.rs), saved with the rest.
+  const look = ch.theme?.some(([id]) => id === 'custom') ? { light: f.customTheme, dark: f.customThemeDark ?? null, name: f.customThemeName ?? '', editing: 'light', share: false } : null;
+  let lastTheme = f.theme;
+  // Custom with no palette yet (or none that passed): the editor starts from a preset.
+  if (look && f.theme === 'custom' && !look.light) look.light = J(S.B.w_theme_preset('paper'));
+  // That start, untouched, is no change of the owner's (an untouched sheet asks nothing).
+  const lookSeed = f.customTheme ? null : look?.light;
+  if (look) {
+    const themeSel = $('#ws-theme', s);
+    themeSel?.addEventListener('change', () => {
+      // First time: start from whichever preset was showing.
+      if (themeSel.value === 'custom' && !look.light) look.light = J(S.B.w_theme_preset(lastTheme || 'paper'));
+      if (themeSel.value !== 'custom') lastTheme = themeSel.value;
+      drawLook();
+    });
+    wireLook($('#ws-custom', s), look, () => drawLook());
+    drawLook();
+  }
+  function drawLook() { if (look) drawCustom($('#ws-custom', s), look, $('#ws-theme', s)?.value === 'custom'); }
   /** What the sheet holds now, as Save sends it to Burrow. */
   const formNow = () => {
     const form = {
@@ -950,6 +974,11 @@ export async function openSettings({ section, then } = {}) {
     for (const k of ['updateCheck', 'linksCollections', 'linksOpml', 'linksBlyggerOrg', 'linksBlyggerCom', 'autoChangeNotes', 'acceptMentions', 'hopperFeeds']) { const b = $(`#ws-${k}`); if (b) form[k] = b.checked; }
     for (const k of ['updateFeedUrl', 'videoClipMb', 'videoClipsMax', 'frontPage', 'postsPath', 'theme', 'font', 'linksExternal', 'aiModelTk', 'aiStylePrompt', 'aiModelChangelog', 'changelogSummaryPrompt', 'aiModelClassify', 'aiModelHelpers', 'aiModelFeed']) { const v = val(k); if (v !== undefined) form[k] = v; }
     if (menuThreads) form.linksThreads = menuThreads;
+    // --- custom theme --- a palette goes only for a custom look (one
+    // started and left for a preset stays unsent) or one the blyg had.
+    if (look?.light && ($('#ws-theme', s)?.value === 'custom' || f.customTheme) && (look.light !== lookSeed || look.dark || look.name)) {
+      form.customTheme = look.light; form.customThemeDark = look.dark; form.customThemeName = look.name;
+    }
     if ($('[data-ext]', s)) form.extensions = $$('[data-ext]', s).filter((b) => b.checked).map((b) => b.dataset.ext);
     return form;
   };
@@ -1010,11 +1039,144 @@ export async function openSettings({ section, then } = {}) {
     if (!x) return;
     if (x.dataset.x === 'save') save();
     else if (x.dataset.x === 'keep') keepEditing();
-    else if (x.dataset.x === 'discard') closeSheet();
+    else if (x.dataset.x === 'discard') {
+      // --- ut 0.39 --- asked on the way to the walk: on to it.
+      const walk = afterDiscard === 'walk';
+      closeSheet({ refocus: !walk });
+      if (walk) import('./setup-walk.js').then((m) => m.openWalk());
+    }
     else if (x.dataset.x === 'avatar') uploadAvatar();
     else if (x.dataset.x === 'noavatar') setAvatar('', 'None: removed when you press Save');
+    // --- web setup --- the walk takes the sheet; unsaved edits ask first.
+    else if (x.dataset.x === 'walk') {
+      if (S.B.w_settings_changed(JSON.stringify(formNow()))) { afterDiscard = 'walk'; askDiscard(); return; }
+      closeSheet({ refocus: false });
+      import('./setup-walk.js').then((m) => m.openWalk());
+    }
     else closeSheet();
   };
+}
+
+// --- custom theme --- The studio's custom-theme editor (settings.tsx
+// CustomThemeFields, theme-editor.tsx): a name, the pair switch, the light
+// and dark palettes, a preset to start from, each colour, a preview, the
+// contrast warnings and the share box. Every rule is Burrow's
+// (src/web_theme.rs); this draws, and keeps the look being made in `look`.
+let lookTable = null;
+const lookPalette = (look) => (look.dark && look.editing === 'dark' ? look.dark : look.light);
+/** --- ut 0.39 --- A colour for a `style=""`: `#rrggbb`, or nothing. `esc`
+    stops HTML, not CSS (`red;background-image:url(…)` gets past it), so
+    every value a style is built from comes through here
+    (src/ut039_tests.rs scans for any other). */
+const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c ?? '') ? c : '');
+function lookPreview(p) {
+  return `<div class="ws-preview" role="group" aria-label="Preview" style="background:${hex(p.page)};color-scheme:${p.dark ? 'dark' : 'light'}">
+    <div class="ws-preview-sheet" style="background:${hex(p.paper)};color:${hex(p.ink)};border-color:${hex(p.rule)}">
+      <p class="ws-preview-title">A fragment, in your colours</p>
+      <p class="ws-preview-meta" style="color:${hex(p.inkSoft)}">Oct 5, 2026 · v1</p>
+      <p>Body text reads like this, with <span style="color:${hex(p.pencil)};text-decoration:underline">a link</span> and <span class="ws-preview-gen" style="background:${hex(p.genBg)};outline-color:${hex(p.genRule)}">a generated passage</span>.</p>
+      <hr style="border-color:${hex(p.rule)}"><p class="ws-preview-meta" style="color:${hex(p.inkSoft)}">Permalink</p>
+    </div></div>`;
+}
+function lookWarnings(p) {
+  const c = J(S.B.w_theme_check(JSON.stringify(p)));
+  if (c.error) return `<p class="w-err" role="alert">${esc(c.error)}</p>`;
+  return c.warnings.length
+    ? c.warnings.map((w) => `<p class="w-muted"><span aria-hidden="true">⚠</span> ${esc(w.text)}</p>`).join('')
+    : `<p class="w-muted"><span aria-hidden="true">✓</span> ${esc(c.line)}</p>`;
+}
+const lookExport = (look) => S.B.w_theme_export(look.name, JSON.stringify(look.light), look.dark ? JSON.stringify(look.dark) : '');
+const lookExportLabel = (look) => `${look.name ? `“${look.name}”` : look.dark ? 'This light/dark pair' : 'This palette'} as JSON`;
+/** The editor, drawn whole (a structural change: the pair, a palette, a
+    preset, an import). A colour typed only refreshes what shows it. */
+function drawCustom(host, look, shown) {
+  if (!host) return;
+  if (!shown || !look.light) { host.innerHTML = ''; return; }
+  lookTable ??= J(S.B.w_theme_editor());
+  const paired = !!look.dark, p = lookPalette(look);
+  const tab = (w, l) => `<button type="button" data-tp="${w}" aria-pressed="${look.editing === w}">${l}</button>`;
+  host.innerHTML = `<div class="ws-custom">
+    <label class="w-lbl" for="ws-themeName">Name this look (optional)<small>Shown on the tile, and carried with the look when you share it.</small></label>
+    <input id="ws-themeName" class="w-in" maxlength="40" placeholder="e.g. Pink Quill" autocomplete="off" value="${esc(look.name)}">
+    <label class="w-check"><input type="checkbox" id="ws-themePair" ${paired ? 'checked' : ''}> <span>Follow the reader’s light/dark setting<small>Adds a dark version. Readers whose device is in dark mode get it; everyone else gets the light one.</small></span></label>
+    ${paired ? `<div class="w-row" role="group" aria-label="Palette">${tab('light', 'Light palette')}${tab('dark', 'Dark palette')}</div>` : ''}
+    <label class="w-lbl" for="ws-themeStart">Start from a preset</label>
+    <select id="ws-themeStart" class="w-in"><option value="">Choose…</option>${lookTable.presets.map(([id, l]) => `<option value="${esc(id)}">${esc(l)}</option>`).join('')}</select>
+    ${paired ? '' : `<label class="w-check"><input type="checkbox" id="ws-themeDark" ${p.dark ? 'checked' : ''}> <span>This palette is dark<small>Tells browsers to draw scrollbars and form controls dark to match.</small></span></label>`}
+    <div class="ws-colours">${lookTable.slots.map(([k, l, h]) => `<div class="ws-colour"><input type="color" data-col="${k}" aria-label="${esc(l)} colour" value="${esc(p[k])}">
+      <div><label class="w-lbl" for="ws-col-${k}">${esc(l)} <small>${esc(h)}</small></label><input id="ws-col-${k}" class="w-in" data-coltext="${k}" spellcheck="false" autocomplete="off" value="${esc(p[k])}"></div></div>`).join('')}</div>
+    <div id="ws-theme-prev">${lookPreview(p)}</div>
+    <div id="ws-theme-warn" role="status">${lookWarnings(p)}</div>
+    <details class="ws-share" ${look.share ? 'open' : ''}><summary>Share or import a look</summary>
+      <label class="w-lbl" for="ws-themeExport" id="ws-themeExportL">${esc(lookExportLabel(look))}</label>
+      <textarea id="ws-themeExport" class="w-ta short" readonly spellcheck="false">${esc(lookExport(look))}</textarea>
+      <div class="w-row"><button type="button" data-th="copy">Copy</button></div>
+      <label class="w-lbl" for="ws-themeImport">Paste a palette or a light/dark pair to use it</label>
+      <textarea id="ws-themeImport" class="w-ta short" spellcheck="false" placeholder='{"dark": false, "page": "#…", …}  or  {"light": {…}, "dark": {…}}'></textarea>
+      <div class="w-row"><button type="button" data-th="import">Import</button></div>
+      <p class="w-err" id="ws-themeErr" role="alert" hidden></p>
+    </details></div>`;
+}
+/** The editor's events, once per sheet: `redraw` draws it whole. */
+function wireLook(host, look, redraw) {
+  if (!host) return;
+  const setPalette = (next) => { if (look.dark && look.editing === 'dark') look.dark = { ...next, dark: true }; else look.light = look.dark ? { ...next, dark: false } : next; };
+  /** A colour changed: what shows it follows, the focus stays. */
+  const refresh = () => {
+    const p = lookPalette(look);
+    for (const el of $$('[data-col]', host)) if (el !== document.activeElement) el.value = p[el.dataset.col];
+    for (const el of $$('[data-coltext]', host)) if (el !== document.activeElement) el.value = p[el.dataset.coltext];
+    $('#ws-theme-prev', host).innerHTML = lookPreview(p);
+    $('#ws-theme-warn', host).innerHTML = lookWarnings(p);
+    $('#ws-themeExport', host).value = lookExport(look);
+    $('#ws-themeExportL', host).textContent = lookExportLabel(look);
+  };
+  host.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.id === 'ws-themeName') { look.name = t.value; refresh(); return; }
+    if (t.id === 'ws-themeImport') { const er = $('#ws-themeErr', host); if (er) er.hidden = true; return; }
+    const k = t.dataset.col || t.dataset.coltext;
+    if (!k) return;
+    const c = S.B.w_theme_colour(t.value);
+    t.setAttribute('aria-invalid', String(!c));
+    if (!c) return; // the field keeps the text; the palette its colour
+    setPalette({ ...lookPalette(look), [k]: c });
+    refresh();
+  });
+  host.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.coltext) { t.value = lookPalette(look)[t.dataset.coltext]; t.removeAttribute('aria-invalid'); return; }
+    if (t.id === 'ws-themePair') {
+      if (t.checked) { const pr = J(S.B.w_theme_pair(JSON.stringify(look.light))); look.light = pr.light; look.dark = pr.dark; look.editing = 'dark'; }
+      else { look.dark = null; look.editing = 'light'; }
+    } else if (t.id === 'ws-themeDark') look.light = { ...look.light, dark: t.checked };
+    else if (t.id === 'ws-themeStart' && t.value) {
+      const start = J(S.B.w_theme_preset(t.value));
+      // In a pair, this palette keeps its role whichever preset it starts from.
+      setPalette(look.dark ? { ...start, dark: look.editing === 'dark' } : start);
+    } else return;
+    const id = t.id;
+    redraw();
+    $(`#${id}`, host)?.focus({ preventScroll: true });
+  });
+  host.addEventListener('toggle', (e) => { if (e.target.matches?.('.ws-share')) look.share = e.target.open; }, true);
+  host.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-tp], [data-th]');
+    if (!b) return;
+    if (b.dataset.tp) { look.editing = b.dataset.tp; redraw(); $(`[data-tp="${b.dataset.tp}"]`, host)?.focus({ preventScroll: true }); return; }
+    if (b.dataset.th === 'copy') {
+      try { await navigator.clipboard.writeText(lookExport(look)); b.textContent = 'Copied'; } catch { $('#ws-themeExport', host)?.select(); }
+      return;
+    }
+    if (b.dataset.th === 'import') {
+      const r = J(S.B.w_theme_import($('#ws-themeImport', host).value));
+      if (r.error) { const er = $('#ws-themeErr', host); er.textContent = r.error; er.hidden = false; return; }
+      look.light = r.light; look.dark = r.dark; look.editing = 'light';
+      if (r.name) look.name = r.name;
+      redraw();
+      $('[data-th="import"]', host)?.focus({ preventScroll: true });
+    }
+  });
 }
 
 // --- web settings --- General › Dictionary: the words this blyg's

@@ -56,7 +56,10 @@ pub mod web_agentic; // --- web-agentic --- who writes the Agentic feed (studio 
 pub mod web_clips;
 pub mod web_editor;
 pub mod web_format;
+pub mod web_judging; // --- background judging --- judging other blygs' changes (studio 0.83)
 pub mod web_settings; // --- web settings --- the studio's Settings page (studio 0.83)
+pub mod web_setup; // --- web setup --- the studio's setup and what's-new walk (studio 0.83)
+pub mod web_theme; // --- custom theme --- the studio's custom-theme editor (studio 0.83)
 pub mod web_trash; // --- video clips --- attach image or video (studio 0.81-0.83)
 
 /// The native app's view-model, compiled unchanged.
@@ -1182,3 +1185,18 @@ mod web_settings_tests;
 
 #[cfg(test)]
 mod ut038_tests;
+
+// --- web setup --- the studio's setup and what's-new walk (studio 0.83).
+#[cfg(test)]
+mod web_setup_tests;
+
+// --- custom theme --- the studio's custom-theme editor (studio 0.83).
+#[cfg(test)]
+mod web_theme_tests;
+
+// --- background judging --- judging other blygs' changes (studio 0.83).
+#[cfg(test)]
+mod web_judging_tests;
+
+#[cfg(test)]
+mod ut039_tests;

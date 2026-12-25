@@ -5,6 +5,95 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.39.0
+
+Studio parity, finished: this release closes the last gaps between Burrow and
+Blygger Studio 0.83. On the desktop, an iPhone's video attaches, a batch of
+files is checked before anything goes into your text, your blyg's web studio
+gets a theme of its own from Site…, and the error log survives a relaunch.
+The web app gains the studio's setup walk, its custom theme editor and
+Background judging. Nothing changes in what your blyg needs. None of it was
+checked on a screen before release; see the notes at the end.
+
+**iPhone videos.** A QuickTime `.mov`, picked with **Edit › Attach Image or
+Video…**, dropped or pasted, is read as the studio reads one: an H.264 clip
+goes up as an MP4, and an HEVC clip, or one the studio can't read, is refused
+in the studio's words, with how to record one that works (an iPhone's Dolby
+Vision or ProRes video names the Camera settings to change).
+
+**Attaching, planned first.** Every file you drop, paste or attach is judged
+before anything goes into the text, in the studio's order: clips turned on,
+then the size, then what's inside. A file that can't go changes nothing: no
+placeholder is left behind, and Undo brings none back. An image that lands is
+one undo step. Whatever was refused is said once, after the batch's uploads,
+in one notice that stays until you dismiss it, so "Image uploaded" no longer
+hides it. A clip that's too big is refused in the studio's words (trim it, or put
+it on a video service and link to it), with where Burrow's Largest clip
+setting is, and a big `.mov` no longer stalls the window while it's read. Burrow takes PNG, JPEG, GIF and
+WebP images; HEIC and AVIF, which a blyg refuses, are refused before the
+upload.
+
+**Your studio's own colours.** **Blyg › Site… › Appearance** has the studio's
+**Studio theme**: the colours your blyg's web studio and its reader wear in a
+browser. **Same as public** wears your public theme; you can also choose
+Auto, any preset, or your custom palette. It changes neither your public
+pages nor Burrow's own look (that's in Settings). The public pages' theme is
+now headed **Public theme**, as in the studio, and Save sends the studio
+theme only when you changed it.
+
+**The error log, kept.** **Help › Error Log…** keeps its newest 100 entries
+across relaunches, as the studio's device log does, and **Clear error log**
+empties the file too. Each entry says which Burrow version met it. It hides
+more: a password in a URL, a quoted value after "token", the
+`x-blyg-owner` header, and your home folder wherever it is; a file Burrow
+couldn't read is named without its folders. Only the hidden text is written,
+and a damaged entry no longer empties the log.
+
+**The web app.**
+
+- **The studio's setup walk and what's new.** A new blyg, or one whose studio
+  has settings newer than you last looked at, gets a banner in ⚙ Blyg. It
+  walks the studio's steps one at a time, then Review; finishing sends only
+  what you changed. ⚙ Settings has **Walk through setup again**.
+- **The custom theme editor.** Settings › Appearance › Theme › Custom makes a
+  look as the studio does: start from a preset, set each colour, add a dark
+  version, name it, see a preview and its contrast warnings, and share or
+  import it as JSON.
+- **Background judging.** ⚙ Reading's Background card has the studio's
+  **Judge other blygs' changes too**, your instruction, and whether a note
+  that understates a change keeps the entry in view.
+- **Safer palettes.** A custom palette stored on your blyg is drawn only once
+  it passes the studio's own check, and every colour a preview is built from
+  is checked first.
+
+**Fixed before release.** A user test of this release found these, and
+they're fixed.
+
+- The studio theme's hint says it's your blyg's web studio (in a browser),
+  not Burrow, and how to make a palette of your own. A blyg whose studio
+  theme is Custom with no palette can save an unrelated change again.
+- The web setup walk lists your blyg's AI models, follows the studio's
+  version (not Burrow's) for what's new, closes without asking when you
+  changed nothing, and says **Finish**; Esc and Walk through everything
+  keep your edits.
+- Web Settings: links your blyg already has never block a save, and a link's
+  label may hold a `|`.
+- Web theme card: a palette started under Custom and left for a preset isn't
+  sent, and Custom with no palette yet starts from Paper.
+- Web Background judging: your instruction stays when a save fails, is held
+  to the studio's 500 characters, and isn't sent unchanged; a judging switch
+  that is on can be turned off.
+
+The tour has a step for the studio theme: **Help › Burrow Tutorial** (the
+Your blyg tour), or the What's new card after updating.
+
+**Not checked on a screen.** Everything above passed the automated tests.
+Nothing in this release was looked at running: not the `.mov` attach, the
+refusal notice, the studio theme in Site… or the error log after a relaunch
+on the desktop, and no browser was run for the web app's setup walk, theme
+editor or Background judging. It wasn't looked at on Windows or with a
+screen reader either.
+
 ## Burrow 0.38.0
 
 Studio parity: Burrow does what Blygger Studio 0.83 does, in its words. The

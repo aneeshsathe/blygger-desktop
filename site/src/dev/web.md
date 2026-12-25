@@ -361,6 +361,27 @@ are in `src/writing.rs` (`w_*`), the drawing in `www/writing.js`.
   published). The dictionary card saves on its own, `PUT
   /api/dictionary/{source}` from the revision read, read again and tried
   once more on a 409, gated on `getDictionary` / `putDictionarySource`.
+- **Custom theme.** Appearance › Theme offers Custom wherever the blyg
+  reports `customTheme`; the editor (`writing.js` `drawCustom`) keeps the
+  look being made and asks `web_theme.rs` for every rule: a preset's
+  palette, a colour as typed, the contrast warnings, the pair switch and
+  the share box both ways (`blyg_core::custom_theme`, the studio's
+  `validateCustomTheme` and `parseShared`). Save sends `customTheme`,
+  `customThemeDark` (`null` turns the pair off) and `customThemeName` only
+  when changed, each checked, and the look as a whole (`site::pair_error`,
+  a custom theme with colours).
+- **Setup walk.** `web_setup.rs` and `www/setup-walk.js` (loaded when
+  opened): the studio's setup walk and what's-new walk, from
+  `blyg_core::setup_walk` (steps, `SINCE`, `offer`, `finished`). The hub's
+  banner is `w_setup_offer`; a finish or a skip sends `setup` and
+  `setupSeenVersion` where the blyg reports them, and on a finish only the
+  settings the walk changed from what it found, checked by the sheet's own
+  rules (`writing::settings_patch`, `w_site_patch`) or, for the reading
+  ones, against their choices. Never the whole settings object.
+- **Background judging.** ⚙ Reading's Background card ends with the
+  studio's judging rows (`web_judging.rs`: `bgModelImported`,
+  `bgInstruction`, `bgFlagDisagreement`), shown by
+  `ServerAiSettings::judging` and each sent alone.
 - **`@handle`s.** The `@` list offers your contacts (`GET /api/contacts`,
   read once after start) beside the blygs you read, and the preview shows
   a contact's `@handle` as the published page does: a link with its

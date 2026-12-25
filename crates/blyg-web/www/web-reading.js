@@ -585,6 +585,8 @@ const SCREENS = {
 // ---------------------------------------------------------------- the panel's events
 async function onClick(e) {
   if (e.target.closest('[data-wr-close]')) { closePanel(); return; }
+  // --- background judging --- the instruction, saved by its button.
+  if (e.target.closest('[data-bg-judge-save]')) { await bgJudge('bgInstruction', $('#wr-bgInstruction')?.value ?? ''); return; }
   if (e.target.closest('#wr-back')) { goBack(); return; }
   if (screen?.name === 'sources' && sourcesClick(e, { close: true })) return;
   const t = e.target.closest('button, [data-feed]');
@@ -971,7 +973,37 @@ function bgRulesHtml() {
   const rows = b.rules.map((r) => `<label class="wr-row wr-radio"><input type="checkbox" data-bg-rule="${esc(r.rule)}" ${r.on ? 'checked' : ''}><div class="wr-l"><b>${esc(r.label)}</b><small>${esc(r.hint)}</small></div></label>`).join('');
   return `<fieldset class="wr-fs"><legend>Background</legend>
       <label class="wr-row wr-radio"><input type="checkbox" checked disabled><div class="wr-l"><b>Withdrawn posts</b><small>Always in Background.</small></div></label>
-      ${rows}<p class="wr-muted">Saved on your blyg. Background holds what you and these rules put there; every other list leaves it out. Nothing is marked read.</p></fieldset>`;
+      ${rows}${bgJudgingHtml()}<p class="wr-muted">Saved on your blyg. Background holds what you and these rules put there; every other list leaves it out. Nothing is marked read.</p></fieldset>`;
+}
+// --- background judging --- judging other blygs' changes, under the rules
+// as the studio's card ends (src/web_judging.rs); each saved alone.
+// --- ut 0.39 --- what is typed in the instruction stays across a redraw
+// until it is saved; a switch is written once at a time.
+let bgDraft = null;
+const bgBusy = new Set();
+function bgJudgingHtml() {
+  const j = JSON.parse(S.B.wr_bg_judging());
+  if (!j.offered) return '';
+  const text = bgDraft ?? j.text;
+  return `<label class="wr-row wr-radio"><input type="checkbox" data-bg-judge="bgModelImported" ${j.on ? 'checked' : ''} ${j.enabled ? '' : 'disabled'}><div class="wr-l"><b>${esc(j.label)}</b><small>${esc(j.hint)}</small></div></label>
+    ${j.instruction ? `<label class="wr-field">${esc(j.instructionLabel)}<textarea id="wr-bgInstruction" rows="3" maxlength="${j.max}" placeholder="${esc(j.placeholder)}">${esc(bgDraft ?? j.text)}</textarea></label>
+    <div class="wr-acts"><button type="button" class="wr-btn" data-bg-judge-save>Save instruction</button></div>` : ''}
+    ${j.flagOffered ? `<label class="wr-row wr-radio" id="wr-bgFlag" ${text.trim() ? '' : 'hidden'}><input type="checkbox" data-bg-judge="bgFlagDisagreement" ${j.flagOn ? 'checked' : ''}><div class="wr-l"><b>${esc(j.flagLabel)}</b><small>${esc(j.flagHint)}</small></div></label>` : ''}`;
+}
+/** One judging setting to the blyg: `value` is the switch's or the text. */
+async function bgJudge(key, value) {
+  if (bgBusy.has(key)) return;
+  const o = JSON.parse(S.B.wr_bg_judge(key, JSON.stringify(value)));
+  if (o.error) { toast(esc(o.error)); redraw(); return; }
+  if (o.nothing) { bgDraft = null; toast(esc(o.nothing)); return; }
+  bgBusy.add(key);
+  const sw = $(`[data-bg-judge="${key}"]`);
+  if (sw) sw.disabled = true;
+  const r = await call(o.req.method, o.req.path, o.req.body);
+  bgBusy.delete(key);
+  if (!S.B.wr_bg_judge_saved(r.status, r.body)) { const er = JSON.parse(S.B.constructor.api_error(r.status, r.body)); toast(esc(er?.text || 'Couldn’t save it'), 4200); }
+  else { if (key === 'bgInstruction') bgDraft = null; toast('Saved on your blyg'); }
+  redraw();
 }
 
 // Changelog display: only an opened post asks (never a card), once per
@@ -1049,6 +1081,14 @@ export function initWebReading() {
   if (!p) return;
   p.addEventListener('click', onClick);
   p.addEventListener('submit', onSubmit);
+  // --- ut 0.39 --- the instruction as typed: kept, and the flag row shown
+  // while there is one.
+  p.addEventListener('input', (e) => {
+    if (e.target.id !== 'wr-bgInstruction') return;
+    bgDraft = e.target.value;
+    const flag = $('#wr-bgFlag');
+    if (flag) flag.hidden = !bgDraft.trim();
+  });
   p.addEventListener('change', async (e) => {
     const t = e.target;
     // --- reader view / changelog ---
@@ -1064,6 +1104,11 @@ export function initWebReading() {
       clCache.clear(); redraw(); return;
     }
     // --- end reader view / changelog ---
+    // --- background judging --- a switch (only that key is written).
+    if (t.matches('[data-bg-judge]')) {
+      if (bgBusy.has(t.dataset.bgJudge)) { t.checked = !t.checked; return; }
+      await bgJudge(t.dataset.bgJudge, t.checked); return;
+    }
     // --- background --- a rule on or off (only that key is written).
     if (t.matches('[data-bg-rule]')) {
       const o = JSON.parse(S.B.wr_bg_rule(t.dataset.bgRule, t.checked));

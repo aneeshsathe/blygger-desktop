@@ -398,13 +398,8 @@ fn mark_selection_around_a_scope_asks_first(cx: &mut TestAppContext) {
 
 #[test]
 fn a_file_the_blyg_doesnt_take_is_refused_in_the_studios_words() {
-    assert_eq!(
-        refusal(Path::new("/tmp/walk.mov")).as_deref(),
-        Some(
-            "walk.mov is a QuickTime file. Convert it to MP4 first, or put it on a video \
-             service like YouTube and link to it."
-        )
-    );
+    // A QuickTime file is judged by its bytes (`attach_mov_tests.rs`).
+    assert_eq!(refusal(Path::new("/tmp/walk.mov")), None);
     let r = refusal(Path::new("/tmp/notes.txt")).expect("refused");
     assert!(
         r.starts_with("notes.txt can't be attached (.txt): images ("),
@@ -446,6 +441,12 @@ fn an_attached_clip_goes_the_way_a_dropped_one_does(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn an_attached_file_it_cant_take_sends_nothing(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(cx);
+    // Clips on: what's inside is read only then (`clip-check.ts:90-102`).
+    fake.set_clip_settings(Some(blyg_core::video_clips::ClipSettings {
+        mb: Some(7),
+        max: Some(100),
+        ceiling: Some(49),
+    }));
     let dir = tempfile::tempdir().unwrap();
     let mov = dir.path().join("walk.mov");
     std::fs::write(&mov, mp4(4096)).unwrap();

@@ -54,7 +54,7 @@ pub const CATEGORIES: [&str; 4] = ["refresh", "typo", "minor", "major"];
 #[derive(Default)]
 pub struct Writing {
     /// `GET /api/settings`, as last read or saved (the demo: its own).
-    settings: Option<Value>,
+    pub(crate) settings: Option<Value>,
     /// The address book (`GET /api/contacts`).
     contacts: Vec<Card>,
     contacts_read: bool,
@@ -72,6 +72,8 @@ pub struct Writing {
     version_md: HashMap<(String, u32), String>,
     /// The demo's pins (it has no blyg to keep them).
     demo_pins: HashSet<(String, u32)>,
+    /// --- web setup --- the setup walk while it's open (`web_setup.rs`).
+    pub(crate) walk: Option<crate::web_setup::Walk>,
     /// --- private items --- the publish sheet's own choice of visibility
     /// ("Publish privately"), taken by the publish it starts. Opening the
     /// sheet clears it: nothing names a visibility the author didn't choose
@@ -706,7 +708,13 @@ pub fn settings_patch(cur: &Value, form: &Value) -> Result<serde_json::Map<Strin
     }
     // --- web 0.80 --- Settings › Housekeeping: only what changed.
     out.extend(crate::parity::stale_refs::housekeeping_patch(cur, form));
-    let links = rvm::parse_links(&s(form, "links")).map_err(|e| format!("Links, {e}"))?;
+    // --- ut 0.39 --- links left as they were aren't read again (the blyg's
+    // own may be ones the form can't read).
+    let text = s(form, "links");
+    if text == crate::web_settings::links_text(cur.get("authorLinks")).trim() {
+        return Ok(out);
+    }
+    let links = crate::web_settings::parse_links(&text).map_err(|e| format!("Links, {e}"))?;
     let cur_links: Vec<(String, String)> = cur
         .get("authorLinks")
         .and_then(Value::as_array)
@@ -918,7 +926,26 @@ impl Burrow {
 
     /// What the Settings sheet shows.
     pub fn w_settings_form(&self) -> String {
-        let s = self.w_settings();
+        json(&self.w_settings_view(&self.w_settings()))
+    }
+
+    /// --- web setup --- A save's answer, and the rest of what follows a
+    /// settings write (the reading screens' copies: `wr_loaded`).
+    pub fn w_settings_answer_all(&mut self, status: u16, body: &str, origin: &str) -> String {
+        let out = self.w_settings_answer(status, body, origin);
+        if out.contains("\"saved\"") {
+            self.wr_loaded("settings", body);
+        }
+        out
+    }
+}
+
+impl Burrow {
+    /// The Settings sheet for the settings `s`: its form, sections and
+    /// choices (`w_settings_form`; the setup walk reads it for the
+    /// settings as the walk found them).
+    pub(crate) fn w_settings_view(&self, s: &Value) -> Value {
+        let s = s.clone();
         let mut f = serde_json::Map::new();
         for k in TEXT_FIELDS {
             f.insert(
@@ -977,7 +1004,7 @@ impl Burrow {
         // its order (`web_settings.rs`).
         self.w_site_fields(&s, &mut f);
         let sections = self.w_site_sections(&f, housekeeping.is_some());
-        json(&json!({
+        json!({
             "labels": {
                 "socialAvatar": [blyg_core::site::SOCIAL_AVATAR_LABEL, blyg_core::site::SOCIAL_AVATAR_HINT],
                 "linksBlogroll": [blyg_core::site::LINKS_BLOGROLL_LABEL, ""],
@@ -989,9 +1016,14 @@ impl Burrow {
             "housekeeping": housekeeping,
             "sections": sections,
             "choices": self.w_site_choices(&s),
-        }))
+            // --- web setup --- the walk is offered again where the blyg has it.
+            "walk": s.get("setup").is_some(),
+        })
     }
+}
 
+#[wasm_bindgen]
+impl Burrow {
     /// The Settings sheet's Save: `{req}` (live), `{saved}` (the demo),
     /// `{nothing}` or `{error}`.
     pub fn w_settings_save(&mut self, form_json: &str) -> String {

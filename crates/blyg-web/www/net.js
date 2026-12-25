@@ -127,3 +127,8 @@ export async function call(method, path, body, etag) {
   }
   return send(method, path, body, method === 'GET' ? etag : undefined);
 }
+
+/** --- ut 0.39 --- The blyg's public `blyg.json`, beside its pages on this
+    origin: a fixed path, read for the studio's version (`generator`), as
+    the desktop reads it. */
+export const blygJson = () => send('GET', '/blyg.json');

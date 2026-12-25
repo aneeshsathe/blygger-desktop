@@ -485,10 +485,12 @@ quote it. It's never put in for you.
   Address Book… (see [Reading](reading.md#address-book)).
 - **Images.** Paste or drop an image to upload it, or choose **Edit › Attach
   Image or Video…** to pick one (or an MP4 or WebM clip); it goes into the text
-  where you pasted it, or at the caret, and the preview shows it. A file your
-  blyg can't take is named with the reason, as the web studio names it: a
-  QuickTime `.mov` is turned away with "Convert it to MP4 first, or put it on
-  a video service like YouTube and link to it." Burrow then asks what the
+  where you pasted it, or at the caret, and the preview shows it. Burrow sends
+  PNG, JPEG, GIF and WebP images (a HEIC or AVIF photo is refused: export it
+  as a JPEG). A file your blyg can't take is named with the reason, as the
+  web studio names it (a dropped or pasted file too), in one notice after the
+  rest have gone up, which stays until you dismiss it; several files go up in
+  the order you dropped them. Burrow then asks what the
   image shows: type it and press ⏎ to add it as alt text
   (`![two crabs at dusk](…)`), or esc to skip. Until a published post shows
   it, an upload is private: only you (and Burrow,
@@ -504,17 +506,24 @@ quote it. It's never put in for you.
   that takes them (studio 0.81 or later): drop or paste it, or in the web
   app use 🖼 Attach (the studio's "attach image or video"; ⋯ Post ›
   Attach image or video… on a phone). It's checked before anything is
-  sent: its type by its bytes, clips turned on, and its size under the
-  blyg's limit (Settings › VIDEO CLIPS; 7 MB unless you changed it). One
-  that doesn't fit says why, in the studio's words, such as "walk.mp4 is
+  sent, in the studio's order: clips turned on, its size under the blyg's
+  limit (Settings › VIDEO CLIPS › Largest clip; 7 MB unless you changed it),
+  then its type by its bytes. Nothing changes in the text until it passes.
+  One that doesn't fit says why, in the studio's words, such as "walk.mp4 is
   9.2 MB; clips may be at most 7 MB. Trim it, or put it on a video service
-  like YouTube and link to it." It goes into the text as `![](…)`, as the
+  like YouTube and link to it." An upload that fails leaves your text, and
+  Undo, as they were. It goes into the text as `![](…)`, as the
   studio writes it. A clip goes with a poster, the still a player shows
   before it plays: on the desktop, a JPEG of the same name beside the file
   (`walk.jpg` for `walk.mp4`); in the web app, a frame the browser picks
   from inside the clip, as the studio does (the one with the most going on
-  of three, a tenth, a quarter and half way in). A QuickTime `.mov` isn't
-  converted here: make it an MP4 first.
+  of three, a tenth, a quarter and half way in). An iPhone video (a
+  QuickTime `.mov`) is read as the studio reads one: H.264 goes up as an
+  MP4, and HEVC is refused with how to record one that works ("…Record
+  with Camera → Formats → Most Compatible, or convert it to MP4 first.");
+  so is an iPhone's HDR (Dolby Vision) or ProRes video, with the Camera
+  settings that record one Burrow can send (Formats › Most Compatible, HDR
+  Video off, ProRes off).
 - **Spellcheck** with the macOS spell checker, your languages and learned
   words: a red wavy underline, and right-click for suggestions, Learn Spelling
   and Ignore. Code, links, quotes and TK markers are skipped, and checking

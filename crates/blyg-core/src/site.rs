@@ -114,6 +114,35 @@ impl CustomTheme {
     }
 }
 
+/// --- studio theme --- The heading of the studio's own palette, in the
+/// studio's words (`StudioThemeField`, `src/ui/settings.tsx:1943`, other
+/// repo: blygger-studio).
+pub const STUDIO_THEME_LABEL: &str = "Studio theme — this studio and its reader";
+
+/// The studio theme's choices, `(id, label)` in the studio's order: "Same
+/// as public" (the empty id), Auto, each preset, then the custom palette
+/// by its name once the blyg has one (`StudioThemeField`).
+pub fn studio_theme_choices(c: &SiteConfig) -> Vec<(String, String)> {
+    let mut out = vec![
+        (String::new(), "Same as public".to_string()),
+        ("auto".to_string(), "Auto".to_string()),
+    ];
+    out.extend(
+        PRESETS
+            .iter()
+            .map(|p| (p.id.to_string(), p.label.to_string())),
+    );
+    if c.custom_theme.as_ref().is_some_and(Option::is_some) {
+        let name = c
+            .custom_theme_name
+            .clone()
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| "Custom".into());
+        out.push((CUSTOM_THEME_ID.to_string(), name));
+    }
+    out
+}
+
 /// One of Studio's preset themes (`THEMES`).
 #[derive(Debug, Clone, Copy)]
 pub struct Preset {
@@ -440,6 +469,12 @@ pub struct SiteConfig {
     pub custom_theme_name: Option<String>,
     #[serde(default)]
     pub font: Option<String>,
+    /// --- studio theme --- `studioTheme`: the studio's own palette, its
+    /// reader included (studio 0.72). Empty (the default) wears the public
+    /// `theme`; else `auto`, a preset's id or `custom`. Public pages always
+    /// wear `theme`, and Burrow wears its own themes.
+    #[serde(default)]
+    pub studio_theme: Option<String>,
     // Home page
     #[serde(default)]
     pub feed_order: Option<String>,
@@ -509,8 +544,28 @@ impl SiteConfig {
     }
 
     /// Why this can't be saved as it stands (checked before it's sent, as
-    /// Studio checks it), or `None`.
+    /// Studio checks it), or `None`. Every check, as if all of it were
+    /// being sent; a save checks against what it changes
+    /// ([`error_against`](Self::error_against)).
     pub fn error(&self) -> Option<String> {
+        self.error_changing(true)
+    }
+
+    /// Why this can't be saved over `base` (as last read): as [`error`](Self::error),
+    /// but a custom studio theme with no palette is refused only when the
+    /// save changes the studio theme, the public theme or a palette, as
+    /// the studio's own check is (`src/api.ts:1185-1200`, other repo:
+    /// blygger-studio). A blyg left that way still saves a new title.
+    pub fn error_against(&self, base: &SiteConfig) -> Option<String> {
+        let themes = self.studio_theme != base.studio_theme
+            || self.theme != base.theme
+            || self.custom_theme != base.custom_theme
+            || self.custom_theme_dark != base.custom_theme_dark;
+        self.error_changing(themes)
+    }
+
+    /// The checks; `themes`: the save touches the theme settings.
+    fn error_changing(&self, themes: bool) -> Option<String> {
         if let Some(p) = self.posts_path.as_deref()
             && let Some(e) = posts_path_error(p)
         {
@@ -531,6 +586,11 @@ impl SiteConfig {
         }
         if self.theme.as_deref() == Some(CUSTOM_THEME_ID) && light.is_none() {
             return Some("The custom theme has no colours yet".into());
+        }
+        // The studio's own refusal (`src/api.ts:1200`, other repo:
+        // blygger-studio), said before the write.
+        if themes && self.studio_theme.as_deref() == Some(CUSTOM_THEME_ID) && light.is_none() {
+            return Some("The studio theme is custom, but there is no custom theme yet".into());
         }
         if let Some(e) = pair_error(light.as_ref(), dark.as_ref()) {
             return Some(e);
@@ -670,7 +730,8 @@ pub fn posts_path_error(path: &str) -> Option<String> {
 
 /// Why a custom look's name won't do, or `None`.
 pub fn theme_name_error(name: &str) -> Option<String> {
-    if name.chars().count() > THEME_NAME_MAX {
+    // `name.length` (`themes.ts`): UTF-16 units, as the studio counts.
+    if name.encode_utf16().count() > THEME_NAME_MAX {
         return Some(format!(
             "The theme's name is at most {THEME_NAME_MAX} characters"
         ));
@@ -739,6 +800,9 @@ pub fn parse_update_state(v: &Value, current: Option<String>) -> StudioUpdate {
 #[cfg(test)]
 #[path = "site_078_tests.rs"]
 mod site_078_tests;
+#[cfg(test)]
+#[path = "site_studio_theme_tests.rs"]
+mod site_studio_theme_tests;
 
 #[cfg(test)]
 mod tests {

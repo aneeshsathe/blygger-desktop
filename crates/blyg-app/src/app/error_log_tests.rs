@@ -338,25 +338,135 @@ fn every_shape_of_a_secret_or_a_home_folder_is_hidden() {
     }
 }
 
-/// I6: the sheet promises "none of your text", so an attach refusal keeps
-/// what was refused but not the file's name.
+/// 0.39 user test: one policy for file names. An attach refusal and a
+/// file that couldn't be read both keep the file's name (it's what the
+/// error is about), never its folder: a path that reaches the log loses
+/// its home folder.
 #[test]
-fn an_attach_refusal_is_logged_without_the_files_name() {
+fn an_attach_refusal_keeps_the_files_name_but_not_its_folder() {
     let why = [
         super::attach::refusal(std::path::Path::new("/tmp/Résumé of Lin.pdf")).unwrap(),
-        super::attach::refusal(std::path::Path::new("/tmp/beach walk.mov")).unwrap(),
+        super::attach::quicktime_refusal(std::path::Path::new("/tmp/beach walk.mov"), b"x")
+            .unwrap(),
+        super::attach::quicktime_refusal(std::path::Path::new("/tmp/Lin at the lake.mov"), &hevc())
+            .unwrap(),
+        "Couldn't read /Users/x Doe/Movies/IMG_0004.MOV: Permission denied".to_string(),
     ]
     .join(" ");
     let mut log = ErrorLog::default();
     log.note_toast(&format!("Can't attach that · {why}"), 0);
     let kept = &log.entries()[0].message;
-    assert!(!kept.contains("Résumé") && !kept.contains("Lin"), "{kept}");
-    assert!(!kept.contains("beach walk"), "{kept}");
     assert!(
-        kept.starts_with("Can't attach that · The file can't be attached (.pdf)"),
+        kept.starts_with("Can't attach that · Résumé of Lin.pdf can't be attached (.pdf)"),
         "{kept}"
     );
-    assert!(kept.contains("The file is a QuickTime file."), "{kept}");
+    assert!(
+        kept.contains("beach walk.mov is a QuickTime file whose video"),
+        "{kept}"
+    );
+    assert!(kept.contains("Lin at the lake.mov is HEVC"), "{kept}");
+    assert!(
+        kept.contains("Couldn't read ~/Movies/IMG_0004.MOV"),
+        "{kept}"
+    );
+    assert!(!kept.contains("x Doe"), "{kept}");
+}
+
+/// 0.39 user test: the shapes the 0.38 list missed. (message, kept.)
+const MORE_REDACTED: &[(&str, &str)] = &[
+    // A URL's userinfo, a password or not.
+    (
+        "GET https://owner:pw@blyg.example.com/api/x failed",
+        "GET https://[hidden]@blyg.example.com/api/x failed",
+    ),
+    (
+        "fetch http://Zqowner@blyg.example.com/ failed",
+        "fetch http://[hidden]@blyg.example.com/ failed",
+    ),
+    // A quoted value after "token", whatever it looks like.
+    ("invalid token 'tk_live_ABC'", "invalid token '[hidden]'"),
+    (
+        r#"invalid token "tk_live_ABC""#,
+        r#"invalid token "[hidden]""#,
+    ),
+    // The owner header the reference Worker reads.
+    ("x-blyg-owner: 9f86d081884c7d65", "x-blyg-owner: [hidden]"),
+    (
+        r#"{"x-blyg-owner":"9f86d08"}"#,
+        r#"{"x-blyg-owner":"[hidden]"}"#,
+    ),
+    // A home folder at the end of the message, spaces and all.
+    ("can't open /Users/x Doe", "can't open ~"),
+    // A home folder on another volume reads as one.
+    (
+        "can't open /Volumes/Backup Disk/Users/x/Movies/a.mov",
+        "can't open ~/Movies/a.mov",
+    ),
+];
+
+#[test]
+fn the_shapes_the_last_list_missed_are_hidden() {
+    for (message, kept) in MORE_REDACTED {
+        assert_eq!(redact(message), *kept, "{message:?}");
+    }
+}
+
+/// The real home folder is `~` wherever it is, however it's named.
+#[test]
+fn the_real_home_folder_is_hidden_outright() {
+    let Some(home) = blyg_core::config::paths::home_var() else {
+        return;
+    };
+    let home = home.to_string_lossy().into_owned();
+    let kept = redact(&format!("can't open {home}/Movies/a.mov and {home}"));
+    assert_eq!(kept, "can't open ~/Movies/a.mov and ~");
+}
+
+/// The real home folder is matched where it ends: another folder whose
+/// name starts the same is left to the general rule.
+#[test]
+fn the_real_home_folder_is_matched_whole() {
+    assert_eq!(
+        super::error_log::own_home("a /srv/x/b, /srv/xavier/c and /srv/x", Some("/srv/x")),
+        "a ~/b, /srv/xavier/c and ~"
+    );
+}
+
+/// Each entry carries the build that met it (the studio's `build`,
+/// `error-log.ts:38`), and the copy says it.
+#[test]
+fn each_entry_names_the_build_that_met_it() {
+    let mut log = ErrorLog::default();
+    log.record(Source::Toast, "Couldn't save: HTTP 500", 0);
+    let build = env!("CARGO_PKG_VERSION");
+    assert_eq!(log.entries()[0].build, build);
+    let text = diagnostics(log.entries(), &[]);
+    assert!(
+        text.contains(&format!("shown as a message · Burrow {build}")),
+        "{text}"
+    );
+}
+
+/// An HEVC QuickTime file: its one video track's sample entry is `hvc1`.
+fn hevc() -> Vec<u8> {
+    let bx = |kind: &[u8; 4], body: &[u8]| {
+        let mut b = ((body.len() + 8) as u32).to_be_bytes().to_vec();
+        b.extend_from_slice(kind);
+        b.extend_from_slice(body);
+        b
+    };
+    let mut hdlr = vec![0u8; 8];
+    hdlr.extend_from_slice(b"vide");
+    hdlr.extend_from_slice(&[0u8; 12]);
+    let mut stsd = vec![0, 0, 0, 0, 0, 0, 0, 1];
+    stsd.extend_from_slice(&bx(b"hvc1", &[0u8; 8]));
+    let minf = bx(b"minf", &bx(b"stbl", &bx(b"stsd", &stsd)));
+    let mdia = bx(b"mdia", &[bx(b"hdlr", &hdlr), minf].concat());
+    [
+        bx(b"ftyp", b"qt  \0\0\0\0qt  "),
+        bx(b"moov", &bx(b"trak", &mdia)),
+    ]
+    .concat()
 }
 
 proptest::proptest! {
