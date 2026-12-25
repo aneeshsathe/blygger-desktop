@@ -49,7 +49,7 @@ impl MainView {
                 _ => None,
             })
             .flatten()
-            .filter(|p| vm::mime_for_path(p).is_some())
+            .filter(|p| super::attach::takes(p))
             .collect();
         if paths.is_empty() {
             return false;
@@ -64,11 +64,37 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.upload_paths_saying(paths, Vec::new(), window, cx);
+    }
+
+    /// Upload `paths`, then say in one toast why each file that can't go
+    /// didn't: `refused` (already judged by name) and the QuickTime files
+    /// whose video can't be sent.
+    pub(super) fn upload_paths_saying(
+        &mut self,
+        paths: Vec<std::path::PathBuf>,
+        mut refused: Vec<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         for p in paths {
-            let Some(mime) = vm::mime_for_path(&p) else {
-                continue;
+            // A QuickTime file goes up as an MP4 when its video is H.264
+            // (`attach::quicktime_refusal`, the studio's `planUpload`).
+            let mime = match vm::mime_for_path(&p) {
+                Some(m) => m,
+                None if super::attach::is_quicktime(&p) => "video/quicktime",
+                None => continue,
             };
             match std::fs::read(&p) {
+                Ok(bytes) if mime == "video/quicktime" => {
+                    match super::attach::quicktime_refusal(&p, &bytes) {
+                        Some(why) => refused.push(why),
+                        None => {
+                            let poster = blyg_core::video_clips::poster_beside(&p);
+                            self.upload_ready(bytes, "video/mp4".into(), Some(poster), window, cx)
+                        }
+                    }
+                }
                 Ok(bytes) if mime.starts_with("video/") => {
                     let poster = blyg_core::video_clips::poster_beside(&p);
                     self.upload_ready(bytes, mime.to_string(), Some(poster), window, cx)
@@ -76,6 +102,9 @@ impl MainView {
                 Ok(bytes) => self.start_upload(bytes, mime.to_string(), window, cx),
                 Err(e) => self.show_toast(format!("Couldn't read {}: {e}", p.display()), None, cx),
             }
+        }
+        if !refused.is_empty() {
+            self.show_toast("Can't attach that", Some(refused.join(" ").into()), cx);
         }
     }
 

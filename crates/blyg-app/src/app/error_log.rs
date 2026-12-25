@@ -329,8 +329,12 @@ fn secret_values(s: &str) -> String {
 /// of your text, and a file's name can be. Each refusal starts the message
 /// after " · ", or after the one before it.
 fn attach_names(s: &str) -> String {
-    const MARKS: [&str; 2] = [" can't be attached (", " is a QuickTime file."];
-    const STARTS: [&str; 3] = [" · ", "link to it. ", "clips can. "];
+    const MARKS: [&str; 3] = [
+        " can't be attached (",
+        " is a QuickTime file",
+        " is HEVC (\"High Efficiency\")",
+    ];
+    const STARTS: [&str; 3] = [" · ", "MP4 first. ", "clips can. "];
     const NAME: &str = "The file";
     let mut out = s.to_string();
     let mut from = 0;

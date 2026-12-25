@@ -452,15 +452,11 @@ impl MainView {
                 }
             }))
             .map(|d| self.editor_quote_drop(d, cx)) // --- tray ---
+            // A dropped file goes as an attached one does: what the blyg
+            // can't take is named with the reason (`attach.rs`).
             .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
-                let imgs: Vec<_> = paths
-                    .paths()
-                    .iter()
-                    .filter(|p| vm::mime_for_path(p).is_some())
-                    .cloned()
-                    .collect();
-                if !imgs.is_empty() {
-                    this.upload_paths(imgs, window, cx);
+                if !paths.paths().is_empty() {
+                    this.attach_paths(paths.paths().to_vec(), window, cx);
                 }
             }))
             .child(paper)

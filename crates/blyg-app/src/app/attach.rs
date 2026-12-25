@@ -6,12 +6,14 @@
 //! scratch note; a clip checked against the blyg's clip settings, with the
 //! JPEG beside it as its poster), into the post at the caret.
 //!
-//! Nothing handed to the picker is dropped silently (the studio's
-//! `clip-check.ts`, session 106): a file the blyg can't take is named with
-//! the reason, in the studio's words (the web app's `web_clips.rs` says the
-//! same). A QuickTime `.mov` is refused with the way out; the studio sends
-//! an H.264 one renamed `.mp4`, which needs its boxes walked, and the
-//! desktop refuses it as the web app does.
+//! Nothing handed to the picker, dropped or pasted is dropped silently (the
+//! studio's `clip-check.ts`, session 106): a file the blyg can't take is
+//! named with the reason, in the studio's words (the web app's
+//! `web_clips.rs` says the same). A QuickTime `.mov` (an iPhone's clip) is
+//! read whole and its boxes walked, as the studio's `planUpload` does
+//! (`clip-check.ts:94-106`, `blyg_core::video_clips::quicktime`): H.264
+//! goes up as an MP4 (`video/mp4`, so the blyg names it `.mp4`), and HEVC
+//! or a codec the studio can't read is refused with the way out.
 
 use std::path::{Path, PathBuf};
 
@@ -35,10 +37,7 @@ pub(crate) fn refusal(path: &Path) -> Option<String> {
         .map(|e| e.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_default();
     if ext == "mov" {
-        return Some(format!(
-            "{name} is a QuickTime file. Convert it to MP4 first, or put it on a video \
-             service like YouTube and link to it."
-        ));
+        return None;
     }
     let kind = if ext.is_empty() {
         "this kind of file".to_string()
@@ -49,6 +48,31 @@ pub(crate) fn refusal(path: &Path) -> Option<String> {
         "{name} can't be attached ({kind}): images (PNG, JPEG, GIF, WebP, HEIC, AVIF) and \
          MP4 or WebM clips can."
     ))
+}
+
+/// Whether `path` is a QuickTime file by its name (`.mov`, any case): its
+/// bytes decide whether it goes ([`quicktime_refusal`]).
+pub(crate) fn is_quicktime(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("mov"))
+}
+
+/// Whether `path` can be attached by its name (an image, a clip or a
+/// QuickTime file whose bytes are read next).
+pub(crate) fn takes(path: &Path) -> bool {
+    refusal(path).is_none()
+}
+
+/// Why the QuickTime file at `path`, whose bytes are `bytes` (all of them:
+/// `moov` is often at the end), can't go up, in the studio's words; `None`
+/// when it is H.264 and goes up as an MP4.
+pub(crate) fn quicktime_refusal(path: &Path, bytes: &[u8]) -> Option<String> {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .filter(|n| !n.trim().is_empty())
+        .unwrap_or_else(|| "the file".into());
+    blyg_core::video_clips::quicktime(bytes).refusal(&name)
 }
 
 impl MainView {
@@ -93,11 +117,6 @@ impl MainView {
                 None => taken.push(p),
             }
         }
-        if !taken.is_empty() {
-            self.upload_paths(taken, window, cx);
-        }
-        if !why.is_empty() {
-            self.show_toast("Can't attach that", Some(why.join(" ").into()), cx);
-        }
+        self.upload_paths_saying(taken, why, window, cx);
     }
 }
