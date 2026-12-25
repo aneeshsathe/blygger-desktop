@@ -119,6 +119,9 @@ right.
   Ctrl+Shift+X on Windows; Blyg › Agentic Feed › Regenerate Now) sits
   under the masthead and asks your blyg for a fresh edition; it says
   "Regenerating…" while your blyg looks around first, which takes a moment.
+  When your blyg also wrote the edition as a draft thread of yours, **Open
+  as a Thread** under the masthead opens that draft in Posts: a private
+  draft until you publish it.
   While the feed is off the tab says so, and **Hide the tab in Reading**
   takes it out of the sources pane. The digest also brings things from
   outside what you hold: **a verified mention** of one of your posts from a

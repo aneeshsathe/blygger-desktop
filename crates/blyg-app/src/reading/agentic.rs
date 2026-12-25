@@ -32,6 +32,11 @@
 //! post, read live from its blyg, and offers Subscribe…, ⇧⌘U,
 //! `SubscribeToThisBlyg`). Those cards aren't reading rows; j/k stop on
 //! them all the same (`Agentic::steps`), and ⏎ opens the one selected.
+//!
+//! --- parity WP6 --- An edition the blyg also composed as a private draft
+//! thread (`Edition::draft`) offers "Open as a Thread" under its masthead,
+//! which opens that draft in Posts, as the studio's link opens it in its
+//! editor (blygger-studio v0.83.0 `src/ui/agentic.tsx:301-306`).
 
 use std::collections::HashMap;
 
@@ -61,6 +66,11 @@ gpui_kit::actions!(
         SubscribeToThisBlyg
     ]
 );
+
+/// --- parity WP6 --- The masthead's link to the edition's draft thread,
+/// and what the studio says beside it (`agentic.tsx:303-304`).
+pub const OPEN_AS_THREAD: &str = "Open as a Thread";
+pub const OPEN_AS_THREAD_HINT: &str = "a private draft until you publish it";
 
 /// The masthead's mark on the assistant's words.
 pub const ASSISTANT_BADGE: &str = "✦ written by your assistant";
@@ -838,6 +848,53 @@ impl MainView {
         }
     }
 
+    /// --- parity WP6 --- "Open as a Thread": the edition's draft thread,
+    /// in Posts.
+    fn agentic_open_as_thread(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(draft) = self.reading.agentic.edition().and_then(|e| e.draft.clone()) else {
+            return;
+        };
+        let local = self
+            .backend
+            .items()
+            .into_iter()
+            .find(|i| i.server_id.as_ref().is_some_and(|s| s.0 == draft))
+            .map(|i| i.local_id);
+        match local {
+            Some(id) => self.open_mentioned_post(&id, window, cx),
+            None => self.show_toast(
+                "The edition's thread isn't on this computer yet",
+                Some("It arrives with the next sync".into()),
+                cx,
+            ),
+        }
+    }
+
+    /// "Open as a Thread" and its hint, when the edition has a draft.
+    fn render_agentic_thread_link(&self, cx: &mut Context<Self>) -> AnyElement {
+        let p = self.palette.on_page();
+        div()
+            .flex()
+            .flex_wrap()
+            .items_baseline()
+            .gap(px(6.))
+            .font_family(self.chrome())
+            .ui_text(TextSize::Label)
+            .child(
+                crate::a11y::link("agentic.open-thread", OPEN_AS_THREAD)
+                    .debug_selector(|| "agentic-open-thread".into())
+                    .cursor_pointer()
+                    .text_color(p.accent_text())
+                    .hover(|d| d.underline())
+                    .child(OPEN_AS_THREAD)
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.agentic_open_as_thread(window, cx)),
+                    ),
+            )
+            .child(div().text_color(p.muted).child(OPEN_AS_THREAD_HINT))
+            .into_any_element()
+    }
+
     /// "Regenerate now" (⇧⌘E), or "Regenerating…" while it works, and why
     /// the last one didn't write.
     fn render_agentic_regenerate(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -978,6 +1035,9 @@ impl MainView {
             .children(l.lede.clone().map(|t| said(t, 13. * k)))
             .when(a.regenerates(), |d| {
                 d.child(self.render_agentic_regenerate(cx))
+            })
+            .when(ed.draft.is_some(), |d| {
+                d.child(self.render_agentic_thread_link(cx))
             });
         let mut n = 0usize;
         for (si, s) in l.sections.iter().enumerate() {

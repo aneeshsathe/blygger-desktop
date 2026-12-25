@@ -12,6 +12,8 @@ comes back to the omnibar from anywhere, and so does esc from the editor.
 |---|---|
 | `is:orphan` | published posts, a week old or more, that nothing points at yet: no post you read quotes or replies to it, no verified mention, and none of your own posts links to it |
 | `is:draft` / `is:stale` | drafts / drafts untouched for a month |
+| `is:public` / `is:withdrawn` | published posts / withdrawn posts (Studio's "public" and "withdrawn" filters) |
+| `is:changed` | published posts with unpublished changes (Studio's "unpublished changes") |
 | `is:stale-quote` | threads that quote an older version of a post (see [Stale Refs](#stale-refs)) |
 | `is:leaf` | posts that quote nothing (no `![[id]]`, reply or fork) |
 | `has:tk` | posts with a `[TK]` not generated yet |
