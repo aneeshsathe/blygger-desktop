@@ -613,6 +613,9 @@ pub fn field_box<E: Styled>(e: E, t: &Theme) -> E {
 }
 
 #[cfg(test)]
+mod material_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::theme::builtins;

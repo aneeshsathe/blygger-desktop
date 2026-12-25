@@ -250,15 +250,32 @@ fn inside(inner: Bounds<Pixels>, outer: Bounds<Pixels>) -> bool {
         && inner.bottom() <= outer.bottom() + e
 }
 
-/// The bar is the unified toolbar's 52 pt, the traffic lights on its
-/// centre line (spike L0: close at (19, 19)).
+/// On a Mac the bar is the unified toolbar's 52 pt, the traffic lights on
+/// its centre line (spike L0: close at (19, 19)). Windows draws the row
+/// under its own caption, where nothing asks for macOS's height: there it
+/// is a group (a 28 pt item and its padding) with 4 pt above and below,
+/// 44 pt. Both platforms' figures are checked on both.
 #[test]
 fn the_bar_is_the_unified_toolbars_height() {
-    assert_eq!(TITLEBAR_H, 52.);
-    let lights = crate::app::bars::traffic_lights(UiScale::DEFAULT);
-    assert_eq!((lights.x, lights.y), (px(19.), px(19.)));
-    // 14 pt lights: centre 26, the bar's middle.
-    assert_eq!(f32::from(lights.y) + 7., titlebar_h(UiScale::DEFAULT) / 2.);
+    use crate::app::bars::{TITLEBAR_H_MAC, TITLEBAR_H_WINDOWS};
+    assert_eq!(TITLEBAR_H_MAC, 52.);
+    let group = toolbar::ITEM_H + 2. * crate::theme::BAR_GROUP_PAD;
+    assert_eq!(group, 36.);
+    assert_eq!(TITLEBAR_H_WINDOWS, group + 2. * 4.);
+    assert!(TITLEBAR_H_WINDOWS <= 44.);
+    let here = if cfg!(target_os = "windows") {
+        TITLEBAR_H_WINDOWS
+    } else {
+        TITLEBAR_H_MAC
+    };
+    assert_eq!(TITLEBAR_H, here);
+    assert_eq!(titlebar_h(UiScale::DEFAULT), here);
+    if cfg!(target_os = "macos") {
+        let lights = crate::app::bars::traffic_lights(UiScale::DEFAULT);
+        assert_eq!((lights.x, lights.y), (px(19.), px(19.)));
+        // 14 pt lights: centre 26, the bar's middle.
+        assert_eq!(f32::from(lights.y) + 7., titlebar_h(UiScale::DEFAULT) / 2.);
+    }
 }
 
 /// Each group is drawn on a ground of its own, 36 pt high and centred in
@@ -280,7 +297,8 @@ fn the_groups_sit_on_their_grounds(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("tb-group-3").is_none(), "a fourth group");
     for (n, g) in groups.iter().enumerate() {
         assert_eq!(g.size.height, px(36.), "group {n}: {g:?}");
-        assert_eq!(g.top() - bar.top(), px(8.), "group {n} is centred: {g:?}");
+        let gap = (TITLEBAR_H - 36.) / 2.;
+        assert_eq!(g.top() - bar.top(), px(gap), "group {n} is centred: {g:?}");
         if n > 0 {
             assert!(
                 g.left() > groups[n - 1].right(),

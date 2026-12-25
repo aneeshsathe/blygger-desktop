@@ -10,7 +10,7 @@ use gpui_kit::{Entity, Modifiers, TestAppContext, VisualTestContext};
 
 use super::{
     ALREADY_WITHDRAWN, Button, CLOSE_SHEET, Facts, Fit, LEFT, NEED_AI, NEED_POST, NEED_POSTS,
-    NOT_SCRATCH, Screen, TOO_LONG, ViewMode, buttons, fit, rule, visible,
+    NOT_SCRATCH, PROMINENT, Screen, TOO_LONG, ViewMode, buttons, fit, rule, split_shown, visible,
 };
 use crate::app::MainView;
 use crate::app::bars::TITLEBAR_H;
@@ -299,6 +299,44 @@ fn the_row_fits_or_drops_labels() {
         fit(640., 678., 318., 300., 170.),
         Fit::Icons { title: false }
     );
+}
+
+/// The one prominent action is the last tool to fold into "»" (HIG 03:L-B,
+/// `toolbars § Actions`): cutting from the end would put Publish there
+/// first. For every count the row keeps, Publish is in it while any tool
+/// shows, the others are the first ones, and both halves keep their order.
+#[test]
+fn publish_is_the_last_tool_to_fold() {
+    let draft = item("01J9QK3");
+    let all = buttons(&facts(Some(&draft)), "");
+    let names = |b: &[Button]| b.iter().map(|b| b.action).collect::<Vec<_>>();
+    let every = names(&all);
+    assert!(every.contains(&PROMINENT), "{every:?}");
+    let others: Vec<_> = every.iter().copied().filter(|a| *a != PROMINENT).collect();
+    for n in 1..all.len() {
+        let (shown, hidden) = split_shown(all.clone(), n);
+        let (shown, hidden) = (names(&shown), names(&hidden));
+        assert_eq!(shown.len(), n);
+        assert!(shown.contains(&PROMINENT), "{n}: {shown:?}");
+        let kept: Vec<_> = shown.iter().copied().filter(|a| *a != PROMINENT).collect();
+        assert_eq!(kept, others[..n - 1], "{n}");
+        assert_eq!(hidden, others[n - 1..], "{n}");
+        let in_order = |part: &[&str]| {
+            let at: Vec<_> = part
+                .iter()
+                .map(|a| every.iter().position(|b| b == a))
+                .collect();
+            at.windows(2).all(|w| w[0] < w[1])
+        };
+        assert!(
+            in_order(&shown) && in_order(&hidden),
+            "{shown:?} {hidden:?}"
+        );
+    }
+    // None kept: everything is in "»".
+    let (shown, hidden) = split_shown(all.clone(), 0);
+    assert!(shown.is_empty());
+    assert_eq!(names(&hidden), every);
 }
 
 // ------------------------------------------------------------ in a window

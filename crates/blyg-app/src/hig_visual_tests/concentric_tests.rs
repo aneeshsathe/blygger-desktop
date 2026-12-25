@@ -105,7 +105,7 @@ const NESTINGS: &[Nesting] = &[
         token: ".bar_group",
         child: |r| r.bar_group,
         parent_file: "app/bars.rs",
-        parent_anchor: "pub(crate) const TITLEBAR_H: f32 = 52.;",
+        parent_anchor: "pub(crate) const TITLEBAR_H_MAC: f32 = 52.;",
         parent: |r| r.window,
         // (52 − 36) / 2: the bar's height less a group's, above and below.
         d_min: 8.,
@@ -149,7 +149,7 @@ const NESTINGS: &[Nesting] = &[
         token: ".bar_group",
         child: |r| r.bar_group,
         parent_file: "app/bars.rs",
-        parent_anchor: "pub(crate) const TITLEBAR_H: f32 = 52.;",
+        parent_anchor: "pub(crate) const TITLEBAR_H_MAC: f32 = 52.;",
         parent: |r| r.window,
         // (52 − 28) / 2: the views' button alone in the bar.
         d_min: 12.,

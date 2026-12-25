@@ -116,8 +116,10 @@ fn title_row_faults(view: &Entity<MainView>, tools_on: bool, cx: &mut VisualTest
             } else if more == (all == in_row) {
                 fault(format!("» is {more}, the row has {in_row:?}"));
             }
-            if all[..in_row.len()] != in_row[..] {
-                fault(format!("the row isn't the first of the tools: {in_row:?}"));
+            if kept(&all, in_row.len()) != in_row {
+                fault(format!(
+                    "the row isn't Publish and the first tools: {in_row:?}"
+                ));
             }
             for (n, a) in row.iter().enumerate() {
                 let (at, id) = (a.at, &a.id);
@@ -137,21 +139,50 @@ fn title_row_faults(view: &Entity<MainView>, tools_on: bool, cx: &mut VisualTest
     faults.join("\n")
 }
 
-/// "»" is never alone: the views fold first, which makes room for tools.
+/// The tools the row keeps when it has room for `n`: the one prominent
+/// action, Publish, folds last (HIG `toolbars § Actions`), so it and the
+/// first `n - 1` of the others, in the toolbar's order.
+fn kept(all: &[String], n: usize) -> Vec<String> {
+    if n == 0 {
+        return Vec::new();
+    }
+    let prominent = crate::app::toolbar::PROMINENT;
+    let has = all.iter().any(|a| a == prominent);
+    let others = n - usize::from(has);
+    let mut seen = 0;
+    all.iter()
+        .filter(|a| {
+            if *a == prominent {
+                return true;
+            }
+            seen += 1;
+            seen <= others
+        })
+        .cloned()
+        .collect()
+}
+
+/// "»" is never alone: the views fold first, which makes room for tools;
+/// and the last tool in the row is the prominent one, Publish.
 #[gpui_kit::test]
 fn the_views_fold_before_the_last_tool_goes(cx: &mut TestAppContext) {
     let (view, cx) = main(cx);
     let mut alone = Vec::new();
+    let mut publish_gone = Vec::new();
     for percent in [150, 175, 200] {
         for width in (640..=1000).rev().step_by(20) {
             lay_out(&view, width as f32, percent, cx);
-            let (_, in_row) = tools(&view, cx);
+            let (all, in_row) = tools(&view, cx);
+            assert!(all.iter().any(|a| a == "Publish"), "{all:?}");
             if in_row.is_empty() {
                 alone.push((percent, width));
+            } else if !in_row.iter().any(|a| a == "Publish") {
+                publish_gone.push((percent, width, in_row));
             }
         }
     }
     assert_eq!(alone, []);
+    assert_eq!(publish_gone, []);
 }
 
 /// Clicks what `selector` names.
@@ -281,7 +312,15 @@ fn what_the_row_has_no_room_for_is_in_its_menu(cx: &mut TestAppContext) {
     assert_eq!(items(cx), Vec::<String>::new());
     press("tb-more", cx);
     let hidden = items(cx);
-    assert_eq!([in_row, hidden.clone()].concat(), all);
+    // Publish stays in the row; "»" has the rest, in the toolbar's order.
+    assert!(in_row.iter().any(|a| a == "Publish"), "{in_row:?}");
+    assert_eq!(in_row, kept(&all, in_row.len()));
+    let rest: Vec<String> = all
+        .iter()
+        .filter(|a| !in_row.contains(a))
+        .cloned()
+        .collect();
+    assert_eq!(hidden, rest);
     assert!(hidden.contains(&"ViewStudio".to_string()), "{hidden:?}");
     let first = bounds(cx, format!("more-tools.{}", hidden[0]).leak());
     assert!(first.top() >= bounds(cx, "titlebar").bottom(), "{first:?}");
