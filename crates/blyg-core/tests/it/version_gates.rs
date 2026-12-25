@@ -760,13 +760,29 @@ fn a_version_compared_under_other_names_is_caught() {
     assert_eq!(
         names,
         [
-            ("blyg-core/src/setup_walk.rs", "compare", "compares versions it parses"),
-            ("blyg-core/src/setup_walk.rs", "whats_new", "calls a version comparer"),
-            ("blyg-app/src/shelf.rs", "show_shelf", "calls a version comparer"),
+            (
+                "blyg-core/src/setup_walk.rs",
+                "compare",
+                "compares versions it parses"
+            ),
+            (
+                "blyg-core/src/setup_walk.rs",
+                "whats_new",
+                "calls a version comparer"
+            ),
+            (
+                "blyg-app/src/shelf.rs",
+                "show_shelf",
+                "calls a version comparer"
+            ),
         ]
     );
     // The naming rule alone saw none of them.
-    assert!(readers(UNNAMED_COMPARE).is_empty(), "{:?}", readers(UNNAMED_COMPARE));
+    assert!(
+        readers(UNNAMED_COMPARE).is_empty(),
+        "{:?}",
+        readers(UNNAMED_COMPARE)
+    );
 }
 
 #[test]
