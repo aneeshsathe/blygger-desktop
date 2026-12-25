@@ -22,6 +22,41 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.36.1] - 2026-12-24
+
+Verification tooling after 0.36.0: a blocking check on the release-profile test build, Settings'
+scenes shot in the Settings window, and the removed bold-key hint's state flag gone. Nothing
+changes in the app; nothing was checked on screen (the screen was locked).
+
+### Removed
+- **State: the Windows bold-key hint's flag.** 0.36.0 removed the hint;
+  `state.json`'s `bold_key_hint_shown` went with it now. A state file that
+  holds it still loads (unknown fields are skipped), and the next save
+  leaves it out.
+
+### Development
+- **Checks: the release-profile test build has no warnings.** The timing
+  job builds the tests in release, where `debug_assertions` is off, and
+  eleven helpers only debug-only tests use (in `a11y_tests.rs`,
+  `reading/ax_sent.rs` and `lineage_strip.rs`) were dead code there. Each is
+  now gated as its users are, and `scripts/check.sh clippy-release` (clippy
+  with `-D warnings` in the release profile, in the default run and in CI's
+  blocking `clippy-release` job) fails on a new one, where the non-blocking
+  timing job's log was the only place it showed.
+- **Demo scenes: a scene that opens Settings is shot in the Settings
+  window.** Since 0.36.0 Settings is a window of its own, but the scenes
+  that open it still sized the main window behind it, a `BLYGGER_SNAPSHOT`
+  frame saved the main window, and the redraws a window nobody brought
+  forward needs went to the main window. `demo::scene_window` now picks the
+  Settings window when a scene leaves it open, for the snapshot (one
+  `snapshot_later`, the tour's copy gone), the redraws and
+  the draw before a scene scrolls the page; `BLYGGER_SNAPSHOT_WIDTH` sizes only the
+  main window, since Settings keeps its own size.
+  `scripts/verify/burrow-verify.sh shot` already captured every window the
+  app owns, so its runs of these scenes had both; its selftest now holds
+  that (`the_verify_script_shoots_every_window_the_app_owns`), and the
+  feature map's Settings page says which is which.
+
 ## [0.36.0] - 2026-12-24
 
 Apple HIG Phase 3 and parity with studio 0.83 (contract 7.10.0). Burrow's menus and keys now
