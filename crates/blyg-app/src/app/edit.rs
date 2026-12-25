@@ -34,6 +34,8 @@ mod writing_additions_tests;
 // --- parity WP12 --- Help › Error Log…
 #[path = "error_log.rs"]
 pub(crate) mod error_log;
+#[path = "error_log_file.rs"]
+pub(crate) mod error_log_file;
 #[cfg(test)]
 #[path = "error_log_file_tests.rs"]
 mod error_log_file_tests;

@@ -14,7 +14,6 @@ use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
 
 use super::error_log::{ERROR_LOG_MAX, ErrorLog, ShowErrorLog, Source};
 use super::error_log_file::{self as file, ERROR_LOG_FILE, SAVE_AFTER};
-use crate::app::MainView;
 use crate::app::trails_tests::setup;
 use crate::test_wait::settle_drawn as settle;
 

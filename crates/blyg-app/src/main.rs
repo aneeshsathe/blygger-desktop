@@ -338,6 +338,9 @@ fn main() -> ExitCode {
         settings::init(store, tokens, notice, cx);
         cx.set_global(themes); // --- themes ---
         ai::init(cx);
+        // --- error log file --- Help › Error Log… lists the last run's
+        // errors too, kept in the data folder.
+        app::edit::error_log_file::keep(connection.data_dir.clone(), cx);
         cx.set_global(connection);
         if let Some(o) = opener {
             cx.set_global(connection::BlygOpener(o)); // --- blyg switcher ---

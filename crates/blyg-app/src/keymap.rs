@@ -1606,7 +1606,7 @@ fn all_rows() -> Vec<Keybind> {
         // --- parity WP12 ---
         menu_only!(
             ShowErrorLog,
-            "The errors Burrow showed since it started, to copy into a bug report",
+            "The errors Burrow showed lately, kept across relaunches, to copy into a bug report",
             "Help › Error Log…"
         ),
         // --- end onboarding ---

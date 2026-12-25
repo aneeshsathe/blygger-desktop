@@ -216,7 +216,7 @@
 | Every key Burrow binds, on the documentation site | Help › Keyboard Shortcuts |
 | What changed in each release, on the documentation site | Help › Release Notes |
 | Report a problem or ask for something, on GitHub | Help › Report an Issue… |
-| The errors Burrow showed since it started, to copy into a bug report | Help › Error Log… |
+| The errors Burrow showed lately, kept across relaunches, to copy into a bug report | Help › Error Log… |
 | Version, build, updates and connection info | Burrow › About Burrow |
 | Browser pane: open it with the address field ready (macOS and Windows) | View › Open Browser… |
 | Extensions: run an extension's command, browse its notes, manage them | Post › Extensions… |
