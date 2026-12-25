@@ -49,7 +49,7 @@ impl MainView {
                 _ => None,
             })
             .flatten()
-            .filter(|p| super::attach::takes(p))
+            .filter(|p| super::edit::attach::takes(p))
             .collect();
         if paths.is_empty() {
             return false;
@@ -82,12 +82,12 @@ impl MainView {
             // (`attach::quicktime_refusal`, the studio's `planUpload`).
             let mime = match vm::mime_for_path(&p) {
                 Some(m) => m,
-                None if super::attach::is_quicktime(&p) => "video/quicktime",
+                None if super::edit::attach::is_quicktime(&p) => "video/quicktime",
                 None => continue,
             };
             match std::fs::read(&p) {
                 Ok(bytes) if mime == "video/quicktime" => {
-                    match super::attach::quicktime_refusal(&p, &bytes) {
+                    match super::edit::attach::quicktime_refusal(&p, &bytes) {
                         Some(why) => refused.push(why),
                         None => {
                             let poster = blyg_core::video_clips::poster_beside(&p);

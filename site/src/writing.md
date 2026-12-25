@@ -486,9 +486,8 @@ quote it. It's never put in for you.
 - **Images.** Paste or drop an image to upload it, or choose **Edit › Attach
   Image or Video…** to pick one (or an MP4 or WebM clip); it goes into the text
   where you pasted it, or at the caret, and the preview shows it. A file your
-  blyg can't take is named with the reason, as the web studio names it: a
-  QuickTime `.mov` is turned away with "Convert it to MP4 first, or put it on
-  a video service like YouTube and link to it." Burrow then asks what the
+  blyg can't take is named with the reason, as the web studio names it (a
+  dropped or pasted file too). Burrow then asks what the
   image shows: type it and press ⏎ to add it as alt text
   (`![two crabs at dusk](…)`), or esc to skip. Until a published post shows
   it, an upload is private: only you (and Burrow,
@@ -513,8 +512,10 @@ quote it. It's never put in for you.
   before it plays: on the desktop, a JPEG of the same name beside the file
   (`walk.jpg` for `walk.mp4`); in the web app, a frame the browser picks
   from inside the clip, as the studio does (the one with the most going on
-  of three, a tenth, a quarter and half way in). A QuickTime `.mov` isn't
-  converted here: make it an MP4 first.
+  of three, a tenth, a quarter and half way in). An iPhone video (a
+  QuickTime `.mov`) is read as the studio reads one: H.264 goes up as an
+  MP4, and HEVC is refused with how to record one that works ("…Record
+  with Camera → Formats → Most Compatible, or convert it to MP4 first.").
 - **Spellcheck** with the macOS spell checker, your languages and learned
   words: a red wavy underline, and right-click for suggestions, Learn Spelling
   and Ignore. Code, links, quotes and TK markers are skipped, and checking
