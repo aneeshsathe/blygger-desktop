@@ -22,6 +22,149 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.39.0] - 2026-12-25
+
+Studio parity, finished: the last of Blygger Studio 0.83's features that
+Burrow lacked. On the desktop, an iPhone's `.mov` clip attaches (H.264 goes
+up as MP4, HEVC is refused in the studio's words), every file in a batch is
+judged before anything goes into the text, and what can't go is said last,
+in one notice that stays; Blyg › Site… › Appearance sets the web studio's
+own theme, and "Theme" is now "Public theme"; and Help › Error Log… is kept
+across relaunches, hides more, and says which build met each error. The web
+app gains the studio's setup walk and what's new (a banner in the hub), the
+custom theme editor and Background judging in ⚙ Reading, and draws a stored
+palette only once it checks. Nothing was looked at on a screen and no
+browser was run; see Not verified.
+
+### Added
+- **Attach: an iPhone video goes up on the desktop.** A QuickTime `.mov`,
+  picked with Edit › Attach Image or Video…, dropped or pasted, is read as
+  the studio reads one (`clip-check.ts`): H.264 goes up as an MP4, and HEVC
+  or a video the studio can't read is refused in the studio's words, with
+  how to record one that works. A dropped file Burrow can't take is now
+  named with the reason, as a picked one is (`app/attach.rs`, `app/upload.rs`).
+- **Site…: the studio theme.** Blyg › Site… › Appearance sets the web
+  studio's own palette, its reader included (`studioTheme`, studio 0.72),
+  with the studio's choices and words: Same as public, Auto, each preset and
+  your custom theme. Save sends it only when it changed. The public theme's
+  heading now says "Public theme", as the studio's does (`site/studio_theme.rs`).
+- **Error Log: kept across relaunches.** Help › Error Log… keeps its newest
+  100 entries in `error-log.json` in Burrow's data folder, written a moment
+  after a change and when Burrow quits, so a relaunch lists them again, as
+  the studio's device log does. Only the redacted text is written, Clear
+  error log empties the file too, and a file Burrow can't read is set aside
+  (`app/error_log_file.rs`).
+- **Web app: the studio's setup walk and what's new.** A new blyg, one
+  that published before the studio had a setup walk, or one whose studio
+  has settings newer than you last looked gets a banner in ⚙ Blyg. It walks
+  the studio's steps one at a time, then Review; a finish sends only what
+  the walk changed and marks it done, and a skip or Dismiss marks it done
+  and nothing else. Settings offers Walk through setup again
+  (`crates/blyg-web/src/web_setup.rs`, `crates/blyg-web/www/setup-walk.js`).
+- **Web app: the custom theme editor.** Settings › Appearance › Theme ›
+  Custom makes a look as the studio does: start from a preset, set each
+  colour, add a dark version, name it, see a preview and its contrast
+  warnings, and share or import it as JSON. Only what changed is saved
+  (`crates/blyg-web/src/web_theme.rs`, `crates/blyg-core/src/custom_theme.rs`).
+- **Web app: judging other blygs' changes.** ⚙ Reading's Background card
+  has the studio's Judge other blygs' changes too, your instruction, and
+  whether a note that understates a change keeps the entry in view, each
+  saved on its own (`crates/blyg-web/src/web_judging.rs`).
+- **Tour: a step for the studio theme.** Help › Burrow Tutorial's Your blyg
+  tour, and the What's new card after updating, open Blyg › Site… and say
+  what the studio theme is: the web studio's colours, not your public
+  pages' and not Burrow's (`onboarding/steps.rs`, `studio-theme`).
+
+### Fixed
+- **Attach: a refused file changes nothing.** Files dropped, pasted or
+  attached are judged before anything goes into the text, in the studio's
+  order (`clip-check.ts:90-102`): clips turned on, then the size from the
+  file's metadata (a clip over the limit is never read), then what's
+  inside. A clip over the limit no longer leaves a placeholder behind or
+  an `![uploading…]()` that Undo brings back. Files are read off the
+  interface's thread, so a 40 MB `.mov` doesn't stall it
+  (`app/upload_plan.rs`).
+- **Attach: an upload that fails leaves no trace.** The placeholder goes
+  with no undo step and no change to the spaces round it; an image that
+  lands is one undo step, with no placeholder between (`app/upload_plan.rs`).
+- **Attach: refusals are said last, and stay.** Whatever can't go is said
+  in one notice after the batch's uploads, as the studio does
+  (`authoring.tsx:741-747`), so "Image uploaded" no longer covers it; it
+  stays until it's dismissed. A `.mov` that can't be read is named there
+  with the rest, and files go up in the order they were dropped.
+- **Attach: the studio's words for a clip too big.** "walk.mp4 is 9.2 MB;
+  clips may be at most 7 MB. Trim it, or put it on a video service like
+  YouTube and link to it.", under "Can't attach that", with where Burrow's
+  Largest clip setting is. Burrow says what *it* can't read, and an
+  iPhone's Dolby Vision or ProRes video names the Camera settings to change.
+  The list of images Burrow takes is the true one (PNG, JPEG, GIF, WebP):
+  HEIC and AVIF, which a blyg refuses, are refused before the upload.
+- **Error Log: safer and sturdier.** The redaction hides a URL's userinfo
+  (`https://owner:pw@host`), a quoted value after "token", the
+  `x-blyg-owner` header, this computer's home folder wherever it is (a name
+  with a space at the end of a message no longer leaves its last word), and
+  a home on another volume. File names stay, without their folders, in an
+  attach refusal and in "Couldn't read …" alike. Each entry names the
+  Burrow version that met it, and the copy says it. One damaged entry no
+  longer empties the log, and a file that can't be read is set aside as
+  `error-log.json.bad`; the file is written 0600, a failed write isn't
+  counted as one, and a run on the sample data (`BLYGGER_FAKE=1`) keeps no
+  log in the real data folder unless `BLYGGER_DATA_DIR` says where
+  (`app/error_log.rs`, `app/error_log_file.rs`).
+- **Site: the studio theme says which studio.** Its hint names your blyg's
+  web studio and its reader (in a browser), not Burrow, and says how to
+  get a palette of your own (make one under Public theme). A blyg whose
+  studio theme is custom with no palette saves an unrelated change again:
+  the refusal waits for a save that touches the themes, as the studio's
+  check does (`SiteConfig::error_against`).
+- **Web setup walk: what the user test of 0.39.0 found.** The walk opened
+  from the hub's banner reads the blyg's AI models, so its model menus
+  list them. It reads the studio's version from the blyg's own
+  `blyg.json`, so the walk's what's-new and the `setupSeenVersion` it
+  writes follow the studio, not Burrow. An untouched walk closes without
+  asking to discard (the quote-refresh start and the device's time zone
+  are its own seeds, and a what's-new walk seeds no zone it doesn't show),
+  and its button says Finish. Esc twice on the discard question puts the
+  keys back in the walk, Walk through everything asks before it drops an
+  edit, a step goes to its checked radio, and a step with nothing the
+  blyg reports isn't shown.
+- **Web Settings: links the blyg already has never block a save.** Links
+  are read again only when they were changed, and a label may hold a `|`
+  (the address is after the last ` | `). Discard changes, asked on the way
+  to the setup walk, goes on to the walk.
+- **Web theme card.** A palette started under Custom and left for a preset
+  isn't sent; Custom with no palette yet starts the editor from Paper; a
+  new paste clears the last import's error; a theme's name is counted as
+  the studio counts it (UTF-16 units, also on the desktop's Site page).
+- **Web ⚙ Reading › Background judging.** The instruction keeps what was
+  typed when a save fails, is held to the studio's 500 characters, and
+  isn't sent unchanged; the studio's own key names in an error keep their
+  case ("bgInstruction"). A judging switch that is on can be turned off,
+  one write at a time; the flag row shows as an instruction is typed, and
+  only where the blyg reports it.
+
+### Security
+- **Web Settings: a stored custom palette is drawn only once it checks.** A
+  blyg's `customTheme` or `customThemeDark` that isn't a palette the
+  studio's own check passes reaches the Settings sheet as none, so the
+  theme preview never writes it into a `style`; every colour a preview
+  style is built from goes through one `#rrggbb` check
+  (`crates/blyg-web/www/writing.js` `hex`, scanned by
+  `crates/blyg-web/src/ut039_tests.rs`).
+
+### Not verified
+- **Nothing in this release was looked at on a screen** (the screen was
+  locked while it was built and tested), on Windows, or with a screen
+  reader. On the desktop, the studio theme's swatches in Site…, a `.mov`
+  attached, dropped or pasted onto the editor, the single refusal notice
+  (its length, its staying until dismissed), Undo after an upload, and the
+  error log after a real relaunch are covered by the app's headless window
+  tests only; the new tour step was not stepped through.
+- **No browser was run.** The web app's setup walk and its hub banner, the
+  custom theme editor, Background judging in ⚙ Reading, the user test's web
+  fixes and the stored palette's check are covered by the Rust tests and
+  source scans only, not tried in a browser or against a running studio.
+
 ## [0.38.0] - 2026-12-25
 
 Studio parity: Burrow does what Studio 0.83 does, in its words. The desktop
