@@ -3,6 +3,7 @@
 name = Kumiko
 family = woody
 base = light
+pair = fortress
 
 color-bg = #f7f1e3
 color-editor = #fbf7ee

@@ -735,31 +735,8 @@ impl MainView {
                 cx.listener(move |this, _, window, cx| this.set_theme_slot(slot_dark, window, cx)),
             )
         };
-        let slot_note = if dark {
-            format!(
-                "Saved as your dark theme, for while macOS is dark{}",
-                if os_dark {
-                    ", as it is now."
-                } else {
-                    ". macOS is light now, so a theme you try here shows dark anyway."
-                }
-            )
-        } else {
-            match kept.theme_dark.as_deref() {
-                Some(d) => format!(
-                    "Saved as your light theme, for while macOS is light. {} is your dark theme.",
-                    super::pref_preview::theme_label(Some(d), cx)
-                ),
-                None => "Saved as your light theme. It stays in dark mode too, until you \
-                         choose a dark theme (System switches to Ink)."
-                    .to_string(),
-            }
-        };
-        let slot_note = if cfg!(target_os = "windows") {
-            slot_note.replace("macOS", "Windows")
-        } else {
-            slot_note
-        };
+        let themes_now = crate::theme::themes(cx);
+        let slot_note = super::pref_preview::slot_note(dark, os_dark, &kept, themes_now);
         let kept_theme: Option<String> = if dark {
             kept.theme_dark.clone()
         } else {
@@ -791,7 +768,11 @@ impl MainView {
                 let mut row_chips: Vec<AnyElement> = Vec::new();
                 if family == blyg_core::config::theme::Family::Plain {
                     row_chips.push(if dark {
-                        theme_chip(None, "Same as light".into(), None)
+                        theme_chip(
+                            None,
+                            super::pref_preview::follow_label(&kept, themes_now),
+                            None,
+                        )
                     } else {
                         theme_chip(Some("system".into()), "System".into(), None)
                     });

@@ -201,13 +201,72 @@ impl State {
     }
 }
 
-/// Whether the dark slot (`theme-dark`) is the one in effect: macOS is dark
-/// and `theme-dark` names a theme.
+/// Whether the dark slot is the one in effect: macOS is dark and
+/// `theme-dark` names a theme, or the light theme has a dark pair it
+/// follows the system into (HIG 03:M-F).
 pub fn dark_slot_in_effect(os_dark: bool, p: &Prefs, cx: &App) -> bool {
+    let registry = &crate::theme::themes(cx).registry;
     os_dark
-        && p.theme_dark
-            .as_deref()
-            .is_some_and(|d| crate::theme::themes(cx).registry.exists(d))
+        && (p.theme_dark.as_deref().is_some_and(|d| registry.exists(d))
+            || registry.pair(&p.theme).is_some())
+}
+
+/// The dark slot's first chip, which writes no `theme-dark`: the light
+/// theme's pair, or the light theme itself when it has none.
+pub(crate) fn follow_label(kept: &Prefs, themes: &crate::theme::Themes) -> String {
+    match themes.registry.pair(&kept.theme) {
+        Some(pair) => format!("Its pair: {}", themes.get(pair).name),
+        None => "Same as light".into(),
+    }
+}
+
+/// The note under the THEME row's slot switch: where the theme chosen for
+/// the slot shows, and what dark mode shows when no dark theme is chosen.
+pub(crate) fn slot_note(
+    dark: bool,
+    os_dark: bool,
+    kept: &Prefs,
+    themes: &crate::theme::Themes,
+) -> String {
+    let name = |id: &str| match id {
+        "light" => "Paper".to_string(),
+        "dark" => "Ink".to_string(),
+        id => themes.get(id).name.clone(),
+    };
+    let note = if dark {
+        format!(
+            "Saved as your dark theme, for while macOS is dark{}",
+            if os_dark {
+                ", as it is now."
+            } else {
+                ". macOS is light now, so a theme you try here shows dark anyway."
+            }
+        )
+    } else {
+        let exists = |d: &&str| themes.registry.exists(d);
+        match (
+            kept.theme_dark.as_deref().filter(exists),
+            themes.registry.pair(&kept.theme),
+        ) {
+            (Some(d), _) => format!(
+                "Saved as your light theme, for while macOS is light. {} is your dark theme.",
+                name(d)
+            ),
+            (None, Some(pair)) => format!(
+                "Saved as your light theme. While macOS is dark it follows the system into \
+                 {}, its pair, until you choose a dark theme.",
+                name(pair)
+            ),
+            (None, None) => "Saved as your light theme. It stays in dark mode too, until you \
+                             choose a dark theme (System switches to Ink)."
+                .to_string(),
+        }
+    };
+    if cfg!(target_os = "windows") {
+        note.replace("macOS", "Windows")
+    } else {
+        note
+    }
 }
 
 /// Whether this window is dark now.

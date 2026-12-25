@@ -54,6 +54,7 @@ mod sync;
 mod syndication_contract;
 mod system_accent; // HIG 03:M-H
 mod test_first_script;
+mod theme_pairs; // HIG 03:M-F
 mod timing_scan;
 mod typing;
 mod versions;

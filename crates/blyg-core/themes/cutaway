@@ -3,6 +3,7 @@
 name = Cutaway
 family = woody
 base = light
+pair = fortress
 
 color-bg = #fbf3e2
 color-ink = #3b2a1c

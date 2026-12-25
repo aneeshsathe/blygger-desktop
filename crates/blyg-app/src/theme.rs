@@ -1748,8 +1748,14 @@ mod tests {
         let groups = t.grouped();
         let names = |f: usize| groups[f].1.iter().map(|t| t.id.clone()).collect::<Vec<_>>();
         assert_eq!(names(0), ["light", "dark", "mac-light", "mac-dark"]);
-        assert_eq!(names(1), ["cutaway", "kumiko", "shola", "fortress"]);
-        assert_eq!(names(2), ["portolan", "aizome", "saltspace", "konkan"]);
+        assert_eq!(
+            names(1),
+            ["cutaway", "kumiko", "shola", "shola-night", "fortress"]
+        );
+        assert_eq!(
+            names(2),
+            ["portolan", "aizome", "saltspace", "konkan", "konkan-night"]
+        );
     }
 
     #[test]

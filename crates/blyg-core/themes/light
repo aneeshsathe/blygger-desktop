@@ -2,6 +2,7 @@
 name = Paper
 family = plain
 base = light
+pair = dark
 
 color-bg = #fffff8
 color-ink = #111111

@@ -30,18 +30,18 @@ How often Burrow asks your blyg what changed. normal (the default) asks every mi
 
 ### `theme`
 
-- **Values:** `system`, `light`, `dark`, a built-in theme (`mac-light`, `mac-dark`, `cutaway`, `kumiko`, `shola`, `fortress`, `portolan`, `aizome`, `saltspace`, `konkan`) or a theme file's name (see Themes)
+- **Values:** `system`, `light`, `dark`, a built-in theme (`mac-light`, `mac-dark`, `cutaway`, `kumiko`, `shola`, `shola-night`, `fortress`, `portolan`, `aizome`, `saltspace`, `konkan`, `konkan-night`) or a theme file's name (see Themes)
 - **Default:** `system`
 
-Colour theme: system (follow macOS light and dark), light (Paper), dark (Ink), one of the built-in themes (plain: mac-light, mac-dark; woody: cutaway, kumiko, shola, fortress; oceanic: portolan, aizome, saltspace, konkan), or the name of a theme file in ~/.config/blygger/themes/. `blygger +list-themes` lists them all, and `blygger +copy-theme &lt;name>` copies a built-in there to edit. Theme files reload when you save them.
+Colour theme: system (follow macOS light and dark), light (Paper), dark (Ink), one of the built-in themes (plain: mac-light, mac-dark; woody: cutaway, kumiko, shola, shola-night, fortress; oceanic: portolan, aizome, saltspace, konkan, konkan-night), or the name of a theme file in ~/.config/blygger/themes/. A light theme follows macOS into its dark pair while macOS is dark (Paper into Ink, Cutaway into Fortress; see theme-dark). `blygger +list-themes` lists them all, and `blygger +copy-theme &lt;name>` copies a built-in there to edit. Theme files reload when you save them.
 
 
 ### `theme-dark`
 
-- **Values:** `system`, `light`, `dark`, a built-in theme (`mac-light`, `mac-dark`, `cutaway`, `kumiko`, `shola`, `fortress`, `portolan`, `aizome`, `saltspace`, `konkan`) or a theme file's name (see Themes)
+- **Values:** `system`, `light`, `dark`, a built-in theme (`mac-light`, `mac-dark`, `cutaway`, `kumiko`, `shola`, `shola-night`, `fortress`, `portolan`, `aizome`, `saltspace`, `konkan`, `konkan-night`) or a theme file's name (see Themes)
 - **Default:** unset
 
-The theme to use while macOS is dark, whatever theme says, e.g. theme = cutaway with theme-dark = fortress. Unset, theme = system switches to dark and every other theme stays as it is.
+The theme to use while macOS is dark, whatever theme says, e.g. theme = cutaway with theme-dark = portolan. Unset, a light theme follows macOS into its pair (every built-in has one: Cutaway's is Fortress, Shola's Shola at night), theme = system switches to Ink, and a theme with no pair stays as it is. Set it to the light theme itself to keep that one in dark mode too.
 
 
 ### `color-accent`
