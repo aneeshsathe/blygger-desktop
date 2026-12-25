@@ -384,7 +384,7 @@ fn tip_label(k: &Keybind, new_note: NewNote) -> &'static str {
         ("ViewWrite", _) => "Write: list + editor",
         ("AiGenerate", _) => "Generate (AI)",
         ("ShowCapture", _) => "Quick capture",
-        ("DeleteDraft", _) => "Delete draft or scratch note…",
+        ("DeleteDraft", _) => "Discard draft or scratch note…",
         ("Withdraw", _) => "Withdraw…",
         ("DiscardChanges", _) => "Discard unpublished changes…",
         _ => k.button.unwrap_or(k.label),

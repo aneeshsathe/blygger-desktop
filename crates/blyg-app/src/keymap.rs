@@ -1509,7 +1509,7 @@ fn all_rows() -> Vec<Keybind> {
                 Some("Post › Discard Draft…")
             ),
             "trash-2",
-            "Delete"
+            "Discard"
         ),
         // --- discard changes --- (upstream's "discard changes": the
         // current published version back into the working copy). ⌥⌘Z, next
