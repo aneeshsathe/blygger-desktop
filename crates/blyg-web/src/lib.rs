@@ -1168,3 +1168,6 @@ mod web_fixes_080_tests;
 
 #[cfg(test)]
 mod web_labels_tests;
+
+#[cfg(test)]
+mod web_clips_tests;
