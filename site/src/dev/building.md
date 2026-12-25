@@ -28,6 +28,12 @@ scripts/bundle.sh --arch arm64           # this Mac's architecture only
 the environment. With them, it signs, notarizes and staples the app and the
 dmg. `scripts/sign.sh` documents the variables.
 
+The app icon is a layered Icon Composer document, `packaging/Burrow.icon`.
+With Xcode 26 or later, `scripts/bundle.sh` compiles it with `actool` into
+`Assets.car` (light, dark, tinted and clear) plus an `.icns`; without it, the
+bundle gets the flat `packaging/Burrow.icns` and the build says so.
+`packaging/Burrow.icon/README.md` says how to replace the artwork.
+
 ## The checks
 
 Every commit must pass:

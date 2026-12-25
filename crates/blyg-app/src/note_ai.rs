@@ -20,6 +20,7 @@
 //! `// --- access-ai ---`.
 
 use crate::a11y::GrowHit as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 use blyg_core::access_ai::{
     ChangeCategory, NoteHelpers, PublishExtras, compose_note, note_is_generated, recategorize,
@@ -357,7 +358,7 @@ impl MainView {
                         .debug_selector(move || format!("note-kind-{}", cat.as_str()))
                         .px(px(6.))
                         .hit_tall(18.5)
-                        .rounded(px(4.))
+                        .corner(theme.radii().small)
                         .cursor_pointer()
                         .when(on, |d| d.border_1().border_color(p.line).text_color(p.ink))
                         .hover(|d| d.text_color(p.ink))

@@ -14,6 +14,7 @@
 //! opens and after each action (studio reads them on open and on focus).
 
 use crate::a11y::GrowHit as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::TextSize;
 use std::collections::{BTreeSet, HashMap};
 
@@ -568,11 +569,11 @@ impl MainView {
                         }
                         cx.notify();
                     }))
-                    .child(format!(
-                        "{} Last run: {}",
-                        if open { "▾" } else { "▸" },
-                        refs::run_line(&l[0])
-                    )),
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .child(crate::app::toolbar::chevron(open, 10., p.ink))
+                    .child(format!("Last run: {}", refs::run_line(&l[0]))),
                 );
                 if open {
                     el = el.child(
@@ -650,7 +651,7 @@ impl MainView {
                     .gap(px(3.))
                     .px(px(8.))
                     .py(px(6.))
-                    .rounded(px(6.))
+                    .corner(self.theme.radii().control)
                     .bg(p.page_sel())
                     .child(
                         div()
@@ -665,7 +666,7 @@ impl MainView {
                                     .font_weight(FontWeight::MEDIUM)
                                     .child(title.clone()),
                             )
-                            .child(editorial_chip(p, judged)),
+                            .child(editorial_chip(p, self.theme.radii().chip, judged)),
                     )
                     .children(diff)
                     .child(
@@ -729,13 +730,13 @@ impl MainView {
                 .children(
                     classes
                         .into_iter()
-                        .map(|c| editorial_chip(*p, c.to_string())),
+                        .map(|c| editorial_chip(*p, self.theme.radii().chip, c.to_string())),
                 )
                 .when(marked, |d| {
                     d.child(
                         div()
                             .px(px(6.))
-                            .rounded_full()
+                            .corner(self.theme.radii().chip)
                             .ui_text(TextSize::CaptionLarge)
                             .text_color(p.muted)
                             .border_1()
@@ -885,7 +886,7 @@ impl MainView {
             .mb(px(8.))
             .px(px(10.))
             .py(px(8.))
-            .rounded(px(6.))
+            .corner(self.theme.radii().control)
             .border_1()
             .border_color(if danger { p.over } else { p.accent })
             .flex()
@@ -968,10 +969,14 @@ pub(crate) fn heading(p: crate::theme::Palette, title: &'static str) -> Div {
 }
 
 /// A chip in the warn colour: editorial work, never a failure.
-pub(crate) fn editorial_chip(p: crate::theme::Palette, label: String) -> Div {
+pub(crate) fn editorial_chip(
+    p: crate::theme::Palette,
+    chip: crate::theme::Radius,
+    label: String,
+) -> Div {
     div()
         .px(px(6.))
-        .rounded_full()
+        .corner(chip)
         .ui_text(TextSize::CaptionLarge)
         .text_color(p.warn_text())
         .border_1()

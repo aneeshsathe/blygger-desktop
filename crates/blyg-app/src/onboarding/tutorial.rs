@@ -11,6 +11,7 @@
 //! step shows a blank sample page, so no web page is loaded.
 
 use crate::a11y::{GrowHit as _, Scrolls as _};
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -279,6 +280,15 @@ impl MainView {
             return;
         };
         let was_card = t.on_card();
+        // A window without a toolbar has no toolbar steps: the card `pos`
+        // pointed at stays the one shown, or the next.
+        let kept = steps::for_window(run.clone(), super::show_buttons(cx));
+        let pos = run
+            .iter()
+            .skip(pos)
+            .find_map(|i| kept.iter().position(|s| s == i))
+            .unwrap_or(kept.len().saturating_sub(1));
+        let run = kept;
         t.pick = pick;
         t.run = run;
         t.chooser = false;
@@ -1692,6 +1702,18 @@ impl MainView {
         };
         Some(match region {
             Region::Whole => return None,
+            Region::Toolbar => {
+                if !self.prefs.show_buttons || self.focus_on() {
+                    return None;
+                }
+                let b = self.onboarding.toolbar_at.get()?;
+                (
+                    f32::from(b.left()),
+                    f32::from(b.top()),
+                    f32::from(b.size.width),
+                    f32::from(b.size.height),
+                )
+            }
             Region::Omnibar => (0., top, w, self.omni_h()),
             Region::Search => match list {
                 Some((_, _, lw, lh)) if !stacked => (0., top, lw, self.omni_h() + lh),
@@ -2191,6 +2213,7 @@ impl MainView {
         // size: where those are long ("Ctrl+Alt+→") larger text gave the
         // buttons a second line, and the words had none.
         let short = f32::from(window.viewport_size().height) < CARD_KEYS_H;
+        let radii = self.theme.radii();
         let named = |keyed: SharedString, plain: &'static str| match short {
             true => plain.to_string(),
             false => keyed.to_string(),
@@ -2204,7 +2227,7 @@ impl MainView {
                 .top(px(y + 2.))
                 .w(px((w - 4.).max(8.)))
                 .h(px((h - 4.).max(8.)))
-                .rounded(px(8.))
+                .corner(radii.row)
                 .border_2()
                 .border_color(p.accent.opacity(if strong { 1.0 } else { 0.55 }))
                 .bg(p.accent.opacity(0.035));
@@ -2230,7 +2253,7 @@ impl MainView {
                 .min_w(px(22.))
                 .flex()
                 .justify_center()
-                .rounded(px(5.))
+                .corner(radii.button)
                 .border_1()
                 .border_b_2()
                 .border_color(p.edge())
@@ -2246,7 +2269,7 @@ impl MainView {
                 .gap(px(5.))
                 .px(px(9.))
                 .py(px(3.))
-                .rounded_full()
+                .corner(self.theme.radii().pill)
                 .border_1()
                 .border_color(p.edge())
                 .cursor_pointer()
@@ -2539,7 +2562,7 @@ impl MainView {
             crate::a11y::button(id, name)
                 .px(px(11.))
                 .py(px(5.))
-                .rounded_full()
+                .corner(self.theme.radii().pill)
                 .border_1()
                 .border_color(if strong { p.accent } else { p.edge() })
                 .text_color(if strong { p.accent_text() } else { p.ink })
@@ -2725,13 +2748,14 @@ impl MainView {
     /// `compact` (the quick tour's end card): the feature tours' names only.
     pub(super) fn render_tour_list(&self, compact: bool, cx: &mut Context<Self>) -> Div {
         let p = self.palette;
+        let buttons = super::show_buttons(cx);
         let large = self.prefs.ui_scale.is_large();
         let row = |id: String,
                    key: Option<String>,
                    tour: &'static steps::Tour,
                    ticked: bool,
                    primary: bool| {
-            let count = steps::step_count(&steps::run(tour));
+            let count = steps::step_count(&steps::for_window(steps::run(tour), buttons));
             crate::a11y::button(SharedString::from(id.replacen('-', ".", 1)), tour.title)
                 .debug_selector(move || id)
                 .flex()
@@ -2739,7 +2763,7 @@ impl MainView {
                 .gap(px(10.))
                 .px(px(10.))
                 .py(px(if compact { 3. } else { 4. }))
-                .rounded(px(7.))
+                .corner(self.theme.radii().control)
                 .border_1()
                 .border_color(if primary { p.accent } else { p.edge() })
                 .cursor_pointer()
@@ -2751,7 +2775,7 @@ impl MainView {
                         .flex()
                         .flex_none()
                         .justify_center()
-                        .rounded(px(5.))
+                        .corner(self.theme.radii().button)
                         .border_1()
                         .border_b_2()
                         .border_color(p.edge())
@@ -2925,7 +2949,7 @@ impl MainView {
                         crate::a11y::button("tour.skip", "Skip")
                             .px(px(11.))
                             .py(px(5.))
-                            .rounded_full()
+                            .corner(self.theme.radii().pill)
                             .border_1()
                             .border_color(p.edge())
                             .cursor_pointer()

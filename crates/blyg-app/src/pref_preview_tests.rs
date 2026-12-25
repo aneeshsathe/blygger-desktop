@@ -864,3 +864,65 @@ fn a_window_that_closes_takes_its_preview_along(cx: &mut TestAppContext) {
 // --- settings walk --- ⇥ through every control of the page.
 #[path = "settings_walk_tests.rs"]
 mod settings_walk;
+
+/// HIG 03:M-F: Settings says what a light theme does in dark mode. With no
+/// `theme-dark`, the dark slot's first chip is the light theme's pair (or
+/// the light theme, when it has none), and the light slot's note names it.
+#[test]
+fn the_theme_rows_say_where_a_light_theme_goes_in_dark_mode() {
+    use super::pref_preview::{follow_label, slot_note};
+    let themes = crate::theme::builtins();
+    let mut p = Prefs {
+        theme: "cutaway".into(),
+        ..Prefs::default()
+    };
+    // The chip names whose pair it is, and the note how to keep the theme
+    // (0.37's user test: "Its pair" named nobody, and nothing said how).
+    assert_eq!(follow_label(&p, themes), "Cutaway's pair: Fortress");
+    let note = slot_note(false, false, &p, themes);
+    assert!(note.contains("Fortress, its pair"), "{note}");
+    assert!(!note.contains("stays in dark mode"), "{note}");
+    assert!(
+        note.ends_with("To keep Cutaway at night, choose it under ☾ Dark."),
+        "{note}"
+    );
+    p.theme = "light".into();
+    assert_eq!(follow_label(&p, themes), "Paper's pair: Ink");
+    p.theme = "cutaway".into();
+    // An explicit dark theme is named as before.
+    p.theme_dark = Some("portolan".into());
+    let note = slot_note(false, true, &p, themes);
+    assert!(note.contains("Portolan is your dark theme"), "{note}");
+    // A theme with no pair (System; a user's) stays, as the note says.
+    p.theme = "system".into();
+    p.theme_dark = None;
+    // System is Paper and Ink: its dark chip says what dark mode shows
+    // (it said "Same as light" while dark mode showed Ink).
+    assert_eq!(follow_label(&p, themes), "System: Ink");
+    let note = slot_note(false, false, &p, themes);
+    assert!(note.contains("System switches to Ink"), "{note}");
+    // A theme with no pair is the same in both.
+    p.theme = "fortress".into();
+    assert_eq!(follow_label(&p, themes), "Same as light");
+}
+
+/// The dark slot is the one in use in dark mode when the light theme has
+/// a pair, `theme-dark` or not: Settings opens on it, and keeping a light
+/// theme then says it shows only in light mode.
+#[gpui_kit::test]
+fn a_paired_theme_puts_the_dark_slot_in_use_in_dark_mode(cx: &mut TestAppContext) {
+    use super::pref_preview::dark_slot_in_effect;
+    let paired = Prefs {
+        theme: "cutaway".into(),
+        ..Prefs::default()
+    };
+    cx.update(|cx| {
+        assert!(dark_slot_in_effect(true, &paired, cx));
+        assert!(!dark_slot_in_effect(false, &paired, cx));
+        let lone = Prefs {
+            theme: "system".into(),
+            ..Prefs::default()
+        };
+        assert!(!dark_slot_in_effect(true, &lone, cx));
+    });
+}

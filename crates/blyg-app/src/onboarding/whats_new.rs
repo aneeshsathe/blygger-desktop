@@ -26,6 +26,11 @@ pub struct Release {
 }
 
 pub const RELEASES: &[Release] = &[
+    // --- 0.37.0 --- the toolbar's groups and its prominent Publish.
+    Release {
+        version: "0.37.0",
+        first_step: Some("toolbar-groups"),
+    },
     // --- 0.36.0 --- find in the post, the moved keys, undo, Settings' window.
     Release {
         version: "0.36.0",

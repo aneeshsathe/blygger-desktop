@@ -28,6 +28,7 @@ use super::{RSheet, on_view};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::post_ax;
+use crate::theme_ext::Round as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _, len};
 
@@ -657,7 +658,7 @@ impl MainView {
                 .id("catchup-summary")
                 .mb(px(10.))
                 .p(px(10.))
-                .rounded(px(self.theme.corner(7.)))
+                .corner(self.theme.radii().control)
                 .border_1()
                 .border_color(p.line)
                 .bg(p.sel)
@@ -732,7 +733,7 @@ impl MainView {
         let chip = div()
             .when(large, |d| d.max_w_full())
             .px(px(6.))
-            .rounded_full()
+            .corner(self.theme.radii().chip)
             .border_1()
             .border_color(rule)
             .text_color(rule)
@@ -858,7 +859,7 @@ impl MainView {
                     .py(px(6.))
                     .border_l_2()
                     .border_color(rule)
-                    .rounded(px(self.theme.corner(6.)))
+                    .corner(self.theme.radii().control)
                     .when(selected, |d| d.selected_on(&p, p.sel))
                     .when(e.side, |d| d.opacity(0.85))
                     .cursor_pointer()

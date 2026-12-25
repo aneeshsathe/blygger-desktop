@@ -91,8 +91,10 @@ sed -e "s/@APP_NAME@/$APP_NAME/g" \
 plutil -lint "$APP/Contents/Info.plist" >/dev/null
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
+# The layered icon (packaging/Burrow.icon) through actool when Xcode 26+ is
+# here, else the flat packaging/Burrow.icns; the script says which.
 [ -f packaging/Burrow.icns ] || scripts/make-icon.sh
-cp packaging/Burrow.icns "$APP/Contents/Resources/$APP_NAME.icns"
+MACOS_MIN="$MACOS_MIN" scripts/app-icon.sh "$APP"
 
 # Fonts are compiled into the binary (include_bytes! in crates/blyg-app/src/fonts.rs),
 # so only their licenses ship as files.

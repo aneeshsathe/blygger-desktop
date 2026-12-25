@@ -18,9 +18,11 @@ use std::rc::Rc;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{BUTTON_H, Button, Fit, ICON, PAD_ICON, Screen, TOGGLES, icon_color, icon_svg};
+use super::{Button, Fit, ICON, PAD_ICON, Screen, TOGGLES, icon_color, icon_svg, item_h};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
+use crate::theme::MENU_PAD;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -158,7 +160,7 @@ impl MainView {
 
     /// The mark of a view with something new in it.
     fn new_dot(ink: Hsla, selector: String) -> Div {
-        let dot = div().size(px(5.)).flex_none().rounded_full().bg(ink);
+        let dot = div().size(px(5.)).flex_none().capsule().bg(ink);
         dot.debug_selector(move || selector)
     }
 
@@ -188,10 +190,10 @@ impl MainView {
     ) -> AnyElement {
         let tools = hidden.into_iter().map(|b| Entry {
             id: format!("more-tools.{}", b.action),
-            label: b.label.into(),
+            label: b.name.into(),
             apart: false,
             icon: Some(b.icon),
-            key: crate::keymap::action_glyphs(b.action),
+            key: crate::keymap::action_glyphs(b.key_action),
             on: b.active && TOGGLES.contains(&b.action),
             choice: false,
             new: false,
@@ -237,7 +239,8 @@ impl MainView {
             }),
         });
         let entries = blyg.flatten().into_iter().chain(views);
-        let dot_ink = self.palette.on_bar().accent;
+        // On the window's ground, as the views' tabs are (HIG 03:L-B).
+        let dot_ink = self.palette.on_page().accent;
         let new = Screen::ALL.iter().any(|&v| self.view_has_new(v));
         let button = crate::a11y::button("view.menu", format!("View: {}", now.label()))
             .on_click(toggle(TitleMenu::Views, now))
@@ -252,9 +255,9 @@ impl MainView {
             .child(
                 crate::a11y::decorative()
                     .w(len(CHEVRON))
-                    .text_center()
-                    .ui_text(TextSize::Caption)
-                    .child("▾"),
+                    .flex()
+                    .justify_center()
+                    .child(super::chevron(true, 10., self.palette.ink)),
             );
         let menu = crate::a11y::menu("views.menu", "Views");
         self.title_menu(TitleMenu::Views, button, menu, entries.collect(), cx)
@@ -269,15 +272,25 @@ impl MainView {
         entries: Vec<Entry>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let p = self.palette.on_bar();
+        // "»" sits on the toolbar's last group; the views' button on the
+        // window's own ground (HIG 03:L-B).
+        let (p, hover, corner) = match which {
+            TitleMenu::Tools => {
+                let p = self.palette.on_bar();
+                (p, p.bar_hover(), self.theme.radii().bar_item)
+            }
+            TitleMenu::Views => {
+                let p = self.palette.on_page();
+                (p, p.hover(), self.theme.radii().bar_group)
+            }
+        };
         let open = open_menu(cx) == Some(which);
-        let hover = p.bar_hover();
         let button_at = Rc::new(Cell::new(Bounds::default()));
         let pressed_at = button_at.clone();
         let menu = open.then(|| {
             let menu = menu
                 .occlude()
-                .p(px(4.))
+                .p(px(MENU_PAD))
                 .map(|d| crate::theme_ext::popover(d, &self.theme))
                 .font_family(self.prefs.ui().family)
                 .ui_text(TextSize::CalloutLarge)
@@ -304,12 +317,12 @@ impl MainView {
             .child(
                 button
                     .aria_expanded(open)
-                    .h(len(BUTTON_H))
+                    .h(px(item_h(self.prefs.ui_scale)))
                     .relative()
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(px(5.))
+                    .corner(corner)
                     .cursor_pointer()
                     .text_color(p.ink)
                     .when(open, |d| d.bg(hover))
@@ -323,7 +336,7 @@ impl MainView {
             .children(menu.map(|m| {
                 // From the title bar's foot, which is under the button's by
                 // half of what the bar is higher.
-                let gap = (self.titlebar_h() - BUTTON_H * self.prefs.ui_scale.get()) / 2.;
+                let gap = (self.titlebar_h() - item_h(self.prefs.ui_scale)) / 2.;
                 div().absolute().top_full().left_0().pt(px(gap)).child(m)
             }))
             .into_any_element()
@@ -346,8 +359,8 @@ impl MainView {
             .py(px(4.))
             // An address can be wider than the window, less the menu's
             // margin, padding and edge on both sides.
-            .max_w(self.nearby.window.width - px(2. * (8. + 4. + 1.)))
-            .rounded(px(self.theme.corner(5.)))
+            .max_w(self.nearby.window.width - px(2. * (8. + MENU_PAD + 1.)))
+            .corner(self.theme.radii().menu_row)
             .flex()
             .items_center()
             .gap(px(6.))

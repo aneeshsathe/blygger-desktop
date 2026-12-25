@@ -3,7 +3,10 @@
 //! (sheets, cards, popovers and menus, toasts, tooltips, the capture panel,
 //! drag chips, the toolbar's hover) takes its ground from a helper that
 //! goes through `a11y_display::surface` (`theme_ext.rs`: `sheet_ground`,
-//! `popover_ground`, `toast_ground`, `bar_hover`, `drag_chip_ground`).
+//! `popover_ground`, `toast_ground`, `bar_hover`, `drag_chip_ground`) or
+//! draws the material (03:L-C: `bar_group`, `sheet`, `card`, `popover`,
+//! `popover_with`, `toast`, `capture_card`), which is its tint made solid
+//! (`theme_ext/material_tests.rs`).
 //!
 //! A scan of blyg-app's non-test sources for every translucent fill
 //! written where it is drawn: a `.bg(…)` whose colour has an `.opacity(…)`,

@@ -86,6 +86,9 @@ pub struct Palette {
     /// taken from one of its colours is checked for the text drawn on it.
     /// The built-ins are tuned, and held by the contrast oracle.
     pub user: bool,
+    /// Drawn for a window behind another (`theme_inactive::quiet`, HIG
+    /// 03:M-G): floating chrome's material goes flat and opaque (03:L-C).
+    pub behind: bool,
 }
 
 /// Small text's contrast under Increase Contrast (HIG 03:M-D).
@@ -247,6 +250,7 @@ impl Palette {
             accented: false,
             side_accented: false,
             user: false,
+            behind: false,
         }
     }
 
@@ -1085,11 +1089,17 @@ impl Theme {
         }
     }
 
-    /// A small corner (a button, a field, a banner) drawn at `v` points in
-    /// the plain look, scaled by the theme's `radius` (8 in the plain look):
-    /// square on a chart, soft on moss.
-    pub fn corner(&self, v: f32) -> f32 {
-        v * self.radius / 8.0
+    /// Every corner this theme draws ([`Radii`]), from its `radius`,
+    /// `sheet.radius`, `toast.radius` and `chip.radius` and the window's
+    /// own corner.
+    pub fn radii(&self) -> Radii {
+        self.radii_on(cfg!(target_os = "macos"))
+    }
+
+    /// [`Theme::radii`] as macOS (`mac`) or Windows draws them: the window's
+    /// and the capture panel's corners differ.
+    pub fn radii_on(&self, mac: bool) -> Radii {
+        Radii::of(self, mac)
     }
 
     /// A few colours for a swatch preview: paper, sidebar, bar, accent, ink.
@@ -1347,7 +1357,7 @@ pub fn set_reader_theme(t: &Theme, writing: FontChoice) {
         bg: tip_bg,
         ink: tip_ink,
         font: t.font_chrome.map(|f| f.family).unwrap_or("Inter"),
-        radius: t.toast_radius.min(6.),
+        radius: t.radii().tip,
     });
 }
 
@@ -1358,7 +1368,7 @@ pub struct TipStyle {
     pub bg: Hsla,
     pub ink: Hsla,
     pub font: &'static str,
-    pub radius: f32,
+    pub radius: Radius,
 }
 
 static TIP: std::sync::Mutex<Option<TipStyle>> = std::sync::Mutex::new(None);
@@ -1370,7 +1380,7 @@ pub fn tip_style() -> TipStyle {
         bg: crate::a11y_display::surface(gpui_kit::black().opacity(0.85), gpui_kit::black()),
         ink: gpui_kit::white(),
         font: "Inter",
-        radius: 5.,
+        radius: Radius::Pt(TIP_BEFORE_A_THEME),
     })
 }
 
@@ -1425,6 +1435,256 @@ pub fn reader_look() -> u64 {
     READER_VARS.with_borrow(|css| css.hash(&mut h));
     READER_FONT.get().map(|f| f.family).hash(&mut h);
     h.finish()
+}
+
+// --- radii --- HIG plan 03:L-A: the concentric radius system.
+
+/// One corner: a number of points, or a capsule (half the element's
+/// height, whatever that is). Built only here, from a theme's radii
+/// ([`Radii`]), a nesting ([`Radius::inside`]) or an ornament's shape
+/// ([`Corners`]); drawn through `theme_ext::Round`. GPUI's own `rounded*`
+/// methods are refused by clippy everywhere else (`clippy.toml`), so a
+/// corner nobody derived from the theme can't be drawn.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Radius {
+    Pt(f32),
+    Capsule,
+}
+
+impl Radius {
+    pub const SQUARE: Radius = Radius::Pt(0.);
+    /// The Windows Menu panel's items and button: the system's control
+    /// corner there, the same in every theme (Fluent's 4 px; recalled, not
+    /// measured: spike L0).
+    #[cfg(windows)]
+    pub const WINDOWS_CONTROL: Radius = Radius::Pt(4.);
+    /// What follows the pointer while a row, a quote or a stop is dragged:
+    /// like its ground (`theme_ext::drag_chip_ground`), the same in every
+    /// theme.
+    pub const DRAG_CHIP: Radius = Radius::Pt(6.);
+    /// The Windows Menu panel itself.
+    #[cfg(windows)]
+    pub const WINDOWS_MENU: Radius = Radius::Pt(6.);
+
+    /// The corner concentric with this one for a child inset `inset`
+    /// points from both its edges: `max(R − inset, 0)`. A capsule's child
+    /// is a capsule (its height falls by twice what its radius does).
+    pub fn inside(self, inset: f32) -> Radius {
+        match self {
+            Radius::Pt(r) => Radius::Pt((r - inset).max(0.)),
+            Radius::Capsule => Radius::Capsule,
+        }
+    }
+
+    /// The points, or `None` for a capsule.
+    #[cfg(test)]
+    pub fn pt(self) -> Option<f32> {
+        match self {
+            Radius::Pt(r) => Some(r),
+            Radius::Capsule => None,
+        }
+    }
+
+    /// The squarer of the two (a capsule is the roundest).
+    pub fn at_most(self, other: Radius) -> Radius {
+        match (self, other) {
+            (Radius::Pt(a), Radius::Pt(b)) => Radius::Pt(a.min(b)),
+            (Radius::Capsule, o) | (o, Radius::Capsule) => o,
+        }
+    }
+}
+
+/// The window's own corner, which the system draws and no theme changes.
+/// macOS 27.2.1 measured 16 pt for every window style, with a toolbar or
+/// without (HIG plan 03, spike L0). When a macOS release changes it, this
+/// is the one line to change, after the spike's reference app is run again.
+pub const WINDOW_RADIUS_MACOS: f32 = 16.;
+/// Windows 11's rounded window corner: 8 px, not measured (spike L0
+/// recalls it; Burrow keeps the OS caption there).
+pub const WINDOW_RADIUS_WINDOWS: f32 = 8.;
+/// The least a floating capture panel is rounded on macOS: rounder than
+/// the window, as macOS draws its own panels.
+pub const CAPTURE_PANEL_MIN_MACOS: f32 = 18.;
+/// The capture card's corner: the theme's sheet corner, and on macOS
+/// (`mac`) no tighter than [`CAPTURE_PANEL_MIN_MACOS`], clear of the corner
+/// the system cuts off every titled window, which the panel's is though it
+/// shows no title bar (16 pt on macOS 27, easing into the sides a little
+/// further out). A tighter card lost its edge in all four corners.
+pub(crate) fn capture_panel_radius(sheet: f32, mac: bool) -> f32 {
+    if mac {
+        sheet.max(CAPTURE_PANEL_MIN_MACOS)
+    } else {
+        sheet
+    }
+}
+
+/// A tooltip before any theme is applied.
+const TIP_BEFORE_A_THEME: f32 = 5.;
+
+/// The space above and below a toolbar group: (the bar's 52 pt less the
+/// group's 36) / 2, as macOS 27 places its unified toolbar's platters
+/// (spike L0).
+pub const BAR_BUTTON_INSET: f32 = 8.;
+/// The padding between a toolbar group's edge and its items: (the group's
+/// 36 pt less an item's 28) / 2.
+pub const BAR_GROUP_PAD: f32 = 4.;
+/// The padding between a popover's edge and its rows (title-bar menus).
+pub const MENU_PAD: f32 = 4.;
+/// The padding between the command palette's sheet and its field and rows.
+pub const PALETTE_PAD: f32 = 10.;
+/// The padding between the capture panel's edge and its footer's chips and
+/// buttons (above and below; the sides have more).
+pub const CAPTURE_FOOTER_PAD: f32 = 8.;
+
+/// The plain look's `radius`, against which the small corners scale.
+const PLAIN: f32 = 8.;
+
+/// Every corner a theme draws, derived from its four radius keys and the
+/// window's corner; nothing else in the app writes a radius. The small
+/// corners scale with `radius` (8 in the plain look, where they are the
+/// numbers in their docs), so a chart's are square and moss's soft. A
+/// corner nested close in another is `parent.inside(inset)`, concentric
+/// by construction (the O4 oracle, `hig_visual_tests/concentric_tests.rs`,
+/// holds the nestings it lists). Radii don't grow with the interface's
+/// text size: a corner stays the same as its box grows.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Radii {
+    /// The window's own corner ([`WINDOW_RADIUS_MACOS`]).
+    pub window: Radius,
+    /// `sheet.radius`: sheets, the palette, cards.
+    pub sheet: Radius,
+    /// The capture panel: the sheet's corner, on macOS at least
+    /// [`CAPTURE_PANEL_MIN_MACOS`].
+    pub capture_panel: Radius,
+    /// `toast.radius`.
+    pub toast: Radius,
+    /// A tooltip: the toast's, at most 6.
+    pub tip: Radius,
+    /// `chip.radius` (a pill unless the theme says otherwise).
+    pub chip: Radius,
+    /// A key cap: the chip's, at most 5.
+    pub kbd: Radius,
+    /// `radius`: rows, cards on the page, quote boxes in a frame.
+    pub row: Radius,
+    /// A menu or popup: `radius`, at most 10.
+    pub popover: Radius,
+    /// A text field's box: `radius`, at most 8.
+    pub field: Radius,
+    /// A plain quote box: `radius`, at most 6.
+    pub quote: Radius,
+    /// A box, a banner, a menu or a larger button: 6 in the plain look.
+    pub control: Radius,
+    /// A button, a hint, a pill-sized box: 5 in the plain look.
+    pub button: Radius,
+    /// A badge, a tag, a swatch, a thumbnail: 4 in the plain look.
+    pub small: Radius,
+    /// A bar, a tick, a dot that isn't round: 2 in the plain look.
+    pub mark: Radius,
+    /// A toolbar group's ground, and a title-bar button alone: a capsule,
+    /// as macOS draws its toolbar platters, in a theme whose `radius` is 6
+    /// or more; a square theme's own `radius` otherwise (portolan's 0,
+    /// fortress's 2), no rounder than concentric with the window's corner
+    /// at [`BAR_BUTTON_INSET`].
+    pub bar_group: Radius,
+    /// A pill-shaped push button outside the toolbar (the tour's, a
+    /// version's arrows): a capsule in a theme whose `radius` is 6 or more,
+    /// the theme's own `radius` in a square one, as [`Radii::bar_group`].
+    pub pill: Radius,
+    /// An item on a toolbar group's ground: concentric with the group at
+    /// [`BAR_GROUP_PAD`] (a capsule in a capsule).
+    pub bar_item: Radius,
+    /// A row in a title-bar menu: concentric with the popover at
+    /// [`MENU_PAD`].
+    pub menu_row: Radius,
+    /// The palette's field and rows: concentric with its sheet at
+    /// [`PALETTE_PAD`].
+    pub palette_row: Radius,
+    /// The capture panel's footer chips and buttons: concentric with the
+    /// panel at [`CAPTURE_FOOTER_PAD`].
+    pub capture_inner: Radius,
+}
+
+impl Radii {
+    fn of(t: &Theme, mac: bool) -> Radii {
+        Radii::from_keys(t.radius, t.sheet_radius, t.toast_radius, t.chip_radius, mac)
+    }
+
+    /// The plain look's, for what draws before it has a theme.
+    pub fn plain() -> Radii {
+        Radii::from_keys(PLAIN, PLAIN + 4., PLAIN, 99., cfg!(target_os = "macos"))
+    }
+
+    /// From a theme's `radius`, `sheet.radius`, `toast.radius` and
+    /// `chip.radius`, as macOS (`mac`) or Windows draws them.
+    fn from_keys(r: f32, sheet_r: f32, toast_r: f32, chip_r: f32, mac: bool) -> Radii {
+        let pt = Radius::Pt;
+        let scaled = |plain: f32| pt(plain * r / PLAIN);
+        let window = pt(if mac {
+            WINDOW_RADIUS_MACOS
+        } else {
+            WINDOW_RADIUS_WINDOWS
+        });
+        let sheet = pt(sheet_r);
+        let capture_panel = pt(capture_panel_radius(sheet_r, mac));
+        let popover = pt(r.min(10.));
+        let pill = if r >= 6. { Radius::Capsule } else { pt(r) };
+        let bar_group = match pill {
+            Radius::Capsule => Radius::Capsule,
+            square => square.at_most(window.inside(BAR_BUTTON_INSET)),
+        };
+        Radii {
+            window,
+            sheet,
+            capture_panel,
+            toast: pt(toast_r),
+            tip: pt(toast_r.min(6.)),
+            chip: pt(chip_r),
+            kbd: pt(chip_r.min(5.)),
+            row: pt(r),
+            popover,
+            field: pt(r.min(8.)),
+            quote: pt(r.min(6.)),
+            control: scaled(6.),
+            button: scaled(5.),
+            small: scaled(4.),
+            mark: scaled(2.),
+            bar_group,
+            pill,
+            bar_item: bar_group.inside(BAR_GROUP_PAD),
+            menu_row: popover.inside(MENU_PAD),
+            palette_row: sheet.inside(PALETTE_PAD),
+            capture_inner: capture_panel.inside(CAPTURE_FOOTER_PAD),
+        }
+    }
+}
+
+/// Four corners of their own: an ornament's shape, which its theme names
+/// by kind (`row.selected = lit-cell`, `quote.frame = arch`), not a radius.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Corners {
+    pub tl: Radius,
+    pub tr: Radius,
+    pub br: Radius,
+    pub bl: Radius,
+}
+
+impl Corners {
+    const fn of(tl: f32, tr: f32, br: f32, bl: f32) -> Corners {
+        Corners {
+            tl: Radius::Pt(tl),
+            tr: Radius::Pt(tr),
+            br: Radius::Pt(br),
+            bl: Radius::Pt(bl),
+        }
+    }
+    /// `row.selected = lit-cell`: a lit window, round above.
+    pub const LIT_CELL: Corners = Corners::of(16., 16., 7., 7.);
+    /// `row.selected = cushion`: a hand-sewn, uneven cushion.
+    pub const CUSHION_ROW: Corners = Corners::of(14., 22., 14., 18.);
+    /// `quote.frame = arch`.
+    pub const ARCH_QUOTE: Corners = Corners::of(14., 14., 6., 6.);
+    /// `quote.frame = cushion`.
+    pub const CUSHION_QUOTE: Corners = Corners::of(22., 12., 18., 10.);
 }
 
 /// How thick a [`Rule`] is.
@@ -1493,8 +1753,14 @@ mod tests {
         let groups = t.grouped();
         let names = |f: usize| groups[f].1.iter().map(|t| t.id.clone()).collect::<Vec<_>>();
         assert_eq!(names(0), ["light", "dark", "mac-light", "mac-dark"]);
-        assert_eq!(names(1), ["cutaway", "kumiko", "shola", "fortress"]);
-        assert_eq!(names(2), ["portolan", "aizome", "saltspace", "konkan"]);
+        assert_eq!(
+            names(1),
+            ["cutaway", "kumiko", "shola", "shola-night", "fortress"]
+        );
+        assert_eq!(
+            names(2),
+            ["portolan", "aizome", "saltspace", "konkan", "konkan-night"]
+        );
     }
 
     #[test]

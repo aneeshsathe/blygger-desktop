@@ -25,6 +25,7 @@
 //! marked `// --- lineage ---`.
 
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
@@ -614,18 +615,23 @@ impl MainView {
                         .min_h(px(crate::a11y::MIN_HIT))
                         .gap(px(6.))
                         .px(px(4.))
-                        .rounded(px(4.))
+                        .corner(self.theme.radii().small)
                         .cursor_pointer()
                         .hover(|s| s.bg(p.hover()))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.lineage_strip_open(en.clone(), window, cx)
                         }))
-                        .child(div().flex_none().w(px(3.)).h(px(12.)).rounded(px(1.5)).bg(
-                            match rel {
-                                Some(r) => super::reading::lineage::rel_color(&p, r),
-                                None => p.line,
-                            },
-                        ))
+                        .child(
+                            div()
+                                .flex_none()
+                                .w(px(3.))
+                                .h(px(12.))
+                                .corner(self.theme.radii().mark)
+                                .bg(match rel {
+                                    Some(r) => super::reading::lineage::rel_color(&p, r),
+                                    None => p.line,
+                                }),
+                        )
                         .child(
                             div()
                                 .min_w_0()

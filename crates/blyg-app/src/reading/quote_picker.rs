@@ -469,7 +469,7 @@ impl MainView {
         });
         let (tab_row, tab) = match sheet {
             RSheet::Quote { ext_tabs, .. } => (
-                ext_tabs.row(p, on_tab),
+                ext_tabs.row(p, self.theme.radii(), on_tab),
                 ext_tabs.on_ext().map(|_| ext_tabs.rows.clone()),
             ),
             _ => (None, None),
@@ -508,7 +508,7 @@ impl MainView {
                     .flex()
                     .items_center()
                     .gap(px(5.))
-                    .child(div().flex_1().child(picker::filter_row(p, &filters, &subs, set)))
+                    .child(div().flex_1().child(picker::filter_row(p, self.theme.radii(), &filters, &subs, set)))
                     // --- extensions --- notes, read-only, quoted as text.
                     .when(kind == PickKind::Quote, |d| {
                         d.children(self.ext_picker_chip(input.read(cx).value().to_string(), cx))
@@ -522,7 +522,7 @@ impl MainView {
                     .scrolls_y()
                     .map(|d| {
                         if let Some(rows) = &tab {
-                            return d.children(picker::tab_rows(p, p.bg, rows.rows(), sel, pick.clone()));
+                            return d.children(picker::tab_rows(p, self.theme.radii(), p.bg, rows.rows(), sel, pick.clone()));
                         }
                         // --- extensions --- the notes chip shows notes instead.
                         if self.ext_picker_on() && kind == PickKind::Quote {
@@ -533,7 +533,7 @@ impl MainView {
                                 "Nothing held matches. Links and quotes come from your published posts and your blyg subscriptions.",
                             ))
                         })
-                        .children(picker::rows(p, p.bg, kind, &cands, sel, pick))
+                        .children(picker::rows(p, self.theme.radii(), p.bg, kind, &cands, sel, pick))
                     }),
             )
             .child(self.keys_row(vec![

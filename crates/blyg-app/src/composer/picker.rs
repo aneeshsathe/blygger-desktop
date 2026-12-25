@@ -19,7 +19,8 @@ use gpui_kit::*;
 
 use super::text::{in_code_fence, in_inline_code};
 use crate::a11y::A11y as _;
-use crate::theme::Palette;
+use crate::theme::{Palette, Radii};
+use crate::theme_ext::Round as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _};
 
@@ -294,31 +295,32 @@ fn ax_id(id: &str) -> ElementId {
 }
 
 /// One of a choice's chips (the source): a radio, on when chosen.
-fn chip(p: Palette, id: SharedString, label: String, on: bool) -> Stateful<Div> {
-    crate::a11y::radio(ax_id(&id), label.clone(), on).map(|d| chip_look(d, p, label, on))
+fn chip(p: Palette, r: Radii, id: SharedString, label: String, on: bool) -> Stateful<Div> {
+    crate::a11y::radio(ax_id(&id), label.clone(), on).map(|d| chip_look(d, p, r, label, on))
 }
 
 /// A chip that steps a setting on (the sort, the source): named in words
 /// (`name`, no glyph), drawn as `label`, accented while `on`.
 fn chip_button(
     p: Palette,
+    r: Radii,
     id: SharedString,
     name: String,
     label: String,
     on: bool,
 ) -> Stateful<Div> {
-    crate::a11y::button(ax_id(&id), name).map(|d| chip_look(d, p, label, on))
+    crate::a11y::button(ax_id(&id), name).map(|d| chip_look(d, p, r, label, on))
 }
 
 /// A tab of the tab row, named by its source (data).
-fn tab_chip(p: Palette, id: SharedString, label: String, on: bool) -> Stateful<Div> {
-    crate::a11y::tab(ax_id(&id), label.clone(), on).map(|d| chip_look(d, p, label, on))
+fn tab_chip(p: Palette, r: Radii, id: SharedString, label: String, on: bool) -> Stateful<Div> {
+    crate::a11y::tab(ax_id(&id), label.clone(), on).map(|d| chip_look(d, p, r, label, on))
 }
 
-fn chip_look(d: Stateful<Div>, p: Palette, label: String, on: bool) -> Stateful<Div> {
+fn chip_look(d: Stateful<Div>, p: Palette, r: Radii, label: String, on: bool) -> Stateful<Div> {
     d.px(px(7.))
         .py(px(1.5))
-        .rounded(px(5.))
+        .corner(r.button)
         .border_1()
         .border_color(if on { p.accent } else { p.edge() })
         .when(on, |d| d.text_color(p.accent_text()))
@@ -330,7 +332,13 @@ fn chip_look(d: Stateful<Div>, p: Palette, label: String, on: bool) -> Stateful<
 
 /// Source (all · mine · imported), the subscription under imported (a
 /// click steps through them), and sort.
-pub fn filter_row(p: Palette, f: &Filters, subs: &[(SubId, String)], set: OnFilters) -> Div {
+pub fn filter_row(
+    p: Palette,
+    r: Radii,
+    f: &Filters,
+    subs: &[(SubId, String)],
+    set: OnFilters,
+) -> Div {
     let mut row = div()
         .flex()
         .flex_wrap()
@@ -355,6 +363,7 @@ pub fn filter_row(p: Palette, f: &Filters, subs: &[(SubId, String)], set: OnFilt
         sources = sources.child(
             chip(
                 p,
+                r,
                 format!("pick-src-{}", src.as_str()).into(),
                 label.into(),
                 f.source == src,
@@ -383,7 +392,7 @@ pub fn filter_row(p: Palette, f: &Filters, subs: &[(SubId, String)], set: OnFilt
         };
         let set = set.clone();
         row = row.child(
-            chip_button(p, "pick-sub".into(), name, label, at.is_some())
+            chip_button(p, r, "pick-sub".into(), name, label, at.is_some())
                 .aria_description("steps through the subscriptions")
                 .on_click(move |_, window, cx| set(next.clone(), window, cx)),
         );
@@ -399,6 +408,7 @@ pub fn filter_row(p: Palette, f: &Filters, subs: &[(SubId, String)], set: OnFilt
     row.child(div().flex_1()).child(
         chip_button(
             p,
+            r,
             "pick-sort".into(),
             label.to_string(),
             format!("{label} ⇅"),
@@ -467,6 +477,7 @@ pub fn row_blocks(r: &Pickable) -> Vec<blyg_render::Block> {
 /// `around` is the ground they lie on (a popup's, or the sheet's).
 pub fn rows(
     p: Palette,
+    radii: Radii,
     around: Hsla,
     kind: PickKind,
     rows: &[Pickable],
@@ -494,7 +505,7 @@ pub fn rows(
             .in_set(i, count)
             .px(px(8.))
             .py(px(4.))
-            .rounded(px(5.))
+            .corner(radii.button)
             .cursor_pointer()
             .when(i == sel, |d| d.selected_over(&p, around, p.pick()))
             .when(i != sel, |d| d.hover(|s| s.bg(p.hover())))
@@ -670,8 +681,8 @@ impl TabState {
     }
 
     /// The tab row (see [`tab_row`]).
-    pub fn row(&self, p: Palette, set: OnTab) -> Option<Div> {
-        tab_row(p, &self.tabs, self.tab, set)
+    pub fn row(&self, p: Palette, r: Radii, set: OnTab) -> Option<Div> {
+        tab_row(p, r, &self.tabs, self.tab, set)
     }
 }
 
@@ -684,7 +695,13 @@ pub type OnTab = Rc<dyn Fn(Option<usize>, &mut Window, &mut App)>;
 
 /// The tab row: "items", then each extension's tab. Nothing when no
 /// extension offers one here.
-pub fn tab_row(p: Palette, tabs: &[PickerTab], on: Option<usize>, set: OnTab) -> Option<Div> {
+pub fn tab_row(
+    p: Palette,
+    r: Radii,
+    tabs: &[PickerTab],
+    on: Option<usize>,
+    set: OnTab,
+) -> Option<Div> {
     if tabs.is_empty() {
         return None;
     }
@@ -697,7 +714,7 @@ pub fn tab_row(p: Palette, tabs: &[PickerTab], on: Option<usize>, set: OnTab) ->
     let n = tabs.len() + 1;
     let items = set.clone();
     row = row.child(
-        tab_chip(p, "pick-tab-items".into(), "items".into(), on.is_none())
+        tab_chip(p, r, "pick-tab-items".into(), "items".into(), on.is_none())
             .in_set(0, n)
             .debug_selector(|| "pick-tab-items".into())
             .on_click(move |_, window, cx| items(None, window, cx)),
@@ -707,6 +724,7 @@ pub fn tab_row(p: Palette, tabs: &[PickerTab], on: Option<usize>, set: OnTab) ->
         row = row.child(
             tab_chip(
                 p,
+                r,
                 format!("pick-tab-{i}").into(),
                 t.source.label.clone(),
                 on == Some(i),
@@ -723,6 +741,7 @@ pub fn tab_row(p: Palette, tabs: &[PickerTab], on: Option<usize>, set: OnTab) ->
 /// `around` as for [`rows`].
 pub fn tab_rows(
     p: Palette,
+    radii: Radii,
     around: Hsla,
     rows: &[PickerResult],
     sel: usize,
@@ -740,7 +759,7 @@ pub fn tab_rows(
             .in_set(i, rows.len())
             .px(px(8.))
             .py(px(4.))
-            .rounded(px(5.))
+            .corner(radii.button)
             .cursor_pointer()
             .when(i == sel, |d| d.selected_over(&p, around, p.pick()))
             .when(i != sel, |d| d.hover(|s| s.bg(p.hover())))

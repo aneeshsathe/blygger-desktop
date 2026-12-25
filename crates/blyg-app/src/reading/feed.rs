@@ -33,6 +33,7 @@ use gpui_kit::*;
 pub(crate) use super::feed_vm::*;
 use super::sources_vm::Source;
 use crate::app::MainView;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 
 impl MainView {
@@ -162,7 +163,7 @@ impl MainView {
         }
         let p = self.palette.on_page();
         let large = self.prefs.ui_scale.is_large();
-        let corner = self.theme.corner(5.);
+        let corner = self.theme.radii().button;
         // `group`: the control's name, for the label's selector (tests).
         // --- a11y --- each segment a radio, the chosen one on.
         let seg = |group: &'static str, id: String, label: &'static str, on: bool| {
@@ -171,7 +172,7 @@ impl MainView {
                 .when(large, |d| d.max_w_full())
                 .px(px(9.))
                 .py(px(2.))
-                .rounded(px(corner))
+                .corner(corner)
                 .cursor_pointer()
                 .when(on, |d| d.bg(p.bg).text_color(p.ink).shadow_sm())
                 .when(!on, |d| {
@@ -189,7 +190,7 @@ impl MainView {
                 .when(large, |d| d.flex_wrap().max_w_full())
                 .p(px(2.))
                 .gap(px(2.))
-                .rounded(px(self.theme.corner(7.)))
+                .corner(self.theme.radii().control)
                 .bg(p.well())
         };
         let mut row = div()

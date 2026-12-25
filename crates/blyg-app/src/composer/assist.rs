@@ -28,7 +28,8 @@ use super::spell::{self, SpellEngine};
 use super::{SpellService, spellcheck_enabled};
 use crate::a11y::A11y as _;
 use crate::a11y::Scrolls as _;
-use crate::theme::Palette;
+use crate::theme::{Palette, Radii};
+use crate::theme_ext::Round as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _, len};
 use crate::vm;
@@ -139,8 +140,9 @@ pub struct Assist {
     editor: Entity<TextareaState>,
     backend: Arc<dyn Backend>,
     palette: Palette,
-    /// --- themes --- the interface font the popups use.
+    /// --- themes --- the interface font the popups use, and their corners.
     ui_font: &'static str,
+    radii: Radii,
     /// The text as of the last event, to see what an edit changed.
     last: String,
     /// The next edit is a paste: it never opens the mention popup.
@@ -208,6 +210,7 @@ impl Assist {
             backend,
             palette,
             ui_font: crate::prefs::UI_FONTS[0].family,
+            radii: Radii::plain(),
             last,
             pasting: false,
             mention: None,
@@ -235,9 +238,11 @@ impl Assist {
         self.palette = p;
     }
 
-    /// The interface font (the user's, or the theme's) for the popups.
-    pub fn set_ui_font(&mut self, family: &'static str) {
+    /// The interface font (the user's, or the theme's) and the theme's
+    /// corners, for the popups.
+    pub fn set_look(&mut self, family: &'static str, radii: Radii) {
         self.ui_font = family;
+        self.radii = radii;
     }
 
     /// The host replaced the text without an event (`set_value`).
@@ -1067,19 +1072,17 @@ impl Assist {
         let p = self.palette;
         // --- themes --- raised on dark themes, with an edge and a shadow
         // that show there; the chosen row is `pick()`, never a dark `sel`.
-        e.bg(p.popover_ground())
-            .border_1()
-            .border_color(p.edge())
-            .rounded(px(8.))
-            // A shadow that falls below, never over the line above (where
-            // the flagged word's underline is).
-            .shadow(vec![BoxShadow {
-                color: p.drop().opacity(0.6),
-                offset: point(px(0.), px(8.)),
-                blur_radius: px(16.),
-                spread_radius: px(-8.),
-                inset: false,
-            }])
+        // A shadow that falls below, never over the line above (where the
+        // flagged word's underline is).
+        let drop = BoxShadow {
+            color: p.drop().opacity(0.6),
+            offset: point(px(0.), px(8.)),
+            blur_radius: px(16.),
+            spread_radius: px(-8.),
+            inset: false,
+        };
+        crate::theme_ext::popover_with(e, &p, drop)
+            .corner(self.radii.row)
             .p(px(4.))
             .ui_text(TextSize::Body)
             .line_height(relative(1.35))
@@ -1109,7 +1112,7 @@ impl Assist {
             .in_set(i, n)
             .px(px(8.))
             .py(px(4.))
-            .rounded(px(5.))
+            .corner(self.radii.button)
             .cursor_pointer()
             .when(i == m.sel, |d| {
                 d.selected_over(&p, p.popover_ground(), p.pick())
@@ -1206,7 +1209,7 @@ impl Assist {
         });
         let filters = Filters::get(cx);
         let empty = pk.ext.tab.is_none() && pk.searched && pk.rows.is_empty();
-        let tab_row = pk.ext.row(p, on_tab);
+        let tab_row = pk.ext.row(p, self.radii, on_tab);
         let card = crate::a11y::group("picker.popup", pk.kind.heading())
             .map(|d| self.popup_card(d))
             .w(len(440.))
@@ -1240,7 +1243,7 @@ impl Assist {
                                 .text_color(p.muted)
                                 .child(pk.ext.rows.status()),
                         ),
-                        None => d.child(picker::filter_row(p, &filters, &pk.subs, set)),
+                        None => d.child(picker::filter_row(p, self.radii, &filters, &pk.subs, set)),
                     }),
             )
             .child(
@@ -1251,12 +1254,13 @@ impl Assist {
                     .map(|d| match pk.ext.on_ext() {
                         Some(_) => d.children(picker::tab_rows(
                             p,
+                            self.radii,
                             p.popover_ground(),
                             pk.ext.rows.rows(),
                             pk.sel,
                             pick,
                         )),
-                        None => d.children(picker::rows(p, p.popover_ground(), pk.kind, &pk.rows, pk.sel, pick)),
+                        None => d.children(picker::rows(p, self.radii, p.popover_ground(), pk.kind, &pk.rows, pk.sel, pick)),
                     }),
             )
             .when(empty, |d| {
@@ -1334,7 +1338,7 @@ impl Assist {
                 crate::a11y::menu_item(("spell.item", i), item_label(item).to_string())
                     .px(px(8.))
                     .py(px(3.))
-                    .rounded(px(5.))
+                    .corner(self.radii.button)
                     .cursor_pointer()
                     .when(i == menu.sel, |d| {
                         d.selected_over(&p, p.popover_ground(), p.pick())

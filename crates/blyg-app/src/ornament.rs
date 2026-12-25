@@ -18,7 +18,8 @@
 use blyg_core::config::theme::{Border, Kind, Ornament, Slot};
 use gpui_kit::*;
 
-use crate::theme::{Palette, Theme, hsla};
+use crate::theme::{Corners, Palette, Theme, hsla};
+use crate::theme_ext::Round as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _, len};
 use crate::under_rows::{Ink, RowsEnd, Stack, Strength};
@@ -749,51 +750,6 @@ fn paint_shoji(o: &Ornament, b: Bounds<Pixels>, window: &mut Window) {
 
 // ------------------------------------------------------------------ slots
 
-/// `titlebar.band`: a layer behind the title bar's contents.
-pub fn titlebar_band(t: &Theme) -> Option<AnyElement> {
-    let o = t.slot(Slot::TitlebarBand).clone();
-    let p = t.palette;
-    let el = match o.kind {
-        Kind::None => return None,
-        Kind::Gradient | Kind::IndigoDye => gradient_bg(&o, p.bar).size_full().into_any_element(),
-        Kind::Lattice => {
-            painter(move |b, w, _| paint_lattice(&o, b, Strength::FULL, w)).into_any_element()
-        }
-        Kind::Horizon => {
-            let c = solid(&o, 0, p.muted);
-            div()
-                .size_full()
-                .flex()
-                .items_center()
-                .child(div().flex_1().h(px(1.)).bg(linear_gradient(
-                    90.,
-                    linear_color_stop(c.opacity(0.), 0.),
-                    linear_color_stop(c, 1.),
-                )))
-                .child(div().flex_1().h(px(1.)).bg(linear_gradient(
-                    90.,
-                    linear_color_stop(c, 0.),
-                    linear_color_stop(c.opacity(0.), 1.),
-                )))
-                .into_any_element()
-        }
-        Kind::Svg => {
-            let c = col(&o, 0, p.bar_ink, 0.5);
-            painter(move |b, w, cx| paint_svg_art(&o, b, c, w, cx)).into_any_element()
-        }
-        _ => return None,
-    };
-    Some(layer().child(el).into_any_element())
-}
-
-/// Whether the title needs a plate of the bar colour behind it (a busy band).
-pub fn title_plate(t: &Theme) -> bool {
-    matches!(
-        t.slot(Slot::TitlebarBand).kind,
-        Kind::Lattice | Kind::Horizon | Kind::Svg
-    )
-}
-
 /// How far down a sidebar its rows start: below the grass of `strata`.
 pub fn sidebar_inset(t: &Theme) -> Pixels {
     match t.slot(Slot::SidebarGround).kind {
@@ -1139,7 +1095,7 @@ pub fn row(t: &Theme, d: Stateful<Div>, selected: bool) -> Stateful<Div> {
         return d;
     }
     let d = match t.slot(Slot::RowSelected).kind {
-        Kind::Inset => d.rounded(px(t.radius)),
+        Kind::Inset => d.corner(t.radii().row),
         _ => d,
     };
     selected_surface(t, d, t.palette.side, t.palette.sel)
@@ -1161,7 +1117,7 @@ pub fn page_row<E: Styled>(t: &Theme, d: E, selected: bool) -> E {
 pub fn selected_surface<E: Styled>(t: &Theme, d: E, around: Hsla, sel: Hsla) -> E {
     let o = t.slot(Slot::RowSelected);
     let p = Palette { sel, ..t.palette };
-    let r = t.radius;
+    let r = t.radii().row;
     match o.kind {
         Kind::LitCell => {
             let c0 = solid(o, 0, p.sel);
@@ -1171,10 +1127,7 @@ pub fn selected_surface<E: Styled>(t: &Theme, d: E, around: Hsla, sel: Hsla) -> 
                 linear_color_stop(c0, 0.),
                 linear_color_stop(c1, 1.),
             ))
-            .rounded_tl(px(16.))
-            .rounded_tr(px(16.))
-            .rounded_bl(px(7.))
-            .rounded_br(px(7.))
+            .corners(Corners::LIT_CELL)
             .shadow(vec![
                 BoxShadow {
                     color: c1.opacity(0.55),
@@ -1194,10 +1147,7 @@ pub fn selected_surface<E: Styled>(t: &Theme, d: E, around: Hsla, sel: Hsla) -> 
         }
         Kind::Cushion => d
             .bg(p.sel)
-            .rounded_tl(px(14.))
-            .rounded_tr(px(22.))
-            .rounded_br(px(14.))
-            .rounded_bl(px(18.))
+            .corners(Corners::CUSHION_ROW)
             .shadow(vec![BoxShadow {
                 color: solid(o, 0, p.accent),
                 offset: point(px(0.), px(2.)),
@@ -1207,12 +1157,12 @@ pub fn selected_surface<E: Styled>(t: &Theme, d: E, around: Hsla, sel: Hsla) -> 
             }]),
         Kind::Outline => d
             .bg(p.sel)
-            .rounded(px(r))
+            .corner(r)
             .border_1()
             .border_color(solid(o, 0, p.line)),
         Kind::Lantern => d
             .bg(p.sel)
-            .rounded(px(r))
+            .corner(r)
             .border_1()
             .border_color(solid(o, 0, p.line))
             .shadow(vec![BoxShadow {
@@ -1622,7 +1572,7 @@ pub fn marker(t: &Theme, slot: Slot, color: Hsla, chrome_font: &'static str) -> 
         Kind::Dot => Some(
             div()
                 .size(px(6.))
-                .rounded_full()
+                .capsule()
                 .bg(solid(o, 0, color))
                 .into_any_element(),
         ),
@@ -1720,7 +1670,7 @@ pub fn empty_art_on(t: &Theme, ground: Hsla) -> Option<AnyElement> {
             .id("empty-art")
             .size(px(s))
             .overflow_hidden()
-            .rounded(px(t.radius))
+            .corner(t.radii().row)
             .flex()
             .items_center()
             .justify_center()
@@ -1753,32 +1703,26 @@ pub fn quote_frame(t: &Theme, d: Stateful<Div>) -> AnyElement {
     let d = d.px(px(12.)).py(px(8.));
     match o.kind {
         Kind::None => d
-            .rounded(px(6.))
+            .corner(t.radii().quote)
             .bg(p.muted.opacity(0.09))
             .border_l_2()
             .border_color(p.muted.opacity(0.5))
             .into_any_element(),
         Kind::Rule => d
-            .rounded(px(t.radius.min(6.)))
+            .corner(t.radii().quote)
             .bg(p.quote_bg)
             .border_l_2()
             .border_color(rule)
             .into_any_element(),
         Kind::Arch => d
             .bg(p.quote_bg)
-            .rounded_tl(px(14.))
-            .rounded_tr(px(14.))
-            .rounded_bl(px(6.))
-            .rounded_br(px(6.))
+            .corners(Corners::ARCH_QUOTE)
             .border_1()
             .border_color(rule)
             .into_any_element(),
         Kind::Cushion => d
             .bg(p.quote_bg)
-            .rounded_tl(px(22.))
-            .rounded_tr(px(12.))
-            .rounded_br(px(18.))
-            .rounded_bl(px(10.))
+            .corners(Corners::CUSHION_QUOTE)
             .border_2()
             .border_color(rule)
             .shadow(vec![BoxShadow {
@@ -1791,7 +1735,7 @@ pub fn quote_frame(t: &Theme, d: Stateful<Div>) -> AnyElement {
             .into_any_element(),
         Kind::Outline => d
             .bg(p.quote_bg)
-            .rounded(px(t.radius))
+            .corner(t.radii().row)
             .border_1()
             .border_color(rule)
             .into_any_element(),
@@ -1802,7 +1746,7 @@ pub fn quote_frame(t: &Theme, d: Stateful<Div>) -> AnyElement {
             .into_any_element(),
         Kind::Buoy => d
             .bg(p.quote_bg)
-            .rounded(px(1.))
+            .corner(t.radii().mark)
             .border_t_2()
             .border_color(rule)
             .shadow(vec![
@@ -1830,7 +1774,7 @@ pub fn quote_frame(t: &Theme, d: Stateful<Div>) -> AnyElement {
             .into_any_element(),
         Kind::Sashiko => div()
             .p(px(3.))
-            .rounded(px(3.))
+            .corner(t.radii().small)
             .bg(p.quote_bg)
             .child(d.border_1().border_dashed().border_color(rule))
             .into_any_element(),
@@ -1848,7 +1792,7 @@ pub fn quote_frame(t: &Theme, d: Stateful<Div>) -> AnyElement {
                 .relative()
                 .child(
                     d.bg(p.quote_bg)
-                        .rounded(px(2.))
+                        .corner(t.radii().mark)
                         .border_1()
                         .border_color(p.quote_rule),
                 )
@@ -1857,7 +1801,7 @@ pub fn quote_frame(t: &Theme, d: Stateful<Div>) -> AnyElement {
                 .into_any_element()
         }
         _ => d
-            .rounded(px(6.))
+            .corner(t.radii().quote)
             .bg(p.quote_bg)
             .border_l_2()
             .border_color(rule)
@@ -1931,7 +1875,7 @@ pub fn edge_on(ground: Hsla) -> Hsla {
 pub fn swatch_on(t: &Theme, ground: Hsla) -> AnyElement {
     div()
         .flex()
-        .rounded(px(3.))
+        .corner(t.radii().small)
         .overflow_hidden()
         .border_1()
         .border_color(edge_on(ground))
@@ -1945,9 +1889,7 @@ pub fn swatch_on(t: &Theme, ground: Hsla) -> AnyElement {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        divider, editor_margins, gutters, harbour, noise, row_inset, sidebar_ground, titlebar_band,
-    };
+    use super::{divider, editor_margins, gutters, harbour, noise, row_inset, sidebar_ground};
     use crate::under_rows::RowsEnd;
     use gpui_kit::{Bounds, point, px, size};
 
@@ -1966,7 +1908,6 @@ mod tests {
         let t = crate::theme::builtins();
         for id in ["light", "dark", "mac-light", "mac-dark"] {
             let th = t.get(id);
-            assert!(titlebar_band(&th).is_none());
             assert!(sidebar_ground(&th, RowsEnd::probe().0).is_none());
             assert!(divider(&th).is_none());
             assert!(editor_margins(&th, 100.).is_none());

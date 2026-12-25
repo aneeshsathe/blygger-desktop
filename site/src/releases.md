@@ -5,6 +5,70 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.37.0
+
+This release changes how Burrow looks, to match the Mac's newer apps: rounder
+corners that nest, a toolbar in groups with Publish standing out, glass-like
+menus and sheets, and a new app icon. Light themes now follow your system into
+a dark theme, and there are two new night themes. Nothing changes in what
+Burrow does or what your blyg needs. None of it was checked on a screen before
+release; see the notes at the end.
+
+**A toolbar in three groups.** The toolbar's buttons sit in three groups: the
+views (Write, Preview, Full editor); what you do to a post (New, Make draft,
+Generate, Discard, Quick capture); and Search, Versions and Publish. Search is
+a new button for the omnibar (⌘L); on Reading it searches Reading, as ⌘F does
+there. **Publish** is the one prominent button, in your accent colour, and in
+a narrow window it is the last to fold into the **»** menu. The toolbar gives
+up its labels before it hides the window's title and the blyg switcher. The bar behind the toolbar is gone: the title row lies on the
+window's own colour, the themes' title-bar bands went with it, and the posts
+list and the editor fade softly under the toolbar instead of ending at a line.
+The title row is taller, 52 pt on a Mac and 44 pt on Windows. See
+[The window](getting-started.md#the-window).
+
+**Corners.** Every corner now comes from your theme, and a corner inside
+another follows its curve. Round themes have capsule-shaped toolbar buttons;
+square themes, such as Portolan and Fortress, stay square throughout, badges
+and chips included, and keep square corners at night too.
+
+**Glass-like menus and sheets.** The toolbar's groups, sheets, menus, popups,
+cards, notices and the quick capture panel are slightly see-through, with a
+light top edge and a soft shadow. Your posts, the editor and the reader stay
+solid, and the text on the glass always reads, whatever is behind it.
+
+**A new app icon,** drawn in layers, so recent versions of macOS give it their
+own shape, light and dark looks and tints.
+
+**Themes that follow the system.** With only `theme` set, a light theme turns
+into its dark pair when your Mac or PC goes dark: Paper into Ink, Mac Light
+into Mac Dark, Cutaway and Kumiko into Fortress, Shola into the new **Shola at
+night**, Konkan into the new **Konkan at night**, and the square themes,
+Portolan, Aizome and Saltspace, into Fortress, so their corners stay square. Settings says which pair you'll get under ☾ Dark; to keep a light
+theme in dark mode, choose it there. See [Themes](themes.md).
+
+**A posts list you can widen.** Drag the line between the posts list and the
+editor, or use **View › Wider List** and **Narrower List**; a double-click
+puts it back, and Burrow remembers the width.
+
+**Chevrons and Compose.** Folders, the blyg switcher and other disclosures
+draw a chevron instead of a ▸ triangle, and the New button draws a pencil on
+a square, the Mac's Compose symbol.
+
+**Accessibility.** With Reduce Transparency on (Transparency effects off on
+Windows), the glass is solid. With Increase Contrast it is solid with a clear
+edge, and Publish keeps its contrast. In a window behind another, menus and
+sheets go solid and flat. See [Accessibility](getting-started.md#accessibility).
+
+The tour has a step for the new toolbar: **Help › Burrow Tutorial**, or the
+What's new card after updating.
+
+**Not checked on a screen.** Everything above passed the automated tests,
+including the contrast checks of every theme, Shola at night and Konkan at
+night among them. Nothing in this release was looked at running: not the
+toolbar, the glass, the corners, the edge fade, the night themes, the
+resizable list or the new icon in the Dock, and not on Windows or with a
+screen reader.
+
 ## Burrow 0.36.1
 
 A maintenance release: nothing changes in how Burrow looks or works. The fixes

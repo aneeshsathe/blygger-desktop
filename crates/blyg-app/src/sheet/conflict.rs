@@ -2,6 +2,7 @@
 //! word diff; `1` keeps mine, `2` takes the server's, `3` keeps both.
 
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use blyg_core::{LocalId, Resolution};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -76,7 +77,7 @@ impl SheetView for ConflictSheet {
                     .max_h(px(PANE_MAX_H))
                     .scrolls_y()
                     .p(px(8.))
-                    .rounded(px(kit.theme.radius.min(8.)))
+                    .corner(kit.theme.radii().field)
                     .border_1()
                     .border_color(p.edge())
                     .child(

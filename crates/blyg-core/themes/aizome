@@ -3,6 +3,7 @@
 name = Aizome
 family = oceanic
 base = light
+pair = fortress
 
 color-bg = #f6f3ea
 color-ink = #1c2340
@@ -34,7 +35,6 @@ radius = 3
 sheet.radius = 6
 toast.radius = 4
 
-titlebar.band = indigo-dye(#324687 #1f2c5c)
 sidebar.ground = seigaiha(#ffffff #26356b #1a2550, opacity=0.14)
 quote.frame = sashiko(#1f2c5c)
 divider = seigaiha(#1f2c5c)

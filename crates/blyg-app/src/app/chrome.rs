@@ -3,7 +3,11 @@
 
 use super::*;
 use crate::a11y::GrowHit as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
+
+#[path = "scroll_edge.rs"]
+pub(crate) mod scroll_edge;
 
 #[cfg(test)]
 #[path = "a11y_core_tests.rs"]
@@ -20,6 +24,9 @@ pub(crate) mod reduce_motion_sites_tests;
 #[cfg(test)]
 #[path = "tab_order_tests.rs"]
 mod tab_order_tests;
+#[cfg(test)]
+#[path = "toolbar_layout_tests.rs"]
+mod toolbar_layout_tests;
 #[cfg(test)]
 #[path = "window_menu_tests.rs"]
 mod window_menu_tests;
@@ -260,7 +267,6 @@ impl MainView {
         blyg_title: Option<AnyElement>, // --- blyg switcher ---
     ) -> impl IntoElement {
         let p = self.palette;
-        let plate = crate::ornament::title_plate(&self.theme);
         let connected = blyg_title.is_some(); // --- blyg switcher ---
         div()
             .id("titlebar")
@@ -278,10 +284,10 @@ impl MainView {
             .flex()
             .items_center()
             .justify_center()
-            .bg(p.bar)
-            .border_b_1()
-            .border_color(p.bar_line)
-            .children(crate::ornament::titlebar_band(&self.theme))
+            // HIG 03:L-B: nothing behind the row. It lies on the window's
+            // ground; only the toolbar's groups have one of their own
+            // (`theme_ext::bar_group`), and the panes under it end the
+            // chrome with a scroll edge (`scroll_edge.rs`).
             // --- buttons --- the toolbar hides the title when it needs the room
             // --- blyg switcher --- with a blyg, the title is the switcher.
             .when_some(blyg_title, |d, t| d.child(t))
@@ -291,8 +297,7 @@ impl MainView {
                         .font_family(ui_font.clone())
                         .font_weight(FontWeight::MEDIUM)
                         .ui_text(TextSize::Callout)
-                        .text_color(p.bar_ink)
-                        .when(plate, |d| d.px(px(8.)).rounded(px(3.)).bg(p.bar))
+                        .text_color(p.ink)
                         .child(self.title.clone()),
                 )
             })
@@ -331,7 +336,7 @@ impl MainView {
                         .flex_none()
                         .size(px(7.))
                         .mt(px(5.))
-                        .rounded_full()
+                        .capsule()
                         .bg(if errors { p.over } else { p.amber }),
                 )
                 .child(
@@ -417,7 +422,7 @@ impl MainView {
         let (count, level) = vm::counter(kind, chars);
         let banner = vm::banner(kind, chars);
 
-        let dot_el = div().size(px(7.)).flex_none().rounded_full().bg(dot_color);
+        let dot_el = div().size(px(7.)).flex_none().capsule().bg(dot_color);
         // Syncing, the dot breathes. Under Reduce Motion it holds still in
         // the busy colour, which it takes at once (`delight_dot` cuts).
         let dot_el = if dot == vm::SyncDot::Busy {
@@ -651,7 +656,6 @@ impl MainView {
         let Some(t) = self.toast.as_ref() else {
             return region;
         };
-        let p = self.palette;
         let leaving = t.leaving;
         let sticky = self.studio.guards.sticky_toast == Some(t.id);
         // A toast is a status a screen reader announces; one that waits
@@ -676,13 +680,9 @@ impl MainView {
         .max_w(px(420.))
         .px(px(12.))
         .py(px(9.))
-        .rounded(px(self.theme.toast_radius))
-        .bg(p.toast_ground())
-        .text_color(p.toast_ink)
-        .map(|d| crate::ornament::border(d, self.theme.toast_border, p.toast_ink.opacity(0.4)))
+        .map(|d| crate::theme_ext::toast(d, &self.theme))
         .font_family(self.theme.chrome_font(&self.prefs))
         .ui_text(TextSize::CalloutLarge)
-        .shadow_md()
         .child(t.text.clone())
         .when_some(t.sub.clone(), |d, sub| {
             d.child(div().opacity(0.7).child(sub))

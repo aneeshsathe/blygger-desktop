@@ -38,6 +38,8 @@ mod ax_marks; // HIG 01:A8: the marks and small pictures in words
 mod ax_reveal; // HIG 01 R6: a screen reader walks past a long list's view
 #[cfg(test)]
 mod ax_reveal_tests;
+#[cfg(test)]
+mod capsule_tests;
 mod capture;
 mod capture_service; // --- capture --- Services (macOS), clipboard chip (Windows)
 mod cli;
@@ -50,6 +52,8 @@ mod fake;
 mod fonts;
 #[cfg(test)]
 mod hig_deep_links_tests;
+#[cfg(test)]
+mod hig_icons_tests;
 #[cfg(test)]
 mod hig_menu_structure_tests;
 #[cfg(test)]
@@ -87,6 +91,8 @@ mod post_ax; // HIG 01 R6: a post's words as accessibility nodes
 mod post_ax_tests;
 mod prefs;
 #[cfg(test)]
+mod radii_tests;
+#[cfg(test)]
 mod real_fonts_tests;
 #[cfg(test)]
 mod reduce_motion_tests;
@@ -103,6 +109,8 @@ mod test_wait;
 mod theme;
 mod theme_ext; // --- themes --- (chrome surfaces: sheets, popovers, fields)
 mod theme_inactive; // HIG 03:M-G: an inactive window's quiet palette
+#[cfg(test)]
+mod theme_pairs_tests;
 mod title_marks; // --- title marks --- (studio 0.80)
 #[cfg_attr(
     not(test),

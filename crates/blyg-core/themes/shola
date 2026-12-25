@@ -3,6 +3,7 @@
 name = Shola
 family = woody
 base = light
+pair = shola-night
 
 color-bg = #f1f3e8
 color-ink = #1f2a1c
@@ -33,7 +34,6 @@ radius = 14
 sheet.radius = 18
 toast.radius = 14
 
-titlebar.band = gradient(#e9eedc #dfe6cf)
 sidebar.ground = moss(#8cbe5a #6eaa50 #a0c864, opacity=0.3)
 scroll.edge = mist(#f1f3e8, opacity=0.5)
 row.selected = cushion(#7fa85a)

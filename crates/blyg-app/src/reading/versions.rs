@@ -4,6 +4,7 @@
 
 use crate::a11y::GrowHit as _;
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_core::{LocalId, Version};
 use gpui_kit::base::input::{Escape, InputEvent, InputState};
@@ -55,7 +56,7 @@ impl MainView {
             .flex()
             .items_center()
             .justify_center()
-            .rounded_full()
+            .corner(self.theme.radii().pill)
             .text_color(p.ink)
             .when(!enabled, |d| d.opacity(0.25))
             .when(enabled, |d| d.cursor_pointer().hover(|s| s.bg(p.sel)))
@@ -74,7 +75,7 @@ impl MainView {
                 .left_0()
                 .min_w(px(190.))
                 .p(px(4.))
-                .rounded(px(self.theme.radius))
+                .corner(self.theme.radii().row)
                 .bg(p.panel())
                 .border_1()
                 .border_color(p.line)
@@ -87,7 +88,7 @@ impl MainView {
                     )
                     .px(px(8.))
                     .py(px(5.))
-                    .rounded(px(self.theme.corner(6.)))
+                    .corner(self.theme.radii().control)
                     .flex()
                     .justify_between()
                     .gap(px(10.))
@@ -105,7 +106,7 @@ impl MainView {
                 .items_center()
                 .gap(px(2.))
                 .p(px(1.))
-                .rounded_full()
+                .corner(self.theme.radii().pill)
                 .border_1()
                 .border_color(p.line)
                 .font_weight(FontWeight::SEMIBOLD)
@@ -404,7 +405,7 @@ impl MainView {
                                 .flex()
                                 .gap(px(8.))
                                 .p(px(8.))
-                                .rounded(px(self.theme.radius))
+                                .corner(self.theme.radii().row)
                                 .cursor_pointer()
                                 .when(on, |d| {
                                     d.selected_on(&p, p.sel).border_l_2().border_color(p.accent)
@@ -442,7 +443,7 @@ impl MainView {
                                             .flex_none()
                                             .px(px(6.))
                                             .h(len(16.))
-                                            .rounded_full()
+                                            .corner(self.theme.radii().chip)
                                             .border_1()
                                             .ui_text(TextSize::CaptionLarge)
                                             .border_color(if r.badge == "📌" {
@@ -589,7 +590,7 @@ impl MainView {
                 d.child(
                     div()
                         .px(px(6.))
-                        .rounded_full()
+                        .corner(self.theme.radii().chip)
                         .border_1()
                         .border_color(p.accent)
                         .text_color(p.accent_text())
@@ -608,7 +609,7 @@ impl MainView {
                 d.child(
                     div()
                         .px(px(6.))
-                        .rounded_full()
+                        .corner(self.theme.radii().chip)
                         .border_1()
                         .border_color(pin_color)
                         .text_color(pin_color)

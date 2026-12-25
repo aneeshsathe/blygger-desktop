@@ -4,6 +4,7 @@
 //! shrinks with the window (`min_w_0`), chip rows wrap, and prose wraps.
 
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use gpui_kit::base::input::{Escape, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -648,7 +649,7 @@ impl MainView {
             .debug_selector(|| "sz-value".into())
             .w(len(46.))
             .py(px(2.))
-            .rounded(px(4.))
+            .corner(self.theme.radii().small)
             .flex()
             .justify_center()
             .when(focused, |d| d.bg(p.bg).shadow(focus_ring(&p)))
@@ -734,31 +735,8 @@ impl MainView {
                 cx.listener(move |this, _, window, cx| this.set_theme_slot(slot_dark, window, cx)),
             )
         };
-        let slot_note = if dark {
-            format!(
-                "Saved as your dark theme, for while macOS is dark{}",
-                if os_dark {
-                    ", as it is now."
-                } else {
-                    ". macOS is light now, so a theme you try here shows dark anyway."
-                }
-            )
-        } else {
-            match kept.theme_dark.as_deref() {
-                Some(d) => format!(
-                    "Saved as your light theme, for while macOS is light. {} is your dark theme.",
-                    super::pref_preview::theme_label(Some(d), cx)
-                ),
-                None => "Saved as your light theme. It stays in dark mode too, until you \
-                         choose a dark theme (System switches to Ink)."
-                    .to_string(),
-            }
-        };
-        let slot_note = if cfg!(target_os = "windows") {
-            slot_note.replace("macOS", "Windows")
-        } else {
-            slot_note
-        };
+        let themes_now = crate::theme::themes(cx);
+        let slot_note = super::pref_preview::slot_note(dark, os_dark, &kept, themes_now);
         let kept_theme: Option<String> = if dark {
             kept.theme_dark.clone()
         } else {
@@ -790,7 +768,11 @@ impl MainView {
                 let mut row_chips: Vec<AnyElement> = Vec::new();
                 if family == blyg_core::config::theme::Family::Plain {
                     row_chips.push(if dark {
-                        theme_chip(None, "Same as light".into(), None)
+                        theme_chip(
+                            None,
+                            super::pref_preview::follow_label(&kept, themes_now),
+                            None,
+                        )
                     } else {
                         theme_chip(Some("system".into()), "System".into(), None)
                     });
@@ -911,7 +893,7 @@ impl MainView {
             .font_family(chrome)
             .ui_text(TextSize::Caption)
             .text_color(p.bar_ink)
-            .children((0..3).map(|_| div().size(px(6.)).rounded_full().bg(bar.muted.opacity(0.5))))
+            .children((0..3).map(|_| div().size(px(6.)).capsule().bg(bar.muted.opacity(0.5))))
             .child(
                 div()
                     .flex_1()
@@ -1075,16 +1057,11 @@ impl MainView {
             .child("Thread")
             .child("1,204")
             .child(div().flex_1())
-            .child(
-                div()
-                    .size(px(6.))
-                    .rounded_full()
-                    .bg(crate::theme_ext::readable(
-                        p.green,
-                        p.status,
-                        crate::theme_ext::MARK,
-                    )),
-            )
+            .child(div().size(px(6.)).capsule().bg(crate::theme_ext::readable(
+                p.green,
+                p.status,
+                crate::theme_ext::MARK,
+            )))
             .child(div().text_color(status.ink).child("synced"));
 
         let trying = self.preview.trying().map(|pick| match pick {
@@ -1129,7 +1106,7 @@ impl MainView {
                     .flex()
                     .flex_col()
                     .overflow_hidden()
-                    .rounded(px(t.corner(8.)))
+                    .corner(t.radii().row)
                     .border_1()
                     .border_color(p.edge())
                     .child(titlebar)

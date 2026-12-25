@@ -113,6 +113,9 @@ pub(super) fn pairs(p: &Palette, focus_wash: bool) -> Vec<Pair> {
     let bar_active = over(bar.sel, p.bar);
     let side_hover = side.hover();
     let focused = over(p.focus_sel(), p.bg);
+    // The toolbar's one prominent action (03:L-B): its label and symbol
+    // on its accent ground.
+    let (prominent_bg, prominent_ink) = crate::theme_ext::prominent(&bar);
     let pair = |what: &str, fg, bg, need, floor| Pair {
         what: what.to_string(),
         fg,
@@ -150,6 +153,13 @@ pub(super) fn pairs(p: &Palette, focus_wash: bool) -> Vec<Pair> {
             "blyg switcher on its active ground",
             p.bar_ink,
             bar_active,
+            Text,
+            None,
+        ),
+        pair(
+            "prominent action ink",
+            prominent_ink,
+            prominent_bg,
             Text,
             None,
         ),

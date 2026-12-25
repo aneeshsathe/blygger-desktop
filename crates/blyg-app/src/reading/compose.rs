@@ -246,10 +246,11 @@ impl MainView {
         self.reading.compose.focused = focused;
         let p = self.palette.on_page();
         let font = self.prefs.ui().family;
+        let radii = self.theme.radii();
         if let Some(a) = &self.reading.compose.assist {
             a.update(cx, |a, _| {
                 a.set_palette(p);
-                a.set_ui_font(font);
+                a.set_look(font, radii);
             });
         }
         if let Some(e) = &self.reading.compose.editor {

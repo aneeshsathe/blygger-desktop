@@ -29,6 +29,7 @@ use std::ops::Range;
 
 use super::*;
 use crate::app::studio::ViewMode;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, grown};
 use gpui_kit::base::input::RopeExt as _;
 
@@ -425,22 +426,18 @@ pub(crate) fn dot_shape(shape: crate::ax_marks::DotShape, color: Hsla) -> Div {
         .size(px(DOT))
         .flex_none();
     match shape {
-        DotShape::Filled => d.rounded_full().bg(color),
+        DotShape::Filled => d.capsule().bg(color),
         DotShape::Centre => d
-            .rounded_full()
+            .capsule()
             .border_1()
             .border_color(color)
             .flex()
             .items_center()
             .justify_center()
-            .child(div().size(px(3.)).rounded_full().bg(color)),
-        DotShape::Dashed => d
-            .rounded_full()
-            .border_1()
-            .border_dashed()
-            .border_color(color),
-        DotShape::Ring => d.rounded_full().border_1().border_color(color),
-        DotShape::Square => d.rounded(px(1.)).bg(color),
+            .child(div().size(px(3.)).capsule().bg(color)),
+        DotShape::Dashed => d.capsule().border_1().border_dashed().border_color(color),
+        DotShape::Ring => d.capsule().border_1().border_color(color),
+        DotShape::Square => d.corner(crate::theme::Radius::SQUARE).bg(color),
     }
 }
 

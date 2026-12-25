@@ -6,6 +6,7 @@
 
 use crate::a11y::PadHitTarget as _;
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_core::ResponsesMode;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -545,7 +546,7 @@ impl MainView {
         // The row cursor (j/k), drawn as the reading list's selection.
         .mx(px(-6.))
         .px(px(6.))
-        .rounded(px(4.))
+        .corner(self.theme.radii().small)
         .when(selected, |d| {
             d.debug_selector(|| "mention-selected".into())
                 .selected_on(&p, p.sel)

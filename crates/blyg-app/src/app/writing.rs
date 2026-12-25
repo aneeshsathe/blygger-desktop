@@ -4,6 +4,7 @@
 //! `upload.rs`.
 
 use super::*;
+use crate::theme_ext::Round as _;
 use crate::type_scale::UiText as _;
 
 #[cfg(test)]
@@ -354,7 +355,7 @@ impl MainView {
         let margins = crate::ornament::editor_margins(&self.theme, f32::from(side_pad) - inset);
         let band = crate::ornament::divider(&self.theme);
         let p = self.palette;
-        let radius = self.theme.radius;
+        let radius = self.theme.radii().row;
         let paper = div()
             .size_full()
             .relative()
@@ -362,7 +363,7 @@ impl MainView {
             .flex_col()
             .bg(p.editor)
             .when_some(harbour, |d, (_, glow)| {
-                d.rounded(px(radius)).overflow_hidden().shadow(vec![
+                d.corner(radius).overflow_hidden().shadow(vec![
                     BoxShadow {
                         color: p.line,
                         offset: point(px(0.), px(0.)),
@@ -396,6 +397,13 @@ impl MainView {
                         .relative()
                         .child(gpui_kit::base::input::Textarea::new(&self.editor))
                         .children(margins)
+                        // HIG 03:L-B: the scroll edge under the chrome. The
+                        // text starts below it (the editor's top padding).
+                        .child(crate::app::chrome::scroll_edge::edge(
+                            "editor",
+                            p.editor,
+                            self.prefs.ui_scale,
+                        ))
                         .child(self.assist.clone()) // --- composer ---
                         .map(|d| self.hover_card_editor(d, cx)) // --- hover cards ---
                         .children(self.render_focus_fade(cx)) // --- focus ---

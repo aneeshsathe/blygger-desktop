@@ -249,6 +249,12 @@ fn the_rest_of_the_palette_is_the_themes_own() {
             bar_ink: p.bar_ink,
             ..u
         };
+        // And it says it is behind, for the material (03:L-C).
+        assert!(u.behind && !p.behind, "{id}");
+        let restored = Palette {
+            behind: false,
+            ..restored
+        };
         assert_eq!(restored, p, "{id}");
     }
 }

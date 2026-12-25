@@ -35,38 +35,51 @@ and the status bar. A click or ⏎ keeps the option and writes it to the config
 file; esc, moving away, or closing Settings puts yours back. The option you
 keep is marked in the accent colour, the one under the keyboard with a ring.
 
-**Light and dark.** Theme has a **For: ☀ Light | ☾ Dark** switch, and the one
-in use now says so. Light writes `theme`; Dark writes `theme-dark` (its
-**Same as light** removes the line). Trying a dark-mode theme while macOS is
+**Light and dark.** Every built-in light theme has a dark **pair**, and
+follows macOS into it: with `theme = cutaway` and nothing more, Burrow is
+Cutaway while macOS is light and Fortress while it's dark. Theme has a
+**For: ☀ Light | ☾ Dark** switch, and the one in use now says so. Light
+writes `theme`; Dark writes `theme-dark`, which wins over the pair. Dark's
+first choice writes no `theme-dark`: it reads **Cutaway's pair: Fortress**
+(the light theme's pair), **System: Ink** for `theme = system`, or, for a
+theme with none, **Same as light**. To keep a light theme in dark mode too,
+choose that same theme under ☾ Dark, as ☀ Light's note says. A dark
+theme chosen under ☀ Light stays dark: it's what you chose. Trying a dark-mode theme while macOS is
 light (or a light one while it's dark and `theme-dark` is set) shows it
 anyway, so you always see what you're choosing.
 
 The command palette (⌃⌘P) works the same way: highlighting a `Theme:` or
 font row, with ↑/↓ or by typing, shows it at once; ⏎ keeps it and esc puts
 yours back. Its theme rows choose for the slot in use (`theme-dark` while
-macOS is dark and it's set).
+macOS is dark and it's set, or the light theme has a pair).
 
 In the config file (`~/.config/blygger/config`):
 
 ```
 theme = cutaway
-theme-dark = fortress
+theme-dark = portolan
 ```
 
-**Mac Light and Mac Dark, following macOS.** They are two themes, and
-`theme = system` goes on meaning Paper and Ink, so choose one for each slot:
-in Settings, **Mac Light** under For: ☀ Light, then **Mac Dark** under
-☾ Dark. Or in the config file:
+The pairs:
 
-```
-theme = mac-light
-theme-dark = mac-dark
-```
+| Light | Dark, by default | Why |
+| --- | --- | --- |
+| `light` (Paper) | `dark` (Ink) | the original look, both ways (`theme = system` is the same pair) |
+| `mac-light` | `mac-dark` | the Mac's own look, both ways |
+| `cutaway` | `fortress` | both underground and lamplit, from a lit burrow room to a stone hall |
+| `kumiko` | `fortress` | both square-cornered and joined with care, in warm wood and stone |
+| `shola` | `shola-night` (Shola at night) | the same thicket after dark: the forest-green posts list, moss and laterite stay; the page goes dark and warm |
+| `konkan` | `konkan-night` (Konkan at night) | the same harbour with the lamps lit: the night sea, lantern rows and tide sparkline stay; the page is lamplight on dark wood |
+| `portolan`, `aizome`, `saltspace` | `fortress` | square-cornered by day and by night: a theme's pair is no rounder than it is, and Konkan at night has Konkan's round corners |
+
+**Mac Light and Mac Dark, following macOS.** They are each other's pair, so
+`theme = mac-light` alone follows macOS. `theme = system` goes on meaning
+Paper and Ink.
 
 | Key | Values |
 | --- | --- |
 | `theme` | `system` (the default: follows macOS light and dark), `light` (Paper), `dark` (Ink), a built-in theme, or the name of a file in `~/.config/blygger/themes/` |
-| `theme-dark` | Optional. The theme to use while macOS is dark, whatever `theme` says. With it unset, `theme = system` switches to `dark` and every other theme stays as it is. |
+| `theme-dark` | Optional. The theme to use while macOS is dark, whatever `theme` says. With it unset, a light theme follows macOS into its pair, `theme = system` switches to `dark`, and a theme with no pair (a dark one, or one of yours without a `pair` line) stays as it is. |
 
 `blygger +list-themes` lists every theme, built in and yours. An unknown name
 shows in the config problems banner (with its line number), and the app falls
@@ -114,16 +127,19 @@ accent for one run.
 | `dark` (Ink) | plain | none: the original dark look |
 | `mac-light` (Mac Light) | plain | none but the selected row, an inset rounded rectangle as in a Mac sidebar; white page, system greys, the system's accent; SF Pro for the interface, New York for writing (Segoe UI and Georgia on Windows) |
 | `mac-dark` (Mac Dark) | plain | the same on the Mac's dark greys |
-| `cutaway` | woody | a meadow-green title bar; a soil cross-section behind the posts list (a grass band, then earth strata with pebbles) with root hairlines along its top; the selected post is a lit burrow room with a warm glow; arched quote boxes; a root line under the editor |
-| `kumiko` | woody | an asanoha lattice in the title bar; hinoki woodgrain on the posts list; a shoji grid in the editor's margins; hairline-boxed rows and quotes; a gold kintsugi crack under the editor; Source Serif 4 for writing |
+| `cutaway` | woody | meadow-green toolbar groups; a soil cross-section behind the posts list (a grass band, then earth strata with pebbles) with root hairlines along its top; the selected post is a lit burrow room with a warm glow; arched quote boxes; a root line under the editor |
+| `kumiko` | woody | hinoki woodgrain on the posts list; a shoji grid in the editor's margins; hairline-boxed rows and quotes; a gold kintsugi crack under the editor; Source Serif 4 for writing |
 | `shola` | woody | soft moss cushions on a forest-green posts list, with mist at its foot; moss-cushion rows and quotes; laterite pitting in the editor's margins; a laterite status bar |
 | `fortress` | woody | a dark stone floor; `☼` on published posts, `Δ` on unpublished edits and `*` on unread posts; a `≈≈≈` water line under the editor; box-drawing corners `╔ ╝` on quotes; your last two weeks of posts as a block-character strip `▁▃·█` in the status bar; Menlo for the interface, Literata for writing |
 | `portolan` | oceanic | a chart's paper; compass roses with rhumb lines and depth soundings in the editor's margins; double-ruled quotes and sheets; ET Book throughout |
-| `aizome` | oceanic | an indigo-dyed title bar and status bar; seigaiha waves on the posts list and under the editor; sashiko-stitched quotes |
-| `saltspace` | oceanic | corrosive greys, never pure black or white; a horizon line through the title bar; salt grain on the posts list and the editor's margins; tide lines under the editor; squared quotes with a buoy-orange top edge |
+| `aizome` | oceanic | indigo toolbar groups and an indigo-dyed status bar; seigaiha waves on the posts list and under the editor; sashiko-stitched quotes |
+| `saltspace` | oceanic | corrosive greys, never pure black or white; salt grain on the posts list and the editor's margins; tide lines under the editor; squared quotes with a buoy-orange top edge |
+| `shola-night` (Shola at night) | woody | Shola's pair, with its ornaments and fonts: the posts list and its moss as by day, a page of deep forest green with pale-leaf text, a glowing laterite accent, and a darker laterite status bar |
 | `konkan` (Konkan harbour) | oceanic | a night sea with contour lines and soundings behind the posts list; the editor as a lit harbour, warm paper glowing in the sea; lantern rows; a tide sparkline of your last two weeks' writing in the status bar |
+| `konkan-night` (Konkan at night) | oceanic | Konkan's pair, with its ornaments and fonts: the night sea, lantern rows and tide sparkline as by day; a page of dark lamplit wood with warm cream text and a lantern-orange accent |
 
-Screenshots of each are in `docs/screenshots/themes/`.
+Screenshots of each are in `docs/screenshots/themes/` (none yet of the two
+night variants).
 
 ## Fonts
 
@@ -193,12 +209,53 @@ opacity.
 | `family` | `plain`, `woody` or `oceanic`: where Settings lists it. |
 | `base` | `light` or `dark`: what unset keys fall back to, and whether the app is dark (for the reader and the browser pane). |
 | `inherit` | A built-in theme to start from. |
+| `pair` | A light theme's dark partner: while macOS is dark, `theme = <this theme>` shows that one, unless `theme-dark` is set. Not inherited, so a theme built on Cutaway has no pair until it names one. A pair that isn't a dark theme (or a `pair` on a dark theme) is reported and ignored. |
 | `font-writing` | The editor's font. |
 | `font-ui` | The lists' and sheets' font. |
 | `font-chrome` | The status bar's and small labels' font (default Inter). |
-| `radius` | Corner radius in points, 0 to 32 (rows, quote boxes). Default 8. Small corners (buttons, fields, banners, the Stream/Reader toggle) scale with it: square on a chart, soft on moss. |
+| `radius` | Corner radius in points, 0 to 32 (rows, quote boxes). Default 8. Every small corner is derived from it (below): square on a chart, soft on moss. |
 | `sheet.radius`, `toast.radius`, `chip.radius` | Those corners. Defaults: radius + 4, radius, and a pill. Chips include the reading screens' action chips ("Quote into a thread", "Reply · new stub", …); sheets include the reading sheets (Subscribe, New Folder, the quote picker, Open profile). |
 | `sheet.border`, `chip.border`, `toast.border` | `solid`, `dashed`, `double` or `none`. |
+
+### Corners
+
+A theme sets four corners: `radius`, `sheet.radius`, `toast.radius` and
+`chip.radius`. Every other corner Burrow draws is derived from them
+(`Radii` in `crates/blyg-app/src/theme.rs`), so nothing in the app writes a
+radius of its own. The plain look's figures (`radius` 8) are in brackets.
+
+| Corner | From | Plain look |
+| --- | --- | --- |
+| rows, cards on the page, framed quote boxes | `radius` | 8 |
+| text fields | `radius`, at most 8 | 8 |
+| menus and popups | `radius`, at most 10 | 8 |
+| plain quote boxes | `radius`, at most 6 | 6 |
+| boxes, banners, larger buttons | `radius` × 6/8 | 6 |
+| buttons, hints | `radius` × 5/8 | 5 |
+| badges, tags, swatches, thumbnails | `radius` × 4/8 | 4 |
+| bars and ticks | `radius` × 2/8 | 2 |
+| toolbar groups, and a title-bar button alone | a capsule when `radius` is 6 or more, else `radius`, no rounder than the window's corner less 8 | capsule |
+| toolbar items on a group | the group's corner less 4 | capsule |
+| pill buttons (the tour's, a version's arrows) | a capsule when `radius` is 6 or more, else `radius` | capsule |
+| sheets, the palette, cards | `sheet.radius` | 12 |
+| the capture panel | `sheet.radius`; on macOS at least 18 | 18 (macOS), 12 |
+| toasts / tooltips | `toast.radius` / the same, at most 6 | 8 / 6 |
+| chips, badges and toggle chips / key caps | `chip.radius` / the same, at most 5 | pill / 5 |
+
+Only dots and avatars are round whatever the theme; a control, badge or chip
+takes its corner from the table above, so a square theme's are square
+(`crates/blyg-app/src/capsule_tests.rs` keeps the list of dots and avatars).
+
+A corner nested close inside another is concentric with it: the parent's
+radius less the inset, never below 0 (HIG plan 03, L-A). A title-bar
+menu's rows are its popover's corner less 4, a toolbar's items their
+group's less 4, the palette's field and rows
+its sheet's less 10, and the capture panel's footer chips and buttons the
+panel's less 8. So a square theme stays square all the way in: portolan
+(`radius = 0`) draws no rounded corner but its own chips, and fortress
+(`radius = 2`) none rounder than 2. Corners don't grow with the interface's
+text size. The window's own corner is the system's (16 pt on macOS 27) and
+isn't themeable; it is the parent the toolbar's groups are held against.
 
 ### Colours
 
@@ -216,7 +273,7 @@ system's accent as Paper and Ink do ("The accent colour", above).
 | `color-sel` | the selected row | (base) |
 
 `color-sel` is picked for the sidebar. Lists on the page (the Reader's posts, the stream, Subscriptions, versions, profiles) use it too when page text reads on it and it stands apart from the page; otherwise (Konkan's dark lantern row, Aizome's row the colour of the page) they use a tint of the page toward it, or toward the sidebar.
-| `color-bar` | the title bar | (base) |
+| `color-bar` | the toolbar's groups (the title row itself has no ground: it lies on `color-bg`) | (base) |
 | `color-warn`, `color-over`, `color-green`, `color-amber`, `color-grey` | the length counter and the sync dot | (base) |
 | `color-shadow` | sheet and toast shadows | (base) |
 | `color-edited`, `color-edited-bg` | the "edited" badge in the reading list (and `color-edited` the unpublished-edits mark in the posts list) | (base) |
@@ -228,14 +285,20 @@ system's accent as Paper and Ink do ("The accent colour", above).
 | `color-divider` | dividers between panes | `line` |
 | `color-side`, `color-side-ink`, `color-side-muted`, `color-side-accent`, `color-side-line` | the posts list, its text, marks and edge | `bg`, `ink`, `muted`, `accent`, `divider` |
 | `color-sel-ink`, `color-sel-muted` | text in the selected row | `side-ink`, `side-muted` |
-| `color-bar-ink`, `color-bar-line` | the window title, the title bar's edge | `muted`, `divider` |
+| `color-bar-ink`, `color-bar-line` | text on the toolbar's groups, and their edge under Increase Contrast | `muted`, `divider` |
 | `color-status`, `color-status-ink`, `color-status-line` | the status bar | `bar`, `muted`, `divider` |
 | `color-quote-bg`, `color-quote-rule` | a quote box | `sel`, `accent` |
 | `color-toast`, `color-toast-ink` | a toast | `ink`, `bg` |
 
-When body text doesn't read on the title bar or status bar (a dark bar,
-or a mid-tone one like Cutaway's meadow), the buttons and tabs on it take
-their colour from `color-bar-ink` and `color-status-ink`.
+When body text doesn't read on `color-bar` or the status bar (a dark bar,
+or a mid-tone one like Cutaway's meadow), the toolbar's buttons and the
+status bar's text take their colour from `color-bar-ink` and
+`color-status-ink`.
+
+The toolbar's one prominent action, Publish, lies on the accent, made solid
+and moved toward black or white just far enough for its label to read there
+(4.5:1, 7:1 under Increase Contrast); its label and symbol are white or
+black, never the accent.
 
 Sheets, menus, popups, fields and chips are drawn from the same colours, and
 Burrow adjusts them where a theme's choice wouldn't read there. Where any of
@@ -246,14 +309,15 @@ reach 4.5:1 on its ground:
 - `color-over`, `color-warn`, `color-amber` and `color-green`, on every
   ground of the page they can sit on (the page, a panel, a selected row, a
   menu's hovered and chosen rows), and on `color-status` in the status bar;
-- the labels on a title or status bar that body text doesn't read on
+- the labels on the toolbar's groups or the status bar where body text
+  doesn't read on them
   (Konkan's near-black bar, Cutaway's mid-green one, Shola's laterite status
   bar);
 - the "new" badge's accent, on its own wash.
 
 The status colours themselves stay as the theme sets them for the marks
-they colour, such as the sync dot. An active or hovered button on the title
-bar is shaded only as deeply as its label still reads, and the focused list's
+they colour, such as the sync dot. An active or hovered button on a toolbar
+group is shaded only as deeply as its label still reads, and the focused list's
 selected row (a wash of the accent) only as deeply as its date does. A menu's chosen row uses `color-sel` only when body text
 reads on it (a dark selected row, meant for a dark sidebar, becomes a tint of
 the page there); borders of fields and popups are kept visible on dark
@@ -268,10 +332,12 @@ the grounds they're drawn on. If one ground pulls the other way (a dark
 quote box on a light page), the page wins. The built-in themes are tuned to
 read without any adjustment.
 
-`color-sel` is also the ground of the title bar's active view tab and, unless
-you set `color-quote-bg`, of quote boxes. In a theme of your own, where the
-text there wouldn't read on it (a dark selected row in a light theme), the tab
-gets a faint wash of ink and the quote box a tint of the page instead. A
+`color-sel` is also the ground of an active button on a toolbar group and,
+unless you set `color-quote-bg`, of quote boxes. In a theme of your own, where
+the text there wouldn't read on it (a dark selected row in a light theme), the
+button gets a faint wash of ink and the quote box a tint of the page instead.
+The view tabs lie on the window's ground, so their active tab takes the
+page's selected ground, as lists on the page do. A
 `color-quote-bg` you set is kept as you wrote it.
 
 Text you set no colour for is another colour by default: the sidebar's text
@@ -296,8 +362,8 @@ windows. Burrow derives it; there are no keys for it.
   translucent `color-sel` keeps its alpha.
 - The sidebar's accent marks (`color-side-accent`, and the focused row's
   wash) are greyed, their lightness kept.
-- The title-bar ink is muted toward the bar, as far as it still reads there
-  and on the active view tab. Paper's title is already its muted grey, so it
+- The ink on the toolbar's groups is muted toward their ground, as far as
+  it still reads there and on an active button. Paper's title is already its muted grey, so it
   doesn't change.
 - Links and the page's accent keep their colour, so they're still easy to
   find in a window you're reading beside the active one.
@@ -326,7 +392,6 @@ spaces both separate arguments, and double quotes keep a glyph together.
 
 | Slot | Where |
 | --- | --- |
-| `titlebar.band` | behind the title bar |
 | `sidebar.ground` | behind the posts list and the Reader's subscriptions column |
 | `sidebar.top` | along the top of the posts list and the Reader's subscriptions column |
 | `row.selected` | the selected row's shape: the posts list, and on the reading side the subscriptions column and the posts list (in the pane with the keys), the stream's selected post, Subscriptions and a profile's lists |
@@ -343,6 +408,12 @@ spaces both separate arguments, and double quotes keep a glyph together.
 
 Ornaments never sit behind the text you're writing: the editor's ornaments
 are clipped to its margins, and the divider takes its own row under the text.
+
+There is no `titlebar.band` any more (HIG plan 03, L-B: the title row has no
+ground for one; the toolbar's groups have their own, and the panes under the
+row end it with a scroll edge, a fade of each pane's own ground, which no
+theme sets). A theme file that still sets it loads without a word, the line
+ignored, as a removed config key's is.
 
 The sidebars' ornaments (`sidebar.ground`, `sidebar.top`, `texture`) do lie
 behind titles and dates. There each is drawn only as strongly as
@@ -367,11 +438,11 @@ ornaments it crosses as well as from the sidebar.
 | Ornament | Slots | Colours | Notes |
 | --- | --- | --- | --- |
 | `none` | any | none | the plain look |
-| `gradient` | titlebar.band, sidebar.ground | 2 to 3 | top to bottom; three colours run across |
+| `gradient` | sidebar.ground | 2 to 3 | top to bottom; three colours run across |
 | `strata` | sidebar.ground | 2 to 6 | grass, then earth strata |
 | `roots` | sidebar.top, divider | 1 | root hairlines |
 | `lit-cell` | row.selected, empty.art | 1 to 2 | a lit burrow room |
-| `lattice` | titlebar.band, sidebar.ground, empty.art | 1 to 2 | `variant=asanoha` (default) or `variant=kumiko` |
+| `lattice` | sidebar.ground, empty.art | 1 to 2 | `variant=asanoha` (default) or `variant=kumiko` |
 | `woodgrain` | sidebar.ground, texture | 1 | fine vertical grain |
 | `shoji-grid` | editor.frame | 1 | a shoji paper grid |
 | `kintsugi` | divider | 1 | a gold repaired crack |
@@ -387,8 +458,8 @@ ornaments it crosses as well as from the sidebar.
 | `soundings` | texture | 1 | depth numbers in the editor's margins |
 | `seigaiha` | sidebar.ground, divider, empty.art | 1 to 3 | waves; on the sidebar, colours 2 and 3 are the ground |
 | `sashiko` | quote.frame, divider | 1 | a running stitch |
-| `indigo-dye` | titlebar.band, sidebar.ground | 2 | a dye gradient |
-| `horizon` | titlebar.band, divider | 1 | a line fading at both ends |
+| `indigo-dye` | sidebar.ground | 2 | a dye gradient |
+| `horizon` | divider | 1 | a line fading at both ends |
 | `tide-line` | divider | 1 to 2 | two wavering lines |
 | `contours` | sidebar.ground, empty.art | 1 to 3 | sea contours with soundings; colours 2 and 3 are the ground |
 | `harbour-glow` | editor.frame | 2 | the editor as lit paper in a sea (sea, glow) |
@@ -406,7 +477,7 @@ ornaments it crosses as well as from the sidebar.
 | `lantern` | row.selected | 1 to 2 | an outline with a warm glow |
 | `rule` | quote.frame | 0 to 1 | a left rule on the quote colours |
 | `line` | divider | 0 to 1 | a plain hairline |
-| `svg` | titlebar.band, sidebar.ground, sidebar.top, editor.frame, divider, texture, empty.art | 0 to 1 | your own art (below) |
+| `svg` | sidebar.ground, sidebar.top, editor.frame, divider, texture, empty.art | 0 to 1 | your own art (below) |
 
 Every ornament takes `opacity=` (0 to 1).
 
@@ -444,6 +515,53 @@ them, menus' chosen and hovered rows, status text, and the reader's paper).
 The rule is the HIG's contrast table: text drawn at 18 pt or larger, or bold
 at any size, may be 3:1. WCAG counts bold as large only from 14 pt.
 
+## The material of floating chrome
+
+What floats over the window (the toolbar's groups, sheets and floating
+cards, menus and popups, toasts and the capture panel) lies on one material,
+Burrow's glass in spirit (HIG plan 03, L-C): a tint a little see-through, a
+1 pt highlight along its top edge and a soft shadow close under it. There
+is one variant, the HIG's "regular" one for text-heavy chrome; Burrow has
+no media chrome, so no clear glass. GPUI can't blur what lies behind an
+element, so it is translucency without blur.
+
+It takes its colours from the theme, and has no keys of its own:
+
+| Surface | Tint | Text that must read on it |
+|---|---|---|
+| a toolbar group | `color-bar` | the bar's ink and labels (`color-bar-ink`, or the page's when they read on the bar) |
+| a sheet, a floating card, the capture panel | `color-bg` | `color-ink`, `color-muted`, placeholders, links and status text |
+| a menu, popup or hover card | `color-bg`, lifted 5% toward white in a dark theme | `color-ink`, `color-muted`, links |
+| a toast | `color-toast` | `color-toast-ink` |
+
+A translucent colour is first laid on `color-bg`. Its highlight is white,
+at 60% in a light theme and 12% in a dark one; its shadow is black. How
+see-through it is depends on the text it carries: what's under it may be an
+image or, under the capture panel, the desktop, so its text must read on the
+tint laid over black and over white, not on the tint alone. Each surface
+takes the least alpha from 85% up at which all of its text does, at the
+theme's text contrast (4.5:1). So it is subtle, and nearest solid where
+the theme's secondary text is near that floor: in the built-ins, toasts are
+85–87%, sheets 87–99%, popups 86–100% (Fortress's solid) and toolbar
+groups 91–100% (Paper's groups 95%, Ink's 99%; Cutaway's, Kumiko's and
+Portolan's solid). The tests measure every built-in theme, in front and
+behind, plain and under Increase Contrast
+(`crates/blyg-app/src/theme_ext/material_tests.rs`).
+
+It's never used for content: the posts list's rows, the editor, the reader,
+the stream, quote boxes and ornaments stay solid. The material can be made
+only inside `crates/blyg-app/src/theme_ext.rs`, and the same tests keep its
+helpers out of those modules.
+
+- **Reduce Transparency**: the tint, solid. The highlight and shadow stay.
+- **Increase Contrast**: the tint, solid, with a 1 pt edge inside it at 3:1
+  from the tint (`color-bar-line` on a toolbar group, the theme's edge
+  elsewhere, moved just far enough), and from the page too where a colour
+  can be both. Where none can (Cutaway's meadow-green groups on its light
+  page), the tint itself stands 3:1 from the page.
+- **A window behind another**: the tint, solid and flat, with no highlight or
+  shadow (the HIG's inactive windows don't use materials).
+
 ## Increase Contrast and Reduce Transparency
 
 With the system's Increase Contrast on (macOS; Windows' high contrast counts
@@ -471,7 +589,8 @@ takes the chosen theme's increased palette.
 
 With Reduce Transparency on (macOS), or Transparency effects off (Windows),
 floating chrome (sheets, popovers, toasts, tooltips, chips, the capture panel
-and the toolbar's hover) is opaque (`a11y_display::surface`). The veil behind
+and the toolbar's hover) is opaque (`a11y_display::surface`, and the material
+above). The veil behind
 a modal card stays a translucent dim, as it carries no text, and so do the
 washes drawn over the app's own opaque grounds (a hovered or picked row, a
 badge), which a reviewed list holds (`crates/blyg-app/src/hig_visual_tests/translucency_tests.rs`).

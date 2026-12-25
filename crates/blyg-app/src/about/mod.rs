@@ -12,6 +12,7 @@ mod tests;
 
 use crate::a11y::GrowHit as _;
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiScale, UiText as _, apply, len};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -400,7 +401,7 @@ impl Render for AboutView {
                 .px(px(10.))
                 .py(px(3.))
                 .flex_none()
-                .rounded(px(5.))
+                .corner(theme.radii().button)
                 .border_1()
                 .border_color(p.edge())
                 .bg(p.panel())
@@ -492,7 +493,7 @@ impl Render for AboutView {
                     .child(
                         div()
                             .size(px(7.))
-                            .rounded_full()
+                            .capsule()
                             .when(c.on, |d| {
                                 d.bg(crate::theme_ext::readable(
                                     p.green,

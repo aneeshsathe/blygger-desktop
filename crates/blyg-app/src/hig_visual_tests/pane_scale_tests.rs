@@ -148,10 +148,11 @@ fn the_traffic_lights_stay_in_the_middle_of_the_title_bar() {
     let gap = |percent: f32| {
         let scale = UiScale::from_percent(percent);
         let at = traffic_lights(scale);
-        assert_eq!(at.x, px(12.));
+        assert_eq!(at.x, px(19.));
         f32::from(at.y) - titlebar_h(scale) / 2.
     };
-    assert_eq!(traffic_lights(UiScale::DEFAULT).y, px(11.));
+    // Spike L0: the unified toolbar's close button at (19, 19).
+    assert_eq!(traffic_lights(UiScale::DEFAULT).y, px(19.));
     for percent in [125., 150., 200.] {
         assert_eq!(gap(percent), gap(100.), "{percent}%");
     }

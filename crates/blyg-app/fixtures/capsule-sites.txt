@@ -1,0 +1,26 @@
+# Capsules drawn whatever the theme (HIG plan 03:L-A), checked by
+# `crates/blyg-app/src/capsule_tests.rs`: dots and avatars only, which are
+# round by nature. A control, a badge or a chip takes the theme's corner
+# (`theme.radii().chip` or `button`) instead. A new line needs its reason
+# in review. `<path from crates/blyg-app/src> <fn> | <count>`
+
+# Dots: a status light, an unread or edited mark, a page dot.
+about/mod.rs render | 1
+ai/view.rs render_ai_status | 1
+app/chrome.rs render_problems | 1
+app/chrome.rs render_status_bar | 1
+app/posts_render.rs render_row | 1
+browser/automation/mod.rs render_macro_status | 1
+focus.rs dot_shape | 5
+onboarding/mod.rs render_onboarding | 1
+ornament.rs marker | 1
+reading/mod.rs read_marker | 1
+reading/mod.rs render_view_switcher | 1
+reading/sources.rs render_source_entry | 1
+settings_page.rs render_specimen | 2
+title_menu.rs new_dot | 1
+
+# Avatars: a blyg's or a profile's picture, or its initial in its place.
+profiles/view.rs pf_avatar | 1
+reading/sources.rs source_avatar | 1
+switcher.rs avatar | 2

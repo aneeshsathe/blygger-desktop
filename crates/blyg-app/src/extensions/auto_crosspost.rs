@@ -30,6 +30,7 @@ use gpui_kit::*;
 use super::sheets::{Row, RowAction};
 use crate::app::MainView;
 use crate::app::browser::automation::Outcome;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 
 /// What's chosen, and what's still to run after a publish.
@@ -427,7 +428,7 @@ impl MainView {
                 .debug_selector(move || format!("auto-crosspost-{n}"))
                 .px(px(8.))
                 .py(px(2.))
-                .rounded(px(self.theme.chip_radius))
+                .corner(self.theme.radii().chip)
                 .border_1()
                 .border_color(if on { p.accent } else { p.line })
                 .when(on, |d| d.text_color(p.accent_text()))

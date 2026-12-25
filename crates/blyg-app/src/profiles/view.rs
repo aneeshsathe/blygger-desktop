@@ -10,6 +10,7 @@ use crate::a11y::A11y as _;
 use crate::a11y::Scrolls as _;
 use crate::app::MainView;
 use crate::theme::Rule;
+use crate::theme_ext::Round as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _, len}; // --- themes --- dividers
 
@@ -40,7 +41,7 @@ impl MainView {
             .flex_none()
             .px(px(10.))
             .py(px(4.))
-            .rounded(px(self.theme.corner(7.)))
+            .corner(self.theme.radii().control)
             .border_1()
             .cursor_pointer()
             .font_family(self.chrome())
@@ -59,11 +60,7 @@ impl MainView {
 
     fn pf_avatar(&self, prof: &Profile, initial: &str) -> AnyElement {
         let p = self.palette.on_page();
-        let circle = div()
-            .size(px(52.))
-            .flex_none()
-            .rounded_full()
-            .overflow_hidden();
+        let circle = div().size(px(52.)).flex_none().capsule().overflow_hidden();
         if let Some(url) = &prof.avatar
             && let crate::images::ImageState::Ready(path) = crate::images::state(url)
         {
@@ -437,7 +434,7 @@ impl MainView {
             div()
                 .flex_none()
                 .px(px(4.))
-                .rounded(px(4.))
+                .corner(self.theme.radii().small)
                 .border_1()
                 .border_color(p.line)
                 .ui_text(TextSize::Caption)
@@ -504,7 +501,7 @@ impl MainView {
             .py(px(9.))
             .px(px(6.))
             .mx(px(-6.))
-            .rounded(px(self.theme.corner(6.)))
+            .corner(self.theme.radii().control)
             .rule_b(&p)
             .when(selected, |d| d.selected_on(&p, p.sel))
             .map(|d| crate::ornament::page_row(&self.theme, d, selected))
@@ -693,7 +690,7 @@ impl MainView {
                     div()
                         .px(px(6.))
                         .py(px(1.))
-                        .rounded(px(self.theme.corner(5.)))
+                        .corner(self.theme.radii().button)
                         .border_1()
                         .border_b_2()
                         .border_color(p.line)
@@ -730,7 +727,7 @@ impl MainView {
                     div()
                         .px(px(10.))
                         .py(px(7.))
-                        .rounded(px(self.theme.corner(7.)))
+                        .corner(self.theme.radii().control)
                         .border_1()
                         .border_color(if error.is_some() { p.over } else { p.line })
                         .ui_text(TextSize::BodyLarge)

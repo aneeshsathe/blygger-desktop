@@ -43,11 +43,13 @@ pub const BUILTIN: &[(&str, &str)] = &[
     ("cutaway", include_str!("../../themes/cutaway")),
     ("kumiko", include_str!("../../themes/kumiko")),
     ("shola", include_str!("../../themes/shola")),
+    ("shola-night", include_str!("../../themes/shola-night")),
     ("fortress", include_str!("../../themes/fortress")),
     ("portolan", include_str!("../../themes/portolan")),
     ("aizome", include_str!("../../themes/aizome")),
     ("saltspace", include_str!("../../themes/saltspace")),
     ("konkan", include_str!("../../themes/konkan")),
+    ("konkan-night", include_str!("../../themes/konkan-night")),
 ];
 
 /// The text of a built-in theme file.
@@ -354,12 +356,20 @@ pub fn color_key(name: &str) -> Option<&'static ColorKey> {
     COLORS.iter().find(|c| c.name == name)
 }
 
+/// Keys of theme features Burrow no longer has. A theme file that still
+/// sets one loads without a word: the line is ignored, as a removed config
+/// key's is (`keys::RETIRED_KEYS`).
+pub const RETIRED_THEME_KEYS: &[&str] = &[
+    // The title bar's band (`titlebar.band`), retired in HIG 03:L-B: the
+    // toolbar's groups have their own grounds and the row has none.
+    "titlebar.band",
+];
+
 // ------------------------------------------------------------------ slots
 
 /// Where an ornament can go.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Slot {
-    TitlebarBand,
     SidebarGround,
     SidebarTop,
     RowSelected,
@@ -376,8 +386,7 @@ pub enum Slot {
 }
 
 impl Slot {
-    pub const ALL: [Slot; 14] = [
-        Slot::TitlebarBand,
+    pub const ALL: [Slot; 13] = [
         Slot::SidebarGround,
         Slot::SidebarTop,
         Slot::RowSelected,
@@ -395,7 +404,6 @@ impl Slot {
 
     pub fn key(self) -> &'static str {
         match self {
-            Slot::TitlebarBand => "titlebar.band",
             Slot::SidebarGround => "sidebar.ground",
             Slot::SidebarTop => "sidebar.top",
             Slot::RowSelected => "row.selected",
@@ -414,7 +422,6 @@ impl Slot {
 
     pub fn docs(self) -> &'static str {
         match self {
-            Slot::TitlebarBand => "Behind the title bar.",
             Slot::SidebarGround => "Behind the posts list.",
             Slot::SidebarTop => "Along the top of the posts list.",
             Slot::RowSelected => "The selected row's shape.",
@@ -502,7 +509,6 @@ use Slot as S;
 
 const ANY: &[Slot] = &Slot::ALL;
 const PICTURE: &[Slot] = &[
-    S::TitlebarBand,
     S::SidebarGround,
     S::SidebarTop,
     S::EditorFrame,
@@ -534,7 +540,7 @@ const KINDS: &[KindSpec] = &[
     k(
         Kind::Gradient,
         "gradient",
-        &[S::TitlebarBand, S::SidebarGround],
+        &[S::SidebarGround],
         (2, 3),
         "A top-to-bottom wash through two or three colours.",
     ),
@@ -564,7 +570,7 @@ const KINDS: &[KindSpec] = &[
         ..k(
             Kind::Lattice,
             "lattice",
-            &[S::TitlebarBand, S::SidebarGround, S::EmptyArt],
+            &[S::SidebarGround, S::EmptyArt],
             (1, 2),
             "A kumiko lattice; variant=asanoha adds the hemp-leaf star.",
         )
@@ -680,14 +686,14 @@ const KINDS: &[KindSpec] = &[
     k(
         Kind::IndigoDye,
         "indigo-dye",
-        &[S::TitlebarBand, S::SidebarGround],
+        &[S::SidebarGround],
         (2, 2),
         "An indigo dye gradient, darker at the edge.",
     ),
     k(
         Kind::Horizon,
         "horizon",
-        &[S::TitlebarBand, S::Divider],
+        &[S::Divider],
         (1, 1),
         "A horizon line that fades at both ends.",
     ),
@@ -1106,6 +1112,7 @@ enum KeyKind {
     Family,
     Base,
     Inherit,
+    Pair,
     Color,
     Font,
     Radius,
@@ -1130,6 +1137,11 @@ pub const OTHER_KEYS: &[(&str, &str)] = &[
     (
         "inherit",
         "A built-in theme to start from; this file's keys override it.",
+    ),
+    (
+        "pair",
+        "A light theme's dark partner: while the system is dark, theme = this theme shows \
+         that one instead, unless theme-dark is set. Not inherited; a dark theme has none.",
     ),
     (
         "font-writing",
@@ -1173,6 +1185,7 @@ fn key_kind(key: &str) -> Option<KeyKind> {
         "family" => KeyKind::Family,
         "base" => KeyKind::Base,
         "inherit" => KeyKind::Inherit,
+        "pair" => KeyKind::Pair,
         "font-writing" | "font-ui" | "font-chrome" => KeyKind::Font,
         "radius" | "sheet.radius" | "toast.radius" | "chip.radius" => KeyKind::Radius,
         "sheet.border" | "chip.border" | "toast.border" => KeyKind::Border,
@@ -1268,6 +1281,9 @@ pub fn parse_theme(
     for e in entries {
         let key = e.key.to_ascii_lowercase();
         let raw = e.value.trim();
+        if RETIRED_THEME_KEYS.contains(&key.as_str()) {
+            continue;
+        }
         let Some(kind) = key_kind(&key) else {
             let hint = suggest(&key)
                 .map(|s| format!(" (did you mean `{s}`?)"))
@@ -1308,6 +1324,16 @@ pub fn parse_theme(
                             .collect::<Vec<_>>()
                             .join(", ")
                     ))
+                }
+            }
+            // Whether it names a theme of the other appearance is only
+            // known once every file is read (`Registry::pair_warnings`).
+            KeyKind::Pair => {
+                let n = raw.to_ascii_lowercase();
+                if valid_name(&n) && n != SYSTEM {
+                    Ok(Value::Text(n))
+                } else {
+                    Err(format!("`{raw}` isn't a theme name"))
                 }
             }
             KeyKind::Color => match raw.split_once(char::is_whitespace).unwrap_or((raw, "")) {
@@ -1573,6 +1599,8 @@ impl Registry {
                 Err(e) => r.diagnostics.push(diag(format!("couldn't read it: {e}"))),
             }
         }
+        let pairs = r.pair_warnings();
+        r.diagnostics.extend(pairs);
         r
     }
 
@@ -1644,8 +1672,65 @@ impl Registry {
         Some(resolve_layers(id, &layers, builtin))
     }
 
+    /// Whether theme `id` is dark: its `base`, or the base of the built-in
+    /// it inherits (the walk [`Registry::resolve`] makes, without colours).
+    fn base_of(&self, id: &str) -> Option<Base> {
+        let mut file = self.find(id)?;
+        for _ in 0..5 {
+            if let Some(Value::Base(b)) = file.get("base") {
+                return Some(*b);
+            }
+            match file.inherit().and_then(|p| self.builtin_file(p)) {
+                Some(p) if !std::ptr::eq(p, file) => file = p,
+                _ => break,
+            }
+        }
+        Some(Base::default())
+    }
+
+    /// The dark theme light theme `id` follows the system into (HIG
+    /// 03:M-F): its own `pair` line (not an inherited one), when that names
+    /// a dark theme that exists. `None` for a dark theme, or one with no
+    /// pair that can be followed.
+    pub fn pair(&self, id: &str) -> Option<&str> {
+        let Some(Value::Text(pair)) = self.find(id)?.get("pair") else {
+            return None;
+        };
+        (self.base_of(id) == Some(Base::Light) && self.base_of(pair) == Some(Base::Dark))
+            .then_some(pair.as_str())
+    }
+
+    /// A warning for each user theme whose `pair` can't be followed (an
+    /// unknown theme, a light one, or a pair on a dark theme), at its line.
+    fn pair_warnings(&self) -> Vec<Diagnostic> {
+        let mut out = Vec::new();
+        for t in &self.user {
+            let (Some(path), Some(Value::Text(pair))) = (&t.path, t.get("pair")) else {
+                continue;
+            };
+            let why = match (self.base_of(&t.id), self.base_of(pair)) {
+                (_, None) => format!("pair: there's no theme `{pair}`"),
+                (Some(Base::Dark), _) => {
+                    "pair: this theme is dark; a pair is a light theme's dark partner".into()
+                }
+                (_, Some(Base::Light)) => {
+                    format!("pair: `{pair}` is light; name a dark theme")
+                }
+                _ => continue,
+            };
+            out.push(Diagnostic {
+                file: path.clone(),
+                line: t.lines.iter().find(|(k, _)| k == "pair").map_or(0, |l| l.1),
+                severity: Severity::Warning,
+                message: format!("{why}; ignored"),
+            });
+        }
+        out
+    }
+
     /// The theme to use: `theme` (maybe `system`), with `theme-dark` when
-    /// macOS is dark. Unknown names fall back to the plain light/dark.
+    /// macOS is dark, else `theme`'s [`pair`](Registry::pair). Unknown
+    /// names fall back to the plain light/dark.
     pub fn pick(&self, theme: &str, theme_dark: Option<&str>, os_dark: bool) -> Resolved {
         let want = self.pick_id(theme, theme_dark, os_dark);
         self.resolve(want)
@@ -1653,9 +1738,10 @@ impl Registry {
             .unwrap_or_else(|| resolve_layers("light", &[], true))
     }
 
-    /// The id [`Registry::pick`] resolves.
+    /// The id [`Registry::pick`] resolves. A theme chosen for light mode
+    /// (`theme`) that is itself dark stays: Settings' light slot writes it.
     pub fn pick_id<'a>(
-        &self,
+        &'a self,
         theme: &'a str,
         theme_dark: Option<&'a str>,
         os_dark: bool,
@@ -1669,6 +1755,7 @@ impl Registry {
                     "light"
                 }
             }
+            (true, _) => self.pair(theme).unwrap_or(theme),
             _ => theme,
         }
     }
@@ -1731,6 +1818,23 @@ mod tests {
         assert_eq!(fam("konkan"), Family::Oceanic);
         assert!(r.resolve("fortress").unwrap().is_dark());
         assert_eq!(r.resolve("konkan").unwrap().name, "Konkan harbour");
+    }
+
+    /// A retired key is ignored quietly so a user's old theme still loads,
+    /// but a built-in that sets one is dead text the reader takes for a
+    /// live feature: every built-in once set `titlebar.band` after the
+    /// toolbar retired it.
+    #[test]
+    fn no_builtin_sets_a_retired_key() {
+        for (id, text) in BUILTIN {
+            for line in text.lines() {
+                let key = line.split('=').next().unwrap_or("").trim();
+                assert!(
+                    !RETIRED_THEME_KEYS.contains(&key),
+                    "built-in theme {id} sets the retired key {key}"
+                );
+            }
+        }
     }
 
     /// Unpublished edits have their own mark, so Fortress's Δ (in
@@ -1908,9 +2012,9 @@ mod tests {
         assert_eq!(o.colors.len(), 2);
         let o = parse_ornament("glyph-divider(#4f7fa8, \"≈ ~\")", Slot::Divider, d).unwrap();
         assert_eq!(o.text.as_deref(), Some("≈ ~"));
-        let o = parse_ornament("lattice(#785a32, variant=asanoha)", Slot::TitlebarBand, d);
+        let o = parse_ornament("lattice(#785a32, variant=asanoha)", Slot::SidebarGround, d);
         assert_eq!(o.unwrap().variant.as_deref(), Some("asanoha"));
-        assert!(parse_ornament("lattice(#785a32, variant=hex)", Slot::TitlebarBand, d).is_err());
+        assert!(parse_ornament("lattice(#785a32, variant=hex)", Slot::SidebarGround, d).is_err());
         assert!(parse_ornament("roots(#d9b98a", Slot::SidebarTop, d).is_err());
         assert!(parse_ornament("roots(#d9b98a, size=3)", Slot::SidebarTop, d).is_err());
         assert!(parse_ornament("glyph", Slot::MarkerNew, d).is_err());
@@ -2004,13 +2108,17 @@ mod tests {
         let r = Registry::builtin();
         assert_eq!(r.pick("system", None, false).id, "light");
         assert_eq!(r.pick("system", None, true).id, "dark");
-        assert_eq!(r.pick("cutaway", None, true).id, "cutaway");
+        assert_eq!(r.pick("cutaway", None, true).id, "fortress", "its pair");
         assert_eq!(r.pick("cutaway", Some("fortress"), true).id, "fortress");
         assert_eq!(r.pick("cutaway", Some("fortress"), false).id, "cutaway");
         assert_eq!(r.pick("system", Some("fortress"), true).id, "fortress");
         assert_eq!(r.pick("nope", None, false).id, "light");
         assert_eq!(r.pick("nope", Some("nope"), true).id, "dark");
-        assert_eq!(r.pick("light", None, true).id, "light", "light stays light");
+        assert_eq!(
+            r.pick("fortress", None, false).id,
+            "fortress",
+            "dark stays dark"
+        );
     }
 
     #[test]

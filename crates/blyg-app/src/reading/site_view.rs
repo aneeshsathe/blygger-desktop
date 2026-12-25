@@ -58,6 +58,7 @@ use super::View;
 use super::vm::Key;
 use crate::app::MainView;
 use crate::app::browser::surface::{self, BrowserEvent, BrowserSurface, PageState};
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 
 /// How long a site view no longer shown keeps its web view (and page).
@@ -675,6 +676,7 @@ impl MainView {
     /// along its top, then the web view to the action row, sized to the
     /// pane and moving with the layout's splits.
     pub(crate) fn render_site_pane(&self, o: &super::Opened, cx: &mut Context<Self>) -> AnyElement {
+        let radii = self.theme.radii();
         use crate::app::browser::{chrome_address, chrome_bar_style, chrome_style};
         let p = self.palette.on_page();
         let pg = &self.reading.site.page;
@@ -692,7 +694,8 @@ impl MainView {
                       label: &'static str,
                       enabled: bool,
                       tip: &'static str| {
-            crate::a11y::button(id, name).map(|d| chrome_style(d, &p, sel, label, enabled, tip))
+            crate::a11y::button(id, name)
+                .map(|d| chrome_style(d, &p, radii, sel, label, enabled, tip))
         };
         let chrome = crate::a11y::toolbar("site-view.chrome", "The post's page")
             .map(|d| chrome_bar_style(d, &p, self.prefs.ui_scale, pg))
@@ -743,15 +746,17 @@ impl MainView {
             )
             .child(div().w(px(4.)))
             .child(
-                chrome_address(&p, "site-address", pg, self.prefs.ui_scale).tooltip(|_, cx| {
-                    cx.new(|_| {
-                        super::Tip(
+                chrome_address(&p, radii, "site-address", pg, self.prefs.ui_scale).tooltip(
+                    |_, cx| {
+                        cx.new(|_| {
+                            super::Tip(
                         "The post's own page, as its author styled it. Links you click stay here."
                             .into(),
                     )
-                    })
-                    .into()
-                }),
+                        })
+                        .into()
+                    },
+                ),
             )
             .child(div().w(px(4.)))
             .child(
@@ -760,6 +765,7 @@ impl MainView {
                         chrome_style(
                             d,
                             &p,
+                            radii,
                             "site-shield",
                             if shield_on { "🛡 On" } else { "🛡 Off" },
                             has_page && blocking,
@@ -858,7 +864,7 @@ impl MainView {
                 .debug_selector(move || id.into())
                 .px(px(7.))
                 .py(px(1.))
-                .rounded(px(self.theme.corner(5.)))
+                .corner(self.theme.radii().button)
                 .cursor_pointer()
                 .when(active, |d| d.bg(p.hover()).text_color(p.ink))
                 .when(!active, |d| d.hover(|s| s.text_color(p.ink)))
@@ -874,7 +880,7 @@ impl MainView {
                 .gap(px(2.))
                 .px(px(2.))
                 .py(px(1.))
-                .rounded(px(self.theme.corner(6.)))
+                .corner(self.theme.radii().control)
                 .border_1()
                 .border_color(p.line)
                 .font_family(self.chrome())

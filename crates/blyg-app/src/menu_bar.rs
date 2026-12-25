@@ -406,6 +406,10 @@ fn view(p: Platform, full_screen: bool, t: &Toggles) -> Menu {
         MenuItem::action("Bigger", app::FontBigger),
         MenuItem::action("Smaller", app::FontSmaller),
         MenuItem::action("Actual Size", app::FontReset),
+        // --- list width ---
+        MenuItem::separator(),
+        MenuItem::action("Wider List", app::side::list_width::WiderList),
+        MenuItem::action("Narrower List", app::side::list_width::NarrowerList),
         // --- split ---
         MenuItem::separator(),
         MenuItem::action("Left Post", app::split::FocusLeftPost),

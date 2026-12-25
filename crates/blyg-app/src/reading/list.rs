@@ -3,6 +3,7 @@
 
 use crate::a11y::GrowHit as _;
 use crate::a11y::{Scroller, Scrolls as _};
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_core::{RemoteRef, SubscriptionKind};
 use gpui_kit::base::input::{Escape, InputEvent, InputState, MoveDown, MoveUp};
@@ -156,7 +157,11 @@ impl MainView {
         self.reading.search = Some(input);
     }
 
-    pub(super) fn focus_reading_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::app) fn focus_reading_search(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.ensure_reading_search(window, cx);
         if let Some(s) = &self.reading.search {
             s.update(cx, |s, cx| {
@@ -1219,7 +1224,7 @@ impl MainView {
                         div()
                             .when(large, |d| d.min_w_0().truncate())
                             .px(px(6.))
-                            .rounded_full()
+                            .corner(self.theme.radii().chip)
                             .ui_text(TextSize::CaptionLarge)
                             .text_color(fg)
                             .bg(bg)
@@ -1251,7 +1256,7 @@ impl MainView {
                         })
                         .whitespace_nowrap()
                         .px(px(6.))
-                        .rounded_full()
+                        .corner(self.theme.radii().chip)
                         .ui_text(TextSize::CaptionLarge)
                         .text_color(fg)
                         .bg(bg)
@@ -1483,7 +1488,7 @@ impl MainView {
                         .mb(px(10.))
                         .px(px(10.))
                         .py(px(6.))
-                        .rounded(px(self.theme.corner(7.)))
+                        .corner(self.theme.radii().control)
                         .font_family(self.chrome())
                         .ui_text(TextSize::CalloutLarge)
                         .bg(p.notice_bg)
@@ -1740,7 +1745,7 @@ impl MainView {
                 .tooltip(move |_, cx| cx.new(|_| super::Tip(name.into())).into())
                 .px(px(6.))
                 .py(px(1.))
-                .rounded_full()
+                .corner(self.theme.radii().chip)
                 .border_1()
                 .cursor_pointer()
                 .border_color(if on { p.accent } else { p.line })

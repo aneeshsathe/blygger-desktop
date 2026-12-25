@@ -2,6 +2,7 @@
 //! server with `save_settings`. Not the app's Settings (⌘,).
 
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use blyg_core::Settings;
 use gpui_kit::base::input::{Escape, InputEvent, InputState, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -397,7 +398,7 @@ impl MainView {
                     .h(len(84.))
                     .px(px(10.))
                     .py(px(7.))
-                    .rounded(px(self.theme.corner(7.)))
+                    .corner(self.theme.radii().control)
                     .border_1()
                     .border_color(if error.is_some() { p.over } else { p.line })
                     .ui_text(TextSize::Body)

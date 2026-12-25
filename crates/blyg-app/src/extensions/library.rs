@@ -13,6 +13,7 @@
 
 use crate::a11y::GrowHit as _;
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use blyg_ext::LibraryRef;
 use blyg_ext::protocol::{
@@ -816,7 +817,7 @@ impl MainView {
                 .debug_selector(|| "pick-src-notes".into())
                 .px(px(7.))
                 .py(px(1.))
-                .rounded(px(5.))
+                .corner(self.theme.radii().button)
                 .border_1()
                 .border_color(if on { p.accent } else { p.edge() })
                 .when(on, |d| d.text_color(p.accent_text()))
@@ -885,7 +886,7 @@ impl MainView {
                     .debug_selector(move || format!("pick-note-{i}"))
                     .px(px(8.))
                     .py(px(4.))
-                    .rounded(px(5.))
+                    .corner(self.theme.radii().button)
                     .cursor_pointer()
                     .when(i == sel, |d| d.selected_on(&p, p.pick()))
                     .when(i != sel, |d| d.hover(|s| s.bg(p.hover())))

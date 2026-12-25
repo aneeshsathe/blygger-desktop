@@ -20,6 +20,7 @@
 //! (`Backend::tk_records_follow_content`, gated on an operation that came
 //! with it: `blyg_core::tk_order::RECORDS_FOLLOW_CONTENT_OPERATION`).
 
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 use blyg_core::tk_order::{Shift, position_shift};
 
@@ -73,7 +74,7 @@ impl MainView {
                 .mt(px(6.))
                 .px(px(10.))
                 .py(px(6.))
-                .rounded(px(self.theme.corner(6.)))
+                .corner(self.theme.radii().control)
                 .border_1()
                 .border_color(p.over)
                 .font_family(self.chrome())

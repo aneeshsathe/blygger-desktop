@@ -33,6 +33,7 @@ use gpui_kit::*;
 
 use crate::a11y::A11y as _;
 use crate::app::MainView;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(
@@ -414,7 +415,7 @@ impl MainView {
                             .flex_none()
                             .px(px(8.))
                             .py(px(2.))
-                            .rounded(px(4.))
+                            .corner(self.theme.radii().small)
                             .border_1()
                             .border_color(p.line)
                             .text_color(p.accent_text())

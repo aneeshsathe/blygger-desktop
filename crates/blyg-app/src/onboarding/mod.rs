@@ -24,6 +24,7 @@ mod caption_tests;
 mod tests;
 
 use crate::a11y::GrowHit as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use std::sync::Arc;
 
@@ -133,6 +134,8 @@ pub struct State {
     pub(crate) sheet_at: Mark,
     /// Where the Stream | Reader toggle was (`Region::Reader`).
     pub(crate) mode_toggle: Mark,
+    /// --- 0.37.0 --- Where the toolbar's row was (`Region::Toolbar`).
+    pub(crate) toolbar_at: Mark,
 }
 
 /// Where something the tour points at was last drawn.
@@ -157,6 +160,7 @@ impl State {
             more_chip: Default::default(),
             sheet_at: Default::default(),
             mode_toggle: Default::default(),
+            toolbar_at: Default::default(),
         }
     }
 }
@@ -497,7 +501,7 @@ impl MainView {
                 .min_w(px(20.))
                 .flex()
                 .justify_center()
-                .rounded(px(5.))
+                .corner(self.theme.radii().button)
                 .border_1()
                 .border_b_2()
                 .border_color(p.edge())
@@ -514,7 +518,7 @@ impl MainView {
                 .gap(px(8.))
                 .px(px(12.))
                 .py(px(7.))
-                .rounded(px(8.))
+                .corner(self.theme.radii().row)
                 .border_1()
                 .cursor_pointer()
                 .border_color(if primary { p.accent } else { p.edge() })
@@ -564,7 +568,7 @@ impl MainView {
                         div()
                             .px(px(10.))
                             .py(px(7.))
-                            .rounded(px(7.))
+                            .corner(self.theme.radii().control)
                             .bg(p.panel())
                             .ui_text(TextSize::Label)
                             .text_color(p.muted)
@@ -665,7 +669,7 @@ impl MainView {
                             )
                             .px(px(9.))
                             .py(px(2.))
-                            .rounded_full()
+                            .corner(self.theme.radii().chip)
                             .border_1()
                             .cursor_pointer()
                             .ui_text(TextSize::Label)
@@ -795,7 +799,7 @@ impl MainView {
         let dots = FlowStep::ALL.iter().map(|s| {
             div()
                 .size(px(6.))
-                .rounded_full()
+                .capsule()
                 .bg(if *s == step { p.accent } else { p.edge() })
         });
         let footer = div()
@@ -952,7 +956,7 @@ impl MainView {
             crate::a11y::button(id, label)
                 .px(px(10.))
                 .py(px(3.))
-                .rounded_full()
+                .corner(self.theme.radii().chip)
                 .border_1()
                 .cursor_pointer()
                 .border_color(p.edge())
@@ -1024,7 +1028,7 @@ impl MainView {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(px(3.))
+                    .corner(self.theme.radii().small)
                     .border_1()
                     .border_color(if on { p.accent } else { p.muted })
                     .when(on, |d| d.bg(p.accent).text_color(p.bg))

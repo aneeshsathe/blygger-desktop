@@ -13,6 +13,7 @@ use crate::a11y::A11y as _;
 use crate::a11y::Scrolls as _;
 use crate::app::MainView;
 use crate::theme::Rule;
+use crate::theme_ext::Round as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _, len}; // --- themes --- dividers
 
@@ -263,7 +264,7 @@ impl MainView {
                                 d.child(
                                     div()
                                         .px(px(6.))
-                                        .rounded_full()
+                                        .corner(self.theme.radii().chip)
                                         .ui_text(TextSize::CaptionLarge)
                                         .bg(p.notice_bg)
                                         .text_color(p.notice)
@@ -446,7 +447,7 @@ impl MainView {
                 .id("sub-preview")
                 .mt(px(10.))
                 .p(px(10.))
-                .rounded(px(self.theme.radius))
+                .corner(self.theme.radii().row)
                 .border_1()
                 .border_color(p.line)
                 .bg(p.panel())

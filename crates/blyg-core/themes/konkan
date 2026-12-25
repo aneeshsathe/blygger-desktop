@@ -3,6 +3,7 @@
 name = Konkan harbour
 family = oceanic
 base = light
+pair = konkan-night
 
 color-bg = #fdf6e9
 color-ink = #2a2217
