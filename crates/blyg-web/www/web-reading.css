@@ -246,3 +246,18 @@ a[data-wr-id] { text-decoration-style: dashed; }
   .sr-runs summary { display: list-item; padding: .4rem 0; }
 }
 .wr-link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+
+/* --- web reading --- Signals' tabs and a post's responses choice (a row of
+   buttons, one chosen), Catch up's cards, indented by depth. */
+.wr-seg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
+.wr-seg > small { color: var(--c-muted); margin-right: 2px; }
+.wr-btn.on { border-color: var(--c-accent); box-shadow: inset 0 0 0 1px var(--c-accent); }
+.wr-h.wr-sub { text-transform: none; letter-spacing: 0; }
+.cu-list { list-style: none; margin: 8px 0; padding: 0; }
+.cu-card { padding: 6px 10px; }
+.cu-d1 { margin-left: 10px; } .cu-d2 { margin-left: 20px; } .cu-d3 { margin-left: 30px; } .cu-d4 { margin-left: 40px; }
+.cu-card.start { border-color: var(--c-accent); }
+.cu-card.side { border-style: dashed; }
+.cu-meta { margin: 4px 0; }
+.cu-body { font-size: .95rem; }
+.cu-summary p { margin: 6px 0; }

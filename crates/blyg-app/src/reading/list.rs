@@ -837,6 +837,26 @@ impl MainView {
                     .find(|s| s.id == o.item.subscription_id)
                     .is_none_or(|s| s.kind == SubscriptionKind::Blyg)
         });
+        // The studio's entry menu (`reading.tsx:674, 680, 717`): a link
+        // to it (a feed's entry has no id), its address, its author.
+        // Only a post listed here (one opened from elsewhere has no row
+        // for the Post menu's commands to act on).
+        if let Some(o) = self
+            .reading
+            .opened
+            .as_ref()
+            .filter(|o| !super::original::is_external(&o.key))
+        {
+            if !super::feed_vm::is_l0(&o.item, &self.reading.subs) {
+                v.push(("Copy [[id]]".into(), Some(MenuCmd::CopyIdLink), false));
+            }
+            v.push(("Copy URL".into(), Some(MenuCmd::CopyUrl), false));
+            v.push((
+                "Add Author to Address Book…".into(),
+                Some(MenuCmd::AddAuthor),
+                false,
+            ));
+        }
         if trail {
             v.push((
                 format!("{} Add to trail", crate::app::trails::GLYPH),
@@ -1609,8 +1629,8 @@ impl MainView {
                 .tooltip(|_, cx| {
                     cx.new(|_| {
                         super::Tip(
-                            "More for this post: AI reply, Link post, → Notes, Hopper ›, \
-                             + Save, ⤳ Add to trail…"
+                            "More for this post: AI reply, Link post, → Notes, Add to Hopper…, \
+                             + Save, Copy [[id]], Copy URL, ⤳ Add to trail…"
                                 .into(),
                         )
                     })

@@ -25,12 +25,14 @@
 // the helpers below are visible to them).
 mod agentic_driver; // --- agentic driver ---
 mod background;
+mod clear_stub; // Clear Reply (studio 0.83 "clear stub")
 mod conditional;
 mod lens_arming; // --- reading cadence ---
 mod links;
 mod maths;
 mod private_items; // --- private items ---
 mod reading_order; // studio 0.78's Reading order, both orders
+mod setup_settings; // Set Up Your Blyg… and Mode: PATCH /api/settings (studio 0.83)
 mod sign_in_path;
 mod studio069;
 mod studio071;
@@ -4380,7 +4382,20 @@ fn check_all_feeds_and_check_one_now() {
     let (_, rid2) = published(&source, Kind::Fragment, &format!("{t} another"), None);
     source.save(&sid, &format!("{t} v2")).unwrap();
     source.publish(&sid, None).unwrap();
-    me.check_subscription(&sub.id).unwrap();
+    // Resync answers the studio's count (`changed`, the index entries the
+    // reconcile changed): a new post and an edit are some, and an
+    // immediate second resync finds none.
+    let changed = me.check_subscription(&sub.id).unwrap();
+    assert!(
+        changed.is_some_and(|n| n >= 1),
+        "a new post and an edit: {changed:?}"
+    );
+    me.sync_now().unwrap();
+    assert_eq!(
+        me.check_subscription(&sub.id).unwrap(),
+        Some(0),
+        "nothing changed since the last resync"
+    );
     me.sync_now().unwrap();
     let r = reading_item(&me, &rid).unwrap();
     assert_eq!(r.version, 2);

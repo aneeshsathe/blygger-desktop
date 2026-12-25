@@ -57,9 +57,9 @@ impl MainView {
             } => {
                 let note = cx.new(|cx| {
                     InputState::new(window, cx)
-                        .placeholder("Version note (optional), e.g. “fixed a typo”")
+                        .placeholder("Edit note (optional), e.g. “fixed a typo”")
                 });
-                crate::a11y::text_field_in(&note, "publish.note", "Note for this version", cx); // HIG 01:A5
+                crate::a11y::text_field_in(&note, "publish.note", "Edit note", cx); // HIG 01:A5
                 let sub = cx.subscribe_in(&note, window, |this, note, ev, window, cx| {
                     if let InputEvent::PressEnter { shift, .. } = ev {
                         // --- private items --- ⇧⏎ is "Publish privately"

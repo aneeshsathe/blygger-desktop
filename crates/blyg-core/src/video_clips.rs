@@ -154,16 +154,154 @@ impl Refusal {
 /// the blyg's settings before sending it: its type (returned), whether
 /// clips are on, and its size.
 pub fn check(bytes: &[u8], poster_len: usize, s: &ClipSettings) -> Result<&'static str, Refusal> {
+    check_head(bytes, bytes.len(), poster_len, s)
+}
+
+/// [`check`] for a clip of `len` bytes of which only the first are at hand
+/// (`head`, a dozen are enough for [`sniff`]): the web app checks a file
+/// before reading it whole.
+pub fn check_head(
+    head: &[u8],
+    len: usize,
+    poster_len: usize,
+    s: &ClipSettings,
+) -> Result<&'static str, Refusal> {
     if s.mb.is_none() && s.max.is_none() {
         return Err(Refusal::NotServed);
     }
-    let mime = sniff(bytes).ok_or(Refusal::NotAClip)?;
+    let mime = sniff(head).ok_or(Refusal::NotAClip)?;
     if s.max == Some(0) {
         return Err(Refusal::Off);
     }
+    fits(len, poster_len, s)?;
+    Ok(mime)
+}
+
+/// Whether a clip of `len` bytes and its poster of `poster_len` are under
+/// the blyg's `videoClipMb` (7 when unsaid, as the studio's default).
+pub fn fits(len: usize, poster_len: usize, s: &ClipSettings) -> Result<(), Refusal> {
     let mb = s.mb.unwrap_or(7);
-    if bytes.len() + poster_len > mb as usize * MB {
+    if len + poster_len > mb as usize * MB {
         return Err(Refusal::TooBig { mb });
     }
-    Ok(mime)
+    Ok(())
+}
+
+// ---------------------------------------------------------------- QuickTime
+
+/// The sample-entry code of the first video track in an ISO BMFF file
+/// (`avc1`, `hvc1`, …), walking moov → trak → mdia → minf → stbl → stsd,
+/// or `None` when the file doesn't say: the studio's `videoCodec`
+/// (`src/ui/clip-check.ts`, other repo: blygger-studio). It reads boxes and
+/// never searches the bytes, so a codec name in the media data can't fool
+/// it; boxes that don't add up (a size past the parent's end, a header cut
+/// short) say nothing.
+pub fn video_codec(bytes: &[u8]) -> Option<String> {
+    walk(bytes, 0, bytes.len(), b"", None).ok().flatten()
+}
+
+/// The four bytes at `at` as text, or a malformed walk.
+fn four(bytes: &[u8], at: usize) -> Result<[u8; 4], ()> {
+    bytes
+        .get(at..at + 4)
+        .and_then(|b| b.try_into().ok())
+        .ok_or(())
+}
+
+/// One level of the walk: `Err` when the boxes don't add up. A track's
+/// handler (mdia's `hdlr`) comes before its `minf`, so the walk knows by
+/// the sample table whether the track is video; QuickTime's `minf` holds a
+/// data handler (`alis`) too, which isn't the track's.
+fn walk(
+    bytes: &[u8],
+    start: usize,
+    end: usize,
+    parent: &[u8],
+    mut handler: Option<[u8; 4]>,
+) -> Result<Option<String>, ()> {
+    const CONTAINERS: [&[u8; 4]; 5] = [b"moov", b"trak", b"mdia", b"minf", b"stbl"];
+    let mut at = start;
+    while at < end {
+        let small = u32::from_be_bytes(four(bytes, at)?) as usize;
+        let header = if small == 1 { 16 } else { 8 };
+        let size = match small {
+            1 => {
+                let big = bytes.get(at + 8..at + 16).ok_or(())?;
+                usize::try_from(u64::from_be_bytes(big.try_into().map_err(|_| ())?))
+                    .map_err(|_| ())?
+            }
+            0 => end - at,
+            n => n,
+        };
+        if size < header || size > end - at {
+            return Err(());
+        }
+        let name = four(bytes, at + 4)?;
+        let body = at + header;
+        if &name == b"hdlr" && parent == b"mdia" {
+            handler = Some(four(bytes, body + 8)?);
+        } else if &name == b"stsd" && handler == Some(*b"vide") {
+            let code = four(bytes, body + 12)?;
+            return Ok(Some(String::from_utf8_lossy(&code).into_owned()));
+        } else if CONTAINERS.contains(&&name)
+            && let Some(found) = walk(bytes, body, at + size, &name, handler)?
+        {
+            return Ok(Some(found));
+        }
+        at += size;
+    }
+    Ok(None)
+}
+
+/// What a QuickTime file (an iPhone's `.mov`) can be sent as, by its video
+/// codec: H.264 goes up as MP4 (the same ISO BMFF family, which the
+/// Worker's byte check reads as one); HEVC and anything else are refused
+/// with the way out. The studio's `planUpload` (`clip-check.ts:94-106`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum QuickTime {
+    /// H.264 (`avc1`, `avc3`): sent renamed `.mp4`, as `video/mp4`.
+    Mp4,
+    /// HEVC (`hvc1`, `hev1`): plays in Safari only.
+    Hevc,
+    /// A codec the studio can't read (named when the file names it).
+    Unreadable(Option<String>),
+}
+
+/// The plan for a QuickTime file's bytes (all of them: `moov` is often at
+/// the end).
+pub fn quicktime(bytes: &[u8]) -> QuickTime {
+    match video_codec(bytes).as_deref() {
+        Some("avc1" | "avc3") => QuickTime::Mp4,
+        Some("hvc1" | "hev1") => QuickTime::Hevc,
+        other => QuickTime::Unreadable(other.map(str::to_string)),
+    }
+}
+
+impl QuickTime {
+    /// Why the file named `name` can't go up, in the studio's words, or
+    /// `None` when it can.
+    pub fn refusal(&self, name: &str) -> Option<String> {
+        match self {
+            QuickTime::Mp4 => None,
+            QuickTime::Hevc => Some(format!(
+                "{name} is HEVC (\"High Efficiency\") video, which most browsers outside Safari \
+                 can't play. Record with Camera → Formats → Most Compatible, or convert it to \
+                 MP4 first."
+            )),
+            QuickTime::Unreadable(code) => Some(format!(
+                "{name} is a QuickTime file whose video the studio can't read{}. Convert it to \
+                 MP4 first.",
+                code.as_ref().map(|c| format!(" ({c})")).unwrap_or_default()
+            )),
+        }
+    }
+}
+
+/// A QuickTime file's name as it goes up: `.mov` (any case) becomes `.mp4`.
+pub fn mp4_name(name: &str) -> String {
+    let stem = match name.len().checked_sub(4) {
+        Some(i) if name.is_char_boundary(i) && name[i..].eq_ignore_ascii_case(".mov") => &name[..i],
+        _ => name,
+    };
+    format!("{stem}.mp4")
 }

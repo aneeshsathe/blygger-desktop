@@ -642,7 +642,7 @@ fn site_settings_load_and_save(cx: &mut TestAppContext) {
     assert_eq!(s.show_responses_default, Some(true));
     assert_eq!(s.site_title.as_deref(), Some("Harbour notebook"));
     assert_eq!(s.accept_mentions, Some(false));
-    assert_eq!(s.author_links.len(), 2);
+    assert_eq!(s.author_links.as_ref().map(Vec::len), Some(2));
     assert_eq!(
         s.author_bio.as_deref(),
         Some("Small notes from a harbour town.")
@@ -867,11 +867,11 @@ fn actions_name_the_primitive_and_fork_waits_for_a_pin(cx: &mut TestAppContext) 
             "AI reply",
             "Fork",
             "Link post · new fragment",
-            "Open on web",
-            "→ Notes",      // --- notes ---
-            "Hopper ›",     // --- hoppers ---
-            "+ Save",       // --- shelf sync --- (studio 0.68's "+ save")
-            "↓ Background", // --- background --- (the sample blyg serves it)
+            "Open Public Permalink",
+            "→ Notes",        // --- notes ---
+            "Add to Hopper…", // --- hoppers ---
+            "+ Save",         // --- shelf sync --- (studio 0.68's "+ save")
+            "↓ Background",   // --- background --- (the sample blyg serves it)
             "⇊ Blyg to Background"
         ]
     );
@@ -889,11 +889,15 @@ fn actions_name_the_primitive_and_fork_waits_for_a_pin(cx: &mut TestAppContext) 
             "AI reply",
             "Fork · needs a pinned version",
             "Link post · new fragment",
-            "Open on web",
+            "Open Public Permalink",
             "→ Notes",
-            "Hopper ›",
+            "Add to Hopper…",
             "+ Save",
             "⇊ Blyg to Background",
+            // The studio's entry menu (reading.tsx:674, 680, 717).
+            "Copy [[id]]",
+            "Copy URL",
+            "Add Author to Address Book…",
             "⤳ Add to trail"
         ]
     );
@@ -1053,4 +1057,70 @@ fn reply_quotes_the_whole_post_however_long(cx: &mut TestAppContext) {
         assert_eq!(stub.content_md, format!("![[{id}]]\n\n"));
         assert_eq!(cursor, text.len());
     }
+}
+
+/// B5 (user test 0.38.0): a link takes the schemes the studio follows
+/// (`isFollowableUrl`, `src/util.ts:102`, other repo: blygger-studio:
+/// `http:`, `https:` and `mailto:`, in any case), and no others. Red: a
+/// `mailto:` link was refused, so a blyg with one couldn't save its
+/// settings at all.
+#[test]
+fn links_take_the_schemes_the_studio_follows() {
+    use super::vm::parse_links;
+    let ok = parse_links(
+        "Mail | mailto:writer@blyg.example.com\nHome | https://blyg.example.com\nOld | http://blyg.example.com/x\nShout | HTTPS://blyg.example.com",
+    )
+    .expect("all four read");
+    assert_eq!(ok.len(), 4);
+    assert_eq!(ok[0].url, "mailto:writer@blyg.example.com");
+    for bad in [
+        "Run | javascript:alert(1)",
+        "Files | ftp://blyg.example.com",
+        "Data | data:text/html,hi",
+        "Bare | https://",
+        "Relative | /about",
+        "None | blyg.example.com",
+    ] {
+        assert!(parse_links(bad).is_err(), "{bad} is refused");
+    }
+}
+
+/// W3: the entry's ⋯ More has the studio's Copy [[id]], Copy URL and Add
+/// Author to Address Book… (`reading.tsx:674, 680, 717`), each doing what
+/// its Post menu item does.
+#[gpui_kit::test]
+fn more_copies_the_entrys_link_and_url_and_adds_its_author(cx: &mut TestAppContext) {
+    let (view, _fake, cx) = setup(cx);
+    cx.simulate_keystrokes(&crate::keymap::keys("cmd-r"));
+    open_row(&view, RUE_TRUST, cx);
+    let run = |label: &str, view: &Entity<MainView>, cx: &mut VisualTestContext| {
+        let cmd = view
+            .read_with(cx, |v, _| {
+                v.post_more_items()
+                    .into_iter()
+                    .find(|(l, _, _)| l == label)
+                    .and_then(|(_, c, _)| c)
+            })
+            .unwrap_or_else(|| panic!("⋯ More has no {label}"));
+        view.update_in(cx, |v, window, cx| v.run_menu_cmd(cmd, window, cx));
+        settle(cx);
+    };
+    run("Copy [[id]]", &view, cx);
+    let copied = cx.read_from_clipboard().and_then(|c| c.text());
+    assert!(
+        copied
+            .as_deref()
+            .is_some_and(|c| c.starts_with(&format!("[[{RUE_TRUST}"))),
+        "{copied:?}"
+    );
+    run("Copy URL", &view, cx);
+    let copied = cx.read_from_clipboard().and_then(|c| c.text());
+    assert!(
+        copied.as_deref().is_some_and(|c| c.starts_with("https://")),
+        "{copied:?}"
+    );
+    run("Add Author to Address Book…", &view, cx);
+    assert!(view.read_with(cx, |v, _| {
+        v.sheet.is::<crate::app::reading::contacts::ContactsSheet>()
+    }));
 }

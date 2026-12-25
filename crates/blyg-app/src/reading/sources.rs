@@ -17,7 +17,7 @@
 //! to the list. [ / ] step through the versions (←/→ did that before the
 //! panes). ⌥⌘S shows or hides the pane; its right edge drags to resize.
 
-use blyg_core::{Backend, SubId};
+use blyg_core::{Backend, SubId, SubscriptionKind};
 use gpui_kit::base::input::{Escape, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -138,7 +138,7 @@ pub enum MenuCmd {
     FollowSource(SubId),
     /// Check one subscription now.
     CheckNow(SubId),
-    /// Check all feeds now (⇧⌘R).
+    /// Resync all feeds (⇧⌘R).
     CheckAll,
     // --- read/unread ---
     /// Mark these posts read (`true`) or unread.
@@ -167,6 +167,12 @@ pub enum MenuCmd {
     PostAction(&'static str),
     /// "⋯ More": the open post onto the current trail (`t`).
     AddToTrail,
+    /// --- 0.38 user test --- "⋯ More": the studio's entry menu's Copy
+    /// [[id]], Copy URL and Add Author to Address Book… (`reading.tsx:674,
+    /// 680, 717`), as their Post menu items do on the post in front.
+    CopyIdLink,
+    CopyUrl,
+    AddAuthor,
     /// A stream post's "⋯ More": one of its actions (`stream_action`).
     StreamAction(super::vm::Key, &'static str),
     /// A stream post's "⋯ More": select it, then onto the trail (`t`).
@@ -174,6 +180,13 @@ pub enum MenuCmd {
     /// --- mark all read --- Mark All Read for this source (`None`: the
     /// one on screen), asked first with the count (`reading/marks.rs`).
     MarkAllRead(Option<Source>),
+}
+
+/// What a resync answered: one subscription's changed posts (when the
+/// blyg counts them), or how many feeds the blyg is polling.
+enum Checked {
+    One(Option<u32>),
+    All(u32),
 }
 
 /// --- mark all read --- a source menu's "Mark All Read" row.
@@ -520,6 +533,9 @@ impl MainView {
             }
             MenuCmd::PostAction(id) => self.reading_action(id, window, cx),
             MenuCmd::AddToTrail => self.add_to_trail(window, cx), // --- trails ---
+            MenuCmd::CopyIdLink => self.copy_id_link(cx),
+            MenuCmd::CopyUrl => self.copy_link(cx),
+            MenuCmd::AddAuthor => self.add_author_to_contacts(window, cx),
             MenuCmd::StreamAction(key, id) => self.stream_action(key, id, window, cx),
             MenuCmd::StreamTrail(key) => {
                 self.reading.sel = Some(key);
@@ -566,7 +582,7 @@ impl MainView {
                 ("New Folder…".into(), Some(MenuCmd::NewFolder), false),
                 ("New Hopper…".into(), Some(MenuCmd::NewHopper), false),
                 sep(),
-                ("Check All Feeds Now".into(), Some(MenuCmd::CheckAll), false),
+                ("Resync All Feeds".into(), Some(MenuCmd::CheckAll), false),
                 // --- mark all read --- the source on screen.
                 (
                     format!("Mark All Read in {}", self.mark_all_name(None)),
@@ -592,7 +608,7 @@ impl MainView {
                     .collect();
                 if super::hoppers::can_hopper(self, key) {
                     v.push(sep());
-                    v.push(("Hopper ›".into(), Some(MenuCmd::HopperMenu), false));
+                    v.push(("Add to Hopper…".into(), Some(MenuCmd::HopperMenu), false));
                 }
                 v
             }
@@ -672,11 +688,11 @@ impl MainView {
                         false,
                     ));
                 }
-                v.push((
-                    "Check Now".into(),
-                    Some(MenuCmd::CheckNow(sub.clone())),
-                    false,
-                ));
+                // A blyg's index resyncs; a feed has none (the studio offers
+                // resync on a blyg only, `reading.tsx:1645`).
+                if held.is_some_and(|s| s.kind == SubscriptionKind::Blyg) {
+                    v.push(("Resync".into(), Some(MenuCmd::CheckNow(sub.clone())), false));
+                }
                 v.push(mark_all_item(Source::Sub(sub.clone()))); // --- mark all read ---
                 // --- reader view --- where this subscription's posts open.
                 let site = self.reading.site.subs.get(sub).copied();
@@ -717,9 +733,10 @@ impl MainView {
 
     // ------------------------------------------------------------ names & checks
 
-    /// Check feeds now: one subscription (`Check Now`: a blyg's index is
-    /// reconciled at once, a feed is polled with the rest), or all of them
-    /// (⇧⌘R, `Check All Feeds Now`: the blyg polls every subscription in
+    /// Check feeds now: one blyg subscription (`Resync`, on a blyg's menu
+    /// only, as the studio offers it: its index is reconciled at once, and
+    /// the toast says how many posts changed), or all of them
+    /// (⇧⌘R, `Resync All Feeds`: the blyg polls every subscription in
     /// the background). A pull follows, and another a few seconds later for
     /// what the background poll brings.
     pub(crate) fn check_feeds(
@@ -736,16 +753,16 @@ impl MainView {
             .map(sources_vm::sub_name);
         self.show_toast(
             match &name {
-                Some(n) => format!("Checking {n}…"),
-                None => "Checking all feeds…".into(),
+                Some(n) => format!("Resyncing {n}…"),
+                None => "Resyncing all feeds…".into(),
             },
             None,
             cx,
         );
         let task = cx.background_spawn(async move {
             let r = match &one {
-                Some(id) => backend.check_subscription(id).map(|_| None),
-                None => backend.poll_subscriptions().map(Some),
+                Some(id) => backend.check_subscription(id).map(Checked::One),
+                None => backend.poll_subscriptions().map(Checked::All),
             };
             if r.is_ok() {
                 let _ = backend.sync_now();
@@ -756,17 +773,23 @@ impl MainView {
             let r = task.await;
             let again = r.is_ok();
             let _ = this.update_in(cx, |v, _, cx| match r {
-                Ok(Some(n)) => v.show_toast(
-                    format!("Checking {n} feed{}", if n == 1 { "" } else { "s" }),
+                Ok(Checked::All(n)) => v.show_toast(
+                    format!("Resyncing {n} feed{}", if n == 1 { "" } else { "s" }),
                     Some("New posts arrive as the blyg finds them".into()),
                     cx,
                 ),
-                Ok(None) => v.show_toast(
-                    format!("Checked {}", name.as_deref().unwrap_or("it")),
+                // The studio's `resynced · N changed`, where the blyg counts.
+                Ok(Checked::One(changed)) => v.show_toast(
+                    match changed {
+                        Some(n) => {
+                            format!("Resynced {} · {n} changed", name.as_deref().unwrap_or("it"))
+                        }
+                        None => format!("Resynced {}", name.as_deref().unwrap_or("it")),
+                    },
                     None,
                     cx,
                 ),
-                Err(e) => v.show_toast(format!("Couldn't check the feeds: {e}"), None, cx),
+                Err(e) => v.show_toast(format!("Couldn't resync the feeds: {e}"), None, cx),
             });
             if again {
                 let backend = this.update(cx, |v, _| v.backend.clone()).ok();

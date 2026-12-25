@@ -76,7 +76,7 @@ it dimmed with that reason. In Reading, a post's right-click menu has Share…
 for its page.
 
 Windows has no share sheet in Burrow yet, so it has no Share…: **Post › Copy
-Link** copies the address to paste where you like.
+URL** copies the address to paste where you like.
 
 ## Print…
 

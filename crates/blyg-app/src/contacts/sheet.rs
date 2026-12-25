@@ -1,5 +1,7 @@
 //! --- contacts --- The Contacts sheet: the book (search, rows with Edit,
-//! Check page and Remove, "+ Add contact"), or the add / edit form.
+//! Check page and Remove, "+ Add contact"), or the add / edit form. Every
+//! button of the book is a Tab stop (`tab_stop`), so ⇥ reaches them all
+//! inside the sheet's trap (`tab_order.rs`).
 
 use crate::a11y::GrowHit as _;
 use crate::a11y::Scrolls as _;
@@ -19,6 +21,28 @@ pub(crate) const ABOUT: &str = "Type @handle while writing. When you publish, it
 to the person, and the handle stays here, private to you. A mention notifies nobody, and \
 past versions keep the link they were published with.";
 
+/// --- tab order --- `d` (an `a11y::button`) as a Tab stop on `stop`:
+/// its ring is a border in `ring` while the keyboard has it, and ⏎ or
+/// space presses it, as a click does (`sheet::stops`, the one mechanism
+/// the sheets' stops share).
+fn tab_stop(
+    d: Stateful<Div>,
+    stop: &FocusHandle,
+    ring: Hsla,
+    press: impl Fn(&mut MainView, &mut Window, &mut Context<MainView>) + 'static,
+    cx: &mut Context<MainView>,
+) -> Stateful<Div> {
+    use crate::app::sheet::stops;
+    stops::stop(
+        stops::edge(d),
+        stop,
+        ring,
+        stops::Keys::SpaceAndEnter,
+        cx,
+        press,
+    )
+}
+
 impl MainView {
     pub(crate) fn render_contacts_sheet(
         &self,
@@ -26,6 +50,7 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> (f32, AnyElement) {
         let p = self.palette.on_page();
+        let ring = crate::a11y::ring_colour(&p);
         let heading = s.heading();
         let mut body =
             // The group holds the keyboard for the form's keys; the search
@@ -90,6 +115,15 @@ impl MainView {
                     )))
                     .child(
                         crate::a11y::button("contact.add", "Add contact")
+                            .map(|d| {
+                                tab_stop(
+                                    d,
+                                    &s.add_stop,
+                                    ring,
+                                    |this, window, cx| this.new_contact(window, cx),
+                                    cx,
+                                )
+                            })
                             .child(self.chip("contact-add", "+ Add contact"))
                             .debug_selector(|| "contact-add".into())
                             .on_click(
@@ -116,9 +150,9 @@ impl MainView {
                         .text_color(p.muted)
                         .child(if s.book.is_empty() {
                             if s.served.is_none() {
-                                "Loading your contacts…"
+                                "Loading your address book…"
                             } else {
-                                "No contacts yet. + Add contact, or Post › Add Author to Contacts… \
+                                "No contacts yet. + Add contact, or Post › Add Author to Address Book… \
                              on a post you're reading."
                             }
                         } else {
@@ -133,6 +167,13 @@ impl MainView {
                 let checking = s.checking.as_deref() == Some(c.id.as_str());
                 let checked = c.checked_ids().len();
                 let open = c.origin.clone();
+                let [edit_stop, check_stop, remove_stop] = s
+                    .row_stops
+                    .borrow_mut()
+                    .entry(c.id.clone())
+                    .or_insert_with(|| std::array::from_fn(|_| cx.focus_handle().tab_stop(true)))
+                    .clone();
+                let (edit_key, check_key, remove_key) = (c.id.clone(), c.id.clone(), c.id.clone());
                 crate::a11y::row(
                     SharedString::from(format!("contact.row-{}", c.id)),
                     format!("@{} {}", c.handle, c.display_name()),
@@ -199,6 +240,7 @@ impl MainView {
                         SharedString::from(format!("contact.edit-{i}")),
                         format!("Edit @{}", c.handle),
                     )
+                    .map(|d| tab_stop(d, &edit_stop, ring, move |this, window, cx| this.edit_contact(edit_key.clone(), window, cx), cx))
                     .child(self.chip(format!("contact-edit-{i}"), "Edit"))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.edit_contact(edit.clone(), window, cx)
@@ -209,6 +251,7 @@ impl MainView {
                         SharedString::from(format!("contact.check-{i}")),
                         format!("Check @{}'s page", c.handle),
                     )
+                    .map(|d| tab_stop(d, &check_stop, ring, move |this, _, cx| this.check_contact(check_key.clone(), cx), cx))
                     .child(self.chip(
                         format!("contact-check-{i}"),
                         if checking {
@@ -240,6 +283,7 @@ impl MainView {
                             format!("Remove @{}", c.handle)
                         },
                     )
+                    .map(|d| tab_stop(d, &remove_stop, ring, move |this, _, cx| this.remove_contact(remove_key.clone(), cx), cx))
                     .child(
                         self.chip(
                             format!("contact-remove-{i}"),

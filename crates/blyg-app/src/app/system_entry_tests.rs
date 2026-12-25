@@ -325,12 +325,12 @@ fn print_and_share_have_their_menu_items_and_keys() {
         Some((String::new(), Some("Post › Share…")))
     );
     // Windows has no share sheet yet (04:T4w): there Share… would only copy
-    // the link, which Copy Link beside it already does.
+    // the link, which Copy URL beside it already does.
     assert_eq!(row(Platform::Windows, "Share"), None);
     for p in [Platform::Mac, Platform::Windows] {
         let listed = crate::menu_bar::list(p);
         assert!(listed.contains("Print…"), "{p:?}: {listed}");
-        assert!(listed.contains("Copy Link"), "{p:?}: {listed}");
+        assert!(listed.contains("Copy URL"), "{p:?}: {listed}");
         assert_eq!(
             listed.contains("Share…"),
             p == Platform::Mac,
@@ -430,7 +430,7 @@ fn a_refused_permission_turns_notifications_back_off(cx: &mut TestAppContext) {
     assert!(kept(cx));
 }
 
-/// Copy Link in Reading copies the open post's page made absolute, as
+/// Copy URL in Reading copies the open post's page made absolute, as
 /// Share… shares it (the page is origin-relative, so it copied nothing).
 #[gpui_kit::test]
 fn copy_link_copies_a_reading_posts_page(cx: &mut TestAppContext) {
@@ -453,5 +453,5 @@ fn copy_link_copies_a_reading_posts_page(cx: &mut TestAppContext) {
         .and_then(|c| c.text())
         .expect("a link was copied");
     assert!(copied.starts_with("http"), "{copied}");
-    assert_eq!(toast(&view, cx).map(|t| t.0), Some("Link copied".into()));
+    assert_eq!(toast(&view, cx).map(|t| t.0), Some("URL copied".into()));
 }

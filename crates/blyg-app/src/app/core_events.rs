@@ -30,6 +30,8 @@ impl MainView {
                 if crate::dev_flags::get().timing {
                     println!("initial-sync items={n} ok={}", result.is_ok());
                 }
+                // --- parity WP11 --- a synced blyg may be due its setup walk.
+                let synced = result.is_ok() && !v.backend.server_outdated();
                 match (result, connected_to) {
                     // Connected to a blyg below the studio floor: say that,
                     // not "connected" (the status bar keeps saying it).
@@ -61,6 +63,9 @@ impl MainView {
                     (Err(e), _) => {
                         v.show_toast(format!("Couldn't load from the blyg: {e}"), None, cx)
                     }
+                }
+                if synced {
+                    v.offer_blyg_setup(window, cx); // --- parity WP11 ---
                 }
             });
         })
@@ -100,6 +105,7 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.note_sync_event(&ev, cx); // --- parity WP12 --- error log
         if ev.coarse().is_some() {
             self.lineage_strip.stale(); // --- lineage ---
             self.nearby_store_changed(&ev, cx); // --- nearby ---

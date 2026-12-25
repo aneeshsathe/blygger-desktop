@@ -1,6 +1,6 @@
 // --- web-writing --- The writing and blyg side of Studio, for both
 // layouts: images (file picker, paste, drop; the photo picker on a phone)
-// with alt text; your post's versions (history, view, word diff, restore,
+// with alt text, and video clips (src/web_clips.rs); your post's versions (history, view, word diff, restore,
 // pin), withdraw, forking a pinned version; TK generation on the blyg; the
 // publish sheet's drafted note and change kind; the blyg's settings; and
 // the `@` list with your contacts.
@@ -11,7 +11,7 @@
 // type, except the `@` list once you type an `@`.
 
 import { Pager, format_edit } from './pkg/blyg_web.js';
-import { $, $$, S, now, esc, persist, touched, toast, outcome, insertText, nonce, isPhone, MD } from './core.js';
+import { $, $$, S, now, esc, persist, touched, toast, outcome, insertText, nonce, isPhone, MD, trapTab } from './core.js';
 import { call, SITE } from './live.js';
 
 const W = {};
@@ -72,21 +72,31 @@ async function command(id, req, ok) {
 // ---------------------------------------------------------------- the sheet
 // One sheet for everything here: a bottom sheet on a phone, a panel over
 // the window on a desk.
-let back = null, savedSel = null, onClose = null;
+let back = null, savedSel = null, onClose = null, onAsk = null;
 function sheetEls() {
   let s = $('#w-sheet');
   if (!s) {
     document.body.insertAdjacentHTML('beforeend', `<div class="w-scrim" id="w-scrim" hidden></div>
       <div class="w-sheet" id="w-sheet" role="dialog" aria-modal="true" hidden></div>`);
     s = $('#w-sheet');
-    $('#w-scrim').addEventListener('click', () => closeSheet());
+    $('#w-scrim').addEventListener('click', () => tryClose());
     s.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeSheet(); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); tryClose(); }
+      else trapTab(e, s); // a modal keeps Tab inside (core.js `trapTab`)
     });
   }
   return s;
 }
-function openSheet(html, { label = '', close } = {}) {
+/** A scrim tap or Esc: the sheet's `ask` (a sheet with unsaved edits)
+    may hold it open and ask first; else it closes. */
+function tryClose() {
+  if (onAsk && onAsk()) return;
+  closeSheet();
+}
+/** `focus`: a selector for what takes the focus (else `[autofocus]`, else
+    the first field or button); `ask`: true when closing would lose
+    something, so a scrim tap or Esc asks first. */
+function openSheet(html, { label = '', close, focus, ask } = {}) {
   const s = sheetEls();
   if (s.hidden) {
     back = document.activeElement;
@@ -94,11 +104,12 @@ function openSheet(html, { label = '', close } = {}) {
     savedSel = back === ta ? [ta.selectionStart, ta.selectionEnd] : null;
   }
   onClose = close || null;
+  onAsk = ask || null;
   s.innerHTML = `<div class="w-grab"></div>${html}`;
   s.setAttribute('aria-label', label);
   s.hidden = false; $('#w-scrim').hidden = false;
   document.documentElement.classList.add('w-open');
-  const f = s.querySelector('[autofocus]') || s.querySelector('input, textarea, button');
+  const f = (focus && s.querySelector(focus)) || s.querySelector('[autofocus]') || s.querySelector('input, textarea, button');
   setTimeout(() => f?.focus({ preventScroll: true }), 60);
   return s;
 }
@@ -108,6 +119,7 @@ export function closeSheet({ refocus = true } = {}) {
   s.hidden = true; $('#w-scrim').hidden = true;
   s.innerHTML = '';
   document.documentElement.classList.remove('w-open');
+  onAsk = null;
   const c = onClose; onClose = null; c?.();
   if (!refocus) return;
   const ta = editor();
@@ -123,7 +135,7 @@ export function openPostMenu() {
   const m = J(S.B.w_post_menu());
   if (!m.items.length) { toast('Open a post first'); return; }
   const s = openSheet(`<h4>This post</h4><div class="w-list">${m.items.map((i) =>
-    `<button type="button" class="w-opt" data-act="${esc(i.act)}" ${i.on ? '' : 'disabled'}>${esc(i.label)}<small>${esc(i.sub)}</small></button>`).join('')}</div>`, { label: 'This post' });
+    `<button type="button" class="w-opt" data-act="${esc(i.act)}" ${i.on ? '' : 'disabled'}>${i.icon ? `<span class="w-ico" aria-hidden="true">${esc(i.icon)}</span>` : ''}${esc(i.label)}<small>${esc(i.sub)}</small></button>`).join('')}</div>`, { label: 'This post' });
   s.onclick = (e) => {
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const act = b.dataset.act;
@@ -149,16 +161,17 @@ W.barTool = (name) => {
 // ---------------------------------------------------------------- images
 let fileInput = null;
 export function pickImage() {
-  if (!currentId() && !editor().value) { toast('Write something first, then add an image'); return; }
+  if (!currentId() && !editor().value) { toast('Write something first, then attach an image or video'); return; }
   const plan = J(S.B.w_image_plan('image/png', 1));
   if (plan.plan === 'refuse') {
     if (!live()) { insertText(editor(), '![description](https://)', 2, 13); toast(esc(plan.why), 4200); return; }
     toast(esc(plan.why), 4200); return;
   }
   if (!fileInput) {
-    fileInput = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', hidden: true });
+    // --- video clips --- the studio's "attach image or video".
+    fileInput = Object.assign(document.createElement('input'), { type: 'file', accept: S.B.w_upload_accept(), hidden: true });
     document.body.append(fileInput);
-    fileInput.addEventListener('change', () => { const f = fileInput.files?.[0]; fileInput.value = ''; if (f) askAlt(f); });
+    fileInput.addEventListener('change', () => { const f = fileInput.files?.[0]; fileInput.value = ''; if (f) attach(f); });
   }
   const ta = editor();
   savedSel = [ta.selectionStart, ta.selectionEnd];
@@ -166,16 +179,101 @@ export function pickImage() {
   fileInput.click();
 }
 
-/** Paste or drop an image into the editor. */
-function imageFrom(dt) {
-  return [...(dt?.files || [])].find((f) => f.type.startsWith('image/'));
+/** --- video clips --- An image or a clip pasted into the editor. A paste
+    answers only for those, as the studio's does: any other file on the
+    clipboard is left to the textarea. A drop takes its first file, which
+    goes up or is named with the reason it can't. */
+function mediaFrom(dt) {
+  return [...(dt?.files || [])].find((f) => /^(image|video)\//.test(f.type) || (!f.type && /\.mov$/i.test(f.name)));
+}
+
+/** A picked, pasted or dropped file: an image asks for its alt text; anything
+    else is checked as a clip. */
+function attach(file) {
+  if ((file.type || '').startsWith('image/')) askAlt(file);
+  else attachClip(file);
+}
+
+/** Where the caret is in the editor, or its end when it isn't there. */
+function caretSel() {
+  const ta = editor();
+  return document.activeElement === ta || back === ta ? [ta.selectionStart, ta.selectionEnd] : [ta.value.length, ta.value.length];
+}
+
+/** An upload's placeholder, on its own paragraph at `sel`, as typing would.
+    The open post's id, or null. */
+function placeUpload(sel, placeholder) {
+  const ta = editor();
+  ta.focus({ preventScroll: true });
+  ta.setSelectionRange(sel[0], sel[1]);
+  const v = ta.value, at = sel[0];
+  const pre = at === 0 ? '' : v.slice(0, at).endsWith('\n\n') ? '' : v.slice(0, at).endsWith('\n') ? '\n' : '\n\n';
+  const post = v.slice(sel[1]).startsWith('\n\n') ? '' : v.slice(sel[1]).startsWith('\n') ? '\n' : '\n\n';
+  insertText(ta, pre + placeholder + post);
+  return currentId();
+}
+
+/** `w_upload_answer`'s reading `a` of an upload for placeholder `n` of post
+    `id`: the Markdown in its place, true; or its place emptied (and the
+    upload removed when its place was gone), false. */
+function landed(id, n, a, what) {
+  if (a.error) {
+    finish(id, n, '');
+    toast(`Upload failed: ${esc(a.error.text)}`, 4800);
+    return false;
+  }
+  if (!finish(id, n, a.md)) {
+    // The placeholder went before the upload landed: nothing refers to it.
+    const d = J(S.B.w_media_delete(a.id));
+    call(d.req.method, d.req.path, d.req.body);
+    toast(`The ${what}’s place was gone, so it was removed again`);
+    return false;
+  }
+  return true;
+}
+
+/** --- video clips --- A clip, checked first (`w_clip_plan`: its type by its
+    bytes, clips on, the blyg's size limit), then sent as it is with a poster
+    picked as the studio picks one (www/clip-poster.js), when it fits. */
+async function attachClip(file) {
+  const sel = caretSel();
+  let head = new Uint8Array(0);
+  try { head = new Uint8Array(await file.slice(0, 64).arrayBuffer()); } catch { /* unreadable: the sniff refuses it */ }
+  let plan = J(S.B.w_clip_plan(file.type || '', file.name || '', file.size, head));
+  if (plan.plan === 'whole') {
+    // QuickTime (an iPhone's .mov): its codec is in its boxes, often at
+    // the end, so it's read whole; H.264 goes up as .mp4.
+    let all = new Uint8Array(0);
+    try { all = new Uint8Array(await file.arrayBuffer()); } catch { /* unreadable: refused */ }
+    plan = J(S.B.w_clip_quicktime(file.name || '', all));
+  }
+  if (plan.plan === 'refuse') { toast(esc(plan.why), 6000); return; }
+  const begin = J(S.B.w_upload_begin());
+  const id = placeUpload(sel, begin.placeholder);
+  if (!id) { toast('Couldn’t place the clip'); return; }
+  toast('Uploading the clip…', 8000);
+  let poster = null;
+  try {
+    const m = await import('./clip-poster.js');
+    const still = await m.pickPoster(file);
+    if (still && S.B.w_clip_poster_ok(file.size, new Uint8Array(await still.arrayBuffer()))) poster = still;
+  } catch { /* no poster: it plays from its first frame */ }
+  await flushed();
+  const fd = new FormData();
+  fd.append('file', new File([file], `clip.${plan.ext}`, { type: plan.mime }));
+  if (poster) fd.append('poster', poster, 'poster.jpg');
+  fd.append('inline', 'true');
+  const r = await call('POST', '/api/media', fd);
+  if (!landed(id, begin.n, J(S.B.w_upload_answer(r.status, r.body, '', '')), 'clip')) return;
+  const mb = (file.size / 1024 / 1024).toFixed(1).replace(/\.0$/, '');
+  toast(`Clip added (${mb} MB${poster ? ', with a poster' : ''})`);
 }
 
 function askAlt(file) {
   const plan = J(S.B.w_image_plan(file.type || 'application/octet-stream', file.size));
   if (plan.plan === 'refuse') { toast(esc(plan.why), 4200); return; }
   const ta = editor();
-  const sel = document.activeElement === ta || back === ta ? [ta.selectionStart, ta.selectionEnd] : [ta.value.length, ta.value.length];
+  const sel = caretSel();
   const url = URL.createObjectURL(file);
   const s = openSheet(`<h4>Add an image</h4>
     <div class="w-img"><img src="${url}" alt=""><small>${esc(file.name || 'pasted image')} · ${Math.round(file.size / 1024)} KB${plan.plan === 'reencode' ? ' · resized to fit the blyg’s 5 MB' : ''}</small></div>
@@ -190,16 +288,8 @@ function askAlt(file) {
 }
 
 async function upload(file, alt, reencode, sel) {
-  const ta = editor();
   const begin = J(S.B.w_upload_begin());
-  // The placeholder on its own paragraph at the caret, as typing would.
-  ta.focus({ preventScroll: true });
-  ta.setSelectionRange(sel[0], sel[1]);
-  const v = ta.value, at = sel[0];
-  const pre = at === 0 ? '' : v.slice(0, at).endsWith('\n\n') ? '' : v.slice(0, at).endsWith('\n') ? '\n' : '\n\n';
-  const post = v.slice(sel[1]).startsWith('\n\n') ? '' : v.slice(sel[1]).startsWith('\n') ? '\n' : '\n\n';
-  insertText(ta, pre + begin.placeholder + post);
-  const id = currentId();
+  const id = placeUpload(sel, begin.placeholder);
   if (!id) { toast('Couldn’t place the image'); return; }
   toast('Uploading the image…', 8000);
   let blob = file, thumb = '';
@@ -220,19 +310,7 @@ async function upload(file, alt, reencode, sel) {
   if (alt) fd.append('alt', alt);
   fd.append('inline', 'true');
   const r = await call('POST', '/api/media', fd);
-  const a = J(S.B.w_upload_answer(r.status, r.body, alt, thumb));
-  if (a.error) {
-    finish(id, begin.n, '');
-    toast(`Upload failed: ${esc(a.error.text)}`, 4800);
-    return;
-  }
-  if (!finish(id, begin.n, a.md)) {
-    // The placeholder went before the upload landed: nothing refers to it.
-    const d = J(S.B.w_media_delete(a.id));
-    call(d.req.method, d.req.path, d.req.body);
-    toast('The image’s place was gone, so it was removed again');
-    return;
-  }
+  if (!landed(id, begin.n, J(S.B.w_upload_answer(r.status, r.body, alt, thumb)), 'image')) return;
   toast(`Image added (${Math.round(blob.size / 1024)} KB)`);
 }
 
@@ -357,7 +435,7 @@ async function showVersion(id, v, how, h) {
     ${how === 'diff'
       ? `<div class="w-diff">${S.B.w_version_diff(id, v)}</div><p class="w-muted"><del>struck</del> is in v${v} and not now; <ins>marked</ins> is new since.</p>`
       : '<iframe class="w-frame" title="The version as published" sandbox="allow-scripts allow-popups"></iframe>'}
-    <div class="w-row"><button type="button" data-x="back">‹ Versions</button><span class="w-flex"></span>${restore ? `<button type="button" data-x="restore">${esc(restore.label)}</button>` : ''}</div>`, { label: `Version ${v}` });
+    <div class="w-row"><button type="button" data-x="back"><span aria-hidden="true">‹</span> Versions</button><span class="w-flex"></span>${restore ? `<button type="button" data-x="restore">${esc(restore.label)}</button>` : ''}</div>`, { label: `Version ${v}` });
   if (how !== 'diff') $('.w-frame', s).srcdoc = S.B.w_version_page(id, v, nonce(), S.theme?.dark ?? false);
   s.onclick = (e) => {
     const m = e.target.closest('[data-how]');
@@ -390,7 +468,7 @@ function askPin(id, v, h) {
     <p>A pin is a promise: v${v} stays public at its own address forever, even if you edit or withdraw the post later. Others can quote it and fork it. You can't unpin.</p>
     <label class="w-lbl" for="w-pinw">Type <b>pin</b> to confirm</label>
     <input id="w-pinw" class="w-in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pin" autofocus>
-    <p class="w-err" id="w-pinerr" hidden></p>
+    <p class="w-err" id="w-pinerr" role="alert" hidden></p>
     <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no">Cancel</button><button type="button" class="pri" data-x="yes">Pin v${v}</button></div>`, { label: 'Pin' });
   const go = async () => {
     await flushed();
@@ -433,7 +511,7 @@ function showCopies(b, v, error) {
     <div class="w-list">${entries.length ? entries.map((e, i) => `<div class="w-row w-copy"><b>${esc(e.host)}</b><span class="w-flex w-muted" title="${esc(e.url)}">${esc(e.url)}</span><small>v${esc(String(e.version))}</small><button type="button" data-rm="${i}">Remove</button></div>`).join('') : '<p class="w-muted">None listed yet.</p>'}</div>
     <label class="w-lbl" for="w-curl">Add a copy: its https: address, and the version it was made from (blank: v${esc(String(b.current))})</label>
     <div class="w-row"><input id="w-curl" class="w-in w-flex" autocomplete="off" inputmode="url" placeholder="https://…"><input id="w-cver" class="w-in" style="width:4.5rem" autocomplete="off" placeholder="v${esc(String(b.current))}"></div>
-    ${error ? `<p class="w-err">${esc(error)}</p>` : ''}
+    ${error ? `<p class="w-err" role="alert">${esc(error)}</p>` : ''}
     <div class="w-row"><span class="w-flex"></span><button type="button" data-x="close">Close</button><button type="button" data-x="add" ${served ? '' : 'disabled'}>Add</button></div>`, { label: 'Copies elsewhere' });
   const put = async (remove, url, ver) => {
     const r = J(S.B.w_copies_put(b.path, JSON.stringify(entries), remove, url, ver, b.current, v.revision));
@@ -488,7 +566,7 @@ function askDelete() {
   if (o.action === 'ask_withdraw') { askWithdraw(); return; }
   if (o.action !== 'confirm') { outcome(o); return; }
   const s = openSheet(`<h4>${esc(o.title)}</h4><p>${esc(o.body)}</p>
-    <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no" autofocus>Keep it</button><button type="button" class="danger" data-x="yes">Delete</button></div>`, { label: 'Delete' });
+    <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no" autofocus>Keep it</button><button type="button" class="danger" data-x="yes">${esc(o.ok)}</button></div>`, { label: o.ok });
   s.onclick = (e) => {
     const x = e.target.closest('[data-x]'); if (!x) return;
     closeSheet({ refocus: false });
@@ -504,7 +582,7 @@ export function askDiscard() {
   const o = J(S.B.discard_check());
   if (o.action !== 'confirm') { outcome(o); return; }
   const s = openSheet(`<h4>${esc(o.title)}</h4><p>${esc(o.body)}</p>
-    <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no" autofocus>Keep the edits</button><button type="button" class="danger" data-x="yes">Discard</button></div>`, { label: 'Discard changes' });
+    <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no" autofocus>Keep the edits</button><button type="button" class="danger" data-x="yes">${esc(o.ok)}</button></div>`, { label: o.ok });
   s.onclick = async (e) => {
     const x = e.target.closest('[data-x]'); if (!x) return;
     closeSheet({ refocus: false });
@@ -532,7 +610,7 @@ async function forkFlow(key, own, only) {
   const versions = only ? o.versions.filter((x) => x.version === only) : o.versions;
   const s = openSheet(`<h4>Fork a pinned version</h4>
     <p class="w-muted">A fork is a new draft of yours that starts as that pin's text, recorded as forked from it. It isn't a quote or a reply: it says where your text came from.</p>
-    <div class="w-list">${versions.map((x) => `<button type="button" class="w-opt" data-v="${x.version}">📌 v${x.version} · ${esc(x.when)}<small>${esc(x.note)}</small></button>`).join('')}</div>
+    <div class="w-list">${versions.map((x) => `<button type="button" class="w-opt" data-v="${x.version}"><span aria-hidden="true">📌</span> v${x.version} · ${esc(x.when)}<small>${esc(x.note)}</small></button>`).join('')}</div>
     <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no">Cancel</button></div>`, { label: 'Fork' });
   s.onclick = async (e) => {
     if (e.target.closest('[data-x]')) { closeSheet(); return; }
@@ -553,7 +631,7 @@ export function openTk() {
   const t = J(S.B.w_tk_view());
   const s = openSheet(`<h4>✦ TK: text the blyg writes</h4>
     <p class="w-muted">Write <code>[TK]what to write here[/TK]</code> where you want generated text; the blyg's model fills it, and it's disclosed as generated when you publish.${t.live ? '' : ' The demo has no model: try it on your blyg.'}</p>
-    ${t.errors.length ? `<p class="w-err">${t.errors.map(esc).join('<br>')}</p>` : ''}
+    ${t.errors.length ? `<p class="w-err" role="alert">${t.errors.map(esc).join('<br>')}</p>` : ''}
     <div class="w-list">${t.scopes.length ? t.scopes.map((x) => `<div class="w-tk"><span>${esc(x.instruction)}${x.sources ? `<small>draws on ${x.sources} post${x.sources === 1 ? '' : 's'}</small>` : ''}</span>
       ${x.imported ? '<small>generated elsewhere</small>' : `<button type="button" data-gen="${x.index}" class="${x.done ? '' : 'pri'}">${x.done ? 'Regenerate' : 'Generate'}</button>`}</div>`).join('')
     : '<p class="w-muted">No TK scopes in this post yet.</p>'}</div>
@@ -712,7 +790,8 @@ W.publishRequest = (o) => S.B.w_publish_request(o.id, o.note ?? '', !!o.ex.gener
 W.publishWarning = (r) => { const w = S.B.constructor.w_publish_warning(r.status, r.body); if (w) setTimeout(() => toast(esc(w), 6000), 5400); };
 
 // ---------------------------------------------------------------- settings
-/** `section`: `housekeeping` opens at Housekeeping; `then`: called when
+/** `section`: `housekeeping` opens at Housekeeping, `dictionary` at the
+    dictionary (--- web reading ---); `then`: called when
     the sheet closes, saved or not (Stale Refs' Change comes back to Stale
     Refs: the 0.34.0 web pass, I5). */
 export async function openSettings({ section, then } = {}) {
@@ -722,68 +801,160 @@ export async function openSettings({ section, then } = {}) {
     if (r.status === 200) S.B.w_set_settings(r.body);
     else { then?.(); toast(esc(J(S.B.constructor.api_error(r.status, r.body))?.text || 'Couldn’t read the settings'), 4200); return; }
   }
+  // --- web settings --- what the sheet's cards need besides the settings
+  // (src/web_settings.rs): the capabilities (the studio's extensions, the
+  // dictionary's operations) and its AI models, read once.
+  if (live() && !S.B.is_offline()) {
+    const reads = [];
+    if (!S.B.wr_ops_known()) reads.push(call('GET', '/api/capabilities').then((r) => { if (r.status === 200) S.B.wr_loaded('capabilities', r.body); }));
+    if (!S.B.w_ai_models_known()) reads.push(call('GET', '/api/ai/models').then((r) => S.B.w_ai_models_set(r.status, r.body)));
+    await Promise.all(reads).catch(() => {});
+  }
   const sheet = J(S.B.w_settings_form());
-  const f = sheet.form;
+  const f = sheet.form, ch = sheet.choices;
+  const has = (k) => f[k] !== null && f[k] !== undefined;
   // --- web 0.78 --- a switch the blyg reports (null: it doesn't; no row).
-  const opt = (k) => f[k] === null || f[k] === undefined ? '' : `<label class="w-check"><input type="checkbox" id="ws-${k}" ${f[k] ? 'checked' : ''}> ${esc(sheet.labels[k][0])}${sheet.labels[k][1] ? `<small>${esc(sheet.labels[k][1])}</small>` : ''}</label>`;
-  const avatar = f.avatarMediaId === null || f.avatarMediaId === undefined ? '' : `<div class="w-avatar" id="ws-avatar">
+  const opt = (k) => !has(k) ? '' : `<label class="w-check"><input type="checkbox" id="ws-${k}" ${f[k] ? 'checked' : ''}> ${esc(sheet.labels[k][0])}${sheet.labels[k][1] ? `<small>${esc(sheet.labels[k][1])}</small>` : ''}</label>`;
+  /** A switch with the studio's words. */
+  const box = (k, label, hint = '') => !has(k) ? '' : `<label class="w-check"><input type="checkbox" id="ws-${k}" ${f[k] ? 'checked' : ''}> <span>${esc(label)}${hint ? `<small>${esc(hint)}</small>` : ''}</span></label>`;
+  /** A choice of one, from Burrow's list: [id, label, hint?]. */
+  const radios = (k, legend, list = ch[k]) => !has(k) ? '' : `<fieldset class="w-radios" role="radiogroup"><legend class="w-lbl">${esc(legend)}</legend>${list.map(([v, l, h]) => `<label class="w-check"><input type="radio" name="ws-${k}" value="${esc(v)}" ${f[k] === v ? 'checked' : ''}> <span>${esc(l)}${h ? ` <small>${esc(h)}</small>` : ''}</span></label>`).join('')}</fieldset>`;
+  const select = (k, label, list, hint = '') => !has(k) ? '' : `<label class="w-lbl" for="ws-${k}">${esc(label)}${hint ? `<small>${esc(hint)}</small>` : ''}</label>
+    <select id="ws-${k}" class="w-in">${list.map(([v, l]) => `<option value="${esc(v)}" ${f[k] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  const text = (k, label, hint = '', type = 'text') => !has(k) ? '' : `<label class="w-lbl" for="ws-${k}">${label}${hint ? `<small>${hint}</small>` : ''}</label>
+    <input id="ws-${k}" class="w-in" type="${type}" value="${esc(f[k])}" autocomplete="off" ${k === 'timezone' ? 'list="ws-tzs"' : ''}>`;
+  const area = (k, label, hint = '', placeholder = '') => !has(k) ? '' : `<label class="w-lbl" for="ws-${k}">${esc(label)}${hint ? `<small>${esc(hint)}</small>` : ''}</label><textarea id="ws-${k}" class="w-ta short" placeholder="${esc(placeholder)}">${esc(f[k])}</textarea>`;
+  const number = (k, label, min, max, hint) => !has(k) ? '' : `<label class="w-lbl" for="ws-${k}">${esc(label)}<small>${esc(hint)}</small></label>
+    <input id="ws-${k}" class="w-in" type="number" inputmode="numeric" min="${min}" max="${max}" step="1" value="${esc(f[k])}">`;
+  const model = (k) => select(k, 'Model', ch.models[k], ch.modelsKnown ? '' : 'the blyg lists no models: the one it has is kept');
+  const avatar = !has('avatarMediaId') ? '' : `<div class="w-avatar" id="ws-avatar">
       <span class="w-lbl">Avatar<small>PNG, JPEG, GIF, WebP or SVG. It's public: it's on your pages and in blyg.json.</small></span>
       <div class="w-row"><span id="ws-avatarNow" class="w-muted">${f.avatarMediaId ? 'An avatar is set' : 'None'}</span><span class="w-flex"></span>
-      ${live() ? '<button type="button" data-x="avatar">Upload…</button>' : ''}<button type="button" data-x="noavatar" ${f.avatarMediaId ? '' : 'hidden'}>Remove</button></div>
+      ${live() ? '<button type="button" data-x="avatar">Upload avatar</button>' : ''}<button type="button" data-x="noavatar" ${f.avatarMediaId ? '' : 'hidden'}>Clear avatar</button></div>
     </div>`;
   let avatarId = f.avatarMediaId;
+  // The main menu's threads, in order (moved and removed here, saved with the rest).
+  let menuThreads = has('linksThreads') ? [...f.linksThreads] : null;
+  const threadTitle = (id) => ch.threads.find(([t]) => t === id)?.[1] || 'A thread that is no longer published';
   const hk = sheet.housekeeping; // --- web 0.80 --- null where quote refresh isn't served
   const tz = (() => { try { return Intl.supportedValuesOf('timeZone'); } catch { return []; } })();
-  const text = (k, label, hint = '', type = 'text') => `<label class="w-lbl" for="ws-${k}">${label}${hint ? `<small>${hint}</small>` : ''}</label>
-    <input id="ws-${k}" class="w-in" type="${type}" value="${esc(f[k])}" autocomplete="off" ${k === 'timezone' ? 'list="ws-tzs"' : ''}>`;
-  const s = openSheet(`<h4>⚙ Your blyg</h4>
-    <p class="w-muted">${live() ? 'What your blyg shows about itself. Saved to the blyg when you press Save.' : 'The demo’s pretend blyg: kept in this page only.'}</p>
-    <form class="w-form" id="ws-form">
-    ${text('siteTitle', 'Site title')}
-    ${text('authorName', 'Author name')}
-    <label class="w-lbl" for="ws-authorBio">Bio</label><textarea id="ws-authorBio" class="w-ta short">${esc(f.authorBio)}</textarea>
-    ${avatar}
-    ${opt('socialAvatar')}
-    <label class="w-lbl" for="ws-links">Links<small>one per line: Label | https://…</small></label><textarea id="ws-links" class="w-ta short" spellcheck="false" placeholder="Elsewhere | https://example.org/">${esc(f.links)}</textarea>
-    ${opt('linksBlogroll')}
-    ${text('authorUrl', 'Your address', 'authorUrl: your own page, for your h-card and mentions', 'url')}
-    ${text('siteUrl', 'Site URL', 'siteUrl: where your blyg is published, if not here', 'url')}
-    ${text('timezone', 'Time zone', 'dates on your pages; empty is UTC')}
-    <datalist id="ws-tzs">${tz.map((z) => `<option value="${esc(z)}">`).join('')}</datalist>
-    <fieldset class="w-fs"><legend>Writing defaults</legend>
-      <label class="w-lbl" for="ws-picker">Typing [[ or ![[ opens<small>pickerTyping</small></label>
-      <select id="ws-picker" class="w-in">${[['auto', 'the picker, where it fits (auto)'], ['editor', 'the picker in the editor'], ['panel', 'the picker in a panel']].map(([v, l]) => `<option value="${v}" ${f.pickerTyping === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <label class="w-check"><input type="checkbox" id="ws-showResponsesDefault" ${f.showResponsesDefault ? 'checked' : ''}> Show responses under new posts</label>
-      <label class="w-check"><input type="checkbox" id="ws-highlightGeneratedDefault" ${f.highlightGeneratedDefault ? 'checked' : ''}> Highlight generated text on new posts</label>
-      ${opt('changeCategoryInNote')}
-    </fieldset>
-    ${hk ? `<fieldset class="w-fs"><legend>Housekeeping</legend>
-      <p class="w-muted">When a post you quoted gets a new version, quote refresh republishes your thread with the new words, as an ordinary version with a generated note, and flags each change on Stale Refs for a second look. A thread with unpublished edits, or whose source was withdrawn, is left for you.</p>
+  const threadsHtml = () => `${menuThreads.length ? `<ol class="w-threads">${menuThreads.map((id, i) => `<li><span>${esc(threadTitle(id))}</span>
+      <button type="button" data-mt="up" data-i="${i}" aria-label="Move up: ${esc(threadTitle(id))}" ${i === 0 ? 'disabled' : ''}>↑</button>
+      <button type="button" data-mt="down" data-i="${i}" aria-label="Move down: ${esc(threadTitle(id))}" ${i === menuThreads.length - 1 ? 'disabled' : ''}>↓</button>
+      <button type="button" data-mt="remove" data-i="${i}" aria-label="Remove: ${esc(threadTitle(id))}">Remove</button></li>`).join('')}</ol>` : '<p class="w-muted">None yet.</p>'}
+    <select id="ws-threadAdd" class="w-in" aria-label="Add a thread to the main menu"><option value="">Add a thread…</option>${ch.threads.filter(([id]) => !menuThreads.includes(id)).map(([id, t]) => `<option value="${esc(id)}">${esc(t)}</option>`).join('')}</select>`;
+  // One drawer per card, by the id Burrow gives it (src/web_settings.rs
+  // SECTIONS); the sheet draws the cards Burrow lists, in its order.
+  const CARDS = {
+    'profile': () => `${text('siteTitle', 'Site title')}
+      ${text('authorName', 'Author name')}
+      ${text('authorUrl', 'Author URL', 'blank = this blyg’s own address', 'url')}
+      <label class="w-lbl" for="ws-authorBio">Bio</label><textarea id="ws-authorBio" class="w-ta short">${esc(f.authorBio)}</textarea>
+      ${avatar}${opt('socialAvatar')}`,
+    'site': () => `${text('siteUrl', 'Canonical site URL', 'blank = derive from each request', 'url')}
+      ${text('timezone', 'Time zone for displayed dates', 'Your blyg’s server clock is UTC, so without this an evening post can show tomorrow’s date. Display only. Empty is UTC.')}
+      <datalist id="ws-tzs">${tz.map((z) => `<option value="${esc(z)}">`).join('')}</datalist>`,
+    'writing': () => radios('pickerTyping', 'When you type [[ or ![[, search by typing in'),
+    'mode': () => `${radios('defaultVisibility', 'When you add a version of a post that has never been public, it is')}
+      <p class="w-muted">Tools and agents follow this too: in Notebook mode they make a post public only by asking for it.</p>`,
+    'dictionary': () => '<div id="ws-dict"><p class="w-muted">Loading…</p></div>',
+    'updates': () => `${box('updateCheck', 'Tell me when a newer release of my blyg’s studio exists', 'Once a day your blyg fetches the studio’s public release feed and compares the newest version to the one it runs. Nothing about your blyg is sent.')}
+      ${text('updateFeedUrl', 'Release feed (blank = the studio’s own)', 'Only change this if you have modified the studio and track your own versions.', 'url')}`,
+    'video-clips': () => `<p class="w-muted">Short MP4 or WebM clips upload like images and play inline, stored beside your images.</p>
+      ${number('videoClipMb', 'Largest clip (MB)', 1, ch.clipCeiling, `Default 7 MB: a few seconds straight off a phone. At most ${ch.clipCeiling} MB, the most one upload can carry. Use a video service for bigger videos.`)}
+      ${number('videoClipsMax', 'Most clips', 0, ch.clipsMax, 'Default 100. Going higher can use up your storage’s free tier. 0 turns clip uploads off; clips already published keep playing.')}`,
+    'home-page': () => `${radios('feedOrder', 'Order of your public home page')}
+      ${has('feedOrder') ? '<p class="w-muted">Feeds and the archive stay newest first whichever you choose. An order a studio extension adds shows here once it’s on and saved.</p>' : ''}
+      ${!has('frontPage') ? '' : `<label class="w-lbl" for="ws-frontPage">Front page<small>A published thread greets readers at your blyg’s address instead of your latest posts. It stays in your feed and archive.</small></label>
+      <select id="ws-frontPage" class="w-in"><option value="">Your latest posts</option>${ch.threads.map(([id, t]) => `<option value="${esc(id)}" ${f.frontPage === id ? 'selected' : ''}>${esc(t)}</option>`).join('')}${f.frontPage && !ch.threads.some(([id]) => id === f.frontPage) ? `<option value="${esc(f.frontPage)}" selected>A thread that is no longer published</option>` : ''}</select>`}
+      ${text('postsPath', 'Address of your latest posts', 'Your latest posts are always here, front page or not. Lowercase letters, digits and hyphens.')}`,
+    'theme': () => `${select('theme', 'Public theme', ch.theme, 'your public pages; Burrow’s own look is in its settings')}
+      ${select('font', 'Typeface', ch.font, 'fonts already on the reader’s device, so nothing is downloaded')}
+      ${box('highlightGeneratedDefault', 'Highlight generated portions by default', 'Text written by [TK] generation shows in a lightly tinted, outlined box. A post can override this.')}`,
+    'masthead-menu': () => `<label class="w-lbl" for="ws-links">One per line: label | url<small>Links under your name at the top of every public page; also author.links in blyg.json.</small></label><textarea id="ws-links" class="w-ta short" spellcheck="false" placeholder="Elsewhere | https://example.org/">${esc(f.links)}</textarea>`,
+    'main-menu': () => `<p class="w-muted">A short list on every public page: threads you choose, your public collections, your own links, and a line of standard links.</p>
+      ${radios('linksPosition', 'Where it sits')}
+      ${menuThreads ? `<span class="w-lbl">Threads to list</span><div id="ws-threads">${threadsHtml()}</div>` : ''}
+      ${area('linksExternal', 'Your links, one per line: label | url', '', 'Résumé | https://example.com/resume.pdf')}
+      ${box('linksCollections', 'Your public collections')}
+      ${box('linksOpml', 'Your blogroll as an OPML file, when it lists anyone')}
+      ${opt('linksBlogroll')}
+      ${box('linksBlyggerOrg', 'Made with Blygger (blygger.org)')}
+      ${box('linksBlyggerCom', 'Find more blygs (blygger.com)')}`,
+    'ai-tk': () => `${model('aiModelTk')}${area('aiStylePrompt', 'House style (optional): added to every [TK] generation request')}`,
+    'ai-changelog': () => `${model('aiModelChangelog')}${box('autoChangeNotes', 'Draft a note when I publish a new version without one', 'You see the draft and can edit it before anything is published.')}`,
+    'ai-changelog-summary': () => `<p class="w-muted">Uses the change-notes model. For the summaries chosen in ⚙ Reading › Changelog, and a change note drafted from the full history.</p>
+      ${area('changelogSummaryPrompt', 'Instructions for roll-up summaries (optional)')}`,
+    'ai-classify': () => `<p class="w-muted">Off unless you choose a model. A decision model labels each new version typo, minor or major before you publish it. You see the label and can change it; readers see it only as the words of your change note.</p>
+      ${model('aiModelClassify')}${opt('changeCategoryInNote')}`,
+    'ai-helpers': () => `<p class="w-muted">Small writing jobs, such as Catch up’s summary. Blank uses the change-notes model.</p>${model('aiModelHelpers')}`,
+    'ai-feed': () => `${model('aiModelFeed')}<p class="w-muted">Who writes it, how often and its prompt are in Blyg › Agentic feed.</p>`,
+    'quote-refresh': () => !hk ? '' : `<p class="w-muted">When a post you quoted gets a new version, quote refresh republishes your thread with the new words, as an ordinary version with a generated note, and flags each change on Stale Refs for a second look. A thread with unpublished edits, or whose source was withdrawn, is left for you.</p>
       <label class="w-lbl" for="ws-quoteRefresh">How often</label>
       <select id="ws-quoteRefresh" class="w-in" ${section === 'housekeeping' ? 'autofocus' : ''}>${hk.options.map(([v, l]) => `<option value="${esc(v)}" ${hk.schedule === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}${hk.schedule && !hk.options.some(([v]) => v === hk.schedule) ? `<option value="${esc(hk.schedule)}" selected>As set on the blyg</option>` : ''}</select>
       <label class="w-lbl" for="ws-quoteRefreshLimit">Re-bakes per run</label>
-      <select id="ws-quoteRefreshLimit" class="w-in">${hk.limits.map((n) => `<option value="${n}" ${hk.limit === n ? 'selected' : ''}>${n} threads</option>`).join('')}${hk.limit != null && !hk.limits.includes(hk.limit) ? `<option value="${+hk.limit}" selected>${+hk.limit} threads</option>` : ''}</select>
-    </fieldset>` : ''}
-    </form>
-    <p class="w-err" id="ws-err" hidden></p>
-    <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no">Cancel</button><button type="button" class="pri" data-x="save">Save</button></div>`, { label: 'Settings', close: then });
+      <select id="ws-quoteRefreshLimit" class="w-in">${hk.limits.map((n) => `<option value="${n}" ${hk.limit === n ? 'selected' : ''}>${n} threads</option>`).join('')}${hk.limit != null && !hk.limits.includes(hk.limit) ? `<option value="${+hk.limit}" selected>${+hk.limit} threads</option>` : ''}</select>`,
+    'responses': () => `<label class="w-check"><input type="checkbox" id="ws-showResponsesDefault" ${f.showResponsesDefault ? 'checked' : ''}> <span>Show verified responses on my posts’ public pages, by default<small>For posts that haven’t decided for themselves.</small></span></label>
+      ${box('acceptMentions', 'Accept Webmentions: let other blygs tell yours when they quote, respond to or fork a post', 'Off removes the public Webmention endpoint. You still send mentions, and responses already collected stay.')}`,
+    'collection-feeds': () => box('hopperFeeds', 'Give each public collection its own RSS feed', 'Each public collection gets a feed at h/<slug>/feed.xml, linked from its page. Off by default. Subscribing to someone else’s collection works either way.'),
+    'extensions': () => `<p class="w-muted">Experiments compiled into your blyg’s studio. They change only what the studio shows, never your public pages or what other blygs read. Each starts off.</p>
+      ${ch.extensions.map(([n, l, d]) => `<label class="w-check"><input type="checkbox" data-ext="${esc(n)}" ${f.extensions.includes(n) ? 'checked' : ''}> <span>${esc(l)}${d ? `<small>${esc(d)}</small>` : ''}</span></label>`).join('')}`,
+  };
+  const body = sheet.sections.map((sec) => `<section class="w-sec" id="ws-sec-${esc(sec.id)}"><h5>${esc(sec.title)}</h5>
+    ${sec.cards.map((c) => (c.title === sec.title ? `<div class="w-card" id="ws-card-${esc(c.id)}" tabindex="-1">` : `<fieldset class="w-fs" id="ws-card-${esc(c.id)}" tabindex="-1"><legend>${esc(c.title)}</legend>`) + (CARDS[c.id]?.() ?? '') + (c.title === sec.title ? '</div>' : '</fieldset>')).join('')}
+  </section>`).join('');
+  const s = openSheet(`<h4>⚙ Your blyg</h4>
+    <p class="w-muted">${live() ? 'Your blyg’s settings, as the studio has them. Saved to the blyg when you press Save; the dictionary saves as you change it.' : 'The demo’s pretend blyg: kept in this page only.'}</p>
+    <form class="w-form" id="ws-form">${body}</form>
+    <p class="w-err" id="ws-err" role="alert" hidden></p>
+    <div class="w-ask" id="ws-ask" role="alertdialog" aria-labelledby="ws-askq" hidden><p id="ws-askq">Discard your changes to these settings?</p>
+      <div class="w-row"><span class="w-flex"></span><button type="button" data-x="keep">Keep editing</button><button type="button" class="danger" data-x="discard">Discard changes</button></div></div>
+    <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no">Cancel</button><button type="button" class="pri" data-x="save">Save</button></div>`, {
+    label: 'Settings', close: then,
+    // --- ut 0.38 --- opened on the dictionary, its card takes the focus.
+    focus: section === 'dictionary' ? '#ws-card-dictionary' : null,
+    // A scrim tap or Esc with unsaved edits asks first (Cancel is asked for).
+    ask: () => S.B.w_settings_changed(JSON.stringify(formNow())) && askDiscard(),
+  });
+  const askDiscard = () => {
+    const a = $('#ws-ask', s);
+    if (!a) return false;
+    if (!a.hidden) { keepEditing(); return true; } // Esc again: back to the form
+    a.hidden = false;
+    $('[data-x="keep"]', a).focus({ preventScroll: true });
+    return true;
+  };
+  const keepEditing = () => { const a = $('#ws-ask', s); if (a) a.hidden = true; $('#ws-form', s)?.querySelector('input, select, textarea')?.focus({ preventScroll: true }); };
   if (section === 'housekeeping') $('#ws-quoteRefresh', s)?.closest('fieldset')?.scrollIntoView({ block: 'start' });
-  const save = async () => {
+  else if (section === 'dictionary') $('#ws-card-dictionary', s)?.scrollIntoView({ block: 'start' }); // --- web reading --- Blyg › Dictionary
+  if ($('#ws-dict', s)) drawDictionary();
+  const val = (id) => $(`#ws-${id}`)?.value;
+  /** What the sheet holds now, as Save sends it to Burrow. */
+  const formNow = () => {
     const form = {
-      siteTitle: $('#ws-siteTitle').value, authorName: $('#ws-authorName').value, authorBio: $('#ws-authorBio').value,
-      authorUrl: $('#ws-authorUrl').value, siteUrl: $('#ws-siteUrl').value, timezone: $('#ws-timezone').value,
-      links: $('#ws-links').value, pickerTyping: $('#ws-picker').value,
-      showResponsesDefault: $('#ws-showResponsesDefault').checked, highlightGeneratedDefault: $('#ws-highlightGeneratedDefault').checked,
+      siteTitle: val('siteTitle'), authorName: val('authorName'), authorBio: val('authorBio'),
+      authorUrl: val('authorUrl'), siteUrl: val('siteUrl'), timezone: val('timezone'),
+      links: val('links'), pickerTyping: $('input[name="ws-pickerTyping"]:checked', s)?.value ?? f.pickerTyping,
+      showResponsesDefault: !!$('#ws-showResponsesDefault')?.checked, highlightGeneratedDefault: !!$('#ws-highlightGeneratedDefault')?.checked,
     };
     // --- web 0.78 --- only what the blyg reports goes back.
     for (const k of ['socialAvatar', 'linksBlogroll', 'changeCategoryInNote']) {
-      const box = $(`#ws-${k}`);
-      if (box) form[k] = box.checked;
+      const b = $(`#ws-${k}`);
+      if (b) form[k] = b.checked;
     }
     if (avatarId !== null && avatarId !== undefined) form.avatarMediaId = avatarId;
     // --- web 0.80 --- only what changed is sent (src/parity/stale_refs.rs).
-    if (hk) { form.quoteRefresh = $('#ws-quoteRefresh').value; form.quoteRefreshLimit = +$('#ws-quoteRefreshLimit').value; }
-    const r = J(S.B.w_settings_save(JSON.stringify(form)));
+    if (hk) { form.quoteRefresh = val('quoteRefresh'); form.quoteRefreshLimit = +val('quoteRefreshLimit'); }
+    // --- web settings --- each field drawn goes back; Burrow sends what changed.
+    for (const k of ['defaultVisibility', 'feedOrder', 'linksPosition']) { const r = $(`input[name="ws-${k}"]:checked`, s); if (r) form[k] = r.value; }
+    for (const k of ['updateCheck', 'linksCollections', 'linksOpml', 'linksBlyggerOrg', 'linksBlyggerCom', 'autoChangeNotes', 'acceptMentions', 'hopperFeeds']) { const b = $(`#ws-${k}`); if (b) form[k] = b.checked; }
+    for (const k of ['updateFeedUrl', 'videoClipMb', 'videoClipsMax', 'frontPage', 'postsPath', 'theme', 'font', 'linksExternal', 'aiModelTk', 'aiStylePrompt', 'aiModelChangelog', 'changelogSummaryPrompt', 'aiModelClassify', 'aiModelHelpers', 'aiModelFeed']) { const v = val(k); if (v !== undefined) form[k] = v; }
+    if (menuThreads) form.linksThreads = menuThreads;
+    if ($('[data-ext]', s)) form.extensions = $$('[data-ext]', s).filter((b) => b.checked).map((b) => b.dataset.ext);
+    return form;
+  };
+  const save = async () => {
+    const r = J(S.B.w_settings_save(JSON.stringify(formNow())));
     const err = $('#ws-err');
     if (r.error) { err.textContent = r.error.text; err.hidden = false; return; }
     if (r.nothing) { closeSheet(); toast(esc(r.nothing)); return; }
@@ -821,14 +992,91 @@ export async function openSettings({ section, then } = {}) {
     });
     pick.click();
   };
+  const redrawThreads = () => { const h = $('#ws-threads', s); if (h) h.innerHTML = threadsHtml(); };
+  s.addEventListener('change', (e) => {
+    if (e.target.id === 'ws-threadAdd' && e.target.value) { menuThreads.push(e.target.value); redrawThreads(); }
+  });
   s.onclick = (e) => {
+    const mt = e.target.closest('[data-mt]');
+    if (mt) {
+      const i = +mt.dataset.i, to = mt.dataset.mt === 'up' ? i - 1 : i + 1;
+      if (mt.dataset.mt === 'remove') menuThreads.splice(i, 1);
+      else [menuThreads[i], menuThreads[to]] = [menuThreads[to], menuThreads[i]];
+      redrawThreads();
+      return;
+    }
+    if (e.target.closest('#ws-dict')) { dictionaryClick(e); return; }
     const x = e.target.closest('[data-x]');
     if (!x) return;
     if (x.dataset.x === 'save') save();
+    else if (x.dataset.x === 'keep') keepEditing();
+    else if (x.dataset.x === 'discard') closeSheet();
     else if (x.dataset.x === 'avatar') uploadAvatar();
     else if (x.dataset.x === 'noavatar') setAvatar('', 'None: removed when you press Save');
     else closeSheet();
   };
+}
+
+// --- web settings --- General › Dictionary: the words this blyg's
+// spellchecking accepts, saved at once, apart from Save (the studio's
+// dictionary card, src/ui/dictionary.tsx). Changes go from the revision
+// last read; another device's change first is read and made once more.
+async function drawDictionary({ focus } = {}) {
+  const host = $('#ws-dict');
+  if (!host) return;
+  let d = J(S.B.w_dictionary_card());
+  if (!d.known) {
+    const r = await call('GET', '/api/dictionary');
+    const o = J(S.B.w_dictionary_set(r.status, r.body));
+    if (o.error) { host.innerHTML = `<p class="w-err" role="alert">The dictionary didn’t load: ${esc(o.error.text || o.error.message || '')}</p>`; return; }
+    d = J(S.B.w_dictionary_card());
+  }
+  if (!$('#ws-dict')) return;
+  host.innerHTML = `<p class="w-muted">Words spellchecking accepts on every device: yours, and any set an extension installed. Your browser’s own spellcheck doesn’t read it.</p>
+    ${d.writable ? `<div class="w-row"><input id="ws-dictWord" class="w-in" aria-label="Add words to the dictionary" placeholder="Add a word (or several)" autocomplete="off" spellcheck="false"><button type="button" data-dict="add">Add</button></div>` : ''}
+    ${d.words.length ? `<ul class="w-dict">${d.words.map((w) => `<li>${esc(w)}${d.writable ? ` <button type="button" class="w-link" data-dict="remove" data-word="${esc(w)}" aria-label="Remove ${esc(w)}">Remove</button>` : ''}</li>`).join('')}</ul>` : '<p class="w-muted">You haven’t added any words yet.</p>'}
+    ${d.sets.length ? `<ul class="w-dict">${d.sets.map((x) => `<li><strong>${esc(x.source)}</strong> <span class="w-muted">${x.count.toLocaleString()} words</span>
+      <button type="button" class="w-link" data-dict="show" data-source="${esc(x.source)}" aria-expanded="false">Show</button>${d.writable ? ` <button type="button" class="w-link" data-dict="drop" data-source="${esc(x.source)}" data-count="${x.count}">Remove</button>` : ''}
+      <p class="w-muted" data-list="${esc(x.source)}" hidden>${esc(x.words.join(', '))}</p></li>`).join('')}</ul>` : ''}`;
+  $('#ws-dictWord')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); dictionaryEdit({ add: e.target.value }, { focus: '#ws-dictWord' }); } });
+  // --- ut 0.38 --- the redraw dropped the focus: it goes back where it was
+  // (the field after Add), or on (the next word's Remove), else the card.
+  if (focus) ($(focus, host) || $('#ws-dictWord') || $('#ws-card-dictionary'))?.focus({ preventScroll: true });
+}
+/** A selector for the Remove after `b` (the one before it when `b` is the
+    last), which the focus goes to once `b`'s word is gone. */
+function nextRemove(b) {
+  const all = $$(`[data-dict="${b.dataset.dict}"]`);
+  const i = all.indexOf(b);
+  const to = all[i + 1] || all[i - 1];
+  if (!to) return '#ws-dictWord';
+  const key = to.dataset.word !== undefined ? 'word' : 'source';
+  return `[data-dict="${to.dataset.dict}"][data-${key}="${CSS.escape(to.dataset[key])}"]`;
+}
+async function dictionaryEdit(edit, { focus } = {}) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const r = J(S.B.w_dictionary_edit(JSON.stringify(edit)));
+    if (r.error) { toast(esc(r.error.text), 4200); return; }
+    const a = await call(r.req.method, r.req.path, r.req.body);
+    const o = J(S.B.w_dictionary_answer(a.status, a.body));
+    if (o.conflict && attempt === 0) {
+      const g = await call('GET', '/api/dictionary');
+      S.B.w_dictionary_set(g.status, g.body);
+      continue;
+    }
+    if (o.error) toast(esc(o.error.text || o.error.message || 'The blyg refused it'), 4200);
+    break;
+  }
+  drawDictionary({ focus });
+}
+function dictionaryClick(e) {
+  const b = e.target.closest('[data-dict]');
+  if (!b) return;
+  const what = b.dataset.dict;
+  if (what === 'add') dictionaryEdit({ add: $('#ws-dictWord')?.value || '' }, { focus: '#ws-dictWord' });
+  else if (what === 'remove') dictionaryEdit({ remove: b.dataset.word }, { focus: nextRemove(b) });
+  else if (what === 'show') { const l = $(`[data-list="${CSS.escape(b.dataset.source)}"]`); if (l) { l.hidden = !l.hidden; b.textContent = l.hidden ? 'Show' : 'Hide'; b.setAttribute('aria-expanded', String(!l.hidden)); } }
+  else if (what === 'drop' && window.confirm(`Remove the ${b.dataset.source} words? ${(+b.dataset.count).toLocaleString()} words leave the dictionary. Whatever installed them may add them again.`)) dictionaryEdit({ drop: b.dataset.source }, { focus: nextRemove(b) });
 }
 
 // ---------------------------------------------------------------- contacts and the @ list
@@ -921,20 +1169,20 @@ export function attachEditor(ta) {
     }
   }, true);
   ta.addEventListener('paste', (e) => {
-    const f = imageFrom(e.clipboardData);
+    const f = mediaFrom(e.clipboardData);
     if (!f) return;
     e.preventDefault();
     back = ta;
-    askAlt(f);
+    attach(f);
   });
   ta.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.items || [])].some((i) => i.kind === 'file')) e.preventDefault(); });
   ta.addEventListener('drop', (e) => {
-    const f = imageFrom(e.dataTransfer);
+    const f = e.dataTransfer?.files?.[0];
     if (!f) return;
     e.preventDefault();
     ta.focus();
     back = ta;
-    askAlt(f);
+    attach(f);
   });
 }
 

@@ -290,6 +290,16 @@ pub fn api_url(pathname: &str, path: &str) -> Option<String> {
     mount_of(pathname).map(|m| format!("{m}{path}"))
 }
 
+/// --- parity WP10 --- The studio's backup (`{mount}/studio/backup`,
+/// blygger-studio's `src/ui/more.tsx:179-191`, other repo: blygger-studio):
+/// a path on the page's own origin, so the owner's studio session, the one
+/// thing that route accepts (`src/spa.ts:272-276`), goes with it. `hub.js`
+/// builds the same from `net.js`'s `MOUNT`. `None` without a mount
+/// ([`mount_of`]).
+pub fn backup_url(pathname: &str) -> Option<String> {
+    api_url(pathname, "/studio/backup")
+}
+
 /// The blyg's own address: `origin` and the mount, without a final `/`.
 /// `None` without a mount ([`mount_of`]).
 pub fn site_base(origin: &str, pathname: &str) -> Option<String> {

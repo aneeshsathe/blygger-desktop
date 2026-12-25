@@ -15,7 +15,7 @@ not behind a corner menu:
 | What | Desk (wider than 700px) | Phone |
 |---|---|---|
 | This post: shelve, preview, image, TK, versions, make draft, discard, withdraw, delete | the action row over the editor (each with its key) | 📚 Shelf · 👁 Preview · ⋯ Post in the editor's top bar; ⋯ Post and ✦ Write TK on the bar's last page |
-| A post you read: quote, reply, hopper, copy link, unread, fork, text size | the row over the post | the row under the post's top bar |
+| A post you read: quote, reply, hopper, copy [[id]], unread, fork, text size | the row over the post | the row under the post's top bar |
 | Sources, subscribe, subscriptions, mentions, hoppers, peek, history | the sources pane, named at its top | the row under the Read tab's search |
 | Your blyg's settings, mentions, hoppers, subscriptions, peek, history, shelf, theme (and the demo's offline switch and reset) | the ⚙ Blyg view (⌃3) | the Blyg tab |
 
@@ -107,14 +107,16 @@ The Read side does what Studio's does (0.19.0):
   blyg), each subscription's state (checked when, paused, or "having
   trouble" with its failed checks and the last error the studio flagged),
   rename (or give it back its own name), pause and resume, blogroll on or
-  off, read again (resync), unsubscribe, check all now, OPML import (a file
+  off, Resync, unsubscribe, Resync all feeds, OPML import (a file
   you pick; the feeds you follow already are marked, and it subscribes to
   the rest one at a time, waiting out a 429) and OPML export.
-- **Mentions.** Responses to your posts, grouped under the post (newest
+- **Responses** (the studio's word; the desktop's Blyg › Responses). Inbound:
+  responses to your posts, grouped under the post (newest
   first, a dot for new ones, never a count), each with its source and
-  state; hide one or show it again; what you sent (outbound Webmentions with
-  their state and last error); and Accept Webmentions (`acceptMentions`).
-- **Hoppers.** Make, rename, describe (280 characters), make public (with
+  state; hide one or show it again. Outbound: what you sent (outbound
+  Webmentions with their state and last error); and Accept Webmentions
+  (`acceptMentions`).
+- **Hoppers.** Create, rename, describe (280 characters), make public (with
   its `/h/{slug}/` page) or private, delete (its posts stay).
 - **Thumbs.** 👍 / 👎 under a post you read (`PUT`/`DELETE
   /api/signals/{sub}/{id}`), shown at once and taken back if the blyg
@@ -194,20 +196,20 @@ otherwise it's hidden or says why.
   chosen source and lens, after a confirmation with the count. Read here at
   once, sent as `POST /api/reading/read` in batches of 500; a batch the
   blyg refuses is put back. Offline it waits for you to come back.
-- **Filters in Posts.** All · Drafts · Changes · Public · Withdrawn, with
+- **Filters in Posts.** All · Drafts · Unpublished changes · Public · Withdrawn, with
   counts, over the list (⌃⌥F steps through them). Worked out from the
   posts the app holds, so no request. A search ignores the filter, as the
   studio's does.
-- **Updates** (`listStaleThreads`, `getItemFreshness`, `refreshItem`).
-  ⚙ Blyg › Updates lists your threads whose quotes have newer versions
+- **Stale Refs** (`listStaleThreads`, `getItemFreshness`, `refreshItem`).
+  ⚙ Blyg › Stale Refs lists your threads whose quotes have newer versions
   (`GET /api/freshness`), each quote's state on demand (`GET
   /api/items/{id}/freshness`) and Refresh, one or all
   (`POST /api/items/{id}/refresh`, then the post is read again as after a
   publish). The rules are the desktop's (`blyg_core::upkeep`).
-- **Access tokens** (`/api/authorizations`, the studio's own session
+- **Client access** (`/api/authorizations`, the studio's own session
   only, so not in `operations`: the screen asks, and a 404 means the blyg
-  has none). ⚙ Blyg › Access tokens lists what can act as you, makes a
-  manual token (shown once, with Copy; never stored or logged; cleared
+  has none). ⚙ Blyg › Client access lists what can act as you
+  (Authorizations), creates a manual token (shown once, with Copy; never stored or logged; cleared
   when you press Done or close the panel) and revokes one or all, each
   after a second press.
 
@@ -310,6 +312,23 @@ are in `src/writing.rs` (`w_*`), the drawing in `www/writing.js`.
   connection: offline (or in the demo) it says so and nothing is queued.
   The sandboxed preview can't send your cookie, so this session's uploads
   show there from a small `data:` copy.
+- **Video clips** (`src/web_clips.rs`, `www/clip-poster.js`). The same
+  picker (its `accept` is `w_upload_accept`: any image, MP4, WebM,
+  QuickTime), a paste or a drop takes a clip. A QuickTime file (an
+  iPhone's `.mov`) is checked for clips on and its size, then
+  (`{plan: "whole"}`) read whole and handed to `w_clip_quicktime`, which
+  walks its boxes (`video_clips::quicktime`, the studio's `videoCodec`):
+  H.264 goes up as `.mp4`, HEVC is refused. Only MP4, WebM and QuickTime
+  are clips; `.mkv` and `.3gp` are refused as the studio refuses them. `w_clip_plan` checks it with
+  `blyg_core::video_clips::check_head`, the desktop's rule, on its first
+  bytes and its length (type by sniff, `videoClipsMax` not 0, under
+  `videoClipMb`, read from `GET /api/settings`), and refuses in the
+  studio's words (`clip-check.ts`). The poster is the studio's
+  `poster-frame.ts`, ported: frames at 10%, 25% and 50%, the one with the
+  widest spread of brightness, at most 960 px, a JPEG under 256 KB; it
+  goes only when `w_clip_poster_ok` says the clip and it still fit. The
+  upload is `POST /api/media` (multipart `file`, `poster`, `inline=true`),
+  and `w_upload_answer` puts `![](url)` where the placeholder was.
 - **Versions.** `GET /api/items/{id}/versions` (paged) lists them with
   what each can do: view one as published or as a word diff against the
   text now (`GET …/versions/{v}`), restore it into the editor, pin it
@@ -328,9 +347,20 @@ are in `src/writing.rs` (`w_*`), the drawing in `www/writing.js`.
   You edit and confirm both; a drafted note you didn't change is sent as
   `noteGenerated`, the kind as `changeCategory`, and the kind leads the
   note when the blyg's `changeCategoryInNote` says so.
-- **Settings.** Title, author, bio, links, `authorUrl`, `siteUrl`, time
-  zone and the writing defaults, saved with `PATCH /api/settings` when
-  you press Save (only what changed).
+- **Settings.** The studio's Settings page, its sections and cards in its
+  order (`web_settings.rs` `SECTIONS`; `web_settings_tests.rs` holds the
+  studio's list and what the web leaves out, with why). Burrow gives the
+  page the sections, each card only where `GET /api/settings` reports one
+  of its keys, the form's values and every choice (themes, typefaces,
+  `feedOrders`, your published threads, the models `GET /api/ai/models`
+  lists per function, the compiled extensions from `/api/capabilities`),
+  and `writing.js` draws one drawer per card id. Save sends `PATCH
+  /api/settings` with only the keys that changed, each checked first
+  (a choice from the list, `postsPath` by the studio's rules, `videoClipMb`
+  up to `videoClipMbCeiling`, a front page or menu thread that is
+  published). The dictionary card saves on its own, `PUT
+  /api/dictionary/{source}` from the revision read, read again and tried
+  once more on a 409, gated on `getDictionary` / `putDictionarySource`.
 - **`@handle`s.** The `@` list offers your contacts (`GET /api/contacts`,
   read once after start) beside the blygs you read, and the preview shows
   a contact's `@handle` as the published page does: a link with its

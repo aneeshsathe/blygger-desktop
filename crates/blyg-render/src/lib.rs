@@ -35,6 +35,7 @@ mod native;
 mod punycode;
 mod references;
 mod sanitize;
+pub mod share_text; // --- writing additions --- Copy + Link (studio 0.83 plain-text.ts)
 mod shell;
 pub mod stub_quote;
 pub mod tangle; // --- tangle --- `![[+ …]]` / `[[+ …]]` (studio 0.63)

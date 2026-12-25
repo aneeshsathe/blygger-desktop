@@ -13,7 +13,7 @@
 //! ([`show`], [`anchor`]): a menu or the palette chose Share…, so the
 //! pointer is nowhere in particular. Windows' share UI
 //! (`IDataTransferManagerInterop`, 04:T4w) isn't built, and Share… would
-//! only copy the link, as Copy Link beside it does: Windows has no Share…
+//! only copy the link, as Copy URL beside it does: Windows has no Share…
 //! ([`available`]; `menu_bar::MAC_ONLY_ACTIONS`).
 
 use blyg_core::{Item, Status};

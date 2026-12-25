@@ -14,8 +14,8 @@ blyg switcher is Ctrl+Shift+L and the blygs Ctrl+Shift+1…9. Three keys a Mac
 gives other jobs stay as they were on Windows: the command palette (⌃⌘P) is
 Ctrl+Shift+P, Publish Trail (⇧⌘T) Ctrl+Alt+T, and Clip Page (⌃⌘K)
 Ctrl+Shift+C. The ⌃⌘ keys that would land on Ctrl alone move too: Saved
-(⌃⌘B) is Alt+B, the profile (⌃⌘I) Alt+I, a formula (⌃⌘M) Alt+M and Open on
-the Web (⌃⌘O) Ctrl+Shift+O. Help (⌘?) is F1, and Paste and Match Style
+(⌃⌘B) is Alt+B, the profile (⌃⌘I) Alt+I, a formula (⌃⌘M) Alt+M and Open
+Public Permalink (⌃⌘O) Ctrl+Shift+O. Help (⌘?) is F1, and Paste and Match Style
 (⌥⇧⌘V) Ctrl+Shift+V. Find Next (⌘G) and Find Previous (⇧⌘G) are F3 and
 Shift+F3, so Ctrl+G stays Generate (⌃⌘G on a Mac) and Ctrl+Shift+G Shorten. Discard changes has no key, nor have Use Selection for
 Find (⌘E) and Jump to Selection (⌘J): use Menu › Post › Discard Changes…,
@@ -41,8 +41,8 @@ italic, ⌘F finds in the post you're writing (⌘G and ⇧⌘G the next and pre
 match, ⌘E the selection, esc closes the find bar), ⌘O opens an address, ⌘.
 cancels a sheet as esc does, ⌘? is Burrow Help, and ⌥⌘F goes to the search
 (⌘L does too). What they did before moved to ⌃⌘: Saved ⌃⌘B, the profile
-⌃⌘I, the preview ⌃⌘E, fragment or thread ⌃⌘T, lineage ⌃⌘J, Open on the Web
-⌃⌘O and Subscriptions ⌃⇧⌘S; focus mode is ⇧⌘F; AI's Generate is ⌃⌘G and
+⌃⌘I, the preview ⌃⌘E, fragment or thread ⌃⌘T, lineage ⌃⌘J, Open Public
+Permalink ⌃⌘O and Subscriptions ⌃⇧⌘S; focus mode is ⇧⌘F; AI's Generate is ⌃⌘G and
 Shorten ⌃⇧⌘G.
 
 ⌥⌘R, ⌥⌘Q and ⌥⌘L (Reply, Quote into a thread, Link post) act on

@@ -127,7 +127,7 @@ pub enum Key {
     // --- studio parity (0.19.0) ---
     /// Blyg › Site… is open.
     SiteSheet,
-    /// Blyg › Contacts… is open.
+    /// Blyg › Address Book… is open.
     ContactsSheet,
     /// Blyg › Upkeep › Stale Refs… is open.
     StaleQuotes,
@@ -551,7 +551,7 @@ pub const STEPS: &[Step] = &[
         since: "0.1.0",
         title: ui_text("⌘⏎ publishes"),
         caption: ui_text(
-            "Publishing asks for an optional version note first. This is sample data, so \
+            "Publishing asks for an optional edit note first. This is sample data, so \
                   nothing leaves your Mac.",
         ),
         keys: &[Key::Publish],
@@ -1669,7 +1669,7 @@ pub const STEPS: &[Step] = &[
         title: ui_text("Hoppers: posts you keep together"),
         caption: ui_text(
             "Under Hoppers on the left are your blyg's hoppers, collections of posts, yours \
-                  and others'. Pick one to list its posts. h (or Hopper › in ⋯ More under a post) puts the \
+                  and others'. Pick one to list its posts. h (or Add to Hopper… in ⋯ More under a post) puts the \
                   open post in a hopper or takes it out; a public one, marked with a globe, has its own page.",
         ),
         keys: &[Key::HopperPicker],
@@ -2041,15 +2041,15 @@ pub const STEPS: &[Step] = &[
     Step {
         id: "contacts-book",
         since: "0.19.0",
-        title: ui_text("Your contacts, kept here"),
+        title: ui_text("Your address book, kept here"),
         caption: ui_text(
-            "Blyg › Contacts… is your blyg's address book: add, edit, check and \
-                  remove the people you write about as @handles. Post › Add Author to \
-                  Contacts… adds whoever wrote the post in front of you, and subscribing \
+            "Blyg › Address Book… keeps the people you write about as @handles on \
+                  your blyg: add, edit, check and remove them. Post › Add Author to \
+                  Address Book… adds whoever wrote the post in front of you, and subscribing \
                   to a blyg offers to add it.",
         ),
         keys: &[Key::ContactsSheet],
-        key_label: ui_text("Blyg › Contacts…"),
+        key_label: ui_text("Blyg › Address Book…"),
         region: Region::Whole,
         button: None,
         setup: Setup::Posts,
@@ -2121,9 +2121,9 @@ pub const STEPS: &[Step] = &[
         title: ui_text("Who can act as you"),
         caption: ui_text(
             "Blyg › Client Access… lists every app and token that can act as you on \
-                  your blyg, Burrow included. Make a token (shown once) or revoke any of \
+                  your blyg, Burrow included. Create a Manual Token… (shown once) or revoke any of \
                   them. If your blyg has its own AI, Blyg › AI on Your Blyg… sets it up, \
-                  and the publish sheet can draft a version note for you to edit.",
+                  and the publish sheet can draft an edit note for you to edit.",
         ),
         keys: &[Key::ClientAccess],
         key_label: ui_text("Blyg › Client Access…"),
@@ -2307,6 +2307,27 @@ pub const STEPS: &[Step] = &[
         ),
         keys: &[Key::Settings],
         key_label: ui_text("⌘,"),
+        region: Region::Whole,
+        button: None,
+        setup: Setup::Posts,
+        pause_ms: 1600,
+        settle: false,
+        stay: true,
+    },
+    // --- 0.38.0 --- Studio parity: the studio's words, and its commands.
+    Step {
+        id: "studio-words",
+        since: "0.38.0",
+        title: ui_text("The studio's words"),
+        caption: ui_text(
+            "Burrow now names things as Blygger Studio does: Blyg › Feeds › Resync All Feeds, \
+             Post › Discard Draft…, Post › Add to Hopper…, Blyg › Address Book… and Blyg › Log \
+             Out…. It has the studio's writing commands too, such as Post › Copy + Link, your \
+             post's text and then its link. ⌃⌘P opens the palette, which still finds each \
+             command by its old name: try typing contacts.",
+        ),
+        keys: &[Key::Palette],
+        key_label: ui_text("⌃⌘P"),
         region: Region::Whole,
         button: None,
         setup: Setup::Posts,
@@ -2542,6 +2563,7 @@ pub const TOURS: &[Tour] = &[
             "interface-size",  // --- 0.35.0 ---
             "settings-window", // --- 0.36.0 ---
             "theme-pairs",     // --- 0.37.0 ---
+            "studio-words",    // --- 0.38.0 ---
         ],
     },
 ];

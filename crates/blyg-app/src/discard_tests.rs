@@ -1,4 +1,4 @@
-//! Delete Draft… and Withdraw… in a headless window: real keystrokes and
+//! Discard Draft… and Withdraw… in a headless window: real keystrokes and
 //! clicks through GPUI's dispatch, against a zero-latency FakeBackend.
 
 use std::sync::Arc;
@@ -97,7 +97,7 @@ fn delete_asks_then_deletes_and_the_list_moves_on(cx: &mut TestAppContext) {
         assert_eq!(v.mode, Mode::Search);
     });
     assert_eq!(current(&view, cx), Some(id(PUBLIC)));
-    assert_eq!(toast(&view, cx), "Draft deleted");
+    assert_eq!(toast(&view, cx), "Draft discarded");
     let text = view.read_with(cx, |v, cx| v.editor.read(cx).value().to_string());
     assert!(
         text.starts_with("Band on"),
@@ -169,7 +169,7 @@ fn a_scratch_note_is_deleted_too(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     settle(cx, || fake.item(&sid).is_none());
     assert!(fake.item(&sid).is_none());
-    assert_eq!(toast(&view, cx), "Scratch note deleted");
+    assert_eq!(toast(&view, cx), "Scratch note discarded");
 }
 
 #[gpui_kit::test]

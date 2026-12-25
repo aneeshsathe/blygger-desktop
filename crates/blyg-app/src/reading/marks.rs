@@ -160,7 +160,7 @@ impl MainView {
             v.push((pick_vm::mark_label(false, n), MenuCmd::Mark(keys, false)));
         }
         // --- share --- one post with a web page: the system's share sheet
-        // (none on Windows, where Copy Link does what Share… would).
+        // (none on Windows, where Copy URL does what Share… would).
         if crate::share::available()
             && let [row] = rows[..]
             && self.share_reading_row(row).is_some()

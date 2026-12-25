@@ -826,3 +826,40 @@ fn the_liked_feeds_are_more_and_less_like_this() {
         assert!(!e.to_lowercase().contains("thumb"), "{s:?}: {e}");
     }
 }
+
+/// I12: Resync is on a blyg subscription's menu only, as the studio's is
+/// (`reading.tsx:1645`: `shown.kind === 'blyg'`), and it says how many
+/// posts changed, as the studio's toast does (`resynced · N changed`).
+#[gpui_kit::test]
+fn resync_is_a_blygs_and_says_how_many_changed(cx: &mut TestAppContext) {
+    let (view, fake, cx) = setup(cx);
+    let labels = |sub: &str, view: &Entity<MainView>, cx: &mut VisualTestContext| {
+        view.update(cx, |v, cx| {
+            v.open_source_menu(
+                MenuTarget::Sub(sub.into()),
+                gpui_kit::point(gpui_kit::px(10.), gpui_kit::px(10.)),
+                false,
+                cx,
+            )
+        });
+        view.read_with(cx, |v, _| {
+            v.menu_items()
+                .into_iter()
+                .map(|(l, _, _)| l)
+                .collect::<Vec<_>>()
+        })
+    };
+    let feed = labels("sub-omar", &view, cx);
+    assert!(!feed.contains(&"Resync".to_string()), "a feed: {feed:?}");
+    let blyg = labels("sub-ada", &view, cx);
+    assert!(blyg.contains(&"Resync".to_string()), "a blyg: {blyg:?}");
+    menu(&view, MenuCmd::CheckNow("sub-ada".into()), cx);
+    let toast = view.read_with(cx, |v, _| v.toast.as_ref().map(|t| t.text.to_string()));
+    let toast = toast.unwrap_or_default();
+    // The fake's blyg says each of its posts changed.
+    let n = Backend::reading(&*fake)
+        .iter()
+        .filter(|r| r.subscription_id == "sub-ada")
+        .count();
+    assert_eq!(toast, format!("Resynced Ada · {n} changed"));
+}

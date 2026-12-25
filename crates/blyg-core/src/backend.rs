@@ -674,10 +674,11 @@ pub trait Backend: Send + Sync {
             "checking feeds isn't supported here".into(),
         ))
     }
-    /// "Check now" for one subscription: a blyg's index is reconciled at
-    /// once (true when anything changed); a feed is polled with the rest.
-    /// A pull follows. Additive; the default refuses.
-    fn check_subscription(&self, sub_id: &SubId) -> Result<bool> {
+    /// "Resync" for one subscription: a blyg's index is reconciled at
+    /// once, answering how many posts changed when the blyg says (`None`:
+    /// it said only whether any did, or a feed, which is polled with the
+    /// rest). A pull follows. Additive; the default refuses.
+    fn check_subscription(&self, sub_id: &SubId) -> Result<Option<u32>> {
         let _ = sub_id;
         Err(CoreError::Other(
             "checking feeds isn't supported here".into(),
@@ -890,6 +891,20 @@ pub trait Backend: Send + Sync {
     fn create_stub(&self, of: &RemoteRef, content_md: &str) -> Result<LocalId> {
         let _ = (of, content_md);
         Err(CoreError::Other("replies aren't supported here".into()))
+    }
+
+    /// --- writing additions --- Clear Reply (the studio's "clear stub",
+    /// `PATCH /api/items/:id {stubOf: null}`): the post stops replying to
+    /// what it answered; its text, the quote included, stays as it is. A
+    /// working-copy change, so a published post takes it at its next
+    /// publish. One not yet on the blyg is cleared here, and is created
+    /// without one. Remote otherwise (needs the blyg). Additive; the default
+    /// refuses so implementors compile.
+    fn clear_stub(&self, id: &LocalId) -> Result<()> {
+        let _ = id;
+        Err(CoreError::Other(
+            "clearing a reply isn't supported here".into(),
+        ))
     }
 
     // --- scratch media ---

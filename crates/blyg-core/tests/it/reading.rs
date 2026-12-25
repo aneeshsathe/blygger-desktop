@@ -246,7 +246,7 @@ fn mentions_and_settings_when_available() {
     assert_eq!(s.author_bio, None, "\"\" → None");
     assert_eq!(s.site_url, None);
     assert_eq!(s.theme.as_deref(), Some("auto"));
-    assert_eq!(s.author_links.len(), 1);
+    assert_eq!(s.author_links.as_ref().map(Vec::len), Some(1));
 
     let mut edited = s.clone();
     edited.author_bio = Some("Writes things.".into());

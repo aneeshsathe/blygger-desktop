@@ -49,7 +49,7 @@ impl PostFilter {
         match self {
             PostFilter::All => "All",
             PostFilter::Drafts => "Drafts",
-            PostFilter::Changes => "Changes",
+            PostFilter::Changes => "Unpublished changes",
             PostFilter::Public => "Public",
             PostFilter::Withdrawn => "Withdrawn",
         }

@@ -12,6 +12,8 @@ comes back to the omnibar from anywhere, and so does esc from the editor.
 |---|---|
 | `is:orphan` | published posts, a week old or more, that nothing points at yet: no post you read quotes or replies to it, no verified mention, and none of your own posts links to it |
 | `is:draft` / `is:stale` | drafts / drafts untouched for a month |
+| `is:public` / `is:withdrawn` | published posts / withdrawn posts (Studio's "public" and "withdrawn" filters) |
+| `is:changed` | published posts with unpublished changes (Studio's "unpublished changes") |
 | `is:stale-quote` | threads that quote an older version of a post (see [Stale Refs](#stale-refs)) |
 | `is:leaf` | posts that quote nothing (no `![[id]]`, reply or fork) |
 | `has:tk` | posts with a `[TK]` not generated yet |
@@ -195,7 +197,7 @@ fit 1000** (⌃⇧⌘G) is the other way out; see [AI helpers](ai.md).
 ## Publishing and versions
 
 ⌘⏎ publishes. A sheet drops from the title bar, "Publish … as v2", with an
-optional **version note**; ⏎ publishes and esc cancels. A post's first
+optional **edit note**; ⏎ publishes and esc cancels. A post's first
 publish (v1) adds one quiet line: "This goes public at blyg.example.com.
 Published posts can be withdrawn, not deleted." That's how blygs work: a
 published post stays on the record, and withdrawing it says so visibly. A toast shows the
@@ -212,8 +214,10 @@ publishes the edits as v4, ⌥⌘Z discards them. The published and pinned marks
 say what they mean on hover too.
 ### Notebook mode: private posts
 
-A blyg can publish **privately by default**: its owner turns that on in the
-blyg's studio, and Burrow follows it. Burrow reads the setting before you
+A blyg can publish **privately by default**: that's its **Mode**, set in
+**Blyg › Site Settings…** (or the blyg's studio). **Publish mode** is public
+by default, a blog; **Notebook mode** is private by default, a notebook:
+versions are yours until you choose to make one public. Burrow follows it. Burrow reads the setting before you
 press anything, so the Publish button says what will happen:
 
 - **Add version** on a blyg in Notebook mode. The sheet reads "Add a private
@@ -246,7 +250,7 @@ publish sheet for a second version on offers two helpers. Neither publishes
 anything, and neither holds publishing up:
 
 - **Draft a note** (⌥⌘N, or Post › Draft a Change Note): your blyg's
-  change-notes model writes the version note from what changed and puts it in
+  change-notes model writes the edit note from what changed and puts it in
   the field, to edit or keep. With "Draft automatically" on, an empty note is
   drafted as the sheet opens. A note published exactly as drafted is marked
   as generated in the changelog; edit it and it's yours.
@@ -268,7 +272,7 @@ since versions never go backwards. **Changes from v2** on a version shows what
 it changed, word by word: added text shaded, removed text struck through.
 Click it again (**Hide changes**) to go back.
 
-**Copy Link** (Post › Copy Link) puts the open post's address on the
+**Copy URL** (Post › Copy URL) puts the open post's address on the
 clipboard; in Reading, the open post's.
 
 ### Stale Refs
@@ -328,8 +332,8 @@ puts the editor back to the version your blyg has published. Use ⌥⌘Z,
 **Post › Discard Changes…**, the toolbar's **Discard** button, or **Discard
 changes…** on the current version in ⌘Y. The toolbar shows Discard as studio
 0.78 shows “discard changes” beside “save draft”: only while a published
-post has edits to discard. A draft has **Delete** in that place (studio's
-“discard draft”). A sheet asks first ("Discard
+post has edits to discard. A draft has **Discard** in that place too, for
+**Post › Discard Draft…** (the studio's “discard draft”). A sheet asks first ("Discard
 unpublished changes? … The editor goes back to v3 as published. You can't
 undo this."): ⏎ discards, esc keeps the edits. Then a toast says "Back to v3
 as published".
@@ -381,11 +385,29 @@ post's **⋯ › Copies elsewhere…** does the same, and asks before removing o
 
 ### Delete and withdraw
 
-Drafts and scratch notes can be deleted: ⇧⌘⌫ (Post › Delete Draft…) asks
+Drafts and scratch notes can be discarded: ⇧⌘⌫ (Post › Discard Draft…) asks
 first, since the blyg deletes a draft for good (with its images), and ⌘Z
 can't bring it back. **Published work is never deleted.** Post › Withdraw… withdraws a
 published post instead, with an optional note. Withdrawn posts stay listed as
 withdrawn, and you can't undo it, so Withdraw has no key on purpose.
+
+### Copy + Link and Copy [[id]]
+
+Two ways to take a published post somewhere else, both in the Post menu
+with the web studio's names:
+
+- **Copy + Link** copies the post as plain text, a blank line, then its
+  permalink, ready to paste into another app. Markdown comes out as its
+  words, a quote as “…” (its passage, or the post it quotes when that's one
+  of yours), generated text as it reads, and a `[[id]]` as its label or the
+  linked post's title. A post with unpublished changes copies the words its
+  page shows, not your draft of the next version.
+- **Copy [[id]]** copies a link to the post in front, `[[id | label]]`, to
+  paste into a post of yours. The label is what such a link shows anyway:
+  the post's heading, else its first words in quotes. It works for your
+  published posts and for a post you're reading in Reading (not an RSS
+  feed's entry, which has no id, and not a withdrawn post unless you hold
+  its pin).
 
 ### Edited in two places
 
@@ -437,6 +459,15 @@ quote it. It's never put in for you.
 
 - **Paste a link over text.** Select some text and paste a web address to link
   it, as in WordPress: the text becomes `[text](address)`.
+- **Link from Clipboard** (Edit menu, or the command palette) does the same
+  with the address you copied, and strips its trackers first, as the web
+  studio's "link from clipboard" does: `utm_…` parameters, `fbclid`,
+  `gclid`, `dclid`, `msclkid`, `mc_cid`, `mc_eid`, `igshid`, `si`,
+  `ref_src`, `ref`, `_hsenc`, `_hsmi` and `mkt_tok` go, and the rest of the
+  address stays as it was. The selected words become the link's text; with
+  nothing selected, the address goes in at the caret as `<address>`. The
+  notice says how many trackers went. When the clipboard holds no web
+  address, it says so and changes nothing.
 - **Mentions.** Type `@` to pick from the blygs you know: the people in your
   blyg's address book first (studio 0.56's contacts), then subscriptions,
   blogroll and authors you read. Where your blyg turns `@handle` into a link
@@ -451,9 +482,13 @@ quote it. It's never put in for you.
   plain link to that blyg. Either way it notifies no one.
   The preview shows a contact's handle as the link it will become (the
   same h-card your blyg publishes). Manage the address book in Blyg ›
-  Contacts… (see [Reading](reading.md#contacts)).
-- **Images.** Paste or drop an image to upload it; it goes into the text
-  where you pasted it, and the preview shows it. Burrow then asks what the
+  Address Book… (see [Reading](reading.md#address-book)).
+- **Images.** Paste or drop an image to upload it, or choose **Edit › Attach
+  Image or Video…** to pick one (or an MP4 or WebM clip); it goes into the text
+  where you pasted it, or at the caret, and the preview shows it. A file your
+  blyg can't take is named with the reason, as the web studio names it: a
+  QuickTime `.mov` is turned away with "Convert it to MP4 first, or put it on
+  a video service like YouTube and link to it." Burrow then asks what the
   image shows: type it and press ⏎ to add it as alt text
   (`![two crabs at dusk](…)`), or esc to skip. Until a published post shows
   it, an upload is private: only you (and Burrow,
@@ -465,6 +500,21 @@ quote it. It's never put in for you.
   position goes up with it. GIFs and SVGs go up as they are, and so does
   anything the resize can't make smaller. Your avatar (Blyg › Site… ›
   Profile) is shrunk the same way.
+- **Video clips.** An MP4 or WebM clip goes up as an image does, on a blyg
+  that takes them (studio 0.81 or later): drop or paste it, or in the web
+  app use 🖼 Attach (the studio's "attach image or video"; ⋯ Post ›
+  Attach image or video… on a phone). It's checked before anything is
+  sent: its type by its bytes, clips turned on, and its size under the
+  blyg's limit (Settings › VIDEO CLIPS; 7 MB unless you changed it). One
+  that doesn't fit says why, in the studio's words, such as "walk.mp4 is
+  9.2 MB; clips may be at most 7 MB. Trim it, or put it on a video service
+  like YouTube and link to it." It goes into the text as `![](…)`, as the
+  studio writes it. A clip goes with a poster, the still a player shows
+  before it plays: on the desktop, a JPEG of the same name beside the file
+  (`walk.jpg` for `walk.mp4`); in the web app, a frame the browser picks
+  from inside the clip, as the studio does (the one with the most going on
+  of three, a tenth, a quarter and half way in). A QuickTime `.mov` isn't
+  converted here: make it an MP4 first.
 - **Spellcheck** with the macOS spell checker, your languages and learned
   words: a red wavy underline, and right-click for suggestions, Learn Spelling
   and Ignore. Code, links, quotes and TK markers are skipped, and checking
@@ -582,8 +632,9 @@ opens a picker of the posts you hold, and ⏎ inserts the line with a note,
 searches every word of your published posts and the blyg posts you read, on
 your Mac, and filters by source (all, mine, imported) and blyg, newest or
 oldest first. Where you type the search is the blyg's **picker typing**
-setting: after the brackets in the editor (the default on a Mac), or in the
-picker's own box. A reference you've already written is edited, not
+setting, in **Blyg › Site Settings…**: **Automatic** or **The editor**
+types after the brackets in the editor (on a Mac, Automatic is the editor),
+and **The picker** types in the picker's own box. A reference you've already written is edited, not
 picked: retyping a bracket of a finished `![[id]]` or `[[id | label]]`
 opens nothing, and the picker closes once you type a label's `|`. Quotes
 only go in threads: in a fragment, Burrow says so and leaves the text alone.
@@ -691,6 +742,12 @@ from it. On an unpinned version it's greyed out ("Pin one in ⌘Y to fork it").
 Your posts are also a source in Reading; see
 [Your blyg](reading.md#your-blyg).
 
+**Clear Reply** (Post menu) makes a reply stop replying: the post no longer
+answers the post it was made from (the web studio's "clear stub"). Its text,
+the quote included, stays as it is, so delete the quote too if you don't
+want it. On a published post the change is in your working copy, and the
+next publish makes it so on its page.
+
 ### New items from a thread: tangling
 
 While you write a thread, you can turn part of it into a post of its own
@@ -760,6 +817,14 @@ soon as an edit would do it, naming the gaps (“TK 1 would publish labelled
 as generated, and TK 2 without its label”): add new gaps after the
 generated ones instead. It's a warning only; nothing stops you saving.
 
+**Text you pasted from another AI tool.** Select it and choose **Post › Mark
+Selection as Generated**: it becomes `[TK]impyrt=…[/TK]`, the studio's form
+for generated text from elsewhere, so it's disclosed as generated when you
+publish. No model is filled in; you can name one, `[TK]impyrt <model>=…`.
+With nothing selected it asks you to select the text first. Gaps don't nest,
+so when the selection holds one, Burrow asks before marking the text around
+it instead, and leaves the gap as it is.
+
 **Highlighting generated text**: the blyg's public
 pages can tint generated passages and mark them with a small robot that says
 what you disclosed. Your blyg's settings (in the Reader's site settings) set
@@ -769,14 +834,14 @@ it), and the preview shows the post as its page will.
 ## Filters in the web app
 
 In the web app, the Posts list has the studio's filters over it: **All**,
-**Drafts** (never published, notes included), **Changes** (published, with
-unpublished changes), **Public** and **Withdrawn**, each with how many it
+**Drafts** (never published, notes included), **Unpublished changes**
+(published, with changes since), **Public** and **Withdrawn**, each with how many it
 holds. ⌃⌥F steps to the next on a desk. A search always looks through
 every post.
 
-## Updates in the web app
+## Stale Refs in the web app
 
-⚙ Blyg › **Updates** in the web app is the studio's Updates tab: your
+⚙ Blyg › **Stale Refs** in the web app is the studio's stale refs tab: your
 threads whose quotes have newer versions, stalest first. **Quotes** shows
 what changed in each, and **Refresh** publishes the same words with the
 quotes brought up to date (a new version, with the note above it);

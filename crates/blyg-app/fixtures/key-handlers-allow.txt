@@ -28,6 +28,8 @@ reading/mod.rs reading_key_down | chord cmd-f cmd-[ shift-r shift-t shift-c | th
 reading/opml.rs opml_key | chord cmd-a | all or none in the OPML preview; shares Reading: PickAll binds cmd-a in the reading body, which the sheet sits outside (reading/opml_tests.rs presses it); predates the rule; candidate to move into the keymap
 reading/stream.rs render_spans | mouse | cmd-click (ctrl-click on Windows) or alt-click keeps a blyg link a link
 serendipity.rs serendipity_keys | guard | the serendipity keys are bare keys
+sheet/stops.rs stop | guard | space and ⏎ press a sheet's control only with no modifier held
+sheet/stops.rs radio_stop | guard | the arrows choose a radio only with no modifier held
 server_ai.rs render_server_ai_sheet | mouse | shift-click steps a setting backwards
 settings_page.rs render_settings_page | guard | the preview keys run only with no cmd, ctrl or alt held; shift reverses a step
 shelf.rs shelf_sheet_key | chord alt-up alt-down | moves a post along the shelf; shares MainInput: NearbyUp and NearbyDown bind these only while typing in the editor, and shelf_tests.rs presses alt-up in the sheet; predates the rule; candidate to move into the keymap

@@ -1240,6 +1240,12 @@ impl Api {
         self.patch_item(id, revision, json!({ "highlight": mode.as_str() }))
     }
 
+    /// --- writing additions --- `PATCH /api/items/:id {stubOf: null}`
+    /// (Clear Reply, the studio's "clear stub") → the item as stored.
+    pub fn clear_stub(&self, id: &str, revision: u64) -> Result<WireItem> {
+        self.patch_item(id, revision, json!({ "stubOf": null }))
+    }
+
     // ---------- media ----------
 
     /// `POST /api/media` (multipart). `item`: the item to attach it to and
@@ -1465,14 +1471,27 @@ impl Api {
     /// `{ok, changed}` (`changed` counts items); blyg subscriptions only
     /// (409 otherwise). True when anything changed.
     pub fn resync_subscription(&self, id: &str) -> Result<bool> {
-        let v = self.call(
-            "POST",
-            &format!("/api/subscriptions/{}/resync", enc(id)),
-            None,
-        )?;
+        let v = self.resync(id)?;
         let changed = v.get("changed");
         Ok(changed.and_then(Value::as_u64).is_some_and(|n| n > 0)
             || changed.and_then(Value::as_bool).unwrap_or(false))
+    }
+
+    /// [`Self::resync_subscription`], answering how many items changed
+    /// (`None` from a blyg that says only whether any did).
+    pub fn resync_subscription_changed(&self, id: &str) -> Result<Option<u32>> {
+        let v = self.resync(id)?;
+        Ok(v.get("changed")
+            .and_then(Value::as_u64)
+            .map(|n| u32::try_from(n).unwrap_or(u32::MAX)))
+    }
+
+    fn resync(&self, id: &str) -> Result<Value> {
+        self.call(
+            "POST",
+            &format!("/api/subscriptions/{}/resync", enc(id)),
+            None,
+        )
     }
 
     // ---------- signals / mentions ----------
@@ -2133,8 +2152,12 @@ pub fn settings_body(s: &Settings) -> Value {
     put("avatarMediaId", &s.avatar_media_id);
     // `Some("")` clears it (the blyg then renders in UTC).
     put("timezone", &s.timezone);
-    // --- private items --- carried, never acted on: Burrow has its own tour.
+    // --- private items --- carried; moved on by the setup walk (WP11).
     put("setupSeenVersion", &s.setup_seen_version);
+    if let Some(state) = s.setup {
+        // --- parity WP11 --- the setup walk finished or dismissed.
+        body.insert("setup".into(), json!(state.as_str()));
+    }
     if let Some(on) = s.accept_mentions {
         body.insert("acceptMentions".into(), json!(on));
     }
@@ -2151,10 +2174,12 @@ pub fn settings_body(s: &Settings) -> Value {
         // --- private items --- what a publish naming no visibility does.
         body.insert("defaultVisibility".into(), json!(v.as_str()));
     }
-    body.insert(
-        "authorLinks".into(),
-        serde_json::to_value(&s.author_links).unwrap_or(json!([])),
-    );
+    if let Some(links) = &s.author_links {
+        body.insert(
+            "authorLinks".into(),
+            serde_json::to_value(links).unwrap_or(json!([])),
+        );
+    }
     Value::Object(body)
 }
 

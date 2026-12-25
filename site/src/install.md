@@ -240,7 +240,7 @@ live on your blyg; the local copy, settings and sign-ins stay on your Mac
 until you remove them:
 
 - the data folder, `~/Library/Application Support/org.blygger.desktop/`
-  (**Blyg › Disconnect…** can also delete the local copy);
+  (**Blyg › Log Out…** can also delete the local copy);
 - the config file, `~/.config/blygger/config`;
 - the Keychain items, under the service `org.blygger.desktop` (search
   Keychain Access for `blygger`).

@@ -26,6 +26,11 @@ pub struct Release {
 }
 
 pub const RELEASES: &[Release] = &[
+    // --- 0.38.0 --- Studio parity: the studio's words and commands.
+    Release {
+        version: "0.38.0",
+        first_step: Some("studio-words"),
+    },
     // --- 0.37.0 --- the toolbar's groups and its prominent Publish.
     Release {
         version: "0.37.0",

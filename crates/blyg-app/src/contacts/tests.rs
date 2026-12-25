@@ -152,7 +152,7 @@ fn the_book_opens_from_its_action_and_adds_edits_and_removes(cx: &mut TestAppCon
     assert!(
         toasts(&view, cx)
             .iter()
-            .any(|t| t == "Added @rue to your contacts")
+            .any(|t| t == "Added @rue to your address book")
     );
 
     // Search narrows the list.
@@ -291,7 +291,7 @@ fn add_author_offers_the_post_author_once(cx: &mut TestAppContext) {
     assert!(
         toasts(&view, cx)
             .iter()
-            .any(|t| t == "Already in your contacts as @ada")
+            .any(|t| t == "Already in your address book as @ada")
     );
     assert_eq!(sheet_handles(&view, cx), None);
 }
@@ -329,7 +329,10 @@ fn subscribing_to_a_blyg_offers_to_add_it(cx: &mut TestAppContext) {
             _ => panic!("no offer"),
         });
     assert_eq!(heading, "Subscribed to Kit");
-    assert_eq!(question.as_deref(), Some("Add this blyg to your contacts?"));
+    assert_eq!(
+        question.as_deref(),
+        Some("Add this blyg to your address book?")
+    );
     assert_eq!(
         form_values(&view, cx),
         Some((
@@ -480,13 +483,15 @@ fn the_contacts_sheet_is_named_for_a_screen_reader(cx: &mut TestAppContext) {
     let t = ax_tree(cx);
     // The host's dialog has the title; the sheet's body doesn't say it
     // again.
-    ax_sheet_titled_once(&t, "Contacts");
+    ax_sheet_titled_once(&t, "Address book");
     let sheet = ax(&t, "contacts.sheet");
     assert_eq!(sheet["role"], "Group");
     assert!(sheet["label"].is_null(), "{sheet}");
     let fields = ax_with_role(&t, "TextInput");
     assert!(
-        fields.iter().any(|(_, a)| a["label"] == "Search contacts"),
+        fields
+            .iter()
+            .any(|(_, a)| a["label"] == "Search the address book"),
         "the search field is named: {fields:?}"
     );
     let add = ax(&t, "contact.add");
@@ -526,4 +531,74 @@ fn the_contact_forms_title_names_the_dialog(cx: &mut TestAppContext) {
     settle(cx);
     let t = ax_tree(cx);
     ax_sheet_titled_once(&t, "Add a contact");
+}
+
+/// B3: Tab and Shift-Tab reach + Add contact and a row's Edit, Check page
+/// and Remove, keep the focus in the sheet, and ⏎ presses the one reached.
+#[cfg(debug_assertions)]
+#[gpui_kit::test]
+fn tab_reaches_add_and_each_rows_buttons(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup(cx);
+    cx.dispatch_action(ShowContacts);
+    settle(cx);
+    let buttons = [
+        "contact.add",
+        "contact.edit-0",
+        "contact.check-0",
+        "contact.remove-0",
+    ];
+    let at = |cx: &mut VisualTestContext| {
+        let t = ax_tree(cx);
+        let focus = t["gpui_focus"].as_str().unwrap_or_default().to_string();
+        let dialog = ax_key(&t, "sheet.dialog").expect("the sheet is a dialog");
+        assert!(
+            focus == dialog || ax_descendants(&t, &dialog).contains(&focus),
+            "the focus left the sheet"
+        );
+        buttons
+            .iter()
+            .find(|b| ax_key(&t, **b).as_deref() == Some(focus.as_str()))
+            .copied()
+    };
+    for key in ["tab", "shift-tab"] {
+        let mut seen = Vec::new();
+        for _ in 0..10 {
+            cx.simulate_keystrokes(key);
+            settle(cx);
+            seen.extend(at(cx));
+        }
+        for b in buttons {
+            assert!(seen.contains(&b), "{key} never reached {b}: {seen:?}");
+        }
+    }
+    for _ in 0..10 {
+        if at(cx) == Some("contact.edit-0") {
+            break;
+        }
+        cx.simulate_keystrokes("tab");
+        settle(cx);
+    }
+    assert_eq!(at(cx), Some("contact.edit-0"));
+    cx.simulate_keystrokes("enter");
+    settle(cx);
+    let heading = view.read_with(cx, |v, _| {
+        v.sheet
+            .get::<crate::app::reading::contacts::ContactsSheet>()
+            .map(|s| s.heading())
+    });
+    assert_eq!(heading.as_deref(), Some("Edit contact"));
+}
+
+/// W8: the search field says what it searches, in the studio's name.
+#[gpui_kit::test]
+fn the_search_field_says_search_the_address_book(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup(cx);
+    cx.dispatch_action(ShowContacts);
+    settle(cx);
+    let placeholder = view.read_with(cx, |v, cx| {
+        v.sheet
+            .get::<crate::app::reading::contacts::ContactsSheet>()
+            .map(|s| s.search.read(cx).presentation().placeholder().to_string())
+    });
+    assert_eq!(placeholder.as_deref(), Some("Search the address book"));
 }

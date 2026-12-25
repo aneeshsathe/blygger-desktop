@@ -400,7 +400,7 @@ impl MainView {
                 self.refresh_problems(cx);
                 self.requery(window, cx);
                 self.show_toast(
-                    format!("Disconnected from {host}"),
+                    format!("Logged out of {host}"),
                     Some(if delete_local {
                         "The token and the local copy are gone".into()
                     } else {

@@ -1,7 +1,7 @@
 //! Delete a draft, withdraw a published post (docs/SPEC.md rule 5: "No
 //! deletes of published work. Withdraw instead").
 //!
-//! - **Delete Draft…** (⇧⌘⌫, Post menu, toolbar): drafts and scratch notes
+//! - **Discard Draft…** (⇧⌘⌫, Post menu, toolbar): drafts and scratch notes
 //!   only. A sheet asks first (⏎ deletes, esc cancels); then the list moves
 //!   on to the next post and a toast says so.
 //! - **Withdraw…** (Post menu, and the toolbar's slot on a published post):
@@ -123,7 +123,7 @@ impl MainView {
                 "Not published, so there's nothing to withdraw",
                 Some(
                     crate::keymap::hint_owned(format!(
-                        "⇧⌘⌫ deletes the {}",
+                        "⇧⌘⌫ discards the {}",
                         vm::discard_noun(&item)
                     ))
                     .into(),
@@ -134,7 +134,7 @@ impl MainView {
         }
     }
 
-    /// The delete sheet's ⏎ (or its Delete button).
+    /// The discard sheet's ⏎ (or its Discard button).
     pub(super) fn confirm_delete(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(DeleteDraftSheet { id, noun, .. }) = self.sheet.take() else {
             return;
@@ -386,7 +386,7 @@ mod tests;
 
 // The three sheets (`sheet/`): the keys are buttons too.
 
-/// ⇧⌘⌫ on a draft or scratch note: `⏎` deletes it, `esc` keeps it.
+/// ⇧⌘⌫ on a draft or scratch note: `⏎` discards it, `esc` keeps it.
 pub(crate) struct DeleteDraftSheet {
     pub(crate) id: LocalId,
     pub(crate) title: String,
@@ -412,7 +412,7 @@ pub(crate) struct DiscardChangesSheet {
 
 impl SheetView for DeleteDraftSheet {
     fn title(&self) -> Option<SharedString> {
-        Some(format!("Delete this {}?", self.noun).into())
+        Some(format!("Discard this {}?", self.noun).into())
     }
 
     fn description(&self) -> Option<SharedString> {
@@ -437,7 +437,7 @@ impl SheetView for DeleteDraftSheet {
                     }
                     cx.stop_propagation();
                 }))
-                .child(kit.heading(format!("Delete this {noun}?")))
+                .child(kit.heading(format!("Discard this {noun}?")))
                 .child(
                     div()
                         .text_color(p.muted)
@@ -448,8 +448,8 @@ impl SheetView for DeleteDraftSheet {
                 .child(
                     kit.keys_row(vec![])
                         .child(
-                            crate::a11y::button("sheet.delete", "Delete")
-                                .map(|d| kit.key_button(d, "⏎", "delete"))
+                            crate::a11y::button("sheet.delete", "Discard")
+                                .map(|d| kit.key_button(d, "⏎", "discard"))
                                 .debug_selector(|| "sheet-delete".into())
                                 .cursor_pointer()
                                 .text_color(p.over_text())

@@ -136,7 +136,7 @@ export function render({ loadEditor = false } = {}) {
 /** Write: the shelf strip, then the posts (shelved first, a line under). */
 function renderList() {
   draw($('#p-shelf'), V.shelf.length
-    ? V.shelf.map((r) => `<button type="button" class="chip" data-shelf="${esc(r.id)}">📚 ${esc(r.title)}</button>`).join('')
+    ? V.shelf.map((r) => `<button type="button" class="chip" data-shelf="${esc(r.id)}"><span aria-hidden="true">📚</span> ${esc(r.title)}</button>`).join('')
     : '<span class="empty">Hold a post to save it</span>');
   const query = V.query.trim();
   // --- web-parity --- the filters (hidden with no posts, and while searching).
@@ -630,7 +630,7 @@ export function initPhone() {
     else if (a === 'reply') { const passage = picked || selectedPassage(); picked = ''; reply(readKey, passage); }
     else if (a === 'hopper') hopperSheet(readKey);
     else if (a === 'shelf') { outcome(S.B.toggle_reading_shelf(readKey)); shelfButton($('#p-shelfRA'), readKey); persist(); } // --- shelf sync ---
-    else if (a === 'link') copyText(S.B.link_markup(readKey)).then((ok) => toast(ok ? 'Link copied · paste it into a post' : 'Couldn’t reach the clipboard'));
+    else if (a === 'link') copyText(S.B.link_markup(readKey)).then((ok) => toast(ok ? 'Copied [[id]] · paste it into a post' : 'Couldn’t reach the clipboard'));
     else if (a === 'unread') { outcome(S.B.set_read(readKey, false)); persist(); renderStream(); }
   };
   // --- web 0.80 --- Reply with text selected in the post quotes just that
@@ -651,7 +651,7 @@ export function initPhone() {
   holdSentences($('#p-postBody'), $('#p-pmenu'), (a, text) => {
     if (a === 'reply') reply(readKey, text);
     else if (a === 'quote') quote(readKey, text);
-    else copyText(S.B.link_markup(readKey)).then((ok) => toast(ok ? 'Link copied · paste it into a post' : 'Couldn’t reach the clipboard'));
+    else copyText(S.B.link_markup(readKey)).then((ok) => toast(ok ? 'Copied [[id]] · paste it into a post' : 'Couldn’t reach the clipboard'));
   });
   $('#p-hopList').addEventListener('click', (e) => {
     const b = e.target.closest('[data-hop]'); if (!b) return;

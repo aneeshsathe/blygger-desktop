@@ -24,7 +24,7 @@
 //!   with one on looks like any other row of toggles, so nothing here says
 //!   "these should be radios" (Settings' housekeeping rows were that).
 //! - Two controls with one name from two places in the code: a sheet's
-//!   "Delete" over the toolbar's "Delete" is right.
+//!   "Discard" over the toolbar's "Discard" is right.
 //! - [`Role::Status`](gpui_kit::Role::Status) and text fields: running text.
 
 #![cfg(debug_assertions)]
@@ -343,8 +343,8 @@ fn the_old_names_are_caught() {
     assert!(faults(&told).is_empty(), "{:?}", faults(&told));
     // From two places in the code, one name is fine.
     let two = tree(vec![
-        button("Name(\"sheet.delete\")", "Delete"),
-        button("Name(\"toolbar.DeleteDraft\")", "Delete"),
+        button("Name(\"sheet.delete\")", "Discard"),
+        button("Name(\"toolbar.DeleteDraft\")", "Discard"),
     ]);
     assert!(faults(&two).is_empty(), "{:?}", faults(&two));
 }
@@ -461,7 +461,12 @@ fn a_subscriptions_buttons_name_the_blyg(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn glyphs_are_drawn_and_not_said(cx: &mut TestAppContext) {
     let t = one("rd-more-menu", cx);
-    for name in ["Notes", "Blyg to Background", "Add to trail", "Hopper"] {
+    for name in [
+        "Notes",
+        "Blyg to Background",
+        "Add to trail",
+        "Add to Hopper…",
+    ] {
         ax_named(&t, "MenuItem", name);
     }
     let t = one("rd-pill", cx);

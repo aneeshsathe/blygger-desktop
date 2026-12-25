@@ -264,6 +264,7 @@ tut-stream | covered by tut-generated
 tut-stream+ | covered by pf-blogroll, tut-generated, upkeep-diff
 tut-stub-passage | covered by tut-quiet-writing, rd-stub-passage
 tut-stub-passage+ | covered by tut-quiet-writing, rd-stub-passage
+tut-studio-words | covered by tut-consent
 tut-switcher | covered by tut-consent
 tut-switcher+ | covered by switcher, tut-agentic-edition+
 tut-tangle | covered by tut-tangle+

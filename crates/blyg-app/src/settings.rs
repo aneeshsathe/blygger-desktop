@@ -246,7 +246,7 @@ pub fn check_one_per_host(url: &str, cx: &App) -> Result<(), String> {
         None => Ok(()),
         Some(known) => Err(format!(
             "You're signed in to {known}, on the same host. Burrow keeps one blyg per host: \
-             sign out of that one first (switcher › Manage…) to use {url}."
+             log out of that one first (switcher › Manage…) to use {url}."
         )),
     }
 }

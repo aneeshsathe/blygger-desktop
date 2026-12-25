@@ -1,10 +1,10 @@
 //! --- contacts --- Studio 0.55–0.56's address book, managed from Burrow:
 //!
-//! - Blyg › Contacts… (the command palette too): the book. Search, add,
+//! - Blyg › Address Book… (the command palette too): the book. Search, add,
 //!   edit, remove, and "Check page" (`POST /contacts/{id}/resolve`, which
 //!   reads the person's page for the identifiers it vouches for). An add
 //!   checks the page as Studio does, best effort.
-//! - Post › Add Author to Contacts…: the reading post in front of you; its
+//! - Post › Add Author to Address Book…: the reading post in front of you; its
 //!   author's own name and address when the post gives them, else the
 //!   blyg's. One already in the book is named, not added twice.
 //! - After subscribing to a blyg, the offer to add it (its manifest's
@@ -62,6 +62,11 @@ pub(crate) struct ContactsSheet {
     /// Opened as an offer (after subscribing, or for a post's author):
     /// only the form, under this heading and question; done closes it.
     pub offer: Option<Offer>,
+    /// --- tab order --- + Add contact's Tab stop, and each contact's
+    /// Edit, Check page and Remove (by the contact's id, made as a row is
+    /// first drawn), so ⇥ reaches every button.
+    pub add_stop: FocusHandle,
+    pub row_stops: std::cell::RefCell<std::collections::HashMap<String, [FocusHandle; 3]>>,
 }
 
 impl crate::app::sheet::SheetView for ContactsSheet {
@@ -87,7 +92,7 @@ impl ContactsSheet {
             (Some(o), _) => o.heading.clone(),
             (None, Some(f)) if f.editing.is_some() => "Edit contact".into(),
             (None, Some(_)) => "Add a contact".into(),
-            (None, None) => "Contacts".into(),
+            (None, None) => "Address book".into(),
         }
     }
 }
@@ -162,7 +167,7 @@ impl MainView {
         }))
     }
 
-    /// Blyg › Contacts…: open the book, or close it.
+    /// Blyg › Address Book…: open the book, or close it.
     pub(crate) fn toggle_contacts_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.sheet.is::<ContactsSheet>() {
             return self.close_contacts_sheet(window, cx);
@@ -179,9 +184,8 @@ impl MainView {
         cx: &mut Context<Self>,
     ) {
         let search = cx.new(|cx| {
-            let mut s =
-                InputState::new(window, cx).placeholder("Search by handle, name or address");
-            crate::a11y::text_field(&mut s, "contacts.search", "Search contacts");
+            let mut s = InputState::new(window, cx).placeholder("Search the address book");
+            crate::a11y::text_field(&mut s, "contacts.search", "Search the address book");
             s
         });
         let sub = cx.subscribe_in(&search, window, |this, _, ev, window, cx| match ev {
@@ -215,6 +219,8 @@ impl MainView {
             checking: None,
             error: None,
             offer,
+            add_stop: cx.focus_handle().tab_stop(true),
+            row_stops: Default::default(),
         });
         cx.notify();
         self.reload_contacts(cx);
@@ -237,7 +243,7 @@ impl MainView {
                     if let Err(e) = r
                         && served
                     {
-                        s.error = Some(format!("Couldn't read your contacts: {e}"));
+                        s.error = Some(format!("Couldn't read your address book: {e}"));
                     }
                 }
                 cx.notify();
@@ -433,7 +439,7 @@ impl MainView {
                             s.book.push(c.clone());
                         }
                         let what = if added {
-                            format!("Added @{} to your contacts", c.handle)
+                            format!("Added @{} to your address book", c.handle)
                         } else {
                             format!("Saved @{}", c.handle)
                         };
@@ -554,13 +560,13 @@ impl MainView {
         .detach();
     }
 
-    /// Post › Add Author to Contacts…: the reading post in front of you.
+    /// Post › Add Author to Address Book…: the reading post in front of you.
     pub(crate) fn add_author_to_contacts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let row = self.front_reading_row();
         let Some(row) = row else {
             return self.show_toast(
                 "Open or pick a post in Reading first",
-                Some("Its author goes in your contacts".into()),
+                Some("Its author goes in your address book".into()),
                 cx,
             );
         };
@@ -575,7 +581,7 @@ impl MainView {
         self.offer_contact(
             seed,
             Offer {
-                heading: "Add author to contacts".into(),
+                heading: "Add author to address book".into(),
                 question: None,
             },
             window,
@@ -614,7 +620,7 @@ impl MainView {
         }
         if let Some(c) = held(&self.backend.contacts(), &seed.url, None) {
             return self.show_toast(
-                format!("Already in your contacts as @{}", c.handle),
+                format!("Already in your address book as @{}", c.handle),
                 None,
                 cx,
             );
@@ -623,7 +629,7 @@ impl MainView {
     }
 
     /// Hook (subscribing, `reading/subscriptions.rs`): after subscribing to
-    /// a blyg by hand, offer to add it to your contacts, as Studio does.
+    /// a blyg by hand, offer to add it to your address book, as Studio does.
     /// Nothing when the blyg keeps no contacts or the book has it already.
     pub(crate) fn offer_contact_after_subscribe(
         &mut self,
@@ -648,7 +654,7 @@ impl MainView {
                 v.open_contacts_sheet(
                     Some(Offer {
                         heading: format!("Subscribed to {title}"),
-                        question: Some("Add this blyg to your contacts?".into()),
+                        question: Some("Add this blyg to your address book?".into()),
                     }),
                     Some(seed),
                     window,

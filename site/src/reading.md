@@ -119,6 +119,9 @@ right.
   Ctrl+Shift+X on Windows; Blyg › Agentic Feed › Regenerate Now) sits
   under the masthead and asks your blyg for a fresh edition; it says
   "Regenerating…" while your blyg looks around first, which takes a moment.
+  When your blyg also wrote the edition as a draft thread of yours, **Open
+  as a Thread** under the masthead opens that draft in Posts: a private
+  draft until you publish it.
   While the feed is off the tab says so, and **Hide the tab in Reading**
   takes it out of the sources pane. The digest also brings things from
   outside what you hold: **a verified mention** of one of your posts from a
@@ -241,7 +244,7 @@ Your own published posts are in Reading too. They sit among everyone else's
 by date in All, Today and the stream, and alone under **Your blyg** in the
 sources pane (once you've published something). They read as "You", with the
 same reading pane, lineage and actions: Quote into a thread, Reply, Link
-post, Open on web and → Notes. There's no AI reply to yourself,
+post, Open Public Permalink and → Notes. There's no AI reply to yourself,
 and no Fork here: your own post forks from a pin in ⌘Y (see
 [Replying to, quoting and linking your own posts](writing.md#replying-to-quoting-and-linking-your-own-posts)).
 
@@ -274,7 +277,7 @@ hopper's own order: the post put in it most recently comes first, as on your
 blyg. Withdrawn posts aren't listed there; they stay under Background.
 
 **Put a post in a hopper.** With a post open or selected, press **h** (or
-⌥⌘P, Post › Put in Hopper…), or choose **Hopper ›** from **⋯ More** under
+⌥⌘P, Post › Add to Hopper…), or choose **Add to Hopper…** from **⋯ More** under
 the post or from its right-click menu. Each hopper is listed with a check by the ones the post
 is in. Choosing a hopper (click, ⏎, Space, or its number) puts the post in or
 takes it out, and **New Hopper…** (n) makes one and puts the post in it. Your
@@ -283,7 +286,7 @@ in the background, so one made offline is sent when you're back online.
 
 **Several posts at once.** Pick posts in the list first (⌘-click, ⇧-click,
 or ⌘A, as for marking posts read below), then press **h**, or
-choose **Hopper ›** from a picked post's right-click menu. The picker names how
+choose **Add to Hopper…** from a picked post's right-click menu. The picker names how
 many posts it acts on. A hopper holding all of them has a check, one holding
 some of them a dash. Choosing a hopper puts in the ones not there yet, or,
 when it already holds them all, takes them all out. **New Hopper…** makes one
@@ -340,8 +343,8 @@ unread syncs too. Otherwise it stays on this Mac.
 
 **Subscriptions** take their name from the blyg or feed, and follow it when
 it changes. Right-click one for **Rename…** (your own name, kept as you
-set it), **Use the Blyg's Own Name** to hand it back, and **Check Now**.
-**⇧⌘R** (Blyg › Feeds › Check All Feeds Now) asks your blyg to poll every
+set it), **Use the Blyg's Own Name** to hand it back, and **Resync**.
+**⇧⌘R** (Blyg › Feeds › Resync All Feeds) asks your blyg to poll every
 subscription at once.
 Each subscription on the Subscriptions screen says when your blyg last
 polled it and, in the alert colour, how many polls in a row failed and any
@@ -536,8 +539,9 @@ your own blyg.
 The selected post shows its actions. The common ones are chips under the
 post: **Quote into a thread**, **Reply**, **Catch up** (when the
 post draws on others) and **↓ Background**. The rest are in **⋯ More**, at
-the end of the row: AI reply, Fork, Link post, Open on web, → Notes,
-Hopper ›, + Save, ⤳ Add to trail and the other Background choices.
+the end of the row: AI reply, Fork, Link post, Open Public Permalink, → Notes,
+Add to Hopper…, + Save, the other Background choices, Copy [[id]], Copy URL,
+Add Author to Address Book… and ⤳ Add to trail.
 The menu shows each one's key where it has one (**h**, **t**, ⌥⌘B, ⌥⌘L), and
 those keys (and **b** and **q**) work as before. Each says what it
 makes:
@@ -568,8 +572,8 @@ makes:
   itself pinned (the pill reads `📌 vN · current`), ⋯ More lists it as
   **Fork this pin**, which forks it.
 - **→ Notes**: adds the post to your [notes](notes-and-browser.md).
-- **Open on web**, and More like this / Less like this (👍 / 👎). Post ›
-  Copy Link copies its address.
+- **Open Public Permalink**, and More like this / Less like this (👍 / 👎). Post ›
+  Copy URL copies its address.
 
 ### Read it on the author's site
 
@@ -663,7 +667,7 @@ The version pill in a post's header, `‹ vN ▾ ›`, steps through the current
 version and the **pinned** ones (unpinned past versions of other people's
 posts are never shown). On a pin you can **Quote this version**, **Fork this
 pin**, or **Diff vs now**. When an author edits a post you've read, it shows
-"edited", with the author's version notes since you read it.
+"edited", with the author's edit notes since you read it.
 
 ![Versions of someone else's post](screenshots/versions.png)
 
@@ -868,12 +872,12 @@ responses have.
 **Responses by keys:** j/k (or ↓/↑) move through the responses and notices,
 **h** hides or unhides one, **r** replies, and **o** or ⏎ opens it ↗.
 
-**Sent** beside **Received** lists the Webmentions your blyg sent for your
+**Outbound** beside **Inbound** lists the Webmentions your blyg sent for your
 posts: which version of which post, the page it pointed at, and where the
 delivery stands (sent, pending with its next try, failed with the reason, or
 no endpoint on the other side). **Reply** on a response opens a reply to it
 when your blyg holds that post, and otherwise offers to subscribe to its
-blyg first. Received mentions are grouped by your post, as your blyg orders
+blyg first. Inbound mentions are grouped by your post, as your blyg orders
 them.
 
 Your blyg decides whether a post's public page shows its responses. In
@@ -882,7 +886,9 @@ it for the whole blyg, on blygs that report it. On the Responses screen, each
 post has one control, **On the post's page: Show · Hide · Site default**:
 Site default (the default) follows the site setting and says what it does,
 and Show or Hide is the post's own choice. Site settings also hold the site's title, author, bio and
-links, the time zone for dates on your pages, and **Accept mentions**, on
+links, the time zone for dates on your pages, **Accept mentions**, where you
+type to search in the `[[` picker (**Writing**), and the blyg's **Mode**
+(Publish mode or [Notebook mode](writing.md#notebook-mode-private-posts)), on
 blygs that report them.
 
 ![Responses](screenshots/mentions.png)
@@ -912,15 +918,15 @@ settings page does (each section shows when your blyg's studio offers it):
 
 Nothing reaches your blyg until **Save** (⌘⏎). If your blyg refuses
 something, the sheet says why in its words.
-## Contacts
+## Address book
 
 On studio 0.56 or later, your blyg keeps an address book, and **Blyg ›
-Contacts…** manages it: search, add, edit and remove people by handle, name
+Address Book…** manages it: search, add, edit and remove people by handle, name
 and https address. **Check page** asks your blyg to read the address's
 `rel=me` links and keep them as the contact's other addresses; if it can't
 read the page, it says why and the contact still works.
 
-**Post › Add Author to Contacts…** on a reading post fills in its author's
+**Post › Add Author to Address Book…** on a reading post fills in its author's
 name and address (or says they're already there as `@handle`), and
 subscribing to a blyg offers to add it. A handle in your writing becomes a
 link to that person when your blyg publishes it.

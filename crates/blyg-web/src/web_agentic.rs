@@ -66,7 +66,7 @@ pub const OFF: &str =
 
 /// With an external agent: how to give it a token (the studio's words).
 pub const EXTERNAL_HINT: &str = "Give your agent a token with owner:read, owner:manage and \
-     owner:private (Blyg › Access tokens), and paste it into the agent. It reads your reading \
+     owner:private (Blyg › Client access), and paste it into the agent. It reads your reading \
      and writes the edition with PUT /api/agentic/default. Burrow desktop's own AI is one \
      such agent.";
 
@@ -311,6 +311,17 @@ fn card(
     }
     c
 }
+
+/// --- web reading --- The studio's words for the Agentic feed's prompt.
+pub const PROMPT_LABEL: &str =
+    "Agentic feed prompt: how your assistant should organize what you read";
+pub const PROMPT_PLACEHOLDER: &str = "e.g. Prioritize tech news and significant updates to items \
+     I have interacted with or liked. Deprioritize sports content, trivial updates, and items like \
+     ones I have disliked.";
+pub const PROMPT_HINT: &str = "The Agentic feed is an assistant who organizes your reading for \
+     you: it makes editorial judgments about what you should see and how, which the Feed never \
+     does. This prompt is its brief. It will read your signals (more / less like this, hoppers, \
+     stubs, forks and quotes) to know what you want more of and have engaged with.";
 
 impl Burrow {
     /// The AI settings that hold now: the blyg's, or the demo's.
@@ -566,7 +577,14 @@ impl Burrow {
             "driver": driver.map(Driver::wire),
             "frequency": s.agentic_frequency.unwrap_or_default().wire(),
             "hidden": s.agentic_hidden.unwrap_or(false),
+            // --- web reading --- the prompt (`feedPrompt`), the studio's
+            // field and words (`settings.tsx:1062-1076`).
+            "prompt": s.feed_prompt.clone().unwrap_or_default(),
+            "promptLabel": PROMPT_LABEL,
+            "promptPlaceholder": PROMPT_PLACEHOLDER,
+            "promptHint": PROMPT_HINT,
             "has": {
+                "prompt": s.feed_prompt.is_some(),
                 "title": s.agentic_title.is_some(),
                 "driver": driver.is_some(),
                 "frequency": driver == Some(Driver::Resident) && s.agentic_frequency.is_some(),
@@ -627,6 +645,10 @@ impl Burrow {
             loaded.agentic_hidden,
         ) {
             now.agentic_hidden = Some(h);
+        }
+        // --- web reading --- the prompt, where the blyg has the key.
+        if let (Some(p), Some(_)) = (text("prompt"), &loaded.feed_prompt) {
+            now.feed_prompt = Some(p.to_string());
         }
         let patch = now.changes_from(&loaded).to_json();
         if patch.as_object().is_none_or(|m| m.is_empty()) {

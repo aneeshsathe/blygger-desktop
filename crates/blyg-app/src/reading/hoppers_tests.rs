@@ -277,7 +277,7 @@ fn the_row_menu_and_the_chip_offer_hopper(cx: &mut TestAppContext) {
     assert!(
         items
             .iter()
-            .any(|(l, c, _)| l == "Hopper ›" && *c == Some(MenuCmd::HopperMenu))
+            .any(|(l, c, _)| l == "Add to Hopper…" && *c == Some(MenuCmd::HopperMenu))
     );
     menu(&view, MenuCmd::HopperMenu, cx);
     let items = view.read_with(cx, |v, _| v.menu_items());
@@ -310,8 +310,8 @@ fn the_row_menu_and_the_chip_offer_hopper(cx: &mut TestAppContext) {
             v.post_more_items().into_iter().map(|(l, _, _)| l).collect(),
         )
     });
-    assert!(!row.contains(&"Hopper ›".to_string()), "{row:?}");
-    assert!(more.contains(&"Hopper ›".to_string()), "{more:?}");
+    assert!(!row.contains(&"Add to Hopper…".to_string()), "{row:?}");
+    assert!(more.contains(&"Add to Hopper…".to_string()), "{more:?}");
     view.update_in(cx, |v, window, cx| {
         v.reading_action_for_test("Hopper", window, cx)
     });

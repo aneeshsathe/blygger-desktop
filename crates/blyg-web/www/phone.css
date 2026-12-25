@@ -105,7 +105,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .swipewrap .acts{position:absolute;top:0;bottom:0;right:0;display:flex;background:var(--pacc)}
 .swipewrap .acts button{width:56px;min-height:44px;border:0;background:none;color:#fff;font:1.15rem/1 var(--ui);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem}
 .swipewrap .acts button+button{border-left:1px solid rgba(255,255,255,.25)}
-.swipewrap .acts small{font:600 .62rem var(--ui)}
+.swipewrap .acts small{font:600 .62rem/1.15 var(--ui);text-align:center;padding:0 2px}
 .card{padding:.8rem 1rem;position:relative;background:var(--pbg);touch-action:pan-y;transition:transform .2s;cursor:pointer;user-select:none;-webkit-user-select:none}
 .card.dragging{transition:none}
 .card .who{font:.78rem var(--ui);color:var(--pmuted);display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}

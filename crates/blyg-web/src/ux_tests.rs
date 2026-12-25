@@ -242,7 +242,7 @@ fn saved_is_the_one_name_for_what_you_keep() {
     assert!(!empty.contains('⌘'), "{empty}");
     let core = www("core.js");
     assert!(
-        core.contains("'+ Save'"),
+        core.contains(r#"'<span aria-hidden="true">+</span> Save'"#),
         "the button says what the empty state names"
     );
     for (name, src) in page_files() {

@@ -13,6 +13,33 @@ pub(crate) mod system_entry;
 #[cfg(test)]
 #[path = "system_entry_tests.rs"]
 mod system_entry_tests;
+// --- writing additions --- the studio's writing commands (parity WP4),
+// each in its own file
+#[path = "attach.rs"]
+pub(crate) mod attach;
+#[path = "clip_link.rs"]
+pub(crate) mod clip_link;
+#[path = "copy_text.rs"]
+pub(crate) mod copy_text;
+#[path = "mark_generated.rs"]
+pub(crate) mod mark_generated;
+#[path = "stub_clear.rs"]
+pub(crate) mod stub_clear;
+#[cfg(test)]
+#[path = "writing_additions_tests.rs"]
+mod writing_additions_tests;
+// --- parity WP12 --- Help › Error Log…
+#[path = "error_log.rs"]
+pub(crate) mod error_log;
+#[cfg(test)]
+#[path = "error_log_tests.rs"]
+mod error_log_tests;
+// --- parity WP10 --- File › Download Backup…
+#[path = "backup.rs"]
+pub(crate) mod backup;
+#[cfg(test)]
+#[path = "backup_tests.rs"]
+mod backup_tests;
 
 impl MainView {
     /// The menu bar's actions, and (as the window draws) the state its
@@ -33,6 +60,19 @@ impl MainView {
             .map(|d| self.find_actions(d, cx)) // --- find ---
             .map(|d| self.system_entry_actions(d, cx)) // --- system entry ---
             .map(|d| self.list_width_actions(d, cx)) // --- list width ---
+            .map(|d| self.writing_additions_actions(d, cx)) // --- writing additions ---
+            .map(|d| self.error_log_actions(d, cx)) // --- parity WP12 --- error log
+            .map(|d| self.blyg_setup_actions(d, cx)) // --- parity WP11 --- setup walk
+            .map(|d| self.backup_actions(d, cx)) // --- parity WP10 --- backup
+    }
+
+    /// --- writing additions --- The studio's writing commands' actions.
+    fn writing_additions_actions(&self, d: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        let d = self.copy_text_actions(d, cx);
+        let d = self.clip_link_actions(d, cx);
+        let d = self.stub_clear_actions(d, cx);
+        let d = self.mark_generated_actions(d, cx);
+        self.attach_actions(d, cx)
     }
 
     /// The main window's toggles, as it draws them now.

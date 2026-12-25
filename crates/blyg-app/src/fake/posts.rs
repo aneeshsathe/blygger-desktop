@@ -535,6 +535,24 @@ impl FakeBackend {
         Ok(id)
     }
 
+    /// --- writing additions --- Clear Reply: as the studio's PATCH does it,
+    /// a working-copy change (a published post has unpublished changes).
+    pub(super) fn clear_stub(&self, id: &LocalId) -> Result<()> {
+        simulate_latency(self.timing.network);
+        self.remote_guard()?;
+        let mut st = self.lock();
+        let it = st
+            .items
+            .iter_mut()
+            .find(|i| &i.local_id == id)
+            .ok_or(CoreError::NotFound)?;
+        it.stub_of = None;
+        if it.version > 0 {
+            it.dirty = true;
+        }
+        Ok(())
+    }
+
     // --- conflicts --- (issue #52)
     pub(super) fn conflict_texts(&self, id: &LocalId) -> Option<(String, String)> {
         let st = self.lock();

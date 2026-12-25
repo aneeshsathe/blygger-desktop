@@ -114,8 +114,8 @@ impl SheetView for ConnectSheet {
                 // blyg's own refusal sends you back to, rather than a
                 // second copy that didn't learn about `private`.
                 ConnectWay::Token => format!(
-                    "Make a token in your blyg's Studio → More → Client access: choose REST \
-                     API and {}. It lasts 30 days. It is kept in your macOS Keychain.",
+                    "In your blyg's Studio → More → Client access, Create a Manual Token…: \
+                     choose REST API and {}. It lasts 30 days. It is kept in your macOS Keychain.",
                     blyg_core::api::oauth::MANUAL_TOKEN_PERMISSIONS
                 ),
                 ConnectWay::Password => {
@@ -214,13 +214,13 @@ impl SheetView for ConnectSheet {
     }
 }
 
-/// What disconnecting does, under the Disconnect sheet's question.
+/// What logging out does, under the Log Out sheet's question.
 const DISCONNECT_NOTE: &str = "The password or owner token is removed from your Keychain and the \
                                address from your config file. Nothing changes on the blyg itself.";
 
 impl SheetView for DisconnectSheet {
     fn title(&self) -> Option<SharedString> {
-        Some(format!("Disconnect from {}?", self.host).into())
+        Some(format!("Log out of {}?", self.host).into())
     }
 
     fn description(&self) -> Option<SharedString> {
@@ -244,7 +244,7 @@ impl SheetView for DisconnectSheet {
                     }
                     cx.stop_propagation();
                 }))
-                .child(kit.heading(format!("Disconnect from {host}?")))
+                .child(kit.heading(format!("Log out of {host}?")))
                 .child(
                     div()
                         .text_color(p.muted)
@@ -257,10 +257,10 @@ impl SheetView for DisconnectSheet {
                         .child(crate::platform::key_button(
                             kit.key_hint(
                                 "1",
-                                crate::keymap::hint("disconnect, keep the posts on this Mac"),
+                                crate::keymap::hint("log out, keep the posts on this Mac"),
                             ),
                             "disconnect.keep",
-                            "Disconnect, keep the posts on this computer",
+                            "Log out, keep the posts on this computer",
                             cx.listener(|this, _, window, cx| {
                                 this.disconnect_now(false, window, cx)
                             }),
@@ -268,7 +268,7 @@ impl SheetView for DisconnectSheet {
                         .child(crate::platform::key_button(
                             kit.key_hint("2", "also delete the local copy"),
                             "disconnect.delete",
-                            "Disconnect and delete the local copy",
+                            "Log out and delete the local copy",
                             cx.listener(|this, _, window, cx| {
                                 this.disconnect_now(true, window, cx)
                             }),

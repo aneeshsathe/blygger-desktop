@@ -1150,6 +1150,17 @@ impl Store {
     /// Only after a command that leaves the text alone; a command that
     /// rewrites the text lets the merge store the revision (see
     /// `generate_on_blyg`).
+    /// --- writing additions --- Clear Reply: the item replies to nothing.
+    /// `dirty` is the blyg's word on its working copy after the change
+    /// (`None`: not on the blyg yet, so its create sends no `stub_of`).
+    pub fn clear_stub(&self, id: &LocalId, dirty: Option<bool>) -> Result<()> {
+        self.conn().execute(
+            "UPDATE items SET stub_of = NULL, dirty = COALESCE(?2, dirty) WHERE local_id = ?1",
+            params![id.0, dirty],
+        )?;
+        Ok(())
+    }
+
     pub fn set_revision(&self, id: &LocalId, revision: u64) -> Result<()> {
         self.conn().execute(
             "UPDATE items SET revision = ?2 WHERE local_id = ?1",

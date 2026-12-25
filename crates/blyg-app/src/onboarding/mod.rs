@@ -14,6 +14,12 @@
 //! the window's state; `app.rs` carries only small `// --- onboarding ---`
 //! hooks.
 
+// --- parity WP11 --- the blyg's own setup walk (not Burrow's tour)
+pub(crate) mod blyg_setup;
+#[cfg(test)]
+mod blyg_setup_keys_tests;
+#[cfg(test)]
+mod blyg_setup_tests;
 pub(crate) mod steps;
 pub(crate) mod tutorial;
 pub(crate) mod whats_new;

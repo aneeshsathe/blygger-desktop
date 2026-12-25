@@ -349,7 +349,7 @@ export function shelfNote() {
 export function shelfButton(btn, key) {
   if (!btn || !key) return;
   const on = !!S.B.reading_shelved(key);
-  btn.textContent = on ? '✓ Saved' : '+ Save';
+  btn.innerHTML = on ? '<span aria-hidden="true">✓</span> Saved' : '<span aria-hidden="true">+</span> Save';
   btn.setAttribute('aria-pressed', String(on));
 }
 // --- end shelf sync ---
@@ -503,7 +503,7 @@ export const BAR_PAGES = [
 // desk's action row), so the last page keeps the post's own sheet.
 // --- web-writing --- The image tool uploads one (www/writing.js); the
 // last page gains TK generation on the blyg and the post's ⋯ menu.
-BAR_PAGES[2].tools[3] = ['upload', '🖼', 'Image: upload one, with alt text'];
+BAR_PAGES[2].tools[3] = ['upload', '🖼', 'Attach image or video'];
 BAR_PAGES[3].tools.unshift(['more', '⋯ Post', 'This post: image, versions, TK, withdraw'], ['gen', '✦ Write TK', 'Generate the TK text on your blyg']);
 // --- end web-writing ---
 
@@ -829,7 +829,7 @@ export function settle(c) {
 export function cardHtml(r) {
   return `<div class="swipewrap">
     ${r.own ? '' : '<div class="bgL" aria-hidden="true">✓ Read</div>'}
-    <div class="acts" aria-label="Actions">${r.private ? '' : `<button type="button" data-act="quote" data-key="${esc(r.key)}">❝<small>Quote</small></button><button type="button" data-act="reply" data-key="${esc(r.key)}">↩<small>Reply</small></button>`}<button type="button" data-act="hopper" data-key="${esc(r.key)}">⊕<small>Hopper</small></button></div>
+    <div class="acts" aria-label="Actions">${r.private ? '' : `<button type="button" data-act="quote" data-key="${esc(r.key)}"><span aria-hidden="true">❝</span><small>Quote</small></button><button type="button" data-act="reply" data-key="${esc(r.key)}"><span aria-hidden="true">↩</span><small>Reply</small></button>`}<button type="button" data-act="hopper" data-key="${esc(r.key)}"><span aria-hidden="true">⊕</span><small>Add to hopper…</small></button></div>
     <div class="card${r.unread ? ' unread' : ''}${r.own ? ' own' : ''}" data-key="${esc(r.key)}" tabindex="0" role="button" aria-label="${esc(r.who)}: ${esc(r.title)}">
       <div class="who">${r.unread ? '<span class="dot" aria-label="unread"></span>' : ''}<b>${esc(r.who)}</b> <span>${esc(r.host)} · ${esc(r.when)}</span>${r.glyph ? `<span class="glyph">${esc(r.glyph)}</span>` : ''}${r.badge && r.badge !== 'new' ? `<span class="badge">${esc(r.badge)}</span>` : ''}${(r.why || []).map((w) => `<span class="badge why">${esc(w)}</span>`).join('')}</div>
       ${r.irt ? `<div class="irt"><span class="irt-h">${esc(r.irt.lead)} <b>${esc(r.irt.label)}</b></span>${r.irt.excerptHtml ? `<div class="irt-ex">${r.irt.excerptHtml}</div>` : ''}</div>` : ''}
@@ -923,4 +923,59 @@ export function keepPlace(view) {
 /** The view the address names, if any (app.js passes it to the layout). */
 export function placeOnStart() {
   try { return decodeURIComponent(location.hash.slice(1)) || null; } catch { return null; }
+}
+
+// ---------------------------------------------------------------- the Tab trap
+// --- ut 0.38 --- A modal keeps Tab inside it (the WAI-ARIA dialog
+// pattern): Tab on its last stop goes round to the first, Shift-Tab on the
+// first to the last, and from outside its stops to the first (or last).
+// Away from the ends the browser moves the focus itself, so a field or a
+// radio group keeps its own Tab. The two modals (writing.js's sheet,
+// web-reading.js's panel) call `trapTab` from their keydown.
+//
+// `tabStop` decides from counts alone; oracles/trap.oracle.mjs judges it.
+// (Here in core.js, not a module of its own: a cold start's requests are
+// budgeted, web_polish_tests.rs.)
+
+/** Where one press goes in a modal of `n` stops, the focus on stop `at`
+    (-1: on none of them), `back` for Shift-Tab: `{go: i}` (focus stop i),
+    `{hold: true}` (no stop: keep the focus where it is), or null (the
+    browser's own move stays inside). */
+export function tabStop(n, at, back) {
+  if (n <= 0) return { hold: true };
+  if (at < 0 || at >= n) return { go: back ? n - 1 : 0 };
+  if (back && at === 0) return { go: n - 1 };
+  if (!back && at === n - 1) return { go: 0 };
+  return null;
+}
+
+const STOPS = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Whether `el` is drawn (a stop inside a `hidden` part isn't). */
+const shown = (el) => el.getClientRects().length > 0;
+
+/** A radio group is one stop, as the browser tabs it: its checked radio
+    (or its first when none is). */
+const oneStop = (el, i, all) => {
+  if (el.type !== 'radio' || !el.name) return true;
+  const group = all.filter((x) => x.type === 'radio' && x.name === el.name);
+  return el === (group.find((x) => x.checked) || group[0]);
+};
+
+/** A Tab or Shift-Tab keydown `e` in the modal `root`: kept inside it. */
+export function trapTab(e, root) {
+  if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey || !root) return;
+  const stops = [...root.querySelectorAll(STOPS)].filter(shown).filter(oneStop);
+  const active = document.activeElement;
+  const at = stops.indexOf(active);
+  if (at < 0 && active !== root && root.contains(active)) {
+    // On something inside that isn't a stop (a card given the focus):
+    // the browser goes on from it while a stop lies that way.
+    const after = (x) => active.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING;
+    if (e.shiftKey ? stops.some((x) => !after(x)) : stops.some(after)) return;
+  }
+  const r = tabStop(stops.length, at, e.shiftKey);
+  if (!r) return;
+  e.preventDefault();
+  if (r.go !== undefined) stops[r.go].focus();
 }

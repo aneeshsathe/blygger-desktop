@@ -153,13 +153,13 @@ fn delete_and_withdraw_share_a_slot() {
         assert!(visible("DeleteDraft", &f) && !visible("Withdraw", &f));
         assert_eq!(reason("DeleteDraft", &f), None);
     }
-    // A published post shows Withdraw, never Delete.
+    // A published post shows Withdraw, never Discard.
     let public = item("01J9PX1");
     let f = facts(Some(&public));
     assert!(!visible("DeleteDraft", &f) && visible("Withdraw", &f));
     assert_eq!(reason("Withdraw", &f), None);
     let labels: Vec<&str> = buttons(&f, "").iter().map(|b| b.label).collect();
-    assert!(labels.contains(&"Withdraw") && !labels.contains(&"Delete"));
+    assert!(labels.contains(&"Withdraw") && !labels.contains(&"Discard"));
     let tip = buttons(&f, "")
         .into_iter()
         .find(|b| b.action == "Withdraw")
@@ -246,7 +246,7 @@ fn buttons_come_from_the_keymap_with_keys_in_tooltips() {
             "New",
             "Make draft",
             "Generate",
-            "Delete",
+            "Discard",
             "Capture",
             "Search",
             "Versions",
@@ -270,7 +270,7 @@ fn buttons_come_from_the_keymap_with_keys_in_tooltips() {
     assert_eq!(
         tip("DeleteDraft"),
         format!(
-            "Delete draft or scratch note…  {}",
+            "Discard draft or scratch note…  {}",
             key("cmd-shift-backspace")
         )
     );

@@ -138,6 +138,15 @@ use crate::app::focus::ToggleFocus;
 use crate::app::quiet::ToggleQuietWriting; // --- quiet ---
 use crate::app::side::list_width::{NarrowerList, WiderList}; // --- list width ---
 use crate::app::tab_order::{FocusNext, FocusPrevious}; // --- tab order ---
+// --- writing additions ---
+use crate::app::edit::attach::AttachMedia;
+use crate::app::edit::backup::DownloadBackup; // --- parity WP10 ---
+use crate::app::edit::clip_link::LinkFromClipboard;
+use crate::app::edit::copy_text::{CopyIdLink, CopyTextAndLink};
+use crate::app::edit::error_log::ShowErrorLog;
+use crate::app::edit::mark_generated::MarkSelectionGenerated;
+use crate::app::edit::stub_clear::ClearStub;
+use crate::app::onboarding::blyg_setup::SetUpBlyg; // --- parity WP11 ---
 
 pub const MAIN: &str = crate::app::CONTEXT;
 /// Our own inputs inside the main window (deeper than gpui-base's `Input`).
@@ -692,8 +701,8 @@ fn all_rows() -> Vec<Keybind> {
             "ctrl-cmd-o",
             Main,
             OpenPermalink,
-            "Open the post on the web",
-            Some("Post › Open on the Web")
+            "Open the post's public permalink",
+            Some("Post › Open Public Permalink")
         ),
         kb!(
             "cmd-=",
@@ -887,8 +896,8 @@ fn all_rows() -> Vec<Keybind> {
         // Menu-only (no key): listed so the table is the whole story.
         menu_only!(
             Disconnect,
-            "Disconnect from this blyg",
-            "Blyg › Disconnect…"
+            "Log out of this blyg (forgets its token on this computer)",
+            "Blyg › Log Out…"
         ),
         only!(
             Mac,
@@ -989,7 +998,7 @@ fn all_rows() -> Vec<Keybind> {
         ),
         menu_only!(
             ManageBlygs,
-            "Manage blygs: sign out of one, keeping or deleting its posts on this Mac",
+            "Manage blygs: log out of one, keeping or deleting its posts on this Mac",
             "Blyg › Manage Blygs…"
         ),
         // --- end blyg switcher ---
@@ -1181,8 +1190,8 @@ fn all_rows() -> Vec<Keybind> {
             "alt-cmd-p",
             Main,
             HopperPicker,
-            "Hopper ›: put this post in one of your hoppers, or take it out (h on the reading screen)",
-            Some("Post › Put in Hopper…")
+            "Add to hopper: put this post in one of your hoppers, or take it out (h on the reading screen)",
+            Some("Post › Add to Hopper…")
         ),
         // --- shelf --- (posts kept to hand). ⌃⌘B: ⌘B is the HIG's Bold
         // (Alt+B on Windows, see WINDOWS_OVERRIDES); ⇧⌘B is the browser, so
@@ -1306,6 +1315,12 @@ fn all_rows() -> Vec<Keybind> {
             "Save every subscription as an OPML file",
             "File › Export Subscriptions as OPML…"
         ),
+        // --- parity WP10 --- the studio's backup, in the browser
+        menu_only!(
+            DownloadBackup,
+            "Download your blyg's backup (every post, version, setting and file) in your browser, where you're signed in",
+            "File › Download Backup…"
+        ),
         // --- system entry --- ⌘P is the HIG's Print (File); Ctrl+P on
         // Windows, where the palette keeps Ctrl+Shift+P (WINDOWS_OVERRIDES).
         kb!(
@@ -1337,10 +1352,16 @@ fn all_rows() -> Vec<Keybind> {
             "The blyg's site settings (title, bio, links)",
             "Blyg › Site Settings…"
         ),
+        // --- parity WP11 --- the studio's setup and what's-new walk
+        menu_only!(
+            SetUpBlyg,
+            "Walk through your blyg's settings one step at a time, or only the new ones",
+            "Blyg › Set Up Your Blyg…"
+        ),
         // --- access-ai --- client access and the blyg's own AI (studio 0.56)
         menu_only!(
             ShowClientAccess,
-            "Client access: the apps and tokens that can act as you on your blyg; make a token, revoke any",
+            "Client access: the authorizations (apps and tokens) that can act as you on your blyg; create a manual token, revoke any",
             "Blyg › Client Access…"
         ),
         menu_only!(
@@ -1358,7 +1379,7 @@ fn all_rows() -> Vec<Keybind> {
             "alt-cmd-n",
             MainInput,
             DraftChangeNote,
-            "Publish sheet: draft the version note with your blyg's AI",
+            "Publish sheet: draft the edit note with your blyg's AI",
             Some("Post › Draft a Change Note")
         ),
         // --- end access-ai ---
@@ -1383,8 +1404,8 @@ fn all_rows() -> Vec<Keybind> {
         ),
         menu_only!(
             CopyLink,
-            "Copy the link to the post in front of you",
-            "Post › Copy Link"
+            "Copy the URL of the post in front of you",
+            "Post › Copy URL"
         ),
         // --- end upkeep ---
         // --- syndication ---
@@ -1443,13 +1464,13 @@ fn all_rows() -> Vec<Keybind> {
             "Blyg › Feeds › New Hopper…"
         ),
         // --- subscription checks --- (studio 0.30; one subscription's
-        // "Check Now" is in its menu in the sources pane)
+        // "Resync" is in its menu in the sources pane)
         kb!(
             "cmd-shift-r",
             Main,
             CheckFeeds,
-            "Check all feeds now (your blyg polls every subscription)",
-            Some("Blyg › Feeds › Check All Feeds Now")
+            "Resync all feeds (your blyg polls every subscription now)",
+            Some("Blyg › Feeds › Resync All Feeds")
         ),
         // ⇧R on the reading screen is its own key (reading_key_down): a
         // single key can't be bound while you type.
@@ -1484,11 +1505,11 @@ fn all_rows() -> Vec<Keybind> {
                 "cmd-shift-backspace",
                 Main,
                 DeleteDraft,
-                "Delete this draft or scratch note (asks first)",
-                Some("Post › Delete Draft…")
+                "Discard this draft or scratch note (asks first)",
+                Some("Post › Discard Draft…")
             ),
             "trash-2",
-            "Delete"
+            "Discard"
         ),
         // --- discard changes --- (upstream's "discard changes": the
         // current published version back into the working copy). ⌥⌘Z, next
@@ -1581,6 +1602,12 @@ fn all_rows() -> Vec<Keybind> {
             ReportIssue,
             "Report a problem or ask for something, on GitHub",
             "Help › Report an Issue…"
+        ),
+        // --- parity WP12 ---
+        menu_only!(
+            ShowErrorLog,
+            "The errors Burrow showed since it started, to copy into a bug report",
+            "Help › Error Log…"
         ),
         // --- end onboarding ---
         // --- about --- The app menu's first item on a Mac, Help's last on
@@ -1737,13 +1764,13 @@ fn all_rows() -> Vec<Keybind> {
         // and "add author to address book"; menu items, no keys of their own.
         menu_only!(
             ShowContacts,
-            "Contacts: your address book of @handles (add, edit, check, remove)",
-            "Blyg › Contacts…"
+            "Address book: your @handles (add, edit, check, remove)",
+            "Blyg › Address Book…"
         ),
         menu_only!(
             AddAuthorToContacts,
-            "Add the author of the post you're reading to your contacts",
-            "Post › Add Author to Contacts…"
+            "Add the author of the post you're reading to your address book",
+            "Post › Add Author to Address Book…"
         ),
         // --- end contacts ---
         // --- palette --- every action, theme, font, blyg, hopper and post
@@ -1779,6 +1806,38 @@ fn all_rows() -> Vec<Keybind> {
             ToggleQuietWriting,
             "Quiet writing: hide the lineage line, loose ends and Nearby thoughts (or show them)",
             "View › Quiet Writing"
+        ),
+        // --- writing additions --- the studio's writing commands (parity
+        // WP4). No keys: the studio documents none for them.
+        menu_only!(
+            CopyTextAndLink,
+            "Copy your published post's text, a blank line, then its permalink, for pasting into another app",
+            "Post › Copy + Link"
+        ),
+        menu_only!(
+            CopyIdLink,
+            "Copy a link to the post in front, [[id | label]], for pasting into a post",
+            "Post › Copy [[id]]"
+        ),
+        menu_only!(
+            ClearStub,
+            "Clear Reply: the post stops replying to what it answered (its text stays)",
+            "Post › Clear Reply"
+        ),
+        menu_only!(
+            MarkSelectionGenerated,
+            "Mark the selected text as generated by another tool: [TK]impyrt=…[/TK]",
+            "Post › Mark Selection as Generated"
+        ),
+        menu_only!(
+            LinkFromClipboard,
+            "Link from the clipboard's URL, trackers stripped, over the selection or at the caret",
+            "Edit › Link from Clipboard"
+        ),
+        menu_only!(
+            AttachMedia,
+            "Attach an image or a short video clip at the caret",
+            "Edit › Attach Image or Video…"
         ),
     ]
 }
@@ -1924,7 +1983,7 @@ const WINDOWS_OVERRIDES: &[(&str, &str)] = &[
     // --- edit --- Ctrl+Shift+V is Windows' paste as plain text (and
     // Ctrl+Alt+Shift+V would be AltGr+Shift+V).
     ("alt-shift-cmd-v", "ctrl-shift-v"),
-    // Open on the web: ⌃⌘O would fold into Ctrl+O, which is Open there too.
+    // Open Public Permalink: ⌃⌘O would fold into Ctrl+O, which is Open there too.
     ("ctrl-cmd-o", "ctrl-shift-o"),
     // --- blyg switcher --- ⌃⌘<digit> would fold into Ctrl+<digit>, the views.
     // Ctrl+Shift+0 never reaches an app on Windows set up with more than one
@@ -2333,6 +2392,16 @@ pub fn bind_keys(cx: &mut App) {
     let _ = (ShowStaleQuotes, ShowSignals, CopyLink); // --- upkeep ---
     let _ = ShowCopiesElsewhere; // --- syndication ---
     let _ = Share; // --- system entry ---
+    // --- writing additions ---
+    let _ = (
+        CopyTextAndLink,
+        CopyIdLink,
+        ClearStub,
+        MarkSelectionGenerated,
+    );
+    let _ = (LinkFromClipboard, AttachMedia);
+    let _ = ShowErrorLog; // --- parity WP12 ---
+    let _ = (DownloadBackup, SetUpBlyg); // --- parity WP10, WP11 ---
 }
 
 /// The key `action` has on this platform, as glyphs (`⌃⌘1`, or
