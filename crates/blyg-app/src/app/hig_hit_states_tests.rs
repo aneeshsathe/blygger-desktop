@@ -87,6 +87,10 @@ const STATES: &[(&str, &str, Act)] = &[
         }));
         demo(view, "settings-full", cx)
     }),
+    // --- parity WP12 --- Help › Error Log…, with an error in it.
+    ("error log", CONNECTED, error_log),
+    // --- parity WP6 --- an edition with a draft thread: Open as a Thread.
+    ("edition thread", CONNECTED, edition_thread),
     // Last: it connects the app, which later states would see.
     ("outdated server in About", CONNECTED, outdated_about),
 ];
@@ -132,6 +136,8 @@ const HELD: &[(&str, &str)] = &[
     ("clip settings", "clips.mb-"),
     ("clip settings", "clips.max-"),
     ("outdated server in About", "about.server-help"),
+    ("error log", "error-log."),
+    ("edition thread", "agentic.open-thread"),
 ];
 
 fn keys(cx: &mut VisualTestContext, k: &str) {
@@ -339,6 +345,33 @@ fn grouped_edition(view: &Main, fake: &Arc<FakeBackend>, cx: &mut VisualTestCont
     fake.put_agentic_edition(DEFAULT_FEED, 7, &edition)
         .expect("written");
     demo(view, "rd-agentic", cx);
+}
+
+/// --- parity WP12 --- The error log, holding one failed message.
+fn error_log(view: &Main, _: &Arc<FakeBackend>, cx: &mut VisualTestContext) {
+    view.update(cx, |v, cx| {
+        v.show_toast("Couldn't save: HTTP 500", None, cx)
+    });
+    settle(cx);
+    cx.dispatch_action(crate::app::edit::error_log::ShowErrorLog);
+    settle(cx);
+}
+
+/// --- parity WP6 --- The Agentic edition, composed as a draft thread too.
+fn edition_thread(view: &Main, fake: &Arc<FakeBackend>, cx: &mut VisualTestContext) {
+    demo(view, "rd-agentic", cx);
+    let draft = Backend::items(&**fake)
+        .into_iter()
+        .find_map(|i| i.server_id)
+        .map(|s| s.0);
+    view.update(cx, |v, cx| {
+        if let Some(mut e) = v.reading.agentic.edition().cloned() {
+            e.draft = draft;
+            v.reading.agentic.set_edition(Some(e));
+        }
+        cx.notify();
+    });
+    settle(cx);
 }
 
 /// A withdrawn post whose pinned version its author still serves.

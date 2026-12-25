@@ -430,9 +430,8 @@ impl MainView {
             }
             list.into_any_element()
         };
-        let button = |id: &'static str, name: &'static str, selector: &'static str| {
-            crate::a11y::button(id, name)
-                .map(|d| crate::theme_ext::chip(d, kit.theme, false))
+        let button = |d: Stateful<Div>, name: &'static str, selector: &'static str| {
+            d.map(|d| crate::theme_ext::chip(d, kit.theme, false))
                 .debug_selector(move || selector.into())
                 .px(px(10.))
                 .py(px(3.))
@@ -478,13 +477,21 @@ impl MainView {
                     .flex_wrap()
                     .gap(px(8.))
                     .child(
-                        button("error-log.copy", copy_label, "error-log-copy")
-                            .on_click(cx.listener(|this, _, _, cx| this.copy_error_log(cx))),
+                        button(
+                            crate::a11y::button("error-log.copy", copy_label),
+                            copy_label,
+                            "error-log-copy",
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.copy_error_log(cx))),
                     )
                     .when(!entries.is_empty(), |d| {
                         d.child(
-                            button("error-log.clear", "Clear error log", "error-log-clear")
-                                .on_click(cx.listener(|this, _, _, cx| this.clear_error_log(cx))),
+                            button(
+                                crate::a11y::button("error-log.clear", "Clear error log"),
+                                "Clear error log",
+                                "error-log-clear",
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| this.clear_error_log(cx))),
                         )
                     }),
             )

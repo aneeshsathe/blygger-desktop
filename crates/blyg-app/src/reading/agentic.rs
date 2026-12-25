@@ -51,6 +51,7 @@ use gpui_kit::*;
 use super::sources_vm::{Smart, Source};
 use super::vm::{self, Key};
 use crate::a11y::A11y as _;
+use crate::a11y::GrowHit as _;
 use crate::a11y::Scrolls as _;
 use crate::app::MainView;
 use crate::theme_ext::Selected;
@@ -883,6 +884,7 @@ impl MainView {
             .child(
                 crate::a11y::link("agentic.open-thread", OPEN_AS_THREAD)
                     .debug_selector(|| "agentic-open-thread".into())
+                    .hit_tall(16.)
                     .cursor_pointer()
                     .text_color(p.accent_text())
                     .hover(|d| d.underline())
