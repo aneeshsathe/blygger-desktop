@@ -36,6 +36,18 @@ const backupRow = () =>
   + `<span class="hub-l"><b>Download backup</b><small>every post, version, setting and file, as one .tar</small>`
   + `<small class="hub-beta">Beta: may not work properly on large blygs due to read limits. Use <code>npm run backup -- --base ${esc(location.origin)}</code> from your deployment checkout instead: it makes the same archive through wrangler, one request per file, so the limit does not apply.</small></span><span class="hub-go" aria-hidden="true">›</span></a>`;
 
+/** --- web setup --- The studio's banner (setup.tsx `SetupBanner`): the
+    setup walk for a blyg that hasn't done it, or what's new since the
+    owner last looked (src/web_setup.rs `w_setup_offer`). Its walk loads
+    when it is opened. */
+function setupBanner() {
+  const o = JSON.parse(S.B.w_setup_offer());
+  if (!o) return '';
+  return `<section class="hub-setup" aria-label="${o.kind === 'new' ? 'What’s new' : 'Setup'}"><p>${esc(o.line)}</p>
+    <div class="hub-acts"><button type="button" class="hub-btn pri" data-hub="setup-open" data-new="${o.kind === 'new'}">${esc(o.open)}</button>
+    <button type="button" class="hub-btn" data-hub="setup-dismiss">${esc(o.dismiss)}</button></div></section>`;
+}
+
 function html(V) {
   const live = V.mode === 'live';
   const off = S.B.is_offline();
@@ -45,6 +57,7 @@ function html(V) {
     return `<button type="button" class="hub-theme${on ? ' on' : ''}" data-theme="${esc(t.id)}" aria-pressed="${on}">${on ? '<span aria-hidden="true">✓</span> ' : ''}${esc(t.name)}<small>${esc(t.family)} · ${t.dark ? 'dark' : 'light'}</small></button>`;
   }).join('');
   return `<div class="hub">
+    ${setupBanner()}
     <p class="hub-mode"><span class="modebadge ${V.mode}">${live ? 'Live' : 'Demo'}</span> ${esc(V.mode_label)} · <span class="hub-sync">${esc(V.sync)}</span></p>
     <section aria-labelledby="hub-h1"><h3 class="hub-h" id="hub-h1">Your blyg</h3>
       ${row('settings', '⚙', 'Settings', 'Profile, mode, look, menus, AI and more, as the studio sets them')}
@@ -95,6 +108,8 @@ export function drawHub(host, V) {
       const act = b.dataset.hub;
       const mine = use[S.layout] || {};
       if (act === 'settings') Wr.openSettings();
+      else if (act === 'setup-open') import('./setup-walk.js').then((m) => m.openWalk({ onlyNew: b.dataset.new === 'true' }));
+      else if (act === 'setup-dismiss') import('./setup-walk.js').then((m) => m.dismissWalk());
       else if (act === 'dictionary') Wr.openSettings({ section: 'dictionary' }); // --- web reading --- its card
       // --- web reading --- the studio's reading screens, each its own
       // module, loaded when first asked for (not at start).

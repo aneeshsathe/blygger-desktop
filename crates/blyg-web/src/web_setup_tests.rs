@@ -178,8 +178,15 @@ fn the_walk_is_the_studios_seven_steps_in_its_words() {
                 want.id
             );
         }
+        // In the studio's words (the links' row is the studio's own field,
+        // `setup.tsx:351-357`, with how to write them).
         for r in got["rows"].as_array().unwrap() {
-            assert_eq!(r["label"], setup_walk::label(r["key"].as_str().unwrap()));
+            let k = r["key"].as_str().unwrap();
+            if k == "authorLinks" {
+                assert_eq!(r["label"], "Links about you, one per line as label | url");
+            } else {
+                assert_eq!(r["label"], setup_walk::label(k));
+            }
         }
     }
     // The You step carries the links about you, as the studio's does.
