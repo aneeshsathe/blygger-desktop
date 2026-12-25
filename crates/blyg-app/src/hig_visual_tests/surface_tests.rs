@@ -130,10 +130,10 @@ fn the_capture_panels_edge_clears_the_windows_corner() {
     let t = builtins();
     for id in t.registry.ids() {
         let sheet = t.get(&id).sheet_radius;
-        let r = crate::capture::panel_radius(sheet, true);
+        let r = crate::theme::capture_panel_radius(sheet, true);
         assert!(r >= 18., "{id}: a {r} pt card in a 16 pt window corner");
         assert!(r >= sheet, "{id}: a rounder theme keeps its corner");
-        let windows = crate::capture::panel_radius(sheet, false);
+        let windows = crate::theme::capture_panel_radius(sheet, false);
         assert_eq!(windows, sheet, "{id}: the theme's own elsewhere");
     }
 }

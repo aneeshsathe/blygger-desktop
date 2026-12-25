@@ -32,6 +32,7 @@ use gpui_kit::*;
 use super::vm::{self, Key};
 use super::{Load, RSheet};
 use crate::app::MainView;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 
 // ---------------------------------------------------------------- wording
@@ -451,7 +452,7 @@ impl MainView {
                 .flex_none()
                 .whitespace_nowrap()
                 .px(px(6.))
-                .rounded_full()
+                .capsule()
                 .ui_text(TextSize::CaptionLarge)
                 .text_color(fg)
                 .bg(bg)

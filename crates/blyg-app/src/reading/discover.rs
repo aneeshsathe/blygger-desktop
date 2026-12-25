@@ -16,6 +16,7 @@
 
 use crate::a11y::GrowHit as _;
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 use std::collections::{HashMap, HashSet};
 
@@ -444,7 +445,7 @@ impl MainView {
                             .gap(px(10.))
                             .px(px(6.))
                             .py(px(5.))
-                            .rounded(px(5.))
+                            .corner(self.theme.radii().button)
                             .when(selected, |d| d.selected_on(&p, p.sel))
                             .cursor_pointer()
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -475,7 +476,7 @@ impl MainView {
                                                     div()
                                                         .flex_none()
                                                         .px(px(5.))
-                                                        .rounded(px(4.))
+                                                        .corner(self.theme.radii().small)
                                                         .ui_text(TextSize::CaptionLarge)
                                                         .bg(p.pick())
                                                         .text_color(p.accent_text())
@@ -508,7 +509,7 @@ impl MainView {
                                                 d.child(
                                                     div()
                                                         .px(px(5.))
-                                                        .rounded(px(4.))
+                                                        .corner(self.theme.radii().small)
                                                         .border_1()
                                                         .border_color(p.line)
                                                         .ui_text(TextSize::CaptionLarge)

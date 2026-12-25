@@ -97,8 +97,8 @@ pub fn differentiate_without_color() -> bool {
 
 /// A chrome surface's fill (`fill`, drawn over `under`): as it is, or under
 /// Reduce Transparency laid over `under` and drawn opaque, so nothing shows
-/// through it. Every translucent chrome ground goes through here (and a
-/// future material, HIG plan L-C, too).
+/// through it. Every translucent chrome ground goes through here, but for
+/// the material (`theme_ext`, HIG plan L-C), which is its tint made solid.
 pub fn surface(fill: Hsla, under: Hsla) -> Hsla {
     if fill.a >= 1.0 || !reduce_transparency() {
         return fill;

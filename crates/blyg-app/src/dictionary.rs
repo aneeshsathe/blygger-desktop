@@ -520,7 +520,7 @@ impl MainView {
                 .items_center()
                 .px(px(8.))
                 .py(px(3.))
-                .rounded(px(5.))
+                .corner(theme.radii().button)
                 .when(selected, |d| d.selected_on(&p, p.sel))
                 .child(
                     div()

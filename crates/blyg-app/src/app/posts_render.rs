@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::a11y::A11y as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use crate::under_rows::RowsEnd;
 
@@ -193,38 +194,55 @@ impl MainView {
         }
         // A draft chip's outline, over the ornament: once a frame.
         let outline = crate::under_rows::edge(&self.theme);
+        // HIG 03:L-B: the scroll edge, while rows lie under the chrome. At
+        // rest nothing does, and the first row's words aren't faded.
+        let scrolled = self.list_scroll.0.borrow().base_handle.offset().y < px(0.);
+        let edge = scrolled
+            .then(|| crate::app::chrome::scroll_edge::edge("posts", p.bg, self.prefs.ui_scale));
         // --- loose ends --- the summary in words, over the rows.
         base.flex()
             .flex_col()
             .children(self.render_loose_ends(cx))
             .child(
-                div().w_full().flex_1().min_h_0().child(
-                    // --- delight --- the list crossfades on a blyg switch.
-                    self.delight_list(
-                        crate::a11y::list("posts.list", "Posts")
-                            // --- tab order --- a stop of its own: ↑/↓ and ⏎.
-                            .track_focus(&self.tab.list)
-                            .on_key_down(cx.listener(Self::posts_list_key))
-                            .size_full()
-                            .child(crate::a11y::in_uniform_list(
-                                &self.list_scroll,
-                                uniform_list(
-                                    "items",
-                                    count,
-                                    cx.processor(
-                                        move |this, range: std::ops::Range<usize>, _window, cx| {
-                                            range
-                                                .map(|ix| this.render_row(ix, lsize, outline, cx))
-                                                .collect::<Vec<_>>()
-                                        },
-                                    ),
-                                )
-                                .track_scroll(&self.list_scroll)
-                                .size_full(),
-                            ))
-                            .into_any_element(),
-                    ),
-                ),
+                div()
+                    .w_full()
+                    .flex_1()
+                    .min_h_0()
+                    .relative()
+                    .child(
+                        // --- delight --- the list crossfades on a blyg switch.
+                        self.delight_list(
+                            crate::a11y::list("posts.list", "Posts")
+                                // --- tab order --- a stop of its own: ↑/↓ and ⏎.
+                                .track_focus(&self.tab.list)
+                                .on_key_down(cx.listener(Self::posts_list_key))
+                                .size_full()
+                                .child(crate::a11y::in_uniform_list(
+                                    &self.list_scroll,
+                                    uniform_list(
+                                        "items",
+                                        count,
+                                        cx.processor(
+                                            move |this,
+                                                  range: std::ops::Range<usize>,
+                                                  _window,
+                                                  cx| {
+                                                range
+                                                    .map(|ix| {
+                                                        this.render_row(ix, lsize, outline, cx)
+                                                    })
+                                                    .collect::<Vec<_>>()
+                                            },
+                                        ),
+                                    )
+                                    .track_scroll(&self.list_scroll)
+                                    .size_full(),
+                                ))
+                                .into_any_element(),
+                        ),
+                    )
+                    // Over the rows.
+                    .children(edge),
             )
             .children(crate::ornament::scroll_edge(&self.theme, rows_end))
             // --- tab order --- round the whole pane, so over the mist at
@@ -389,11 +407,7 @@ impl MainView {
                                         )
                                     })
                                     .unwrap_or_else(|| {
-                                        div()
-                                            .size(px(6.))
-                                            .rounded_full()
-                                            .bg(p.edited)
-                                            .into_any_element()
+                                        div().size(px(6.)).capsule().bg(p.edited).into_any_element()
                                     }),
                             ),
                     )
@@ -410,7 +424,7 @@ impl MainView {
                         .id(("row-pill", ix))
                         .when(large, |d| d.flex_none())
                         .px(px(6.))
-                        .rounded(px(self.theme.chip_radius))
+                        .corner(self.theme.radii().chip)
                         .border_1()
                         .line_height(len(15.))
                         .border_color(match (pill_pub, selected) {

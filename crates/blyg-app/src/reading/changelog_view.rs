@@ -28,6 +28,7 @@ use gpui_kit::*;
 use super::Load;
 use super::vm::Key;
 use crate::app::MainView;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 
 /// The heading over a summary.
@@ -284,7 +285,7 @@ impl MainView {
                                     .child(
                                         div()
                                             .px(px(5.))
-                                            .rounded(px(4.))
+                                            .corner(self.theme.radii().small)
                                             .border_1()
                                             .border_color(p.line)
                                             .ui_text(TextSize::CaptionLarge)

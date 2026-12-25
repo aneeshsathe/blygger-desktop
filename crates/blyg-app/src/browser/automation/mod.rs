@@ -21,6 +21,7 @@ mod tests;
 
 use crate::a11y::GrowHit as _;
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
@@ -866,7 +867,7 @@ impl MainView {
                     .mb(px(10.))
                     .px(px(10.))
                     .py(px(6.))
-                    .rounded(px(6.))
+                    .corner(theme.radii().control)
                     .border_1()
                     .when(unverified, |d| {
                         d.border_color(p.amber)
@@ -983,7 +984,7 @@ impl MainView {
                     .scrolls_y()
                     .px(px(10.))
                     .py(px(8.))
-                    .rounded(px(6.))
+                    .corner(theme.radii().control)
                     .border_1()
                     .border_color(if info.differs { p.warn } else { p.line })
                     .bg(if info.differs {
@@ -1096,7 +1097,7 @@ impl MainView {
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.toggle_browser(&super::ToggleBrowser, window, cx)
                 }))
-                .child(div().size(px(6.)).rounded_full().bg(p.accent))
+                .child(div().size(px(6.)).capsule().bg(p.accent))
                 .child("macro running · show pane")
                 .into_any_element(),
         )

@@ -19,6 +19,7 @@
 
 use crate::a11y::GrowHit as _;
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _};
 use blyg_core::access_ai::{
     AccessGate, Authorization, NewAuthorization, SCOPE_DESCRIPTIONS, TokenResource, is_own_grant,
@@ -707,7 +708,7 @@ impl MainView {
                     let badge = |t: &'static str, accent: bool| {
                         div()
                             .px(px(5.))
-                            .rounded(px(4.))
+                            .corner(theme.radii().small)
                             .border_1()
                             .border_color(if accent { r.accent } else { r.line })
                             .ui_text(TextSize::CaptionLarge)
@@ -735,7 +736,7 @@ impl MainView {
                         .gap(px(10.))
                         .px(px(8.))
                         .py(px(6.))
-                        .rounded(px(6.))
+                        .corner(theme.radii().control)
                         .cursor_pointer()
                         .when(selected, |d| d.selected_on(&p, p.sel))
                         .when(!selected, |d| d.hover(|d| d.bg(p.hover())))
@@ -812,7 +813,7 @@ impl MainView {
                         div()
                             .mt(px(10.))
                             .p(px(10.))
-                            .rounded(px(self.theme.corner(7.)))
+                            .corner(self.theme.radii().control)
                             .border_1()
                             .border_color(if own_hit { p.over } else { p.line })
                             .child(div().font_weight(FontWeight::MEDIUM).child(q))

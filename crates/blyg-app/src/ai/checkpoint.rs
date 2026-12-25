@@ -537,11 +537,11 @@ impl SheetView for TkCheckpointSheet {
                         .ui_text(TextSize::Callout)
                         .text_color(p.ink)
                         .hover(|s| s.text_color(p.accent_text()))
-                        .child(if self.details {
-                            "▾ Details"
-                        } else {
-                            "▸ Details"
-                        })
+                        .flex()
+                        .items_center()
+                        .gap(px(4.))
+                        .child(crate::app::toolbar::chevron(self.details, 10., p.ink))
+                        .child("Details")
                         .on_click(cx.listener(|this, _, _, cx| this.tk_checkpoint_details(cx))),
                 )
                 .children(failures)

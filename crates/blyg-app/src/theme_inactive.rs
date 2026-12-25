@@ -136,6 +136,7 @@ impl Palette {
         p.bar_ink = quietest(BAR_INK_TOWARD_BAR, 0.05, |t| self.title_ink_step(&p, t))
             .unwrap_or(self.bar_ink);
         p.side_accent = self.quiet_side_accent(&p);
+        p.behind = true;
         p
     }
 

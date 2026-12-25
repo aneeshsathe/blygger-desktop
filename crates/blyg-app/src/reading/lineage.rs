@@ -18,6 +18,7 @@ use super::{RSheet, vm};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::theme::Palette;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 
 /// The newest pinned version of the centre, for Fork.
@@ -943,7 +944,7 @@ impl MainView {
                 .pl(px(11.))
                 .pr(px(8.))
                 .py(px(6.))
-                .rounded(px(8.))
+                .corner(self.theme.radii().row)
                 .bg(if ghost { p.bg.opacity(0.0) } else { p.bg })
                 .border_1()
                 .when(ghost, |d| d.border_dashed())
@@ -963,7 +964,7 @@ impl MainView {
                         .top(px(8.))
                         .w(px(3.))
                         .h(px(CARD_H - 16.))
-                        .rounded(px(1.5))
+                        .corner(self.theme.radii().mark)
                         .when_some(rel.filter(|_| !ghost), |d, r| d.bg(rel_color(&p, r))),
                 )
                 .child(
@@ -1217,7 +1218,7 @@ impl MainView {
             .flex_none()
             .w(px(STAGE_W))
             .h(px(STAGE_H))
-            .rounded(px(10.))
+            .corner(self.theme.radii().row)
             .border_1()
             .border_color(p.line)
             .bg(p.sel.opacity(0.35))
@@ -1337,7 +1338,7 @@ impl MainView {
                             div()
                                 .w(px(10.))
                                 .h(px(10.))
-                                .rounded(px(3.))
+                                .corner(self.theme.radii().small)
                                 .bg(a.relation().map_or(p.muted, |r| rel_color(&p, r))),
                         )
                         .child(if passage {
@@ -1532,7 +1533,7 @@ impl MainView {
                     .flex_none()
                     .w(px(8.))
                     .h(px(8.))
-                    .rounded(px(2.))
+                    .corner(self.theme.radii().mark)
                     .bg(rel_color(p, rel)),
             )
             .child(div().min_w_0().truncate().child(text))
@@ -1607,7 +1608,7 @@ impl MainView {
                 // Drawn 16 tall; the hover ground is the 20 pt target.
                 .h(len(crate::a11y::MIN_HIT))
                 .my(len(-2.))
-                .rounded(px(5.))
+                .corner(self.theme.radii().button)
                 .cursor_pointer()
                 .hover(|s| s.bg(p.sel))
                 .when(drawn, |d| d.child(painter))

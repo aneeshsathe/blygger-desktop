@@ -3,6 +3,7 @@
 
 use crate::a11y::GrowHit as _;
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use gpui_kit::base::input::Escape;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -146,7 +147,7 @@ impl MainView {
                 .gap(px(8.))
                 .px(px(8.))
                 .py(px(6.))
-                .rounded(px(6.))
+                .corner(self.theme.radii().control)
                 .when(selected, |d| d.selected_on(&p, p.sel))
                 .hover(|d| d.bg(p.sel))
                 .child(

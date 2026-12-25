@@ -21,6 +21,11 @@
 //! `state.json` (`preview_left`), as split view's divider is
 //! (`split_left`).
 //!
+//! And the **posts list's divider** (`list_width`, HIG 03:L-F): its right
+//! edge drags between a minimum that grows with the text and a share of the
+//! window, a double-click puts the proportional width back, and its width
+//! is kept in `state.json` (`list_width`).
+//!
 //! The layout logic is pure (unit-tested); `app.rs` keeps small hooks
 //! marked `// --- side ---`.
 
@@ -31,6 +36,13 @@ use crate::a11y::A11y;
 use crate::scenes::Scene;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _, len};
+
+// --- list width --- the posts list's draggable edge.
+#[path = "app/list_width.rs"]
+pub(crate) mod list_width;
+#[cfg(test)]
+#[path = "app/list_width_tests.rs"]
+mod list_width_tests;
 
 /// The tab bar's width: room for the longest label ("Nearby") at
 /// [`TAB_LABEL`] past the 2 pt accent edge (34 held it only at 8.5 pt), at
@@ -149,6 +161,8 @@ pub enum Which {
     Notes,
     Nearby,
     Preview,
+    /// The posts list's right edge (`list_width`).
+    List,
 }
 
 impl Which {
@@ -158,6 +172,7 @@ impl Which {
             Which::Notes => ("side.notes-edge", "Resize the notes drawer"),
             Which::Nearby => ("side.nearby-edge", "Resize Nearby thoughts"),
             Which::Preview => ("side.preview-divider", "Resize the preview"),
+            Which::List => ("posts.list-divider", "Resize the posts list"),
         }
     }
 }
@@ -173,6 +188,11 @@ pub struct Side {
     /// The editor's share of the editor | preview row.
     pub preview_left: f32,
     preview_gen: u64,
+    /// --- list width --- The posts list's dragged width (none: its share
+    /// of the row), and the divider's keys (made at its first frame).
+    pub list_w: Option<f32>,
+    list_gen: u64,
+    pub(crate) list_focus: Option<FocusHandle>,
     data_dir: Option<PathBuf>,
 }
 
@@ -181,10 +201,13 @@ impl Side {
         let saved = data_dir
             .as_deref()
             .map(blyg_core::state::AppState::load)
-            .and_then(|s| s.preview_left);
+            .unwrap_or_default();
         Side {
-            preview_left: share_from_saved(saved),
+            preview_left: share_from_saved(saved.preview_left),
             preview_gen: 0,
+            list_w: saved.list_width.map(|w| w as f32),
+            list_gen: 0,
+            list_focus: None,
             data_dir,
         }
     }
@@ -192,7 +215,11 @@ impl Side {
     fn save(&self) {
         let Some(d) = &self.data_dir else { return };
         let v = share_to_saved(self.preview_left);
-        let _ = blyg_core::state::AppState::update(d, |s| s.preview_left = v);
+        let list = self.list_w.map(|w| w.round().max(0.) as u32);
+        let _ = blyg_core::state::AppState::update(d, |s| {
+            s.preview_left = v;
+            s.list_width = list;
+        });
     }
 }
 
@@ -202,6 +229,27 @@ pub fn edge_handle(
     id: &'static str,
     which: Which,
     p: &Palette,
+    reset: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    edge(id, which, p, None, reset)
+}
+
+/// [`edge_handle`] that can hold the keys: a screen reader focuses it.
+pub fn focusable_edge(
+    id: &'static str,
+    which: Which,
+    p: &Palette,
+    focus: &FocusHandle,
+    reset: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    edge(id, which, p, Some(focus), reset)
+}
+
+fn edge(
+    id: &'static str,
+    which: Which,
+    p: &Palette,
+    focus: Option<&FocusHandle>,
     reset: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
     let line = p.line;
@@ -215,6 +263,10 @@ pub fn edge_handle(
         .h_full()
         .cursor_col_resize()
         .hover(move |s| s.bg(line))
+        .when_some(focus, |d, f| d.track_focus(f))
+        // A press or a drag leaves the keys where they were (the editor,
+        // a drawer), its own focus handle's included.
+        .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
         .on_click(move |e, window, cx| {
             if e.click_count() == 2 {
                 reset(e, window, cx);
@@ -248,15 +300,8 @@ impl MainView {
         }
         let content = f32::from((window.viewport_size().width - self.side_room()).max(px(0.)));
         let preview = view.preview_visible();
-        let list = (content * if preview { 0.24 } else { 0.38 }).round();
-        let min = if self.reading.own.is_some() {
-            VERSIONS_DOC_MIN_PX + VERSIONS_SIDE_PX
-        } else if preview && !self.split.is_open() {
-            EDITOR_MIN_PX + PREVIEW_MIN_PX
-        } else {
-            EDITOR_MIN_PX
-        };
-        list_fits(content, list, min)
+        let list = self.list_width(content, preview);
+        list_fits(content, list, self.list_pane_min(preview))
     }
 
     /// How much of the window's width the docked drawers and the tab bar
@@ -393,7 +438,7 @@ impl MainView {
             .flex_row()
             .on_drag_move::<DraggedEdge>(cx.listener(
                 |this, e: &DragMoveEvent<DraggedEdge>, _, cx| {
-                    if e.drag(cx).0 != Which::Preview {
+                    if matches!(e.drag(cx).0, Which::Notes | Which::Nearby) {
                         this.side_drag_drawer(e, cx);
                     }
                 },
@@ -430,7 +475,7 @@ impl MainView {
                 let w = nearby::SPAN.dragged(right - notes, x);
                 self.nearby_set_width(w, cx);
             }
-            Which::Preview => {}
+            Which::Preview | Which::List => {}
         }
     }
 

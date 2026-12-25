@@ -25,7 +25,8 @@ use super::*;
 use crate::a11y::A11y as _;
 use crate::a11y::Scrolls as _;
 use crate::app::extensions::RowAction as ExtAction;
-use crate::theme_ext::Selected;
+use crate::theme::PALETTE_PAD;
+use crate::theme_ext::{Round as _, Selected};
 use crate::type_scale::{TextSize, UiText as _};
 
 gpui_kit::actions!(
@@ -763,6 +764,7 @@ impl MainView {
         let o = self.cmd_palette.open.as_ref()?;
         let p = self.palette;
         let theme = &*self.theme;
+        let radii = theme.radii();
         let shown_n = o.shown.len();
         let mut last_group = "";
         let recent_n = if o.input.read(cx).value().trim().is_empty() {
@@ -818,7 +820,7 @@ impl MainView {
                     .gap(px(10.))
                     .px(px(8.))
                     .py(px(4.))
-                    .rounded(px(6.))
+                    .corner(radii.palette_row)
                     .cursor_pointer()
                     .when(on, |d| d.selected_on(&p, p.pick()))
                     .when(!on, |d| d.hover(|s| s.bg(p.hover())))
@@ -892,8 +894,7 @@ impl MainView {
             .w(px(560.))
             .max_w(relative(0.92))
             .map(|d| crate::theme_ext::sheet(d, theme))
-            .px(px(10.))
-            .py(px(10.))
+            .p(px(PALETTE_PAD))
             .font_family(ui_font.clone())
             .ui_text(TextSize::Body)
             .text_color(p.ink)
@@ -920,9 +921,10 @@ impl MainView {
             }))
             .child(
                 div()
+                    .debug_selector(|| "palette-field".into())
                     .px(px(6.))
                     .py(px(4.))
-                    .rounded(px(6.))
+                    .corner(theme.radii().palette_row)
                     .border_1()
                     .border_color(p.line)
                     .child(crate::theme_ext::input(&o.input, &p)),

@@ -77,6 +77,10 @@ pub struct AppState {
     /// thousandths, when the divider was dragged.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preview_left: Option<u32>,
+    /// --- list width --- The posts list's width in points, when its
+    /// divider was dragged (none: a share of the window).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub list_width: Option<u32>,
     /// --- blyg switcher --- What each signed-in blyg looked like when it
     /// was last active (its name and avatar), by host, so the switcher can
     /// show blygs whose database isn't open.

@@ -16,6 +16,7 @@ use super::text::{
     task_edit,
 };
 use super::*;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 
 gpui_kit::actions!(
@@ -366,7 +367,7 @@ impl MainView {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(theme.chip_radius))
+                .corner(theme.radii().chip)
                 .cursor_pointer()
                 .text_color(p.ink)
                 .hover(|s| s.bg(p.sel))

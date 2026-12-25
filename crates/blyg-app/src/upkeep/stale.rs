@@ -36,6 +36,7 @@ use blyg_core::upkeep::{QuoteFreshness, Refreshed, StaleSummary, ThreadFreshness
 use super::*;
 use crate::a11y::A11y as _;
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::TextSize;
 use blyg_core::quote_refresh::RunScope;
@@ -625,7 +626,7 @@ impl MainView {
                     .mb(px(6.))
                     .px(px(8.))
                     .py(px(5.))
-                    .rounded(px(6.))
+                    .corner(self.theme.radii().control)
                     .bg(p.page_sel())
                     .ui_text(TextSize::Callout)
                     .line_height(relative(1.45))
@@ -793,7 +794,7 @@ impl MainView {
         .gap(px(2.))
         .px(px(8.))
         .py(px(6.))
-        .rounded(px(6.))
+        .corner(self.theme.radii().control)
         .cursor_pointer()
         .when(selected, |d| d.selected_on(&p, p.sel))
         .when(!selected, |d| d.hover(|d| d.bg(p.hover())))

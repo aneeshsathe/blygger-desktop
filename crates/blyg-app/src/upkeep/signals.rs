@@ -10,6 +10,7 @@ use blyg_core::upkeep::{Interaction, Page, Thumb, row_label};
 use super::*;
 use crate::a11y::A11y as _;
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::TextSize;
 
@@ -376,7 +377,7 @@ impl MainView {
                         .debug_selector(move || format!("signal-row-{i}"))
                         .px(px(8.))
                         .py(px(5.))
-                        .rounded(px(6.))
+                        .corner(self.theme.radii().control)
                         .cursor_pointer()
                         .when(selected, |d| d.selected_on(&p, p.sel))
                         .when(!selected, |d| d.hover(|d| d.bg(p.hover())))

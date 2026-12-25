@@ -13,7 +13,8 @@ use gpui_kit::*;
 use crate::a11y::A11y as _;
 use crate::a11y::Scrolls as _;
 use crate::app::bars::titlebar_h;
-use crate::theme::Palette;
+use crate::theme::{Palette, Radius};
+use crate::theme_ext::Round as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiScale, UiText as _, len};
 
@@ -50,8 +51,9 @@ pub fn init(cx: &mut App) {
 /// The "Menu" button, over the left end of the title strip.
 pub fn button(p: Palette, window: &Window, cx: &App) -> AnyElement {
     let open = is_open(cx);
-    // It lies on the title bar, not on the page.
-    let p = p.on_bar();
+    // It lies on the window's ground: the title row has none of its own
+    // (HIG 03:L-B).
+    let p = p.on_page();
     div()
         .id("windows-menu-button")
         .absolute()
@@ -64,11 +66,11 @@ pub fn button(p: Palette, window: &Window, cx: &App) -> AnyElement {
             crate::a11y::toggle("windows_menu.open", "Menu", open)
                 .px(px(9.))
                 .py(px(3.))
-                .rounded(px(4.))
+                .corner(Radius::WINDOWS_CONTROL)
                 .ui_text(TextSize::Callout)
                 .text_color(p.ink)
-                .when(open, |d| d.selected_over(&p, p.bar, p.sel))
-                .hover(|s| s.bg(p.sel))
+                .when(open, |d| d.selected_on(&p, p.sel))
+                .hover(|s| s.bg(p.hover()))
                 .cursor_pointer()
                 .child("Menu")
                 .on_click(|_, window, cx| set_open(!is_open(cx), window, cx)),
@@ -103,7 +105,7 @@ pub fn panel(p: Palette, window: &Window, cx: &App) -> Option<AnyElement> {
         .bg(p.bg)
         .border_1()
         .border_color(p.line)
-        .rounded(px(6.))
+        .corner(Radius::WINDOWS_MENU)
         .shadow_lg()
         .occlude()
         .ui_text(TextSize::CalloutLarge)
@@ -170,7 +172,7 @@ fn add_menu(
                         .mx(px(4.))
                         .px(px(8.))
                         .py(px(4.))
-                        .rounded(px(4.))
+                        .corner(Radius::WINDOWS_CONTROL)
                         .flex()
                         .justify_between()
                         .gap(px(12.))

@@ -28,6 +28,7 @@ use blyg_core::state::{AppState, BlygCard};
 
 use super::*;
 use crate::a11y::A11y as _;
+use crate::theme_ext::Round as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiScale, UiText as _};
 
@@ -430,10 +431,9 @@ impl MainView {
         let url = active_url(cx)?;
         let host = active_host(cx)?;
         let card = cards(cx).remove(&blygs::identity(&url)).unwrap_or_default();
-        let p = self.palette.on_bar();
-        let plate = crate::ornament::title_plate(&self.theme);
+        // On the window's ground (HIG 03:L-B): the page's palette.
+        let p = self.palette.on_page();
         let open = self.sheet.is::<BlygSheet>();
-        let many = crate::settings::known_blygs(cx).len() > 1;
         let tip = crate::keymap::action_glyphs("ShowBlygSwitcher").unwrap_or_default();
         Some(
             crate::a11y::action_button(
@@ -448,22 +448,18 @@ impl MainView {
             .gap(px(6.))
             .px(px(8.))
             .py(px(2.))
-            .rounded(px(5.))
+            .corner(self.theme.radii().button)
             .cursor_pointer()
             .font_family(ui_font.clone())
             .font_weight(FontWeight::MEDIUM)
             .ui_text(TextSize::Callout)
-            .text_color(self.palette.bar_ink)
-            .when(plate, |d| d.bg(self.palette.bar))
-            .when(open, |d| d.selected_over(&p, p.bar, p.sel))
-            .hover(|s| s.bg(p.sel))
+            .text_color(p.ink)
+            .when(open, |d| d.selected_on(&p, p.sel))
+            .hover(|s| s.bg(p.hover()))
             .child(avatar(card.avatar.as_deref(), &host, 16., &self.palette))
             .child(format!("Burrow — {host}"))
             .child(
-                crate::a11y::decorative()
-                    .ui_text(TextSize::Caption)
-                    .text_color(p.muted)
-                    .child(if many { "▾" } else { "▿" }),
+                crate::a11y::decorative().child(crate::app::toolbar::chevron(true, 10., p.muted)),
             )
             .tooltip(move |_, cx| {
                 cx.new(|_| reading::Tip(format!("Switch blyg · {tip}")))
@@ -731,7 +727,7 @@ impl MainView {
                 .gap(px(10.))
                 .px(px(8.))
                 .py(px(6.))
-                .rounded(px(6.))
+                .corner(theme.radii().control)
                 .cursor_pointer()
                 .when(selected, |d| d.selected_on(&p, p.sel))
                 .when(!selected, |d| d.hover(|d| d.bg(p.hover())))
@@ -806,7 +802,7 @@ impl MainView {
                 .gap(px(6.))
                 .px(px(8.))
                 .py(px(5.))
-                .rounded(px(6.))
+                .corner(theme.radii().control)
                 .cursor_pointer()
                 .hover(|d| d.bg(p.hover()))
                 .child(kbd(k.into()))
@@ -860,7 +856,7 @@ fn avatar(url: Option<&str>, host: &str, size: f32, p: &crate::theme::Palette) -
     if let Some(path) = url.and_then(crate::images::cached) {
         return img(ImageSource::Resource(Resource::Path(path.into())))
             .size(px(size))
-            .rounded_full()
+            .capsule()
             .into_any_element();
     }
     if let Some(u) = url {
@@ -875,7 +871,7 @@ fn avatar(url: Option<&str>, host: &str, size: f32, p: &crate::theme::Palette) -
     div()
         .size(px(size))
         .flex_none()
-        .rounded_full()
+        .capsule()
         .bg(p.accent)
         .text_color(p.bg)
         .flex()

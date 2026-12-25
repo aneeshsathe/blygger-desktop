@@ -20,8 +20,9 @@ use super::{OpenMode, rules_handle};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
 use crate::app::bars::{page_bar_h, pane_words};
-use crate::theme::Palette;
 use crate::theme::Rule;
+use crate::theme::{Palette, Radii};
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiScale, UiText as _, len}; // --- themes --- dividers
 
 gpui_kit::actions!(
@@ -343,6 +344,7 @@ impl Browser {
 pub(crate) fn chrome_style(
     d: Stateful<Div>,
     p: &Palette,
+    radii: Radii,
     id: &'static str,
     label: &'static str,
     enabled: bool,
@@ -356,7 +358,7 @@ pub(crate) fn chrome_style(
         .h(len(24.))
         .flex()
         .items_center()
-        .rounded(px(5.))
+        .corner(radii.button)
         .ui_text(TextSize::Body)
         .text_color(if enabled { p.ink } else { p.muted.opacity(0.5) })
         .when(enabled, |d| d.cursor_pointer().hover(|s| s.bg(p.hover())))
@@ -367,18 +369,20 @@ pub(crate) fn chrome_style(
 /// The address: the page's title (else its address) and its host.
 pub(crate) fn chrome_address(
     p: &Palette,
+    radii: Radii,
     id: &'static str,
     pg: &PageState,
     scale: UiScale,
 ) -> Stateful<Div> {
     let label = super::display_label(&pg.title, &pg.url);
-    chrome_address_style(div().id(id), p, id, pg, label, scale)
+    chrome_address_style(div().id(id), p, radii, id, pg, label, scale)
 }
 
 /// [`chrome_address`]'s look on a control its call site built.
 pub(crate) fn chrome_address_style(
     d: Stateful<Div>,
     p: &Palette,
+    radii: Radii,
     id: &'static str,
     pg: &PageState,
     label: String,
@@ -398,7 +402,7 @@ pub(crate) fn chrome_address_style(
         .flex()
         .items_center()
         .gap(px(8.))
-        .rounded(px(6.))
+        .corner(radii.control)
         .bg(p.panel())
         .child(
             div()
@@ -1463,6 +1467,7 @@ impl MainView {
     }
 
     fn render_browser_chrome(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let radii = self.theme.radii();
         let b = &self.browser;
         // --- selection --- See `Browser::keep_keyboard` (a child's
         // mouse-down runs before the pane's).
@@ -1481,7 +1486,8 @@ impl MainView {
                       label: &'static str,
                       enabled: bool,
                       tip: &'static str| {
-            crate::a11y::button(id, name).map(|d| chrome_style(d, p, sel, label, enabled, tip))
+            crate::a11y::button(id, name)
+                .map(|d| chrome_style(d, p, radii, sel, label, enabled, tip))
         };
         let loading = pg.loading;
         let shield_on = b.blocking_here();
@@ -1512,6 +1518,7 @@ impl MainView {
                         chrome_address_style(
                             d,
                             p,
+                            radii,
                             "browser-address",
                             pg,
                             label,
@@ -1590,6 +1597,7 @@ impl MainView {
                     chrome_style(
                         d,
                         p,
+                        radii,
                         "browser-shield",
                         if shield_on { "🛡 On" } else { "🛡 Off" },
                         has_page && blocking,

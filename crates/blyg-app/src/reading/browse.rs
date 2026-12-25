@@ -27,6 +27,7 @@
 use crate::a11y::GrowHit as _;
 use crate::a11y::HitTarget as _;
 use crate::a11y::Scrolls as _;
+use crate::theme_ext::Round as _;
 use crate::type_scale::{TextSize, UiText as _, len};
 use std::collections::{HashMap, HashSet};
 
@@ -813,7 +814,7 @@ impl MainView {
                     .debug_selector(|| "trail-back".into())
                     .px(px(6.))
                     .hit_tall(18.5)
-                    .rounded(px(self.theme.corner(5.)))
+                    .corner(self.theme.radii().button)
                     .when(back, button)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         if back {
@@ -881,7 +882,7 @@ impl MainView {
                 .debug_selector(|| "trail-history".into())
                 .px(px(6.))
                 .hit_tall(18.5)
-                .rounded(px(self.theme.corner(5.)))
+                .corner(self.theme.radii().button)
                 .map(button)
                 .when(self.reading.browse.history_open, |d| {
                     d.text_color(p.accent_text())
@@ -920,7 +921,7 @@ impl MainView {
             .mb(px(10.))
             .px(px(10.))
             .py(px(6.))
-            .rounded(px(self.theme.corner(7.)))
+            .corner(self.theme.radii().control)
             .font_family(self.chrome())
             .ui_text(TextSize::CalloutLarge)
             .bg(p.notice_bg)

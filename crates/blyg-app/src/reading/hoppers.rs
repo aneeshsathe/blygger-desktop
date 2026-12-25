@@ -36,6 +36,7 @@ use super::vm::{self, Key};
 use super::{RSheet, View};
 use crate::a11y::A11y as _;
 use crate::app::MainView;
+use crate::theme_ext::Round as _;
 use crate::theme_ext::Selected;
 use crate::type_scale::{TextSize, UiText as _, len};
 
@@ -519,7 +520,7 @@ impl MainView {
                 .debug_selector(move || format!("hopper-pick-{i}"))
                 .px(px(8.))
                 .py(px(5.))
-                .rounded(px(self.theme.corner(5.)))
+                .corner(self.theme.radii().button)
                 .flex()
                 .when(large, |d| d.flex_wrap())
                 .items_center()
@@ -601,7 +602,7 @@ impl MainView {
                             d.child(
                                 div()
                                     .px(px(4.))
-                                    .rounded(px(self.theme.corner(3.)))
+                                    .corner(self.theme.radii().small)
                                     .border_1()
                                     .border_color(p.muted.opacity(0.4))
                                     .ui_text(TextSize::Caption)
@@ -634,7 +635,7 @@ impl MainView {
                 div().w(len(18.)).flex_none().flex().justify_center().child(
                     div()
                         .px(px(4.))
-                        .rounded(px(self.theme.corner(3.)))
+                        .corner(self.theme.radii().small)
                         .border_1()
                         .border_color(p.muted.opacity(0.4))
                         .ui_text(TextSize::Caption)
