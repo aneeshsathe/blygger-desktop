@@ -864,15 +864,18 @@ impl MainView {
                         // does the same, and both ask first.
                         .when(!s.rows.is_empty(), |d| {
                             d.child(
-                                crate::a11y::button("access.revoke-all", "Revoke All Client Access…")
-                                    .debug_selector(|| "access-revoke-all".into())
-                                    .map(|d| crate::theme_ext::chip(d, theme, false))
-                                    .px(px(8.))
-                                    .cursor_pointer()
-                                    .child("Revoke All Client Access…")
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.access_confirm(None, window, cx)
-                                    })),
+                                crate::a11y::button(
+                                    "access.revoke-all",
+                                    "Revoke All Client Access…",
+                                )
+                                .debug_selector(|| "access-revoke-all".into())
+                                .map(|d| crate::theme_ext::chip(d, theme, false))
+                                .px(px(8.))
+                                .cursor_pointer()
+                                .child("Revoke All Client Access…")
+                                .on_click(cx.listener(
+                                    |this, _, window, cx| this.access_confirm(None, window, cx),
+                                )),
                             )
                         }),
                     );

@@ -227,9 +227,11 @@ impl MainView {
                                 None,
                                 cx,
                             ),
-                            why => {
-                                v.show_toast(format!("Couldn't discard the {noun}: {why}"), None, cx)
-                            }
+                            why => v.show_toast(
+                                format!("Couldn't discard the {noun}: {why}"),
+                                None,
+                                cx,
+                            ),
                         }
                     }
                 }

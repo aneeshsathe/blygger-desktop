@@ -196,7 +196,13 @@ pub fn aliases(action: &str) -> &'static [&'static str] {
             "regenerate",
             "open as a thread",
         ],
-        "SiteSettings" => &["mode", "notebook", "publish mode", "picker typing", "writing"],
+        "SiteSettings" => &[
+            "mode",
+            "notebook",
+            "publish mode",
+            "picker typing",
+            "writing",
+        ],
         // --- writing additions --- the studio's words, and the plain ones.
         "CopyTextAndLink" => &["copy text", "copy and link", "share text"],
         "CopyIdLink" => &["copy id", "link markup", "wiki link"],

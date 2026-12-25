@@ -184,8 +184,7 @@ impl MainView {
         cx: &mut Context<Self>,
     ) {
         let search = cx.new(|cx| {
-            let mut s =
-                InputState::new(window, cx).placeholder("Search the address book");
+            let mut s = InputState::new(window, cx).placeholder("Search the address book");
             crate::a11y::text_field(&mut s, "contacts.search", "Search the address book");
             s
         });

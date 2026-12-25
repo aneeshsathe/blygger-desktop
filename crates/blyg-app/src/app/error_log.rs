@@ -171,7 +171,9 @@ fn skip_blank(s: &str, at: usize) -> usize {
 
 /// Where the run of token characters at `at` ends.
 fn token_end(s: &str, at: usize) -> usize {
-    at + s[at..].find(|c: char| !token_char(c)).unwrap_or(s.len() - at)
+    at + s[at..]
+        .find(|c: char| !token_char(c))
+        .unwrap_or(s.len() - at)
 }
 
 /// `Authorization: <scheme> <credentials>` (or `=`, quoted or not): the
@@ -309,11 +311,7 @@ fn secret_values(s: &str) -> String {
         };
         let eq = sep == b'=';
         let loose = quoted || (eq && !blank_before && !blank_after);
-        if n < k
-            && end > start
-            && &s[start..end] != HIDDEN
-            && secret_name(&s[n..k], loose, eq)
-        {
+        if n < k && end > start && &s[start..end] != HIDDEN && secret_name(&s[n..k], loose, eq) {
             out.push_str(&s[from..start]);
             out.push_str(HIDDEN);
             from = end;
@@ -336,14 +334,11 @@ fn attach_names(s: &str) -> String {
     const NAME: &str = "The file";
     let mut out = s.to_string();
     let mut from = 0;
-    loop {
-        let Some(i) = MARKS
-            .iter()
-            .filter_map(|m| out[from..].find(m).map(|i| i + from))
-            .min()
-        else {
-            break;
-        };
+    while let Some(i) = MARKS
+        .iter()
+        .filter_map(|m| out[from..].find(m).map(|i| i + from))
+        .min()
+    {
         let start = STARTS
             .iter()
             .filter_map(|st| out[..i].rfind(st).map(|p| p + st.len()))
@@ -644,24 +639,25 @@ impl MainView {
         // Each button is a Tab stop (⏎ or space presses it), its ring the
         // border while the keyboard has it, as the find bar's are.
         let ring = crate::a11y::ring_colour(&p);
-        let button = |d: Stateful<Div>, name: &'static str, selector: &'static str, press: Press| {
-            let stop = &s.stops[press as usize];
-            d.map(|d| crate::theme_ext::chip(d, kit.theme, false))
-                .debug_selector(move || selector.into())
-                .px(px(10.))
-                .py(px(3.))
-                .ui_text(TextSize::Callout)
-                .cursor_pointer()
-                .track_focus(stop)
-                .focus_visible(move |st| st.border_color(ring))
-                .on_key_down(cx.listener(move |this, ev: &KeyDownEvent, window, cx| {
-                    if matches!(ev.keystroke.key.as_str(), "enter" | "space") {
-                        cx.stop_propagation();
-                        this.press_error_log(press, window, cx);
-                    }
-                }))
-                .child(name)
-        };
+        let button =
+            |d: Stateful<Div>, name: &'static str, selector: &'static str, press: Press| {
+                let stop = &s.stops[press as usize];
+                d.map(|d| crate::theme_ext::chip(d, kit.theme, false))
+                    .debug_selector(move || selector.into())
+                    .px(px(10.))
+                    .py(px(3.))
+                    .ui_text(TextSize::Callout)
+                    .cursor_pointer()
+                    .track_focus(stop)
+                    .focus_visible(move |st| st.border_color(ring))
+                    .on_key_down(cx.listener(move |this, ev: &KeyDownEvent, window, cx| {
+                        if matches!(ev.keystroke.key.as_str(), "enter" | "space") {
+                            cx.stop_propagation();
+                            this.press_error_log(press, window, cx);
+                        }
+                    }))
+                    .child(name)
+            };
         let copy_label = if s.copied {
             "Copied"
         } else {
@@ -714,7 +710,9 @@ impl MainView {
                     .when(!entries.is_empty(), |d| {
                         d.child(
                             crate::a11y::button("error-log.clear", "Clear error log")
-                                .map(|d| button(d, "Clear error log", "error-log-clear", Press::Clear))
+                                .map(|d| {
+                                    button(d, "Clear error log", "error-log-clear", Press::Clear)
+                                })
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.clear_error_log(window, cx)
                                 })),

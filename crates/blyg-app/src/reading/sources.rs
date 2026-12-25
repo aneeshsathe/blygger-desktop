@@ -781,7 +781,9 @@ impl MainView {
                 // The studio's `resynced · N changed`, where the blyg counts.
                 Ok(Checked::One(changed)) => v.show_toast(
                     match changed {
-                        Some(n) => format!("Resynced {} · {n} changed", name.as_deref().unwrap_or("it")),
+                        Some(n) => {
+                            format!("Resynced {} · {n} changed", name.as_deref().unwrap_or("it"))
+                        }
                         None => format!("Resynced {}", name.as_deref().unwrap_or("it")),
                     },
                     None,

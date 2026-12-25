@@ -114,16 +114,21 @@ impl MainView {
                         false,
                     )))
                     .child(
-                        tab_stop(
-                            crate::a11y::button("contact.add", "Add contact"),
-                            &s.add_stop,
-                            ring,
-                            |this, window, cx| this.new_contact(window, cx),
-                            cx,
-                        )
-                        .child(self.chip("contact-add", "+ Add contact"))
-                        .debug_selector(|| "contact-add".into())
-                        .on_click(cx.listener(|this, _, window, cx| this.new_contact(window, cx))),
+                        crate::a11y::button("contact.add", "Add contact")
+                            .map(|d| {
+                                tab_stop(
+                                    d,
+                                    &s.add_stop,
+                                    ring,
+                                    |this, window, cx| this.new_contact(window, cx),
+                                    cx,
+                                )
+                            })
+                            .child(self.chip("contact-add", "+ Add contact"))
+                            .debug_selector(|| "contact-add".into())
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.new_contact(window, cx)),
+                            ),
                     ),
             );
         if let Some(e) = &s.error {
@@ -231,32 +236,22 @@ impl MainView {
                         ),
                 )
                 .child(
-                    tab_stop(
-                        crate::a11y::button(
-                            SharedString::from(format!("contact.edit-{i}")),
-                            format!("Edit @{}", c.handle),
-                        ),
-                        &edit_stop,
-                        ring,
-                        move |this, window, cx| this.edit_contact(edit_key.clone(), window, cx),
-                        cx,
+                    crate::a11y::button(
+                        SharedString::from(format!("contact.edit-{i}")),
+                        format!("Edit @{}", c.handle),
                     )
+                    .map(|d| tab_stop(d, &edit_stop, ring, move |this, window, cx| this.edit_contact(edit_key.clone(), window, cx), cx))
                     .child(self.chip(format!("contact-edit-{i}"), "Edit"))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.edit_contact(edit.clone(), window, cx)
                     })),
                 )
                 .child(
-                    tab_stop(
-                        crate::a11y::button(
-                            SharedString::from(format!("contact.check-{i}")),
-                            format!("Check @{}'s page", c.handle),
-                        ),
-                        &check_stop,
-                        ring,
-                        move |this, _, cx| this.check_contact(check_key.clone(), cx),
-                        cx,
+                    crate::a11y::button(
+                        SharedString::from(format!("contact.check-{i}")),
+                        format!("Check @{}'s page", c.handle),
                     )
+                    .map(|d| tab_stop(d, &check_stop, ring, move |this, _, cx| this.check_contact(check_key.clone(), cx), cx))
                     .child(self.chip(
                         format!("contact-check-{i}"),
                         if checking {
@@ -280,20 +275,15 @@ impl MainView {
                     ),
                 )
                 .child(
-                    tab_stop(
-                        crate::a11y::button(
-                            SharedString::from(format!("contact.remove-{i}")),
-                            if confirming {
-                                format!("Remove @{}? Press again to remove", c.handle)
-                            } else {
-                                format!("Remove @{}", c.handle)
-                            },
-                        ),
-                        &remove_stop,
-                        ring,
-                        move |this, _, cx| this.remove_contact(remove_key.clone(), cx),
-                        cx,
+                    crate::a11y::button(
+                        SharedString::from(format!("contact.remove-{i}")),
+                        if confirming {
+                            format!("Remove @{}? Press again to remove", c.handle)
+                        } else {
+                            format!("Remove @{}", c.handle)
+                        },
                     )
+                    .map(|d| tab_stop(d, &remove_stop, ring, move |this, _, cx| this.remove_contact(remove_key.clone(), cx), cx))
                     .child(
                         self.chip(
                             format!("contact-remove-{i}"),

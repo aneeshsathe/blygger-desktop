@@ -28,7 +28,8 @@ pub(crate) const SELECT_FIRST: &str = "Select the pasted generated text first, t
 
 /// Burrow's refusal of a selection of only spaces and line breaks (the
 /// studio marks it; an empty disclosure says nothing).
-pub(crate) const ONLY_SPACES: &str = "The selection is only spaces: select the generated text itself";
+pub(crate) const ONLY_SPACES: &str =
+    "The selection is only spaces: select the generated text itself";
 
 /// What a mark says when done, politely (a toast, which a screen reader
 /// hears without the focus moving).
@@ -78,10 +79,7 @@ impl MainView {
         if start == end {
             return self.show_toast(SELECT_FIRST, None, cx);
         }
-        if text
-            .get(start..end)
-            .is_some_and(|t| t.trim().is_empty())
-        {
+        if text.get(start..end).is_some_and(|t| t.trim().is_empty()) {
             return self.show_toast(ONLY_SPACES, None, cx);
         }
         let inner = blyg_render::scopes_within(&text, start, end);

@@ -244,7 +244,7 @@ Your own published posts are in Reading too. They sit among everyone else's
 by date in All, Today and the stream, and alone under **Your blyg** in the
 sources pane (once you've published something). They read as "You", with the
 same reading pane, lineage and actions: Quote into a thread, Reply, Link
-post, Open on web and → Notes. There's no AI reply to yourself,
+post, Open Public Permalink and → Notes. There's no AI reply to yourself,
 and no Fork here: your own post forks from a pin in ⌘Y (see
 [Replying to, quoting and linking your own posts](writing.md#replying-to-quoting-and-linking-your-own-posts)).
 
@@ -277,7 +277,7 @@ hopper's own order: the post put in it most recently comes first, as on your
 blyg. Withdrawn posts aren't listed there; they stay under Background.
 
 **Put a post in a hopper.** With a post open or selected, press **h** (or
-⌥⌘P, Post › Add to Hopper…), or choose **Hopper ›** from **⋯ More** under
+⌥⌘P, Post › Add to Hopper…), or choose **Add to Hopper…** from **⋯ More** under
 the post or from its right-click menu. Each hopper is listed with a check by the ones the post
 is in. Choosing a hopper (click, ⏎, Space, or its number) puts the post in or
 takes it out, and **New Hopper…** (n) makes one and puts the post in it. Your
@@ -286,7 +286,7 @@ in the background, so one made offline is sent when you're back online.
 
 **Several posts at once.** Pick posts in the list first (⌘-click, ⇧-click,
 or ⌘A, as for marking posts read below), then press **h**, or
-choose **Hopper ›** from a picked post's right-click menu. The picker names how
+choose **Add to Hopper…** from a picked post's right-click menu. The picker names how
 many posts it acts on. A hopper holding all of them has a check, one holding
 some of them a dash. Choosing a hopper puts in the ones not there yet, or,
 when it already holds them all, takes them all out. **New Hopper…** makes one
@@ -539,8 +539,9 @@ your own blyg.
 The selected post shows its actions. The common ones are chips under the
 post: **Quote into a thread**, **Reply**, **Catch up** (when the
 post draws on others) and **↓ Background**. The rest are in **⋯ More**, at
-the end of the row: AI reply, Fork, Link post, Open on web, → Notes,
-Hopper ›, + Save, ⤳ Add to trail and the other Background choices.
+the end of the row: AI reply, Fork, Link post, Open Public Permalink, → Notes,
+Add to Hopper…, + Save, the other Background choices, Copy [[id]], Copy URL,
+Add Author to Address Book… and ⤳ Add to trail.
 The menu shows each one's key where it has one (**h**, **t**, ⌥⌘B, ⌥⌘L), and
 those keys (and **b** and **q**) work as before. Each says what it
 makes:
@@ -571,7 +572,7 @@ makes:
   itself pinned (the pill reads `📌 vN · current`), ⋯ More lists it as
   **Fork this pin**, which forks it.
 - **→ Notes**: adds the post to your [notes](notes-and-browser.md).
-- **Open on web**, and More like this / Less like this (👍 / 👎). Post ›
+- **Open Public Permalink**, and More like this / Less like this (👍 / 👎). Post ›
   Copy URL copies its address.
 
 ### Read it on the author's site

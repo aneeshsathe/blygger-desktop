@@ -212,7 +212,7 @@ What 0.38.0's user test found, before release:
   `…_token`, `…key`, `secret`, `password`), an `Authorization` header's,
   `name: value` and `name = value`, Bearer or Token after any whitespace,
   `x-api-key` and session cookies; a home folder ends at the next
-  separator, so `/Users/Some One/x` is `~/x`; and an attach refusal is kept
+  separator, so `/Users/x Y/z` is `~/z`; and an attach refusal is kept
   as "The file …", since the sheet promises none of your text
   (`crates/blyg-app/src/app/error_log.rs`).
 - **Blyg › Address Book…: Tab reaches every button.** + Add contact and each
