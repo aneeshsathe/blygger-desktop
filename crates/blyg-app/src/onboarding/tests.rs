@@ -900,7 +900,7 @@ fn do_step(e: &mut Env, id: &str) {
         // --- tangles ---
         "trails" => e.cx.simulate_keystrokes("t"),
         // --- studio parity (0.19.0) --- menu items (no keys).
-        "site" => e.cx.dispatch_action(crate::app::site::ShowSite),
+        "site" | "studio-theme" => e.cx.dispatch_action(crate::app::site::ShowSite),
         "contacts-book" => {
             e.cx.dispatch_action(crate::app::reading::contacts::ShowContacts)
         }
@@ -3131,8 +3131,57 @@ fn the_0_38_0_step_teaches_the_studios_words() {
         "{} isn't in the workspace tour",
         s.id
     );
+    let first = super::whats_new::RELEASES
+        .iter()
+        .find(|r| r.version == "0.38.0")
+        .expect("0.38.0's news");
+    assert_eq!(first.first_step, Some(s.id));
+}
+
+/// 0.39.0's step teaches the studio theme: Blyg › Site…'s “Studio theme”,
+/// the web studio's own colours (not Burrow's, not the public pages'), its
+/// “Same as public”, and the “Public theme” heading the old “Theme” became;
+/// it waits for the Site sheet, sits after the Site step in the blyg tour,
+/// and what's new starts there.
+#[test]
+fn the_0_39_0_step_teaches_the_studio_theme() {
+    let news: Vec<_> = STEPS.iter().filter(|s| s.since == "0.39.0").collect();
+    assert_eq!(news.len(), 1, "0.39.0's studio theme");
+    let s = news[0];
+    assert_eq!(s.id, "studio-theme");
+    assert!(s.keys.contains(&steps::Key::SiteSheet), "{}", s.id);
+    for p in [
+        crate::platform_text::Platform::Mac,
+        crate::platform_text::Platform::Windows,
+    ] {
+        let said = s.caption.on(p);
+        for want in [
+            "Blyg › Site…",
+            "“Studio theme”",
+            "“Same as public”",
+            "“Public theme”",
+            "web studio",
+            "Settings",
+        ] {
+            assert!(
+                said.contains(want),
+                "{p:?}: 0.39.0 doesn't say {want}: {said}"
+            );
+        }
+    }
+    let blyg = steps::TOURS
+        .iter()
+        .find(|t| t.id == "blyg")
+        .expect("the blyg tour");
+    let at = |id: &str| blyg.steps.iter().position(|x| *x == id);
+    assert_eq!(
+        at(s.id),
+        at("site").map(|i| i + 1),
+        "{} isn't right after the Site step in the blyg tour",
+        s.id
+    );
     let first = super::whats_new::RELEASES[0];
-    assert_eq!(first.version, "0.38.0");
+    assert_eq!(first.version, "0.39.0");
     assert_eq!(first.first_step, Some(s.id));
 }
 
