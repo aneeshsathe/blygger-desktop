@@ -136,10 +136,23 @@ impl FakeBackend {
         Ok(st.rd.subs.iter().filter(|s| s.status != "paused").count() as u32 + 1)
     }
 
-    pub(super) fn check_subscription(&self, sub_id: &SubId) -> Result<bool> {
+    /// A blyg's resync says every post of it changed; a feed is polled
+    /// with the rest (no count), as the live backend does.
+    pub(super) fn check_subscription(&self, sub_id: &SubId) -> Result<Option<u32>> {
         self.remote_guard()?;
-        let _ = sub_id;
-        Ok(false)
+        let st = self.lock();
+        let feed = st
+            .rd
+            .subs
+            .iter()
+            .any(|s| s.id == *sub_id && s.kind == SubscriptionKind::Rss);
+        Ok((!feed).then(|| {
+            st.rd
+                .reading
+                .iter()
+                .filter(|r| r.subscription_id == *sub_id)
+                .count() as u32
+        }))
     }
 
     pub(super) fn unsubscribe(&self, sub_id: &SubId) -> Result<()> {

@@ -1167,8 +1167,8 @@ impl MainView {
                     .tooltip(|_, cx| {
                         cx.new(|_| {
                             super::Tip(
-                                "More for this post: AI reply, Link post, Open on web, → Notes, \
-                                 + Save, ⤳ Add to trail…"
+                                "More for this post: AI reply, Link post, Open Public Permalink, \
+                                 → Notes, + Save, ⤳ Add to trail…"
                                     .into(),
                             )
                         })

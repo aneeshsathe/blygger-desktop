@@ -11,11 +11,15 @@
 //!   toast is shown: `show_toast_with` in `chrome.rs`). The config's problems are listed as they stand now, not kept.
 //! - **Where:** in memory, for as long as Burrow runs (the studio keeps its
 //!   own in the browser's storage). Nothing is sent anywhere: **Copy
-//!   diagnostics** puts it on the clipboard for a bug report.
+//!   diagnostics** puts it on the clipboard for a bug report, and **Export
+//!   Error Log…** saves the same text to a file through the save panel.
+//! - **Keys:** the buttons are Tab stops (⏎ or space presses the one the
+//!   keyboard has), so the sheet can be used without a pointer.
 //! - **What it never keeps:** a message passes [`redact`] first, which
-//!   hides a bearer token, a `token=`, `password=` or `…_key=` value, and
-//!   the home folder in a path. The sync never puts a token in an error;
-//!   this is the second lock.
+//!   hides credentials in every shape it knows (a header, a bearer token,
+//!   JSON, `name=value`, `name: value`, a session cookie), the file's name
+//!   in an attach refusal, and the home folder in a path. The sync never
+//!   puts a token in an error; this is the second lock.
 //! - Like the studio's, the same failure again within a minute is one
 //!   entry, counted, and only the latest [`ERROR_LOG_MAX`] are kept.
 
@@ -114,7 +118,7 @@ impl ErrorLog {
     /// A toast as it is shown (its text, and its second line after " · "):
     /// logged if it says something failed and the sync didn't just log the
     /// same words (a core error is shown as a toast).
-    fn note_toast(&mut self, message: &str, now_ms: i64) {
+    pub(crate) fn note_toast(&mut self, message: &str, now_ms: i64) {
         if !is_error_toast(message) {
             return;
         }
@@ -140,11 +144,16 @@ pub(crate) fn is_error_toast(text: &str) -> bool {
         || t.contains(" failed")
 }
 
-/// `message` with nothing secret or personal in it: a bearer token, the
-/// value of a `token=`, `password=`, `secret=` or `…_key=`, and the home
-/// folder of a path (`/Users/<name>`, `/home/<name>`, `C:\Users\<name>`).
+/// `message` with nothing secret or personal in it: an `Authorization`
+/// header's credentials, a bearer token (or one after "token"), the value
+/// of anything named as a secret (`token`, `…_token`, `password`,
+/// `secret`, `…key`, a session cookie) however it is written (`name=v`,
+/// `name: v`, `name = v`, JSON's `"name":"v"`), an attach refusal's file
+/// name, and the home folder of a path (`/Users/<name>`, `/home/<name>`,
+/// `C:\Users\<name>`, spaces and all).
 pub(crate) fn redact(message: &str) -> String {
-    home_paths(&secret_values(&bearer(message)))
+    let hidden = secret_values(&schemes(&authorization(message)));
+    home_paths(&attach_names(&hidden))
 }
 
 const HIDDEN: &str = "[hidden]";
@@ -153,64 +162,208 @@ fn token_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || "-._~+/=".contains(c)
 }
 
-fn bearer(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut rest = s;
-    while let Some(i) = rest.to_ascii_lowercase().find("bearer ") {
-        let after = i + "bearer ".len();
-        out.push_str(&rest[..after]);
-        let tail = &rest[after..];
-        let end = tail.find(|c: char| !token_char(c)).unwrap_or(tail.len());
-        if end > 0 {
-            out.push_str(HIDDEN);
+/// Where the run of spaces and tabs at `at` ends.
+fn skip_blank(s: &str, at: usize) -> usize {
+    at + s[at..]
+        .find(|c: char| c != ' ' && c != '\t')
+        .unwrap_or(s.len() - at)
+}
+
+/// Where the run of token characters at `at` ends.
+fn token_end(s: &str, at: usize) -> usize {
+    at + s[at..]
+        .find(|c: char| !token_char(c))
+        .unwrap_or(s.len() - at)
+}
+
+/// `Authorization: <scheme> <credentials>` (or `=`, quoted or not): the
+/// scheme stays, the credentials go.
+fn authorization(s: &str) -> String {
+    const NAME: &str = "authorization";
+    let lower = s.to_ascii_lowercase();
+    let b = s.as_bytes();
+    let (mut out, mut from, mut search) = (String::with_capacity(s.len()), 0, 0);
+    while let Some(i) = lower[search..].find(NAME).map(|i| i + search) {
+        search = i + NAME.len();
+        let mut j = search;
+        if j < b.len() && (b[j] == b'"' || b[j] == b'\'') {
+            j += 1;
         }
-        rest = &tail[end..];
+        j = skip_blank(s, j);
+        if j >= b.len() || (b[j] != b':' && b[j] != b'=') {
+            continue;
+        }
+        j = skip_blank(s, j + 1);
+        if j < b.len() && (b[j] == b'"' || b[j] == b'\'') {
+            j += 1;
+        }
+        let word_end = j + s[j..]
+            .find(|c: char| !c.is_ascii_alphabetic())
+            .unwrap_or(s.len() - j);
+        if ["bearer", "token", "basic", "digest"].contains(&&lower[j..word_end])
+            && s[word_end..].starts_with([' ', '\t'])
+        {
+            j = skip_blank(s, word_end);
+        }
+        let end = token_end(s, j);
+        if end > j {
+            out.push_str(&s[from..j]);
+            out.push_str(HIDDEN);
+            from = end;
+            search = end;
+        }
     }
-    out.push_str(rest);
+    out.push_str(&s[from..]);
     out
 }
 
-fn secret_name(name: &str) -> bool {
+/// A value that looks like a credential rather than a word: it has a
+/// digit, or is long.
+fn looks_secret(v: &str) -> bool {
+    v.chars().any(|c| c.is_ascii_digit()) || v.len() >= 16
+}
+
+/// `Bearer <token>` after any spaces or tabs, in any case; and `token
+/// <value>` when the value looks like a credential (so "the token
+/// expired" stays as it is).
+fn schemes(s: &str) -> String {
+    let lower = s.to_ascii_lowercase();
+    let (mut out, mut from, mut search) = (String::with_capacity(s.len()), 0, 0);
+    loop {
+        let next = ["bearer", "token"]
+            .iter()
+            .filter_map(|w| lower[search..].find(w).map(|i| (i + search, *w)))
+            .min();
+        let Some((i, word)) = next else { break };
+        search = i + word.len();
+        let at_word = !s[..i].ends_with(|c: char| c.is_alphanumeric() || c == '_');
+        if !at_word || !s[search..].starts_with([' ', '\t']) {
+            continue;
+        }
+        let j = skip_blank(s, search);
+        let end = token_end(s, j);
+        if end > j && (word == "bearer" || looks_secret(&s[j..end])) {
+            out.push_str(&s[from..j]);
+            out.push_str(HIDDEN);
+            from = end;
+            search = end;
+        }
+    }
+    out.push_str(&s[from..]);
+    out
+}
+
+/// Whether a value named `name` is a secret. `loose` (in a URL's
+/// `name=value` or a quoted JSON name) also takes a bare `key` or `code`
+/// and anything ending in "key"; `eq` (a `name=value`, as a cookie is
+/// written) takes any name with "session" in it.
+fn secret_name(name: &str, loose: bool, eq: bool) -> bool {
     let n = name.to_ascii_lowercase();
-    ["token", "password", "passwd", "secret", "key", "code"].contains(&n.as_str())
-        || ["token", "_key", "-key", "secret", "password"]
+    ["token", "password", "passwd", "secret", "apikey"].contains(&n.as_str())
+        || ["token", "_key", "-key", "secret", "password", "passwd"]
             .iter()
             .any(|e| n.ends_with(e))
+        || (eq && n.contains("session"))
+        || (loose && (n == "code" || n.ends_with("key")))
 }
 
+/// The value of anything named as a secret, written `name=value`,
+/// `name: value`, `name = value` or `"name": "value"`.
 fn secret_values(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut rest = s;
-    while let Some(eq) = rest.find('=') {
-        let (head, tail) = rest.split_at(eq);
-        let name_at = head
-            .rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-'))
-            .map_or(0, |i| i + 1);
-        out.push_str(head);
-        out.push('=');
-        let tail = &tail[1..];
-        let end = tail
-            .find(|c: char| c.is_whitespace() || "&\"',;)".contains(c))
-            .unwrap_or(tail.len());
-        if secret_name(&head[name_at..]) && end > 0 {
-            out.push_str(HIDDEN);
-            rest = &tail[end..];
-        } else {
-            rest = tail;
+    let b = s.as_bytes();
+    let (mut out, mut from, mut i) = (String::with_capacity(s.len()), 0, 0);
+    while i < b.len() {
+        let sep = b[i];
+        if sep != b':' && sep != b'=' {
+            i += 1;
+            continue;
         }
+        // The name before: past any blanks, inside any quotes.
+        let mut k = i;
+        while k > 0 && (b[k - 1] == b' ' || b[k - 1] == b'\t') {
+            k -= 1;
+        }
+        let blank_before = k < i;
+        let quoted = k > 0 && (b[k - 1] == b'"' || b[k - 1] == b'\'');
+        if quoted {
+            k -= 1;
+        }
+        let mut n = k;
+        while n > 0 && (b[n - 1].is_ascii_alphanumeric() || b[n - 1] == b'_' || b[n - 1] == b'-') {
+            n -= 1;
+        }
+        // The value after: past any blanks, inside any quotes.
+        let mut j = i + 1;
+        while j < b.len() && (b[j] == b' ' || b[j] == b'\t') {
+            j += 1;
+        }
+        let blank_after = j > i + 1;
+        let quote = (j < b.len() && (b[j] == b'"' || b[j] == b'\'')).then(|| b[j] as char);
+        let start = j + usize::from(quote.is_some());
+        let end = match quote {
+            Some(q) => s[start..].find(q).map_or(s.len(), |e| start + e),
+            None => {
+                start
+                    + s[start..]
+                        .find(|c: char| c.is_whitespace() || "&\"',;)".contains(c))
+                        .unwrap_or(s.len() - start)
+            }
+        };
+        let eq = sep == b'=';
+        let loose = quoted || (eq && !blank_before && !blank_after);
+        if n < k && end > start && &s[start..end] != HIDDEN && secret_name(&s[n..k], loose, eq) {
+            out.push_str(&s[from..start]);
+            out.push_str(HIDDEN);
+            from = end;
+            i = end;
+            continue;
+        }
+        i += 1;
     }
-    out.push_str(rest);
+    out.push_str(&s[from..]);
     out
 }
 
+/// An attach refusal (`attach::refusal`, in the studio's words, which
+/// begin with the file's name) without the name: the sheet promises none
+/// of your text, and a file's name can be. Each refusal starts the message
+/// after " · ", or after the one before it.
+fn attach_names(s: &str) -> String {
+    const MARKS: [&str; 2] = [" can't be attached (", " is a QuickTime file."];
+    const STARTS: [&str; 3] = [" · ", "link to it. ", "clips can. "];
+    const NAME: &str = "The file";
+    let mut out = s.to_string();
+    let mut from = 0;
+    while let Some(i) = MARKS
+        .iter()
+        .filter_map(|m| out[from..].find(m).map(|i| i + from))
+        .min()
+    {
+        let start = STARTS
+            .iter()
+            .filter_map(|st| out[..i].rfind(st).map(|p| p + st.len()))
+            .max()
+            .unwrap_or(0)
+            .max(from);
+        out.replace_range(start..i, NAME);
+        from = start + NAME.len() + 1;
+    }
+    out
+}
+
+/// The home folder of a path is `~`: its name ends at the next separator
+/// on the line (a name can have spaces), else at a space.
 fn home_paths(s: &str) -> String {
     let mut out = s.to_string();
     for (root, sep) in [("/Users/", '/'), ("/home/", '/'), ("\\Users\\", '\\')] {
         while let Some(i) = out.find(root) {
             let name_at = i + root.len();
-            let end = out[name_at..]
-                .find(|c: char| c == sep || c.is_whitespace())
-                .map_or(out.len(), |e| name_at + e);
+            let rest = &out[name_at..];
+            let line = rest.find('\n').unwrap_or(rest.len());
+            let end = match rest[..line].find(sep) {
+                Some(e) => name_at + e,
+                None => name_at + rest.find(char::is_whitespace).unwrap_or(rest.len()),
+            };
             // A Windows path's drive goes with it: `C:\Users\someone` is `~`.
             let start = if sep == '\\' && i >= 2 && out.as_bytes()[i - 1] == b':' {
                 i - 2
@@ -272,8 +425,19 @@ fn config_lines(cx: &App) -> Vec<String> {
 /// The sheet.
 pub(crate) struct ErrorLogSheet {
     focus: FocusHandle,
+    /// The buttons' own Tab stops: Copy diagnostics, Export Error Log…,
+    /// Clear error log.
+    stops: [FocusHandle; 3],
     /// "Copied", until the log changes or the sheet closes.
     copied: bool,
+}
+
+/// The sheet's buttons, in their order.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Press {
+    Copy,
+    Export,
+    Clear,
 }
 
 impl crate::app::sheet::SheetView for ErrorLogSheet {
@@ -343,8 +507,10 @@ impl MainView {
         }
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
+        let stops = std::array::from_fn(|_| cx.focus_handle().tab_stop(true));
         self.sheet.open(ErrorLogSheet {
             focus,
+            stops,
             copied: false,
         });
         cx.notify();
@@ -363,10 +529,56 @@ impl MainView {
         cx.notify();
     }
 
-    fn clear_error_log(&mut self, cx: &mut Context<Self>) {
+    /// Export Error Log…: the copy's text, saved where the save panel
+    /// says (the studio's "export error log", `settings.tsx:1290`).
+    fn export_error_log(&mut self, cx: &mut Context<Self>) {
+        let entries = cx
+            .try_global::<ErrorLog>()
+            .map(|l| l.entries().to_vec())
+            .unwrap_or_default();
+        let text = diagnostics(&entries, &config_lines(cx));
+        let dir = blyg_core::config::paths::home_var()
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir);
+        let name = format!(
+            "burrow-error-log-{}.txt",
+            chrono::Utc::now().format("%Y-%m-%d")
+        );
+        let rx = cx.prompt_for_new_path(&dir, Some(&name));
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(path))) = rx.await else {
+                return;
+            };
+            let r = std::fs::write(&path, text);
+            let _ = this.update(cx, |v, cx| match r {
+                Ok(()) => v.show_toast(
+                    "Exported the error log",
+                    Some(blyg_core::config::paths::tilde(&path).into()),
+                    cx,
+                ),
+                Err(e) => v.show_toast(format!("Couldn't save the file: {e}"), None, cx),
+            });
+        })
+        .detach();
+    }
+
+    fn press_error_log(&mut self, press: Press, window: &mut Window, cx: &mut Context<Self>) {
+        match press {
+            Press::Copy => self.copy_error_log(cx),
+            Press::Export => self.export_error_log(cx),
+            Press::Clear => self.clear_error_log(window, cx),
+        }
+    }
+
+    /// Clear error log. The button goes with the entries, so the keys go
+    /// back to the sheet (else they'd be on a button no longer drawn).
+    fn clear_error_log(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         cx.default_global::<ErrorLog>().clear();
         if let Some(s) = self.sheet.get_mut::<ErrorLogSheet>() {
             s.copied = false;
+            if s.stops[Press::Clear as usize].is_focused(window) {
+                window.focus(&s.focus, cx);
+            }
         }
         cx.notify();
     }
@@ -424,15 +636,31 @@ impl MainView {
             }
             list.into_any_element()
         };
-        let button = |d: Stateful<Div>, name: &'static str, selector: &'static str| {
-            d.map(|d| crate::theme_ext::chip(d, kit.theme, false))
-                .debug_selector(move || selector.into())
-                .px(px(10.))
-                .py(px(3.))
-                .ui_text(TextSize::Callout)
-                .cursor_pointer()
-                .child(name)
-        };
+        // Each button is a Tab stop (⏎ or space presses it), its ring the
+        // border while the keyboard has it (`sheet::stops`, as the setup
+        // walk's and Site Settings' are).
+        let ring = crate::a11y::ring_colour(&p);
+        let button =
+            |d: Stateful<Div>, name: &'static str, selector: &'static str, press: Press| {
+                let stop = &s.stops[press as usize];
+                d.map(|d| crate::theme_ext::chip(d, kit.theme, false))
+                    .debug_selector(move || selector.into())
+                    .px(px(10.))
+                    .py(px(3.))
+                    .ui_text(TextSize::Callout)
+                    .cursor_pointer()
+                    .map(|d| {
+                        crate::sheet::stops::stop(
+                            d,
+                            stop,
+                            ring,
+                            crate::sheet::stops::Keys::SpaceAndEnter,
+                            cx,
+                            move |this, window, cx| this.press_error_log(press, window, cx),
+                        )
+                    })
+                    .child(name)
+            };
         let copy_label = if s.copied {
             "Copied"
         } else {
@@ -452,7 +680,7 @@ impl MainView {
             .child(kit.heading("Error log".into()))
             .child(note(format!(
                 "The last errors Burrow showed since it started, kept on this computer \
-                 only: nothing here is sent anywhere unless you copy it. It keeps the \
+                 only: nothing here is sent anywhere unless you copy or export it. It keeps the \
                  latest {ERROR_LOG_MAX}. A copy carries the errors with Burrow's version \
                  and your system, and none of your text."
             )))
@@ -472,14 +700,25 @@ impl MainView {
                     .gap(px(8.))
                     .child(
                         crate::a11y::button("error-log.copy", copy_label)
-                            .map(|d| button(d, copy_label, "error-log-copy"))
+                            .map(|d| button(d, copy_label, "error-log-copy", Press::Copy))
                             .on_click(cx.listener(|this, _, _, cx| this.copy_error_log(cx))),
+                    )
+                    .child(
+                        crate::a11y::button("error-log.export", "Export Error Log…")
+                            .map(|d| {
+                                button(d, "Export Error Log…", "error-log-export", Press::Export)
+                            })
+                            .on_click(cx.listener(|this, _, _, cx| this.export_error_log(cx))),
                     )
                     .when(!entries.is_empty(), |d| {
                         d.child(
                             crate::a11y::button("error-log.clear", "Clear error log")
-                                .map(|d| button(d, "Clear error log", "error-log-clear"))
-                                .on_click(cx.listener(|this, _, _, cx| this.clear_error_log(cx))),
+                                .map(|d| {
+                                    button(d, "Clear error log", "error-log-clear", Press::Clear)
+                                })
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.clear_error_log(window, cx)
+                                })),
                         )
                     }),
             )

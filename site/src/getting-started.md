@@ -171,7 +171,7 @@ switch), the character count, the sync state (`synced`, `saved on this Mac`,
 
 A quiet **toolbar** in the title bar has three groups: the three views
 (Write, Preview, Full editor); what you do to a post (New, Make draft,
-Generate, Discard, Delete or Withdraw, Quick capture); and Search (the
+Generate, Discard (changes, or a draft) or Withdraw, Quick capture); and Search (the
 omnibar, ⌘L; on Reading it searches Reading, as ⌘F does), Versions and
 Publish, the one prominent button, in your accent colour. Every tooltip shows
 the shortcut, so the buttons teach the keys, and a greyed-out button says why

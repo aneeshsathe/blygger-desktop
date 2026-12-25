@@ -10,6 +10,10 @@
 //! `hig_ai_disclosure` law has nothing to ask of it. The editor draws the
 //! markers quietly, as it does for Burrow's own generated text.
 //!
+//! Done, it says "Marked as generated" (a toast, polite). A selection of
+//! only spaces is refused with a reason, where the studio would mark it:
+//! a disclosure around nothing says nothing.
+//!
 //! Scopes don't nest (studio#184): a selection that holds one asks first,
 //! in the studio's words, and only a yes marks the text around it
 //! (`blyg_render::mark_imported_around`), and only if the text is as it was
@@ -21,6 +25,15 @@ gpui_kit::actions!(blygger, [MarkSelectionGenerated]);
 
 /// The studio's toast with nothing selected.
 pub(crate) const SELECT_FIRST: &str = "Select the pasted generated text first, then mark it.";
+
+/// Burrow's refusal of a selection of only spaces and line breaks (the
+/// studio marks it; an empty disclosure says nothing).
+pub(crate) const ONLY_SPACES: &str =
+    "The selection is only spaces: select the generated text itself";
+
+/// What a mark says when done, politely (a toast, which a screen reader
+/// hears without the focus moving).
+pub(crate) const MARKED: &str = "Marked as generated";
 
 /// The studio's button, in a menu item's case.
 pub(crate) const AROUND: &str = "Mark the Text Around It";
@@ -66,10 +79,14 @@ impl MainView {
         if start == end {
             return self.show_toast(SELECT_FIRST, None, cx);
         }
+        if text.get(start..end).is_some_and(|t| t.trim().is_empty()) {
+            return self.show_toast(ONLY_SPACES, None, cx);
+        }
         let inner = blyg_render::scopes_within(&text, start, end);
         if inner.is_empty() {
             let marked = blyg_render::mark_imported(&text, start, end);
-            return self.splice_editor(&text, &marked, None, window, cx);
+            self.splice_editor(&text, &marked, None, window, cx);
+            return self.show_toast(MARKED, None, cx);
         }
         let (title, body) = question(inner.len());
         let answer = window.prompt(
@@ -90,6 +107,7 @@ impl MainView {
                 }
                 let marked = blyg_render::mark_imported_around(&text, start, end);
                 v.splice_editor(&text, &marked, None, window, cx);
+                v.show_toast(MARKED, None, cx);
             });
         })
         .detach();

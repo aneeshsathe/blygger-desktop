@@ -1,6 +1,7 @@
 //! Loose ends (docs/SPEC.md § Loose ends): the omnibar's operators.
 //!
-//! `is:orphan`, `is:draft`, `is:public`, `is:withdrawn`, `is:changed`,
+//! `is:orphan`, `is:draft` (or the studio's `is:drafts`), `is:public`,
+//! `is:withdrawn`, `is:changed` (or `is:changes`, `is:unpublished`),
 //! `is:leaf`, `is:stale`, `has:tk`,
 //! `links:<id|host>`, `quotes:<id|host>`, `kind:thread|fragment` and
 //! `v:<n>` are read off the query before the store sees it: the operators
@@ -174,10 +175,12 @@ fn parse_op(w: &str) -> Option<Op> {
     let v_l = v.to_ascii_lowercase();
     match (k.to_ascii_lowercase().as_str(), v_l.as_str()) {
         ("is", "orphan") => Some(Op::Orphan),
-        ("is", "draft") => Some(Op::Draft),
+        // The studio's filter names are synonyms (`authoring.tsx:1093`:
+        // drafts, changes, "unpublished changes").
+        ("is", "draft" | "drafts") => Some(Op::Draft),
         ("is", "public") => Some(Op::Public),
         ("is", "withdrawn") => Some(Op::Withdrawn),
-        ("is", "changed") => Some(Op::Changed),
+        ("is", "changed" | "changes" | "unpublished") => Some(Op::Changed),
         ("is", "leaf") => Some(Op::Leaf),
         ("is", "stale") => Some(Op::Stale),
         ("is", "stale-quote") => Some(Op::StaleQuote), // --- upkeep ---

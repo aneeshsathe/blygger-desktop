@@ -62,5 +62,15 @@ fn download_backup_opens_it_in_the_browser_and_says_so(cx: &mut TestAppContext) 
         "{sub}"
     );
     assert!(sub.contains("Sign in to download a backup."), "{sub}");
-    assert_eq!(sub, crate::keymap::hint(BACKUP_HOW));
+    assert!(sub.starts_with(crate::keymap::hint(BACKUP_HOW)), "{sub}");
+    // I13: the studio's beta note (`more.tsx:186-190`): a large blyg's
+    // backup may fail, and the deployment's own script makes it instead.
+    assert!(
+        sub.contains("Beta: it may not work on a large blyg"),
+        "{sub}"
+    );
+    assert!(
+        sub.contains(&format!("npm run backup -- --base {ORIGIN}")),
+        "{sub}"
+    );
 }

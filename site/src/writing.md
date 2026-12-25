@@ -332,8 +332,8 @@ puts the editor back to the version your blyg has published. Use ⌥⌘Z,
 **Post › Discard Changes…**, the toolbar's **Discard** button, or **Discard
 changes…** on the current version in ⌘Y. The toolbar shows Discard as studio
 0.78 shows “discard changes” beside “save draft”: only while a published
-post has edits to discard. A draft has **Delete** in that place (studio's
-“discard draft”). A sheet asks first ("Discard
+post has edits to discard. A draft has **Discard** in that place too, for
+**Post › Discard Draft…** (the studio's “discard draft”). A sheet asks first ("Discard
 unpublished changes? … The editor goes back to v3 as published. You can't
 undo this."): ⏎ discards, esc keeps the edits. Then a toast says "Back to v3
 as published".

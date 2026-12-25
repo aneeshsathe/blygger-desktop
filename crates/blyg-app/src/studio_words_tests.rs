@@ -180,3 +180,161 @@ fn sheets_use_the_studios_words() {
         assert!(!src.contains(old), "{file} still says {old}");
     }
 }
+
+// ---------------------------------------------------------------- 0.38 user test
+
+/// The rest of the wording the 0.38 user test found: (source, what it
+/// says now, what it said).
+const MORE_TEXT: &[(&str, &str, &str, &str)] = &[
+    // W2: authorizations.tsx:35 `Create a manual token`
+    (
+        "onboarding/steps.rs",
+        include_str!("onboarding/steps.rs"),
+        "Create a Manual Token…",
+        "Make a token",
+    ),
+    (
+        "sheet/connect.rs",
+        include_str!("sheet/connect.rs"),
+        "Create a Manual Token…",
+        "Make a token",
+    ),
+    // W4: a draft is discarded (authoring.tsx:2407 `Draft discarded`).
+    (
+        "app/posts_index.rs",
+        include_str!("app/posts_index.rs"),
+        "Couldn't discard the {noun}",
+        "Couldn't delete the {noun}",
+    ),
+    (
+        "app/posts_index.rs",
+        include_str!("app/posts_index.rs"),
+        "Discard the {noun} again",
+        "Delete the {noun} again",
+    ),
+    (
+        "toolbar.rs",
+        include_str!("toolbar.rs"),
+        "a draft is discarded instead",
+        "a draft is deleted instead",
+    ),
+    // W8: the address book's own name.
+    (
+        "contacts/mod.rs",
+        include_str!("contacts/mod.rs"),
+        "\"Search the address book\"",
+        "\"Search by handle, name or address\"",
+    ),
+];
+
+#[test]
+fn the_rest_uses_the_studios_words() {
+    for (file, src, new, old) in MORE_TEXT {
+        assert!(src.contains(new), "{file} should say {new}");
+        assert!(!src.contains(old), "{file} still says {old}");
+    }
+}
+
+/// `text` with every run of whitespace one space, so a phrase broken over
+/// lines is found.
+fn flat(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// I15: the guide names the menus as they are now.
+const DOCS: &[(&str, &str, &str)] = &[
+    (
+        "links-and-sharing.md",
+        include_str!("../../../site/src/links-and-sharing.md"),
+        "Post › Copy Link",
+    ),
+    (
+        "keys.md",
+        include_str!("../../../site/src/keys.md"),
+        "Open on the Web",
+    ),
+    (
+        "writing.md",
+        include_str!("../../../site/src/writing.md"),
+        "A draft has **Delete** in that place",
+    ),
+    (
+        "getting-started.md",
+        include_str!("../../../site/src/getting-started.md"),
+        "Discard, Delete or Withdraw",
+    ),
+    // W3: the reading screen's chips.
+    (
+        "reading.md",
+        include_str!("../../../site/src/reading.md"),
+        "Hopper ›",
+    ),
+    (
+        "reading.md",
+        include_str!("../../../site/src/reading.md"),
+        "Open on web",
+    ),
+];
+
+#[test]
+fn the_guide_uses_the_new_names() {
+    for (file, text, old) in DOCS {
+        assert!(!flat(text).contains(old), "{file} still says {old}");
+    }
+}
+
+/// W10, I11: 0.38.0's notes list the walk's steps with Others, name the
+/// words still under review, and don't claim the palette finds every old
+/// name (a subscription's Check Now was never a palette command).
+#[test]
+fn the_release_notes_say_what_0_38_did() {
+    let notes = include_str!("../../../site/src/releases.md");
+    let at = notes.find("## Burrow 0.38.0").expect("0.38.0's notes");
+    let end = notes[at + 1..]
+        .find("\n## Burrow ")
+        .map_or(notes.len(), |e| at + 1 + e);
+    let notes = flat(&notes[at..end]);
+    assert!(
+        !notes.contains("still finds it by its old name"),
+        "the palette doesn't find every old name"
+    );
+    assert!(
+        notes.contains("writing and AI, and others"),
+        "the walk's steps end with Others"
+    );
+    for name in ["Tangle", "Focus", "AI on Your Blyg…", "Site Settings…"] {
+        assert!(
+            notes.contains(name) && notes.contains("still under review"),
+            "{name} is listed as under review"
+        );
+    }
+}
+
+/// I11: the palette finds a command by the names the user test tried.
+#[test]
+fn the_palette_finds_the_old_and_the_studios_names() {
+    use crate::app::command_palette::{Cmd, action_entries, filter};
+    let table = crate::keymap::table();
+    let es = action_entries(&table, false, &|_| None);
+    for (query, action) in [
+        ("mentions", "ShowMentions"),
+        ("received", "ShowMentions"),
+        ("inbound", "ShowMentions"),
+        ("new token", "ShowClientAccess"),
+        ("what's new", "ShowReleaseNotes"),
+        ("open as a thread", "RegenerateAgentic"),
+        ("mode", "SiteSettings"),
+        ("notebook", "SiteSettings"),
+        ("picker typing", "SiteSettings"),
+    ] {
+        let top: Vec<_> = filter(&es, query, &[])
+            .into_iter()
+            .take(5)
+            .map(|i| es[i].cmd.clone())
+            .collect();
+        assert!(
+            top.contains(&Cmd::Action(action)),
+            "{query:?} should find {action} in its first five: {top:?}"
+        );
+    }
+}

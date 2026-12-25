@@ -525,3 +525,34 @@ fn server_ai_turns_the_feed_off_and_hides_the_tab(cx: &mut TestAppContext) {
     assert_eq!(s.agentic_hidden, Some(true));
     assert_eq!(s.agentic_frequency, Some(Frequency::Daily), "not moved");
 }
+
+/// W1: the list has the studio's visible "Authorizations" heading and a
+/// visible "Revoke All Client Access…" button (`authorizations.tsx:28,
+/// 33`), which asks first, as ⇧⌫ does.
+#[gpui_kit::test]
+fn client_access_shows_authorizations_and_revoke_all(cx: &mut TestAppContext) {
+    let (view, _fake, cx) = setup(cx);
+    cx.dispatch_action(ShowClientAccess);
+    cx.run_until_parked();
+    cx.simulate_input("studio password");
+    keys(cx, "enter");
+    settle(cx, |cx| access(&view, cx).0 == "list");
+    assert!(
+        cx.debug_bounds("access-authorizations").is_some(),
+        "the Authorizations heading"
+    );
+    let b = cx
+        .debug_bounds("access-revoke-all")
+        .expect("Revoke All Client Access…");
+    cx.simulate_click(b.center(), gpui_kit::Modifiers::none());
+    cx.run_until_parked();
+    let all = view.read_with(cx, |v, _| {
+        matches!(
+            v.sheet
+                .get::<crate::app::access::ClientAccessSheet>()
+                .map(|s| &s.stage),
+            Some(Stage::Confirm(None))
+        )
+    });
+    assert!(all, "it asks about all of them");
+}

@@ -33,6 +33,18 @@ pub(crate) const BACKUP_HOW: &str = "Opens your blyg's backup in your browser, w
      signed in to your studio. Not signed in there? Your blyg says \u{201c}Sign in to download a \
      backup.\u{201d}: sign in, then choose File › Download Backup… again.";
 
+/// The studio's beta note (`more.tsx:186-190`, other repo:
+/// blygger-studio), for the blyg at `base`: a large blyg's backup may
+/// fail, and the deployment's own script makes the same archive.
+pub(crate) fn backup_beta(base: &str) -> String {
+    format!(
+        "Beta: it may not work on a large blyg, because of read limits. From your \
+         deployment's checkout, npm run backup -- --base {} makes the same archive \
+         one file at a time.",
+        base.trim_end_matches('/')
+    )
+}
+
 impl MainView {
     /// Hook (`menu_actions`): this file's action.
     pub(super) fn backup_actions(&self, d: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -51,7 +63,7 @@ impl MainView {
         cx.open_url(&backup_url(&base));
         self.show_toast_with(
             "Opening your blyg's backup in your browser",
-            Some(crate::keymap::hint(BACKUP_HOW).into()),
+            Some(format!("{} {}", crate::keymap::hint(BACKUP_HOW), backup_beta(&base)).into()),
             true,
             crate::a11y::Priority::Polite,
             cx,

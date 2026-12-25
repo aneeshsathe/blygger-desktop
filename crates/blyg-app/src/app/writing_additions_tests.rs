@@ -461,3 +461,89 @@ fn an_attached_file_it_cant_take_sends_nothing(cx: &mut TestAppContext) {
     assert_eq!(title, "Can't attach that");
     assert!(sub.contains("is a QuickTime file"), "{sub}");
 }
+
+// ------------------------------------------------------------ 0.38 user test
+
+/// The Reading screen with someone else's post open.
+fn reading_someone_elses(view: &Entity<MainView>, cx: &mut VisualTestContext) {
+    cx.dispatch_action(crate::app::reading::ShowReading);
+    cx.run_until_parked();
+    let key = view.read_with(cx, |v, _| {
+        v.reading_rows()
+            .iter()
+            .find(|r| r.remote_id == crate::fake::reading_seed::RUE_TRUST)
+            .map(crate::app::reading::vm::key)
+            .expect("Rue's post is listed")
+    });
+    view.update_in(cx, |v, window, cx| v.open_reading(key, window, cx));
+    cx.run_until_parked();
+}
+
+/// I7: Copy + Link on a post you're reading says it is for your own posts.
+#[gpui_kit::test]
+fn copy_and_link_on_someone_elses_post_says_it_is_for_yours(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup(cx);
+    reading_someone_elses(&view, cx);
+    cx.dispatch_action(CopyTextAndLink);
+    cx.run_until_parked();
+    assert_eq!(clipboard(cx), None);
+    assert_eq!(
+        toast(&view, cx),
+        (
+            "Nothing to copy".into(),
+            "Copy + Link is for your own published posts".into()
+        )
+    );
+}
+
+/// I8: a post with unpublished changes links under its published label,
+/// as the link will read, not the editor's.
+#[gpui_kit::test]
+fn copy_id_labels_the_link_with_the_published_words(cx: &mut TestAppContext) {
+    let (view, fake, cx) = setup(cx);
+    let id = LocalId(PUBLISHED.into());
+    open(&view, &id, cx);
+    let item = Backend::item(&*fake, &id).unwrap();
+    let published = own_link_markup(&item).expect("published and public");
+    view.update_in(cx, |v, window, cx| {
+        v.editor.update(cx, |s, cx| {
+            s.set_value("# A new title\n\nNot out yet.".to_string(), window, cx)
+        });
+        v.after_edit(cx);
+    });
+    cx.run_until_parked();
+    assert!(
+        Backend::item(&*fake, &id).unwrap().dirty,
+        "unpublished changes"
+    );
+    cx.dispatch_action(CopyIdLink);
+    cx.run_until_parked();
+    let copied = clipboard(cx).expect("a link was copied");
+    assert!(!copied.contains("A new title"), "{copied}");
+    assert_eq!(copied, published);
+}
+
+/// I9: marking says so, politely (a toast, which a screen reader hears).
+#[gpui_kit::test]
+fn mark_selection_says_it_marked(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup(cx);
+    write(&view, cx, "Pasted words here.", 0..12);
+    cx.dispatch_action(MarkSelectionGenerated);
+    cx.run_until_parked();
+    assert_eq!(toast(&view, cx).0, "Marked as generated");
+}
+
+/// I9: a selection of only spaces is refused with a reason (the studio
+/// marks it; Burrow doesn't wrap nothing in a disclosure).
+#[gpui_kit::test]
+fn mark_selection_refuses_only_spaces(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup(cx);
+    write(&view, cx, "a   \n  b", 1..7);
+    cx.dispatch_action(MarkSelectionGenerated);
+    cx.run_until_parked();
+    assert_eq!(editor_text(&view, cx), "a   \n  b");
+    assert_eq!(
+        toast(&view, cx).0,
+        "The selection is only spaces: select the generated text itself"
+    );
+}
