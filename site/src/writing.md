@@ -553,6 +553,12 @@ and video. Click a paragraph in the preview to jump to it.
 - Drag the divider between the editor and the preview to give either more
   room (each keeps a usable minimum); a double-click centres it. Burrow
   remembers where you left it.
+- Drag the line between the posts list and the editor to make the list
+  wider or narrower. It keeps a minimum that grows with Settings' text
+  size, and never squeezes the editor below its own; a double-click puts
+  the usual width back, and Burrow remembers the one you chose. With
+  VoiceOver or Narrator it is the "Resize the posts list" splitter: focus
+  it, then ← and → (or the screen reader's adjust keys) move it.
 
 ### Focus mode
 

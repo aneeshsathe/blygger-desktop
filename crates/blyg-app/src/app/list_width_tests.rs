@@ -3,7 +3,7 @@
 //! (a drag, a double-click, the arrow keys, a screen reader's adjustments).
 
 use super::Side;
-use super::list_width::{MAX_SHARE, MIN_PT, STEP_PT, default_width, range, width};
+use super::list_width::{MAX_SHARE, MIN_PT, default_width, range, width};
 
 #[test]
 fn without_a_drag_the_list_keeps_its_proportional_width() {
@@ -23,7 +23,7 @@ fn a_dragged_width_keeps_its_range() {
     // ...nor wider than its share of the row...
     assert_eq!(
         width(Some(5000.), 1400., false, 320., 1.),
-        1400. * MAX_SHARE
+        (1400. * MAX_SHARE).round()
     );
     // ...nor so wide that the pane beside it loses its minimum.
     let (_, max) = range(800., 580., 1.);
@@ -42,7 +42,6 @@ fn the_minimum_grows_with_the_text() {
     assert_eq!(range(1600., 320., 1.5).0, MIN_PT * 1.5);
     assert_eq!(range(1600., 320., 2.).0, MIN_PT * 2.);
     assert_eq!(width(Some(MIN_PT), 1600., false, 320., 2.), MIN_PT * 2.);
-    assert!(STEP_PT >= 1.);
 }
 
 #[test]
@@ -60,9 +59,15 @@ fn the_width_round_trips_through_state_json() {
     // A reset forgets it.
     side.list_w = None;
     side.save();
-    assert_eq!(blyg_core::state::AppState::load(dir.path()).list_width, None);
+    assert_eq!(
+        blyg_core::state::AppState::load(dir.path()).list_width,
+        None
+    );
     let text = std::fs::read_to_string(blyg_core::state::AppState::path(dir.path())).unwrap();
-    assert!(!text.contains("list_width"), "the default isn't written: {text}");
+    assert!(
+        !text.contains("list_width"),
+        "the default isn't written: {text}"
+    );
 }
 
 /// A `state.json` written before the list could be resized loads, with the
@@ -94,9 +99,9 @@ mod ui {
         px, size,
     };
 
+    use super::super::list_width::MIN_PT;
     #[cfg(debug_assertions)]
     use super::super::list_width::STEP_PT;
-    use super::super::list_width::MIN_PT;
     #[cfg(debug_assertions)]
     use crate::a11y_support_tests::{ax, ax_send, ax_tree};
     use crate::app::MainView;
@@ -181,7 +186,11 @@ mod ui {
         // A double-click: the width it had before any drag.
         double_click(cx);
         assert_eq!(view.read_with(cx, |v, _| v.side.list_w), None);
-        assert!((list_w(cx) - start).abs() < 1.5, "{} vs {start}", list_w(cx));
+        assert!(
+            (list_w(cx) - start).abs() < 1.5,
+            "{} vs {start}",
+            list_w(cx)
+        );
     }
 
     /// At 200% text the list's narrowest is twice the 100% one.
@@ -231,11 +240,19 @@ mod ui {
         // A screen reader's adjustments.
         ax_send(cx, AX_ID, Action::Increment);
         settle(cx);
-        assert!((list_w(cx) - (start + STEP_PT)).abs() < 1.5, "{}", list_w(cx));
+        assert!(
+            (list_w(cx) - (start + STEP_PT)).abs() < 1.5,
+            "{}",
+            list_w(cx)
+        );
         ax_send(cx, AX_ID, Action::Decrement);
         ax_send(cx, AX_ID, Action::Decrement);
         settle(cx);
-        assert!((list_w(cx) - (start - STEP_PT)).abs() < 1.5, "{}", list_w(cx));
+        assert!(
+            (list_w(cx) - (start - STEP_PT)).abs() < 1.5,
+            "{}",
+            list_w(cx)
+        );
         // Its press: the reset.
         ax_send(cx, AX_ID, Action::Click);
         settle(cx);
@@ -246,11 +263,7 @@ mod ui {
         let at = bounds(cx, DIVIDER).center();
         cx.simulate_click(at, Modifiers::none());
         settle(cx);
-        let focused = cx.update(|window, _| {
-            divider
-                .as_ref()
-                .is_some_and(|h| h.is_focused(window))
-        });
+        let focused = cx.update(|window, _| divider.as_ref().is_some_and(|h| h.is_focused(window)));
         assert!(!focused, "a click doesn't take the keys");
         // ...and with the keys on it (a screen reader's focus), → widens
         // the list and ← narrows it.
@@ -268,6 +281,10 @@ mod ui {
         );
         cx.simulate_keystrokes("left");
         settle(cx);
-        assert!((list_w(cx) - (start + STEP_PT)).abs() < 1.5, "{}", list_w(cx));
+        assert!(
+            (list_w(cx) - (start + STEP_PT)).abs() < 1.5,
+            "{}",
+            list_w(cx)
+        );
     }
 }

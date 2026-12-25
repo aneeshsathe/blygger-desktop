@@ -691,7 +691,7 @@ impl Render for MainView {
         let content_w =
             (viewport.width - self.side_room_at(cx.background_executor().now())).max(px(0.));
         let stacked = self.prefs.layout == LayoutPref::Stacked;
-        let list_w = (content_w * if show_preview { 0.24 } else { 0.38 }).round();
+        let list_w = self.list_frame(content_w, show_preview, cx); // --- list width ---
         let rest = if stacked || !show_list {
             content_w
         } else {
@@ -827,7 +827,7 @@ impl Render for MainView {
                                     .when(stacked, |d| d.flex_col())
                                     .when(!stacked, |d| d.flex_row())
                                     .when(show_list, |d| {
-                                        d.child(self.render_list(list_len, &ui_font, cx))
+                                        d.child(self.list_col(list_len, &ui_font, window, cx))
                                     })
                                     .child({
                                         let editor =
