@@ -1172,3 +1172,6 @@ mod web_labels_tests;
 
 #[cfg(test)]
 mod web_clips_tests;
+
+#[cfg(test)]
+mod web_settings_tests;
