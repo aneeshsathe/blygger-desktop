@@ -254,9 +254,9 @@ impl MainView {
             .child(
                 crate::a11y::decorative()
                     .w(len(CHEVRON))
-                    .text_center()
-                    .ui_text(TextSize::Caption)
-                    .child("▾"),
+                    .flex()
+                    .justify_center()
+                    .child(super::chevron(true, 10., self.palette.on_bar().ink)),
             );
         let menu = crate::a11y::menu("views.menu", "Views");
         self.title_menu(TitleMenu::Views, button, menu, entries.collect(), cx)

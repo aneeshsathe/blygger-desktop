@@ -503,7 +503,7 @@ fn all_rows() -> Vec<Keybind> {
         ),
         button!(
             kb!("cmd-n", Main, NewDraft, "New post", Some("File › New Post")),
-            "plus",
+            "square-pen",
             "New"
         ),
         button!(

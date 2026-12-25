@@ -43,7 +43,7 @@ macro_rules! icon {
 
 /// The bundled icons (Lucide, ISC; see packaging/THIRD_PARTY.md).
 pub const ICONS: &[(&str, &[u8])] = &[
-    ("plus", icon!("plus")),
+    ("square-pen", icon!("square-pen")),
     ("file-up", icon!("file-up")),
     ("send", icon!("send")),
     ("panel-left", icon!("panel-left")),
@@ -56,10 +56,30 @@ pub const ICONS: &[(&str, &[u8])] = &[
     ("trash-2", icon!("trash-2")),
     ("archive-x", icon!("archive-x")),
     ("eraser", icon!("eraser")), // --- discard changes ---
+    // A disclosure's (`chevron`).
+    ("chevron-right", icon!("chevron-right")),
+    ("chevron-down", icon!("chevron-down")),
 ];
 
 pub fn icon_svg(name: &str) -> Option<&'static [u8]> {
     ICONS.iter().find(|(n, _)| *n == name).map(|(_, b)| *b)
+}
+
+/// A disclosure's chevron, `size` points square at 100% text: right while
+/// closed, down while open (HIG 03:L-E). It is decorative: the control
+/// around it carries the name and the expanded state. Two drawings, not a
+/// rotation, so nothing turns, with or without Reduce Motion.
+pub fn chevron(open: bool, size: f32, color: Hsla) -> Svg {
+    let name = if open {
+        "chevron-down"
+    } else {
+        "chevron-right"
+    };
+    svg()
+        .data(icon_svg(name).unwrap_or_default())
+        .size(len(size))
+        .flex_none()
+        .text_color(color)
 }
 
 /// Where the row starts: clear of the traffic lights.

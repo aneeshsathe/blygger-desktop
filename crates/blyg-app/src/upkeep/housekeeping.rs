@@ -569,11 +569,11 @@ impl MainView {
                         }
                         cx.notify();
                     }))
-                    .child(format!(
-                        "{} Last run: {}",
-                        if open { "▾" } else { "▸" },
-                        refs::run_line(&l[0])
-                    )),
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .child(crate::app::toolbar::chevron(open, 10., p.ink))
+                    .child(format!("Last run: {}", refs::run_line(&l[0]))),
                 );
                 if open {
                     el = el.child(

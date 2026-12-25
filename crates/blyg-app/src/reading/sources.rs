@@ -1823,9 +1823,7 @@ impl MainView {
                         let id = folder.id.clone();
                         move || format!("src-disclose-{id}")
                     })
-                    .ui_text(TextSize::Caption)
-                    .text_color(on_row.muted)
-                    .child(if expanded { "▾" } else { "▸" })
+                    .child(crate::app::toolbar::chevron(expanded, 10., on_row.muted))
                     // Padded, not blocking: the row keeps its right-click,
                     // drag, drops and hover over the padding.
                     .pad_hit_target(10., 16.)

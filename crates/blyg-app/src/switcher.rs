@@ -434,7 +434,6 @@ impl MainView {
         let p = self.palette.on_bar();
         let plate = crate::ornament::title_plate(&self.theme);
         let open = self.sheet.is::<BlygSheet>();
-        let many = crate::settings::known_blygs(cx).len() > 1;
         let tip = crate::keymap::action_glyphs("ShowBlygSwitcher").unwrap_or_default();
         Some(
             crate::a11y::action_button(
@@ -461,10 +460,7 @@ impl MainView {
             .child(avatar(card.avatar.as_deref(), &host, 16., &self.palette))
             .child(format!("Burrow — {host}"))
             .child(
-                crate::a11y::decorative()
-                    .ui_text(TextSize::Caption)
-                    .text_color(p.muted)
-                    .child(if many { "▾" } else { "▿" }),
+                crate::a11y::decorative().child(crate::app::toolbar::chevron(true, 10., p.muted)),
             )
             .tooltip(move |_, cx| {
                 cx.new(|_| reading::Tip(format!("Switch blyg · {tip}")))
