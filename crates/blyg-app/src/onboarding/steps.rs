@@ -2025,7 +2025,7 @@ pub const STEPS: &[Step] = &[
         title: ui_text("Your blyg's public site"),
         caption: ui_text(
             "Your blyg's public pages have their own look. Blyg › Site… picks the \
-                  theme (or designs your own, with a preview), the typeface, a front page, \
+                  public theme (or designs your own, with a preview), the typeface, a front page, \
                   the menu on every page and your avatar. Nothing changes on your blyg \
                   until you press Save.",
         ),
@@ -2335,6 +2335,26 @@ pub const STEPS: &[Step] = &[
         settle: false,
         stay: true,
     },
+    // --- 0.39.0 --- Studio parity: the web studio's own colours, in Site….
+    Step {
+        id: "studio-theme",
+        since: "0.39.0",
+        title: ui_text("Your studio's own colours"),
+        caption: ui_text(
+            "Blyg › Site… › Appearance now sets your blyg's web studio too: “Studio theme” \
+             picks the colours the studio and its reader wear in a browser. “Same as public” \
+             wears your public pages' theme, whose heading now says “Public theme”. Burrow's \
+             own look stays in Settings.",
+        ),
+        keys: &[Key::SiteSheet],
+        key_label: ui_text("Blyg › Site…"),
+        region: Region::Whole,
+        button: None,
+        setup: Setup::Posts,
+        pause_ms: 1600,
+        settle: false,
+        stay: true,
+    },
     // --- tours --- the end cards: no key, only Next (and the chooser).
     Step {
         id: QUICK_END,
@@ -2542,6 +2562,7 @@ pub const TOURS: &[Tour] = &[
             "contacts",
             "switcher",
             "site",
+            "studio-theme", // --- 0.39.0 ---
             "contacts-book",
             "stale-quotes",
             "stale-needs-you",
