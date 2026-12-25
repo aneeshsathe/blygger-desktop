@@ -230,16 +230,17 @@ fn buttons_come_from_the_keymap_with_keys_in_tooltips() {
     assert_eq!(
         labels,
         [
-            "New",
-            "Make draft",
-            "Publish",
             "Write",
             "Preview",
             "Full editor",
-            "Versions",
+            "New",
+            "Make draft",
             "Generate",
             "Delete",
-            "Capture"
+            "Capture",
+            "Search",
+            "Versions",
+            "Publish"
         ]
     );
     let tip = |a: &str| b.iter().find(|b| b.action == a).unwrap().tooltip.clone();

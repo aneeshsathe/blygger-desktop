@@ -22,6 +22,9 @@ pub(crate) mod reduce_motion_sites_tests;
 #[path = "tab_order_tests.rs"]
 mod tab_order_tests;
 #[cfg(test)]
+#[path = "toolbar_layout_tests.rs"]
+mod toolbar_layout_tests;
+#[cfg(test)]
 #[path = "window_menu_tests.rs"]
 mod window_menu_tests;
 

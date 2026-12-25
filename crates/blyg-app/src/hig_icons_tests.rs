@@ -13,6 +13,7 @@ use crate::platform_text::scan;
 const STANDARD: &[(&str, &str, &str)] = &[
     ("NewDraft", "square-pen", "Compose"),
     ("DeleteDraft", "trash-2", "Delete"),
+    ("FocusSearch", "search", "Search"),
 ];
 
 #[test]
