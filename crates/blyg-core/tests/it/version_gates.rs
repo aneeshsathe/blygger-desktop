@@ -100,6 +100,25 @@ const ALLOWED: &[Allowed] = &[
               `@handle`s, and an unknown version keeps the older reading",
     },
     Allowed {
+        file: "blyg-core/src/setup_walk.rs",
+        func: "compare",
+        why: "the studio's compareVersions: orders the releases in the what's-new table to choose \
+              which of the blyg's settings to show as new, as the studio's what's-new table does; \
+              it gates no feature",
+    },
+    Allowed {
+        file: "blyg-core/src/setup_walk.rs",
+        func: "newest",
+        why: "the later of two versions, for what setupSeenVersion becomes once the walk is done; \
+              it gates no feature",
+    },
+    Allowed {
+        file: "blyg-core/src/setup_walk.rs",
+        func: "whats_new",
+        why: "the studio's whatsNew: chooses which settings to show as new since setupSeenVersion, \
+              as the studio's what's-new table does; every setting stays settable whatever it says",
+    },
+    Allowed {
         file: "blyg-app/src/syndication_ui.rs",
         func: "parse_entry",
         why: "a post's version number, typed into the copies-elsewhere sheet",
