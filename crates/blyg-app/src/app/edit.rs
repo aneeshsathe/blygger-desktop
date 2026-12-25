@@ -28,6 +28,9 @@ pub(crate) mod stub_clear;
 #[cfg(test)]
 #[path = "writing_additions_tests.rs"]
 mod writing_additions_tests;
+#[cfg(test)]
+#[path = "error_log_tests.rs"]
+mod error_log_tests;
 
 impl MainView {
     /// The menu bar's actions, and (as the window draws) the state its
