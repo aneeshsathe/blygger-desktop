@@ -47,6 +47,8 @@ pub mod quote_refresh; // --- quote refresh --- the daemon, its runs and setting
 pub mod row_change; // --- precise changes --- a changed row, with what it was
 pub mod scratch_media;
 pub mod shelf; // --- shelf sync --- (studio 0.61, `GET/PUT /api/shelf`)
+#[cfg(test)]
+mod setup_walk_tests;
 pub mod site; // --- site ---
 pub mod state;
 pub mod store;

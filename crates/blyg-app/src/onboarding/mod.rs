@@ -14,6 +14,8 @@
 //! the window's state; `app.rs` carries only small `// --- onboarding ---`
 //! hooks.
 
+#[cfg(test)]
+mod blyg_setup_tests;
 pub(crate) mod steps;
 pub(crate) mod tutorial;
 pub(crate) mod whats_new;
