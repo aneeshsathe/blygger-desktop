@@ -393,7 +393,7 @@ fn userinfo(s: &str) -> String {
 
 /// This computer's home folder (`home`), wherever it is in `s`, is `~`:
 /// its name can be anything, so it's matched whole rather than guessed,
-/// and only where it ends (`/Users/x` isn't the start of `/Users/xavier`).
+/// and only where it ends (a home `x` isn't the start of a folder `xavier` beside it).
 pub(crate) fn own_home(s: &str, home: Option<&str>) -> String {
     let Some(h) = home
         .map(|h| h.trim_end_matches(['/', '\\']))
