@@ -15,7 +15,8 @@
 //! - **Finishing or skipping** writes `setup: done` and moves
 //!   `setupSeenVersion` on ([`finished`]), as the studio's `finish` does
 //!   (`setup.tsx:139-163`), through the same `PATCH /api/settings` Site
-//!   Settings uses (`owner:manage`). A skip writes nothing else.
+//!   Settings uses (`owner:manage`). A finish writes the settings the owner
+//!   changed with them, and a skip nothing else.
 //! - **Versions** are read here only as the studio's own what's-new table
 //!   reads them: which of its settings came after the owner last looked.
 //!   Nothing Burrow can call is decided by one (skill `capability-gating`).
@@ -349,10 +350,11 @@ pub fn shown(key: &str, s: &Settings) -> String {
         "acceptMentions" => on(s.accept_mentions),
         "showResponsesDefault" => on(s.show_responses_default),
         "authorLinks" => {
-            if s.author_links.is_empty() {
+            let links = s.author_links.as_deref().unwrap_or_default();
+            if links.is_empty() {
                 "blank".into()
             } else {
-                s.author_links
+                links
                     .iter()
                     .map(|l| l.label.as_str())
                     .collect::<Vec<_>>()
@@ -377,11 +379,13 @@ pub fn changed(initial: &Settings, draft: &Settings) -> Vec<&'static str> {
     out
 }
 
-/// The one write that ends a walk (`finish`, `setup.tsx:139-163`): the
-/// blyg's settings as read, with the draft's changes when `save`, and
-/// `setup: done` and `setupSeenVersion: latest` either way.
+/// The one write that ends a walk (`finish`, `setup.tsx:139-163`):
+/// `setup: done` and `setupSeenVersion: latest` either way, and with a
+/// `draft` (Save and finish) the settings it changed from `initial`. It
+/// names nothing else ([`Settings::changes_from`]): `initial` was read when
+/// the walk opened, and what changed on the blyg since stays.
 pub fn finished(initial: &Settings, draft: Option<&Settings>, latest: &str) -> Settings {
-    let mut out = draft.cloned().unwrap_or_else(|| initial.clone());
+    let mut out = draft.map_or_else(Settings::default, |d| d.changes_from(initial));
     out.setup = Some(SetupState::Done);
     let seen = initial.setup_seen_version.as_deref().unwrap_or("");
     out.setup_seen_version = Some(newest(seen, latest).to_string());

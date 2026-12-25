@@ -36,7 +36,10 @@ fn open(cx: &mut TestAppContext) -> (Entity<MainView>, &mut VisualTestContext) {
 }
 
 fn id(s: &str) -> String {
-    format!("{:?}", gpui_kit::ElementId::from(SharedString::from(s.to_string())))
+    format!(
+        "{:?}",
+        gpui_kit::ElementId::from(SharedString::from(s.to_string()))
+    )
 }
 
 fn focused(cx: &mut VisualTestContext) -> String {
@@ -61,7 +64,11 @@ fn tab_to(cx: &mut VisualTestContext, want: &str) -> Vec<String> {
     panic!("⇥ never reached {want}: {seen:?}");
 }
 
-fn loaded<T>(view: &Entity<MainView>, cx: &mut VisualTestContext, f: impl Fn(&blyg_core::Settings) -> T) -> T {
+fn loaded<T>(
+    view: &Entity<MainView>,
+    cx: &mut VisualTestContext,
+    f: impl Fn(&blyg_core::Settings) -> T,
+) -> T {
     view.read_with(cx, |v, _| match &v.reading.sheet {
         Some(RSheet::Site {
             load: Load::Ready(s),
@@ -84,12 +91,18 @@ fn tab_reaches_the_radio_groups_and_the_arrows_choose(cx: &mut TestAppContext) {
         .filter(|(t, _, _)| *t != now)
         .map(|(t, _, _)| id(&format!("blyg-settings.picker-{}", t.as_str())))
         .collect();
-    assert!(!seen.iter().any(|s| others.contains(s)), "one stop: {seen:?}");
+    assert!(
+        !seen.iter().any(|s| others.contains(s)),
+        "one stop: {seen:?}"
+    );
     cx.simulate_keystrokes("down");
     settle(cx);
     let next = loaded(&view, cx, |s| s.picker_typing).expect("reported");
     assert_ne!(next, now);
-    assert_eq!(focused(cx), id(&format!("blyg-settings.picker-{}", next.as_str())));
+    assert_eq!(
+        focused(cx),
+        id(&format!("blyg-settings.picker-{}", next.as_str()))
+    );
     assert!(matches!(
         next,
         PickerTyping::Auto | PickerTyping::Editor | PickerTyping::Panel
@@ -140,11 +153,17 @@ fn a_radios_hint_is_its_description(cx: &mut TestAppContext) {
     let (_view, cx) = open(cx);
     let t = ax_tree(cx);
     for (v, _, hint) in MODES {
-        let a = ax(&t, SharedString::from(format!("blyg-settings.mode-{}", v.as_str())));
+        let a = ax(
+            &t,
+            SharedString::from(format!("blyg-settings.mode-{}", v.as_str())),
+        );
         assert_eq!(a["description"], hint, "{a}");
     }
     for (p, _, hint) in PICKER_TYPING {
-        let a = ax(&t, SharedString::from(format!("blyg-settings.picker-{}", p.as_str())));
+        let a = ax(
+            &t,
+            SharedString::from(format!("blyg-settings.picker-{}", p.as_str())),
+        );
         assert_eq!(a["description"], hint, "{a}");
     }
 }

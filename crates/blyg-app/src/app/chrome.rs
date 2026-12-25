@@ -212,12 +212,12 @@ impl MainView {
     /// every other esc — a sheet's `Escape`, a search, leaving a screen —
     /// is a listener that runs after the bindings, so it still gets it.
     fn dismiss_toast(&mut self, _: &DismissToast, _: &mut Window, cx: &mut Context<Self>) {
-        if self.studio.guards.sticky_toast.is_none() {
+        let Some(id) = self.studio.guards.sticky_toast.take() else {
             cx.propagate();
             return;
-        }
-        self.studio.guards.sticky_toast = None;
+        };
         self.toast = None;
+        self.blyg_setup_offer_dismissed(id, cx); // --- parity WP11 ---
         cx.notify();
     }
 
@@ -670,7 +670,9 @@ impl MainView {
             crate::a11y::button("toast.dismiss", sentences(&[said.as_str(), "Dismiss"]))
                 .cursor_pointer()
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.studio.guards.sticky_toast = None;
+                    if let Some(id) = this.studio.guards.sticky_toast.take() {
+                        this.blyg_setup_offer_dismissed(id, cx); // --- parity WP11 ---
+                    }
                     this.toast = None;
                     cx.notify();
                 }))

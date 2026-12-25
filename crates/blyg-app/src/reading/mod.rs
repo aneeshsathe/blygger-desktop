@@ -403,6 +403,10 @@ pub enum RSheet {
         error: Option<String>,
         busy: bool,
         focus: FocusHandle,
+        /// The radios, checkboxes and Save, as ⇥ stops (user test 0.38.0).
+        stops: crate::app::sheet::stops::Stops,
+        /// The settings as read: Save writes what differs from them.
+        read: Option<Settings>,
     },
     // --- reader folders --- New Folder… / Rename…
     Folder {

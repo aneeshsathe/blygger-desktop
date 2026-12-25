@@ -15,7 +15,9 @@
 #![cfg(debug_assertions)]
 
 use blyg_core::{Backend, SetupState, Visibility};
-use gpui_kit::{ElementId, Entity, Focusable as _, SharedString, TestAppContext, VisualTestContext};
+use gpui_kit::{
+    ElementId, Entity, Focusable as _, SharedString, TestAppContext, VisualTestContext,
+};
 
 use super::blyg_setup::{BlygSetupSheet, SetUpBlyg, Stage};
 use crate::a11y::keyed;
@@ -47,8 +49,10 @@ fn open(
     (view, fake, cx)
 }
 
+/// To `step` as a click on the step list does (the keys go to its first
+/// control).
 fn go(view: &Entity<MainView>, cx: &mut VisualTestContext, step: usize) {
-    view.update(cx, |v, cx| v.blyg_setup_go(step, cx));
+    view.update_in(cx, |v, window, cx| v.blyg_setup_to(step, window, cx));
     settle(cx);
 }
 
@@ -103,7 +107,14 @@ fn mode(view: &Entity<MainView>, cx: &mut VisualTestContext) -> Option<Visibilit
 fn tab_reaches_the_walks_controls_in_the_order_they_read(cx: &mut TestAppContext) {
     let (view, _, cx) = open(cx, SetupState::Pending);
     go(&view, cx, 1);
-    let seen = tab_round(cx, 24);
+    let mut seen = tab_round(cx, 24);
+    // ⇥ goes round: read the round from the first step on.
+    if let Some(first) = seen
+        .iter()
+        .position(|s| *s == id(keyed("blyg-setup.step", 0)))
+    {
+        seen.rotate_left(first);
+    }
     let order = [
         id(keyed("blyg-setup.step", 0)),
         id(keyed("blyg-setup.step", 7)),
@@ -159,12 +170,20 @@ fn the_arrows_choose_a_radio_and_space_ticks_a_box(cx: &mut TestAppContext) {
         settle(cx);
     }
     let was = view.read_with(cx, |v, _| {
-        v.sheet.get::<BlygSetupSheet>()?.draft.as_ref()?.accept_mentions
+        v.sheet
+            .get::<BlygSetupSheet>()?
+            .draft
+            .as_ref()?
+            .accept_mentions
     });
     cx.simulate_keystrokes("space");
     settle(cx);
     let now = view.read_with(cx, |v, _| {
-        v.sheet.get::<BlygSetupSheet>()?.draft.as_ref()?.accept_mentions
+        v.sheet
+            .get::<BlygSetupSheet>()?
+            .draft
+            .as_ref()?
+            .accept_mentions
     });
     assert_eq!(now, was.map(|b| !b));
 }
@@ -184,7 +203,14 @@ fn return_is_next_and_on_review_finish(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     settle(cx);
     assert_eq!(step(&view, cx), Some(2), "from the step");
-    go(&view, cx, 7);
+    for _ in 0..8 {
+        if step(&view, cx) == Some(7) {
+            break;
+        }
+        cx.simulate_keystrokes("enter");
+        settle(cx);
+    }
+    assert_eq!(step(&view, cx), Some(7), "Review, by ⏎ alone");
     cx.simulate_keystrokes("enter");
     settle(cx);
     settle(cx);
@@ -226,7 +252,10 @@ fn the_current_step_is_selected_and_hints_are_descriptions(cx: &mut TestAppConte
     assert_ne!(ax(&t, keyed("blyg-setup.step", 0))["selected"], true);
     assert_eq!(ax(&t, "blyg-setup.mode")["label"], MODE_QUESTION);
     for (v, _, hint) in MODES {
-        let a = ax(&t, SharedString::from(format!("blyg-setup.mode-{}", v.as_str())));
+        let a = ax(
+            &t,
+            SharedString::from(format!("blyg-setup.mode-{}", v.as_str())),
+        );
         assert_eq!(a["description"], hint, "{a}");
     }
 }

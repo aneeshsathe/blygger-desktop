@@ -165,7 +165,10 @@ fn finishing_marks_setup_done_and_seen() {
 
     let skipped = finished(&initial, None, "0.83.0");
     assert_eq!(skipped.site_title, None);
-    assert_eq!(skipped.default_visibility, None, "a skip names nothing else");
+    assert_eq!(
+        skipped.default_visibility, None,
+        "a skip names nothing else"
+    );
     assert_eq!(settings_body(&skipped)["setup"], json!("done"));
 
     // Never backwards.
@@ -236,7 +239,9 @@ fn a_walks_write_names_only_what_it_changed() {
         label: "Mail".into(),
         url: "mailto:me@blyg.example.com".into(),
     }]);
-    assert!(keys(&finished(&initial, Some(&linked), "0.83.0")).contains(&"authorLinks".to_string()));
+    assert!(
+        keys(&finished(&initial, Some(&linked), "0.83.0")).contains(&"authorLinks".to_string())
+    );
 }
 
 /// What a write changes on the blyg: the keys it names, and none of the

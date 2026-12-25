@@ -201,6 +201,42 @@ release was looked at on a screen; see Not verified.
   note)"). Reply, Saved, Agentic feed and "post" stay Burrow's words
   (`crates/blyg-web/www/`, `crates/blyg-web/src/web_labels_tests.rs`).
 
+### Fixed
+- **The setup walk and Site Settings no longer undo changes made
+  elsewhere.** Skip, Save and finish, and Site Settings' Save wrote back
+  every setting as they read it when they opened, so a title, a bio or a
+  Mode changed meanwhile (in the studio on another device, or in Site
+  Settings during the walk) was put back. Each now writes only what it
+  changed, as the studio's walk does (`setup`, `setupSeenVersion` and the
+  keys you changed; `setup.tsx:139-163`). A settings write names only the
+  keys it sets, links included (`Settings::changes_from`,
+  `crates/blyg-core/src/model.rs`, `setup_walk.rs`, `site_settings.rs`).
+- **A `mailto:` link about you can be saved.** Links take the schemes the
+  studio follows, `http:`, `https:` and `mailto:` (blygger-studio
+  `src/util.ts:102`); a `mailto:` link used to stop every settings save, on
+  the desktop and on the web (`crates/blyg-app/src/reading/vm.rs`).
+- **The setup walk from the keyboard.** Tab reaches every control in the
+  order it reads: the steps, the fields, each radio group (its arrows
+  choose), the checkboxes, Keep it, Back, Next or Finish, and Skip; space
+  presses one, and Return is Next (Finish on Review). A step's change puts
+  the keys on its first control. Site Settings' Mode and Writing radios,
+  checkboxes and Save are Tab stops too (`crates/blyg-app/src/sheet/stops.rs`).
+- **Tab leaves the links field** in the walk and in Site Settings, instead
+  of typing spaces.
+- **Esc asks before the walk throws away what you changed** ("Discard your
+  changes?": Return discards, esc goes back to the walk).
+- **Walk through everything keeps what you chose and typed.**
+- **A save that fails is said at once,** as a failed message is, and links
+  that don't read take the walk back to the You step, with the field's
+  keys.
+- **The walk's offer comes back** at the next sync when another message took
+  its place, until you open the walk or dismiss the offer, as the studio's
+  banner stays.
+- **Screen readers:** the step list says which step is current, a radio's
+  hint is read as its description, and the walk's Mode asks Site Settings'
+  question, "When you add a version of a post that has never been public,
+  it is".
+
 ### Development
 - **The version check reads comparisons under any names.**
   `version_gates.rs` now also finds a function that orders versions it

@@ -371,7 +371,7 @@ impl From<WireSettings> for Settings {
             site_url: w.site_url,
             theme: w.theme,
             avatar_media_id: w.avatar_media_id,
-            author_links: w.author_links,
+            author_links: Some(w.author_links),
             accept_mentions: w.accept_mentions,
             timezone: w.timezone,
             show_responses_default: w.show_responses_default,
@@ -878,7 +878,7 @@ mod responses_tests {
         assert_eq!(s.site_title.as_deref(), Some("T"));
         assert_eq!(s.show_responses_default, Some(true));
         assert_eq!(s.picker_typing, Some(PickerTyping::Panel));
-        assert_eq!(s.author_links.len(), 1);
+        assert_eq!(s.author_links.map(|l| l.len()), Some(1));
         let sub: Subscription = serde_json::from_value::<WireSubscription>(json!({
             "id": "S", "kind": "blyg", "origin": "https://ada.example.com/",
             "feedUrl": "https://ada.example.com/feed.xml", "title": "Ada", "status": "active",

@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use blyg_core::setup_walk::{self, Offer};
 use blyg_core::{Backend, Settings, SetupState, Visibility};
-use gpui_kit::{Entity, Modifiers, TestAppContext, VisualTestContext};
+use gpui_kit::{Entity, Focusable as _, Modifiers, TestAppContext, VisualTestContext};
 
 use super::blyg_setup::{BlygSetupSheet, SetUpBlyg, Stage};
 use crate::app::MainView;
@@ -178,7 +178,11 @@ fn a_blyg_never_set_up_is_offered_the_walk_once(cx: &mut TestAppContext) {
     view.update_in(cx, |v, window, cx| v.offer_blyg_setup(window, cx));
     settle(cx);
     settle(cx);
-    assert_eq!(toast(&view, cx), None, "once dismissed, not again this launch");
+    assert_eq!(
+        toast(&view, cx),
+        None,
+        "once dismissed, not again this launch"
+    );
 }
 
 /// The offer doesn't take the place of a message already showing (the
@@ -305,12 +309,7 @@ fn a_bad_link_at_review_is_said_and_shown_where_it_is(cx: &mut TestAppContext) {
             Stage::Walking { step } => Some(step),
             _ => None,
         };
-        let focused = s
-            .fields
-            .links
-            .read(cx)
-            .focus_handle(cx)
-            .is_focused(window);
+        let focused = s.fields.links.read(cx).focus_handle(cx).is_focused(window);
         (step, s.error.clone(), focused)
     });
     assert_eq!(stage, Some(0), "the You step, which has the links");
@@ -318,11 +317,16 @@ fn a_bad_link_at_review_is_said_and_shown_where_it_is(cx: &mut TestAppContext) {
     assert!(links_focused, "the links field has the keys");
     let said = said.said();
     assert!(
-        said.iter().any(|s| s.priority == crate::a11y::Priority::Assertive
-            && s.text.contains(error.as_str())),
+        said.iter()
+            .any(|s| s.priority == crate::a11y::Priority::Assertive
+                && s.text.contains(error.as_str())),
         "said assertively: {said:?}"
     );
-    assert_eq!(fake.saved_settings().setup, Some(SetupState::Pending), "nothing written");
+    assert_eq!(
+        fake.saved_settings().setup,
+        Some(SetupState::Pending),
+        "nothing written"
+    );
 }
 
 /// I2: "Walk through everything" keeps what was chosen and typed. Red: it
@@ -349,7 +353,11 @@ fn walk_through_everything_keeps_the_choices_made(cx: &mut TestAppContext) {
         )
     });
     assert_eq!(steps, 7);
-    assert_eq!(accept, before.accept_mentions.map(|b| !b), "the choice kept");
+    assert_eq!(
+        accept,
+        before.accept_mentions.map(|b| !b),
+        "the choice kept"
+    );
     assert_eq!(title, "Typed before", "the typing kept");
 }
 
@@ -376,11 +384,17 @@ fn esc_asks_before_it_throws_changes_away(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     settle(cx);
     assert!(open_now(&view, cx), "a change: it asks");
-    assert!(cx.debug_bounds("blyg-setup-discard").is_some(), "the question");
+    assert!(
+        cx.debug_bounds("blyg-setup-discard").is_some(),
+        "the question"
+    );
     cx.simulate_keystrokes("escape");
     settle(cx);
     assert!(open_now(&view, cx));
-    assert!(cx.debug_bounds("blyg-setup-discard").is_none(), "back to the walk");
+    assert!(
+        cx.debug_bounds("blyg-setup-discard").is_none(),
+        "back to the walk"
+    );
     let kept = view.read_with(cx, |v, _| {
         v.sheet
             .get::<BlygSetupSheet>()
@@ -455,5 +469,8 @@ fn a_time_zone_typed_on_a_blyg_with_none_is_written(cx: &mut TestAppContext) {
     view.update_in(cx, |v, window, cx| v.finish_blyg_setup(true, window, cx));
     settle(cx);
     settle(cx);
-    assert_eq!(fake.saved_settings().timezone.as_deref(), Some("Europe/Paris"));
+    assert_eq!(
+        fake.saved_settings().timezone.as_deref(),
+        Some("Europe/Paris")
+    );
 }

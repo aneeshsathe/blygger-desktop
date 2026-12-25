@@ -204,5 +204,8 @@ fn save_keeps_what_changed_elsewhere_meanwhile(cx: &mut TestAppContext) {
     assert_eq!(s.site_title.as_deref(), Some("Harbour notebook"));
     assert_eq!(s.author_bio.as_deref(), Some("Bio from the phone"));
     assert_eq!(s.default_visibility, Some(Visibility::Private));
-    assert!(view.read_with(cx, |v, _| v.reading.sheet.is_none()), "saved");
+    assert!(
+        view.read_with(cx, |v, _| v.reading.sheet.is_none()),
+        "saved"
+    );
 }

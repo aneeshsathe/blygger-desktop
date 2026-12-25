@@ -107,6 +107,20 @@ const STATES: &[(&str, &str, Act)] = &[
     ("blyg setup done", CONNECTED, |view, fake, cx| {
         blyg_setup(view, fake, None, cx)
     }),
+    // esc with a change: the walk asks before it discards it.
+    ("blyg setup leaving", CONNECTED, |view, fake, cx| {
+        blyg_setup(view, fake, Some(1), cx);
+        view.update(cx, |v, cx| {
+            if let Some(s) = v
+                .sheet
+                .get_mut::<crate::app::onboarding::blyg_setup::BlygSetupSheet>()
+            {
+                s.leaving = true;
+            }
+            cx.notify();
+        });
+        settle(cx);
+    }),
     // Last: it connects the app, which later states would see.
     ("outdated server in About", CONNECTED, outdated_about),
 ];
@@ -166,6 +180,8 @@ const HELD: &[(&str, &str)] = &[
     ("blyg setup review", "blyg-setup.finish"),
     ("blyg setup done", "blyg-setup.discover"),
     ("blyg setup done", "blyg-setup.start-writing"),
+    ("blyg setup leaving", "blyg-setup.discard"),
+    ("blyg setup leaving", "blyg-setup.keep-editing"),
 ];
 
 fn keys(cx: &mut VisualTestContext, k: &str) {
