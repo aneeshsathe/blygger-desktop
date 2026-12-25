@@ -17,12 +17,21 @@
 //!   `.split(` or `.starts_with(` in its body. This is the shape the three
 //!   old gates had, and it also sees a studio's version being read.
 //!
+//! - compares versions under any names ([`comparers`]): a function that
+//!   returns an `Ordering` and parses a dotted version itself or calls a
+//!   function of its file that does (`split('.')` and `.parse`), and every
+//!   function that calls one (in its file, or as `module::name(` anywhere).
+//!   Burrow 0.38.0's `setup_walk::compare(a, b)` read studio versions
+//!   under parameters named `a`, `b`, `seen` and `running`, which the
+//!   naming rule above never saw.
+//!
 //! Each one found must be in [`ALLOWED`], with why it may read a version. A
 //! new one is either a feature gate (ask `api::offers` for an operation
 //! instead) or a new row there, which a reviewer sees.
 //!
-//! The scan reads text, not types: a version passed under another name
-//! and compared without being parsed gets past it.
+//! The scan reads text, not types: a version compared without being split
+//! on its dots (as one string, or as numbers parsed elsewhere) gets past
+//! it.
 
 use std::collections::BTreeSet;
 
@@ -316,6 +325,9 @@ pub(crate) struct Func<'a> {
     pub name: &'a str,
     /// Between its parentheses.
     pub params: &'a str,
+    /// Between its parentheses' close and its `{`: the return type and any
+    /// `where` clause.
+    pub ret: &'a str,
     /// From its `{` to past its `}`.
     pub body: (usize, usize),
 }
@@ -357,16 +369,35 @@ pub(crate) fn functions(code: &str) -> Vec<Func<'_>> {
         let Some(body) = rest.find('{') else {
             continue;
         };
-        if rest.find(';').is_some_and(|semi| semi < body) {
+        // A `;` before the `{` ends a declaration, unless it is inside
+        // brackets: `-> [u64; 3] {` is a body.
+        if semi_outside_brackets(&rest[..body]) {
             continue;
         }
         out.push(Func {
             name,
             params: &code[open + 1..(close - 1).max(open + 1)],
+            ret: &rest[..body],
             body: (close + body, close_of(b, close + body)),
         });
     }
     out
+}
+
+/// Whether `text` has a `;` outside `[…]`, `(…)` and `<…>`.
+fn semi_outside_brackets(text: &str) -> bool {
+    let b = text.as_bytes();
+    let mut depth = 0i32;
+    for (i, &c) in b.iter().enumerate() {
+        match c {
+            b'[' | b'(' | b'<' => depth += 1,
+            b']' | b')' => depth -= 1,
+            b'>' if i > 0 && b[i - 1] != b'-' => depth -= 1,
+            b';' if depth <= 0 => return true,
+            _ => {}
+        }
+    }
+    false
 }
 
 /// The name of the innermost function around `at`.
@@ -426,7 +457,7 @@ const FIELD: &str = "\"contractVersion\"";
 const PARSES: [&str; 4] = [".parse", "parse_version", ".split(", ".starts_with("];
 
 /// A function found reading a version.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Reader {
     line: usize,
     func: String,
@@ -471,12 +502,104 @@ fn readers(src: &str) -> Vec<Reader> {
     out
 }
 
+/// Whether a function body (`src`, the file as written, and `code`, its
+/// product code, at the same offsets) splits text on its dots and parses
+/// the parts: a dotted version's numbers, whatever the text is called.
+fn parses_dotted(src: &str, code: &str) -> bool {
+    (src.contains("split('.')") || src.contains("split(\".\")"))
+        && code.contains(".split(")
+        && code.contains(".parse")
+}
+
+/// Whether `code` (a function body's product code) calls `name` as a
+/// function of its own file: not a method, nor another module's.
+fn calls_bare(code: &str, name: &str) -> bool {
+    let b = code.as_bytes();
+    let call = format!("{name}(");
+    code.match_indices(&call)
+        .any(|(at, _)| at == 0 || !(is_ident(b[at - 1]) || matches!(b[at - 1], b'.' | b':')))
+}
+
+/// Each function across `sources` (path, `src`) that compares versions,
+/// under whatever names it gives them: a comparer (returns an `Ordering`,
+/// and parses a dotted version or calls a same-file function that does)
+/// and each function that calls one, in its file or as `module::name(`.
+fn comparers(sources: &[(&str, &str)]) -> Vec<(String, Reader)> {
+    let code: Vec<String> = sources.iter().map(|(_, src)| product_code(src)).collect();
+    let funcs: Vec<Vec<Func<'_>>> = code.iter().map(|c| functions(c)).collect();
+    // (file index, name) of each comparer.
+    let mut found: Vec<(usize, &str)> = vec![];
+    for (i, ((_, src), fs)) in sources.iter().zip(&funcs).enumerate() {
+        let parsers: Vec<&str> = fs
+            .iter()
+            .filter(|f| parses_dotted(&src[f.body.0..f.body.1], &code[i][f.body.0..f.body.1]))
+            .map(|f| f.name)
+            .collect();
+        for f in fs {
+            let body = &code[i][f.body.0..f.body.1];
+            let parses = parsers.contains(&f.name) || parsers.iter().any(|p| calls_bare(body, p));
+            if parses && f.ret.contains("Ordering") {
+                found.push((i, f.name));
+            }
+        }
+    }
+    let mut out = vec![];
+    for &(ci, name) in &found {
+        let f = funcs[ci].iter().find(|f| f.name == name).unwrap();
+        out.push((
+            sources[ci].0.to_string(),
+            Reader {
+                line: line_of(&code[ci], f.body.0),
+                func: name.to_string(),
+                what: "compares versions it parses",
+            },
+        ));
+    }
+    for (i, fs) in funcs.iter().enumerate() {
+        for f in fs {
+            let body = &code[i][f.body.0..f.body.1];
+            let calls = found.iter().any(|&(ci, name)| {
+                let stem = sources[ci]
+                    .0
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or("")
+                    .trim_end_matches(".rs");
+                (f.name != name || ci != i)
+                    && ((ci == i && calls_bare(body, name))
+                        || body.contains(&format!("{stem}::{name}(")))
+            });
+            if calls {
+                out.push((
+                    sources[i].0.to_string(),
+                    Reader {
+                        line: line_of(&code[i], f.body.0),
+                        func: f.name.to_string(),
+                        what: "calls a version comparer",
+                    },
+                ));
+            }
+        }
+    }
+    out
+}
+
 #[test]
 fn no_feature_is_gated_on_a_parsed_version() {
     let mut found = vec![];
     let mut used = BTreeSet::new();
-    for s in product_sources() {
-        for r in readers(&s.src) {
+    let sources = product_sources();
+    let pairs: Vec<(&str, &str)> = sources
+        .iter()
+        .map(|s| (s.path.as_str(), s.src.as_str()))
+        .collect();
+    let compared = comparers(&pairs);
+    for s in &sources {
+        let mine = compared
+            .iter()
+            .filter(|(path, _)| *path == s.path)
+            .map(|(_, r)| r.clone());
+        for r in readers(&s.src).into_iter().chain(mine) {
             match ALLOWED
                 .iter()
                 .position(|a| a.file == s.path && a.func == r.func)
@@ -568,6 +691,63 @@ fn the_old_contacts_gate_is_caught() {
         readers(OLD_GATE)
     );
     assert!(!ALLOWED.iter().any(|a| a.func == "serves_contacts"));
+}
+
+/// A comparer with no `version` in its names, as `setup_walk` first had
+/// it, and a gate on it in another file: both are caught, the parser that
+/// only reads the parts isn't, and neither is a dotted host split.
+const UNNAMED_COMPARE: &str = r#"
+fn parts(v: &str) -> [u64; 3] {
+    let mut out = [0; 3];
+    for (slot, part) in out.iter_mut().zip(v.trim().split('.')) {
+        *slot = part.parse().unwrap_or(0);
+    }
+    out
+}
+
+pub fn compare(a: &str, b: &str) -> Ordering {
+    parts(a).cmp(&parts(b))
+}
+
+pub fn whats_new(seen: &str, running: Option<&str>) -> Vec<&'static str> {
+    SINCE.iter().filter(|(_, v)| compare(v, seen).is_gt()).map(|(k, _)| *k).collect()
+}
+
+fn domain(t: &str) -> bool {
+    t.split('.').count() >= 2
+}
+"#;
+
+const GATE_ELSEWHERE: &str = r#"
+fn show_shelf(running: &str) -> bool {
+    setup_walk::compare(running, "0.80.0").is_ge()
+}
+
+fn unrelated(x: &[i32]) -> usize {
+    x.iter().filter(|n| compare_ints(**n)).count()
+}
+"#;
+
+#[test]
+fn a_version_compared_under_other_names_is_caught() {
+    let found = comparers(&[
+        ("blyg-core/src/setup_walk.rs", UNNAMED_COMPARE),
+        ("blyg-app/src/shelf.rs", GATE_ELSEWHERE),
+    ]);
+    let names: Vec<(&str, &str, &str)> = found
+        .iter()
+        .map(|(p, r)| (p.as_str(), r.func.as_str(), r.what))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("blyg-core/src/setup_walk.rs", "compare", "compares versions it parses"),
+            ("blyg-core/src/setup_walk.rs", "whats_new", "calls a version comparer"),
+            ("blyg-app/src/shelf.rs", "show_shelf", "calls a version comparer"),
+        ]
+    );
+    // The naming rule alone saw none of them.
+    assert!(readers(UNNAMED_COMPARE).is_empty(), "{:?}", readers(UNNAMED_COMPARE));
 }
 
 #[test]
