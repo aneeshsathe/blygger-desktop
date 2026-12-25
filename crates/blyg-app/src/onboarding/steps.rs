@@ -2314,6 +2314,27 @@ pub const STEPS: &[Step] = &[
         settle: false,
         stay: true,
     },
+    // --- 0.38.0 --- Studio parity: the studio's words, and its commands.
+    Step {
+        id: "studio-words",
+        since: "0.38.0",
+        title: ui_text("The studio's words"),
+        caption: ui_text(
+            "Burrow now names things as Blygger Studio does: Blyg › Feeds › Resync All Feeds, \
+             Post › Discard Draft…, Post › Add to Hopper…, Blyg › Address Book… and Blyg › Log \
+             Out…. It has the studio's writing commands too, such as Post › Copy + Link, your \
+             post's text and then its link. ⌃⌘P opens the palette, which still finds each \
+             command by its old name: try typing contacts.",
+        ),
+        keys: &[Key::Palette],
+        key_label: ui_text("⌃⌘P"),
+        region: Region::Whole,
+        button: None,
+        setup: Setup::Posts,
+        pause_ms: 1600,
+        settle: false,
+        stay: true,
+    },
     // --- tours --- the end cards: no key, only Next (and the chooser).
     Step {
         id: QUICK_END,
@@ -2542,6 +2563,7 @@ pub const TOURS: &[Tour] = &[
             "interface-size",  // --- 0.35.0 ---
             "settings-window", // --- 0.36.0 ---
             "theme-pairs",     // --- 0.37.0 ---
+            "studio-words",    // --- 0.38.0 ---
         ],
     },
 ];
