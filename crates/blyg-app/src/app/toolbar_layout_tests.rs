@@ -146,6 +146,33 @@ fn the_prominent_action_reads_on_its_accent() {
     assert!(bad.is_empty(), "the prominent action:\n{}", bad.join("\n"));
 }
 
+/// Publish's hover is a ground of its own, not its normal one (0.37's user
+/// test: hovering it changed nothing), and its ink reads on it as well as
+/// on the normal ground, in every built-in look.
+#[test]
+fn the_prominent_action_has_a_hover_of_its_own() {
+    let t = builtins();
+    let mut bad = Vec::new();
+    for id in t.registry.ids() {
+        let th = t.get(&id);
+        for (how, look) in [("", (*th).clone()), (" (increased)", th.increased())] {
+            let p = look.palette.on_bar();
+            let (ground, ink) = crate::theme_ext::prominent(&p);
+            let hover = crate::theme_ext::prominent_hover(&p);
+            assert!(hover.a >= 1., "{id}{how}: a translucent hover");
+            let apart = contrast(hover, ground);
+            if apart < 1.1 {
+                bad.push(format!("{id}{how}: the hover is the ground ({apart:.2}:1)"));
+            }
+            let c = contrast(ink, hover);
+            if c < p.text_min() {
+                bad.push(format!("{id}{how}: ink on the hover {c:.2} < {}", p.text_min()));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "Publish's hover:\n{}", bad.join("\n"));
+}
+
 // ------------------------------------------------------------ the band
 
 /// The themes' title-bar bands are retired (HIG plan, Decisions): the slot
