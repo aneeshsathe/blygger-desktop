@@ -387,6 +387,24 @@ can't bring it back. **Published work is never deleted.** Post › Withdraw… w
 published post instead, with an optional note. Withdrawn posts stay listed as
 withdrawn, and you can't undo it, so Withdraw has no key on purpose.
 
+### Copy + Link and Copy [[id]]
+
+Two ways to take a published post somewhere else, both in the Post menu
+with the web studio's names:
+
+- **Copy + Link** copies the post as plain text, a blank line, then its
+  permalink, ready to paste into another app. Markdown comes out as its
+  words, a quote as “…” (its passage, or the post it quotes when that's one
+  of yours), generated text as it reads, and a `[[id]]` as its label or the
+  linked post's title. A post with unpublished changes copies the words its
+  page shows, not your draft of the next version.
+- **Copy [[id]]** copies a link to the post in front, `[[id | label]]`, to
+  paste into a post of yours. The label is what such a link shows anyway:
+  the post's heading, else its first words in quotes. It works for your
+  published posts and for a post you're reading in Reading (not an RSS
+  feed's entry, which has no id, and not a withdrawn post unless you hold
+  its pin).
+
 ### Edited in two places
 
 Every change Burrow sends names the revision of the post it last saw, so
@@ -437,6 +455,15 @@ quote it. It's never put in for you.
 
 - **Paste a link over text.** Select some text and paste a web address to link
   it, as in WordPress: the text becomes `[text](address)`.
+- **Link from Clipboard** (Edit menu, or the command palette) does the same
+  with the address you copied, and strips its trackers first, as the web
+  studio's "link from clipboard" does: `utm_…` parameters, `fbclid`,
+  `gclid`, `dclid`, `msclkid`, `mc_cid`, `mc_eid`, `igshid`, `si`,
+  `ref_src`, `ref`, `_hsenc`, `_hsmi` and `mkt_tok` go, and the rest of the
+  address stays as it was. The selected words become the link's text; with
+  nothing selected, the address goes in at the caret as `<address>`. The
+  notice says how many trackers went. When the clipboard holds no web
+  address, it says so and changes nothing.
 - **Mentions.** Type `@` to pick from the blygs you know: the people in your
   blyg's address book first (studio 0.56's contacts), then subscriptions,
   blogroll and authors you read. Where your blyg turns `@handle` into a link
@@ -452,8 +479,12 @@ quote it. It's never put in for you.
   The preview shows a contact's handle as the link it will become (the
   same h-card your blyg publishes). Manage the address book in Blyg ›
   Address Book… (see [Reading](reading.md#address-book)).
-- **Images.** Paste or drop an image to upload it; it goes into the text
-  where you pasted it, and the preview shows it. Burrow then asks what the
+- **Images.** Paste or drop an image to upload it, or choose **Edit › Attach
+  Image or Video…** to pick one (or an MP4 or WebM clip); it goes into the text
+  where you pasted it, or at the caret, and the preview shows it. A file your
+  blyg can't take is named with the reason, as the web studio names it: a
+  QuickTime `.mov` is turned away with "Convert it to MP4 first, or put it on
+  a video service like YouTube and link to it." Burrow then asks what the
   image shows: type it and press ⏎ to add it as alt text
   (`![two crabs at dusk](…)`), or esc to skip. Until a published post shows
   it, an upload is private: only you (and Burrow,
@@ -685,6 +716,12 @@ from it. On an unpinned version it's greyed out ("Pin one in ⌘Y to fork it").
 Your posts are also a source in Reading; see
 [Your blyg](reading.md#your-blyg).
 
+**Clear Reply** (Post menu) makes a reply stop replying: the post no longer
+answers the post it was made from (the web studio's "clear stub"). Its text,
+the quote included, stays as it is, so delete the quote too if you don't
+want it. On a published post the change is in your working copy, and the
+next publish makes it so on its page.
+
 ### New items from a thread: tangling
 
 While you write a thread, you can turn part of it into a post of its own
@@ -753,6 +790,14 @@ model's words without their label. The editor says so above the text as
 soon as an edit would do it, naming the gaps (“TK 1 would publish labelled
 as generated, and TK 2 without its label”): add new gaps after the
 generated ones instead. It's a warning only; nothing stops you saving.
+
+**Text you pasted from another AI tool.** Select it and choose **Post › Mark
+Selection as Generated**: it becomes `[TK]impyrt=…[/TK]`, the studio's form
+for generated text from elsewhere, so it's disclosed as generated when you
+publish. No model is filled in; you can name one, `[TK]impyrt <model>=…`.
+With nothing selected it asks you to select the text first. Gaps don't nest,
+so when the selection holds one, Burrow asks before marking the text around
+it instead, and leaves the gap as it is.
 
 **Highlighting generated text**: the blyg's public
 pages can tint generated passages and mark them with a small robot that says

@@ -317,6 +317,13 @@ fn edit(s: &MenuState) -> Menu {
             MenuItem::action("Delete", Delete),
             MenuItem::action("Select All", SelectAll),
             MenuItem::separator(),
+            // --- writing additions --- the studio's tool row (WP4)
+            MenuItem::action(
+                "Link from Clipboard",
+                app::edit::clip_link::LinkFromClipboard,
+            ),
+            MenuItem::action("Attach Image or Video…", app::edit::attach::AttachMedia),
+            MenuItem::separator(),
             // --- find --- in the post (app/find.rs); Search Posts… is the
             // omnibar, the search field.
             submenu(
@@ -539,6 +546,9 @@ fn post(p: Platform, t: &Toggles) -> Menu {
     }
     items.extend([
         MenuItem::action("Copy URL", app::upkeep::CopyLink), // --- upkeep ---
+        // --- writing additions ---
+        MenuItem::action("Copy + Link", app::edit::copy_text::CopyTextAndLink),
+        MenuItem::action("Copy [[id]]", app::edit::copy_text::CopyIdLink),
         MenuItem::action("Copies Elsewhere…", app::syndication::ShowCopiesElsewhere), // --- syndication ---
         MenuItem::separator(),
         // --- reading & versions ---
@@ -547,6 +557,7 @@ fn post(p: Platform, t: &Toggles) -> Menu {
         MenuItem::action("Catch Up…", reading::catchup::CatchUp), // --- catch up ---
         MenuItem::separator(),
         MenuItem::action("Reply", reading::own::ReplyToPost), // --- own posts ---
+        MenuItem::action("Clear Reply", app::edit::stub_clear::ClearStub), // --- writing additions ---
         // --- tangles --- quoting and linking, the quote tray, split view
         submenu(
             "Tangle",
@@ -574,6 +585,11 @@ fn post(p: Platform, t: &Toggles) -> Menu {
         // --- AI ---
         MenuItem::action("Generate (TK)", ai::AiGenerate),
         MenuItem::action("Shorten to Fit 1000", ai::AiShorten),
+        // --- writing additions ---
+        MenuItem::action(
+            "Mark Selection as Generated",
+            app::edit::mark_generated::MarkSelectionGenerated,
+        ),
         // --- extensions ---
         MenuItem::action("Extensions…", app::extensions::ShowExtensions),
         // --- delete & withdraw ---

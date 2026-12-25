@@ -1240,6 +1240,12 @@ impl Api {
         self.patch_item(id, revision, json!({ "highlight": mode.as_str() }))
     }
 
+    /// --- writing additions --- `PATCH /api/items/:id {stubOf: null}`
+    /// (Clear Reply, the studio's "clear stub") → the item as stored.
+    pub fn clear_stub(&self, id: &str, revision: u64) -> Result<WireItem> {
+        self.patch_item(id, revision, json!({ "stubOf": null }))
+    }
+
     // ---------- media ----------
 
     /// `POST /api/media` (multipart). `item`: the item to attach it to and

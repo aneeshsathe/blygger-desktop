@@ -183,6 +183,13 @@ pub fn aliases(action: &str) -> &'static [&'static str] {
         "CopyLink" => &["copy link", "link", "address"],
         "AddAuthorToContacts" => &["add author to contacts", "contact", "handle"],
         "Disconnect" => &["disconnect", "sign out", "log off"],
+        // --- writing additions --- the studio's words, and the plain ones.
+        "CopyTextAndLink" => &["copy text", "copy and link", "share text"],
+        "CopyIdLink" => &["copy id", "link markup", "wiki link"],
+        "ClearStub" => &["clear stub", "not a reply", "unlink reply"],
+        "MarkSelectionGenerated" => &["impyrt", "generated", "ai text", "disclose"],
+        "LinkFromClipboard" => &["paste link", "trackers", "utm", "url"],
+        "AttachMedia" => &["image", "picture", "photo", "video", "clip", "upload"],
         _ => &[],
     }
 }

@@ -13,6 +13,18 @@ pub(crate) mod system_entry;
 #[cfg(test)]
 #[path = "system_entry_tests.rs"]
 mod system_entry_tests;
+// --- writing additions --- the studio's writing commands (parity WP4),
+// each in its own file
+#[path = "attach.rs"]
+pub(crate) mod attach;
+#[path = "clip_link.rs"]
+pub(crate) mod clip_link;
+#[path = "copy_text.rs"]
+pub(crate) mod copy_text;
+#[path = "mark_generated.rs"]
+pub(crate) mod mark_generated;
+#[path = "stub_clear.rs"]
+pub(crate) mod stub_clear;
 #[cfg(test)]
 #[path = "writing_additions_tests.rs"]
 mod writing_additions_tests;
@@ -35,6 +47,16 @@ impl MainView {
             .on_action(cx.listener(Self::check_document_now))
             .map(|d| self.find_actions(d, cx)) // --- find ---
             .map(|d| self.system_entry_actions(d, cx)) // --- system entry ---
+            .map(|d| self.writing_additions_actions(d, cx)) // --- writing additions ---
+    }
+
+    /// --- writing additions --- The studio's writing commands' actions.
+    fn writing_additions_actions(&self, d: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        let d = self.copy_text_actions(d, cx);
+        let d = self.clip_link_actions(d, cx);
+        let d = self.stub_clear_actions(d, cx);
+        let d = self.mark_generated_actions(d, cx);
+        self.attach_actions(d, cx)
     }
 
     /// The main window's toggles, as it draws them now.

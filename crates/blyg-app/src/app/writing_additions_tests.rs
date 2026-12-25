@@ -21,10 +21,10 @@ use blyg_core::{Backend, LocalId, RemoteRef};
 use gpui_kit::{ClipboardItem, Entity, TestAppContext, VisualTestContext};
 
 use super::attach::refusal;
+use super::clip_link::LinkFromClipboard;
 use super::copy_text::{
     CopyIdLink, CopyTextAndLink, Words, own_link_markup, reading_link_markup, words_of,
 };
-use super::clip_link::LinkFromClipboard;
 use super::mark_generated::MarkSelectionGenerated;
 use super::stub_clear::ClearStub;
 use crate::app::MainView;
@@ -160,7 +160,10 @@ fn copy_and_link_copies_the_text_then_the_permalink(cx: &mut TestAppContext) {
     cx.dispatch_action(CopyTextAndLink);
     cx.run_until_parked();
     let item = Backend::item(&*fake, &id).unwrap();
-    let url = item.permalink.clone().expect("a published post's permalink");
+    let url = item
+        .permalink
+        .clone()
+        .expect("a published post's permalink");
     assert_eq!(
         clipboard(cx).as_deref(),
         Some(format!("{}\n\n{url}", item.content_md).as_str())
@@ -243,13 +246,20 @@ fn a_reading_post_links_as_the_studio_says() {
         "{markup}"
     );
     assert!(markup.ends_with("]]"), "{markup}");
-    assert_eq!(reading_link_markup(&row, true), None, "a plain feed's entry");
+    assert_eq!(
+        reading_link_markup(&row, true),
+        None,
+        "a plain feed's entry"
+    );
     let mut gone = row.clone();
     gone.state = "tombstone".into();
     gone.pinned_version_retained = None;
     assert_eq!(reading_link_markup(&gone, false), None, "withdrawn");
     gone.pinned_version_retained = Some(1);
-    assert!(reading_link_markup(&gone, false).is_some(), "its pin is held");
+    assert!(
+        reading_link_markup(&gone, false).is_some(),
+        "its pin is held"
+    );
 }
 
 // ------------------------------------------------------------ Link from Clipboard
@@ -291,10 +301,7 @@ fn link_from_clipboard_without_a_url_changes_nothing(cx: &mut TestAppContext) {
     cx.dispatch_action(LinkFromClipboard);
     cx.run_until_parked();
     assert_eq!(editor_text(&view, cx), "Read this.");
-    assert_eq!(
-        toast(&view, cx).0,
-        "The clipboard doesn't hold a URL"
-    );
+    assert_eq!(toast(&view, cx).0, "The clipboard doesn't hold a URL");
 }
 
 // ------------------------------------------------------------ Clear Reply
@@ -364,7 +371,11 @@ fn mark_selection_around_a_scope_asks_first(cx: &mut TestAppContext) {
     cx.dispatch_action(MarkSelectionGenerated);
     cx.run_until_parked();
     assert!(cx.has_pending_prompt(), "it asks first");
-    assert_eq!(editor_text(&view, cx), text, "nothing changes while it asks");
+    assert_eq!(
+        editor_text(&view, cx),
+        text,
+        "nothing changes while it asks"
+    );
     cx.simulate_prompt_answer("Cancel");
     cx.run_until_parked();
     assert_eq!(editor_text(&view, cx), text, "no means no");
@@ -395,7 +406,10 @@ fn a_file_the_blyg_doesnt_take_is_refused_in_the_studios_words() {
         )
     );
     let r = refusal(Path::new("/tmp/notes.txt")).expect("refused");
-    assert!(r.starts_with("notes.txt can't be attached (.txt): images ("), "{r}");
+    assert!(
+        r.starts_with("notes.txt can't be attached (.txt): images ("),
+        "{r}"
+    );
     assert!(r.ends_with("and MP4 or WebM clips can."), "{r}");
     assert_eq!(refusal(Path::new("/tmp/tide.png")), None);
     assert_eq!(refusal(Path::new("/tmp/walk.MP4")), None);

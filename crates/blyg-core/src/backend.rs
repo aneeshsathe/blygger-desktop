@@ -892,6 +892,20 @@ pub trait Backend: Send + Sync {
         Err(CoreError::Other("replies aren't supported here".into()))
     }
 
+    /// --- writing additions --- Clear Reply (the studio's "clear stub",
+    /// `PATCH /api/items/:id {stubOf: null}`): the post stops replying to
+    /// what it answered; its text, the quote included, stays as it is. A
+    /// working-copy change, so a published post takes it at its next
+    /// publish. One not yet on the blyg is cleared here, and is created
+    /// without one. Remote otherwise (needs the blyg). Additive; the default
+    /// refuses so implementors compile.
+    fn clear_stub(&self, id: &LocalId) -> Result<()> {
+        let _ = id;
+        Err(CoreError::Other(
+            "clearing a reply isn't supported here".into(),
+        ))
+    }
+
     // --- scratch media ---
     // docs/SPEC.md § Scratch notes: an image pasted into a scratch note stays
     // on this Mac until the note is promoted (`crate::scratch_media`).
