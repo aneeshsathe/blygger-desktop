@@ -151,6 +151,7 @@ impl Burrow {
     /// `GET /api/settings` (or a save's answer): the blyg's `readerOrder`,
     /// when it has one, is the Feed's.
     pub(crate) fn feed_settings(&mut self, settings: &Value) {
+        self.parity_settings(settings); // --- web reading ---
         let Some(order) = ReaderOrder::from_settings(settings) else {
             return;
         };

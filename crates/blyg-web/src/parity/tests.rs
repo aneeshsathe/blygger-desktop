@@ -292,7 +292,16 @@ fn a_filter_narrows_the_list_and_a_search_ignores_it() {
 fn the_next_filter_comes_round_again() {
     let mut b = own(&[]);
     let labels: Vec<String> = (0..5).map(|_| b.next_post_filter(false)).collect();
-    assert_eq!(labels, ["Drafts", "Changes", "Public", "Withdrawn", "All"]);
+    assert_eq!(
+        labels,
+        [
+            "Drafts",
+            "Unpublished changes",
+            "Public",
+            "Withdrawn",
+            "All"
+        ]
+    );
 }
 
 /// --- private items --- A private post is published (to the notebook), so

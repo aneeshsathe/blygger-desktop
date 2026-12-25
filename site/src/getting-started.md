@@ -85,7 +85,7 @@ The sign-in, token or password then goes in your Keychain and the address into t
 config file as `blyg-url`, and the app loads your posts. If a connected blyg
 later runs a studio older than 0.49.12, Burrow says "Your blyg needs updating"
 (and when it starts), keeps a notice in the status bar with an **Update your
-blyg** link, and syncs nothing until it's updated. **Blyg › Disconnect…** forgets
+blyg** link, and syncs nothing until it's updated. **Blyg › Log Out…** forgets
 both, and can also delete the local copy.
 
 If your blyg later refuses Burrow's sign-in (a token expired or was revoked,
@@ -113,6 +113,31 @@ never nags.
 | | |
 |---|---|
 | ![Connected to a blyg](screenshots/live-list.png) | ![Checking the token](screenshots/connect-check.png) |
+
+### Setting up your blyg
+
+Your blyg's studio has a walk through its settings for a new owner, and
+Burrow offers the same one: **Blyg › Set Up Your Blyg…**. It's about your
+blyg, not about Burrow (that's the tour, under Help). Its steps are the
+studio's (**You**, **Mode**, **Look**, **Home page**, **Reading**,
+**Writing and AI**, **Others**), one at a time, then **Review**. Each
+setting shows what it is now; change one and it says what it was, with
+**Keep it** to put it back. Nothing is saved until Review, where **Save and
+finish** writes your changes at once and marks setup done on your blyg, as
+the studio does; **Skip setup and keep everything as it is** marks it done
+and changes nothing. After a save, **Discover Blygs** helps you find a few
+blygs to read.
+
+Burrow sets the settings it carries (title, name, bio, links, canonical
+address, time zone, Mode, picker typing, highlighting generated text,
+accepting mentions, showing responses); each step names the rest, which
+you set in your studio's Settings.
+
+After a sync, Burrow offers the walk once a launch if your blyg was never
+set up. When your studio is updated with new settings, it offers **What's
+new**: a walk of only the steps with settings added since you last finished
+or skipped one (in Burrow or in the studio), each marked new, with **Walk
+through everything** beside it.
 
 ## Several blygs
 
@@ -167,7 +192,7 @@ The window reopens where you left it, at the same size and on the same display
 (the main one, if that display is gone). It starts on Reading, whatever you had
 open. On a Mac, ⌘W closes it and leaves Burrow running: a click on the Dock
 icon opens it again, and the icon's menu (right-click) has New Post, Quick
-Capture, Reading and Check All Feeds Now.
+Capture, Reading and Resync All Feeds.
 
 ## Settings
 
@@ -200,7 +225,7 @@ the top of Settings take it on. A click or ⏎ keeps it; esc puts yours back
 ## Undo
 
 **Edit › Undo** (⌘Z) takes back the last command, and its name says which:
-*Undo Mark All Read*, *Undo Save to Saved*, *Undo Put in Hopper*, *Undo Add
+*Undo Mark All Read*, *Undo Save to Saved*, *Undo Add to Hopper*, *Undo Add
 to Tray*. Read marks (one post's, or Mark All Read's), Saved, hoppers and the
 tray undo, and **Edit › Redo** (⇧⌘Z; Ctrl+Y on Windows) does it again. Undo
 brings you back to what it restored and marks it for a moment. In a text

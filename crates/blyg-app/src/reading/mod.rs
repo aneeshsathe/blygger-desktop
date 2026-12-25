@@ -34,6 +34,8 @@ pub(crate) mod agentic;
 mod agentic_driver_tests; // --- agentic driver ---
 #[cfg(test)]
 mod agentic_tests;
+#[cfg(test)]
+mod agentic_thread_tests;
 pub(crate) mod agentic_writer; // --- agentic writer --- Burrow's AI writes the edition
 #[cfg(test)]
 mod agentic_writer_tests;
@@ -47,6 +49,8 @@ mod in_response_tests; // --- in response to --- (studio 0.79) // --- background
 // --- reader view / changelog --- the author's own page in the reader's
 // slot, and what an opened post shows of its changelog.
 pub(crate) mod changelog_view;
+#[cfg(test)]
+mod site_settings_mode_tests;
 pub(crate) mod site_view;
 #[cfg(test)]
 mod site_view_tests;
@@ -106,7 +110,7 @@ mod quote_picker;
 #[cfg(test)]
 mod retry_reads_tests; // --- studio 0.71 --- Retry reads
 pub(crate) mod shelf_lens; // --- shelf sync --- the Shelf lens, + Add to shelf
-mod site_settings;
+pub(crate) mod site_settings; // --- parity WP11 --- its Mode and picker choices
 // --- stream --- (issue #1: the default reading mode)
 pub(crate) mod stream;
 pub(crate) mod stream_vm;

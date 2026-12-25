@@ -41,7 +41,7 @@
 | ⌃⌘E | Preview on/off, in place | View › Preview |
 | ⌘Z | Undo: the last command (in a text field, the typing) | Edit › Undo |
 | ⇧⌘Z | Redo: the last command undone | Edit › Redo |
-| ⌃⌘O | Open the post on the web | Post › Open on the Web |
+| ⌃⌘O | Open the post's public permalink | Post › Open Public Permalink |
 | ⌘= | Bigger writing text | View › Bigger |
 | ⌘+ | Bigger writing text |  |
 | ⌘- | Smaller writing text | View › Smaller |
@@ -73,7 +73,7 @@
 | ⌥⌘R | Reply: a new thread of yours that replies to this post (yours too) | Post › Reply |
 | ⌥⌘Q | Quote this post into a thread (![[…]]; the draft open, or a new one) | Post › Tangle › Quote into a Thread |
 | ⌥⌘L | Link post · new fragment: [[…]] to this post, not a reply | Post › Tangle › Link Post · New Fragment |
-| ⌥⌘P | Hopper ›: put this post in one of your hoppers, or take it out (h on the reading screen) | Post › Put in Hopper… |
+| ⌥⌘P | Add to hopper: put this post in one of your hoppers, or take it out (h on the reading screen) | Post › Add to Hopper… |
 | ⌃⌘B | Saved: the posts you keep to hand (1–9 opens one) | Post › Saved… |
 | ⌥⌘B | Save the open post, or remove it from Saved | Post › Save to Saved |
 | ⇧⌘T | Publish trail…: the current trail as a thread draft (t / ⇧T in Reading add stops) | Blyg › Feeds › Publish Trail… |
@@ -87,9 +87,9 @@
 | ⌥⌘2 | Reading as a list with the post beside it | Blyg › Feeds › Reader |
 | ⇧⌘K | Compose while reading: the post box at the foot of the reading screen (c there) | Blyg › Feeds › Compose While Reading |
 | ⌥⌘S | Show or hide the Reader's sources pane (smart feeds, folders) | Blyg › Feeds › Sources Pane |
-| ⇧⌘R | Check all feeds now (your blyg polls every subscription) | Blyg › Feeds › Check All Feeds Now |
+| ⇧⌘R | Resync all feeds (your blyg polls every subscription now) | Blyg › Feeds › Resync All Feeds |
 | ⇧⌘H | Browsing history beside the reading pane: where following links took you (private) | Blyg › Feeds › Browsing History |
-| ⇧⌘⌫ | Delete this draft or scratch note (asks first) | Post › Delete Draft… |
+| ⇧⌘⌫ | Discard this draft or scratch note (asks first) | Post › Discard Draft… |
 | ⌥⌘Z | Discard unpublished changes: back to the published version (asks first) (no key on Windows, where it would be AltGr+Z) | Post › Discard Changes… |
 | ⌃⌘I | Profile of this post's author (yours on your own post); again closes it | Blyg › Profile |
 | ⌘O | Open: paste a blyg, a post or a feed, and see its profile | File › Open… |
@@ -118,7 +118,7 @@
 | ⌥↓ | Nearby thoughts: the row below (typing in the editor) |  |
 | ⌥⏎ | Nearby thoughts: link the chosen post over the phrase it shares ([[id \| phrase]]) |  |
 | ⌥⇧⏎ | Nearby thoughts: quote the chosen post on a new line (![[id \| title]], threads only) |  |
-| ⌥⌘N | Publish sheet: draft the version note with your blyg's AI | Post › Draft a Change Note |
+| ⌥⌘N | Publish sheet: draft the edit note with your blyg's AI | Post › Draft a Change Note |
 | ⇧⌘F | Focus mode (typing in the editor) |  |
 
 ### In the browser pane
@@ -181,28 +181,30 @@
 | Show every hidden app (macOS only) | Burrow › Show All |
 | Zoom the window (as large as it goes, and back) (macOS only) | Window › Zoom |
 | Bring all of Burrow's windows to the front (macOS only) | Window › Bring All to Front |
-| Disconnect from this blyg | Blyg › Disconnect… |
+| Log out of this blyg (forgets its token on this computer) | Blyg › Log Out… |
 | Open the config file | Burrow › Open Config File |
 | Connect your blyg: the Connect sheet (address, then sign in or a token) | Blyg › Connect… |
 | Sign in to another blyg (the others stay signed in) | Blyg › Add a Blyg… |
-| Manage blygs: sign out of one, keeping or deleting its posts on this Mac | Blyg › Manage Blygs… |
+| Manage blygs: log out of one, keeping or deleting its posts on this Mac | Blyg › Manage Blygs… |
 | Check for a new release now (whatever auto-update says) | Burrow › Check for Updates… |
 | Quick capture (the global hotkey, capture-hotkey) | File › Quick Capture |
 | Catch up: the conversation leading to this post, oldest first (⇧C in Reading) | Post › Catch Up… |
 | Subscribe to a blyg or feed | Blyg › Subscribe › Subscribe… |
 | Import subscriptions from another reader's OPML file | File › Import Subscriptions from OPML… |
 | Save every subscription as an OPML file | File › Export Subscriptions as OPML… |
+| Download your blyg's backup (every post, version, setting and file) in your browser, where you're signed in | File › Download Backup… |
 | Share the published post in front of you: Messages, Mail, Notes… (macOS only) | Post › Share… |
 | Retry reads: ask your blyg again, and read again what failed and the lists on screen | Blyg › Feeds › Retry Reads |
 | Discover blygs listed on blygger.com that you don't follow yet | Blyg › Subscribe › Discover Blygs… |
 | The blyg's site settings (title, bio, links) | Blyg › Site Settings… |
-| Client access: the apps and tokens that can act as you on your blyg; make a token, revoke any | Blyg › Client Access… |
+| Walk through your blyg's settings one step at a time, or only the new ones | Blyg › Set Up Your Blyg… |
+| Client access: the authorizations (apps and tokens) that can act as you on your blyg; create a manual token, revoke any | Blyg › Client Access… |
 | AI on your blyg: a model per function, house style, change notes, the change classifier | Blyg › AI on Your Blyg… |
 | Your blyg's dictionary: the words its spellcheck accepts, shared with Studio; add and take out your own | Blyg › Dictionary… |
 | The blyg's public site: theme, typeface, front page, menus, avatar, collection feeds, studio updates and extensions | Blyg › Site… |
 | Stale Refs: your threads whose quoted posts have newer versions, quote refresh and its queue | Blyg › Upkeep › Stale Refs… |
 | Signals: your likes, dislikes and private activity log (never published) | Blyg › Upkeep › Signals… |
-| Copy the link to the post in front of you | Post › Copy Link |
+| Copy the URL of the post in front of you | Post › Copy URL |
 | Copies elsewhere: where this published post is also posted (no new version) | Post › Copies Elsewhere… |
 | A new folder for your subscriptions (on this Mac only) | Blyg › Feeds › New Folder… |
 | A new hopper on your blyg: a collection of posts, private until you make it public | Blyg › Feeds › New Hopper… |
@@ -214,9 +216,16 @@
 | Every key Burrow binds, on the documentation site | Help › Keyboard Shortcuts |
 | What changed in each release, on the documentation site | Help › Release Notes |
 | Report a problem or ask for something, on GitHub | Help › Report an Issue… |
+| The errors Burrow showed since it started, to copy into a bug report | Help › Error Log… |
 | Version, build, updates and connection info | Burrow › About Burrow |
 | Browser pane: open it with the address field ready (macOS and Windows) | View › Open Browser… |
 | Extensions: run an extension's command, browse its notes, manage them | Post › Extensions… |
-| Contacts: your address book of @handles (add, edit, check, remove) | Blyg › Contacts… |
-| Add the author of the post you're reading to your contacts | Post › Add Author to Contacts… |
+| Address book: your @handles (add, edit, check, remove) | Blyg › Address Book… |
+| Add the author of the post you're reading to your address book | Post › Add Author to Address Book… |
 | Quiet writing: hide the lineage line, loose ends and Nearby thoughts (or show them) | View › Quiet Writing |
+| Copy your published post's text, a blank line, then its permalink, for pasting into another app | Post › Copy + Link |
+| Copy a link to the post in front, [[id \| label]], for pasting into a post | Post › Copy [[id]] |
+| Clear Reply: the post stops replying to what it answered (its text stays) | Post › Clear Reply |
+| Mark the selected text as generated by another tool: [TK]impyrt=…[/TK] | Post › Mark Selection as Generated |
+| Link from the clipboard's URL, trackers stripped, over the selection or at the caret | Edit › Link from Clipboard |
+| Attach an image or a short video clip at the caret | Edit › Attach Image or Video… |

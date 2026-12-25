@@ -1,6 +1,7 @@
 //! Loose ends (docs/SPEC.md § Loose ends): the omnibar's operators.
 //!
-//! `is:orphan`, `is:draft`, `is:leaf`, `is:stale`, `has:tk`,
+//! `is:orphan`, `is:draft`, `is:public`, `is:withdrawn`, `is:changed`,
+//! `is:leaf`, `is:stale`, `has:tk`,
 //! `links:<id|host>`, `quotes:<id|host>`, `kind:thread|fragment` and
 //! `v:<n>` are read off the query before the store sees it: the operators
 //! filter, the remaining words search as they always have. A word that
@@ -28,6 +29,12 @@ pub enum Op {
     /// mention, no other post of yours links or quotes it.
     Orphan,
     Draft,
+    /// --- parity WP6 --- The studio's Writing filters (blygger-studio
+    /// `authoring.tsx:1091-1095`): public, withdrawn, and "unpublished
+    /// changes" (a public post whose working copy differs).
+    Public,
+    Withdrawn,
+    Changed,
     /// No outbound directive: no `![[id]]`, no stub, no fork.
     Leaf,
     /// A draft untouched for [`STALE_MS`].
@@ -168,6 +175,9 @@ fn parse_op(w: &str) -> Option<Op> {
     match (k.to_ascii_lowercase().as_str(), v_l.as_str()) {
         ("is", "orphan") => Some(Op::Orphan),
         ("is", "draft") => Some(Op::Draft),
+        ("is", "public") => Some(Op::Public),
+        ("is", "withdrawn") => Some(Op::Withdrawn),
+        ("is", "changed") => Some(Op::Changed),
         ("is", "leaf") => Some(Op::Leaf),
         ("is", "stale") => Some(Op::Stale),
         ("is", "stale-quote") => Some(Op::StaleQuote), // --- upkeep ---
@@ -299,6 +309,10 @@ fn matches(op: &Op, i: &Item, facts: &Facts, linked: &HashSet<String>, now: i64)
                 && !linked.contains(&sid)
         }
         Op::Draft => i.status == Status::Draft,
+        Op::Public => i.status == Status::Public,
+        Op::Withdrawn => i.status == Status::Withdrawn,
+        // The studio's `dirty && status = 'public'`.
+        Op::Changed => i.status == Status::Public && i.dirty,
         Op::Leaf => {
             crate::profile::transclusion_ids(&i.content_md).is_empty()
                 && i.stub_of.is_none()

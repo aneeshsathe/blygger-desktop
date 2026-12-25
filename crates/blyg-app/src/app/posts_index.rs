@@ -261,6 +261,6 @@ impl MainView {
         }
         let mut head = noun.to_string();
         head[..1].make_ascii_uppercase();
-        self.show_toast(format!("{head} deleted"), None, cx);
+        self.show_toast(format!("{head} discarded"), None, cx);
     }
 }

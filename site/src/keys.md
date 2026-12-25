@@ -41,8 +41,8 @@ italic, ⌘F finds in the post you're writing (⌘G and ⇧⌘G the next and pre
 match, ⌘E the selection, esc closes the find bar), ⌘O opens an address, ⌘.
 cancels a sheet as esc does, ⌘? is Burrow Help, and ⌥⌘F goes to the search
 (⌘L does too). What they did before moved to ⌃⌘: Saved ⌃⌘B, the profile
-⌃⌘I, the preview ⌃⌘E, fragment or thread ⌃⌘T, lineage ⌃⌘J, Open on the Web
-⌃⌘O and Subscriptions ⌃⇧⌘S; focus mode is ⇧⌘F; AI's Generate is ⌃⌘G and
+⌃⌘I, the preview ⌃⌘E, fragment or thread ⌃⌘T, lineage ⌃⌘J, Open Public
+Permalink ⌃⌘O and Subscriptions ⌃⇧⌘S; focus mode is ⇧⌘F; AI's Generate is ⌃⌘G and
 Shorten ⌃⇧⌘G.
 
 ⌥⌘R, ⌥⌘Q and ⌥⌘L (Reply, Quote into a thread, Link post) act on

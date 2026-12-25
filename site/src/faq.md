@@ -37,6 +37,14 @@ a file, and never logged.
 Burrow is vibecoded and provided as is, with no warranty. Keep backups of
 your blyg.
 
+**File › Download Backup…** opens your blyg's backup in your browser: every
+post, version, setting and file as one .tar, from your studio. The studio
+gives the backup only to your browser's studio sign-in, never to an app's
+token, so Burrow can't download it itself. If you aren't signed in there,
+your blyg says "Sign in to download a backup.": sign in to your studio in
+that browser, then choose the item again. In the web app it's **Download
+backup** in the Blyg hub.
+
 ### Does Burrow send anything anywhere else?
 
 Only what a feature needs, when you use it:
@@ -124,7 +132,7 @@ blygger-studio 0.39, and you read on more than one Mac: the studio keeps read
 state behind its own permission (`reading:state`), which an older sign-in
 doesn't have. Until you sign in again, posts you read are marked read on
 this Mac and wait to be sent; everything else syncs as usual, and Burrow says
-once that read state is waiting. To sign in again: **Blyg › Disconnect…**
+once that read state is waiting. To sign in again: **Blyg › Log Out…**
 (keep the local copy), then connect with **Sign in with browser** and allow
 every permission. With an API token, make a new one that includes
 reading:state in **Blyg › Client Access…** (or the studio's **More › Client
@@ -152,7 +160,7 @@ serves its API only at …": sign in again, and your changes are kept.
 browser sign-ins (Burrow's own is marked "this Burrow"), MCP apps and manual
 API tokens, with what each may do and when it ends. ⌫ revokes the highlighted
 one and ⇧⌫ revokes them all, each after a confirmation that warns when this
-Burrow would be signed out too. `n` makes a new token: a name, REST API or
+Burrow would be signed out too. `n` (**Create a Manual Token…**) makes a token: a name, REST API or
 MCP, and its permissions (read only, to start). The token appears once, with
 Copy; Burrow never keeps it. Your blyg shows client access to its own sign-in
 only, so if Burrow signs in with the browser or a token it asks for the
@@ -193,3 +201,11 @@ browser download, see
 **Burrow › About Burrow › Copy build info** copies the version, commit, update
 status and what your server supports (no paths, no token). Paste it into a
 [GitHub issue](https://github.com/aneeshsathe/blygger-desktop/issues).
+
+**Help › Error Log…** lists the errors Burrow showed since it started: what
+the sync met (a failing blyg, a refused sign-in) and every message that said
+something couldn't be done, newest first, the same one again within a minute
+counted once, the latest 100 kept, with your config file's problems under
+them. It stays on your computer; **Copy diagnostics** copies it, with
+Burrow's version and your system, to paste into the issue. It carries none of
+your text, no token or password, and no home folder in a path.

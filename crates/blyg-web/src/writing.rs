@@ -83,6 +83,9 @@ pub struct Writing {
     /// --- web 0.78 --- the open post's text as the editor was given it,
     /// with its generated scopes (`web_editor.rs`).
     pub(crate) tk_base: std::cell::RefCell<Option<crate::web_editor::TkBase>>,
+    /// --- web settings --- the AI models, the dictionary and the studio's
+    /// extensions the Settings sheet shows (`web_settings.rs`).
+    pub(crate) site: crate::web_settings::SiteState,
 }
 
 /// One contact, as the h-card needs it.
@@ -584,7 +587,7 @@ pub const PICKER_TYPING: [&str; 3] = ["auto", "editor", "panel"];
 
 /// The demo's settings (invented).
 fn demo_settings() -> Value {
-    json!({
+    let mut base = json!({
         "siteTitle": "A garden notebook",
         "authorName": "Sam Example",
         "authorBio": "Notes on small gardens, bread and slow reading.",
@@ -603,7 +606,47 @@ fn demo_settings() -> Value {
         "aiModelClassify": "",
         // --- private items --- an ordinary blyg: Publish, or privately.
         "defaultVisibility": "public",
-    })
+    });
+    // --- web settings --- studio 0.83's defaults (`web_settings.rs`).
+    let more = json!({
+        "updateCheck": true,
+        "updateFeedUrl": "",
+        "videoClipMb": 7,
+        "videoClipsMax": 100,
+        "videoClipMbCeiling": 100,
+        "feedOrder": "pace-layered",
+        "frontPage": "",
+        "postsPath": "posts",
+        "theme": "auto",
+        "customTheme": null,
+        "customThemeDark": null,
+        "customThemeName": "",
+        "font": "book",
+        "linksPosition": "left",
+    });
+    let more2 = json!({
+        "linksThreads": [],
+        "linksExternal": [],
+        "linksCollections": true,
+        "linksOpml": true,
+        "linksBlyggerOrg": true,
+        "linksBlyggerCom": false,
+        "aiModelTk": "",
+        "aiStylePrompt": "",
+        "aiModelChangelog": "",
+        "autoChangeNotes": false,
+        "changelogSummaryPrompt": "",
+        "aiModelHelpers": "",
+        "aiModelFeed": "",
+        "acceptMentions": true,
+        "hopperFeeds": false,
+    });
+    for more in [more, more2] {
+        if let (Value::Object(m), Value::Object(more)) = (&mut base, more) {
+            m.extend(more);
+        }
+    }
+    base
 }
 
 /// What the Settings sheet sends: only what changed from `cur`, checked.
@@ -906,6 +949,15 @@ impl Burrow {
         );
         let ai = blyg_core::access_ai::ServerAiSettings::from_json(&s);
         let (_, category_hint) = blyg_core::access_ai::category_row(&ai);
+        // --- web 0.80 --- quote refresh's schedule, where it's served.
+        let housekeeping = crate::parity::stale_refs::housekeeping_form(
+            &s,
+            self.is_live() && self.can(blyg_core::quote_refresh::RUNS_OPERATION),
+        );
+        // --- web settings --- the rest of the studio's Settings page, in
+        // its order (`web_settings.rs`).
+        self.w_site_fields(&s, &mut f);
+        let sections = self.w_site_sections(&f, housekeeping.is_some());
         json(&json!({
             "labels": {
                 "socialAvatar": [blyg_core::site::SOCIAL_AVATAR_LABEL, blyg_core::site::SOCIAL_AVATAR_HINT],
@@ -915,11 +967,9 @@ impl Burrow {
             "live": self.is_live(),
             "known": self.writing.settings.is_some() || !self.is_live(),
             "form": f,
-            // --- web 0.80 --- quote refresh's schedule, where it's served.
-            "housekeeping": crate::parity::stale_refs::housekeeping_form(
-                &s,
-                self.is_live() && self.can(blyg_core::quote_refresh::RUNS_OPERATION),
-            ),
+            "housekeeping": housekeeping,
+            "sections": sections,
+            "choices": self.w_site_choices(&s),
         }))
     }
 
@@ -933,10 +983,15 @@ impl Burrow {
             return err("The blyg's settings haven't been read yet. Try again when it's back.");
         }
         let cur = self.w_settings();
-        let patch = match settings_patch(&cur, &form) {
+        let mut patch = match settings_patch(&cur, &form) {
             Ok(p) => p,
             Err(e) => return err(e),
         };
+        // --- web settings --- the rest of the studio's page.
+        match self.w_site_patch(&cur, &form) {
+            Ok(p) => patch.extend(p),
+            Err(e) => return err(e),
+        }
         if patch.is_empty() {
             return json(&json!({ "nothing": "Nothing changed" }));
         }
@@ -945,6 +1000,7 @@ impl Burrow {
             for (k, v) in patch {
                 s[k] = v;
             }
+            self.w_site_saved(&s); // --- web settings ---
             self.writing.settings = Some(s);
             return json(&json!({ "saved": "Saved (the demo keeps it in this page only)" }));
         }
@@ -964,6 +1020,7 @@ impl Burrow {
             Ok(v) if v.is_object() => {
                 let before = self.w_setting_str("siteUrl");
                 self.feed_settings(&v); // --- reader order ---
+                self.w_site_saved(&v); // --- web settings ---
                 self.writing.settings = Some(v);
                 if self.w_setting_str("siteUrl") != before {
                     self.store.live.base = Burrow::public_base(body, origin);
@@ -1448,12 +1505,18 @@ impl Burrow {
                      Pinned versions stay public. You can't undo this.",
                     it.version + 1
                 ),
+                ok: "Withdraw".into(),
             },
             vm::Discard::Delete => Outcome::Toast {
-                message: format!(
-                    "Not published, so there's nothing to withdraw. Delete the {} instead.",
-                    vm::discard_noun(&it)
-                ),
+                message: match vm::discard_noun(&it) {
+                    "draft" => {
+                        "Not published, so there's nothing to withdraw. Discard the draft instead."
+                            .into()
+                    }
+                    noun => format!(
+                        "Not published, so there's nothing to withdraw. Delete the {noun} instead."
+                    ),
+                },
             },
             vm::Discard::AlreadyWithdrawn => Outcome::Toast {
                 message: "Already withdrawn".into(),
@@ -1859,9 +1922,9 @@ impl Burrow {
         let tk = blyg_render::parse_scopes(&it.content_md).0.len();
         add(
             "image",
-            "🖼  Add an image…",
+            "🖼  Attach image or video…",
             if self.is_live() {
-                "From your photos or files, with alt text".into()
+                "An image with alt text, or a short MP4 or WebM clip".into()
             } else {
                 "Needs your blyg".into()
             },
@@ -1917,7 +1980,7 @@ impl Burrow {
         if it.version == 0 && it.status != Status::Scratch {
             add(
                 "delete",
-                "✕  Delete draft…",
+                "✕  Discard draft…",
                 "Gone for good (confirmed)".into(),
                 true,
             );

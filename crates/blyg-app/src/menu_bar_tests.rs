@@ -170,12 +170,7 @@ fn the_dock_menu_offers_what_the_bar_does() {
         .collect();
     assert_eq!(
         labels,
-        [
-            "New Post",
-            "Quick Capture",
-            "Reading",
-            "Check All Feeds Now"
-        ]
+        ["New Post", "Quick Capture", "Reading", "Resync All Feeds"]
     );
     let in_bar = actions(&bar(Platform::Mac));
     for (path, action) in &items {
@@ -228,7 +223,7 @@ fn list_menus_prints_each_platforms_tree() {
         "  Services (the system's)",
         "  ----",
         "Dock menu",
-        "  Check All Feeds Now",
+        "  Resync All Feeds",
     ] {
         assert!(lines.contains(&want), "no `{want}` in\n{}", mac.stdout);
     }

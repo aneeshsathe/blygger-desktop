@@ -1240,6 +1240,12 @@ impl Api {
         self.patch_item(id, revision, json!({ "highlight": mode.as_str() }))
     }
 
+    /// --- writing additions --- `PATCH /api/items/:id {stubOf: null}`
+    /// (Clear Reply, the studio's "clear stub") → the item as stored.
+    pub fn clear_stub(&self, id: &str, revision: u64) -> Result<WireItem> {
+        self.patch_item(id, revision, json!({ "stubOf": null }))
+    }
+
     // ---------- media ----------
 
     /// `POST /api/media` (multipart). `item`: the item to attach it to and
@@ -2133,8 +2139,12 @@ pub fn settings_body(s: &Settings) -> Value {
     put("avatarMediaId", &s.avatar_media_id);
     // `Some("")` clears it (the blyg then renders in UTC).
     put("timezone", &s.timezone);
-    // --- private items --- carried, never acted on: Burrow has its own tour.
+    // --- private items --- carried; moved on by the setup walk (WP11).
     put("setupSeenVersion", &s.setup_seen_version);
+    if let Some(state) = s.setup {
+        // --- parity WP11 --- the setup walk finished or dismissed.
+        body.insert("setup".into(), json!(state.as_str()));
+    }
     if let Some(on) = s.accept_mentions {
         body.insert("acceptMentions".into(), json!(on));
     }

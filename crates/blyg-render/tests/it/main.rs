@@ -16,5 +16,6 @@ mod resync_0_75;
 mod resync_0_78;
 mod resync_0_80;
 mod resync_0_83;
+mod share_text; // Copy + Link (studio 0.83 plain-text.ts)
 mod spec102;
 mod text_content;

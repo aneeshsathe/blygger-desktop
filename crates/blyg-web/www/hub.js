@@ -1,7 +1,8 @@
 // The Blyg hub: one plain, labelled list of what isn't about the post in
 // front of you, in both layouts. On a phone it's the fourth tab (Blyg); on
 // a desk, the Blyg view beside Posts and Reading (⌃3). Each row opens the
-// screen it names: the blyg's settings (writing.js), mentions, hoppers,
+// screen it names: the blyg's settings (writing.js), responses, hoppers,
+// the address book, catch up, signals and count as read (--- web reading ---),
 // subscriptions, peek and history (web-reading.js), the shelf (the
 // layout's own). The theme is chosen right here; the demo's offline switch
 // and reset sit at the end.
@@ -13,14 +14,25 @@ import { $, S, esc, draw, applyTheme } from './core.js';
 import { go } from './web-reading.js';
 import * as Wr from './writing.js';
 import { KEYS } from './keys.js';
+import { MOUNT } from './net.js';
 
 const use = {}; // per layout: { shelf(), offline(), reset() }
+/** --- web reading --- the screens whose module loads when first opened. */
+const LAZY = { signals: './signals.js', contacts: './address-book.js', countread: './count-read.js' };
 /** A layout hands over what is its own (the shelf sheet, the demo's switches). */
 export function hubUse(layout, fns) { use[layout] = fns; }
 
 const row = (act, icon, label, sub, key = '') =>
   `<button type="button" class="hub-row" data-hub="${act}"><span class="hub-ico" aria-hidden="true">${icon}</span>`
   + `<span class="hub-l"><b>${label}</b><small>${sub}</small></span>${key ? `<kbd class="hub-key">${key}</kbd>` : ''}<span class="hub-go" aria-hidden="true">›</span></button>`;
+
+/** --- parity WP10 --- The studio's "download backup" (more.tsx:179-191):
+    a plain download of {mount}/studio/backup, on this page's own origin, so
+    the owner's studio session (all that route takes) goes with it. The
+    same path as `api::backup_url`. */
+const backupRow = () =>
+  `<a class="hub-row" data-hub-link="backup" href="${esc(`${MOUNT}/studio/backup`)}" download><span class="hub-ico" aria-hidden="true">⤓</span>`
+  + `<span class="hub-l"><b>Download backup</b><small>every post, version, setting and file, as one .tar</small></span><span class="hub-go" aria-hidden="true">›</span></a>`;
 
 function html(V) {
   const live = V.mode === 'live';
@@ -33,18 +45,24 @@ function html(V) {
   return `<div class="hub">
     <p class="hub-mode"><span class="modebadge ${V.mode}">${live ? 'Live' : 'Demo'}</span> ${esc(V.mode_label)} · <span class="hub-sync">${esc(V.sync)}</span></p>
     <section aria-labelledby="hub-h1"><h3 class="hub-h" id="hub-h1">Your blyg</h3>
-      ${row('settings', '⚙', 'Settings', 'Title, author, bio, links, time zone, writing defaults')}
-      ${row('mentions', '@', 'Mentions', 'Responses to your posts, what you sent, accepting Webmentions')}
-      ${row('hoppers', '⊕', 'Hoppers', 'Make, rename, describe, make public, delete')}
+      ${row('settings', '⚙', 'Settings', 'Profile, mode, look, menus, AI and more, as the studio sets them')}
+      ${row('mentions', '↩', 'Responses', 'Inbound and outbound responses, accepting Webmentions')}
+      ${row('hoppers', '⊕', 'Hoppers', 'Create, rename, describe, make public, delete')}
       ${live && !(S.B.wr_ops_known() && !S.B.wr_can('listStaleThreads')) ? row('updates', '↻', 'Stale Refs', 'Quotes whose sources changed: refresh them, quote refresh, the editorial queue') : ''}
-      ${live ? row('access', '🔑', 'Access tokens', 'Tools that act as you: make a token, revoke one or all') : ''}
+      ${live ? row('access', '🔑', 'Client access', 'Tools that act as you: create a manual token, revoke one or all') : ''}
+      ${row('contacts', '@', 'Address book', 'The people you mention as @handle: add one, remove one')}
+      ${row('dictionary', '✓', 'Dictionary', 'The words spellchecking accepts: yours, and the sets installed')}
+      ${live && MOUNT !== null ? backupRow() : ''}
     </section>
     <section aria-labelledby="hub-h2"><h3 class="hub-h" id="hub-h2">Reading</h3>
       ${row('subscribe', '＋', 'Subscribe', 'Follow a blyg or a feed, after a preview')}
-      ${row('subs', '☷', 'Subscriptions', 'Pause, rename, blogroll, check now, OPML import and export')}
+      ${row('subs', '☷', 'Subscriptions', 'Pause, rename, blogroll, resync, OPML import and export')}
       ${row('peek-url', '⌕', 'Peek at a post', 'Read a post from a blyg you don’t follow')}
       ${row('history', '⟲', 'History', 'The posts you peeked at')}
-      ${row('agentic-settings', '✦', 'Agentic feed', 'Who writes it, how often, hiding the tab')}
+      ${row('catchup', '⇡', 'Catch up', 'The conversation the post you opened carries, oldest first')}
+      ${row('signals', '⇅', 'Signals', 'What you marked more or less like this, collected and responded to')}
+      ${row('countread', '◉', 'Count as read', 'When a post counts as read: seen, opened, or only when you mark it')}
+      ${row('agentic-settings', '✦', 'Agentic feed', 'Who writes it, how often, its prompt, hiding the tab')}
     </section>
     <section aria-labelledby="hub-h3"><h3 class="hub-h" id="hub-h3">Writing</h3>
       ${row('shelf', '📚', 'Saved', 'Posts you keep at hand, in your order', desk ? KEYS.saved : '')}
@@ -75,6 +93,11 @@ export function drawHub(host, V) {
       const act = b.dataset.hub;
       const mine = use[S.layout] || {};
       if (act === 'settings') Wr.openSettings();
+      else if (act === 'dictionary') Wr.openSettings({ section: 'dictionary' }); // --- web reading --- its card
+      // --- web reading --- the studio's reading screens, each its own
+      // module, loaded when first asked for (not at start).
+      else if (act === 'catchup') import('./catch-up.js').then((m) => m.catchUpOpen());
+      else if (LAZY[act]) import(LAZY[act]).then(() => go(act));
       else if (act === 'shelf') mine.shelf?.();
       else if (act === 'offline') mine.offline?.();
       else if (act === 'reset') mine.reset?.();

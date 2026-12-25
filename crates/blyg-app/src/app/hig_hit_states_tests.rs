@@ -87,6 +87,26 @@ const STATES: &[(&str, &str, Act)] = &[
         }));
         demo(view, "settings-full", cx)
     }),
+    // --- parity WP12 --- Help › Error Log…, with an error in it.
+    ("error log", CONNECTED, error_log),
+    // --- parity WP6 --- an edition with a draft thread: Open as a Thread.
+    ("edition thread", CONNECTED, edition_thread),
+    // --- parity WP11 --- Blyg › Set Up Your Blyg…: a choice made (Mode,
+    // with Keep it), the Writing step's picker, a what's-new walk with a
+    // check flipped, Review, and the Read step after the save.
+    ("blyg setup", CONNECTED, |view, fake, cx| {
+        blyg_setup(view, fake, Some(1), cx)
+    }),
+    ("blyg setup writing", CONNECTED, |view, fake, cx| {
+        blyg_setup(view, fake, Some(5), cx)
+    }),
+    ("blyg setup new", CONNECTED, blyg_setup_new),
+    ("blyg setup review", CONNECTED, |view, fake, cx| {
+        blyg_setup(view, fake, Some(7), cx)
+    }),
+    ("blyg setup done", CONNECTED, |view, fake, cx| {
+        blyg_setup(view, fake, None, cx)
+    }),
     // Last: it connects the app, which later states would see.
     ("outdated server in About", CONNECTED, outdated_about),
 ];
@@ -132,6 +152,20 @@ const HELD: &[(&str, &str)] = &[
     ("clip settings", "clips.mb-"),
     ("clip settings", "clips.max-"),
     ("outdated server in About", "about.server-help"),
+    ("error log", "error-log."),
+    ("edition thread", "agentic.open-thread"),
+    ("blyg setup", "blyg-setup.step"),
+    ("blyg setup", "blyg-setup.back"),
+    ("blyg setup", "blyg-setup.next"),
+    ("blyg setup", "blyg-setup.mode-"),
+    ("blyg setup", "blyg-setup.keep"),
+    ("blyg setup", "blyg-setup.skip"),
+    ("blyg setup writing", "blyg-setup.picker-"),
+    ("blyg setup new", "blyg-setup.everything"),
+    ("blyg setup new", "blyg-setup.check"),
+    ("blyg setup review", "blyg-setup.finish"),
+    ("blyg setup done", "blyg-setup.discover"),
+    ("blyg setup done", "blyg-setup.start-writing"),
 ];
 
 fn keys(cx: &mut VisualTestContext, k: &str) {
@@ -339,6 +373,89 @@ fn grouped_edition(view: &Main, fake: &Arc<FakeBackend>, cx: &mut VisualTestCont
     fake.put_agentic_edition(DEFAULT_FEED, 7, &edition)
         .expect("written");
     demo(view, "rd-agentic", cx);
+}
+
+/// --- parity WP12 --- The error log, holding one failed message.
+fn error_log(view: &Main, _: &Arc<FakeBackend>, cx: &mut VisualTestContext) {
+    view.update(cx, |v, cx| {
+        v.show_toast("Couldn't save: HTTP 500", None, cx)
+    });
+    settle(cx);
+    cx.dispatch_action(crate::app::edit::error_log::ShowErrorLog);
+    settle(cx);
+}
+
+/// --- parity WP11 --- The setup walk on a blyg never set up, at `step`
+/// (Mode with Notebook mode chosen, Writing, or Review), or saved (`None`).
+fn blyg_setup(
+    view: &Main,
+    fake: &Arc<FakeBackend>,
+    step: Option<usize>,
+    cx: &mut VisualTestContext,
+) {
+    use crate::app::onboarding::blyg_setup::BlygSetupSheet;
+    fake.save_settings(&blyg_core::Settings {
+        setup: Some(blyg_core::SetupState::Pending),
+        ..fake.saved_settings()
+    })
+    .expect("seed");
+    cx.dispatch_action(crate::app::onboarding::blyg_setup::SetUpBlyg);
+    settle(cx);
+    view.update(cx, |v, cx| {
+        let Some(s) = v.sheet.get_mut::<BlygSetupSheet>() else {
+            return;
+        };
+        if let Some(d) = s.draft.as_mut() {
+            d.default_visibility = Some(blyg_core::Visibility::Private);
+        }
+        cx.notify();
+    });
+    match step {
+        Some(i) => view.update(cx, |v, cx| v.blyg_setup_go(i, cx)),
+        None => view.update_in(cx, |v, window, cx| v.finish_blyg_setup(true, window, cx)),
+    }
+    settle(cx);
+}
+
+/// --- parity WP11 --- What's new since 0.75.0 (Others), a check flipped.
+fn blyg_setup_new(view: &Main, fake: &Arc<FakeBackend>, cx: &mut VisualTestContext) {
+    use crate::app::onboarding::blyg_setup::BlygSetupSheet;
+    fake.save_settings(&blyg_core::Settings {
+        setup: Some(blyg_core::SetupState::Done),
+        setup_seen_version: Some("0.75.0".into()),
+        ..fake.saved_settings()
+    })
+    .expect("seed");
+    cx.dispatch_action(crate::app::onboarding::blyg_setup::SetUpBlyg);
+    settle(cx);
+    view.update(cx, |v, cx| {
+        if let Some(d) = v
+            .sheet
+            .get_mut::<BlygSetupSheet>()
+            .and_then(|s| s.draft.as_mut())
+        {
+            d.accept_mentions = d.accept_mentions.map(|b| !b);
+        }
+        cx.notify();
+    });
+    settle(cx);
+}
+
+/// --- parity WP6 --- The Agentic edition, composed as a draft thread too.
+fn edition_thread(view: &Main, fake: &Arc<FakeBackend>, cx: &mut VisualTestContext) {
+    demo(view, "rd-agentic", cx);
+    let draft = Backend::items(&**fake)
+        .into_iter()
+        .find_map(|i| i.server_id)
+        .map(|s| s.0);
+    view.update(cx, |v, cx| {
+        if let Some(mut e) = v.reading.agentic.edition().cloned() {
+            e.draft = draft;
+            v.reading.agentic.set_edition(Some(e));
+        }
+        cx.notify();
+    });
+    settle(cx);
 }
 
 /// A withdrawn post whose pinned version its author still serves.

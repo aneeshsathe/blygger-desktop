@@ -27,7 +27,7 @@
 //! The latest outcome stays at the top. Below the list: quote refresh's
 //! schedule, Run now and its runs, and the editorial queue's flags; the
 //! blocked threads take the standard actions (`housekeeping.rs`). A blyg
-//! without it keeps the per-thread refresh with a version note.
+//! without it keeps the per-thread refresh with an edit note.
 
 use std::collections::HashMap;
 
@@ -197,8 +197,8 @@ impl MainView {
         let note = cx.new(|cx| {
             let mut s = InputState::new(window, cx)
                 .default_value(DEFAULT_NOTE)
-                .placeholder("version note");
-            crate::a11y::text_field(&mut s, "stale.note", "Version note");
+                .placeholder("edit note");
+            crate::a11y::text_field(&mut s, "stale.note", "Edit note");
             s
         });
         let sub = cx.subscribe_in(&note, window, |this, _, ev, window, cx| {
@@ -341,7 +341,7 @@ impl MainView {
 
     /// A row's own refresh: one run of quote refresh for that thread where
     /// the blyg runs it (it says what happened, blocked or not), else the
-    /// per-thread refresh with the version note.
+    /// per-thread refresh with the edit note.
     fn refresh_row(&mut self, row: Row, window: &mut Window, cx: &mut Context<Self>) {
         if self.backend.quote_refresh_runnable() {
             return self.run_refresh(
@@ -694,7 +694,7 @@ impl MainView {
                             .flex_none()
                             .ui_text(TextSize::Callout)
                             .text_color(p.muted)
-                            .child("Version note"),
+                            .child("Edit note"),
                     )
                     .child(
                         crate::theme_ext::field_box(div(), &self.theme)

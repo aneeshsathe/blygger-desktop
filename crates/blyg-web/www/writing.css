@@ -85,3 +85,13 @@ html[data-layout="phone"] .w-sheet .w-acts button{min-height:38px}
 .w-priv{border:0;background:none;padding:0 4px;font:inherit;color:var(--c-accent);cursor:pointer}
 .w-priv:hover{text-decoration:underline}
 .row2 .w-priv{min-height:44px;padding:0 10px}
+/* --- web settings --- the studio's sections, its cards, the main menu's threads and the dictionary */
+.w-sec{margin-top:.9rem}
+.w-sec>h5{font:700 .72rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--c-muted);margin:0 0 .2rem}
+.w-radios{border:0;margin:0;padding:0}
+.w-check small{display:block;color:var(--c-muted);font-size:.78rem}
+.w-threads,.w-dict{margin:.3rem 0;padding-left:1.2rem}
+.w-threads li,.w-dict li{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.15rem 0}
+.w-threads li>span{flex:1}
+.w-dict p{flex-basis:100%;margin:.2rem 0}
+.w-link{background:none;border:0;color:var(--c-accent);padding:0;cursor:pointer;font:inherit;text-decoration:underline}

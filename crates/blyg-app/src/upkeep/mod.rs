@@ -13,7 +13,7 @@
 //! - **The change between versions** (⌘Y, `diff.rs`): a word diff of a
 //!   version of your post against the one before it.
 //! - **Alt text** for an image you paste or drop (`alt.rs`), and **Copy
-//!   Link** (Post › Copy Link) for the post in front of you.
+//!   URL** (Post › Copy URL) for the post in front of you.
 //!
 //! A child module of `app` (it reads `MainView`); `app.rs` keeps small hooks
 //! marked `// --- upkeep ---`.
@@ -86,7 +86,7 @@ pub(crate) struct Upkeep {
     pub clips: reading::Load<blyg_core::video_clips::ClipSettings>,
 }
 
-/// The link for "Copy Link": your post's permalink, or a reading post's page.
+/// The link for "Copy URL": your post's permalink, or a reading post's page.
 pub fn link_of(permalink: Option<&str>) -> Option<String> {
     permalink
         .map(str::trim)
@@ -255,7 +255,7 @@ impl MainView {
             .into_any_element()
     }
 
-    /// Post › Copy Link: the post in front of you. In Reading, the open (or
+    /// Post › Copy URL: the post in front of you. In Reading, the open (or
     /// selected) post's page; elsewhere, your post's permalink.
     pub(crate) fn copy_link(&mut self, cx: &mut Context<Self>) {
         let url = if self.reading.view == reading::View::Reading {
@@ -281,10 +281,10 @@ impl MainView {
         match url {
             Some(u) => {
                 cx.write_to_clipboard(ClipboardItem::new_string(u.clone()));
-                self.show_toast("Link copied", Some(u.into()), cx);
+                self.show_toast("URL copied", Some(u.into()), cx);
             }
             None => self.show_toast(
-                "No link to copy",
+                "No URL to copy",
                 Some("Open a published post first".into()),
                 cx,
             ),

@@ -1,5 +1,12 @@
 //! The blyg's own site settings (title, author, bio, links), saved to the
 //! server with `save_settings`. Not the app's Settings (⌘,).
+//!
+//! --- parity WP5 --- Mode (`defaultVisibility`) and picker typing
+//! (`pickerTyping`) are set here too, in the studio's words and options
+//! (blygger-studio v0.83.0, other repo: blygger-studio:
+//! `src/ui/settings.tsx:408-455`, `MODE_OPTIONS` at `:1385-1388`), with
+//! "post" for the studio's "item". Each is offered only when the blyg
+//! reported it, so Burrow never writes a setting an older studio lacks.
 
 use crate::a11y::Scrolls as _;
 use crate::theme_ext::Round as _;
@@ -12,6 +19,51 @@ use super::vm;
 use super::{Load, RSheet};
 use crate::app::MainView;
 use crate::type_scale::{TextSize, UiText as _, len};
+use blyg_core::{PickerTyping, Visibility};
+
+/// Mode's question (`settings.tsx:438`).
+pub(crate) const MODE_QUESTION: &str =
+    "When you add a version of a post that has never been public, it is";
+
+/// Mode's choices: the value, its name and its hint (`MODE_OPTIONS`).
+pub(crate) const MODES: [(Visibility, &str, &str); 2] = [
+    (
+        Visibility::Public,
+        "Publish mode",
+        "public by default, a blog: publishing puts a post on your pages and feed",
+    ),
+    (
+        Visibility::Private,
+        "Notebook mode",
+        "private by default, a notebook: versions are yours until you choose to make one public",
+    ),
+];
+
+/// What the studio says under Mode's choices (`settings.tsx:451`).
+const MODE_NOTE: &str = "Tools and agents follow this too: in Notebook mode they make a post \
+                         public only by asking for it.";
+
+/// Picker typing's question (`settings.tsx:409-411`).
+pub(crate) const PICKER_QUESTION: &str = "When you type [[ or ![[, search by typing in";
+
+/// Picker typing's choices (`settings.tsx:413-417`).
+pub(crate) const PICKER_TYPING: [(PickerTyping, &str, &str); 3] = [
+    (
+        PickerTyping::Auto,
+        "Automatic",
+        "the editor with a mouse, the picker on a touch screen, where it fills the screen",
+    ),
+    (
+        PickerTyping::Editor,
+        "The editor",
+        "keep typing after the brackets; arrow keys and Enter pick",
+    ),
+    (
+        PickerTyping::Panel,
+        "The picker",
+        "the picker opens with its own search box",
+    ),
+];
 
 impl MainView {
     // --- profiles --- pub(crate): the profile sheet's "Edit site settings…".
@@ -264,6 +316,20 @@ impl MainView {
         }
     }
 
+    /// Choose the blyg's Mode (saved with the rest).
+    pub(crate) fn set_default_visibility(&mut self, to: Visibility, cx: &mut Context<Self>) {
+        if let Some(RSheet::Site {
+            load: Load::Ready(s),
+            busy: false,
+            ..
+        }) = self.reading.sheet.as_mut()
+            && let Some(v) = s.default_visibility.as_mut()
+        {
+            *v = to;
+            cx.notify();
+        }
+    }
+
     pub(super) fn render_site_sheet(&self, sheet: &RSheet, cx: &mut Context<Self>) -> AnyElement {
         let p = self.palette.on_page();
         let RSheet::Site {
@@ -368,10 +434,32 @@ impl MainView {
             ),
             _ => (None, false, None),
         };
-        let (highlight, typing) = match load {
-            Load::Ready(s) => (s.highlight_generated_default, s.picker_typing),
-            _ => (None, None),
+        let (highlight, typing, mode) = match load {
+            Load::Ready(s) => (
+                s.highlight_generated_default,
+                s.picker_typing,
+                s.default_visibility,
+            ),
+            _ => (None, None, None),
         };
+        // One radio: its name, then the studio's hint under it.
+        let choice = |id: SharedString, name: &'static str, hint: &'static str, on: bool| {
+            crate::a11y::radio(id, name, on)
+                .flex()
+                .gap(px(6.))
+                .cursor_pointer()
+                .child(if on { "◉" } else { "○" })
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .child(name)
+                        .child(div().text_color(p.muted).child(hint)),
+                )
+        };
+        let question = |q: &'static str| div().mb(px(4.)).child(q);
         let fields = div()
             .id("site-fields")
             .flex_1()
@@ -486,34 +574,49 @@ impl MainView {
                 )
             })
             .when_some(typing, |d, now| {
-                use blyg_core::PickerTyping as T;
-                let opt = |t: T, label: &'static str| {
-                    let on = now == t;
-                    // --- a11y --- one radio per choice, the chosen on.
-                    crate::a11y::radio(
-                        SharedString::from(format!("blyg-settings.picker-{}", t.as_str())),
-                        label,
-                        on,
-                    )
+                d.child(label("WRITING")).child(question(PICKER_QUESTION)).child(
+                    crate::a11y::radio_group("blyg-settings.picker", PICKER_QUESTION)
                         .flex()
+                        .flex_col()
                         .gap(px(6.))
-                        .cursor_pointer()
-                        .child(if on { "◉" } else { "○" })
-                        .child(label)
-                        .on_click(cx.listener(move |this, _, _, cx| this.set_picker_typing(t, cx)))
-                };
-                d.child(label("[[ PICKER · where you type to search"))
+                        .children(PICKER_TYPING.into_iter().map(|(t, name, hint)| {
+                            let id = t.as_str();
+                            choice(
+                                SharedString::from(format!("blyg-settings.picker-{id}")),
+                                name,
+                                hint,
+                                now == t,
+                            )
+                            .debug_selector(move || format!("site-picker-{id}"))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.set_picker_typing(t, cx)
+                            }))
+                        })),
+                )
+            })
+            .when_some(mode, |d, now| {
+                d.child(label("MODE"))
+                    .child(question(MODE_QUESTION))
                     .child(
-                        crate::a11y::radio_group(
-                            "blyg-settings.picker",
-                            "Where you type to search in the picker",
-                        )
+                        crate::a11y::radio_group("blyg-settings.mode", MODE_QUESTION)
                             .flex()
-                            .gap(px(16.))
-                            .child(opt(T::Auto, "automatic (the editor)"))
-                            .child(opt(T::Editor, "the editor"))
-                            .child(opt(T::Panel, "the picker")),
+                            .flex_col()
+                            .gap(px(6.))
+                            .children(MODES.into_iter().map(|(v, name, hint)| {
+                                let id = v.as_str();
+                                choice(
+                                    SharedString::from(format!("blyg-settings.mode-{id}")),
+                                    name,
+                                    hint,
+                                    now == v,
+                                )
+                                .debug_selector(move || format!("site-mode-{id}"))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.set_default_visibility(v, cx)
+                                }))
+                            })),
                     )
+                    .child(div().mt(px(4.)).text_color(p.muted).child(MODE_NOTE))
             });
         frame
             .child(fields)

@@ -154,16 +154,35 @@ impl Refusal {
 /// the blyg's settings before sending it: its type (returned), whether
 /// clips are on, and its size.
 pub fn check(bytes: &[u8], poster_len: usize, s: &ClipSettings) -> Result<&'static str, Refusal> {
+    check_head(bytes, bytes.len(), poster_len, s)
+}
+
+/// [`check`] for a clip of `len` bytes of which only the first are at hand
+/// (`head`, a dozen are enough for [`sniff`]): the web app checks a file
+/// before reading it whole.
+pub fn check_head(
+    head: &[u8],
+    len: usize,
+    poster_len: usize,
+    s: &ClipSettings,
+) -> Result<&'static str, Refusal> {
     if s.mb.is_none() && s.max.is_none() {
         return Err(Refusal::NotServed);
     }
-    let mime = sniff(bytes).ok_or(Refusal::NotAClip)?;
+    let mime = sniff(head).ok_or(Refusal::NotAClip)?;
     if s.max == Some(0) {
         return Err(Refusal::Off);
     }
+    fits(len, poster_len, s)?;
+    Ok(mime)
+}
+
+/// Whether a clip of `len` bytes and its poster of `poster_len` are under
+/// the blyg's `videoClipMb` (7 when unsaid, as the studio's default).
+pub fn fits(len: usize, poster_len: usize, s: &ClipSettings) -> Result<(), Refusal> {
     let mb = s.mb.unwrap_or(7);
-    if bytes.len() + poster_len > mb as usize * MB {
+    if len + poster_len > mb as usize * MB {
         return Err(Refusal::TooBig { mb });
     }
-    Ok(mime)
+    Ok(())
 }

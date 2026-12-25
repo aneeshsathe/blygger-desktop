@@ -170,7 +170,7 @@ pub const SERVICES: &str = "Services";
 
 /// The actions only the Mac's bar and keys have: on Windows the caption
 /// buttons and the system own them, and Share… there would only copy the
-/// link, as Copy Link beside it does (no share sheet yet: `share.rs`).
+/// link, as Copy URL beside it does (no share sheet yet: `share.rs`).
 /// `keymap` leaves their rows out of Windows' table.
 pub const MAC_ONLY_ACTIONS: &[&str] = &[
     "HideApp",
@@ -193,7 +193,7 @@ pub(crate) fn dock(p: Platform) -> Vec<MenuItem> {
             MenuItem::action("New Post", app::NewDraft),
             MenuItem::action("Quick Capture", app::ShowCapture),
             MenuItem::action("Reading", app::reading::ShowReading),
-            MenuItem::action("Check All Feeds Now", app::reading::sources::CheckFeeds),
+            MenuItem::action("Resync All Feeds", app::reading::sources::CheckFeeds),
         ],
         Platform::Windows => Vec::new(),
     }
@@ -277,6 +277,8 @@ fn file(p: Platform) -> Menu {
             "Export Subscriptions as OPML…",
             app::reading::opml::ExportOpml,
         ),
+        // --- parity WP10 --- the studio's backup, in the browser
+        MenuItem::action("Download Backup…", app::edit::backup::DownloadBackup),
         MenuItem::separator(),
         MenuItem::action("Print…", app::edit::system_entry::Print), // --- system entry ---
         MenuItem::separator(),
@@ -316,6 +318,13 @@ fn edit(s: &MenuState) -> Menu {
             MenuItem::action("Paste and Match Style", app::edit::PasteAndMatchStyle),
             MenuItem::action("Delete", Delete),
             MenuItem::action("Select All", SelectAll),
+            MenuItem::separator(),
+            // --- writing additions --- the studio's tool row (WP4)
+            MenuItem::action(
+                "Link from Clipboard",
+                app::edit::clip_link::LinkFromClipboard,
+            ),
+            MenuItem::action("Attach Image or Video…", app::edit::attach::AttachMedia),
             MenuItem::separator(),
             // --- find --- in the post (app/find.rs); Search Posts… is the
             // omnibar, the search field.
@@ -444,12 +453,12 @@ fn blyg(blygs: &[app::switcher::Entry], t: &Toggles) -> Menu {
             MenuItem::action("Add a Blyg…", app::switcher::AddBlyg),
             MenuItem::action("Manage Blygs…", app::switcher::ManageBlygs),
             MenuItem::action("Connect…", app::switcher::ConnectBlyg),
-            MenuItem::action("Disconnect…", app::Disconnect),
+            MenuItem::action("Log Out…", app::Disconnect),
             MenuItem::separator(),
             MenuItem::action("Reading", reading::ShowReading),
             MenuItem::action("Responses", reading::ShowMentions),
             MenuItem::action("Subscriptions", reading::ShowSubscriptions),
-            MenuItem::action("Contacts…", reading::contacts::ShowContacts), // --- contacts ---
+            MenuItem::action("Address Book…", reading::contacts::ShowContacts), // --- contacts ---
             // --- profiles ---
             MenuItem::action("Profile", app::profiles::ShowProfile),
             MenuItem::action("My Profile", app::profiles::MyProfile),
@@ -469,7 +478,7 @@ fn blyg(blygs: &[app::switcher::Entry], t: &Toggles) -> Menu {
                     MenuItem::action("Back", reading::browse::ReaderBack),
                     MenuItem::action("Compose While Reading", reading::compose::FocusCompose),
                     MenuItem::separator(),
-                    MenuItem::action("Check All Feeds Now", reading::sources::CheckFeeds),
+                    MenuItem::action("Resync All Feeds", reading::sources::CheckFeeds),
                     MenuItem::action("Mark All Read", reading::sources::MarkAllRead),
                     MenuItem::action("Retry Reads", reading::retry_reads::RetryReads), // --- studio 0.71 ---
                     MenuItem::separator(),
@@ -511,6 +520,8 @@ fn blyg(blygs: &[app::switcher::Entry], t: &Toggles) -> Menu {
             MenuItem::separator(),
             MenuItem::action("Site…", app::site::ShowSite), // --- site ---
             MenuItem::action("Site Settings…", reading::SiteSettings),
+            // --- parity WP11 --- the studio's setup and what's-new walk
+            MenuItem::action("Set Up Your Blyg…", app::onboarding::blyg_setup::SetUpBlyg),
             // --- access-ai ---
             MenuItem::action("Client Access…", app::access::ShowClientAccess),
             MenuItem::action("AI on Your Blyg…", app::server_ai::ShowServerAi),
@@ -535,14 +546,17 @@ fn post(p: Platform, t: &Toggles) -> Menu {
         MenuItem::action("Thread", app::ToggleKind).checked(t.thread),
         MenuItem::action("Draft a Change Note", app::note_ai::DraftChangeNote), // --- access-ai ---
         MenuItem::separator(),
-        MenuItem::action("Open on the Web", app::OpenPermalink),
+        MenuItem::action("Open Public Permalink", app::OpenPermalink),
     ];
     // --- system entry --- the share sheet (the Mac's alone).
     if p == Platform::Mac {
         items.push(MenuItem::action("Share…", app::edit::system_entry::Share));
     }
     items.extend([
-        MenuItem::action("Copy Link", app::upkeep::CopyLink), // --- upkeep ---
+        MenuItem::action("Copy URL", app::upkeep::CopyLink), // --- upkeep ---
+        // --- writing additions ---
+        MenuItem::action("Copy + Link", app::edit::copy_text::CopyTextAndLink),
+        MenuItem::action("Copy [[id]]", app::edit::copy_text::CopyIdLink),
         MenuItem::action("Copies Elsewhere…", app::syndication::ShowCopiesElsewhere), // --- syndication ---
         MenuItem::separator(),
         // --- reading & versions ---
@@ -551,6 +565,7 @@ fn post(p: Platform, t: &Toggles) -> Menu {
         MenuItem::action("Catch Up…", reading::catchup::CatchUp), // --- catch up ---
         MenuItem::separator(),
         MenuItem::action("Reply", reading::own::ReplyToPost), // --- own posts ---
+        MenuItem::action("Clear Reply", app::edit::stub_clear::ClearStub), // --- writing additions ---
         // --- tangles --- quoting and linking, the quote tray, split view
         submenu(
             "Tangle",
@@ -569,21 +584,26 @@ fn post(p: Platform, t: &Toggles) -> Menu {
         // --- shelf --- --- hoppers --- --- contacts ---
         MenuItem::action("Saved…", app::shelf::ShowShelf),
         MenuItem::action(saved, app::shelf::ToggleShelf),
-        MenuItem::action("Put in Hopper…", reading::hoppers::HopperPicker),
+        MenuItem::action("Add to Hopper…", reading::hoppers::HopperPicker),
         MenuItem::action(
-            "Add Author to Contacts…",
+            "Add Author to Address Book…",
             reading::contacts::AddAuthorToContacts,
         ),
         MenuItem::separator(),
         // --- AI ---
         MenuItem::action("Generate (TK)", ai::AiGenerate),
         MenuItem::action("Shorten to Fit 1000", ai::AiShorten),
+        // --- writing additions ---
+        MenuItem::action(
+            "Mark Selection as Generated",
+            app::edit::mark_generated::MarkSelectionGenerated,
+        ),
         // --- extensions ---
         MenuItem::action("Extensions…", app::extensions::ShowExtensions),
         // --- delete & withdraw ---
         MenuItem::separator(),
         MenuItem::action("Discard Changes…", app::discard::DiscardChanges),
-        MenuItem::action("Delete Draft…", app::discard::DeleteDraft),
+        MenuItem::action("Discard Draft…", app::discard::DeleteDraft),
         MenuItem::action("Withdraw…", app::discard::Withdraw),
     ]);
     menu("Post", items)
@@ -600,6 +620,7 @@ fn help(p: Platform) -> Menu {
         // --- onboarding ---
         MenuItem::action("Burrow Tutorial", app::onboarding::ShowTutorial),
         MenuItem::action("Report an Issue…", ReportIssue),
+        MenuItem::action("Error Log…", app::edit::error_log::ShowErrorLog),
     ];
     if p == Platform::Windows {
         items.extend([

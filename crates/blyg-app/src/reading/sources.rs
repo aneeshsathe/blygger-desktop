@@ -138,7 +138,7 @@ pub enum MenuCmd {
     FollowSource(SubId),
     /// Check one subscription now.
     CheckNow(SubId),
-    /// Check all feeds now (⇧⌘R).
+    /// Resync all feeds (⇧⌘R).
     CheckAll,
     // --- read/unread ---
     /// Mark these posts read (`true`) or unread.
@@ -566,7 +566,7 @@ impl MainView {
                 ("New Folder…".into(), Some(MenuCmd::NewFolder), false),
                 ("New Hopper…".into(), Some(MenuCmd::NewHopper), false),
                 sep(),
-                ("Check All Feeds Now".into(), Some(MenuCmd::CheckAll), false),
+                ("Resync All Feeds".into(), Some(MenuCmd::CheckAll), false),
                 // --- mark all read --- the source on screen.
                 (
                     format!("Mark All Read in {}", self.mark_all_name(None)),
@@ -672,11 +672,7 @@ impl MainView {
                         false,
                     ));
                 }
-                v.push((
-                    "Check Now".into(),
-                    Some(MenuCmd::CheckNow(sub.clone())),
-                    false,
-                ));
+                v.push(("Resync".into(), Some(MenuCmd::CheckNow(sub.clone())), false));
                 v.push(mark_all_item(Source::Sub(sub.clone()))); // --- mark all read ---
                 // --- reader view --- where this subscription's posts open.
                 let site = self.reading.site.subs.get(sub).copied();
@@ -719,7 +715,7 @@ impl MainView {
 
     /// Check feeds now: one subscription (`Check Now`: a blyg's index is
     /// reconciled at once, a feed is polled with the rest), or all of them
-    /// (⇧⌘R, `Check All Feeds Now`: the blyg polls every subscription in
+    /// (⇧⌘R, `Resync All Feeds`: the blyg polls every subscription in
     /// the background). A pull follows, and another a few seconds later for
     /// what the background poll brings.
     pub(crate) fn check_feeds(
@@ -736,8 +732,8 @@ impl MainView {
             .map(sources_vm::sub_name);
         self.show_toast(
             match &name {
-                Some(n) => format!("Checking {n}…"),
-                None => "Checking all feeds…".into(),
+                Some(n) => format!("Resyncing {n}…"),
+                None => "Resyncing all feeds…".into(),
             },
             None,
             cx,
@@ -757,16 +753,16 @@ impl MainView {
             let again = r.is_ok();
             let _ = this.update_in(cx, |v, _, cx| match r {
                 Ok(Some(n)) => v.show_toast(
-                    format!("Checking {n} feed{}", if n == 1 { "" } else { "s" }),
+                    format!("Resyncing {n} feed{}", if n == 1 { "" } else { "s" }),
                     Some("New posts arrive as the blyg finds them".into()),
                     cx,
                 ),
                 Ok(None) => v.show_toast(
-                    format!("Checked {}", name.as_deref().unwrap_or("it")),
+                    format!("Resynced {}", name.as_deref().unwrap_or("it")),
                     None,
                     cx,
                 ),
-                Err(e) => v.show_toast(format!("Couldn't check the feeds: {e}"), None, cx),
+                Err(e) => v.show_toast(format!("Couldn't resync the feeds: {e}"), None, cx),
             });
             if again {
                 let backend = this.update(cx, |v, _| v.backend.clone()).ok();

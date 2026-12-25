@@ -131,7 +131,7 @@ pub fn confirm_text(
             }),
         ),
         None => (
-            "Revoke every client's access?".into(),
+            "Revoke all client access?".into(),
             Some(
                 if rows.iter().any(|a| is_own_grant(a, own)) || own.is_none() {
                     "Every app and token signs out, this Burrow included if it signs in with the browser or a token. Studio sign-ins stay."
@@ -471,7 +471,7 @@ impl MainView {
                 Ok(()) => {
                     let head = match &target {
                         Some(a) => format!("Revoked “{}”", a.name),
-                        None => "Revoked every client's access".to_string(),
+                        None => "Revoked all client access".to_string(),
                     };
                     let sub =
                         own_gone.then(|| "This Burrow signs in again: Blyg › Manage Blygs…".into());
@@ -687,7 +687,7 @@ impl MainView {
                     _ => None,
                 };
                 let n = s.rows.len();
-                let mut list = crate::a11y::list("access.list", "Apps and tokens")
+                let mut list = crate::a11y::list("access.list", "Authorizations")
                     .mt(px(10.))
                     .flex_1()
                     .min_h_0()
@@ -698,7 +698,7 @@ impl MainView {
                     .gap(px(2.));
                 if s.rows.is_empty() {
                     list = list.child(muted(
-                        "No app or token can act as you. Press n to make a token.".into(),
+                        "No app or token can act as you. Press n to create a manual token.".into(),
                     ));
                 }
                 for (i, a) in s.rows.iter().enumerate() {
@@ -837,16 +837,16 @@ impl MainView {
                             hint("↑↓", "choose"),
                             hint("⌫", "revoke"),
                             hint("⇧⌫", "revoke all"),
-                            hint("n", "new token"),
+                            hint("n", "manual token"),
                             hint("r", "reload"),
                             hint("esc", "close"),
                         ])
                         .child(
-                            crate::a11y::button("access.new", "New token…")
+                            crate::a11y::button("access.new", "Create a Manual Token…")
                                 .map(|d| crate::theme_ext::chip(d, theme, false))
                                 .px(px(8.))
                                 .cursor_pointer()
-                                .child("New token…")
+                                .child("Create a Manual Token…")
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.access_new_token(window, cx)
                                 })),
@@ -899,7 +899,7 @@ impl MainView {
                         .child(t)
                 };
                 body = body
-                    .child(label("NEW TOKEN · for tools that can't sign in with the browser; it lasts 30 days"))
+                    .child(label("CREATE A MANUAL TOKEN · for tools that can't sign in with the browser; it lasts 30 days"))
                     .child(field(crate::theme_ext::input(&s.name, &p).into_any_element()))
                     .child(label("FOR"))
                     .child(
@@ -1003,7 +1003,7 @@ mod tests {
         let (_, w) = confirm_text(&rows, Some(1), Some("me"));
         assert!(!w.unwrap().contains("Burrow you're using"));
         let (q, w) = confirm_text(&rows, None, Some("me"));
-        assert!(q.contains("every client"));
+        assert!(q.contains("all client access"));
         assert!(w.unwrap().contains("this Burrow included"));
     }
 }

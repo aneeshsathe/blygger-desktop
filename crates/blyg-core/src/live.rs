@@ -1840,6 +1840,22 @@ impl Backend for LiveBackend {
         Ok(on)
     }
 
+    fn clear_stub(&self, id: &LocalId) -> Result<()> {
+        let was = self.item(id);
+        match self.row(id)?.item.server_id {
+            // Not on the blyg yet: its create reads the row when it goes.
+            None => self.e().store.clear_stub(id, None)?,
+            Some(sid) => {
+                let sid = sid.0;
+                let w = self.command(id, &sid, |rev| self.e().api.clear_stub(&sid, rev))?;
+                self.e().store.set_revision(id, w.revision)?;
+                self.e().store.clear_stub(id, Some(w.dirty))?;
+            }
+        }
+        self.item_moved(id, was);
+        Ok(())
+    }
+
     fn pick_search(&self, q: &crate::pick::PickQuery) -> Vec<crate::pick::Pickable> {
         self.e().store.pick_search(q).unwrap_or_default()
     }

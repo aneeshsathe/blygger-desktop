@@ -433,6 +433,9 @@ struct MentionOut {
     /// http(s) with a host, or none ([`http_link`]).
     source: Option<String>,
     status: String,
+    /// --- web reading --- a link notice: listed apart, under "Linked
+    /// from", after the post's responses.
+    notice: bool,
 }
 
 #[derive(Serialize)]
@@ -441,6 +444,12 @@ struct MentionGroup {
     /// The local id of your post, to open it.
     item: Option<String>,
     rows: Vec<MentionOut>,
+    /// --- web reading --- what the post's page shows
+    /// (`parity::responses`), and the heading over its link notices.
+    responses: Option<Value>,
+    #[serde(rename = "linkedFrom")]
+    linked_from: &'static str,
+    notices: &'static str,
 }
 
 #[derive(Serialize)]
@@ -1385,6 +1394,7 @@ impl Burrow {
                 self.wr.changelog = blyg_core::changelog::ChangelogSettings::from_json(&v);
                 // --- background ---
                 self.wr.bg_rules = blyg_core::background::BackgroundRules::from_settings(&v);
+                self.parity_settings(&v); // --- web reading ---
                 1
             }
             "trash" => self.trash_loaded(&v), // --- web 0.78 ---
@@ -1400,6 +1410,7 @@ impl Burrow {
                 self.wr.ops = Some(crate::parity::offered(&v));
                 // --- end web-parity ---
                 self.ag_capabilities(&v); // --- web-agentic ---
+                self.w_site_capabilities(&v); // --- web settings ---
                 1
             }
             _ => 0,
@@ -1483,6 +1494,9 @@ impl Burrow {
             .map(|(title, item, rows)| MentionGroup {
                 title: vm::truncate_chars(&title, 90),
                 item: item.map(|i| i.local_id.0.clone()),
+                responses: item.and_then(|i| self.rs_control(i)),
+                linked_from: crate::parity::responses::LINKED_FROM,
+                notices: crate::parity::responses::NOTICES,
                 rows: rows
                     .into_iter()
                     .map(|r| {
@@ -1500,6 +1514,7 @@ impl Burrow {
                             new: r.new,
                             hidden: r.hidden,
                             source: http_link(&r.source),
+                            notice: r.notice,
                             status: match status.as_str() {
                                 "verified" => String::new(),
                                 "pending" => "not checked yet".into(),
@@ -1966,7 +1981,7 @@ impl Burrow {
             "resync" => {
                 let changed = v.get("changed").and_then(Value::as_u64).unwrap_or(0);
                 json(&json!({
-                    "toast": if changed == 0 { "Up to date".to_string() } else { format!("Read again: {changed} changed") },
+                    "toast": if changed == 0 { "Up to date".to_string() } else { format!("Resynced · {changed} changed") },
                     "reload": if changed > 0 { json!(["reading", "subs"]) } else { json!(["subs"]) },
                 }))
             }
