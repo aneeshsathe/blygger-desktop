@@ -164,7 +164,7 @@ pub(crate) fn changed(cx: &mut App) {
     }
     let task = cx.spawn(async move |cx| {
         cx.background_executor().timer(SAVE_AFTER).await;
-        let _ = cx.update(write);
+        cx.update(write);
     });
     // The write it replaces is dropped, so a burst is one write.
     cx.global_mut::<Kept>().pending = Some(task);
