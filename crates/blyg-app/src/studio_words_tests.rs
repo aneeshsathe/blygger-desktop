@@ -322,7 +322,6 @@ fn the_palette_finds_the_old_and_the_studios_names() {
         ("inbound", "ShowMentions"),
         ("new token", "ShowClientAccess"),
         ("what's new", "ShowReleaseNotes"),
-        ("open as a thread", "RegenerateAgentic"),
         ("mode", "SiteSettings"),
         ("notebook", "SiteSettings"),
         ("picker typing", "SiteSettings"),
@@ -337,4 +336,23 @@ fn the_palette_finds_the_old_and_the_studios_names() {
             "{query:?} should find {action} in its first five: {top:?}"
         );
     }
+}
+
+/// Regenerating an edition isn't opening it: "open as a thread" finds no
+/// Regenerate Now. Open as a Thread is the Agentic masthead's link, not a
+/// command (`reading/agentic.rs`), so nothing in the palette answers it. Red:
+/// the 0.38 user-test fixes aliased it to `RegenerateAgentic`.
+#[test]
+fn open_as_a_thread_is_not_regenerate() {
+    use crate::app::command_palette::{Cmd, action_entries, filter};
+    let table = crate::keymap::table();
+    let es = action_entries(&table, false, &|_| None);
+    let found: Vec<_> = filter(&es, "open as a thread", &[])
+        .into_iter()
+        .map(|i| es[i].cmd.clone())
+        .collect();
+    assert!(
+        !found.contains(&Cmd::Action("RegenerateAgentic")),
+        "\"open as a thread\" finds Regenerate Now: {found:?}"
+    );
 }
