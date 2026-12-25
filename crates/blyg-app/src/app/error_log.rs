@@ -650,11 +650,11 @@ impl MainView {
                     .ui_text(TextSize::Callout)
                     .cursor_pointer()
                     .map(|d| {
-                        crate::sheet::stops::stop(
+                        crate::app::sheet::stops::stop(
                             d,
                             stop,
                             ring,
-                            crate::sheet::stops::Keys::SpaceAndEnter,
+                            crate::app::sheet::stops::Keys::SpaceAndEnter,
                             cx,
                             move |this, window, cx| this.press_error_log(press, window, cx),
                         )
